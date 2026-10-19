@@ -65,7 +65,7 @@ function LaneCells({ laneCount, activeLanes }: { laneCount: number; activeLanes:
 
 function rowColor(unitChunks: number[]): string {
 	if (unitChunks.length === 1) return chunkColor(unitChunks[0]);
-	return unitChunks.length > 1 ? 'var(--color-ash)' : 'transparent';
+	return unitChunks.length > 1 ? 'var(--surface-raised)' : 'transparent';
 }
 
 function RowsStage({ scene, step }: { scene: RowsScene; step: RowsStep }) {
@@ -168,7 +168,7 @@ function StreamStage({ scene, step }: { scene: StreamScene; step: StreamStep }) 
 						const coveringWindows = windowsCovering(start, end, visibleWindows);
 						const segmentStyle: CustomProperties = {
 							'--order': segmentIndex,
-							'--segment-color': coveringWindows.length === 1 ? chunkColor(coveringWindows[0]) : 'var(--color-ash)',
+							'--segment-color': coveringWindows.length === 1 ? chunkColor(coveringWindows[0]) : 'var(--surface-raised)',
 							'--overlap-color': chunkColor(coveringWindows.at(-1) ?? 0),
 						};
 						return (

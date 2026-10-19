@@ -1,0 +1,105 @@
+/* ---------- Tags, disclosures, code ---------- */
+
+.tags {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--spacing-4);
+}
+
+.tag {
+	display: inline-block;
+	padding: 0 var(--spacing-8);
+	border-radius: var(--radius-tags);
+	background: var(--surface-card);
+	font-size: var(--text-label);
+	line-height: var(--leading-body-sm);
+	color: var(--text-muted);
+	white-space: nowrap;
+}
+
+.tag-mono {
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
+.tag-warn {
+	background: var(--surface-raised);
+	color: var(--text-strong);
+}
+
+.disclosure summary {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	min-height: 32px;
+	padding: var(--spacing-4) var(--spacing-12);
+	margin-left: calc(var(--spacing-12) * -1);
+	border-radius: var(--radius-buttons);
+	font-size: var(--text-label);
+	color: var(--text-muted);
+	cursor: pointer;
+	list-style: none;
+	transition: background-color 150ms ease;
+}
+
+.disclosure summary::-webkit-details-marker {
+	display: none;
+}
+
+.disclosure summary::before {
+	content: '+';
+	display: inline-grid;
+	place-items: center;
+	width: 16px;
+	height: 16px;
+	border-radius: var(--radius-tags);
+	background: var(--surface-raised);
+	font-size: var(--text-label);
+	line-height: 1;
+}
+
+.disclosure[open] summary::before {
+	content: '−';
+}
+
+.disclosure summary:hover {
+	background: var(--surface-card);
+}
+
+.prompt-disclosure summary,
+.raw-trace summary {
+	font-size: var(--text-body-sm);
+}
+
+.disclosure[open] summary {
+	margin-bottom: var(--spacing-8);
+}
+
+.code-block {
+	margin: 0;
+	padding: var(--spacing-16) var(--spacing-20);
+	border-radius: var(--radius-2xl);
+	background: var(--surface-card);
+	font-size: var(--text-label);
+	line-height: var(--leading-body-sm);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	max-height: 420px;
+	overflow-y: auto;
+}
+
+.kv {
+	display: grid;
+	grid-template-columns: max-content minmax(0, 1fr);
+	gap: var(--spacing-4) var(--spacing-16);
+	font-size: var(--text-label);
+}
+
+.kv dt {
+	color: var(--text-muted);
+}
+
+.kv dd {
+	overflow-wrap: anywhere;
+}
+

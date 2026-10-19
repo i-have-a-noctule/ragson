@@ -51,7 +51,8 @@ export function ExperimentsSection({
 						Experiments
 					</h1>
 					<p className="subhead">
-						Run a dataset over one knowledge base with several architectures and compare the scores.
+						Run a dataset over one knowledge base with several architectures and compare the scores. Parameters come
+						from Settings.
 					</p>
 				</section>
 				<div className="history-toolbar">

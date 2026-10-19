@@ -25,8 +25,9 @@ Ragson operates as a midnight command center: an almost pure-black canvas layere
 | Bone | `#999999` | `--color-bone` | Captions, fine print, decorative text |
 | Paper White | `#ffffff` | `--color-paper-white` | Primary headings, button text on dark fills, high-emphasis text |
 | Signal Violet | `#b6abff` | `--color-signal-violet` | Brand accent — highlighted phrases, feature body text, link emphasis, inline brand moments |
-| Live Wire | `#eef35f` | `--color-live-wire` | Green supporting accent for decorative details and low-frequency emphasis. Do not promote it to the primary CTA color |
+| Live Wire | `#eef35f` | `--color-live-wire` | The single filled primary CTA per screen, one emphasis word in the largest headline, and the live/connected status LED |
 | Circuit Teal | `#00cbaa` | `--color-circuit-teal` | Decorative icon and illustration accent — network node strokes, lock/connection diagrams, graphic highlights |
+| Signal Coral | `#ff8a7a` | `--color-signal-coral` | Errors only: failed runs and checks, connection failures, destructive actions. Always paired with text or an icon (9.2:1 on Void Black) |
 
 ## Tokens — Typography
 
@@ -260,11 +261,12 @@ Full-bleed dark layout with a max content width of ~1200px. The hero is a split 
 - background: #000000 (canvas) / #0e0f11 (card) / #1d2023 (elevated)
 - border: #303438 (hairline) / #3a3d40 (stronger)
 - accent: #b6abff (violet) / #00cbaa (teal)
-- primary action: no distinct CTA color
+- primary action: #eef35f (Live Wire), one filled pill per screen
+- error: #ff8a7a (Signal Coral), always with text or an icon
 
 **Example Component Prompts**
 
-No distinct primary action color was observed; use the extracted neutral button treatments instead of inventing a filled CTA color.
+The primary action is the filled Live Wire pill described under Primary CTA Button, one per screen; every other action uses the neutral pill treatments.
 
 2. *Feature card grid (3-column):* Transparent background. No card container. Subheading at 20px TT Hoves Medium weight 500 white. Body at 16px TT Hoves Regular #cfcfd3, line-height 1.7, with one emphasis phrase in #b6abff. 20px gap between cards.
 
@@ -276,7 +278,7 @@ No distinct primary action color was observed; use the extracted neutral button 
 
 ## Color Pairing Logic
 
-The system uses a strict three-color logic: black/charcoal structural tones for everything that recedes, Signal Violet for inline brand warmth and the top utility bar, and Live Wire chartreuse exclusively for the primary action and one headline emphasis word. Circuit Teal is the fourth color but is reserved for illustrative/diagrammatic moments — it should never appear as a button or text color. This creates a clear visual hierarchy: action > emphasis > brand warmth > structural.
+The system uses a strict three-color logic: black/charcoal structural tones for everything that recedes, Signal Violet for inline brand warmth and the top utility bar, and Live Wire chartreuse exclusively for the primary action and one headline emphasis word. Circuit Teal is the fourth color but is reserved for illustrative/diagrammatic moments — it should never appear as a button or text color. Signal Coral sits outside that hierarchy: it marks errors and destructive actions only, never decoration. This creates a clear visual hierarchy: action > emphasis > brand warmth > structural.
 
 ## Similar Brands
 
@@ -309,6 +311,7 @@ The system uses a strict three-color logic: black/charcoal structural tones for 
   --color-signal-violet: #b6abff;
   --color-live-wire: #eef35f;
   --color-circuit-teal: #00cbaa;
+  --color-signal-coral: #ff8a7a;
 
   /* Typography — Font Families */
   --font-sans-serif: 'sans-serif', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -432,6 +435,7 @@ The system uses a strict three-color logic: black/charcoal structural tones for 
   --color-signal-violet: #b6abff;
   --color-live-wire: #eef35f;
   --color-circuit-teal: #00cbaa;
+  --color-signal-coral: #ff8a7a;
 
   /* Typography */
   --font-sans-serif: 'sans-serif', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;

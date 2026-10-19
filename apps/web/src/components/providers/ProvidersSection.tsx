@@ -104,7 +104,8 @@ export function ProvidersSection({ providers }: ProvidersSectionProps) {
 				</h1>
 				<p className="subhead">
 					Every model your connections offer, what it does and which role uses it by default. A run can pick its own
-					model for any role; these defaults fill in the rest.
+					model for any role; these defaults fill in the rest. Connections from environment variables are read-only;
+					the ones added here keep their secrets encrypted in the backend.
 				</p>
 			</section>
 

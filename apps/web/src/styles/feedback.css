@@ -1,0 +1,102 @@
+/* ---------- Alerts, skeletons, live state ---------- */
+
+.alert {
+	display: flex;
+	gap: var(--spacing-12);
+	align-items: flex-start;
+	padding: var(--spacing-16) var(--spacing-20);
+	border-radius: var(--radius-2xl);
+	background: var(--tint-error);
+	color: var(--text-strong);
+	font-size: var(--text-body-sm);
+	line-height: var(--leading-body-sm);
+}
+
+.alert-icon {
+	flex: none;
+	margin-top: 2px;
+	color: var(--text-muted);
+}
+
+.alert-body {
+	display: grid;
+	gap: var(--spacing-8);
+}
+
+.alert code {
+	overflow-wrap: anywhere;
+}
+
+.alert .text-btn {
+	width: fit-content;
+	border-color: var(--border-emphasis);
+	color: var(--text-muted);
+}
+
+.skeleton {
+	display: block;
+	height: 12px;
+	border-radius: var(--radius-tags);
+	background: var(--surface-card);
+	animation: breathe 1.6s ease-in-out infinite;
+}
+
+@keyframes breathe {
+	50% {
+		opacity: 0.45;
+	}
+}
+
+.skeleton-lines {
+	display: grid;
+	gap: var(--spacing-12);
+}
+
+/* Success Badge recipe (Obsidian text for contrast) and its sibling states. */
+.status-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	padding: var(--spacing-4) var(--spacing-12);
+	border-radius: var(--radius-tags);
+	background: var(--surface-card);
+	font-size: var(--text-label);
+	line-height: var(--leading-label);
+	white-space: nowrap;
+}
+
+.status-pill svg {
+	width: 12px;
+	height: 12px;
+	flex: none;
+}
+
+.status-pill[data-status='done'] {
+	background: var(--tint-brand);
+	color: var(--text-strong);
+}
+
+.status-pill[data-status='pending'] {
+	color: var(--text-muted);
+}
+
+.status-pill[data-status='failed'] {
+	background: var(--tint-error);
+}
+
+.pulse {
+	width: 8px;
+	height: 8px;
+	flex: none;
+	border-radius: var(--radius-tags);
+	background: var(--accent-action);
+	animation: pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+	50% {
+		transform: scale(0.55);
+		opacity: 0.5;
+	}
+}
+

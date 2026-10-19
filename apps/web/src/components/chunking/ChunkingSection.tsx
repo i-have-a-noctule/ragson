@@ -324,7 +324,8 @@ export function ChunkingSection({
 				</h1>
 				<p className="subhead">
 					Re-index a knowledge base with a different way of splitting its documents, then run the same question against
-					each index to see how chunking changes what every architecture retrieves and answers.
+					each index to see how chunking changes what every architecture retrieves and answers. Every architecture runs
+					once per selected index.
 				</p>
 			</section>
 

@@ -8,7 +8,7 @@ Monorepo: a uv workspace (root `pyproject.toml`) for Python and a pnpm workspace
 |---|---|---|---|
 | `packages/rag-sdk` | `rag-sdk` | `rag_sdk` | Open-source, framework-free RAG primitives: contracts (ABCs), schemas, vendor integrations behind optional extras, and test fakes |
 | `apps/server` | `rag-server` | `rag_server` | FastAPI app: HTTP API, composition root, orchestration, persistence, connection management |
-| `apps/web` | `rag-frontend` | — | Astro + React UI; see `apps/web/AGENTS.md` and `apps/web/DESIGN.md` |
+| `apps/web` | `rag-frontend` | — | Astro + React UI; see `apps/web/AGENTS.md` and the root `DESIGN.md` (tokens and roles in `apps/web/src/styles/tokens.css`) |
 
 `rag_sdk` families: `core`, `tracing`, `knowledge`, `chunks`, `chunking`, `language_models`, `prompts`, `embeddings`, `decisions`, `vector_stores`, `graph_stores`, `retrieval`, `reranking`, `strategies`, `evaluation`, `ingestion`, `testing`, `integrations/<vendor>` (`chroma`, `qdrant`, `pgvector`, `pinecone`, `weaviate`, `neo4j`, `litellm`, `sentence_transformers`, `lettucedetect`, `langfuse`).
 

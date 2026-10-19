@@ -182,8 +182,8 @@ export function HistorySection({ onOpenRun, onNewQuestion }: HistorySectionProps
 					History
 				</h1>
 				<p className="subhead">
-					Every finished run, newest first. Open one to read its answers, pipelines and checks again, or start a new
-					question.
+					Every finished run, newest first, saved in the active app database. Open one to read its answers, pipelines
+					and checks again, or start a new question. Dataset experiments live in Experiments.
 				</p>
 			</section>
 			<div className="history-toolbar">

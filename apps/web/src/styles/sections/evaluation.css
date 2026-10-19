@@ -1,0 +1,135 @@
+/* ---------- Evaluation: retrieved passages matrix ---------- */
+
+.matrix {
+	width: 100%;
+	min-width: 720px;
+	border-collapse: collapse;
+	font-size: var(--text-body-sm);
+}
+
+.matrix th,
+.matrix td {
+	padding: var(--spacing-8) var(--spacing-12);
+	border-bottom: 1px solid var(--border-hairline);
+	text-align: center;
+	vertical-align: middle;
+}
+
+.matrix tr > :first-child {
+	padding-left: var(--spacing-24);
+}
+
+.matrix thead th {
+	font-size: var(--text-label);
+	color: var(--text-muted);
+	white-space: nowrap;
+	background: var(--surface-card);
+}
+
+.matrix tbody tr:last-child > * {
+	border-bottom: 0;
+}
+
+.matrix th[scope='row'],
+.matrix thead th:first-child {
+	text-align: left;
+}
+
+.matrix .passage-label {
+	display: grid;
+	gap: var(--spacing-4);
+	max-width: 40ch;
+}
+
+.matrix .passage-label code {
+	color: var(--text-muted);
+	overflow-wrap: anywhere;
+}
+
+.matrix .passage-label span {
+	font-size: var(--text-label);
+	overflow-wrap: anywhere;
+}
+
+.rank-cell {
+	width: 72px;
+}
+
+.used-by {
+	font-size: var(--text-label);
+	font-variant-numeric: tabular-nums;
+	color: var(--text-muted);
+	white-space: nowrap;
+}
+
+/* ---------- Evaluation: answer checks ---------- */
+
+/* Gate outcome: a status dot in the same roles as the rest of the app (a violet LED passed, a coral one failed). */
+.check-result {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.check-result::before {
+	content: '';
+	width: 8px;
+	height: 8px;
+	flex: none;
+	border-radius: var(--radius-tags);
+	background: var(--surface-raised);
+}
+
+.check-result[data-status='passed']::before {
+	background: var(--accent-brand);
+}
+
+.check-result[data-status='failed']::before {
+	background: var(--status-error);
+	box-shadow: 0 0 0 1px var(--border-emphasis);
+}
+
+.evaluation-findings {
+	display: grid;
+	gap: var(--spacing-12);
+	padding: 0;
+	margin: 0;
+	list-style: none;
+}
+
+.evaluation-finding {
+	display: grid;
+	gap: var(--spacing-8);
+	padding: var(--spacing-16) var(--spacing-24);
+	border: 1px solid var(--border-hairline);
+	border-radius: var(--radius-cards);
+	background: var(--surface-nested);
+}
+
+.evaluation-finding-title {
+	font-size: var(--text-body-sm);
+	color: var(--text-strong);
+	font-weight: var(--font-weight-medium);
+}
+
+.evaluation-finding-lines {
+	display: grid;
+	gap: var(--spacing-8);
+	padding-left: var(--spacing-16);
+	margin: 0;
+	font-size: var(--text-body-sm);
+	line-height: var(--leading-body);
+	overflow-wrap: anywhere;
+}
+
+.flagged-span {
+	padding: 0 var(--spacing-4);
+	box-decoration-break: clone;
+	-webkit-box-decoration-break: clone;
+	border-radius: var(--radius-tags);
+	background: var(--tint-error);
+	color: var(--text-strong);
+}
+

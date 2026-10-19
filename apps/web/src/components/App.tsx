@@ -10,8 +10,9 @@ import { ParameterSettings } from '@/components/parameters/ParameterSettings';
 import { ParametersSection } from '@/components/parameters/ParametersSection';
 import { ProvidersSection } from '@/components/providers/ProvidersSection';
 import { ProviderRolePickers } from '@/components/shared/ProviderRolePickers';
-import { AppSidebar } from '@/components/shell/AppSidebar';
 import { CommandPalette } from '@/components/shell/CommandPalette';
+import { ContextColumn } from '@/components/shell/ContextColumn';
+import { SectionRail } from '@/components/shell/SectionRail';
 import { WorkspaceBar } from '@/components/shell/WorkspaceBar';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { useBackendConnection } from '@/hooks/useBackendConnection';
@@ -34,7 +35,7 @@ import type { AppSection } from '@/lib/run/schemas';
 import type { ExecutionRecord, KnowledgeBaseInfo, StrategyName } from '@/lib/schemas';
 import { NO_UNAVAILABLE_STRATEGIES, STRATEGIES, unavailableStrategiesOf } from '@/lib/strategies';
 
-const SIDEBAR_WIDTHS = { '--sidebar-width': '312px', '--sidebar-width-icon': '72px' } as CSSProperties;
+const CONTEXT_COLUMN_WIDTH = { '--sidebar-width': 'var(--context-width)' } as CSSProperties;
 
 const MODEL_TYPING_DEBOUNCE_MS = 500;
 const SELECTION_KEY_SEPARATOR = '\n';
@@ -60,17 +61,9 @@ function withKnownConnections(selections: ProviderSelections, knownConnectionIds
 const ingestedIds = (knowledgeBases: KnowledgeBaseInfo[]) =>
 	knowledgeBases.filter((knowledgeBase) => knowledgeBase.ingested).map((knowledgeBase) => knowledgeBase.id);
 
-function SideNote({ title, children }: { title: string; children: ReactNode }) {
-	return (
-		<div className="side-group">
-			<section className="side-card" aria-label={title}>
-				<div className="side-card-head">
-					<h2 className="side-card-title">{title}</h2>
-				</div>
-				<p className="side-note">{children}</p>
-			</section>
-		</div>
-	);
+interface ContextPanel {
+	label: string;
+	content: ReactNode;
 }
 
 export function App() {
@@ -230,102 +223,72 @@ export function App() {
 		setParameterResetCount((count) => count + 1);
 	};
 
-	const sidebarGroups: Record<AppSection, ReactNode> = {
-		playground: (
-			<PlaygroundSettings
-				knowledgeBases={backend.knowledgeBases}
-				selectedKnowledgeBaseIds={new Set(selectedKnowledgeBaseIds)}
-				selectedStrategies={selectedStrategies}
-				indexes={indexes}
-				isIndexCatalogLoaded={indexCatalog.isLoaded}
-				selectedIndexIds={new Set(selectedIndexIds)}
-				runCount={runCount}
-				isStrategyCustomized={(strategy) => Boolean(parameters.overrides[strategy])}
-				unavailableStrategies={unavailableStrategies}
-				providers={providers.state}
-				providerSelections={providerSelections}
-				onProviderSelectionsChange={changeProviderSelections}
-				onRetryBackend={backend.connect}
-				onKnowledgeBaseToggle={toggleKnowledgeBase}
-				onStrategiesChange={setSelectedStrategies}
-				onIndexToggle={toggleIndex}
-				onShowSection={showSection}
-			/>
-		),
-		chunking: (
-			<SideNote title="Indexes">
-				Each index is the whole knowledge base chunked one way and embedded again. Build a few, then select them in
-				Playground or Experiments: every architecture runs once per index.
-			</SideNote>
-		),
-		settings: (
-			<ParameterSettings
-				catalogs={parameters.state.status === 'ready' ? parameters.state.catalogs : []}
-				overrides={parameters.overrides}
-				onResetAll={resetAllParameters}
-			/>
-		),
-		history: (
-			<SideNote title="Saved runs">
-				Every finished comparison and single execution is saved in the active app database. Dataset experiments live
-				in Experiments. Open one to see its answers, pipelines and checks again.
-			</SideNote>
-		),
-		providers: (
-			<SideNote title="Connections">
-				Environment variables add read-only connections when the backend starts. Connections added here keep their
-				secrets encrypted in the backend. Pick per-role providers for a run in Playground or Experiments.
-			</SideNote>
-		),
-		infrastructure: (
-			<SideNote title="Infrastructure">
-				Environment variables add read-only connections when the backend starts. Each kind keeps one active connection:
-				switching the vector store re-ingests the knowledge bases, and the graph store is optional.
-			</SideNote>
-		),
-		datasets: (
-			<SideNote title="Datasets">
-				A dataset is a list of questions with expected answers. Assign it to one or more knowledge bases here or in
-				Knowledge bases, then compare architectures on it in Experiments.
-			</SideNote>
-		),
-		experiments: (
-			<div className="side-group">
-				<section className="side-card" aria-label="Experiments">
-					<div className="side-card-head">
-						<h2 className="side-card-title">Experiments</h2>
-					</div>
-					<p className="side-note">
-						An experiment runs every question of one dataset on one knowledge base with each selected architecture,
-						then scores the answers against the expected ones. Parameters come from Settings.
-					</p>
-				</section>
-				<section className="side-card" aria-labelledby="experiment-providers-title">
-					<div className="side-card-head">
-						<h2 className="side-card-title" id="experiment-providers-title">
-							Providers
-						</h2>
-						<button type="button" className="side-field-action" onClick={() => showSection('providers')}>
-							Manage
-						</button>
-					</div>
-					<ProviderRolePickers
-						providers={providers.state}
-						selections={providerSelections}
-						onSelectionsChange={changeProviderSelections}
-					/>
-				</section>
-			</div>
-		),
+	const contextPanels: Partial<Record<AppSection, ContextPanel>> = {
+		playground: {
+			label: 'Run settings',
+			content: (
+				<PlaygroundSettings
+					knowledgeBases={backend.knowledgeBases}
+					selectedKnowledgeBaseIds={new Set(selectedKnowledgeBaseIds)}
+					selectedStrategies={selectedStrategies}
+					indexes={indexes}
+					isIndexCatalogLoaded={indexCatalog.isLoaded}
+					selectedIndexIds={new Set(selectedIndexIds)}
+					runCount={runCount}
+					isStrategyCustomized={(strategy) => Boolean(parameters.overrides[strategy])}
+					unavailableStrategies={unavailableStrategies}
+					providers={providers.state}
+					providerSelections={providerSelections}
+					onProviderSelectionsChange={changeProviderSelections}
+					onRetryBackend={backend.connect}
+					onKnowledgeBaseToggle={toggleKnowledgeBase}
+					onStrategiesChange={setSelectedStrategies}
+					onIndexToggle={toggleIndex}
+					onShowSection={showSection}
+				/>
+			),
+		},
+		settings: {
+			label: 'Parameter list',
+			content: (
+				<ParameterSettings
+					catalogs={parameters.state.status === 'ready' ? parameters.state.catalogs : []}
+					overrides={parameters.overrides}
+					onResetAll={resetAllParameters}
+				/>
+			),
+		},
+		experiments: {
+			label: 'Experiment providers',
+			content: (
+				<div className="side-group">
+					<section className="side-card" aria-labelledby="experiment-providers-title">
+						<div className="side-card-head">
+							<h2 className="side-card-title" id="experiment-providers-title">
+								Providers
+							</h2>
+							<button type="button" className="side-field-action" onClick={() => showSection('providers')}>
+								Manage
+							</button>
+						</div>
+						<ProviderRolePickers
+							providers={providers.state}
+							selections={providerSelections}
+							onSelectionsChange={changeProviderSelections}
+						/>
+					</section>
+				</div>
+			),
+		},
 	};
+	const contextPanel = contextPanels[section];
 
 	return (
-		<SidebarProvider style={SIDEBAR_WIDTHS}>
-			<AppSidebar section={section} health={backend.health} onSectionChange={showSection} onOpenSearch={openSearch}>
-				{sidebarGroups[section]}
-			</AppSidebar>
+		<SidebarProvider style={CONTEXT_COLUMN_WIDTH}>
+			<SectionRail section={section} health={backend.health} onSectionChange={showSection} onOpenSearch={openSearch} />
+			{contextPanel && <ContextColumn label={contextPanel.label}>{contextPanel.content}</ContextColumn>}
 			<SidebarInset className="min-w-0">
-				<WorkspaceBar section={section} />
+				<WorkspaceBar section={section} contextLabel={contextPanel?.label ?? null} />
 				<div className="workspace">
 					<div hidden={section !== 'playground'}>
 						<PlaygroundSection

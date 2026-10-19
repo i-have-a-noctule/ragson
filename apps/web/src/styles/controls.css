@@ -1,0 +1,308 @@
+/* ---------- Shared type ---------- */
+
+.display {
+	max-width: 16ch;
+	font-size: var(--text-heading);
+	line-height: var(--leading-heading);
+	letter-spacing: var(--tracking-heading);
+	color: var(--text-strong);
+	font-weight: var(--font-weight-light);
+}
+
+@media (min-width: 768px) {
+	.display {
+		font-size: var(--text-heading-lg);
+		line-height: var(--leading-heading-lg);
+		letter-spacing: var(--tracking-heading-lg);
+	}
+}
+
+/* The Ragson hat sits on the "o" of the display headline, tipped back like it was just put on. */
+.hat-word {
+	white-space: nowrap;
+}
+
+.hat-letter {
+	position: relative;
+	display: inline-block;
+}
+
+.hat {
+	position: absolute;
+	left: 50%;
+	bottom: 0.8em;
+	width: 1em;
+	height: auto;
+	transform: translateX(-46%) rotate(-10deg);
+	transform-origin: 50% 100%;
+	pointer-events: none;
+	user-select: none;
+}
+
+.subhead {
+	max-width: 60ch;
+	font-size: var(--text-body);
+	line-height: var(--leading-body);
+	font-weight: var(--font-weight-regular);
+}
+
+.eyebrow {
+	display: block;
+	font-size: var(--text-label);
+	line-height: var(--leading-label);
+	color: var(--text-muted);
+}
+
+.field-label {
+	padding: 0;
+	font-size: var(--text-body-sm);
+	line-height: var(--leading-body-sm);
+}
+
+.count {
+	font-size: var(--text-label);
+	font-variant-numeric: tabular-nums;
+	color: var(--text-muted);
+}
+
+.hint {
+	font-size: var(--text-label);
+	line-height: var(--leading-label);
+	color: var(--text-muted);
+}
+
+.muted {
+	color: var(--text-muted);
+}
+
+.pipeline {
+	font-size: var(--text-label);
+	line-height: var(--leading-label);
+	color: var(--text-muted);
+}
+
+.block-title {
+	font-size: var(--text-subheading);
+	line-height: var(--leading-subheading);
+	letter-spacing: var(--tracking-subheading);
+	color: var(--text-strong);
+	font-weight: var(--font-weight-medium);
+}
+
+kbd {
+	display: inline-block;
+	min-width: 24px;
+	padding: 0 var(--spacing-8);
+	border-radius: var(--radius-tags);
+	background: var(--surface-raised);
+	font-size: var(--text-label);
+	line-height: var(--leading-body-sm);
+	text-align: center;
+	color: var(--text-strong);
+}
+
+/* ---------- Buttons ---------- */
+
+/* Every button is a pill (DESIGN.md). Depth is an inset hairline or bevel, never a drop shadow. */
+.btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--spacing-8);
+	min-height: 40px;
+	border: 0;
+	border-radius: var(--radius-buttons);
+	color: var(--text-strong);
+	font-weight: var(--font-weight-medium);
+	line-height: 1;
+	cursor: pointer;
+	text-decoration: none;
+	white-space: nowrap;
+	transition:
+		background-color 150ms ease,
+		transform 150ms ease;
+}
+
+.btn:active:not(:disabled) {
+	transform: translateY(1px);
+}
+
+.btn:disabled {
+	opacity: 0.45;
+	cursor: not-allowed;
+}
+
+/* Primary CTA Button: the one Live Wire fill on a screen. */
+.btn-primary {
+	min-height: 44px;
+	padding: var(--spacing-12) var(--spacing-24);
+	background: var(--accent-action);
+	color: var(--text-inverse);
+	font-size: var(--text-body-sm);
+	box-shadow: var(--elevation-bevel);
+}
+
+.btn-primary:hover:not(:disabled) {
+	background: var(--accent-action-hover);
+}
+
+.btn-primary[aria-busy='true'] {
+	cursor: progress;
+}
+
+/* Secondary Text Link Button: low-emphasis navigation into a pipeline. */
+.btn-link {
+	padding: var(--spacing-12) var(--spacing-16);
+	background: transparent;
+	font-size: var(--text-body-sm);
+	box-shadow: var(--elevation-hairline);
+}
+
+.btn-link:hover:not(:disabled) {
+	background: var(--surface-raised);
+}
+
+.link-arrow {
+	flex: none;
+}
+
+.scoreboard .btn-link {
+	padding: var(--spacing-8) var(--spacing-16);
+	font-size: var(--text-label);
+}
+
+/* Neutral pill on Graphite for utility actions. */
+.btn-quiet {
+	padding: var(--spacing-12) var(--spacing-24);
+	background: var(--surface-raised);
+	font-size: var(--text-body-sm);
+	box-shadow: var(--elevation-hairline);
+}
+
+.btn-quiet:hover:not(:disabled) {
+	background: var(--surface-raised-hover);
+}
+
+.text-btn {
+	min-height: 40px;
+	padding: 0 var(--spacing-16);
+	border: 0;
+	border-radius: var(--radius-buttons);
+	background: transparent;
+	font-size: var(--text-label);
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
+	box-shadow: var(--elevation-hairline);
+	cursor: pointer;
+	transition: background-color 150ms ease;
+}
+
+.text-btn:hover:not(:disabled) {
+	background: var(--surface-raised);
+}
+
+.text-btn:disabled {
+	opacity: 0.45;
+	cursor: not-allowed;
+}
+
+/* ---------- Form controls ---------- */
+
+.field {
+	display: grid;
+	align-content: start;
+	gap: var(--spacing-8);
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+legend.field-label {
+	float: left;
+	width: 100%;
+	margin-bottom: var(--spacing-8);
+}
+
+legend.field-label + * {
+	clear: both;
+}
+
+.number-input {
+	width: 100%;
+	max-width: 184px;
+	min-height: 40px;
+	padding: var(--spacing-8) var(--spacing-16);
+	border: 1px solid var(--border-hairline);
+	border-radius: var(--radius-inputs);
+	background: var(--surface-nested);
+	color: var(--text-strong);
+	font-size: var(--text-body-sm);
+	font-variant-numeric: tabular-nums;
+}
+
+.number-input[aria-invalid='true'] {
+	border-color: var(--border-emphasis);
+	background: var(--tint-error);
+}
+
+.number-input::placeholder {
+	color: var(--text-subtle);
+}
+
+.sidebar .number-input {
+	border-color: var(--accent-brand);
+	background: transparent;
+	color: var(--text-strong);
+}
+
+.sidebar .number-input::placeholder {
+	color: var(--text-subtle);
+	opacity: 0.8;
+}
+
+.segmented {
+	display: inline-flex;
+	flex-wrap: wrap;
+	width: fit-content;
+	max-width: 100%;
+	padding: var(--spacing-4);
+	gap: var(--spacing-4);
+	border: 1px solid var(--border-hairline);
+	border-radius: var(--radius-nav);
+}
+
+.segmented label {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	min-height: 40px;
+	padding: var(--spacing-8) var(--spacing-20);
+	border-radius: var(--radius-buttons);
+	font-size: var(--text-body-sm);
+	color: var(--text-muted);
+	cursor: pointer;
+	transition: background-color 150ms ease;
+}
+
+.segmented label:hover {
+	background: var(--surface-card);
+}
+
+.segmented input {
+	position: absolute;
+	opacity: 0;
+	inset: 0;
+	margin: 0;
+	cursor: inherit;
+}
+
+.segmented label:has(input:checked) {
+	background: var(--surface-raised);
+}
+
+.segmented label:has(input:focus-visible) {
+	outline: var(--focus-ring);
+	outline-offset: 1px;
+}
+

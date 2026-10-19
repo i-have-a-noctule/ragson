@@ -1,6 +1,6 @@
 /*
  * Entry stylesheet. Tailwind's preflight reset is left out on purpose: global.css already sets the
- * Phantom base, and it sits in the components layer so shadcn utilities can override it.
+ * Ragson base, and it sits in the components layer so shadcn utilities can override it.
  */
 @layer theme, base, components, utilities;
 
@@ -23,30 +23,31 @@
 }
 
 :root {
-	--background: var(--color-paper-white);
-	--foreground: var(--color-obsidian);
-	--popover: var(--color-aubergine);
-	--popover-foreground: var(--color-paper-white);
-	--primary: var(--color-ghost-lavender);
-	--primary-foreground: var(--color-aubergine);
-	--secondary: var(--color-bone);
-	--secondary-foreground: var(--color-obsidian);
-	--muted: var(--color-bone);
-	--muted-foreground: var(--color-aubergine);
-	--accent: var(--color-ghost-lavender);
-	--accent-foreground: var(--color-aubergine);
-	--border: var(--color-ash);
-	--input: var(--color-ash);
-	--ring: var(--color-aubergine);
+	--background: var(--surface-canvas);
+	--foreground: var(--text-body);
+	--popover: var(--surface-raised);
+	--popover-foreground: var(--text-strong);
+	--primary: var(--surface-raised);
+	--primary-foreground: var(--text-strong);
+	--secondary: var(--surface-card);
+	--secondary-foreground: var(--text-strong);
+	--muted: var(--surface-card);
+	--muted-foreground: var(--text-muted);
+	--accent: var(--surface-raised);
+	--accent-foreground: var(--text-strong);
+	--border: var(--border-hairline);
+	--input: var(--border-hairline);
+	--ring: var(--accent-brand);
+	--destructive: var(--status-error);
 
-	--sidebar: var(--color-paper-white);
-	--sidebar-foreground: var(--color-obsidian);
-	--sidebar-primary: var(--color-ghost-lavender);
-	--sidebar-primary-foreground: var(--color-aubergine);
-	--sidebar-accent: var(--color-bone);
-	--sidebar-accent-foreground: var(--color-aubergine);
-	--sidebar-border: var(--color-ash);
-	--sidebar-ring: var(--color-aubergine);
+	--sidebar: var(--surface-canvas);
+	--sidebar-foreground: var(--text-body);
+	--sidebar-primary: var(--surface-raised);
+	--sidebar-primary-foreground: var(--text-strong);
+	--sidebar-accent: var(--surface-card);
+	--sidebar-accent-foreground: var(--text-strong);
+	--sidebar-border: var(--border-hairline);
+	--sidebar-ring: var(--accent-brand);
 }
 
 @theme inline {
@@ -65,6 +66,7 @@
 	--color-border: var(--border);
 	--color-input: var(--input);
 	--color-ring: var(--ring);
+	--color-destructive: var(--destructive);
 	--color-sidebar: var(--sidebar);
 	--color-sidebar-foreground: var(--sidebar-foreground);
 	--color-sidebar-primary: var(--sidebar-primary);
@@ -73,5 +75,6 @@
 	--color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
 	--color-sidebar-border: var(--sidebar-border);
 	--color-sidebar-ring: var(--sidebar-ring);
-	--font-sans: var(--font-phantom);
+	--font-sans: var(--font-ui);
+	--font-mono: var(--font-code);
 }

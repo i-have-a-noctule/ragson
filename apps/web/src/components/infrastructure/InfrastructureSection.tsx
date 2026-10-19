@@ -115,7 +115,10 @@ export function InfrastructureSection({ infrastructure }: InfrastructureSectionP
 				<h1 className="display" id="infrastructure-title">
 					Infrastructure
 				</h1>
-				<p className="subhead">Where knowledge bases, run history and the concept graph live.</p>
+				<p className="subhead">
+					Where knowledge bases, run history and the concept graph live. Each kind keeps one active connection:
+					switching the vector store re-ingests the knowledge bases, and the graph store is optional.
+				</p>
 			</section>
 
 			{state.status === 'loading' && <InfrastructureSkeleton />}

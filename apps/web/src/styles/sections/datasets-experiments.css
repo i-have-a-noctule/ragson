@@ -1,0 +1,46 @@
+/* ---------- Datasets and experiments ---------- */
+
+.record-form {
+	display: grid;
+	gap: var(--spacing-16);
+	padding: var(--spacing-24);
+	border: 1px solid var(--border-hairline);
+	border-radius: var(--radius-cards);
+	background: var(--surface-nested);
+}
+
+.record-form .run-actions {
+	align-items: center;
+}
+
+.scoreboard .category-row th {
+	background: var(--surface-card);
+	font-size: var(--text-label);
+	color: var(--text-muted);
+	text-align: left;
+}
+
+.metric-value[data-trend]::before {
+	content: '';
+	width: 8px;
+	height: 8px;
+	flex: none;
+	border-radius: var(--radius-tags);
+	background: var(--surface-raised);
+}
+
+.metric-value[data-trend='better']::before {
+	background: var(--accent-brand);
+}
+
+.metric-value[data-trend='worse']::before {
+	background: var(--status-error);
+	box-shadow: 0 0 0 1px var(--border-emphasis);
+}
+
+.case-text {
+	display: block;
+	min-width: 24ch;
+	max-width: 48ch;
+	overflow-wrap: anywhere;
+}
