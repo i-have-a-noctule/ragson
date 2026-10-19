@@ -1,0 +1,29 @@
+[project]
+name = "rag-server"
+version = "0.1.0"
+description = "Multi-strategy RAG execution API over OKF knowledge bases"
+requires-python = ">=3.11"
+dependencies = [
+    "cryptography==50.0.2",
+    "fastapi>=0.115.0",
+    "huggingface-hub>=1.33.0",
+    "psycopg[binary]>=3.3.6",
+    "pydantic-settings>=2.7.0",
+    "pymongo>=4.19.0",
+    "rag-sdk[all]",
+    "sqlalchemy>=2.1.5",
+    "uvicorn[standard]>=0.34.0",
+]
+
+[project.scripts]
+okf-check = "rag_server.okf_check:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/rag_server"]
+
+[tool.uv.sources]
+rag-sdk = { workspace = true }

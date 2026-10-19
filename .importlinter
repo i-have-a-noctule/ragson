@@ -1,0 +1,69 @@
+[importlinter]
+root_packages =
+    rag_sdk
+    rag_server
+include_external_packages = True
+
+[importlinter:contract:sdk-independent]
+name = rag_sdk never imports rag_server
+type = forbidden
+source_modules = rag_sdk
+forbidden_modules = rag_server
+
+[importlinter:contract:server-layers]
+name = rag_server layers
+type = layers
+layers =
+    rag_server.main
+    rag_server.api
+    rag_server.composition
+    rag_server.application
+    rag_server.infrastructure
+    rag_server.config
+
+[importlinter:contract:ports-before-integrations]
+name = SDK families never import integrations
+type = forbidden
+source_modules =
+    rag_sdk.core
+    rag_sdk.tracing
+    rag_sdk.knowledge
+    rag_sdk.chunks
+    rag_sdk.chunking
+    rag_sdk.language_models
+    rag_sdk.prompts
+    rag_sdk.embeddings
+    rag_sdk.decisions
+    rag_sdk.vector_stores
+    rag_sdk.graph_stores
+    rag_sdk.retrieval
+    rag_sdk.reranking
+    rag_sdk.strategies
+    rag_sdk.evaluation
+    rag_sdk.ingestion
+    rag_sdk.testing
+forbidden_modules = rag_sdk.integrations
+
+[importlinter:contract:vendor-sdks-confined]
+name = vendor SDKs only inside their integration
+type = forbidden
+source_modules =
+    rag_sdk.core
+    rag_sdk.retrieval
+    rag_sdk.reranking
+    rag_sdk.strategies
+    rag_sdk.evaluation
+    rag_sdk.ingestion
+    rag_server.api
+    rag_server.application
+forbidden_modules =
+    chromadb
+    qdrant_client
+    pinecone
+    weaviate
+    neo4j
+    litellm
+    sentence_transformers
+    lettucedetect
+    langfuse
+allow_indirect_imports = True

@@ -1,0 +1,510 @@
+import asyncio
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
+from dataclasses import replace
+from functools import lru_cache, partial
+from typing import TypeVar
+
+from fastapi import FastAPI, Request
+
+from rag_sdk.chunking.factory import default_chunking_config
+from rag_sdk.evaluation.base import CorrectnessJudge, HallucinationDetector
+from rag_sdk.evaluation.evaluators.answer_evaluator import AnswerEvaluator
+from rag_sdk.evaluation.evaluators.decision_correctness_judge import DecisionCorrectnessJudge
+from rag_sdk.graph_stores.base import GraphStore
+from rag_sdk.ingestion.pipeline import IngestionPipeline
+from rag_sdk.ingestion.schemas import IngestionConfig
+from rag_sdk.integrations.lettucedetect.hallucination_detector import (
+    LettuceDetectHallucinationDetector,
+)
+from rag_sdk.integrations.litellm.runtime import configure_litellm_runtime
+from rag_sdk.integrations.litellm.schemas import LiteLLMRuntimeConfig
+from rag_sdk.knowledge.base import KnowledgeBaseLoader
+from rag_sdk.knowledge.okf_loader import OKFKnowledgeBaseLoader
+from rag_sdk.retrieval.lexical_index import LexicalIndexCache
+from rag_sdk.tracing.base import TracingRuntime
+from rag_sdk.tracing.noop import NoopTracingRuntime
+from rag_sdk.vector_stores.base import VectorStore
+from rag_server.application.connections.schemas import SecretRotationReport
+from rag_server.application.evaluation.factory import AnswerEvaluatorFactory
+from rag_server.application.execution.tuning import ExecutionTuning
+from rag_server.application.indexes.registry import IndexBuildRegistry
+from rag_server.application.infrastructure.app_data import seed_evaluation_datasets
+from rag_server.application.infrastructure.factory import InfrastructureFactory
+from rag_server.application.infrastructure.registry import DatabaseCopyTracker
+from rag_server.application.infrastructure.resolution import InfrastructureResolver
+from rag_server.application.infrastructure.schemas import ResolvedInfrastructureKey
+from rag_server.application.infrastructure.service import InfrastructureConnectionService
+from rag_server.application.infrastructure.switching import (
+    BOOTSTRAP_SKIPPING_ERRORS,
+    KnowledgeBaseReindex,
+    reindex_knowledge_bases,
+)
+from rag_server.application.jobs.registry import JobRegistry
+from rag_server.application.jobs.schemas import BatchExecution, BatchJob, EvaluationJob, Experiment
+from rag_server.application.knowledge_bases.bootstrap import bootstrap_knowledge_bases
+from rag_server.application.providers.factory import ProviderFactory
+from rag_server.application.providers.registry import LocalModelDownloadRegistry
+from rag_server.application.providers.resolution import ProviderSelectionResolver
+from rag_server.application.providers.schemas import (
+    ResolvedProviders,
+    ResolvedProvidersKey,
+    ResolvedRoleKey,
+)
+from rag_server.application.providers.service import ProviderConnectionService
+from rag_server.application.strategies.factory import StrategyFactory
+from rag_server.application.strategies.schemas import StrategyComponents
+from rag_server.config import Settings, read_provider_environment
+from rag_server.infrastructure.app_database.base import (
+    AppDatabase,
+    ExecutionHistoryStore,
+    ExperimentStore,
+)
+from rag_server.infrastructure.catalogs.infrastructure_catalog import INFRASTRUCTURE_CATALOG
+from rag_server.infrastructure.catalogs.schemas import InfrastructureKind, InfrastructureType
+from rag_server.infrastructure.connections.base import ConnectionStore
+from rag_server.infrastructure.connections.builtin_connections import builtin_connection
+from rag_server.infrastructure.connections.credentials import (
+    discover_provider_environment_connections,
+)
+from rag_server.infrastructure.connections.environment_connections import (
+    discover_environment_connections,
+)
+from rag_server.infrastructure.connections.schemas import DiscoveredConnection
+from rag_server.infrastructure.connections.secret_cipher import build_secret_cipher
+from rag_server.infrastructure.connections.sqlite.connection_store import SQLiteConnectionStore
+from rag_server.infrastructure.local_models.local_model_manager import LocalModelManager
+from rag_server.logging_config import configure_logging, get_logger
+
+logger = get_logger(__name__)
+
+LOCAL_MODEL_MARKERS_DIRECTORY = "local_models"
+CACHED_DEPENDENCY_SETS = 32
+TRACING_CONSTRUCTION_ERRORS = (ValueError, TypeError, OSError)
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
+
+
+@lru_cache
+def get_tracing() -> TracingRuntime:
+    settings = get_settings()
+    enabled = (
+        settings.langfuse_tracing_enabled
+        and settings.langfuse_public_key
+        and settings.langfuse_secret_key
+    )
+    if not enabled:
+        return NoopTracingRuntime()
+    # Deferred so the langfuse SDK is only imported when tracing is on.
+    from rag_sdk.integrations.langfuse.tracing_runtime import (  # noqa: PLC0415
+        LangfuseTracingRuntime,
+    )
+
+    try:
+        return LangfuseTracingRuntime(
+            public_key=settings.langfuse_public_key,
+            secret_key=settings.langfuse_secret_key,
+            host=settings.langfuse_host,
+        )
+    except TRACING_CONSTRUCTION_ERRORS as error:
+        logger.warning("tracing_init_failed", error=str(error))
+        return NoopTracingRuntime()
+
+
+@lru_cache
+def get_local_model_manager() -> LocalModelManager:
+    settings = get_settings()
+    return LocalModelManager(
+        marker_directory=settings.provider_connections_database_path.parent
+        / LOCAL_MODEL_MARKERS_DIRECTORY
+    )
+
+
+@lru_cache
+def get_connection_store() -> ConnectionStore:
+    return SQLiteConnectionStore(database_path=get_settings().provider_connections_database_path)
+
+
+@lru_cache
+def get_provider_connection_service() -> ProviderConnectionService:
+    settings = get_settings()
+    return ProviderConnectionService(
+        settings=settings,
+        store=get_connection_store(),
+        cipher=build_secret_cipher(settings.provider_secrets_master_keys),
+        environment_connections=discover_provider_environment_connections(
+            read_provider_environment()
+        ),
+        local_models=get_local_model_manager(),
+    )
+
+
+@lru_cache
+def get_provider_factory() -> ProviderFactory:
+    return ProviderFactory(
+        connections=get_provider_connection_service(),
+        local_models=get_local_model_manager(),
+        tracing=get_tracing(),
+        settings=get_settings(),
+    )
+
+
+@lru_cache
+def get_provider_selection_resolver() -> ProviderSelectionResolver:
+    return ProviderSelectionResolver(
+        connections=get_provider_connection_service(), settings=get_settings()
+    )
+
+
+def builtin_infrastructure_connections(settings: Settings) -> tuple[DiscoveredConnection, ...]:
+    return (
+        builtin_connection(
+            name=InfrastructureType.CHROMA.value,
+            connection_type=InfrastructureType.CHROMA.value,
+            display_name="Chroma (default)",
+            settings={"host": settings.chroma_host, "port": str(settings.chroma_port)},
+        ),
+        builtin_connection(
+            name=InfrastructureType.SQLITE.value,
+            connection_type=InfrastructureType.SQLITE.value,
+            display_name="SQLite (default)",
+            settings={"path": str(settings.history_database_path)},
+        ),
+    )
+
+
+@lru_cache
+def get_infrastructure_connection_service() -> InfrastructureConnectionService:
+    settings = get_settings()
+    return InfrastructureConnectionService(
+        settings=settings,
+        store=get_connection_store(),
+        cipher=build_secret_cipher(settings.provider_secrets_master_keys),
+        environment_connections=discover_environment_connections(
+            catalog={
+                infrastructure_type.value: spec
+                for infrastructure_type, spec in INFRASTRUCTURE_CATALOG.items()
+            },
+            environment=read_provider_environment(),
+        ),
+        builtin_connections=builtin_infrastructure_connections(settings),
+    )
+
+
+@lru_cache
+def get_infrastructure_resolver() -> InfrastructureResolver:
+    return InfrastructureResolver(connections=get_infrastructure_connection_service())
+
+
+@lru_cache
+def get_infrastructure_factory() -> InfrastructureFactory:
+    return InfrastructureFactory(
+        connections=get_infrastructure_connection_service(), tracing=get_tracing()
+    )
+
+
+def get_vector_store() -> VectorStore:
+    vector_store_key = get_infrastructure_resolver().resolve_required(
+        InfrastructureKind.VECTOR_STORE
+    )
+    return get_infrastructure_factory().vector_store(vector_store_key)
+
+
+def get_graph_store() -> GraphStore | None:
+    graph_store_key = get_infrastructure_resolver().resolve(InfrastructureKind.GRAPH_STORE)
+    return get_infrastructure_factory().graph_store(graph_store_key)
+
+
+def get_app_database() -> AppDatabase:
+    database_key = get_infrastructure_resolver().resolve_required(InfrastructureKind.DATABASE)
+    return get_infrastructure_factory().app_database(database_key)
+
+
+def get_execution_history() -> ExecutionHistoryStore:
+    return get_app_database().history
+
+
+def get_experiment_store() -> ExperimentStore:
+    return get_app_database().experiments
+
+
+@lru_cache
+def get_execution_tuning() -> ExecutionTuning:
+    settings = get_settings()
+    return ExecutionTuning(
+        request_timeout_seconds=settings.provider_request_timeout_seconds,
+        provider_max_attempts=settings.provider_max_attempts,
+        max_concurrent_runs=settings.evaluation_max_concurrent_runs,
+        random_seed=settings.execution_random_seed,
+    )
+
+
+def get_active_infrastructure_key() -> ResolvedInfrastructureKey:
+    return get_infrastructure_resolver().resolve_strategy_key()
+
+
+@lru_cache
+def get_knowledge_base_loader() -> KnowledgeBaseLoader:
+    return OKFKnowledgeBaseLoader(tracing=get_tracing())
+
+
+@lru_cache
+def get_lexical_index_cache() -> LexicalIndexCache:
+    return LexicalIndexCache()
+
+
+@lru_cache
+def get_strategy_factory() -> StrategyFactory:
+    return StrategyFactory(
+        lexical_index_cache=get_lexical_index_cache(),
+        knowledge_base_loader=get_knowledge_base_loader(),
+        knowledge_bases_directory=get_settings().knowledge_bases_directory,
+        tracing=get_tracing(),
+    )
+
+
+@lru_cache(maxsize=CACHED_DEPENDENCY_SETS)
+def _strategy_components_for_key(
+    providers_key: ResolvedProvidersKey, infrastructure_key: ResolvedInfrastructureKey
+) -> StrategyComponents:
+    provider_factory = get_provider_factory()
+    infrastructure_factory = get_infrastructure_factory()
+    return StrategyComponents(
+        language_model=provider_factory.language_model(providers_key.llm),
+        judge_language_model=provider_factory.language_model(providers_key.judge_llm),
+        embedding_model=provider_factory.embedding_model(providers_key.embedding),
+        reranker=provider_factory.reranker(providers_key.rerank_or_llm_fallback),
+        evidence_judge_reranker=provider_factory.evidence_judge_reranker(providers_key.judge_llm),
+        vector_store=infrastructure_factory.vector_store(infrastructure_key.vector_store),
+        graph_store=infrastructure_factory.graph_store(infrastructure_key.graph_store),
+    )
+
+
+def get_strategy_components(resolved: ResolvedProviders) -> StrategyComponents:
+    components = _strategy_components_for_key(resolved.key, get_active_infrastructure_key())
+    return replace(components, provenance=resolved.provenance)
+
+
+@lru_cache
+def get_hallucination_detector() -> HallucinationDetector:
+    return LettuceDetectHallucinationDetector(
+        model_name=get_settings().hallucination_detector_model, tracing=get_tracing()
+    )
+
+
+def get_correctness_judge(decision_key: ResolvedRoleKey | None) -> CorrectnessJudge | None:
+    if decision_key is None:
+        return None
+    return DecisionCorrectnessJudge(
+        decision_model=get_provider_factory().decision_model(decision_key), tracing=get_tracing()
+    )
+
+
+@lru_cache
+def get_answer_evaluator_factory() -> AnswerEvaluatorFactory:
+    return AnswerEvaluatorFactory(
+        settings=get_settings(),
+        hallucination_detector=get_hallucination_detector(),
+        tracing=get_tracing(),
+    )
+
+
+@lru_cache(maxsize=CACHED_DEPENDENCY_SETS)
+def _answer_evaluator_for_keys(
+    embedding_key: ResolvedRoleKey, decision_key: ResolvedRoleKey | None
+) -> AnswerEvaluator:
+    return get_answer_evaluator_factory().evaluator(
+        embedding_model=get_provider_factory().embedding_model(embedding_key),
+        correctness_judge=get_correctness_judge(decision_key),
+    )
+
+
+def get_answer_evaluator(resolved: ResolvedProviders) -> AnswerEvaluator:
+    return _answer_evaluator_for_keys(resolved.key.embedding, resolved.key.decision)
+
+
+def get_batch_execution(resolved: ResolvedProviders) -> BatchExecution:
+    return BatchExecution(
+        strategy_factory=get_strategy_factory(),
+        components=get_strategy_components(resolved),
+        evaluator=get_answer_evaluator(resolved),
+        tracing=get_tracing(),
+        history=get_execution_history(),
+        correctness_judge_configured=resolved.key.decision is not None,
+        execution_tuning=get_execution_tuning(),
+    )
+
+
+@lru_cache(maxsize=CACHED_DEPENDENCY_SETS)
+def get_ingestion_pipeline(
+    embedding_key: ResolvedRoleKey, infrastructure_key: ResolvedInfrastructureKey
+) -> IngestionPipeline:
+    settings = get_settings()
+    embedding_connection = get_provider_connection_service().get_connection(
+        embedding_key.connection_id
+    )
+    infrastructure_factory = get_infrastructure_factory()
+    return IngestionPipeline(
+        loader=get_knowledge_base_loader(),
+        embedding_model=get_provider_factory().embedding_model(embedding_key),
+        vector_store=infrastructure_factory.vector_store(infrastructure_key.vector_store),
+        graph_store=infrastructure_factory.graph_store(infrastructure_key.graph_store),
+        config=IngestionConfig(
+            knowledge_bases_directory=settings.knowledge_bases_directory,
+            default_chunking=default_chunking_config(
+                chunker=settings.default_chunker,
+                chunk_size=settings.chunk_size_chars,
+                chunk_overlap=settings.chunk_overlap_chars,
+            ),
+            embedding_provider_type=embedding_connection.provider_type.value,
+        ),
+        tracing=get_tracing(),
+    )
+
+
+def get_active_ingestion_pipeline(embedding_key: ResolvedRoleKey) -> IngestionPipeline:
+    return get_ingestion_pipeline(embedding_key, get_active_infrastructure_key())
+
+
+def get_job_registry(request: Request) -> JobRegistry[BatchJob]:
+    return request.app.state.jobs
+
+
+def get_evaluation_registry(request: Request) -> JobRegistry[EvaluationJob]:
+    return request.app.state.evaluations
+
+
+def get_experiments_registry(request: Request) -> JobRegistry[Experiment]:
+    return request.app.state.experiments
+
+
+def get_index_build_registry(request: Request) -> IndexBuildRegistry:
+    return request.app.state.index_builds
+
+
+def get_local_model_downloads(request: Request) -> LocalModelDownloadRegistry:
+    return request.app.state.local_model_downloads
+
+
+def get_database_copy_tracker(request: Request) -> DatabaseCopyTracker:
+    return request.app.state.database_copy
+
+
+def _resolve_default_embedding() -> ResolvedRoleKey:
+    return get_provider_selection_resolver().resolve_embedding(None)
+
+
+def get_knowledge_base_reindex(request: Request) -> KnowledgeBaseReindex:
+    return partial(
+        reindex_knowledge_bases,
+        lock=request.app.state.reindex_lock,
+        settings=get_settings(),
+        resolve_embedding=_resolve_default_embedding,
+        build_pipeline=get_active_ingestion_pipeline,
+        vector_store_provider=get_vector_store,
+        graph_store_provider=get_graph_store,
+        tracing=request.app.state.tracing,
+    )
+
+
+ProviderT = TypeVar("ProviderT", bound=Callable[..., object])
+
+
+def overridden_provider(app: FastAPI, provider: ProviderT) -> ProviderT:
+    override_provider = app.dependency_overrides.get(provider)
+    if override_provider is None:
+        return provider
+    return override_provider  # type: ignore[return-value]
+
+
+def _log_secret_rotation(
+    rotation_report: SecretRotationReport, *, rotated_event: str, not_rotated_event: str
+) -> None:
+    if rotation_report.rotated_connection_ids:
+        logger.info(rotated_event, count=len(rotation_report.rotated_connection_ids))
+    if rotation_report.failed_connection_ids:
+        logger.warning(
+            not_rotated_event, connection_ids=list(rotation_report.failed_connection_ids)
+        )
+
+
+def _prepare_providers(app: FastAPI) -> None:
+    overridden_provider(app, get_local_model_manager)().adopt_existing_cache()
+    connections = overridden_provider(app, get_provider_connection_service)()
+    _log_secret_rotation(
+        connections.rotate_secrets(),
+        rotated_event="provider_secrets_rotated",
+        not_rotated_event="provider_secrets_not_rotated",
+    )
+
+
+def _prepare_infrastructure(app: FastAPI, settings: Settings) -> None:
+    connections = overridden_provider(app, get_infrastructure_connection_service)()
+    _log_secret_rotation(
+        connections.rotate_secrets(),
+        rotated_event="infrastructure_secrets_rotated",
+        not_rotated_event="infrastructure_secrets_not_rotated",
+    )
+    if connections.active_connection_id(InfrastructureKind.GRAPH_STORE) is None:
+        logger.info("graph_store_disabled")
+    seeded_datasets = seed_evaluation_datasets(
+        overridden_provider(app, get_app_database)().datasets,
+        settings.evaluation_datasets_directory,
+    )
+    logger.info("evaluation_datasets_seeded", count=seeded_datasets)
+
+
+async def _bootstrap(app: FastAPI, settings: Settings) -> None:
+    resolver = overridden_provider(app, get_provider_selection_resolver)()
+    try:
+        default_embedding_key = resolver.resolve_embedding(None)
+    except BOOTSTRAP_SKIPPING_ERRORS as error:
+        logger.warning("bootstrap_skipped_no_embedding_provider", reason=str(error))
+        return
+    infrastructure_key = overridden_provider(app, get_active_infrastructure_key)()
+    async with app.state.reindex_lock:
+        await bootstrap_knowledge_bases(
+            settings=settings,
+            pipeline=overridden_provider(app, get_ingestion_pipeline)(
+                default_embedding_key, infrastructure_key
+            ),
+            vector_store=overridden_provider(app, get_vector_store)(),
+            graph_store=overridden_provider(app, get_graph_store)(),
+        )
+    app.state.tracing.flush()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    configure_litellm_runtime(LiteLLMRuntimeConfig())
+    settings = overridden_provider(app, get_settings)()
+    configure_logging(settings.environment)
+    app.state.tracing = overridden_provider(app, get_tracing)()
+    app.state.jobs = JobRegistry()
+    app.state.evaluations = JobRegistry()
+    app.state.experiments = JobRegistry()
+    app.state.index_builds = IndexBuildRegistry()
+    app.state.local_model_downloads = LocalModelDownloadRegistry()
+    app.state.reindex_lock = asyncio.Lock()
+    app.state.database_copy = DatabaseCopyTracker()
+    try:
+        _prepare_providers(app)
+    except Exception:
+        logger.exception("provider_preparation_failed")
+    try:
+        _prepare_infrastructure(app, settings)
+    except Exception:
+        logger.exception("infrastructure_preparation_failed")
+    if settings.bootstrap_on_startup:
+        try:
+            await _bootstrap(app, settings)
+        except Exception:
+            # Store clients can fail to construct (e.g. Chroma connects eagerly);
+            # a broken bootstrap must never prevent the API from serving.
+            logger.exception("bootstrap_failed")
+    yield
+    overridden_provider(app, get_infrastructure_factory)().close_all()
+    app.state.tracing.shutdown()

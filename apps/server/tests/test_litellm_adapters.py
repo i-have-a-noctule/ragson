@@ -1,0 +1,103 @@
+from types import SimpleNamespace
+
+import httpx
+import pytest
+from openai import APIError
+
+from rag_sdk.embeddings.errors import EmbeddingCountMismatchError, EmbeddingRequestError
+from rag_sdk.embeddings.schemas import EmbeddingRequest
+from rag_sdk.integrations.litellm.embedding_model import LiteLLMEmbeddingModel
+from rag_sdk.integrations.litellm.language_model import LiteLLMLanguageModel, to_tool_call
+from rag_sdk.integrations.litellm.schemas import LiteLLMCallArguments
+from rag_sdk.language_models.errors import LanguageModelRequestError, MalformedToolArgumentsError
+from rag_sdk.language_models.schemas import ChatMessage, CompletionRequest
+from rag_server.application.providers.call_arguments import build_litellm_arguments
+from rag_server.infrastructure.catalogs.schemas import (
+    ProviderCapability,
+    ProviderConnection,
+    ProviderCredentials,
+    ProviderType,
+)
+from rag_server.infrastructure.connections.errors import MissingApiKeyError
+from rag_server.infrastructure.connections.schemas import ConnectionSource
+
+SECRET_API_KEY = "sk-test-secret"
+CALL_ARGUMENTS = LiteLLMCallArguments(
+    model="openrouter/test-model",
+    keyword_arguments={"api_key": SECRET_API_KEY},
+    secret_values=(SECRET_API_KEY,),
+)
+
+
+def make_api_error() -> APIError:
+    return APIError(
+        f"upstream unavailable for key {SECRET_API_KEY}",
+        request=httpx.Request("POST", "https://openrouter.test/v1"),
+        body=None,
+    )
+
+
+def test_vendor_errors_are_wrapped_and_secrets_redacted(mocker):
+    mocker.patch("litellm.completion", side_effect=make_api_error())
+    language_model = LiteLLMLanguageModel(
+        call_arguments=CALL_ARGUMENTS, display_model_name="test-model", max_attempts=1
+    )
+
+    with pytest.raises(LanguageModelRequestError, match="chat request failed") as raised:
+        language_model.complete(CompletionRequest(messages=(ChatMessage.user("hola"),)))
+    assert SECRET_API_KEY not in str(raised.value)
+
+    mocker.patch("litellm.embedding", side_effect=make_api_error())
+    embedding_model = LiteLLMEmbeddingModel(
+        call_arguments=CALL_ARGUMENTS,
+        display_model_name="test-model",
+        batch_size=8,
+        max_attempts=1,
+    )
+
+    with pytest.raises(EmbeddingRequestError, match="embedding request failed"):
+        embedding_model.embed(EmbeddingRequest(texts=("texto",), input_type="document"))
+
+
+def test_malformed_tool_arguments_raise_sdk_error():
+    sdk_tool_call = SimpleNamespace(
+        id="call-1", function=SimpleNamespace(name="search", arguments="{not json")
+    )
+
+    with pytest.raises(MalformedToolArgumentsError, match="search"):
+        to_tool_call(sdk_tool_call)
+
+
+def test_embeddings_rejects_partial_vector_count(mocker):
+    mocker.patch(
+        "litellm.embedding",
+        return_value=SimpleNamespace(data=[{"index": 0, "embedding": [0.1, 0.2]}]),
+    )
+    embedding_model = LiteLLMEmbeddingModel(
+        call_arguments=CALL_ARGUMENTS,
+        display_model_name="test-model",
+        batch_size=8,
+        max_attempts=1,
+    )
+
+    with pytest.raises(EmbeddingCountMismatchError, match="1 vectors"):
+        embedding_model.embed(
+            EmbeddingRequest(texts=("texto uno", "texto dos"), input_type="document")
+        )
+
+
+def test_missing_api_key_is_rejected_before_any_call():
+    credentials = ProviderCredentials(
+        connection=ProviderConnection(
+            connection_id="user:openrouter",
+            display_name="OpenRouter",
+            source=ConnectionSource.USER,
+            provider_type=ProviderType.OPENROUTER,
+            enabled_capabilities=frozenset({ProviderCapability.LLM}),
+        )
+    )
+
+    with pytest.raises(MissingApiKeyError):
+        build_litellm_arguments(
+            credentials, ProviderCapability.LLM, "test-model", timeout_seconds=10.0
+        )

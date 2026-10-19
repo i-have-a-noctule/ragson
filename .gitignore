@@ -1,0 +1,57 @@
+# Byte-compiled / cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Distribution / packaging
+build/
+dist/
+wheels/
+*.egg-info/
+*.egg
+MANIFEST
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Testing / coverage
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# Type checkers / linters caches
+.mypy_cache/
+.ruff_cache/
+.pytype/
+
+# uv
+# uv.lock is committed for applications
+
+# Data & local artifacts (the OKF knowledge bases are versioned)
+/data/*
+!/data/knowledge_bases/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editors (apps/web/.vscode is shared)
+.idea/
+/.vscode/
+*.swp
+
+# Node
+node_modules/
+
+# Tool caches
+.hypothesis/
+.import_linter_cache/

@@ -1,0 +1,104 @@
+[project]
+name = "rag-architectures"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["rag-server"]
+
+[tool.uv.workspace]
+members = ["packages/*", "apps/server"]
+
+[tool.uv.sources]
+rag-sdk = { workspace = true }
+rag-server = { workspace = true }
+
+[dependency-groups]
+dev = [
+    "hypothesis>=6.168.5",
+    "okflint>=0.5.0 ; python_version >= '3.12'",
+    "okf-schema>=0.12.0",
+    "pytest>=8.3.0",
+    "pytest-asyncio>=1.4.0",
+    "pytest-mock>=3.16.0",
+    "ruff>=0.9.0",
+    "pyright>=1.1.414",
+    "import-linter>=2.15",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["packages/rag-sdk/tests", "apps/server/tests"]
+addopts = "--import-mode=importlib"
+asyncio_mode = "auto"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+src = ["packages/rag-sdk/src", "apps/server/src", "packages/rag-sdk/tests", "apps/server/tests"]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes: unused imports/variables, undefined names
+    "I",   # isort: import ordering
+    "UP",  # pyupgrade: modern syntax for py311
+    "B",   # bugbear: common bug patterns
+    "C4",  # comprehensions: unnecessary list()/len() patterns
+    "SIM", # simplify: collapsible if/else, redundant constructs
+    "RET", # return: inconsistent/pointless returns
+    "N",   # pep8-naming
+    "A",   # builtins shadowing
+    "T20", # no print/pprint in application code
+    "RUF", # ruff-specific: mutable defaults, shadowed bindings
+    "PL",  # pylint subset: complexity, else-on-return, comparison pitfalls
+    "ANN", # annotations on every signature
+    "FBT", # no boolean positional arguments
+    "TID", # tidy imports: absolute only
+    "PTH", # pathlib over os.path
+    "ERA", # no commented-out code
+    "FA",  # future annotations consistency
+]
+ignore = [
+    "B008",    # function-call-in-default: `param = Depends(...)` is FastAPI's documented DI idiom
+    "PLR0913", # too-many-arguments: keyword-only constructors are explicit dependency injection
+    "PLR0917", # too-many-positional: FastAPI routes legitimately take several Depends() parameters
+    "PLR2004", # magic values: fine inside tests
+]
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/*" = [
+    "PLR2004", # comparisons against literals are the point of assertions
+    "N802",    # fake helpers may mirror domain names
+    "A002",    # the recording runtime fake mirrors the TracingRuntime `input` kwarg
+    "ANN",     # fixtures and fakes stay unannotated
+    "FBT",     # test helpers take boolean flags positionally
+]
+"apps/server/src/rag_server/okf_check.py" = [
+    "T201", # console command: stdout is its user interface, not application logging
+]
+"packages/rag-sdk/src/rag_sdk/retrieval/stopwords.py" = [
+    "SIM905", # the stopword lists as split strings read far better than huge list literals
+]
+"packages/rag-sdk/src/rag_sdk/tracing/*" = [
+    "A002", # `input` mirrors the tracing observation kwarg
+]
+"packages/rag-sdk/src/rag_sdk/integrations/langfuse/*" = [
+    "A002", # `input` mirrors the Langfuse SDK observation kwarg
+]
+"packages/rag-sdk/src/rag_sdk/strategies/*" = [
+    "A002", # StrategyRun.stage(input=...) mirrors the tracing runtime kwarg
+]
+"packages/rag-sdk/src/rag_sdk/strategies/catalog.py" = [
+    "PLR0911", # one return per strategy in an exhaustive match
+]
+"apps/server/src/rag_server/application/strategies/factory.py" = [
+    "PLR0911", # one return per strategy in an exhaustive match
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["rag_sdk", "rag_server"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10

@@ -1,0 +1,221 @@
+import asyncio
+import threading
+from collections.abc import Awaitable, Callable, Sequence
+from pathlib import Path
+
+from rag_sdk.core.errors import RagSdkError
+from rag_sdk.graph_stores.base import GraphStore
+from rag_sdk.ingestion.pipeline import IngestionPipeline
+from rag_sdk.tracing.base import TracingRuntime
+from rag_sdk.vector_stores.base import VectorStore
+from rag_server.application.connections.schemas import ConnectionKey
+from rag_server.application.infrastructure.app_data import copy_app_data, seed_evaluation_datasets
+from rag_server.application.infrastructure.errors import InfrastructureUnavailableError
+from rag_server.application.infrastructure.factory import InfrastructureFactory
+from rag_server.application.infrastructure.registry import DatabaseCopyTracker
+from rag_server.application.infrastructure.resolution import InfrastructureResolver
+from rag_server.application.infrastructure.schemas import (
+    ActiveConnectionChange,
+    InfrastructureChange,
+    InfrastructureConnectionView,
+    InfrastructureSideEffects,
+    UpdateInfrastructureDefaultsRequest,
+)
+from rag_server.application.infrastructure.service import InfrastructureConnectionService
+from rag_server.application.knowledge_bases.bootstrap import bootstrap_knowledge_bases
+from rag_server.application.providers.errors import MissingProviderRoleError
+from rag_server.application.providers.schemas import ResolvedRoleKey
+from rag_server.config import Settings
+from rag_server.infrastructure.app_database.errors import AppDatabaseError
+from rag_server.infrastructure.catalogs.schemas import InfrastructureKind
+from rag_server.infrastructure.connections.errors import (
+    SecretsStorageUnavailableError,
+    UnknownConnectionError,
+)
+from rag_server.infrastructure.local_models.errors import LocalModelNotDownloadedError
+from rag_server.logging_config import get_logger
+
+logger = get_logger(__name__)
+
+BOOTSTRAP_SKIPPING_ERRORS = (
+    MissingProviderRoleError,
+    UnknownConnectionError,
+    LocalModelNotDownloadedError,
+    SecretsStorageUnavailableError,
+)
+DATABASE_COPY_FAILURES = (RagSdkError, AppDatabaseError, InfrastructureUnavailableError)
+
+COPY_ERROR_MAX_CHARACTERS = 200
+REINDEXING_KINDS = frozenset({InfrastructureKind.VECTOR_STORE, InfrastructureKind.GRAPH_STORE})
+DEFAULTS_SWITCH_LOCK = threading.Lock()
+
+KnowledgeBaseReindex = Callable[[], Awaitable[None]]
+BackgroundTaskScheduler = Callable[..., None]
+
+
+def plan_infrastructure_side_effects(
+    changes: Sequence[ActiveConnectionChange],
+) -> InfrastructureSideEffects:
+    changes_by_kind = {change.kind: change for change in changes if change.changed}
+    needs_reindex = any(
+        change.kind in REINDEXING_KINDS and change.current_connection_id is not None
+        for change in changes_by_kind.values()
+    )
+    return InfrastructureSideEffects(
+        reindexes_knowledge_bases=needs_reindex,
+        database_change=changes_by_kind.get(InfrastructureKind.DATABASE),
+    )
+
+
+def schedule_reindex_if_activated(
+    connection: InfrastructureConnectionView,
+    *,
+    reindex: KnowledgeBaseReindex,
+    schedule: BackgroundTaskScheduler,
+) -> None:
+    activated_reindexing_kind = connection.active and connection.kind in REINDEXING_KINDS
+    if activated_reindexing_kind:
+        schedule(reindex)
+
+
+async def reindex_knowledge_bases(
+    *,
+    lock: asyncio.Lock,
+    settings: Settings,
+    resolve_embedding: Callable[[], ResolvedRoleKey],
+    build_pipeline: Callable[[ResolvedRoleKey], IngestionPipeline],
+    vector_store_provider: Callable[[], VectorStore],
+    graph_store_provider: Callable[[], GraphStore | None],
+    tracing: TracingRuntime,
+) -> None:
+    async with lock:
+        logger.info("vector_store_reindex_started")
+        try:
+            embedding_key = resolve_embedding()
+            pipeline = build_pipeline(embedding_key)
+            vector_store = vector_store_provider()
+            graph_store = graph_store_provider()
+        except (*BOOTSTRAP_SKIPPING_ERRORS, InfrastructureUnavailableError) as error:
+            logger.warning("vector_store_reindex_skipped", reason=str(error))
+            return
+        summary = await bootstrap_knowledge_bases(settings, pipeline, vector_store, graph_store)
+        tracing.flush()
+        logger.info(
+            "vector_store_reindex_finished",
+            ingested=len(summary.ingested),
+            rebuilt=len(summary.rebuilt),
+            failed=len(summary.failed),
+        )
+
+
+def _short_error(error: Exception) -> str:
+    first_line = (str(error).splitlines() or [type(error).__name__])[0]
+    return first_line[:COPY_ERROR_MAX_CHARACTERS]
+
+
+def _copy_previous_database(
+    previous_key: ConnectionKey,
+    current_key: ConnectionKey,
+    *,
+    factory: InfrastructureFactory,
+    tracker: DatabaseCopyTracker,
+) -> None:
+    try:
+        executions_copied, datasets_copied = copy_app_data(
+            factory.app_database(previous_key), factory.app_database(current_key)
+        )
+    except DATABASE_COPY_FAILURES as error:
+        logger.exception(
+            "database_copy_failed",
+            source=previous_key.connection_id,
+            target=current_key.connection_id,
+        )
+        tracker.fail(_short_error(error))
+        return
+    tracker.finish(executions_copied, datasets_copied)
+    logger.info("database_copy_finished", executions=executions_copied, datasets=datasets_copied)
+
+
+def activate_database(
+    previous_key: ConnectionKey,
+    current_key: ConnectionKey,
+    *,
+    copies_data: bool,
+    factory: InfrastructureFactory,
+    tracker: DatabaseCopyTracker,
+    datasets_directory: Path,
+) -> None:
+    if copies_data:
+        _copy_previous_database(previous_key, current_key, factory=factory, tracker=tracker)
+    try:
+        seeded_datasets = seed_evaluation_datasets(
+            factory.app_database(current_key).datasets, datasets_directory
+        )
+    except DATABASE_COPY_FAILURES:
+        logger.exception("evaluation_datasets_seed_failed", target=current_key.connection_id)
+        return
+    logger.info(
+        "evaluation_datasets_seeded", count=seeded_datasets, target=current_key.connection_id
+    )
+
+
+def apply_infrastructure_defaults(
+    request: UpdateInfrastructureDefaultsRequest,
+    *,
+    connections: InfrastructureConnectionService,
+    resolver: InfrastructureResolver,
+    factory: InfrastructureFactory,
+    tracker: DatabaseCopyTracker,
+    datasets_directory: Path,
+    reindex: KnowledgeBaseReindex,
+    schedule: BackgroundTaskScheduler,
+) -> InfrastructureChange:
+    with DEFAULTS_SWITCH_LOCK:
+        return _apply_infrastructure_defaults(
+            request,
+            connections=connections,
+            resolver=resolver,
+            factory=factory,
+            tracker=tracker,
+            datasets_directory=datasets_directory,
+            reindex=reindex,
+            schedule=schedule,
+        )
+
+
+def _apply_infrastructure_defaults(
+    request: UpdateInfrastructureDefaultsRequest,
+    *,
+    connections: InfrastructureConnectionService,
+    resolver: InfrastructureResolver,
+    factory: InfrastructureFactory,
+    tracker: DatabaseCopyTracker,
+    datasets_directory: Path,
+    reindex: KnowledgeBaseReindex,
+    schedule: BackgroundTaskScheduler,
+) -> InfrastructureChange:
+    if InfrastructureKind.DATABASE in request.active:
+        tracker.ensure_idle()
+    previous_database_key = resolver.resolve_required(InfrastructureKind.DATABASE)
+    side_effects = plan_infrastructure_side_effects(connections.update_defaults(request.active))
+    if side_effects.reindexes_knowledge_bases:
+        schedule(reindex)
+    copies_database_data = side_effects.database_change is not None and request.copy_database_data
+    if side_effects.database_change is not None:
+        current_database_key = resolver.resolve_required(InfrastructureKind.DATABASE)
+        if copies_database_data:
+            tracker.start(previous_database_key.connection_id, current_database_key.connection_id)
+        schedule(
+            activate_database,
+            previous_database_key,
+            current_database_key,
+            copies_data=copies_database_data,
+            factory=factory,
+            tracker=tracker,
+            datasets_directory=datasets_directory,
+        )
+    return InfrastructureChange(
+        defaults=connections.defaults_view(),
+        vector_store_reindex_started=side_effects.reindexes_knowledge_bases,
+        database_copy_started=copies_database_data,
+    )

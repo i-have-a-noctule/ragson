@@ -1,0 +1,158 @@
+from datetime import datetime
+from enum import StrEnum
+from typing import Generic, TypeVar
+
+from pydantic import Field, SecretStr
+
+from rag_sdk.core.schemas import FrozenModel
+
+STATIC_REVISION = "static"
+USER_CONNECTION_PREFIX = "usr_"
+ENVIRONMENT_CONNECTION_PREFIX = "env:"
+BUILTIN_CONNECTION_PREFIX = "builtin:"
+
+
+class ConnectionDomain(StrEnum):
+    PROVIDER = "provider"
+    INFRASTRUCTURE = "infrastructure"
+
+
+class ConnectionSource(StrEnum):
+    ENVIRONMENT = "environment"
+    USER = "user"
+    BUILTIN = "builtin"
+
+
+class ConnectionState(StrEnum):
+    UNVERIFIED = "unverified"
+    OK = "ok"
+    DEGRADED = "degraded"
+    FAILING = "failing"
+    LOCKED = "locked"
+    UNSUPPORTED = "unsupported"
+
+
+class CredentialFieldKind(StrEnum):
+    TEXT = "text"
+    SECRET = "secret"
+    URL = "url"
+    JSON_SECRET = "json_secret"
+
+
+SECRET_FIELD_KINDS = frozenset({CredentialFieldKind.SECRET, CredentialFieldKind.JSON_SECRET})
+
+
+class CredentialFieldSpec(FrozenModel):
+    name: str
+    label: str
+    kind: CredentialFieldKind
+    required: bool
+    environment_variable: str | None
+    placeholder: str | None = None
+
+    @property
+    def is_secret(self) -> bool:
+        return self.kind in SECRET_FIELD_KINDS
+
+
+class ConnectionTypeSpec(FrozenModel):
+    display_name: str
+    credential_fields: tuple[CredentialFieldSpec, ...]
+    environment_activation_variable_sets: tuple[tuple[str, ...], ...]
+    documentation_url: str
+
+    def credential_field(self, field_name: str) -> CredentialFieldSpec | None:
+        return next(
+            (field_spec for field_spec in self.credential_fields if field_spec.name == field_name),
+            None,
+        )
+
+
+class StoredConnection(FrozenModel):
+    connection_id: str
+    connection_domain: ConnectionDomain
+    connection_type: str
+    display_name: str
+    enabled_capabilities: tuple[str, ...] = ()
+    settings: dict[str, str]
+    secret_hints: dict[str, str]
+    encrypted_secrets: bytes | None = Field(default=None, repr=False)
+    created_at: datetime
+    updated_at: datetime
+
+    @property
+    def revision(self) -> str:
+        return self.updated_at.isoformat()
+
+
+class DiscoveredConnection(FrozenModel):
+    connection_id: str
+    connection_type: str
+    display_name: str
+    source: ConnectionSource
+    settings: dict[str, str] = Field(default_factory=dict)
+    secret_values: dict[str, SecretStr] = Field(default_factory=dict, repr=False)
+    secret_hints: dict[str, str] = Field(default_factory=dict)
+
+
+class ConnectionCheck(FrozenModel):
+    check_name: str
+    succeeded: bool
+    model: str | None = None
+    latency_ms: float | None = None
+    error: str | None = None
+
+
+class ConnectionStatus(FrozenModel):
+    state: ConnectionState
+    checked_at: datetime | None = None
+    checks: tuple[ConnectionCheck, ...] = ()
+
+
+class ConnectionDefault(FrozenModel):
+    slot: str
+    connection_id: str
+    model: str | None = None
+
+
+class TypedConnection(FrozenModel):
+    connection_id: str
+    display_name: str
+    source: ConnectionSource
+    settings: dict[str, str] = Field(default_factory=dict)
+    secret_hints: dict[str, str] = Field(default_factory=dict)
+    revision: str = STATIC_REVISION
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
+
+    @property
+    def editable(self) -> bool:
+        return self.source is ConnectionSource.USER
+
+
+ConnectionT = TypeVar("ConnectionT", bound=TypedConnection)
+
+
+class ConnectionCredentials(FrozenModel, Generic[ConnectionT]):
+    connection: ConnectionT
+    secret_values: dict[str, SecretStr] = Field(default_factory=dict, repr=False)
+
+    def secret(self, field_name: str) -> str | None:
+        secret_value = self.secret_values.get(field_name)
+        return secret_value.get_secret_value() if secret_value is not None else None
+
+    def value(self, field_name: str) -> str | None:
+        secret_value = self.secret(field_name)
+        if secret_value is not None:
+            return secret_value
+        return self.connection.settings.get(field_name)
+
+    @property
+    def plain_secret_values(self) -> tuple[str, ...]:
+        return tuple(secret.get_secret_value() for secret in self.secret_values.values())
+
+
+class LegacyMigrationReport(FrozenModel):
+    connections_migrated: int = 0
+    statuses_migrated: int = 0
+    defaults_migrated: int = 0

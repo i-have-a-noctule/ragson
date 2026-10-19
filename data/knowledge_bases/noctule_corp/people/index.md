@@ -1,0 +1,28 @@
+# People
+
+- [Onboarding overview](onboarding-overview.md) - Your first 90 days, from offer to confirmation.
+- [First-week checklist](onboarding-first-week-checklist.md) - What happens on each day of week one.
+- [Equipment and accounts](onboarding-equipment-and-accounts.md) - Laptop, badge and system access.
+- [Buddy program](buddy-program.md) - The peer who helps you settle in.
+- [Bienvenida en Valencia (Spanish)](onboarding-bienvenida-valencia.md) - Guía de incorporación para la oficina de Valencia.
+- [Performance review cycle](performance-review-cycle.md) - June and December reviews and calibration.
+- [Compensation bands](compensation-bands.md) - Salary ranges by level and office.
+- [Career levels](career-levels.md) - What each level from L1 to L6 is expected to do.
+- [Benefits overview](benefits-overview.md) - Health insurance, learning, wellness and leave.
+- [Code of conduct](code-of-conduct.md) - Expected behaviour and how to report concerns.
+- [Referral program](referral-program.md) - €2,000 bonus after the referred hire's first 6 months, capped at 3 per year.
+- [Internal mobility policy](internal-mobility-policy.md) - Moving between roles after 18 months, with confidential interviews.
+- [Learning and development budget](learning-and-development-budget.md) - €1,200 per year per employee, requested in Nest.
+- [Sabbatical policy](sabbatical-policy.md) - Up to 4 weeks unpaid after 4 years of service, with 3 months of notice.
+- [Relocation support](relocation-support.md) - Up to €8,000 for moves between office cities.
+- [Visa and work permit support](visa-and-work-permit-support.md) - Permits through Adams & Prieto, timelines of 3 to 5 months.
+- [Engagement survey results 2026](engagement-survey-results-2026.md) - 74% participation, top ask more in-person time, actions for 2027.
+- [Anti-harassment procedure](anti-harassment-procedure.md) - Reporting routes, timelines and the appeal path.
+- [Internship program](internship-program.md) - 8-week summer internships in Valencia and the conversion offer rule.
+- [Alumni and boomerang hiring](alumni-and-boomerang-hiring.md) - The alumni network and how former employees reapply.
+- [Manager one-on-ones](manager-essentials-one-on-ones.md) - Weekly 1:1s, agenda ownership and quiet hours.
+- [Probation period guide](probation-period-guide.md) - Probation lengths and check-ins at weeks 3 and 9.
+- [Salary review timeline](salary-review-timeline.md) - The annual cycle from the January market check to the 1 April change.
+- [Job architecture and titles](job-architecture-titles.md) - Draft E1 to E6 and M1 to M4 codes mapped to career levels.
+- [Welcome pack and swag](welcome-pack-and-swag.md) - Laptop, bat-wing pin and hoodie, ordered 10 business days ahead.
+- [Meal allowance](meal-allowance-valencia.md) - Restaurant card per working day: Valencia €11.00, Lisbon €9.60, Rotterdam €10.50.

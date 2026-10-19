@@ -1,0 +1,68 @@
+from collections.abc import Iterable
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, JsonValue
+
+DEFAULT_INDEX_ID = "default"
+
+Score = Annotated[float, Field(ge=0.0, le=1.0)]
+JsonObject = dict[str, JsonValue]
+
+LatencyComponent = Literal[
+    "query_embedding",
+    "vector_search",
+    "document_fetch",
+    "lexical_scoring",
+    "graph_traversal",
+    "candidate_ranking",
+    "query_rewriting",
+    "reranking",
+    "agent_reasoning",
+    "answer_generation",
+]
+
+
+class FrozenModel(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+class ModelUsage(FrozenModel):
+    prompt_tokens: int = Field(default=0, ge=0)
+    completion_tokens: int = Field(default=0, ge=0)
+    cost_usd: float | None = None
+
+    @property
+    def used_tokens(self) -> bool:
+        return self.prompt_tokens > 0 or self.completion_tokens > 0
+
+    def plus(self, other: "ModelUsage") -> "ModelUsage":
+        return ModelUsage(
+            prompt_tokens=self.prompt_tokens + other.prompt_tokens,
+            completion_tokens=self.completion_tokens + other.completion_tokens,
+            cost_usd=_summed_cost(self, other),
+        )
+
+
+class TokenUsage(FrozenModel):
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    model_calls: int = 0
+    cost_usd: float | None = None
+
+
+def summed_usage(usages: Iterable[ModelUsage]) -> ModelUsage:
+    total = ModelUsage()
+    for usage in usages:
+        total = total.plus(usage)
+    return total
+
+
+def _has_unknown_cost(usage: ModelUsage) -> bool:
+    return usage.cost_usd is None and usage.used_tokens
+
+
+def _summed_cost(first: ModelUsage, second: ModelUsage) -> float | None:
+    if _has_unknown_cost(first) or _has_unknown_cost(second):
+        return None
+    known_costs = [usage.cost_usd for usage in (first, second) if usage.cost_usd is not None]
+    return sum(known_costs) if known_costs else None

@@ -1,0 +1,342 @@
+from collections.abc import Callable
+from functools import partial
+from pathlib import Path
+from typing import TypeVar, assert_never
+
+from rag_sdk.core.errors import ManagedClientOperationError
+from rag_sdk.core.managed_client import ManagedClient
+from rag_sdk.core.redaction import redact_secrets
+from rag_sdk.graph_stores.base import GraphStore
+from rag_sdk.tracing.base import TracingRuntime
+from rag_sdk.vector_stores.base import VectorStore
+from rag_server.application.connections.client_cache import ClientCache
+from rag_server.application.connections.schemas import ConnectionKey
+from rag_server.application.infrastructure.errors import (
+    InfrastructureKindMismatchError,
+    InfrastructureUnavailableError,
+    UnsupportedInfrastructureVersionError,
+)
+from rag_server.application.infrastructure.service import InfrastructureConnectionService
+from rag_server.infrastructure.app_database.base import AppDatabase
+from rag_server.infrastructure.app_database.mongo.app_database import (
+    DEFAULT_MONGODB_DATABASE_NAME,
+)
+from rag_server.infrastructure.catalogs.infrastructure_catalog import infrastructure_type_spec
+from rag_server.infrastructure.catalogs.schemas import (
+    InfrastructureCredentials,
+    InfrastructureKind,
+    InfrastructureType,
+)
+from rag_server.infrastructure.connections.errors import (
+    InvalidConnectionConfigurationError,
+    UnknownConnectionError,
+)
+from rag_server.infrastructure.connections.versions import is_older_than, parse_version
+from rag_server.logging_config import get_logger
+
+logger = get_logger(__name__)
+
+MAXIMUM_CACHED_CLIENTS_PER_KIND = 16
+DEFAULT_CHROMA_PORT = 8010
+DEFAULT_WEAVIATE_GRPC_PORT = 50051
+DEFAULT_PINECONE_CLOUD = "aws"
+DEFAULT_PINECONE_REGION = "us-east-1"
+DEFAULT_PINECONE_INDEX_PREFIX = "rag"
+DEFAULT_NEO4J_USER = "neo4j"
+ClientT = TypeVar("ClientT", bound=ManagedClient)
+ClientBuilder = Callable[[InfrastructureCredentials, TracingRuntime | None], ClientT]
+UNUSABLE_CONNECTION_ERRORS = (
+    InvalidConnectionConfigurationError,
+    UnknownConnectionError,
+    UnsupportedInfrastructureVersionError,
+    InfrastructureKindMismatchError,
+)
+
+
+def _required_value(credentials: InfrastructureCredentials, field_name: str) -> str:
+    field_value = credentials.value(field_name)
+    if not field_value:
+        raise InvalidConnectionConfigurationError(
+            f"{credentials.connection.connection_id} has no {field_name}"
+        )
+    return field_value
+
+
+def _port_value(credentials: InfrastructureCredentials, field_name: str, default: int) -> int:
+    configured_port = credentials.value(field_name)
+    if not configured_port:
+        return default
+    if not configured_port.isdigit():
+        raise InvalidConnectionConfigurationError(
+            f"{credentials.connection.connection_id} has a non-numeric {field_name}"
+        )
+    return int(configured_port)
+
+
+def _unsupported_kind(
+    credentials: InfrastructureCredentials, kind: InfrastructureKind
+) -> InvalidConnectionConfigurationError:
+    return InvalidConnectionConfigurationError(
+        f"{credentials.connection.infrastructure_type} is not a {kind.value} connection"
+    )
+
+
+def _build_vector_store(
+    credentials: InfrastructureCredentials, tracing: TracingRuntime | None
+) -> VectorStore:
+    match credentials.connection.infrastructure_type:
+        case InfrastructureType.CHROMA:
+            from rag_sdk.integrations.chroma.vector_store import ChromaVectorStore  # noqa: PLC0415
+
+            return ChromaVectorStore(
+                host=_required_value(credentials, "host"),
+                port=_port_value(credentials, "port", DEFAULT_CHROMA_PORT),
+                tracing=tracing,
+            )
+        case InfrastructureType.QDRANT:
+            from rag_sdk.integrations.qdrant.vector_store import QdrantVectorStore  # noqa: PLC0415
+
+            return QdrantVectorStore(
+                url=_required_value(credentials, "url"),
+                api_key=credentials.value("api_key"),
+                tracing=tracing,
+            )
+        case InfrastructureType.PGVECTOR:
+            from rag_sdk.integrations.pgvector.vector_store import (  # noqa: PLC0415
+                PgvectorVectorStore,
+            )
+
+            return PgvectorVectorStore(
+                database_url=_required_value(credentials, "database_url"), tracing=tracing
+            )
+        case InfrastructureType.WEAVIATE:
+            from rag_sdk.integrations.weaviate.vector_store import (  # noqa: PLC0415
+                WeaviateVectorStore,
+            )
+
+            return WeaviateVectorStore(
+                url=_required_value(credentials, "url"),
+                grpc_port=_port_value(credentials, "grpc_port", DEFAULT_WEAVIATE_GRPC_PORT),
+                api_key=credentials.value("api_key"),
+                tracing=tracing,
+            )
+        case InfrastructureType.PINECONE:
+            from rag_sdk.integrations.pinecone.vector_store import (  # noqa: PLC0415
+                PineconeVectorStore,
+            )
+
+            return PineconeVectorStore(
+                api_key=_required_value(credentials, "api_key"),
+                cloud=credentials.value("cloud") or DEFAULT_PINECONE_CLOUD,
+                region=credentials.value("region") or DEFAULT_PINECONE_REGION,
+                index_prefix=credentials.value("index_prefix") or DEFAULT_PINECONE_INDEX_PREFIX,
+                tracing=tracing,
+            )
+        case _:
+            raise _unsupported_kind(credentials, InfrastructureKind.VECTOR_STORE)
+
+
+def _build_app_database(
+    credentials: InfrastructureCredentials, tracing: TracingRuntime | None
+) -> AppDatabase:
+    match credentials.connection.infrastructure_type:
+        case InfrastructureType.SQLITE:
+            from rag_server.infrastructure.app_database.sql.app_database import (  # noqa: PLC0415
+                SqlAppDatabase,
+            )
+
+            return SqlAppDatabase.for_sqlite(
+                database_path=Path(_required_value(credentials, "path")), tracing=tracing
+            )
+        case InfrastructureType.POSTGRES:
+            from rag_server.infrastructure.app_database.sql.app_database import (  # noqa: PLC0415
+                SqlAppDatabase,
+            )
+
+            return SqlAppDatabase.for_postgres(
+                database_url=_required_value(credentials, "database_url"), tracing=tracing
+            )
+        case InfrastructureType.MONGODB:
+            from rag_server.infrastructure.app_database.mongo.app_database import (  # noqa: PLC0415
+                MongoAppDatabase,
+            )
+
+            return MongoAppDatabase(
+                database_url=_required_value(credentials, "database_url"),
+                database_name=credentials.value("database_name") or DEFAULT_MONGODB_DATABASE_NAME,
+                tracing=tracing,
+            )
+        case _:
+            raise _unsupported_kind(credentials, InfrastructureKind.DATABASE)
+
+
+def _build_graph_store(
+    credentials: InfrastructureCredentials, tracing: TracingRuntime | None
+) -> GraphStore:
+    match credentials.connection.infrastructure_type:
+        case InfrastructureType.NEO4J:
+            from rag_sdk.integrations.neo4j.graph_store import Neo4jGraphStore  # noqa: PLC0415
+
+            return Neo4jGraphStore(
+                uri=_required_value(credentials, "uri"),
+                user=credentials.value("user") or DEFAULT_NEO4J_USER,
+                password=_required_value(credentials, "password"),
+                database=credentials.value("database"),
+                tracing=tracing,
+            )
+        case _:
+            raise _unsupported_kind(credentials, InfrastructureKind.GRAPH_STORE)
+
+
+def _unavailable(
+    credentials: InfrastructureCredentials, error: Exception
+) -> InfrastructureUnavailableError:
+    connection_id = credentials.connection.connection_id
+    redacted_error = redact_secrets(str(error), credentials.plain_secret_values)
+    logger.warning(
+        "infrastructure_connection_failed", connection_id=connection_id, error=redacted_error
+    )
+    return InfrastructureUnavailableError(f"could not connect to {connection_id}: {redacted_error}")
+
+
+def ensure_supported_version(client: ManagedClient, credentials: InfrastructureCredentials) -> None:
+    spec = infrastructure_type_spec(credentials.connection.infrastructure_type)
+    if spec.minimum_server_version is None:
+        return
+    reported_version = client.server_version() or ""
+    found_version = parse_version(reported_version)
+    minimum_version = parse_version(spec.minimum_server_version)
+    if found_version is None or minimum_version is None:
+        logger.warning(
+            "infrastructure_server_version_unknown",
+            connection_id=credentials.connection.connection_id,
+            reported_version=reported_version,
+        )
+        return
+    if is_older_than(found_version, minimum_version):
+        raise UnsupportedInfrastructureVersionError(
+            server_product=spec.server_product,
+            found_version=reported_version,
+            minimum_version=spec.minimum_server_version,
+        )
+
+
+def close_quietly(client: ManagedClient) -> None:
+    try:
+        client.close()
+    except ManagedClientOperationError as error:
+        logger.warning("infrastructure_client_close_failed", error=str(error))
+
+
+def _belongs_to_connection(connection_id: str, key: ConnectionKey) -> bool:
+    return key.connection_id == connection_id
+
+
+class InfrastructureFactory:
+    def __init__(
+        self, *, connections: InfrastructureConnectionService, tracing: TracingRuntime
+    ) -> None:
+        self._connections = connections
+        self._tracing = tracing
+        self._vector_stores: ClientCache[ConnectionKey, VectorStore] = ClientCache(
+            maximum_entries=MAXIMUM_CACHED_CLIENTS_PER_KIND, retire=close_quietly
+        )
+        self._app_databases: ClientCache[ConnectionKey, AppDatabase] = ClientCache(
+            maximum_entries=MAXIMUM_CACHED_CLIENTS_PER_KIND, retire=close_quietly
+        )
+        self._graph_stores: ClientCache[ConnectionKey, GraphStore] = ClientCache(
+            maximum_entries=MAXIMUM_CACHED_CLIENTS_PER_KIND, retire=close_quietly
+        )
+        connections.add_change_listener(self.evict_connection)
+
+    def vector_store(self, key: ConnectionKey) -> VectorStore:
+        return self._vector_stores.get_or_build(
+            key,
+            partial(
+                self._resolved_client, key, InfrastructureKind.VECTOR_STORE, _build_vector_store
+            ),
+        )
+
+    def app_database(self, key: ConnectionKey) -> AppDatabase:
+        return self._app_databases.get_or_build(
+            key,
+            partial(self._resolved_client, key, InfrastructureKind.DATABASE, _build_app_database),
+        )
+
+    def graph_store(self, key: ConnectionKey | None) -> GraphStore | None:
+        if key is None:
+            return None
+        return self._graph_stores.get_or_build(
+            key,
+            partial(self._resolved_client, key, InfrastructureKind.GRAPH_STORE, _build_graph_store),
+        )
+
+    def build_client(self, credentials: InfrastructureCredentials) -> ManagedClient:
+        kind = credentials.connection.kind
+        match kind:
+            case InfrastructureKind.VECTOR_STORE:
+                return self._connected(credentials, _build_vector_store, tracing=None)
+            case InfrastructureKind.DATABASE:
+                return self._connected(credentials, _build_app_database, tracing=None)
+            case InfrastructureKind.GRAPH_STORE:
+                return self._connected(credentials, _build_graph_store, tracing=None)
+            case _:
+                assert_never(kind)
+
+    def evict_connection(self, connection_id: str) -> None:
+        should_evict = partial(_belongs_to_connection, connection_id)
+        self._vector_stores.evict(should_evict)
+        self._app_databases.evict(should_evict)
+        self._graph_stores.evict(should_evict)
+
+    def close_all(self) -> None:
+        self._vector_stores.clear()
+        self._app_databases.clear()
+        self._graph_stores.clear()
+
+    def _current_credentials(
+        self, key: ConnectionKey, kind: InfrastructureKind
+    ) -> InfrastructureCredentials:
+        credentials = self._connections.get_credentials(key.connection_id)
+        if credentials.connection.revision != key.revision:
+            raise UnknownConnectionError(
+                connection_id=key.connection_id, domain=self._connections.domain
+            )
+        if credentials.connection.kind is not kind:
+            raise InfrastructureKindMismatchError(connection_id=key.connection_id, kind=kind)
+        return credentials
+
+    def _resolved_client(
+        self,
+        key: ConnectionKey,
+        kind: InfrastructureKind,
+        build: ClientBuilder[ClientT],
+    ) -> ClientT:
+        try:
+            credentials = self._current_credentials(key, kind)
+            return self._connected(credentials, build, tracing=self._tracing)
+        except UNUSABLE_CONNECTION_ERRORS as error:
+            raise InfrastructureUnavailableError(
+                f"{key.connection_id} cannot be used: {error}"
+            ) from None
+
+    def _connected(
+        self,
+        credentials: InfrastructureCredentials,
+        build: ClientBuilder[ClientT],
+        *,
+        tracing: TracingRuntime | None,
+    ) -> ClientT:
+        try:
+            client = build(credentials, tracing)
+        except ManagedClientOperationError as error:
+            raise _unavailable(credentials, error) from None
+        try:
+            ensure_supported_version(client, credentials)
+        except UnsupportedInfrastructureVersionError:
+            close_quietly(client)
+            raise
+        logger.info(
+            "infrastructure_client_built", connection_id=credentials.connection.connection_id
+        )
+        return client

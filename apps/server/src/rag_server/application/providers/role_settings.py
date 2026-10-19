@@ -1,0 +1,31 @@
+from typing import assert_never
+
+from rag_server.application.providers.role_schemas import ProviderRole
+from rag_server.application.providers.schemas import RoleSettings
+from rag_server.config import Settings
+
+
+def role_settings(settings: Settings, role: ProviderRole) -> RoleSettings:
+    match role:
+        case ProviderRole.LLM:
+            return RoleSettings(
+                connection_id=settings.chat_connection_id, model=settings.chat_model
+            )
+        case ProviderRole.JUDGE_LLM:
+            return RoleSettings(
+                connection_id=settings.judge_connection_id, model=settings.judge_model
+            )
+        case ProviderRole.EMBEDDING:
+            return RoleSettings(
+                connection_id=settings.embedding_connection_id, model=settings.embedding_model
+            )
+        case ProviderRole.DECISION:
+            return RoleSettings(
+                connection_id=settings.decision_connection_id, model=settings.decision_model
+            )
+        case ProviderRole.RERANK:
+            return RoleSettings(
+                connection_id=settings.rerank_connection_id, model=settings.rerank_model
+            )
+        case _:
+            assert_never(role)

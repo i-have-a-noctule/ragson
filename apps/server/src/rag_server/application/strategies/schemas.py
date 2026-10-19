@@ -1,0 +1,33 @@
+from dataclasses import dataclass
+
+from rag_sdk.embeddings.base import EmbeddingModel
+from rag_sdk.graph_stores.base import GraphStore
+from rag_sdk.language_models.base import LanguageModel
+from rag_sdk.reranking.base import Reranker
+from rag_sdk.strategies.schemas import ProviderProvenance, StrategyRequirement
+from rag_sdk.vector_stores.base import VectorStore
+
+REQUIREMENTS_GUARANTEED_BY_PROVIDERS = frozenset(
+    {StrategyRequirement.RERANKER, StrategyRequirement.EVIDENCE_JUDGE}
+)
+
+
+@dataclass(frozen=True)
+class StrategyComponents:
+    language_model: LanguageModel
+    judge_language_model: LanguageModel
+    embedding_model: EmbeddingModel
+    reranker: Reranker
+    evidence_judge_reranker: Reranker
+    vector_store: VectorStore
+    graph_store: GraphStore | None
+    provenance: tuple[ProviderProvenance, ...] = ()
+
+    @property
+    def satisfied_requirements(self) -> frozenset[StrategyRequirement]:
+        graph_requirements = (
+            frozenset({StrategyRequirement.GRAPH_STORE})
+            if self.graph_store is not None
+            else frozenset()
+        )
+        return REQUIREMENTS_GUARANTEED_BY_PROVIDERS | graph_requirements

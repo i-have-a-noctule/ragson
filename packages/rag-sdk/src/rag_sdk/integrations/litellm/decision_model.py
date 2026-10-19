@@ -1,0 +1,105 @@
+from functools import partial
+
+from typing_extensions import override
+
+from rag_sdk.core.schemas import JsonObject, ModelUsage
+from rag_sdk.decisions.base import DecisionModel
+from rag_sdk.decisions.errors import DecisionAuthenticationError, DecisionRequestError
+from rag_sdk.decisions.schemas import (
+    DecisionModelName,
+    DecisionQuestion,
+    DecisionRequest,
+    DecisionResult,
+)
+from rag_sdk.integrations.litellm.costs import reported_cost_usd
+from rag_sdk.integrations.litellm.error_translation import translated_litellm_errors
+from rag_sdk.integrations.litellm.retries import call_with_retries
+from rag_sdk.integrations.litellm.runtime import get_litellm
+from rag_sdk.integrations.litellm.schemas import DEFAULT_RANDOM_SEED, LiteLLMCallArguments
+from rag_sdk.tracing.base import TracingRuntime
+
+DECISION_REQUEST_TIMEOUT_SECONDS = 30.0
+NOUL_ANSWER_TYPE = "noul"
+TIMEOUT_ARGUMENT = "timeout"
+
+
+def _question_payload(question: DecisionQuestion) -> JsonObject:
+    return {
+        "type": NOUL_ANSWER_TYPE,
+        "instructions": question.instructions,
+        "criteria": dict(question.criteria),
+    }
+
+
+class LiteLLMDecisionModel(DecisionModel):
+    name = DecisionModelName.LITELLM
+
+    def __init__(
+        self,
+        *,
+        call_arguments: LiteLLMCallArguments,
+        display_model_name: str,
+        max_attempts: int,
+        random_seed: int = DEFAULT_RANDOM_SEED,
+        tracing: TracingRuntime | None = None,
+    ) -> None:
+        super().__init__(tracing=tracing)
+        self._call_arguments = call_arguments
+        self._display_model_name = display_model_name
+        self._max_attempts = max_attempts
+        self._random_seed = random_seed
+
+    @property
+    @override
+    def model_name(self) -> str:
+        return self._display_model_name
+
+    def _timeout_seconds(self) -> float:
+        configured_timeout = self._call_arguments.keyword_arguments.get(
+            TIMEOUT_ARGUMENT, DECISION_REQUEST_TIMEOUT_SECONDS
+        )
+        if not isinstance(configured_timeout, int | float):
+            return DECISION_REQUEST_TIMEOUT_SECONDS
+        return min(float(configured_timeout), DECISION_REQUEST_TIMEOUT_SECONDS)
+
+    @override
+    def _decide(self, request: DecisionRequest) -> DecisionResult:
+        litellm = get_litellm()
+        with translated_litellm_errors(
+            operation="decision request",
+            secret_values=self._call_arguments.secret_values,
+            request_error_type=DecisionRequestError,
+            authentication_error_type=DecisionAuthenticationError,
+        ):
+            response = call_with_retries(
+                partial(
+                    litellm.systemone,
+                    model=self._call_arguments.model,
+                    state=dict(request.context),
+                    questions={
+                        question.question_id: _question_payload(question)
+                        for question in request.questions
+                    },
+                    num_retries=0,
+                    **{
+                        **self._call_arguments.keyword_arguments,
+                        TIMEOUT_ARGUMENT: self._timeout_seconds(),
+                    },
+                ),
+                max_attempts=self._max_attempts,
+                random_seed=self._random_seed,
+            )
+        probabilities = {
+            question_id: float(answer.noul)
+            for question_id, answer in response.answers.items()
+            if answer.type == NOUL_ANSWER_TYPE
+        }
+        usage = response.usage
+        return DecisionResult(
+            probabilities=probabilities,
+            usage=ModelUsage(
+                prompt_tokens=usage.input_tokens if usage else 0,
+                completion_tokens=usage.output_tokens if usage else 0,
+                cost_usd=reported_cost_usd(response.hidden_params, self._call_arguments.model),
+            ),
+        )

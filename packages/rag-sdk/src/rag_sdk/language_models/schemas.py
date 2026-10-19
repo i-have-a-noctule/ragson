@@ -1,0 +1,56 @@
+from enum import StrEnum
+from typing import Literal
+
+from pydantic import Field
+
+from rag_sdk.core.schemas import FrozenModel, JsonObject, ModelUsage
+
+ChatRole = Literal["system", "user", "assistant", "tool"]
+
+
+class LanguageModelName(StrEnum):
+    LITELLM = "litellm"
+
+
+class ToolCall(FrozenModel):
+    call_id: str
+    name: str
+    arguments: JsonObject = Field(default_factory=dict)
+
+
+class ToolSpec(FrozenModel):
+    name: str
+    description: str
+    parameters_schema: JsonObject
+
+
+class ChatMessage(FrozenModel):
+    role: ChatRole
+    content: str | None = None
+    tool_call_id: str | None = None
+    tool_calls: tuple[ToolCall, ...] = ()
+
+    @classmethod
+    def system(cls, content: str) -> "ChatMessage":
+        return cls(role="system", content=content)
+
+    @classmethod
+    def user(cls, content: str) -> "ChatMessage":
+        return cls(role="user", content=content)
+
+
+class CompletionRequest(FrozenModel):
+    messages: tuple[ChatMessage, ...] = Field(min_length=1)
+    tools: tuple[ToolSpec, ...] = ()
+    prompt_name: str | None = None
+
+
+class CompletionResult(FrozenModel):
+    content: str | None
+    tool_calls: tuple[ToolCall, ...] = ()
+    finish_reason: str = ""
+    usage: ModelUsage = ModelUsage()
+
+    @property
+    def text(self) -> str:
+        return self.content or ""

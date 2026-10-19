@@ -1,0 +1,312 @@
+from collections.abc import Sequence
+from datetime import UTC, datetime
+
+from rag_sdk.chunking.base import Chunker
+from rag_sdk.chunking.factory import build_chunker
+from rag_sdk.chunking.schemas import ChunkingConfig, ChunkingRequest
+from rag_sdk.chunks.schemas import Chunk
+from rag_sdk.core.latency import MILLISECONDS_PER_SECOND
+from rag_sdk.core.logging import get_logger
+from rag_sdk.core.schemas import DEFAULT_INDEX_ID, summed_usage
+from rag_sdk.embeddings.base import EmbeddingModel
+from rag_sdk.embeddings.schemas import EmbeddingRequest
+from rag_sdk.graph_stores.base import GraphStore
+from rag_sdk.graph_stores.schemas import (
+    GraphConceptUpsertRequest,
+    GraphLinkUpsertRequest,
+    GraphPruneRequest,
+)
+from rag_sdk.ingestion.errors import EmbeddingDimensionsChangedError, EmbeddingModelMismatchError
+from rag_sdk.ingestion.schemas import (
+    ChunkDiff,
+    EmbeddedChunks,
+    GraphSyncReport,
+    IngestionConfig,
+    IngestionReport,
+    IngestionRequest,
+)
+from rag_sdk.knowledge.base import KnowledgeBaseLoader
+from rag_sdk.knowledge.schemas import KnowledgeBaseSource, KnowledgeBundle
+from rag_sdk.tracing.base import TracingRuntime
+from rag_sdk.tracing.noop import NoopTracingRuntime
+from rag_sdk.tracing.schemas import ObservationUpdate, RootObservationRequest, SpanRequest
+from rag_sdk.vector_stores.base import VectorStore
+from rag_sdk.vector_stores.naming import CollectionNamer
+from rag_sdk.vector_stores.schemas import (
+    ChunkDeletionRequest,
+    ChunkFetchRequest,
+    CollectionManifest,
+    VectorCollection,
+    VectorUpsertRequest,
+)
+
+logger = get_logger(__name__)
+
+
+def average_chunk_characters(chunks: Sequence[Chunk]) -> float:
+    if not chunks:
+        return 0.0
+    return sum(len(chunk.text) for chunk in chunks) / len(chunks)
+
+
+def _stored_dimensions(existing: VectorCollection | None) -> int | None:
+    if existing is None or existing.manifest is None:
+        return None
+    return existing.manifest.embedding_dimensions
+
+
+def _duration_milliseconds_since(started: datetime) -> float:
+    return (datetime.now(UTC) - started).total_seconds() * MILLISECONDS_PER_SECOND
+
+
+def _requires_rebuild(request: IngestionRequest, existing: VectorCollection | None) -> bool:
+    is_legacy_collection = (
+        existing is not None and existing.manifest is None and existing.chunk_count > 0
+    )
+    return request.rebuild or is_legacy_collection
+
+
+class IngestionPipeline:
+    def __init__(
+        self,
+        *,
+        loader: KnowledgeBaseLoader,
+        embedding_model: EmbeddingModel,
+        vector_store: VectorStore,
+        graph_store: GraphStore | None,
+        config: IngestionConfig,
+        tracing: TracingRuntime | None = None,
+    ) -> None:
+        self._loader = loader
+        self._embedding_model = embedding_model
+        self._vector_store = vector_store
+        self._graph_store = graph_store
+        self._config = config
+        self._tracing = tracing if tracing is not None else NoopTracingRuntime()
+        self._collection_namer = CollectionNamer(embedding_model_name=embedding_model.model_name)
+
+    @property
+    def embedding_model_name(self) -> str:
+        return self._embedding_model.model_name
+
+    def ingest(self, request: IngestionRequest) -> IngestionReport:
+        root_request = RootObservationRequest(
+            name=f"ingest.{request.knowledge_base_id}",
+            input=request.model_dump(mode="json"),
+            metadata={"embedding_model": self.embedding_model_name},
+            tags=("ingest", request.knowledge_base_id, request.index_id),
+        )
+        with self._tracing.root_observation(root_request) as root:
+            report = self._ingest(request)
+            report_payload = report.model_dump(mode="json")
+            root.update(ObservationUpdate(output=report_payload, metadata=report_payload))
+            return report
+
+    def _ingest(self, request: IngestionRequest) -> IngestionReport:
+        ingestion_started = datetime.now(UTC)
+        collection = self._collection_namer.collection_for(
+            request.knowledge_base_id, request.index_id
+        )
+        existing = self._vector_store.describe_collection(collection)
+        requires_rebuild = _requires_rebuild(request, existing)
+        resolved_chunking = self._resolved_chunking(request, existing)
+        logger.info(
+            "ingestion_started",
+            knowledge_base_id=request.knowledge_base_id,
+            index_id=request.index_id,
+            chunker=str(resolved_chunking.chunker),
+            rebuild=requires_rebuild,
+        )
+        bundle = self._loader.load(
+            KnowledgeBaseSource(
+                knowledge_base_id=request.knowledge_base_id,
+                root=self._config.knowledge_bases_directory / request.knowledge_base_id,
+            )
+        )
+        if requires_rebuild:
+            self._delete_existing(collection, request.knowledge_base_id, request.index_id)
+        else:
+            self._guard_embedding_model_change(collection, existing)
+        stored_dimensions = None if requires_rebuild else _stored_dimensions(existing)
+        chunker = build_chunker(
+            resolved_chunking, embedding_model=self._embedding_model, tracing=self._tracing
+        )
+        chunk_diff = self._chunk_diff(bundle, chunker, collection)
+        embedded = self._embed_and_upsert(collection, chunk_diff.changed_chunks, stored_dimensions)
+        self._vector_store.delete_chunks(
+            ChunkDeletionRequest(collection=collection, chunk_ids=chunk_diff.stale_chunk_ids)
+        )
+        graph_sync = self._sync_graph(bundle)
+        report = IngestionReport(
+            knowledge_base_id=request.knowledge_base_id,
+            index_id=request.index_id,
+            concepts=len(bundle.concepts),
+            chunks_total=len(chunk_diff.fresh_chunks),
+            chunks_upserted=len(chunk_diff.changed_chunks),
+            chunks_unchanged=len(chunk_diff.fresh_chunks) - len(chunk_diff.changed_chunks),
+            chunks_deleted=len(chunk_diff.stale_chunk_ids),
+            average_chunk_characters=average_chunk_characters(chunk_diff.fresh_chunks),
+            concepts_deleted_from_graph=graph_sync.concepts_deleted,
+            edges_created=graph_sync.edges_created,
+            edges_skipped_broken=graph_sync.edges_skipped_broken,
+            embedding_model=self.embedding_model_name,
+            chunker=chunker.name,
+            chunking=resolved_chunking,
+            ingested_at=datetime.now(UTC),
+            duration_ms=_duration_milliseconds_since(ingestion_started),
+            rebuilt=requires_rebuild,
+            usage=chunk_diff.usage.plus(embedded.usage),
+        )
+        self._persist_manifest(collection, report, embedded.dimensions or stored_dimensions)
+        logger.info(
+            "ingestion_completed",
+            knowledge_base_id=request.knowledge_base_id,
+            index_id=request.index_id,
+            concepts=report.concepts,
+            chunks_upserted=report.chunks_upserted,
+            chunks_deleted=report.chunks_deleted,
+            edges_created=report.edges_created,
+            duration_ms=report.duration_ms,
+            rebuilt=requires_rebuild,
+        )
+        return report
+
+    def _resolved_chunking(
+        self, request: IngestionRequest, existing: VectorCollection | None
+    ) -> ChunkingConfig:
+        if request.chunking is not None:
+            return request.chunking
+        if existing is not None and existing.manifest is not None:
+            return existing.manifest.chunking
+        return self._config.default_chunking
+
+    def _chunk_diff(self, bundle: KnowledgeBundle, chunker: Chunker, collection: str) -> ChunkDiff:
+        with self._tracing.span(SpanRequest(name="ingest.chunk_diff")) as observation:
+            chunking_results = [
+                chunker.chunk(
+                    ChunkingRequest(knowledge_base_id=bundle.knowledge_base_id, concept=concept)
+                )
+                for concept in bundle.concepts
+            ]
+            fresh_chunks = tuple(chunk for result in chunking_results for chunk in result.chunks)
+            stored_hashes = {
+                chunk.chunk_id: chunk.content_hash
+                for chunk in self._vector_store.fetch(ChunkFetchRequest(collection=collection))
+            }
+            changed_chunks = tuple(
+                chunk
+                for chunk in fresh_chunks
+                if stored_hashes.get(chunk.chunk_id) != chunk.content_hash
+            )
+            fresh_chunk_ids = {chunk.chunk_id for chunk in fresh_chunks}
+            stale_chunk_ids = tuple(sorted(set(stored_hashes) - fresh_chunk_ids))
+            observation.update(
+                ObservationUpdate(
+                    metadata={
+                        "fresh": len(fresh_chunks),
+                        "changed": len(changed_chunks),
+                        "stale": len(stale_chunk_ids),
+                    }
+                )
+            )
+            return ChunkDiff(
+                fresh_chunks=fresh_chunks,
+                changed_chunks=changed_chunks,
+                stale_chunk_ids=stale_chunk_ids,
+                usage=summed_usage(result.usage for result in chunking_results),
+            )
+
+    def _delete_existing(self, collection: str, knowledge_base_id: str, index_id: str) -> None:
+        owns_knowledge_graph = index_id == DEFAULT_INDEX_ID
+        if owns_knowledge_graph and self._graph_store is not None:
+            self._graph_store.delete_knowledge_base(knowledge_base_id)
+        self._vector_store.delete_collection(collection)
+
+    def _guard_embedding_model_change(
+        self, collection: str, existing: VectorCollection | None
+    ) -> None:
+        if existing is None or existing.manifest is None:
+            return
+        stored_model = existing.manifest.embedding_model
+        if stored_model != self.embedding_model_name:
+            raise EmbeddingModelMismatchError(
+                collection=collection,
+                stored_model=stored_model,
+                current_model=self.embedding_model_name,
+            )
+
+    def _embed_and_upsert(
+        self, collection: str, chunks: Sequence[Chunk], stored_dimensions: int | None
+    ) -> EmbeddedChunks:
+        if not chunks:
+            return EmbeddedChunks()
+        embedding = self._embedding_model.embed(
+            EmbeddingRequest(texts=tuple(chunk.text for chunk in chunks), input_type="document")
+        )
+        if stored_dimensions is not None and embedding.dimensions != stored_dimensions:
+            raise EmbeddingDimensionsChangedError(
+                collection=collection,
+                stored_dimensions=stored_dimensions,
+                embedded_dimensions=embedding.dimensions,
+            )
+        self._vector_store.upsert(
+            VectorUpsertRequest(
+                collection=collection, chunks=tuple(chunks), vectors=embedding.vectors
+            )
+        )
+        return EmbeddedChunks(dimensions=embedding.dimensions, usage=embedding.usage)
+
+    def _sync_graph(self, bundle: KnowledgeBundle) -> GraphSyncReport:
+        if self._graph_store is None:
+            return GraphSyncReport()
+        self._graph_store.upsert_concepts(
+            GraphConceptUpsertRequest(
+                knowledge_base_id=bundle.knowledge_base_id, concepts=bundle.concepts
+            )
+        )
+        existing_paths = bundle.paths
+        resolvable_links = tuple(link for link in bundle.links if link.target in existing_paths)
+        edges_created = self._graph_store.upsert_links(
+            GraphLinkUpsertRequest(
+                knowledge_base_id=bundle.knowledge_base_id, links=resolvable_links
+            )
+        )
+        concepts_deleted = self._graph_store.prune_concepts(
+            GraphPruneRequest(
+                knowledge_base_id=bundle.knowledge_base_id,
+                keep_paths=tuple(concept.path for concept in bundle.concepts),
+            )
+        )
+        return GraphSyncReport(
+            edges_created=edges_created,
+            edges_skipped_broken=len(bundle.links) - len(resolvable_links),
+            concepts_deleted=concepts_deleted,
+        )
+
+    def _persist_manifest(
+        self, collection: str, report: IngestionReport, embedding_dimensions: int | None
+    ) -> None:
+        if embedding_dimensions is None:
+            logger.warning(
+                "ingestion_manifest_skipped",
+                collection=collection,
+                knowledge_base_id=report.knowledge_base_id,
+                index_id=report.index_id,
+            )
+            return
+        self._vector_store.upsert(
+            VectorUpsertRequest(
+                collection=collection,
+                chunks=(),
+                vectors=(),
+                manifest=CollectionManifest(
+                    embedding_model=report.embedding_model,
+                    embedding_provider_type=self._config.embedding_provider_type,
+                    embedding_dimensions=embedding_dimensions,
+                    index_id=report.index_id,
+                    chunking=report.chunking,
+                    last_ingested_at=report.ingested_at,
+                    last_report=report,
+                ),
+            )
+        )

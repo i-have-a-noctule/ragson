@@ -1,0 +1,111 @@
+from collections.abc import Sequence
+from typing import ClassVar
+
+from typing_extensions import override
+
+from rag_sdk.chunks.schemas import Chunk
+from rag_sdk.testing.schemas import StoredCollection
+from rag_sdk.tracing.base import TracingRuntime
+from rag_sdk.vector_stores.base import VectorStore
+from rag_sdk.vector_stores.errors import CollectionNotFoundError
+from rag_sdk.vector_stores.schemas import (
+    ChunkDeletionRequest,
+    ChunkFetchRequest,
+    VectorCollection,
+    VectorMatch,
+    VectorQueryRequest,
+    VectorStoreName,
+    VectorUpsertRequest,
+)
+
+
+class FakeVectorStore(VectorStore):
+    name: ClassVar[VectorStoreName] = VectorStoreName.CHROMA
+    vendor_errors: ClassVar[tuple[type[Exception], ...]] = (ConnectionError,)
+
+    def __init__(self, *, tracing: TracingRuntime | None = None) -> None:
+        super().__init__(tracing=tracing)
+        self.collections: dict[str, StoredCollection] = {}
+        self.reachable = True
+
+    def chunks_in(self, collection: str) -> tuple[Chunk, ...]:
+        stored = self.collections.get(collection)
+        return tuple(stored.chunks.values()) if stored else ()
+
+    @override
+    def _ping(self) -> bool:
+        return self.reachable
+
+    @override
+    def _server_version(self) -> str | None:
+        return None
+
+    @override
+    def _close(self) -> None:
+        return None
+
+    @override
+    def _upsert(self, request: VectorUpsertRequest) -> None:
+        stored = self.collections.setdefault(request.collection, StoredCollection())
+        for chunk, vector in zip(request.chunks, request.vectors, strict=True):
+            stored.chunks[chunk.chunk_id] = chunk
+            stored.vectors[chunk.chunk_id] = tuple(vector)
+        if request.manifest is not None:
+            stored.manifest = request.manifest
+
+    @override
+    def _query(self, request: VectorQueryRequest) -> Sequence[VectorMatch]:
+        stored = self._stored(request.collection)
+        return [
+            VectorMatch(
+                chunk=chunk,
+                cosine_similarity=max(
+                    -1.0,
+                    min(
+                        1.0,
+                        sum(
+                            query_component * stored_component
+                            for query_component, stored_component in zip(
+                                request.vector, stored.vectors[chunk_id], strict=True
+                            )
+                        ),
+                    ),
+                ),
+            )
+            for chunk_id, chunk in stored.chunks.items()
+        ]
+
+    @override
+    def _fetch(self, request: ChunkFetchRequest) -> tuple[Chunk, ...]:
+        chunks = self._stored(request.collection).chunks.values()
+        if request.concept_paths is None:
+            return tuple(chunks)
+        return tuple(chunk for chunk in chunks if chunk.concept_path in request.concept_paths)
+
+    @override
+    def _delete_chunks(self, request: ChunkDeletionRequest) -> None:
+        stored = self._stored(request.collection)
+        for chunk_id in request.chunk_ids:
+            stored.chunks.pop(chunk_id, None)
+            stored.vectors.pop(chunk_id, None)
+
+    @override
+    def _delete_collection(self, collection: str) -> None:
+        self.collections.pop(collection, None)
+
+    @override
+    def _describe_collection(self, collection: str) -> VectorCollection | None:
+        stored = self._stored(collection)
+        return VectorCollection(
+            name=collection, chunk_count=len(stored.chunks), manifest=stored.manifest
+        )
+
+    @override
+    def _list_collections(self) -> Sequence[str]:
+        return list(self.collections)
+
+    def _stored(self, collection: str) -> StoredCollection:
+        stored = self.collections.get(collection)
+        if stored is None:
+            raise CollectionNotFoundError(collection=collection)
+        return stored

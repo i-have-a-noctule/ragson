@@ -1,0 +1,522 @@
+from datetime import datetime
+from enum import StrEnum
+from typing import Literal, Self
+
+from pydantic import Field, model_validator
+from pydantic.config import JsonDict
+
+from rag_sdk.chunks.schemas import RetrievedChunk
+from rag_sdk.core.schemas import (
+    DEFAULT_INDEX_ID,
+    FrozenModel,
+    JsonObject,
+    LatencyComponent,
+    ModelUsage,
+    TokenUsage,
+)
+from rag_sdk.retrieval.schemas import (
+    DEFAULT_BM25_LENGTH_NORMALIZATION,
+    DEFAULT_BM25_TERM_FREQUENCY_SATURATION,
+    DEFAULT_GRAPH_MAX_HOPS,
+    DEFAULT_GRAPH_NEIGHBOR_SCORE_DECAY,
+    DEFAULT_GRAPH_SEED_CHUNK_COUNT,
+    DEFAULT_RANK_FUSION_SMOOTHING_CONSTANT,
+    BM25Config,
+    GraphRetrievalConfig,
+    QueryExpansionConfig,
+)
+
+StrategyName = Literal[
+    "simple",
+    "hybrid_bm25",
+    "hybrid_bm25_rerank",
+    "evidence_judge",
+    "knowledge_graph",
+    "multi_query",
+    "agentic",
+]
+
+
+class StrategyRequirement(StrEnum):
+    RERANKER = "reranker"
+    EVIDENCE_JUDGE = "evidence_judge"
+    GRAPH_STORE = "graph_store"
+
+
+class ParameterSource(FrozenModel):
+    label: str
+    url: str
+
+
+def parameter_guidance(
+    *,
+    recommended_range: str,
+    sources: tuple[ParameterSource, ...],
+    at_least_parameter: str | None = None,
+) -> JsonDict:
+    guidance: JsonDict = {
+        "recommended_range": recommended_range,
+        "sources": [source.model_dump() for source in sources],
+    }
+    if at_least_parameter is not None:
+        guidance["at_least_parameter"] = at_least_parameter
+    return guidance
+
+
+DEFAULT_TOP_K = 5
+DEFAULT_AGENT_SEARCH_RESULT_COUNT = 5
+DEFAULT_AGENT_MAX_TOOL_RESULT_CHARACTERS = 4000
+
+LOST_IN_THE_MIDDLE_SOURCE = ParameterSource(
+    label="Liu et al. 2023, Lost in the Middle",
+    url="https://arxiv.org/abs/2307.03172",
+)
+TOP_K_TUNING_SOURCE = ParameterSource(
+    label="How many chunks to retrieve: tuning top-k",
+    url="https://barkingiguana.com/writing/how-many-chunks-to-retrieve-tuning-top-k/",
+)
+RECIPROCAL_RANK_FUSION_PAPER_SOURCE = ParameterSource(
+    label="Cormack et al. 2009, Reciprocal Rank Fusion",
+    url="https://plg.uwaterloo.ca/~gvcormac/cormacksigir09-rrf.pdf",
+)
+ELASTICSEARCH_RANK_FUSION_SOURCE = ParameterSource(
+    label="Elasticsearch reciprocal rank fusion reference",
+    url="https://www.elastic.co/docs/reference/elasticsearch/rest-apis/reciprocal-rank-fusion",
+)
+ELASTICSEARCH_BM25_SOURCE = ParameterSource(
+    label="Elastic, Practical BM25: picking b and k1",
+    url="https://www.elastic.co/blog/practical-bm25-part-3-considerations-for-picking-b-and-k1-in-elasticsearch",
+)
+RANKLLM_SOURCE = ParameterSource(
+    label="RankLLM: listwise reranking with a 20-passage window",
+    url="https://arxiv.org/abs/2505.19284",
+)
+CONTEXTUAL_RETRIEVAL_SOURCE = ParameterSource(
+    label="Anthropic, Contextual Retrieval (rerank a wide pool, keep the top 20)",
+    url="https://www.anthropic.com/news/contextual-retrieval",
+)
+CORRECTIVE_RAG_SOURCE = ParameterSource(
+    label="Yan et al. 2024, Corrective RAG",
+    url="https://arxiv.org/abs/2401.15884",
+)
+GRAPHRAG_CONFIG_SOURCE = ParameterSource(
+    label="Microsoft GraphRAG local search settings",
+    url="https://microsoft.github.io/graphrag/config/yaml/",
+)
+HIPPORAG_SOURCE = ParameterSource(
+    label="Gutiérrez et al. 2025, HippoRAG 2",
+    url="https://arxiv.org/abs/2502.14802",
+)
+RAG_FUSION_SOURCE = ParameterSource(
+    label="RAG-Fusion reference implementation",
+    url="https://github.com/Raudaschl/rag-fusion",
+)
+LANGCHAIN_MULTI_QUERY_SOURCE = ParameterSource(
+    label="LangChain MultiQueryRetriever",
+    url="https://reference.langchain.com/python/langchain-classic/retrievers/multi_query/MultiQueryRetriever/from_llm",
+)
+AGENTIC_FAILURE_MODES_SOURCE = ParameterSource(
+    label="Agentic RAG failure modes: retrieval thrash and tool storms",
+    url="https://towardsdatascience.com/agentic-rag-failure-modes-retrieval-thrash-tool-storms-and-context-bloat-and-how-to-spot-them-early",
+)
+LANGGRAPH_AGENT_LIMITS_SOURCE = ParameterSource(
+    label="LangChain, running an agent with an iteration limit",
+    url="https://docs.langchain.com/oss/python/run-an-agent",
+)
+
+
+class StrategyParameters(FrozenModel):
+    pass
+
+
+class RankedRetrievalParameters(StrategyParameters):
+    top_k: int = Field(
+        default=DEFAULT_TOP_K,
+        ge=1,
+        le=20,
+        title="Passages per answer",
+        description=(
+            "How many passages reach the answer prompt. Past roughly 10, extra passages "
+            "cost tokens and bury the useful ones in the middle of the prompt."
+        ),
+        json_schema_extra=parameter_guidance(
+            recommended_range="3-10", sources=(LOST_IN_THE_MIDDLE_SOURCE, TOP_K_TUNING_SOURCE)
+        ),
+    )
+
+
+class HybridRetrievalParameters(RankedRetrievalParameters):
+    rank_fusion_smoothing_constant: int = Field(
+        default=DEFAULT_RANK_FUSION_SMOOTHING_CONSTANT,
+        ge=1,
+        le=200,
+        title="Rank fusion constant (k)",
+        description=(
+            "Each list adds 1 / (k + rank) to a passage. A higher k flattens the gap between "
+            "neighboring ranks, so passages both searches agree on win over a single top hit."
+        ),
+        json_schema_extra=parameter_guidance(
+            recommended_range="60",
+            sources=(RECIPROCAL_RANK_FUSION_PAPER_SOURCE, ELASTICSEARCH_RANK_FUSION_SOURCE),
+        ),
+    )
+    bm25_term_frequency_saturation: float = Field(
+        default=DEFAULT_BM25_TERM_FREQUENCY_SATURATION,
+        ge=0,
+        le=3,
+        title="BM25 term saturation (k1)",
+        description=(
+            "How quickly repeating a query term stops raising the keyword score. "
+            "Lucene and Elasticsearch ship 1.2."
+        ),
+        json_schema_extra=parameter_guidance(
+            recommended_range="1.2-2.0", sources=(ELASTICSEARCH_BM25_SOURCE,)
+        ),
+    )
+    bm25_length_normalization: float = Field(
+        default=DEFAULT_BM25_LENGTH_NORMALIZATION,
+        ge=0,
+        le=1,
+        title="BM25 length normalization (b)",
+        description=(
+            "How much long passages are penalized against short ones. 0 ignores length, "
+            "1 normalizes fully."
+        ),
+        json_schema_extra=parameter_guidance(
+            recommended_range="0.3-0.9", sources=(ELASTICSEARCH_BM25_SOURCE,)
+        ),
+    )
+
+    @property
+    def bm25_config(self) -> BM25Config:
+        return BM25Config(
+            term_frequency_saturation=self.bm25_term_frequency_saturation,
+            length_normalization=self.bm25_length_normalization,
+        )
+
+
+class SimpleParameters(RankedRetrievalParameters):
+    pass
+
+
+class HybridBM25Parameters(HybridRetrievalParameters):
+    retriever_candidate_count: int = Field(
+        default=20,
+        ge=1,
+        le=100,
+        title="Candidates per search",
+        description=(
+            "How deep the vector and BM25 lists go before fusion. Deeper lists give fusion "
+            "more overlap to reward; it must be at least the passages per answer."
+        ),
+        json_schema_extra=parameter_guidance(
+            at_least_parameter="top_k",
+            recommended_range="20-50",
+            sources=(ELASTICSEARCH_RANK_FUSION_SOURCE,),
+        ),
+    )
+
+    @model_validator(mode="after")
+    def candidates_cover_answer(self) -> Self:
+        if self.retriever_candidate_count < self.top_k:
+            raise ValueError("retriever_candidate_count must be at least top_k")
+        return self
+
+
+class HybridBM25RerankParameters(HybridRetrievalParameters):
+    rerank_candidate_count: int = Field(
+        default=20,
+        ge=1,
+        le=50,
+        title="Candidates to rerank",
+        description=(
+            "Size of the hybrid pool the LLM scores in one prompt. Listwise rerankers use a "
+            "20-passage window; a passage cut here can never be recovered by the reranker."
+        ),
+        json_schema_extra=parameter_guidance(
+            at_least_parameter="top_k",
+            recommended_range="20-50",
+            sources=(RANKLLM_SOURCE, CONTEXTUAL_RETRIEVAL_SOURCE),
+        ),
+    )
+
+    @model_validator(mode="after")
+    def candidates_cover_answer(self) -> Self:
+        if self.rerank_candidate_count < self.top_k:
+            raise ValueError("rerank_candidate_count must be at least top_k")
+        return self
+
+
+class EvidenceJudgeParameters(HybridRetrievalParameters):
+    judge_candidate_count: int = Field(
+        default=20,
+        ge=1,
+        le=50,
+        title="Candidates to judge",
+        description=(
+            "Size of the hybrid pool the judge reads in one prompt. Every passage costs "
+            "judge tokens, so stay near a single 20-passage window."
+        ),
+        json_schema_extra=parameter_guidance(
+            at_least_parameter="top_k", recommended_range="20-50", sources=(RANKLLM_SOURCE,)
+        ),
+    )
+    drop_irrelevant_passages: bool = Field(
+        default=True,
+        title="Drop passages judged irrelevant",
+        description=(
+            "Keep only passages the judge did not reject, even if fewer than the passages per "
+            "answer remain. Corrective RAG discards retrievals its evaluator marks incorrect."
+        ),
+        json_schema_extra=parameter_guidance(
+            recommended_range="on", sources=(CORRECTIVE_RAG_SOURCE,)
+        ),
+    )
+
+    @model_validator(mode="after")
+    def candidates_cover_answer(self) -> Self:
+        if self.judge_candidate_count < self.top_k:
+            raise ValueError("judge_candidate_count must be at least top_k")
+        return self
+
+
+class KnowledgeGraphParameters(RankedRetrievalParameters):
+    seed_chunk_count: int = Field(
+        default=DEFAULT_GRAPH_SEED_CHUNK_COUNT,
+        ge=1,
+        le=20,
+        title="Seed passages per knowledge base",
+        description=(
+            "Vector hits whose concepts start the graph walk. GraphRAG local search maps "
+            "5 to 10 entities from the query."
+        ),
+        json_schema_extra=parameter_guidance(
+            recommended_range="5-10", sources=(GRAPHRAG_CONFIG_SOURCE,)
+        ),
+    )
+    max_hops: int = Field(
+        default=DEFAULT_GRAPH_MAX_HOPS,
+        ge=0,
+        le=3,
+        title="Maximum hops",
+        description=(
+            "How far the walk follows links from a seed. One hop is the common default; "
+            "every extra hop multiplies the neighborhood and the noise."
+        ),
+        json_schema_extra=parameter_guidance(
+            recommended_range="1-2", sources=(GRAPHRAG_CONFIG_SOURCE, HIPPORAG_SOURCE)
+        ),
+    )
+    neighbor_score_decay: float = Field(
+        default=DEFAULT_GRAPH_NEIGHBOR_SCORE_DECAY,
+        gt=0,
+        le=1,
+        title="Score decay per hop",
+        description=(
+            "A neighbor n hops away scores the best seed score times decay to the n. "
+            "0.5 matches HippoRAG 2's personalized PageRank damping."
+        ),
+        json_schema_extra=parameter_guidance(recommended_range="0.5", sources=(HIPPORAG_SOURCE,)),
+    )
+
+    @property
+    def graph_config(self) -> GraphRetrievalConfig:
+        return GraphRetrievalConfig(
+            seed_chunk_count_per_knowledge_base=self.seed_chunk_count,
+            max_hops=self.max_hops,
+            neighbor_score_decay=self.neighbor_score_decay,
+        )
+
+
+class MultiQueryParameters(RankedRetrievalParameters):
+    variant_count: int = Field(
+        default=4,
+        ge=1,
+        le=8,
+        title="Question variants",
+        description=(
+            "Rewrites the LLM writes before searching. RAG-Fusion asks for 4 and LangChain's "
+            "MultiQueryRetriever for 3; each one adds a vector search."
+        ),
+        json_schema_extra=parameter_guidance(
+            recommended_range="3-5", sources=(RAG_FUSION_SOURCE, LANGCHAIN_MULTI_QUERY_SOURCE)
+        ),
+    )
+    include_original_query: bool = Field(
+        default=True,
+        title="Search the original question too",
+        description=(
+            "Run the user's own wording as one more list in the fusion, as RAG-Fusion does."
+        ),
+        json_schema_extra=parameter_guidance(recommended_range="on", sources=(RAG_FUSION_SOURCE,)),
+    )
+    retriever_candidate_count: int = Field(
+        default=10,
+        ge=1,
+        le=50,
+        title="Candidates per variant",
+        description=(
+            "How deep each variant's vector list goes before fusion. It must be at least the "
+            "passages per answer."
+        ),
+        json_schema_extra=parameter_guidance(
+            at_least_parameter="top_k",
+            recommended_range="10-20",
+            sources=(ELASTICSEARCH_RANK_FUSION_SOURCE,),
+        ),
+    )
+    rank_fusion_smoothing_constant: int = Field(
+        default=DEFAULT_RANK_FUSION_SMOOTHING_CONSTANT,
+        ge=1,
+        le=200,
+        title="Rank fusion constant (k)",
+        description="Each variant list adds 1 / (k + rank) to a passage.",
+        json_schema_extra=parameter_guidance(
+            recommended_range="60", sources=(RECIPROCAL_RANK_FUSION_PAPER_SOURCE, RAG_FUSION_SOURCE)
+        ),
+    )
+
+    @model_validator(mode="after")
+    def candidates_cover_answer(self) -> Self:
+        if self.retriever_candidate_count < self.top_k:
+            raise ValueError("retriever_candidate_count must be at least top_k")
+        return self
+
+    @property
+    def query_expansion_config(self) -> QueryExpansionConfig:
+        return QueryExpansionConfig(
+            variant_count=self.variant_count,
+            include_original_query=self.include_original_query,
+            candidate_count_per_query=self.retriever_candidate_count,
+            rank_fusion_smoothing_constant=self.rank_fusion_smoothing_constant,
+        )
+
+
+class AgenticParameters(StrategyParameters):
+    max_iterations: int = Field(
+        default=5,
+        ge=1,
+        le=15,
+        title="Maximum agent turns",
+        description=(
+            "Model turns before the agent is forced to answer. Low caps stop retrieval thrash; "
+            "each turn may run several tools."
+        ),
+        json_schema_extra=parameter_guidance(
+            recommended_range="3-6",
+            sources=(AGENTIC_FAILURE_MODES_SOURCE, LANGGRAPH_AGENT_LIMITS_SOURCE),
+        ),
+    )
+    search_result_count: int = Field(
+        default=DEFAULT_AGENT_SEARCH_RESULT_COUNT,
+        ge=1,
+        le=20,
+        title="Results per search",
+        description="Passages the search tool returns when the agent does not ask for a number.",
+        json_schema_extra=parameter_guidance(
+            recommended_range="3-10", sources=(TOP_K_TUNING_SOURCE,)
+        ),
+    )
+    max_tool_result_characters: int = Field(
+        default=DEFAULT_AGENT_MAX_TOOL_RESULT_CHARACTERS,
+        ge=500,
+        le=20000,
+        title="Characters per tool result",
+        description=(
+            "Each tool result is cut to this length before it enters the agent's context, "
+            "which keeps long concepts from bloating every later turn."
+        ),
+        json_schema_extra=parameter_guidance(
+            recommended_range="2000-8000", sources=(AGENTIC_FAILURE_MODES_SOURCE,)
+        ),
+    )
+
+
+class StrategyParameterSet(FrozenModel):
+    simple: SimpleParameters = SimpleParameters()
+    hybrid_bm25: HybridBM25Parameters = HybridBM25Parameters()
+    hybrid_bm25_rerank: HybridBM25RerankParameters = HybridBM25RerankParameters()
+    evidence_judge: EvidenceJudgeParameters = EvidenceJudgeParameters()
+    knowledge_graph: KnowledgeGraphParameters = KnowledgeGraphParameters()
+    multi_query: MultiQueryParameters = MultiQueryParameters()
+    agentic: AgenticParameters = AgenticParameters()
+
+
+ParameterType = Literal["integer", "number", "boolean"]
+
+
+class ParameterSpec(FrozenModel):
+    name: str
+    title: str
+    description: str
+    type: ParameterType
+    default: int | float | bool
+    minimum: float | None = None
+    maximum: float | None = None
+    exclusive_minimum: float | None = None
+    at_least_parameter: str | None = None
+    recommended_range: str
+    sources: list[ParameterSource]
+
+
+class StrategyParameterCatalog(FrozenModel):
+    strategy: StrategyName
+    parameters: list[ParameterSpec]
+    available: bool = True
+    unavailable_reason: str | None = None
+
+
+class RAGQuery(FrozenModel):
+    query: str = Field(min_length=1)
+    strategy: StrategyName
+    knowledge_base_ids: tuple[str, ...] = Field(min_length=1)
+    index_id: str = DEFAULT_INDEX_ID
+    parameters: StrategyParameterSet = StrategyParameterSet()
+
+
+class TraceStep(FrozenModel):
+    step: str
+    detail: JsonObject = Field(default_factory=dict)
+    latency_ms: float
+
+
+class ProviderProvenance(FrozenModel):
+    role: str
+    connection_id: str
+    provider_type: str
+    model: str
+    via_fallback: bool = False
+
+
+class RAGResult(FrozenModel):
+    strategy: StrategyName
+    query: str
+    knowledge_base_ids: tuple[str, ...]
+    index_id: str = DEFAULT_INDEX_ID
+    answer: str
+    chunks: tuple[RetrievedChunk, ...]
+    trace: tuple[TraceStep, ...]
+    token_usage: TokenUsage
+    latency_ms: float
+    latency_breakdown: dict[LatencyComponent, float] = Field(
+        default_factory=dict[LatencyComponent, float]
+    )
+    model: str
+    providers_used: tuple[ProviderProvenance, ...] = ()
+    created_at: datetime
+    trace_id: str | None = None
+
+
+class StrategyOutcome(FrozenModel):
+    answer: str
+    chunks: tuple[RetrievedChunk, ...]
+
+
+class AnswerRequest(FrozenModel):
+    question: str = Field(min_length=1)
+    chunks: tuple[RetrievedChunk, ...]
+
+
+class GeneratedAnswer(FrozenModel):
+    text: str
+    usage: ModelUsage = ModelUsage()

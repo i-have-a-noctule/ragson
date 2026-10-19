@@ -1,0 +1,208 @@
+from collections.abc import Mapping
+from operator import attrgetter
+
+from rag_sdk.core.redaction import redact_secrets
+from rag_sdk.core.schemas import JsonObject
+from rag_sdk.integrations.litellm.runtime import get_litellm
+from rag_server.application.providers.call_arguments import build_litellm_arguments
+from rag_server.application.providers.errors import LiveModelListingError
+from rag_server.application.providers.schemas import ProviderModelOption
+from rag_server.application.providers.service import ProviderConnectionService
+from rag_server.config import Settings
+from rag_server.infrastructure.catalogs.provider_catalog import provider_type_spec
+from rag_server.infrastructure.catalogs.schemas import (
+    ProviderCapability,
+    ProviderCredentials,
+    ProviderType,
+    ProviderTypeSpec,
+)
+from rag_server.infrastructure.connections.schemas import ConnectionCredentials
+from rag_server.infrastructure.local_models.local_model_manager import LocalModelManager
+from rag_server.infrastructure.local_models.schemas import LocalModelState
+
+TOKENS_PER_MILLION = 1_000_000
+EMPTY_LIVE_LISTING_ERROR = "the provider listed no models; check the credentials and base URL"
+MODEL_COST_MODE_BY_CAPABILITY: dict[ProviderCapability, str] = {
+    ProviderCapability.LLM: "chat",
+    ProviderCapability.EMBEDDING: "embedding",
+    ProviderCapability.RERANK: "rerank",
+}
+LIVE_LISTING_ARGUMENTS = ("api_key", "api_base")
+LIVE_LISTING_TIMEOUT_SECONDS = 30.0
+
+
+def _bare_model_id(model_id: str, prefixes: tuple[str, ...]) -> str:
+    for prefix in prefixes:
+        if model_id.startswith(f"{prefix}/"):
+            return model_id.removeprefix(f"{prefix}/")
+    return model_id
+
+
+def _is_cost_provider_match(litellm_provider: object, spec: ProviderTypeSpec) -> bool:
+    if not isinstance(litellm_provider, str):
+        return False
+    return any(
+        litellm_provider == cost_provider or litellm_provider.startswith(f"{cost_provider}-")
+        for cost_provider in spec.model_cost_providers
+    )
+
+
+def _per_million(cost_per_token: object) -> float | None:
+    if not isinstance(cost_per_token, int | float):
+        return None
+    return float(cost_per_token) * TOKENS_PER_MILLION
+
+
+def _routing_prefixes(spec: ProviderTypeSpec, capability: ProviderCapability) -> tuple[str, ...]:
+    routing_prefix = spec.model_routing_prefix_for(capability)
+    return tuple(prefix for prefix in (routing_prefix, *spec.model_cost_providers) if prefix)
+
+
+def _catalog_option(
+    model_id: str, model_details: Mapping[str, object], capability: ProviderCapability
+) -> ProviderModelOption:
+    context_window_tokens = model_details.get("max_input_tokens")
+    supports_tool_calling = model_details.get("supports_function_calling")
+    return ProviderModelOption(
+        model=model_id,
+        capability=capability,
+        source="catalog",
+        context_window_tokens=(
+            context_window_tokens if isinstance(context_window_tokens, int) else None
+        ),
+        input_cost_per_million_tokens=_per_million(model_details.get("input_cost_per_token")),
+        output_cost_per_million_tokens=_per_million(model_details.get("output_cost_per_token")),
+        supports_tool_calling=(
+            supports_tool_calling if isinstance(supports_tool_calling, bool) else None
+        ),
+    )
+
+
+def _catalog_options(
+    spec: ProviderTypeSpec, capability: ProviderCapability, settings: Settings
+) -> list[ProviderModelOption]:
+    is_openrouter_decision = (
+        capability is ProviderCapability.DECISION and spec.provider_type is ProviderType.OPENROUTER
+    )
+    if is_openrouter_decision:
+        return [
+            ProviderModelOption(
+                model=settings.decision_model, capability=capability, source="catalog"
+            )
+        ]
+    model_cost_mode = MODEL_COST_MODE_BY_CAPABILITY.get(capability)
+    if model_cost_mode is None or not spec.model_cost_providers:
+        return []
+    prefixes = _routing_prefixes(spec, capability)
+    options = [
+        _catalog_option(_bare_model_id(model_id, prefixes), model_details, capability)
+        for model_id, model_details in get_litellm().model_cost.items()
+        if isinstance(model_details, Mapping)
+        and model_details.get("mode") == model_cost_mode
+        and _is_cost_provider_match(model_details.get("litellm_provider"), spec)
+    ]
+    return sorted(options, key=attrgetter("model"))
+
+
+def _live_listing_arguments(
+    credentials: ProviderCredentials, capability: ProviderCapability
+) -> tuple[JsonObject, tuple[str, ...]]:
+    call_arguments = build_litellm_arguments(
+        credentials, capability, model="", timeout_seconds=LIVE_LISTING_TIMEOUT_SECONDS
+    )
+    listing_arguments = {
+        argument_name: call_arguments.keyword_arguments[argument_name]
+        for argument_name in LIVE_LISTING_ARGUMENTS
+        if argument_name in call_arguments.keyword_arguments
+    }
+    return listing_arguments, call_arguments.secret_values
+
+
+def fetch_live_model_ids(
+    credentials: ProviderCredentials, capability: ProviderCapability
+) -> list[str]:
+    spec = provider_type_spec(credentials.connection.provider_type)
+    listing_arguments, secret_values = _live_listing_arguments(credentials, capability)
+    try:
+        model_ids = get_litellm().get_valid_models(
+            check_provider_endpoint=True,
+            custom_llm_provider=spec.model_routing_prefix_for(capability),
+            **listing_arguments,
+        )
+    except (
+        Exception
+    ) as error:  # litellm raises provider errors from many modules without a common base
+        raise LiveModelListingError(
+            f"live model listing failed: {redact_secrets(str(error), secret_values)}"
+        ) from None
+    if not model_ids:
+        raise LiveModelListingError(EMPTY_LIVE_LISTING_ERROR)
+    prefixes = _routing_prefixes(spec, capability)
+    return sorted(_bare_model_id(model_id, prefixes) for model_id in model_ids)
+
+
+def _live_options(
+    credentials: ProviderCredentials, capability: ProviderCapability
+) -> list[ProviderModelOption]:
+    model_ids = fetch_live_model_ids(credentials, capability)
+    return [
+        ProviderModelOption(model=model_id, capability=capability, source="live")
+        for model_id in model_ids
+    ]
+
+
+def _local_options(
+    local_models: LocalModelManager, capability: ProviderCapability
+) -> list[ProviderModelOption]:
+    return [
+        ProviderModelOption(
+            model=local_model.model_id,
+            capability=capability,
+            source="local",
+            context_window_tokens=local_model.max_sequence_tokens,
+            downloaded=local_model.state is LocalModelState.READY,
+        )
+        for local_model in local_models.list_models(capability)
+    ]
+
+
+def _deduplicated(options: list[ProviderModelOption]) -> list[ProviderModelOption]:
+    unique_options: dict[str, ProviderModelOption] = {}
+    for option in options:
+        unique_options.setdefault(option.model, option)
+    return list(unique_options.values())
+
+
+def list_models(
+    credentials: ProviderCredentials,
+    capability: ProviderCapability,
+    *,
+    live: bool,
+    local_models: LocalModelManager,
+    settings: Settings,
+) -> list[ProviderModelOption]:
+    spec = provider_type_spec(credentials.connection.provider_type)
+    if spec.provider_type is ProviderType.LOCAL:
+        return _local_options(local_models, capability)
+    lists_live_models = live and spec.supports_live_model_listing
+    live_options = _live_options(credentials, capability) if lists_live_models else []
+    return _deduplicated([*live_options, *_catalog_options(spec, capability, settings)])
+
+
+def list_connection_models(
+    connection_id: str,
+    capability: ProviderCapability,
+    *,
+    live: bool,
+    connections: ProviderConnectionService,
+    local_models: LocalModelManager,
+    settings: Settings,
+) -> list[ProviderModelOption]:
+    credentials = (
+        connections.get_credentials(connection_id)
+        if live
+        else ConnectionCredentials(connection=connections.get_connection(connection_id))
+    )
+    return list_models(
+        credentials, capability, live=live, local_models=local_models, settings=settings
+    )

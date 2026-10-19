@@ -1,0 +1,105 @@
+from datetime import UTC, datetime
+from time import perf_counter
+
+from rag_sdk.core.latency import LATENCY_DECIMAL_PLACES, elapsed_milliseconds_since
+from rag_sdk.core.redaction import redact_secrets
+from rag_server.application.infrastructure.errors import (
+    InfrastructureUnavailableError,
+    UnsupportedInfrastructureVersionError,
+)
+from rag_server.application.infrastructure.factory import InfrastructureFactory, close_quietly
+from rag_server.application.infrastructure.service import InfrastructureConnectionService
+from rag_server.infrastructure.catalogs.schemas import InfrastructureCredentials
+from rag_server.infrastructure.connections.errors import (
+    ConnectionManagementError,
+    InvalidConnectionConfigurationError,
+)
+from rag_server.infrastructure.connections.schemas import (
+    ConnectionCheck,
+    ConnectionState,
+    ConnectionStatus,
+)
+from rag_server.logging_config import get_logger
+
+logger = get_logger(__name__)
+
+UNREACHABLE_ERROR = "unreachable"
+PROBE_FAILURES = (InfrastructureUnavailableError, InvalidConnectionConfigurationError)
+
+
+def _status(
+    state: ConnectionState,
+    credentials: InfrastructureCredentials,
+    *,
+    latency_ms: float | None = None,
+    error: str | None = None,
+) -> ConnectionStatus:
+    return ConnectionStatus(
+        state=state,
+        checked_at=datetime.now(UTC),
+        checks=(
+            ConnectionCheck(
+                check_name=credentials.connection.kind.value,
+                succeeded=state is ConnectionState.OK,
+                latency_ms=latency_ms,
+                error=error,
+            ),
+        ),
+    )
+
+
+def probe_infrastructure_connection(
+    credentials: InfrastructureCredentials, factory: InfrastructureFactory
+) -> ConnectionStatus:
+    probe_started_at = perf_counter()
+    try:
+        client = factory.build_client(credentials)
+    except UnsupportedInfrastructureVersionError as error:
+        return _status(ConnectionState.UNSUPPORTED, credentials, error=str(error))
+    except PROBE_FAILURES as error:
+        return _status(
+            ConnectionState.FAILING,
+            credentials,
+            error=redact_secrets(str(error), credentials.plain_secret_values),
+        )
+    try:
+        client_is_reachable = client.is_reachable()
+    finally:
+        close_quietly(client)
+    if not client_is_reachable:
+        return _status(ConnectionState.FAILING, credentials, error=UNREACHABLE_ERROR)
+    return _status(
+        ConnectionState.OK,
+        credentials,
+        latency_ms=round(elapsed_milliseconds_since(probe_started_at), LATENCY_DECIMAL_PLACES),
+    )
+
+
+def run_infrastructure_connection_test(
+    connection_id: str,
+    *,
+    connections: InfrastructureConnectionService,
+    factory: InfrastructureFactory,
+) -> ConnectionStatus:
+    status = probe_infrastructure_connection(connections.get_credentials(connection_id), factory)
+    connections.save_status(connection_id, status)
+    logger.info(
+        "infrastructure_connection_tested", connection_id=connection_id, state=status.state.value
+    )
+    return status
+
+
+def run_and_store_infrastructure_connection_test(
+    connection_id: str,
+    *,
+    connections: InfrastructureConnectionService,
+    factory: InfrastructureFactory,
+) -> None:
+    try:
+        run_infrastructure_connection_test(connection_id, connections=connections, factory=factory)
+    except ConnectionManagementError:
+        logger.exception("infrastructure_connection_test_failed", connection_id=connection_id)
+        connections.save_status(
+            connection_id,
+            ConnectionStatus(state=ConnectionState.FAILING, checked_at=datetime.now(UTC)),
+        )

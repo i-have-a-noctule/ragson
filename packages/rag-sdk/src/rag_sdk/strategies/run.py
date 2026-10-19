@@ -1,0 +1,194 @@
+from collections.abc import Generator, Sequence
+from contextlib import contextmanager
+from time import perf_counter
+
+from pydantic import JsonValue
+
+from rag_sdk.chunks.schemas import RetrievedChunk
+from rag_sdk.core.latency import LATENCY_DECIMAL_PLACES, MILLISECONDS_PER_SECOND
+from rag_sdk.core.schemas import JsonObject, ModelUsage, TokenUsage
+from rag_sdk.reranking.schemas import RerankResult
+from rag_sdk.retrieval.schemas import (
+    FusionDetails,
+    GraphExpansionDetails,
+    QueryExpansionDetails,
+    RetrievalResult,
+)
+from rag_sdk.strategies.schemas import TraceStep
+from rag_sdk.tracing.base import TracingRuntime
+from rag_sdk.tracing.payloads import candidates_payload, chunk_score_stats, chunks_payload
+from rag_sdk.tracing.schemas import ObservationUpdate, SpanRequest
+
+FUSION_STEP_NAME = "fuse.reciprocal_rank_fusion"
+
+
+def _rounded_milliseconds(seconds: float) -> float:
+    return round(seconds * MILLISECONDS_PER_SECOND, LATENCY_DECIMAL_PLACES)
+
+
+class RunStage:
+    def __init__(self) -> None:
+        self._details: JsonObject = {}
+
+    @property
+    def details(self) -> JsonObject:
+        return dict(self._details)
+
+    def detail(self, details: JsonObject) -> None:
+        self._details.update(details)
+
+
+class StrategyRun:
+    def __init__(self, *, tracing: TracingRuntime) -> None:
+        self._tracing = tracing
+        self._steps: list[TraceStep] = []
+        self._usage = ModelUsage()
+        self._model_calls = 0
+        self._started = perf_counter()
+        self._last_mark = self._started
+
+    @contextmanager
+    def stage(self, step_name: str, *, input: JsonValue = None) -> Generator[RunStage, None, None]:
+        with self._tracing.span(SpanRequest(name=step_name, input=input)) as observation:
+            stage = RunStage()
+            yield stage
+            self.step(step_name, stage.details)
+            observation.update(ObservationUpdate(metadata=stage.details))
+
+    def step(self, step_name: str, detail: JsonObject) -> None:
+        now = perf_counter()
+        latency_ms = _rounded_milliseconds(now - self._last_mark)
+        self._steps.append(TraceStep(step=step_name, detail=detail, latency_ms=latency_ms))
+        self._last_mark = now
+
+    def add_usage(self, usage: ModelUsage) -> None:
+        if usage == ModelUsage():
+            return
+        self._usage = self._usage.plus(usage)
+        self._model_calls += 1
+
+    def record_retrieval(self, result: RetrievalResult) -> None:
+        match result.details:
+            case FusionDetails():
+                self._record_fusion(result.details, result.chunks)
+            case QueryExpansionDetails():
+                self._record_query_expansion(result.details, result.chunks)
+            case GraphExpansionDetails():
+                self._record_graph_expansion(result.details, result)
+            case None:
+                self._record_ranked_list("retrieve.vector", result.top_k, result.chunks)
+        self.add_usage(result.usage)
+
+    def record_reranking(
+        self,
+        step_name: str,
+        result: RerankResult,
+        selected: Sequence[RetrievedChunk],
+        extra_details: JsonObject,
+    ) -> None:
+        self.step(
+            step_name,
+            {
+                "status": result.status.value,
+                "error": result.error,
+                "candidates": len(result.candidates),
+                "kept": len(selected),
+                **extra_details,
+                "scored_candidates": candidates_payload(result.candidates),
+                "chunks": chunks_payload(selected),
+                "score_stats": chunk_score_stats(selected),
+            },
+        )
+        self.add_usage(result.usage)
+
+    @property
+    def steps(self) -> tuple[TraceStep, ...]:
+        return tuple(self._steps)
+
+    @property
+    def token_usage(self) -> TokenUsage:
+        return TokenUsage(
+            prompt_tokens=self._usage.prompt_tokens,
+            completion_tokens=self._usage.completion_tokens,
+            model_calls=self._model_calls,
+            cost_usd=self._usage.cost_usd if self._model_calls else None,
+        )
+
+    def elapsed_ms(self) -> float:
+        return _rounded_milliseconds(perf_counter() - self._started)
+
+    def _record_ranked_list(
+        self, step_name: str, top_k: int, chunks: Sequence[RetrievedChunk], **extra: JsonValue
+    ) -> None:
+        self.step(
+            step_name,
+            {
+                **extra,
+                "top_k": top_k,
+                "retrieved": len(chunks),
+                "chunks": candidates_payload(chunks),
+            },
+        )
+
+    def _record_fusion(self, details: FusionDetails, fused: Sequence[RetrievedChunk]) -> None:
+        for ranked_list in details.ranked_lists:
+            self._record_ranked_list(
+                f"retrieve.{ranked_list.label}", ranked_list.top_k, ranked_list.chunks
+            )
+        self._record_fusion_step(details, fused)
+
+    def _record_query_expansion(
+        self, details: QueryExpansionDetails, fused: Sequence[RetrievedChunk]
+    ) -> None:
+        self.step(
+            "llm.variants",
+            {
+                "requested": details.requested_variants,
+                "generated": len(details.variants),
+                "variants": list(details.variants),
+            },
+        )
+        for list_index, ranked_list in enumerate(details.fusion.ranked_lists):
+            self._record_ranked_list(
+                f"retrieve.vector:{list_index}",
+                ranked_list.top_k,
+                ranked_list.chunks,
+                query=ranked_list.label,
+            )
+        self._record_fusion_step(details.fusion, fused, lists=len(details.fusion.ranked_lists))
+
+    def _record_fusion_step(
+        self, details: FusionDetails, fused: Sequence[RetrievedChunk], **extra: JsonValue
+    ) -> None:
+        self.step(
+            FUSION_STEP_NAME,
+            {
+                "smoothing_constant": details.smoothing_constant,
+                **extra,
+                "fused": len(fused),
+                "chunks": chunks_payload(fused),
+                "score_stats": chunk_score_stats(fused),
+            },
+        )
+
+    def _record_graph_expansion(
+        self, details: GraphExpansionDetails, result: RetrievalResult
+    ) -> None:
+        self.step("graph.seed", {"concepts": list(details.seed_paths)})
+        self.step(
+            "graph.expand",
+            {
+                "nodes": details.expanded_nodes,
+                "edges": details.links,
+                "max_hops": details.max_hops,
+                "neighbor_score_decay": details.neighbor_score_decay,
+            },
+        )
+        self.step(
+            "graph.rank",
+            {
+                "candidates": len(result.candidates),
+                "selected": len(result.chunks),
+                "chunks": candidates_payload(result.candidates),
+            },
+        )

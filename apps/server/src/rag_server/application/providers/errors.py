@@ -1,0 +1,45 @@
+from collections.abc import Sequence
+
+from rag_server.application.providers.role_schemas import ProviderRole
+from rag_server.infrastructure.catalogs.schemas import ProviderCapability
+
+
+class ProviderError(Exception):
+    pass
+
+
+class LocalModelInUseError(ProviderError):
+    def __init__(self, *, model_id: str, roles: Sequence[ProviderRole]) -> None:
+        self.model_id = model_id
+        self.roles = tuple(roles)
+        super().__init__(
+            f"local model {model_id} is the default for {', '.join(sorted(roles))}; "
+            "change those defaults before deleting it"
+        )
+
+
+class LocalModelDownloadInProgressError(ProviderError):
+    def __init__(self, *, model_id: str) -> None:
+        self.model_id = model_id
+        super().__init__(f"local model {model_id} is still downloading")
+
+
+class MissingProviderRoleError(ProviderError, ValueError):
+    def __init__(self, *, role: ProviderRole) -> None:
+        self.role = role
+        super().__init__(f"no provider configured for role '{role}'; select one or set a default")
+
+
+class CapabilityNotEnabledError(ProviderError, ValueError):
+    def __init__(self, *, connection_id: str, capability: ProviderCapability) -> None:
+        self.connection_id = connection_id
+        self.capability = capability
+        super().__init__(f"connection {connection_id} does not have capability '{capability}'")
+
+
+class LiveModelListingError(ProviderError):
+    pass
+
+
+class RerankProbeFallbackError(ProviderError):
+    pass

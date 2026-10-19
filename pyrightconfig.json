@@ -1,0 +1,27 @@
+{
+  "include": [
+    "packages/rag-sdk/src",
+    "apps/server/src"
+  ],
+  "exclude": [
+    "**/__pycache__"
+  ],
+  "pythonVersion": "3.11",
+  "typeCheckingMode": "standard",
+  "strict": [
+    "packages/rag-sdk/src/rag_sdk"
+  ],
+  "reportImplicitOverride": "error",
+  "reportMissingTypeStubs": "none",
+  "executionEnvironments": [
+    {
+      "root": "packages/rag-sdk/src"
+    },
+    {
+      "root": "apps/server/src",
+      "extraPaths": [
+        "packages/rag-sdk/src"
+      ]
+    }
+  ]
+}

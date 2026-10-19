@@ -1,0 +1,41 @@
+# Engineering
+
+- [Engineering overview](engineering-overview.md) - Stack, regions and how the platform fits together.
+- [Service catalog](service-catalog.md) - Every service, its owner team and its on-call channel.
+- [Local development setup](local-development-setup.md) - Getting a working environment on your laptop.
+- [Git branching and releases](git-branching-and-releases.md) - Trunk-based flow, release train, hotfixes.
+- [Code review guidelines](code-review-guidelines.md) - Approvals, review time and what reviewers check.
+- [CI pipeline (Perch)](ci-pipeline-perch.md) - Build, test and deploy checks.
+- [Feature flags (Lantern)](feature-flags-lantern.md) - Rolling out behind flags.
+- [API versioning policy](api-versioning-policy.md) - Deprecation windows and sunset headers.
+- [Observability and SLOs](observability-and-slos.md) - Logs, traces, dashboards and service objectives.
+- [Database migration guide](database-migration-guide.md) - Writing and shipping schema changes.
+- [Roost identity service](roost-identity-service.md) - Single sign-on, sessions and tokens.
+- [ADR-0007: Quill as the event bus](adr-0007-quill-event-bus.md) - Why Quill and not an off-the-shelf broker.
+- [ADR-0012: Partitioned route tables](adr-0012-partitioned-route-tables.md) - Monthly partitions for routes.
+- [ADR-0009: Quill schema registry](adr-0009-quill-schema-registry.md) - One registry per topic and the backward-compatibility rule.
+- [ADR-0010: Staging anonymisation](adr-0010-staging-anonymisation.md) - Why staging uses generated fixtures instead of production data.
+- [ADR-0011: The release train](adr-0011-release-train.md) - One shared train with a 48-hour staging soak.
+- [ADR-0013: Lasiurus MQTT quality of service](adr-0013-lasiurus-mqtt-qos.md) - QoS 1 with deduplication by trailer key and timestamp.
+- [ADR-0014: Roost SSO mandate](adr-0014-roost-sso-mandate.md) - All internal tools behind single sign-on with MFA.
+- [ADR-0015: Columnar storage for Cavern](adr-0015-cavern-columnar-storage.md) - The move that cut warehouse storage cost by 35%.
+- [ADR-0016: Python 3.12 as the minimum version](adr-0016-python-312-floor.md) - The enforced floor for every Python service from 2027.
+- [ADR-0017: Driver mobile app pilot](adr-0017-mobile-app-pilot.md) - Proposed six-month read-only pilot, not yet accepted.
+- [Testing strategy](testing-strategy.md) - Unit, contract and end-to-end layers and the coverage floor.
+- [Deployment tooling](deployment-tooling.md) - nctl deploy, the 5% canary and automatic rollback.
+- [Frontend guidelines](frontend-guidelines.md) - React and TypeScript rules, Aerie and Storybook requirements.
+- [Secrets management](secrets-management.md) - KMS storage, 90-day rotation and what to do about a leak.
+- [Security engineering practices](security-engineering-practices.md) - Threat models, scanning and two-approver review.
+- [Data platform overview](data-platform-overview.md) - The path from sensor reading to Myotis via cavern-loader and Weft.
+- [Analytics datasets](analytics-datasets.md) - The three Cavern marts and when each is rebuilt.
+- [New service checklist](new-service-checklist.md) - What must exist before a service gets production traffic.
+- [Logging standards](logging-standards.md) - Structured JSON logs, retention, sampling and PII rules.
+- [API error handling standard](api-error-handling-standard.md) - The error envelope, idempotency keys and Retry-After.
+- [Monorepo layout](monorepo-layout.md) - Top-level paths, the route-owners file and generated clients.
+- [PostgreSQL upgrade plan](postgres-upgrade-plan.md) - The 16 to 17 upgrade scheduled for March 2027.
+- [Quill topic catalog](quill-topic-catalog.md) - The five registered topics with producers and consumers.
+- [Roost API reference](roost-api-reference.md) - Token endpoints, scopes and service accounts.
+- [Lantern flag conventions](lantern-flag-conventions.md) - Flag naming, 90-day expiry and kill switches.
+- [Perch pipeline reference](perch-pipeline-reference.md) - Stage timings, caching and quarantine mechanics.
+- [Engineering reading list](engineering-reading-list.md) - Draft reading list for engineers in their first weeks.
+- [Incident tools cheatsheet](incident-tools-cheatsheet.md) - Commands to declare, page and take notes during an incident.

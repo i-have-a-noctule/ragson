@@ -1,0 +1,198 @@
+import pytest
+from hypothesis import given
+from hypothesis import strategies as st
+from pydantic import ValidationError
+
+from rag_sdk.chunking.base import Chunker
+from rag_sdk.chunking.chunkers.fixed_size import FixedSizeChunker
+from rag_sdk.chunking.chunkers.markdown_headings import MarkdownHeadingChunker
+from rag_sdk.chunking.chunkers.recursive import RecursiveChunker
+from rag_sdk.chunking.chunkers.semantic import SemanticChunker
+from rag_sdk.chunking.chunkers.sentence import SentenceChunker
+from rag_sdk.chunking.chunkers.whole_document import WholeDocumentChunker
+from rag_sdk.chunking.factory import build_chunker, default_chunking_config
+from rag_sdk.chunking.schemas import (
+    ChunkerName,
+    ChunkingRequest,
+    FixedSizeChunking,
+    MarkdownHeadingsChunking,
+    RecursiveChunking,
+    SemanticChunking,
+    SentenceChunking,
+    chunking_config_adapter,
+)
+from rag_sdk.chunking.text_splitting import percentile
+from rag_sdk.chunks.schemas import Chunk
+from rag_sdk.knowledge.schemas import ConceptDoc
+from rag_sdk.testing.embeddings import FakeEmbeddingModel
+
+KNOWLEDGE_BASE_ID = "test-knowledge-base"
+WORDS = st.text(alphabet=st.sampled_from("abcdefghij"), min_size=1, max_size=12)
+
+
+def make_concept(body: str) -> ConceptDoc:
+    return ConceptDoc(
+        path="concepts/test.md",
+        concept_type="concept",
+        title="Test",
+        body=body,
+        content_hash="hash",
+    )
+
+
+def chunk_body(chunker: Chunker, body: str) -> tuple[Chunk, ...]:
+    return chunker.chunk(
+        ChunkingRequest(knowledge_base_id=KNOWLEDGE_BASE_ID, concept=make_concept(body))
+    ).chunks
+
+
+def test_whole_doc_chunker_returns_single_stripped_chunk():
+    concept = make_concept("# Heading\n\nlong body  \n")
+
+    chunks = chunk_body(WholeDocumentChunker(), concept.body)
+
+    assert len(chunks) == 1
+    assert chunks[0].chunk_id == "concepts/test.md::0"
+    assert chunks[0].ordinal == 0
+    assert chunks[0].text == concept.body.strip()
+
+
+def test_fixed_size_chunker_slides_windows_with_exact_overlap():
+    body = "".join(chr(ord("a") + position % 26) for position in range(1000))
+    config = FixedSizeChunking(chunk_size=300, chunk_overlap=50)
+
+    chunks = chunk_body(FixedSizeChunker(config=config), body)
+
+    assert [len(chunk.text) for chunk in chunks[:-1]] == [300] * (len(chunks) - 1)
+    assert chunks[1].text.startswith(chunks[0].text[-50:])
+    assert chunks[-1].text.endswith(body[-20:])
+
+
+@given(body=st.text(alphabet=st.sampled_from("ab \n."), min_size=1, max_size=900))
+def test_fixed_size_chunker_covers_whole_text_within_bound(body):
+    config = FixedSizeChunking(chunk_size=120, chunk_overlap=20)
+
+    chunks = chunk_body(FixedSizeChunker(config=config), body)
+
+    assert all(len(chunk.text) <= config.chunk_size for chunk in chunks)
+    joined = "".join(chunk.text for chunk in chunks)
+    assert all(character in joined for character in set(body.strip()) - {" ", "\n"})
+
+
+def test_recursive_chunker_prefers_paragraph_boundaries():
+    paragraphs = [f"paragraph {index} " + "word " * 20 for index in range(8)]
+    body = "\n\n".join(paragraphs)
+    config = RecursiveChunking(chunk_size=250, chunk_overlap=0)
+
+    chunks = chunk_body(RecursiveChunker(config=config), body)
+
+    assert len(chunks) > 1
+    assert all(len(chunk.text) <= config.chunk_size for chunk in chunks)
+    assert all(chunk.text.startswith("paragraph") for chunk in chunks)
+
+
+def test_recursive_chunker_keeps_sentence_punctuation_when_splitting_sentences():
+    body = (
+        "Any customer can ask to escalate a ticket to SEV-1. "
+        "The Customer Success lead decides within 15 minutes."
+    )
+    config = RecursiveChunking(chunk_size=100, chunk_overlap=0)
+
+    chunks = chunk_body(RecursiveChunker(config=config), body)
+
+    assert [chunk.text for chunk in chunks] == [
+        "Any customer can ask to escalate a ticket to SEV-1.",
+        "The Customer Success lead decides within 15 minutes.",
+    ]
+
+
+@given(paragraphs=st.lists(st.lists(WORDS, min_size=1, max_size=40), min_size=1, max_size=8))
+def test_recursive_chunker_keeps_every_word_within_bound(paragraphs):
+    body = "\n\n".join(" ".join(words) for words in paragraphs)
+    config = RecursiveChunking(chunk_size=100, chunk_overlap=20)
+
+    chunks = chunk_body(RecursiveChunker(config=config), body)
+
+    assert all(len(chunk.text) <= config.chunk_size for chunk in chunks)
+    chunk_words = {word for chunk in chunks for word in chunk.text.split()}
+    assert {word for words in paragraphs for word in words} <= chunk_words
+
+
+def test_sentence_chunker_groups_sentences_with_overlap():
+    body = " ".join(f"Sentence number {index}." for index in range(10))
+    config = SentenceChunking(sentences_per_chunk=4, sentence_overlap=1)
+
+    chunks = chunk_body(SentenceChunker(config=config), body)
+
+    assert (
+        chunks[0].text
+        == "Sentence number 0. Sentence number 1. Sentence number 2. Sentence number 3."
+    )
+    assert chunks[1].text.startswith("Sentence number 3.")
+    assert chunks[-1].text.endswith("Sentence number 9.")
+
+
+def test_markdown_heading_chunker_tracks_headings_and_merges_tiny_sections():
+    body = (
+        "intro preamble\n\n"
+        "# Top\n\n" + "a" * 250 + "\n\n"
+        "## Child\n\n" + "b" * 250 + "\n\n"
+        "# Other\n\n" + "c" * 250 + "\n\n"
+        "# Tiny\n\nsmall\n"
+    )
+
+    chunks = chunk_body(MarkdownHeadingChunker(config=MarkdownHeadingsChunking()), body)
+    heading_paths = [chunk.heading_path for chunk in chunks]
+
+    assert None in heading_paths
+    assert "Top" in heading_paths
+    assert "Top > Child" in heading_paths
+    assert "Other" in heading_paths
+    assert all("Tiny" not in heading_path for heading_path in heading_paths if heading_path)
+    assert any("small" in chunk.text for chunk in chunks)
+
+
+def test_semantic_chunker_splits_where_topics_change():
+    first_topic = " ".join(["Neo4j stores graph nodes and graph edges."] * 4)
+    second_topic = " ".join(["Invoices are paid within thirty days."] * 4)
+    config = SemanticChunking(breakpoint_percentile=90, sentence_buffer_size=0)
+
+    chunks = chunk_body(
+        SemanticChunker(config=config, embedding_model=FakeEmbeddingModel()),
+        f"{first_topic} {second_topic}",
+    )
+
+    assert len(chunks) == 2
+    assert "Invoices" not in chunks[0].text
+    assert "Neo4j" not in chunks[1].text
+
+
+def test_percentile_interpolates_between_ranks():
+    assert percentile([1.0, 2.0, 3.0, 4.0, 5.0], 50) == 3.0
+    assert percentile([0.0, 10.0], 95) == pytest.approx(9.5)
+
+
+def test_chunking_configs_reject_overlap_not_smaller_than_window():
+    with pytest.raises(ValidationError, match="chunk_overlap"):
+        RecursiveChunking(chunk_size=200, chunk_overlap=200)
+    with pytest.raises(ValidationError, match="sentence_overlap"):
+        SentenceChunking(sentences_per_chunk=3, sentence_overlap=3)
+    with pytest.raises(ValidationError):
+        chunking_config_adapter.validate_python({"chunker": "nope"})
+
+
+def test_build_chunker_and_default_config_follow_requested_parameters():
+    default_config = default_chunking_config(
+        chunker=ChunkerName.RECURSIVE, chunk_size=900, chunk_overlap=100
+    )
+
+    assert default_config.chunker is ChunkerName.RECURSIVE
+    assert isinstance(default_config, RecursiveChunking)
+    assert default_config.chunk_size == 900
+    embedding_model = FakeEmbeddingModel()
+    assert build_chunker(default_config, embedding_model=embedding_model).name == (
+        ChunkerName.RECURSIVE
+    )
+    for chunker_name in ChunkerName:
+        config = chunking_config_adapter.validate_python({"chunker": chunker_name})
+        assert build_chunker(config, embedding_model=embedding_model).name == chunker_name

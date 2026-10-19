@@ -1,0 +1,48 @@
+import re
+from hashlib import md5
+
+from rag_sdk.core.schemas import DEFAULT_INDEX_ID
+
+COLLECTION_NAME_PREFIX = "knowledge_base_"
+COLLECTION_NAME_PATTERN = re.compile(r"[^a-z0-9_]")
+COLLECTION_NAME_MAX_LENGTH = 63
+EMBEDDING_MODEL_DIGEST_LENGTH = 10
+INDEX_DIGEST_LENGTH = 8
+INDEX_COLLECTION_BASE_LENGTH = COLLECTION_NAME_MAX_LENGTH - INDEX_DIGEST_LENGTH - 1
+
+
+def short_digest(text: str, length: int) -> str:
+    return md5(text.encode("utf-8"), usedforsecurity=False).hexdigest()[:length]
+
+
+def embedding_model_digest(embedding_model_name: str) -> str:
+    return short_digest(embedding_model_name, EMBEDDING_MODEL_DIGEST_LENGTH)
+
+
+def collection_name_prefix_for(knowledge_base_id: str) -> str:
+    sanitized = COLLECTION_NAME_PATTERN.sub("_", knowledge_base_id.lower())
+    prefix_budget = COLLECTION_NAME_MAX_LENGTH - EMBEDDING_MODEL_DIGEST_LENGTH - 1
+    return f"{COLLECTION_NAME_PREFIX}{sanitized}"[:prefix_budget]
+
+
+def index_collections_prefix_for(default_collection: str) -> str:
+    return default_collection[:INDEX_COLLECTION_BASE_LENGTH]
+
+
+def collection_name_for(
+    knowledge_base_id: str, embedding_model_name: str, index_id: str = DEFAULT_INDEX_ID
+) -> str:
+    model_digest = embedding_model_digest(embedding_model_name)
+    default_collection = f"{collection_name_prefix_for(knowledge_base_id)}_{model_digest}"
+    if index_id == DEFAULT_INDEX_ID:
+        return default_collection
+    index_digest = short_digest(index_id, INDEX_DIGEST_LENGTH)
+    return f"{index_collections_prefix_for(default_collection)}_{index_digest}"
+
+
+class CollectionNamer:
+    def __init__(self, *, embedding_model_name: str) -> None:
+        self._embedding_model_name = embedding_model_name
+
+    def collection_for(self, knowledge_base_id: str, index_id: str = DEFAULT_INDEX_ID) -> str:
+        return collection_name_for(knowledge_base_id, self._embedding_model_name, index_id)

@@ -1,0 +1,58 @@
+# pyright: reportMissingTypeStubs=false, reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false
+from collections.abc import Sequence
+
+from lettucedetect.models.inference import HallucinationDetector as LettuceDetectModel
+from typing_extensions import override
+
+from rag_sdk.core.errors import ModelUnavailableError
+from rag_sdk.core.lazy_loading import LazyLoadedModel
+from rag_sdk.evaluation.base import HallucinationDetector
+from rag_sdk.evaluation.errors import HallucinationDetectorError
+from rag_sdk.evaluation.schemas import (
+    FlaggedSpan,
+    HallucinationDetectionRequest,
+    HallucinationDetectorName,
+)
+from rag_sdk.tracing.base import TracingRuntime
+
+TRANSFORMER_METHOD = "transformer"
+SPAN_OUTPUT_FORMAT = "spans"
+
+
+class LettuceDetectHallucinationDetector(HallucinationDetector):
+    name = HallucinationDetectorName.LETTUCEDETECT
+
+    def __init__(self, *, model_name: str, tracing: TracingRuntime | None = None) -> None:
+        super().__init__(tracing=tracing)
+        self._model_name = model_name
+        self._model = LazyLoadedModel(load=self._load_model)
+
+    @property
+    @override
+    def model_name(self) -> str:
+        return self._model_name
+
+    @override
+    def _detect(self, request: HallucinationDetectionRequest) -> Sequence[FlaggedSpan]:
+        try:
+            raw_spans = self._model.get().predict(
+                context=list(request.context_texts),
+                question=request.question,
+                answer=request.answer,
+                output_format=SPAN_OUTPUT_FORMAT,
+            )
+        except (RuntimeError, ValueError) as error:
+            raise HallucinationDetectorError(
+                f"hallucination detector '{self._model_name}' failed: {error}"
+            ) from error
+        return [FlaggedSpan.model_validate(raw_span) for raw_span in raw_spans]
+
+    def _load_model(self) -> LettuceDetectModel:
+        try:
+            return LettuceDetectModel(method=TRANSFORMER_METHOD, model_path=self._model_name)
+        except OSError as error:
+            raise ModelUnavailableError(model_name=self._model_name) from error
+        except (RuntimeError, ValueError) as error:
+            raise HallucinationDetectorError(
+                f"failed to load hallucination detector '{self._model_name}': {error}"
+            ) from error

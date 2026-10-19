@@ -1,0 +1,48 @@
+export PYTHONPATH := packages/rag-sdk/src:apps/server/src
+
+WEB := pnpm --filter rag-frontend
+
+.PHONY: install infra-up infra-down dev-server dev-web build-web test test-sdk test-server lint format check-prompt check
+
+install:
+	uv sync
+	pnpm install
+
+infra-up:
+	docker compose up -d
+
+infra-down:
+	docker compose down
+
+dev-server:
+	uv run uvicorn rag_server.main:app --reload
+
+dev-web:
+	$(WEB) dev
+
+build-web:
+	$(WEB) build
+
+test:
+	uv run pytest
+
+test-sdk:
+	uv run pytest packages/rag-sdk/tests
+
+test-server:
+	uv run pytest apps/server/tests
+
+lint:
+	uv run ruff check packages apps/server
+	uv run ruff format --check packages apps/server
+	uv run pyright
+	uv run lint-imports
+
+format:
+	uv run ruff check --fix packages apps/server
+	uv run ruff format packages apps/server
+
+check-prompt:
+	$(WEB) check:prompt
+
+check: lint test build-web

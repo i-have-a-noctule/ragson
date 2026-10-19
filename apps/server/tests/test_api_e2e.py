@@ -1,0 +1,777 @@
+from __future__ import annotations
+
+import json
+import time
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+from typing_extensions import override
+
+from rag_sdk.ingestion.errors import IngestionError
+from rag_sdk.ingestion.pipeline import IngestionPipeline
+from rag_sdk.ingestion.schemas import IngestionReport, IngestionRequest
+from rag_sdk.language_models.errors import LanguageModelRequestError
+from rag_sdk.language_models.schemas import CompletionRequest, CompletionResult
+from rag_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME, FakeEmbeddingModel
+from rag_sdk.testing.language_models import FakeLanguageModel
+from rag_sdk.tracing.noop import NoopTracingRuntime
+from rag_sdk.vector_stores.naming import collection_name_for
+from rag_server.api.evaluations.dependencies import get_evaluation_execution
+from rag_server.api.knowledge_bases.dependencies import (
+    get_index_build_pipeline,
+    get_preview_embedding_model,
+    get_requested_ingestion_pipeline,
+)
+from rag_server.api.rag.dependencies import (
+    get_batch_job_execution,
+    get_execution_components,
+    get_execution_evaluator,
+)
+from rag_server.application.providers.schemas import ResolvedProviders
+from rag_server.composition import (
+    get_graph_store,
+    get_ingestion_pipeline,
+    get_settings,
+    get_tracing,
+    get_vector_store,
+)
+from rag_server.main import create_app
+from tests.conftest import (
+    DEMO_KNOWLEDGE_BASE_ID,
+    TestHarness,
+    build_harness,
+    install_app_overrides,
+    write_demo_bundle,
+)
+
+DEMO_QUERY = "¿Qué es la búsqueda híbrida en RAG?"
+JOB_POLL_INTERVAL_SECONDS = 0.05
+LOCAL_CONNECTION_ID = "builtin:local"
+BGE_M3_MODEL_ID = "BAAI/bge-m3"
+BGE_M3_SELECTION = {"connection_id": LOCAL_CONNECTION_ID, "model": BGE_M3_MODEL_ID}
+ALL_STRATEGIES = [
+    "simple",
+    "hybrid_bm25",
+    "hybrid_bm25_rerank",
+    "evidence_judge",
+    "knowledge_graph",
+    "multi_query",
+    "agentic",
+]
+
+
+def make_client(
+    knowledge_bases_directory: Path,
+    harness: TestHarness | None = None,
+    pipeline: IngestionPipeline | None = None,
+) -> tuple[TestClient, TestHarness]:
+    harness = harness or build_harness(knowledge_bases_directory)
+    pipeline = pipeline or harness.pipeline()
+    app = create_app()
+    app.dependency_overrides[get_settings] = lambda: harness.settings
+    app.dependency_overrides[get_vector_store] = lambda: harness.vector_store
+    app.dependency_overrides[get_graph_store] = lambda: harness.graph_store
+    app.dependency_overrides[get_execution_components] = lambda: harness.components
+    app.dependency_overrides[get_execution_evaluator] = lambda: harness.evaluator
+    app.dependency_overrides[get_batch_job_execution] = lambda: harness.batch_execution
+    app.dependency_overrides[get_evaluation_execution] = lambda: harness.batch_execution
+    app.dependency_overrides[get_requested_ingestion_pipeline] = lambda: pipeline
+    app.dependency_overrides[get_index_build_pipeline] = lambda: pipeline
+    app.dependency_overrides[get_preview_embedding_model] = lambda: harness.embedding_model
+    app.dependency_overrides[get_ingestion_pipeline] = lambda embedding, infrastructure: pipeline
+    install_app_overrides(app, harness)
+    # Tests stay hermetic: no real Langfuse client (the local .env may contain keys).
+    app.dependency_overrides[get_tracing] = NoopTracingRuntime
+    return TestClient(app), harness
+
+
+def wait_for_job_completion(client: TestClient, job_id: str, timeout_seconds: float = 10.0) -> dict:
+    deadline = time.monotonic() + timeout_seconds
+    while time.monotonic() < deadline:
+        job = client.get(f"/rag/batch/{job_id}").json()
+        if job["status"] in ("completed", "failed"):
+            return job
+        time.sleep(JOB_POLL_INTERVAL_SECONDS)
+    raise TimeoutError(f"job {job_id} did not finish in {timeout_seconds}s")
+
+
+def wait_for_index_builds(
+    client: TestClient, knowledge_base_id: str, timeout_seconds: float = 10.0
+) -> list[dict]:
+    deadline = time.monotonic() + timeout_seconds
+    while time.monotonic() < deadline:
+        indexes = client.get(f"/knowledge-bases/{knowledge_base_id}/indexes").json()
+        if all(index["status"] != "building" for index in indexes):
+            return indexes
+        time.sleep(JOB_POLL_INTERVAL_SECONDS)
+    raise TimeoutError(f"index builds of {knowledge_base_id} did not finish")
+
+
+class FailingPipeline(IngestionPipeline):
+    @override
+    def ingest(self, request: IngestionRequest) -> IngestionReport:
+        raise IngestionError("stores unreachable")
+
+
+def make_failing_pipeline(harness: TestHarness) -> IngestionPipeline:
+    working_pipeline = harness.pipeline()
+    failing_pipeline = FailingPipeline.__new__(FailingPipeline)
+    failing_pipeline.__dict__.update(working_pipeline.__dict__)
+    return failing_pipeline
+
+
+def test_health_reports_ok_then_degraded_when_vector_store_down(tmp_path):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    client, _ = make_client(tmp_path)
+    degraded_harness = build_harness(tmp_path)
+    degraded_harness.vector_store.reachable = False
+    degraded_client, _ = make_client(tmp_path, harness=degraded_harness)
+
+    with client:
+        healthy = client.get("/health")
+    with degraded_client:
+        degraded = degraded_client.get("/health")
+
+    assert healthy.status_code == 200
+    assert healthy.json() == {
+        "status": "ok",
+        "vector_store": True,
+        "database": True,
+        "graph_store": True,
+    }
+    assert degraded.json() == {
+        "status": "degraded",
+        "vector_store": False,
+        "database": True,
+        "graph_store": True,
+    }
+
+
+def test_ingest_then_listing_status_and_incremental_reingest(tmp_path):
+    write_demo_bundle(tmp_path / "demo_kb")
+    client, _ = make_client(tmp_path)
+    with client:
+        report = client.post("/knowledge-bases/demo_kb/ingest").json()
+        assert report["concepts"] == 4
+        assert report["chunks_upserted"] > 0
+        assert report["edges_skipped_broken"] == 1
+        assert report["embedding_model"] == "fake-embeddings"
+
+        listing = client.get("/knowledge-bases").json()
+        assert [knowledge_base["id"] for knowledge_base in listing] == ["demo_kb"]
+        assert listing[0]["ingested"] is True
+        assert listing[0]["chunks"] == report["chunks_upserted"]
+        assert listing[0]["last_ingestion_error"] is None
+
+        status = client.get("/knowledge-bases/demo_kb/status").json()
+        assert status["chunker"] == "markdown_headings"
+        assert status["last_report"]["concepts"] == 4
+
+        second_report = client.post("/knowledge-bases/demo_kb/ingest").json()
+        assert second_report["chunks_upserted"] == 0
+        assert second_report["chunks_unchanged"] == report["chunks_upserted"]
+
+
+def test_invalid_requests_are_rejected_with_precise_status_codes(tmp_path):
+    write_demo_bundle(tmp_path / "demo_kb")
+    client, _ = make_client(tmp_path)
+    with client:
+        assert client.post("/knowledge-bases/missing/ingest").status_code == 404
+        unknown_chunker = client.post(
+            "/knowledge-bases/demo_kb/ingest", json={"chunking": {"chunker": "nope"}}
+        )
+        assert unknown_chunker.status_code == 422
+
+        not_ingested = client.post(
+            "/rag/execute",
+            json={"query": "q", "strategy": "simple", "knowledge_base_ids": ["demo_kb"]},
+        )
+        assert not_ingested.status_code == 409
+
+        unknown_knowledge_base = client.post(
+            "/rag/execute",
+            json={"query": "q", "strategy": "simple", "knowledge_base_ids": ["missing"]},
+        )
+        assert unknown_knowledge_base.status_code == 404
+
+        client.post("/knowledge-bases/demo_kb/ingest")
+        unbuilt_index = client.post(
+            "/rag/execute",
+            json={
+                "query": DEMO_QUERY,
+                "strategy": "hybrid_bm25",
+                "knowledge_base_ids": ["demo_kb"],
+                "index_id": "recursive-1000-200",
+            },
+        )
+        assert unbuilt_index.status_code == 409
+        assert "recursive-1000-200" in unbuilt_index.json()["detail"]
+
+        rejected_embedding = client.post(
+            "/rag/execute",
+            json={
+                "query": DEMO_QUERY,
+                "strategy": "simple",
+                "knowledge_base_ids": ["demo_kb"],
+                "embedding": "nope",
+            },
+        )
+        assert rejected_embedding.status_code == 422
+
+
+def test_execute_returns_rag_result_over_http(tmp_path):
+    write_demo_bundle(tmp_path / "demo_kb")
+    client, _ = make_client(tmp_path)
+    with client:
+        client.post("/knowledge-bases/demo_kb/ingest")
+        response = client.post(
+            "/rag/execute",
+            json={
+                "query": DEMO_QUERY,
+                "strategy": "hybrid_bm25",
+                "knowledge_base_ids": ["demo_kb"],
+            },
+        )
+
+    assert response.status_code == 200, response.text
+    execution = response.json()
+    assert execution["strategy"] == "hybrid_bm25"
+    assert execution["answer"]
+    assert execution["chunks"]
+    assert execution["trace"]
+    assert execution["token_usage"]["model_calls"] >= 1
+    assert all(0.0 <= chunk["score"] <= 1.0 for chunk in execution["chunks"])
+    assert all("signals" in chunk and "concept" in chunk for chunk in execution["chunks"])
+    assert execution["latency_ms"] >= 0
+
+
+class UnreachableLanguageModel(FakeLanguageModel):
+    @override
+    def _complete(self, request: CompletionRequest) -> CompletionResult:
+        raise LanguageModelRequestError("upstream unavailable")
+
+
+def test_execute_maps_upstream_llm_failure_to_bad_gateway(tmp_path):
+    write_demo_bundle(tmp_path / "demo_kb")
+
+    harness = build_harness(tmp_path, language_model=UnreachableLanguageModel())
+    client, _ = make_client(tmp_path, harness=harness)
+
+    with client:
+        client.post("/knowledge-bases/demo_kb/ingest")
+        response = client.post(
+            "/rag/execute",
+            json={
+                "query": DEMO_QUERY,
+                "strategy": "simple",
+                "knowledge_base_ids": ["demo_kb"],
+            },
+        )
+
+    assert response.status_code == 502
+    assert "upstream unavailable" in response.json()["detail"]
+
+
+def test_batch_job_completes_with_all_strategies(tmp_path):
+    write_demo_bundle(tmp_path / "demo_kb")
+    client, _ = make_client(tmp_path)
+    with client:
+        client.post("/knowledge-bases/demo_kb/ingest")
+        submit_response = client.post(
+            "/rag/batch",
+            json={
+                "query": DEMO_QUERY,
+                "knowledge_base_ids": ["demo_kb"],
+                "strategies": ALL_STRATEGIES,
+            },
+        )
+        assert submit_response.status_code == 202
+        job_id = submit_response.json()["job_id"]
+
+        job = wait_for_job_completion(client, job_id)
+        assert job["status"] == "completed", job
+        assert [run["strategy"] for run in job["runs"]] == ALL_STRATEGIES
+        assert all(run["status"] == "done" for run in job["runs"]), job["runs"]
+        assert all(run["index_id"] == "default" for run in job["runs"])
+        assert job["runs"][0]["result"]["answer"]
+
+
+def test_startup_bootstrap_ingests_without_manual_post(tmp_path):
+    write_demo_bundle(tmp_path / "demo_kb")
+    harness = build_harness(tmp_path, bootstrap_on_startup=True)
+    client, _ = make_client(tmp_path, harness=harness)
+
+    with client:
+        listing = client.get("/knowledge-bases").json()
+        assert listing[0]["ingested"] is True
+        assert listing[0]["chunks"] > 0
+
+        response = client.post(
+            "/rag/execute",
+            json={"query": DEMO_QUERY, "strategy": "simple", "knowledge_base_ids": ["demo_kb"]},
+        )
+        assert response.status_code == 200, response.text
+        assert response.json()["answer"]
+
+
+def test_startup_bootstrap_failure_does_not_crash_app_and_records_error(tmp_path):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    harness = build_harness(tmp_path, bootstrap_on_startup=True)
+    client, _ = make_client(tmp_path, harness=harness, pipeline=make_failing_pipeline(harness))
+
+    with client:
+        health = client.get("/health")
+        listing = client.get("/knowledge-bases").json()
+
+    assert health.status_code == 200
+    assert health.json()["status"] == "ok"
+    assert listing[0]["ingested"] is False
+    assert listing[0]["last_ingestion_error"] == "stores unreachable"
+
+
+def test_failed_ingest_surfaces_error_and_clears_after_successful_reingest(tmp_path):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    harness = build_harness(tmp_path)
+    working_pipeline = harness.pipeline()
+    client, _ = make_client(tmp_path, harness=harness, pipeline=make_failing_pipeline(harness))
+
+    with client:
+        assert client.post("/knowledge-bases/demo_kb/ingest").status_code == 409
+        status = client.get("/knowledge-bases/demo_kb/status").json()
+        assert status["last_ingestion_error"] == "stores unreachable"
+
+        client.app.dependency_overrides[get_requested_ingestion_pipeline] = lambda: working_pipeline
+        assert client.post("/knowledge-bases/demo_kb/ingest").status_code == 200
+        listing = client.get("/knowledge-bases").json()
+        assert listing[0]["ingested"] is True
+        assert listing[0]["last_ingestion_error"] is None
+
+
+def make_embedding_aware_client(
+    tmp_path: Path, mocker
+) -> tuple[TestClient, dict[str, TestHarness]]:
+    default_harness = build_harness(tmp_path)
+    local_harness = build_harness(
+        tmp_path,
+        embedding_model=FakeEmbeddingModel(BGE_M3_MODEL_ID),
+        vector_store=default_harness.vector_store,
+        graph_store=default_harness.graph_store,
+        language_model=default_harness.language_model,
+        judge_language_model=default_harness.judge_language_model,
+    )
+    harnesses = {FAKE_EMBEDDINGS_MODEL_NAME: default_harness, BGE_M3_MODEL_ID: local_harness}
+    pipelines = {model: harness.pipeline() for model, harness in harnesses.items()}
+    app = create_app()
+    app.dependency_overrides[get_settings] = lambda: default_harness.settings
+    app.dependency_overrides[get_vector_store] = lambda: default_harness.vector_store
+    app.dependency_overrides[get_graph_store] = lambda: default_harness.graph_store
+    app.dependency_overrides[get_ingestion_pipeline] = lambda embedding, infrastructure: pipelines[
+        embedding.model
+    ]
+    app.dependency_overrides[get_tracing] = NoopTracingRuntime
+    install_app_overrides(app, default_harness)
+
+    def harness_for(resolved: ResolvedProviders) -> TestHarness:
+        return harnesses[resolved.key.embedding.model]
+
+    mocker.patch(
+        "rag_server.api.rag.dependencies.get_strategy_components",
+        side_effect=lambda resolved: harness_for(resolved).components,
+    )
+    mocker.patch(
+        "rag_server.api.rag.dependencies.get_answer_evaluator",
+        side_effect=lambda resolved: harness_for(resolved).evaluator,
+    )
+    mocker.patch(
+        "rag_server.api.knowledge_bases.dependencies.get_ingestion_pipeline",
+        side_effect=lambda embedding_key, infrastructure_key: pipelines[embedding_key.model],
+    )
+    mocker.patch("rag_server.api.knowledge_bases.dependencies.get_active_infrastructure_key")
+    return TestClient(app), harnesses
+
+
+def test_embedding_selection_ingests_distinct_collection_and_scopes_requests(tmp_path, mocker):
+    write_demo_bundle(tmp_path / "demo_kb")
+    client, harnesses = make_embedding_aware_client(tmp_path, mocker)
+    with client:
+        default_report = client.post("/knowledge-bases/demo_kb/ingest").json()
+        local_report = client.post(
+            "/knowledge-bases/demo_kb/ingest", json={"embedding": BGE_M3_SELECTION}
+        ).json()
+
+        assert default_report["embedding_model"] == FAKE_EMBEDDINGS_MODEL_NAME
+        assert local_report["embedding_model"] == BGE_M3_MODEL_ID
+
+        # Retrieval works against whichever collection the request selects.
+        for embedding_selection in (None, BGE_M3_SELECTION):
+            request_body: dict[str, object] = {
+                "query": DEMO_QUERY,
+                "strategy": "simple",
+                "knowledge_base_ids": ["demo_kb"],
+            }
+            if embedding_selection:
+                request_body["providers"] = {"embedding": embedding_selection}
+            response = client.post("/rag/execute", json=request_body)
+            assert response.status_code == 200, response.text
+            assert response.json()["chunks"]
+
+        # Listing/status report the manifest matching the requested embedding model.
+        default_listing = client.get("/knowledge-bases").json()
+        assert default_listing[0]["ingested"] is True
+        assert default_listing[0]["embedding_model"] == FAKE_EMBEDDINGS_MODEL_NAME
+        local_listing = client.get(
+            "/knowledge-bases",
+            params={
+                "embedding_connection_id": LOCAL_CONNECTION_ID,
+                "embedding_model": BGE_M3_MODEL_ID,
+            },
+        ).json()
+        assert local_listing[0]["ingested"] is True
+        assert local_listing[0]["embedding_model"] == BGE_M3_MODEL_ID
+
+        vector_store = harnesses[FAKE_EMBEDDINGS_MODEL_NAME].vector_store
+        default_collection = collection_name_for("demo_kb", FAKE_EMBEDDINGS_MODEL_NAME)
+        local_collection = collection_name_for("demo_kb", BGE_M3_MODEL_ID)
+        assert len(vector_store.chunks_in(default_collection)) == default_report["chunks_upserted"]
+        assert len(vector_store.chunks_in(local_collection)) == local_report["chunks_upserted"]
+
+
+def test_execute_with_uningested_embedding_selection_returns_409(tmp_path, mocker):
+    write_demo_bundle(tmp_path / "demo_kb")
+    client, _ = make_embedding_aware_client(tmp_path, mocker)
+    with client:
+        client.post("/knowledge-bases/demo_kb/ingest")
+
+        response = client.post(
+            "/rag/execute",
+            json={
+                "query": DEMO_QUERY,
+                "strategy": "simple",
+                "knowledge_base_ids": ["demo_kb"],
+                "providers": {"embedding": BGE_M3_SELECTION},
+            },
+        )
+        assert response.status_code == 409
+
+
+def test_index_variants_build_alongside_default_and_run_as_experiment_matrix(tmp_path):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    client, _ = make_client(tmp_path)
+    recursive_chunking = {"chunker": "recursive", "chunk_size": 120, "chunk_overlap": 20}
+    sentence_chunking = {"chunker": "sentence", "sentences_per_chunk": 2, "sentence_overlap": 0}
+    with client:
+        client.post("/knowledge-bases/demo_kb/ingest")
+        recursive_build = client.post(
+            "/knowledge-bases/demo_kb/indexes", json={"chunking": recursive_chunking}
+        )
+        assert recursive_build.status_code == 202, recursive_build.text
+        assert recursive_build.json()["index_id"] == "recursive-120-20"
+        wait_for_index_builds(client, DEMO_KNOWLEDGE_BASE_ID)
+        sentence_build = client.post(
+            "/knowledge-bases/demo_kb/indexes", json={"chunking": sentence_chunking}
+        )
+        assert sentence_build.json()["index_id"] == "sentence-2-0"
+        indexes = wait_for_index_builds(client, DEMO_KNOWLEDGE_BASE_ID)
+
+        assert [index["index_id"] for index in indexes] == [
+            "default",
+            "recursive-120-20",
+            "sentence-2-0",
+        ]
+        assert all(index["status"] == "ready" and index["chunks"] > 0 for index in indexes)
+        recursive_index = indexes[1]
+        assert recursive_index["chunking"] == recursive_chunking
+        assert recursive_index["average_chunk_characters"] <= 120
+
+        submit_response = client.post(
+            "/rag/batch",
+            json={
+                "query": DEMO_QUERY,
+                "knowledge_base_ids": ["demo_kb"],
+                "strategies": ["simple", "hybrid_bm25"],
+                "index_ids": ["default", "recursive-120-20", "sentence-2-0"],
+            },
+        )
+        assert submit_response.json()["total"] == 6
+        job = wait_for_job_completion(client, submit_response.json()["job_id"])
+
+        assert job["status"] == "completed", job
+        assert [(run["strategy"], run["index_id"]) for run in job["runs"]] == [
+            ("simple", "default"),
+            ("simple", "recursive-120-20"),
+            ("simple", "sentence-2-0"),
+            ("hybrid_bm25", "default"),
+            ("hybrid_bm25", "recursive-120-20"),
+            ("hybrid_bm25", "sentence-2-0"),
+        ]
+        assert all(run["status"] == "done" for run in job["runs"]), job["runs"]
+        assert all(run["result"]["index_id"] == run["index_id"] for run in job["runs"])
+        recursive_passages = job["runs"][1]["result"]["chunks"]
+        assert all(len(passage["text"]) <= 120 for passage in recursive_passages)
+
+        assert client.delete("/knowledge-bases/demo_kb/indexes/default").status_code == 409
+        assert client.delete("/knowledge-bases/demo_kb/indexes/missing").status_code == 404
+        assert client.delete("/knowledge-bases/demo_kb/indexes/sentence-2-0").status_code == 204
+        remaining = client.get("/knowledge-bases/demo_kb/indexes").json()
+        assert [index["index_id"] for index in remaining] == ["default", "recursive-120-20"]
+
+
+def test_replacing_default_index_survives_incremental_reingest(tmp_path):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    client, _ = make_client(tmp_path)
+    whole_document_chunking = {"chunker": "whole_doc"}
+    with client:
+        client.post("/knowledge-bases/demo_kb/ingest")
+        replace_response = client.post(
+            "/knowledge-bases/demo_kb/indexes",
+            json={"chunking": whole_document_chunking, "replace_default": True},
+        )
+        assert replace_response.json()["index_id"] == "default"
+        indexes = wait_for_index_builds(client, DEMO_KNOWLEDGE_BASE_ID)
+        assert indexes[0]["chunking"] == whole_document_chunking
+        assert indexes[0]["chunks"] == 4
+
+        reingest_report = client.post("/knowledge-bases/demo_kb/ingest").json()
+
+        assert reingest_report["chunker"] == "whole_doc"
+        assert reingest_report["chunks_upserted"] == 0
+
+
+def test_chunking_preview_pages_through_every_document_without_touching_the_store(tmp_path):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    client, harness = make_client(tmp_path)
+    recursive_chunking = {"chunker": "recursive", "chunk_size": 100, "chunk_overlap": 20}
+    with client:
+        first_page = client.post(
+            "/knowledge-bases/demo_kb/chunking-preview",
+            json={"chunking": recursive_chunking, "documents_per_page": 3},
+        )
+        assert first_page.status_code == 200, first_page.text
+        first_page = first_page.json()
+        assert (first_page["page"], first_page["page_count"], first_page["total_documents"]) == (
+            1,
+            2,
+            4,
+        )
+        assert [document["concept_path"] for document in first_page["documents"]] == [
+            "concepts/bm25.md",
+            "concepts/hybrid.md",
+            "concepts/orphan.md",
+        ]
+        page_chunks = [
+            chunk for document in first_page["documents"] for chunk in document["chunks"]
+        ]
+        assert all(chunk["characters"] <= 100 for chunk in page_chunks)
+        assert all(chunk["characters"] == len(chunk["text"]) for chunk in page_chunks)
+
+        summary = first_page["knowledge_base_summary"]
+        assert summary["documents"] == 4
+        assert summary["chunks"] > len(page_chunks)
+        assert sum(bucket["chunks"] for bucket in summary["size_buckets"]) == summary["chunks"]
+
+        last_page = client.post(
+            "/knowledge-bases/demo_kb/chunking-preview",
+            json={"chunking": recursive_chunking, "documents_per_page": 3, "page": 9},
+        ).json()
+        assert last_page["page"] == 2
+        assert [document["concept_path"] for document in last_page["documents"]] == [
+            "concepts/reranking.md"
+        ]
+
+        semantic_page = client.post(
+            "/knowledge-bases/demo_kb/chunking-preview",
+            json={"chunking": {"chunker": "semantic"}, "documents_per_page": 2},
+        ).json()
+        assert len(semantic_page["documents"]) == 2
+        assert semantic_page["knowledge_base_summary"] is None
+
+        assert (
+            client.post(
+                "/knowledge-bases/missing/chunking-preview", json={"chunking": recursive_chunking}
+            ).status_code
+            == 404
+        )
+
+    assert harness.vector_store.list_collections() == ()
+
+
+def wait_for_evaluation(client: TestClient, job_id: str, timeout_seconds: float = 20.0) -> dict:
+    deadline = time.monotonic() + timeout_seconds
+    while time.monotonic() < deadline:
+        job = client.get(f"/evaluations/{job_id}").json()
+        if job["status"] in ("completed", "failed"):
+            return job
+        time.sleep(JOB_POLL_INTERVAL_SECONDS)
+    raise TimeoutError(f"evaluation {job_id} did not finish in {timeout_seconds}s")
+
+
+def write_demo_dataset(datasets_directory: Path) -> None:
+    datasets_directory.mkdir(parents=True, exist_ok=True)
+    dataset = {
+        "dataset_id": "demo",
+        "knowledge_base_id": "demo_kb",
+        "cases": [
+            {
+                "case_id": "hybrid",
+                "question": DEMO_QUERY,
+                "expected_answer": "concepts/hybrid.md",
+                "expected_source_paths": ["concepts/hybrid.md"],
+            },
+            {
+                "case_id": "dog",
+                "question": "What is the name of the CFO's dog?",
+                "expected_answer": "Not covered by the knowledge base",
+            },
+        ],
+    }
+    (datasets_directory / "demo.json").write_text(json.dumps(dataset), encoding="utf-8")
+
+
+def test_batch_runs_carry_reference_free_evaluations(tmp_path):
+    write_demo_bundle(tmp_path / "demo_kb")
+    client, _ = make_client(tmp_path)
+    with client:
+        client.post("/knowledge-bases/demo_kb/ingest")
+        job_id = client.post(
+            "/rag/batch",
+            json={
+                "query": DEMO_QUERY,
+                "knowledge_base_ids": ["demo_kb"],
+                "strategies": ["simple", "hybrid_bm25", "knowledge_graph"],
+            },
+        ).json()["job_id"]
+        job = wait_for_job_completion(client, job_id)
+
+    evaluations = [run["evaluation"] for run in job["runs"]]
+    assert all(evaluation is not None for evaluation in evaluations), job["runs"]
+    assert all(
+        {gate["name"] for gate in evaluation["gates"]}
+        == {"unsupported_figures", "hallucination_detector", "retrieval_answer_mismatch"}
+        for evaluation in evaluations
+    )
+    assert all(
+        "cross_strategy_agreement" in evaluation["reference_free_metrics"]
+        for evaluation in evaluations
+    )
+    assert all(evaluation["reference_metrics"] == {} for evaluation in evaluations)
+
+
+def test_evaluation_job_scores_every_case_and_builds_scorecards(tmp_path):
+    write_demo_bundle(tmp_path / "demo_kb")
+    write_demo_dataset(tmp_path / "datasets")
+    harness = build_harness(tmp_path, evaluation_datasets_directory=tmp_path / "datasets")
+    client, _ = make_client(tmp_path, harness=harness)
+    with client:
+        client.post("/knowledge-bases/demo_kb/ingest")
+        submission = client.post(
+            "/evaluations",
+            json={
+                "dataset_id": "demo",
+                "strategies": ["simple", "hybrid_bm25"],
+                "baseline_strategy": "simple",
+            },
+        )
+        assert submission.status_code == 202, submission.text
+        assert submission.json()["total"] == 4
+        job = wait_for_evaluation(client, submission.json()["job_id"])
+
+    assert job["status"] == "completed", job
+    assert job["knowledge_base_ids"] == ["demo_kb"]
+    assert job["correctness_judge_configured"] is True
+    assert [case_result["case"]["case_id"] for case_result in job["cases"]] == ["hybrid", "dog"]
+    first_run = job["cases"][0]["runs"][0]
+    assert first_run["evaluation"]["reference_metrics"]["source_recall"] is not None
+    assert job["cases"][1]["runs"][0]["evaluation"]["reference_metrics"]["source_recall"] is None
+    assert [(card["strategy"], card["index_id"]) for card in job["scorecards"]] == [
+        ("simple", "default"),
+        ("hybrid_bm25", "default"),
+    ]
+    assert job["scorecards"][0]["difference_from_baseline"] == {}
+    assert "gate_pass_rate" in job["scorecards"][1]["difference_from_baseline"]
+    assert job["calibration"]["labeled_answer_count"] == 4
+    assert len(harness.correctness_judge.calls) == 4
+
+
+def test_evaluation_requests_are_validated(tmp_path):
+    write_demo_bundle(tmp_path / "demo_kb")
+    write_demo_dataset(tmp_path / "datasets")
+    harness = build_harness(tmp_path, evaluation_datasets_directory=tmp_path / "datasets")
+    client, _ = make_client(tmp_path, harness=harness)
+    with client:
+        client.post("/knowledge-bases/demo_kb/ingest")
+        unknown_dataset = client.post(
+            "/evaluations", json={"dataset_id": "absent", "strategies": ["simple"]}
+        )
+        unknown_case = client.post(
+            "/evaluations",
+            json={"dataset_id": "demo", "strategies": ["simple"], "case_ids": ["missing"]},
+        )
+        baseline_outside = client.post(
+            "/evaluations",
+            json={"dataset_id": "demo", "strategies": ["simple"], "baseline_strategy": "agentic"},
+        )
+        unknown_job = client.get("/evaluations/missing")
+
+    assert unknown_dataset.status_code == 404
+    assert unknown_case.status_code == 400
+    assert "missing" in unknown_case.json()["detail"]
+    assert baseline_outside.status_code == 422
+    assert unknown_job.status_code == 404
+
+
+def test_finished_runs_are_saved_and_listed_in_history(tmp_path):
+    write_demo_bundle(tmp_path / "demo_kb")
+    write_demo_dataset(tmp_path / "datasets")
+    harness = build_harness(tmp_path, evaluation_datasets_directory=tmp_path / "datasets")
+    client, _ = make_client(tmp_path, harness=harness)
+    with client:
+        client.post("/knowledge-bases/demo_kb/ingest")
+        batch_job_id = client.post(
+            "/rag/batch",
+            json={
+                "query": DEMO_QUERY,
+                "knowledge_base_ids": ["demo_kb"],
+                "strategies": ["simple", "hybrid_bm25", "knowledge_graph"],
+            },
+        ).json()["job_id"]
+        wait_for_job_completion(client, batch_job_id)
+        evaluation_job_id = client.post(
+            "/evaluations", json={"dataset_id": "demo", "strategies": ["simple"]}
+        ).json()["job_id"]
+        wait_for_evaluation(client, evaluation_job_id)
+        client.post(
+            "/rag/execute",
+            json={"query": DEMO_QUERY, "strategy": "simple", "knowledge_base_ids": ["demo_kb"]},
+        )
+        summaries = wait_for_history(client, expected_count=3)
+        batch_record = client.get(f"/history/{batch_job_id}").json()
+        evaluation_record = client.get(f"/history/{evaluation_job_id}").json()
+        single_id = next(s["execution_id"] for s in summaries if s["kind"] == "single")
+        single_record = client.get(f"/history/{single_id}").json()
+        missing = client.get("/history/missing")
+        only_batches = client.get("/history", params={"kind": "batch"}).json()
+
+    assert {summary["kind"] for summary in summaries} == {"batch", "evaluation", "single"}
+    batch_summary = next(s for s in summaries if s["execution_id"] == batch_job_id)
+    assert batch_summary["question"] == DEMO_QUERY
+    assert batch_summary["run_count"] == 3
+    assert batch_summary["scored_count"] == 3
+    assert batch_record["batch"]["runs"][0]["evaluation"] is not None
+    assert batch_record["evaluation"] is None
+    assert evaluation_record["evaluation"]["scorecards"]
+    assert single_record["single"]["result"]["strategy"] == "simple"
+    assert single_record["single"]["evaluation"] is not None
+    assert missing.status_code == 404
+    assert [summary["execution_id"] for summary in only_batches] == [batch_job_id]
+
+
+def wait_for_history(
+    client: TestClient, expected_count: int, timeout_seconds: float = 10.0
+) -> list:
+    deadline = time.monotonic() + timeout_seconds
+    while time.monotonic() < deadline:
+        summaries = client.get("/history").json()
+        if len(summaries) >= expected_count:
+            return summaries
+        time.sleep(JOB_POLL_INTERVAL_SECONDS)
+    raise TimeoutError(f"history did not reach {expected_count} executions")

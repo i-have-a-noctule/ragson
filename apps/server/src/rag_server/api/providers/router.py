@@ -1,0 +1,251 @@
+from fastapi import APIRouter, BackgroundTasks, Depends, Response, status
+
+from rag_server.api.providers.dependencies import (
+    InputRedactingRoute,
+    is_admin_token_configured,
+    provider_errors_to_http,
+    require_admin_token,
+)
+from rag_server.api.providers.schemas import LocalModelDownloadRequest, LocalModelInspectRequest
+from rag_server.api.schemas import ConnectionCatalogResponse
+from rag_server.application.providers.catalog_views import provider_type_views
+from rag_server.application.providers.connection_testing import (
+    run_and_store_connection_test,
+    run_connection_test,
+)
+from rag_server.application.providers.factory import ProviderFactory
+from rag_server.application.providers.local_model_operations import (
+    delete_local_model,
+    list_local_models,
+    start_local_model_download,
+)
+from rag_server.application.providers.model_listing import list_connection_models
+from rag_server.application.providers.registry import LocalModelDownloadRegistry
+from rag_server.application.providers.schemas import (
+    ConnectionTestRequest,
+    CreateProviderConnectionRequest,
+    ProviderConnectionView,
+    ProviderModelOption,
+    ProviderTypeView,
+    RoleDefaultsView,
+    UpdateProviderConnectionRequest,
+    UpdateRoleDefaultsRequest,
+)
+from rag_server.application.providers.service import ProviderConnectionService
+from rag_server.composition import (
+    get_local_model_downloads,
+    get_local_model_manager,
+    get_provider_connection_service,
+    get_provider_factory,
+    get_settings,
+)
+from rag_server.config import Settings
+from rag_server.infrastructure.catalogs.schemas import ProviderCapability
+from rag_server.infrastructure.connections.schemas import ConnectionStatus
+from rag_server.infrastructure.local_models.local_model_manager import LocalModelManager
+from rag_server.infrastructure.local_models.schemas import LocalModelInfo
+
+router = APIRouter(prefix="/providers", tags=["providers"], route_class=InputRedactingRoute)
+admin_only = [Depends(require_admin_token)]
+
+
+@router.get("/types", response_model=ConnectionCatalogResponse[ProviderTypeView])
+def get_provider_catalog(
+    settings: Settings = Depends(get_settings),
+    connections: ProviderConnectionService = Depends(get_provider_connection_service),
+) -> ConnectionCatalogResponse[ProviderTypeView]:
+    return ConnectionCatalogResponse[ProviderTypeView](
+        types=provider_type_views(),
+        secrets_storage_available=connections.secrets_storage_available,
+        admin_token_configured=is_admin_token_configured(settings),
+    )
+
+
+@router.get("/connections", response_model=list[ProviderConnectionView])
+def list_provider_connections(
+    connections: ProviderConnectionService = Depends(get_provider_connection_service),
+) -> list[ProviderConnectionView]:
+    with provider_errors_to_http():
+        return list(connections.list_connections())
+
+
+@router.get("/connections/{connection_id}", response_model=ProviderConnectionView)
+def get_provider_connection(
+    connection_id: str,
+    connections: ProviderConnectionService = Depends(get_provider_connection_service),
+) -> ProviderConnectionView:
+    with provider_errors_to_http():
+        return connections.connection_view(connection_id)
+
+
+@router.post(
+    "/connections",
+    status_code=status.HTTP_201_CREATED,
+    response_model=ProviderConnectionView,
+    dependencies=admin_only,
+)
+def create_provider_connection(
+    request: CreateProviderConnectionRequest,
+    background_tasks: BackgroundTasks,
+    connections: ProviderConnectionService = Depends(get_provider_connection_service),
+    factory: ProviderFactory = Depends(get_provider_factory),
+) -> ProviderConnectionView:
+    with provider_errors_to_http():
+        created = connections.create_connection(request.draft)
+    background_tasks.add_task(
+        run_and_store_connection_test,
+        created.connection_id,
+        connections=connections,
+        factory=factory,
+    )
+    return created
+
+
+@router.patch(
+    "/connections/{connection_id}",
+    response_model=ProviderConnectionView,
+    dependencies=admin_only,
+)
+def update_provider_connection(
+    connection_id: str,
+    request: UpdateProviderConnectionRequest,
+    background_tasks: BackgroundTasks,
+    connections: ProviderConnectionService = Depends(get_provider_connection_service),
+    factory: ProviderFactory = Depends(get_provider_factory),
+) -> ProviderConnectionView:
+    with provider_errors_to_http():
+        updated = connections.update_connection(connection_id, request.patch)
+    if request.patch.changes_credentials_or_capabilities:
+        background_tasks.add_task(
+            run_and_store_connection_test, connection_id, connections=connections, factory=factory
+        )
+    return updated
+
+
+@router.delete(
+    "/connections/{connection_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=admin_only,
+)
+def delete_provider_connection(
+    connection_id: str,
+    connections: ProviderConnectionService = Depends(get_provider_connection_service),
+) -> Response:
+    with provider_errors_to_http():
+        connections.delete_connection(connection_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/connections/{connection_id}/test",
+    response_model=ConnectionStatus,
+    dependencies=admin_only,
+)
+def run_provider_connection_test(
+    connection_id: str,
+    request: ConnectionTestRequest,
+    connections: ProviderConnectionService = Depends(get_provider_connection_service),
+    factory: ProviderFactory = Depends(get_provider_factory),
+) -> ConnectionStatus:
+    with provider_errors_to_http():
+        return run_connection_test(
+            connection_id, request.models, connections=connections, factory=factory
+        )
+
+
+@router.get("/connections/{connection_id}/models", response_model=list[ProviderModelOption])
+def list_provider_connection_models(
+    connection_id: str,
+    capability: ProviderCapability,
+    *,
+    live: bool = False,
+    settings: Settings = Depends(get_settings),
+    connections: ProviderConnectionService = Depends(get_provider_connection_service),
+    local_models: LocalModelManager = Depends(get_local_model_manager),
+) -> list[ProviderModelOption]:
+    with provider_errors_to_http():
+        return list_connection_models(
+            connection_id,
+            capability,
+            live=live,
+            connections=connections,
+            local_models=local_models,
+            settings=settings,
+        )
+
+
+@router.get("/defaults", response_model=RoleDefaultsView)
+def get_role_defaults(
+    connections: ProviderConnectionService = Depends(get_provider_connection_service),
+) -> RoleDefaultsView:
+    with provider_errors_to_http():
+        return connections.role_defaults_view()
+
+
+@router.put("/defaults", response_model=RoleDefaultsView, dependencies=admin_only)
+def update_role_defaults(
+    request: UpdateRoleDefaultsRequest,
+    connections: ProviderConnectionService = Depends(get_provider_connection_service),
+) -> RoleDefaultsView:
+    with provider_errors_to_http():
+        return connections.update_role_defaults(request)
+
+
+@router.get("/local-models", response_model=list[LocalModelInfo])
+def get_local_models(
+    capability: ProviderCapability | None = None,
+    local_models: LocalModelManager = Depends(get_local_model_manager),
+    downloads: LocalModelDownloadRegistry = Depends(get_local_model_downloads),
+) -> list[LocalModelInfo]:
+    return list_local_models(capability, manager=local_models, registry=downloads)
+
+
+@router.post("/local-models/inspect", response_model=LocalModelInfo)
+def inspect_local_model(
+    request: LocalModelInspectRequest,
+    local_models: LocalModelManager = Depends(get_local_model_manager),
+    downloads: LocalModelDownloadRegistry = Depends(get_local_model_downloads),
+) -> LocalModelInfo:
+    with provider_errors_to_http():
+        inspected = local_models.inspect(request.model_id, request.capability)
+    return downloads.with_download_state(inspected)
+
+
+@router.post(
+    "/local-models/download",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=LocalModelInfo,
+    dependencies=admin_only,
+)
+async def download_local_model(
+    request: LocalModelDownloadRequest,
+    local_models: LocalModelManager = Depends(get_local_model_manager),
+    downloads: LocalModelDownloadRegistry = Depends(get_local_model_downloads),
+) -> LocalModelInfo:
+    with provider_errors_to_http():
+        return start_local_model_download(
+            request.model_id,
+            request.capability,
+            accept_remote_code=request.accept_remote_code,
+            manager=local_models,
+            registry=downloads,
+        )
+
+
+@router.delete("/local-models", status_code=status.HTTP_204_NO_CONTENT, dependencies=admin_only)
+def remove_local_model(
+    model_id: str,
+    connections: ProviderConnectionService = Depends(get_provider_connection_service),
+    local_models: LocalModelManager = Depends(get_local_model_manager),
+    downloads: LocalModelDownloadRegistry = Depends(get_local_model_downloads),
+    factory: ProviderFactory = Depends(get_provider_factory),
+) -> Response:
+    with provider_errors_to_http():
+        delete_local_model(
+            model_id,
+            connections=connections,
+            manager=local_models,
+            registry=downloads,
+            factory=factory,
+        )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

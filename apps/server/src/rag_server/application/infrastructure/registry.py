@@ -1,0 +1,58 @@
+import threading
+from datetime import UTC, datetime
+
+from rag_server.application.infrastructure.errors import DatabaseCopyInProgressError
+from rag_server.application.infrastructure.schemas import DatabaseCopyStatus
+
+
+class DatabaseCopyTracker:
+    def __init__(self) -> None:
+        self._latest: DatabaseCopyStatus | None = None
+        self._lock = threading.Lock()
+
+    def latest(self) -> DatabaseCopyStatus | None:
+        with self._lock:
+            return self._latest
+
+    def ensure_idle(self) -> None:
+        with self._lock:
+            self._ensure_idle()
+
+    def start(self, source_connection_id: str, target_connection_id: str) -> None:
+        with self._lock:
+            self._ensure_idle()
+            self._latest = DatabaseCopyStatus(
+                source_connection_id=source_connection_id,
+                target_connection_id=target_connection_id,
+                state="running",
+                started_at=datetime.now(UTC),
+            )
+
+    def finish(self, executions_copied: int, datasets_copied: int) -> None:
+        with self._lock:
+            if self._latest is None:
+                return
+            self._latest = self._latest.model_copy(
+                update={
+                    "state": "succeeded",
+                    "executions_copied": executions_copied,
+                    "datasets_copied": datasets_copied,
+                    "finished_at": datetime.now(UTC),
+                }
+            )
+
+    def fail(self, error: str) -> None:
+        with self._lock:
+            if self._latest is None:
+                return
+            self._latest = self._latest.model_copy(
+                update={"state": "failed", "error": error, "finished_at": datetime.now(UTC)}
+            )
+
+    def _ensure_idle(self) -> None:
+        latest_copy = self._latest
+        if latest_copy is not None and latest_copy.state == "running":
+            raise DatabaseCopyInProgressError(
+                source_connection_id=latest_copy.source_connection_id,
+                target_connection_id=latest_copy.target_connection_id,
+            )

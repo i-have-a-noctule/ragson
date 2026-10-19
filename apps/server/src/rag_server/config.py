@@ -1,0 +1,97 @@
+import os
+from pathlib import Path
+from typing import Literal
+
+from dotenv import dotenv_values
+from pydantic import AliasChoices, Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from rag_sdk.chunking.schemas import ChunkerName
+
+ENV_FILE = Path(".env")
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=ENV_FILE,
+        env_file_encoding="utf-8",
+        frozen=True,
+        extra="ignore",
+        populate_by_name=True,
+    )
+
+    environment: Literal["development", "production"] = "development"
+    openrouter_api_key: str = ""
+
+    default_connection_id: str = "env:openrouter"
+    chat_connection_id: str | None = None
+    judge_connection_id: str | None = None
+    embedding_connection_id: str | None = None
+    decision_connection_id: str | None = None
+    rerank_connection_id: str | None = None
+
+    embedding_model: str = "openai/text-embedding-3-small"
+    chat_model: str = "openai/gpt-6-luna"
+    judge_model: str = "openai/gpt-6-luna"
+    decision_model: str = Field(
+        default="typesafe/jev-1.14",
+        validation_alias=AliasChoices("DECISION_MODEL", "JEV_MODEL", "decision_model"),
+    )
+    rerank_model: str = ""
+    embedding_batch_size: int = 64
+
+    provider_connections_database_path: Path = Path("./data/providers.sqlite3")
+    provider_secrets_master_keys: SecretStr | None = None
+    admin_api_token: SecretStr | None = None
+    provider_request_timeout_seconds: float = Field(default=120.0, gt=0)
+    provider_max_attempts: int = Field(default=3, ge=1, le=10)
+    execution_random_seed: int = 20261016
+
+    vector_store_connection_id: str | None = None
+    database_connection_id: str | None = None
+    graph_store_connection_id: str | None = None
+    chroma_host: str = "localhost"
+    chroma_port: int = 8010
+
+    knowledge_bases_directory: Path = Path("./data/knowledge_bases")
+    bootstrap_on_startup: bool = True
+
+    default_chunker: ChunkerName = ChunkerName.MARKDOWN_HEADINGS
+    chunk_size_chars: int = 1200
+    chunk_overlap_chars: int = 200
+
+    langfuse_public_key: str = Field(
+        default="",
+        validation_alias=AliasChoices("LANGFUSE_PUBLIC_KEY", "LANGFUSE_INIT_PROJECT_PUBLIC_KEY"),
+    )
+    langfuse_secret_key: str = Field(
+        default="",
+        validation_alias=AliasChoices("LANGFUSE_SECRET_KEY", "LANGFUSE_INIT_PROJECT_SECRET_KEY"),
+    )
+    langfuse_host: str = Field(
+        default="http://localhost:3001",
+        validation_alias=AliasChoices("LANGFUSE_HOST", "LANGFUSE_BASE_URL"),
+    )
+    langfuse_tracing_enabled: bool = True
+
+    hallucination_detector_model: str = "KRLabsOrg/lettucedect-v2-mmbert-base"
+    evaluation_datasets_directory: Path = Path("./evaluation_datasets")
+    history_database_path: Path = Path("./data/rag.sqlite3")
+    evaluation_maximum_hallucinated_fraction: float = Field(default=0.1, ge=0.0, le=1.0)
+    evaluation_minimum_context_similarity: float = Field(default=0.3, ge=-1.0, le=1.0)
+    evaluation_over_refusal_context_similarity: float = Field(default=0.5, ge=-1.0, le=1.0)
+    evaluation_max_concurrent_runs: int = Field(default=1, ge=1, le=8)
+
+
+def read_provider_environment(env_file: Path = ENV_FILE) -> dict[str, str]:
+    file_values = {
+        variable: variable_value
+        for variable, variable_value in dotenv_values(env_file).items()
+        if variable_value
+    }
+    process_values = {
+        variable: variable_value
+        for variable, variable_value in os.environ.items()
+        if variable_value
+    }
+    return {**file_values, **process_values}

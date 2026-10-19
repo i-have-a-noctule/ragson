@@ -1,0 +1,190 @@
+from enum import StrEnum
+from typing import Literal
+
+from pydantic import Field
+
+from rag_sdk.core.schemas import FrozenModel, ModelUsage, Score
+from rag_sdk.strategies.schemas import RAGResult, StrategyName
+
+GateName = Literal["unsupported_figures", "hallucination_detector", "retrieval_answer_mismatch"]
+GateStatus = Literal["passed", "failed", "not_evaluated"]
+
+ReferenceFreeMetric = Literal[
+    "unsupported_figure_count",
+    "hallucinated_character_fraction",
+    "sentence_support",
+    "citations_outside_context_count",
+    "question_context_similarity",
+    "over_refusal",
+    "cross_strategy_agreement",
+    "tool_call_count",
+    "duplicate_search_count",
+    "evidence_path_score",
+]
+ReferenceMetric = Literal[
+    "correctness_probability",
+    "token_recall",
+    "source_recall",
+    "mean_reciprocal_rank",
+    "normalized_discounted_cumulative_gain",
+]
+CostMetric = Literal["latency_ms", "total_tokens"]
+ScorecardMetric = ReferenceFreeMetric | ReferenceMetric | CostMetric | Literal["gate_pass_rate"]
+
+
+MetricName = ReferenceFreeMetric | ReferenceMetric
+
+
+class HallucinationDetectorName(StrEnum):
+    LETTUCEDETECT = "lettucedetect"
+
+
+class CorrectnessJudgeName(StrEnum):
+    DECISION = "decision"
+
+
+class EvaluationCase(FrozenModel):
+    case_id: str = Field(min_length=1)
+    question: str = Field(min_length=1)
+    expected_answer: str = Field(min_length=1)
+    expected_source_paths: tuple[str, ...] = ()
+
+
+class EvaluationDataset(FrozenModel):
+    dataset_id: str = Field(min_length=1)
+    knowledge_base_id: str = Field(min_length=1)
+    cases: tuple[EvaluationCase, ...] = Field(min_length=1)
+
+
+class FlaggedSpan(FrozenModel):
+    text: str
+    start: int
+    end: int
+    confidence: float
+
+
+class GateResult(FrozenModel):
+    name: GateName
+    status: GateStatus
+    detail: str = ""
+
+
+class HallucinationDetectionRequest(FrozenModel):
+    question: str
+    context_texts: tuple[str, ...]
+    answer: str
+
+
+class HallucinationDetectionResult(FrozenModel):
+    detector: HallucinationDetectorName
+    flagged_spans: tuple[FlaggedSpan, ...]
+    hallucinated_character_fraction: Score
+
+
+class CorrectnessJudgmentRequest(FrozenModel):
+    question: str
+    expected_answer: str
+    answer: str
+
+
+class CorrectnessJudgment(FrozenModel):
+    judge: CorrectnessJudgeName
+    probability_correct: Score
+    usage: ModelUsage = ModelUsage()
+
+
+class EvaluationEvidence(FrozenModel):
+    result: RAGResult
+    case: EvaluationCase | None = None
+    answer_prose: str
+    answer_is_refusal: bool
+    unsupported_figures: tuple[str, ...]
+    hallucination: HallucinationDetectionResult | None = None
+    context_similarity: float | None = None
+
+
+class MetricReading(FrozenModel):
+    value: float | None = None
+    reason: str | None = None
+
+
+class MetricValue(FrozenModel):
+    metric: MetricName
+    value: float | None
+    reason: str | None = None
+    applicable: bool = True
+    error: str | None = None
+
+
+class EvaluationThresholds(FrozenModel):
+    maximum_hallucinated_fraction: float
+    minimum_context_similarity: float
+    over_refusal_context_similarity: float
+
+
+class AnswerEvaluationRequest(FrozenModel):
+    result: RAGResult
+    case: EvaluationCase | None = None
+
+
+class AnswerEvaluation(FrozenModel):
+    passed: bool
+    gates: tuple[GateResult, ...]
+    unsupported_figures: tuple[str, ...] = ()
+    flagged_spans: tuple[FlaggedSpan, ...] = ()
+    reference_free_metrics: dict[ReferenceFreeMetric, float | None] = Field(
+        default_factory=dict[ReferenceFreeMetric, float | None]
+    )
+    reference_metrics: dict[ReferenceMetric, float | None] = Field(
+        default_factory=dict[ReferenceMetric, float | None]
+    )
+    evaluation_errors: tuple[str, ...] = ()
+    metric_errors: dict[MetricName, str] = Field(default_factory=dict[MetricName, str])
+    metric_reasons: dict[MetricName, str] = Field(default_factory=dict[MetricName, str])
+
+
+class MetricSummary(FrozenModel):
+    mean: float
+    confidence_interval_low: float
+    confidence_interval_high: float
+    sample_count: int
+
+
+class StrategyScorecard(FrozenModel):
+    strategy: StrategyName
+    index_id: str
+    metrics: dict[ScorecardMetric, MetricSummary]
+    difference_from_baseline: dict[ScorecardMetric, MetricSummary] = Field(
+        default_factory=dict[ScorecardMetric, MetricSummary]
+    )
+
+
+class GateCalibration(FrozenModel):
+    gate: GateName
+    failed_and_incorrect: int
+    failed_but_correct: int
+    passed_but_incorrect: int
+    passed_and_correct: int
+
+
+class SignalCalibration(FrozenModel):
+    metric: ReferenceFreeMetric
+    area_under_roc_curve: float
+    best_threshold: float
+    sample_count: int
+
+
+class CalibrationReport(FrozenModel):
+    correctness_threshold: float
+    labeled_answer_count: int
+    gates: tuple[GateCalibration, ...]
+    signals: tuple[SignalCalibration, ...]
+
+
+class ScoredAnswer(FrozenModel):
+    case_id: str
+    strategy: StrategyName
+    index_id: str
+    evaluation: AnswerEvaluation
+    latency_ms: float
+    total_tokens: int

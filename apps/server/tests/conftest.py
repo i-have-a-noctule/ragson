@@ -1,0 +1,333 @@
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import pytest
+from fastapi import FastAPI
+
+from rag_sdk.chunking.factory import default_chunking_config
+from rag_sdk.chunking.schemas import ChunkerName
+from rag_sdk.embeddings.base import EmbeddingModel
+from rag_sdk.evaluation.evaluators.answer_evaluator import AnswerEvaluator
+from rag_sdk.ingestion.pipeline import IngestionPipeline
+from rag_sdk.ingestion.schemas import IngestionConfig, IngestionRequest
+from rag_sdk.knowledge.okf_loader import OKFKnowledgeBaseLoader
+from rag_sdk.reranking.rerankers.evidence_judge import EvidenceJudgeReranker
+from rag_sdk.reranking.rerankers.llm_listwise import LLMListwiseReranker
+from rag_sdk.retrieval.lexical_index import LexicalIndexCache
+from rag_sdk.strategies.schemas import RAGQuery, RAGResult, StrategyRequirement
+from rag_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME, FakeEmbeddingModel
+from rag_sdk.testing.evaluation import FakeCorrectnessJudge, FakeHallucinationDetector
+from rag_sdk.testing.graph_stores import FakeGraphStore
+from rag_sdk.testing.language_models import FakeLanguageModel
+from rag_sdk.testing.vector_stores import FakeVectorStore
+from rag_sdk.tracing.base import TracingRuntime
+from rag_sdk.tracing.noop import NoopTracingRuntime
+from rag_server.application.connections.schemas import ConnectionKey
+from rag_server.application.evaluation.factory import AnswerEvaluatorFactory
+from rag_server.application.execution.service import execute_query
+from rag_server.application.execution.tuning import ExecutionTuning
+from rag_server.application.infrastructure.factory import InfrastructureFactory
+from rag_server.application.infrastructure.schemas import ResolvedInfrastructureKey
+from rag_server.application.infrastructure.service import InfrastructureConnectionService
+from rag_server.application.jobs.schemas import BatchExecution
+from rag_server.application.knowledge_bases import service
+from rag_server.application.providers.role_schemas import ProviderSelection, ProviderSelections
+from rag_server.application.providers.schemas import (
+    ResolvedProviders,
+    ResolvedProvidersKey,
+    ResolvedRoleKey,
+)
+from rag_server.application.strategies.factory import StrategyFactory
+from rag_server.application.strategies.schemas import (
+    REQUIREMENTS_GUARANTEED_BY_PROVIDERS,
+    StrategyComponents,
+)
+from rag_server.composition import (
+    builtin_infrastructure_connections,
+    get_active_infrastructure_key,
+    get_app_database,
+    get_execution_history,
+    get_infrastructure_connection_service,
+    get_infrastructure_factory,
+    get_infrastructure_resolver,
+    get_knowledge_base_loader,
+    get_provider_selection_resolver,
+    get_strategy_factory,
+)
+from rag_server.config import Settings
+from rag_server.infrastructure.app_database.base import ExecutionHistoryStore
+from rag_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
+from rag_server.infrastructure.connections.sqlite.connection_store import SQLiteConnectionStore
+
+FAKE_EMBEDDING_PROVIDER_TYPE = "openrouter"
+DEMO_KNOWLEDGE_BASE_ID = "demo_kb"
+DEMO_HYBRID_CONCEPT_PATH = "concepts/hybrid.md"
+FAKE_CONNECTION_ID = "builtin:fake"
+FAKE_REVISION = "fake-revision"
+FAKE_INFRASTRUCTURE_KEY = ResolvedInfrastructureKey(
+    vector_store=ConnectionKey(connection_id=FAKE_CONNECTION_ID, revision=FAKE_REVISION),
+    graph_store=None,
+)
+
+
+@pytest.fixture(autouse=True)
+def clean_ingestion_errors():
+    service._last_ingestion_errors_by_knowledge_base.clear()
+    yield
+    service._last_ingestion_errors_by_knowledge_base.clear()
+
+
+def write_demo_bundle(knowledge_bases_directory: Path) -> None:
+    knowledge_bases_directory.mkdir(parents=True, exist_ok=True)
+    (knowledge_bases_directory / "concepts").mkdir(exist_ok=True)
+    (knowledge_bases_directory / DEMO_HYBRID_CONCEPT_PATH).write_text(
+        "---\n"
+        "type: concept\n"
+        "title: Búsqueda híbrida\n"
+        "tags: [retrieval]\n"
+        "verified: [{ by: human:bryan, at: 2026-09-01T00:00:00Z }]\n"
+        "---\n"
+        "# Búsqueda híbrida\n\n"
+        "La búsqueda híbrida combina BM25 y embeddings, fusiona con RRF y "
+        "enlaza con [reranking](reranking.md) y [BM25](bm25.md).\n",
+        encoding="utf-8",
+    )
+    (knowledge_bases_directory / "concepts" / "bm25.md").write_text(
+        "---\ntype: concept\ntitle: BM25\n---\n\n# BM25\n\nRanking léxico Okapi BM25.\n",
+        encoding="utf-8",
+    )
+    (knowledge_bases_directory / "concepts" / "reranking.md").write_text(
+        "---\ntype: concept\ntitle: Reranking\n---\n\n# Reranking\n\n"
+        "Reordena candidatos tras la [búsqueda híbrida](hybrid.md).\n",
+        encoding="utf-8",
+    )
+    (knowledge_bases_directory / "concepts" / "orphan.md").write_text(
+        "---\ntype: concept\ntitle: Huérfano\n---\n\n# Huérfano\n\n"
+        "Sin enlaces. Enlaza a [inexistente](inexistente.md).\n",
+        encoding="utf-8",
+    )
+
+
+@dataclass
+class TestHarness:
+    __test__ = False
+
+    settings: Settings
+    tracing: TracingRuntime
+    language_model: FakeLanguageModel
+    judge_language_model: FakeLanguageModel
+    embedding_model: EmbeddingModel
+    vector_store: FakeVectorStore
+    graph_store: FakeGraphStore
+    correctness_judge: FakeCorrectnessJudge
+    app_database: SqlAppDatabase
+    infrastructure_connections: InfrastructureConnectionService
+    lexical_index_cache: LexicalIndexCache = field(default_factory=LexicalIndexCache)
+    knowledge_base_loader: OKFKnowledgeBaseLoader = field(default_factory=OKFKnowledgeBaseLoader)
+
+    @property
+    def history(self) -> ExecutionHistoryStore:
+        return self.app_database.history
+
+    @property
+    def components(self) -> StrategyComponents:
+        return StrategyComponents(
+            language_model=self.language_model,
+            judge_language_model=self.judge_language_model,
+            embedding_model=self.embedding_model,
+            reranker=LLMListwiseReranker(language_model=self.language_model, tracing=self.tracing),
+            evidence_judge_reranker=EvidenceJudgeReranker(
+                judge_language_model=self.judge_language_model, tracing=self.tracing
+            ),
+            vector_store=self.vector_store,
+            graph_store=self.graph_store,
+        )
+
+    @property
+    def strategy_factory(self) -> StrategyFactory:
+        return StrategyFactory(
+            lexical_index_cache=self.lexical_index_cache,
+            knowledge_base_loader=self.knowledge_base_loader,
+            knowledge_bases_directory=self.settings.knowledge_bases_directory,
+            tracing=self.tracing,
+        )
+
+    @property
+    def evaluator(self) -> AnswerEvaluator:
+        return AnswerEvaluatorFactory(
+            settings=self.settings,
+            hallucination_detector=FakeHallucinationDetector(),
+            tracing=self.tracing,
+        ).evaluator(embedding_model=self.embedding_model, correctness_judge=self.correctness_judge)
+
+    @property
+    def batch_execution(self) -> BatchExecution:
+        return BatchExecution(
+            strategy_factory=self.strategy_factory,
+            components=self.components,
+            evaluator=self.evaluator,
+            tracing=self.tracing,
+            history=self.history,
+            correctness_judge_configured=True,
+            execution_tuning=execution_tuning_from_settings(self.settings),
+        )
+
+    def execute(self, query: RAGQuery) -> RAGResult:
+        return execute_query(
+            query,
+            strategy=self.strategy_factory.build(query, self.components),
+            provenance=(),
+            tracing=self.tracing,
+        )
+
+    def pipeline(
+        self, embedding_model: EmbeddingModel | None = None, *, include_graph: bool = True
+    ) -> IngestionPipeline:
+        return IngestionPipeline(
+            loader=self.knowledge_base_loader,
+            embedding_model=embedding_model or self.embedding_model,
+            vector_store=self.vector_store,
+            graph_store=self.graph_store if include_graph else None,
+            config=IngestionConfig(
+                knowledge_bases_directory=self.settings.knowledge_bases_directory,
+                default_chunking=default_chunking_config(
+                    chunker=self.settings.default_chunker,
+                    chunk_size=self.settings.chunk_size_chars,
+                    chunk_overlap=self.settings.chunk_overlap_chars,
+                ),
+                embedding_provider_type=FAKE_EMBEDDING_PROVIDER_TYPE,
+            ),
+            tracing=self.tracing,
+        )
+
+
+def build_harness(
+    knowledge_bases_directory: Path,
+    *,
+    embedding_model: EmbeddingModel | None = None,
+    vector_store: FakeVectorStore | None = None,
+    graph_store: FakeGraphStore | None = None,
+    language_model: FakeLanguageModel | None = None,
+    judge_language_model: FakeLanguageModel | None = None,
+    tracing: TracingRuntime | None = None,
+    **settings_overrides: object,
+) -> TestHarness:
+    history_database_path = knowledge_bases_directory.with_name(
+        f"{knowledge_bases_directory.name}-history.sqlite3"
+    )
+    overrides: dict[str, object] = {
+        "history_database_path": history_database_path,
+        "bootstrap_on_startup": False,
+        "default_chunker": ChunkerName.MARKDOWN_HEADINGS,
+        **settings_overrides,
+    }
+    settings = Settings(
+        openrouter_api_key="test-key",
+        embedding_model=FAKE_EMBEDDINGS_MODEL_NAME,
+        knowledge_bases_directory=knowledge_bases_directory,
+        **overrides,  # pyright: ignore[reportArgumentType]
+    )
+    runtime = tracing or NoopTracingRuntime()
+    infrastructure_connections = InfrastructureConnectionService(
+        settings=settings,
+        store=SQLiteConnectionStore(
+            database_path=knowledge_bases_directory.with_name(
+                f"{knowledge_bases_directory.name}-control.sqlite3"
+            )
+        ),
+        cipher=None,
+        environment_connections=[],
+        builtin_connections=builtin_infrastructure_connections(settings),
+    )
+    return TestHarness(
+        settings=settings,
+        tracing=runtime,
+        language_model=language_model or FakeLanguageModel(tracing=runtime),
+        judge_language_model=judge_language_model
+        or FakeLanguageModel(model_name="fake-judge", tracing=runtime),
+        embedding_model=embedding_model or FakeEmbeddingModel(tracing=runtime),
+        vector_store=vector_store or FakeVectorStore(tracing=runtime),
+        graph_store=graph_store or FakeGraphStore(tracing=runtime),
+        correctness_judge=FakeCorrectnessJudge(),
+        app_database=SqlAppDatabase.for_sqlite(database_path=settings.history_database_path),
+        infrastructure_connections=infrastructure_connections,
+        knowledge_base_loader=OKFKnowledgeBaseLoader(tracing=runtime),
+    )
+
+
+def build_ingested_harness(tmp_path: Path) -> tuple[TestHarness, IngestionPipeline]:
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    harness = build_harness(tmp_path)
+    pipeline = harness.pipeline()
+    pipeline.ingest(IngestionRequest(knowledge_base_id=DEMO_KNOWLEDGE_BASE_ID))
+    return harness, pipeline
+
+
+def fake_role_key(selection: ProviderSelection | None, default_model: str) -> ResolvedRoleKey:
+    return ResolvedRoleKey(
+        connection_id=selection.connection_id if selection else FAKE_CONNECTION_ID,
+        revision=FAKE_REVISION,
+        model=selection.model if selection else default_model,
+    )
+
+
+class FakeProviderSelectionResolver:
+    """Resolves selections without touching stored connections or the environment."""
+
+    def resolve(self, selections: ProviderSelections) -> ResolvedProviders:
+        return ResolvedProviders(
+            key=ResolvedProvidersKey(
+                llm=fake_role_key(selections.llm, "fake-chat"),
+                judge_llm=fake_role_key(selections.judge_llm, "fake-judge"),
+                embedding=self.resolve_embedding(selections.embedding),
+                rerank=None,
+                decision=fake_role_key(selections.decision, "fake-correctness-judge"),
+            ),
+            provenance=(),
+        )
+
+    def resolve_embedding(self, selection: ProviderSelection | None) -> ResolvedRoleKey:
+        return fake_role_key(selection, FAKE_EMBEDDINGS_MODEL_NAME)
+
+
+def execution_tuning_from_settings(settings: Settings) -> ExecutionTuning:
+    return ExecutionTuning(
+        request_timeout_seconds=settings.provider_request_timeout_seconds,
+        provider_max_attempts=settings.provider_max_attempts,
+        max_concurrent_runs=settings.evaluation_max_concurrent_runs,
+        random_seed=settings.execution_random_seed,
+    )
+
+
+class FakeInfrastructureResolver:
+    def __init__(self, *, graph_store_configured: bool = True) -> None:
+        self._graph_store_configured = graph_store_configured
+
+    def satisfied_strategy_requirements(self) -> frozenset[StrategyRequirement]:
+        graph_requirements = (
+            frozenset({StrategyRequirement.GRAPH_STORE})
+            if self._graph_store_configured
+            else frozenset()
+        )
+        return REQUIREMENTS_GUARANTEED_BY_PROVIDERS | graph_requirements
+
+
+def install_app_overrides(
+    app: FastAPI, harness: TestHarness, *, graph_store_configured: bool = True
+) -> None:
+    infrastructure_factory = InfrastructureFactory(
+        connections=harness.infrastructure_connections, tracing=harness.tracing
+    )
+    app.dependency_overrides[get_app_database] = lambda: harness.app_database
+    app.dependency_overrides[get_execution_history] = lambda: harness.history
+    app.dependency_overrides[get_active_infrastructure_key] = lambda: FAKE_INFRASTRUCTURE_KEY
+    app.dependency_overrides[get_provider_selection_resolver] = FakeProviderSelectionResolver
+    app.dependency_overrides[get_strategy_factory] = lambda: harness.strategy_factory
+    app.dependency_overrides[get_knowledge_base_loader] = lambda: harness.knowledge_base_loader
+    app.dependency_overrides[get_infrastructure_connection_service] = lambda: (
+        harness.infrastructure_connections
+    )
+    app.dependency_overrides[get_infrastructure_factory] = lambda: infrastructure_factory
+    app.dependency_overrides[get_infrastructure_resolver] = lambda: FakeInfrastructureResolver(
+        graph_store_configured=graph_store_configured
+    )

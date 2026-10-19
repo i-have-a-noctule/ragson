@@ -1,0 +1,572 @@
+import json
+from collections.abc import Callable, Mapping
+from dataclasses import replace
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import pytest
+from cryptography.fernet import Fernet
+from fastapi.testclient import TestClient
+from pydantic import SecretStr
+from typing_extensions import override
+
+from rag_sdk.ingestion.schemas import IngestionRequest
+from rag_sdk.integrations.pgvector.database_url import psycopg_url
+from rag_sdk.knowledge.concept_lookup import ConceptLookup
+from rag_sdk.retrieval.retrievers.vector import VectorRetriever
+from rag_sdk.strategies.agentic_toolbox import FOLLOW_LINKS_TOOL_NAME, AgenticToolbox
+from rag_sdk.strategies.errors import StrategyUnavailableError
+from rag_sdk.strategies.schemas import RAGQuery
+from rag_sdk.testing.vector_stores import FakeVectorStore
+from rag_sdk.tracing.base import TracingRuntime
+from rag_sdk.tracing.noop import NoopTracingRuntime
+from rag_server.application.connections.schemas import ConnectionKey
+from rag_server.application.execution.service import (
+    describe_strategy_parameters,
+    ensure_strategies_available,
+)
+from rag_server.application.infrastructure import factory as factory_module
+from rag_server.application.infrastructure.app_data import copy_app_data, seed_evaluation_datasets
+from rag_server.application.infrastructure.connection_testing import (
+    run_infrastructure_connection_test,
+)
+from rag_server.application.infrastructure.errors import (
+    ActiveInfrastructureConnectionError,
+    DatabaseCopyInProgressError,
+    InfrastructureKindMismatchError,
+    InfrastructureUnavailableError,
+    InfrastructureVersionNotSupportedError,
+)
+from rag_server.application.infrastructure.factory import InfrastructureFactory
+from rag_server.application.infrastructure.registry import DatabaseCopyTracker
+from rag_server.application.infrastructure.resolution import InfrastructureResolver
+from rag_server.application.infrastructure.schemas import (
+    ActiveConnectionChange,
+    CreateInfrastructureConnectionRequest,
+    UpdateInfrastructureConnectionRequest,
+)
+from rag_server.application.infrastructure.service import (
+    CHROMA_CONNECTION_ID,
+    SQLITE_CONNECTION_ID,
+    InfrastructureConnectionService,
+)
+from rag_server.application.infrastructure.switching import plan_infrastructure_side_effects
+from rag_server.application.knowledge_bases.bootstrap import bootstrap_knowledge_bases
+from rag_server.application.strategies.schemas import (
+    REQUIREMENTS_GUARANTEED_BY_PROVIDERS,
+)
+from rag_server.composition import (
+    builtin_infrastructure_connections,
+    get_graph_store,
+    get_infrastructure_resolver,
+    get_settings,
+    get_tracing,
+    get_vector_store,
+)
+from rag_server.infrastructure.app_database.schemas import ExecutionSummary, StoredExecution
+from rag_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
+from rag_server.infrastructure.catalogs.infrastructure_catalog import INFRASTRUCTURE_CATALOG
+from rag_server.infrastructure.catalogs.schemas import (
+    InfrastructureCredentials,
+    InfrastructureKind,
+    InfrastructureType,
+)
+from rag_server.infrastructure.connections.environment_connections import (
+    discover_environment_connections,
+)
+from rag_server.infrastructure.connections.errors import (
+    InvalidConnectionConfigurationError,
+    ReadOnlyConnectionError,
+)
+from rag_server.infrastructure.connections.schemas import (
+    ConnectionDefault,
+    ConnectionSource,
+    ConnectionState,
+    DiscoveredConnection,
+)
+from rag_server.infrastructure.connections.secret_cipher import SecretCipher
+from rag_server.infrastructure.connections.sqlite.connection_store import SQLiteConnectionStore
+from rag_server.infrastructure.connections.versions import is_older_than, parse_version
+from rag_server.infrastructure.datasets.dataset_files import read_dataset_files
+from rag_server.main import create_app
+from tests.conftest import (
+    DEMO_KNOWLEDGE_BASE_ID,
+    TestHarness,
+    build_harness,
+    install_app_overrides,
+    write_demo_bundle,
+)
+
+ADMIN_TOKEN = "test-admin-token"
+ADMIN_HEADERS = {"Authorization": f"Bearer {ADMIN_TOKEN}"}
+NEO4J_ENVIRONMENT = {"NEO4J_URI": "bolt://graph:7687", "NEO4J_PASSWORD": "graph-password-123"}
+INFRASTRUCTURE_TYPE_SPECS = {
+    infrastructure_type.value: spec for infrastructure_type, spec in INFRASTRUCTURE_CATALOG.items()
+}
+SUPPORTED_QDRANT_VERSION = "1.19.0"
+
+
+def discover(environment: Mapping[str, str]) -> tuple[DiscoveredConnection, ...]:
+    return discover_environment_connections(
+        catalog=INFRASTRUCTURE_TYPE_SPECS, environment=environment
+    )
+
+
+def make_service(
+    tmp_path: Path,
+    *,
+    environment: Mapping[str, str] | None = None,
+    settings_overrides: dict[str, Any] | None = None,
+    cipher: SecretCipher | None = None,
+) -> InfrastructureConnectionService:
+    settings = build_harness(tmp_path / "kbs", **(settings_overrides or {})).settings
+    return InfrastructureConnectionService(
+        settings=settings,
+        store=SQLiteConnectionStore(database_path=tmp_path / "control.sqlite3"),
+        cipher=cipher,
+        environment_connections=discover(environment or {}),
+        builtin_connections=builtin_infrastructure_connections(settings),
+    )
+
+
+def make_factory(service: InfrastructureConnectionService) -> InfrastructureFactory:
+    return InfrastructureFactory(connections=service, tracing=NoopTracingRuntime())
+
+
+def key_of(service: InfrastructureConnectionService, connection_id: str) -> ConnectionKey:
+    return ConnectionKey(connection_id=connection_id, revision=service.revision_of(connection_id))
+
+
+def sqlite_environment_connection(tmp_path: Path, name: str) -> DiscoveredConnection:
+    return DiscoveredConnection(
+        connection_id=f"env:{name}",
+        connection_type=InfrastructureType.SQLITE.value,
+        display_name=name,
+        source=ConnectionSource.ENVIRONMENT,
+        settings={"path": str(tmp_path / f"{name}.sqlite3")},
+    )
+
+
+def stored_execution(execution_id: str) -> StoredExecution:
+    summary = ExecutionSummary(
+        execution_id=execution_id,
+        kind="single",
+        status="completed",
+        question="q",
+        knowledge_base_ids=(DEMO_KNOWLEDGE_BASE_ID,),
+        strategies=("simple",),
+        index_ids=("default",),
+        run_count=1,
+        scored_count=1,
+        passed_count=1,
+        created_at=datetime.now(UTC),
+    )
+    return StoredExecution(summary=summary, payload_json="{}")
+
+
+class VersionedVectorStore(FakeVectorStore):
+    def __init__(self, reported_version: str) -> None:
+        super().__init__()
+        self.reported_version = reported_version
+        self.closed = False
+
+    @override
+    def _server_version(self) -> str | None:
+        return self.reported_version
+
+    @override
+    def _close(self) -> None:
+        self.closed = True
+
+
+class RecordingVectorStoreBuilder:
+    def __init__(self, reported_version: str = SUPPORTED_QDRANT_VERSION) -> None:
+        self.built_clients: list[VersionedVectorStore] = []
+        self.reported_version = reported_version
+
+    def __call__(
+        self, credentials: InfrastructureCredentials, tracing: TracingRuntime | None
+    ) -> VersionedVectorStore:
+        self.built_clients.append(VersionedVectorStore(self.reported_version))
+        return self.built_clients[-1]
+
+
+def install_vector_store_builder(
+    monkeypatch: pytest.MonkeyPatch, builder: Callable[..., VersionedVectorStore]
+) -> None:
+    monkeypatch.setattr(factory_module, "_build_vector_store", builder)
+
+
+def test_environment_discovery_needs_every_activation_variable_and_hides_secrets():
+    assert discover({"NEO4J_URI": "bolt://graph:7687"}) == ()
+    (neo4j,) = discover(NEO4J_ENVIRONMENT)
+
+    assert neo4j.connection_id == "env:neo4j"
+    assert neo4j.connection_type == InfrastructureType.NEO4J.value
+    assert neo4j.settings == {"uri": "bolt://graph:7687"}
+    assert neo4j.secret_values["password"].get_secret_value() == NEO4J_ENVIRONMENT["NEO4J_PASSWORD"]
+    assert NEO4J_ENVIRONMENT["NEO4J_PASSWORD"] not in json.dumps(neo4j.secret_hints)
+    assert NEO4J_ENVIRONMENT["NEO4J_PASSWORD"] not in repr(neo4j)
+
+
+def test_defaults_fall_back_to_builtins_and_graph_stays_disabled(tmp_path):
+    service = make_service(tmp_path)
+
+    defaults = service.defaults_view()
+
+    assert defaults.active == {
+        InfrastructureKind.VECTOR_STORE: CHROMA_CONNECTION_ID,
+        InfrastructureKind.DATABASE: SQLITE_CONNECTION_ID,
+        InfrastructureKind.GRAPH_STORE: None,
+    }
+    assert defaults.sources[InfrastructureKind.GRAPH_STORE] == "none"
+    assert (
+        InfrastructureResolver(connections=service).satisfied_strategy_requirements()
+        == REQUIREMENTS_GUARANTEED_BY_PROVIDERS
+    )
+
+
+def test_single_environment_connection_becomes_the_fallback(tmp_path):
+    service = make_service(
+        tmp_path, environment={**NEO4J_ENVIRONMENT, "QDRANT_URL": "http://qdrant:6333"}
+    )
+
+    assert service.kind_default(InfrastructureKind.VECTOR_STORE).connection_id == "env:qdrant"
+    assert service.kind_default(InfrastructureKind.GRAPH_STORE).connection_id == "env:neo4j"
+
+
+def test_ui_default_beats_environment_setting_and_broken_default_falls_back(tmp_path):
+    service = make_service(
+        tmp_path,
+        environment={"QDRANT_URL": "http://qdrant:6333"},
+        settings_overrides={"vector_store_connection_id": CHROMA_CONNECTION_ID},
+    )
+    assert service.kind_default(InfrastructureKind.VECTOR_STORE).source == "environment"
+
+    service.update_defaults({InfrastructureKind.VECTOR_STORE: "env:qdrant"})
+    assert service.kind_default(InfrastructureKind.VECTOR_STORE).source == "user"
+
+    service._store.save_default(
+        service.domain,
+        ConnectionDefault(slot=InfrastructureKind.VECTOR_STORE.value, connection_id="usr_vanished"),
+    )
+    vector_default = service.kind_default(InfrastructureKind.VECTOR_STORE)
+    assert (vector_default.connection_id, vector_default.source) == (
+        CHROMA_CONNECTION_ID,
+        "environment",
+    )
+
+
+def test_first_graph_connection_is_activated_and_cannot_be_deleted_while_active(tmp_path):
+    service = make_service(tmp_path, cipher=SecretCipher([Fernet.generate_key()]))
+
+    created = service.create_connection(
+        CreateInfrastructureConnectionRequest(
+            infrastructure_type=InfrastructureType.NEO4J,
+            display_name="Graph",
+            settings={"uri": "bolt://graph:7687"},
+            secrets={"password": SecretStr("graph-password-123")},
+        ).draft
+    )
+
+    assert created.active is True
+    assert service.get_credentials(created.connection_id).value("password") == "graph-password-123"
+    with pytest.raises(ActiveInfrastructureConnectionError):
+        service.delete_connection(created.connection_id)
+    with pytest.raises(InfrastructureKindMismatchError):
+        service.update_defaults({InfrastructureKind.VECTOR_STORE: created.connection_id})
+    with pytest.raises(ReadOnlyConnectionError):
+        service.delete_connection(CHROMA_CONNECTION_ID)
+
+
+def test_builtin_only_types_and_bad_settings_are_rejected(tmp_path):
+    service = make_service(tmp_path)
+
+    with pytest.raises(InvalidConnectionConfigurationError):
+        service.create_connection(
+            CreateInfrastructureConnectionRequest(
+                infrastructure_type=InfrastructureType.SQLITE,
+                display_name="Other",
+                settings={"path": "./x.sqlite3"},
+            ).draft
+        )
+    with pytest.raises(InvalidConnectionConfigurationError, match="whole number"):
+        service.create_connection(
+            CreateInfrastructureConnectionRequest(
+                infrastructure_type=InfrastructureType.CHROMA,
+                display_name="Chroma",
+                settings={"host": "chroma", "port": "eighty"},
+            ).draft
+        )
+
+
+def test_factory_caches_by_revision_and_retires_edited_clients(tmp_path, monkeypatch):
+    client_builder = RecordingVectorStoreBuilder()
+    built_clients = client_builder.built_clients
+    install_vector_store_builder(monkeypatch, client_builder)
+    service = make_service(tmp_path)
+    created = service.create_connection(
+        CreateInfrastructureConnectionRequest(
+            infrastructure_type=InfrastructureType.QDRANT,
+            display_name="Qdrant",
+            settings={"url": "http://qdrant:6333"},
+        ).draft
+    )
+    factory = make_factory(service)
+    first_key = key_of(service, created.connection_id)
+
+    assert factory.vector_store(first_key) is factory.vector_store(first_key)
+    service.update_connection(
+        created.connection_id, UpdateInfrastructureConnectionRequest(display_name="Renamed").patch
+    )
+    second_key = key_of(service, created.connection_id)
+    assert factory.vector_store(second_key) is not built_clients[0]
+    assert built_clients[0].closed is False
+
+    factory.close_all()
+
+    assert all(client.closed for client in built_clients)
+
+
+def test_seed_imports_missing_datasets_and_copy_is_idempotent(tmp_path):
+    source = SqlAppDatabase.for_sqlite(database_path=tmp_path / "source.sqlite3")
+    target = SqlAppDatabase.for_sqlite(database_path=tmp_path / "target.sqlite3")
+    shipped_directory = build_harness(tmp_path / "kbs").settings.evaluation_datasets_directory
+    source.history.save(stored_execution("kept"))
+
+    assert seed_evaluation_datasets(source.datasets, shipped_directory) == len(
+        read_dataset_files(shipped_directory)
+    )
+    assert seed_evaluation_datasets(source.datasets, shipped_directory) == 0
+    assert copy_app_data(source, target) == copy_app_data(source, target)
+    assert target.history.get("kept").summary == source.history.get("kept").summary
+    assert target.datasets.list_ids() == source.datasets.list_ids()
+
+
+def test_copy_tracker_rejects_a_second_copy_while_running():
+    tracker = DatabaseCopyTracker()
+    tracker.start("builtin:sqlite", "env:postgres")
+
+    with pytest.raises(DatabaseCopyInProgressError):
+        tracker.start("builtin:sqlite", "env:mongodb")
+    tracker.finish(3, 1)
+    latest = tracker.latest()
+
+    assert latest is not None
+    assert latest.state == "succeeded"
+    assert latest.executions_copied == 3
+
+
+def test_postgres_urls_use_the_psycopg_driver():
+    assert psycopg_url("postgres://u:p@h/db") == "postgresql+psycopg://u:p@h/db"
+    assert psycopg_url("postgresql+psycopg://u:p@h/db") == "postgresql+psycopg://u:p@h/db"
+
+
+def test_graph_strategies_are_unavailable_without_a_graph(tmp_path):
+    harness = build_harness(tmp_path)
+    catalogs = {
+        catalog.strategy: catalog
+        for catalog in describe_strategy_parameters(
+            satisfied_requirements=REQUIREMENTS_GUARANTEED_BY_PROVIDERS
+        )
+    }
+    graphless_components = replace(harness.components, graph_store=None)
+    toolbox = AgenticToolbox(
+        search_retriever=VectorRetriever(
+            embedding_model=harness.embedding_model, vector_store=harness.vector_store
+        ),
+        concept_lookup=ConceptLookup(
+            loader=harness.knowledge_base_loader,
+            knowledge_bases_directory=harness.settings.knowledge_bases_directory,
+        ),
+        graph_store=None,
+        knowledge_base_ids=[DEMO_KNOWLEDGE_BASE_ID],
+        index_id="default",
+        search_result_count=3,
+        max_tool_result_characters=1000,
+    )
+
+    assert catalogs["knowledge_graph"].available is False
+    assert catalogs["knowledge_graph"].unavailable_reason
+    assert catalogs["agentic"].available is True
+    assert catalogs["hybrid_bm25_rerank"].available is True
+    assert catalogs["evidence_judge"].available is True
+    with pytest.raises(StrategyUnavailableError):
+        ensure_strategies_available(
+            ["simple", "knowledge_graph"],
+            satisfied_requirements=REQUIREMENTS_GUARANTEED_BY_PROVIDERS,
+        )
+    with pytest.raises(StrategyUnavailableError):
+        harness.strategy_factory.build(
+            RAGQuery(
+                query="q", strategy="knowledge_graph", knowledge_base_ids=(DEMO_KNOWLEDGE_BASE_ID,)
+            ),
+            graphless_components,
+        )
+    assert FOLLOW_LINKS_TOOL_NAME not in {spec.name for spec in toolbox.tool_specs()}
+
+
+async def test_ingestion_and_bootstrap_work_without_a_graph(tmp_path):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    harness = build_harness(tmp_path)
+    pipeline = harness.pipeline(include_graph=False)
+
+    report = pipeline.ingest(
+        IngestionRequest(knowledge_base_id=DEMO_KNOWLEDGE_BASE_ID, rebuild=True)
+    )
+    summary = await bootstrap_knowledge_bases(
+        harness.settings, pipeline, harness.vector_store, None
+    )
+
+    assert report.chunks_upserted > 0
+    assert (report.edges_created, report.concepts_deleted_from_graph) == (0, 0)
+    assert summary.ingested == (DEMO_KNOWLEDGE_BASE_ID,)
+    assert summary.pruned_graph_knowledge_bases == ()
+
+
+def make_infrastructure_client(
+    tmp_path: Path, harness: TestHarness, environment_connections: list[DiscoveredConnection]
+) -> TestClient:
+    harness.infrastructure_connections = InfrastructureConnectionService(
+        settings=harness.settings,
+        store=SQLiteConnectionStore(database_path=tmp_path / "control.sqlite3"),
+        cipher=None,
+        environment_connections=environment_connections,
+        builtin_connections=builtin_infrastructure_connections(harness.settings),
+    )
+    app = create_app()
+    app.dependency_overrides[get_settings] = lambda: harness.settings
+    app.dependency_overrides[get_tracing] = NoopTracingRuntime
+    app.dependency_overrides[get_vector_store] = lambda: harness.vector_store
+    app.dependency_overrides[get_graph_store] = lambda: None
+    install_app_overrides(app, harness)
+    app.dependency_overrides[get_infrastructure_resolver] = lambda: InfrastructureResolver(
+        connections=harness.infrastructure_connections
+    )
+    return TestClient(app)
+
+
+def test_health_treats_a_missing_graph_as_disabled(tmp_path):
+    harness = build_harness(tmp_path / "kbs", admin_api_token=ADMIN_TOKEN)
+    with make_infrastructure_client(tmp_path, harness, []) as client:
+        health = client.get("/health").json()
+        knowledge_graph = next(
+            catalog
+            for catalog in client.get("/rag/strategies/parameters").json()
+            if catalog["strategy"] == "knowledge_graph"
+        )
+
+    assert health == {"status": "ok", "vector_store": True, "database": True, "graph_store": None}
+    assert knowledge_graph["available"] is False
+
+
+def test_switching_the_database_copies_history_when_asked(tmp_path):
+    harness = build_harness(
+        tmp_path / "kbs", admin_api_token=ADMIN_TOKEN, database_connection_id=SQLITE_CONNECTION_ID
+    )
+    target = sqlite_environment_connection(tmp_path, "target")
+    harness.app_database.history.save(stored_execution("copied"))
+    with make_infrastructure_client(tmp_path, harness, [target]) as client:
+        change = client.put(
+            "/infrastructure/defaults",
+            headers=ADMIN_HEADERS,
+            json={"active": {"database": "env:target"}, "copy_database_data": True},
+        )
+        copy_status = client.get("/infrastructure/database-copy").json()
+        deleting_builtin = client.delete(
+            f"/infrastructure/connections/{SQLITE_CONNECTION_ID}", headers=ADMIN_HEADERS
+        )
+
+    assert change.status_code == 200, change.text
+    assert change.json()["database_copy_started"] is True
+    assert change.json()["defaults"]["active"]["database"] == "env:target"
+    assert copy_status["state"] == "succeeded", copy_status
+    assert copy_status["executions_copied"] == 1
+    copied_database = SqlAppDatabase.for_sqlite(database_path=tmp_path / "target.sqlite3")
+    assert copied_database.history.get("copied").summary.question == "q"
+    assert copied_database.datasets.list_ids()
+    assert deleting_builtin.status_code == 409
+
+
+def test_activating_a_graph_reindexes_but_disabling_it_does_not():
+    activation = ActiveConnectionChange(
+        kind=InfrastructureKind.GRAPH_STORE,
+        previous_connection_id=None,
+        current_connection_id="env:neo4j",
+    )
+    disabling = ActiveConnectionChange(
+        kind=InfrastructureKind.GRAPH_STORE,
+        previous_connection_id="env:neo4j",
+        current_connection_id=None,
+    )
+
+    assert plan_infrastructure_side_effects([activation]).reindexes_knowledge_bases is True
+    assert plan_infrastructure_side_effects([disabling]).reindexes_knowledge_bases is False
+
+
+def test_seed_updates_changed_datasets_and_skips_invalid_files(tmp_path):
+    datasets = SqlAppDatabase.for_sqlite(database_path=tmp_path / "rag.sqlite3").datasets
+    shipped_directory = build_harness(tmp_path / "kbs").settings.evaluation_datasets_directory
+    (shipped,) = read_dataset_files(shipped_directory)
+    datasets_directory = tmp_path / "datasets"
+    datasets_directory.mkdir()
+    (datasets_directory / "broken.json").write_text("{not json", encoding="utf-8")
+    edited = shipped.model_copy(update={"cases": shipped.cases[:1]})
+    (datasets_directory / "edited.json").write_text(edited.model_dump_json(), encoding="utf-8")
+    datasets.save(shipped)
+
+    assert seed_evaluation_datasets(datasets, datasets_directory) == 1
+    assert datasets.get(shipped.dataset_id) == edited
+    assert seed_evaluation_datasets(datasets, datasets_directory) == 0
+
+
+def test_versions_compare_numerically_whatever_the_vendor_format():
+    assert parse_version("Neo4j/5.26.0") == (5, 26, 0)
+    assert parse_version("14.10 (Debian 14.10-1.pgdg120+1)") == (14, 10)
+    assert parse_version("unknown") is None
+    assert is_older_than((9, 6, 24), (10,)) is True
+    assert is_older_than((1, 18), (1, 18, 0)) is False
+    assert is_older_than((1, 9), (1, 18)) is True
+
+
+def test_every_versioned_type_declares_a_minimum():
+    unversioned_types = {
+        spec.infrastructure_type
+        for spec in INFRASTRUCTURE_CATALOG.values()
+        if spec.minimum_server_version is None
+    }
+
+    assert unversioned_types == {InfrastructureType.PINECONE}
+    assert INFRASTRUCTURE_CATALOG[InfrastructureType.POSTGRES].minimum_server_version == "10"
+    assert INFRASTRUCTURE_CATALOG[InfrastructureType.PGVECTOR].minimum_server_version == "13"
+
+
+def test_older_servers_are_rejected_and_cannot_be_activated(tmp_path, monkeypatch):
+    client_builder = RecordingVectorStoreBuilder(reported_version="1.16.0")
+    install_vector_store_builder(monkeypatch, client_builder)
+    service = make_service(tmp_path)
+    created = service.create_connection(
+        CreateInfrastructureConnectionRequest(
+            infrastructure_type=InfrastructureType.QDRANT,
+            display_name="Old Qdrant",
+            settings={"url": "http://qdrant:6333"},
+        ).draft
+    )
+    factory = make_factory(service)
+    old_key = key_of(service, created.connection_id)
+
+    status = run_infrastructure_connection_test(
+        created.connection_id, connections=service, factory=factory
+    )
+
+    (check,) = status.checks
+    assert status.state is ConnectionState.UNSUPPORTED
+    assert check.succeeded is False
+    assert check.error is not None
+    assert "Qdrant 1.16.0 is older than the minimum supported 1.18" in check.error
+    assert all(client.closed for client in client_builder.built_clients)
+    with pytest.raises(InfrastructureUnavailableError, match="older than the minimum"):
+        factory.vector_store(old_key)
+    with pytest.raises(InfrastructureVersionNotSupportedError):
+        service.update_defaults({InfrastructureKind.VECTOR_STORE: created.connection_id})

@@ -1,0 +1,67 @@
+from abc import abstractmethod
+from collections.abc import Sequence
+from typing import ClassVar, final
+
+from rag_sdk.chunking.schemas import (
+    ChunkerName,
+    ChunkingRequest,
+    ChunkingResult,
+    TextSection,
+    TextSplit,
+)
+from rag_sdk.chunks.building import concept_attributes_of, text_content_hash
+from rag_sdk.chunks.schemas import Chunk
+from rag_sdk.core.component import Component
+from rag_sdk.knowledge.schemas import ConceptDoc
+from rag_sdk.tracing.payloads import observation_usage
+from rag_sdk.tracing.schemas import ObservationUpdate, SpanRequest
+
+CHUNK_ID_SEPARATOR = "::"
+
+
+class Chunker(Component):
+    family: ClassVar[str] = "chunking"
+    name: ClassVar[ChunkerName]
+
+    @final
+    def chunk(self, request: ChunkingRequest) -> ChunkingResult:
+        span = SpanRequest(
+            name=self.span_name("chunk"),
+            metadata={"component": self.name, "concept_path": request.concept.path},
+        )
+        with self._tracing.span(span) as observation:
+            split = self._split(request.concept)
+            chunks = _chunks_from_sections(request, split.sections)
+            observation.update(
+                ObservationUpdate(
+                    metadata={"chunks": len(chunks)}, usage=observation_usage(split.usage)
+                )
+            )
+            return ChunkingResult(chunker=self.name, chunks=chunks, usage=split.usage)
+
+    @abstractmethod
+    def _split(self, concept: ConceptDoc) -> TextSplit: ...
+
+
+def _chunks_from_sections(
+    request: ChunkingRequest, sections: Sequence[TextSection]
+) -> tuple[Chunk, ...]:
+    concept_attributes = concept_attributes_of(request.concept)
+    non_empty_sections = [
+        TextSection(heading_path=section.heading_path, text=section.text.strip())
+        for section in sections
+        if section.text.strip()
+    ]
+    return tuple(
+        Chunk(
+            chunk_id=f"{request.concept.path}{CHUNK_ID_SEPARATOR}{ordinal}",
+            knowledge_base_id=request.knowledge_base_id,
+            concept_path=request.concept.path,
+            ordinal=ordinal,
+            heading_path=section.heading_path,
+            text=section.text,
+            content_hash=text_content_hash(section.text),
+            concept=concept_attributes,
+        )
+        for ordinal, section in enumerate(non_empty_sections)
+    )

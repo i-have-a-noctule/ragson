@@ -1,0 +1,37 @@
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from starlette.status import HTTP_503_SERVICE_UNAVAILABLE
+
+from rag_server.api.evaluations.router import router as evaluation_router
+from rag_server.api.experiments.router import router as experiments_router
+from rag_server.api.health import health_router
+from rag_server.api.history.router import router as history_router
+from rag_server.api.infrastructure.router import router as infrastructure_router
+from rag_server.api.knowledge_bases.router import router as knowledge_base_router
+from rag_server.api.providers.router import router as providers_router
+from rag_server.api.rag.router import router as rag_router
+from rag_server.application.infrastructure.errors import InfrastructureUnavailableError
+from rag_server.composition import lifespan
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(title="rag-backend", lifespan=lifespan)
+    app.include_router(knowledge_base_router)
+    app.include_router(rag_router)
+    app.include_router(evaluation_router)
+    app.include_router(experiments_router)
+    app.include_router(history_router)
+    app.include_router(providers_router)
+    app.include_router(infrastructure_router)
+    app.include_router(health_router)
+    # Store clients connect while FastAPI resolves dependencies, before any route body can map
+    # the failure, so this is the one error mapped globally.
+    app.add_exception_handler(InfrastructureUnavailableError, infrastructure_unavailable_response)
+    return app
+
+
+async def infrastructure_unavailable_response(_request: Request, error: Exception) -> JSONResponse:
+    return JSONResponse(status_code=HTTP_503_SERVICE_UNAVAILABLE, content={"detail": str(error)})
+
+
+app = create_app()
