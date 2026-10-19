@@ -16,6 +16,7 @@ import type { ChunkerName, ChunkingConfig, IndexInfo, KnowledgeBaseInfo } from '
 import { ChunkerExplainer } from './ChunkerExplainer';
 import { ChunkingPreview } from './ChunkingPreview';
 import { EmbeddingPicker } from './EmbeddingPicker';
+import { KnowledgeBaseDatasets } from './KnowledgeBaseDatasets';
 
 const BAR_DECIMAL_PLACES = 1;
 const DELETE_CONFIRMATION_LABEL = 'Delete for good';
@@ -27,9 +28,9 @@ type IndexTarget = 'new' | 'replace';
 type FormStatus = { message: string; isError: boolean } | null;
 
 const TARGET_HINTS: Record<IndexTarget, string> = {
-	new: 'Builds a separate index next to the default one. Select it in Experiment to compare it against the others.',
+	new: 'Builds a separate index next to the default one. Select it in Playground or Experiments to compare it against the others.',
 	replace:
-		'Re-chunks and re-embeds the default index in place. Every experiment that uses the default index will use this chunking from now on.',
+		'Re-chunks and re-embeds the default index in place. Every run that uses the default index will use this chunking from now on.',
 };
 
 interface ChunkingSectionProps {
@@ -38,7 +39,9 @@ interface ChunkingSectionProps {
 	isCatalogLoaded: boolean;
 	providers: ProvidersState;
 	catalogEmbedding: ProviderSelection | null;
+	isVisible: boolean;
 	onCatalogChange: () => Promise<void>;
+	onShowDatasets: () => void;
 }
 
 const defaultDrafts = (chunker: ChunkerName) =>
@@ -222,7 +225,9 @@ export function ChunkingSection({
 	isCatalogLoaded,
 	providers,
 	catalogEmbedding,
+	isVisible,
 	onCatalogChange,
+	onShowDatasets,
 }: ChunkingSectionProps) {
 	const knowledgeBaseList = readyKnowledgeBases(knowledgeBases);
 	const [deselectedKnowledgeBaseIds, setDeselectedKnowledgeBaseIds] = useState<ReadonlySet<string>>(new Set());
@@ -443,7 +448,7 @@ export function ChunkingSection({
 					<EmbeddingPicker providers={providers} selection={embedding} onSelectionChange={setEmbedding} />
 					{chosenEmbedding && (
 						<p className="hint">
-							Indexes built with another embedding model show up in Experiment once that model is picked for the
+							Indexes built with another embedding model show up in Playground once that model is picked for the
 							Embedding role.
 						</p>
 					)}
@@ -487,6 +492,12 @@ export function ChunkingSection({
 						))}
 				</div>
 			</section>
+
+			<KnowledgeBaseDatasets
+				knowledgeBaseIds={knowledgeBaseList.map((knowledgeBase) => knowledgeBase.id)}
+				isVisible={isVisible}
+				onShowDatasets={onShowDatasets}
+			/>
 
 			<ChunkerExplainer
 				chunker={explainedChunker}

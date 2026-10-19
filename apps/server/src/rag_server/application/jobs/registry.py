@@ -5,12 +5,12 @@ from functools import partial
 from typing import Generic, TypeVar
 
 from rag_server.application.jobs.errors import UnknownJobError
-from rag_server.application.jobs.schemas import BatchJob, EvaluationJob, Experiment, JobStatus
+from rag_server.application.jobs.schemas import BatchJob, Experiment, JobStatus
 from rag_server.logging_config import get_logger
 
 MAX_COMPLETED_JOBS = 50
 
-TrackedJob = TypeVar("TrackedJob", BatchJob, EvaluationJob, Experiment)
+TrackedJob = TypeVar("TrackedJob", BatchJob, Experiment)
 
 logger = get_logger(__name__)
 
@@ -25,6 +25,9 @@ class JobRegistry(Generic[TrackedJob]):
         if job is None:
             raise UnknownJobError(job_id)
         return job
+
+    def tracked_jobs(self) -> tuple[TrackedJob, ...]:
+        return tuple(self._jobs.values())
 
     def track(self, job: TrackedJob, work: Coroutine[object, object, None]) -> None:
         job_id = _tracked_job_id(job)
@@ -44,7 +47,7 @@ class JobRegistry(Generic[TrackedJob]):
             self._jobs.popitem(last=False)
 
 
-def _tracked_job_id(job: BatchJob | EvaluationJob | Experiment) -> str:
+def _tracked_job_id(job: BatchJob | Experiment) -> str:
     if isinstance(job, Experiment):
         return job.experiment_id
     return job.job_id

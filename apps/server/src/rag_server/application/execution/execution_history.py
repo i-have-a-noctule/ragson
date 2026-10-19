@@ -43,25 +43,6 @@ def summarize_batch(job: BatchJob) -> ExecutionSummary:
     )
 
 
-def summarize_evaluation(job: EvaluationJob) -> ExecutionSummary:
-    runs = [run for case_result in job.cases for run in case_result.runs]
-    scored_count, passed_count = _scored_and_passed_counts(runs)
-    return ExecutionSummary(
-        execution_id=job.job_id,
-        kind="evaluation",
-        status=job.status.value,
-        question=f"Dataset {job.dataset_id}, {len(job.cases)} questions",
-        knowledge_base_ids=tuple(job.knowledge_base_ids),
-        strategies=tuple(job.strategies),
-        index_ids=tuple(job.index_ids),
-        run_count=len(runs),
-        scored_count=scored_count,
-        passed_count=passed_count,
-        created_at=job.created_at,
-        finished_at=job.finished_at,
-    )
-
-
 def summarize_single(result: RAGResult, evaluation: AnswerEvaluation | None) -> ExecutionSummary:
     return ExecutionSummary(
         execution_id=result.trace_id or uuid4().hex,
@@ -83,12 +64,6 @@ def record_batch(history: ExecutionHistoryStore, job: BatchJob) -> None:
     snapshot = BatchJobSnapshot.model_validate(job)
     history.save(
         StoredExecution(summary=summarize_batch(job), payload_json=snapshot.model_dump_json())
-    )
-
-
-def record_evaluation(history: ExecutionHistoryStore, job: EvaluationJob) -> None:
-    history.save(
-        StoredExecution(summary=summarize_evaluation(job), payload_json=job.model_dump_json())
     )
 
 

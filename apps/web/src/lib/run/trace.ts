@@ -1,7 +1,7 @@
 import { ANSWER_SYSTEM_PROMPT, buildAnswerPrompt } from '../answerPrompt';
 import { CITATION_PATTERN, formatDetailValue, formatInt, formatScore } from '../format';
 import type { RAGResult, RetrievedChunk, StrategyName, TraceStep } from '../schemas';
-import { experimentRuns } from './runs';
+import { playgroundRuns } from './runs';
 import type {
 	CandidateRow,
 	FlowNode,
@@ -300,8 +300,8 @@ export const toolCallsOf = (result: RAGResult) =>
 	result.trace.filter((step) => step.step.startsWith(`${AGENT_TOOL_STEP}:`));
 
 export function defaultFocus(view: RunView): RunFocus {
-	const firstFinished = experimentRuns(view).find((run) => run.result);
-	const firstRun = firstFinished ?? experimentRuns(view)[0];
+	const firstFinished = playgroundRuns(view).find((run) => run.result);
+	const firstRun = firstFinished ?? playgroundRuns(view)[0];
 	return { strategy: firstRun.strategy, indexId: firstRun.index_id };
 }
 

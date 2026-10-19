@@ -2,8 +2,12 @@ import asyncio
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from functools import partial
+from operator import attrgetter
+from pathlib import Path
 from time import perf_counter
 from uuid import uuid4
+
+from pydantic import ValidationError
 
 from rag_sdk.core.errors import RagSdkError
 from rag_sdk.core.latency import LATENCY_DECIMAL_PLACES, elapsed_milliseconds_since
@@ -14,14 +18,15 @@ from rag_sdk.evaluation.schemas import (
     AnswerEvaluation,
     AnswerEvaluationRequest,
     EvaluationCase,
-    EvaluationDataset,
     ScorecardMetric,
     ScoredAnswer,
 )
 from rag_sdk.strategies.schemas import RAGQuery, RAGResult
 from rag_sdk.tracing.schemas import ExecutionScope, RootObservationRequest
-from rag_server.application.execution.execution_history import record_batch, record_evaluation
+from rag_server.application.datasets.service import evaluation_case, select_experiment_cases
+from rag_server.application.execution.execution_history import record_batch
 from rag_server.application.execution.service import execute_query
+from rag_server.application.jobs.errors import UnknownJobError, UnreadableExperimentError
 from rag_server.application.jobs.registry import JobRegistry
 from rag_server.application.jobs.schemas import (
     BatchExecution,
@@ -29,8 +34,6 @@ from rag_server.application.jobs.schemas import (
     BatchRequest,
     CaseBatch,
     EvaluationCaseResult,
-    EvaluationJob,
-    EvaluationRequest,
     Experiment,
     ExperimentComparison,
     ExperimentRequest,
@@ -42,6 +45,8 @@ from rag_server.application.jobs.schemas import (
 from rag_server.infrastructure.app_database.base import ExperimentStore
 from rag_server.infrastructure.app_database.errors import AppDatabaseError
 from rag_server.infrastructure.app_database.schemas import (
+    Dataset,
+    DatasetCase,
     ExperimentSummary,
     StoredExperiment,
 )
@@ -238,7 +243,7 @@ async def _record_execution(record: Callable[[], None], job_id: str) -> None:
         logger.exception("execution_not_recorded", job_id=job_id)
 
 
-def _fail_if_unfinished(job: BatchJob | EvaluationJob | Experiment) -> None:
+def _fail_if_unfinished(job: BatchJob | Experiment) -> None:
     # An unexpected error must still settle the job, or it stays RUNNING and blocks eviction.
     if job.finished_at is None:
         job.status = JobStatus.FAILED
@@ -264,14 +269,12 @@ def submit_batch_job(
     return job
 
 
-def plan_case_batches(
-    request: EvaluationRequest, cases: Sequence[EvaluationCase], knowledge_base_ids: list[str]
-) -> list[CaseBatch]:
+def plan_case_batches(request: ExperimentRequest, cases: Sequence[DatasetCase]) -> list[CaseBatch]:
     case_batches: list[CaseBatch] = []
-    for case in cases:
+    for dataset_case in cases:
         batch_request = BatchRequest(
-            query=case.question,
-            knowledge_base_ids=knowledge_base_ids,
+            query=dataset_case.question,
+            knowledge_base_ids=[request.knowledge_base_id],
             strategies=request.strategies,
             index_ids=request.index_ids,
             providers=request.providers,
@@ -279,7 +282,10 @@ def plan_case_batches(
         )
         case_batches.append(
             CaseBatch(
-                case=case, batch_job=create_batch_job(batch_request), batch_request=batch_request
+                case=evaluation_case(dataset_case),
+                category=dataset_case.category,
+                batch_job=create_batch_job(batch_request),
+                batch_request=batch_request,
             )
         )
     return case_batches
@@ -303,7 +309,7 @@ def _scored_answers(case_batches: Sequence[CaseBatch]) -> list[ScoredAnswer]:
 
 
 async def _run_scored_job(
-    record: EvaluationJob | Experiment, case_batches: Sequence[CaseBatch], execution: BatchExecution
+    record: Experiment, case_batches: Sequence[CaseBatch], execution: BatchExecution
 ) -> list[ScoredAnswer]:
     record.status = JobStatus.RUNNING
     record.started_at = datetime.now(UTC)
@@ -324,61 +330,13 @@ async def _run_scored_job(
     return scored_answers
 
 
-async def run_evaluation_job(
-    job: EvaluationJob, case_batches: Sequence[CaseBatch], execution: BatchExecution
-) -> None:
-    scored_answers = await _run_scored_job(job, case_batches, execution)
-    logger.info(
-        "evaluation_job_completed",
-        job_id=job.job_id,
-        dataset_id=job.dataset_id,
-        status=job.status.value,
-        answers_scored=len(scored_answers),
-    )
-
-
-async def _run_and_record_evaluation_job(
-    job: EvaluationJob, case_batches: Sequence[CaseBatch], execution: BatchExecution
-) -> None:
-    try:
-        await run_evaluation_job(job, case_batches, execution)
-    finally:
-        _fail_if_unfinished(job)
-    await _record_execution(partial(record_evaluation, execution.history, job), job.job_id)
-
-
-def submit_evaluation_job(
-    registry: JobRegistry[EvaluationJob],
-    request: EvaluationRequest,
-    dataset: EvaluationDataset,
-    cases: Sequence[EvaluationCase],
-    execution: BatchExecution,
-) -> EvaluationJob:
-    knowledge_base_ids = request.knowledge_base_ids or [dataset.knowledge_base_id]
-    case_batches = plan_case_batches(request, cases, knowledge_base_ids)
-    job = EvaluationJob(
-        job_id=uuid4().hex,
-        dataset_id=dataset.dataset_id,
-        knowledge_base_ids=knowledge_base_ids,
-        strategies=list(request.strategies),
-        index_ids=list(request.index_ids),
-        baseline_strategy=request.baseline_strategy or request.strategies[0],
-        correctness_judge_configured=execution.correctness_judge_configured,
-        providers_used=list(execution.components.provenance),
-        cases=[
-            EvaluationCaseResult(case=case_batch.case, runs=case_batch.batch_job.runs)
-            for case_batch in case_batches
-        ],
-    )
-    registry.track(job, _run_and_record_evaluation_job(job, case_batches, execution))
-    return job
-
-
 def experiment_summary(experiment: Experiment) -> ExperimentSummary:
     return ExperimentSummary(
         experiment_id=experiment.experiment_id,
         name=experiment.name,
         dataset_id=experiment.dataset_id,
+        dataset_name=experiment.dataset_name,
+        knowledge_base_id=experiment.knowledge_base_id,
         strategies=tuple(experiment.strategies),
         status=experiment.status.value,
         created_at=experiment.created_at,
@@ -423,18 +381,25 @@ async def _run_and_record_experiment(
 def submit_experiment_job(
     experiments_registry: JobRegistry[Experiment],
     request: ExperimentRequest,
-    dataset: EvaluationDataset,
-    cases: Sequence[EvaluationCase],
+    *,
+    dataset: Dataset,
+    knowledge_bases_directory: Path,
     execution: BatchExecution,
     store: ExperimentStore,
 ) -> Experiment:
-    knowledge_base_ids = request.knowledge_base_ids or [dataset.knowledge_base_id]
-    case_batches = plan_case_batches(request, cases, knowledge_base_ids)
+    cases = select_experiment_cases(
+        dataset,
+        knowledge_base_id=request.knowledge_base_id,
+        case_ids=request.case_ids,
+        knowledge_base_root=knowledge_bases_directory / request.knowledge_base_id,
+    )
+    case_batches = plan_case_batches(request, cases)
     experiment = Experiment(
         experiment_id=uuid4().hex,
         name=request.name,
         dataset_id=dataset.dataset_id,
-        knowledge_base_ids=knowledge_base_ids,
+        dataset_name=dataset.name,
+        knowledge_base_id=request.knowledge_base_id,
         strategies=list(request.strategies),
         index_ids=list(request.index_ids),
         parameters=request.parameters,
@@ -444,7 +409,9 @@ def submit_experiment_job(
         correctness_judge_configured=execution.correctness_judge_configured,
         providers_used=list(execution.components.provenance),
         cases=[
-            EvaluationCaseResult(case=case_batch.case, runs=case_batch.batch_job.runs)
+            EvaluationCaseResult(
+                case=case_batch.case, category=case_batch.category, runs=case_batch.batch_job.runs
+            )
             for case_batch in case_batches
         ],
     )
@@ -453,11 +420,36 @@ def submit_experiment_job(
         experiment_id=experiment.experiment_id,
         name=experiment.name,
         dataset_id=experiment.dataset_id,
+        knowledge_base_id=experiment.knowledge_base_id,
+        case_count=len(case_batches),
     )
     experiments_registry.track(
         experiment, _run_and_record_experiment(experiment, case_batches, execution, store)
     )
     return experiment
+
+
+def load_experiment(
+    experiments_registry: JobRegistry[Experiment], store: ExperimentStore, experiment_id: str
+) -> Experiment:
+    try:
+        return experiments_registry.get(experiment_id)
+    except UnknownJobError:
+        stored_experiment_record = store.get(experiment_id)
+    try:
+        return Experiment.model_validate_json(stored_experiment_record.payload_json)
+    except ValidationError as error:
+        raise UnreadableExperimentError(experiment_id=experiment_id) from error
+
+
+def list_experiment_summaries(
+    experiments_registry: JobRegistry[Experiment], store: ExperimentStore, limit: int
+) -> list[ExperimentSummary]:
+    summaries_by_id = {summary.experiment_id: summary for summary in store.list_summaries(limit)}
+    for tracked_experiment in experiments_registry.tracked_jobs():
+        summaries_by_id[tracked_experiment.experiment_id] = experiment_summary(tracked_experiment)
+    newest_first = sorted(summaries_by_id.values(), key=attrgetter("created_at"), reverse=True)
+    return newest_first[:limit]
 
 
 def build_experiment_comparison(

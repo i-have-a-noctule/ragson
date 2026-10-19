@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import type { AppSection } from '@/lib/run/schemas';
 
 const SECTION_HASHES: Record<AppSection, string> = {
-	experiment: '',
+	playground: '',
+	experiments: '#experiments',
 	chunking: '#chunking',
 	history: '#history',
 	settings: '#settings',
@@ -11,9 +12,13 @@ const SECTION_HASHES: Record<AppSection, string> = {
 	datasets: '#datasets',
 };
 
+const isAppSection = (candidate: string): candidate is AppSection => Object.hasOwn(SECTION_HASHES, candidate);
+
 function sectionFromLocation(): AppSection {
-	const hashedSection = Object.entries(SECTION_HASHES).find(([, hash]) => hash && hash === location.hash);
-	return (hashedSection?.[0] as AppSection | undefined) ?? 'experiment';
+	const hashedSection = Object.keys(SECTION_HASHES)
+		.filter(isAppSection)
+		.find((section) => SECTION_HASHES[section] && SECTION_HASHES[section] === location.hash);
+	return hashedSection ?? 'playground';
 }
 
 export function useSection() {

@@ -50,12 +50,6 @@ class EvaluationCase(FrozenModel):
     expected_source_paths: tuple[str, ...] = ()
 
 
-class EvaluationDataset(FrozenModel):
-    dataset_id: str = Field(min_length=1)
-    knowledge_base_id: str = Field(min_length=1)
-    cases: tuple[EvaluationCase, ...] = Field(min_length=1)
-
-
 class FlaggedSpan(FrozenModel):
     text: str
     start: int

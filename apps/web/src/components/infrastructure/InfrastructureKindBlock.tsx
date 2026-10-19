@@ -39,7 +39,7 @@ const RESET_CONFIRMATIONS: Partial<Record<InfrastructureKind, string>> = {
 function describeCopy(databaseCopy: DatabaseCopyStatus): string {
 	if (databaseCopy.state === 'running') return 'Copy running';
 	if (databaseCopy.state === 'failed') return `Copy failed: ${databaseCopy.error ?? 'unknown error'}`;
-	return `Copy finished · ${databaseCopy.executions_copied} runs, ${databaseCopy.datasets_copied} datasets`;
+	return `Copy finished · ${databaseCopy.executions_copied} runs, ${databaseCopy.datasets_copied} datasets, ${databaseCopy.experiments_copied} experiments`;
 }
 
 export function InfrastructureKindBlock({

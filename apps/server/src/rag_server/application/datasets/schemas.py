@@ -1,0 +1,55 @@
+from typing import Self
+
+from pydantic import Field, model_validator
+
+from rag_sdk.core.schemas import FrozenModel
+from rag_server.infrastructure.app_database.schemas import (
+    MAXIMUM_CATEGORY_LENGTH,
+    MAXIMUM_DATASET_CASES,
+    MAXIMUM_DATASET_DESCRIPTION_LENGTH,
+    MAXIMUM_DATASET_NAME_LENGTH,
+)
+
+NON_CLEARABLE_CASE_FIELDS = frozenset({"question", "expected_answer", "expected_source_paths"})
+
+
+class DatasetCaseDraft(FrozenModel):
+    question: str = Field(min_length=1)
+    expected_answer: str = Field(min_length=1)
+    category: str | None = Field(default=None, min_length=1, max_length=MAXIMUM_CATEGORY_LENGTH)
+    expected_source_paths: tuple[str, ...] = ()
+
+
+class DatasetCasePatch(FrozenModel):
+    question: str | None = Field(default=None, min_length=1)
+    expected_answer: str | None = Field(default=None, min_length=1)
+    category: str | None = Field(default=None, min_length=1, max_length=MAXIMUM_CATEGORY_LENGTH)
+    expected_source_paths: tuple[str, ...] | None = None
+
+    @model_validator(mode="after")
+    def _only_category_can_be_cleared(self) -> Self:
+        cleared_field_names = {
+            field_name
+            for field_name, field_value in self.model_dump(exclude_unset=True).items()
+            if field_value is None
+        }
+        clears_a_required_field = bool(cleared_field_names & NON_CLEARABLE_CASE_FIELDS)
+        if clears_a_required_field:
+            raise ValueError("only category can be cleared with null")
+        return self
+
+
+class DatasetDraft(FrozenModel):
+    name: str = Field(min_length=1, max_length=MAXIMUM_DATASET_NAME_LENGTH)
+    description: str = Field(default="", max_length=MAXIMUM_DATASET_DESCRIPTION_LENGTH)
+    knowledge_base_ids: tuple[str, ...] = ()
+    cases: tuple[DatasetCaseDraft, ...] = Field(default=(), max_length=MAXIMUM_DATASET_CASES)
+
+
+class DatasetPatch(FrozenModel):
+    name: str | None = Field(default=None, min_length=1, max_length=MAXIMUM_DATASET_NAME_LENGTH)
+    description: str | None = Field(default=None, max_length=MAXIMUM_DATASET_DESCRIPTION_LENGTH)
+
+
+class KnowledgeBaseAssignment(FrozenModel):
+    knowledge_base_ids: tuple[str, ...]

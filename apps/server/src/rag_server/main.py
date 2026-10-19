@@ -2,7 +2,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from starlette.status import HTTP_503_SERVICE_UNAVAILABLE
 
-from rag_server.api.evaluations.router import router as evaluation_router
+from rag_server.api.datasets.router import router as datasets_router
 from rag_server.api.experiments.router import router as experiments_router
 from rag_server.api.health import health_router
 from rag_server.api.history.router import router as history_router
@@ -17,8 +17,8 @@ from rag_server.composition import lifespan
 def create_app() -> FastAPI:
     app = FastAPI(title="rag-backend", lifespan=lifespan)
     app.include_router(knowledge_base_router)
+    app.include_router(datasets_router)
     app.include_router(rag_router)
-    app.include_router(evaluation_router)
     app.include_router(experiments_router)
     app.include_router(history_router)
     app.include_router(providers_router)

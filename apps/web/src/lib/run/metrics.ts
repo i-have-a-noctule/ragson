@@ -1,5 +1,5 @@
 import { formatInt, formatSeconds } from '../format';
-import type { ExperimentRun, RAGResult } from '../schemas';
+import type { StrategyRun, RAGResult } from '../schemas';
 import { hasResult, runKeyFor } from './runs';
 import type { Metric, PassageUsage, RunView, ScoreboardColumn, SortState } from './schemas';
 
@@ -65,7 +65,7 @@ export const sharePercentOf = (milliseconds: number, result: RAGResult) =>
 export const percentOf = (measurement: number, maximum: number) =>
 	maximum > 0 ? (measurement / maximum) * PERCENT : 0;
 
-export function sortRuns(runs: ExperimentRun[], sort: SortState): ExperimentRun[] {
+export function sortRuns(runs: StrategyRun[], sort: SortState): StrategyRun[] {
 	if (sort.key === 'order') return sort.direction === 'asc' ? runs : [...runs].reverse();
 	const metric = METRICS_BY_KEY.get(sort.key);
 	if (!metric) return runs;

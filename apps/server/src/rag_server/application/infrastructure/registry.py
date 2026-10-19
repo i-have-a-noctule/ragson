@@ -2,7 +2,7 @@ import threading
 from datetime import UTC, datetime
 
 from rag_server.application.infrastructure.errors import DatabaseCopyInProgressError
-from rag_server.application.infrastructure.schemas import DatabaseCopyStatus
+from rag_server.application.infrastructure.schemas import AppDataCopyCounts, DatabaseCopyStatus
 
 
 class DatabaseCopyTracker:
@@ -28,15 +28,16 @@ class DatabaseCopyTracker:
                 started_at=datetime.now(UTC),
             )
 
-    def finish(self, executions_copied: int, datasets_copied: int) -> None:
+    def finish(self, counts: AppDataCopyCounts) -> None:
         with self._lock:
             if self._latest is None:
                 return
             self._latest = self._latest.model_copy(
                 update={
                     "state": "succeeded",
-                    "executions_copied": executions_copied,
-                    "datasets_copied": datasets_copied,
+                    "executions_copied": counts.executions_copied,
+                    "datasets_copied": counts.datasets_copied,
+                    "experiments_copied": counts.experiments_copied,
                     "finished_at": datetime.now(UTC),
                 }
             )

@@ -1,6 +1,10 @@
 {
   "dataset_id": "noctule_corp",
-  "knowledge_base_id": "noctule_corp",
+  "name": "Noctule Corp benchmark",
+  "description": "Questions about the fictional Noctule Corp knowledge base, with expected answers and the source documents that hold them.",
+  "knowledge_base_ids": [
+    "noctule_corp"
+  ],
   "cases": [
     {
       "case_id": "noctule-01",

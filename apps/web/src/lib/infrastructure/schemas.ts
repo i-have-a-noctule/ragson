@@ -75,6 +75,7 @@ export interface DatabaseCopyStatus {
 	state: DatabaseCopyState;
 	executions_copied: number;
 	datasets_copied: number;
+	experiments_copied: number;
 	error: string | null;
 	started_at: string;
 	finished_at: string | null;

@@ -21,14 +21,25 @@ class UnknownExecutionError(AppDatabaseError, KeyError):
         return f"execution not found: {self.execution_id}"
 
 
-class UnknownEvaluationDatasetError(AppDatabaseError, KeyError):
+class UnknownDatasetError(AppDatabaseError, KeyError):
     def __init__(self, *, dataset_id: str) -> None:
         self.dataset_id = dataset_id
         super().__init__(dataset_id)
 
     @override
     def __str__(self) -> str:
-        return f"evaluation dataset not found: {self.dataset_id}"
+        return f"dataset not found: {self.dataset_id}"
+
+
+class UnknownDatasetCaseError(AppDatabaseError, KeyError):
+    def __init__(self, *, dataset_id: str, case_id: str) -> None:
+        self.dataset_id = dataset_id
+        self.case_id = case_id
+        super().__init__(case_id)
+
+    @override
+    def __str__(self) -> str:
+        return f"case {self.case_id} not found in dataset {self.dataset_id}"
 
 
 class UnknownExperimentError(AppDatabaseError, KeyError):

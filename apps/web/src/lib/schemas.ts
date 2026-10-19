@@ -136,7 +136,7 @@ export type JobStatus = 'pending' | 'running' | 'completed' | 'failed';
 
 export type RunStatus = 'pending' | 'running' | 'done' | 'failed';
 
-export interface ExperimentRun {
+export interface StrategyRun {
 	strategy: StrategyName;
 	index_id: string;
 	status: RunStatus;
@@ -152,7 +152,7 @@ export interface BatchJobSnapshot {
 	status: JobStatus;
 	strategies: StrategyName[];
 	index_ids: string[];
-	runs: ExperimentRun[];
+	runs: StrategyRun[];
 	embedding_warm_up_ms: number | null;
 	providers_used?: ProviderProvenance[];
 	created_at: string;
@@ -189,7 +189,7 @@ export interface EvaluationJob {
 	index_ids: string[];
 	baseline_strategy: StrategyName;
 	correctness_judge_configured: boolean;
-	cases: { case: EvaluationCase; runs: ExperimentRun[] }[];
+	cases: { case: EvaluationCase; runs: StrategyRun[] }[];
 	status: JobStatus;
 	providers_used?: ProviderProvenance[];
 	scorecards: StrategyScorecard[];

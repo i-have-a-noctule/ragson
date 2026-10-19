@@ -1,23 +1,19 @@
 import { ArrowUpRight } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert } from '@/components/shared/Alert';
+import { CaseVerdictTable } from '@/components/shared/CaseVerdictTable';
 import { ProvenanceList } from '@/components/shared/ProvenanceList';
+import { ScorecardTable } from '@/components/shared/ScorecardTable';
 import { getExecution, listExecutions, messageOf } from '@/lib/api';
-import { formatDateTime, formatInt, formatSeconds } from '@/lib/format';
+import { formatDateTime, formatInt } from '@/lib/format';
 import type {
 	EvaluationJob,
 	ExecutionKind,
 	ExecutionRecord,
 	ExecutionSummary,
-	ExperimentRun,
-	MetricSummary,
-	StrategyScorecard,
 } from '@/lib/schemas';
 import { strategyInfo } from '@/lib/strategies';
 
-const PERCENT = 100;
-const PERCENT_DECIMAL_PLACES = 0;
-const CORRECTNESS_THRESHOLD = 0.5;
 const COMPLETED_STATUS = 'completed';
 
 const KIND_LABELS: Record<ExecutionKind, string> = {
@@ -36,8 +32,6 @@ interface HistorySectionProps {
 	onOpenRun: (record: ExecutionRecord) => void;
 	onNewQuestion: () => void;
 }
-
-const formatPercent = (fraction: number) => `${(fraction * PERCENT).toFixed(PERCENT_DECIMAL_PLACES)}%`;
 
 function ChecksCell({ summary }: { summary: ExecutionSummary }) {
 	if (summary.scored_count === 0) return <span className="muted">Not scored</span>;
@@ -117,45 +111,6 @@ function SummaryTable({ summaries, onOpen }: { summaries: ExecutionSummary[]; on
 	);
 }
 
-function MetricText({ metric, format }: { metric: MetricSummary | undefined; format: (fraction: number) => string }) {
-	if (!metric) return <span className="muted">n/a</span>;
-	const interval = `${format(metric.confidence_interval_low)} to ${format(metric.confidence_interval_high)}`;
-	return (
-		<span className="metric-value" title={`95% confidence interval: ${interval}`}>
-			{format(metric.mean)}
-		</span>
-	);
-}
-
-function DifferenceText({ scorecard, baseline }: { scorecard: StrategyScorecard; baseline: string }) {
-	if (scorecard.strategy === baseline) return <span className="muted">baseline</span>;
-	const difference = scorecard.difference_from_baseline.correctness_probability;
-	if (!difference) return <span className="muted">n/a</span>;
-	const sign = difference.mean > 0 ? '+' : '';
-	return (
-		<span className="metric-value">
-			{sign}
-			{formatPercent(difference.mean)}
-		</span>
-	);
-}
-
-function CaseVerdict({ run }: { run: ExperimentRun | undefined }) {
-	const evaluation = run?.evaluation ?? null;
-	if (!evaluation) return <span className="muted">Not scored</span>;
-	const correctness = evaluation.reference_metrics.correctness_probability ?? null;
-	const correctnessText =
-		correctness === null
-			? ''
-			: ` · ${correctness >= CORRECTNESS_THRESHOLD ? 'correct' : 'incorrect'} (${formatPercent(correctness)})`;
-	return (
-		<span className="check-result" data-status={evaluation.passed ? 'passed' : 'failed'}>
-			{evaluation.passed ? 'Passed' : 'Failed'}
-			{correctnessText}
-		</span>
-	);
-}
-
 function EvaluationDetail({ record, job, onBack }: { record: ExecutionRecord; job: EvaluationJob; onBack: () => void }) {
 	const judgeNote = job.correctness_judge_configured
 		? 'Correctness comes from Jev comparing each answer with its expected answer.'
@@ -175,50 +130,7 @@ function EvaluationDetail({ record, job, onBack }: { record: ExecutionRecord; jo
 					</p>
 					<ProvenanceList providers={job.providers_used} />
 				</div>
-				<div className="table-scroll">
-					<table className="scoreboard">
-						<caption className="sr-only">Scorecard per architecture</caption>
-						<thead>
-							<tr>
-								<th scope="col" className="sticky-col">
-									Architecture
-								</th>
-								<th scope="col">Answers</th>
-								<th scope="col">Passed checks</th>
-								<th scope="col">Correct</th>
-								<th scope="col">Source recall</th>
-								<th scope="col">Latency</th>
-								<th scope="col">Correct vs {strategyInfo(job.baseline_strategy).shortLabel}</th>
-							</tr>
-						</thead>
-						<tbody>
-							{job.scorecards.map((scorecard) => (
-								<tr key={`${scorecard.strategy}|${scorecard.index_id}`}>
-									<th scope="row" className="sticky-col">
-										{strategyInfo(scorecard.strategy).label}
-										<span className="index-chip">{scorecard.index_id}</span>
-									</th>
-									<td>{formatInt(scorecard.metrics.gate_pass_rate?.sample_count ?? 0)}</td>
-									<td>
-										<MetricText metric={scorecard.metrics.gate_pass_rate} format={formatPercent} />
-									</td>
-									<td>
-										<MetricText metric={scorecard.metrics.correctness_probability} format={formatPercent} />
-									</td>
-									<td>
-										<MetricText metric={scorecard.metrics.source_recall} format={formatPercent} />
-									</td>
-									<td>
-										<MetricText metric={scorecard.metrics.latency_ms} format={formatSeconds} />
-									</td>
-									<td>
-										<DifferenceText scorecard={scorecard} baseline={job.baseline_strategy} />
-									</td>
-								</tr>
-							))}
-						</tbody>
-					</table>
-				</div>
+				<ScorecardTable scorecards={job.scorecards} baselineStrategy={job.baseline_strategy} />
 			</section>
 			<section className="block" aria-labelledby="cases-title">
 				<div className="block-head">
@@ -226,37 +138,7 @@ function EvaluationDetail({ record, job, onBack }: { record: ExecutionRecord; jo
 						Every question
 					</h3>
 				</div>
-				<div className="table-scroll">
-					<table className="scoreboard">
-						<caption className="sr-only">Check verdict and correctness per question and architecture</caption>
-						<thead>
-							<tr>
-								<th scope="col" className="sticky-col">
-									Question
-								</th>
-								{job.strategies.map((strategy) => (
-									<th key={strategy} scope="col">
-										{strategyInfo(strategy).shortLabel}
-									</th>
-								))}
-							</tr>
-						</thead>
-						<tbody>
-							{job.cases.map((caseResult) => (
-								<tr key={caseResult.case.case_id}>
-									<th scope="row" className="sticky-col history-question">
-										{caseResult.case.question}
-									</th>
-									{job.strategies.map((strategy) => (
-										<td key={strategy}>
-											<CaseVerdict run={caseResult.runs.find((run) => run.strategy === strategy)} />
-										</td>
-									))}
-								</tr>
-							))}
-						</tbody>
-					</table>
-				</div>
+				<CaseVerdictTable strategies={job.strategies} indexIds={job.index_ids} rows={job.cases} />
 			</section>
 		</div>
 	);
@@ -327,7 +209,7 @@ export function HistorySection({ onOpenRun, onNewQuestion }: HistorySectionProps
 						<SummaryTable summaries={historyView.summaries} onOpen={(executionId) => void openExecution(executionId)} />
 					) : (
 						<div className="history-empty">
-							<p>No saved runs yet. Ask a question in Experiment; it is saved here as soon as every architecture finishes.</p>
+							<p>No saved runs yet. Ask a question in Playground; it is saved here as soon as every architecture finishes.</p>
 							<button type="button" className="btn btn-link" onClick={onNewQuestion}>
 								Ask a question
 							</button>

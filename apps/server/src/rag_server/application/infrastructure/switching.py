@@ -9,7 +9,8 @@ from rag_sdk.ingestion.pipeline import IngestionPipeline
 from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.vector_stores.base import VectorStore
 from rag_server.application.connections.schemas import ConnectionKey
-from rag_server.application.infrastructure.app_data import copy_app_data, seed_evaluation_datasets
+from rag_server.application.datasets.service import seed_datasets
+from rag_server.application.infrastructure.app_data import copy_app_data
 from rag_server.application.infrastructure.errors import InfrastructureUnavailableError
 from rag_server.application.infrastructure.factory import InfrastructureFactory
 from rag_server.application.infrastructure.registry import DatabaseCopyTracker
@@ -121,7 +122,7 @@ def _copy_previous_database(
     tracker: DatabaseCopyTracker,
 ) -> None:
     try:
-        executions_copied, datasets_copied = copy_app_data(
+        copy_counts = copy_app_data(
             factory.app_database(previous_key), factory.app_database(current_key)
         )
     except DATABASE_COPY_FAILURES as error:
@@ -132,8 +133,13 @@ def _copy_previous_database(
         )
         tracker.fail(_short_error(error))
         return
-    tracker.finish(executions_copied, datasets_copied)
-    logger.info("database_copy_finished", executions=executions_copied, datasets=datasets_copied)
+    tracker.finish(copy_counts)
+    logger.info(
+        "database_copy_finished",
+        executions=copy_counts.executions_copied,
+        datasets=copy_counts.datasets_copied,
+        experiments=copy_counts.experiments_copied,
+    )
 
 
 def activate_database(
@@ -148,15 +154,13 @@ def activate_database(
     if copies_data:
         _copy_previous_database(previous_key, current_key, factory=factory, tracker=tracker)
     try:
-        seeded_datasets = seed_evaluation_datasets(
+        seeded_datasets = seed_datasets(
             factory.app_database(current_key).datasets, datasets_directory
         )
     except DATABASE_COPY_FAILURES:
-        logger.exception("evaluation_datasets_seed_failed", target=current_key.connection_id)
+        logger.exception("datasets_seed_failed", target=current_key.connection_id)
         return
-    logger.info(
-        "evaluation_datasets_seeded", count=seeded_datasets, target=current_key.connection_id
-    )
+    logger.info("datasets_seeded", count=seeded_datasets, target=current_key.connection_id)
 
 
 def apply_infrastructure_defaults(

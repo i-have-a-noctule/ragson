@@ -2,3 +2,11 @@ class UnknownJobError(Exception):
     def __init__(self, job_id: str) -> None:
         super().__init__(f"job not found: {job_id}")
         self.job_id = job_id
+
+
+class UnreadableExperimentError(Exception):
+    def __init__(self, *, experiment_id: str) -> None:
+        self.experiment_id = experiment_id
+        super().__init__(
+            f"experiment {experiment_id} was saved in a format this version cannot read"
+        )

@@ -1,20 +1,22 @@
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChunkingSection } from '@/components/chunking/ChunkingSection';
 import { DatasetsSection } from '@/components/datasets/DatasetsSection';
-import { ExperimentSection } from '@/components/experiment/ExperimentSection';
-import { ExperimentSettings } from '@/components/experiment/ExperimentSettings';
+import { ExperimentsSection } from '@/components/experiments/ExperimentsSection';
+import { PlaygroundSection } from '@/components/playground/PlaygroundSection';
+import { PlaygroundSettings } from '@/components/playground/PlaygroundSettings';
 import { HistorySection } from '@/components/history/HistorySection';
 import { InfrastructureSection } from '@/components/infrastructure/InfrastructureSection';
 import { ParameterSettings } from '@/components/parameters/ParameterSettings';
 import { ParametersSection } from '@/components/parameters/ParametersSection';
 import { ProvidersSection } from '@/components/providers/ProvidersSection';
+import { ProviderRolePickers } from '@/components/shared/ProviderRolePickers';
 import { AppSidebar } from '@/components/shell/AppSidebar';
 import { CommandPalette } from '@/components/shell/CommandPalette';
 import { WorkspaceBar } from '@/components/shell/WorkspaceBar';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { useBackendConnection } from '@/hooks/useBackendConnection';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
-import { useExperimentRun } from '@/hooks/useExperimentRun';
+import { usePlaygroundRun } from '@/hooks/usePlaygroundRun';
 import { useIndexCatalog } from '@/hooks/useIndexCatalog';
 import { useInfrastructure } from '@/hooks/useInfrastructure';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
@@ -75,7 +77,7 @@ export function App() {
 	const { section, showSection } = useSection();
 	const backend = useBackendConnection();
 	const parameters = useParameterCatalog();
-	const experiment = useExperimentRun();
+	const playground = usePlaygroundRun();
 	const providers = useProviders();
 	const infrastructure = useInfrastructure();
 	const { reload: reloadParameters } = parameters;
@@ -168,7 +170,7 @@ export function App() {
 		setChosenIndexIds(nextChosen);
 	};
 
-	const submitExperiment = async () => {
+	const submitPlaygroundRun = async () => {
 		const draft = readBatchRequest(
 			{
 				query: question,
@@ -185,25 +187,25 @@ export function App() {
 			return;
 		}
 		setComposerError(null);
-		const startError = await experiment.start(draft.batch, indexDescriptionsFor(indexCatalog.catalog, draft.batch.knowledge_base_ids));
+		const startError = await playground.start(draft.batch, indexDescriptionsFor(indexCatalog.catalog, draft.batch.knowledge_base_ids));
 		setComposerError(startError);
 	};
 
 	const startNewQuestion = () => {
-		experiment.clear();
+		playground.clear();
 		setQuestion('');
 		setComposerError(null);
-		showSection('experiment');
+		showSection('playground');
 		window.scrollTo({ top: 0, behavior: scrollBehavior() });
 		window.requestAnimationFrame(() => questionInput.current?.focus({ preventScroll: true }));
 	};
 
 	const openStoredRun = (record: ExecutionRecord) => {
 		const indexDescriptions = indexDescriptionsFor(indexCatalog.catalog, record.summary.knowledge_base_ids);
-		if (!experiment.showStored(record, indexDescriptions)) return;
+		if (!playground.showStored(record, indexDescriptions)) return;
 		setQuestion(record.summary.question);
 		setComposerError(null);
-		showSection('experiment');
+		showSection('playground');
 		window.scrollTo({ top: 0, behavior: scrollBehavior() });
 	};
 
@@ -211,7 +213,7 @@ export function App() {
 		try {
 			openStoredRun(await getExecution(executionId));
 		} catch (error) {
-			showSection('experiment');
+			showSection('playground');
 			setComposerError(messageOf(error, 'Could not open this run.'));
 		}
 	};
@@ -229,8 +231,8 @@ export function App() {
 	};
 
 	const sidebarGroups: Record<AppSection, ReactNode> = {
-		experiment: (
-			<ExperimentSettings
+		playground: (
+			<PlaygroundSettings
 				knowledgeBases={backend.knowledgeBases}
 				selectedKnowledgeBaseIds={new Set(selectedKnowledgeBaseIds)}
 				selectedStrategies={selectedStrategies}
@@ -253,7 +255,7 @@ export function App() {
 		chunking: (
 			<SideNote title="Indexes">
 				Each index is the whole knowledge base chunked one way and embedded again. Build a few, then select them in
-				Experiment: every architecture runs once per index.
+				Playground or Experiments: every architecture runs once per index.
 			</SideNote>
 		),
 		settings: (
@@ -265,14 +267,14 @@ export function App() {
 		),
 		history: (
 			<SideNote title="Saved runs">
-				Every finished comparison, dataset evaluation and single execution is saved in the active app database. Open
-				one to see its answers, pipelines and checks again.
+				Every finished comparison and single execution is saved in the active app database. Dataset experiments live
+				in Experiments. Open one to see its answers, pipelines and checks again.
 			</SideNote>
 		),
 		providers: (
 			<SideNote title="Connections">
 				Environment variables add read-only connections when the backend starts. Connections added here keep their
-				secrets encrypted in the backend. Pick per-role providers for a run in Experiment.
+				secrets encrypted in the backend. Pick per-role providers for a run in Playground or Experiments.
 			</SideNote>
 		),
 		infrastructure: (
@@ -281,7 +283,40 @@ export function App() {
 				switching the vector store re-ingests the knowledge bases, and the graph store is optional.
 			</SideNote>
 		),
-		datasets: null,
+		datasets: (
+			<SideNote title="Datasets">
+				A dataset is a list of questions with expected answers. Assign it to one or more knowledge bases here or in
+				Knowledge bases, then compare architectures on it in Experiments.
+			</SideNote>
+		),
+		experiments: (
+			<div className="side-group">
+				<section className="side-card" aria-label="Experiments">
+					<div className="side-card-head">
+						<h2 className="side-card-title">Experiments</h2>
+					</div>
+					<p className="side-note">
+						An experiment runs every question of one dataset on one knowledge base with each selected architecture,
+						then scores the answers against the expected ones. Parameters come from Settings.
+					</p>
+				</section>
+				<section className="side-card" aria-labelledby="experiment-providers-title">
+					<div className="side-card-head">
+						<h2 className="side-card-title" id="experiment-providers-title">
+							Providers
+						</h2>
+						<button type="button" className="side-field-action" onClick={() => showSection('providers')}>
+							Manage
+						</button>
+					</div>
+					<ProviderRolePickers
+						providers={providers.state}
+						selections={providerSelections}
+						onSelectionsChange={changeProviderSelections}
+					/>
+				</section>
+			</div>
+		),
 	};
 
 	return (
@@ -292,16 +327,16 @@ export function App() {
 			<SidebarInset className="min-w-0">
 				<WorkspaceBar section={section} />
 				<div className="workspace">
-					<div hidden={section !== 'experiment'}>
-						<ExperimentSection
+					<div hidden={section !== 'playground'}>
+						<PlaygroundSection
 							question={question}
 							questionInput={questionInput}
-							run={experiment.run}
-							isRunning={experiment.isRunning}
+							run={playground.run}
+							isRunning={playground.isRunning}
 							runCount={runCount}
 							composerError={composerError}
 							onQuestionChange={setQuestion}
-							onSubmit={() => void submitExperiment()}
+							onSubmit={() => void submitPlaygroundRun()}
 							onNewQuestion={startNewQuestion}
 							onShowHistory={() => showSection('history')}
 						/>
@@ -313,7 +348,9 @@ export function App() {
 							isCatalogLoaded={indexCatalog.isLoaded}
 							providers={providers.state}
 							catalogEmbedding={settledEmbedding}
+							isVisible={section === 'chunking'}
 							onCatalogChange={indexCatalog.refresh}
+							onShowDatasets={() => showSection('datasets')}
 						/>
 					</div>
 					<div hidden={section !== 'settings'}>
@@ -328,7 +365,18 @@ export function App() {
 					{section === 'history' && <HistorySection onOpenRun={openStoredRun} onNewQuestion={startNewQuestion} />}
 					{section === 'providers' && <ProvidersSection providers={providers} />}
 					{section === 'infrastructure' && <InfrastructureSection infrastructure={infrastructure} />}
-					{section === 'datasets' && <DatasetsSection />}
+					{section === 'datasets' && <DatasetsSection knowledgeBases={backend.knowledgeBases} />}
+					{section === 'experiments' && (
+						<ExperimentsSection
+							knowledgeBases={backend.knowledgeBases}
+							indexCatalog={indexCatalog.catalog}
+							isIndexCatalogLoaded={indexCatalog.isLoaded}
+							unavailableStrategies={unavailableStrategies}
+							providerSelections={providerSelections}
+							parameterOverridesFor={parameters.parameterOverridesFor}
+							onShowDatasets={() => showSection('datasets')}
+						/>
+					)}
 				</div>
 			</SidebarInset>
 			<CommandPalette

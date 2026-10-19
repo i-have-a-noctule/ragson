@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import time
+from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -16,7 +17,7 @@ from rag_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME, FakeEmbedding
 from rag_sdk.testing.language_models import FakeLanguageModel
 from rag_sdk.tracing.noop import NoopTracingRuntime
 from rag_sdk.vector_stores.naming import collection_name_for
-from rag_server.api.evaluations.dependencies import get_evaluation_execution
+from rag_server.api.experiments.dependencies import get_experiment_execution
 from rag_server.api.knowledge_bases.dependencies import (
     get_index_build_pipeline,
     get_preview_embedding_model,
@@ -35,6 +36,7 @@ from rag_server.composition import (
     get_tracing,
     get_vector_store,
 )
+from rag_server.infrastructure.app_database.schemas import ExperimentSummary, StoredExperiment
 from rag_server.main import create_app
 from tests.conftest import (
     DEMO_KNOWLEDGE_BASE_ID,
@@ -74,7 +76,7 @@ def make_client(
     app.dependency_overrides[get_execution_components] = lambda: harness.components
     app.dependency_overrides[get_execution_evaluator] = lambda: harness.evaluator
     app.dependency_overrides[get_batch_job_execution] = lambda: harness.batch_execution
-    app.dependency_overrides[get_evaluation_execution] = lambda: harness.batch_execution
+    app.dependency_overrides[get_experiment_execution] = lambda: harness.batch_execution
     app.dependency_overrides[get_requested_ingestion_pipeline] = lambda: pipeline
     app.dependency_overrides[get_index_build_pipeline] = lambda: pipeline
     app.dependency_overrides[get_preview_embedding_model] = lambda: harness.embedding_model
@@ -595,28 +597,34 @@ def test_chunking_preview_pages_through_every_document_without_touching_the_stor
     assert harness.vector_store.list_collections() == ()
 
 
-def wait_for_evaluation(client: TestClient, job_id: str, timeout_seconds: float = 20.0) -> dict:
+def wait_for_experiment(
+    client: TestClient, experiment_id: str, timeout_seconds: float = 20.0
+) -> dict:
     deadline = time.monotonic() + timeout_seconds
     while time.monotonic() < deadline:
-        job = client.get(f"/evaluations/{job_id}").json()
-        if job["status"] in ("completed", "failed"):
-            return job
+        experiment = client.get(f"/experiments/{experiment_id}").json()
+        if experiment["status"] in ("completed", "failed"):
+            return experiment
         time.sleep(JOB_POLL_INTERVAL_SECONDS)
-    raise TimeoutError(f"evaluation {job_id} did not finish in {timeout_seconds}s")
+    raise TimeoutError(f"experiment {experiment_id} did not finish in {timeout_seconds}s")
+
+
+DEMO_DATASET_CASE = {
+    "question": DEMO_QUERY,
+    "expected_answer": "concepts/hybrid.md",
+    "category": "concepts",
+    "expected_source_paths": ["concepts/hybrid.md", "concepts/absent.md"],
+}
 
 
 def write_demo_dataset(datasets_directory: Path) -> None:
     datasets_directory.mkdir(parents=True, exist_ok=True)
     dataset = {
         "dataset_id": "demo",
-        "knowledge_base_id": "demo_kb",
+        "name": "Demo questions",
+        "knowledge_base_ids": ["demo_kb"],
         "cases": [
-            {
-                "case_id": "hybrid",
-                "question": DEMO_QUERY,
-                "expected_answer": "concepts/hybrid.md",
-                "expected_source_paths": ["concepts/hybrid.md"],
-            },
+            {"case_id": "hybrid", **DEMO_DATASET_CASE},
             {
                 "case_id": "dog",
                 "question": "What is the name of the CFO's dog?",
@@ -625,6 +633,16 @@ def write_demo_dataset(datasets_directory: Path) -> None:
         ],
     }
     (datasets_directory / "demo.json").write_text(json.dumps(dataset), encoding="utf-8")
+
+
+def demo_experiment_request(**overrides: object) -> dict[str, object]:
+    return {
+        "name": "Demo comparison",
+        "dataset_id": "demo",
+        "knowledge_base_id": "demo_kb",
+        "strategies": ["simple"],
+        **overrides,
+    }
 
 
 def test_batch_runs_carry_reference_free_evaluations(tmp_path):
@@ -656,7 +674,7 @@ def test_batch_runs_carry_reference_free_evaluations(tmp_path):
     assert all(evaluation["reference_metrics"] == {} for evaluation in evaluations)
 
 
-def test_evaluation_job_scores_every_case_and_builds_scorecards(tmp_path):
+def test_experiment_scores_every_case_and_builds_scorecards(tmp_path):
     write_demo_bundle(tmp_path / "demo_kb")
     write_demo_dataset(tmp_path / "datasets")
     harness = build_harness(tmp_path, evaluation_datasets_directory=tmp_path / "datasets")
@@ -664,66 +682,140 @@ def test_evaluation_job_scores_every_case_and_builds_scorecards(tmp_path):
     with client:
         client.post("/knowledge-bases/demo_kb/ingest")
         submission = client.post(
-            "/evaluations",
-            json={
-                "dataset_id": "demo",
-                "strategies": ["simple", "hybrid_bm25"],
-                "baseline_strategy": "simple",
-            },
+            "/experiments",
+            json=demo_experiment_request(
+                strategies=["simple", "hybrid_bm25"], baseline_strategy="simple"
+            ),
         )
         assert submission.status_code == 202, submission.text
-        assert submission.json()["total"] == 4
-        job = wait_for_evaluation(client, submission.json()["job_id"])
+        experiment = wait_for_experiment(client, submission.json()["experiment_id"])
+        summaries = client.get("/experiments").json()
 
-    assert job["status"] == "completed", job
-    assert job["knowledge_base_ids"] == ["demo_kb"]
-    assert job["correctness_judge_configured"] is True
-    assert [case_result["case"]["case_id"] for case_result in job["cases"]] == ["hybrid", "dog"]
-    first_run = job["cases"][0]["runs"][0]
+    assert experiment["status"] == "completed", experiment
+    assert experiment["knowledge_base_id"] == "demo_kb"
+    assert experiment["dataset_name"] == "Demo questions"
+    assert experiment["correctness_judge_configured"] is True
+    assert [case_result["case"]["case_id"] for case_result in experiment["cases"]] == [
+        "hybrid",
+        "dog",
+    ]
+    assert [case_result["category"] for case_result in experiment["cases"]] == ["concepts", None]
+    assert experiment["cases"][0]["case"]["expected_source_paths"] == ["concepts/hybrid.md"]
+    first_run = experiment["cases"][0]["runs"][0]
     assert first_run["evaluation"]["reference_metrics"]["source_recall"] is not None
-    assert job["cases"][1]["runs"][0]["evaluation"]["reference_metrics"]["source_recall"] is None
-    assert [(card["strategy"], card["index_id"]) for card in job["scorecards"]] == [
+    second_case_run = experiment["cases"][1]["runs"][0]
+    assert second_case_run["evaluation"]["reference_metrics"]["source_recall"] is None
+    assert [(card["strategy"], card["index_id"]) for card in experiment["scorecards"]] == [
         ("simple", "default"),
         ("hybrid_bm25", "default"),
     ]
-    assert job["scorecards"][0]["difference_from_baseline"] == {}
-    assert "gate_pass_rate" in job["scorecards"][1]["difference_from_baseline"]
-    assert job["calibration"]["labeled_answer_count"] == 4
+    assert experiment["scorecards"][0]["difference_from_baseline"] == {}
+    assert "gate_pass_rate" in experiment["scorecards"][1]["difference_from_baseline"]
+    assert experiment["calibration"]["labeled_answer_count"] == 4
     assert len(harness.correctness_judge.calls) == 4
+    (summary,) = summaries
+    assert summary["dataset_name"] == "Demo questions"
+    assert summary["knowledge_base_id"] == "demo_kb"
 
 
-def test_evaluation_requests_are_validated(tmp_path):
+def test_experiment_requests_are_validated(tmp_path):
     write_demo_bundle(tmp_path / "demo_kb")
     write_demo_dataset(tmp_path / "datasets")
     harness = build_harness(tmp_path, evaluation_datasets_directory=tmp_path / "datasets")
     client, _ = make_client(tmp_path, harness=harness)
     with client:
         client.post("/knowledge-bases/demo_kb/ingest")
+        unassigned_dataset_id = client.post(
+            "/datasets", json={"name": "Unassigned", "cases": [DEMO_DATASET_CASE]}
+        ).json()["dataset_id"]
+        empty_dataset_id = client.post(
+            "/datasets", json={"name": "Empty", "knowledge_base_ids": ["demo_kb"]}
+        ).json()["dataset_id"]
         unknown_dataset = client.post(
-            "/evaluations", json={"dataset_id": "absent", "strategies": ["simple"]}
+            "/experiments", json=demo_experiment_request(dataset_id="absent")
         )
         unknown_case = client.post(
-            "/evaluations",
-            json={"dataset_id": "demo", "strategies": ["simple"], "case_ids": ["missing"]},
+            "/experiments", json=demo_experiment_request(case_ids=["missing"])
         )
         baseline_outside = client.post(
-            "/evaluations",
-            json={"dataset_id": "demo", "strategies": ["simple"], "baseline_strategy": "agentic"},
+            "/experiments", json=demo_experiment_request(baseline_strategy="agentic")
         )
-        unknown_job = client.get("/evaluations/missing")
+        not_assigned = client.post(
+            "/experiments", json=demo_experiment_request(dataset_id=unassigned_dataset_id)
+        )
+        empty_selection = client.post(
+            "/experiments", json=demo_experiment_request(dataset_id=empty_dataset_id)
+        )
+        unknown_knowledge_base = client.post(
+            "/experiments", json=demo_experiment_request(knowledge_base_id="absent_kb")
+        )
+        unknown_experiment = client.get("/experiments/missing")
 
     assert unknown_dataset.status_code == 404
     assert unknown_case.status_code == 400
     assert "missing" in unknown_case.json()["detail"]
     assert baseline_outside.status_code == 422
-    assert unknown_job.status_code == 404
+    assert not_assigned.status_code == 409
+    assert "not assigned" in not_assigned.json()["detail"]
+    assert empty_selection.status_code == 409
+    assert unknown_knowledge_base.status_code == 404
+    assert unknown_experiment.status_code == 404
 
 
-def test_finished_runs_are_saved_and_listed_in_history(tmp_path):
+def test_experiments_compare_and_unreadable_payloads_are_gone(tmp_path):
     write_demo_bundle(tmp_path / "demo_kb")
     write_demo_dataset(tmp_path / "datasets")
     harness = build_harness(tmp_path, evaluation_datasets_directory=tmp_path / "datasets")
     client, _ = make_client(tmp_path, harness=harness)
+    with client:
+        client.post("/knowledge-bases/demo_kb/ingest")
+        baseline_id = client.post("/experiments", json=demo_experiment_request()).json()[
+            "experiment_id"
+        ]
+        wait_for_experiment(client, baseline_id)
+        comparison_id = client.post(
+            "/experiments", json=demo_experiment_request(name="Second run")
+        ).json()["experiment_id"]
+        wait_for_experiment(client, comparison_id)
+        comparison = client.get(
+            f"/experiments/{comparison_id}/comparison",
+            params={"baseline_experiment_id": baseline_id},
+        )
+        legacy_summary = ExperimentSummary(
+            experiment_id="legacy",
+            name="Legacy",
+            dataset_id="demo",
+            strategies=("simple",),
+            status="completed",
+            created_at=datetime.now(UTC),
+        )
+        harness.app_database.experiments.save(
+            StoredExperiment(
+                summary=legacy_summary, payload_json='{"knowledge_base_ids": ["demo_kb"]}'
+            )
+        )
+        unreadable = client.get("/experiments/legacy")
+        listed = client.get("/experiments")
+
+    assert comparison.status_code == 200, comparison.text
+    assert comparison.json()["baseline"]["experiment_id"] == baseline_id
+    assert [
+        (difference["strategy"], difference["index_id"])
+        for difference in comparison.json()["scorecard_differences"]
+    ] == [("simple", "default")]
+    assert unreadable.status_code == 410
+    assert "cannot read" in unreadable.json()["detail"]
+    assert listed.status_code == 200
+    assert {summary["experiment_id"] for summary in listed.json()} == {
+        baseline_id,
+        comparison_id,
+        "legacy",
+    }
+
+
+def test_finished_runs_are_saved_and_listed_in_history(tmp_path):
+    write_demo_bundle(tmp_path / "demo_kb")
+    client, _ = make_client(tmp_path)
     with client:
         client.post("/knowledge-bases/demo_kb/ingest")
         batch_job_id = client.post(
@@ -735,30 +827,24 @@ def test_finished_runs_are_saved_and_listed_in_history(tmp_path):
             },
         ).json()["job_id"]
         wait_for_job_completion(client, batch_job_id)
-        evaluation_job_id = client.post(
-            "/evaluations", json={"dataset_id": "demo", "strategies": ["simple"]}
-        ).json()["job_id"]
-        wait_for_evaluation(client, evaluation_job_id)
         client.post(
             "/rag/execute",
             json={"query": DEMO_QUERY, "strategy": "simple", "knowledge_base_ids": ["demo_kb"]},
         )
-        summaries = wait_for_history(client, expected_count=3)
+        summaries = wait_for_history(client, expected_count=2)
         batch_record = client.get(f"/history/{batch_job_id}").json()
-        evaluation_record = client.get(f"/history/{evaluation_job_id}").json()
         single_id = next(s["execution_id"] for s in summaries if s["kind"] == "single")
         single_record = client.get(f"/history/{single_id}").json()
         missing = client.get("/history/missing")
         only_batches = client.get("/history", params={"kind": "batch"}).json()
 
-    assert {summary["kind"] for summary in summaries} == {"batch", "evaluation", "single"}
+    assert {summary["kind"] for summary in summaries} == {"batch", "single"}
     batch_summary = next(s for s in summaries if s["execution_id"] == batch_job_id)
     assert batch_summary["question"] == DEMO_QUERY
     assert batch_summary["run_count"] == 3
     assert batch_summary["scored_count"] == 3
     assert batch_record["batch"]["runs"][0]["evaluation"] is not None
     assert batch_record["evaluation"] is None
-    assert evaluation_record["evaluation"]["scorecards"]
     assert single_record["single"]["result"]["strategy"] == "simple"
     assert single_record["single"]["evaluation"] is not None
     assert missing.status_code == 404

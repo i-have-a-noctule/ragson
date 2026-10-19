@@ -42,11 +42,11 @@ function DialogBody({ target, currentName, onSwitched }: Omit<DatabaseSwitchDial
 					<Check strokeWidth={3} />
 				</span>
 				<span className="check-row-text">
-					<span className="check-row-title is-large">Copy run history and datasets from {currentName}</span>
+					<span className="check-row-title is-large">Copy run history, datasets and experiments from {currentName}</span>
 				</span>
 			</label>
 			<p className="hint">
-				Without copying, the new database starts empty. Evaluation datasets are re-imported from files either way.
+				Without copying, the new database starts empty. Seed datasets that are missing are added from files either way.
 			</p>
 			{error && <Alert>{error}</Alert>}
 			<div className="drawer-actions">

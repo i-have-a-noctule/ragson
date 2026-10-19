@@ -1,6 +1,8 @@
 export const MILLISECONDS_PER_SECOND = 1000;
 const SECONDS_DECIMAL_PLACES = 2;
 const SCORE_DECIMAL_PLACES = 3;
+const PERCENT = 100;
+const PERCENT_DECIMAL_PLACES = 0;
 
 const integerFormat = new Intl.NumberFormat('en-US');
 const dateTimeFormat = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' });
@@ -16,6 +18,8 @@ export const formatSeconds = (milliseconds: number) =>
 
 export const formatMs = (milliseconds: number) =>
 	`${integerFormat.format(Math.round(milliseconds))} ms`;
+
+export const formatPercent = (fraction: number) => `${(fraction * PERCENT).toFixed(PERCENT_DECIMAL_PLACES)}%`;
 
 export const formatScore = (score: number, decimalPlaces = SCORE_DECIMAL_PLACES) =>
 	score.toFixed(decimalPlaces);

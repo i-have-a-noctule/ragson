@@ -28,6 +28,8 @@ from rag_server.application.strategies.schemas import StrategyComponents
 from rag_server.infrastructure.app_database.base import ExecutionHistoryStore
 from rag_server.infrastructure.app_database.schemas import ExperimentSummary
 
+EXPERIMENT_NAME_MAXIMUM_LENGTH = 120
+
 
 class JobStatus(StrEnum):
     PENDING = "pending"
@@ -101,12 +103,13 @@ class BatchJobSnapshot(BaseModel):
     finished_at: datetime | None = None
 
 
-class EvaluationRequest(BaseModel):
+class ExperimentRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    name: str = Field(min_length=1, max_length=EXPERIMENT_NAME_MAXIMUM_LENGTH)
     dataset_id: str = Field(min_length=1)
+    knowledge_base_id: str = Field(min_length=1)
     strategies: list[StrategyName] = Field(min_length=1)
-    knowledge_base_ids: list[str] | None = Field(default=None, min_length=1)
     index_ids: list[str] = Field(default=[DEFAULT_INDEX_ID], min_length=1)
     providers: ProviderSelections = Field(default_factory=ProviderSelections)
     parameters: StrategyParameterSet = Field(default_factory=StrategyParameterSet)
@@ -123,12 +126,9 @@ class EvaluationRequest(BaseModel):
         return self
 
 
-class ExperimentRequest(EvaluationRequest):
-    name: str = Field(min_length=1, max_length=120)
-
-
 class EvaluationCaseResult(BaseModel):
     case: EvaluationCase
+    category: str | None = None
     runs: list[StrategyRun]
 
 
@@ -154,7 +154,8 @@ class Experiment(BaseModel):
     experiment_id: str
     name: str = Field(min_length=1)
     dataset_id: str
-    knowledge_base_ids: list[str]
+    dataset_name: str
+    knowledge_base_id: str
     strategies: list[StrategyName]
     index_ids: list[str]
     parameters: StrategyParameterSet
@@ -187,6 +188,7 @@ class ExperimentComparison(BaseModel):
 @dataclass(frozen=True)
 class CaseBatch:
     case: EvaluationCase
+    category: str | None
     batch_job: BatchJob
     batch_request: BatchRequest
 

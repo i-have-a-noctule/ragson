@@ -1,28 +1,23 @@
-from pathlib import Path
+from collections.abc import Callable, Iterator
+from typing import TypeVar
 
-from rag_server.infrastructure.app_database.base import AppDatabase, EvaluationDatasetStore
-from rag_server.infrastructure.datasets.dataset_files import read_dataset_files
+from rag_server.application.infrastructure.schemas import AppDataCopyCounts
+from rag_server.infrastructure.app_database.base import AppDatabase
 
-
-def seed_evaluation_datasets(store: EvaluationDatasetStore, datasets_directory: Path) -> int:
-    stored_datasets = {dataset.dataset_id: dataset for dataset in store.iter_all()}
-    new_or_changed_datasets = [
-        dataset
-        for dataset in read_dataset_files(datasets_directory)
-        if stored_datasets.get(dataset.dataset_id) != dataset
-    ]
-    for dataset in new_or_changed_datasets:
-        store.save(dataset)
-    return len(new_or_changed_datasets)
+CopiedRecord = TypeVar("CopiedRecord")
 
 
-def copy_app_data(source: AppDatabase, target: AppDatabase) -> tuple[int, int]:
-    executions_copied = 0
-    for execution in source.history.iter_all():
-        target.history.save(execution)
-        executions_copied += 1
-    datasets_copied = 0
-    for dataset in source.datasets.iter_all():
-        target.datasets.save(dataset)
-        datasets_copied += 1
-    return executions_copied, datasets_copied
+def _copy_all(records: Iterator[CopiedRecord], save: Callable[[CopiedRecord], None]) -> int:
+    copied_count = 0
+    for record in records:
+        save(record)
+        copied_count += 1
+    return copied_count
+
+
+def copy_app_data(source: AppDatabase, target: AppDatabase) -> AppDataCopyCounts:
+    return AppDataCopyCounts(
+        executions_copied=_copy_all(source.history.iter_all(), target.history.save),
+        datasets_copied=_copy_all(source.datasets.iter_all(), target.datasets.save),
+        experiments_copied=_copy_all(source.experiments.iter_all(), target.experiments.save),
+    )

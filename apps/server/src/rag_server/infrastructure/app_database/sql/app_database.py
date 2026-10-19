@@ -10,9 +10,10 @@ from rag_sdk.tracing.base import TracingRuntime
 from rag_server.infrastructure.app_database.base import AppDatabase
 from rag_server.infrastructure.app_database.errors import AppDatabaseOperationError
 from rag_server.infrastructure.app_database.schemas import AppDatabaseName
-from rag_server.infrastructure.app_database.sql.datasets import SqlEvaluationDatasetStore
+from rag_server.infrastructure.app_database.sql.datasets import SqlDatasetStore
 from rag_server.infrastructure.app_database.sql.experiments import SqlExperimentStore
 from rag_server.infrastructure.app_database.sql.history import SqlExecutionHistoryStore
+from rag_server.infrastructure.app_database.sql.migrations import migrate_sql_app_database
 from rag_server.infrastructure.app_database.sql.tables import METADATA
 
 SQLITE_CONNECT_TIMEOUT_SECONDS = 10.0
@@ -36,6 +37,7 @@ class SqlAppDatabase(AppDatabase):
         super().__init__(tracing=tracing)
         try:
             METADATA.create_all(engine)
+            migrate_sql_app_database(engine)
         except self.vendor_errors as error:
             engine.dispose()
             raise AppDatabaseOperationError(
@@ -43,7 +45,7 @@ class SqlAppDatabase(AppDatabase):
             ) from error
         self._engine = engine
         self._history = SqlExecutionHistoryStore(engine=engine)
-        self._datasets = SqlEvaluationDatasetStore(engine=engine)
+        self._datasets = SqlDatasetStore(engine=engine)
         self._experiments = SqlExperimentStore(engine=engine)
 
     @classmethod
@@ -82,7 +84,7 @@ class SqlAppDatabase(AppDatabase):
 
     @property
     @override
-    def datasets(self) -> SqlEvaluationDatasetStore:
+    def datasets(self) -> SqlDatasetStore:
         return self._datasets
 
     @property

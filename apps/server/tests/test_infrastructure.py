@@ -22,12 +22,13 @@ from rag_sdk.testing.vector_stores import FakeVectorStore
 from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.tracing.noop import NoopTracingRuntime
 from rag_server.application.connections.schemas import ConnectionKey
+from rag_server.application.datasets.service import seed_datasets
 from rag_server.application.execution.service import (
     describe_strategy_parameters,
     ensure_strategies_available,
 )
 from rag_server.application.infrastructure import factory as factory_module
-from rag_server.application.infrastructure.app_data import copy_app_data, seed_evaluation_datasets
+from rag_server.application.infrastructure.app_data import copy_app_data
 from rag_server.application.infrastructure.connection_testing import (
     run_infrastructure_connection_test,
 )
@@ -43,6 +44,7 @@ from rag_server.application.infrastructure.registry import DatabaseCopyTracker
 from rag_server.application.infrastructure.resolution import InfrastructureResolver
 from rag_server.application.infrastructure.schemas import (
     ActiveConnectionChange,
+    AppDataCopyCounts,
     CreateInfrastructureConnectionRequest,
     UpdateInfrastructureConnectionRequest,
 )
@@ -64,7 +66,13 @@ from rag_server.composition import (
     get_tracing,
     get_vector_store,
 )
-from rag_server.infrastructure.app_database.schemas import ExecutionSummary, StoredExecution
+from rag_server.infrastructure.app_database.schemas import (
+    DatasetSummaryQuery,
+    ExecutionSummary,
+    ExperimentSummary,
+    StoredExecution,
+    StoredExperiment,
+)
 from rag_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
 from rag_server.infrastructure.catalogs.infrastructure_catalog import INFRASTRUCTURE_CATALOG
 from rag_server.infrastructure.catalogs.schemas import (
@@ -329,19 +337,44 @@ def test_factory_caches_by_revision_and_retires_edited_clients(tmp_path, monkeyp
     assert all(client.closed for client in built_clients)
 
 
+def stored_experiment(experiment_id: str) -> StoredExperiment:
+    summary = ExperimentSummary(
+        experiment_id=experiment_id,
+        name="Baseline",
+        dataset_id="noctule_corp",
+        dataset_name="Noctule Corp benchmark",
+        knowledge_base_id="noctule_corp",
+        strategies=("simple",),
+        status="completed",
+        created_at=datetime.now(UTC),
+    )
+    return StoredExperiment(summary=summary, payload_json="{}")
+
+
 def test_seed_imports_missing_datasets_and_copy_is_idempotent(tmp_path):
     source = SqlAppDatabase.for_sqlite(database_path=tmp_path / "source.sqlite3")
     target = SqlAppDatabase.for_sqlite(database_path=tmp_path / "target.sqlite3")
     shipped_directory = build_harness(tmp_path / "kbs").settings.evaluation_datasets_directory
     source.history.save(stored_execution("kept"))
+    source.experiments.save(stored_experiment("compared"))
 
-    assert seed_evaluation_datasets(source.datasets, shipped_directory) == len(
+    assert seed_datasets(source.datasets, shipped_directory) == len(
         read_dataset_files(shipped_directory)
     )
-    assert seed_evaluation_datasets(source.datasets, shipped_directory) == 0
-    assert copy_app_data(source, target) == copy_app_data(source, target)
+    assert seed_datasets(source.datasets, shipped_directory) == 0
+    first_copy = copy_app_data(source, target)
+
+    assert first_copy == copy_app_data(source, target)
+    assert first_copy == AppDataCopyCounts(
+        executions_copied=1,
+        datasets_copied=len(read_dataset_files(shipped_directory)),
+        experiments_copied=1,
+    )
     assert target.history.get("kept").summary == source.history.get("kept").summary
-    assert target.datasets.list_ids() == source.datasets.list_ids()
+    assert target.experiments.get("compared") == source.experiments.get("compared")
+    assert target.datasets.list_summaries(DatasetSummaryQuery()) == source.datasets.list_summaries(
+        DatasetSummaryQuery()
+    )
 
 
 def test_copy_tracker_rejects_a_second_copy_while_running():
@@ -350,12 +383,13 @@ def test_copy_tracker_rejects_a_second_copy_while_running():
 
     with pytest.raises(DatabaseCopyInProgressError):
         tracker.start("builtin:sqlite", "env:mongodb")
-    tracker.finish(3, 1)
+    tracker.finish(AppDataCopyCounts(executions_copied=3, datasets_copied=1, experiments_copied=2))
     latest = tracker.latest()
 
     assert latest is not None
     assert latest.state == "succeeded"
     assert latest.executions_copied == 3
+    assert latest.experiments_copied == 2
 
 
 def test_postgres_urls_use_the_psycopg_driver():
@@ -485,7 +519,7 @@ def test_switching_the_database_copies_history_when_asked(tmp_path):
     assert copy_status["executions_copied"] == 1
     copied_database = SqlAppDatabase.for_sqlite(database_path=tmp_path / "target.sqlite3")
     assert copied_database.history.get("copied").summary.question == "q"
-    assert copied_database.datasets.list_ids()
+    assert copied_database.datasets.list_summaries(DatasetSummaryQuery())
     assert deleting_builtin.status_code == 409
 
 
@@ -505,20 +539,29 @@ def test_activating_a_graph_reindexes_but_disabling_it_does_not():
     assert plan_infrastructure_side_effects([disabling]).reindexes_knowledge_bases is False
 
 
-def test_seed_updates_changed_datasets_and_skips_invalid_files(tmp_path):
+def test_seed_keeps_user_edits_and_skips_invalid_files(tmp_path):
     datasets = SqlAppDatabase.for_sqlite(database_path=tmp_path / "rag.sqlite3").datasets
     shipped_directory = build_harness(tmp_path / "kbs").settings.evaluation_datasets_directory
     (shipped,) = read_dataset_files(shipped_directory)
     datasets_directory = tmp_path / "datasets"
     datasets_directory.mkdir()
     (datasets_directory / "broken.json").write_text("{not json", encoding="utf-8")
-    edited = shipped.model_copy(update={"cases": shipped.cases[:1]})
-    (datasets_directory / "edited.json").write_text(edited.model_dump_json(), encoding="utf-8")
-    datasets.save(shipped)
+    (datasets_directory / "shipped.json").write_text(shipped.model_dump_json(), encoding="utf-8")
+    without_id = shipped.model_copy(update={"dataset_id": None, "name": "No id"})
+    (datasets_directory / "without_id.json").write_text(
+        without_id.model_dump_json(), encoding="utf-8"
+    )
 
-    assert seed_evaluation_datasets(datasets, datasets_directory) == 1
-    assert datasets.get(shipped.dataset_id) == edited
-    assert seed_evaluation_datasets(datasets, datasets_directory) == 0
+    assert seed_datasets(datasets, datasets_directory) == 1
+    assert shipped.dataset_id is not None
+    seeded = datasets.get(shipped.dataset_id)
+    assert seeded.source == "seed"
+    assert len(seeded.cases) == len(shipped.cases)
+    datasets.save(seeded.model_copy(update={"name": "Renamed by the user", "cases": ()}))
+
+    assert seed_datasets(datasets, datasets_directory) == 0
+    assert datasets.get(shipped.dataset_id).name == "Renamed by the user"
+    assert datasets.get(shipped.dataset_id).cases == ()
 
 
 def test_versions_compare_numerically_whatever_the_vendor_format():

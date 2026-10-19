@@ -26,10 +26,10 @@ from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.tracing.noop import NoopTracingRuntime
 from rag_sdk.vector_stores.base import VectorStore
 from rag_server.application.connections.schemas import SecretRotationReport
+from rag_server.application.datasets.service import seed_datasets
 from rag_server.application.evaluation.factory import AnswerEvaluatorFactory
 from rag_server.application.execution.tuning import ExecutionTuning
 from rag_server.application.indexes.registry import IndexBuildRegistry
-from rag_server.application.infrastructure.app_data import seed_evaluation_datasets
 from rag_server.application.infrastructure.factory import InfrastructureFactory
 from rag_server.application.infrastructure.registry import DatabaseCopyTracker
 from rag_server.application.infrastructure.resolution import InfrastructureResolver
@@ -41,7 +41,7 @@ from rag_server.application.infrastructure.switching import (
     reindex_knowledge_bases,
 )
 from rag_server.application.jobs.registry import JobRegistry
-from rag_server.application.jobs.schemas import BatchExecution, BatchJob, EvaluationJob, Experiment
+from rag_server.application.jobs.schemas import BatchExecution, BatchJob, Experiment
 from rag_server.application.knowledge_bases.bootstrap import bootstrap_knowledge_bases
 from rag_server.application.providers.factory import ProviderFactory
 from rag_server.application.providers.registry import LocalModelDownloadRegistry
@@ -373,10 +373,6 @@ def get_job_registry(request: Request) -> JobRegistry[BatchJob]:
     return request.app.state.jobs
 
 
-def get_evaluation_registry(request: Request) -> JobRegistry[EvaluationJob]:
-    return request.app.state.evaluations
-
-
 def get_experiments_registry(request: Request) -> JobRegistry[Experiment]:
     return request.app.state.experiments
 
@@ -450,11 +446,11 @@ def _prepare_infrastructure(app: FastAPI, settings: Settings) -> None:
     )
     if connections.active_connection_id(InfrastructureKind.GRAPH_STORE) is None:
         logger.info("graph_store_disabled")
-    seeded_datasets = seed_evaluation_datasets(
+    seeded_datasets = seed_datasets(
         overridden_provider(app, get_app_database)().datasets,
         settings.evaluation_datasets_directory,
     )
-    logger.info("evaluation_datasets_seeded", count=seeded_datasets)
+    logger.info("datasets_seeded", count=seeded_datasets)
 
 
 async def _bootstrap(app: FastAPI, settings: Settings) -> None:
@@ -484,7 +480,6 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     configure_logging(settings.environment)
     app.state.tracing = overridden_provider(app, get_tracing)()
     app.state.jobs = JobRegistry()
-    app.state.evaluations = JobRegistry()
     app.state.experiments = JobRegistry()
     app.state.index_builds = IndexBuildRegistry()
     app.state.local_model_downloads = LocalModelDownloadRegistry()

@@ -1,13 +1,13 @@
 import { PROVIDER_ROLES, ROLE_LABELS, type ProviderSelections } from '../providers/schemas';
 import type { BatchJobSnapshot, BatchRequest, ExecutionRecord, StrategyName, StrategyParameterOverrides } from '../schemas';
 import { STRATEGIES, strategyInfo } from '../strategies';
-import type { BatchRequestDraft, ExperimentSelection } from './schemas';
+import type { BatchRequestDraft, PlaygroundSelection } from './schemas';
 
 const countNoun = (count: number, singular: string, plural: string) =>
 	`${count} ${count === 1 ? singular : plural}`;
 
 export function readBatchRequest(
-	selection: ExperimentSelection,
+	selection: PlaygroundSelection,
 	parameterOverridesFor: (strategies: StrategyName[]) => StrategyParameterOverrides,
 ): BatchRequestDraft {
 	const query = selection.query.trim();
@@ -36,7 +36,7 @@ export function readBatchRequest(
 	};
 }
 
-function chosenProviders(selections: ProviderSelections): ProviderSelections {
+export function chosenProviders(selections: ProviderSelections): ProviderSelections {
 	const chosen: ProviderSelections = {};
 	for (const role of PROVIDER_ROLES) {
 		const selection = selections[role];

@@ -1,4 +1,4 @@
-import type { ExperimentRun, RAGResult, StrategyName } from '../schemas';
+import type { StrategyRun, RAGResult, StrategyName } from '../schemas';
 import { strategyInfo } from '../strategies';
 import type { FinishedRun, RunFocus, RunView } from './schemas';
 
@@ -7,7 +7,7 @@ const RUN_KEY_SEPARATOR = '::';
 export const runKeyFor = (strategy: StrategyName, indexId: string) =>
 	`${strategy}${RUN_KEY_SEPARATOR}${indexId}`;
 
-export const runKeyOf = (run: ExperimentRun) => runKeyFor(run.strategy, run.index_id);
+export const runKeyOf = (run: StrategyRun) => runKeyFor(run.strategy, run.index_id);
 
 export function parseRunKey(runKey: string): RunFocus {
 	const [strategy, indexId] = runKey.split(RUN_KEY_SEPARATOR);
@@ -16,7 +16,7 @@ export function parseRunKey(runKey: string): RunFocus {
 
 export const comparesIndexes = (view: RunView) => view.indexIds.length > 1;
 
-function plannedRuns(view: RunView): ExperimentRun[] {
+function plannedRuns(view: RunView): StrategyRun[] {
 	return view.strategies.flatMap((strategy) =>
 		view.indexIds.map((indexId) => ({
 			strategy,
@@ -30,20 +30,20 @@ function plannedRuns(view: RunView): ExperimentRun[] {
 	);
 }
 
-export function experimentRuns(view: RunView): ExperimentRun[] {
+export function playgroundRuns(view: RunView): StrategyRun[] {
 	return view.snapshot?.runs ?? plannedRuns(view);
 }
 
-export const hasResult = (run: ExperimentRun): run is FinishedRun => run.result !== null;
+export const hasResult = (run: StrategyRun): run is FinishedRun => run.result !== null;
 
 export function finishedResults(view: RunView): RAGResult[] {
-	return experimentRuns(view)
+	return playgroundRuns(view)
 		.filter(hasResult)
 		.map((run) => run.result);
 }
 
-export function findRun(view: RunView, focus: RunFocus): ExperimentRun | undefined {
-	return experimentRuns(view).find(
+export function findRun(view: RunView, focus: RunFocus): StrategyRun | undefined {
+	return playgroundRuns(view).find(
 		(run) => run.strategy === focus.strategy && run.index_id === focus.indexId,
 	);
 }

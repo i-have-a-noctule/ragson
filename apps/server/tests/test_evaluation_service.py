@@ -1,4 +1,3 @@
-import json
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
@@ -28,11 +27,7 @@ from rag_sdk.evaluation.schemas import (
 )
 from rag_sdk.strategies.schemas import RAGResult, TokenUsage
 from rag_sdk.testing.evaluation import INVENTED_CLAIM_MARKER, FakeHallucinationDetector
-from rag_server.application.evaluation.errors import UnknownEvaluationCaseError
 from rag_server.application.evaluation.factory import AnswerEvaluatorFactory
-from rag_server.application.evaluation.service import select_cases
-from rag_server.infrastructure.app_database.errors import UnknownEvaluationDatasetError
-from rag_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
 from rag_server.infrastructure.datasets.dataset_files import read_dataset_files
 from tests.conftest import TestHarness, build_harness
 
@@ -252,27 +247,6 @@ def test_decision_judge_failures_become_metric_errors_not_crashes(tmp_path):
     assert "HTTP 429" in evaluation.metric_errors["correctness_probability"]
 
 
-def test_datasets_load_select_and_reject_unknown_ids(tmp_path):
-    dataset_payload = {
-        "dataset_id": "tiny",
-        "knowledge_base_id": "demo_kb",
-        "cases": [PTO_CASE.model_dump(mode="json")],
-    }
-    (tmp_path / "tiny.json").write_text(json.dumps(dataset_payload), encoding="utf-8")
-
-    datasets = SqlAppDatabase.for_sqlite(database_path=tmp_path / "rag.sqlite3").datasets
-    (read_dataset,) = read_dataset_files(tmp_path)
-    datasets.save(read_dataset)
-    dataset = datasets.get("tiny")
-
-    assert select_cases(dataset, None) == (PTO_CASE,)
-    assert select_cases(dataset, ["pto"]) == (PTO_CASE,)
-    with pytest.raises(UnknownEvaluationCaseError, match="missing"):
-        select_cases(dataset, ["missing"])
-    with pytest.raises(UnknownEvaluationDatasetError):
-        datasets.get("absent")
-
-
 def test_shipped_noctule_dataset_is_valid():
     datasets_by_id = {
         dataset.dataset_id: dataset for dataset in read_dataset_files(SHIPPED_DATASETS_DIRECTORY)
@@ -280,4 +254,4 @@ def test_shipped_noctule_dataset_is_valid():
     dataset = datasets_by_id["noctule_corp"]
 
     assert len(dataset.cases) == 27
-    assert dataset.knowledge_base_id == "noctule_corp"
+    assert dataset.knowledge_base_ids == ("noctule_corp",)

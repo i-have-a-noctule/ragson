@@ -47,6 +47,7 @@ from rag_server.composition import (
     get_active_infrastructure_key,
     get_app_database,
     get_execution_history,
+    get_experiment_store,
     get_infrastructure_connection_service,
     get_infrastructure_factory,
     get_infrastructure_resolver,
@@ -320,6 +321,7 @@ def install_app_overrides(
     )
     app.dependency_overrides[get_app_database] = lambda: harness.app_database
     app.dependency_overrides[get_execution_history] = lambda: harness.history
+    app.dependency_overrides[get_experiment_store] = lambda: harness.app_database.experiments
     app.dependency_overrides[get_active_infrastructure_key] = lambda: FAKE_INFRASTRUCTURE_KEY
     app.dependency_overrides[get_provider_selection_resolver] = FakeProviderSelectionResolver
     app.dependency_overrides[get_strategy_factory] = lambda: harness.strategy_factory

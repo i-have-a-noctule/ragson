@@ -3,7 +3,7 @@ import type { ProviderSelections } from '../providers/schemas';
 import type {
 	BatchJobSnapshot,
 	BatchRequest,
-	ExperimentRun,
+	StrategyRun,
 	RAGResult,
 	RetrievedChunk,
 	StrategyName,
@@ -28,7 +28,7 @@ export interface Run {
 	savedAt: string | null;
 }
 
-export interface ExperimentSelection {
+export interface PlaygroundSelection {
 	query: string;
 	strategies: ReadonlySet<StrategyName>;
 	knowledgeBaseIds: string[];
@@ -69,7 +69,7 @@ export interface ScoreboardColumn {
 	highlightsLowest: boolean;
 }
 
-export type FinishedRun = ExperimentRun & { result: RAGResult };
+export type FinishedRun = StrategyRun & { result: RAGResult };
 
 export interface RunFocus {
 	strategy: StrategyName;
@@ -85,7 +85,15 @@ export interface PassageUsage {
 
 export type WorkspaceView = 'overview' | 'pipelines' | 'evaluation';
 
-export type AppSection = 'experiment' | 'chunking' | 'history' | 'settings' | 'providers' | 'infrastructure' | 'datasets';
+export type AppSection =
+	| 'playground'
+	| 'experiments'
+	| 'chunking'
+	| 'history'
+	| 'settings'
+	| 'providers'
+	| 'infrastructure'
+	| 'datasets';
 
 export type StageKind = 'retrieve' | 'fuse' | 'llm' | 'graph' | 'tool' | 'answer';
 

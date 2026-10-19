@@ -5966,3 +5966,50 @@ button.progress-chip {
 	gap: var(--spacing-4) var(--spacing-8);
 	font-size: var(--text-caption);
 }
+
+/* ---------- Datasets and experiments ---------- */
+
+.record-form {
+	display: grid;
+	gap: var(--spacing-16);
+	padding: var(--spacing-24);
+	border: 1px solid var(--color-ash);
+	border-radius: var(--radius-cards);
+	background: var(--color-paper-white);
+}
+
+.record-form .run-actions {
+	align-items: center;
+}
+
+.scoreboard .category-row th {
+	background: var(--color-bone);
+	font-size: var(--text-caption);
+	color: var(--color-aubergine);
+	text-align: left;
+}
+
+.metric-value[data-trend]::before {
+	content: '';
+	width: 8px;
+	height: 8px;
+	flex: none;
+	border-radius: var(--radius-tags);
+	background: var(--color-ash);
+}
+
+.metric-value[data-trend='better']::before {
+	background: var(--color-mint-signal);
+}
+
+.metric-value[data-trend='worse']::before {
+	background: var(--color-blush-mist);
+	box-shadow: 0 0 0 1px var(--color-aubergine);
+}
+
+.case-text {
+	display: block;
+	min-width: 24ch;
+	max-width: 48ch;
+	overflow-wrap: anywhere;
+}

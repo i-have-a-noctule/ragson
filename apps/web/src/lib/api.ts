@@ -1,4 +1,21 @@
+import type {
+	Dataset,
+	DatasetCase,
+	DatasetCaseDraft,
+	DatasetCasePatch,
+	DatasetDraft,
+	DatasetFile,
+	DatasetPatch,
+	DatasetSummary,
+} from './datasets/schemas';
 import { ApiError } from './errors';
+import type {
+	Experiment,
+	ExperimentComparison,
+	ExperimentRequest,
+	ExperimentSubmission,
+	ExperimentSummary,
+} from './experiments/schemas';
 import type {
 	ConnectionStatus,
 	CreateProviderConnectionRequest,
@@ -247,6 +264,60 @@ export const updateInfrastructureDefaults = (active: ActiveConnectionChanges, co
 	});
 
 export const getDatabaseCopyStatus = () => request<DatabaseCopyStatus | null>('/infrastructure/database-copy');
+
+const datasetPath = (datasetId: string) => `/datasets/${encodeURIComponent(datasetId)}`;
+
+const datasetCasePath = (datasetId: string, caseId: string) =>
+	`${datasetPath(datasetId)}/cases/${encodeURIComponent(caseId)}`;
+
+export function listDatasets(knowledgeBaseId: string | null = null) {
+	const query = knowledgeBaseId ? `?${new URLSearchParams({ knowledge_base_id: knowledgeBaseId })}` : '';
+	return request<DatasetSummary[]>(`/datasets${query}`);
+}
+
+export const getDataset = (datasetId: string) => request<Dataset>(datasetPath(datasetId));
+
+export const createDataset = (draft: DatasetDraft) =>
+	request<Dataset>('/datasets', { method: 'POST', ...jsonBody(draft) });
+
+export const importDataset = (datasetFile: DatasetFile) =>
+	request<Dataset>('/datasets/import', { method: 'POST', ...jsonBody(datasetFile) });
+
+export const exportDataset = (datasetId: string) => request<DatasetFile>(`${datasetPath(datasetId)}/export`);
+
+export const updateDataset = (datasetId: string, patch: DatasetPatch) =>
+	request<Dataset>(datasetPath(datasetId), { method: 'PATCH', ...jsonBody(patch) });
+
+export const deleteDataset = (datasetId: string) => request<void>(datasetPath(datasetId), { method: 'DELETE' });
+
+export const assignDatasetKnowledgeBases = (datasetId: string, knowledgeBaseIds: string[]) =>
+	request<Dataset>(`${datasetPath(datasetId)}/knowledge-bases`, {
+		method: 'PUT',
+		...jsonBody({ knowledge_base_ids: knowledgeBaseIds }),
+	});
+
+export const addDatasetCase = (datasetId: string, draft: DatasetCaseDraft) =>
+	request<DatasetCase>(`${datasetPath(datasetId)}/cases`, { method: 'POST', ...jsonBody(draft) });
+
+export const updateDatasetCase = (datasetId: string, caseId: string, patch: DatasetCasePatch) =>
+	request<DatasetCase>(datasetCasePath(datasetId, caseId), { method: 'PATCH', ...jsonBody(patch) });
+
+export const deleteDatasetCase = (datasetId: string, caseId: string) =>
+	request<void>(datasetCasePath(datasetId, caseId), { method: 'DELETE' });
+
+const experimentPath = (experimentId: string) => `/experiments/${encodeURIComponent(experimentId)}`;
+
+export const submitExperiment = (experimentRequest: ExperimentRequest) =>
+	request<ExperimentSubmission>('/experiments', { method: 'POST', ...jsonBody(experimentRequest) });
+
+export const listExperiments = () => request<ExperimentSummary[]>('/experiments');
+
+export const getExperiment = (experimentId: string) => request<Experiment>(experimentPath(experimentId));
+
+export const compareExperiments = (experimentId: string, baselineExperimentId: string) =>
+	request<ExperimentComparison>(
+		`${experimentPath(experimentId)}/comparison?${new URLSearchParams({ baseline_experiment_id: baselineExperimentId })}`,
+	);
 
 export const messageOf = (error: unknown, fallback: string) =>
 	error instanceof ApiError ? error.message : fallback;

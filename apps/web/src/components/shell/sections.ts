@@ -1,4 +1,14 @@
-import { Database, FlaskConical, History, Layers, Plug, Server, SlidersHorizontal, type LucideIcon } from 'lucide-react';
+import {
+	Database,
+	FlaskConical,
+	History,
+	Layers,
+	MessageSquareText,
+	Plug,
+	Server,
+	SlidersHorizontal,
+	type LucideIcon,
+} from 'lucide-react';
 import type { AppSection } from '@/lib/run/schemas';
 
 export interface SectionInfo {
@@ -9,13 +19,14 @@ export interface SectionInfo {
 }
 
 export const SECTIONS: SectionInfo[] = [
-	{ id: 'experiment', label: 'Experiments', shortcutKey: '1', Icon: FlaskConical },
+	{ id: 'playground', label: 'Playground', shortcutKey: '1', Icon: MessageSquareText },
 	{ id: 'chunking', label: 'Knowledge bases', shortcutKey: '2', Icon: Layers },
 	{ id: 'history', label: 'History', shortcutKey: '3', Icon: History },
 	{ id: 'providers', label: 'Providers', shortcutKey: '4', Icon: Plug },
 	{ id: 'settings', label: 'Settings', shortcutKey: '5', Icon: SlidersHorizontal },
 	{ id: 'infrastructure', label: 'Infrastructure', shortcutKey: '6', Icon: Server },
 	{ id: 'datasets', label: 'Datasets', shortcutKey: '7', Icon: Database },
+	{ id: 'experiments', label: 'Experiments', shortcutKey: '8', Icon: FlaskConical },
 ];
 
 export const sectionLabel = (section: AppSection) =>

@@ -1,5 +1,6 @@
 import asyncio
 from collections.abc import Sequence
+from pathlib import Path
 
 from rag_sdk.chunking.schemas import ChunkingConfig
 from rag_sdk.core.errors import RagSdkError
@@ -40,6 +41,22 @@ def load_knowledge_base_bundle(
             knowledge_base_id=knowledge_base_id,
             root=settings.knowledge_bases_directory / knowledge_base_id,
         )
+    )
+
+
+def _is_file_inside(knowledge_base_root: Path, concept_path: str) -> bool:
+    resolved_root = knowledge_base_root.resolve()
+    resolved_concept_path = (resolved_root / concept_path).resolve()
+    return resolved_concept_path.is_relative_to(resolved_root) and resolved_concept_path.is_file()
+
+
+def existing_concept_paths(
+    knowledge_base_root: Path, concept_paths: Sequence[str]
+) -> tuple[str, ...]:
+    return tuple(
+        concept_path
+        for concept_path in concept_paths
+        if _is_file_inside(knowledge_base_root, concept_path)
     )
 
 

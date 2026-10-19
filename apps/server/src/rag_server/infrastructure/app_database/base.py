@@ -1,18 +1,23 @@
 from abc import ABC, abstractmethod
 from collections.abc import Generator, Iterator, Sequence
 from contextlib import contextmanager
+from datetime import datetime
 from typing import ClassVar, final
 
 from rag_sdk.core.managed_client import ManagedClient
-from rag_sdk.evaluation.schemas import EvaluationDataset
 from rag_server.infrastructure.app_database.errors import (
     AppDatabaseOperationError,
-    UnknownEvaluationDatasetError,
+    UnknownDatasetCaseError,
+    UnknownDatasetError,
     UnknownExecutionError,
     UnknownExperimentError,
 )
 from rag_server.infrastructure.app_database.schemas import (
     AppDatabaseName,
+    Dataset,
+    DatasetCase,
+    DatasetSummary,
+    DatasetSummaryQuery,
     ExecutionSummary,
     ExecutionSummaryQuery,
     ExperimentSummary,
@@ -76,27 +81,78 @@ class ExecutionHistoryStore(AppDatabaseRepository, ABC):
     def _iter_all(self) -> Iterator[StoredExecution]: ...
 
 
-class EvaluationDatasetStore(AppDatabaseRepository, ABC):
+class DatasetStore(AppDatabaseRepository, ABC):
     @final
-    def save(self, dataset: EvaluationDataset) -> None:
+    def save(self, dataset: Dataset) -> None:
         with self._operation_errors_wrapped("save_dataset"):
             self._save(dataset)
 
     @final
-    def get(self, dataset_id: str) -> EvaluationDataset:
+    def get(self, dataset_id: str) -> Dataset:
         with self._operation_errors_wrapped("get_dataset"):
             dataset = self._get(dataset_id)
         if dataset is None:
-            raise UnknownEvaluationDatasetError(dataset_id=dataset_id)
+            raise UnknownDatasetError(dataset_id=dataset_id)
         return dataset
 
     @final
-    def list_ids(self) -> tuple[str, ...]:
-        with self._operation_errors_wrapped("list_datasets"):
-            return tuple(sorted(self._list_ids()))
+    def contains(self, dataset_id: str) -> bool:
+        with self._operation_errors_wrapped("contains_dataset"):
+            return self._contains(dataset_id)
 
     @final
-    def iter_all(self) -> Iterator[EvaluationDataset]:
+    def list_summaries(self, query: DatasetSummaryQuery) -> tuple[DatasetSummary, ...]:
+        with self._operation_errors_wrapped("list_datasets"):
+            return tuple(self._list_summaries(query))
+
+    @final
+    def delete(self, dataset_id: str) -> None:
+        with self._operation_errors_wrapped("delete_dataset"):
+            was_deleted = self._delete(dataset_id)
+        if not was_deleted:
+            raise UnknownDatasetError(dataset_id=dataset_id)
+
+    @final
+    def update_details(
+        self, dataset_id: str, *, name: str, description: str, updated_at: datetime
+    ) -> None:
+        with self._operation_errors_wrapped("update_dataset_details"):
+            was_updated = self._update_details(
+                dataset_id, name=name, description=description, updated_at=updated_at
+            )
+        if not was_updated:
+            raise UnknownDatasetError(dataset_id=dataset_id)
+
+    @final
+    def assign_knowledge_bases(
+        self, dataset_id: str, knowledge_base_ids: Sequence[str], *, updated_at: datetime
+    ) -> None:
+        with self._operation_errors_wrapped("assign_dataset_knowledge_bases"):
+            was_assigned = self._assign_knowledge_bases(
+                dataset_id, tuple(sorted(set(knowledge_base_ids))), updated_at=updated_at
+            )
+        if not was_assigned:
+            raise UnknownDatasetError(dataset_id=dataset_id)
+
+    @final
+    def save_case(self, dataset_id: str, case: DatasetCase, *, updated_at: datetime) -> None:
+        with self._operation_errors_wrapped("save_dataset_case"):
+            was_saved = self._save_case(dataset_id, case, updated_at=updated_at)
+        if not was_saved:
+            raise UnknownDatasetError(dataset_id=dataset_id)
+
+    @final
+    def delete_case(self, dataset_id: str, case_id: str, *, updated_at: datetime) -> None:
+        with self._operation_errors_wrapped("delete_dataset_case"):
+            was_deleted = self._delete_case(dataset_id, case_id, updated_at=updated_at)
+            dataset_exists = was_deleted or self._contains(dataset_id)
+        if not dataset_exists:
+            raise UnknownDatasetError(dataset_id=dataset_id)
+        if not was_deleted:
+            raise UnknownDatasetCaseError(dataset_id=dataset_id, case_id=case_id)
+
+    @final
+    def iter_all(self) -> Iterator[Dataset]:
         datasets = self._iter_all()
         while True:
             with self._operation_errors_wrapped("iter_datasets"):
@@ -106,16 +162,38 @@ class EvaluationDatasetStore(AppDatabaseRepository, ABC):
             yield dataset
 
     @abstractmethod
-    def _save(self, dataset: EvaluationDataset) -> None: ...
+    def _save(self, dataset: Dataset) -> None: ...
 
     @abstractmethod
-    def _get(self, dataset_id: str) -> EvaluationDataset | None: ...
+    def _get(self, dataset_id: str) -> Dataset | None: ...
 
     @abstractmethod
-    def _list_ids(self) -> Sequence[str]: ...
+    def _contains(self, dataset_id: str) -> bool: ...
 
     @abstractmethod
-    def _iter_all(self) -> Iterator[EvaluationDataset]: ...
+    def _list_summaries(self, query: DatasetSummaryQuery) -> Sequence[DatasetSummary]: ...
+
+    @abstractmethod
+    def _delete(self, dataset_id: str) -> bool: ...
+
+    @abstractmethod
+    def _update_details(
+        self, dataset_id: str, *, name: str, description: str, updated_at: datetime
+    ) -> bool: ...
+
+    @abstractmethod
+    def _assign_knowledge_bases(
+        self, dataset_id: str, knowledge_base_ids: tuple[str, ...], *, updated_at: datetime
+    ) -> bool: ...
+
+    @abstractmethod
+    def _save_case(self, dataset_id: str, case: DatasetCase, *, updated_at: datetime) -> bool: ...
+
+    @abstractmethod
+    def _delete_case(self, dataset_id: str, case_id: str, *, updated_at: datetime) -> bool: ...
+
+    @abstractmethod
+    def _iter_all(self) -> Iterator[Dataset]: ...
 
 
 class ExperimentStore(AppDatabaseRepository, ABC):
@@ -170,7 +248,7 @@ class AppDatabase(ManagedClient):
 
     @property
     @abstractmethod
-    def datasets(self) -> EvaluationDatasetStore: ...
+    def datasets(self) -> DatasetStore: ...
 
     @property
     @abstractmethod
