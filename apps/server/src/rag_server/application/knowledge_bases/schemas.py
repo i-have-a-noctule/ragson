@@ -1,4 +1,5 @@
 from datetime import datetime
+from enum import StrEnum
 from typing import Literal
 
 from rag_sdk.chunking.schemas import ChunkerName
@@ -8,8 +9,14 @@ from rag_sdk.ingestion.schemas import IngestionReport
 BootstrapOutcome = Literal["ingested", "rebuilt", "failed"]
 
 
+class KnowledgeBaseOrigin(StrEnum):
+    BUILT_IN = "built_in"
+    UPLOADED = "uploaded"
+
+
 class KnowledgeBaseInfo(FrozenModel):
     id: str
+    origin: KnowledgeBaseOrigin
     ingested: bool
     chunks: int
     last_ingested_at: datetime | None

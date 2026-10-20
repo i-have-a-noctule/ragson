@@ -1,6 +1,9 @@
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+import asyncio
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile, status
 
 from rag_sdk.embeddings.base import EmbeddingModel
+from rag_sdk.graph_stores.base import GraphStore
 from rag_sdk.ingestion.errors import IngestionError
 from rag_sdk.ingestion.pipeline import IngestionPipeline
 from rag_sdk.ingestion.schemas import IngestionReport
@@ -8,13 +11,17 @@ from rag_sdk.knowledge.base import KnowledgeBaseLoader
 from rag_sdk.knowledge.errors import UnknownKnowledgeBaseError
 from rag_sdk.knowledge.schemas import KnowledgeBundle
 from rag_sdk.vector_stores.base import VectorStore
+from rag_server.api.datasets.dependencies import get_dataset_service
 from rag_server.api.knowledge_bases.dependencies import (
     get_index_build_pipeline,
+    get_knowledge_base_draft_service,
     get_preview_embedding_model,
     get_requested_ingestion_pipeline,
+    knowledge_base_draft_errors_to_http,
     requested_embedding_model_name,
 )
 from rag_server.api.knowledge_bases.schemas import IngestRequestBody
+from rag_server.application.datasets.service import DatasetService
 from rag_server.application.indexes.errors import (
     DefaultIndexDeletionError,
     IndexBuildInProgressError,
@@ -29,6 +36,11 @@ from rag_server.application.indexes.schemas import (
 from rag_server.application.indexes.service import delete_index, list_indexes, start_index_build
 from rag_server.application.ingestion.schemas import ChunkingPreview, ChunkingPreviewRequest
 from rag_server.application.ingestion.service import preview_chunking
+from rag_server.application.knowledge_base_drafts.schemas import (
+    DraftFileContent,
+    KnowledgeBaseDraft,
+)
+from rag_server.application.knowledge_base_drafts.service import KnowledgeBaseDraftService
 from rag_server.application.knowledge_bases.schemas import KnowledgeBaseInfo, KnowledgeBaseStatus
 from rag_server.application.knowledge_bases.service import (
     ensure_knowledge_base_exists,
@@ -38,8 +50,10 @@ from rag_server.application.knowledge_bases.service import (
     run_ingestion,
 )
 from rag_server.composition import (
+    get_graph_store,
     get_index_build_registry,
     get_knowledge_base_loader,
+    get_reindex_lock,
     get_settings,
     get_vector_store,
 )
@@ -98,7 +112,7 @@ def get_knowledge_base_status(
     vector_store: VectorStore = Depends(get_vector_store),
 ) -> KnowledgeBaseStatus:
     ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
-    return knowledge_base_status(knowledge_base_id, vector_store, embedding_model_name)
+    return knowledge_base_status(knowledge_base_id, settings, vector_store, embedding_model_name)
 
 
 @router.get("/{knowledge_base_id}/indexes", response_model=list[IndexInfo])
@@ -173,3 +187,79 @@ def preview_knowledge_base_chunking(
 ) -> ChunkingPreview:
     bundle = load_bundle_or_404(knowledge_base_id, loader, settings)
     return preview_chunking(bundle, request, embedding_model)
+
+
+@router.post(
+    "/{knowledge_base_id}/draft",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=KnowledgeBaseDraft,
+)
+async def create_knowledge_base_draft(
+    knowledge_base_id: str,
+    files: list[UploadFile] = File(...),
+    title: str | None = Form(default=None),
+    service: KnowledgeBaseDraftService = Depends(get_knowledge_base_draft_service),
+) -> KnowledgeBaseDraft:
+    with knowledge_base_draft_errors_to_http():
+        return await service.start_draft(knowledge_base_id, title=title, uploads=files)
+
+
+@router.get("/{knowledge_base_id}/draft", response_model=KnowledgeBaseDraft)
+def get_knowledge_base_draft(
+    knowledge_base_id: str,
+    service: KnowledgeBaseDraftService = Depends(get_knowledge_base_draft_service),
+) -> KnowledgeBaseDraft:
+    with knowledge_base_draft_errors_to_http():
+        return service.get_draft(knowledge_base_id)
+
+
+@router.get("/{knowledge_base_id}/draft/files/{file_path:path}", response_model=DraftFileContent)
+def get_knowledge_base_draft_file(
+    knowledge_base_id: str,
+    file_path: str,
+    service: KnowledgeBaseDraftService = Depends(get_knowledge_base_draft_service),
+) -> DraftFileContent:
+    with knowledge_base_draft_errors_to_http():
+        return service.read_draft_file(knowledge_base_id, file_path)
+
+
+@router.post("/{knowledge_base_id}/draft/publish", response_model=KnowledgeBaseDraft)
+async def publish_knowledge_base_draft(
+    knowledge_base_id: str,
+    service: KnowledgeBaseDraftService = Depends(get_knowledge_base_draft_service),
+    reindex_lock: asyncio.Lock = Depends(get_reindex_lock),
+) -> KnowledgeBaseDraft:
+    with knowledge_base_draft_errors_to_http():
+        return await service.publish_draft(knowledge_base_id, reindex_lock=reindex_lock)
+
+
+@router.delete("/{knowledge_base_id}/draft", status_code=status.HTTP_204_NO_CONTENT)
+def discard_knowledge_base_draft(
+    knowledge_base_id: str,
+    service: KnowledgeBaseDraftService = Depends(get_knowledge_base_draft_service),
+) -> Response:
+    with knowledge_base_draft_errors_to_http():
+        service.discard_draft(knowledge_base_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.delete("/{knowledge_base_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_knowledge_base(
+    knowledge_base_id: str,
+    service: KnowledgeBaseDraftService = Depends(get_knowledge_base_draft_service),
+    vector_store: VectorStore = Depends(get_vector_store),
+    graph_store: GraphStore | None = Depends(get_graph_store),
+    index_builds: IndexBuildRegistry = Depends(get_index_build_registry),
+    dataset_service: DatasetService = Depends(get_dataset_service),
+    reindex_lock: asyncio.Lock = Depends(get_reindex_lock),
+) -> Response:
+    with knowledge_base_draft_errors_to_http():
+        await service.delete_knowledge_base(
+            knowledge_base_id,
+            vector_store=vector_store,
+            graph_store=graph_store,
+            index_builds=index_builds,
+            dataset_service=dataset_service,
+            reindex_lock=reindex_lock,
+        )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

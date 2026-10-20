@@ -1,13 +1,22 @@
 import asyncio
+import shutil
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import replace
 from functools import lru_cache, partial
+from pathlib import Path
 from typing import TypeVar
 
 from fastapi import FastAPI, Request
 
+from rag_sdk.authoring.validation import BundleValidator
+from rag_sdk.authoring.validators.okflint_cli import OKFLintBundleValidator
 from rag_sdk.chunking.factory import default_chunking_config
+from rag_sdk.conversion.base import DocumentConverter
+from rag_sdk.conversion.converters.image_notice import ImageNoticeConverter
+from rag_sdk.conversion.converters.passthrough import PassthroughConverter
+from rag_sdk.conversion.converters.routing import RoutingDocumentConverter
+from rag_sdk.conversion.schemas import DocumentFormat
 from rag_sdk.evaluation.base import CorrectnessJudge, HallucinationDetector
 from rag_sdk.evaluation.evaluators.answer_evaluator import AnswerEvaluator
 from rag_sdk.evaluation.evaluators.decision_correctness_judge import DecisionCorrectnessJudge
@@ -42,6 +51,8 @@ from rag_server.application.infrastructure.switching import (
 )
 from rag_server.application.jobs.registry import JobRegistry
 from rag_server.application.jobs.schemas import BatchExecution, BatchJob, Experiment
+from rag_server.application.knowledge_base_drafts.registry import KnowledgeBaseDraftRegistry
+from rag_server.application.knowledge_base_drafts.service import discard_stale_drafts
 from rag_server.application.knowledge_bases.bootstrap import bootstrap_knowledge_bases
 from rag_server.application.providers.factory import ProviderFactory
 from rag_server.application.providers.registry import LocalModelDownloadRegistry
@@ -79,6 +90,7 @@ from rag_server.logging_config import configure_logging, get_logger
 logger = get_logger(__name__)
 
 LOCAL_MODEL_MARKERS_DIRECTORY = "local_models"
+OKFLINT_EXECUTABLE = "okflint"
 CACHED_DEPENDENCY_SETS = 32
 TRACING_CONSTRUCTION_ERRORS = (ValueError, TypeError, OSError)
 
@@ -252,6 +264,49 @@ def get_knowledge_base_loader() -> KnowledgeBaseLoader:
 
 
 @lru_cache
+def get_document_converter() -> DocumentConverter:
+    # Deferred so the anydoc and markdownify SDKs load only when a document is converted.
+    from rag_sdk.integrations.anydoc.document_converter import (  # noqa: PLC0415
+        ANYDOC_FORMATS,
+        AnydocDocumentConverter,
+    )
+    from rag_sdk.integrations.markdownify.html_converter import (  # noqa: PLC0415
+        MarkdownifyHtmlConverter,
+    )
+
+    tracing = get_tracing()
+    anydoc_converter = AnydocDocumentConverter(tracing=tracing)
+    passthrough_converter = PassthroughConverter(tracing=tracing)
+    return RoutingDocumentConverter(
+        converters_by_format={
+            **dict.fromkeys(ANYDOC_FORMATS, anydoc_converter),
+            DocumentFormat.HTML: MarkdownifyHtmlConverter(tracing=tracing),
+            DocumentFormat.MARKDOWN: passthrough_converter,
+            DocumentFormat.TEXT: passthrough_converter,
+            DocumentFormat.IMAGE: ImageNoticeConverter(tracing=tracing),
+        },
+        tracing=tracing,
+    )
+
+
+@lru_cache
+def get_bundle_validators() -> tuple[BundleValidator, ...]:
+    # Deferred so okf-schema loads only when a draft is validated.
+    from rag_sdk.integrations.okf_schema.bundle_validator import (  # noqa: PLC0415
+        OKFSchemaBundleValidator,
+    )
+
+    tracing = get_tracing()
+    okflint_executable = shutil.which(OKFLINT_EXECUTABLE)
+    okflint_validators = (
+        (OKFLintBundleValidator(executable=Path(okflint_executable), tracing=tracing),)
+        if okflint_executable
+        else ()
+    )
+    return (OKFSchemaBundleValidator(tracing=tracing), *okflint_validators)
+
+
+@lru_cache
 def get_lexical_index_cache() -> LexicalIndexCache:
     return LexicalIndexCache()
 
@@ -389,6 +444,14 @@ def get_database_copy_tracker(request: Request) -> DatabaseCopyTracker:
     return request.app.state.database_copy
 
 
+def get_knowledge_base_draft_registry(request: Request) -> KnowledgeBaseDraftRegistry:
+    return request.app.state.knowledge_base_drafts
+
+
+def get_reindex_lock(request: Request) -> asyncio.Lock:
+    return request.app.state.reindex_lock
+
+
 def _resolve_default_embedding() -> ResolvedRoleKey:
     return get_provider_selection_resolver().resolve_embedding(None)
 
@@ -485,6 +548,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.local_model_downloads = LocalModelDownloadRegistry()
     app.state.reindex_lock = asyncio.Lock()
     app.state.database_copy = DatabaseCopyTracker()
+    app.state.knowledge_base_drafts = KnowledgeBaseDraftRegistry()
+    try:
+        discard_stale_drafts(settings)
+    except Exception:
+        logger.exception("stale_draft_cleanup_failed")
     try:
         _prepare_providers(app)
     except Exception:

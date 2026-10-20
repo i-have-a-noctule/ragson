@@ -218,6 +218,9 @@ def build_harness(
     )
     overrides: dict[str, object] = {
         "history_database_path": history_database_path,
+        "knowledge_base_uploads_directory": knowledge_bases_directory.with_name(
+            f"{knowledge_bases_directory.name}-uploads"
+        ),
         "bootstrap_on_startup": False,
         "default_chunker": ChunkerName.MARKDOWN_HEADINGS,
         **settings_overrides,

@@ -10,6 +10,7 @@ dependencies = [
     "psycopg[binary]>=3.3.6",
     "pydantic-settings>=2.7.0",
     "pymongo>=4.19.0",
+    "python-multipart>=0.0.20",
     "rag-sdk[all]",
     "sqlalchemy>=2.1.5",
     "uvicorn[standard]>=0.34.0",

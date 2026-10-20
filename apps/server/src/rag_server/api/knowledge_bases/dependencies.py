@@ -1,7 +1,15 @@
+from collections.abc import Generator
+from contextlib import contextmanager
+
 from fastapi import Depends, HTTPException, status
 
+from rag_sdk.authoring.validation import BundleValidator
+from rag_sdk.conversion.base import DocumentConverter
 from rag_sdk.embeddings.base import EmbeddingModel
 from rag_sdk.ingestion.pipeline import IngestionPipeline
+from rag_sdk.knowledge.errors import UnknownKnowledgeBaseError
+from rag_sdk.tracing.base import TracingRuntime
+from rag_sdk.vector_stores.errors import VectorStoreOperationError
 from rag_server.api.dependencies import (
     INVALID_PROVIDER_SELECTION_ERRORS,
     UNAVAILABLE_PROVIDER_ERRORS,
@@ -11,17 +19,39 @@ from rag_server.api.dependencies import (
 from rag_server.api.knowledge_bases.schemas import IngestRequestBody
 from rag_server.application.indexes.schemas import IndexBuildRequest
 from rag_server.application.ingestion.schemas import ChunkingPreviewRequest
+from rag_server.application.knowledge_base_drafts.errors import (
+    BuiltInKnowledgeBaseError,
+    DraftInProgressError,
+    DraftNotReadyError,
+    EmptyUploadError,
+    InvalidKnowledgeBaseIdError,
+    KnowledgeBaseBusyError,
+    KnowledgeBaseIdConflictError,
+    UnknownDraftError,
+    UnknownDraftFileError,
+    UnsupportedUploadError,
+    UploadLimitExceededError,
+)
+from rag_server.application.knowledge_base_drafts.registry import KnowledgeBaseDraftRegistry
+from rag_server.application.knowledge_base_drafts.service import KnowledgeBaseDraftService
 from rag_server.application.providers.resolution import ProviderSelectionResolver
 from rag_server.application.providers.role_schemas import ProviderSelection
 from rag_server.composition import (
     get_active_infrastructure_key,
+    get_bundle_validators,
+    get_document_converter,
     get_ingestion_pipeline,
+    get_knowledge_base_draft_registry,
     get_provider_factory,
     get_provider_selection_resolver,
     get_settings,
+    get_tracing,
 )
 from rag_server.config import Settings
 from rag_server.infrastructure.connections.errors import SecretDecryptionError
+from rag_server.logging_config import get_logger
+
+logger = get_logger(__name__)
 
 DEFAULT_EMBEDDING_FAILURES = (
     *INVALID_PROVIDER_SELECTION_ERRORS,
@@ -31,6 +61,15 @@ DEFAULT_EMBEDDING_FAILURES = (
 INCOMPLETE_EMBEDDING_SELECTION_DETAIL = (
     "embedding_connection_id and embedding_model must be provided together"
 )
+DRAFT_NOT_FOUND_ERRORS = (UnknownDraftError, UnknownDraftFileError, UnknownKnowledgeBaseError)
+DRAFT_CONFLICT_ERRORS = (
+    BuiltInKnowledgeBaseError,
+    DraftInProgressError,
+    DraftNotReadyError,
+    KnowledgeBaseIdConflictError,
+    KnowledgeBaseBusyError,
+)
+DRAFT_UNPROCESSABLE_ERRORS = (InvalidKnowledgeBaseIdError, EmptyUploadError)
 
 
 def _ingestion_pipeline_or_http(
@@ -88,3 +127,46 @@ def get_preview_embedding_model(
     embedding_key = resolve_embedding_or_http(request.embedding, resolver)
     with provider_selection_errors_to_http():
         return get_provider_factory().embedding_model(embedding_key)
+
+
+def get_knowledge_base_draft_service(
+    settings: Settings = Depends(get_settings),
+    registry: KnowledgeBaseDraftRegistry = Depends(get_knowledge_base_draft_registry),
+    converter: DocumentConverter = Depends(get_document_converter),
+    validators: tuple[BundleValidator, ...] = Depends(get_bundle_validators),
+    tracing: TracingRuntime = Depends(get_tracing),
+) -> KnowledgeBaseDraftService:
+    return KnowledgeBaseDraftService(
+        settings=settings,
+        registry=registry,
+        converter=converter,
+        validators=validators,
+        tracing=tracing,
+    )
+
+
+@contextmanager
+def knowledge_base_draft_errors_to_http() -> Generator[None, None, None]:
+    try:
+        yield
+    except DRAFT_NOT_FOUND_ERRORS as error:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
+    except DRAFT_CONFLICT_ERRORS as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
+    except UploadLimitExceededError as error:
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE, detail=str(error)
+        ) from error
+    except UnsupportedUploadError as error:
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, detail=str(error)
+        ) from error
+    except DRAFT_UNPROCESSABLE_ERRORS as error:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)
+        ) from error
+    except VectorStoreOperationError as error:
+        logger.error("knowledge_base_delete_store_failed", error=str(error))
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(error)
+        ) from error

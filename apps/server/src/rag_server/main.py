@@ -8,6 +8,7 @@ from rag_server.api.health import health_router
 from rag_server.api.history.router import router as history_router
 from rag_server.api.infrastructure.router import router as infrastructure_router
 from rag_server.api.knowledge_bases.router import router as knowledge_base_router
+from rag_server.api.knowledge_bases.upload_limits import DraftUploadSizeLimitMiddleware
 from rag_server.api.providers.router import router as providers_router
 from rag_server.api.rag.router import router as rag_router
 from rag_server.application.infrastructure.errors import InfrastructureUnavailableError
@@ -16,6 +17,7 @@ from rag_server.composition import lifespan
 
 def create_app() -> FastAPI:
     app = FastAPI(title="rag-backend", lifespan=lifespan)
+    app.add_middleware(DraftUploadSizeLimitMiddleware)
     app.include_router(knowledge_base_router)
     app.include_router(datasets_router)
     app.include_router(rag_router)
