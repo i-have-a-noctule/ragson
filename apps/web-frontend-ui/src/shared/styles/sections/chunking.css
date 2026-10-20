@@ -401,7 +401,7 @@
 	animation: pulse 1.2s ease-in-out infinite;
 }
 
-.preview-kb-field {
+.preview-knowledge-base-field {
 	flex: 1 1 240px;
 	max-width: 320px;
 }

@@ -152,7 +152,7 @@ features/experiments/
 | Rule | Enforced by | Status |
 |---|---|---|
 | 3, 4, 15 | Import-boundary lint (Biome `noRestrictedImports` with per-folder overrides, or dependency-cruiser) | Not wired yet |
-| 7 | CI regenerates `schema.gen.ts` and fails on `git diff` | Not wired yet |
+| 7 | Pre-push hook (`.githooks/pre-push` → `make check-api-contract`): regenerates `schema.gen.ts`, fails on `git diff`, and type-checks the frontend — only when the push touches `apps/server/src` or `packages/rag-sdk/src` | Active (local: `make install` sets `core.hooksPath`; CI regen still not wired) |
 | 12 | `pnpm test` | Active |
 | Formatting, recommended lint | `pnpm check` (Biome) | Active |
 | 1, 2, 5, 6, 8–11, 13, 14, 16, 17 | Review against this document | Manual |

@@ -341,12 +341,12 @@ export function ChunkingPreview({
 				change the strategy or its parameters.
 			</p>
 			<div className="preview-toolbar">
-				<div className="field preview-kb-field">
-					<label className="field-label" htmlFor="preview-kb">
+				<div className="field preview-knowledge-base-field">
+					<label className="field-label" htmlFor="preview-knowledge-base">
 						Knowledge base
 					</label>
 					<select
-						id="preview-kb"
+						id="preview-knowledge-base"
 						className="select-input"
 						value={knowledgeBaseId ?? ""}
 						disabled={knowledgeBaseIds.length <= 1}
