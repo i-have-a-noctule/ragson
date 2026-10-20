@@ -157,6 +157,14 @@ export function buildCatalog({
 	);
 }
 
+export const scopeCatalog = (
+	models: CatalogModel[],
+	connectionId: string | null,
+) =>
+	connectionId
+		? models.filter((model) => model.connectionId === connectionId)
+		: models;
+
 export function matchesCatalogSearch(
 	model: CatalogModel,
 	filter: CatalogFilter,
@@ -238,8 +246,10 @@ export function catalogSummary(
 		(model) => model.source === "role_default" && !model.localModel,
 	).length;
 	const remoteLabel = remoteInUseCount === 1 ? "remote model" : "remote models";
+	const remoteSummary = `${remoteInUseCount} ${remoteLabel} in use`;
+	if (localModelCount === 0) return remoteSummary;
 	const localLabel = localModelCount === 1 ? "local model" : "local models";
-	return `${remoteInUseCount} ${remoteLabel} in use, ${localModelCount} ${localLabel} available`;
+	return `${remoteSummary}, ${localModelCount} ${localLabel} available`;
 }
 
 export const huggingFaceCapabilityFor = (

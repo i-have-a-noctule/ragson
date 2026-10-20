@@ -15,16 +15,11 @@ export function SupportedVersions({
 		typesForKind(infrastructureTypes, kind),
 	);
 	return (
-		<section className="block" aria-labelledby="supported-versions-title">
-			<div className="block-head">
-				<h2 className="panel-title" id="supported-versions-title">
-					Supported versions
-				</h2>
-				<p className="hint">
-					Connections to older servers fail their test and cannot be made
-					active.
-				</p>
-			</div>
+		<details className="disclosure">
+			<summary>Supported versions</summary>
+			<p className="hint">
+				Connections to older servers fail their test and cannot be made active.
+			</p>
 			<dl className="kv">
 				{orderedTypes.map((infrastructureType) => (
 					<Fragment key={infrastructureType.infrastructure_type}>
@@ -33,6 +28,6 @@ export function SupportedVersions({
 					</Fragment>
 				))}
 			</dl>
-		</section>
+		</details>
 	);
 }

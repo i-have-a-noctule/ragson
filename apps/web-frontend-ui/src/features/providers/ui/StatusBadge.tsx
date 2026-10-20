@@ -32,6 +32,14 @@ const STATE_MARKERS: Record<ConnectionState, ReactNode> = {
 	unsupported: <CircleAlert aria-hidden="true" />,
 };
 
+export function StatusLight({ state }: { state: ConnectionState }) {
+	return (
+		<span className="status-light" data-state={state}>
+			<span className="sr-only">{STATE_LABELS[state]}</span>
+		</span>
+	);
+}
+
 export function StatusBadge({ state }: { state: ConnectionState }) {
 	return (
 		<span className="status-pill" data-status={STATE_PILL_STATUS[state]}>

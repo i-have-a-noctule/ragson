@@ -7,6 +7,7 @@ import {
 	isModelDefaultFor,
 	limitConnectionCatalogMatches,
 	matchesCatalogSearch,
+	scopeCatalog,
 } from "./model-catalog";
 import type {
 	CatalogModel,
@@ -129,4 +130,19 @@ test("caps catalog matches but keeps every model in use", () => {
 	expect(catalogSummary(matches, 1)).toBe(
 		"0 remote models in use, 1 local model available",
 	);
+	expect(catalogSummary(matches, 0)).toBe("0 remote models in use");
+});
+
+test("scopes the catalog to one connection", () => {
+	const catalog = buildCatalog({
+		defaults,
+		connections: [openai],
+		localModels: [minilm],
+		connectionOptions: [],
+	});
+	expect(scopeCatalog(catalog, "openai").map((model) => model.model)).toEqual([
+		"gpt-5",
+		"text-embedding-3-small",
+	]);
+	expect(scopeCatalog(catalog, null)).toBe(catalog);
 });

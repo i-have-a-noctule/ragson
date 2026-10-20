@@ -183,7 +183,7 @@ export function describeReadOnlySource(
 	providerType: ProviderTypeView | undefined,
 ): string {
 	if (connection.source === "builtin")
-		return "Always available. Download its models from the Models list above.";
+		return "Always available. Download its models in the Models view.";
 	const variables = providerType?.environment_variables.join(", ");
 	return variables
 		? `Configured from environment variables: ${variables}`

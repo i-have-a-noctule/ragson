@@ -63,7 +63,7 @@ src/
     experiments/                  /experiments/*
   shared/
     api/                          client.ts, schema.gen.ts, api-error.ts, errors.ts, polling.ts
-    ui/                           shadcn primitives + design-system composites (StatusPill, Alert, ConfirmButton, OptionCheckbox, PlaybackLabel), css-custom-properties.d.ts
+    ui/                           shadcn primitives + design-system composites (StatusPill, Alert, ConfirmButton, OptionCheckbox, PlaybackLabel, ResourceInventory), css-custom-properties.d.ts
     lib/                          format.ts, motion.ts, stored-value.ts, cn.ts, platform.ts, records.ts, set-membership.ts, placeholder-keys.ts, vector-bars.ts
     hooks/                        useDebouncedValue.ts, useKeyboardShortcuts.ts, useIsMobile.ts, useNow.ts
     styles/                       index.css (entry), global.css, tokens.css, base/shell/controls/feedback/tags css, sections/*.css

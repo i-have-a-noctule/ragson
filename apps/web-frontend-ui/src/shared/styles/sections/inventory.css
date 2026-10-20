@@ -1,0 +1,301 @@
+/* Inventory and inspector: a grouped list of resources on the left, the selected one in full on the right. */
+.resource-layout {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	gap: var(--spacing-32) var(--spacing-40);
+}
+
+.resource-inventory {
+	display: grid;
+	flex: 1 1 240px;
+	gap: var(--spacing-24);
+	min-width: 0;
+}
+
+@media (min-width: 1024px) {
+	.resource-inventory {
+		flex: 0 0 264px;
+		position: sticky;
+		top: var(--spacing-24);
+	}
+}
+
+.resource-inspector {
+	display: grid;
+	flex: 999 1 560px;
+	align-content: start;
+	gap: var(--spacing-24);
+	min-width: 0;
+}
+
+.inventory-group {
+	display: grid;
+	gap: var(--spacing-4);
+}
+
+.inventory-group-title {
+	padding: 0 var(--spacing-16) var(--spacing-4);
+	font-size: var(--text-caption);
+	line-height: var(--leading-caption);
+	font-weight: var(--font-weight-medium);
+	letter-spacing: var(--tracking-eyebrow);
+	text-transform: uppercase;
+	color: var(--text-subtle);
+}
+
+.inventory-items {
+	display: grid;
+	gap: var(--spacing-4);
+}
+
+.inventory-empty {
+	padding: 0 var(--spacing-16);
+}
+
+.inventory-item {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-12);
+	width: 100%;
+	min-height: 40px;
+	padding: 0 var(--spacing-12) 0 var(--spacing-16);
+	border: 0;
+	border-radius: var(--radius-nav);
+	background: transparent;
+	font-size: var(--text-body-sm);
+	color: var(--text-body);
+	text-align: left;
+	cursor: pointer;
+	transition: background-color 150ms ease;
+}
+
+.inventory-item:hover {
+	background: var(--surface-card);
+}
+
+.inventory-item[aria-current="true"] {
+	background: var(--surface-raised);
+	color: var(--text-strong);
+	box-shadow: var(--elevation-hairline);
+}
+
+.inventory-item:focus-visible {
+	outline: var(--focus-ring);
+	outline-offset: 2px;
+}
+
+.inventory-item > svg {
+	flex: none;
+	color: var(--text-muted);
+}
+
+.inventory-item-label {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.inventory-footer {
+	display: grid;
+	justify-items: start;
+	gap: var(--spacing-16);
+	padding: 0 var(--spacing-4);
+}
+
+/* Connection status as an LED: Live Wire when connected, a hollow ring until tested, Signal Coral on failure. */
+.status-light {
+	width: 8px;
+	height: 8px;
+	flex: none;
+	border-radius: var(--radius-tags);
+	box-shadow: inset 0 0 0 1.5px var(--text-subtle);
+}
+
+.status-light[data-state="ok"] {
+	background: var(--accent-action);
+	box-shadow: 0 0 0 3px var(--tint-action);
+}
+
+.status-light[data-state="degraded"],
+.status-light[data-state="failing"],
+.status-light[data-state="unsupported"] {
+	background: var(--status-error);
+	box-shadow: 0 0 0 3px var(--tint-error);
+}
+
+.inspector-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	justify-content: space-between;
+	gap: var(--spacing-16) var(--spacing-24);
+}
+
+.inspector-title {
+	display: grid;
+	gap: var(--spacing-8);
+	min-width: 0;
+}
+
+.inspector-title .display {
+	max-width: 22ch;
+	overflow-wrap: anywhere;
+}
+
+.inspector-eyebrow {
+	font-size: var(--text-caption);
+	line-height: var(--leading-caption);
+	font-weight: var(--font-weight-medium);
+	letter-spacing: var(--tracking-eyebrow);
+	text-transform: uppercase;
+	color: var(--text-subtle);
+}
+
+.inspector-status {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-8) var(--spacing-12);
+}
+
+.inspector-status code {
+	overflow-wrap: anywhere;
+}
+
+.inspector-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-8);
+}
+
+.inspector-views {
+	display: inline-flex;
+	width: fit-content;
+	min-inline-size: 0;
+	margin: 0;
+	padding: var(--spacing-4);
+	gap: var(--spacing-4);
+	border: 1px solid var(--border-hairline);
+	border-radius: var(--radius-nav);
+}
+
+.inspector-views button {
+	min-height: 36px;
+	padding: 0 var(--spacing-20);
+	border: 0;
+	border-radius: var(--radius-buttons);
+	background: transparent;
+	font-size: var(--text-body-sm);
+	color: var(--text-muted);
+	cursor: pointer;
+	transition: background-color 150ms ease;
+}
+
+.inspector-views button:hover {
+	background: var(--surface-card);
+}
+
+.inspector-views button[aria-pressed="true"] {
+	background: var(--surface-raised);
+	color: var(--text-strong);
+	box-shadow: var(--elevation-hairline);
+}
+
+.inspector-views button:focus-visible {
+	outline: var(--focus-ring);
+	outline-offset: 1px;
+}
+
+.inspector-grid {
+	display: grid;
+	align-items: start;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+	gap: var(--spacing-16);
+}
+
+.inspector-card {
+	display: grid;
+	align-content: start;
+	gap: var(--spacing-16);
+	padding: var(--spacing-20) var(--spacing-24);
+	border-radius: var(--radius-cards);
+	background: var(--surface-card);
+	box-shadow: var(--elevation-card);
+}
+
+.inspector-card-title {
+	font-size: var(--text-caption);
+	line-height: var(--leading-caption);
+	font-weight: var(--font-weight-medium);
+	letter-spacing: var(--tracking-eyebrow);
+	text-transform: uppercase;
+	color: var(--text-subtle);
+}
+
+.inspector-facts {
+	display: grid;
+	grid-template-columns: minmax(96px, max-content) minmax(0, 1fr);
+	font-size: var(--text-body-sm);
+}
+
+.inspector-facts dt,
+.inspector-facts dd {
+	padding: var(--spacing-8) 0;
+	border-bottom: 1px solid var(--border-hairline);
+}
+
+.inspector-facts dt {
+	padding-right: var(--spacing-16);
+	color: var(--text-subtle);
+}
+
+.inspector-facts dd {
+	overflow-wrap: anywhere;
+}
+
+.inspector-facts dt:last-of-type,
+.inspector-facts dd:last-of-type {
+	border-bottom: 0;
+}
+
+.inspector-checks {
+	display: grid;
+}
+
+.inspector-checks li {
+	display: grid;
+	grid-template-columns: minmax(88px, max-content) minmax(0, 1fr) max-content;
+	align-items: center;
+	gap: var(--spacing-12);
+	padding: var(--spacing-8) 0;
+	border-bottom: 1px solid var(--border-hairline);
+	font-size: var(--text-body-sm);
+}
+
+.inspector-checks li:last-child {
+	border-bottom: 0;
+}
+
+.inspector-checks .check-model {
+	overflow-wrap: anywhere;
+	color: var(--text-muted);
+}
+
+.inspector-checks .row-error {
+	grid-column: 1 / -1;
+	max-width: none;
+	margin-top: 0;
+}
+
+.inspector-note {
+	padding: var(--spacing-12) var(--spacing-16);
+	border-radius: var(--radius-inputs);
+	background: var(--surface-nested);
+	font-size: var(--text-label);
+	line-height: var(--leading-label);
+	color: var(--text-muted);
+}

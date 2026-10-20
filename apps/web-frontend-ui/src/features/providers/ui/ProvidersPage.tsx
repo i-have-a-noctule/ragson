@@ -1,11 +1,27 @@
+import { useNavigate } from "@tanstack/react-router";
+import { Boxes, Plus } from "lucide-react";
 import { useState } from "react";
 
 import { Alert } from "@/shared/ui/Alert";
+import {
+	type InventoryGroup,
+	ResourceInventory,
+} from "@/shared/ui/ResourceInventory";
 import { type ProvidersState, useProviders } from "../api/provider-queries";
+import {
+	ALL_MODELS_ITEM_ID,
+	connectionsBySource,
+	describeRoleCount,
+	findConnection,
+	type ProvidersSearch,
+	type ProviderView,
+	SOURCE_LABELS,
+} from "../model/provider-inventory";
 import type { ProviderConnectionView } from "../model/provider-types";
-import { ConnectionCard } from "./ConnectionCard";
 import { ConnectionForm } from "./ConnectionForm";
+import { ConnectionInspector } from "./ConnectionInspector";
 import { ModelCatalog } from "./ModelCatalog";
+import { StatusLight } from "./StatusBadge";
 
 const KEY_GENERATION_COMMAND =
 	'uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"';
@@ -17,28 +33,64 @@ type FormTarget = { connection: ProviderConnectionView | null } | null;
 
 function ProvidersSkeleton() {
 	return (
-		<div className="skeleton-lines" aria-busy="true">
-			<span className="skeleton skeleton-node" />
-			<span className="skeleton skeleton-node" />
+		<div className="resource-layout" aria-busy="true">
+			<div className="resource-inventory skeleton-lines">
+				<span className="skeleton skeleton-node" />
+				<span className="skeleton skeleton-node" />
+			</div>
+			<div className="resource-inspector">
+				<span className="skeleton skeleton-node" />
+			</div>
 		</div>
 	);
 }
 
+function inventoryGroups(
+	connections: ProviderConnectionView[],
+): InventoryGroup[] {
+	return [
+		{
+			id: "catalog",
+			label: "Catalog",
+			items: [
+				{
+					id: ALL_MODELS_ITEM_ID,
+					label: "All models",
+					marker: <Boxes size={14} aria-hidden="true" />,
+				},
+			],
+		},
+		...connectionsBySource(connections).map((group) => ({
+			id: group.source,
+			label: SOURCE_LABELS[group.source],
+			items: group.connections.map((connection) => ({
+				id: connection.connection_id,
+				label: connection.display_name,
+				marker: <StatusLight state={connection.status.state} />,
+				tag: describeRoleCount(connection),
+			})),
+		})),
+	];
+}
+
 interface ReadyProvidersProps {
 	state: ReadyProvidersState;
+	search: ProvidersSearch;
+	onSearchChange: (search: ProvidersSearch) => void;
 	onEdit: (connection: ProviderConnectionView) => void;
 	onAdd: () => void;
 }
 
-function ReadyProviders({ state, onEdit, onAdd }: ReadyProvidersProps) {
+function ReadyProviders({
+	state,
+	search,
+	onSearchChange,
+	onEdit,
+	onAdd,
+}: ReadyProvidersProps) {
 	const { catalog, connections, defaults } = state;
 	const canWrite = catalog.admin_token_configured;
-	const typesByName = new Map(
-		catalog.types.map((providerType) => [
-			providerType.provider_type,
-			providerType,
-		]),
-	);
+	const selected = findConnection(connections, search.connection);
 
 	return (
 		<>
@@ -55,54 +107,92 @@ function ReadyProviders({ state, onEdit, onAdd }: ReadyProvidersProps) {
 				<Alert announces={false}>Read-only. {READ_ONLY_REASON}</Alert>
 			)}
 
-			<ModelCatalog
-				connections={connections}
-				defaults={defaults}
-				canWrite={canWrite}
-				writeDisabledReason={READ_ONLY_REASON}
-				onAddConnection={onAdd}
-			/>
-
-			<section className="block" aria-labelledby="connections-title">
-				<h2 className="panel-title" id="connections-title">
-					Connections
-				</h2>
-				<div className="connection-list">
-					{connections.map((connection) => (
-						<ConnectionCard
-							key={connection.connection_id}
-							connection={connection}
-							providerType={typesByName.get(connection.provider_type)}
+			<div className="resource-layout">
+				<ResourceInventory
+					label="Providers"
+					groups={inventoryGroups(connections)}
+					selectedId={selected?.connection_id ?? ALL_MODELS_ITEM_ID}
+					onSelect={(itemId) =>
+						onSearchChange(
+							itemId === ALL_MODELS_ITEM_ID ? {} : { connection: itemId },
+						)
+					}
+					footer={
+						<div className="inventory-footer">
+							<button
+								type="button"
+								className="btn btn-primary"
+								disabled={!canWrite}
+								title={canWrite ? undefined : READ_ONLY_REASON}
+								onClick={onAdd}
+							>
+								<Plus size={14} aria-hidden="true" />
+								Add connection
+							</button>
+						</div>
+					}
+				/>
+				{selected ? (
+					<ConnectionInspector
+						key={selected.connection_id}
+						connection={selected}
+						providerType={catalog.types.find(
+							(providerType) =>
+								providerType.provider_type === selected.provider_type,
+						)}
+						connections={connections}
+						defaults={defaults}
+						view={search.view ?? "overview"}
+						canWrite={canWrite}
+						writeDisabledReason={READ_ONLY_REASON}
+						onViewChange={(view: ProviderView) =>
+							onSearchChange({ connection: selected.connection_id, view })
+						}
+						onEdit={onEdit}
+						onDeleted={() => onSearchChange({})}
+					/>
+				) : (
+					<section
+						className="resource-inspector"
+						aria-labelledby="inspector-title"
+					>
+						<header className="inspector-title">
+							<span className="inspector-eyebrow">Providers</span>
+							<h1 className="display" id="inspector-title">
+								All models
+							</h1>
+							<p className="subhead">
+								Every model your connections offer and the role it serves by
+								default. A run can pick its own model for any role; these
+								defaults fill in the rest.
+							</p>
+						</header>
+						<ModelCatalog
+							connections={connections}
+							defaults={defaults}
 							canWrite={canWrite}
 							writeDisabledReason={READ_ONLY_REASON}
-							onEdit={onEdit}
 						/>
-					))}
-				</div>
-			</section>
+					</section>
+				)}
+			</div>
 		</>
 	);
 }
 
-export function ProvidersPage() {
+interface ProvidersPageProps {
+	search: ProvidersSearch;
+}
+
+export function ProvidersPage({ search }: ProvidersPageProps) {
 	const providers = useProviders();
+	const navigate = useNavigate();
 	const [formTarget, setFormTarget] = useState<FormTarget>(null);
+	const showSearch = (nextSearch: ProvidersSearch) =>
+		void navigate({ to: "/providers", search: nextSearch });
 
 	return (
 		<div className="workspace-section">
-			<section className="intro" aria-labelledby="providers-title">
-				<h1 className="display" id="providers-title">
-					Providers
-				</h1>
-				<p className="subhead">
-					Every model your connections offer, what it does and which role uses
-					it by default. A run can pick its own model for any role; these
-					defaults fill in the rest. Connections from environment variables are
-					read-only; the ones added here keep their secrets encrypted in the
-					backend.
-				</p>
-			</section>
-
 			{providers.status === "loading" && <ProvidersSkeleton />}
 			{providers.status === "failed" && (
 				<Alert>
@@ -116,6 +206,8 @@ export function ProvidersPage() {
 				<>
 					<ReadyProviders
 						state={providers}
+						search={search}
+						onSearchChange={showSearch}
 						onEdit={(connection) => setFormTarget({ connection })}
 						onAdd={() => setFormTarget({ connection: null })}
 					/>

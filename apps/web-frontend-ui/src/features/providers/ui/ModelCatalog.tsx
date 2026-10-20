@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Plus, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { type SyntheticEvent, useMemo, useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import type { components } from "@/shared/api/schema.gen";
@@ -25,10 +25,12 @@ import {
 	isModelDefaultFor,
 	limitConnectionCatalogMatches,
 	matchesCatalogSearch,
+	scopeCatalog,
 } from "../model/model-catalog";
 import {
 	CAPABILITY_LABELS,
 	CAPABILITY_ROLES,
+	LOCAL_CONNECTION_ID,
 	ROLE_LABELS,
 } from "../model/provider-roles";
 import type {
@@ -92,7 +94,7 @@ interface ModelCatalogProps {
 	defaults: RoleDefaultsView;
 	canWrite: boolean;
 	writeDisabledReason: string;
-	onAddConnection: () => void;
+	connectionId?: string;
 }
 
 const assignPanelId = (model: CatalogModel) =>
@@ -423,7 +425,7 @@ export function ModelCatalog({
 	defaults,
 	canWrite,
 	writeDisabledReason,
-	onAddConnection,
+	connectionId,
 }: ModelCatalogProps) {
 	const localModels = useQuery(localModelsQueryOptions());
 	const updateRoleDefault = useUpdateRoleDefault();
@@ -440,7 +442,15 @@ export function ModelCatalog({
 		SEARCH_DEBOUNCE_MS,
 	);
 	const isSearching = normalizedQuery.length > 0;
-	const connectionCatalogs = useConnectionCatalogs(connections, isSearching);
+	const scopedConnections = connectionId
+		? connections.filter(
+				(connection) => connection.connection_id === connectionId,
+			)
+		: connections;
+	const connectionCatalogs = useConnectionCatalogs(
+		scopedConnections,
+		isSearching,
+	);
 	const installableModels = localModels.data ?? NO_LOCAL_MODELS;
 	const connectionOptions =
 		isSearching && connectionCatalogs.status === "ready"
@@ -449,20 +459,30 @@ export function ModelCatalog({
 
 	const catalog = useMemo(
 		() =>
-			buildCatalog({
-				defaults,
-				connections,
-				localModels: installableModels,
-				connectionOptions,
-			}),
-		[defaults, connections, installableModels, connectionOptions],
+			scopeCatalog(
+				buildCatalog({
+					defaults,
+					connections,
+					localModels: installableModels,
+					connectionOptions,
+				}),
+				connectionId ?? null,
+			),
+		[defaults, connections, installableModels, connectionOptions, connectionId],
 	);
+	const localModelCount = catalog.filter(
+		(model) => model.localModel !== null,
+	).length;
 	const { shown, hiddenCount } = limitConnectionCatalogMatches(
 		catalog.filter((model) =>
 			matchesCatalogSearch(model, filter, normalizedQuery),
 		),
 	);
-	const huggingFaceCapability = huggingFaceCapabilityFor(filter);
+	const offersLocalModels =
+		!connectionId || connectionId === LOCAL_CONNECTION_ID;
+	const huggingFaceCapability = offersLocalModels
+		? huggingFaceCapabilityFor(filter)
+		: null;
 
 	const assign = async (
 		role: ProviderRole,
@@ -486,28 +506,11 @@ export function ModelCatalog({
 	};
 
 	return (
-		<section className="block" aria-labelledby="model-catalog-title">
-			<div className="connections-head">
-				<div className="block-head">
-					<h2 className="panel-title" id="model-catalog-title">
-						Models
-					</h2>
-					<p className="hint">
-						{catalogSummary(catalog, installableModels.length)}. Search to find
-						any model your connections offer.
-					</p>
-				</div>
-				<button
-					type="button"
-					className="btn btn-link"
-					disabled={!canWrite}
-					title={canWrite ? undefined : writeDisabledReason}
-					onClick={onAddConnection}
-				>
-					<Plus size={14} aria-hidden="true" />
-					Add connection
-				</button>
-			</div>
+		<section className="block" aria-label="Models">
+			<p className="hint">
+				{catalogSummary(catalog, localModelCount)}. Search to find any model{" "}
+				{connectionId ? "this connection offers" : "your connections offer"}.
+			</p>
 			<CatalogToolbar
 				query={query}
 				filter={filter}
@@ -596,7 +599,8 @@ export function ModelCatalog({
 					</table>
 				</div>
 			) : (
-				localModels.isSuccess && (
+				localModels.isSuccess &&
+				(isSearching ? (
 					<div className="history-empty">
 						<p>
 							No model matches “{query.trim()}”. Try part of the id, like sonnet
@@ -610,7 +614,11 @@ export function ModelCatalog({
 							Clear search
 						</button>
 					</div>
-				)
+				) : (
+					<p className="hint">
+						No model in use matches. Search to list every model on offer.
+					</p>
+				))
 			)}
 
 			{hiddenCount > 0 && (
