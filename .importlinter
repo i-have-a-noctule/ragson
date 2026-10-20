@@ -41,6 +41,8 @@ source_modules =
     rag_sdk.strategies
     rag_sdk.evaluation
     rag_sdk.ingestion
+    rag_sdk.conversion
+    rag_sdk.authoring
     rag_sdk.testing
 forbidden_modules = rag_sdk.integrations
 
@@ -54,6 +56,8 @@ source_modules =
     rag_sdk.strategies
     rag_sdk.evaluation
     rag_sdk.ingestion
+    rag_sdk.conversion
+    rag_sdk.authoring
     rag_server.api
     rag_server.application
 forbidden_modules =
@@ -66,4 +70,11 @@ forbidden_modules =
     sentence_transformers
     lettucedetect
     langfuse
+    anydoc
+    markdownify
+    bs4
+    sklearn
+    scipy
+    numpy
+    okf_schema
 allow_indirect_imports = True
