@@ -40,6 +40,9 @@ coverage.xml
 /data/*
 !/data/knowledge_bases/
 
+# Generated sample-document corpus (local test data, kept out of the repo)
+/file-examples/
+
 # OS files
 .DS_Store
 Thumbs.db
