@@ -10,33 +10,193 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as InfrastructureRouteImport } from './routes/infrastructure'
+import { Route as PlaygroundRouteImport } from './routes/playground'
+import { Route as ProvidersRouteImport } from './routes/providers'
+import { Route as StrategiesRouteImport } from './routes/strategies'
+import { Route as DatasetsIndexRouteImport } from './routes/datasets/index'
+import { Route as DatasetsDatasetIdRouteImport } from './routes/datasets/$datasetId'
+import { Route as ExperimentsIndexRouteImport } from './routes/experiments/index'
+import { Route as ExperimentsExperimentIdRouteImport } from './routes/experiments/$experimentId'
+import { Route as ExperimentsNewRouteImport } from './routes/experiments/new'
+import { Route as HistoryIndexRouteImport } from './routes/history/index'
+import { Route as HistoryExecutionIdRouteImport } from './routes/history/$executionId'
+import { Route as KnowledgeBasesIndexRouteImport } from './routes/knowledge-bases/index'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const InfrastructureRoute = InfrastructureRouteImport.update({
+  id: '/infrastructure',
+  path: '/infrastructure',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlaygroundRoute = PlaygroundRouteImport.update({
+  id: '/playground',
+  path: '/playground',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProvidersRoute = ProvidersRouteImport.update({
+  id: '/providers',
+  path: '/providers',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StrategiesRoute = StrategiesRouteImport.update({
+  id: '/strategies',
+  path: '/strategies',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DatasetsIndexRoute = DatasetsIndexRouteImport.update({
+  id: '/datasets/',
+  path: '/datasets/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DatasetsDatasetIdRoute = DatasetsDatasetIdRouteImport.update({
+  id: '/datasets/$datasetId',
+  path: '/datasets/$datasetId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExperimentsIndexRoute = ExperimentsIndexRouteImport.update({
+  id: '/experiments/',
+  path: '/experiments/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExperimentsExperimentIdRoute = ExperimentsExperimentIdRouteImport.update({
+  id: '/experiments/$experimentId',
+  path: '/experiments/$experimentId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExperimentsNewRoute = ExperimentsNewRouteImport.update({
+  id: '/experiments/new',
+  path: '/experiments/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HistoryIndexRoute = HistoryIndexRouteImport.update({
+  id: '/history/',
+  path: '/history/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HistoryExecutionIdRoute = HistoryExecutionIdRouteImport.update({
+  id: '/history/$executionId',
+  path: '/history/$executionId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const KnowledgeBasesIndexRoute = KnowledgeBasesIndexRouteImport.update({
+  id: '/knowledge-bases/',
+  path: '/knowledge-bases/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/infrastructure': typeof InfrastructureRoute
+  '/playground': typeof PlaygroundRoute
+  '/providers': typeof ProvidersRoute
+  '/strategies': typeof StrategiesRoute
+  '/datasets/$datasetId': typeof DatasetsDatasetIdRoute
+  '/experiments/$experimentId': typeof ExperimentsExperimentIdRoute
+  '/experiments/new': typeof ExperimentsNewRoute
+  '/history/$executionId': typeof HistoryExecutionIdRoute
+  '/datasets/': typeof DatasetsIndexRoute
+  '/experiments/': typeof ExperimentsIndexRoute
+  '/history/': typeof HistoryIndexRoute
+  '/knowledge-bases/': typeof KnowledgeBasesIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/infrastructure': typeof InfrastructureRoute
+  '/playground': typeof PlaygroundRoute
+  '/providers': typeof ProvidersRoute
+  '/strategies': typeof StrategiesRoute
+  '/datasets/$datasetId': typeof DatasetsDatasetIdRoute
+  '/experiments/$experimentId': typeof ExperimentsExperimentIdRoute
+  '/experiments/new': typeof ExperimentsNewRoute
+  '/history/$executionId': typeof HistoryExecutionIdRoute
+  '/datasets': typeof DatasetsIndexRoute
+  '/experiments': typeof ExperimentsIndexRoute
+  '/history': typeof HistoryIndexRoute
+  '/knowledge-bases': typeof KnowledgeBasesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/infrastructure': typeof InfrastructureRoute
+  '/playground': typeof PlaygroundRoute
+  '/providers': typeof ProvidersRoute
+  '/strategies': typeof StrategiesRoute
+  '/datasets/$datasetId': typeof DatasetsDatasetIdRoute
+  '/experiments/$experimentId': typeof ExperimentsExperimentIdRoute
+  '/experiments/new': typeof ExperimentsNewRoute
+  '/history/$executionId': typeof HistoryExecutionIdRoute
+  '/datasets/': typeof DatasetsIndexRoute
+  '/experiments/': typeof ExperimentsIndexRoute
+  '/history/': typeof HistoryIndexRoute
+  '/knowledge-bases/': typeof KnowledgeBasesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/infrastructure'
+    | '/playground'
+    | '/providers'
+    | '/strategies'
+    | '/datasets/$datasetId'
+    | '/experiments/$experimentId'
+    | '/experiments/new'
+    | '/history/$executionId'
+    | '/datasets/'
+    | '/experiments/'
+    | '/history/'
+    | '/knowledge-bases/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/infrastructure'
+    | '/playground'
+    | '/providers'
+    | '/strategies'
+    | '/datasets/$datasetId'
+    | '/experiments/$experimentId'
+    | '/experiments/new'
+    | '/history/$executionId'
+    | '/datasets'
+    | '/experiments'
+    | '/history'
+    | '/knowledge-bases'
+  id:
+    | '__root__'
+    | '/'
+    | '/infrastructure'
+    | '/playground'
+    | '/providers'
+    | '/strategies'
+    | '/datasets/$datasetId'
+    | '/experiments/$experimentId'
+    | '/experiments/new'
+    | '/history/$executionId'
+    | '/datasets/'
+    | '/experiments/'
+    | '/history/'
+    | '/knowledge-bases/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  InfrastructureRoute: typeof InfrastructureRoute
+  PlaygroundRoute: typeof PlaygroundRoute
+  ProvidersRoute: typeof ProvidersRoute
+  StrategiesRoute: typeof StrategiesRoute
+  DatasetsDatasetIdRoute: typeof DatasetsDatasetIdRoute
+  ExperimentsExperimentIdRoute: typeof ExperimentsExperimentIdRoute
+  ExperimentsNewRoute: typeof ExperimentsNewRoute
+  HistoryExecutionIdRoute: typeof HistoryExecutionIdRoute
+  DatasetsIndexRoute: typeof DatasetsIndexRoute
+  ExperimentsIndexRoute: typeof ExperimentsIndexRoute
+  HistoryIndexRoute: typeof HistoryIndexRoute
+  KnowledgeBasesIndexRoute: typeof KnowledgeBasesIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +208,107 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/infrastructure': {
+      id: '/infrastructure'
+      path: '/infrastructure'
+      fullPath: '/infrastructure'
+      preLoaderRoute: typeof InfrastructureRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/playground': {
+      id: '/playground'
+      path: '/playground'
+      fullPath: '/playground'
+      preLoaderRoute: typeof PlaygroundRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/providers': {
+      id: '/providers'
+      path: '/providers'
+      fullPath: '/providers'
+      preLoaderRoute: typeof ProvidersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/strategies': {
+      id: '/strategies'
+      path: '/strategies'
+      fullPath: '/strategies'
+      preLoaderRoute: typeof StrategiesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/datasets/': {
+      id: '/datasets/'
+      path: '/datasets'
+      fullPath: '/datasets/'
+      preLoaderRoute: typeof DatasetsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/datasets/$datasetId': {
+      id: '/datasets/$datasetId'
+      path: '/datasets/$datasetId'
+      fullPath: '/datasets/$datasetId'
+      preLoaderRoute: typeof DatasetsDatasetIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/experiments/': {
+      id: '/experiments/'
+      path: '/experiments'
+      fullPath: '/experiments/'
+      preLoaderRoute: typeof ExperimentsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/experiments/$experimentId': {
+      id: '/experiments/$experimentId'
+      path: '/experiments/$experimentId'
+      fullPath: '/experiments/$experimentId'
+      preLoaderRoute: typeof ExperimentsExperimentIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/experiments/new': {
+      id: '/experiments/new'
+      path: '/experiments/new'
+      fullPath: '/experiments/new'
+      preLoaderRoute: typeof ExperimentsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/history/': {
+      id: '/history/'
+      path: '/history'
+      fullPath: '/history/'
+      preLoaderRoute: typeof HistoryIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/history/$executionId': {
+      id: '/history/$executionId'
+      path: '/history/$executionId'
+      fullPath: '/history/$executionId'
+      preLoaderRoute: typeof HistoryExecutionIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/knowledge-bases/': {
+      id: '/knowledge-bases/'
+      path: '/knowledge-bases'
+      fullPath: '/knowledge-bases/'
+      preLoaderRoute: typeof KnowledgeBasesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  InfrastructureRoute: InfrastructureRoute,
+  PlaygroundRoute: PlaygroundRoute,
+  ProvidersRoute: ProvidersRoute,
+  StrategiesRoute: StrategiesRoute,
+  DatasetsDatasetIdRoute: DatasetsDatasetIdRoute,
+  ExperimentsExperimentIdRoute: ExperimentsExperimentIdRoute,
+  ExperimentsNewRoute: ExperimentsNewRoute,
+  HistoryExecutionIdRoute: HistoryExecutionIdRoute,
+  DatasetsIndexRoute: DatasetsIndexRoute,
+  ExperimentsIndexRoute: ExperimentsIndexRoute,
+  HistoryIndexRoute: HistoryIndexRoute,
+  KnowledgeBasesIndexRoute: KnowledgeBasesIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

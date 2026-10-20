@@ -1,0 +1,61 @@
+.intro {
+	display: grid;
+	gap: var(--spacing-16);
+	padding-top: var(--spacing-16);
+}
+
+.composer {
+	display: grid;
+	gap: var(--spacing-8);
+	padding: var(--spacing-24);
+	border: 1px solid var(--border-hairline);
+	border-radius: var(--radius-cards);
+	background: var(--surface-nested);
+	transition: border-color 150ms ease;
+}
+
+.composer:focus-within {
+	border-color: var(--accent-brand);
+	outline: var(--focus-ring);
+	outline-offset: 2px;
+}
+
+.question-input {
+	width: 100%;
+	min-height: 64px;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	font-size: var(--text-subheading);
+	line-height: var(--leading-subheading);
+	letter-spacing: var(--tracking-subheading);
+	color: var(--text-strong);
+	resize: vertical;
+}
+
+.question-input:focus-visible {
+	outline: none;
+}
+
+.question-input::placeholder {
+	color: var(--text-subtle);
+}
+
+.composer:has(.question-input[aria-invalid="true"]) {
+	border-color: var(--border-emphasis);
+	background: var(--tint-error);
+}
+
+.composer-footer {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--spacing-12);
+	padding-top: var(--spacing-12);
+	border-top: 1px solid var(--border-hairline);
+}
+
+#composer-error:empty {
+	display: none;
+}

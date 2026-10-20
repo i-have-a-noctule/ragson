@@ -1,0 +1,63 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+
+import type { ProviderSelection } from "@/features/providers";
+import { api, dataOf } from "@/shared/api/client";
+import type { IndexBuildRequest } from "../model/knowledge-base-types";
+import { knowledgeBaseKeys } from "./knowledge-base-queries";
+
+function useInvalidateKnowledgeBases() {
+	const queryClient = useQueryClient();
+	return () =>
+		queryClient.invalidateQueries({ queryKey: knowledgeBaseKeys.all });
+}
+
+export function useBuildIndex() {
+	const invalidateKnowledgeBases = useInvalidateKnowledgeBases();
+	return useMutation({
+		mutationFn: async ({
+			knowledgeBaseId,
+			build,
+		}: {
+			knowledgeBaseId: string;
+			build: IndexBuildRequest;
+		}) =>
+			dataOf(
+				await api.POST("/knowledge-bases/{knowledge_base_id}/indexes", {
+					params: { path: { knowledge_base_id: knowledgeBaseId } },
+					body: build,
+				}),
+			),
+		onSettled: invalidateKnowledgeBases,
+	});
+}
+
+export function useDeleteIndex() {
+	const invalidateKnowledgeBases = useInvalidateKnowledgeBases();
+	return useMutation({
+		mutationFn: async ({
+			knowledgeBaseId,
+			indexId,
+			embedding,
+		}: {
+			knowledgeBaseId: string;
+			indexId: string;
+			embedding: ProviderSelection | null;
+		}) => {
+			await api.DELETE(
+				"/knowledge-bases/{knowledge_base_id}/indexes/{index_id}",
+				{
+					params: {
+						path: { knowledge_base_id: knowledgeBaseId, index_id: indexId },
+						query: embedding
+							? {
+									embedding_connection_id: embedding.connection_id,
+									embedding_model: embedding.model,
+								}
+							: {},
+					},
+				},
+			);
+		},
+		onSettled: invalidateKnowledgeBases,
+	});
+}

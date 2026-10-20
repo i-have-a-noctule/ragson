@@ -1,0 +1,66 @@
+.index-matrix {
+	min-width: 640px;
+}
+
+.index-matrix td.index-cell {
+	padding: var(--spacing-8);
+	vertical-align: top;
+}
+
+.index-cell-btn {
+	display: grid;
+	gap: var(--spacing-4);
+	width: 100%;
+	padding: var(--spacing-12) var(--spacing-16);
+	border: 0;
+	border-radius: var(--radius-2xl);
+	background: var(--surface-card);
+	text-align: left;
+	cursor: pointer;
+	transition: background-color 150ms ease;
+}
+
+.index-cell-btn:hover {
+	background: var(--surface-raised);
+}
+
+.index-cell-meta {
+	font-size: var(--text-label);
+	line-height: var(--leading-label);
+	color: var(--text-muted);
+}
+
+.index-head {
+	display: grid;
+	gap: var(--spacing-4);
+	white-space: normal;
+}
+
+.index-head-meta {
+	max-width: 28ch;
+	font-size: var(--text-label);
+	color: var(--text-muted);
+	opacity: 0.85;
+}
+
+.answer-group {
+	display: grid;
+	gap: var(--spacing-16);
+}
+
+.answer-group + .answer-group {
+	padding-top: var(--spacing-24);
+	border-top: 1px solid var(--border-hairline);
+}
+
+.answer-group-head {
+	display: grid;
+	gap: var(--spacing-4);
+}
+
+.answer-group-title {
+	font-size: var(--text-heading-sm);
+	line-height: var(--leading-heading-sm);
+	letter-spacing: var(--tracking-heading-sm);
+	color: var(--text-strong);
+}

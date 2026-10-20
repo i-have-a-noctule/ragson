@@ -1,0 +1,62 @@
+.history-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--spacing-8);
+}
+
+.history-body,
+.history-detail {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--spacing-32);
+}
+
+.history-detail > .btn {
+	justify-self: start;
+}
+
+.history-table {
+	min-width: 720px;
+}
+
+.history-table td,
+.history-table th {
+	vertical-align: top;
+}
+
+.history-when {
+	font-size: var(--text-label);
+	font-variant-numeric: tabular-nums;
+	color: var(--text-muted);
+	white-space: nowrap;
+}
+
+.history-question {
+	display: grid;
+	gap: var(--spacing-4);
+	justify-items: start;
+	min-width: 24ch;
+	max-width: 48ch;
+	font-weight: var(--font-weight-regular);
+	color: var(--text-strong);
+	overflow-wrap: anywhere;
+}
+
+.history-strategies {
+	display: block;
+	max-width: 22ch;
+	font-size: var(--text-label);
+	color: var(--text-muted);
+}
+
+.history-empty {
+	display: grid;
+	justify-items: start;
+	gap: var(--spacing-16);
+	padding: var(--spacing-32);
+	border: 1px solid var(--border-hairline);
+	border-radius: var(--radius-cards);
+	background: var(--surface-nested);
+	font-size: var(--text-body-sm);
+	color: var(--text-muted);
+}

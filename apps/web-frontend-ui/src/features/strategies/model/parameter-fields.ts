@@ -1,0 +1,128 @@
+import { isWithinBounds } from "./parameter-overrides";
+import type {
+	ParameterSpec,
+	ParameterValue,
+	StrategyParameterCatalog,
+	StrategyParameterOverrides,
+} from "./strategy-types";
+
+const PARAMETER_DECIMAL_PLACES = 2;
+
+export type FieldDraft = string | boolean;
+export type FieldDrafts = Record<string, FieldDraft>;
+export type FieldReading =
+	| { ok: true; value: ParameterValue }
+	| { ok: false; message: string };
+export type FieldReadings = Map<string, FieldReading>;
+
+export function formatParameterValue(
+	spec: ParameterSpec,
+	parameterValue: ParameterValue,
+): string {
+	if (typeof parameterValue === "boolean") return parameterValue ? "on" : "off";
+	return spec.type === "integer"
+		? String(parameterValue)
+		: String(Number(parameterValue.toFixed(PARAMETER_DECIMAL_PLACES)));
+}
+
+export const lowerBoundOf = (spec: ParameterSpec) =>
+	spec.minimum ?? spec.exclusive_minimum ?? null;
+
+export function describeBounds(spec: ParameterSpec): string {
+	const lowerBound = lowerBoundOf(spec);
+	if (lowerBound === null || spec.maximum == null) return "";
+	const lowerBoundWord = spec.exclusive_minimum != null ? "above" : "from";
+	return `${lowerBoundWord} ${lowerBound} to ${spec.maximum}`;
+}
+
+export function readField(
+	spec: ParameterSpec,
+	draft: FieldDraft,
+): FieldReading {
+	if (spec.type === "boolean") return { ok: true, value: Boolean(draft) };
+	const typedValue = String(draft).trim() === "" ? Number.NaN : Number(draft);
+	if (isWithinBounds(spec, typedValue)) return { ok: true, value: typedValue };
+	const wholeNumberNote =
+		spec.type === "integer" ? "a whole number " : "a number ";
+	return {
+		ok: false,
+		message: `Enter ${wholeNumberNote}${describeBounds(spec)}.`,
+	};
+}
+
+export const readFields = (
+	catalog: StrategyParameterCatalog,
+	drafts: FieldDrafts,
+): FieldReadings =>
+	new Map(
+		catalog.parameters.map((spec) => [
+			spec.name,
+			readField(spec, drafts[spec.name]),
+		]),
+	);
+
+function crossFieldMessage(
+	spec: ParameterSpec,
+	readings: FieldReadings,
+	catalog: StrategyParameterCatalog,
+): string | null {
+	if (!spec.at_least_parameter) return null;
+	const ownReading = readings.get(spec.name);
+	const floorReading = readings.get(spec.at_least_parameter);
+	const floorSpec = catalog.parameters.find(
+		(candidate) => candidate.name === spec.at_least_parameter,
+	);
+	if (!ownReading?.ok || !floorReading?.ok || !floorSpec) return null;
+	const isBelowFloor = Number(ownReading.value) < Number(floorReading.value);
+	return isBelowFloor
+		? `Must be at least ${floorSpec.title.toLowerCase()} (${floorReading.value}).`
+		: null;
+}
+
+export function draftsFor(
+	catalog: StrategyParameterCatalog,
+	overrides: StrategyParameterOverrides,
+): FieldDrafts {
+	return Object.fromEntries(
+		catalog.parameters.map((spec) => {
+			const effectiveValue =
+				overrides[catalog.strategy]?.[spec.name] ?? spec.default;
+			return [
+				spec.name,
+				typeof effectiveValue === "boolean"
+					? effectiveValue
+					: String(effectiveValue),
+			];
+		}),
+	);
+}
+
+export function fieldErrors(
+	catalog: StrategyParameterCatalog,
+	readings: FieldReadings,
+): Record<string, string> {
+	const errors: Record<string, string> = {};
+	for (const spec of catalog.parameters) {
+		const reading = readings.get(spec.name);
+		const message =
+			reading && !reading.ok
+				? reading.message
+				: crossFieldMessage(spec, readings, catalog);
+		if (message) errors[spec.name] = message;
+	}
+	return errors;
+}
+
+export function changedValues(
+	catalog: StrategyParameterCatalog,
+	readings: FieldReadings,
+): Record<string, ParameterValue> {
+	const changed: Record<string, ParameterValue> = {};
+	for (const spec of catalog.parameters) {
+		const reading = readings.get(spec.name);
+		if (reading?.ok && reading.value !== spec.default) {
+			changed[spec.name] = reading.value;
+		}
+	}
+	return changed;
+}

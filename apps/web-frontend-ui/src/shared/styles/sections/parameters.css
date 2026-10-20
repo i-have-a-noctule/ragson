@@ -1,0 +1,120 @@
+.parameter-catalog {
+	display: grid;
+	gap: var(--spacing-24);
+}
+
+.parameter-catalog .alert-body .btn {
+	width: fit-content;
+}
+
+.parameter-card {
+	display: grid;
+	gap: var(--spacing-24);
+	padding: var(--spacing-24);
+	border: 1px solid var(--border-hairline);
+	border-radius: var(--radius-cards);
+	background: var(--surface-nested);
+	scroll-margin-top: var(--spacing-24);
+}
+
+@media (min-width: 1024px) {
+	.parameter-card {
+		padding: var(--spacing-32) var(--card-padding);
+	}
+}
+
+.parameter-card-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-12) var(--spacing-16);
+}
+
+.parameter-card-heading {
+	display: grid;
+	gap: var(--spacing-4);
+	margin-right: auto;
+}
+
+.parameter-card-heading .panel-title:focus {
+	outline: none;
+}
+
+.parameter-status[data-customized="true"] {
+	background: var(--surface-raised);
+}
+
+.parameter-fields {
+	display: grid;
+	gap: var(--spacing-24) var(--spacing-32);
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+}
+
+.parameter-field {
+	display: grid;
+	align-content: start;
+	gap: var(--spacing-8);
+	min-width: 0;
+	padding-left: var(--spacing-12);
+	border-left: 2px solid transparent;
+}
+
+.parameter-field[data-modified="true"] {
+	border-left-color: var(--accent-brand);
+}
+
+.parameter-toggle {
+	width: fit-content;
+}
+
+.parameter-facts {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-4) var(--spacing-8);
+}
+
+.tag-default {
+	background: var(--surface-raised);
+}
+
+.parameter-bounds {
+	font-size: var(--text-label);
+	color: var(--text-muted);
+}
+
+.source-list {
+	display: grid;
+	gap: var(--spacing-4);
+	font-size: var(--text-label);
+	line-height: var(--leading-label);
+}
+
+.source-link {
+	color: var(--text-muted);
+	text-decoration: underline;
+	text-decoration-color: var(--accent-brand);
+	text-underline-offset: 2px;
+	border-radius: var(--radius-2xl);
+}
+
+.source-link:hover {
+	text-decoration-color: var(--border-emphasis);
+}
+
+.field-error {
+	font-size: var(--text-label);
+	line-height: var(--leading-label);
+	color: var(--text-strong);
+}
+
+.field-error:empty {
+	display: none;
+}
+
+.field-error:not(:empty) {
+	width: fit-content;
+	padding: var(--spacing-4) var(--spacing-12);
+	border-radius: var(--radius-2xl);
+	background: var(--tint-error);
+}

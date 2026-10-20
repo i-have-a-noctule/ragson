@@ -1,0 +1,132 @@
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+
+import { CaseVerdictTable, ScorecardTable } from "@/features/experiments";
+import {
+	indexDescriptionsFor,
+	useIndexCatalog,
+} from "@/features/knowledge-bases";
+import { RunPanel, storedRunOf } from "@/features/playground";
+import {
+	ProvenanceList,
+	useSettledEmbeddingSelection,
+} from "@/features/providers";
+import { messageOf } from "@/shared/api/api-error";
+import { formatDateTime, formatInt } from "@/shared/lib/format";
+import { Alert } from "@/shared/ui/Alert";
+import { executionQueryOptions } from "../api/history-queries";
+import type { EvaluationJob, ExecutionRecord } from "../model/history-types";
+
+function EvaluationDetail({
+	record,
+	job,
+}: {
+	record: ExecutionRecord;
+	job: EvaluationJob;
+}) {
+	const judgeNote = job.correctness_judge_configured
+		? "Correctness comes from Jev comparing each answer with its expected answer."
+		: "Correctness is empty because no correctness judge was configured.";
+	return (
+		<>
+			<section className="block" aria-labelledby="scorecards-title">
+				<div className="block-head">
+					<h2 className="block-title" id="scorecards-title">
+						Dataset {job.dataset_id}, {formatInt(job.cases.length)} questions
+					</h2>
+					<p className="hint">
+						{formatDateTime(record.summary.created_at)}. {judgeNote} Hover a
+						value for its 95% confidence interval.
+					</p>
+					<ProvenanceList providers={job.providers_used} />
+				</div>
+				<ScorecardTable
+					scorecards={job.scorecards ?? []}
+					baselineStrategy={job.baseline_strategy}
+				/>
+			</section>
+			<section className="block" aria-labelledby="cases-title">
+				<div className="block-head">
+					<h3 className="block-title" id="cases-title">
+						Every question
+					</h3>
+				</div>
+				<CaseVerdictTable
+					strategies={job.strategies}
+					indexIds={job.index_ids}
+					rows={job.cases}
+				/>
+			</section>
+		</>
+	);
+}
+
+function StoredRun({ record }: { record: ExecutionRecord }) {
+	const embedding = useSettledEmbeddingSelection();
+	const { catalog } = useIndexCatalog(
+		record.summary.knowledge_base_ids,
+		embedding,
+	);
+	const run = storedRunOf(
+		record,
+		indexDescriptionsFor(catalog, record.summary.knowledge_base_ids),
+	);
+	if (!run) return <Alert>This saved run has no results to show.</Alert>;
+	return (
+		<section className="results" aria-label="Saved results">
+			<RunPanel
+				run={run}
+				actions={
+					<>
+						<Link
+							className="btn btn-link"
+							to="/playground"
+							search={{ question: record.summary.question }}
+						>
+							Ask this question again
+						</Link>
+						<Link className="btn btn-quiet" to="/playground">
+							Ask another question
+						</Link>
+					</>
+				}
+			/>
+		</section>
+	);
+}
+
+export function ExecutionPage({ executionId }: { executionId: string }) {
+	const execution = useQuery(executionQueryOptions(executionId));
+	return (
+		<div className="workspace-section">
+			<div className="history-detail" aria-busy={execution.isPending}>
+				<Link className="btn btn-quiet" to="/history">
+					Back to history
+				</Link>
+				{execution.isPending && <span className="skeleton skeleton-node" />}
+				{execution.isError && (
+					<Alert>
+						<span>
+							{messageOf(execution.error, "Could not open this run.")}
+						</span>
+						<button
+							type="button"
+							className="btn btn-quiet"
+							onClick={() => void execution.refetch()}
+						>
+							Try again
+						</button>
+					</Alert>
+				)}
+				{execution.data?.evaluation ? (
+					<EvaluationDetail
+						record={execution.data}
+						job={execution.data.evaluation}
+					/>
+				) : (
+					execution.data && <StoredRun record={execution.data} />
+				)}
+			</div>
+		</div>
+	);
+}

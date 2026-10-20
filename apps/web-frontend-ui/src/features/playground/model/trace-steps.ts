@@ -1,0 +1,12 @@
+export const VECTOR_RETRIEVAL_STEP = "retrieve.vector";
+export const BM25_RETRIEVAL_STEP = "retrieve.bm25";
+export const RANK_FUSION_STEP = "fuse.reciprocal_rank_fusion";
+export const LLM_RERANK_STEP = "rerank.llm";
+export const EVIDENCE_JUDGE_STEP = "rerank.evidence_judge";
+export const QUERY_VARIANTS_STEP = "llm.variants";
+export const GRAPH_SEED_STEP = "graph.seed";
+export const GRAPH_EXPAND_STEP = "graph.expand";
+export const GRAPH_RANK_STEP = "graph.rank";
+export const ANSWER_SYNTHESIS_STEP = "answer.synthesize";
+export const AGENT_TOOL_STEP = "agent.tool";
+export const AGENT_DONE_STEP = "agent.done";

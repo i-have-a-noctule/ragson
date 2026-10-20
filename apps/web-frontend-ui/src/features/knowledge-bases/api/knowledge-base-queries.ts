@@ -1,0 +1,146 @@
+import {
+	keepPreviousData,
+	queryOptions,
+	useQueries,
+	useQuery,
+} from "@tanstack/react-query";
+
+import type { ProviderSelection } from "@/features/providers";
+import { messageOf } from "@/shared/api/api-error";
+import { api, dataOf } from "@/shared/api/client";
+import { POLL_INTERVAL_MS } from "@/shared/api/polling";
+import { PREVIEW_DOCUMENTS_PER_PAGE } from "../model/chunking-preview";
+import type {
+	ChunkingConfig,
+	IndexCatalog,
+	IndexInfo,
+} from "../model/knowledge-base-types";
+
+export const knowledgeBaseKeys = {
+	all: ["knowledge-bases"] as const,
+	list: () => [...knowledgeBaseKeys.all, "list"] as const,
+	indexes: (knowledgeBaseId: string, embedding: ProviderSelection | null) =>
+		[...knowledgeBaseKeys.all, "indexes", knowledgeBaseId, embedding] as const,
+	chunkingPreview: (
+		knowledgeBaseId: string,
+		chunking: ChunkingConfig,
+		page: number,
+		embedding: ProviderSelection | null,
+	) =>
+		[
+			...knowledgeBaseKeys.all,
+			"chunking-preview",
+			knowledgeBaseId,
+			chunking,
+			page,
+			embedding,
+		] as const,
+};
+
+const embeddingQuery = (embedding: ProviderSelection | null) =>
+	embedding
+		? {
+				embedding_connection_id: embedding.connection_id,
+				embedding_model: embedding.model,
+			}
+		: {};
+
+export const knowledgeBasesQueryOptions = () =>
+	queryOptions({
+		queryKey: knowledgeBaseKeys.list(),
+		queryFn: async () => dataOf(await api.GET("/knowledge-bases")),
+	});
+
+export const indexesQueryOptions = (
+	knowledgeBaseId: string,
+	embedding: ProviderSelection | null,
+) =>
+	queryOptions({
+		queryKey: knowledgeBaseKeys.indexes(knowledgeBaseId, embedding),
+		queryFn: async () =>
+			dataOf(
+				await api.GET("/knowledge-bases/{knowledge_base_id}/indexes", {
+					params: {
+						path: { knowledge_base_id: knowledgeBaseId },
+						query: embeddingQuery(embedding),
+					},
+				}),
+			),
+		refetchInterval: (query) =>
+			query.state.data?.some((index) => index.status === "building")
+				? POLL_INTERVAL_MS
+				: false,
+	});
+
+export const chunkingPreviewQueryOptions = (
+	knowledgeBaseId: string,
+	chunking: ChunkingConfig,
+	page: number,
+	embedding: ProviderSelection | null,
+) =>
+	queryOptions({
+		queryKey: knowledgeBaseKeys.chunkingPreview(
+			knowledgeBaseId,
+			chunking,
+			page,
+			embedding,
+		),
+		queryFn: async () =>
+			dataOf(
+				await api.POST(
+					"/knowledge-bases/{knowledge_base_id}/chunking-preview",
+					{
+						params: { path: { knowledge_base_id: knowledgeBaseId } },
+						body: {
+							chunking,
+							page,
+							documents_per_page: PREVIEW_DOCUMENTS_PER_PAGE,
+							embedding,
+						},
+					},
+				),
+			),
+		placeholderData: keepPreviousData,
+		retry: false,
+	});
+
+export function useKnowledgeBases() {
+	return useQuery(knowledgeBasesQueryOptions());
+}
+
+export function useIndexCatalog(
+	knowledgeBaseIds: string[] | undefined,
+	embedding: ProviderSelection | null,
+): { catalog: IndexCatalog; isLoaded: boolean } {
+	const ids = knowledgeBaseIds ?? [];
+	return useQueries({
+		queries: ids.map((knowledgeBaseId) =>
+			indexesQueryOptions(knowledgeBaseId, embedding),
+		),
+		combine: (results) => {
+			const indexesByKnowledgeBase = new Map<string, IndexInfo[]>();
+			const loadErrorsByKnowledgeBase = new Map<string, string>();
+			results.forEach((result, position) => {
+				const knowledgeBaseId = ids[position];
+				if (result.data)
+					indexesByKnowledgeBase.set(knowledgeBaseId, result.data);
+				else if (result.isError) {
+					loadErrorsByKnowledgeBase.set(
+						knowledgeBaseId,
+						messageOf(result.error, "Could not load indexes."),
+					);
+				}
+			});
+			return {
+				catalog: {
+					knowledgeBaseIds: ids,
+					indexesByKnowledgeBase,
+					loadErrorsByKnowledgeBase,
+				},
+				isLoaded:
+					knowledgeBaseIds !== undefined &&
+					results.every((result) => !result.isPending),
+			};
+		},
+	});
+}

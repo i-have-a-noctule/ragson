@@ -1,0 +1,132 @@
+import { expect, test } from "vitest";
+
+import {
+	buildCatalog,
+	catalogSummary,
+	describeRoleUsage,
+	isModelDefaultFor,
+	limitConnectionCatalogMatches,
+	matchesCatalogSearch,
+} from "./model-catalog";
+import type {
+	CatalogModel,
+	LocalModelInfo,
+	ProviderConnectionView,
+	RoleDefaultsView,
+} from "./provider-types";
+
+const openai: ProviderConnectionView = {
+	connection_id: "openai",
+	provider_type: "openai",
+	provider_display_name: "OpenAI",
+	display_name: "OpenAI prod",
+	source: "environment",
+	editable: false,
+	capabilities: ["llm", "embedding"],
+	enabled_capabilities: ["llm", "embedding"],
+	settings: {},
+	secret_hints: {},
+	status: { state: "ok", checks: [], checked_at: null },
+	default_for_roles: ["llm"],
+	created_at: null,
+	updated_at: null,
+};
+
+const defaults: RoleDefaultsView = {
+	defaults: {
+		llm: { connection_id: "openai", model: "gpt-5" },
+		embedding: { connection_id: "openai", model: "text-embedding-3-small" },
+	},
+	sources: {
+		llm: "user",
+		judge_llm: "fallback",
+		embedding: "environment",
+		decision: "none",
+		rerank: "fallback",
+	},
+};
+
+const minilm: LocalModelInfo = {
+	model_id: "sentence-transformers/all-MiniLM-L6-v2",
+	capability: "embedding",
+	display_name: "MiniLM",
+	curated: true,
+	huggingface_url: "",
+	remote_code_accepted: false,
+	requires_remote_code: false,
+	size_is_approximate: false,
+	state: "ready",
+};
+
+test("lists role defaults first, then local models, then catalog matches", () => {
+	const catalog = buildCatalog({
+		defaults,
+		connections: [openai],
+		localModels: [minilm],
+		connectionOptions: [
+			{
+				connectionId: "openai",
+				option: { model: "gpt-5", capability: "llm", source: "catalog" },
+			},
+			{
+				connectionId: "openai",
+				option: { model: "gpt-4.1", capability: "llm", source: "catalog" },
+			},
+		],
+	});
+	expect(catalog.map((model) => [model.model, model.source])).toEqual([
+		["gpt-5", "role_default"],
+		["text-embedding-3-small", "role_default"],
+		[minilm.model_id, "local"],
+		["gpt-4.1", "connection_catalog"],
+	]);
+	expect(catalog[0].usedBy.map(describeRoleUsage)).toEqual([
+		"LLM",
+		"Judge LLM (fallback)",
+		"Rerank (fallback)",
+	]);
+});
+
+test("matches by capability and by model or connection name", () => {
+	const [gpt] = buildCatalog({
+		defaults,
+		connections: [openai],
+		localModels: [],
+		connectionOptions: [],
+	});
+	expect(matchesCatalogSearch(gpt, "llm", "prod")).toBe(true);
+	expect(matchesCatalogSearch(gpt, "embedding", "")).toBe(false);
+	expect(matchesCatalogSearch(gpt, "all", "claude")).toBe(false);
+});
+
+test("a fallback default is not a deliberate choice", () => {
+	const [gpt] = buildCatalog({
+		defaults,
+		connections: [openai],
+		localModels: [],
+		connectionOptions: [],
+	});
+	expect(isModelDefaultFor(gpt, "llm", defaults)).toBe(true);
+	expect(isModelDefaultFor(gpt, "judge_llm", defaults)).toBe(false);
+});
+
+test("caps catalog matches but keeps every model in use", () => {
+	const catalogMatch = (index: number): CatalogModel => ({
+		key: String(index),
+		connectionId: "openai",
+		connectionName: "OpenAI",
+		connectionState: "ok",
+		model: `model-${index}`,
+		capability: "llm",
+		source: "connection_catalog",
+		usedBy: [],
+		localModel: null,
+	});
+	const matches = Array.from({ length: 30 }, (_, index) => catalogMatch(index));
+	const { shown, hiddenCount } = limitConnectionCatalogMatches(matches);
+	expect(shown).toHaveLength(25);
+	expect(hiddenCount).toBe(5);
+	expect(catalogSummary(matches, 1)).toBe(
+		"0 remote models in use, 1 local model available",
+	);
+});

@@ -1,0 +1,27 @@
+import type { components } from "@/shared/api/schema.gen";
+
+type Schemas = components["schemas"];
+
+export type KnowledgeBaseInfo = Schemas["KnowledgeBaseInfo"];
+export type IndexInfo = Schemas["IndexInfo"];
+export type IndexStatus = Schemas["IndexStatus"];
+export type IndexBuildRequest = Schemas["IndexBuildRequest"];
+export type ChunkerName = Schemas["ChunkerName"];
+export type ChunkingConfig = IndexBuildRequest["chunking"];
+export type ChunkingPreview = Schemas["ChunkingPreview"];
+export type ChunkPreview = Schemas["ChunkPreview"];
+export type ChunkSizeBucket = Schemas["ChunkSizeBucket"];
+export type ChunkSizeSummary = Schemas["ChunkSizeSummary"];
+export type DocumentChunkingPreview = Schemas["DocumentChunkingPreview"];
+
+export interface SelectableIndex {
+	indexId: string;
+	description: string;
+	chunksByKnowledgeBase: Map<string, number>;
+}
+
+export interface IndexCatalog {
+	knowledgeBaseIds: string[];
+	indexesByKnowledgeBase: ReadonlyMap<string, IndexInfo[]>;
+	loadErrorsByKnowledgeBase: ReadonlyMap<string, string>;
+}

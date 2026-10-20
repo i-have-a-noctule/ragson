@@ -13,15 +13,21 @@
 			"**/index.html",
 			"**/vite.config.ts",
 			"!**/src/routeTree.gen.ts",
-			"!**/src/styles.css",
-			"!**/src/lib/api/schema.gen.ts"
+			"!**/src/shared/styles/index.css",
+			"!**/src/shared/api/schema.gen.ts"
 		]
 	},
 	"formatter": {
 		"enabled": true,
 		"indentStyle": "tab"
 	},
-	"assist": { "actions": { "source": { "organizeImports": "on" } } },
+	"assist": {
+		"actions": {
+			"source": {
+				"organizeImports": "on"
+			}
+		}
+	},
 	"linter": {
 		"enabled": true,
 		"rules": {
@@ -32,5 +38,27 @@
 		"formatter": {
 			"quoteStyle": "double"
 		}
-	}
+	},
+	"overrides": [
+		{
+			"includes": [
+				"**/src/shared/ui/button.tsx",
+				"**/src/shared/ui/input.tsx",
+				"**/src/shared/ui/separator.tsx",
+				"**/src/shared/ui/sheet.tsx",
+				"**/src/shared/ui/sidebar.tsx",
+				"**/src/shared/ui/skeleton.tsx",
+				"**/src/shared/ui/tooltip.tsx"
+			],
+			"linter": {
+				"enabled": false
+			}
+		},
+		{
+			"includes": ["**/src/shared/styles/**"],
+			"linter": {
+				"enabled": false
+			}
+		}
+	]
 }

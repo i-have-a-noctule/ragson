@@ -1,0 +1,204 @@
+[data-group] {
+	--latency-ink: var(--text-inverse);
+	--latency-outline: none;
+}
+
+[data-group="embedding"] {
+	--latency-color: var(--latency-embedding);
+}
+
+[data-group="search"] {
+	--latency-color: var(--latency-search);
+}
+
+[data-group="scoring"] {
+	--latency-color: var(--latency-scoring);
+}
+
+[data-group="llm_steps"] {
+	--latency-color: var(--latency-llm-steps);
+}
+
+/* The answer is drawn as an outline, so it reads apart from the filled stages without a sixth hue. */
+[data-group="answer"] {
+	--latency-color: var(--latency-answer);
+	--latency-ink: var(--text-strong);
+	--latency-outline: inset 0 0 0 1.5px var(--text-strong);
+}
+
+[data-group="other"] {
+	--latency-color: var(--latency-other);
+	--latency-ink: var(--text-strong);
+}
+
+.latency-swatch {
+	width: 12px;
+	height: 12px;
+	flex: none;
+	border-radius: var(--radius-tags);
+	background: var(--latency-color);
+	box-shadow: var(--latency-outline);
+}
+
+.latency-legend {
+	margin-top: calc(var(--spacing-4) * -1);
+}
+
+.latency-glossary-list {
+	display: grid;
+	gap: var(--spacing-12) var(--spacing-32);
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+	padding: var(--spacing-16) 0 var(--spacing-8);
+}
+
+.latency-glossary-item {
+	display: grid;
+	gap: var(--spacing-4);
+}
+
+.latency-glossary-item dt {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	font-size: var(--text-body-sm);
+	color: var(--text-strong);
+}
+
+.latency-glossary-item dd {
+	margin: 0;
+	font-size: var(--text-label);
+	line-height: var(--leading-label);
+	color: var(--text-muted);
+}
+
+.latency-runs {
+	display: grid;
+	gap: var(--spacing-12);
+}
+
+.latency-run {
+	display: grid;
+	gap: var(--spacing-12);
+	padding: var(--spacing-20) var(--spacing-24);
+	border: 1px solid var(--border-hairline);
+	border-radius: var(--radius-cards);
+	background: var(--surface-nested);
+}
+
+.latency-run-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-8) var(--spacing-16);
+}
+
+.latency-run-title {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-8);
+	margin-right: auto;
+	font-size: var(--text-subheading);
+	line-height: var(--leading-subheading);
+	letter-spacing: var(--tracking-subheading);
+	color: var(--text-strong);
+	font-weight: var(--font-weight-medium);
+}
+
+.latency-total {
+	display: grid;
+	justify-items: end;
+	gap: var(--spacing-4);
+	font-size: var(--text-subheading);
+	letter-spacing: var(--tracking-subheading);
+	color: var(--text-strong);
+	font-weight: var(--font-weight-medium);
+}
+
+.latency-relative {
+	width: 120px;
+}
+
+.latency-run .btn-link {
+	padding: var(--spacing-8) var(--spacing-16);
+	font-size: var(--text-label);
+}
+
+.latency-bar {
+	display: flex;
+	gap: 2px;
+	width: 100%;
+	height: 32px;
+}
+
+.latency-segment {
+	flex-basis: 0;
+	flex-shrink: 1;
+	min-width: 4px;
+	container-type: inline-size;
+	display: flex;
+	align-items: center;
+	overflow: hidden;
+	background: var(--latency-color);
+	box-shadow: var(--latency-outline);
+	color: var(--latency-ink);
+}
+
+.latency-segment:first-child {
+	border-radius: var(--radius-tags) 0 0 var(--radius-tags);
+}
+
+.latency-segment:last-child {
+	border-radius: 0 var(--radius-tags) var(--radius-tags) 0;
+}
+
+.latency-segment:only-child {
+	border-radius: var(--radius-tags);
+}
+
+.latency-segment-label {
+	padding: 0 var(--spacing-12);
+	font-size: var(--text-label);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+@container (max-width: 72px) {
+	.latency-segment-label {
+		display: none;
+	}
+}
+
+.latency-skeleton {
+	height: 32px;
+	border-radius: var(--radius-tags);
+}
+
+.latency-steps {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--spacing-8) var(--spacing-24);
+}
+
+.latency-step {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	font-size: var(--text-label);
+	line-height: var(--leading-label);
+	font-variant-numeric: tabular-nums;
+}
+
+.latency-step-name {
+	color: var(--text-strong);
+}
+
+.latency-step-time {
+	color: var(--text-muted);
+}
+
+.latency-step-share {
+	color: var(--text-muted);
+	opacity: 0.8;
+}

@@ -1,0 +1,54 @@
+import { expect, test } from "vitest";
+
+import {
+	indexDescriptionsFor,
+	isAnyIndexBuilding,
+	selectableIndexes,
+} from "./index-catalog";
+import type { IndexCatalog, IndexInfo } from "./knowledge-base-types";
+
+const index = (
+	knowledgeBaseId: string,
+	indexId: string,
+	status: IndexInfo["status"] = "ready",
+): IndexInfo => ({
+	knowledge_base_id: knowledgeBaseId,
+	index_id: indexId,
+	is_default: indexId === "default",
+	status,
+	chunks: 10,
+	chunker: "whole_doc",
+	chunking: { chunker: "whole_doc" },
+});
+
+const catalog: IndexCatalog = {
+	knowledgeBaseIds: ["docs", "wiki"],
+	indexesByKnowledgeBase: new Map([
+		["docs", [index("docs", "default"), index("docs", "whole-doc")]],
+		[
+			"wiki",
+			[index("wiki", "default"), index("wiki", "whole-doc", "building")],
+		],
+	]),
+	loadErrorsByKnowledgeBase: new Map(),
+};
+
+test("offers only indexes every selected knowledge base has ready", () => {
+	expect(
+		selectableIndexes(catalog, ["docs", "wiki"]).map(
+			(option) => option.indexId,
+		),
+	).toEqual(["default"]);
+	expect(
+		selectableIndexes(catalog, ["docs"]).map((option) => option.indexId),
+	).toEqual(["default", "whole-doc"]);
+	expect(selectableIndexes(catalog, [])).toEqual([]);
+});
+
+test("describes indexes and notices a build in progress", () => {
+	expect(indexDescriptionsFor(catalog, ["docs"])).toEqual({
+		default: "Whole document",
+		"whole-doc": "Whole document",
+	});
+	expect(isAnyIndexBuilding(catalog)).toBe(true);
+});
