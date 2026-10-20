@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "web-frontend-ui",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "web-frontend-ui", "dev"],
+      "port": 5174
+    }
+  ]
+}
