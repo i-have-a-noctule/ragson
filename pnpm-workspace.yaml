@@ -1,5 +1,7 @@
 packages:
   - apps/web
+  - apps/web-frontend-ui
 
 onlyBuiltDependencies:
   - esbuild
+  - lightningcss

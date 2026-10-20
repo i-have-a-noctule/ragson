@@ -1,0 +1,179 @@
+/*
+ * Tokens from the root DESIGN.md ("Ragson: midnight control room"). Theme: dark.
+ * Direction: Signal Trace (latency lanes on a shared time axis, icon rail, breadcrumb header).
+ *
+ * Rules read only the role tokens (--surface-*, --text-*, --border-*, --accent-*, --status-*,
+ * --tint-*, --elevation-*). The palette names below come straight from DESIGN.md; several of them
+ * reuse names the old Phantom system gave to other roles (obsidian was text, ash and bone were
+ * light), so never reach for a palette name directly.
+ *
+ *   Surfaces      Void canvas, Obsidian cards, Carbon wells and inputs, Graphite for raised and
+ *                 selected things, Slate for the one spotlight per view. Depth is tonal plus inset
+ *                 hairlines; there are no drop shadows.
+ *   Type          Inter (the documented substitute for TT Hoves) at 400 for body and 500 for
+ *                 titles and labels; 300 only at 48px and above. JetBrains Mono for numbers, step
+ *                 names, paths and ids.
+ *   Shape         Pills (50px) for buttons, badges and nav; 12px cards; 8px inputs and wells.
+ *   Color roles   Live Wire:    the single primary action per screen.
+ *                 Signal Violet: brand emphasis, LLM calls, what reached the model, done LEDs,
+ *                               focus rings.
+ *                 Circuit Teal: diagrams and the scoring stage only, never text or buttons.
+ *                 Signal Coral: failures and destructive actions, always with text or an icon.
+ *   Contrast      Smoke (#8d8d96) is the faintest text that must be read: 4.9:1 on Graphite.
+ *                 Fog (#61626b) is decorative and disabled only.
+ */
+:root {
+	/* Palette (DESIGN.md) */
+	--color-void-black: #000000;
+	--color-obsidian: #0e0f11;
+	--color-carbon: #141617;
+	--color-graphite: #1d2023;
+	--color-slate: #21223a;
+	--color-ash: #303438;
+	--color-steel: #3a3d40;
+	--color-fog: #61626b;
+	--color-smoke: #8d8d96;
+	--color-cloud: #a1a1aa;
+	--color-silver: #cfcfd3;
+	--color-paper-white: #ffffff;
+	--color-signal-violet: #b6abff;
+	--color-live-wire: #eef35f;
+	--color-circuit-teal: #00cbaa;
+	--color-signal-coral: #ff8a7a;
+
+	/* Roles */
+	--surface-canvas: var(--color-void-black);
+	--surface-card: var(--color-obsidian);
+	--surface-nested: var(--color-carbon);
+	--surface-raised: var(--color-graphite);
+	--surface-raised-hover: var(--color-steel);
+	--surface-spotlight: var(--color-slate);
+	--surface-inverse: var(--color-paper-white);
+
+	--text-strong: var(--color-paper-white);
+	--text-body: var(--color-silver);
+	--text-muted: var(--color-cloud);
+	--text-subtle: var(--color-smoke);
+	--text-disabled: var(--color-fog);
+	--text-inverse: var(--color-void-black);
+
+	--border-hairline: var(--color-ash);
+	--border-strong: var(--color-steel);
+	--border-emphasis: var(--color-cloud);
+
+	--accent-brand: var(--color-signal-violet);
+	--accent-action: var(--color-live-wire);
+	--accent-action-hover: color-mix(in srgb, var(--color-live-wire) 82%, white);
+	--accent-diagram: var(--color-circuit-teal);
+	--status-error: var(--color-signal-coral);
+
+	--fill-data: var(--color-silver);
+
+	--tint-brand: rgb(182 171 255 / 0.16);
+	--tint-action: rgb(238 243 95 / 0.14);
+	--tint-error: rgb(255 138 122 / 0.14);
+
+	--elevation-hairline: inset 0 0 0 0.5px rgb(255 255 255 / 0.1);
+	--elevation-bevel: inset 0 2.5px 0 -2px rgb(255 255 255 / 0.1);
+	--elevation-decorative:
+		inset 0 2.5px 0 -2px rgb(255 255 255 / 0.15),
+		inset 0 0 0 0.5px rgb(255 255 255 / 0.15);
+	--elevation-card: var(--elevation-bevel), var(--elevation-hairline);
+
+	/* Typography: families (not --font-sans/--font-mono, which Tailwind's theme owns) */
+	--font-ui:
+		"Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system,
+		BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+	--font-code:
+		"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+		monospace;
+
+	/* Typography: scale (DESIGN.md), plus the 13px label size its Medium family lists */
+	--text-caption: 11px;
+	--leading-caption: 1.31;
+	--text-label: 13px;
+	--leading-label: 1.4;
+	--text-body-sm: 14px;
+	--leading-body-sm: 1.5;
+	--tracking-body-sm: 0;
+	--text-body-md: 16px;
+	--leading-body-md: 1.7;
+	--text-subheading: 20px;
+	--leading-subheading: 1.29;
+	--tracking-subheading: -0.02em;
+	--text-heading-sm: 32px;
+	--leading-heading-sm: 1.27;
+	--tracking-heading-sm: -0.02em;
+	--text-heading: 48px;
+	--leading-heading: 1.2;
+	--tracking-heading: -0.007em;
+	--text-heading-lg: 55px;
+	--leading-heading-lg: 1.2;
+	--tracking-heading-lg: -0.009em;
+	--text-display: 68px;
+	--leading-display: 1.1;
+	--tracking-display: -0.018em;
+	--tracking: 0;
+	--tracking-eyebrow: 0.08em;
+
+	/* Typography: weights */
+	--font-weight-light: 300;
+	--font-weight-regular: 400;
+	--font-weight-medium: 500;
+
+	/* Spacing */
+	--spacing-4: 4px;
+	--spacing-8: 8px;
+	--spacing-12: 12px;
+	--spacing-16: 16px;
+	--spacing-20: 20px;
+	--spacing-24: 24px;
+	--spacing-32: 32px;
+	--spacing-40: 40px;
+	--spacing-48: 48px;
+	--spacing-64: 64px;
+	--spacing-80: 80px;
+	--spacing-96: 96px;
+	--spacing-128: 128px;
+
+	/* Layout */
+	--page-max-width: 1200px;
+	--section-gap: 80px;
+	--card-padding: 32px;
+	--rail-width: 72px;
+	--context-width: 300px;
+
+	/* Radius */
+	--radius-small: 4px;
+	--radius-inputs: 8px;
+	--radius-cards: 12px;
+	--radius-2xl: 12px;
+	--radius-3xl: 12px;
+	--radius-links: 50px;
+	--radius-nav: 50px;
+	--radius-tags: 50px;
+	--radius-buttons: 50px;
+
+	/*
+	 * Chunk identities in the chunking explainer, cycled. Tints over Obsidian: the first four at one
+	 * strength, the last two stronger, so neighbours differ in lightness as well as hue. Text on them
+	 * is Paper White (5.8:1 or better).
+	 */
+	--chunk-color-0: rgb(182 171 255 / 0.3);
+	--chunk-color-1: rgb(0 203 170 / 0.28);
+	--chunk-color-2: rgb(238 243 95 / 0.24);
+	--chunk-color-3: rgb(207 207 211 / 0.26);
+	--chunk-color-4: rgb(182 171 255 / 0.5);
+	--chunk-color-5: rgb(0 203 170 / 0.45);
+
+	/* Latency stages, in stack order. The answer stage is an outline (see sections/latency.css). */
+	--latency-embedding: var(--color-smoke);
+	--latency-search: var(--color-silver);
+	--latency-scoring: var(--color-circuit-teal);
+	--latency-llm-steps: var(--color-signal-violet);
+	--latency-answer: transparent;
+	--latency-other: var(--color-fog);
+
+	--focus-ring: 2px solid var(--accent-brand);
+	color-scheme: dark;
+}
