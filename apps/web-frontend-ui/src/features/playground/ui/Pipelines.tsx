@@ -12,7 +12,6 @@ import {
 import { placeholderKeys } from "@/shared/lib/placeholder-keys";
 import { Alert } from "@/shared/ui/Alert";
 import {
-	ANSWER_SYSTEM_PROMPT,
 	buildAnswerPrompt,
 	MAX_ANSWER_PASSAGE_CHARS,
 } from "../model/answer-prompt";
@@ -569,10 +568,12 @@ function PromptPanel({ result }: { result: RAGResult }) {
 			</section>
 		);
 	}
-	const userMessage = buildAnswerPrompt(result.query, result.chunks);
+	const userMessage = buildAnswerPrompt(
+		result.query,
+		result.chunks,
+		new Date(result.created_at),
+	);
 	const earlierCall = EARLIER_CALL_NOTES[result.strategy];
-	const totalCharacters =
-		characterCount(ANSWER_SYSTEM_PROMPT) + characterCount(userMessage);
 	return (
 		<section className="panel" aria-labelledby="prompt-title">
 			<div className="panel-head">
@@ -588,10 +589,9 @@ function PromptPanel({ result }: { result: RAGResult }) {
 			</div>
 			<details className="disclosure prompt-disclosure">
 				<summary>
-					System and user messages, {formatInt(totalCharacters)} characters
+					User message, {formatInt(characterCount(userMessage))} characters
 				</summary>
 				<div className="messages">
-					<Message speaker="System" content={ANSWER_SYSTEM_PROMPT} />
 					<Message speaker="User" content={userMessage} />
 				</div>
 			</details>
@@ -601,7 +601,7 @@ function PromptPanel({ result }: { result: RAGResult }) {
 					className="btn btn-quiet"
 					onClick={() => void copyToClipboard(result).then(setCopyStatus)}
 				>
-					Copy both messages
+					Copy the message
 				</button>
 				<span className="hint" role="status">
 					{copyStatus}

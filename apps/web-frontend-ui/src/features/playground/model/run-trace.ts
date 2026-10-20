@@ -1,5 +1,5 @@
 import { formatDetailValue, formatInt, formatScore } from "@/shared/lib/format";
-import { ANSWER_SYSTEM_PROMPT, buildAnswerPrompt } from "./answer-prompt";
+import { buildAnswerPrompt } from "./answer-prompt";
 import { CITATION_PATTERN } from "./answer-text";
 import type {
 	CandidateRow,
@@ -528,5 +528,9 @@ export function defaultFocus(view: RunView): RunFocus {
 }
 
 export function contextForClipboard(result: RAGResult): string {
-	return `SYSTEM:\n${ANSWER_SYSTEM_PROMPT}\n\nUSER:\n${buildAnswerPrompt(result.query, result.chunks)}`;
+	return buildAnswerPrompt(
+		result.query,
+		result.chunks,
+		new Date(result.created_at),
+	);
 }

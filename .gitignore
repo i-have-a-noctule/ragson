@@ -44,7 +44,7 @@ coverage.xml
 .DS_Store
 Thumbs.db
 
-# Editors (apps/web/.vscode is shared)
+# Editors (apps/web-frontend-ui/.vscode is shared)
 .idea/
 /.vscode/
 *.swp

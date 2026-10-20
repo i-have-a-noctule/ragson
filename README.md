@@ -6,7 +6,7 @@ Monorepo para ejecutar y **comparar arquitecturas RAG** sobre bases de conocimie
 |---|---|---|
 | `packages/rag-sdk` | `rag-sdk` (`rag_sdk`) | SDK open source: primitivas RAG intercambiables (retrievers, rerankers, chunkers, stores, modelos, estrategias, evaluación) y fakes para tests en `rag_sdk.testing` |
 | `apps/server` | `rag-server` (`rag_server`) | API FastAPI que ejecuta y evalúa estrategias sobre el SDK — ver [apps/server/README.md](apps/server/README.md) |
-| `apps/web` | `rag-frontend` | UI Astro + React para comparar estrategias; en desarrollo hace de proxy de `/api` hacia el servidor |
+| `apps/web-frontend-ui` | `web-frontend-ui` | UI Vite + TanStack Router/Query para comparar estrategias; en desarrollo hace de proxy de `/api` hacia el servidor |
 
 Python se gestiona con un workspace de **uv** (`pyproject.toml` raíz) y JavaScript con un
 workspace de **pnpm** (`pnpm-workspace.yaml`). La infraestructura local (stores y Langfuse)
@@ -19,11 +19,11 @@ Requisitos: Python 3.11+, uv, Node 22.12+, pnpm 10, Docker.
 
 ```bash
 cp .env.example .env                 # OPENROUTER_API_KEY y secretos de Langfuse
-cp apps/web/.env.example apps/web/.env
+cp apps/web-frontend-ui/.env.example apps/web-frontend-ui/.env
 make install                         # uv sync + pnpm install
 make infra-up                        # Neo4j + Chroma + Langfuse
 make dev-server                      # http://localhost:8000
-make dev-web                         # http://localhost:4321
+make dev-web                         # http://localhost:5174
 ```
 
 ## Comandos

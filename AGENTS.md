@@ -8,8 +8,7 @@ Monorepo: a uv workspace (root `pyproject.toml`) for Python and a pnpm workspace
 |---|---|---|---|
 | `packages/rag-sdk` | `rag-sdk` | `rag_sdk` | Open-source, framework-free RAG primitives: contracts (ABCs), schemas, vendor integrations behind optional extras, and test fakes |
 | `apps/server` | `rag-server` | `rag_server` | FastAPI app: HTTP API, composition root, orchestration, persistence, connection management |
-| `apps/web` | `rag-frontend` | — | Astro + React UI; see `apps/web/AGENTS.md` and the root `DESIGN.md` (tokens and roles in `apps/web/src/styles/tokens.css`) |
-| `apps/web-frontend-ui` | `web-frontend-ui` | — | Vite + TanStack Router/Query UI replacing `apps/web`; see `apps/web-frontend-ui/project-architecture.md` |
+| `apps/web-frontend-ui` | `web-frontend-ui` | — | Vite + TanStack Router/Query UI; see `apps/web-frontend-ui/project-architecture.md` and the root `DESIGN.md` (tokens and roles in `apps/web-frontend-ui/src/shared/styles/tokens.css`) |
 
 **Every change in `apps/web-frontend-ui` must follow @apps/web-frontend-ui/project-architecture.md** (layers, feature folders, backend connection, rules, and the change checklist). Check a change against it before calling it done. If a change needs to break a rule, update that document in the same change and explain why.
 
@@ -71,7 +70,7 @@ class Retriever(Component):
 - Authentication errors (`ProviderAuthenticationError` subclasses) always propagate; they are never swallowed into fallbacks.
 - Every result that consumed a model carries `usage: ModelUsage`. Strategies sum it into `TokenUsage.model_calls`.
 - Chunk data is typed: concept attributes go in `Chunk.concept`; retrieval/rerank/agent annotations go in `RetrievedChunk.signals`. No free-form metadata dicts.
-- Trace step names (`retrieve.vector`, `fuse.reciprocal_rank_fusion`, `rerank.llm`, …) are a wire contract with `apps/web`. Span names are `<family>.<operation>`.
+- Trace step names (`retrieve.vector`, `fuse.reciprocal_rank_fusion`, `rerank.llm`, …) are a wire contract with `apps/web-frontend-ui` (`features/playground/model/trace-steps.ts`). Span names are `<family>.<operation>`.
 - RAG strategies declare the components they need as `requirements: ClassVar[frozenset[StrategyRequirement]]`. The server derives availability from those declarations everywhere: the factory refuses to build a strategy whose requirements are unmet (`StrategyUnavailableError`), and the strategy catalog endpoint marks it unavailable with the matching `REQUIREMENT_UNAVAILABLE_REASONS` entry.
 - `MetricValue` carries a `reason` (deterministic template from the metric's evidence); `AnswerEvaluation.metric_reasons` surfaces them per answer.
 - An `Experiment` (named evaluation) persists dataset, strategies, `parameters`, `provider_selections`, `execution_tuning` and full results via the `ExperimentStore`, and is addressable/comparable by `experiment_id`. The word "experiment" never refers to a single run — a run is a `StrategyRun`.
@@ -105,14 +104,14 @@ class Retriever(Component):
 ```bash
 make install            # uv sync + pnpm install
 make dev-server         # uvicorn rag_server.main:app --reload
-make dev-web            # astro dev
+make dev-web            # vite dev
 make test               # or test-sdk / test-server
 make lint               # ruff, ruff format --check, pyright (strict on rag_sdk), lint-imports
 make format
 make check              # lint + test + build-web
 ```
 
-- Add or remove dependencies only through the CLIs: `uv add --package <rag-sdk|rag-server> ...` and `pnpm --filter rag-frontend add ...`; never by editing `pyproject.toml` or `package.json`.
+- Add or remove dependencies only through the CLIs: `uv add --package <rag-sdk|rag-server> ...` and `pnpm --filter web-frontend-ui add ...`; never by editing `pyproject.toml` or `package.json`.
 - If imports of `rag_sdk` / `rag_server` fail with `ModuleNotFoundError`, macOS may have hidden the editable-install `.pth` files. The Makefile already exports `PYTHONPATH=packages/rag-sdk/src:apps/server/src`; prefix raw `uv run` commands with it.
 
 ## Data migrations (automatic, on boot)

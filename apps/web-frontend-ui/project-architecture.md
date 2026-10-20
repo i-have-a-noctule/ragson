@@ -73,17 +73,17 @@ A route gets a detail file (`$id.tsx`) only when the screen has a detail view. K
 
 ### Domain map
 
-| Feature | Backend router | Legacy `apps/web` section |
-|---|---|---|
-| `health` | `rag_server/api/health` | Rail status dot |
-| `playground` | `rag_server/api/rag` (batch) | Playground |
-| `strategies` | `rag_server/api/rag` (strategies/parameters) | Settings |
-| `knowledge-bases` | `rag_server/api/knowledge_bases` | Knowledge bases (chunking) |
-| `history` | `rag_server/api/history` | History |
-| `providers` | `rag_server/api/providers` | Providers |
-| `infrastructure` | `rag_server/api/infrastructure` | Infrastructure |
-| `datasets` | `rag_server/api/datasets` | Datasets |
-| `experiments` | `rag_server/api/experiments` | Experiments |
+| Feature | Backend router |
+|---|---|
+| `health` | `rag_server/api/health` |
+| `playground` | `rag_server/api/rag` (batch) |
+| `strategies` | `rag_server/api/rag` (strategies/parameters) |
+| `knowledge-bases` | `rag_server/api/knowledge_bases` |
+| `history` | `rag_server/api/history` |
+| `providers` | `rag_server/api/providers` |
+| `infrastructure` | `rag_server/api/infrastructure` |
+| `datasets` | `rag_server/api/datasets` |
+| `experiments` | `rag_server/api/experiments` |
 
 A new backend router gets a new feature folder and, if it has a screen, a new route. Name the feature with the backend's noun, spelled out, in kebab-case.
 
@@ -142,7 +142,7 @@ features/experiments/
 11. **No manual polling.** No `setTimeout` or `setInterval` loops for server data. Use `refetchInterval` with a terminal-status predicate.
 12. **Pure logic in `model/`, tested next to it.** `ui/` renders only. Non-trivial logic (a branch, a loop, a parser) in `model/` has a Vitest test beside it.
 13. **Wire contracts are named constants.** Trace step names (`retrieve.vector`, `fuse.reciprocal_rank_fusion`, `rerank.llm`, …) are a contract with the backend (see the root `AGENTS.md`). Keep them as named constants in `features/playground/model/trace-steps.ts`, and compare step names only through those constants. Scores are in `[0, 1]`, higher is better.
-14. **Design system.** Styling uses the role tokens in `shared/styles/tokens.css` and follows the root `DESIGN.md`. shadcn primitives live in `shared/ui` and are themed through those tokens, not restyled per feature. The stylesheets ported from `apps/web` stay global in `shared/styles` (`sections/*.css` included), because their class names are shared across features and their import order in `global.css` is the cascade order. Tailwind's preflight is left out, as in `apps/web`. Biome formats them but does not lint them; the vendored shadcn primitives are not linted either. CSS custom properties in `style` props are typed by `shared/ui/css-custom-properties.d.ts`, so they need no cast. An irreversible action (delete, a store switch that re-ingests) asks for a second click through `ConfirmButton`, never `window.confirm`.
+14. **Design system.** Styling uses the role tokens in `shared/styles/tokens.css` and follows the root `DESIGN.md`. shadcn primitives live in `shared/ui` and are themed through those tokens, not restyled per feature. The section stylesheets stay global in `shared/styles` (`sections/*.css` included), because their class names are shared across features and their import order in `global.css` is the cascade order. Tailwind's preflight is left out. Biome formats them but does not lint them; the vendored shadcn primitives are not linted either. CSS custom properties in `style` props are typed by `shared/ui/css-custom-properties.d.ts`, so they need no cast. An irreversible action (delete, a store switch that re-ingests) asks for a second click through `ConfirmButton`, never `window.confirm`.
 15. **One import alias.** Import with `@/...`. Do not use `#/...` or relative paths that climb out of a feature (`../../`).
 16. **Homogeneity.** A new feature copies an existing feature's shape. If a better pattern appears, change it in this document first and migrate every feature, rather than mixing patterns.
 17. **Code over comments.** Names, constants and types carry the meaning. A comment exists only to explain a non-obvious why (a mirrored backend constant, a browser quirk). No casts and no lint suppressions outside the vendored shadcn files; the two documented parameter-body casts in the batch and experiment mutations are the exceptions. List keys come from the data, never from an array index.
@@ -156,22 +156,9 @@ features/experiments/
 | 12 | `pnpm test` | Active |
 | Formatting, recommended lint | `pnpm check` (Biome) | Active |
 | 1, 2, 5, 6, 8–11, 13, 14, 16, 17 | Review against this document | Manual |
-| Answer prompt matches the backend | `pnpm check:prompt` (needs uv) | Wired; fails until the script follows the backend's move of `ANSWER_SYSTEM_PROMPT` out of `answer_generator.py` (`apps/web`'s copy fails the same way) |
+| Answer prompt matches the backend | `pnpm check:prompt` (needs uv) | Active |
 
 When a rule moves from "Not wired yet" to active, update this table.
-
-## Porting from `apps/web`
-
-| Legacy location | New location |
-|---|---|
-| `components/<section>/*.tsx` | `features/<domain>/ui/` |
-| `lib/<domain>/*.ts` | `features/<domain>/model/` |
-| `hooks/use<Domain>.ts` | `features/<domain>/api/` (as `queryOptions` + mutation hooks) |
-| `lib/api.ts` | Split across `features/*/api/`; error handling moves to `shared/api/api-error.ts` |
-| `lib/<domain>/schemas.ts` (hand-written interfaces) | Deleted; replaced by aliases of `schema.gen.ts` |
-| `components/shell/*`, `hooks/useSection.ts` | `app/shell/`; hash sections become routes |
-| `components/shared/*` | `shared/ui/` if domain-free, otherwise the owning feature |
-| `components/ui/*` | `shared/ui/` |
 
 ## Change checklist
 
@@ -186,5 +173,4 @@ When a rule moves from "Not wired yet" to active, update this table.
 
 ## Open decisions
 
-- **Production proxy.** The Vite proxy only exists in `vite dev`; `vite build` outputs static files. Production needs a server in front of the bundle that forwards `/api` and adds the admin token, as the Astro server did.
-- **Retiring `apps/web`.** Every legacy action is ported. The root `Makefile` (`dev-web`, `build-web`, `check-prompt`) still runs `apps/web`, and `pnpm-workspace.yaml` still lists it; switch the targets, drop the workspace entry and delete `apps/web` in one change once this app is accepted.
+- **Production proxy.** The Vite proxy only exists in `vite dev`; `vite build` outputs static files. Production needs a server in front of the bundle that forwards `/api` and adds the admin token, as the retired Astro server did.

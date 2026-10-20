@@ -1,6 +1,6 @@
 export PYTHONPATH := packages/rag-sdk/src:apps/server/src
 
-WEB := pnpm --filter rag-frontend
+WEB := pnpm --filter web-frontend-ui
 
 .PHONY: install infra-up infra-down dev-server dev-web build-web test test-sdk test-server lint format check-prompt check
 

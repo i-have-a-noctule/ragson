@@ -1,11 +1,13 @@
-// Fails if src/features/playground/model/answer-prompt.ts drifts from packages/rag-sdk/src/rag_sdk/strategies/answer_generator.py.
+// Fails if src/features/playground/model/answer-prompt.ts drifts from AnswerPrompt in packages/rag-sdk/src/rag_sdk/strategies/prompts.py.
 // Run: pnpm check:prompt  (needs uv)
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
-import { ANSWER_SYSTEM_PROMPT, buildAnswerPrompt } from '../src/features/playground/model/answer-prompt.ts';
+import { buildAnswerPrompt } from '../src/features/playground/model/answer-prompt.ts';
 
 const repositoryRoot = new URL('../../../', import.meta.url).pathname;
 const query = '¿Qué es la búsqueda híbrida? 🔎';
+// Both sides render this local date; JavaScript months are zero-based.
+const date = new Date(2026, 2, 5, 12);
 const concept = (overrides) => ({
 	title: null, concept_type: 'concept', status: 'stable', trust_tier: 'unverified',
 	tags: [], source_ids: [], stale_after: null, is_stale: false, ...overrides,
@@ -28,11 +30,13 @@ const chunks = [
 
 const python = `
 import json, sys
-from rag_sdk.strategies.answer_generator import ANSWER_SYSTEM_PROMPT, answer_prompt
+from datetime import datetime
+from rag_sdk.strategies.prompts import AnswerPrompt, answer_prompt_request
 from rag_sdk.strategies.schemas import AnswerRequest
 payload = json.load(sys.stdin)
 request = AnswerRequest.model_validate({"question": payload["query"], "chunks": payload["chunks"]})
-json.dump({"system": ANSWER_SYSTEM_PROMPT, "user": answer_prompt(request)}, sys.stdout)
+prompt = AnswerPrompt().generate(answer_prompt_request(request.question, request.chunks), now=datetime(2026, 3, 5, 12))
+json.dump({"user": prompt}, sys.stdout)
 `;
 const output = execFileSync('uv', ['run', '--quiet', 'python', '-c', python], {
 	cwd: repositoryRoot,
@@ -43,6 +47,5 @@ const output = execFileSync('uv', ['run', '--quiet', 'python', '-c', python], {
 });
 const expected = JSON.parse(output);
 
-assert.equal(ANSWER_SYSTEM_PROMPT, expected.system, 'system prompt drifted');
-assert.equal(buildAnswerPrompt(query, chunks), expected.user, 'user prompt drifted');
+assert.equal(buildAnswerPrompt(query, chunks, date), expected.user, 'answer prompt drifted');
 console.log('answer prompt matches rag-backend');

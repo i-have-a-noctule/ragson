@@ -10,7 +10,7 @@ import { ModelCatalog } from "./ModelCatalog";
 const KEY_GENERATION_COMMAND =
 	'uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"';
 const READ_ONLY_REASON =
-	"Set ADMIN_API_TOKEN in rag-backend and RAG_ADMIN_API_TOKEN in rag-frontend to make changes.";
+	"Set ADMIN_API_TOKEN in rag-backend and RAG_ADMIN_API_TOKEN in web-frontend-ui to make changes.";
 
 type ReadyProvidersState = Extract<ProvidersState, { status: "ready" }>;
 type FormTarget = { connection: ProviderConnectionView | null } | null;
