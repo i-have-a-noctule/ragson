@@ -353,6 +353,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/knowledge-bases/{knowledge_base_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Knowledge Base */
+        delete: operations["delete_knowledge_base_knowledge_bases__knowledge_base_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/knowledge-bases/{knowledge_base_id}/chunking-preview": {
         parameters: {
             query?: never;
@@ -364,6 +381,59 @@ export interface paths {
         put?: never;
         /** Preview Knowledge Base Chunking */
         post: operations["preview_knowledge_base_chunking_knowledge_bases__knowledge_base_id__chunking_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/knowledge-bases/{knowledge_base_id}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Knowledge Base Draft */
+        get: operations["get_knowledge_base_draft_knowledge_bases__knowledge_base_id__draft_get"];
+        put?: never;
+        /** Create Knowledge Base Draft */
+        post: operations["create_knowledge_base_draft_knowledge_bases__knowledge_base_id__draft_post"];
+        /** Discard Knowledge Base Draft */
+        delete: operations["discard_knowledge_base_draft_knowledge_bases__knowledge_base_id__draft_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/knowledge-bases/{knowledge_base_id}/draft/files/{file_path}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Knowledge Base Draft File */
+        get: operations["get_knowledge_base_draft_file_knowledge_bases__knowledge_base_id__draft_files__file_path__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/knowledge-bases/{knowledge_base_id}/draft/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publish Knowledge Base Draft */
+        post: operations["publish_knowledge_base_draft_knowledge_bases__knowledge_base_id__draft_publish_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -781,6 +851,23 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** Body_create_knowledge_base_draft_knowledge_bases__knowledge_base_id__draft_post */
+        Body_create_knowledge_base_draft_knowledge_bases__knowledge_base_id__draft_post: {
+            /** Files */
+            files: string[];
+            /** Title */
+            title?: string | null;
+        };
+        /**
+         * BundleComposerName
+         * @enum {string}
+         */
+        BundleComposerName: "hybrid_topic";
+        /**
+         * BundleValidatorName
+         * @enum {string}
+         */
+        BundleValidatorName: "okf_schema" | "okflint";
         /** CalibrationReport */
         CalibrationReport: {
             /** Correctness Threshold */
@@ -884,6 +971,16 @@ export interface components {
              */
             page: number;
         };
+        /** ComposedLogEntry */
+        ComposedLogEntry: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Lines */
+            lines: string[];
+        };
         /** ConceptAttributes */
         ConceptAttributes: {
             /** Concept Type */
@@ -919,6 +1016,11 @@ export interface components {
              */
             trust_tier: "unverified" | "machine-confirmed" | "human-reviewed";
         };
+        /**
+         * ConceptType
+         * @enum {string}
+         */
+        ConceptType: "concept" | "guide" | "reference";
         /** ConnectionCatalogResponse[InfrastructureTypeView] */
         ConnectionCatalogResponse_InfrastructureTypeView_: {
             /** Admin Token Configured */
@@ -978,6 +1080,16 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /**
+         * ConversionLimitation
+         * @enum {string}
+         */
+        ConversionLimitation: "image_text_extraction_unsupported" | "scanned_pdf_needs_ocr";
+        /**
+         * ConversionStatus
+         * @enum {string}
+         */
+        ConversionStatus: "converted" | "skipped" | "failed";
         /** CreateInfrastructureConnectionRequest */
         CreateInfrastructureConnectionRequest: {
             /** Display Name */
@@ -1242,6 +1354,63 @@ export interface components {
             chunks: components["schemas"]["ChunkPreview"][];
             /** Concept Path */
             concept_path: string;
+            /** Title */
+            title: string;
+        };
+        /**
+         * DocumentFormat
+         * @enum {string}
+         */
+        DocumentFormat: "pdf" | "doc" | "docx" | "odt" | "rtf" | "epub" | "ppt" | "pptx" | "odp" | "xls" | "xlsx" | "ods" | "csv" | "html" | "markdown" | "text" | "image";
+        /** DraftFileContent */
+        DraftFileContent: {
+            /** Content */
+            content: string;
+            /** Path */
+            path: string;
+        };
+        /** DraftFileOutcome */
+        DraftFileOutcome: {
+            /** Duplicate Of */
+            duplicate_of?: string | null;
+            /** Error */
+            error?: string | null;
+            /** File Name */
+            file_name: string;
+            format: components["schemas"]["DocumentFormat"];
+            /** Is New */
+            is_new: boolean;
+            limitation?: components["schemas"]["ConversionLimitation"] | null;
+            /** Limitation Message */
+            limitation_message?: string | null;
+            /** Sha256 */
+            sha256: string;
+            /** Size Bytes */
+            size_bytes: number;
+            status: components["schemas"]["ConversionStatus"];
+        };
+        /**
+         * DraftMode
+         * @enum {string}
+         */
+        DraftMode: "create" | "add_documents";
+        /**
+         * DraftStatus
+         * @enum {string}
+         */
+        DraftStatus: "pending" | "converting" | "composing" | "validating" | "ready" | "publishing" | "published" | "failed";
+        /** DraftTreeEntry */
+        DraftTreeEntry: {
+            /** Characters */
+            characters: number;
+            concept_type?: components["schemas"]["ConceptType"] | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "concept" | "index" | "log";
+            /** Path */
+            path: string;
             /** Title */
             title: string;
         };
@@ -1922,6 +2091,53 @@ export interface components {
             /** Knowledge Base Ids */
             knowledge_base_ids: string[];
         };
+        /** KnowledgeBaseDraft */
+        KnowledgeBaseDraft: {
+            composer: components["schemas"]["BundleComposerName"];
+            /** Error */
+            error?: string | null;
+            /**
+             * Files
+             * @default []
+             */
+            files: components["schemas"]["DraftFileOutcome"][];
+            /**
+             * Findings
+             * @default []
+             */
+            findings: components["schemas"]["ValidationFinding"][];
+            /** Finished At */
+            finished_at?: string | null;
+            /** Knowledge Base Id */
+            knowledge_base_id: string;
+            /** Layout */
+            layout?: ("topic_clusters" | "heading_tree") | null;
+            /**
+             * Log
+             * @default []
+             */
+            log: components["schemas"]["ComposedLogEntry"][];
+            mode: components["schemas"]["DraftMode"];
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** @default pending */
+            status: components["schemas"]["DraftStatus"];
+            /** Title */
+            title: string;
+            /**
+             * Tree
+             * @default []
+             */
+            tree: components["schemas"]["DraftTreeEntry"][];
+            /**
+             * Validators Run
+             * @default []
+             */
+            validators_run: components["schemas"]["BundleValidatorName"][];
+        };
         /** KnowledgeBaseInfo */
         KnowledgeBaseInfo: {
             /** Chunks */
@@ -1936,7 +2152,13 @@ export interface components {
             last_ingested_at: string | null;
             /** Last Ingestion Error */
             last_ingestion_error: string | null;
+            origin: components["schemas"]["KnowledgeBaseOrigin"];
         };
+        /**
+         * KnowledgeBaseOrigin
+         * @enum {string}
+         */
+        KnowledgeBaseOrigin: "built_in" | "uploaded";
         /** KnowledgeBaseStatus */
         KnowledgeBaseStatus: {
             chunker: components["schemas"]["ChunkerName"] | null;
@@ -1953,6 +2175,7 @@ export interface components {
             /** Last Ingestion Error */
             last_ingestion_error: string | null;
             last_report: components["schemas"]["IngestionReport"] | null;
+            origin: components["schemas"]["KnowledgeBaseOrigin"];
         };
         /** KnowledgeGraphParameters */
         KnowledgeGraphParameters: {
@@ -2679,6 +2902,22 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /** ValidationFinding */
+        ValidationFinding: {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+            /** Path */
+            path?: string | null;
+            severity: components["schemas"]["ValidationSeverity"];
+            validator: components["schemas"]["BundleValidatorName"];
+        };
+        /**
+         * ValidationSeverity
+         * @enum {string}
+         */
+        ValidationSeverity: "error" | "warning";
         /** WholeDocumentChunking */
         WholeDocumentChunking: {
             /**
@@ -3571,6 +3810,35 @@ export interface operations {
             };
         };
     };
+    delete_knowledge_base_knowledge_bases__knowledge_base_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                knowledge_base_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     preview_knowledge_base_chunking_knowledge_bases__knowledge_base_id__chunking_preview_post: {
         parameters: {
             query?: never;
@@ -3593,6 +3861,164 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChunkingPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_knowledge_base_draft_knowledge_bases__knowledge_base_id__draft_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                knowledge_base_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeBaseDraft"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_knowledge_base_draft_knowledge_bases__knowledge_base_id__draft_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                knowledge_base_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_create_knowledge_base_draft_knowledge_bases__knowledge_base_id__draft_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeBaseDraft"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    discard_knowledge_base_draft_knowledge_bases__knowledge_base_id__draft_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                knowledge_base_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_knowledge_base_draft_file_knowledge_bases__knowledge_base_id__draft_files__file_path__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                knowledge_base_id: string;
+                file_path: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftFileContent"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_knowledge_base_draft_knowledge_bases__knowledge_base_id__draft_publish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                knowledge_base_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeBaseDraft"];
                 };
             };
             /** @description Validation Error */

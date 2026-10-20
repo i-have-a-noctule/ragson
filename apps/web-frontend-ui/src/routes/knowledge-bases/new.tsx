@@ -1,0 +1,22 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { z } from "zod";
+
+import {
+	KnowledgeBaseCreatePage,
+	knowledgeBasesQueryOptions,
+} from "@/features/knowledge-bases";
+
+const searchSchema = z.object({ knowledgeBaseId: z.string().optional() });
+
+export const Route = createFileRoute("/knowledge-bases/new")({
+	validateSearch: searchSchema,
+	loader: ({ context: { queryClient } }) => {
+		void queryClient.prefetchQuery(knowledgeBasesQueryOptions());
+	},
+	component: NewKnowledgeBaseRoute,
+});
+
+function NewKnowledgeBaseRoute() {
+	const { knowledgeBaseId } = Route.useSearch();
+	return <KnowledgeBaseCreatePage knowledgeBaseId={knowledgeBaseId} />;
+}

@@ -10,6 +10,7 @@ import { playgroundChoicesOf } from "./playground-selection";
 
 const knowledgeBase = (id: string, ingested = true): KnowledgeBaseInfo => ({
 	id,
+	origin: "built_in",
 	ingested,
 	chunks: 10,
 	embedding_model: null,

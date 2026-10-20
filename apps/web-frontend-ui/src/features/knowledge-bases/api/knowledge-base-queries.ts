@@ -19,6 +19,10 @@ import type {
 export const knowledgeBaseKeys = {
 	all: ["knowledge-bases"] as const,
 	list: () => [...knowledgeBaseKeys.all, "list"] as const,
+	draft: (knowledgeBaseId: string) =>
+		[...knowledgeBaseKeys.all, "draft", knowledgeBaseId] as const,
+	draftFile: (knowledgeBaseId: string, filePath: string) =>
+		[...knowledgeBaseKeys.draft(knowledgeBaseId), "file", filePath] as const,
 	indexes: (knowledgeBaseId: string, embedding: ProviderSelection | null) =>
 		[...knowledgeBaseKeys.all, "indexes", knowledgeBaseId, embedding] as const,
 	chunkingPreview: (

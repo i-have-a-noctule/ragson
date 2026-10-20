@@ -1,3 +1,4 @@
+export { draftQueryOptions } from "./api/knowledge-base-draft-queries";
 export {
 	indexesQueryOptions,
 	knowledgeBaseKeys,
@@ -15,4 +16,5 @@ export type {
 	KnowledgeBaseInfo,
 	SelectableIndex,
 } from "./model/knowledge-base-types";
+export { KnowledgeBaseCreatePage } from "./ui/KnowledgeBaseCreatePage";
 export { KnowledgeBasesPage } from "./ui/KnowledgeBasesPage";

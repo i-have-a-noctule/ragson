@@ -48,7 +48,7 @@ src/
     providers.tsx
     infrastructure.tsx
     history/                      index.tsx, $executionId.tsx
-    knowledge-bases/              index.tsx
+    knowledge-bases/              index.tsx, new.tsx
     datasets/                     index.tsx, $datasetId.tsx
     experiments/                  index.tsx, new.tsx, $experimentId.tsx
   features/
@@ -69,7 +69,7 @@ src/
     styles/                       index.css (entry), global.css, tokens.css, base/shell/controls/feedback/tags css, sections/*.css
 ```
 
-A route gets a detail file (`$id.tsx`) only when the screen has a detail view. Knowledge bases have one screen for every knowledge base, so `knowledge-bases/` has no `$knowledgeBaseId.tsx`.
+A route gets a detail file (`$id.tsx`) only when the screen has a detail view. Knowledge bases have one screen for every knowledge base, so `knowledge-bases/` has no `$knowledgeBaseId.tsx`; `new.tsx` is the upload wizard, which creates a knowledge base or adds documents to an uploaded one (`?knowledgeBaseId=`).
 
 ### Domain map
 
@@ -121,6 +121,7 @@ features/experiments/
 - **Client.** `shared/api/client.ts` creates the single `openapi-fetch` client. `shared/api/api-error.ts` registers a middleware that turns failed responses into `ApiError` with a readable message (backend unreachable, backend outdated, FastAPI `detail`, validation issues). The error classes (`ApiError`, `BackendUnreachableError`, `EmptyResponseError`) live in `shared/api/errors.ts`; a feature that needs its own errors declares them in `model/<feature>-errors.ts`, never next to behavior.
 - **Loading.** Each query is defined once with `queryOptions()`. Route loaders start it with `void queryClient.prefetchQuery(...)`, which never throws and does not block navigation; with `defaultPreload: "intent"` it also runs when a link is hovered. Components read the same definition with `useQuery(...)` and render their own skeleton and error states, so a backend outage shows the screen's alert with a retry button instead of a route error. Do not await loaders or use `ensureQueryData` for these screens: either one replaces the screen's own error state with the route error boundary.
 - **Request bodies with server defaults.** `openapi-typescript` marks every field that has a server default as required. Requests that send only the changed strategy parameters (`/rag/batch`, `/experiments`) type the body as `StrategyParameterOverrides` in `model/` and convert it once in the mutation, with a comment. Do not generate with `--default-non-nullable false`: it makes every defaulted response field optional too.
+- **Multipart uploads.** `openapi-typescript` types `list[UploadFile]` as `string[]`. The draft upload mutation (`useStartDraft`) casts its `File[]` once, with a comment, and its `bodySerializer` builds the `FormData` with `uploadFormData` from `model/upload-limits.ts`.
 - **Background jobs.** Batch runs, experiments, index builds, connection tests, model downloads and database copies are polled with `refetchInterval: (query) => isTerminal(query.state.data?.status) ? false : INTERVAL_MS`. The `isTerminal` helper lives in `shared/api/polling.ts`.
 
 ## Rules
@@ -145,7 +146,7 @@ features/experiments/
 14. **Design system.** Styling uses the role tokens in `shared/styles/tokens.css` and follows the root `DESIGN.md`. shadcn primitives live in `shared/ui` and are themed through those tokens, not restyled per feature. The section stylesheets stay global in `shared/styles` (`sections/*.css` included), because their class names are shared across features and their import order in `global.css` is the cascade order. Tailwind's preflight is left out. Biome formats them but does not lint them; the vendored shadcn primitives are not linted either. CSS custom properties in `style` props are typed by `shared/ui/css-custom-properties.d.ts`, so they need no cast. An irreversible action (delete, a store switch that re-ingests) asks for a second click through `ConfirmButton`, never `window.confirm`.
 15. **One import alias.** Import with `@/...`. Do not use `#/...` or relative paths that climb out of a feature (`../../`).
 16. **Homogeneity.** A new feature copies an existing feature's shape. If a better pattern appears, change it in this document first and migrate every feature, rather than mixing patterns.
-17. **Code over comments.** Names, constants and types carry the meaning. A comment exists only to explain a non-obvious why (a mirrored backend constant, a browser quirk). No casts and no lint suppressions outside the vendored shadcn files; the two documented parameter-body casts in the batch and experiment mutations are the exceptions. List keys come from the data, never from an array index.
+17. **Code over comments.** Names, constants and types carry the meaning. A comment exists only to explain a non-obvious why (a mirrored backend constant, a browser quirk). No casts and no lint suppressions outside the vendored shadcn files; the two documented parameter-body casts in the batch and experiment mutations and the multipart file cast in `useStartDraft` are the exceptions. List keys come from the data, never from an array index.
 
 ## Enforcement
 

@@ -22,6 +22,7 @@ import { Route as ExperimentsNewRouteImport } from './routes/experiments/new'
 import { Route as HistoryIndexRouteImport } from './routes/history/index'
 import { Route as HistoryExecutionIdRouteImport } from './routes/history/$executionId'
 import { Route as KnowledgeBasesIndexRouteImport } from './routes/knowledge-bases/index'
+import { Route as KnowledgeBasesNewRouteImport } from './routes/knowledge-bases/new'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -88,6 +89,11 @@ const KnowledgeBasesIndexRoute = KnowledgeBasesIndexRouteImport.update({
   path: '/knowledge-bases/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const KnowledgeBasesNewRoute = KnowledgeBasesNewRouteImport.update({
+  id: '/knowledge-bases/new',
+  path: '/knowledge-bases/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -99,6 +105,7 @@ export interface FileRoutesByFullPath {
   '/experiments/$experimentId': typeof ExperimentsExperimentIdRoute
   '/experiments/new': typeof ExperimentsNewRoute
   '/history/$executionId': typeof HistoryExecutionIdRoute
+  '/knowledge-bases/new': typeof KnowledgeBasesNewRoute
   '/datasets/': typeof DatasetsIndexRoute
   '/experiments/': typeof ExperimentsIndexRoute
   '/history/': typeof HistoryIndexRoute
@@ -114,6 +121,7 @@ export interface FileRoutesByTo {
   '/experiments/$experimentId': typeof ExperimentsExperimentIdRoute
   '/experiments/new': typeof ExperimentsNewRoute
   '/history/$executionId': typeof HistoryExecutionIdRoute
+  '/knowledge-bases/new': typeof KnowledgeBasesNewRoute
   '/datasets': typeof DatasetsIndexRoute
   '/experiments': typeof ExperimentsIndexRoute
   '/history': typeof HistoryIndexRoute
@@ -130,6 +138,7 @@ export interface FileRoutesById {
   '/experiments/$experimentId': typeof ExperimentsExperimentIdRoute
   '/experiments/new': typeof ExperimentsNewRoute
   '/history/$executionId': typeof HistoryExecutionIdRoute
+  '/knowledge-bases/new': typeof KnowledgeBasesNewRoute
   '/datasets/': typeof DatasetsIndexRoute
   '/experiments/': typeof ExperimentsIndexRoute
   '/history/': typeof HistoryIndexRoute
@@ -147,6 +156,7 @@ export interface FileRouteTypes {
     | '/experiments/$experimentId'
     | '/experiments/new'
     | '/history/$executionId'
+    | '/knowledge-bases/new'
     | '/datasets/'
     | '/experiments/'
     | '/history/'
@@ -162,6 +172,7 @@ export interface FileRouteTypes {
     | '/experiments/$experimentId'
     | '/experiments/new'
     | '/history/$executionId'
+    | '/knowledge-bases/new'
     | '/datasets'
     | '/experiments'
     | '/history'
@@ -177,6 +188,7 @@ export interface FileRouteTypes {
     | '/experiments/$experimentId'
     | '/experiments/new'
     | '/history/$executionId'
+    | '/knowledge-bases/new'
     | '/datasets/'
     | '/experiments/'
     | '/history/'
@@ -193,6 +205,7 @@ export interface RootRouteChildren {
   ExperimentsExperimentIdRoute: typeof ExperimentsExperimentIdRoute
   ExperimentsNewRoute: typeof ExperimentsNewRoute
   HistoryExecutionIdRoute: typeof HistoryExecutionIdRoute
+  KnowledgeBasesNewRoute: typeof KnowledgeBasesNewRoute
   DatasetsIndexRoute: typeof DatasetsIndexRoute
   ExperimentsIndexRoute: typeof ExperimentsIndexRoute
   HistoryIndexRoute: typeof HistoryIndexRoute
@@ -292,6 +305,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof KnowledgeBasesIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/knowledge-bases/new': {
+      id: '/knowledge-bases/new'
+      path: '/knowledge-bases/new'
+      fullPath: '/knowledge-bases/new'
+      preLoaderRoute: typeof KnowledgeBasesNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -305,6 +325,7 @@ const rootRouteChildren: RootRouteChildren = {
   ExperimentsExperimentIdRoute: ExperimentsExperimentIdRoute,
   ExperimentsNewRoute: ExperimentsNewRoute,
   HistoryExecutionIdRoute: HistoryExecutionIdRoute,
+  KnowledgeBasesNewRoute: KnowledgeBasesNewRoute,
   DatasetsIndexRoute: DatasetsIndexRoute,
   ExperimentsIndexRoute: ExperimentsIndexRoute,
   HistoryIndexRoute: HistoryIndexRoute,

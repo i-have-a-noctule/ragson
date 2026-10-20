@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { type ReactNode, type SyntheticEvent, useState } from "react";
 import {
@@ -29,10 +30,12 @@ import type {
 	ChunkingConfig,
 	IndexCatalog,
 	IndexInfo,
+	KnowledgeBaseInfo,
 } from "../model/knowledge-base-types";
 import { ChunkerExplainer } from "./ChunkerExplainer";
 import { ChunkingPreview } from "./ChunkingPreview";
 import { EmbeddingPicker } from "./EmbeddingPicker";
+import { KnowledgeBaseActions } from "./KnowledgeBaseActions";
 
 const BAR_DECIMAL_PLACES = 1;
 const PERCENT = 100;
@@ -109,18 +112,26 @@ function DeleteIndexButton({ index, onDelete }: DeleteIndexButtonProps) {
 
 function IndexGroup({
 	knowledgeBaseId,
+	knowledgeBase,
 	catalog,
 	onDelete,
 }: {
 	knowledgeBaseId: string;
+	knowledgeBase: KnowledgeBaseInfo | undefined;
 	catalog: IndexCatalog;
 	onDelete: (index: IndexInfo) => Promise<void>;
 }) {
 	const loadError = catalog.loadErrorsByKnowledgeBase.get(knowledgeBaseId);
+	const title = (
+		<div className="block-head">
+			<h3 className="block-title">{knowledgeBaseId}</h3>
+			{knowledgeBase && <KnowledgeBaseActions knowledgeBase={knowledgeBase} />}
+		</div>
+	);
 	if (loadError) {
 		return (
 			<div className="block">
-				<h3 className="block-title">{knowledgeBaseId}</h3>
+				{title}
 				<Alert>{loadError}</Alert>
 			</div>
 		);
@@ -136,7 +147,7 @@ function IndexGroup({
 	);
 	return (
 		<div className="block">
-			<h3 className="block-title">{knowledgeBaseId}</h3>
+			{title}
 			{indexes.length ? (
 				<div className="table-scroll">
 					<table className="scoreboard">
@@ -219,7 +230,9 @@ function IndexGroup({
 				</div>
 			) : (
 				<p className="hint">
-					No index yet. The backend builds the default one on startup.
+					{knowledgeBase?.origin === "uploaded"
+						? "No index yet. Build one with the form above."
+						: "No index yet. The backend builds the default one on startup."}
 				</p>
 			)}
 		</div>
@@ -392,6 +405,11 @@ export function KnowledgeBasesPage({ datasets }: KnowledgeBasesPageProps) {
 					chunking changes what every architecture retrieves and answers. Every
 					architecture runs once per selected index.
 				</p>
+				<div className="run-actions">
+					<Link to="/knowledge-bases/new" className="btn btn-link">
+						New knowledge base
+					</Link>
+				</div>
 			</section>
 
 			<form
@@ -609,6 +627,9 @@ export function KnowledgeBasesPage({ datasets }: KnowledgeBasesPageProps) {
 							<IndexGroup
 								key={knowledgeBaseId}
 								knowledgeBaseId={knowledgeBaseId}
+								knowledgeBase={knowledgeBaseList.find(
+									(knowledgeBase) => knowledgeBase.id === knowledgeBaseId,
+								)}
 								catalog={catalog}
 								onDelete={removeIndex}
 							/>
