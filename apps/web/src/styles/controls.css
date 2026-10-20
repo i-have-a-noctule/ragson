@@ -41,8 +41,8 @@
 
 .subhead {
 	max-width: 60ch;
-	font-size: var(--text-body);
-	line-height: var(--leading-body);
+	font-size: var(--text-body-md);
+	line-height: var(--leading-body-md);
 	font-weight: var(--font-weight-regular);
 }
 

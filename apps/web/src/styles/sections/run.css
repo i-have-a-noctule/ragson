@@ -471,9 +471,9 @@ button.progress-chip {
 	max-width: 70ch;
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
-	font-size: var(--text-body);
+	font-size: var(--text-body-md);
 	font-weight: var(--font-weight-regular);
-	line-height: var(--leading-body);
+	line-height: var(--leading-body-md);
 }
 
 .answer-text strong {

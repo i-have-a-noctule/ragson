@@ -82,7 +82,7 @@ Ragson operates as a midnight command center: an almost pure-black canvas layere
 |------|--------|--------|------|-------------|----------------|-------|
 | caption | — | — | 11px | 1.31 | 0.014px | `--text-caption` |
 | body-sm | — | — | 14px | 1.5 | -0.01px | `--text-body-sm` |
-| body | — | — | 16px | 1.7 | -0.01px | `--text-body` |
+| body-md | — | — | 16px | 1.7 | -0.01px | `--text-body-md` |
 | subheading | — | — | 20px | 1.29 | -0.02px | `--text-subheading` |
 | heading-sm | — | — | 32px | 1.27 | -0.02px | `--text-heading-sm` |
 | heading | — | — | 48px | 1.2 | -0.007px | `--text-heading` |
@@ -328,8 +328,8 @@ The system uses a strict three-color logic: black/charcoal structural tones for 
   --text-body-sm: 14px;
   --leading-body-sm: 1.5;
   --tracking-body-sm: -0.01px;
-  --text-body: 16px;
-  --leading-body: 1.7;
+  --text-body-md: 16px;
+  --leading-body-md: 1.7;
   --tracking-body: -0.01px;
   --text-subheading: 20px;
   --leading-subheading: 1.29;
@@ -452,8 +452,8 @@ The system uses a strict three-color logic: black/charcoal structural tones for 
   --text-body-sm: 14px;
   --leading-body-sm: 1.5;
   --tracking-body-sm: -0.01px;
-  --text-body: 16px;
-  --leading-body: 1.7;
+  --text-body-md: 16px;
+  --leading-body-md: 1.7;
   --tracking-body: -0.01px;
   --text-subheading: 20px;
   --leading-subheading: 1.29;

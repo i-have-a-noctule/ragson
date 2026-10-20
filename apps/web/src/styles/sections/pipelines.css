@@ -80,8 +80,8 @@
 
 .pipeline-desc {
 	max-width: 70ch;
-	font-size: var(--text-body);
-	line-height: var(--leading-body);
+	font-size: var(--text-body-md);
+	line-height: var(--leading-body-md);
 }
 
 .pipeline-head .metric-strip {
@@ -269,8 +269,8 @@
 /* Candidates: every passage each stage saw, and how far it got. */
 
 .funnel-count {
-	font-size: var(--text-body);
-	line-height: var(--leading-body);
+	font-size: var(--text-body-md);
+	line-height: var(--leading-body-md);
 }
 
 .context-badge,

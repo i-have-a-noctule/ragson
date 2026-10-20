@@ -120,7 +120,7 @@
 	padding-left: var(--spacing-16);
 	margin: 0;
 	font-size: var(--text-body-sm);
-	line-height: var(--leading-body);
+	line-height: var(--leading-body-md);
 	overflow-wrap: anywhere;
 }
 
