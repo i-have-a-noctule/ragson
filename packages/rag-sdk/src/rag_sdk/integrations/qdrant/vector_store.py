@@ -3,6 +3,7 @@ from collections.abc import Iterator, Sequence
 from qdrant_client import QdrantClient
 from qdrant_client.http.exceptions import ResponseHandlingException, UnexpectedResponse
 from qdrant_client.models import (
+    Condition,
     Distance,
     FieldCondition,
     Filter,
@@ -10,12 +11,13 @@ from qdrant_client.models import (
     PayloadSchemaType,
     PointIdsList,
     PointStruct,
+    Range,
     Record,
     VectorParams,
 )
 from typing_extensions import override
 
-from rag_sdk.chunks.schemas import Chunk
+from rag_sdk.chunks.schemas import Chunk, ConceptFilter
 from rag_sdk.core.schemas import JsonObject
 from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.vector_stores.base import VectorStore
@@ -30,14 +32,21 @@ from rag_sdk.vector_stores.catalog import (
 from rag_sdk.vector_stores.errors import CollectionNotFoundError, VectorStoreOperationError
 from rag_sdk.vector_stores.records import (
     CONCEPT_PATH_FIELD,
+    CONCEPT_TYPE_FIELD,
+    STALE_AFTER_TIMESTAMP_FIELD,
+    STATUS_FIELD,
+    TAGS_FIELD,
+    TRUST_TIER_FIELD,
     RecordFieldValue,
     StoredChunkRecord,
     chunk_from_record,
     chunk_to_record,
+    current_timestamp,
 )
 from rag_sdk.vector_stores.schemas import (
     ChunkDeletionRequest,
     ChunkFetchRequest,
+    StoredVector,
     VectorCollection,
     VectorMatch,
     VectorQueryRequest,
@@ -52,6 +61,14 @@ CATALOG_VECTOR = [1.0]
 CATALOG_VECTOR_SIZE = len(CATALOG_VECTOR)
 CHUNK_ID_FIELD = "chunk_id"
 TEXT_FIELD = "text"
+PAYLOAD_INDEXES = {
+    CONCEPT_PATH_FIELD: PayloadSchemaType.KEYWORD,
+    CONCEPT_TYPE_FIELD: PayloadSchemaType.KEYWORD,
+    STATUS_FIELD: PayloadSchemaType.KEYWORD,
+    TRUST_TIER_FIELD: PayloadSchemaType.KEYWORD,
+    TAGS_FIELD: PayloadSchemaType.KEYWORD,
+    STALE_AFTER_TIMESTAMP_FIELD: PayloadSchemaType.FLOAT,
+}
 
 
 def _chunk_from_payload(payload: JsonObject | None) -> Chunk:
@@ -72,7 +89,46 @@ def _chunk_from_payload(payload: JsonObject | None) -> Chunk:
 
 def _chunk_payload(chunk: Chunk) -> JsonObject:
     record = chunk_to_record(chunk)
-    return {CHUNK_ID_FIELD: record.chunk_id, TEXT_FIELD: record.text, **record.fields}
+    return {
+        CHUNK_ID_FIELD: record.chunk_id,
+        TEXT_FIELD: record.text,
+        TAGS_FIELD: list(chunk.concept.tags),
+        **record.fields,
+    }
+
+
+def _concept_filter(concept_filter: ConceptFilter) -> Filter:
+    conditions: list[Condition] = [
+        FieldCondition(key=field_name, match=MatchAny(any=list(allowed_values)))
+        for field_name, allowed_values in (
+            (CONCEPT_TYPE_FIELD, concept_filter.concept_types),
+            (STATUS_FIELD, concept_filter.statuses),
+            (TRUST_TIER_FIELD, concept_filter.trust_tiers),
+            (TAGS_FIELD, concept_filter.tags),
+        )
+        if allowed_values
+    ]
+    if concept_filter.exclude_stale:
+        conditions.append(
+            FieldCondition(key=STALE_AFTER_TIMESTAMP_FIELD, range=Range(gt=current_timestamp()))
+        )
+    return Filter(must=conditions)
+
+
+def _stored_vector(record: Record) -> StoredVector:
+    stored_vector = record.vector
+    dense_components = (
+        [component for component in stored_vector if isinstance(component, float)]
+        if isinstance(stored_vector, list)
+        else []
+    )
+    if not isinstance(stored_vector, list) or len(dense_components) != len(stored_vector):
+        raise VectorStoreOperationError(
+            client="QdrantVectorStore",
+            operation="copy_collection",
+            cause=f"point {record.id} has no single dense vector",
+        )
+    return StoredVector(chunk=_chunk_from_payload(record.payload), vector=tuple(dense_components))
 
 
 class QdrantVectorStore(VectorStore):
@@ -122,7 +178,13 @@ class QdrantVectorStore(VectorStore):
     def _query(self, request: VectorQueryRequest) -> Sequence[VectorMatch]:
         self._ensure_collection_exists(request.collection)
         scored_points = self._client.query_points(
-            request.collection, query=list(request.vector), limit=request.top_k, with_payload=True
+            request.collection,
+            query=list(request.vector),
+            query_filter=_concept_filter(request.concept_filter)
+            if request.concept_filter
+            else None,
+            limit=request.top_k,
+            with_payload=True,
         ).points
         return tuple(
             VectorMatch(chunk=_chunk_from_payload(point.payload), cosine_similarity=point.score)
@@ -146,6 +208,13 @@ class QdrantVectorStore(VectorStore):
         return tuple(
             _chunk_from_payload(record.payload)
             for record in self._scroll(request.collection, scroll_filter=concept_filter)
+        )
+
+    @override
+    def _fetch_vectors(self, collection: str) -> tuple[StoredVector, ...]:
+        self._ensure_collection_exists(collection)
+        return tuple(
+            _stored_vector(record) for record in self._scroll(collection, with_vectors=True)
         )
 
     @override
@@ -201,14 +270,14 @@ class QdrantVectorStore(VectorStore):
             raise CollectionNotFoundError(collection=collection)
 
     def _ensure_chunk_collection(self, collection: str, dimensions: int) -> None:
-        if self._client.collection_exists(collection):
-            return
-        self._client.create_collection(
-            collection, vectors_config=VectorParams(size=dimensions, distance=Distance.COSINE)
-        )
-        self._client.create_payload_index(
-            collection, CONCEPT_PATH_FIELD, field_schema=PayloadSchemaType.KEYWORD
-        )
+        if not self._client.collection_exists(collection):
+            self._client.create_collection(
+                collection, vectors_config=VectorParams(size=dimensions, distance=Distance.COSINE)
+            )
+        indexed_fields = self._client.get_collection(collection).payload_schema
+        for field_name, field_schema in PAYLOAD_INDEXES.items():
+            if field_name not in indexed_fields:
+                self._client.create_payload_index(collection, field_name, field_schema=field_schema)
 
     def _upsert_points(self, request: VectorUpsertRequest) -> None:
         points = [
@@ -244,7 +313,9 @@ class QdrantVectorStore(VectorStore):
         )
         self._client.upsert(CATALOG_NAME, points=[catalog_point])
 
-    def _scroll(self, collection: str, scroll_filter: Filter | None = None) -> Iterator[Record]:
+    def _scroll(
+        self, collection: str, scroll_filter: Filter | None = None, *, with_vectors: bool = False
+    ) -> Iterator[Record]:
         next_offset = None
         while True:
             records, next_offset = self._client.scroll(
@@ -253,7 +324,7 @@ class QdrantVectorStore(VectorStore):
                 limit=SCROLL_PAGE_SIZE,
                 offset=next_offset,
                 with_payload=True,
-                with_vectors=False,
+                with_vectors=with_vectors,
             )
             yield from records
             if next_offset is None:

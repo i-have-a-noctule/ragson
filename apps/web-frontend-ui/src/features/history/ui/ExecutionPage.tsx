@@ -6,7 +6,6 @@ import {
 	indexDescriptionsFor,
 	useIndexCatalog,
 } from "@/features/knowledge-bases";
-import { RunPanel, storedRunOf } from "@/features/playground";
 import {
 	ProvenanceList,
 	useSettledEmbeddingSelection,
@@ -16,6 +15,8 @@ import { formatDateTime, formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { executionQueryOptions } from "../api/history-queries";
 import type { EvaluationJob, ExecutionRecord } from "../model/history-types";
+import { storedRunOf } from "../model/stored-runs";
+import { RunPanel } from "./RunPanel";
 
 function EvaluationDetail({
 	record,
@@ -74,23 +75,7 @@ function StoredRun({ record }: { record: ExecutionRecord }) {
 	if (!run) return <Alert>This saved run has no results to show.</Alert>;
 	return (
 		<section className="results" aria-label="Saved results">
-			<RunPanel
-				run={run}
-				actions={
-					<>
-						<Link
-							className="btn btn-link"
-							to="/playground"
-							search={{ question: record.summary.question }}
-						>
-							Ask this question again
-						</Link>
-						<Link className="btn btn-quiet" to="/playground">
-							Ask another question
-						</Link>
-					</>
-				}
-			/>
+			<RunPanel run={run} />
 		</section>
 	);
 }
@@ -101,7 +86,7 @@ export function ExecutionPage({ executionId }: { executionId: string }) {
 		<div className="workspace-section">
 			<div className="history-detail" aria-busy={execution.isPending}>
 				<Link className="btn btn-quiet" to="/history">
-					Back to history
+					Back to runs
 				</Link>
 				{execution.isPending && <span className="skeleton skeleton-node" />}
 				{execution.isError && (

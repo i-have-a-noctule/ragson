@@ -1,4 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
+import { Play } from "lucide-react";
 import { type SyntheticEvent, useState } from "react";
 import { useDatasets } from "@/features/datasets";
 import {
@@ -316,6 +317,7 @@ export function ExperimentForm() {
 					disabled={isSubmitting}
 					aria-busy={isSubmitting || undefined}
 				>
+					<Play size={14} aria-hidden="true" />
 					{isSubmitting ? "Starting experiment" : "Run experiment"}
 				</button>
 			</div>

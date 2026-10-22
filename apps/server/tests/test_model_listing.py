@@ -1,0 +1,85 @@
+from unittest.mock import MagicMock
+
+import httpx
+import pytest
+
+from rag_server.application.providers.errors import LiveModelListingError
+from rag_server.application.providers.model_listing import fetch_live_model_ids, list_models
+from rag_server.config import Settings
+from rag_server.infrastructure.catalogs.schemas import (
+    ProviderCapability,
+    ProviderConnection,
+    ProviderCredentials,
+    ProviderType,
+)
+from rag_server.infrastructure.connections.openrouter_models import (
+    OPENROUTER_EMBEDDING_MODELS_URL,
+)
+from rag_server.infrastructure.connections.schemas import ConnectionSource
+
+EMBEDDING_MODEL = "openai/text-embedding-3-small"
+OPENROUTER_API_KEY = "sk-or-test-key"
+HTTPX_GET_TARGET = "rag_server.infrastructure.connections.openrouter_models.httpx.get"
+
+
+def openrouter_credentials() -> ProviderCredentials:
+    return ProviderCredentials(
+        connection=ProviderConnection(
+            connection_id="env:openrouter",
+            display_name="OpenRouter",
+            source=ConnectionSource.ENVIRONMENT,
+            provider_type=ProviderType.OPENROUTER,
+            enabled_capabilities=frozenset({ProviderCapability.EMBEDDING}),
+        ),
+        secret_values={"api_key": OPENROUTER_API_KEY},  # pyright: ignore[reportArgumentType]
+    )
+
+
+def embedding_models_response(*model_ids: str) -> httpx.Response:
+    return httpx.Response(
+        200,
+        json={"data": [{"id": model_id, "name": model_id} for model_id in model_ids]},
+        request=httpx.Request("GET", OPENROUTER_EMBEDDING_MODELS_URL),
+    )
+
+
+def test_openrouter_embedding_catalog_suggests_the_configured_embedding_model():
+    options = list_models(
+        openrouter_credentials(),
+        ProviderCapability.EMBEDDING,
+        live=False,
+        local_models=MagicMock(),
+        settings=Settings(embedding_model=EMBEDDING_MODEL),
+    )
+
+    assert [option.model for option in options] == [EMBEDDING_MODEL]
+    assert options[0].source == "catalog"
+
+
+def test_openrouter_embedding_listing_reads_the_embeddings_models_endpoint(mocker):
+    http_get = mocker.patch(
+        HTTPX_GET_TARGET,
+        return_value=embedding_models_response("qwen/qwen3-embedding-8b", EMBEDDING_MODEL),
+    )
+    chat_listing = mocker.patch(
+        "rag_server.application.providers.model_listing.get_litellm"
+    ).return_value.get_valid_models
+
+    model_ids = fetch_live_model_ids(openrouter_credentials(), ProviderCapability.EMBEDDING)
+
+    assert model_ids == [EMBEDDING_MODEL, "qwen/qwen3-embedding-8b"]
+    assert http_get.call_args.args == (OPENROUTER_EMBEDDING_MODELS_URL,)
+    assert http_get.call_args.kwargs["headers"] == {"Authorization": f"Bearer {OPENROUTER_API_KEY}"}
+    chat_listing.assert_not_called()
+
+
+def test_openrouter_embedding_listing_failure_is_a_redacted_listing_error(mocker):
+    mocker.patch(
+        HTTPX_GET_TARGET,
+        side_effect=httpx.ConnectError(f"rejected key {OPENROUTER_API_KEY}"),
+    )
+
+    with pytest.raises(LiveModelListingError) as raised:
+        fetch_live_model_ids(openrouter_credentials(), ProviderCapability.EMBEDDING)
+
+    assert OPENROUTER_API_KEY not in str(raised.value)

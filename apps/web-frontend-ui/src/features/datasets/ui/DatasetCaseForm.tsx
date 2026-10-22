@@ -1,3 +1,4 @@
+import type { LucideIcon } from "lucide-react";
 import { type SyntheticEvent, useId, useState } from "react";
 import { Alert } from "@/shared/ui/Alert";
 import { formatSourcePaths, parseSourcePaths } from "../model/dataset-cases";
@@ -12,6 +13,7 @@ const CATEGORY_MAXIMUM_LENGTH = 80;
 interface DatasetCaseFormProps {
 	initialCase?: DatasetCase;
 	submitLabel: string;
+	SubmitIcon: LucideIcon;
 	onSubmit: (draft: DatasetCaseDraft) => Promise<DatasetMutationOutcome>;
 	onCancel?: () => void;
 }
@@ -19,6 +21,7 @@ interface DatasetCaseFormProps {
 export function DatasetCaseForm({
 	initialCase,
 	submitLabel,
+	SubmitIcon,
 	onSubmit,
 	onCancel,
 }: DatasetCaseFormProps) {
@@ -134,6 +137,7 @@ export function DatasetCaseForm({
 					disabled={isSaving}
 					aria-busy={isSaving || undefined}
 				>
+					<SubmitIcon size={14} aria-hidden="true" />
 					{submitLabel}
 				</button>
 				{onCancel && (

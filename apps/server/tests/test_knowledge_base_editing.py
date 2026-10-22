@@ -1,0 +1,127 @@
+import pytest
+
+from rag_sdk.embeddings.schemas import EmbeddingBatch, EmbeddingInputType
+from rag_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME, FakeEmbeddingModel
+from rag_sdk.vector_stores.naming import collection_name_for
+from tests.conftest import DEMO_KNOWLEDGE_BASE_ID, write_demo_bundle
+from tests.test_api_e2e import make_client, wait_for_index_builds
+from tests.test_knowledge_base_drafts import (
+    ONBOARDING_TEXT,
+    UPLOADED_ID,
+    _client,
+    _create_published_knowledge_base,
+    _upload,
+    _wait_for_draft,
+)
+
+RECURSIVE_INDEX_ID = "recursive-120-20"
+RECURSIVE_CHUNKING = {"chunker": "recursive", "chunk_size": 120, "chunk_overlap": 20}
+
+
+def _listed(client, knowledge_base_id: str) -> dict:
+    return next(
+        item for item in client.get("/knowledge-bases").json() if item["id"] == knowledge_base_id
+    )
+
+
+def test_uploaded_knowledge_bases_take_a_name_and_description_without_changing_their_id(
+    tmp_path,
+):
+    client, _ = _client(tmp_path)
+    with client:
+        _create_published_knowledge_base(client)
+        renamed = client.patch(
+            f"/knowledge-bases/{UPLOADED_ID}",
+            json={"name": "  Handbook v2 ", "description": "Policies for new starters"},
+        )
+
+        assert renamed.status_code == 200, renamed.text
+        assert renamed.json()["id"] == UPLOADED_ID
+        assert renamed.json()["name"] == "Handbook v2"
+        assert _listed(client, UPLOADED_ID)["description"] == "Policies for new starters"
+
+        cleared = client.patch(
+            f"/knowledge-bases/{UPLOADED_ID}", json={"name": "Handbook v2", "description": " "}
+        )
+        assert cleared.json()["description"] is None
+        assert client.patch(f"/knowledge-bases/{UPLOADED_ID}", json={"name": " "}).status_code == (
+            422
+        )
+
+        assert (
+            _upload(client, UPLOADED_ID, [("onboarding.txt", ONBOARDING_TEXT.encode())]).status_code
+            == 202
+        )
+        assert _wait_for_draft(client, UPLOADED_ID)["status"] == "ready"
+        client.post(f"/knowledge-bases/{UPLOADED_ID}/draft/publish")
+        assert _listed(client, UPLOADED_ID)["name"] == "Handbook v2"
+
+
+def test_built_in_and_unknown_knowledge_bases_cannot_be_renamed(tmp_path):
+    client, _ = _client(tmp_path)
+    with client:
+        built_in = client.patch(f"/knowledge-bases/{DEMO_KNOWLEDGE_BASE_ID}", json={"name": "Demo"})
+        unknown = client.patch("/knowledge-bases/unknown_kb", json={"name": "Unknown"})
+
+        assert built_in.status_code == 409
+        assert unknown.status_code == 404
+        assert _listed(client, DEMO_KNOWLEDGE_BASE_ID)["name"] is None
+
+
+def _refuse_embedding(
+    self: FakeEmbeddingModel, texts, input_type: EmbeddingInputType
+) -> EmbeddingBatch:
+    raise AssertionError("making an index the default must not embed")
+
+
+def test_a_ready_index_becomes_the_default_without_embedding_and_keeps_the_old_default(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    client, harness = make_client(tmp_path)
+    with client:
+        client.post(f"/knowledge-bases/{DEMO_KNOWLEDGE_BASE_ID}/ingest")
+        client.post(
+            f"/knowledge-bases/{DEMO_KNOWLEDGE_BASE_ID}/indexes",
+            json={"chunking": RECURSIVE_CHUNKING},
+        )
+        before = wait_for_index_builds(client, DEMO_KNOWLEDGE_BASE_ID)
+        previous_default = before[0]
+        promoted_vectors = harness.vector_store.collections[
+            collection_name_for(
+                DEMO_KNOWLEDGE_BASE_ID, FAKE_EMBEDDINGS_MODEL_NAME, RECURSIVE_INDEX_ID
+            )
+        ].vectors.copy()
+        monkeypatch.setattr(FakeEmbeddingModel, "_embed_batch", _refuse_embedding)
+
+        promoted = client.post(
+            f"/knowledge-bases/{DEMO_KNOWLEDGE_BASE_ID}/indexes/{RECURSIVE_INDEX_ID}/default"
+        )
+
+        assert promoted.status_code == 204, promoted.text
+        after = client.get(f"/knowledge-bases/{DEMO_KNOWLEDGE_BASE_ID}/indexes").json()
+        new_default, demoted = after
+        assert new_default["index_id"] == "default"
+        assert new_default["chunking"] == RECURSIVE_CHUNKING
+        assert demoted["index_id"] not in ("default", RECURSIVE_INDEX_ID)
+        assert demoted["chunking"] == previous_default["chunking"]
+        assert demoted["chunks"] == previous_default["chunks"]
+        default_collection = collection_name_for(DEMO_KNOWLEDGE_BASE_ID, FAKE_EMBEDDINGS_MODEL_NAME)
+        assert harness.vector_store.collections[default_collection].vectors == promoted_vectors
+
+        monkeypatch.undo()
+        reingest_report = client.post(f"/knowledge-bases/{DEMO_KNOWLEDGE_BASE_ID}/ingest").json()
+        assert reingest_report["chunker"] == "recursive"
+        assert reingest_report["chunks_upserted"] == 0
+
+
+def test_making_an_index_default_refuses_the_default_and_missing_indexes(tmp_path):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    client, _ = make_client(tmp_path)
+    with client:
+        client.post(f"/knowledge-bases/{DEMO_KNOWLEDGE_BASE_ID}/ingest")
+        base_path = f"/knowledge-bases/{DEMO_KNOWLEDGE_BASE_ID}/indexes"
+
+        assert client.post(f"{base_path}/default/default").status_code == 409
+        assert client.post(f"{base_path}/missing/default").status_code == 404
+        assert client.post("/knowledge-bases/unknown_kb/indexes/missing/default").status_code == 404

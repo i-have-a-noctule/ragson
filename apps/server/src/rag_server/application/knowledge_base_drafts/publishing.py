@@ -5,6 +5,7 @@ from pathlib import Path
 from rag_sdk.conversion.schemas import ConversionStatus
 from rag_server.application.knowledge_base_drafts.schemas import (
     DraftFileOutcome,
+    DraftMode,
     KnowledgeBaseDraft,
     KnowledgeBaseUploadPaths,
     UploadedDocument,
@@ -66,12 +67,17 @@ def publish_draft_files(draft: KnowledgeBaseDraft, settings: Settings) -> None:
     kept_new_documents = _move_kept_originals(paths, draft)
     remove_directory(paths.converted)
     move_directory_contents(paths.draft_converted, paths.converted)
+    # Details edited while the draft was open win over the title the draft started with.
     write_upload_manifest(
         paths,
         UploadManifest(
             knowledge_base_id=draft.knowledge_base_id,
-            title=draft.title,
+            title=previous_manifest.title if previous_manifest else draft.title,
+            description=previous_manifest.description if previous_manifest else None,
+            source="okf_bundle" if draft.mode is DraftMode.IMPORT_BUNDLE else "documents",
             composer=draft.composer,
+            embedding_model=draft.embedding_model,
+            language_model=draft.language_model,
             created_at=previous_manifest.created_at if previous_manifest else datetime.now(UTC),
             updated_at=datetime.now(UTC),
             documents=(

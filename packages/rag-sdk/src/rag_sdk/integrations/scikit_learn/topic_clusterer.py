@@ -16,7 +16,10 @@ from rag_sdk.authoring.schemas import (
     TopicClusteringRequest,
     TopicClusteringResult,
 )
+from rag_sdk.embeddings.base import EmbeddingModel
+from rag_sdk.embeddings.schemas import EmbeddingRequest, EmbeddingVector
 from rag_sdk.retrieval.stopwords import ENGLISH_STOPWORDS, SPANISH_STOPWORDS
+from rag_sdk.tracing.base import TracingRuntime
 
 SIMILARITY_DECIMALS = 6
 WORDS_OF_THREE_LETTERS_OR_MORE = r"(?u)\b[^\W\d_][^\W_]{2,}\b"
@@ -114,7 +117,8 @@ class ScikitLearnTopicClusterer(TopicClusterer):
             return _single_cluster(len(texts))
         vectorizer, matrix = fitted
         vocabulary = vectorizer.get_feature_names_out()
-        similarities = np.clip(np.round(cosine_similarity(matrix), SIMILARITY_DECIMALS), 0.0, 1.0)
+        raw_similarities = self._raw_similarities(request, texts, matrix)
+        similarities = np.clip(np.round(raw_similarities, SIMILARITY_DECIMALS), 0.0, 1.0)
         np.fill_diagonal(similarities, 1.0)
         labels = _canonical_labels(self._raw_labels(similarities, request.distance_threshold))
         cluster_count = max(labels) + 1
@@ -132,6 +136,11 @@ class ScikitLearnTopicClusterer(TopicClusterer):
             similarities=tuple(tuple(float(value) for value in row) for row in similarities),
             silhouette=self._silhouette(similarities, labels, cluster_count),
         )
+
+    def _raw_similarities(
+        self, request: TopicClusteringRequest, texts: Sequence[str], matrix: csr_matrix
+    ) -> NDArray[np.float64]:
+        return cosine_similarity(matrix)
 
     def _raw_labels(
         self, similarities: NDArray[np.float64], distance_threshold: float
@@ -155,3 +164,36 @@ class ScikitLearnTopicClusterer(TopicClusterer):
             return None
         score = silhouette_score(1.0 - similarities, list(labels), metric="precomputed")
         return round(float(score), SIMILARITY_DECIMALS)
+
+
+class ScikitLearnEmbeddingTopicClusterer(ScikitLearnTopicClusterer):
+    name = TopicClustererName.SCIKIT_LEARN_EMBEDDING
+
+    def __init__(
+        self, *, embedding_model: EmbeddingModel, tracing: TracingRuntime | None = None
+    ) -> None:
+        super().__init__(tracing=tracing)
+        self._embedding_model = embedding_model
+        self._vectors_by_key: dict[str, EmbeddingVector] = {}
+
+    @override
+    def _raw_similarities(
+        self, request: TopicClusteringRequest, texts: Sequence[str], matrix: csr_matrix
+    ) -> NDArray[np.float64]:
+        missing = [
+            (document.key, text)
+            for document, text in zip(request.documents, texts, strict=True)
+            if document.key not in self._vectors_by_key
+        ]
+        if missing:
+            embedding = self._embedding_model.embed(
+                EmbeddingRequest(texts=tuple(text for _, text in missing), input_type="document")
+            )
+            self._vectors_by_key.update(
+                zip((key for key, _ in missing), embedding.vectors, strict=True)
+            )
+        vectors = np.asarray(
+            [self._vectors_by_key[document.key] for document in request.documents],
+            dtype=np.float64,
+        )
+        return cosine_similarity(vectors)

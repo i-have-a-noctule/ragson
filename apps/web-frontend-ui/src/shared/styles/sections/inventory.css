@@ -61,7 +61,7 @@
 	min-height: 40px;
 	padding: 0 var(--spacing-12) 0 var(--spacing-16);
 	border: 0;
-	border-radius: var(--radius-nav);
+	border-radius: var(--radius-buttons);
 	background: transparent;
 	font-size: var(--text-body-sm);
 	color: var(--text-body);
@@ -110,7 +110,7 @@
 	width: 8px;
 	height: 8px;
 	flex: none;
-	border-radius: var(--radius-tags);
+	border-radius: var(--radius-badges);
 	box-shadow: inset 0 0 0 1.5px var(--text-subtle);
 }
 
@@ -179,8 +179,8 @@
 	margin: 0;
 	padding: var(--spacing-4);
 	gap: var(--spacing-4);
-	border: 1px solid var(--border-hairline);
-	border-radius: var(--radius-nav);
+	box-shadow: var(--elevation-hairline);
+	border-radius: var(--radius-buttons);
 }
 
 .inspector-views button {

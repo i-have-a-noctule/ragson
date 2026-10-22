@@ -1,8 +1,9 @@
 import asyncio
 from collections.abc import Sequence
 from datetime import UTC, datetime
+from functools import partial
 
-from rag_sdk.authoring.schemas import ComposedLogEntry, ValidationSeverity
+from rag_sdk.authoring.schemas import BundleComposerName, ComposedLogEntry, ValidationSeverity
 from rag_sdk.authoring.validation import BundleValidator
 from rag_sdk.conversion.base import DocumentConverter
 from rag_sdk.conversion.errors import UnsupportedDocumentFormatError
@@ -18,22 +19,34 @@ from rag_sdk.vector_stores.naming import collection_name_prefix_for
 from rag_server.application.datasets.schemas import KnowledgeBaseAssignment
 from rag_server.application.datasets.service import DatasetService
 from rag_server.application.indexes.registry import IndexBuildRegistry
+from rag_server.application.knowledge_base_drafts.bundle_import import (
+    imported_bundle_tree,
+    prepare_imported_bundle,
+    store_bundle_uploads,
+)
 from rag_server.application.knowledge_base_drafts.errors import (
     BuiltInKnowledgeBaseError,
     DraftInProgressError,
     DraftNotReadyError,
     EmptyUploadError,
+    ImportedKnowledgeBaseError,
     KnowledgeBaseBusyError,
     KnowledgeBaseDraftError,
+    KnowledgeBaseExistsError,
     UnknownDraftError,
     UnknownDraftFileError,
     UnsupportedUploadError,
     UploadLimitExceededError,
 )
+from rag_server.application.knowledge_base_drafts.organisers import (
+    ComposerModels,
+    OrganiserModelResolver,
+)
 from rag_server.application.knowledge_base_drafts.pipeline import (
     compose_bundle,
     convert_documents,
     validate_bundle,
+    write_okflint_manifest,
 )
 from rag_server.application.knowledge_base_drafts.publishing import (
     publish_draft_files,
@@ -44,6 +57,7 @@ from rag_server.application.knowledge_base_drafts.schemas import (
     ACTIVE_DRAFT_STATUSES,
     DraftFileContent,
     DraftMode,
+    DraftOrganiser,
     DraftSources,
     DraftStatus,
     KnowledgeBaseDraft,
@@ -54,19 +68,20 @@ from rag_server.application.knowledge_base_drafts.schemas import (
 )
 from rag_server.application.knowledge_base_drafts.storage import (
     ensure_valid_knowledge_base_id,
-    knowledge_base_origin,
     read_upload_manifest,
     remove_directory,
     sanitize_file_name,
     store_upload,
     upload_paths,
+    write_upload_manifest,
 )
 from rag_server.application.knowledge_bases.registry import available_knowledge_bases
-from rag_server.application.knowledge_bases.schemas import KnowledgeBaseOrigin
+from rag_server.application.knowledge_bases.schemas import KnowledgeBaseDetails
 from rag_server.application.knowledge_bases.service import (
     forget_knowledge_base_state,
     ingest_lock_for,
 )
+from rag_server.application.providers.role_schemas import ProviderSelection
 from rag_server.config import Settings
 from rag_server.infrastructure.app_database.schemas import DatasetSummaryQuery
 from rag_server.logging_config import get_logger
@@ -93,12 +108,14 @@ class KnowledgeBaseDraftService:
         registry: KnowledgeBaseDraftRegistry,
         converter: DocumentConverter,
         validators: Sequence[BundleValidator],
+        organisers: OrganiserModelResolver,
         tracing: TracingRuntime,
     ) -> None:
         self._settings = settings
         self._registry = registry
         self._converter = converter
         self._validators = tuple(validators)
+        self._organisers = organisers
         self._tracing = tracing
 
     def get_draft(self, knowledge_base_id: str) -> KnowledgeBaseDraft:
@@ -113,16 +130,22 @@ class KnowledgeBaseDraftService:
         *,
         title: str | None,
         uploads: Sequence[UploadedFileStream],
+        composer: BundleComposerName | None = None,
+        language_model: ProviderSelection | None = None,
     ) -> KnowledgeBaseDraft:
         paths = upload_paths(knowledge_base_id, self._settings)
         manifest = read_upload_manifest(paths)
         self._ensure_can_receive_documents(knowledge_base_id, manifest)
         formats = self._upload_formats(uploads)
+        organiser = self._organiser(manifest, composer, language_model)
+        models = self._organisers.models_for(organiser)
         draft = KnowledgeBaseDraft(
             knowledge_base_id=knowledge_base_id,
             title=manifest.title if manifest else (title or "").strip() or knowledge_base_id,
             mode=DraftMode.ADD_DOCUMENTS if manifest else DraftMode.CREATE,
-            composer=manifest.composer if manifest else self._settings.default_bundle_composer,
+            composer=organiser.composer,
+            embedding_model=organiser.embedding_model,
+            language_model=organiser.language_model,
             started_at=datetime.now(UTC),
         )
         remove_directory(paths.draft)
@@ -137,12 +160,53 @@ class KnowledgeBaseDraftService:
                 self._remove_draft_files(paths, manifest)
         sources = DraftSources(existing=manifest.documents if manifest else (), new=new_documents)
         previous_log = manifest.log if manifest else ()
-        self._registry.track(draft, self._run_draft(draft, paths, sources, previous_log))
+        self._registry.track(
+            draft, self._run_draft(draft, paths, sources, previous_log, organiser.composer, models)
+        )
         logger.info(
             "knowledge_base_draft_started",
             knowledge_base_id=knowledge_base_id,
             mode=draft.mode.value,
+            composer=organiser.composer.value,
             files=len(new_documents),
+        )
+        return draft
+
+    async def start_import(
+        self,
+        knowledge_base_id: str,
+        *,
+        title: str | None,
+        uploads: Sequence[UploadedFileStream],
+        relative_paths: Sequence[str],
+    ) -> KnowledgeBaseDraft:
+        paths = upload_paths(knowledge_base_id, self._settings)
+        on_disk_ids = available_knowledge_bases(self._settings.knowledge_bases_directory)
+        if read_upload_manifest(paths) is not None or knowledge_base_id in on_disk_ids:
+            raise KnowledgeBaseExistsError(knowledge_base_id=knowledge_base_id)
+        self._ensure_can_receive_documents(knowledge_base_id, None)
+        draft = KnowledgeBaseDraft(
+            knowledge_base_id=knowledge_base_id,
+            title=(title or "").strip() or knowledge_base_id,
+            mode=DraftMode.IMPORT_BUNDLE,
+            composer=None,
+            started_at=datetime.now(UTC),
+        )
+        remove_directory(paths.draft)
+        self._registry.register(draft)
+        uploads_are_stored = False
+        try:
+            draft.ignored_files = await store_bundle_uploads(
+                uploads, relative_paths, paths, self._settings
+            )
+            uploads_are_stored = True
+        finally:
+            if not uploads_are_stored:
+                self._registry.forget(knowledge_base_id)
+                self._remove_draft_files(paths, None)
+        self._registry.track(draft, self._run_import(draft, paths))
+        logger.info(
+            "knowledge_base_import_started", knowledge_base_id=knowledge_base_id, files=len(uploads)
         )
         return draft
 
@@ -168,7 +232,7 @@ class KnowledgeBaseDraftService:
         draft = self.get_draft(knowledge_base_id)
         if draft.status is not DraftStatus.READY:
             raise DraftNotReadyError(knowledge_base_id=knowledge_base_id, status=draft.status.value)
-        if draft.mode is DraftMode.CREATE:
+        if draft.mode is not DraftMode.ADD_DOCUMENTS:
             ensure_valid_knowledge_base_id(knowledge_base_id, self._reserved_knowledge_base_ids())
         draft.status = DraftStatus.PUBLISHING
         try:
@@ -198,6 +262,21 @@ class KnowledgeBaseDraftService:
         self._registry.forget(knowledge_base_id)
         logger.info("knowledge_base_draft_discarded", knowledge_base_id=knowledge_base_id)
 
+    def update_details(self, knowledge_base_id: str, details: KnowledgeBaseDetails) -> None:
+        paths = upload_paths(knowledge_base_id, self._settings)
+        manifest = self._uploaded_manifest(knowledge_base_id)
+        write_upload_manifest(
+            paths,
+            manifest.model_copy(
+                update={
+                    "title": details.name,
+                    "description": details.description,
+                    "updated_at": datetime.now(UTC),
+                }
+            ),
+        )
+        logger.info("knowledge_base_details_updated", knowledge_base_id=knowledge_base_id)
+
     async def delete_knowledge_base(
         self,
         knowledge_base_id: str,
@@ -208,7 +287,7 @@ class KnowledgeBaseDraftService:
         dataset_service: DatasetService,
         reindex_lock: asyncio.Lock,
     ) -> None:
-        self._ensure_uploaded(knowledge_base_id)
+        self._uploaded_manifest(knowledge_base_id)
         self._ensure_not_busy(knowledge_base_id, index_builds)
         async with reindex_lock, ingest_lock_for(knowledge_base_id):
             self._ensure_not_busy(knowledge_base_id, index_builds)
@@ -224,9 +303,27 @@ class KnowledgeBaseDraftService:
         forget_knowledge_base_state(knowledge_base_id)
         logger.info("knowledge_base_deleted", knowledge_base_id=knowledge_base_id)
 
+    def _organiser(
+        self,
+        manifest: UploadManifest | None,
+        composer: BundleComposerName | None,
+        language_model: ProviderSelection | None,
+    ) -> DraftOrganiser:
+        if manifest is None:
+            return self._organisers.resolved_organiser(
+                composer or self._settings.default_bundle_composer, language_model
+            )
+        return DraftOrganiser(
+            composer=manifest.composer or self._settings.default_bundle_composer,
+            embedding_model=manifest.embedding_model,
+            language_model=manifest.language_model,
+        )
+
     def _ensure_can_receive_documents(
         self, knowledge_base_id: str, manifest: UploadManifest | None
     ) -> None:
+        if manifest is not None and manifest.source == "okf_bundle":
+            raise ImportedKnowledgeBaseError(knowledge_base_id=knowledge_base_id)
         on_disk_ids = available_knowledge_bases(self._settings.knowledge_bases_directory)
         if manifest is None and knowledge_base_id in on_disk_ids:
             raise BuiltInKnowledgeBaseError(knowledge_base_id=knowledge_base_id)
@@ -249,9 +346,10 @@ class KnowledgeBaseDraftService:
                 knowledge_base_id=knowledge_base_id, reason="an index is still building"
             )
 
-    def _ensure_uploaded(self, knowledge_base_id: str) -> None:
-        if knowledge_base_origin(knowledge_base_id, self._settings) is KnowledgeBaseOrigin.UPLOADED:
-            return
+    def _uploaded_manifest(self, knowledge_base_id: str) -> UploadManifest:
+        manifest = read_upload_manifest(upload_paths(knowledge_base_id, self._settings))
+        if manifest is not None:
+            return manifest
         on_disk_ids = available_knowledge_bases(self._settings.knowledge_bases_directory)
         if knowledge_base_id not in on_disk_ids:
             raise UnknownKnowledgeBaseError(knowledge_base_id=knowledge_base_id)
@@ -318,6 +416,8 @@ class KnowledgeBaseDraftService:
         paths: KnowledgeBaseUploadPaths,
         sources: DraftSources,
         previous_log: tuple[ComposedLogEntry, ...],
+        composer: BundleComposerName,
+        models: ComposerModels,
     ) -> None:
         try:
             draft.status = DraftStatus.CONVERTING
@@ -327,9 +427,19 @@ class KnowledgeBaseDraftService:
             draft.files = outcomes
             draft.status = DraftStatus.COMPOSING
             composition, tree = await asyncio.to_thread(
-                compose_bundle, draft, paths, conversions, previous_log, tracing=self._tracing
+                partial(
+                    compose_bundle,
+                    draft,
+                    paths,
+                    conversions,
+                    previous_log,
+                    composer_name=composer,
+                    models=models,
+                    tracing=self._tracing,
+                )
             )
             draft.layout = composition.layout
+            draft.usage = composition.usage
             draft.log = list(composition.bundle.log)
             draft.tree = tree
             draft.status = DraftStatus.VALIDATING
@@ -347,6 +457,36 @@ class KnowledgeBaseDraftService:
             )
         finally:
             # An unexpected error must still settle the draft, or it blocks new uploads with 409.
+            if draft.status in ACTIVE_DRAFT_STATUSES:
+                draft.status = DraftStatus.FAILED
+                draft.error = draft.error or UNEXPECTED_DRAFT_FAILURE
+            draft.finished_at = datetime.now(UTC)
+
+    async def _run_import(self, draft: KnowledgeBaseDraft, paths: KnowledgeBaseUploadPaths) -> None:
+        try:
+            draft.status = DraftStatus.VALIDATING
+            unpacked_ignored = await asyncio.to_thread(
+                prepare_imported_bundle, paths, self._settings
+            )
+            draft.ignored_files = [*draft.ignored_files, *unpacked_ignored]
+            write_okflint_manifest(paths)
+            findings, validators_run = await asyncio.to_thread(
+                validate_bundle, self._validators, paths
+            )
+            draft.findings = findings
+            draft.validators_run = validators_run
+            if not any(finding.severity is ValidationSeverity.ERROR for finding in findings):
+                draft.tree = await asyncio.to_thread(
+                    imported_bundle_tree, draft.knowledge_base_id, paths.draft_bundle
+                )
+            self._settle_validation(draft)
+        except DRAFT_PROCESSING_ERRORS as error:
+            draft.status = DraftStatus.FAILED
+            draft.error = str(error)
+            logger.exception(
+                "knowledge_base_import_failed", knowledge_base_id=draft.knowledge_base_id
+            )
+        finally:
             if draft.status in ACTIVE_DRAFT_STATUSES:
                 draft.status = DraftStatus.FAILED
                 draft.error = draft.error or UNEXPECTED_DRAFT_FAILURE

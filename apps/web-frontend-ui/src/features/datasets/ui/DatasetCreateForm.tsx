@@ -1,4 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
+import { Plus } from "lucide-react";
 import { type SyntheticEvent, useState } from "react";
 import { useKnowledgeBases } from "@/features/knowledge-bases";
 import { messageOf } from "@/shared/api/api-error";
@@ -107,6 +108,7 @@ export function DatasetCreateForm() {
 					disabled={isCreating}
 					aria-busy={isCreating || undefined}
 				>
+					<Plus size={14} aria-hidden="true" />
 					{isCreating ? "Creating dataset" : "Create dataset"}
 				</button>
 			</div>

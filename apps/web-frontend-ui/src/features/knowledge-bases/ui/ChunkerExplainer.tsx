@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { type CSSProperties, Fragment, useEffect, useState } from "react";
 import { formatInt } from "@/shared/lib/format";
@@ -463,6 +463,7 @@ function ExplainerBody({
 					className="btn btn-primary"
 					onClick={() => onUseChunker(explainer.chunker)}
 				>
+					<Check size={14} aria-hidden="true" />
 					Use {info.label.toLowerCase()}
 				</button>
 				<DialogPrimitive.Close className="btn btn-quiet">

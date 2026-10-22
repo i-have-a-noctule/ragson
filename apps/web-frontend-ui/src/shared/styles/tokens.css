@@ -1,11 +1,11 @@
 /*
  * Tokens from the root DESIGN.md ("Ragson: midnight control room"). Theme: dark.
- * Direction: Signal Trace (latency lanes on a shared time axis, icon rail, breadcrumb header).
+ * Direction: Signal Trace (latency lanes on a shared time axis, collapsible section rail, breadcrumb
+ * header).
  *
  * Rules read only the role tokens (--surface-*, --text-*, --border-*, --accent-*, --status-*,
- * --tint-*, --elevation-*). The palette names below come straight from DESIGN.md; several of them
- * reuse names the old Phantom system gave to other roles (obsidian was text, ash and bone were
- * light), so never reach for a palette name directly.
+ * --tint-*, --elevation-*). The palette names below come straight from DESIGN.md and name a color,
+ * not a role, so never reach for a palette name directly.
  *
  *   Surfaces      Void canvas, Obsidian cards, Carbon wells and inputs, Graphite for raised and
  *                 selected things, Slate for the one spotlight per view. Depth is tonal plus inset
@@ -14,6 +14,7 @@
  *                 titles and labels; 300 only at 48px and above. JetBrains Mono for numbers, step
  *                 names, paths and ids.
  *   Shape         Pills (50px) for buttons, badges and nav; 12px cards; 8px inputs and wells.
+ *                 Cards carry no visible border: --elevation-card or a tonal step separates them.
  *   Color roles   Live Wire:    the single primary action per screen.
  *                 Signal Violet: brand emphasis, LLM calls, what reached the model, done LEDs,
  *                               focus rings.
@@ -79,6 +80,7 @@
 		inset 0 2.5px 0 -2px rgb(255 255 255 / 0.15),
 		inset 0 0 0 0.5px rgb(255 255 255 / 0.15);
 	--elevation-card: var(--elevation-bevel), var(--elevation-hairline);
+	--elevation-selected: inset 0 0 0 1px var(--accent-brand);
 
 	/* Typography: families (not --font-sans/--font-mono, which Tailwind's theme owns) */
 	--font-ui:
@@ -88,9 +90,11 @@
 		"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
 		monospace;
 
-	/* Typography: scale (DESIGN.md), plus the 13px label size its Medium family lists */
+	/* Typography: scale (DESIGN.md), plus the 12px and 13px label sizes its Medium family lists */
 	--text-caption: 11px;
 	--leading-caption: 1.31;
+	--text-label-sm: 12px;
+	--leading-label-sm: 1.2;
 	--text-label: 13px;
 	--leading-label: 1.4;
 	--text-body-sm: 14px;
@@ -114,7 +118,8 @@
 	--leading-display: 1.1;
 	--tracking-display: -0.018em;
 	--tracking: 0;
-	--tracking-eyebrow: 0.08em;
+	/* DESIGN.md's widest tracking, for small caps-style eyebrow labels. */
+	--tracking-eyebrow: 0.023em;
 
 	/* Typography: weights */
 	--font-weight-light: 300;
@@ -131,27 +136,29 @@
 	--spacing-32: 32px;
 	--spacing-40: 40px;
 	--spacing-48: 48px;
+	--spacing-60: 60px;
 	--spacing-64: 64px;
 	--spacing-80: 80px;
-	--spacing-96: 96px;
-	--spacing-128: 128px;
+	--spacing-100: 100px;
+	--spacing-120: 120px;
+	--spacing-160: 160px;
+	--spacing-200: 200px;
 
 	/* Layout */
 	--page-max-width: 1200px;
 	--section-gap: 80px;
 	--card-padding: 32px;
-	--rail-width: 72px;
+	--rail-width-collapsed: 72px;
+	--rail-width-expanded: 248px;
+	/* The shell sets the current width from the stored rail state. */
+	--rail-width: var(--rail-width-expanded);
 	--context-width: 300px;
 
-	/* Radius */
-	--radius-small: 4px;
+	/* Radius (DESIGN.md named radii) */
 	--radius-inputs: 8px;
 	--radius-cards: 12px;
-	--radius-2xl: 12px;
-	--radius-3xl: 12px;
-	--radius-links: 50px;
-	--radius-nav: 50px;
-	--radius-tags: 50px;
+	--radius-images: 12px;
+	--radius-badges: 50px;
 	--radius-buttons: 50px;
 
 	/*

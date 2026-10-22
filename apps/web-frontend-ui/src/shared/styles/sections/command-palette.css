@@ -85,9 +85,9 @@
 	min-width: 22px;
 	height: 22px;
 	padding: 0 6px;
-	border-radius: var(--radius-tags);
+	border-radius: var(--radius-badges);
 	background: var(--surface-card);
-	font-size: 12px;
+	font-size: var(--text-label-sm);
 	line-height: 1;
 	color: var(--text-muted);
 }
@@ -112,7 +112,7 @@
 
 .palette-group-label {
 	padding: var(--spacing-8) var(--spacing-12) var(--spacing-4);
-	font-size: 12px;
+	font-size: var(--text-label-sm);
 	color: var(--text-muted);
 }
 
@@ -166,7 +166,7 @@
 
 .palette-item-meta {
 	flex: none;
-	font-size: 12px;
+	font-size: var(--text-label-sm);
 	color: var(--text-muted);
 	white-space: nowrap;
 }
@@ -198,7 +198,7 @@
 	gap: var(--spacing-16);
 	padding: var(--spacing-12) var(--spacing-20);
 	border-top: 1px solid var(--border-hairline);
-	font-size: 12px;
+	font-size: var(--text-label-sm);
 	color: var(--text-muted);
 }
 
@@ -219,7 +219,7 @@
 	display: inline-block;
 	width: fit-content;
 	padding: 0 var(--spacing-8);
-	border-radius: var(--radius-tags);
+	border-radius: var(--radius-badges);
 	background: var(--surface-raised);
 	font-size: var(--text-label);
 	line-height: var(--leading-body-sm);

@@ -13,7 +13,7 @@
 	width: 100%;
 	padding: var(--spacing-12) var(--spacing-16);
 	border: 0;
-	border-radius: var(--radius-2xl);
+	border-radius: var(--radius-cards);
 	background: var(--surface-card);
 	text-align: left;
 	cursor: pointer;

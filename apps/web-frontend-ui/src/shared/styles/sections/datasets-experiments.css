@@ -2,7 +2,7 @@
 	display: grid;
 	gap: var(--spacing-16);
 	padding: var(--spacing-24);
-	border: 1px solid var(--border-hairline);
+	box-shadow: var(--elevation-card);
 	border-radius: var(--radius-cards);
 	background: var(--surface-nested);
 }
@@ -23,7 +23,7 @@
 	width: 8px;
 	height: 8px;
 	flex: none;
-	border-radius: var(--radius-tags);
+	border-radius: var(--radius-badges);
 	background: var(--surface-raised);
 }
 

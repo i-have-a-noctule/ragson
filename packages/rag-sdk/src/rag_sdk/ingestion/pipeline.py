@@ -33,6 +33,7 @@ from rag_sdk.tracing.schemas import ObservationUpdate, RootObservationRequest, S
 from rag_sdk.vector_stores.base import VectorStore
 from rag_sdk.vector_stores.naming import CollectionNamer
 from rag_sdk.vector_stores.schemas import (
+    CURRENT_RECORD_FORMAT_VERSION,
     ChunkDeletionRequest,
     ChunkFetchRequest,
     CollectionManifest,
@@ -57,6 +58,23 @@ def _stored_dimensions(existing: VectorCollection | None) -> int | None:
 
 def _duration_milliseconds_since(started: datetime) -> float:
     return (datetime.now(UTC) - started).total_seconds() * MILLISECONDS_PER_SECOND
+
+
+# A frontmatter edit keeps the text hash, so the stored concept attributes are compared too.
+def _differs(stored_chunk: Chunk | None, fresh_chunk: Chunk) -> bool:
+    return (
+        stored_chunk is None
+        or stored_chunk.content_hash != fresh_chunk.content_hash
+        or stored_chunk.concept != fresh_chunk.concept
+    )
+
+
+def _has_outdated_record_format(existing: VectorCollection | None) -> bool:
+    return (
+        existing is not None
+        and existing.manifest is not None
+        and not existing.manifest.has_current_record_format
+    )
 
 
 def _requires_rebuild(request: IngestionRequest, existing: VectorCollection | None) -> bool:
@@ -131,7 +149,12 @@ class IngestionPipeline:
         chunker = build_chunker(
             resolved_chunking, embedding_model=self._embedding_model, tracing=self._tracing
         )
-        chunk_diff = self._chunk_diff(bundle, chunker, collection)
+        chunk_diff = self._chunk_diff(
+            bundle,
+            chunker,
+            collection,
+            rewrites_every_chunk=_has_outdated_record_format(existing),
+        )
         embedded = self._embed_and_upsert(collection, chunk_diff.changed_chunks, stored_dimensions)
         self._vector_store.delete_chunks(
             ChunkDeletionRequest(collection=collection, chunk_ids=chunk_diff.stale_chunk_ids)
@@ -180,7 +203,14 @@ class IngestionPipeline:
             return existing.manifest.chunking
         return self._config.default_chunking
 
-    def _chunk_diff(self, bundle: KnowledgeBundle, chunker: Chunker, collection: str) -> ChunkDiff:
+    def _chunk_diff(
+        self,
+        bundle: KnowledgeBundle,
+        chunker: Chunker,
+        collection: str,
+        *,
+        rewrites_every_chunk: bool,
+    ) -> ChunkDiff:
         with self._tracing.span(SpanRequest(name="ingest.chunk_diff")) as observation:
             chunking_results = [
                 chunker.chunk(
@@ -189,17 +219,17 @@ class IngestionPipeline:
                 for concept in bundle.concepts
             ]
             fresh_chunks = tuple(chunk for result in chunking_results for chunk in result.chunks)
-            stored_hashes = {
-                chunk.chunk_id: chunk.content_hash
+            stored_chunks = {
+                chunk.chunk_id: chunk
                 for chunk in self._vector_store.fetch(ChunkFetchRequest(collection=collection))
             }
             changed_chunks = tuple(
                 chunk
                 for chunk in fresh_chunks
-                if stored_hashes.get(chunk.chunk_id) != chunk.content_hash
+                if rewrites_every_chunk or _differs(stored_chunks.get(chunk.chunk_id), chunk)
             )
             fresh_chunk_ids = {chunk.chunk_id for chunk in fresh_chunks}
-            stale_chunk_ids = tuple(sorted(set(stored_hashes) - fresh_chunk_ids))
+            stale_chunk_ids = tuple(sorted(set(stored_chunks) - fresh_chunk_ids))
             observation.update(
                 ObservationUpdate(
                     metadata={
@@ -307,6 +337,7 @@ class IngestionPipeline:
                     chunking=report.chunking,
                     last_ingested_at=report.ingested_at,
                     last_report=report,
+                    record_format_version=CURRENT_RECORD_FORMAT_VERSION,
                 ),
             )
         )

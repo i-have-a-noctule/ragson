@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { Check, Plus } from "lucide-react";
 import { Fragment, type SyntheticEvent, useState } from "react";
 import { useKnowledgeBases } from "@/features/knowledge-bases";
 import { messageOf } from "@/shared/api/api-error";
@@ -138,6 +139,7 @@ function DetailsBlock({
 					disabled={!hasChanges || isSaving}
 					aria-busy={isSaving || undefined}
 				>
+					<Check size={14} aria-hidden="true" />
 					Save details
 				</button>
 			</div>
@@ -334,6 +336,7 @@ function CasesBlock({
 												<DatasetCaseForm
 													initialCase={datasetCase}
 													submitLabel="Save case"
+													SubmitIcon={Check}
 													onSubmit={(draft) =>
 														onSave(datasetCase.case_id, draft)
 													}
@@ -353,7 +356,11 @@ function CasesBlock({
 				</div>
 			)}
 			<h3 className="block-title">Add a case</h3>
-			<DatasetCaseForm submitLabel="Add case" onSubmit={onAdd} />
+			<DatasetCaseForm
+				submitLabel="Add case"
+				SubmitIcon={Plus}
+				onSubmit={onAdd}
+			/>
 		</section>
 	);
 }

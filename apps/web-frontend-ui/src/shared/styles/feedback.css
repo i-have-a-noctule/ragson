@@ -3,7 +3,7 @@
 	gap: var(--spacing-12);
 	align-items: flex-start;
 	padding: var(--spacing-16) var(--spacing-20);
-	border-radius: var(--radius-2xl);
+	border-radius: var(--radius-cards);
 	background: var(--tint-error);
 	color: var(--text-strong);
 	font-size: var(--text-body-sm);
@@ -34,7 +34,7 @@
 .skeleton {
 	display: block;
 	height: 12px;
-	border-radius: var(--radius-tags);
+	border-radius: var(--radius-badges);
 	background: var(--surface-card);
 	animation: breathe 1.6s ease-in-out infinite;
 }
@@ -50,13 +50,13 @@
 	gap: var(--spacing-12);
 }
 
-/* Success Badge recipe (Obsidian text for contrast) and its sibling states. */
+/* Eyebrow Pill Badge recipe and its states. */
 .status-pill {
 	display: inline-flex;
 	align-items: center;
 	gap: var(--spacing-8);
 	padding: var(--spacing-4) var(--spacing-12);
-	border-radius: var(--radius-tags);
+	border-radius: var(--radius-badges);
 	background: var(--surface-card);
 	font-size: var(--text-label);
 	line-height: var(--leading-label);
@@ -86,7 +86,7 @@
 	width: 8px;
 	height: 8px;
 	flex: none;
-	border-radius: var(--radius-tags);
+	border-radius: var(--radius-badges);
 	background: var(--accent-action);
 	animation: pulse 1.2s ease-in-out infinite;
 }

@@ -16,6 +16,9 @@ from rag_server.infrastructure.catalogs.schemas import (
     ProviderType,
     ProviderTypeSpec,
 )
+from rag_server.infrastructure.connections.openrouter_models import (
+    fetch_openrouter_embedding_model_ids,
+)
 from rag_server.infrastructure.connections.schemas import ConnectionCredentials
 from rag_server.infrastructure.local_models.local_model_manager import LocalModelManager
 from rag_server.infrastructure.local_models.schemas import LocalModelState
@@ -27,7 +30,8 @@ MODEL_COST_MODE_BY_CAPABILITY: dict[ProviderCapability, str] = {
     ProviderCapability.EMBEDDING: "embedding",
     ProviderCapability.RERANK: "rerank",
 }
-LIVE_LISTING_ARGUMENTS = ("api_key", "api_base")
+API_KEY_ARGUMENT = "api_key"
+LIVE_LISTING_ARGUMENTS = (API_KEY_ARGUMENT, "api_base")
 LIVE_LISTING_TIMEOUT_SECONDS = 30.0
 
 
@@ -78,16 +82,26 @@ def _catalog_option(
     )
 
 
+def _openrouter_default_models(settings: Settings) -> dict[ProviderCapability, str]:
+    return {
+        ProviderCapability.DECISION: settings.decision_model,
+        ProviderCapability.EMBEDDING: settings.embedding_model,
+    }
+
+
 def _catalog_options(
     spec: ProviderTypeSpec, capability: ProviderCapability, settings: Settings
 ) -> list[ProviderModelOption]:
-    is_openrouter_decision = (
-        capability is ProviderCapability.DECISION and spec.provider_type is ProviderType.OPENROUTER
+    # litellm's cost map lists no OpenRouter decision or embedding models: suggest the default.
+    openrouter_default_model = (
+        _openrouter_default_models(settings).get(capability)
+        if spec.provider_type is ProviderType.OPENROUTER
+        else None
     )
-    if is_openrouter_decision:
+    if openrouter_default_model:
         return [
             ProviderModelOption(
-                model=settings.decision_model, capability=capability, source="catalog"
+                model=openrouter_default_model, capability=capability, source="catalog"
             )
         ]
     model_cost_mode = MODEL_COST_MODE_BY_CAPABILITY.get(capability)
@@ -118,17 +132,31 @@ def _live_listing_arguments(
     return listing_arguments, call_arguments.secret_values
 
 
+def _provider_model_ids(
+    spec: ProviderTypeSpec, capability: ProviderCapability, listing_arguments: JsonObject
+) -> list[str]:
+    api_key = listing_arguments.get(API_KEY_ARGUMENT)
+    is_openrouter_embedding = (
+        spec.provider_type is ProviderType.OPENROUTER and capability is ProviderCapability.EMBEDDING
+    )
+    if is_openrouter_embedding and isinstance(api_key, str):
+        return fetch_openrouter_embedding_model_ids(
+            api_key=api_key, timeout_seconds=LIVE_LISTING_TIMEOUT_SECONDS
+        )
+    return get_litellm().get_valid_models(
+        check_provider_endpoint=True,
+        custom_llm_provider=spec.model_routing_prefix_for(capability),
+        **listing_arguments,
+    )
+
+
 def fetch_live_model_ids(
     credentials: ProviderCredentials, capability: ProviderCapability
 ) -> list[str]:
     spec = provider_type_spec(credentials.connection.provider_type)
     listing_arguments, secret_values = _live_listing_arguments(credentials, capability)
     try:
-        model_ids = get_litellm().get_valid_models(
-            check_provider_endpoint=True,
-            custom_llm_provider=spec.model_routing_prefix_for(capability),
-            **listing_arguments,
-        )
+        model_ids = _provider_model_ids(spec, capability, listing_arguments)
     except (
         Exception
     ) as error:  # litellm raises provider errors from many modules without a common base

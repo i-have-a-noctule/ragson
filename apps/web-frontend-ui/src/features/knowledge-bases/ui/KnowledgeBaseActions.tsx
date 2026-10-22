@@ -1,4 +1,3 @@
-import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
@@ -13,7 +12,7 @@ export function KnowledgeBaseActions({
 }) {
 	const deleteKnowledgeBase = useDeleteKnowledgeBase();
 	const [failureMessage, setFailureMessage] = useState<string | null>(null);
-	if (knowledgeBase.origin !== "uploaded") return null;
+	if (knowledgeBase.origin === "built_in") return null;
 
 	const remove = async () => {
 		setFailureMessage(null);
@@ -28,13 +27,6 @@ export function KnowledgeBaseActions({
 
 	return (
 		<div className="knowledge-base-actions">
-			<Link
-				to="/knowledge-bases/new"
-				search={{ knowledgeBaseId: knowledgeBase.id }}
-				className="btn btn-link"
-			>
-				Add documents
-			</Link>
 			<ConfirmButton
 				label="Delete"
 				confirmLabel="Delete for good"

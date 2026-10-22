@@ -417,6 +417,7 @@ def test_graph_strategies_are_unavailable_without_a_graph(tmp_path):
         graph_store=None,
         knowledge_base_ids=[DEMO_KNOWLEDGE_BASE_ID],
         index_id="default",
+        concept_filter=None,
         search_result_count=3,
         max_tool_result_characters=1000,
     )

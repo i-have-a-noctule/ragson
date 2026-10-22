@@ -1,0 +1,243 @@
+/* Knowledge bases page: one lane per knowledge base, its pipeline drawn as four stages. */
+.knowledge-base-lanes {
+	display: grid;
+	gap: var(--spacing-16);
+}
+
+.knowledge-base-lane-skeleton {
+	height: 168px;
+	border-radius: var(--radius-cards);
+}
+
+.knowledge-base-lane {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--spacing-16);
+	padding: var(--spacing-20);
+	border-radius: var(--radius-cards);
+	background: var(--surface-card);
+	box-shadow: var(--elevation-card);
+}
+
+@media (min-width: 1024px) {
+	.knowledge-base-lane {
+		padding: var(--spacing-24);
+	}
+}
+
+.knowledge-base-lane p {
+	margin: 0;
+}
+
+.knowledge-base-lane-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--spacing-12);
+}
+
+.knowledge-base-lane-title {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-12);
+	min-width: 0;
+}
+
+.knowledge-base-lane-title .block-title {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+.knowledge-base-stages {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--spacing-8);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.knowledge-base-stage-slot {
+	position: relative;
+	display: flex;
+	min-width: 0;
+}
+
+/* Wide screens draw the pipeline as a row joined by Circuit Teal links; idle stages get a hairline. */
+@media (min-width: 900px) {
+	.knowledge-base-stages {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: var(--spacing-24);
+	}
+
+	.knowledge-base-stage-slot + .knowledge-base-stage-slot::before {
+		content: "";
+		position: absolute;
+		top: 50%;
+		right: 100%;
+		width: var(--spacing-24);
+		height: 1.5px;
+		background: var(--accent-diagram);
+	}
+
+	.knowledge-base-stage-slot:has(> [data-signal="idle"])::before {
+		background: var(--border-hairline);
+	}
+}
+
+.knowledge-base-stage {
+	display: grid;
+	flex: 1;
+	gap: var(--spacing-4);
+	min-width: 0;
+	padding: var(--spacing-12) var(--spacing-16);
+	border: 0;
+	border-radius: var(--radius-inputs);
+	background: var(--surface-nested);
+	color: var(--text-body);
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+	transition:
+		background-color 150ms ease,
+		box-shadow 150ms ease;
+}
+
+.knowledge-base-stage:hover {
+	background: var(--surface-raised);
+}
+
+.knowledge-base-stage:focus-visible {
+	outline: var(--focus-ring);
+	outline-offset: 2px;
+}
+
+.knowledge-base-stage[data-signal="idle"] {
+	background: transparent;
+	box-shadow: inset 0 0 0 1px var(--border-hairline);
+}
+
+.knowledge-base-stage[aria-expanded="true"] {
+	background: var(--surface-raised);
+	box-shadow: var(--elevation-selected);
+}
+
+.knowledge-base-stage-label {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--spacing-8);
+	font-size: var(--text-caption);
+	line-height: var(--leading-caption);
+	letter-spacing: var(--tracking-eyebrow);
+	text-transform: uppercase;
+	color: var(--text-subtle);
+	font-weight: var(--font-weight-medium);
+}
+
+.knowledge-base-stage-led {
+	width: 8px;
+	height: 8px;
+	flex: none;
+	border-radius: var(--radius-badges);
+	background: var(--accent-brand);
+}
+
+[data-signal="idle"] .knowledge-base-stage-led {
+	background: var(--border-strong);
+}
+
+[data-signal="building"] .knowledge-base-stage-led {
+	background: var(--accent-action);
+	animation: pulse 1.2s ease-in-out infinite;
+}
+
+[data-signal="failed"] .knowledge-base-stage-led {
+	background: var(--status-error);
+}
+
+.knowledge-base-stage-value,
+.knowledge-base-stage-detail {
+	overflow-wrap: anywhere;
+}
+
+.knowledge-base-stage-value {
+	font-size: var(--text-body-sm);
+	line-height: var(--leading-body-sm);
+	color: var(--text-strong);
+	font-weight: var(--font-weight-medium);
+}
+
+[data-signal="idle"] .knowledge-base-stage-value {
+	color: var(--text-muted);
+}
+
+.knowledge-base-stage-detail {
+	font-size: var(--text-label);
+	line-height: var(--leading-label);
+	color: var(--text-subtle);
+}
+
+.knowledge-base-stage-panel {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	justify-items: start;
+	gap: var(--spacing-12);
+	padding: var(--spacing-16) var(--spacing-20);
+	border-radius: var(--radius-inputs);
+	background: var(--surface-nested);
+	font-size: var(--text-body-sm);
+	line-height: var(--leading-body-sm);
+}
+
+.knowledge-base-stage-panel p {
+	max-width: 72ch;
+}
+
+.knowledge-base-stage-panel > .table-scroll,
+.knowledge-base-stage-panel > .alert {
+	justify-self: stretch;
+}
+
+.knowledge-base-facts {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	gap: var(--spacing-8) var(--spacing-16);
+	margin: 0;
+}
+
+.knowledge-base-facts dt {
+	color: var(--text-subtle);
+}
+
+.knowledge-base-facts dd {
+	margin: 0;
+	color: var(--text-strong);
+}
+
+.index-embedding {
+	font-family: var(--font-code);
+	font-size: var(--text-label);
+	color: var(--text-muted);
+	white-space: nowrap;
+}
+
+/* Why a knowledge base needs attention, shown on the card so the status pill never stands alone. */
+.attention-reason {
+	display: grid;
+	justify-items: start;
+	gap: var(--spacing-8);
+}
+
+.attention-reason + .attention-reason {
+	padding-top: var(--spacing-12);
+	box-shadow: inset 0 0.5px 0 var(--border-hairline);
+}
+
+.attention-reason code {
+	font-size: var(--text-label);
+	line-height: var(--leading-label);
+	color: var(--text-muted);
+}

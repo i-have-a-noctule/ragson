@@ -16,7 +16,7 @@ infra-down:
 	docker compose down
 
 dev-server:
-	uv run uvicorn rag_server.main:app --reload
+	uv run uvicorn rag_server.main:app --reload --reload-dir apps/server/src --reload-dir packages/rag-sdk/src
 
 dev-web:
 	$(WEB) dev

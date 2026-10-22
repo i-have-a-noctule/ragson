@@ -3,46 +3,6 @@
 	grid-template-columns: minmax(0, 1fr);
 }
 
-.sample-questions {
-	display: grid;
-	gap: var(--spacing-16);
-}
-
-.sample-question-list {
-	display: grid;
-	gap: var(--spacing-8);
-}
-
-.sample-question {
-	display: grid;
-	justify-items: start;
-	gap: var(--spacing-8);
-	width: 100%;
-	min-height: 40px;
-	padding: var(--spacing-16) var(--spacing-24);
-	border: 0;
-	border-radius: var(--radius-cards);
-	background: var(--surface-card);
-	color: var(--text-strong);
-	text-align: left;
-	cursor: pointer;
-	transition: background-color 150ms ease;
-}
-
-.sample-question:hover {
-	background: var(--surface-raised);
-}
-
-.sample-question .tag {
-	background: var(--surface-nested);
-}
-
-.sample-question-text {
-	font-size: var(--text-body-sm);
-	line-height: var(--leading-body-sm);
-	letter-spacing: var(--tracking-body-sm);
-}
-
 .run {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
@@ -89,7 +49,7 @@
 	min-height: 40px;
 	padding: var(--spacing-8) var(--spacing-16);
 	border: 0;
-	border-radius: var(--radius-tags);
+	border-radius: var(--radius-badges);
 	background: var(--surface-card);
 	font-size: var(--text-body-sm);
 	line-height: 1;
@@ -124,7 +84,7 @@ button.progress-chip {
 	background: var(--tint-error);
 }
 
-/* Pill Navigation Bar recipe for the result views. */
+/* Nav pills for the result views, in a Carbon well with an inset hairline. */
 .view-tabs {
 	display: flex;
 	gap: var(--spacing-4);
@@ -133,8 +93,8 @@ button.progress-chip {
 	margin-top: var(--spacing-16);
 	padding: var(--spacing-4);
 	overflow-x: auto;
-	border: 1px solid var(--border-hairline);
-	border-radius: var(--radius-nav);
+	box-shadow: var(--elevation-hairline);
+	border-radius: var(--radius-buttons);
 	background: var(--surface-nested);
 }
 
@@ -229,9 +189,35 @@ button.progress-chip {
 	/* Containing block for the cells' sr-only text, so it is clipped here instead of widening the page. */
 	position: relative;
 	overflow-x: auto;
-	border: 1px solid var(--border-hairline);
+	box-shadow: var(--elevation-card);
 	border-radius: var(--radius-cards);
 	background: var(--surface-nested);
+}
+
+.table-scroll-capped {
+	max-height: 440px;
+	overflow-y: auto;
+}
+
+.table-scroll-capped .scoreboard thead th {
+	position: sticky;
+	top: 0;
+	z-index: 2;
+	box-shadow: inset 0 -1px 0 var(--border-hairline);
+}
+
+.table-scroll-capped .scoreboard thead .sticky-col {
+	z-index: 3;
+}
+
+.table-summary {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: var(--spacing-8);
+	font-size: var(--text-body-sm);
+	color: var(--text-body);
 }
 
 .scoreboard {
@@ -337,14 +323,14 @@ button.progress-chip {
 	margin-right: var(--spacing-4);
 	width: 8px;
 	height: 8px;
-	border-radius: var(--radius-tags);
+	border-radius: var(--radius-badges);
 	background: var(--accent-brand);
 }
 
 .bar {
 	height: 4px;
 	max-width: 120px;
-	border-radius: var(--radius-tags);
+	border-radius: var(--radius-badges);
 	background: var(--surface-card);
 	overflow: hidden;
 }
@@ -353,7 +339,7 @@ button.progress-chip {
 	display: block;
 	height: 100%;
 	min-width: 4px;
-	border-radius: var(--radius-tags);
+	border-radius: var(--radius-badges);
 	background: var(--fill-data);
 }
 
@@ -384,13 +370,13 @@ button.progress-chip {
 	}
 }
 
-/* Card Surface recipe. */
+/* Card recipe: tonal surface and inset hairline, no drawn border. */
 .answer-card {
 	display: flex;
 	flex-direction: column;
 	gap: var(--spacing-16);
 	padding: var(--spacing-24);
-	border: 1px solid var(--border-hairline);
+	box-shadow: var(--elevation-card);
 	border-radius: var(--radius-cards);
 	background: var(--surface-nested);
 }
@@ -438,7 +424,7 @@ button.progress-chip {
 	flex-wrap: wrap;
 	gap: var(--spacing-8) var(--spacing-24);
 	padding: var(--spacing-12) var(--spacing-16);
-	border-radius: var(--radius-2xl);
+	border-radius: var(--radius-cards);
 	background: var(--surface-card);
 }
 
@@ -473,7 +459,7 @@ button.progress-chip {
 	padding: 0 var(--spacing-4);
 	box-decoration-break: clone;
 	-webkit-box-decoration-break: clone;
-	border-radius: var(--radius-tags);
+	border-radius: var(--radius-badges);
 	background: var(--surface-raised);
 	color: var(--text-strong);
 }
@@ -482,7 +468,7 @@ button.progress-chip {
 	display: inline-block;
 	padding: 0 var(--spacing-8);
 	margin: 1px 0;
-	border-radius: var(--radius-tags);
+	border-radius: var(--radius-badges);
 	background: var(--surface-card);
 	font-size: var(--text-label);
 	line-height: var(--leading-body-sm);

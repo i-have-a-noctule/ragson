@@ -5,6 +5,7 @@ from rag_sdk.authoring.errors import BundleValidatorUnavailableError
 from rag_sdk.authoring.okf_writer import INDEX_FILE_NAME, LOG_FILE_NAME, LOG_TITLE, write_okf_bundle
 from rag_sdk.authoring.okflint_manifest import okflint_manifest_yaml
 from rag_sdk.authoring.schemas import (
+    BundleComposerName,
     BundleValidationRequest,
     BundleValidatorName,
     ComposedBundle,
@@ -26,6 +27,7 @@ from rag_sdk.conversion.schemas import (
 )
 from rag_sdk.tracing.base import TracingRuntime
 from rag_server.application.knowledge_base_drafts.factory import build_bundle_composer
+from rag_server.application.knowledge_base_drafts.organisers import ComposerModels
 from rag_server.application.knowledge_base_drafts.schemas import (
     DRAFT_BUNDLE_DIRECTORY_NAME,
     DraftFileOutcome,
@@ -150,15 +152,23 @@ def _tree_entry(relative_path: str, bundle: ComposedBundle, bundle_root: Path) -
     )
 
 
+def write_okflint_manifest(paths: KnowledgeBaseUploadPaths) -> None:
+    paths.draft_okflint_manifest.write_text(
+        okflint_manifest_yaml(DRAFT_BUNDLE_DIRECTORY_NAME), encoding=TEXT_ENCODING
+    )
+
+
 def compose_bundle(
     draft: KnowledgeBaseDraft,
     paths: KnowledgeBaseUploadPaths,
     conversions: Sequence[ConversionResult],
     previous_log: tuple[ComposedLogEntry, ...],
     *,
+    composer_name: BundleComposerName,
+    models: ComposerModels,
     tracing: TracingRuntime,
 ) -> tuple[CompositionResult, list[DraftTreeEntry]]:
-    composer = build_bundle_composer(draft.composer, tracing=tracing)
+    composer = build_bundle_composer(composer_name, models=models, tracing=tracing)
     composition = composer.compose(
         CompositionRequest(
             knowledge_base_id=draft.knowledge_base_id,
@@ -172,11 +182,9 @@ def compose_bundle(
         composition.bundle,
         paths.draft_bundle,
         generated_at=draft.started_at,
-        composer=draft.composer,
+        composer=composer_name,
     )
-    paths.draft_okflint_manifest.write_text(
-        okflint_manifest_yaml(DRAFT_BUNDLE_DIRECTORY_NAME), encoding=TEXT_ENCODING
-    )
+    write_okflint_manifest(paths)
     tree = [
         _tree_entry(relative_path, composition.bundle, paths.draft_bundle)
         for relative_path in written_paths

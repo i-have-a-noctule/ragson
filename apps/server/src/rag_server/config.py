@@ -61,6 +61,9 @@ class Settings(BaseSettings):
     upload_max_files: int = Field(default=50, ge=1)
     upload_max_total_bytes: int = Field(default=200 * MEBIBYTE, gt=0)
     default_bundle_composer: BundleComposerName = BundleComposerName.HYBRID_TOPIC
+    # Small CPU-friendly model, so local clustering runs on a small server instance.
+    authoring_embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
+    okf_import_max_files: int = Field(default=5000, ge=1)
     bootstrap_on_startup: bool = True
 
     default_chunker: ChunkerName = ChunkerName.MARKDOWN_HEADINGS

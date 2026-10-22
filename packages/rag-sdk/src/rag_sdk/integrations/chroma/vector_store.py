@@ -1,4 +1,5 @@
 from collections.abc import Mapping, Sequence
+from typing import Literal
 
 import chromadb
 import httpx
@@ -9,27 +10,35 @@ from chromadb.api.collection_configuration import (
 )
 from chromadb.api.types import (
     GetResult,
+    Include,
     IncludeMetadataDocuments,
     IncludeMetadataDocumentsDistances,
+    Where,
 )
 from chromadb.errors import ChromaError, NotFoundError
 from typing_extensions import override
 
-from rag_sdk.chunks.schemas import Chunk
+from rag_sdk.chunks.schemas import Chunk, ConceptFilter
 from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.vector_stores.base import VectorStore
 from rag_sdk.vector_stores.catalog import manifest_from_json
 from rag_sdk.vector_stores.errors import CollectionNotFoundError, VectorStoreOperationError
 from rag_sdk.vector_stores.records import (
     CONCEPT_PATH_FIELD,
+    CONCEPT_TYPE_FIELD,
+    STALE_AFTER_TIMESTAMP_FIELD,
+    STATUS_FIELD,
+    TRUST_TIER_FIELD,
     RecordFieldValue,
     StoredChunkRecord,
     chunk_from_record,
     chunk_to_record,
+    current_timestamp,
 )
 from rag_sdk.vector_stores.schemas import (
     ChunkDeletionRequest,
     ChunkFetchRequest,
+    StoredVector,
     VectorCollection,
     VectorMatch,
     VectorQueryRequest,
@@ -41,6 +50,47 @@ MANIFEST_METADATA_KEY = "rag_manifest"
 COSINE_COLLECTION_CONFIGURATION = CreateCollectionConfiguration(
     hnsw=CreateHNSWConfiguration(space="cosine")
 )
+# Chroma servers before 1.5 reject list metadata, so each tag is its own boolean key.
+TAG_FLAG_PREFIX = "tag:"
+INCLUDE_METADATA: Include = ["metadatas"]
+INCLUDE_STORED_VECTORS: Include = ["documents", "metadatas", "embeddings"]
+
+
+def _tag_flag(tag: str) -> str:
+    return f"{TAG_FLAG_PREFIX}{tag}"
+
+
+def _tag_flags(
+    tags: tuple[str, ...], stored_metadata: Mapping[str, object] | None
+) -> dict[str, bool | None]:
+    # Upsert merges metadata, so tags dropped since the last write must be cleared with None.
+    current_flags = {_tag_flag(tag) for tag in tags}
+    dropped_flags = {
+        field_name: None
+        for field_name in stored_metadata or {}
+        if field_name.startswith(TAG_FLAG_PREFIX) and field_name not in current_flags
+    }
+    return {**dropped_flags, **dict.fromkeys(current_flags, True)}
+
+
+# Chroma rejects "$and" / "$or" with fewer than two operands.
+def _combined(operator: Literal["$and", "$or"], conditions: list[Where]) -> Where:
+    return conditions[0] if len(conditions) == 1 else {operator: conditions}
+
+
+def _concept_where(concept_filter: ConceptFilter) -> Where:
+    conditions: list[Where] = []
+    if concept_filter.concept_types:
+        conditions.append({CONCEPT_TYPE_FIELD: {"$in": list(concept_filter.concept_types)}})
+    if concept_filter.statuses:
+        conditions.append({STATUS_FIELD: {"$in": list(concept_filter.statuses)}})
+    if concept_filter.trust_tiers:
+        conditions.append({TRUST_TIER_FIELD: {"$in": list(concept_filter.trust_tiers)}})
+    if concept_filter.tags:
+        conditions.append(_combined("$or", [{_tag_flag(tag): True} for tag in concept_filter.tags]))
+    if concept_filter.exclude_stale:
+        conditions.append({STALE_AFTER_TIMESTAMP_FIELD: {"$gt": current_timestamp()}})
+    return _combined("$and", conditions)
 
 
 def _record_fields(metadata: Mapping[str, object] | None) -> dict[str, RecordFieldValue]:
@@ -64,6 +114,25 @@ def _stored_chunks(stored_payload: GetResult) -> tuple[Chunk, ...]:
             stored_payload["ids"],
             stored_payload["documents"] or [],
             stored_payload["metadatas"] or [],
+            strict=True,
+        )
+    )
+
+
+def _stored_vectors(stored_payload: GetResult) -> tuple[StoredVector, ...]:
+    embeddings = stored_payload["embeddings"]
+    if embeddings is None:
+        return ()
+    return tuple(
+        StoredVector(
+            chunk=_chunk(chunk_id, document, metadata),
+            vector=tuple(float(component) for component in embedding),
+        )
+        for chunk_id, document, metadata, embedding in zip(
+            stored_payload["ids"],
+            stored_payload["documents"] or [],
+            stored_payload["metadatas"] or [],
+            embeddings,
             strict=True,
         )
     )
@@ -111,11 +180,22 @@ class ChromaVectorStore(VectorStore):
         if not request.chunks:
             return
         records = [chunk_to_record(chunk) for chunk in request.chunks]
+        chunk_ids = [record.chunk_id for record in records]
+        stored_payload = chroma_collection.get(ids=chunk_ids, include=INCLUDE_METADATA)
+        stored_metadata_by_id = dict(
+            zip(stored_payload["ids"], stored_payload["metadatas"] or [], strict=True)
+        )
         chroma_collection.upsert(
-            ids=[record.chunk_id for record in records],
+            ids=chunk_ids,
             embeddings=[list(vector) for vector in request.vectors],
             documents=[record.text for record in records],
-            metadatas=[record.fields for record in records],
+            metadatas=[
+                {
+                    **record.fields,
+                    **_tag_flags(chunk.concept.tags, stored_metadata_by_id.get(record.chunk_id)),
+                }
+                for chunk, record in zip(request.chunks, records, strict=True)
+            ],
         )
 
     @override
@@ -123,6 +203,7 @@ class ChromaVectorStore(VectorStore):
         query_payload = self._existing_collection(request.collection).query(
             query_embeddings=[list(request.vector)],
             n_results=request.top_k,
+            where=_concept_where(request.concept_filter) if request.concept_filter else None,
             include=IncludeMetadataDocumentsDistances,
         )
         if not query_payload["ids"]:
@@ -150,6 +231,12 @@ class ChromaVectorStore(VectorStore):
                 where={CONCEPT_PATH_FIELD: {"$in": list(request.concept_paths)}},
                 include=IncludeMetadataDocuments,
             )
+        )
+
+    @override
+    def _fetch_vectors(self, collection: str) -> tuple[StoredVector, ...]:
+        return _stored_vectors(
+            self._existing_collection(collection).get(include=INCLUDE_STORED_VECTORS)
         )
 
     @override

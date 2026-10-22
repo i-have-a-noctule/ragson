@@ -40,3 +40,12 @@ class BundleOutputExistsError(AuthoringError):
     def __init__(self, *, root: str) -> None:
         self.root = root
         super().__init__(f"bundle output directory already exists: {root}")
+
+
+class AgentPlanError(AuthoringError):
+    def __init__(self, *, step: str, reason: str) -> None:
+        self.step = step
+        self.reason = reason
+        super().__init__(
+            f"the agent could not {step}: {reason}. Try again, or organise with local clustering"
+        )

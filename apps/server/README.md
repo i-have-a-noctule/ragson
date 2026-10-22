@@ -269,7 +269,14 @@ curl -X POST localhost:8000/knowledge-bases/noctule_corp/indexes \
 
 curl localhost:8000/knowledge-bases/noctule_corp/indexes          # estado, chunks, tamaño medio
 curl -X DELETE localhost:8000/knowledge-bases/noctule_corp/indexes/recursive-1000-200
+
+# Convertir un índice listo en el default sin re-embeber (204)
+curl -X POST localhost:8000/knowledge-bases/noctule_corp/indexes/recursive-1000-200/default
 ```
+
+Hacer default un índice copia sus vectores a la colección `default`; el default anterior se
+conserva como un índice más, con el id de su chunking. Responde 409 si algún índice de la KB
+se está construyendo.
 
 El id del índice se deriva de su configuración, así que la misma configuración siempre
 apunta al mismo índice. El auto-bootstrap solo re-sincroniza el índice `default` (con la
@@ -282,6 +289,31 @@ markdown con frontmatter YAML (`type` obligatorio; recomendados `title`, `descri
 `tags`, `sources`, `verified`, `status`, `stale_after`). Los enlaces markdown entre
 conceptos se convierten en aristas del grafo. La ingesta es incremental (hash de
 contenido): re-ingerir tras editar solo re-embebe lo cambiado.
+
+### Crear bases de conocimiento desde la UI
+
+El asistente `/knowledge-bases/new` crea una KB por tres caminos:
+
+- **Documentos + clustering local** (`composer=semantic_topic`): segmenta por encabezados y agrupa
+  secciones por similitud de embeddings con un modelo local pequeño
+  (`AUTHORING_EMBEDDING_MODEL`, por defecto `sentence-transformers/all-MiniLM-L6-v2`; hay que
+  descargarlo una vez desde Providers o desde el propio asistente). TF-IDF solo nombra carpetas
+  y tags.
+- **Documentos + agente** (`composer=agentic`): un LLM (el rol LLM por defecto, o
+  `llm_connection_id`/`llm_model`) propone carpetas y escribe títulos, descripciones, tags,
+  tipo y enlaces. El cuerpo de cada concepto es el texto convertido original. El borrador
+  informa el uso de tokens.
+- **Importar un bundle OKF** (`POST /knowledge-bases/{id}/draft/import`): un `.zip` o una carpeta
+  (`relative_paths` alineado con `files`). Se descomprime de forma segura, se ignoran los archivos
+  que no son Markdown y se valida igual que un borrador. Las KBs importadas (`origin=imported`)
+  no aceptan "Add documents": se borran o se importan con otro nombre.
+
+`GET /knowledge-bases/organisers` indica qué organizadores están disponibles y por qué no. Tras
+publicar, el asistente elige el chunking y construye el índice por defecto.
+
+`PATCH /knowledge-bases/{id}` con `{"name": "...", "description": "..."}` cambia el nombre y la
+descripción de una KB subida o importada (409 para las built-in). El id no cambia nunca, porque
+los datasets y los experimentos lo referencian.
 
 ### Auto-bootstrap al arrancar
 

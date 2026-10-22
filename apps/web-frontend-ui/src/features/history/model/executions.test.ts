@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { describeChecks, recentOpenableRuns } from "./executions";
+import { recentOpenableRuns } from "./executions";
 import type { ExecutionSummary } from "./history-types";
 
 const summary = (
@@ -32,13 +32,4 @@ test("keeps the six newest runs the result views can open", () => {
 	const recent = recentOpenableRuns(summaries);
 	expect(recent).toHaveLength(6);
 	expect(recent[0].execution_id).toBe("run-0");
-});
-
-test("summarizes check results", () => {
-	expect(describeChecks(summary("a", "batch"))).toBeNull();
-	expect(describeChecks(summary("a", "batch", 4, 4))).toEqual({
-		allPassed: true,
-		label: "4 of 4 passed",
-	});
-	expect(describeChecks(summary("a", "batch", 4, 3))?.allPassed).toBe(false);
 });

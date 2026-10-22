@@ -2,6 +2,7 @@ import asyncio
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile, status
 
+from rag_sdk.authoring.schemas import BundleComposerName
 from rag_sdk.embeddings.base import EmbeddingModel
 from rag_sdk.graph_stores.base import GraphStore
 from rag_sdk.ingestion.errors import IngestionError
@@ -11,19 +12,24 @@ from rag_sdk.knowledge.base import KnowledgeBaseLoader
 from rag_sdk.knowledge.errors import UnknownKnowledgeBaseError
 from rag_sdk.knowledge.schemas import KnowledgeBundle
 from rag_sdk.vector_stores.base import VectorStore
+from rag_sdk.vector_stores.errors import VectorStoreOperationError
 from rag_server.api.datasets.dependencies import get_dataset_service
+from rag_server.api.dependencies import provider_selection_errors_to_http
 from rag_server.api.knowledge_bases.dependencies import (
     get_index_build_pipeline,
     get_knowledge_base_draft_service,
+    get_organiser_model_resolver,
     get_preview_embedding_model,
     get_requested_ingestion_pipeline,
     knowledge_base_draft_errors_to_http,
     requested_embedding_model_name,
+    requested_language_model_selection,
 )
 from rag_server.api.knowledge_bases.schemas import IngestRequestBody
 from rag_server.application.datasets.service import DatasetService
 from rag_server.application.indexes.errors import (
     DefaultIndexDeletionError,
+    IndexAlreadyDefaultError,
     IndexBuildInProgressError,
     UnknownIndexError,
 )
@@ -33,15 +39,26 @@ from rag_server.application.indexes.schemas import (
     IndexBuildSubmission,
     IndexInfo,
 )
-from rag_server.application.indexes.service import delete_index, list_indexes, start_index_build
+from rag_server.application.indexes.service import (
+    delete_index,
+    list_indexes,
+    make_default_index,
+    start_index_build,
+)
 from rag_server.application.ingestion.schemas import ChunkingPreview, ChunkingPreviewRequest
 from rag_server.application.ingestion.service import preview_chunking
+from rag_server.application.knowledge_base_drafts.organisers import OrganiserModelResolver
 from rag_server.application.knowledge_base_drafts.schemas import (
     DraftFileContent,
+    DraftOrganiserInfo,
     KnowledgeBaseDraft,
 )
 from rag_server.application.knowledge_base_drafts.service import KnowledgeBaseDraftService
-from rag_server.application.knowledge_bases.schemas import KnowledgeBaseInfo, KnowledgeBaseStatus
+from rag_server.application.knowledge_bases.schemas import (
+    KnowledgeBaseDetails,
+    KnowledgeBaseInfo,
+    KnowledgeBaseStatus,
+)
 from rag_server.application.knowledge_bases.service import (
     ensure_knowledge_base_exists,
     knowledge_base_infos,
@@ -49,6 +66,7 @@ from rag_server.application.knowledge_bases.service import (
     load_knowledge_base_bundle,
     run_ingestion,
 )
+from rag_server.application.providers.role_schemas import ProviderSelection
 from rag_server.composition import (
     get_graph_store,
     get_index_build_registry,
@@ -168,6 +186,39 @@ def delete_knowledge_base_index(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+@router.post(
+    "/{knowledge_base_id}/indexes/{index_id}/default", status_code=status.HTTP_204_NO_CONTENT
+)
+async def make_knowledge_base_index_default(
+    knowledge_base_id: str,
+    index_id: str,
+    embedding_model_name: str = Depends(requested_embedding_model_name),
+    settings: Settings = Depends(get_settings),
+    vector_store: VectorStore = Depends(get_vector_store),
+    registry: IndexBuildRegistry = Depends(get_index_build_registry),
+) -> Response:
+    ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
+    try:
+        await make_default_index(
+            knowledge_base_id, index_id, vector_store, embedding_model_name, registry
+        )
+    except UnknownIndexError as error:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
+    except (IndexAlreadyDefaultError, IndexBuildInProgressError) as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
+    except VectorStoreOperationError as error:
+        logger.error(
+            "index_make_default_failed",
+            knowledge_base_id=knowledge_base_id,
+            index_id=index_id,
+            error=str(error),
+        )
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(error)
+        ) from error
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 def load_bundle_or_404(
     knowledge_base_id: str, loader: KnowledgeBaseLoader, settings: Settings
 ) -> KnowledgeBundle:
@@ -198,10 +249,43 @@ async def create_knowledge_base_draft(
     knowledge_base_id: str,
     files: list[UploadFile] = File(...),
     title: str | None = Form(default=None),
+    composer: BundleComposerName | None = Form(default=None),
+    language_model: ProviderSelection | None = Depends(requested_language_model_selection),
+    service: KnowledgeBaseDraftService = Depends(get_knowledge_base_draft_service),
+) -> KnowledgeBaseDraft:
+    with provider_selection_errors_to_http(), knowledge_base_draft_errors_to_http():
+        return await service.start_draft(
+            knowledge_base_id,
+            title=title,
+            uploads=files,
+            composer=composer,
+            language_model=language_model,
+        )
+
+
+@router.get("/organisers", response_model=list[DraftOrganiserInfo])
+def list_draft_organisers(
+    organisers: OrganiserModelResolver = Depends(get_organiser_model_resolver),
+) -> list[DraftOrganiserInfo]:
+    return organisers.organisers()
+
+
+@router.post(
+    "/{knowledge_base_id}/draft/import",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=KnowledgeBaseDraft,
+)
+async def import_knowledge_base_bundle(
+    knowledge_base_id: str,
+    files: list[UploadFile] = File(...),
+    relative_paths: list[str] = Form(default=[]),
+    title: str | None = Form(default=None),
     service: KnowledgeBaseDraftService = Depends(get_knowledge_base_draft_service),
 ) -> KnowledgeBaseDraft:
     with knowledge_base_draft_errors_to_http():
-        return await service.start_draft(knowledge_base_id, title=title, uploads=files)
+        return await service.start_import(
+            knowledge_base_id, title=title, uploads=files, relative_paths=relative_paths
+        )
 
 
 @router.get("/{knowledge_base_id}/draft", response_model=KnowledgeBaseDraft)
@@ -241,6 +325,20 @@ def discard_knowledge_base_draft(
     with knowledge_base_draft_errors_to_http():
         service.discard_draft(knowledge_base_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.patch("/{knowledge_base_id}", response_model=KnowledgeBaseStatus)
+def update_knowledge_base_details(
+    knowledge_base_id: str,
+    details: KnowledgeBaseDetails,
+    embedding_model_name: str = Depends(requested_embedding_model_name),
+    settings: Settings = Depends(get_settings),
+    vector_store: VectorStore = Depends(get_vector_store),
+    service: KnowledgeBaseDraftService = Depends(get_knowledge_base_draft_service),
+) -> KnowledgeBaseStatus:
+    with knowledge_base_draft_errors_to_http():
+        service.update_details(knowledge_base_id, details)
+    return knowledge_base_status(knowledge_base_id, settings, vector_store, embedding_model_name)
 
 
 @router.delete("/{knowledge_base_id}", status_code=status.HTTP_204_NO_CONTENT)

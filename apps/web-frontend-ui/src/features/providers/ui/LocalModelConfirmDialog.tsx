@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Check, X } from "lucide-react";
+import { Check, Download, X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
@@ -160,6 +160,7 @@ function DialogBody({
 					aria-busy={isStarting || undefined}
 					onClick={() => void start(model)}
 				>
+					<Download size={14} aria-hidden="true" />
 					{isStarting ? "Starting download" : "Download"}
 				</button>
 			</div>

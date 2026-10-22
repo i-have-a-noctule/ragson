@@ -10,7 +10,7 @@ from rag_sdk.graph_stores.errors import GraphStoreError
 from rag_sdk.knowledge.errors import UnknownKnowledgeBaseError
 from rag_sdk.language_models.errors import LanguageModelError
 from rag_sdk.reranking.errors import RerankingError
-from rag_sdk.retrieval.errors import EmbeddingDimensionMismatchError
+from rag_sdk.retrieval.errors import ConceptFilterUnsupportedError, EmbeddingDimensionMismatchError
 from rag_sdk.strategies.errors import StrategyUnavailableError
 from rag_sdk.strategies.schemas import StrategyName
 from rag_sdk.vector_stores.base import VectorStore
@@ -48,6 +48,7 @@ UPSTREAM_PROVIDER_ERRORS = (
     GraphStoreError,
 )
 CONFLICTING_EXECUTION_ERRORS = (
+    ConceptFilterUnsupportedError,
     EmbeddingDimensionMismatchError,
     LocalModelNotDownloadedError,
     ModelUnavailableError,

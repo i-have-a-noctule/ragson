@@ -14,13 +14,16 @@ from rag_sdk.authoring.schemas import (
     ValidationFinding,
 )
 from rag_sdk.conversion.schemas import ConversionLimitation, ConversionStatus, DocumentFormat
-from rag_sdk.core.schemas import FrozenModel
+from rag_sdk.core.schemas import FrozenModel, ModelUsage
+from rag_server.application.providers.role_schemas import ProviderSelection
 
 UPLOAD_MANIFEST_FILE_NAME = "upload.json"
 OKFLINT_MANIFEST_FILE_NAME = "okflint-manifest.yaml"
 DRAFT_BUNDLE_DIRECTORY_NAME = "bundle"
+DRAFT_BUNDLE_ARCHIVE_NAME = "bundle.zip"
 
 DraftTreeEntryKind = Literal["concept", "index", "log"]
+UploadSource = Literal["documents", "okf_bundle"]
 
 
 class DraftStatus(StrEnum):
@@ -48,6 +51,22 @@ ACTIVE_DRAFT_STATUSES = frozenset(
 class DraftMode(StrEnum):
     CREATE = "create"
     ADD_DOCUMENTS = "add_documents"
+    IMPORT_BUNDLE = "import_bundle"
+
+
+class DraftOrganiser(FrozenModel):
+    composer: BundleComposerName
+    embedding_model: str | None = None
+    language_model: ProviderSelection | None = None
+
+
+class DraftOrganiserInfo(FrozenModel):
+    composer: BundleComposerName
+    available: bool
+    unavailable_reason: str | None = None
+    needs_model_download: bool = False
+    model: str | None = None
+    connection_id: str | None = None
 
 
 class UploadedFileStream(Protocol):
@@ -94,7 +113,9 @@ class KnowledgeBaseDraft(BaseModel):
     knowledge_base_id: str
     title: str
     mode: DraftMode
-    composer: BundleComposerName
+    composer: BundleComposerName | None
+    embedding_model: str | None = None
+    language_model: ProviderSelection | None = None
     status: DraftStatus = DraftStatus.PENDING
     files: list[DraftFileOutcome] = []
     tree: list[DraftTreeEntry] = []
@@ -102,6 +123,8 @@ class KnowledgeBaseDraft(BaseModel):
     validators_run: list[BundleValidatorName] = []
     log: list[ComposedLogEntry] = []
     layout: BundleLayout | None = None
+    usage: ModelUsage = ModelUsage()
+    ignored_files: list[str] = []
     error: str | None = None
     started_at: datetime
     finished_at: datetime | None = None
@@ -110,7 +133,11 @@ class KnowledgeBaseDraft(BaseModel):
 class UploadManifest(FrozenModel):
     knowledge_base_id: str
     title: str
-    composer: BundleComposerName
+    description: str | None = None
+    source: UploadSource = "documents"
+    composer: BundleComposerName | None
+    embedding_model: str | None = None
+    language_model: ProviderSelection | None = None
     created_at: datetime
     updated_at: datetime
     documents: tuple[UploadedDocument, ...]
@@ -157,6 +184,10 @@ class KnowledgeBaseUploadPaths(FrozenModel):
     @property
     def draft_bundle(self) -> Path:
         return self.draft / DRAFT_BUNDLE_DIRECTORY_NAME
+
+    @property
+    def draft_bundle_archive(self) -> Path:
+        return self.draft / DRAFT_BUNDLE_ARCHIVE_NAME
 
     @property
     def draft_okflint_manifest(self) -> Path:

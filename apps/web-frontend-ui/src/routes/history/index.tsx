@@ -1,10 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { executionsQueryOptions, HistoryPage } from "@/features/history";
+import { experimentsQueryOptions } from "@/features/experiments";
+import { HistoryPage } from "@/features/history";
 
 export const Route = createFileRoute("/history/")({
 	loader: ({ context: { queryClient } }) => {
-		void queryClient.prefetchQuery(executionsQueryOptions());
+		void queryClient.prefetchQuery(experimentsQueryOptions());
 	},
 	component: HistoryPage,
 });

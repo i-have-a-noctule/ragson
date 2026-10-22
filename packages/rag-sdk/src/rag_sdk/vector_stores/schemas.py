@@ -5,12 +5,15 @@ from typing import Literal, Self
 from pydantic import Field, model_validator
 
 from rag_sdk.chunking.schemas import ChunkingConfig
-from rag_sdk.chunks.schemas import Chunk
+from rag_sdk.chunks.schemas import Chunk, ConceptFilter
 from rag_sdk.core.schemas import DEFAULT_INDEX_ID, FrozenModel
 from rag_sdk.embeddings.schemas import EmbeddingVector
 from rag_sdk.ingestion.schemas import IngestionReport
 
 DistanceMetric = Literal["cosine"]
+# Version 2 stores concept attributes as flat, filterable record fields.
+LEGACY_RECORD_FORMAT_VERSION = 1
+CURRENT_RECORD_FORMAT_VERSION = 2
 
 
 class VectorStoreName(StrEnum):
@@ -30,6 +33,11 @@ class CollectionManifest(FrozenModel):
     chunking: ChunkingConfig
     last_ingested_at: datetime
     last_report: IngestionReport | None = None
+    record_format_version: int = LEGACY_RECORD_FORMAT_VERSION
+
+    @property
+    def has_current_record_format(self) -> bool:
+        return self.record_format_version >= CURRENT_RECORD_FORMAT_VERSION
 
 
 class VectorCollection(FrozenModel):
@@ -55,6 +63,7 @@ class VectorQueryRequest(FrozenModel):
     collection: str
     vector: EmbeddingVector = Field(min_length=1)
     top_k: int = Field(gt=0)
+    concept_filter: ConceptFilter | None = None
 
 
 class VectorMatch(FrozenModel):
@@ -71,3 +80,20 @@ class ChunkFetchRequest(FrozenModel):
 class ChunkDeletionRequest(FrozenModel):
     collection: str
     chunk_ids: tuple[str, ...]
+
+
+class StoredVector(FrozenModel):
+    chunk: Chunk
+    vector: EmbeddingVector
+
+
+class CollectionCopyRequest(FrozenModel):
+    source: str
+    target: str
+    index_id: str
+
+    @model_validator(mode="after")
+    def distinct_collections(self) -> Self:
+        if self.source == self.target:
+            raise ValueError("a collection cannot be copied onto itself")
+        return self

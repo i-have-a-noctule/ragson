@@ -79,3 +79,31 @@ class KnowledgeBaseBusyError(KnowledgeBaseDraftError):
 class EmptyUploadError(KnowledgeBaseDraftError):
     def __init__(self) -> None:
         super().__init__("select at least one file to upload")
+
+
+class ImportedKnowledgeBaseError(KnowledgeBaseDraftError):
+    def __init__(self, *, knowledge_base_id: str) -> None:
+        self.knowledge_base_id = knowledge_base_id
+        super().__init__(
+            f"{knowledge_base_id} was imported as an OKF bundle and is kept as uploaded; "
+            "import a new bundle under another name instead of adding documents"
+        )
+
+
+class BundleArchiveError(KnowledgeBaseDraftError):
+    def __init__(self, *, reason: str) -> None:
+        self.reason = reason
+        super().__init__(f"the OKF bundle could not be read: {reason}")
+
+
+class OrganiserUnavailableError(KnowledgeBaseDraftError):
+    def __init__(self, *, composer: str, reason: str) -> None:
+        self.composer = composer
+        self.reason = reason
+        super().__init__(f"{composer} cannot organise documents now: {reason}")
+
+
+class KnowledgeBaseExistsError(KnowledgeBaseDraftError):
+    def __init__(self, *, knowledge_base_id: str) -> None:
+        self.knowledge_base_id = knowledge_base_id
+        super().__init__(f"a knowledge base with the id {knowledge_base_id} already exists")

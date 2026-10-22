@@ -106,6 +106,7 @@ async def _execute_run(
         knowledge_base_ids=tuple(request.knowledge_base_ids),
         index_id=run.index_id,
         parameters=request.parameters,
+        concept_filter=request.concept_filter,
     )
     try:
         run.result = await asyncio.to_thread(_execute_query, run_query, execution, scope)

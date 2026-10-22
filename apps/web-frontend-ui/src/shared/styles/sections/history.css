@@ -54,7 +54,7 @@
 	justify-items: start;
 	gap: var(--spacing-16);
 	padding: var(--spacing-32);
-	border: 1px solid var(--border-hairline);
+	box-shadow: var(--elevation-card);
 	border-radius: var(--radius-cards);
 	background: var(--surface-nested);
 	font-size: var(--text-body-sm);

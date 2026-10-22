@@ -1,6 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api, dataOf } from "@/shared/api/client";
+import { bundleFormData, relativePathOf } from "../model/bundle-selection";
+import type { BundleComposerName } from "../model/knowledge-base-draft-types";
 import { uploadFormData } from "../model/upload-limits";
 import { knowledgeBaseKeys } from "./knowledge-base-queries";
 
@@ -12,19 +14,56 @@ interface StartDraftInput {
 	knowledgeBaseId: string;
 	title: string | null;
 	files: readonly File[];
+	composer: BundleComposerName | null;
 }
 
 export function useStartDraft() {
 	const queryClient = useQueryClient();
 	return useMutation({
-		mutationFn: async ({ knowledgeBaseId, title, files }: StartDraftInput) =>
+		mutationFn: async ({
+			knowledgeBaseId,
+			title,
+			files,
+			composer,
+		}: StartDraftInput) =>
 			dataOf(
 				await api.POST("/knowledge-bases/{knowledge_base_id}/draft", {
 					params: { path: { knowledge_base_id: knowledgeBaseId } },
 					// The generated schema types binary uploads as strings; the multipart body carries
 					// File objects, which bodySerializer sends as they are.
-					body: { title, files: files as unknown as string[] },
-					bodySerializer: (body) => uploadFormData(body.title ?? null, files),
+					body: { title, composer, files: files as unknown as string[] },
+					bodySerializer: (body) =>
+						uploadFormData(body.title ?? null, files, composer),
+				}),
+			),
+		onSuccess: (draft) =>
+			queryClient.setQueryData(
+				knowledgeBaseKeys.draft(draft.knowledge_base_id),
+				draft,
+			),
+	});
+}
+
+interface StartImportInput {
+	knowledgeBaseId: string;
+	title: string;
+	files: readonly File[];
+}
+
+export function useStartImport() {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: async ({ knowledgeBaseId, title, files }: StartImportInput) =>
+			dataOf(
+				await api.POST("/knowledge-bases/{knowledge_base_id}/draft/import", {
+					params: { path: { knowledge_base_id: knowledgeBaseId } },
+					// Same multipart cast as useStartDraft: File objects go out as they are.
+					body: {
+						title,
+						files: files as unknown as string[],
+						relative_paths: files.map(relativePathOf),
+					},
+					bodySerializer: () => bundleFormData(title, files),
 				}),
 			),
 		onSuccess: (draft) =>

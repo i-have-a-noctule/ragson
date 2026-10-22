@@ -1,7 +1,7 @@
 from collections.abc import Generator
 from contextlib import contextmanager
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, Form, HTTPException, status
 
 from rag_sdk.authoring.validation import BundleValidator
 from rag_sdk.conversion.base import DocumentConverter
@@ -24,14 +24,17 @@ from rag_server.application.knowledge_base_drafts.errors import (
     DraftInProgressError,
     DraftNotReadyError,
     EmptyUploadError,
+    ImportedKnowledgeBaseError,
     InvalidKnowledgeBaseIdError,
     KnowledgeBaseBusyError,
+    KnowledgeBaseExistsError,
     KnowledgeBaseIdConflictError,
     UnknownDraftError,
     UnknownDraftFileError,
     UnsupportedUploadError,
     UploadLimitExceededError,
 )
+from rag_server.application.knowledge_base_drafts.organisers import OrganiserModelResolver
 from rag_server.application.knowledge_base_drafts.registry import KnowledgeBaseDraftRegistry
 from rag_server.application.knowledge_base_drafts.service import KnowledgeBaseDraftService
 from rag_server.application.providers.resolution import ProviderSelectionResolver
@@ -61,6 +64,9 @@ DEFAULT_EMBEDDING_FAILURES = (
 INCOMPLETE_EMBEDDING_SELECTION_DETAIL = (
     "embedding_connection_id and embedding_model must be provided together"
 )
+INCOMPLETE_LANGUAGE_MODEL_SELECTION_DETAIL = (
+    "llm_connection_id and llm_model must be provided together"
+)
 DRAFT_NOT_FOUND_ERRORS = (UnknownDraftError, UnknownDraftFileError, UnknownKnowledgeBaseError)
 DRAFT_CONFLICT_ERRORS = (
     BuiltInKnowledgeBaseError,
@@ -68,6 +74,8 @@ DRAFT_CONFLICT_ERRORS = (
     DraftNotReadyError,
     KnowledgeBaseIdConflictError,
     KnowledgeBaseBusyError,
+    ImportedKnowledgeBaseError,
+    KnowledgeBaseExistsError,
 )
 DRAFT_UNPROCESSABLE_ERRORS = (InvalidKnowledgeBaseIdError, EmptyUploadError)
 
@@ -129,11 +137,34 @@ def get_preview_embedding_model(
         return get_provider_factory().embedding_model(embedding_key)
 
 
+def requested_language_model_selection(
+    llm_connection_id: str | None = Form(default=None), llm_model: str | None = Form(default=None)
+) -> ProviderSelection | None:
+    if llm_connection_id is None and llm_model is None:
+        return None
+    if not llm_connection_id or not llm_model:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=INCOMPLETE_LANGUAGE_MODEL_SELECTION_DETAIL,
+        )
+    return ProviderSelection(connection_id=llm_connection_id, model=llm_model)
+
+
+def get_organiser_model_resolver(
+    settings: Settings = Depends(get_settings),
+    resolver: ProviderSelectionResolver = Depends(get_provider_selection_resolver),
+) -> OrganiserModelResolver:
+    return OrganiserModelResolver(
+        resolver=resolver, factory=get_provider_factory(), settings=settings
+    )
+
+
 def get_knowledge_base_draft_service(
     settings: Settings = Depends(get_settings),
     registry: KnowledgeBaseDraftRegistry = Depends(get_knowledge_base_draft_registry),
     converter: DocumentConverter = Depends(get_document_converter),
     validators: tuple[BundleValidator, ...] = Depends(get_bundle_validators),
+    organisers: OrganiserModelResolver = Depends(get_organiser_model_resolver),
     tracing: TracingRuntime = Depends(get_tracing),
 ) -> KnowledgeBaseDraftService:
     return KnowledgeBaseDraftService(
@@ -141,6 +172,7 @@ def get_knowledge_base_draft_service(
         registry=registry,
         converter=converter,
         validators=validators,
+        organisers=organisers,
         tracing=tracing,
     )
 

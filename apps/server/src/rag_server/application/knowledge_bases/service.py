@@ -13,12 +13,15 @@ from rag_sdk.knowledge.schemas import KnowledgeBaseSource, KnowledgeBundle
 from rag_sdk.vector_stores.base import VectorStore
 from rag_sdk.vector_stores.naming import CollectionNamer
 from rag_sdk.vector_stores.schemas import VectorCollection
-from rag_server.application.knowledge_base_drafts.storage import knowledge_base_origin
+from rag_server.application.knowledge_base_drafts.storage import (
+    origin_of,
+    read_upload_manifest,
+    upload_paths,
+)
 from rag_server.application.knowledge_bases.errors import KnowledgeBaseNotIngestedError
 from rag_server.application.knowledge_bases.registry import available_knowledge_bases
 from rag_server.application.knowledge_bases.schemas import (
     KnowledgeBaseInfo,
-    KnowledgeBaseOrigin,
     KnowledgeBaseStatus,
 )
 from rag_server.config import Settings
@@ -121,12 +124,15 @@ async def run_ingestion(
 
 
 def _knowledge_base_info(
-    knowledge_base_id: str, collection: VectorCollection | None, origin: KnowledgeBaseOrigin
+    knowledge_base_id: str, collection: VectorCollection | None, settings: Settings
 ) -> KnowledgeBaseInfo:
     manifest = collection.manifest if collection else None
+    upload_manifest = read_upload_manifest(upload_paths(knowledge_base_id, settings))
     return KnowledgeBaseInfo(
         id=knowledge_base_id,
-        origin=origin,
+        name=upload_manifest.title if upload_manifest else None,
+        description=upload_manifest.description if upload_manifest else None,
+        origin=origin_of(upload_manifest),
         ingested=collection is not None,
         chunks=collection.chunk_count if collection else 0,
         last_ingested_at=manifest.last_ingested_at if manifest else None,
@@ -143,7 +149,7 @@ def knowledge_base_infos(
         _knowledge_base_info(
             knowledge_base_id,
             vector_store.describe_collection(collection_namer.collection_for(knowledge_base_id)),
-            knowledge_base_origin(knowledge_base_id, settings),
+            settings,
         )
         for knowledge_base_id in available_knowledge_bases(settings.knowledge_bases_directory)
     ]
@@ -161,9 +167,7 @@ def knowledge_base_status(
     )
     manifest = collection.manifest if collection else None
     return KnowledgeBaseStatus(
-        **_knowledge_base_info(
-            knowledge_base_id, collection, knowledge_base_origin(knowledge_base_id, settings)
-        ).model_dump(),
+        **_knowledge_base_info(knowledge_base_id, collection, settings).model_dump(),
         chunker=manifest.chunking.chunker if manifest else None,
         last_report=manifest.last_report if manifest else None,
     )

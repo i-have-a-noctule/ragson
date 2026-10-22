@@ -3,7 +3,7 @@ from collections.abc import Sequence
 from pydantic import ValidationError
 
 from rag_sdk.chunks.building import concept_attributes_of, text_content_hash
-from rag_sdk.chunks.schemas import AgentToolName, ChunkSignals, RetrievedChunk
+from rag_sdk.chunks.schemas import AgentToolName, ChunkSignals, ConceptFilter, RetrievedChunk
 from rag_sdk.core.latency import measure_latency
 from rag_sdk.core.schemas import FrozenModel
 from rag_sdk.graph_stores.base import GraphStore
@@ -99,6 +99,7 @@ class AgenticToolbox:
         graph_store: GraphStore | None,
         knowledge_base_ids: Sequence[str],
         index_id: str,
+        concept_filter: ConceptFilter | None,
         search_result_count: int,
         max_tool_result_characters: int,
     ) -> None:
@@ -107,6 +108,7 @@ class AgenticToolbox:
         self._graph_store = graph_store
         self._knowledge_base_ids = tuple(knowledge_base_ids)
         self._index_id = index_id
+        self._concept_filter = concept_filter
         self._search_result_count = search_result_count
         self._max_tool_result_characters = max_tool_result_characters
         self._touched_chunks: dict[str, RetrievedChunk] = {}
@@ -146,6 +148,7 @@ class AgenticToolbox:
                 knowledge_base_ids=self._knowledge_base_ids,
                 top_k=arguments.top_k or self._search_result_count,
                 index_id=self._index_id,
+                concept_filter=self._concept_filter,
             )
         )
         for chunk in retrieval.chunks:

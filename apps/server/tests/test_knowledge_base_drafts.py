@@ -1,28 +1,46 @@
 from __future__ import annotations
 
+import io
 import time
+import zipfile
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
+from rag_sdk.authoring.schemas import BundleComposerName
 from rag_sdk.graph_stores.errors import GraphStoreOperationError
 from rag_sdk.integrations.okf_schema.bundle_validator import OKFSchemaBundleValidator
 from rag_sdk.knowledge.okf_loader import OKFKnowledgeBaseLoader
 from rag_sdk.knowledge.schemas import KnowledgeBaseSource
+from rag_sdk.testing.embeddings import FakeEmbeddingModel
 from rag_sdk.testing.graph_stores import FakeGraphStore
+from rag_sdk.testing.language_models import FakeLanguageModel
 from rag_sdk.vector_stores.naming import collection_name_prefix_for
+from rag_server.api.knowledge_bases.dependencies import get_organiser_model_resolver
 from rag_server.application.knowledge_base_drafts.errors import (
     InvalidKnowledgeBaseIdError,
     KnowledgeBaseIdConflictError,
 )
-from rag_server.application.knowledge_base_drafts.schemas import KnowledgeBaseUploadPaths
+from rag_server.application.knowledge_base_drafts.organisers import (
+    ComposerModels,
+    OrganiserModelResolver,
+)
+from rag_server.application.knowledge_base_drafts.schemas import (
+    DraftOrganiser,
+    DraftOrganiserInfo,
+    KnowledgeBaseUploadPaths,
+)
 from rag_server.application.knowledge_base_drafts.service import discard_stale_drafts
 from rag_server.application.knowledge_base_drafts.storage import (
     ensure_valid_knowledge_base_id,
+    read_upload_manifest,
     sanitize_file_name,
 )
+from rag_server.application.providers.role_schemas import ProviderSelection
+from rag_server.application.providers.schemas import ResolvedRoleKey
 from rag_server.composition import get_bundle_validators
+from rag_server.infrastructure.local_models.errors import LocalModelNotDownloadedError
 from tests.conftest import DEMO_KNOWLEDGE_BASE_ID, TestHarness, build_harness, write_demo_bundle
 from tests.test_api_e2e import make_client
 
@@ -335,3 +353,213 @@ def test_uploaded_file_names_are_sanitized_and_deduplicated():
     assert sanitize_file_name("notes.md", ["NOTES.md"]) == "notes-2.md"
     assert sanitize_file_name(".hidden.txt", []) == "hidden.txt"
     assert len(sanitize_file_name(f"{'x' * 400}.pdf", [])) == 154
+
+
+IMPORTED_ID = "imported_wiki"
+
+
+class FakeOrganisers:
+    def __init__(self) -> None:
+        self.language_model = FakeLanguageModel()
+
+    def resolved_organiser(
+        self, composer: BundleComposerName, language_model: ProviderSelection | None
+    ) -> DraftOrganiser:
+        if composer is BundleComposerName.SEMANTIC_TOPIC:
+            return DraftOrganiser(composer=composer, embedding_model="fake-embeddings")
+        if composer is BundleComposerName.AGENTIC:
+            return DraftOrganiser(
+                composer=composer,
+                language_model=language_model
+                or ProviderSelection(connection_id="fake", model="fake-chat"),
+            )
+        return DraftOrganiser(composer=composer)
+
+    def models_for(self, organiser: DraftOrganiser) -> ComposerModels:
+        return ComposerModels(
+            embedding_model=FakeEmbeddingModel(), language_model=self.language_model
+        )
+
+    def organisers(self) -> list[DraftOrganiserInfo]:
+        return [
+            DraftOrganiserInfo(composer=BundleComposerName.SEMANTIC_TOPIC, available=True),
+            DraftOrganiserInfo(
+                composer=BundleComposerName.AGENTIC,
+                available=False,
+                unavailable_reason="no language model",
+            ),
+        ]
+
+
+def _organised_client(tmp_path: Path) -> tuple[TestClient, TestHarness, FakeOrganisers]:
+    client, harness = _client(tmp_path)
+    organisers = FakeOrganisers()
+    client.app.dependency_overrides[get_organiser_model_resolver] = lambda: organisers  # pyright: ignore[reportAttributeAccessIssue]
+    return client, harness, organisers
+
+
+def _bundle_files(tmp_path: Path) -> dict[str, bytes]:
+    bundle_root = tmp_path / "source-bundle"
+    write_demo_bundle(bundle_root)
+    (bundle_root / "index.md").write_text(
+        '---\nokf_version: "0.2"\n---\n\n# Wiki\n\n- [BM25](concepts/bm25.md)\n',
+        encoding="utf-8",
+    )
+    (bundle_root / "log.md").write_text("# Change log\n\n- 2026-10-01: First import.\n")
+    return {
+        path.relative_to(bundle_root).as_posix(): path.read_bytes()
+        for path in sorted(bundle_root.rglob("*"))
+        if path.is_file()
+    }
+
+
+def _zipped(files: dict[str, bytes]) -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        for name, content in files.items():
+            archive.writestr(name, content)
+    return buffer.getvalue()
+
+
+def _import(client: TestClient, knowledge_base_id: str, files, relative_paths=()):
+    return client.post(
+        f"/knowledge-bases/{knowledge_base_id}/draft/import",
+        data={"title": "Imported wiki", "relative_paths": list(relative_paths)},
+        files=[("files", (name, content)) for name, content in files],
+    )
+
+
+def test_semantic_and_agentic_organisers_build_reviewable_drafts(tmp_path):
+    client, harness, _ = _organised_client(tmp_path)
+    with client:
+        semantic = client.post(
+            f"/knowledge-bases/{UPLOADED_ID}/draft",
+            data={"title": "Team handbook", "composer": "semantic_topic"},
+            files=[("files", ("handbook.md", HANDBOOK_MARKDOWN.encode()))],
+        )
+        assert semantic.status_code == 202
+        draft = _wait_for_draft(client, UPLOADED_ID)
+        assert draft["status"] == "ready"
+        assert draft["composer"] == "semantic_topic"
+        assert draft["embedding_model"] == "fake-embeddings"
+        client.delete(f"/knowledge-bases/{UPLOADED_ID}/draft")
+
+        agentic = client.post(
+            f"/knowledge-bases/{UPLOADED_ID}/draft",
+            data={
+                "title": "Team handbook",
+                "composer": "agentic",
+                "llm_connection_id": "openrouter",
+                "llm_model": "some-model",
+            },
+            files=[("files", ("handbook.md", HANDBOOK_MARKDOWN.encode()))],
+        )
+        assert agentic.status_code == 202
+        draft = _wait_for_draft(client, UPLOADED_ID)
+        assert draft["status"] == "ready", draft["error"]
+        assert draft["layout"] == "agent_folders"
+        assert draft["language_model"] == {"connection_id": "openrouter", "model": "some-model"}
+        assert draft["usage"]["prompt_tokens"] > 0
+        assert any(entry["path"].startswith("topics/") for entry in draft["tree"])
+
+        published = client.post(f"/knowledge-bases/{UPLOADED_ID}/draft/publish").json()
+        assert published["status"] == "published"
+        manifest = read_upload_manifest(_upload_paths(harness, UPLOADED_ID))
+        assert manifest is not None
+        assert manifest.composer is BundleComposerName.AGENTIC
+        assert manifest.language_model == ProviderSelection(
+            connection_id="openrouter", model="some-model"
+        )
+
+        incomplete = client.post(
+            "/knowledge-bases/another_one/draft",
+            data={"composer": "agentic", "llm_model": "some-model"},
+            files=[("files", ("handbook.md", HANDBOOK_MARKDOWN.encode()))],
+        )
+        assert incomplete.status_code == 422
+        assert client.get("/knowledge-bases/organisers").json()[1]["available"] is False
+
+
+def test_an_okf_zip_is_imported_kept_as_uploaded_and_deletable(tmp_path):
+    client, harness, _ = _organised_client(tmp_path)
+    files = {f"wiki/{name}": content for name, content in _bundle_files(tmp_path).items()}
+    files["wiki/diagram.png"] = b"png"
+    files["../escape.md"] = b"# Escape"
+    with client:
+        response = _import(client, IMPORTED_ID, [("wiki.zip", _zipped(files))])
+        assert response.status_code == 202
+        draft = _wait_for_draft(client, IMPORTED_ID)
+        assert draft["status"] == "ready", draft["error"]
+        assert draft["mode"] == "import_bundle"
+        assert draft["composer"] is None
+        assert set(draft["ignored_files"]) == {"wiki/diagram.png", "../escape.md"}
+        concept_paths = {entry["path"] for entry in draft["tree"] if entry["kind"] == "concept"}
+        assert "concepts/reranking.md" in concept_paths
+
+        assert client.post(f"/knowledge-bases/{IMPORTED_ID}/draft/publish").status_code == 200
+        bundle_root = harness.settings.knowledge_bases_directory / IMPORTED_ID
+        assert (bundle_root / "concepts" / "reranking.md").is_file()
+        assert not (bundle_root / "diagram.png").exists()
+        origins = {kb["id"]: kb["origin"] for kb in client.get("/knowledge-bases").json()}
+        assert origins[IMPORTED_ID] == "imported"
+
+        add_documents = _upload(client, IMPORTED_ID, [("handbook.md", HANDBOOK_MARKDOWN.encode())])
+        assert add_documents.status_code == 409
+        assert _import(client, IMPORTED_ID, [("wiki.zip", _zipped(files))]).status_code == 409
+
+        assert client.delete(f"/knowledge-bases/{IMPORTED_ID}").status_code == 204
+        assert not bundle_root.exists()
+
+
+def test_a_dropped_folder_is_imported_from_relative_paths(tmp_path):
+    client, _, _ = _organised_client(tmp_path)
+    bundle = _bundle_files(tmp_path)
+    with client:
+        response = _import(
+            client,
+            IMPORTED_ID,
+            [(name.rsplit("/", 1)[-1], content) for name, content in bundle.items()],
+            relative_paths=[f"source-bundle/{name}" for name in bundle],
+        )
+        assert response.status_code == 202
+        draft = _wait_for_draft(client, IMPORTED_ID)
+        assert draft["status"] == "ready", draft["error"]
+        assert any(entry["path"] == "index.md" for entry in draft["tree"])
+
+
+def test_a_bundle_without_a_root_index_fails_with_a_reason(tmp_path):
+    client, _, _ = _organised_client(tmp_path)
+    with client:
+        archive = _zipped({"a/notes.md": b"# Notes", "b/more.md": b"# More"})
+        assert _import(client, IMPORTED_ID, [("notes.zip", archive)]).status_code == 202
+        draft = _wait_for_draft(client, IMPORTED_ID)
+        assert draft["status"] == "failed"
+        assert "no index.md" in draft["error"]
+        not_a_zip = _import(client, "broken_zip", [("broken.zip", b"not a zip")])
+        assert not_a_zip.status_code == 202
+        assert "not a valid .zip" in _wait_for_draft(client, "broken_zip")["error"]
+
+
+class StubResolver:
+    def resolve_embedding(self, selection):
+        raise LocalModelNotDownloadedError(model_id=selection.model)
+
+    def resolve_language_model(self, selection):
+        return ResolvedRoleKey(connection_id="openrouter", revision=1, model="default-chat")
+
+
+def test_organisers_report_why_one_is_unavailable(tmp_path):
+    harness = build_harness(tmp_path / "knowledge_bases")
+    organisers = OrganiserModelResolver(
+        resolver=StubResolver(),  # pyright: ignore[reportArgumentType]
+        factory=None,  # pyright: ignore[reportArgumentType]
+        settings=harness.settings,
+    )
+
+    semantic, agentic = organisers.organisers()
+
+    assert semantic.available is False
+    assert semantic.needs_model_download is True
+    assert semantic.model == harness.settings.authoring_embedding_model
+    assert agentic.available is True
+    assert (agentic.model, agentic.connection_id) == ("default-chat", "openrouter")

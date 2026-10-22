@@ -1,28 +1,57 @@
+import { formatInt } from "@/shared/lib/format";
+import { StatusPill } from "@/shared/ui/StatusPill";
 import type {
 	KnowledgeBaseDraft,
 	ValidationFinding,
 } from "../model/knowledge-base-draft-types";
+import { VISIBLE_TABLE_ROWS } from "../model/review-tables";
 
 const OKFLINT_VALIDATOR = "okflint";
 
-function FindingList({ findings }: { findings: readonly ValidationFinding[] }) {
+const countLabel = (count: number, noun: string) =>
+	`${formatInt(count)} ${noun}${count === 1 ? "" : "s"}`;
+
+function FindingTable({
+	findings,
+}: {
+	findings: readonly ValidationFinding[];
+}) {
 	return (
-		<ul className="validation-findings">
-			{findings.map((finding) => (
-				<li
-					key={`${finding.validator}:${finding.code}:${finding.path ?? ""}:${finding.message}`}
-					className="validation-finding"
-					data-severity={finding.severity}
-				>
-					<span className="validation-finding-meta">
-						<span>{finding.code}</span>
-						{finding.path && <span>{finding.path}</span>}
-						<span>{finding.validator}</span>
-					</span>
-					<span>{finding.message}</span>
-				</li>
-			))}
-		</ul>
+		<div className="table-scroll table-scroll-capped scroll-visible">
+			<table className="scoreboard validation-table">
+				<caption className="sr-only">Validation errors and warnings</caption>
+				<thead>
+					<tr>
+						<th scope="col">Severity</th>
+						<th scope="col">Code</th>
+						<th scope="col">File</th>
+						<th scope="col">Message</th>
+						<th scope="col">Validator</th>
+					</tr>
+				</thead>
+				<tbody>
+					{findings.map((finding) => (
+						<tr
+							key={`${finding.validator}:${finding.code}:${finding.path ?? ""}:${finding.message}`}
+						>
+							<td>
+								{finding.severity === "error" ? (
+									<StatusPill status="failed" label="Error" />
+								) : (
+									<StatusPill status="pending" label="Warning" />
+								)}
+							</td>
+							<td className="validation-code">{finding.code}</td>
+							<td className="validation-path">
+								{finding.path ?? <span className="hint">Bundle</span>}
+							</td>
+							<td>{finding.message}</td>
+							<td className="validation-code">{finding.validator}</td>
+						</tr>
+					))}
+				</tbody>
+			</table>
+		</div>
 	);
 }
 
@@ -37,6 +66,7 @@ export function ValidationReport({
 }: ValidationReportProps) {
 	const errors = findings.filter((finding) => finding.severity === "error");
 	const warnings = findings.filter((finding) => finding.severity === "warning");
+	const rows = [...errors, ...warnings];
 	const hasOkflint = validatorsRun.includes(OKFLINT_VALIDATOR);
 	return (
 		<section className="block" aria-labelledby="draft-validation-title">
@@ -51,25 +81,20 @@ export function ValidationReport({
 						" okflint is not installed on the server, so its conventions were not checked."}
 				</p>
 			</div>
-			{errors.length === 0 && warnings.length === 0 && (
+			{rows.length === 0 ? (
 				<p className="form-note">No errors or warnings.</p>
-			)}
-			{errors.length > 0 && (
+			) : (
 				<>
-					<h3 className="field-label">
-						{errors.length === 1 ? "1 error" : `${errors.length} errors`}
-					</h3>
-					<FindingList findings={errors} />
-				</>
-			)}
-			{warnings.length > 0 && (
-				<>
-					<h3 className="field-label">
-						{warnings.length === 1
-							? "1 warning"
-							: `${warnings.length} warnings`}
-					</h3>
-					<FindingList findings={warnings} />
+					<p className="table-summary">
+						<span>
+							{countLabel(errors.length, "error")},{" "}
+							{countLabel(warnings.length, "warning")}
+						</span>
+						{rows.length > VISIBLE_TABLE_ROWS && (
+							<span className="hint">Scroll the table to see all of them.</span>
+						)}
+					</p>
+					<FindingTable findings={rows} />
 				</>
 			)}
 		</section>

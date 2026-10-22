@@ -11,7 +11,6 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as InfrastructureRouteImport } from './routes/infrastructure'
-import { Route as PlaygroundRouteImport } from './routes/playground'
 import { Route as ProvidersRouteImport } from './routes/providers'
 import { Route as StrategiesRouteImport } from './routes/strategies'
 import { Route as DatasetsIndexRouteImport } from './routes/datasets/index'
@@ -32,11 +31,6 @@ const IndexRoute = IndexRouteImport.update({
 const InfrastructureRoute = InfrastructureRouteImport.update({
   id: '/infrastructure',
   path: '/infrastructure',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PlaygroundRoute = PlaygroundRouteImport.update({
-  id: '/playground',
-  path: '/playground',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProvidersRoute = ProvidersRouteImport.update({
@@ -98,7 +92,6 @@ const KnowledgeBasesNewRoute = KnowledgeBasesNewRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/infrastructure': typeof InfrastructureRoute
-  '/playground': typeof PlaygroundRoute
   '/providers': typeof ProvidersRoute
   '/strategies': typeof StrategiesRoute
   '/datasets/$datasetId': typeof DatasetsDatasetIdRoute
@@ -114,7 +107,6 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/infrastructure': typeof InfrastructureRoute
-  '/playground': typeof PlaygroundRoute
   '/providers': typeof ProvidersRoute
   '/strategies': typeof StrategiesRoute
   '/datasets/$datasetId': typeof DatasetsDatasetIdRoute
@@ -131,7 +123,6 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/infrastructure': typeof InfrastructureRoute
-  '/playground': typeof PlaygroundRoute
   '/providers': typeof ProvidersRoute
   '/strategies': typeof StrategiesRoute
   '/datasets/$datasetId': typeof DatasetsDatasetIdRoute
@@ -149,7 +140,6 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/infrastructure'
-    | '/playground'
     | '/providers'
     | '/strategies'
     | '/datasets/$datasetId'
@@ -165,7 +155,6 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/infrastructure'
-    | '/playground'
     | '/providers'
     | '/strategies'
     | '/datasets/$datasetId'
@@ -181,7 +170,6 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/infrastructure'
-    | '/playground'
     | '/providers'
     | '/strategies'
     | '/datasets/$datasetId'
@@ -198,7 +186,6 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   InfrastructureRoute: typeof InfrastructureRoute
-  PlaygroundRoute: typeof PlaygroundRoute
   ProvidersRoute: typeof ProvidersRoute
   StrategiesRoute: typeof StrategiesRoute
   DatasetsDatasetIdRoute: typeof DatasetsDatasetIdRoute
@@ -226,13 +213,6 @@ declare module '@tanstack/react-router' {
       path: '/infrastructure'
       fullPath: '/infrastructure'
       preLoaderRoute: typeof InfrastructureRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/playground': {
-      id: '/playground'
-      path: '/playground'
-      fullPath: '/playground'
-      preLoaderRoute: typeof PlaygroundRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/providers': {
@@ -318,7 +298,6 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   InfrastructureRoute: InfrastructureRoute,
-  PlaygroundRoute: PlaygroundRoute,
   ProvidersRoute: ProvidersRoute,
   StrategiesRoute: StrategiesRoute,
   DatasetsDatasetIdRoute: DatasetsDatasetIdRoute,

@@ -5,6 +5,7 @@ from rag_sdk.authoring.errors import NoConvertibleDocumentsError
 from rag_sdk.authoring.schemas import BundleComposerName, CompositionRequest, CompositionResult
 from rag_sdk.conversion.schemas import ConversionResult, ConversionStatus
 from rag_sdk.core.component import Component
+from rag_sdk.tracing.payloads import observation_usage
 from rag_sdk.tracing.schemas import ObservationUpdate, SpanRequest
 
 
@@ -43,7 +44,8 @@ class BundleComposer(Component):
                         "layout": composition.layout,
                         "folders": composition.folders,
                         "merged_duplicates": composition.merged_duplicates,
-                    }
+                    },
+                    usage=observation_usage(composition.usage),
                 )
             )
             return composition

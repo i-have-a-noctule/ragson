@@ -1,5 +1,6 @@
 import { StatusPill } from "@/shared/ui/StatusPill";
 import type { DraftFileOutcome } from "../model/knowledge-base-draft-types";
+import { VISIBLE_TABLE_ROWS } from "../model/review-tables";
 import { fileSizeLabel } from "../model/upload-limits";
 
 function OutcomePill({ outcome }: { outcome: DraftFileOutcome }) {
@@ -34,7 +35,15 @@ export function DraftFileOutcomes({
 			<h2 className="panel-title" id="draft-files-title">
 				Documents
 			</h2>
-			<div className="table-scroll">
+			<p className="table-summary">
+				<span>
+					{files.length === 1 ? "1 document" : `${files.length} documents`}
+				</span>
+				{files.length > VISIBLE_TABLE_ROWS && (
+					<span className="hint">Scroll the table to see all of them.</span>
+				)}
+			</p>
+			<div className="table-scroll table-scroll-capped scroll-visible">
 				<table className="scoreboard">
 					<caption className="sr-only">
 						Conversion result of each document

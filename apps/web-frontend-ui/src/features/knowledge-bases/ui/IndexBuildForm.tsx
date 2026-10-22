@@ -1,0 +1,202 @@
+import { Hammer } from "lucide-react";
+import { type SyntheticEvent, useState } from "react";
+import { type ProviderSelection, useProviders } from "@/features/providers";
+import { messageOf } from "@/shared/api/api-error";
+import { Alert } from "@/shared/ui/Alert";
+import { useBuildIndex } from "../api/knowledge-base-mutations";
+import { CHUNKERS, DEFAULT_INDEX_ID, indexIdFor } from "../model/chunkers";
+import { defaultDrafts, readChunkingDraft } from "../model/chunking-draft";
+import type {
+	ChunkerName,
+	KnowledgeBaseInfo,
+} from "../model/knowledge-base-types";
+import { ChunkingPreview } from "./ChunkingPreview";
+import { ChunkingStrategyFields } from "./ChunkingStrategyFields";
+import { EmbeddingPicker } from "./EmbeddingPicker";
+
+type IndexTarget = "new" | "replace";
+
+const TARGET_HINTS: Record<IndexTarget, string> = {
+	new: "Builds a separate index next to the default one. Select it in Experiments to compare it against the others.",
+	replace:
+		"Re-chunks and re-embeds the default index in place. Every run that uses the default index will use this chunking from now on.",
+};
+
+interface IndexBuildFormProps {
+	knowledgeBase: KnowledgeBaseInfo;
+	hasDefaultIndex: boolean;
+	onBuilt: (message: string) => void;
+	onCancel: () => void;
+}
+
+export function IndexBuildForm({
+	knowledgeBase,
+	hasDefaultIndex,
+	onBuilt,
+	onCancel,
+}: IndexBuildFormProps) {
+	const providers = useProviders();
+	const buildIndex = useBuildIndex();
+	const [chunker, setChunker] = useState<ChunkerName>(CHUNKERS[0].id);
+	const [drafts, setDrafts] = useState<Record<string, string>>(() =>
+		defaultDrafts(CHUNKERS[0].id),
+	);
+	const [target, setTarget] = useState<IndexTarget>("new");
+	const [embedding, setEmbedding] = useState<ProviderSelection | null>(null);
+	const [hasEditedSinceCheck, setHasEditedSinceCheck] = useState(true);
+	const [failureMessage, setFailureMessage] = useState<string | null>(null);
+	const chosenEmbedding = embedding?.model.trim()
+		? { ...embedding, model: embedding.model.trim() }
+		: null;
+
+	const draft = readChunkingDraft(chunker, drafts);
+	const invalidKey =
+		!draft.ok && !hasEditedSinceCheck ? draft.invalidKey : null;
+	const isReplacingDefault = !hasDefaultIndex || target === "replace";
+	const indexIdPreview = isReplacingDefault
+		? DEFAULT_INDEX_ID
+		: draft.ok
+			? indexIdFor(draft.chunking)
+			: "fix the parameters first";
+
+	const submit = async (event: SyntheticEvent) => {
+		event.preventDefault();
+		setFailureMessage(null);
+		if (embedding && !chosenEmbedding) {
+			setFailureMessage(
+				"Pick an embedding model or set Embedding back to Server default.",
+			);
+			return;
+		}
+		if (!draft.ok) {
+			setHasEditedSinceCheck(false);
+			setFailureMessage(draft.message);
+			return;
+		}
+		try {
+			await buildIndex.mutateAsync({
+				knowledgeBaseId: knowledgeBase.id,
+				build: {
+					chunking: draft.chunking,
+					replace_default: isReplacingDefault,
+					embedding: chosenEmbedding,
+				},
+			});
+			onBuilt(
+				isReplacingDefault
+					? "Building the default index. Its stages update when it is ready."
+					: `Building index ${indexIdFor(draft.chunking)}. It appears under Vectors when ready.`,
+			);
+		} catch (error) {
+			setFailureMessage(messageOf(error, "The build could not start."));
+		}
+	};
+
+	return (
+		<form
+			className="index-form"
+			noValidate
+			aria-labelledby={`index-form-title-${knowledgeBase.id}`}
+			onSubmit={(event) => void submit(event)}
+		>
+			<div className="block-head">
+				<h3 className="block-title" id={`index-form-title-${knowledgeBase.id}`}>
+					{hasDefaultIndex ? "Re-index" : "Build the first index"}
+				</h3>
+				<p className="hint">
+					Building re-embeds every chunk, so it takes as long as the first
+					ingestion. Semantic chunking also embeds every sentence first.
+				</p>
+			</div>
+
+			<ChunkingStrategyFields
+				chunker={chunker}
+				drafts={drafts}
+				invalidKey={invalidKey}
+				firstStepNumber={1}
+				onChunkerChange={(nextChunker) => {
+					setChunker(nextChunker);
+					setDrafts(defaultDrafts(nextChunker));
+				}}
+				onDraftChange={(key, value) => {
+					setDrafts({ ...drafts, [key]: value });
+					setHasEditedSinceCheck(true);
+				}}
+			/>
+
+			<fieldset className="form-step">
+				<legend className="form-step-title">
+					<span className="side-index">3</span>
+					{hasDefaultIndex ? "Embedding and where it goes" : "Embedding"}
+				</legend>
+				{hasDefaultIndex && (
+					<>
+						<div className="segmented">
+							<label>
+								<input
+									type="radio"
+									name="index_target"
+									value="new"
+									checked={target === "new"}
+									onChange={() => setTarget("new")}
+								/>
+								Add as a new index
+							</label>
+							<label>
+								<input
+									type="radio"
+									name="index_target"
+									value="replace"
+									checked={target === "replace"}
+									onChange={() => setTarget("replace")}
+								/>
+								Replace the default index
+							</label>
+						</div>
+						<p className="hint">{TARGET_HINTS[target]}</p>
+					</>
+				)}
+				<EmbeddingPicker
+					providers={providers}
+					selection={embedding}
+					onSelectionChange={setEmbedding}
+				/>
+				{chosenEmbedding && (
+					<p className="hint">
+						Indexes built with another embedding model show up in Experiments
+						once that model is picked for the Embedding role.
+					</p>
+				)}
+			</fieldset>
+
+			<div className="composer-footer">
+				<p className="hint">
+					Index id <code className="index-chip">{indexIdPreview}</code>
+				</p>
+				<div className="run-actions">
+					<button type="button" className="btn btn-link" onClick={onCancel}>
+						Cancel
+					</button>
+					<button
+						type="submit"
+						className="btn btn-primary"
+						disabled={buildIndex.isPending}
+						aria-busy={buildIndex.isPending || undefined}
+					>
+						<Hammer size={14} aria-hidden="true" />
+						{buildIndex.isPending ? "Starting build" : "Build index"}
+					</button>
+				</div>
+			</div>
+			<div role="status">
+				{failureMessage && <Alert announces={false}>{failureMessage}</Alert>}
+			</div>
+
+			<ChunkingPreview
+				knowledgeBaseIds={[knowledgeBase.id]}
+				chunking={draft.ok ? draft.chunking : null}
+				embedding={chosenEmbedding}
+			/>
+		</form>
+	);
+}

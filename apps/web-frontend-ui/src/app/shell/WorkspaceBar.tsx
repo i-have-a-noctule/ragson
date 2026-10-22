@@ -1,6 +1,7 @@
-import { PanelLeft } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { primaryModifierLabel } from "@/shared/lib/platform";
 import { useSidebar } from "@/shared/ui/sidebar";
+import { SECTION_RAIL_ID } from "./SectionRail";
 import type { SectionInfo } from "./sections";
 
 interface WorkspaceBarProps {
@@ -8,26 +9,39 @@ interface WorkspaceBarProps {
 	contextLabel: string | null;
 }
 
+// On desktop the toggle collapses the section rail; on mobile the rail is a top row, so it opens the context column instead.
+function toggleLabelOf(
+	isMobile: boolean,
+	isExpanded: boolean,
+	contextLabel: string | null,
+) {
+	if (isMobile) {
+		const panel = contextLabel?.toLowerCase() ?? "";
+		return isExpanded ? `Hide ${panel}` : `Show ${panel}`;
+	}
+	return isExpanded ? "Collapse sidebar" : "Expand sidebar";
+}
+
 export function WorkspaceBar({ section, contextLabel }: WorkspaceBarProps) {
 	const { toggleSidebar, isMobile, state, openMobile } = useSidebar();
 	const isExpanded = isMobile ? openMobile : state === "expanded";
 	const shortcutKey = primaryModifierLabel(navigator.userAgent);
+	const hasToggle = !isMobile || contextLabel !== null;
+	const toggleLabel = toggleLabelOf(isMobile, isExpanded, contextLabel);
+	const ToggleIcon = isExpanded ? PanelLeftClose : PanelLeftOpen;
 	return (
 		<div className="workspace-bar">
-			{contextLabel && (
+			{hasToggle && (
 				<button
 					type="button"
 					className="sidebar-toggle"
 					onClick={toggleSidebar}
+					aria-controls={isMobile ? undefined : SECTION_RAIL_ID}
 					aria-expanded={isExpanded}
-					aria-label={
-						isExpanded
-							? `Hide ${contextLabel.toLowerCase()}`
-							: `Show ${contextLabel.toLowerCase()}`
-					}
-					title={`Toggle ${contextLabel.toLowerCase()} (${shortcutKey} + B)`}
+					aria-label={toggleLabel}
+					title={`${toggleLabel} (${shortcutKey} + B)`}
 				>
-					<PanelLeft aria-hidden="true" />
+					<ToggleIcon aria-hidden="true" />
 				</button>
 			)}
 			<p className="workspace-bar-title">

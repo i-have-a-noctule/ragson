@@ -19,6 +19,7 @@ import type {
 export const knowledgeBaseKeys = {
 	all: ["knowledge-bases"] as const,
 	list: () => [...knowledgeBaseKeys.all, "list"] as const,
+	organisers: () => [...knowledgeBaseKeys.all, "organisers"] as const,
 	draft: (knowledgeBaseId: string) =>
 		[...knowledgeBaseKeys.all, "draft", knowledgeBaseId] as const,
 	draftFile: (knowledgeBaseId: string, filePath: string) =>

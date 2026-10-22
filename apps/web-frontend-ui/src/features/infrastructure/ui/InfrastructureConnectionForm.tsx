@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { Check, Plus, X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { type SyntheticEvent, useState } from "react";
 import { CredentialInput, isSecretField } from "@/features/providers";
@@ -214,6 +214,11 @@ function FormBody({
 					disabled={isSaving || !values.infrastructureType}
 					aria-busy={isSaving || undefined}
 				>
+					{connection ? (
+						<Check size={14} aria-hidden="true" />
+					) : (
+						<Plus size={14} aria-hidden="true" />
+					)}
 					{isSaving ? "Saving" : connection ? "Save changes" : "Add connection"}
 				</button>
 			</div>

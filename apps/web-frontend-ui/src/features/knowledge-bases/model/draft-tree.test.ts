@@ -27,6 +27,7 @@ test("entries nest into folders listed before files", () => {
 	expect(leave.kind).toBe("folder");
 	if (leave.kind !== "folder") return;
 	expect(leave.path).toBe("leave");
+	expect(leave.fileCount).toBe(3);
 	expect(leave.children.map((node) => node.name)).toEqual([
 		"sick",
 		"annual-leave.md",

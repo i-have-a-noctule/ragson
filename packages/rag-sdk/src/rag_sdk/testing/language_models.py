@@ -22,6 +22,11 @@ RERANKER_PROMPT_MARKER = "relevance assessor"
 EVIDENCE_JUDGE_PROMPT_MARKER = "evidence judge"
 VARIANTS_PROMPT_MARKER = "expand a question"
 ANSWER_PROMPT_MARKER = "ONLY the numbered passages"
+FOLDER_PLAN_PROMPT_MARKER = "topic folders a reader would browse"
+CONCEPT_PLAN_PROMPT_MARKER = "writing the catalogue"
+BATCH_SECTION_PATTERN = re.compile(r"^\[section (u\d+)\] (.+?) \(from ", re.MULTILINE)
+BATCH_HEADER = "Batch:"
+FAKE_FOLDER_ID = "f1"
 FAKE_SCORE_BASE = 10
 RELEVANT_VERDICT_COUNT = 3
 FAKE_VARIANT_TEXTS = ["variante uno", "variante dos", "variante tres"]
@@ -32,6 +37,27 @@ FAKE_USAGE = ModelUsage(prompt_tokens=10, completion_tokens=5)
 def _last_user_content(messages: Sequence[ChatMessage]) -> str:
     return next(
         (message.content or "" for message in reversed(messages) if message.role == "user"), ""
+    )
+
+
+def _authoring_content(prompt_content: str) -> str | None:
+    if FOLDER_PLAN_PROMPT_MARKER in prompt_content:
+        folder = {"id": FAKE_FOLDER_ID, "title": "Topics", "description": "Every topic."}
+        return json.dumps([folder])
+    if CONCEPT_PLAN_PROMPT_MARKER not in prompt_content:
+        return None
+    batch = prompt_content.split(BATCH_HEADER, 1)[-1]
+    return json.dumps(
+        [
+            {
+                "id": unit_id,
+                "folder": FAKE_FOLDER_ID,
+                "title": title,
+                "description": f"{title}, as the agent describes it.",
+                "tags": ["agent"],
+            }
+            for unit_id, title in BATCH_SECTION_PATTERN.findall(batch)
+        ]
     )
 
 
@@ -86,7 +112,36 @@ class FakeLanguageModel(LanguageModel):
             )
         if VARIANTS_PROMPT_MARKER in prompt_content:
             return json.dumps(FAKE_VARIANT_TEXTS)
+        authoring_content = _authoring_content(prompt_content)
+        if authoring_content is not None:
+            return authoring_content
         if ANSWER_PROMPT_MARKER in prompt_content:
             cited_paths = CONCEPT_PATH_PATTERN.findall(prompt_content)
             return f"Respuesta basada en {cited_paths[0] if cited_paths else 'los pasajes'}."
         return FAKE_ANSWER
+
+
+class ScriptedLanguageModel(LanguageModel):
+    name: ClassVar[LanguageModelName] = LanguageModelName.LITELLM
+
+    def __init__(
+        self,
+        contents: Sequence[str],
+        model_name: str = "scripted-chat",
+        *,
+        tracing: TracingRuntime | None = None,
+    ) -> None:
+        super().__init__(tracing=tracing)
+        self._model_name = model_name
+        self._contents = list(contents)
+        self.requests: list[CompletionRequest] = []
+
+    @property
+    @override
+    def model_name(self) -> str:
+        return self._model_name
+
+    @override
+    def _complete(self, request: CompletionRequest) -> CompletionResult:
+        self.requests.append(request)
+        return CompletionResult(content=self._contents.pop(0), usage=FAKE_USAGE)

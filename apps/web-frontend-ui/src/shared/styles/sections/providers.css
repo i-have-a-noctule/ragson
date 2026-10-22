@@ -1,4 +1,4 @@
-/* Pill text field: the .number-input recipe without its numeric width cap. */
+/* Text field: the .number-input recipe without its numeric width cap. */
 .field-input {
 	width: 100%;
 	min-width: 0;
@@ -135,7 +135,7 @@
 	display: grid;
 	gap: var(--spacing-12);
 	padding: var(--spacing-8) var(--spacing-12);
-	border-radius: var(--radius-2xl);
+	border-radius: var(--radius-cards);
 }
 
 .role-defaults li[data-source="broken"] {
@@ -163,7 +163,7 @@
 	display: grid;
 	gap: var(--spacing-12);
 	padding: var(--spacing-16);
-	border-radius: var(--radius-2xl);
+	border-radius: var(--radius-cards);
 	background: var(--surface-nested);
 }
 
@@ -189,7 +189,7 @@
 	align-items: center;
 	gap: var(--spacing-12) var(--spacing-16);
 	padding: var(--spacing-12) var(--spacing-16);
-	border: 1px solid var(--border-hairline);
+	box-shadow: var(--elevation-card);
 	border-radius: var(--radius-cards);
 	background: var(--surface-nested);
 }
@@ -293,7 +293,7 @@
 	display: grid;
 	gap: var(--spacing-8);
 	padding: var(--spacing-16);
-	border-radius: var(--radius-2xl);
+	border-radius: var(--radius-cards);
 	background: var(--surface-nested);
 }
 
@@ -317,12 +317,12 @@
 	display: flex;
 	align-items: center;
 	gap: var(--spacing-8);
-	font-size: 12px;
+	font-size: var(--text-label-sm);
 	color: var(--text-muted);
 }
 
 .provider-picker .tag {
-	font-size: 12px;
+	font-size: var(--text-label-sm);
 }
 
 .provider-picker .field {

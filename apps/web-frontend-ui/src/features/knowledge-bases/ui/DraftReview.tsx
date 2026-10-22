@@ -1,18 +1,29 @@
 import { Link } from "@tanstack/react-router";
+import { Upload } from "lucide-react";
 import { useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
+import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
 import {
 	useDiscardDraft,
 	usePublishDraft,
 } from "../api/knowledge-base-draft-mutations";
-import { draftStepOf } from "../model/draft-steps";
+import { draftStepOf, ignoredFilesNote } from "../model/draft-steps";
 import type { KnowledgeBaseDraft } from "../model/knowledge-base-draft-types";
 import { DraftFileOutcomes } from "./DraftFileOutcomes";
 import { DraftPreview } from "./DraftPreview";
 import { DraftProgress } from "./DraftProgress";
 import { ValidationReport } from "./ValidationReport";
+
+const REVIEWABLE_HINT =
+	"Publishing adds it to every screen. Next you choose how it is chunked and indexed.";
+
+const FAILED_HINTS: Record<KnowledgeBaseDraft["mode"], string> = {
+	create: "Fix the documents and upload them again.",
+	add_documents: "Fix the documents and upload them again.",
+	import_bundle: "Fix the bundle and import it again.",
+};
 
 interface DraftReviewProps {
 	draft: KnowledgeBaseDraft;
@@ -75,12 +86,23 @@ export function DraftReview({
 
 	return (
 		<>
-			{step === "processing" && <DraftProgress status={draft.status} />}
+			{step === "processing" && (
+				<DraftProgress status={draft.status} mode={draft.mode} />
+			)}
 			{step === "failed" && draft.error && <Alert>{draft.error}</Alert>}
 			<DraftFileOutcomes
 				files={draft.files}
 				isAddingDocuments={isAddingDocuments}
 			/>
+			{isProcessed && draft.ignored_files.length > 0 && (
+				<p className="hint">{ignoredFilesNote(draft.ignored_files)}</p>
+			)}
+			{isProcessed && draft.usage.prompt_tokens > 0 && (
+				<p className="hint">
+					The agent used {formatInt(draft.usage.prompt_tokens)} prompt tokens
+					and {formatInt(draft.usage.completion_tokens)} completion tokens.
+				</p>
+			)}
 			{isProcessed && draft.validators_run.length > 0 && (
 				<ValidationReport
 					findings={draft.findings}
@@ -97,9 +119,7 @@ export function DraftReview({
 			{isProcessed && (
 				<div className="composer-footer">
 					<p className="hint">
-						{isReviewable
-							? "Publishing adds it to every screen. Indexing stays manual."
-							: "Fix the documents and upload them again."}
+						{isReviewable ? REVIEWABLE_HINT : FAILED_HINTS[draft.mode]}
 					</p>
 					<div className="run-actions">
 						<ConfirmButton
@@ -116,7 +136,8 @@ export function DraftReview({
 								aria-busy={isPublishing || undefined}
 								onClick={() => void publish()}
 							>
-								{isPublishing ? "Publishing" : "Publish"}
+								<Upload size={14} aria-hidden="true" />
+								{isPublishing ? "Publishing" : "Publish and choose chunking"}
 							</button>
 						)}
 					</div>

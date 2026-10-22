@@ -5,6 +5,7 @@ export type DraftTreeNode =
 			kind: "folder";
 			name: string;
 			path: string;
+			fileCount: number;
 			children: DraftTreeNode[];
 	  }
 	| { kind: "file"; name: string; entry: DraftTreeEntry };
@@ -41,6 +42,12 @@ function folderFor(root: MutableFolder, segments: string[]): MutableFolder {
 const byName = (first: { name: string }, second: { name: string }) =>
 	first.name.localeCompare(second.name);
 
+function fileCountOf(folder: MutableFolder): number {
+	let count = folder.files.length;
+	for (const child of folder.folders.values()) count += fileCountOf(child);
+	return count;
+}
+
 function frozenChildren(folder: MutableFolder): DraftTreeNode[] {
 	const folders: DraftTreeNode[] = [...folder.folders.values()]
 		.sort(byName)
@@ -48,6 +55,7 @@ function frozenChildren(folder: MutableFolder): DraftTreeNode[] {
 			kind: "folder",
 			name: child.name,
 			path: child.path,
+			fileCount: fileCountOf(child),
 			children: frozenChildren(child),
 		}));
 	const files: DraftTreeNode[] = folder.files

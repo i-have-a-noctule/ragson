@@ -74,7 +74,7 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
-	font-size: 12px;
+	font-size: var(--text-label-sm);
 	color: var(--text-muted);
 	white-space: nowrap;
 }
@@ -83,7 +83,7 @@
 	content: "";
 	width: 6px;
 	height: 6px;
-	border-radius: var(--radius-tags);
+	border-radius: var(--radius-badges);
 	background: var(--accent-brand);
 }
 

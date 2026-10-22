@@ -39,11 +39,10 @@ src/
     main.tsx                      mounts the app, imports the global stylesheet
     router.ts                     createRouter + router context; AppShell wraps the matched routes (InnerWrap)
     query-client.ts               the single QueryClient
-    shell/                        AppShell, SectionRail, ContextColumn, CommandPalette, WorkspaceBar, sections.ts
+    shell/                        AppShell, SectionRail (+ rail-state.ts), ContextColumn, CommandPalette, WorkspaceBar, sections.ts
   routes/
     __root.tsx                    router context type, devtools in development
-    index.tsx                     redirects to /playground
-    playground.tsx
+    index.tsx                     redirects to /experiments
     strategies.tsx
     providers.tsx
     infrastructure.tsx
@@ -53,10 +52,9 @@ src/
     experiments/                  index.tsx, new.tsx, $experimentId.tsx
   features/
     health/                       /health (the rail's backend status)
-    playground/                   /rag/batch
     strategies/                   /rag/strategies/parameters
     knowledge-bases/              /knowledge-bases/*
-    history/                      /history
+    history/                      /history, plus the run viewer for saved runs; its list shows experiments
     providers/                    /providers/*
     infrastructure/               /infrastructure/*
     datasets/                     /datasets/*
@@ -69,14 +67,13 @@ src/
     styles/                       index.css (entry), global.css, tokens.css, base/shell/controls/feedback/tags css, sections/*.css
 ```
 
-A route gets a detail file (`$id.tsx`) only when the screen has a detail view. Knowledge bases have one screen for every knowledge base, so `knowledge-bases/` has no `$knowledgeBaseId.tsx`; `new.tsx` is the upload wizard, which creates a knowledge base or adds documents to an uploaded one (`?knowledgeBaseId=`).
+A route gets a detail file (`$id.tsx`) only when the screen has a detail view. Knowledge bases have one screen for every knowledge base, so `knowledge-bases/` has no `$knowledgeBaseId.tsx`; `new.tsx` is the guided creation wizard (Source, Organise, Review bundle, Chunking, Build index). It creates a knowledge base from documents or an imported OKF bundle, or adds documents to an uploaded one (`?knowledgeBaseId=`); `?step=chunking` marks a published knowledge base whose chunking and first index are still being chosen.
 
 ### Domain map
 
 | Feature | Backend router |
 |---|---|
 | `health` | `rag_server/api/health` |
-| `playground` | `rag_server/api/rag` (batch) |
 | `strategies` | `rag_server/api/rag` (strategies/parameters) |
 | `knowledge-bases` | `rag_server/api/knowledge_bases` |
 | `history` | `rag_server/api/history` |
@@ -120,8 +117,8 @@ features/experiments/
 - **Types.** `shared/api/schema.gen.ts` is generated from `create_app().openapi()` by `pnpm generate:api`. It is the only source of wire types. Never edit it by hand.
 - **Client.** `shared/api/client.ts` creates the single `openapi-fetch` client. `shared/api/api-error.ts` registers a middleware that turns failed responses into `ApiError` with a readable message (backend unreachable, backend outdated, FastAPI `detail`, validation issues). The error classes (`ApiError`, `BackendUnreachableError`, `EmptyResponseError`) live in `shared/api/errors.ts`; a feature that needs its own errors declares them in `model/<feature>-errors.ts`, never next to behavior.
 - **Loading.** Each query is defined once with `queryOptions()`. Route loaders start it with `void queryClient.prefetchQuery(...)`, which never throws and does not block navigation; with `defaultPreload: "intent"` it also runs when a link is hovered. Components read the same definition with `useQuery(...)` and render their own skeleton and error states, so a backend outage shows the screen's alert with a retry button instead of a route error. Do not await loaders or use `ensureQueryData` for these screens: either one replaces the screen's own error state with the route error boundary.
-- **Request bodies with server defaults.** `openapi-typescript` marks every field that has a server default as required. Requests that send only the changed strategy parameters (`/rag/batch`, `/experiments`) type the body as `StrategyParameterOverrides` in `model/` and convert it once in the mutation, with a comment. Do not generate with `--default-non-nullable false`: it makes every defaulted response field optional too.
-- **Multipart uploads.** `openapi-typescript` types `list[UploadFile]` as `string[]`. The draft upload mutation (`useStartDraft`) casts its `File[]` once, with a comment, and its `bodySerializer` builds the `FormData` with `uploadFormData` from `model/upload-limits.ts`.
+- **Request bodies with server defaults.** `openapi-typescript` marks every field that has a server default as required. Requests that send only the changed strategy parameters (`/experiments`) type the body as `StrategyParameterOverrides` in `model/` and convert it once in the mutation, with a comment. Do not generate with `--default-non-nullable false`: it makes every defaulted response field optional too.
+- **Multipart uploads.** `openapi-typescript` types `list[UploadFile]` as `string[]`. The draft upload mutation (`useStartDraft`) and the OKF bundle import mutation (`useStartImport`) each cast their `File[]` once, with a comment. Their `bodySerializer` builds the `FormData` with `uploadFormData` from `model/upload-limits.ts` and `bundleFormData` from `model/bundle-selection.ts`, which sends each file's relative path next to it.
 - **Background jobs.** Batch runs, experiments, index builds, connection tests, model downloads and database copies are polled with `refetchInterval: (query) => isTerminal(query.state.data?.status) ? false : INTERVAL_MS`. The `isTerminal` helper lives in `shared/api/polling.ts`.
 
 ## Rules
@@ -129,24 +126,22 @@ features/experiments/
 1. **Scope Rule.** Code used by one feature lives inside that feature. It moves to `shared/` on its second use by another feature, not before. Code that is shared but domain-specific (a provider picker, a scorecard table) stays in its owning feature and is exported from that feature's `index.ts`.
 2. **Screaming names.** Feature folders use the backend's domain nouns, spelled out (`knowledge-bases`, never `kb`). File names state their business purpose (`experiment-status.ts`, not `utils.ts`). No `helpers/`, `common/`, `misc/` or `types/` folders.
 3. **One-way dependencies.** `app → routes → features → shared`. `shared/` never imports `features/`, `routes/` or `app/`. `features/` never imports `routes/` or `app/`. A feature names a route only by its path string (`<Link to="/datasets">`, `useSearch({ from: "/playground" })`); the registered router types those strings.
-4. **Public API only.** Code outside a feature imports `@/features/<name>`, never `@/features/<name>/<folder>/...`. Each feature has exactly one `index.ts`, with named exports and no `export *`. Feature-to-feature imports must not form a cycle. The current order is `strategies, health, providers → infrastructure, knowledge-bases → datasets → experiments → playground → history`. When a screen must show a component of a feature that already depends on it, the route passes that component in as a slot prop (`<KnowledgeBasesPage datasets={<KnowledgeBaseDatasets />} />`).
+4. **Public API only.** Code outside a feature imports `@/features/<name>`, never `@/features/<name>/<folder>/...`. Each feature has exactly one `index.ts`, with named exports and no `export *`. Feature-to-feature imports must not form a cycle. The current order is `strategies, health, providers → infrastructure, knowledge-bases → datasets → experiments → history`. When a screen must show a component of a feature that already depends on it, the route passes that component in as a slot prop (`<KnowledgeBasesPage datasets={<KnowledgeBaseDatasets />} />`).
 5. **Thin routes.** A route file contains `validateSearch` (zod), a `loader` that prefetches with `prefetchQuery`, and the feature page component, with its params, search values and slots. No fetching, no business logic, no other markup.
 6. **One network door.** Only `shared/api/client.ts` creates the client. Only `features/*/api/` calls it. Components consume query and mutation hooks, never the client.
 7. **Generated wire types.** Wire types are aliases in `model/*-types.ts`, e.g. `type Experiment = components["schemas"]["Experiment"]`. Never hand-write an interface that mirrors a backend model. After a backend API change, run `pnpm generate:api` and fix the type errors it produces.
 8. **Zod for input the backend does not type.** Use zod for route search params, form values, imported files (dataset import) and anything read from `localStorage`. Do not wrap generated wire types in zod.
 9. **State placement.** Server state lives in TanStack Query. State that should survive a reload or be shareable by link (selected experiment, baseline, active tab, filters) lives in route search params. Ephemeral UI state lives in `useState`. Do not add a global store unless one of these three cannot hold the state. Current cases that needed more:
-   - Choices saved in this browser (provider selections, parameter overrides) use `storedValue` from `shared/lib/stored-value.ts`: localStorage, read through a zod schema, shared by every component through `useSyncExternalStore`.
-   - The playground's run choices are search params on `/playground`. The shell keeps the last playground search, so leaving and coming back restores it, and the command palette can change it from another screen.
-   - What the playground submitted for a batch (the question, the index descriptions) is not in the job snapshot, so the submit mutation writes it into the query cache under `['playground', 'submission', jobId]`.
+   - Choices saved in this browser (provider selections, parameter overrides, whether the section rail is expanded) use `storedValue` from `shared/lib/stored-value.ts`: localStorage, read through a zod schema, shared by every component through `useSyncExternalStore`.
    - "Reset every architecture" lives in the strategies context column while the parameter cards keep drafts, so a module-level counter in `useStrategyParameters` remounts the cards.
 10. **Query keys.** Each feature has one key factory rooted at its name: `['experiments']`, `['experiments', 'list']`, `['experiments', 'detail', experimentId]`. Mutations invalidate their feature's root key, plus any other feature key they change.
 11. **No manual polling.** No `setTimeout` or `setInterval` loops for server data. Use `refetchInterval` with a terminal-status predicate.
 12. **Pure logic in `model/`, tested next to it.** `ui/` renders only. Non-trivial logic (a branch, a loop, a parser) in `model/` has a Vitest test beside it.
-13. **Wire contracts are named constants.** Trace step names (`retrieve.vector`, `fuse.reciprocal_rank_fusion`, `rerank.llm`, …) are a contract with the backend (see the root `AGENTS.md`). Keep them as named constants in `features/playground/model/trace-steps.ts`, and compare step names only through those constants. Scores are in `[0, 1]`, higher is better.
+13. **Wire contracts are named constants.** Trace step names (`retrieve.vector`, `fuse.reciprocal_rank_fusion`, `rerank.llm`, …) are a contract with the backend (see the root `AGENTS.md`). Keep them as named constants in `features/history/model/trace-steps.ts`, and compare step names only through those constants. Scores are in `[0, 1]`, higher is better.
 14. **Design system.** Styling uses the role tokens in `shared/styles/tokens.css` and follows the root `DESIGN.md`. shadcn primitives live in `shared/ui` and are themed through those tokens, not restyled per feature. The section stylesheets stay global in `shared/styles` (`sections/*.css` included), because their class names are shared across features and their import order in `global.css` is the cascade order. Tailwind's preflight is left out. Biome formats them but does not lint them; the vendored shadcn primitives are not linted either. CSS custom properties in `style` props are typed by `shared/ui/css-custom-properties.d.ts`, so they need no cast. An irreversible action (delete, a store switch that re-ingests) asks for a second click through `ConfirmButton`, never `window.confirm`.
 15. **One import alias.** Import with `@/...`. Do not use `#/...` or relative paths that climb out of a feature (`../../`).
 16. **Homogeneity.** A new feature copies an existing feature's shape. If a better pattern appears, change it in this document first and migrate every feature, rather than mixing patterns.
-17. **Code over comments.** Names, constants and types carry the meaning. A comment exists only to explain a non-obvious why (a mirrored backend constant, a browser quirk). No casts and no lint suppressions outside the vendored shadcn files; the two documented parameter-body casts in the batch and experiment mutations and the multipart file cast in `useStartDraft` are the exceptions. List keys come from the data, never from an array index.
+17. **Code over comments.** Names, constants and types carry the meaning. A comment exists only to explain a non-obvious why (a mirrored backend constant, a browser quirk). No casts and no lint suppressions outside the vendored shadcn files; the documented parameter-body cast in the experiment mutation and the multipart file casts in `useStartDraft` and `useStartImport` are the exceptions. List keys come from the data, never from an array index.
 
 ## Enforcement
 

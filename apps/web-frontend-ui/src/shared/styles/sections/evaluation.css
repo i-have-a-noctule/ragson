@@ -74,7 +74,7 @@
 	width: 8px;
 	height: 8px;
 	flex: none;
-	border-radius: var(--radius-tags);
+	border-radius: var(--radius-badges);
 	background: var(--surface-raised);
 }
 
@@ -99,7 +99,7 @@
 	display: grid;
 	gap: var(--spacing-8);
 	padding: var(--spacing-16) var(--spacing-24);
-	border: 1px solid var(--border-hairline);
+	box-shadow: var(--elevation-card);
 	border-radius: var(--radius-cards);
 	background: var(--surface-nested);
 }
@@ -124,7 +124,7 @@
 	padding: 0 var(--spacing-4);
 	box-decoration-break: clone;
 	-webkit-box-decoration-break: clone;
-	border-radius: var(--radius-tags);
+	border-radius: var(--radius-badges);
 	background: var(--tint-error);
 	color: var(--text-strong);
 }

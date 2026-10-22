@@ -353,6 +353,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/knowledge-bases/organisers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Draft Organisers */
+        get: operations["list_draft_organisers_knowledge_bases_organisers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/knowledge-bases/{knowledge_base_id}": {
         parameters: {
             query?: never;
@@ -367,7 +384,8 @@ export interface paths {
         delete: operations["delete_knowledge_base_knowledge_bases__knowledge_base_id__delete"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** Update Knowledge Base Details */
+        patch: operations["update_knowledge_base_details_knowledge_bases__knowledge_base_id__patch"];
         trace?: never;
     };
     "/knowledge-bases/{knowledge_base_id}/chunking-preview": {
@@ -423,6 +441,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/knowledge-bases/{knowledge_base_id}/draft/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import Knowledge Base Bundle */
+        post: operations["import_knowledge_base_bundle_knowledge_bases__knowledge_base_id__draft_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/knowledge-bases/{knowledge_base_id}/draft/publish": {
         parameters: {
             query?: never;
@@ -470,6 +505,23 @@ export interface paths {
         post?: never;
         /** Delete Knowledge Base Index */
         delete: operations["delete_knowledge_base_index_knowledge_bases__knowledge_base_id__indexes__index_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/knowledge-bases/{knowledge_base_id}/indexes/{index_id}/default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Make Knowledge Base Index Default */
+        post: operations["make_knowledge_base_index_default_knowledge_bases__knowledge_base_id__indexes__index_id__default_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -825,6 +877,7 @@ export interface components {
         };
         /** BatchRequest */
         BatchRequest: {
+            concept_filter?: components["schemas"]["ConceptFilter"] | null;
             /**
              * Index Ids
              * @default [
@@ -853,8 +906,25 @@ export interface components {
         };
         /** Body_create_knowledge_base_draft_knowledge_bases__knowledge_base_id__draft_post */
         Body_create_knowledge_base_draft_knowledge_bases__knowledge_base_id__draft_post: {
+            composer?: components["schemas"]["BundleComposerName"] | null;
             /** Files */
             files: string[];
+            /** Llm Connection Id */
+            llm_connection_id?: string | null;
+            /** Llm Model */
+            llm_model?: string | null;
+            /** Title */
+            title?: string | null;
+        };
+        /** Body_import_knowledge_base_bundle_knowledge_bases__knowledge_base_id__draft_import_post */
+        Body_import_knowledge_base_bundle_knowledge_bases__knowledge_base_id__draft_import_post: {
+            /** Files */
+            files: string[];
+            /**
+             * Relative Paths
+             * @default []
+             */
+            relative_paths: string[];
             /** Title */
             title?: string | null;
         };
@@ -862,7 +932,7 @@ export interface components {
          * BundleComposerName
          * @enum {string}
          */
-        BundleComposerName: "hybrid_topic";
+        BundleComposerName: "hybrid_topic" | "semantic_topic" | "agentic";
         /**
          * BundleValidatorName
          * @enum {string}
@@ -1015,6 +1085,34 @@ export interface components {
              * @enum {string}
              */
             trust_tier: "unverified" | "machine-confirmed" | "human-reviewed";
+        };
+        /** ConceptFilter */
+        ConceptFilter: {
+            /**
+             * Concept Types
+             * @default []
+             */
+            concept_types: string[];
+            /**
+             * Exclude Stale
+             * @default false
+             */
+            exclude_stale: boolean;
+            /**
+             * Statuses
+             * @default []
+             */
+            statuses: string[];
+            /**
+             * Tags
+             * @default []
+             */
+            tags: string[];
+            /**
+             * Trust Tiers
+             * @default []
+             */
+            trust_tiers: ("unverified" | "machine-confirmed" | "human-reviewed")[];
         };
         /**
          * ConceptType
@@ -1393,7 +1491,24 @@ export interface components {
          * DraftMode
          * @enum {string}
          */
-        DraftMode: "create" | "add_documents";
+        DraftMode: "create" | "add_documents" | "import_bundle";
+        /** DraftOrganiserInfo */
+        DraftOrganiserInfo: {
+            /** Available */
+            available: boolean;
+            composer: components["schemas"]["BundleComposerName"];
+            /** Connection Id */
+            connection_id?: string | null;
+            /** Model */
+            model?: string | null;
+            /**
+             * Needs Model Download
+             * @default false
+             */
+            needs_model_download: boolean;
+            /** Unavailable Reason */
+            unavailable_reason?: string | null;
+        };
         /**
          * DraftStatus
          * @enum {string}
@@ -1515,6 +1630,7 @@ export interface components {
         };
         /** ExecuteQueryRequest */
         ExecuteQueryRequest: {
+            concept_filter?: components["schemas"]["ConceptFilter"] | null;
             /**
              * Index Id
              * @default default
@@ -2091,9 +2207,18 @@ export interface components {
             /** Knowledge Base Ids */
             knowledge_base_ids: string[];
         };
+        /** KnowledgeBaseDetails */
+        KnowledgeBaseDetails: {
+            /** Description */
+            description?: string | null;
+            /** Name */
+            name: string;
+        };
         /** KnowledgeBaseDraft */
         KnowledgeBaseDraft: {
-            composer: components["schemas"]["BundleComposerName"];
+            composer: components["schemas"]["BundleComposerName"] | null;
+            /** Embedding Model */
+            embedding_model?: string | null;
             /** Error */
             error?: string | null;
             /**
@@ -2108,10 +2233,16 @@ export interface components {
             findings: components["schemas"]["ValidationFinding"][];
             /** Finished At */
             finished_at?: string | null;
+            /**
+             * Ignored Files
+             * @default []
+             */
+            ignored_files: string[];
             /** Knowledge Base Id */
             knowledge_base_id: string;
+            language_model?: components["schemas"]["ProviderSelection"] | null;
             /** Layout */
-            layout?: ("topic_clusters" | "heading_tree") | null;
+            layout?: ("topic_clusters" | "heading_tree" | "agent_folders") | null;
             /**
              * Log
              * @default []
@@ -2133,6 +2264,13 @@ export interface components {
              */
             tree: components["schemas"]["DraftTreeEntry"][];
             /**
+             * @default {
+             *       "completion_tokens": 0,
+             *       "prompt_tokens": 0
+             *     }
+             */
+            usage: components["schemas"]["ModelUsage"];
+            /**
              * Validators Run
              * @default []
              */
@@ -2142,6 +2280,8 @@ export interface components {
         KnowledgeBaseInfo: {
             /** Chunks */
             chunks: number;
+            /** Description */
+            description: string | null;
             /** Embedding Model */
             embedding_model: string | null;
             /** Id */
@@ -2152,18 +2292,22 @@ export interface components {
             last_ingested_at: string | null;
             /** Last Ingestion Error */
             last_ingestion_error: string | null;
+            /** Name */
+            name: string | null;
             origin: components["schemas"]["KnowledgeBaseOrigin"];
         };
         /**
          * KnowledgeBaseOrigin
          * @enum {string}
          */
-        KnowledgeBaseOrigin: "built_in" | "uploaded";
+        KnowledgeBaseOrigin: "built_in" | "uploaded" | "imported";
         /** KnowledgeBaseStatus */
         KnowledgeBaseStatus: {
             chunker: components["schemas"]["ChunkerName"] | null;
             /** Chunks */
             chunks: number;
+            /** Description */
+            description: string | null;
             /** Embedding Model */
             embedding_model: string | null;
             /** Id */
@@ -2175,6 +2319,8 @@ export interface components {
             /** Last Ingestion Error */
             last_ingestion_error: string | null;
             last_report: components["schemas"]["IngestionReport"] | null;
+            /** Name */
+            name: string | null;
             origin: components["schemas"]["KnowledgeBaseOrigin"];
         };
         /** KnowledgeGraphParameters */
@@ -3810,6 +3956,26 @@ export interface operations {
             };
         };
     };
+    list_draft_organisers_knowledge_bases_organisers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftOrganiserInfo"][];
+                };
+            };
+        };
+    };
     delete_knowledge_base_knowledge_bases__knowledge_base_id__delete: {
         parameters: {
             query?: never;
@@ -3827,6 +3993,44 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_knowledge_base_details_knowledge_bases__knowledge_base_id__patch: {
+        parameters: {
+            query?: {
+                embedding_connection_id?: string | null;
+                embedding_model?: string | null;
+            };
+            header?: never;
+            path: {
+                knowledge_base_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KnowledgeBaseDetails"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeBaseStatus"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -4001,6 +4205,41 @@ export interface operations {
             };
         };
     };
+    import_knowledge_base_bundle_knowledge_bases__knowledge_base_id__draft_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                knowledge_base_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_import_knowledge_base_bundle_knowledge_bases__knowledge_base_id__draft_import_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeBaseDraft"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     publish_knowledge_base_draft_knowledge_bases__knowledge_base_id__draft_publish_post: {
         parameters: {
             query?: never;
@@ -4102,6 +4341,39 @@ export interface operations {
         };
     };
     delete_knowledge_base_index_knowledge_bases__knowledge_base_id__indexes__index_id__delete: {
+        parameters: {
+            query?: {
+                embedding_connection_id?: string | null;
+                embedding_model?: string | null;
+            };
+            header?: never;
+            path: {
+                knowledge_base_id: string;
+                index_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_knowledge_base_index_default_knowledge_bases__knowledge_base_id__indexes__index_id__default_post: {
         parameters: {
             query?: {
                 embedding_connection_id?: string | null;

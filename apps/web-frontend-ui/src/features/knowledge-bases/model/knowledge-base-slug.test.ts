@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import {
 	isValidKnowledgeBaseId,
 	knowledgeBaseIdFromName,
+	newKnowledgeBaseIdProblem,
 } from "./knowledge-base-slug";
 
 test.each([
@@ -26,3 +27,13 @@ test.each(["", "_leading", "Upper", "a".repeat(38)])(
 		expect(isValidKnowledgeBaseId(knowledgeBaseId)).toBe(false);
 	},
 );
+
+test("a new id must be valid and unused", () => {
+	expect(newKnowledgeBaseIdProblem("", [])).toBe(
+		"Use a name with at least one letter or digit.",
+	);
+	expect(newKnowledgeBaseIdProblem("wiki", ["wiki"])).toBe(
+		"A knowledge base with the id wiki already exists.",
+	);
+	expect(newKnowledgeBaseIdProblem("wiki", ["noctule_corp"])).toBeNull();
+});

@@ -4,23 +4,30 @@
 }
 
 /*
- * The rail: a permanent column of icon buttons on the canvas. One thumb slides to the current
- * section, so changing section reads as motion rather than a swap. Below 768px it becomes a top row.
+ * The rail: the section sidebar on the canvas. Expanded it names every section; collapsed it keeps
+ * only the icons, which stay at the same x in both states so the width change reads as one motion.
+ * Sections sit under group labels, which collapse to a hairline. Below 768px it becomes a top row
+ * of icons.
  */
 .rail {
+	--rail-item-size: 44px;
+	--rail-item-gap: var(--spacing-8);
+	--rail-icon-inset: calc((var(--rail-item-size) - 18px) / 2);
 	position: sticky;
 	top: 0;
 	z-index: 20;
 	display: flex;
 	flex: none;
 	flex-direction: column;
-	align-items: center;
-	gap: var(--spacing-8);
+	gap: var(--rail-item-gap);
 	width: var(--rail-width);
 	height: 100svh;
-	padding: var(--spacing-16) 0;
+	padding: var(--spacing-16)
+		calc((var(--rail-width-collapsed) - var(--rail-item-size)) / 2);
+	overflow: hidden auto;
 	background: var(--surface-canvas);
 	box-shadow: inset -0.5px 0 0 var(--border-hairline);
+	transition: width 200ms linear;
 }
 
 .rail-brand {
@@ -40,24 +47,34 @@
 	--health-color: var(--status-error);
 }
 
-/* The Ragson app icon, the same image as the favicon, with the backend health as a status LED. */
 .rail-logo {
-	position: relative;
-	display: grid;
-	place-items: center;
-	width: 44px;
-	height: 44px;
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-12);
+	min-width: 0;
 	border-radius: var(--radius-cards);
-}
-
-.rail-logo img {
-	width: 32px;
-	height: 32px;
+	color: inherit;
+	text-decoration: none;
 }
 
 .rail-logo:focus-visible {
 	outline: var(--focus-ring);
 	outline-offset: 2px;
+}
+
+/* The Ragson app icon, the same image as the favicon, with the backend health as a status LED. */
+.rail-logo-mark {
+	position: relative;
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: var(--rail-item-size);
+	height: var(--rail-item-size);
+}
+
+.rail-logo-mark img {
+	width: 32px;
+	height: 32px;
 }
 
 .rail-health {
@@ -67,7 +84,7 @@
 	width: 10px;
 	height: 10px;
 	border: 2px solid var(--surface-canvas);
-	border-radius: var(--radius-tags);
+	border-radius: var(--radius-badges);
 	background: var(--health-color);
 }
 
@@ -75,43 +92,72 @@
 	animation: breathe 1.6s ease-in-out infinite;
 }
 
-.rail-sections {
-	--rail-item-size: 44px;
-	--rail-item-gap: var(--spacing-8);
-	position: relative;
+.rail-brand-text {
+	display: grid;
+}
+
+.rail-brand-name {
+	font-size: var(--text-body-sm);
+	line-height: var(--leading-body-sm);
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
+}
+
+.rail-brand-status {
+	overflow: hidden;
+	font-size: var(--text-label-sm);
+	line-height: var(--leading-label-sm);
+	color: var(--text-subtle);
+	text-overflow: ellipsis;
+}
+
+.rail-group {
 	display: flex;
 	flex-direction: column;
 	gap: var(--rail-item-gap);
 }
 
-.rail-thumb {
-	position: absolute;
-	top: 0;
-	left: 0;
-	width: var(--rail-item-size);
-	height: var(--rail-item-size);
-	border-radius: var(--radius-buttons);
-	background: var(--surface-raised);
-	box-shadow: var(--elevation-decorative);
-	transform: translateY(
-		calc(var(--active-index) * (var(--rail-item-size) + var(--rail-item-gap)))
-	);
-	transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
-	pointer-events: none;
+.rail-group-label {
+	margin-top: var(--spacing-12);
+	padding: 0 var(--rail-icon-inset);
+	overflow: hidden;
+	font-size: var(--text-caption);
+	line-height: var(--leading-caption);
+	font-weight: var(--font-weight-medium);
+	letter-spacing: var(--tracking-eyebrow);
+	text-transform: uppercase;
+	white-space: nowrap;
+	color: var(--text-subtle);
+	transition: opacity 150ms ease;
+}
+
+/* Collapsed, the group name stays in the accessibility tree but reads as a divider. */
+.rail[data-state="collapsed"] .rail-group-label {
+	height: 0.5px;
+	margin-inline: var(--spacing-8);
+	padding: 0;
+	background: var(--border-hairline);
+	color: transparent;
 }
 
 .rail-item {
 	position: relative;
-	display: grid;
-	place-items: center;
-	width: 44px;
-	height: 44px;
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-12);
+	width: 100%;
+	height: var(--rail-item-size);
 	flex: none;
-	padding: 0;
+	padding: 0 var(--rail-icon-inset);
+	overflow: hidden;
 	border: 0;
 	border-radius: var(--radius-buttons);
 	background: transparent;
-	color: var(--text-subtle);
+	color: var(--text-muted);
+	font-size: var(--text-body-sm);
+	font-weight: var(--font-weight-medium);
+	text-align: left;
+	white-space: nowrap;
 	cursor: pointer;
 	transition:
 		color 150ms ease,
@@ -127,6 +173,11 @@
 	background: var(--surface-card);
 }
 
+.rail-item[aria-current="page"] {
+	background: var(--surface-raised);
+	box-shadow: var(--elevation-decorative);
+}
+
 .rail-item:focus-visible {
 	outline: var(--focus-ring);
 	outline-offset: 2px;
@@ -135,6 +186,39 @@
 .rail-item svg {
 	width: 18px;
 	height: 18px;
+	flex: none;
+}
+
+.rail-label {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	transition: opacity 150ms ease;
+}
+
+.rail-shortcut {
+	flex: none;
+	min-width: 22px;
+	padding: 0 6px;
+	border-radius: var(--radius-badges);
+	box-shadow: var(--elevation-hairline);
+	font-family: var(--font-code);
+	text-align: center;
+	font-size: var(--text-label-sm);
+	line-height: 22px;
+	color: var(--text-subtle);
+	transition: opacity 150ms ease;
+}
+
+.rail[data-state="collapsed"] .rail-label,
+.rail[data-state="collapsed"] .rail-shortcut {
+	opacity: 0;
+}
+
+/* The context column on desktop: in the page flow beside the rail, so it moves with the rail's width. */
+.context-column {
+	box-shadow: inset -0.5px 0 0 var(--border-hairline);
 }
 
 .sidebar {
@@ -217,12 +301,12 @@
 	gap: var(--spacing-32);
 	width: 100%;
 	max-width: 1328px;
-	padding: var(--spacing-24) var(--spacing-16) var(--spacing-96);
+	padding: var(--spacing-24) var(--spacing-16) var(--spacing-100);
 }
 
 @media (min-width: 768px) {
 	.workspace {
-		padding: var(--spacing-40) var(--spacing-40) var(--spacing-128);
+		padding: var(--spacing-40) var(--spacing-40) var(--spacing-120);
 	}
 }
 
@@ -236,7 +320,7 @@
 		width: 100%;
 		height: auto;
 		padding: var(--spacing-8) var(--spacing-12);
-		overflow-x: auto;
+		overflow: auto hidden;
 		box-shadow: inset 0 -0.5px 0 var(--border-hairline);
 	}
 
@@ -244,14 +328,21 @@
 		margin: 0 var(--spacing-8) 0 0;
 	}
 
-	.rail-sections {
+	.rail-group {
 		flex-direction: row;
 	}
 
-	.rail-thumb {
-		transform: translateX(
-			calc(var(--active-index) * (var(--rail-item-size) + var(--rail-item-gap)))
-		);
+	.rail-group-label {
+		display: none;
+	}
+
+	.rail-item {
+		width: var(--rail-item-size);
+	}
+
+	.rail-label,
+	.rail-shortcut {
+		display: none;
 	}
 
 	.workspace-bar {
@@ -265,14 +356,14 @@
 	min-width: 22px;
 	height: 22px;
 	padding: 0 6px;
-	border-radius: var(--radius-tags);
+	border-radius: var(--radius-badges);
 	background: var(--surface-card);
-	font-size: 12px;
+	font-size: var(--text-label-sm);
 	line-height: 1;
 	color: var(--text-muted);
 }
 
-/* Card Surface recipe, scaled down for the column: Obsidian on the canvas, 12px radius, no shadow. */
+/* Card recipe, scaled down for the column: Obsidian on the canvas, 12px radius, no border or shadow. */
 .side-card {
 	display: grid;
 	gap: var(--spacing-16);
@@ -303,45 +394,13 @@
 	color: var(--text-muted);
 }
 
-.side-field {
-	display: grid;
-	gap: 2px;
-	min-width: 0;
-	margin: 0;
-	padding: 0;
-	border: 0;
-}
-
-/* A legend ignores grid gap on some engines, so it carries its own spacing. */
-legend.side-field-label {
-	float: left;
-	width: 100%;
-	margin-bottom: 2px;
-}
-
-legend.side-field-label + * {
-	clear: both;
-}
-
-.side-field-label {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: var(--spacing-8);
-	min-height: 32px;
-	padding: 0 var(--spacing-4) 0 var(--spacing-12);
-	font-size: 12px;
-	line-height: var(--leading-label);
-	color: var(--text-muted);
-}
-
 .side-field-action {
 	height: 32px;
 	padding: 0 var(--spacing-8);
 	border: 0;
 	border-radius: var(--radius-buttons);
 	background: transparent;
-	font-size: 12px;
+	font-size: var(--text-label-sm);
 	color: var(--text-muted);
 	cursor: pointer;
 	transition: background-color 150ms ease;
@@ -371,8 +430,7 @@ legend.side-field-label + * {
 	transition: background-color 150ms ease;
 }
 
-.check-row input,
-.index-card input {
+.check-row input {
 	position: absolute;
 	inset: 0;
 	margin: 0;
@@ -384,8 +442,7 @@ legend.side-field-label + * {
 	background: var(--surface-nested);
 }
 
-.check-row:has(input:focus-visible),
-.index-card:has(input:focus-visible) {
+.check-row:has(input:focus-visible) {
 	outline: var(--focus-ring);
 	outline-offset: 0;
 }
@@ -402,7 +459,7 @@ legend.side-field-label + * {
 	height: 18px;
 	flex: none;
 	border: 1px solid var(--accent-brand);
-	border-radius: var(--radius-tags);
+	border-radius: var(--radius-badges);
 	color: var(--text-muted);
 	transition:
 		background-color 150ms ease,
@@ -419,14 +476,12 @@ legend.side-field-label + * {
 		transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-.check-row:has(input:checked) .check-box,
-.index-card:has(input:checked) .check-box {
+.check-row:has(input:checked) .check-box {
 	border-color: var(--border-strong);
 	background: var(--surface-raised);
 }
 
-.check-row:has(input:checked) .check-box svg,
-.index-card:has(input:checked) .check-box svg {
+.check-row:has(input:checked) .check-box svg {
 	opacity: 1;
 	transform: none;
 }
@@ -448,84 +503,10 @@ legend.side-field-label + * {
 	font-size: var(--text-body-sm);
 }
 
-.check-row-meta {
-	font-size: 12px;
-	color: var(--text-muted);
-}
-
-.check-grid {
-	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: 2px;
-}
-
-.custom-dot {
-	width: 6px;
-	height: 6px;
-	flex: none;
-	border-radius: var(--radius-tags);
-	background: var(--accent-brand);
-}
-
-.index-list {
-	display: grid;
-	gap: 6px;
-	padding-top: 2px;
-}
-
-.index-card {
-	position: relative;
-	display: flex;
-	align-items: center;
-	gap: var(--spacing-12);
-	padding: var(--spacing-12) var(--spacing-12) var(--spacing-12)
-		var(--spacing-16);
-	border: 1px solid var(--border-hairline);
-	border-radius: var(--radius-cards);
-	background: var(--surface-nested);
-	color: var(--text-strong);
-	cursor: pointer;
-	transition: border-color 150ms ease;
-}
-
-.index-card:hover,
-.index-card:has(input:checked) {
-	border-color: var(--accent-brand);
-}
-
-.index-card-new {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	gap: var(--spacing-8);
-	width: 100%;
-	min-height: 44px;
-	border: 1px dashed var(--border-strong);
-	border-radius: var(--radius-cards);
-	background: transparent;
-	font-size: var(--text-label);
-	color: var(--text-muted);
-	cursor: pointer;
-	transition:
-		background-color 150ms ease,
-		border-color 150ms ease;
-}
-
-.index-card-new:hover {
-	border-color: var(--accent-brand);
-	background: var(--surface-nested);
-}
-
-.index-card-new:focus-visible,
 .side-link:focus-visible,
 .jump-link:focus-visible {
 	outline: var(--focus-ring);
 	outline-offset: 2px;
-}
-
-.index-card-new svg {
-	width: 14px;
-	height: 14px;
 }
 
 .side-index {
@@ -547,7 +528,7 @@ legend.side-field-label + * {
 	min-height: 40px;
 	padding: var(--spacing-8) var(--spacing-12);
 	margin-inline: calc(var(--spacing-12) * -1);
-	border-radius: var(--radius-2xl);
+	border-radius: var(--radius-cards);
 	cursor: pointer;
 	transition: background-color 150ms ease;
 }
@@ -580,7 +561,7 @@ legend.side-field-label + * {
 	width: 20px;
 	height: 20px;
 	border: 1px solid var(--accent-brand);
-	border-radius: var(--radius-tags);
+	border-radius: var(--radius-badges);
 	color: var(--text-muted);
 }
 
@@ -624,7 +605,7 @@ legend.side-field-label + * {
 
 .skeleton-option {
 	height: 40px;
-	border-radius: var(--radius-2xl);
+	border-radius: var(--radius-cards);
 }
 
 .side-card .skeleton {

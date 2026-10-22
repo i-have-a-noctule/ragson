@@ -1,4 +1,4 @@
-import type { DraftStatus } from "./knowledge-base-draft-types";
+import type { DraftMode, DraftStatus } from "./knowledge-base-draft-types";
 
 export type DraftStep = "processing" | "review" | "failed" | "published";
 
@@ -15,11 +15,23 @@ const DRAFT_STEPS: Record<DraftStatus, DraftStep> = {
 
 export const draftStepOf = (status: DraftStatus) => DRAFT_STEPS[status];
 
-export const PROCESSING_STAGES = [
+interface ProcessingStage {
+	status: DraftStatus;
+	label: string;
+}
+
+const DOCUMENT_STAGES: readonly ProcessingStage[] = [
 	{ status: "converting", label: "Convert to Markdown" },
-	{ status: "composing", label: "Organise into topics" },
+	{ status: "composing", label: "Organise into concepts" },
 	{ status: "validating", label: "Validate the OKF bundle" },
-] as const satisfies readonly { status: DraftStatus; label: string }[];
+];
+
+const IMPORT_STAGES: readonly ProcessingStage[] = [
+	{ status: "validating", label: "Unpack and validate the OKF bundle" },
+];
+
+export const processingStagesFor = (mode: DraftMode) =>
+	mode === "import_bundle" ? IMPORT_STAGES : DOCUMENT_STAGES;
 
 export type StageState = "done" | "running" | "pending";
 
@@ -39,4 +51,12 @@ export function stageStateOf(
 	const stagePosition = STAGE_ORDER.indexOf(stage);
 	if (currentPosition === -1 || currentPosition > stagePosition) return "done";
 	return currentPosition === stagePosition ? "running" : "pending";
+}
+
+export function ignoredFilesNote(fileNames: readonly string[]): string {
+	const subject =
+		fileNames.length === 1
+			? "1 file that is not a Markdown concept"
+			: `${fileNames.length} files that are not Markdown concepts`;
+	return `Left out ${subject}: ${fileNames.join(", ")}.`;
 }

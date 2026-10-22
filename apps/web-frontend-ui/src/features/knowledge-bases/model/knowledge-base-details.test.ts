@@ -1,0 +1,56 @@
+import { expect, test } from "vitest";
+
+import {
+	canEditDetails,
+	detailsFromDraft,
+	displayNameOf,
+	showsIdBesideName,
+} from "./knowledge-base-details";
+import type { KnowledgeBaseInfo } from "./knowledge-base-types";
+
+const knowledgeBase: KnowledgeBaseInfo = {
+	id: "support_tickets",
+	name: null,
+	description: null,
+	origin: "uploaded",
+	ingested: true,
+	chunks: 12,
+	embedding_model: null,
+	last_ingested_at: null,
+	last_ingestion_error: null,
+};
+
+test("falls back to the id when the knowledge base has no name", () => {
+	expect(displayNameOf(knowledgeBase)).toBe("support_tickets");
+	expect(displayNameOf({ ...knowledgeBase, name: "  " })).toBe(
+		"support_tickets",
+	);
+	expect(showsIdBesideName(knowledgeBase)).toBe(false);
+});
+
+test("shows the id beside a name only when they differ", () => {
+	const named = { ...knowledgeBase, name: "Support tickets" };
+	expect(displayNameOf(named)).toBe("Support tickets");
+	expect(showsIdBesideName(named)).toBe(true);
+	expect(showsIdBesideName({ ...knowledgeBase, name: "support_tickets" })).toBe(
+		false,
+	);
+});
+
+test("only uploaded and imported knowledge bases are editable", () => {
+	expect(canEditDetails(knowledgeBase)).toBe(true);
+	expect(canEditDetails({ ...knowledgeBase, origin: "imported" })).toBe(true);
+	expect(canEditDetails({ ...knowledgeBase, origin: "built_in" })).toBe(false);
+});
+
+test("trims the draft and refuses a blank name", () => {
+	expect(detailsFromDraft("  Support  ", "  ")).toEqual({
+		name: "Support",
+		description: null,
+	});
+	expect(detailsFromDraft("Support", " Tickets ")).toEqual({
+		name: "Support",
+		description: "Tickets",
+	});
+	expect(detailsFromDraft("   ", "Tickets")).toBeNull();
+});

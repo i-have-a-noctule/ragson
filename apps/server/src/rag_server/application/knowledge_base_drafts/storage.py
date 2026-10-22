@@ -73,8 +73,15 @@ def read_upload_manifest(paths: KnowledgeBaseUploadPaths) -> UploadManifest | No
 
 
 def knowledge_base_origin(knowledge_base_id: str, settings: Settings) -> KnowledgeBaseOrigin:
-    has_upload_manifest = upload_paths(knowledge_base_id, settings).manifest.is_file()
-    return KnowledgeBaseOrigin.UPLOADED if has_upload_manifest else KnowledgeBaseOrigin.BUILT_IN
+    return origin_of(read_upload_manifest(upload_paths(knowledge_base_id, settings)))
+
+
+def origin_of(manifest: UploadManifest | None) -> KnowledgeBaseOrigin:
+    if manifest is None:
+        return KnowledgeBaseOrigin.BUILT_IN
+    if manifest.source == "okf_bundle":
+        return KnowledgeBaseOrigin.IMPORTED
+    return KnowledgeBaseOrigin.UPLOADED
 
 
 def write_upload_manifest(paths: KnowledgeBaseUploadPaths, manifest: UploadManifest) -> None:

@@ -18,3 +18,14 @@ export function knowledgeBaseIdFromName(name: string): string {
 
 export const isValidKnowledgeBaseId = (knowledgeBaseId: string) =>
 	KNOWLEDGE_BASE_ID_PATTERN.test(knowledgeBaseId);
+
+export function newKnowledgeBaseIdProblem(
+	knowledgeBaseId: string,
+	knownIds: readonly string[],
+): string | null {
+	if (!isValidKnowledgeBaseId(knowledgeBaseId))
+		return "Use a name with at least one letter or digit.";
+	if (knownIds.includes(knowledgeBaseId))
+		return `A knowledge base with the id ${knowledgeBaseId} already exists.`;
+	return null;
+}

@@ -1,7 +1,7 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
 
 import { api, dataOf } from "@/shared/api/client";
-import { pollUntilTerminal } from "@/shared/api/polling";
+import { POLL_INTERVAL_MS, pollUntilTerminal } from "@/shared/api/polling";
 import { knowledgeBaseKeys } from "./knowledge-base-queries";
 
 export const draftQueryOptions = (knowledgeBaseId: string) =>
@@ -35,10 +35,32 @@ const draftFileQueryOptions = (knowledgeBaseId: string, filePath: string) =>
 		retry: false,
 	});
 
-export function useKnowledgeBaseDraft(knowledgeBaseId: string | null) {
+const organisersQueryOptions = () =>
+	queryOptions({
+		queryKey: knowledgeBaseKeys.organisers(),
+		queryFn: async () => dataOf(await api.GET("/knowledge-bases/organisers")),
+	});
+
+// A published draft is forgotten by the server, so after publishing the page keeps reading the
+// cached draft instead of refetching a 404.
+export function useKnowledgeBaseDraft(
+	knowledgeBaseId: string | null,
+	{ isLive }: { isLive: boolean } = { isLive: true },
+) {
 	return useQuery({
 		...draftQueryOptions(knowledgeBaseId ?? ""),
-		enabled: knowledgeBaseId !== null,
+		enabled: knowledgeBaseId !== null && isLive,
+	});
+}
+
+export function useDraftOrganisers({
+	isWaitingForModel,
+}: {
+	isWaitingForModel: boolean;
+}) {
+	return useQuery({
+		...organisersQueryOptions(),
+		refetchInterval: isWaitingForModel ? POLL_INTERVAL_MS : false,
 	});
 }
 

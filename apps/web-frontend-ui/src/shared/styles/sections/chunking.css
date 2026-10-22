@@ -2,7 +2,7 @@
 	display: grid;
 	gap: var(--spacing-32);
 	padding: var(--spacing-24);
-	border: 1px solid var(--border-hairline);
+	box-shadow: var(--elevation-card);
 	border-radius: var(--radius-cards);
 	background: var(--surface-nested);
 }
@@ -48,7 +48,7 @@
 	width: 32px;
 	height: 32px;
 	flex: none;
-	border-radius: var(--radius-tags);
+	border-radius: var(--radius-badges);
 	background: var(--surface-raised);
 	font-size: var(--text-body-sm);
 	color: var(--text-strong);
@@ -64,7 +64,7 @@
 .option-light {
 	margin-inline: 0;
 	padding: var(--spacing-12) var(--spacing-16);
-	border-radius: var(--radius-2xl);
+	border-radius: var(--radius-cards);
 	background: var(--surface-card);
 }
 
@@ -97,12 +97,12 @@
 	grid-template-rows: 1fr auto;
 	gap: var(--spacing-12);
 	padding: var(--spacing-20) var(--spacing-24);
-	border: 1px solid var(--border-hairline);
+	box-shadow: var(--elevation-card);
 	border-radius: var(--radius-cards);
 	background: var(--surface-nested);
 	transition:
 		background-color 150ms ease,
-		border-color 150ms ease;
+		box-shadow 150ms ease;
 }
 
 .chunker-choice {
@@ -125,7 +125,7 @@
 }
 
 .chunker-card:has(input:checked) {
-	border-color: var(--accent-brand);
+	box-shadow: var(--elevation-selected);
 	background: var(--surface-raised);
 }
 
@@ -194,7 +194,7 @@
 
 .form-note {
 	padding: var(--spacing-12) var(--spacing-20);
-	border-radius: var(--radius-2xl);
+	border-radius: var(--radius-cards);
 	background: var(--surface-card);
 	font-size: var(--text-body-sm);
 	color: var(--text-muted);
@@ -241,7 +241,7 @@
 	display: grid;
 	gap: var(--spacing-8);
 	padding: var(--spacing-12) var(--spacing-16);
-	border-radius: var(--radius-2xl);
+	border-radius: var(--radius-cards);
 	background: var(--surface-nested);
 }
 
@@ -337,7 +337,7 @@
 .chunk-heading {
 	width: fit-content;
 	padding: 0 var(--spacing-8);
-	border-radius: var(--radius-tags);
+	border-radius: var(--radius-badges);
 	background: var(--surface-raised);
 	font-size: var(--text-label);
 	line-height: var(--leading-body-sm);
@@ -357,7 +357,7 @@
 
 .chunk-text .overlap {
 	padding: 0 var(--spacing-4);
-	border-radius: var(--radius-tags);
+	border-radius: var(--radius-badges);
 	background: var(--surface-raised);
 	color: var(--text-muted);
 	box-decoration-break: clone;
@@ -396,7 +396,7 @@
 	content: "";
 	width: 8px;
 	height: 8px;
-	border-radius: var(--radius-tags);
+	border-radius: var(--radius-badges);
 	background: var(--accent-action);
 	animation: pulse 1.2s ease-in-out infinite;
 }
@@ -444,7 +444,7 @@
 	gap: var(--spacing-4);
 	max-width: 100%;
 	padding: var(--spacing-4);
-	border-radius: var(--radius-nav);
+	border-radius: var(--radius-buttons);
 	background: var(--surface-nested);
 }
 

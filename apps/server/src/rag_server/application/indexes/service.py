@@ -1,3 +1,4 @@
+import asyncio
 from datetime import UTC, datetime
 from typing import assert_never
 
@@ -19,9 +20,10 @@ from rag_sdk.vector_stores.naming import (
     collection_name_for,
     index_collections_prefix_for,
 )
-from rag_sdk.vector_stores.schemas import VectorCollection
+from rag_sdk.vector_stores.schemas import CollectionCopyRequest, VectorCollection
 from rag_server.application.indexes.errors import (
     DefaultIndexDeletionError,
+    IndexAlreadyDefaultError,
     IndexBuildInProgressError,
     UnknownIndexError,
 )
@@ -32,7 +34,7 @@ from rag_server.application.indexes.schemas import (
     IndexInfo,
     IndexStatus,
 )
-from rag_server.application.knowledge_bases.service import run_ingestion
+from rag_server.application.knowledge_bases.service import ingest_lock_for, run_ingestion
 from rag_server.logging_config import get_logger
 
 logger = get_logger(__name__)
@@ -231,3 +233,52 @@ def delete_index(
         vector_store.delete_collection(collection)
     registry.forget(knowledge_base_id, embedding_model, index_id)
     logger.info("index_deleted", knowledge_base_id=knowledge_base_id, index_id=index_id)
+
+
+async def make_default_index(
+    knowledge_base_id: str,
+    index_id: str,
+    vector_store: VectorStore,
+    embedding_model: str,
+    registry: IndexBuildRegistry,
+) -> None:
+    if index_id == DEFAULT_INDEX_ID:
+        raise IndexAlreadyDefaultError(knowledge_base_id=knowledge_base_id)
+    async with ingest_lock_for(knowledge_base_id):
+        if registry.is_building_any(knowledge_base_id):
+            raise IndexBuildInProgressError(knowledge_base_id=knowledge_base_id, index_id=index_id)
+        await asyncio.to_thread(
+            _swap_default_index, knowledge_base_id, index_id, vector_store, embedding_model
+        )
+    registry.forget(knowledge_base_id, embedding_model, index_id)
+    logger.info("index_made_default", knowledge_base_id=knowledge_base_id, index_id=index_id)
+
+
+def _swap_default_index(
+    knowledge_base_id: str, index_id: str, vector_store: VectorStore, embedding_model: str
+) -> None:
+    promoted_collection = collection_name_for(knowledge_base_id, embedding_model, index_id)
+    promoted = vector_store.describe_collection(promoted_collection)
+    if promoted is None or promoted.manifest is None:
+        raise UnknownIndexError(knowledge_base_id=knowledge_base_id, index_id=index_id)
+    default_collection = collection_name_for(knowledge_base_id, embedding_model)
+    current_default = vector_store.describe_collection(default_collection)
+    if current_default is not None and current_default.manifest is not None:
+        demoted_index_id = index_id_for(current_default.manifest.chunking)
+        # The same chunking as the promoted index needs no copy: it is about to become the default.
+        if demoted_index_id != index_id:
+            vector_store.copy_collection(
+                CollectionCopyRequest(
+                    source=default_collection,
+                    target=collection_name_for(
+                        knowledge_base_id, embedding_model, demoted_index_id
+                    ),
+                    index_id=demoted_index_id,
+                )
+            )
+    vector_store.copy_collection(
+        CollectionCopyRequest(
+            source=promoted_collection, target=default_collection, index_id=DEFAULT_INDEX_ID
+        )
+    )
+    vector_store.delete_collection(promoted_collection)

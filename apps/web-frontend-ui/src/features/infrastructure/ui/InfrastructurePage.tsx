@@ -163,7 +163,7 @@ function ReadyInfrastructure({
 						<h1 className="display">Infrastructure</h1>
 						<p className="subhead">
 							No connections yet. Add a vector store and an app database to run
-							the playground.
+							experiments.
 						</p>
 					</section>
 				)}

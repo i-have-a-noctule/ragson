@@ -1,4 +1,4 @@
-import { Check, X } from "lucide-react";
+import { ArrowLeftRight, Check, X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
@@ -78,6 +78,7 @@ function DialogBody({
 					aria-busy={isSwitching || undefined}
 					onClick={() => void switchDatabase()}
 				>
+					<ArrowLeftRight size={14} aria-hidden="true" />
 					{isSwitching ? "Switching" : "Switch database"}
 				</button>
 			</div>

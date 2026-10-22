@@ -3,18 +3,20 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from rag_sdk.conversion.schemas import ConversionResult, DocumentBlock, SourceDocument
-from rag_sdk.core.schemas import FrozenModel, Score
+from rag_sdk.core.schemas import FrozenModel, ModelUsage, Score
 
 OKF_VERSION = "0.2"
 
-BundleLayout = Literal["topic_clusters", "heading_tree"]
+BundleLayout = Literal["topic_clusters", "heading_tree", "agent_folders"]
 
 
 class BundleComposerName(StrEnum):
     HYBRID_TOPIC = "hybrid_topic"
+    SEMANTIC_TOPIC = "semantic_topic"
+    AGENTIC = "agentic"
 
 
 class ConceptType(StrEnum):
@@ -30,6 +32,7 @@ class BundleValidatorName(StrEnum):
 
 class TopicClustererName(StrEnum):
     SCIKIT_LEARN = "scikit_learn"
+    SCIKIT_LEARN_EMBEDDING = "scikit_learn_embedding"
 
 
 class HybridTopicComposerConfig(FrozenModel):
@@ -46,6 +49,24 @@ class HybridTopicComposerConfig(FrozenModel):
     min_related_similarity: float = Field(default=0.2, ge=0, le=1)
     folder_name_terms: int = Field(default=2, ge=1, le=4)
     tags_per_concept: int = Field(default=5, ge=0, le=10)
+
+
+# Sentence embeddings put unrelated sections far closer than TF-IDF does, so semantic clustering
+# needs a tighter cut and a higher bar for Related links.
+SEMANTIC_TOPIC_COMPOSER_CONFIG = HybridTopicComposerConfig(
+    cluster_distance_threshold=0.65, min_related_similarity=0.4
+)
+
+
+class AgenticComposerConfig(FrozenModel):
+    segmentation: HybridTopicComposerConfig = HybridTopicComposerConfig()
+    max_units: int = Field(default=400, ge=1)
+    units_per_batch: int = Field(default=20, ge=1, le=100)
+    max_folders: int = Field(default=12, ge=1, le=40)
+    planning_excerpt_characters: int = Field(default=160, ge=0)
+    batch_excerpt_characters: int = Field(default=700, ge=50)
+    tags_per_concept: int = Field(default=5, ge=0, le=10)
+    related_links_per_concept: int = Field(default=3, ge=0, le=10)
 
 
 class HeadingSection(FrozenModel):
@@ -127,6 +148,7 @@ class CompositionResult(FrozenModel):
     units: int = Field(ge=0)
     folders: int = Field(ge=0)
     merged_duplicates: int = Field(ge=0)
+    usage: ModelUsage = ModelUsage()
 
 
 class TopicDocument(FrozenModel):
@@ -186,3 +208,58 @@ class BundleValidationResult(FrozenModel):
     @property
     def is_conformant(self) -> bool:
         return all(finding.severity is not ValidationSeverity.ERROR for finding in self.findings)
+
+
+class UnitForPrompt(FrozenModel):
+    unit_id: str
+    title: str
+    document_title: str
+    heading_path: tuple[str, ...]
+    excerpt: str
+
+
+class UnitReference(FrozenModel):
+    unit_id: str
+    title: str
+
+
+class FolderForPrompt(FrozenModel):
+    folder_id: str
+    title: str
+    description: str
+
+
+class FolderPlanPromptRequest(FrozenModel):
+    knowledge_base_title: str
+    max_folders: int = Field(ge=1)
+    units: tuple[UnitForPrompt, ...]
+
+
+class ConceptPlanPromptRequest(FrozenModel):
+    folders: tuple[FolderForPrompt, ...]
+    catalogue: tuple[UnitReference, ...]
+    units: tuple[UnitForPrompt, ...]
+    tags_per_concept: int = Field(ge=0)
+    related_links_per_concept: int = Field(ge=0)
+
+
+# Parsed from language model output, so unknown keys are ignored instead of rejected.
+class AgentFolderProposal(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="ignore")
+
+    id: str = Field(min_length=1)
+    title: str = Field(min_length=1)
+    description: str = ""
+
+
+class AgentConceptProposal(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="ignore", populate_by_name=True)
+
+    id: str = Field(min_length=1)
+    folder: str = ""
+    title: str = ""
+    description: str = ""
+    tags: tuple[str, ...] = ()
+    concept_type: str = Field(default="", alias="type")
+    related: tuple[str, ...] = ()
+    duplicate_of: str | None = None

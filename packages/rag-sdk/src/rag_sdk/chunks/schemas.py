@@ -1,7 +1,7 @@
 from datetime import datetime
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from rag_sdk.core.schemas import FrozenModel, Score
 from rag_sdk.knowledge.schemas import DEFAULT_CONCEPT_STATUS, TrustTier
@@ -19,6 +19,41 @@ class ConceptAttributes(FrozenModel):
     source_ids: tuple[str, ...] = ()
     stale_after: datetime | None = None
     is_stale: bool = False
+
+
+# A chunk passes when its concept meets every set constraint; within a tuple, any value matches.
+class ConceptFilter(FrozenModel):
+    concept_types: tuple[str, ...] = ()
+    tags: tuple[str, ...] = ()
+    statuses: tuple[str, ...] = ()
+    trust_tiers: tuple[TrustTier, ...] = ()
+    exclude_stale: bool = False
+
+    @model_validator(mode="after")
+    def constrains_something(self) -> Self:
+        has_value_constraint = bool(
+            self.concept_types or self.tags or self.statuses or self.trust_tiers
+        )
+        if not (has_value_constraint or self.exclude_stale):
+            raise ValueError("a concept filter needs at least one constraint")
+        return self
+
+    def matches(self, concept: ConceptAttributes, *, now: datetime) -> bool:
+        return (
+            _allows(self.concept_types, concept.concept_type)
+            and _allows(self.statuses, concept.status)
+            and _allows(self.trust_tiers, concept.trust_tier)
+            and (not self.tags or not set(self.tags).isdisjoint(concept.tags))
+            and not (self.exclude_stale and _is_stale_at(concept, now=now))
+        )
+
+
+def _is_stale_at(concept: ConceptAttributes, *, now: datetime) -> bool:
+    return concept.stale_after is not None and now >= concept.stale_after
+
+
+def _allows(allowed_values: tuple[str, ...], value: str | None) -> bool:
+    return not allowed_values or value in allowed_values
 
 
 class Chunk(FrozenModel):

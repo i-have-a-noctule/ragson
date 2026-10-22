@@ -6,7 +6,10 @@ import {
 	knowledgeBasesQueryOptions,
 } from "@/features/knowledge-bases";
 
-const searchSchema = z.object({ knowledgeBaseId: z.string().optional() });
+const searchSchema = z.object({
+	knowledgeBaseId: z.string().optional(),
+	step: z.enum(["chunking"]).optional(),
+});
 
 export const Route = createFileRoute("/knowledge-bases/new")({
 	validateSearch: searchSchema,
@@ -17,6 +20,8 @@ export const Route = createFileRoute("/knowledge-bases/new")({
 });
 
 function NewKnowledgeBaseRoute() {
-	const { knowledgeBaseId } = Route.useSearch();
-	return <KnowledgeBaseCreatePage knowledgeBaseId={knowledgeBaseId} />;
+	const { knowledgeBaseId, step } = Route.useSearch();
+	return (
+		<KnowledgeBaseCreatePage knowledgeBaseId={knowledgeBaseId} step={step} />
+	);
 }

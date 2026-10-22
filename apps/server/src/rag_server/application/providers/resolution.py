@@ -35,6 +35,9 @@ class ProviderSelectionResolver:
     def resolve_embedding(self, selection: ProviderSelection | None) -> ResolvedRoleKey:
         return self._required(ProviderRole.EMBEDDING, selection)
 
+    def resolve_language_model(self, selection: ProviderSelection | None) -> ResolvedRoleKey:
+        return self._required(ProviderRole.LLM, selection)
+
     def _required(
         self, role: ProviderRole, explicit_selection: ProviderSelection | None
     ) -> ResolvedRoleKey:
