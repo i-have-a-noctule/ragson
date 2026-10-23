@@ -25,26 +25,24 @@
 	color: var(--text-strong);
 }
 
-.disclosure summary {
+.disclosure-trigger {
 	display: inline-flex;
 	align-items: center;
 	gap: var(--spacing-8);
 	min-height: 32px;
 	padding: var(--spacing-4) var(--spacing-12);
 	margin-left: calc(var(--spacing-12) * -1);
+	border: 0;
 	border-radius: var(--radius-buttons);
+	background: transparent;
+	font: inherit;
 	font-size: var(--text-label);
 	color: var(--text-muted);
 	cursor: pointer;
-	list-style: none;
 	transition: background-color 150ms ease;
 }
 
-.disclosure summary::-webkit-details-marker {
-	display: none;
-}
-
-.disclosure summary::before {
+.disclosure-trigger::before {
 	content: "+";
 	display: inline-grid;
 	place-items: center;
@@ -56,20 +54,20 @@
 	line-height: 1;
 }
 
-.disclosure[open] summary::before {
+.disclosure[data-state="open"] .disclosure-trigger::before {
 	content: "−";
 }
 
-.disclosure summary:hover {
+.disclosure-trigger:hover {
 	background: var(--surface-card);
 }
 
-.prompt-disclosure summary,
-.raw-trace summary {
+.prompt-disclosure .disclosure-trigger,
+.raw-trace .disclosure-trigger {
 	font-size: var(--text-body-sm);
 }
 
-.disclosure[open] summary {
+.disclosure[data-state="open"] .disclosure-trigger {
 	margin-bottom: var(--spacing-8);
 }
 
@@ -99,4 +97,9 @@
 
 .kv dd {
 	overflow-wrap: anywhere;
+}
+
+.tag[data-source="generated"] {
+	background: var(--tint-brand);
+	color: var(--text-strong);
 }

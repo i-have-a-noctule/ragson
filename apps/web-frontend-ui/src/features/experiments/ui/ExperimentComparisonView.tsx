@@ -1,7 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { strategyInfo } from "@/features/strategies";
-import { messageOf } from "@/shared/api/api-error";
+import { isRetryable, messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
+import { Button } from "@/shared/ui/button";
+import {
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "@/shared/ui/table";
 import { experimentComparisonQueryOptions } from "../api/experiment-queries";
 import {
 	COMPARED_METRICS,
@@ -48,13 +57,15 @@ export function ExperimentComparisonView({
 						"Could not compare these experiments.",
 					)}
 				</span>
-				<button
-					type="button"
-					className="btn btn-quiet"
-					onClick={() => void comparisonQuery.refetch()}
-				>
-					Try again
-				</button>
+				{isRetryable(comparisonQuery.error) && (
+					<Button
+						type="button"
+						variant="quiet"
+						onClick={() => void comparisonQuery.refetch()}
+					>
+						Try again
+					</Button>
+				)}
 			</Alert>
 		);
 	}
@@ -75,43 +86,41 @@ export function ExperimentComparisonView({
 					These experiments share no architecture and index pair.
 				</p>
 			) : (
-				<div className="table-scroll">
-					<table className="scoreboard">
-						<caption className="sr-only">
-							Metric differences per architecture and index
-						</caption>
-						<thead>
-							<tr>
-								<th scope="col" className="sticky-col">
-									Architecture
-								</th>
-								{COMPARED_METRICS.map(({ metric, label }) => (
-									<th key={metric} scope="col">
-										{label}
-									</th>
-								))}
-							</tr>
-						</thead>
-						<tbody>
-							{comparison.scorecard_differences.map((difference) => (
-								<tr key={`${difference.strategy}|${difference.index_id}`}>
-									<th scope="row" className="sticky-col">
-										{strategyInfo(difference.strategy).label}
-										<span className="index-chip">{difference.index_id}</span>
-									</th>
-									{COMPARED_METRICS.map(({ metric }) => (
-										<td key={metric}>
-											<DeltaCell
-												metric={metric}
-												delta={difference.metric_deltas[metric]}
-											/>
-										</td>
-									))}
-								</tr>
+				<Table>
+					<caption className="sr-only">
+						Metric differences per architecture and index
+					</caption>
+					<TableHeader>
+						<TableRow>
+							<TableHead scope="col" className="sticky-col">
+								Architecture
+							</TableHead>
+							{COMPARED_METRICS.map(({ metric, label }) => (
+								<TableHead key={metric} scope="col">
+									{label}
+								</TableHead>
 							))}
-						</tbody>
-					</table>
-				</div>
+						</TableRow>
+					</TableHeader>
+					<TableBody>
+						{comparison.scorecard_differences.map((difference) => (
+							<TableRow key={`${difference.strategy}|${difference.index_id}`}>
+								<TableHead scope="row" className="sticky-col">
+									{strategyInfo(difference.strategy).label}
+									<span className="index-chip">{difference.index_id}</span>
+								</TableHead>
+								{COMPARED_METRICS.map(({ metric }) => (
+									<TableCell key={metric}>
+										<DeltaCell
+											metric={metric}
+											delta={difference.metric_deltas[metric]}
+										/>
+									</TableCell>
+								))}
+							</TableRow>
+						))}
+					</TableBody>
+				</Table>
 			)}
 		</section>
 	);

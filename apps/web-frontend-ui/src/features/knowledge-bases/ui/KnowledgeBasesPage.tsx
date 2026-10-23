@@ -5,6 +5,7 @@ import { useSettledEmbeddingSelection } from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
 import { placeholderKeys } from "@/shared/lib/placeholder-keys";
 import { Alert } from "@/shared/ui/Alert";
+import { Button } from "@/shared/ui/button";
 import {
 	useDeleteIndex,
 	useMakeDefaultIndex,
@@ -56,10 +57,12 @@ export function KnowledgeBasesPage({ datasets }: KnowledgeBasesPageProps) {
 					<h1 className="display" id="knowledge-bases-title">
 						Knowledge bases
 					</h1>
-					<Link to="/knowledge-bases/new" className="btn btn-primary">
-						<Plus size={14} aria-hidden="true" />
-						New knowledge base
-					</Link>
+					<Button asChild variant="primary">
+						<Link to="/knowledge-bases/new">
+							<Plus size={14} aria-hidden="true" />
+							New knowledge base
+						</Link>
+					</Button>
 				</div>
 				<p className="subhead">
 					Each knowledge base is a pipeline: its sources become OKF markdown,
@@ -76,13 +79,13 @@ export function KnowledgeBasesPage({ datasets }: KnowledgeBasesPageProps) {
 				{knowledgeBases.isError && (
 					<Alert>
 						{messageOf(knowledgeBases.error, "Could not load knowledge bases.")}
-						<button
+						<Button
 							type="button"
-							className="text-btn"
+							variant="text"
 							onClick={() => void knowledgeBases.refetch()}
 						>
 							Retry
-						</button>
+						</Button>
 					</Alert>
 				)}
 				{knowledgeBases.isSuccess && knowledgeBaseList.length === 0 && (

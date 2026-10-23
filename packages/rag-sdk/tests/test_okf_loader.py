@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from rag_sdk.knowledge.errors import InvalidSourceReferenceError
-from rag_sdk.knowledge.okf_loader import OKFKnowledgeBaseLoader
+from rag_sdk.knowledge.okf_loader import OKFKnowledgeBaseLoader, count_concept_files
 from rag_sdk.knowledge.schemas import KnowledgeBaseSource, KnowledgeBundle
 
 NOW = datetime.now(UTC)
@@ -88,6 +88,12 @@ def test_loader_skips_reserved_files_and_parses_version(tmp_path):
     root_bundle = load_bundle(root_only)
     assert root_bundle.okf_version is None
     assert root_bundle.concepts == ()
+
+
+def test_concept_file_count_matches_loaded_concepts(tmp_path):
+    bundle_root = write_bundle(tmp_path / "bundle")
+    assert count_concept_files(bundle_root) == len(load_bundle(bundle_root).concepts)
+    assert count_concept_files(tmp_path / "missing") == 0
 
 
 def test_loader_maps_frontmatter_to_schema_fields(tmp_path):

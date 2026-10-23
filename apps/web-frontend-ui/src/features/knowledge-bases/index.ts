@@ -1,4 +1,7 @@
-export { draftQueryOptions } from "./api/knowledge-base-draft-queries";
+export {
+	draftQueryOptions,
+	organisersQueryOptions,
+} from "./api/knowledge-base-draft-queries";
 export {
 	indexesQueryOptions,
 	knowledgeBaseKeys,

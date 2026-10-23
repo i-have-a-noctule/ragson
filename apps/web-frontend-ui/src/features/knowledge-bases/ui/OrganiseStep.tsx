@@ -4,6 +4,8 @@ import { type ReactNode, type SyntheticEvent, useState } from "react";
 import { useDownloadLocalModel } from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
+import { Button } from "@/shared/ui/button";
+import { StepBar } from "@/shared/ui/StepBar";
 import { useDraftOrganisers } from "../api/knowledge-base-draft-queries";
 import type { DraftOrganiserInfo } from "../model/knowledge-base-draft-types";
 import {
@@ -46,9 +48,9 @@ function OrganiserNote({
 						: `Needs the local model ${modelName}, which is not on this server yet.`}
 				</p>
 				{!isDownloading && (
-					<button type="button" className="btn btn-quiet" onClick={onDownload}>
+					<Button type="button" variant="quiet" onClick={onDownload}>
 						Download {modelName}
-					</button>
+					</Button>
 				)}
 			</div>
 		);
@@ -56,9 +58,9 @@ function OrganiserNote({
 	return (
 		<div className="choice-note">
 			<p className="hint">{organiser.unavailable_reason}</p>
-			<Link to="/providers" className="btn btn-link">
-				Open Providers
-			</Link>
+			<Button asChild variant="link">
+				<Link to="/providers">Open Providers</Link>
+			</Button>
 		</div>
 	);
 }
@@ -121,36 +123,67 @@ export function OrganiseStep({
 			aria-labelledby="organise-step-title"
 			onSubmit={submit}
 		>
-			<h2 className="panel-title" id="organise-step-title">
-				Who should organise{" "}
-				{documentCount === 1 ? "this document" : `${documentCount} documents`}{" "}
-				into concepts?
-			</h2>
+			<StepBar
+				heading={
+					<h2 className="panel-title" id="organise-step-title">
+						Who should organise{" "}
+						{documentCount === 1
+							? "this document"
+							: `${documentCount} documents`}{" "}
+						into concepts?
+					</h2>
+				}
+				actions={
+					<>
+						<Button
+							type="button"
+							variant="quiet"
+							disabled={isStarting}
+							onClick={onBack}
+						>
+							Back
+						</Button>
+						<Button
+							type="submit"
+							variant="primary"
+							disabled={isStarting}
+							aria-busy={isStarting || undefined}
+						>
+							<Package size={14} aria-hidden="true" />
+							{isStarting ? "Uploading" : "Build the bundle"}
+						</Button>
+					</>
+				}
+			/>
+			{failureMessage && <Alert announces={false}>{failureMessage}</Alert>}
 			<p className="hint">
 				Both read every section of the converted documents and build the same
 				kind of OKF bundle: topic folders of Markdown concepts with Related
 				links. You review the result before anything is published.
 			</p>
 			{organisers.isPending && (
-				<div className="choice-grid">
-					<span className="skeleton skeleton-node" />
-					<span className="skeleton skeleton-node" />
+				<div className="choice-grid choice-grid-rows">
+					<span className="skeleton skeleton-choice" />
+					<span className="skeleton skeleton-choice" />
 				</div>
 			)}
 			{organisers.isError && (
 				<Alert>
 					{messageOf(organisers.error, "Could not load the organisers.")}{" "}
-					<button
+					<Button
 						type="button"
-						className="text-btn"
+						variant="text"
 						onClick={() => void organisers.refetch()}
 					>
 						Retry
-					</button>
+					</Button>
 				</Alert>
 			)}
 			{organiserList.length > 0 && (
-				<fieldset className="choice-grid" disabled={isStarting}>
+				<fieldset
+					className="choice-grid choice-grid-rows"
+					disabled={isStarting}
+				>
 					<legend className="sr-only">Organiser</legend>
 					{organiserList.map((organiser) => {
 						if (!isOfferedComposer(organiser.composer)) return null;
@@ -182,26 +215,6 @@ export function OrganiseStep({
 				</fieldset>
 			)}
 			{downloadFailure && <Alert announces={false}>{downloadFailure}</Alert>}
-			<div className="run-actions">
-				<button
-					type="button"
-					className="btn btn-quiet"
-					disabled={isStarting}
-					onClick={onBack}
-				>
-					Back
-				</button>
-				<button
-					type="submit"
-					className="btn btn-primary"
-					disabled={isStarting}
-					aria-busy={isStarting || undefined}
-				>
-					<Package size={14} aria-hidden="true" />
-					{isStarting ? "Uploading" : "Build the bundle"}
-				</button>
-			</div>
-			{failureMessage && <Alert announces={false}>{failureMessage}</Alert>}
 		</form>
 	);
 }

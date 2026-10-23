@@ -10,9 +10,10 @@ import {
 	ProvenanceList,
 	useSettledEmbeddingSelection,
 } from "@/features/providers";
-import { messageOf } from "@/shared/api/api-error";
+import { isRetryable, messageOf } from "@/shared/api/api-error";
 import { formatDateTime, formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
+import { Button } from "@/shared/ui/button";
 import { executionQueryOptions } from "../api/history-queries";
 import type { EvaluationJob, ExecutionRecord } from "../model/history-types";
 import { storedRunOf } from "../model/stored-runs";
@@ -85,22 +86,24 @@ export function ExecutionPage({ executionId }: { executionId: string }) {
 	return (
 		<div className="workspace-section">
 			<div className="history-detail" aria-busy={execution.isPending}>
-				<Link className="btn btn-quiet" to="/history">
-					Back to runs
-				</Link>
+				<Button asChild variant="quiet">
+					<Link to="/history">Back to runs</Link>
+				</Button>
 				{execution.isPending && <span className="skeleton skeleton-node" />}
 				{execution.isError && (
 					<Alert>
 						<span>
 							{messageOf(execution.error, "Could not open this run.")}
 						</span>
-						<button
-							type="button"
-							className="btn btn-quiet"
-							onClick={() => void execution.refetch()}
-						>
-							Try again
-						</button>
+						{isRetryable(execution.error) && (
+							<Button
+								type="button"
+								variant="quiet"
+								onClick={() => void execution.refetch()}
+							>
+								Try again
+							</Button>
+						)}
 					</Alert>
 				)}
 				{execution.data?.evaluation ? (

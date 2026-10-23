@@ -4,12 +4,18 @@ import { useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
+import { Button } from "@/shared/ui/button";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
+import { StepBar } from "@/shared/ui/StepBar";
 import {
 	useDiscardDraft,
 	usePublishDraft,
 } from "../api/knowledge-base-draft-mutations";
-import { draftStepOf, ignoredFilesNote } from "../model/draft-steps";
+import {
+	type DraftStep,
+	draftStepOf,
+	ignoredFilesNote,
+} from "../model/draft-steps";
 import type { KnowledgeBaseDraft } from "../model/knowledge-base-draft-types";
 import { DraftFileOutcomes } from "./DraftFileOutcomes";
 import { DraftPreview } from "./DraftPreview";
@@ -18,6 +24,15 @@ import { ValidationReport } from "./ValidationReport";
 
 const REVIEWABLE_HINT =
 	"Publishing adds it to every screen. Next you choose how it is chunked and indexed.";
+
+const VALIDATION_ERRORS_HINT =
+	"Fix the errors in the validation report below before publishing.";
+
+const STEP_HEADINGS: Record<Exclude<DraftStep, "published">, string> = {
+	processing: "Building the bundle",
+	review: "Review the bundle",
+	failed: "The bundle could not be built",
+};
 
 const FAILED_HINTS: Record<KnowledgeBaseDraft["mode"], string> = {
 	create: "Fix the documents and upload them again.",
@@ -76,20 +91,80 @@ export function DraftReview({
 					running questions against it.
 				</p>
 				<div className="run-actions">
-					<Link to="/knowledge-bases" className="btn btn-quiet">
-						Go to knowledge bases
-					</Link>
+					<Button asChild variant="quiet">
+						<Link to="/knowledge-bases">Go to knowledge bases</Link>
+					</Button>
 				</div>
 			</div>
 		);
 	}
 
 	return (
-		<>
+		<section className="record-form" aria-labelledby="draft-review-title">
+			<StepBar
+				heading={
+					<h2 className="panel-title" id="draft-review-title">
+						{STEP_HEADINGS[step]}
+					</h2>
+				}
+				actions={
+					isProcessed && (
+						<>
+							<ConfirmButton
+								label={
+									isReviewable ? "Discard draft" : "Discard and start over"
+								}
+								confirmLabel="Discard for good"
+								disabled={isPublishing}
+								onConfirm={discard}
+							/>
+							{isReviewable && (
+								<Button
+									type="button"
+									variant="primary"
+									disabled={isPublishing || hasValidationErrors}
+									aria-busy={isPublishing || undefined}
+									onClick={() => void publish()}
+								>
+									<Upload size={14} aria-hidden="true" />
+									{isPublishing ? "Publishing" : "Publish and choose chunking"}
+								</Button>
+							)}
+						</>
+					)
+				}
+			/>
+			{failureMessage && <Alert>{failureMessage}</Alert>}
+			{isProcessed && (
+				<p className="hint">
+					{!isReviewable
+						? FAILED_HINTS[draft.mode]
+						: hasValidationErrors
+							? VALIDATION_ERRORS_HINT
+							: REVIEWABLE_HINT}
+				</p>
+			)}
 			{step === "processing" && (
-				<DraftProgress status={draft.status} mode={draft.mode} />
+				<DraftProgress
+					status={draft.status}
+					mode={draft.mode}
+					progress={draft.progress}
+				/>
 			)}
 			{step === "failed" && draft.error && <Alert>{draft.error}</Alert>}
+			{isProcessed && draft.tree.length > 0 && (
+				<DraftPreview
+					knowledge_base_id={draft.knowledge_base_id}
+					tree={draft.tree}
+					layout={draft.layout}
+				/>
+			)}
+			{isProcessed && draft.validators_run.length > 0 && (
+				<ValidationReport
+					findings={draft.findings}
+					validators_run={draft.validators_run}
+				/>
+			)}
 			<DraftFileOutcomes
 				files={draft.files}
 				isAddingDocuments={isAddingDocuments}
@@ -103,47 +178,6 @@ export function DraftReview({
 					and {formatInt(draft.usage.completion_tokens)} completion tokens.
 				</p>
 			)}
-			{isProcessed && draft.validators_run.length > 0 && (
-				<ValidationReport
-					findings={draft.findings}
-					validators_run={draft.validators_run}
-				/>
-			)}
-			{isProcessed && draft.tree.length > 0 && (
-				<DraftPreview
-					knowledge_base_id={draft.knowledge_base_id}
-					tree={draft.tree}
-					layout={draft.layout}
-				/>
-			)}
-			{isProcessed && (
-				<div className="composer-footer">
-					<p className="hint">
-						{isReviewable ? REVIEWABLE_HINT : FAILED_HINTS[draft.mode]}
-					</p>
-					<div className="run-actions">
-						<ConfirmButton
-							label={isReviewable ? "Discard draft" : "Discard and start over"}
-							confirmLabel="Discard for good"
-							disabled={isPublishing}
-							onConfirm={discard}
-						/>
-						{isReviewable && (
-							<button
-								type="button"
-								className="btn btn-primary"
-								disabled={isPublishing || hasValidationErrors}
-								aria-busy={isPublishing || undefined}
-								onClick={() => void publish()}
-							>
-								<Upload size={14} aria-hidden="true" />
-								{isPublishing ? "Publishing" : "Publish and choose chunking"}
-							</button>
-						)}
-					</div>
-				</div>
-			)}
-			{failureMessage && <Alert>{failureMessage}</Alert>}
-		</>
+		</section>
 	);
 }

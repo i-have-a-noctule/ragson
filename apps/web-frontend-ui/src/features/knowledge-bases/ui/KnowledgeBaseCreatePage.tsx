@@ -2,6 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { isNotFound, messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
+import { Button } from "@/shared/ui/button";
 import {
 	useStartDraft,
 	useStartImport,
@@ -64,7 +65,7 @@ export function KnowledgeBaseCreatePage({
 		knowledgeBase?.origin === "uploaded" ? knowledgeBase : null;
 	const hasLostDraft = !isPublished && draft.isError && isNotFound(draft.error);
 	const hasDraft = !isPublished && Boolean(knowledgeBaseId) && !hasLostDraft;
-	const addingTo = hasDraft ? null : uploadedKnowledgeBase;
+	const addingTo = hasDraft || isPublished ? null : uploadedKnowledgeBase;
 	const isAddingDocuments =
 		addingTo !== null || draft.data?.mode === "add_documents";
 	const isImport = draft.data
@@ -165,10 +166,10 @@ export function KnowledgeBaseCreatePage({
 			await navigate({ to: "/knowledge-bases/new", search: {}, replace: true });
 	};
 
-	const title = isAddingDocuments
-		? `Add documents to ${knowledgeBaseId}`
-		: isPublished
-			? `Index ${knowledgeBaseId}`
+	const title = isPublished
+		? `Index ${knowledgeBaseId}`
+		: isAddingDocuments
+			? `Add documents to ${knowledgeBaseId}`
 			: "New knowledge base";
 
 	return (
@@ -230,13 +231,13 @@ export function KnowledgeBaseCreatePage({
 					{current === "review" && draft.isError && (
 						<Alert>
 							{messageOf(draft.error, "Could not load the draft.")}{" "}
-							<button
+							<Button
 								type="button"
-								className="text-btn"
+								variant="text"
 								onClick={() => void draft.refetch()}
 							>
 								Retry
-							</button>
+							</Button>
 						</Alert>
 					)}
 					{current === "review" && draft.data && knowledgeBaseId && (
@@ -255,6 +256,7 @@ export function KnowledgeBaseCreatePage({
 					{current === "chunking" && knowledgeBaseId && (
 						<ChunkingStep
 							knowledgeBaseId={knowledgeBaseId}
+							documentCount={knowledgeBase?.documents}
 							onConfirm={setChunking}
 						/>
 					)}

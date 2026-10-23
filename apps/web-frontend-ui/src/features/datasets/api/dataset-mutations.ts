@@ -4,9 +4,10 @@ import { api, dataOf } from "@/shared/api/client";
 import type {
 	DatasetCaseDraft,
 	DatasetDraft,
-	DatasetFile,
+	DatasetGenerationRequest,
 	DatasetPatch,
 } from "../model/dataset-types";
+import { datasetUploadFormData } from "../model/dataset-upload";
 import { datasetKeys } from "./dataset-queries";
 
 function useInvalidateDatasets() {
@@ -27,11 +28,42 @@ export function useCreateDataset() {
 	});
 }
 
-export function useImportDataset() {
+interface ImportDatasetFileInput {
+	file: File;
+	knowledgeBaseId: string;
+	name: string;
+}
+
+export function useImportDatasetFile() {
 	const invalidateDatasets = useInvalidateDatasets();
 	return useMutation({
-		mutationFn: async (datasetFile: DatasetFile) =>
-			dataOf(await api.POST("/datasets/import", { body: datasetFile })),
+		mutationFn: async ({
+			file,
+			knowledgeBaseId,
+			name,
+		}: ImportDatasetFileInput) =>
+			dataOf(
+				await api.POST("/datasets/import-file", {
+					// The generated schema types binary uploads as strings; the multipart body carries
+					// the File object, which bodySerializer sends as it is.
+					body: {
+						file: file as unknown as string,
+						knowledge_base_id: knowledgeBaseId,
+						name,
+					},
+					bodySerializer: () =>
+						datasetUploadFormData(file, knowledgeBaseId, name),
+				}),
+			),
+		onSuccess: invalidateDatasets,
+	});
+}
+
+export function useStartDatasetGeneration() {
+	const invalidateDatasets = useInvalidateDatasets();
+	return useMutation({
+		mutationFn: async (request: DatasetGenerationRequest) =>
+			dataOf(await api.POST("/datasets/generations", { body: request })),
 		onSuccess: invalidateDatasets,
 	});
 }

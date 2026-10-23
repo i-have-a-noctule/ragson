@@ -1,4 +1,5 @@
 import { type DragEvent, useRef, useState } from "react";
+import { Button } from "@/shared/ui/button";
 import { UPLOAD_LIMITATION_NOTE } from "../model/conversion-limitations";
 import {
 	ACCEPT_ATTRIBUTE,
@@ -72,26 +73,29 @@ export function DocumentDropZone({
 						event.currentTarget.value = "";
 					}}
 				/>
-				<button
+				<Button
 					type="button"
-					className="btn btn-quiet"
+					variant="quiet"
 					disabled={isDisabled}
 					onClick={() => fileInput.current?.click()}
 				>
 					Choose files
-				</button>
+				</Button>
 			</fieldset>
 			{files.length > 0 && (
-				<ul className="selected-files" aria-label="Selected documents">
+				<ul
+					className="selected-files scroll-visible"
+					aria-label={`${files.length} selected documents`}
+				>
 					{files.map((file) => (
 						<li key={fileKey(file)} className="selected-file">
 							<span className="selected-file-name">{file.name}</span>
 							<span className="selected-file-size">
 								{fileSizeLabel(file.size)}
 							</span>
-							<button
+							<Button
 								type="button"
-								className="text-btn"
+								variant="text"
 								disabled={isDisabled}
 								aria-label={`Remove ${file.name}`}
 								onClick={() =>
@@ -103,7 +107,7 @@ export function DocumentDropZone({
 								}
 							>
 								Remove
-							</button>
+							</Button>
 						</li>
 					))}
 				</ul>

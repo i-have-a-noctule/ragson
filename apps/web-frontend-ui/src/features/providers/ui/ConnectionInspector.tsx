@@ -2,6 +2,7 @@ import { Fragment, useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { formatDateTime, formatMs } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
+import { Button } from "@/shared/ui/button";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
 import {
 	useDeleteProviderConnection,
@@ -176,32 +177,32 @@ export function ConnectionInspector({
 								label="Delete"
 								confirmLabel="Delete for good"
 								confirmNote="Role defaults that use it are cleared."
-								className="text-btn"
+								variant="text"
 								disabled={!canWrite}
 								title={writeTitle}
 								onConfirm={remove}
 							/>
-							<button
+							<Button
 								type="button"
-								className="btn btn-quiet"
+								variant="quiet"
 								disabled={!canWrite}
 								title={writeTitle}
 								onClick={() => onEdit(connection)}
 							>
 								Edit
-							</button>
+							</Button>
 						</>
 					)}
-					<button
+					<Button
 						type="button"
-						className="btn btn-quiet"
+						variant="quiet"
 						disabled={!canWrite || isTesting || isLocked}
 						title={writeTitle}
 						aria-busy={isTesting || undefined}
 						onClick={() => void runTest()}
 					>
 						{isTesting ? "Testing" : "Test connection"}
-					</button>
+					</Button>
 				</div>
 			</header>
 

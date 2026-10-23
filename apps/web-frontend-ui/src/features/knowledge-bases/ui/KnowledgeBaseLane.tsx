@@ -3,6 +3,7 @@ import { useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
+import { Button } from "@/shared/ui/button";
 import { StatusPill } from "@/shared/ui/StatusPill";
 import { describeIndex } from "../model/chunkers";
 import {
@@ -129,16 +130,16 @@ export function KnowledgeBaseLane({
 				</div>
 				<div className="knowledge-base-actions">
 					{canEditDetails(knowledgeBase) && !isEditingDetails && (
-						<button
+						<Button
 							type="button"
-							className="btn btn-quiet"
+							variant="quiet"
 							onClick={() => {
 								setNotice(null);
 								setIsEditingDetails(true);
 							}}
 						>
 							Edit details
-						</button>
+						</Button>
 					)}
 					<KnowledgeBaseActions knowledgeBase={knowledgeBase} />
 				</div>
@@ -172,14 +173,14 @@ export function KnowledgeBaseLane({
 								<p>{reason.summary}</p>
 								<code>{reason.detail}</code>
 								{openStage !== reason.stage && (
-									<button
+									<Button
 										type="button"
-										className="text-btn"
+										variant="text"
 										aria-controls={panelId}
 										onClick={() => setOpenStage(reason.stage)}
 									>
 										Open {stageLabel?.toLowerCase()}
-									</button>
+									</Button>
 								)}
 							</div>
 						);
@@ -222,13 +223,14 @@ export function KnowledgeBaseLane({
 						<>
 							<p>{SOURCE_NOTES[knowledgeBase.origin]}</p>
 							{knowledgeBase.origin === "uploaded" && (
-								<Link
-									to="/knowledge-bases/new"
-									search={{ knowledgeBaseId: knowledgeBase.id }}
-									className="btn btn-link"
-								>
-									Add documents
-								</Link>
+								<Button asChild variant="link">
+									<Link
+										to="/knowledge-bases/new"
+										search={{ knowledgeBaseId: knowledgeBase.id }}
+									>
+										Add documents
+									</Link>
+								</Button>
 							)}
 						</>
 					)}
@@ -268,13 +270,9 @@ export function KnowledgeBaseLane({
 										: "No index yet. Choose how to split the documents to build the first one."}
 								</p>
 							)}
-							<button
-								type="button"
-								className="btn btn-quiet"
-								onClick={openBuildForm}
-							>
+							<Button type="button" variant="quiet" onClick={openBuildForm}>
 								{defaultIndex ? "Change chunking" : "Choose chunking"}
-							</button>
+							</Button>
 						</>
 					)}
 					{openStage === "vectors" && (
@@ -289,13 +287,9 @@ export function KnowledgeBaseLane({
 							) : (
 								<p>No index yet.</p>
 							)}
-							<button
-								type="button"
-								className="btn btn-quiet"
-								onClick={openBuildForm}
-							>
+							<Button type="button" variant="quiet" onClick={openBuildForm}>
 								{defaultIndex ? "Change embedding model" : "Build first index"}
-							</button>
+							</Button>
 						</>
 					)}
 				</div>

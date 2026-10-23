@@ -8,7 +8,13 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from rag_sdk.authoring.schemas import BundleComposerName
+from rag_sdk.authoring.schemas import (
+    COMPOSITION_STEP_ASSEMBLING,
+    COMPOSITION_STEP_CLUSTERING,
+    COMPOSITION_STEP_SEGMENTING,
+    BundleComposerName,
+)
+from rag_sdk.core.progress import ProgressUpdate
 from rag_sdk.graph_stores.errors import GraphStoreOperationError
 from rag_sdk.integrations.okf_schema.bundle_validator import OKFSchemaBundleValidator
 from rag_sdk.knowledge.okf_loader import OKFKnowledgeBaseLoader
@@ -18,6 +24,7 @@ from rag_sdk.testing.graph_stores import FakeGraphStore
 from rag_sdk.testing.language_models import FakeLanguageModel
 from rag_sdk.vector_stores.naming import collection_name_prefix_for
 from rag_server.api.knowledge_bases.dependencies import get_organiser_model_resolver
+from rag_server.application.knowledge_base_drafts import service as draft_service
 from rag_server.application.knowledge_base_drafts.errors import (
     InvalidKnowledgeBaseIdError,
     KnowledgeBaseIdConflictError,
@@ -27,6 +34,8 @@ from rag_server.application.knowledge_base_drafts.organisers import (
     OrganiserModelResolver,
 )
 from rag_server.application.knowledge_base_drafts.schemas import (
+    DRAFT_STEP_CONVERTING,
+    DRAFT_STEP_VALIDATING,
     DraftOrganiser,
     DraftOrganiserInfo,
     KnowledgeBaseUploadPaths,
@@ -540,11 +549,41 @@ def test_a_bundle_without_a_root_index_fails_with_a_reason(tmp_path):
         assert "not a valid .zip" in _wait_for_draft(client, "broken_zip")["error"]
 
 
+def test_a_draft_reports_converting_then_composing_then_validating_progress(tmp_path, mocker):
+    recorded = mocker.patch.object(
+        draft_service,
+        "_record_draft_progress",
+        side_effect=draft_service._record_draft_progress,  # pyright: ignore[reportPrivateUsage]
+    )
+    client, _, _ = _organised_client(tmp_path)
+    with client:
+        client.post(
+            f"/knowledge-bases/{UPLOADED_ID}/draft",
+            data={"title": "Team handbook", "composer": "semantic_topic"},
+            files=[("files", ("handbook.md", HANDBOOK_MARKDOWN.encode()))],
+        )
+        draft = _wait_for_draft(client, UPLOADED_ID)
+
+    updates: list[ProgressUpdate] = [call.args[1] for call in recorded.call_args_list]
+    steps = list(dict.fromkeys(update.step for update in updates))
+    assert steps == [
+        DRAFT_STEP_CONVERTING,
+        COMPOSITION_STEP_SEGMENTING,
+        COMPOSITION_STEP_CLUSTERING,
+        COMPOSITION_STEP_ASSEMBLING,
+        DRAFT_STEP_VALIDATING,
+    ]
+    assert updates[0] == ProgressUpdate(step=DRAFT_STEP_CONVERTING, done=0, total=1)
+    assert updates[-1].done == updates[-1].total
+    assert draft["status"] == "ready"
+    assert draft["progress"] is None
+
+
 class StubResolver:
     def resolve_embedding(self, selection):
         raise LocalModelNotDownloadedError(model_id=selection.model)
 
-    def resolve_language_model(self, selection):
+    def resolve_tool_calling_language_model(self, selection):
         return ResolvedRoleKey(connection_id="openrouter", revision=1, model="default-chat")
 
 

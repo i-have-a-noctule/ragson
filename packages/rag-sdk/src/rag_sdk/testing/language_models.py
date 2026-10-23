@@ -3,15 +3,17 @@ import re
 from collections.abc import Sequence
 from typing import ClassVar
 
+from pydantic import JsonValue
 from typing_extensions import override
 
-from rag_sdk.core.schemas import ModelUsage
+from rag_sdk.core.schemas import JsonObject, ModelUsage
 from rag_sdk.language_models.base import LanguageModel
 from rag_sdk.language_models.schemas import (
     ChatMessage,
     CompletionRequest,
     CompletionResult,
     LanguageModelName,
+    ToolCall,
 )
 from rag_sdk.tracing.base import TracingRuntime
 
@@ -27,6 +29,7 @@ CONCEPT_PLAN_PROMPT_MARKER = "writing the catalogue"
 BATCH_SECTION_PATTERN = re.compile(r"^\[section (u\d+)\] (.+?) \(from ", re.MULTILINE)
 BATCH_HEADER = "Batch:"
 FAKE_FOLDER_ID = "f1"
+FAKE_OUTPUT_CALL_ID = "fake-output"
 FAKE_SCORE_BASE = 10
 RELEVANT_VERDICT_COUNT = 3
 FAKE_VARIANT_TEXTS = ["variante uno", "variante dos", "variante tres"]
@@ -40,25 +43,28 @@ def _last_user_content(messages: Sequence[ChatMessage]) -> str:
     )
 
 
-def _authoring_content(prompt_content: str) -> str | None:
+def _authoring_output(prompt_content: str) -> JsonObject | None:
     if FOLDER_PLAN_PROMPT_MARKER in prompt_content:
-        folder = {"id": FAKE_FOLDER_ID, "title": "Topics", "description": "Every topic."}
-        return json.dumps([folder])
+        folder: JsonObject = {
+            "id": FAKE_FOLDER_ID,
+            "title": "Topics",
+            "description": "Every topic.",
+        }
+        return {"folders": [folder]}
     if CONCEPT_PLAN_PROMPT_MARKER not in prompt_content:
         return None
     batch = prompt_content.split(BATCH_HEADER, 1)[-1]
-    return json.dumps(
-        [
-            {
-                "id": unit_id,
-                "folder": FAKE_FOLDER_ID,
-                "title": title,
-                "description": f"{title}, as the agent describes it.",
-                "tags": ["agent"],
-            }
-            for unit_id, title in BATCH_SECTION_PATTERN.findall(batch)
-        ]
-    )
+    concepts: list[JsonValue] = [
+        {
+            "id": unit_id,
+            "folder": FAKE_FOLDER_ID,
+            "title": title,
+            "description": f"{title}, as the agent describes it.",
+            "tags": ["agent"],
+        }
+        for unit_id, title in BATCH_SECTION_PATTERN.findall(batch)
+    ]
+    return {"concepts": concepts}
 
 
 class FakeLanguageModel(LanguageModel):
@@ -71,6 +77,7 @@ class FakeLanguageModel(LanguageModel):
         self._model_name = model_name
         self.tool_script: list[CompletionResult] = []
         self.calls: list[tuple[ChatMessage, ...]] = []
+        self.requests: list[CompletionRequest] = []
 
     @property
     @override
@@ -80,12 +87,23 @@ class FakeLanguageModel(LanguageModel):
     @override
     def _complete(self, request: CompletionRequest) -> CompletionResult:
         self.calls.append(request.messages)
-        if request.tools:
-            if self.tool_script:
-                return self.tool_script.pop(0)
-            return CompletionResult(content=FAKE_ANSWER, usage=FAKE_USAGE)
+        self.requests.append(request)
         prompt_content = _last_user_content(request.messages)
+        if request.tools:
+            return self._tool_completion(request, prompt_content)
         return CompletionResult(content=self._scripted_content(prompt_content), usage=FAKE_USAGE)
+
+    # Agents list their output tool after their function tools, so the last tool is the answer.
+    def _tool_completion(self, request: CompletionRequest, prompt_content: str) -> CompletionResult:
+        if self.tool_script:
+            return self.tool_script.pop(0)
+        authoring_output = _authoring_output(prompt_content)
+        if authoring_output is None:
+            return CompletionResult(content=FAKE_ANSWER, usage=FAKE_USAGE)
+        output_call = ToolCall(
+            call_id=FAKE_OUTPUT_CALL_ID, name=request.tools[-1].name, arguments=authoring_output
+        )
+        return CompletionResult(content=None, tool_calls=(output_call,), usage=FAKE_USAGE)
 
     def _scripted_content(self, prompt_content: str) -> str:
         passage_ids = PASSAGE_ID_PATTERN.findall(prompt_content)
@@ -112,9 +130,6 @@ class FakeLanguageModel(LanguageModel):
             )
         if VARIANTS_PROMPT_MARKER in prompt_content:
             return json.dumps(FAKE_VARIANT_TEXTS)
-        authoring_content = _authoring_content(prompt_content)
-        if authoring_content is not None:
-            return authoring_content
         if ANSWER_PROMPT_MARKER in prompt_content:
             cited_paths = CONCEPT_PATH_PATTERN.findall(prompt_content)
             return f"Respuesta basada en {cited_paths[0] if cited_paths else 'los pasajes'}."

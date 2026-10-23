@@ -4,6 +4,7 @@ import { z } from "zod";
 import {
 	KnowledgeBaseCreatePage,
 	knowledgeBasesQueryOptions,
+	organisersQueryOptions,
 } from "@/features/knowledge-bases";
 
 const searchSchema = z.object({
@@ -15,6 +16,7 @@ export const Route = createFileRoute("/knowledge-bases/new")({
 	validateSearch: searchSchema,
 	loader: ({ context: { queryClient } }) => {
 		void queryClient.prefetchQuery(knowledgeBasesQueryOptions());
+		void queryClient.prefetchQuery(organisersQueryOptions());
 	},
 	component: NewKnowledgeBaseRoute,
 });

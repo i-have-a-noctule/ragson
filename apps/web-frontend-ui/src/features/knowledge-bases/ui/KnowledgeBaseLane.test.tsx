@@ -26,6 +26,7 @@ const knowledgeBase: KnowledgeBaseInfo = {
 	description: "Tickets exported from the help desk.",
 	origin: "uploaded",
 	ingested: true,
+	documents: 640,
 	chunks: 9120,
 	embedding_model: "text-embedding-3-small",
 	last_ingested_at: null,

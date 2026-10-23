@@ -1,6 +1,10 @@
 import type { LucideIcon } from "lucide-react";
 import { type SyntheticEvent, useId, useState } from "react";
 import { Alert } from "@/shared/ui/Alert";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import { Textarea } from "@/shared/ui/textarea";
 import { formatSourcePaths, parseSourcePaths } from "../model/dataset-cases";
 import type {
 	DatasetCase,
@@ -77,36 +81,27 @@ export function DatasetCaseForm({
 			onSubmit={(event) => void submit(event)}
 		>
 			<div className="field">
-				<label className="field-label" htmlFor={`${fieldId}-question`}>
-					Question
-				</label>
-				<textarea
+				<Label htmlFor={`${fieldId}-question`}>Question</Label>
+				<Textarea
 					id={`${fieldId}-question`}
-					className="field-textarea"
 					value={question}
 					required
 					onChange={(event) => setQuestion(event.target.value)}
 				/>
 			</div>
 			<div className="field">
-				<label className="field-label" htmlFor={`${fieldId}-answer`}>
-					Expected answer
-				</label>
-				<textarea
+				<Label htmlFor={`${fieldId}-answer`}>Expected answer</Label>
+				<Textarea
 					id={`${fieldId}-answer`}
-					className="field-textarea"
 					value={expectedAnswer}
 					required
 					onChange={(event) => setExpectedAnswer(event.target.value)}
 				/>
 			</div>
 			<div className="field">
-				<label className="field-label" htmlFor={`${fieldId}-category`}>
-					Category
-				</label>
-				<input
+				<Label htmlFor={`${fieldId}-category`}>Category</Label>
+				<Input
 					id={`${fieldId}-category`}
-					className="field-input"
 					value={category}
 					maxLength={CATEGORY_MAXIMUM_LENGTH}
 					placeholder="Optional, for example policies"
@@ -114,12 +109,9 @@ export function DatasetCaseForm({
 				/>
 			</div>
 			<div className="field">
-				<label className="field-label" htmlFor={`${fieldId}-sources`}>
-					Expected source paths
-				</label>
-				<textarea
+				<Label htmlFor={`${fieldId}-sources`}>Expected source paths</Label>
+				<Textarea
 					id={`${fieldId}-sources`}
-					className="field-textarea"
 					value={sourcePaths}
 					placeholder="One path per line"
 					aria-describedby={`${fieldId}-sources-hint`}
@@ -131,24 +123,24 @@ export function DatasetCaseForm({
 			</div>
 			{failureMessage && <Alert>{failureMessage}</Alert>}
 			<div className="run-actions">
-				<button
+				<Button
 					type="submit"
-					className="btn btn-primary"
+					variant="primary"
 					disabled={isSaving}
 					aria-busy={isSaving || undefined}
 				>
 					<SubmitIcon size={14} aria-hidden="true" />
 					{submitLabel}
-				</button>
+				</Button>
 				{onCancel && (
-					<button
+					<Button
 						type="button"
-						className="btn btn-quiet"
+						variant="quiet"
 						disabled={isSaving}
 						onClick={onCancel}
 					>
 						Cancel
-					</button>
+					</Button>
 				)}
 			</div>
 		</form>

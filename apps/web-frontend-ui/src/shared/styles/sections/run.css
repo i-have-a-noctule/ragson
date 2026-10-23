@@ -210,6 +210,13 @@ button.progress-chip {
 	z-index: 3;
 }
 
+/* Funnel and matrix tables can stack two header rows, so their whole header sticks instead of each cell. */
+.table-scroll-capped :is(.funnel, .matrix) thead {
+	position: sticky;
+	top: 0;
+	z-index: 2;
+}
+
 .table-summary {
 	display: flex;
 	flex-wrap: wrap;
@@ -220,10 +227,12 @@ button.progress-chip {
 	color: var(--text-body);
 }
 
+/* Separate borders: under collapse, sticky cells lose their bottom border and rows look broken. */
 .scoreboard {
 	width: 100%;
 	min-width: 920px;
-	border-collapse: collapse;
+	border-collapse: separate;
+	border-spacing: 0;
 	font-size: var(--text-body-sm);
 }
 

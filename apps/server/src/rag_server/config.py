@@ -92,6 +92,14 @@ class Settings(BaseSettings):
     evaluation_over_refusal_context_similarity: float = Field(default=0.5, ge=-1.0, le=1.0)
     evaluation_max_concurrent_runs: int = Field(default=1, ge=1, le=8)
 
+    agent_request_limit: int = Field(default=40, ge=1, le=500)
+    agent_output_retries: int = Field(default=2, ge=0, le=5)
+    dataset_generation_max_cases: int = Field(default=60, ge=5, le=200)
+    dataset_generation_batch_size: int = Field(default=5, ge=1, le=10)
+    dataset_generation_top_up_rounds: int = Field(default=2, ge=0, le=5)
+    dataset_generation_concept_characters: int = Field(default=2500, ge=200)
+    dataset_upload_max_bytes: int = Field(default=5_000_000, ge=1)
+
 
 def read_provider_environment(env_file: Path = ENV_FILE) -> dict[str, str]:
     file_values = {

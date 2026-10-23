@@ -1,6 +1,8 @@
 import { ArrowRight } from "lucide-react";
 import { useState } from "react";
 import { formatInt } from "@/shared/lib/format";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
 import { CHUNKERS, chunkerInfo } from "../model/chunkers";
 import type { ParameterDrafts } from "../model/chunking-draft";
 import type { ChunkerName } from "../model/knowledge-base-types";
@@ -90,12 +92,10 @@ export function ChunkingStrategyFields({
 						const inputId = `parameter-${parameter.key}`;
 						return (
 							<div key={`${chunker}-${parameter.key}`} className="field">
-								<label className="field-label" htmlFor={inputId}>
-									{parameter.label}
-								</label>
-								<input
-									id={inputId}
+								<Label htmlFor={inputId}>{parameter.label}</Label>
+								<Input
 									className="number-input"
+									id={inputId}
 									type="number"
 									inputMode="numeric"
 									step={1}

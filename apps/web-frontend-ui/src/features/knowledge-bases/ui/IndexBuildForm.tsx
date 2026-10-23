@@ -3,6 +3,8 @@ import { type SyntheticEvent, useState } from "react";
 import { type ProviderSelection, useProviders } from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
+import { Button } from "@/shared/ui/button";
+import { StepBar } from "@/shared/ui/StepBar";
 import { useBuildIndex } from "../api/knowledge-base-mutations";
 import { CHUNKERS, DEFAULT_INDEX_ID, indexIdFor } from "../model/chunkers";
 import { defaultDrafts, readChunkingDraft } from "../model/chunking-draft";
@@ -10,7 +12,7 @@ import type {
 	ChunkerName,
 	KnowledgeBaseInfo,
 } from "../model/knowledge-base-types";
-import { ChunkingPreview } from "./ChunkingPreview";
+import { ChunkingPreviewDrawer } from "./ChunkingPreviewDrawer";
 import { ChunkingStrategyFields } from "./ChunkingStrategyFields";
 import { EmbeddingPicker } from "./EmbeddingPicker";
 
@@ -99,15 +101,46 @@ export function IndexBuildForm({
 			aria-labelledby={`index-form-title-${knowledgeBase.id}`}
 			onSubmit={(event) => void submit(event)}
 		>
-			<div className="block-head">
-				<h3 className="block-title" id={`index-form-title-${knowledgeBase.id}`}>
-					{hasDefaultIndex ? "Re-index" : "Build the first index"}
-				</h3>
-				<p className="hint">
-					Building re-embeds every chunk, so it takes as long as the first
-					ingestion. Semantic chunking also embeds every sentence first.
-				</p>
+			<StepBar
+				heading={
+					<h3
+						className="block-title"
+						id={`index-form-title-${knowledgeBase.id}`}
+					>
+						{hasDefaultIndex ? "Re-index" : "Build the first index"}
+					</h3>
+				}
+				actions={
+					<>
+						<Button type="button" variant="link" onClick={onCancel}>
+							Cancel
+						</Button>
+						<ChunkingPreviewDrawer
+							knowledgeBaseId={knowledgeBase.id}
+							documentCount={knowledgeBase.documents}
+							chunking={draft.ok ? draft.chunking : null}
+							embedding={chosenEmbedding}
+						/>
+						<Button
+							type="submit"
+							variant="primary"
+							disabled={buildIndex.isPending}
+							aria-busy={buildIndex.isPending || undefined}
+						>
+							<Hammer size={14} aria-hidden="true" />
+							{buildIndex.isPending ? "Starting build" : "Build index"}
+						</Button>
+					</>
+				}
+			/>
+			<div role="status">
+				{failureMessage && <Alert announces={false}>{failureMessage}</Alert>}
 			</div>
+			<p className="hint">
+				Building re-embeds every chunk, so it takes as long as the first
+				ingestion. Semantic chunking also embeds every sentence first. Index id{" "}
+				<code className="index-chip">{indexIdPreview}</code>
+			</p>
 
 			<ChunkingStrategyFields
 				chunker={chunker}
@@ -168,35 +201,6 @@ export function IndexBuildForm({
 					</p>
 				)}
 			</fieldset>
-
-			<div className="composer-footer">
-				<p className="hint">
-					Index id <code className="index-chip">{indexIdPreview}</code>
-				</p>
-				<div className="run-actions">
-					<button type="button" className="btn btn-link" onClick={onCancel}>
-						Cancel
-					</button>
-					<button
-						type="submit"
-						className="btn btn-primary"
-						disabled={buildIndex.isPending}
-						aria-busy={buildIndex.isPending || undefined}
-					>
-						<Hammer size={14} aria-hidden="true" />
-						{buildIndex.isPending ? "Starting build" : "Build index"}
-					</button>
-				</div>
-			</div>
-			<div role="status">
-				{failureMessage && <Alert announces={false}>{failureMessage}</Alert>}
-			</div>
-
-			<ChunkingPreview
-				knowledgeBaseIds={[knowledgeBase.id]}
-				chunking={draft.ok ? draft.chunking : null}
-				embedding={chosenEmbedding}
-			/>
 		</form>
 	);
 }

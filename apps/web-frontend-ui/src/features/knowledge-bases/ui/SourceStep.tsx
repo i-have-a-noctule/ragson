@@ -1,6 +1,10 @@
 import { ArrowRight, FileText, FolderTree } from "lucide-react";
 import type { SyntheticEvent } from "react";
 import { Alert } from "@/shared/ui/Alert";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import { StepBar } from "@/shared/ui/StepBar";
 import type { CreationSetup } from "../model/creation-steps";
 import type { KnowledgeBaseInfo } from "../model/knowledge-base-types";
 import { BundleDropZone } from "./BundleDropZone";
@@ -52,17 +56,30 @@ export function SourceStep({
 			aria-labelledby="source-step-title"
 			onSubmit={submit}
 		>
-			<h2 className="panel-title" id="source-step-title">
-				{addingTo ? "Documents to add" : "What are you starting from?"}
-			</h2>
+			<StepBar
+				heading={
+					<h2 className="panel-title" id="source-step-title">
+						{addingTo ? "Documents to add" : "What are you starting from?"}
+					</h2>
+				}
+				actions={
+					<Button
+						type="submit"
+						variant="primary"
+						disabled={isBusy}
+						aria-busy={isBusy || undefined}
+					>
+						<ArrowRight size={14} aria-hidden="true" />
+						{continueLabel(setup, addingTo !== null, isBusy)}
+					</Button>
+				}
+			/>
+			{failureMessage && <Alert announces={false}>{failureMessage}</Alert>}
 			{!addingTo && (
 				<div className="field">
-					<label className="field-label" htmlFor="knowledge-base-name">
-						Name
-					</label>
-					<input
+					<Label htmlFor="knowledge-base-name">Name</Label>
+					<Input
 						id="knowledge-base-name"
-						className="field-input"
 						value={setup.name}
 						maxLength={NAME_MAXIMUM_LENGTH}
 						required
@@ -130,18 +147,6 @@ export function SourceStep({
 					result before publishing.
 				</p>
 			)}
-			<div className="run-actions">
-				<button
-					type="submit"
-					className="btn btn-primary"
-					disabled={isBusy}
-					aria-busy={isBusy || undefined}
-				>
-					<ArrowRight size={14} aria-hidden="true" />
-					{continueLabel(setup, addingTo !== null, isBusy)}
-				</button>
-			</div>
-			{failureMessage && <Alert announces={false}>{failureMessage}</Alert>}
 		</form>
 	);
 }

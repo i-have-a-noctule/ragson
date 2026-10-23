@@ -3,6 +3,7 @@ import { StatusBadge } from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
 import { formatDateTime, formatMs } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
+import { Button } from "@/shared/ui/button";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
 import {
 	useDeleteInfrastructureConnection,
@@ -147,9 +148,9 @@ function SlotControls({
 					/>
 				)}
 				{!connection.active && kind !== "vector_store" && (
-					<button
+					<Button
 						type="button"
-						className="btn btn-quiet"
+						variant="quiet"
 						disabled={makeActiveDisabled}
 						title={writeTitle}
 						aria-busy={isSaving || undefined}
@@ -160,7 +161,7 @@ function SlotControls({
 						}
 					>
 						Make active
-					</button>
+					</Button>
 				)}
 				{connection.active &&
 					defaults.sources[kind] === "user" &&
@@ -169,21 +170,21 @@ function SlotControls({
 							label="Use environment default"
 							confirmLabel="Switch back"
 							confirmNote={resetNote}
-							className="text-btn"
+							variant="text"
 							disabled={!canWrite || isSaving}
 							title={writeTitle}
 							onConfirm={() => applyDefault(null)}
 						/>
 					) : (
-						<button
+						<Button
 							type="button"
-							className="text-btn"
+							variant="text"
 							disabled={!canWrite || isSaving}
 							title={writeTitle}
 							onClick={() => void applyDefault(null)}
 						>
 							Use environment default
-						</button>
+						</Button>
 					))}
 			</div>
 			{hint && (
@@ -303,32 +304,32 @@ export function InfrastructureInspector({
 							<ConfirmButton
 								label="Delete"
 								confirmLabel="Delete for good"
-								className="text-btn"
+								variant="text"
 								disabled={!canWrite || connection.active}
 								title={connection.active ? ACTIVE_DELETE_REASON : writeTitle}
 								onConfirm={deleteConnection}
 							/>
-							<button
+							<Button
 								type="button"
-								className="btn btn-quiet"
+								variant="quiet"
 								disabled={!canWrite}
 								title={writeTitle}
 								onClick={() => onEdit(connection)}
 							>
 								Edit
-							</button>
+							</Button>
 						</>
 					)}
-					<button
+					<Button
 						type="button"
-						className="btn btn-quiet"
+						variant="quiet"
 						disabled={!canWrite || isTesting || isLocked}
 						title={writeTitle}
 						aria-busy={isTesting || undefined}
 						onClick={() => void runTest()}
 					>
 						{isTesting ? "Testing" : "Test connection"}
-					</button>
+					</Button>
 				</div>
 			</header>
 

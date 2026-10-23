@@ -1,5 +1,13 @@
 import { formatInt } from "@/shared/lib/format";
 import { StatusPill } from "@/shared/ui/StatusPill";
+import {
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "@/shared/ui/table";
 import type {
 	KnowledgeBaseDraft,
 	ValidationFinding,
@@ -17,41 +25,44 @@ function FindingTable({
 	findings: readonly ValidationFinding[];
 }) {
 	return (
-		<div className="table-scroll table-scroll-capped scroll-visible">
-			<table className="scoreboard validation-table">
-				<caption className="sr-only">Validation errors and warnings</caption>
-				<thead>
-					<tr>
-						<th scope="col">Severity</th>
-						<th scope="col">Code</th>
-						<th scope="col">File</th>
-						<th scope="col">Message</th>
-						<th scope="col">Validator</th>
-					</tr>
-				</thead>
-				<tbody>
-					{findings.map((finding) => (
-						<tr
-							key={`${finding.validator}:${finding.code}:${finding.path ?? ""}:${finding.message}`}
-						>
-							<td>
-								{finding.severity === "error" ? (
-									<StatusPill status="failed" label="Error" />
-								) : (
-									<StatusPill status="pending" label="Warning" />
-								)}
-							</td>
-							<td className="validation-code">{finding.code}</td>
-							<td className="validation-path">
-								{finding.path ?? <span className="hint">Bundle</span>}
-							</td>
-							<td>{finding.message}</td>
-							<td className="validation-code">{finding.validator}</td>
-						</tr>
-					))}
-				</tbody>
-			</table>
-		</div>
+		<Table
+			className="validation-table"
+			containerClassName="table-scroll-capped"
+		>
+			<caption className="sr-only">Validation errors and warnings</caption>
+			<TableHeader>
+				<TableRow>
+					<TableHead scope="col">Severity</TableHead>
+					<TableHead scope="col">Code</TableHead>
+					<TableHead scope="col">File</TableHead>
+					<TableHead scope="col">Message</TableHead>
+					<TableHead scope="col">Validator</TableHead>
+				</TableRow>
+			</TableHeader>
+			<TableBody>
+				{findings.map((finding) => (
+					<TableRow
+						key={`${finding.validator}:${finding.code}:${finding.path ?? ""}:${finding.message}`}
+					>
+						<TableCell>
+							{finding.severity === "error" ? (
+								<StatusPill status="failed" label="Error" />
+							) : (
+								<StatusPill status="pending" label="Warning" />
+							)}
+						</TableCell>
+						<TableCell className="validation-code">{finding.code}</TableCell>
+						<TableCell className="validation-path">
+							{finding.path ?? <span className="hint">Bundle</span>}
+						</TableCell>
+						<TableCell>{finding.message}</TableCell>
+						<TableCell className="validation-code">
+							{finding.validator}
+						</TableCell>
+					</TableRow>
+				))}
+			</TableBody>
+		</Table>
 	);
 }
 

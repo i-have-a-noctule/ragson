@@ -22,6 +22,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/datasets/generations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start Dataset Generation */
+        post: operations["start_dataset_generation_datasets_generations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/datasets/generations/{generation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Dataset Generation */
+        get: operations["get_dataset_generation_datasets_generations__generation_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/datasets/import": {
         parameters: {
             query?: never;
@@ -33,6 +67,23 @@ export interface paths {
         put?: never;
         /** Import Dataset */
         post: operations["import_dataset_datasets_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/datasets/import-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import Dataset File */
+        post: operations["import_dataset_file_datasets_import_file_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -916,6 +967,15 @@ export interface components {
             /** Title */
             title?: string | null;
         };
+        /** Body_import_dataset_file_datasets_import_file_post */
+        Body_import_dataset_file_datasets_import_file_post: {
+            /** File */
+            file: string;
+            /** Knowledge Base Id */
+            knowledge_base_id: string;
+            /** Name */
+            name?: string | null;
+        };
         /** Body_import_knowledge_base_bundle_knowledge_bases__knowledge_base_id__draft_import_post */
         Body_import_knowledge_base_bundle_knowledge_bases__knowledge_base_id__draft_import_post: {
             /** Files */
@@ -1292,6 +1352,7 @@ export interface components {
              * @default
              */
             description: string;
+            generation?: components["schemas"]["DatasetGenerationSummary"] | null;
             /**
              * Knowledge Base Ids
              * @default []
@@ -1303,7 +1364,7 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "user" | "seed";
+            source: "user" | "seed" | "generated";
             /**
              * Updated At
              * Format: date-time
@@ -1409,6 +1470,93 @@ export interface components {
             /** Question */
             question: string;
         };
+        /** DatasetGeneration */
+        DatasetGeneration: {
+            /** Case Count */
+            case_count: number;
+            /**
+             * Cases Dropped
+             * @default 0
+             */
+            cases_dropped: number;
+            /**
+             * Cases Kept
+             * @default 0
+             */
+            cases_kept: number;
+            /** Dataset Id */
+            dataset_id?: string | null;
+            /** Error */
+            error?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Generation Id */
+            generation_id: string;
+            /** Knowledge Base Id */
+            knowledge_base_id: string;
+            language_model: components["schemas"]["ProviderSelection"];
+            plan?: components["schemas"]["TestPlan"] | null;
+            progress?: components["schemas"]["ProgressUpdate"] | null;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** @default pending */
+            status: components["schemas"]["JobStatus"];
+            /**
+             * @default {
+             *       "completion_tokens": 0,
+             *       "prompt_tokens": 0
+             *     }
+             */
+            usage: components["schemas"]["ModelUsage"];
+        };
+        /** DatasetGenerationRequest */
+        DatasetGenerationRequest: {
+            /**
+             * Case Count
+             * @default 30
+             */
+            case_count: number;
+            /** Knowledge Base Id */
+            knowledge_base_id: string;
+            language_model?: components["schemas"]["ProviderSelection"] | null;
+            /** Name */
+            name?: string | null;
+        };
+        /** DatasetGenerationSubmission */
+        DatasetGenerationSubmission: {
+            /** Generation Id */
+            generation_id: string;
+            status: components["schemas"]["JobStatus"];
+            /** Status Url */
+            status_url: string;
+        };
+        /** DatasetGenerationSummary */
+        DatasetGenerationSummary: {
+            /** Cases Dropped */
+            cases_dropped: number;
+            /** Cases Kept */
+            cases_kept: number;
+            /** Connection Id */
+            connection_id: string;
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /** Model */
+            model: string;
+            plan: components["schemas"]["TestPlan"];
+            /**
+             * @default {
+             *       "completion_tokens": 0,
+             *       "prompt_tokens": 0
+             *     }
+             */
+            usage: components["schemas"]["ModelUsage"];
+        };
         /** DatasetPatch */
         DatasetPatch: {
             /** Description */
@@ -1437,7 +1585,7 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "user" | "seed";
+            source: "user" | "seed" | "generated";
             /**
              * Updated At
              * Format: date-time
@@ -2057,6 +2205,7 @@ export interface components {
             knowledge_base_id: string;
             /** Last Ingested At */
             last_ingested_at?: string | null;
+            progress?: components["schemas"]["ProgressUpdate"] | null;
             status: components["schemas"]["IndexStatus"];
         };
         /**
@@ -2249,6 +2398,7 @@ export interface components {
              */
             log: components["schemas"]["ComposedLogEntry"][];
             mode: components["schemas"]["DraftMode"];
+            progress?: components["schemas"]["ProgressUpdate"] | null;
             /**
              * Started At
              * Format: date-time
@@ -2282,6 +2432,8 @@ export interface components {
             chunks: number;
             /** Description */
             description: string | null;
+            /** Documents */
+            documents: number;
             /** Embedding Model */
             embedding_model: string | null;
             /** Id */
@@ -2308,6 +2460,8 @@ export interface components {
             chunks: number;
             /** Description */
             description: string | null;
+            /** Documents */
+            documents: number;
             /** Embedding Model */
             embedding_model: string | null;
             /** Id */
@@ -2524,6 +2678,15 @@ export interface components {
              */
             type: "integer" | "number" | "boolean";
         };
+        /** ProgressUpdate */
+        ProgressUpdate: {
+            /** Done */
+            done: number;
+            /** Step */
+            step: string;
+            /** Total */
+            total: number;
+        };
         /**
          * ProviderCapability
          * @enum {string}
@@ -2640,6 +2803,27 @@ export interface components {
             supports_live_model_listing: boolean;
             /** User Selectable Capabilities */
             user_selectable_capabilities: boolean;
+        };
+        /**
+         * QueryType
+         * @enum {string}
+         */
+        QueryType: "single_hop_fact" | "exact_term" | "paraphrase" | "multi_hop" | "comparative" | "abstract" | "trust_trap" | "unanswerable";
+        /** QueryTypeQuota */
+        QueryTypeQuota: {
+            /** Count */
+            count: number;
+            /**
+             * Focus Concept Paths
+             * @default []
+             */
+            focus_concept_paths: string[];
+            query_type: components["schemas"]["QueryType"];
+            /**
+             * Rationale
+             * @default
+             */
+            rationale: string;
         };
         /** RAGResult */
         RAGResult: {
@@ -2957,6 +3141,13 @@ export interface components {
              */
             strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "multi_query" | "agentic";
         };
+        /** TestPlan */
+        TestPlan: {
+            /** Quotas */
+            quotas: components["schemas"]["QueryTypeQuota"][];
+            /** Summary */
+            summary: string;
+        };
         /** TokenUsage */
         TokenUsage: {
             /**
@@ -3146,6 +3337,70 @@ export interface operations {
             };
         };
     };
+    start_dataset_generation_datasets_generations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatasetGenerationRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetGenerationSubmission"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_dataset_generation_datasets_generations__generation_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                generation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetGeneration"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     import_dataset_datasets_import_post: {
         parameters: {
             query?: never;
@@ -3156,6 +3411,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["DatasetFile"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Dataset"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_dataset_file_datasets_import_file_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_import_dataset_file_datasets_import_file_post"];
             };
         };
         responses: {

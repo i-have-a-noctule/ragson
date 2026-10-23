@@ -152,3 +152,25 @@ test("a draft names its organiser model and an index names its chunking", () => 
 	expect(summaries.review).toBe("1 folder, 1 concept");
 	expect(summaries.chunking).toBe("Whole document");
 });
+
+test("a published knowledge base reads as organised and published", () => {
+	const summaries = stepSummaries({
+		setup: EMPTY_SETUP,
+		draft: undefined,
+		publishedKnowledgeBase: {
+			id: "general_example",
+			name: null,
+			description: null,
+			origin: "uploaded",
+			ingested: true,
+			documents: 74,
+			chunks: 150,
+			embedding_model: null,
+			last_ingested_at: null,
+			last_ingestion_error: null,
+		},
+		chunking: null,
+	});
+	expect(summaries.organise).toBe("Organised into concepts");
+	expect(summaries.review).toBe("Published");
+});

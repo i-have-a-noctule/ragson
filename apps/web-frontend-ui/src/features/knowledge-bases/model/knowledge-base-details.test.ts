@@ -14,6 +14,7 @@ const knowledgeBase: KnowledgeBaseInfo = {
 	description: null,
 	origin: "uploaded",
 	ingested: true,
+	documents: 3,
 	chunks: 12,
 	embedding_model: null,
 	last_ingested_at: null,

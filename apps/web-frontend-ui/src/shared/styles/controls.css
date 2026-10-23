@@ -276,3 +276,160 @@ legend.field-label + * {
 	outline: var(--focus-ring);
 	outline-offset: 1px;
 }
+
+/* Select (Radix through shared/ui/select): a Carbon well like the text field, with its menu below. */
+.select-input {
+	width: 100%;
+	min-width: 0;
+	min-height: 40px;
+	padding: var(--spacing-8) var(--spacing-16);
+	border: 1px solid var(--border-hairline);
+	border-radius: var(--radius-inputs);
+	background: var(--surface-nested);
+	color: var(--text-strong);
+	font-size: var(--text-body-sm);
+}
+
+.select-input:disabled {
+	color: var(--text-muted);
+	opacity: 1;
+}
+
+.select-trigger {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--spacing-8);
+	text-align: left;
+	cursor: pointer;
+	transition: border-color 150ms ease;
+}
+
+.select-trigger:hover:not(:disabled) {
+	border-color: var(--border-strong);
+}
+
+.select-trigger:disabled {
+	cursor: not-allowed;
+}
+
+.select-trigger[data-placeholder] {
+	color: var(--text-subtle);
+}
+
+/* Values wrap rather than truncate: in the narrow context column the cut-off part names the model. */
+.select-trigger-value {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.select-trigger-icon {
+	flex: none;
+	width: 16px;
+	height: 16px;
+	color: var(--text-muted);
+	transition: transform 150ms ease;
+}
+
+.select-trigger[data-state="open"] .select-trigger-icon {
+	transform: rotate(180deg);
+}
+
+/* Floating menus (select, combobox) sit on Graphite with a hairline; the page stays shadow-free. */
+.floating-menu {
+	z-index: 50;
+	min-width: var(--radix-popper-anchor-width);
+	padding: var(--spacing-4);
+	border: 1px solid var(--border-strong);
+	border-radius: var(--radius-inputs);
+	background: var(--surface-raised);
+	color: var(--text-body);
+	box-shadow: var(--elevation-bevel);
+}
+
+.select-content {
+	max-height: min(360px, var(--radix-select-content-available-height));
+	overflow-y: auto;
+}
+
+.menu-group + .menu-group {
+	margin-top: var(--spacing-4);
+	padding-top: var(--spacing-4);
+	border-top: 1px solid var(--border-hairline);
+}
+
+.menu-group-label,
+.command-group [cmdk-group-heading] {
+	padding: var(--spacing-4) var(--spacing-12);
+	font-size: var(--text-caption);
+	line-height: var(--leading-caption);
+	letter-spacing: var(--tracking-eyebrow);
+	text-transform: uppercase;
+	color: var(--text-subtle);
+}
+
+.menu-item {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--spacing-12);
+	min-height: 40px;
+	padding: var(--spacing-8) var(--spacing-12);
+	border-radius: 6px;
+	font-size: var(--text-body-sm);
+	line-height: var(--leading-body-sm);
+	color: var(--text-body);
+	cursor: pointer;
+	outline: none;
+	user-select: none;
+}
+
+.menu-item[data-highlighted],
+.menu-item[data-selected="true"] {
+	background: var(--surface-raised-hover);
+	color: var(--text-strong);
+}
+
+.menu-item[data-state="checked"] {
+	color: var(--text-strong);
+}
+
+.menu-item[data-disabled],
+.menu-item[data-disabled="true"] {
+	color: var(--text-disabled);
+	cursor: not-allowed;
+}
+
+.menu-item-check {
+	display: inline-flex;
+	flex: none;
+	color: var(--accent-brand);
+}
+
+.menu-item-check svg {
+	width: 14px;
+	height: 14px;
+}
+
+.menu-item-meta {
+	flex: none;
+	font-size: var(--text-label);
+	font-variant-numeric: tabular-nums;
+	color: var(--text-subtle);
+}
+
+.menu-item[data-selected="true"] .menu-item-meta {
+	color: var(--text-muted);
+}
+
+.command-list {
+	max-height: 320px;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+
+.command-empty {
+	padding: var(--spacing-12);
+	font-size: var(--text-label);
+	color: var(--text-muted);
+}

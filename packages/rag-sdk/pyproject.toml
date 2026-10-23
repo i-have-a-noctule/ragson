@@ -49,7 +49,7 @@ langfuse = [
     "langfuse>=4.17",
 ]
 all = [
-    "rag-sdk[chroma,qdrant,pgvector,pinecone,weaviate,neo4j,litellm,local-models,lettucedetect,langfuse,anydoc,html,topic-clustering,okf-validation]",
+    "rag-sdk[anydoc,chroma,html,langfuse,lettucedetect,litellm,local-models,neo4j,okf-validation,pgvector,pinecone,pydantic-ai,qdrant,topic-clustering,weaviate]",
 ]
 anydoc = [
     "firecrawl-anydoc==0.2.4",
@@ -64,6 +64,9 @@ topic-clustering = [
 okf-validation = [
     "okf-schema>=0.12.0,<0.13",
 ]
+pydantic-ai = [
+    "pydantic-ai-slim==1.107.9",
+]
 
 [build-system]
 requires = ["hatchling"]
@@ -71,3 +74,6 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/rag_sdk"]
+
+[tool.uv.sources]
+rag-sdk = { workspace = true }

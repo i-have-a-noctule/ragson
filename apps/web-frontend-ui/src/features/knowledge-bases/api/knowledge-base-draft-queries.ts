@@ -1,7 +1,11 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
 
 import { api, dataOf } from "@/shared/api/client";
-import { POLL_INTERVAL_MS, pollUntilTerminal } from "@/shared/api/polling";
+import {
+	FAST_POLL_INTERVAL_MS,
+	POLL_INTERVAL_MS,
+	pollUntilTerminal,
+} from "@/shared/api/polling";
 import { knowledgeBaseKeys } from "./knowledge-base-queries";
 
 export const draftQueryOptions = (knowledgeBaseId: string) =>
@@ -13,7 +17,8 @@ export const draftQueryOptions = (knowledgeBaseId: string) =>
 					params: { path: { knowledge_base_id: knowledgeBaseId } },
 				}),
 			),
-		refetchInterval: (query) => pollUntilTerminal(query.state.data?.status),
+		refetchInterval: (query) =>
+			pollUntilTerminal(query.state.data?.status, FAST_POLL_INTERVAL_MS),
 		// A 404 means there is no draft yet, so the page shows the upload step.
 		retry: false,
 	});
@@ -35,7 +40,7 @@ const draftFileQueryOptions = (knowledgeBaseId: string, filePath: string) =>
 		retry: false,
 	});
 
-const organisersQueryOptions = () =>
+export const organisersQueryOptions = () =>
 	queryOptions({
 		queryKey: knowledgeBaseKeys.organisers(),
 		queryFn: async () => dataOf(await api.GET("/knowledge-bases/organisers")),

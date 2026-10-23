@@ -14,12 +14,15 @@ from rag_sdk.authoring.schemas import (
     ValidationFinding,
 )
 from rag_sdk.conversion.schemas import ConversionLimitation, ConversionStatus, DocumentFormat
+from rag_sdk.core.progress import ProgressUpdate
 from rag_sdk.core.schemas import FrozenModel, ModelUsage
 from rag_server.application.providers.role_schemas import ProviderSelection
 
 UPLOAD_MANIFEST_FILE_NAME = "upload.json"
 OKFLINT_MANIFEST_FILE_NAME = "okflint-manifest.yaml"
 DRAFT_BUNDLE_DIRECTORY_NAME = "bundle"
+DRAFT_STEP_CONVERTING = "converting"
+DRAFT_STEP_VALIDATING = "validating"
 DRAFT_BUNDLE_ARCHIVE_NAME = "bundle.zip"
 
 DraftTreeEntryKind = Literal["concept", "index", "log"]
@@ -125,6 +128,7 @@ class KnowledgeBaseDraft(BaseModel):
     layout: BundleLayout | None = None
     usage: ModelUsage = ModelUsage()
     ignored_files: list[str] = []
+    progress: ProgressUpdate | None = None
     error: str | None = None
     started_at: datetime
     finished_at: datetime | None = None

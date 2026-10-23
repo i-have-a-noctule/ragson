@@ -20,6 +20,25 @@
       "port": 8000
     },
     {
+      "name": "rag-server-browse",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": [
+        "run",
+        "uvicorn",
+        "rag_server.main:app",
+        "--reload",
+        "--reload-dir",
+        "apps/server/src",
+        "--reload-dir",
+        "packages/rag-sdk/src"
+      ],
+      "env": {
+        "PYTHONPATH": "packages/rag-sdk/src:apps/server/src",
+        "BOOTSTRAP_ON_STARTUP": "false"
+      },
+      "port": 8000
+    },
+    {
       "name": "web-frontend-ui",
       "runtimeExecutable": "pnpm",
       "runtimeArgs": [

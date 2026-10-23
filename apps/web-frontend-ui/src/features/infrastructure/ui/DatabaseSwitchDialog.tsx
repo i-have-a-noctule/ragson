@@ -3,6 +3,7 @@ import { Dialog as DialogPrimitive } from "radix-ui";
 import { useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
+import { Button } from "@/shared/ui/button";
 import { useUpdateInfrastructureDefaults } from "../api/infrastructure-mutations";
 import type {
 	InfrastructureChange,
@@ -43,7 +44,7 @@ function DialogBody({
 	};
 
 	return (
-		<div className="drawer-body">
+		<div className="drawer-body scroll-visible">
 			<p className="subhead">
 				{currentName} to {target.display_name}
 			</p>
@@ -68,19 +69,19 @@ function DialogBody({
 			</p>
 			{error && <Alert>{error}</Alert>}
 			<div className="drawer-actions">
-				<DialogPrimitive.Close className="btn btn-quiet">
-					Cancel
-				</DialogPrimitive.Close>
-				<button
+				<Button asChild variant="quiet">
+					<DialogPrimitive.Close>Cancel</DialogPrimitive.Close>
+				</Button>
+				<Button
 					type="button"
-					className="btn btn-primary"
+					variant="primary"
 					disabled={isSwitching}
 					aria-busy={isSwitching || undefined}
 					onClick={() => void switchDatabase()}
 				>
 					<ArrowLeftRight size={14} aria-hidden="true" />
 					{isSwitching ? "Switching" : "Switch database"}
-				</button>
+				</Button>
 			</div>
 		</div>
 	);

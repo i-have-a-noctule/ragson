@@ -10,6 +10,7 @@ from rag_sdk.conversion.errors import UnsupportedDocumentFormatError
 from rag_sdk.conversion.formats import detect_document_format
 from rag_sdk.conversion.schemas import DocumentFormat
 from rag_sdk.core.errors import RagSdkError
+from rag_sdk.core.progress import ProgressUpdate
 from rag_sdk.graph_stores.base import GraphStore
 from rag_sdk.graph_stores.errors import GraphStoreOperationError
 from rag_sdk.knowledge.errors import UnknownKnowledgeBaseError
@@ -98,6 +99,11 @@ TEXT_ENCODING = "utf-8"
 
 def _concept_count(draft: KnowledgeBaseDraft) -> int:
     return sum(entry.kind == "concept" for entry in draft.tree)
+
+
+# Called from worker threads, so the update replaces the whole frozen value in one assignment.
+def _record_draft_progress(draft: KnowledgeBaseDraft, update: ProgressUpdate) -> None:
+    draft.progress = update
 
 
 class KnowledgeBaseDraftService:
@@ -419,10 +425,11 @@ class KnowledgeBaseDraftService:
         composer: BundleComposerName,
         models: ComposerModels,
     ) -> None:
+        listener = partial(_record_draft_progress, draft)
         try:
             draft.status = DraftStatus.CONVERTING
             conversions, outcomes = await asyncio.to_thread(
-                convert_documents, self._converter, paths, sources
+                convert_documents, self._converter, paths, sources, listener
             )
             draft.files = outcomes
             draft.status = DraftStatus.COMPOSING
@@ -435,7 +442,9 @@ class KnowledgeBaseDraftService:
                     previous_log,
                     composer_name=composer,
                     models=models,
+                    settings=self._settings,
                     tracing=self._tracing,
+                    progress=listener,
                 )
             )
             draft.layout = composition.layout
@@ -444,7 +453,7 @@ class KnowledgeBaseDraftService:
             draft.tree = tree
             draft.status = DraftStatus.VALIDATING
             findings, validators_run = await asyncio.to_thread(
-                validate_bundle, self._validators, paths
+                validate_bundle, self._validators, paths, listener
             )
             draft.findings = findings
             draft.validators_run = validators_run
@@ -460,6 +469,7 @@ class KnowledgeBaseDraftService:
             if draft.status in ACTIVE_DRAFT_STATUSES:
                 draft.status = DraftStatus.FAILED
                 draft.error = draft.error or UNEXPECTED_DRAFT_FAILURE
+            draft.progress = None
             draft.finished_at = datetime.now(UTC)
 
     async def _run_import(self, draft: KnowledgeBaseDraft, paths: KnowledgeBaseUploadPaths) -> None:
@@ -471,7 +481,7 @@ class KnowledgeBaseDraftService:
             draft.ignored_files = [*draft.ignored_files, *unpacked_ignored]
             write_okflint_manifest(paths)
             findings, validators_run = await asyncio.to_thread(
-                validate_bundle, self._validators, paths
+                validate_bundle, self._validators, paths, partial(_record_draft_progress, draft)
             )
             draft.findings = findings
             draft.validators_run = validators_run
@@ -490,6 +500,7 @@ class KnowledgeBaseDraftService:
             if draft.status in ACTIVE_DRAFT_STATUSES:
                 draft.status = DraftStatus.FAILED
                 draft.error = draft.error or UNEXPECTED_DRAFT_FAILURE
+            draft.progress = None
             draft.finished_at = datetime.now(UTC)
 
     def _settle_validation(self, draft: KnowledgeBaseDraft) -> None:

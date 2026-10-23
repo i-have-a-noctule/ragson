@@ -62,6 +62,25 @@ def _routing_prefixes(spec: ProviderTypeSpec, capability: ProviderCapability) ->
     return tuple(prefix for prefix in (routing_prefix, *spec.model_cost_providers) if prefix)
 
 
+def tool_calling_support(provider_type: ProviderType, model: str) -> bool | None:
+    spec = provider_type_spec(provider_type)
+    model_cost = get_litellm().model_cost
+    catalog_ids = (
+        *(f"{prefix}/{model}" for prefix in _routing_prefixes(spec, ProviderCapability.LLM)),
+        model,
+    )
+    for catalog_id in catalog_ids:
+        model_details = model_cost.get(catalog_id)
+        supports_function_calling = (
+            model_details.get("supports_function_calling")
+            if isinstance(model_details, Mapping)
+            else None
+        )
+        if isinstance(supports_function_calling, bool):
+            return supports_function_calling
+    return None
+
+
 def _catalog_option(
     model_id: str, model_details: Mapping[str, object], capability: ProviderCapability
 ) -> ProviderModelOption:

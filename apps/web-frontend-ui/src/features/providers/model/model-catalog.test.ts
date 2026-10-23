@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 
 import {
+	arrangeModelOptions,
 	buildCatalog,
 	catalogSummary,
 	describeRoleUsage,
@@ -145,4 +146,62 @@ test("scopes the catalog to one connection", () => {
 		"text-embedding-3-small",
 	]);
 	expect(scopeCatalog(catalog, null)).toBe(catalog);
+});
+
+test("offers downloaded local models first and the rest only for download", () => {
+	const bge = {
+		...minilm,
+		model_id: "BAAI/bge-small-en-v1.5",
+		state: "downloading",
+	} as const;
+	const { selectable, downloadable } = arrangeModelOptions(
+		[
+			{
+				model: "zeta/e5",
+				capability: "embedding",
+				source: "local",
+				downloaded: false,
+			},
+			{
+				model: bge.model_id,
+				capability: "embedding",
+				source: "local",
+				downloaded: false,
+			},
+			{
+				model: minilm.model_id,
+				capability: "embedding",
+				source: "local",
+				downloaded: false,
+			},
+		],
+		[minilm, bge],
+	);
+	expect(selectable.map((option) => option.model)).toEqual([minilm.model_id]);
+	expect(
+		downloadable.map(({ option, isDownloading }) => [
+			option.model,
+			isDownloading,
+		]),
+	).toEqual([
+		[bge.model_id, true],
+		["zeta/e5", false],
+	]);
+});
+
+test("lists remote models newest first", () => {
+	const { selectable, downloadable } = arrangeModelOptions(
+		[
+			{ model: "gpt-4.1", capability: "llm", source: "catalog" },
+			{ model: "gpt-5.1", capability: "llm", source: "catalog" },
+			{ model: "gpt-5", capability: "llm", source: "live" },
+		],
+		[],
+	);
+	expect(selectable.map((option) => option.model)).toEqual([
+		"gpt-5.1",
+		"gpt-5",
+		"gpt-4.1",
+	]);
+	expect(downloadable).toEqual([]);
 });

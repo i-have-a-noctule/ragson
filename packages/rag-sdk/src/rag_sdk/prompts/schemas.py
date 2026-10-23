@@ -13,6 +13,8 @@ class PromptName(StrEnum):
     RETRIEVE_QUERY_VARIANTS = "retrieve.query_variants"
     AUTHORING_FOLDER_PLAN = "authoring.folder_plan"
     AUTHORING_CONCEPT_PLAN = "authoring.concept_plan"
+    DATASET_TEST_PLAN = "dataset.test_plan"
+    DATASET_CASE_WRITING = "dataset.case_writing"
 
 
 class ExamplePair(FrozenModel):

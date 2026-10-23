@@ -4,6 +4,18 @@ import { type SyntheticEvent, useState } from "react";
 import { CredentialInput, isSecretField } from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import {
+	Select,
+	SelectContent,
+	SelectGroup,
+	SelectItem,
+	SelectLabel,
+	SelectTrigger,
+	SelectValue,
+} from "@/shared/ui/select";
 import {
 	useCreateInfrastructureConnection,
 	useUpdateInfrastructureConnection,
@@ -56,35 +68,37 @@ function TypeField({
 	})).filter((group) => group.types.length > 0);
 	return (
 		<div className="field">
-			<label className="field-label" htmlFor="infrastructure-type">
-				Type
-			</label>
-			<select
-				id="infrastructure-type"
-				className="select-input"
+			<Label htmlFor="infrastructure-type">Type</Label>
+			<Select
 				value={infrastructureType?.infrastructure_type ?? ""}
-				onChange={(event) =>
+				onValueChange={(infrastructureTypeName) =>
 					onChange(
 						selectableTypes.find(
 							(candidate) =>
-								candidate.infrastructure_type === event.target.value,
+								candidate.infrastructure_type === infrastructureTypeName,
 						),
 					)
 				}
 			>
-				{kindGroups.map((group) => (
-					<optgroup key={group.kind} label={KIND_LABELS[group.kind]}>
-						{group.types.map((candidate) => (
-							<option
-								key={candidate.infrastructure_type}
-								value={candidate.infrastructure_type}
-							>
-								{candidate.display_name}
-							</option>
-						))}
-					</optgroup>
-				))}
-			</select>
+				<SelectTrigger id="infrastructure-type">
+					<SelectValue placeholder="Pick a type" />
+				</SelectTrigger>
+				<SelectContent>
+					{kindGroups.map((group) => (
+						<SelectGroup key={group.kind}>
+							<SelectLabel>{KIND_LABELS[group.kind]}</SelectLabel>
+							{group.types.map((candidate) => (
+								<SelectItem
+									key={candidate.infrastructure_type}
+									value={candidate.infrastructure_type}
+								>
+									{candidate.display_name}
+								</SelectItem>
+							))}
+						</SelectGroup>
+					))}
+				</SelectContent>
+			</Select>
 			{infrastructureType && (
 				<>
 					<p className="hint">
@@ -148,7 +162,7 @@ function FormBody({
 
 	return (
 		<form
-			className="drawer-body"
+			className="drawer-body scroll-visible"
 			noValidate
 			onSubmit={(event) => void submit(event)}
 		>
@@ -160,12 +174,9 @@ function FormBody({
 				/>
 			)}
 			<div className="field">
-				<label className="field-label" htmlFor="infrastructure-connection-name">
-					Name
-				</label>
-				<input
+				<Label htmlFor="infrastructure-connection-name">Name</Label>
+				<Input
 					id="infrastructure-connection-name"
-					className="field-input"
 					value={values.displayName}
 					maxLength={DISPLAY_NAME_MAX_LENGTH}
 					required
@@ -205,12 +216,12 @@ function FormBody({
 			))}
 			{error && <Alert>{error}</Alert>}
 			<div className="drawer-actions">
-				<DialogPrimitive.Close className="btn btn-quiet">
-					Cancel
-				</DialogPrimitive.Close>
-				<button
+				<Button asChild variant="quiet">
+					<DialogPrimitive.Close>Cancel</DialogPrimitive.Close>
+				</Button>
+				<Button
 					type="submit"
-					className="btn btn-primary"
+					variant="primary"
 					disabled={isSaving || !values.infrastructureType}
 					aria-busy={isSaving || undefined}
 				>
@@ -220,7 +231,7 @@ function FormBody({
 						<Plus size={14} aria-hidden="true" />
 					)}
 					{isSaving ? "Saving" : connection ? "Save changes" : "Add connection"}
-				</button>
+				</Button>
 			</div>
 		</form>
 	);

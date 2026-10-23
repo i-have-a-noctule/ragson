@@ -1,14 +1,17 @@
 import asyncio
 from collections.abc import Sequence
+from functools import partial
 from pathlib import Path
 
 from rag_sdk.chunking.schemas import ChunkingConfig
 from rag_sdk.core.errors import RagSdkError
+from rag_sdk.core.progress import ProgressListener, ignore_progress
 from rag_sdk.core.schemas import DEFAULT_INDEX_ID
 from rag_sdk.ingestion.pipeline import IngestionPipeline
 from rag_sdk.ingestion.schemas import IngestionReport, IngestionRequest
 from rag_sdk.knowledge.base import KnowledgeBaseLoader
 from rag_sdk.knowledge.errors import UnknownKnowledgeBaseError
+from rag_sdk.knowledge.okf_loader import count_concept_files
 from rag_sdk.knowledge.schemas import KnowledgeBaseSource, KnowledgeBundle
 from rag_sdk.vector_stores.base import VectorStore
 from rag_sdk.vector_stores.naming import CollectionNamer
@@ -105,6 +108,7 @@ async def run_ingestion(
     chunking: ChunkingConfig | None,
     rebuild: bool,
     index_id: str = DEFAULT_INDEX_ID,
+    progress: ProgressListener = ignore_progress,
 ) -> IngestionReport:
     is_default_index = index_id == DEFAULT_INDEX_ID
     lock = ingest_lock_for(knowledge_base_id)
@@ -113,7 +117,7 @@ async def run_ingestion(
     )
     async with lock:
         try:
-            report = await asyncio.to_thread(pipeline.ingest, request)
+            report = await asyncio.to_thread(partial(pipeline.ingest, request, progress=progress))
         except RagSdkError as error:
             if is_default_index:
                 _last_ingestion_errors_by_knowledge_base[knowledge_base_id] = str(error)
@@ -134,6 +138,7 @@ def _knowledge_base_info(
         description=upload_manifest.description if upload_manifest else None,
         origin=origin_of(upload_manifest),
         ingested=collection is not None,
+        documents=count_concept_files(settings.knowledge_bases_directory / knowledge_base_id),
         chunks=collection.chunk_count if collection else 0,
         last_ingested_at=manifest.last_ingested_at if manifest else None,
         embedding_model=manifest.embedding_model if manifest else None,

@@ -6,7 +6,17 @@ import type { components } from "@/shared/api/schema.gen";
 import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
 import { formatBytes } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
+import { Button } from "@/shared/ui/button";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
+import { Input } from "@/shared/ui/input";
+import {
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "@/shared/ui/table";
 import {
 	useDeleteLocalModel,
 	useUpdateRoleDefault,
@@ -179,9 +189,8 @@ function CatalogToolbar({
 					Search models
 				</label>
 				<Search aria-hidden="true" />
-				<input
+				<Input
 					id="model-catalog-search"
-					className="field-input"
 					type="search"
 					placeholder="Search models, for example sonnet or bge"
 					autoComplete="off"
@@ -262,26 +271,26 @@ function RoleAssignments({
 									<span className="tag tag-default">In use</span>
 								)}
 								{isDefault && isSetHere && (
-									<button
+									<Button
 										type="button"
-										className="text-btn"
+										variant="text"
 										disabled={!canWrite || isSaving}
 										title={canWrite ? undefined : writeDisabledReason}
 										onClick={() => onAssign(role, null)}
 									>
 										Use environment default
-									</button>
+									</Button>
 								)}
 								{!isDefault && (
-									<button
+									<Button
 										type="button"
-										className="btn btn-link"
+										variant="link"
 										disabled={!canWrite || isSaving || mustDownloadFirst}
 										title={canWrite ? undefined : writeDisabledReason}
 										onClick={() => onAssign(role, selection)}
 									>
 										Make default
-									</button>
+									</Button>
 								)}
 							</div>
 						</li>
@@ -321,17 +330,17 @@ function CatalogRow({
 	const isDownloaded = localModel?.state === "ready";
 	const writeTitle = canWrite ? undefined : writeDisabledReason;
 	return (
-		<tr className={isAssigning ? "is-assigning" : undefined}>
-			<th scope="row" className="sticky-col">
+		<TableRow className={isAssigning ? "is-assigning" : undefined}>
+			<TableHead scope="row" className="sticky-col">
 				<span className="strategy-cell">
 					<span className="catalog-model-id">{model.model}</span>
 					<span className="strategy-id">{model.connectionName}</span>
 				</span>
-			</th>
-			<td>
+			</TableHead>
+			<TableCell>
 				<span className="tag">{CAPABILITY_LABELS[model.capability]}</span>
-			</td>
-			<td>
+			</TableCell>
+			<TableCell>
 				{model.usedBy.length > 0 ? (
 					<span className="catalog-used-by">
 						{model.usedBy.map(describeRoleUsage).join(", ")}
@@ -339,48 +348,48 @@ function CatalogRow({
 				) : (
 					<span className="hint">Not used</span>
 				)}
-			</td>
-			<td>
+			</TableCell>
+			<TableCell>
 				<ModelStatus model={model} />
-			</td>
-			<td>
+			</TableCell>
+			<TableCell>
 				<div className="catalog-actions">
 					{canDownload && localModel && (
-						<button
+						<Button
 							type="button"
-							className="btn btn-link"
+							variant="link"
 							disabled={!canWrite}
 							title={writeTitle}
 							onClick={() => onDownload(localModel)}
 						>
 							Download
-						</button>
+						</Button>
 					)}
 					{!canDownload && localModel?.state !== "downloading" && (
-						<button
+						<Button
 							type="button"
-							className="text-btn"
+							variant="text"
 							aria-expanded={isAssigning}
 							aria-controls={assignPanelId(model)}
 							onClick={onToggleAssign}
 						>
 							Use for
-						</button>
+						</Button>
 					)}
 					{isDownloaded && localModel && (
 						<ConfirmButton
 							label="Delete"
 							confirmLabel="Delete for good"
 							confirmNote="Removes it from the Hugging Face cache."
-							className="text-btn"
+							variant="text"
 							disabled={!canWrite}
 							title={writeTitle}
 							onConfirm={() => onDelete(localModel)}
 						/>
 					)}
 				</div>
-			</td>
-		</tr>
+			</TableCell>
+		</TableRow>
 	);
 }
 
@@ -401,21 +410,16 @@ function CustomModelForm({
 			<label className="sr-only" htmlFor="custom-local-model">
 				Hugging Face model id
 			</label>
-			<input
+			<Input
 				id="custom-local-model"
-				className="field-input"
 				placeholder="organization/model-name"
 				spellCheck={false}
 				value={modelId}
 				onChange={(event) => setModelId(event.target.value)}
 			/>
-			<button
-				type="submit"
-				className="btn btn-quiet"
-				disabled={!modelId.trim()}
-			>
+			<Button type="submit" variant="quiet" disabled={!modelId.trim()}>
 				Add Hugging Face {CAPABILITY_LABELS[capability].toLowerCase()} model
-			</button>
+			</Button>
 		</form>
 	);
 }
@@ -531,73 +535,74 @@ export function ModelCatalog({
 			)}
 
 			{shown.length > 0 ? (
-				<div className="table-scroll">
-					<table className="scoreboard catalog-table">
-						<caption className="sr-only">
-							Models across connections, with the roles that use them
-						</caption>
-						<thead>
-							<tr>
-								<th scope="col" className="sticky-col">
-									Model
-								</th>
-								<th scope="col">Does</th>
-								<th scope="col">Used by</th>
-								<th scope="col">Status</th>
-								<th scope="col">
-									<span className="sr-only">Actions</span>
-								</th>
-							</tr>
-						</thead>
-						<tbody>
-							{shown.flatMap((model) => {
-								const isAssigning = assigningKey === model.key;
-								const row = (
-									<CatalogRow
-										key={model.key}
-										model={model}
-										isAssigning={isAssigning}
-										canWrite={canWrite}
-										writeDisabledReason={writeDisabledReason}
-										onToggleAssign={() =>
-											setAssigningKey(isAssigning ? null : model.key)
-										}
-										onDownload={(localModel) =>
-											setConfirmRequest({
-												modelId: localModel.model_id,
-												capability: localModel.capability,
-											})
-										}
-										onDelete={remove}
-									/>
-								);
-								if (!isAssigning) return [row];
-								return [
-									row,
-									<tr
-										key={`${model.key}-assign`}
-										className="catalog-assign-row"
-										id={assignPanelId(model)}
-									>
-										<td colSpan={COLUMN_COUNT}>
-											<RoleAssignments
-												model={model}
-												defaults={defaults}
-												connections={connections}
-												canWrite={canWrite}
-												writeDisabledReason={writeDisabledReason}
-												isSaving={updateRoleDefault.isPending}
-												onAssign={(role, selection) =>
-													void assign(role, selection)
-												}
-											/>
-										</td>
-									</tr>,
-								];
-							})}
-						</tbody>
-					</table>
-				</div>
+				<Table
+					className="catalog-table"
+					containerClassName="table-scroll-capped"
+				>
+					<caption className="sr-only">
+						Models across connections, with the roles that use them
+					</caption>
+					<TableHeader>
+						<TableRow>
+							<TableHead scope="col" className="sticky-col">
+								Model
+							</TableHead>
+							<TableHead scope="col">Does</TableHead>
+							<TableHead scope="col">Used by</TableHead>
+							<TableHead scope="col">Status</TableHead>
+							<TableHead scope="col">
+								<span className="sr-only">Actions</span>
+							</TableHead>
+						</TableRow>
+					</TableHeader>
+					<TableBody>
+						{shown.flatMap((model) => {
+							const isAssigning = assigningKey === model.key;
+							const row = (
+								<CatalogRow
+									key={model.key}
+									model={model}
+									isAssigning={isAssigning}
+									canWrite={canWrite}
+									writeDisabledReason={writeDisabledReason}
+									onToggleAssign={() =>
+										setAssigningKey(isAssigning ? null : model.key)
+									}
+									onDownload={(localModel) =>
+										setConfirmRequest({
+											modelId: localModel.model_id,
+											capability: localModel.capability,
+										})
+									}
+									onDelete={remove}
+								/>
+							);
+							if (!isAssigning) return [row];
+							return [
+								row,
+								<TableRow
+									key={`${model.key}-assign`}
+									className="catalog-assign-row"
+									id={assignPanelId(model)}
+								>
+									<TableCell colSpan={COLUMN_COUNT}>
+										<RoleAssignments
+											model={model}
+											defaults={defaults}
+											connections={connections}
+											canWrite={canWrite}
+											writeDisabledReason={writeDisabledReason}
+											isSaving={updateRoleDefault.isPending}
+											onAssign={(role, selection) =>
+												void assign(role, selection)
+											}
+										/>
+									</TableCell>
+								</TableRow>,
+							];
+						})}
+					</TableBody>
+				</Table>
 			) : (
 				localModels.isSuccess &&
 				(isSearching ? (
@@ -606,13 +611,9 @@ export function ModelCatalog({
 							No model matches “{query.trim()}”. Try part of the id, like sonnet
 							or minilm.
 						</p>
-						<button
-							type="button"
-							className="text-btn"
-							onClick={() => setQuery("")}
-						>
+						<Button type="button" variant="text" onClick={() => setQuery("")}>
 							Clear search
-						</button>
+						</Button>
 					</div>
 				) : (
 					<p className="hint">

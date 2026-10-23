@@ -15,6 +15,7 @@ import { Route as ProvidersRouteImport } from './routes/providers'
 import { Route as StrategiesRouteImport } from './routes/strategies'
 import { Route as DatasetsIndexRouteImport } from './routes/datasets/index'
 import { Route as DatasetsDatasetIdRouteImport } from './routes/datasets/$datasetId'
+import { Route as DatasetsGenerateRouteImport } from './routes/datasets/generate'
 import { Route as ExperimentsIndexRouteImport } from './routes/experiments/index'
 import { Route as ExperimentsExperimentIdRouteImport } from './routes/experiments/$experimentId'
 import { Route as ExperimentsNewRouteImport } from './routes/experiments/new'
@@ -51,6 +52,11 @@ const DatasetsIndexRoute = DatasetsIndexRouteImport.update({
 const DatasetsDatasetIdRoute = DatasetsDatasetIdRouteImport.update({
   id: '/datasets/$datasetId',
   path: '/datasets/$datasetId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DatasetsGenerateRoute = DatasetsGenerateRouteImport.update({
+  id: '/datasets/generate',
+  path: '/datasets/generate',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ExperimentsIndexRoute = ExperimentsIndexRouteImport.update({
@@ -95,6 +101,7 @@ export interface FileRoutesByFullPath {
   '/providers': typeof ProvidersRoute
   '/strategies': typeof StrategiesRoute
   '/datasets/$datasetId': typeof DatasetsDatasetIdRoute
+  '/datasets/generate': typeof DatasetsGenerateRoute
   '/experiments/$experimentId': typeof ExperimentsExperimentIdRoute
   '/experiments/new': typeof ExperimentsNewRoute
   '/history/$executionId': typeof HistoryExecutionIdRoute
@@ -110,6 +117,7 @@ export interface FileRoutesByTo {
   '/providers': typeof ProvidersRoute
   '/strategies': typeof StrategiesRoute
   '/datasets/$datasetId': typeof DatasetsDatasetIdRoute
+  '/datasets/generate': typeof DatasetsGenerateRoute
   '/experiments/$experimentId': typeof ExperimentsExperimentIdRoute
   '/experiments/new': typeof ExperimentsNewRoute
   '/history/$executionId': typeof HistoryExecutionIdRoute
@@ -126,6 +134,7 @@ export interface FileRoutesById {
   '/providers': typeof ProvidersRoute
   '/strategies': typeof StrategiesRoute
   '/datasets/$datasetId': typeof DatasetsDatasetIdRoute
+  '/datasets/generate': typeof DatasetsGenerateRoute
   '/experiments/$experimentId': typeof ExperimentsExperimentIdRoute
   '/experiments/new': typeof ExperimentsNewRoute
   '/history/$executionId': typeof HistoryExecutionIdRoute
@@ -143,6 +152,7 @@ export interface FileRouteTypes {
     | '/providers'
     | '/strategies'
     | '/datasets/$datasetId'
+    | '/datasets/generate'
     | '/experiments/$experimentId'
     | '/experiments/new'
     | '/history/$executionId'
@@ -158,6 +168,7 @@ export interface FileRouteTypes {
     | '/providers'
     | '/strategies'
     | '/datasets/$datasetId'
+    | '/datasets/generate'
     | '/experiments/$experimentId'
     | '/experiments/new'
     | '/history/$executionId'
@@ -173,6 +184,7 @@ export interface FileRouteTypes {
     | '/providers'
     | '/strategies'
     | '/datasets/$datasetId'
+    | '/datasets/generate'
     | '/experiments/$experimentId'
     | '/experiments/new'
     | '/history/$executionId'
@@ -189,6 +201,7 @@ export interface RootRouteChildren {
   ProvidersRoute: typeof ProvidersRoute
   StrategiesRoute: typeof StrategiesRoute
   DatasetsDatasetIdRoute: typeof DatasetsDatasetIdRoute
+  DatasetsGenerateRoute: typeof DatasetsGenerateRoute
   ExperimentsExperimentIdRoute: typeof ExperimentsExperimentIdRoute
   ExperimentsNewRoute: typeof ExperimentsNewRoute
   HistoryExecutionIdRoute: typeof HistoryExecutionIdRoute
@@ -241,6 +254,13 @@ declare module '@tanstack/react-router' {
       path: '/datasets/$datasetId'
       fullPath: '/datasets/$datasetId'
       preLoaderRoute: typeof DatasetsDatasetIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/datasets/generate': {
+      id: '/datasets/generate'
+      path: '/datasets/generate'
+      fullPath: '/datasets/generate'
+      preLoaderRoute: typeof DatasetsGenerateRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/experiments/': {
@@ -301,6 +321,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProvidersRoute: ProvidersRoute,
   StrategiesRoute: StrategiesRoute,
   DatasetsDatasetIdRoute: DatasetsDatasetIdRoute,
+  DatasetsGenerateRoute: DatasetsGenerateRoute,
   ExperimentsExperimentIdRoute: ExperimentsExperimentIdRoute,
   ExperimentsNewRoute: ExperimentsNewRoute,
   HistoryExecutionIdRoute: HistoryExecutionIdRoute,

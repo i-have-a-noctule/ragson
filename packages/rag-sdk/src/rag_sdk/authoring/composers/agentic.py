@@ -1,8 +1,6 @@
 import re
 from collections.abc import Sequence
-from typing import TypeVar
 
-from pydantic import BaseModel, ValidationError
 from typing_extensions import override
 
 from rag_sdk.authoring.base import BundleComposer
@@ -22,8 +20,11 @@ from rag_sdk.authoring.errors import (
     NoConvertibleDocumentsError,
 )
 from rag_sdk.authoring.folder_layouts import ROOT_FOLDER_PATH, folder_count
-from rag_sdk.authoring.prompts import ConceptPlanPrompt, FolderPlanPrompt
+from rag_sdk.authoring.planning import ConceptPlanner
 from rag_sdk.authoring.schemas import (
+    COMPOSITION_STEP_ASSEMBLING,
+    COMPOSITION_STEP_CATALOGUING,
+    COMPOSITION_STEP_PLANNING_FOLDERS,
     AgentConceptProposal,
     AgentFolderProposal,
     AgenticComposerConfig,
@@ -33,10 +34,10 @@ from rag_sdk.authoring.schemas import (
     ComposedConcept,
     CompositionRequest,
     CompositionResult,
-    ConceptPlanPromptRequest,
+    ConceptCatalogueRequest,
     ConceptType,
     FolderForPrompt,
-    FolderPlanPromptRequest,
+    FolderPlanRequest,
     KnowledgeUnit,
     SourceCitation,
     TopicFolder,
@@ -47,12 +48,8 @@ from rag_sdk.authoring.segmentation import qualify_titles, segment_document
 from rag_sdk.authoring.slugs import unique_slugs
 from rag_sdk.conversion.schemas import ConversionStatus
 from rag_sdk.core.batching import batched
+from rag_sdk.core.progress import ProgressListener, ProgressUpdate
 from rag_sdk.core.schemas import ModelUsage, summed_usage
-from rag_sdk.language_models.base import LanguageModel
-from rag_sdk.language_models.errors import JsonOutputParseError
-from rag_sdk.language_models.json_output import parse_json_array
-from rag_sdk.language_models.schemas import ChatMessage, CompletionRequest
-from rag_sdk.prompts.base import Prompt
 from rag_sdk.tracing.base import TracingRuntime
 
 LAYOUT: BundleLayout = "agent_folders"
@@ -60,16 +57,13 @@ UNIT_ID_PREFIX = "u"
 FALLBACK_FOLDER_ID = "other"
 FALLBACK_FOLDER_TITLE = "Other"
 FALLBACK_FOLDER_DESCRIPTION = "Sections the agent did not place in a topic folder."
-PARSE_ATTEMPTS = 2
 MAX_TITLE_CHARACTERS = 120
 MAX_TAG_CHARACTERS = 40
 MAX_DESCRIPTION_CHARACTERS = 300
 CONCEPT_TYPE_VALUES = frozenset(concept_type.value for concept_type in ConceptType)
 WHITESPACE = re.compile(r"\s+")
 FOLDER_PLAN_STEP = "plan the folders"
-CONCEPT_PLAN_STEP = "catalogue the sections"
-
-ProposalModel = TypeVar("ProposalModel", bound=BaseModel)
+SINGLE_STEP_TOTAL = 1
 
 
 def _clean(text: str, max_characters: int) -> str:
@@ -88,16 +82,6 @@ def _unit_for_prompt(unit_id: str, unit: KnowledgeUnit, excerpt_characters: int)
         heading_path=unit.heading_path,
         excerpt=_excerpt(unit, excerpt_characters),
     )
-
-
-def _proposals(raw_text: str | None, model: type[ProposalModel]) -> list[ProposalModel]:
-    proposals: list[ProposalModel] = []
-    for entry in parse_json_array(raw_text):
-        try:
-            proposals.append(model.model_validate(entry))
-        except ValidationError:
-            continue
-    return proposals
 
 
 def _unique_folders(
@@ -126,18 +110,18 @@ class AgenticComposer(BundleComposer):
     def __init__(
         self,
         *,
-        language_model: LanguageModel,
+        planner: ConceptPlanner,
         config: AgenticComposerConfig | None = None,
         tracing: TracingRuntime | None = None,
     ) -> None:
         super().__init__(tracing=tracing)
-        self._language_model = language_model
+        self._planner = planner
         self._config = config or AgenticComposerConfig()
-        self._folder_prompt = FolderPlanPrompt()
-        self._concept_prompt = ConceptPlanPrompt()
 
     @override
-    def _compose(self, request: CompositionRequest) -> CompositionResult:
+    def _compose(
+        self, request: CompositionRequest, progress: ProgressListener
+    ) -> CompositionResult:
         converted = [
             conversion
             for conversion in request.documents
@@ -155,8 +139,16 @@ class AgenticComposer(BundleComposer):
         if len(units) > self._config.max_units:
             raise CompositionTooLargeError(units=len(units), limit=self._config.max_units)
         unit_ids = [f"{UNIT_ID_PREFIX}{position}" for position in range(1, len(units) + 1)]
+        progress(
+            ProgressUpdate(step=COMPOSITION_STEP_PLANNING_FOLDERS, done=0, total=SINGLE_STEP_TOTAL)
+        )
         folders, folder_usage = self._plan_folders(request, units, unit_ids)
-        proposals, concept_usage = self._plan_concepts(units, unit_ids, folders)
+        proposals, concept_usage = self._plan_concepts(units, unit_ids, folders, progress)
+        progress(
+            ProgressUpdate(
+                step=COMPOSITION_STEP_ASSEMBLING, done=SINGLE_STEP_TOTAL, total=SINGLE_STEP_TOTAL
+            )
+        )
         index_of_id = {unit_id: index for index, unit_id in enumerate(unit_ids)}
         surviving, kept_index = self._resolve_duplicates(units, proposals, index_of_id)
         titles = self._titles(units, proposals)
@@ -202,52 +194,30 @@ class AgenticComposer(BundleComposer):
             usage=folder_usage.plus(concept_usage),
         )
 
-    def _ask(
-        self,
-        prompt: Prompt,
-        prompt_request: FolderPlanPromptRequest | ConceptPlanPromptRequest,
-        model: type[ProposalModel],
-        step: str,
-    ) -> tuple[list[ProposalModel], ModelUsage]:
-        usages: list[ModelUsage] = []
-        for _ in range(PARSE_ATTEMPTS):
-            completion = self._language_model.complete(
-                CompletionRequest(
-                    messages=(ChatMessage.user(prompt.generate(prompt_request)),),
-                    prompt_name=prompt.name,
-                )
-            )
-            usages.append(completion.usage)
-            try:
-                return _proposals(completion.content, model), summed_usage(usages)
-            except JsonOutputParseError:
-                continue
-        raise AgentPlanError(step=step, reason="the language model did not return a JSON array")
-
     def _plan_folders(
         self, request: CompositionRequest, units: Sequence[KnowledgeUnit], unit_ids: Sequence[str]
     ) -> tuple[list[AgentFolderProposal], ModelUsage]:
-        prompt_request = FolderPlanPromptRequest(
-            knowledge_base_title=request.title,
-            max_folders=self._config.max_folders,
-            units=tuple(
-                _unit_for_prompt(unit_id, unit, self._config.planning_excerpt_characters)
-                for unit_id, unit in zip(unit_ids, units, strict=True)
-            ),
+        plan = self._planner.plan_folders(
+            FolderPlanRequest(
+                knowledge_base_title=request.title,
+                max_folders=self._config.max_folders,
+                units=tuple(
+                    _unit_for_prompt(unit_id, unit, self._config.planning_excerpt_characters)
+                    for unit_id, unit in zip(unit_ids, units, strict=True)
+                ),
+            )
         )
-        proposals, usage = self._ask(
-            self._folder_prompt, prompt_request, AgentFolderProposal, FOLDER_PLAN_STEP
-        )
-        folders = _unique_folders(proposals, self._config.max_folders)
+        folders = _unique_folders(plan.folders, self._config.max_folders)
         if not folders:
             raise AgentPlanError(step=FOLDER_PLAN_STEP, reason="it proposed no usable folder")
-        return folders, usage
+        return folders, plan.usage
 
     def _plan_concepts(
         self,
         units: Sequence[KnowledgeUnit],
         unit_ids: Sequence[str],
         folders: Sequence[AgentFolderProposal],
+        progress: ProgressListener,
     ) -> tuple[dict[int, AgentConceptProposal], ModelUsage]:
         folder_references = tuple(
             FolderForPrompt(folder_id=folder.id, title=folder.title, description=folder.description)
@@ -260,8 +230,9 @@ class AgenticComposer(BundleComposer):
         index_of_id = {unit_id: index for index, unit_id in enumerate(unit_ids)}
         proposals: dict[int, AgentConceptProposal] = {}
         usages: list[ModelUsage] = []
-        for batch in batched(tuple(range(len(units))), self._config.units_per_batch):
-            prompt_request = ConceptPlanPromptRequest(
+        batches = list(batched(tuple(range(len(units))), self._config.units_per_batch))
+        for position, batch in enumerate(batches, start=1):
+            catalogue_request = ConceptCatalogueRequest(
                 folders=folder_references,
                 catalogue=catalogue,
                 units=tuple(
@@ -273,15 +244,16 @@ class AgenticComposer(BundleComposer):
                 tags_per_concept=self._config.tags_per_concept,
                 related_links_per_concept=self._config.related_links_per_concept,
             )
-            batch_proposals, usage = self._ask(
-                self._concept_prompt, prompt_request, AgentConceptProposal, CONCEPT_PLAN_STEP
-            )
-            usages.append(usage)
+            batch_catalogue = self._planner.catalogue(catalogue_request)
+            usages.append(batch_catalogue.usage)
             batch_indices = set(batch)
-            for proposal in batch_proposals:
+            for proposal in batch_catalogue.concepts:
                 index = index_of_id.get(proposal.id)
                 if index in batch_indices and index not in proposals:
                     proposals[index] = proposal
+            progress(
+                ProgressUpdate(step=COMPOSITION_STEP_CATALOGUING, done=position, total=len(batches))
+            )
         return proposals, summed_usage(usages)
 
     def _resolve_duplicates(

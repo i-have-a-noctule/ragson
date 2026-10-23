@@ -7,6 +7,11 @@
 @import "tailwindcss/theme.css" layer(theme);
 @import "./global.css" layer(components);
 @import "tailwindcss/utilities.css" layer(utilities);
+/*
+ * Ragson's .block (a grid section) would also match Tailwind's display:block utility, which outranks
+ * the components layer and flattens every block. Nothing uses the utility, so it is never generated.
+ */
+@source not inline("block");
 
 /* The slice of preflight that shadcn components rely on, scoped to them (they carry data-slot). */
 @layer base {

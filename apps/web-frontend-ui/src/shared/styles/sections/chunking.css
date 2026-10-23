@@ -1,7 +1,8 @@
 .index-form {
+	--form-padding: var(--spacing-24);
 	display: grid;
 	gap: var(--spacing-32);
-	padding: var(--spacing-24);
+	padding: var(--form-padding);
 	box-shadow: var(--elevation-card);
 	border-radius: var(--radius-cards);
 	background: var(--surface-nested);
@@ -9,7 +10,7 @@
 
 @media (min-width: 1024px) {
 	.index-form {
-		padding: var(--card-padding);
+		--form-padding: var(--card-padding);
 	}
 }
 
@@ -210,10 +211,8 @@
 }
 
 .chunking-preview {
-	padding: var(--spacing-24);
-	border-radius: var(--radius-cards);
-	background: var(--surface-card);
-	transition: opacity 150ms ease;
+	display: grid;
+	gap: var(--spacing-16);
 }
 
 .chunking-preview[aria-busy="true"] .preview-document,
@@ -266,23 +265,6 @@
 .histogram-count {
 	text-align: right;
 	font-variant-numeric: tabular-nums;
-}
-
-.select-input {
-	width: 100%;
-	min-width: 0;
-	min-height: 40px;
-	padding: var(--spacing-8) var(--spacing-16);
-	border: 1px solid var(--border-hairline);
-	border-radius: var(--radius-inputs);
-	background: var(--surface-nested);
-	color: var(--text-strong);
-	font-size: var(--text-body-sm);
-}
-
-.select-input:disabled {
-	color: var(--text-muted);
-	opacity: 1;
 }
 
 .preview-document {

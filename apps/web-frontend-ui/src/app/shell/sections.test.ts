@@ -9,7 +9,7 @@ import {
 
 test("finds the section of a nested path", () => {
 	expect(sectionOf("/experiments/abc")?.label).toBe("Experiments");
-	expect(sectionOf("/datasets")?.label).toBe("Test sets");
+	expect(sectionOf("/datasets/generate")?.label).toBe("Datasets");
 	expect(sectionOf("/datasets-old")).toBeUndefined();
 	expect(sectionOf("/")).toBeUndefined();
 });

@@ -1,5 +1,4 @@
 import hashlib
-import json
 from datetime import UTC, date, datetime
 from pathlib import Path
 
@@ -16,6 +15,13 @@ from rag_sdk.authoring.errors import (
 )
 from rag_sdk.authoring.okf_writer import write_okf_bundle
 from rag_sdk.authoring.schemas import (
+    COMPOSITION_STEP_ASSEMBLING,
+    COMPOSITION_STEP_CATALOGUING,
+    COMPOSITION_STEP_CLUSTERING,
+    COMPOSITION_STEP_PLANNING_FOLDERS,
+    COMPOSITION_STEP_SEGMENTING,
+    AgentConceptProposal,
+    AgentFolderProposal,
     AgenticComposerConfig,
     BundleComposerName,
     BundleValidationRequest,
@@ -38,6 +44,7 @@ from rag_sdk.conversion.schemas import (
     DocumentFormat,
     SourceDocument,
 )
+from rag_sdk.core.progress import ProgressUpdate
 from rag_sdk.integrations.okf_schema.bundle_validator import OKFSchemaBundleValidator
 from rag_sdk.integrations.scikit_learn.topic_clusterer import (
     ScikitLearnEmbeddingTopicClusterer,
@@ -45,9 +52,8 @@ from rag_sdk.integrations.scikit_learn.topic_clusterer import (
 )
 from rag_sdk.knowledge.okf_loader import OKFKnowledgeBaseLoader
 from rag_sdk.knowledge.schemas import KnowledgeBaseSource
-from rag_sdk.testing.authoring import FakeTopicClusterer
+from rag_sdk.testing.authoring import FAKE_PLANNER_USAGE, FakeConceptPlanner, FakeTopicClusterer
 from rag_sdk.testing.embeddings import FakeEmbeddingModel
-from rag_sdk.testing.language_models import FAKE_USAGE, ScriptedLanguageModel
 
 GENERATED_AT = datetime(2026, 10, 20, 9, 30, tzinfo=UTC)
 SMALL_UNITS = HybridTopicComposerConfig(
@@ -335,12 +341,10 @@ def assert_bundle_is_valid(composition: CompositionResult, bundle_root: Path) ->
     assert len(bundle.concepts) == len(composition.bundle.concepts)
 
 
-AGENT_FOLDERS = json.dumps(
-    [
-        {"id": "f1", "title": "Leave", "description": "Time off and absences."},
-        {"id": "f2", "title": "Travel", "description": "Business trips."},
-        {"id": "f1", "title": "Duplicate id", "description": "Ignored."},
-    ]
+AGENT_FOLDERS = (
+    AgentFolderProposal(id="f1", title="Leave", description="Time off and absences."),
+    AgentFolderProposal(id="f2", title="Travel", description="Business trips."),
+    AgentFolderProposal(id="f1", title="Duplicate id", description="Ignored."),
 )
 AGENT_SMALL_UNITS = AgenticComposerConfig(segmentation=SMALL_UNITS)
 
@@ -382,9 +386,14 @@ def test_embedding_clusterer_honours_the_contract():
     assert all(row[position] == 1.0 for position, row in enumerate(clustering.similarities))
 
 
+def concept_proposals(*entries: dict[str, object]) -> tuple[AgentConceptProposal, ...]:
+    return tuple(AgentConceptProposal.model_validate(entry) for entry in entries)
+
+
 def test_agentic_composer_files_sections_into_the_agent_folders(tmp_path):
-    concepts = json.dumps(
-        [
+    planner = FakeConceptPlanner(
+        folders=AGENT_FOLDERS,
+        concepts=concept_proposals(
             {
                 "id": "u1",
                 "folder": "f1",
@@ -398,12 +407,14 @@ def test_agentic_composer_files_sections_into_the_agent_folders(tmp_path):
             {"id": "u2", "folder": "f1", "title": "Requesting leave", "type": "guide"},
             {"id": "u3", "folder": "f2", "title": "Travel scope", "type": "bogus"},
             {"id": "u4", "folder": "f2", "title": "Booking a trip", "type": "guide"},
-        ]
+        ),
     )
-    language_model = ScriptedLanguageModel([AGENT_FOLDERS, concepts])
-    composer = AgenticComposer(language_model=language_model, config=AGENT_SMALL_UNITS)
+    composer = AgenticComposer(planner=planner, config=AGENT_SMALL_UNITS)
+    updates: list[ProgressUpdate] = []
 
-    composition = composer.compose(request_for(*two_section_documents("leave", "travel")))
+    composition = composer.compose(
+        request_for(*two_section_documents("leave", "travel")), progress=updates.append
+    )
 
     concepts_by_path = {concept.path: concept for concept in composition.bundle.concepts}
     assert set(concepts_by_path) == {
@@ -420,26 +431,48 @@ def test_agentic_composer_files_sections_into_the_agent_folders(tmp_path):
     assert concepts_by_path["travel/travel-scope.md"].concept_type is ConceptType.CONCEPT
     assert composition.layout == "agent_folders"
     assert composition.folders == 2
-    assert composition.usage == FAKE_USAGE.plus(FAKE_USAGE)
-    assert [request.prompt_name for request in language_model.requests] == [
-        "authoring.folder_plan",
-        "authoring.concept_plan",
+    assert composition.usage == FAKE_PLANNER_USAGE.plus(FAKE_PLANNER_USAGE)
+    assert [len(request.units) for request in planner.folder_requests] == [4]
+    assert [len(request.catalogue) for request in planner.catalogue_requests] == [4]
+    assert updates == [
+        ProgressUpdate(step=COMPOSITION_STEP_PLANNING_FOLDERS, done=0, total=1),
+        ProgressUpdate(step=COMPOSITION_STEP_CATALOGUING, done=1, total=1),
+        ProgressUpdate(step=COMPOSITION_STEP_ASSEMBLING, done=1, total=1),
     ]
     assert_bundle_is_valid(composition, tmp_path / "bundle")
 
 
+def test_agentic_composer_reports_one_progress_step_per_catalogue_batch():
+    planner = FakeConceptPlanner(folders=AGENT_FOLDERS, concepts=())
+    composer = AgenticComposer(
+        planner=planner, config=AGENT_SMALL_UNITS.model_copy(update={"units_per_batch": 1})
+    )
+    updates: list[ProgressUpdate] = []
+
+    composer.compose(
+        request_for(*two_section_documents("leave", "travel")), progress=updates.append
+    )
+
+    cataloguing = [update for update in updates if update.step == COMPOSITION_STEP_CATALOGUING]
+    assert [(update.done, update.total) for update in cataloguing] == [
+        (1, 4),
+        (2, 4),
+        (3, 4),
+        (4, 4),
+    ]
+    assert len(planner.catalogue_requests) == 4
+
+
 def test_agentic_composer_merges_duplicates_and_keeps_unplaced_sections():
-    concepts = json.dumps(
-        [
+    planner = FakeConceptPlanner(
+        folders=AGENT_FOLDERS,
+        concepts=concept_proposals(
             {"id": "u1", "folder": "f1", "title": "Scope of policies"},
             {"id": "u2", "folder": "missing", "title": "Requesting leave"},
             {"id": "u3", "folder": "f2", "title": "Travel scope", "duplicate_of": "u1"},
-        ]
+        ),
     )
-    composer = AgenticComposer(
-        language_model=ScriptedLanguageModel(["not json", AGENT_FOLDERS, concepts]),
-        config=AGENT_SMALL_UNITS,
-    )
+    composer = AgenticComposer(planner=planner, config=AGENT_SMALL_UNITS)
 
     composition = composer.compose(request_for(*two_section_documents("leave", "travel")))
 
@@ -451,9 +484,24 @@ def test_agentic_composer_merges_duplicates_and_keeps_unplaced_sections():
     assert [source.title for source in merged.sources] == ["leave.md", "travel.md"]
 
 
-def test_agentic_composer_stops_after_unreadable_output_twice():
+def test_agentic_composer_fails_when_the_planner_proposes_no_usable_folder():
     composer = AgenticComposer(
-        language_model=ScriptedLanguageModel(["no json", "[]"]), config=AGENT_SMALL_UNITS
+        planner=FakeConceptPlanner(folders=(), concepts=()), config=AGENT_SMALL_UNITS
     )
     with pytest.raises(AgentPlanError, match="plan the folders"):
         composer.compose(request_for(*policy_documents("leave")))
+
+
+def test_hybrid_composer_reports_each_step_as_it_starts():
+    updates: list[ProgressUpdate] = []
+
+    HybridTopicComposer(clusterer=FakeTopicClusterer(), config=SMALL_UNITS).compose(
+        request_for(*policy_documents("leave", "travel")), progress=updates.append
+    )
+
+    assert updates == [
+        ProgressUpdate(step=COMPOSITION_STEP_SEGMENTING, done=0, total=1),
+        ProgressUpdate(step=COMPOSITION_STEP_CLUSTERING, done=0, total=1),
+        ProgressUpdate(step=COMPOSITION_STEP_ASSEMBLING, done=0, total=1),
+        ProgressUpdate(step=COMPOSITION_STEP_ASSEMBLING, done=1, total=1),
+    ]

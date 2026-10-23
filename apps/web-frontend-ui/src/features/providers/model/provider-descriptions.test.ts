@@ -65,11 +65,19 @@ test("describes model options and download sizes", () => {
 	expect(
 		describeModelOption({
 			model: "m",
+			capability: "llm",
+			source: "catalog",
+			supports_tool_calling: false,
+		}),
+	).toBe("catalog, can't call tools");
+	expect(
+		describeModelOption({
+			model: "m",
 			capability: "embedding",
 			source: "local",
 			downloaded: false,
 		}),
-	).toBe("not downloaded, download it in Providers");
+	).toBe("not downloaded");
 	const localModel = {
 		model_id: "bge",
 		capability: "embedding" as const,

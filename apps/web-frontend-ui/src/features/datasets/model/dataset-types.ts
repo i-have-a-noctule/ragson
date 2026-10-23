@@ -10,10 +10,13 @@ export type DatasetCaseDraft = Schemas["DatasetCaseDraft"];
 export type DatasetDraft = Schemas["DatasetDraft"];
 export type DatasetPatch = Schemas["DatasetPatch"];
 export type DatasetFile = Schemas["DatasetFile"];
-
-export type DatasetFileRead =
-	| { ok: true; datasetFile: DatasetFile }
-	| { ok: false; message: string };
+export type DatasetGenerationSummary = Schemas["DatasetGenerationSummary"];
+export type DatasetGeneration = Schemas["DatasetGeneration"];
+export type DatasetGenerationRequest = Schemas["DatasetGenerationRequest"];
+export type DatasetGenerationSubmission =
+	Schemas["DatasetGenerationSubmission"];
+export type QueryType = Schemas["QueryType"];
+export type TestPlan = Schemas["TestPlan"];
 
 export type DatasetMutationOutcome =
 	| { ok: true }

@@ -25,11 +25,14 @@ from rag_sdk.conversion.schemas import (
     DocumentConverterName,
     SourceDocument,
 )
+from rag_sdk.core.progress import ProgressListener, ProgressUpdate
 from rag_sdk.tracing.base import TracingRuntime
 from rag_server.application.knowledge_base_drafts.factory import build_bundle_composer
 from rag_server.application.knowledge_base_drafts.organisers import ComposerModels
 from rag_server.application.knowledge_base_drafts.schemas import (
     DRAFT_BUNDLE_DIRECTORY_NAME,
+    DRAFT_STEP_CONVERTING,
+    DRAFT_STEP_VALIDATING,
     DraftFileOutcome,
     DraftSources,
     DraftTreeEntry,
@@ -37,6 +40,7 @@ from rag_server.application.knowledge_base_drafts.schemas import (
     KnowledgeBaseUploadPaths,
     UploadedDocument,
 )
+from rag_server.config import Settings
 from rag_server.logging_config import get_logger
 
 logger = get_logger(__name__)
@@ -101,7 +105,10 @@ def _record_conversion(paths: KnowledgeBaseUploadPaths, conversion: ConversionRe
 
 
 def convert_documents(
-    converter: DocumentConverter, paths: KnowledgeBaseUploadPaths, sources: DraftSources
+    converter: DocumentConverter,
+    paths: KnowledgeBaseUploadPaths,
+    sources: DraftSources,
+    progress: ProgressListener,
 ) -> tuple[list[ConversionResult], list[DraftFileOutcome]]:
     documents = [
         *((_source_document(document, paths.originals), False) for document in sources.existing),
@@ -111,6 +118,7 @@ def convert_documents(
     conversions: list[ConversionResult] = []
     outcomes: list[DraftFileOutcome] = []
     paths.draft_converted.mkdir(parents=True, exist_ok=True)
+    progress(ProgressUpdate(step=DRAFT_STEP_CONVERTING, done=0, total=len(documents)))
     for document, is_new in documents:
         original_name = file_name_by_digest.setdefault(document.sha256, document.file_name)
         is_duplicate = original_name != document.file_name
@@ -126,6 +134,9 @@ def convert_documents(
             )
         )
         _record_conversion(paths, conversion)
+        progress(
+            ProgressUpdate(step=DRAFT_STEP_CONVERTING, done=len(conversions), total=len(documents))
+        )
     return conversions, outcomes
 
 
@@ -166,9 +177,13 @@ def compose_bundle(
     *,
     composer_name: BundleComposerName,
     models: ComposerModels,
+    settings: Settings,
     tracing: TracingRuntime,
+    progress: ProgressListener,
 ) -> tuple[CompositionResult, list[DraftTreeEntry]]:
-    composer = build_bundle_composer(composer_name, models=models, tracing=tracing)
+    composer = build_bundle_composer(
+        composer_name, models=models, settings=settings, tracing=tracing
+    )
     composition = composer.compose(
         CompositionRequest(
             knowledge_base_id=draft.knowledge_base_id,
@@ -176,7 +191,8 @@ def compose_bundle(
             documents=tuple(conversions),
             generated_at=draft.started_at,
             previous_log=previous_log,
-        )
+        ),
+        progress=progress,
     )
     written_paths = write_okf_bundle(
         composition.bundle,
@@ -215,19 +231,23 @@ def _unavailable_validator_finding(
 
 
 def validate_bundle(
-    validators: Sequence[BundleValidator], paths: KnowledgeBaseUploadPaths
+    validators: Sequence[BundleValidator],
+    paths: KnowledgeBaseUploadPaths,
+    progress: ProgressListener,
 ) -> tuple[list[ValidationFinding], list[BundleValidatorName]]:
     request = BundleValidationRequest(
         bundle_root=paths.draft_bundle, manifest_path=paths.draft_okflint_manifest
     )
     findings: list[ValidationFinding] = []
     validators_run: list[BundleValidatorName] = []
-    for validator in validators:
+    progress(ProgressUpdate(step=DRAFT_STEP_VALIDATING, done=0, total=len(validators)))
+    for position, validator in enumerate(validators, start=1):
         try:
             validation = validator.validate(request)
         except BundleValidatorUnavailableError as error:
             findings.append(_unavailable_validator_finding(validator, error))
-            continue
-        findings.extend(validation.findings)
-        validators_run.append(validator.name)
+        else:
+            findings.extend(validation.findings)
+            validators_run.append(validator.name)
+        progress(ProgressUpdate(step=DRAFT_STEP_VALIDATING, done=position, total=len(validators)))
     return sorted(findings, key=_finding_sort_key), validators_run

@@ -3,7 +3,21 @@ import type { ReactNode } from "react";
 import { strategyInfo } from "@/features/strategies";
 import { formatInt, formatMs, formatSeconds } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
+import { Button } from "@/shared/ui/button";
+import {
+	Collapsible,
+	CollapsibleContent,
+	CollapsibleTrigger,
+} from "@/shared/ui/collapsible";
 import { StatusPill } from "@/shared/ui/StatusPill";
+import {
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "@/shared/ui/table";
 import {
 	hasLatencyBreakdown,
 	LATENCY_COMPONENTS,
@@ -107,14 +121,10 @@ function InspectButton({
 	onInspect: (runKey: string) => void;
 }) {
 	return (
-		<button
-			type="button"
-			className="btn btn-link"
-			onClick={() => onInspect(runKey)}
-		>
+		<Button type="button" variant="link" onClick={() => onInspect(runKey)}>
 			{label}
 			<ArrowUpRight className="link-arrow" size={12} aria-hidden="true" />
-		</button>
+		</Button>
 	);
 }
 
@@ -213,24 +223,26 @@ const GLOSSARY_STEPS: {
 
 function StepGlossary() {
 	return (
-		<details className="disclosure latency-glossary">
-			<summary>What each step measures</summary>
-			<dl className="latency-glossary-list">
-				{GLOSSARY_STEPS.map((step) => (
-					<div key={step.id} className="latency-glossary-item">
-						<dt>
-							<span
-								className="latency-swatch"
-								data-group={step.group}
-								aria-hidden="true"
-							/>
-							{step.label}
-						</dt>
-						<dd>{step.description}</dd>
-					</div>
-				))}
-			</dl>
-		</details>
+		<Collapsible className="latency-glossary">
+			<CollapsibleTrigger>What each step measures</CollapsibleTrigger>
+			<CollapsibleContent>
+				<dl className="latency-glossary-list">
+					{GLOSSARY_STEPS.map((step) => (
+						<div key={step.id} className="latency-glossary-item">
+							<dt>
+								<span
+									className="latency-swatch"
+									data-group={step.group}
+									aria-hidden="true"
+								/>
+								{step.label}
+							</dt>
+							<dd>{step.description}</dd>
+						</div>
+					))}
+				</dl>
+			</CollapsibleContent>
+		</Collapsible>
 	);
 }
 
@@ -584,19 +596,19 @@ function IndexMatrixCell({
 }: IndexMatrixCellProps) {
 	if (!run || !hasResult(run)) {
 		return (
-			<td className="index-cell">
+			<TableCell className="index-cell">
 				{run?.status === "failed" ? (
 					<StatusPill status="failed" />
 				) : (
 					<span className="skeleton" style={{ width: 96 }} />
 				)}
-			</td>
+			</TableCell>
 		);
 	}
 	const { result } = run;
 	const isFastest = result.latency_ms === fastestMs;
 	return (
-		<td className="index-cell">
+		<TableCell className="index-cell">
 			<button
 				type="button"
 				className="index-cell-btn"
@@ -614,7 +626,7 @@ function IndexMatrixCell({
 					{formatInt(distinctConcepts(result))} documents
 				</span>
 			</button>
-		</td>
+		</TableCell>
 	);
 }
 
@@ -635,10 +647,10 @@ function IndexMatrixRow({
 		strategyRuns.flatMap((run) => (run?.result ? [run.result.latency_ms] : [])),
 	);
 	return (
-		<tr>
-			<th scope="row" className="sticky-col">
+		<TableRow>
+			<TableHead scope="row" className="sticky-col">
 				{strategyInfo(strategy).label}
-			</th>
+			</TableHead>
 			{strategyRuns.map((run, position) => (
 				<IndexMatrixCell
 					key={view.indexIds[position]}
@@ -648,7 +660,7 @@ function IndexMatrixRow({
 					onInspect={onInspect}
 				/>
 			))}
-		</tr>
+		</TableRow>
 	);
 }
 
@@ -672,40 +684,38 @@ function IndexMatrix({
 					pipeline.
 				</p>
 			</div>
-			<div className="table-scroll">
-				<table className="scoreboard index-matrix">
-					<caption className="sr-only">
-						Latency, tokens and passages for each architecture and index
-					</caption>
-					<thead>
-						<tr>
-							<th scope="col" className="sticky-col">
-								Architecture
-							</th>
-							{view.indexIds.map((indexId) => (
-								<th key={indexId} scope="col">
-									<span className="index-head">
-										{indexId}
-										<span className="index-head-meta">
-											{view.indexDescriptions[indexId] ?? ""}
-										</span>
+			<Table className="index-matrix">
+				<caption className="sr-only">
+					Latency, tokens and passages for each architecture and index
+				</caption>
+				<TableHeader>
+					<TableRow>
+						<TableHead scope="col" className="sticky-col">
+							Architecture
+						</TableHead>
+						{view.indexIds.map((indexId) => (
+							<TableHead key={indexId} scope="col">
+								<span className="index-head">
+									{indexId}
+									<span className="index-head-meta">
+										{view.indexDescriptions[indexId] ?? ""}
 									</span>
-								</th>
-							))}
-						</tr>
-					</thead>
-					<tbody>
-						{view.strategies.map((strategy) => (
-							<IndexMatrixRow
-								key={strategy}
-								view={view}
-								strategy={strategy}
-								onInspect={onInspect}
-							/>
+								</span>
+							</TableHead>
 						))}
-					</tbody>
-				</table>
-			</div>
+					</TableRow>
+				</TableHeader>
+				<TableBody>
+					{view.strategies.map((strategy) => (
+						<IndexMatrixRow
+							key={strategy}
+							view={view}
+							strategy={strategy}
+							onInspect={onInspect}
+						/>
+					))}
+				</TableBody>
+			</Table>
 		</section>
 	);
 }
@@ -727,7 +737,7 @@ function SortHeader({
 }: SortHeaderProps) {
 	const isActive = sort.key === sortKey;
 	return (
-		<th
+		<TableHead
 			scope="col"
 			aria-sort={isActive ? ARIA_SORT_BY_DIRECTION[sort.direction] : "none"}
 			className={className}
@@ -742,7 +752,7 @@ function SortHeader({
 					{isActive ? SORT_INDICATOR_BY_DIRECTION[sort.direction] : ""}
 				</span>
 			</button>
-		</th>
+		</TableHead>
 	);
 }
 
@@ -755,21 +765,21 @@ function MetricCell({
 }) {
 	if (!hasResult(run)) {
 		return run.status === "failed" ? (
-			<td>
+			<TableCell>
 				<span className="muted">n/a</span>
-			</td>
+			</TableCell>
 		) : (
-			<td>
+			<TableCell>
 				<span className="skeleton" style={{ width: 72 }} />
 				<span className="sr-only">Waiting</span>
-			</td>
+			</TableCell>
 		);
 	}
 	const { metric, maximum, lowest, highlightsLowest } = column;
 	const measurement = metric.measure(run.result);
 	const isLowest = highlightsLowest && measurement === lowest;
 	return (
-		<td>
+		<TableCell>
 			<div className="metric">
 				<span className={`metric-value${isLowest ? " is-lowest" : ""}`}>
 					{metric.format(measurement)}
@@ -777,7 +787,7 @@ function MetricCell({
 				</span>
 				<Bar percent={percentOf(measurement, maximum)} />
 			</div>
-		</td>
+		</TableCell>
 	);
 }
 
@@ -805,59 +815,51 @@ function Scoreboard({
 					to sort.
 				</p>
 			</div>
-			<div className="table-scroll">
-				<table className="scoreboard">
-					<caption className="sr-only">
-						Latency, token usage and passages per run
-					</caption>
-					<thead>
-						<tr>
+			<Table containerClassName="table-scroll-capped">
+				<caption className="sr-only">
+					Latency, token usage and passages per run
+				</caption>
+				<TableHeader>
+					<TableRow>
+						<SortHeader
+							label="Run"
+							sortKey="order"
+							sort={sort}
+							className="sticky-col"
+							onSort={onSort}
+						/>
+						<TableHead scope="col">Status</TableHead>
+						{columns.map(({ metric }) => (
 							<SortHeader
-								label="Run"
-								sortKey="order"
+								key={metric.key}
+								label={metric.label}
+								sortKey={metric.key}
 								sort={sort}
-								className="sticky-col"
 								onSort={onSort}
 							/>
-							<th scope="col">Status</th>
-							{columns.map(({ metric }) => (
-								<SortHeader
-									key={metric.key}
-									label={metric.label}
-									sortKey={metric.key}
-									sort={sort}
-									onSort={onSort}
-								/>
-							))}
-						</tr>
-					</thead>
-					<tbody>
-						{sortRuns(runsOfView(view), sort).map((run) => (
-							<tr key={runKeyOf(run)}>
-								<th scope="row" className="sticky-col">
-									<span className="strategy-cell">
-										{strategyInfo(run.strategy).label}
-										<IndexChip view={view} indexId={run.index_id} />
-										{run.error && (
-											<span className="row-error">{run.error}</span>
-										)}
-									</span>
-								</th>
-								<td>
-									<StatusPill status={run.status} />
-								</td>
-								{columns.map((column) => (
-									<MetricCell
-										key={column.metric.key}
-										run={run}
-										column={column}
-									/>
-								))}
-							</tr>
 						))}
-					</tbody>
-				</table>
-			</div>
+					</TableRow>
+				</TableHeader>
+				<TableBody>
+					{sortRuns(runsOfView(view), sort).map((run) => (
+						<TableRow key={runKeyOf(run)}>
+							<TableHead scope="row" className="sticky-col">
+								<span className="strategy-cell">
+									{strategyInfo(run.strategy).label}
+									<IndexChip view={view} indexId={run.index_id} />
+									{run.error && <span className="row-error">{run.error}</span>}
+								</span>
+							</TableHead>
+							<TableCell>
+								<StatusPill status={run.status} />
+							</TableCell>
+							{columns.map((column) => (
+								<MetricCell key={column.metric.key} run={run} column={column} />
+							))}
+						</TableRow>
+					))}
+				</TableBody>
+			</Table>
 		</section>
 	);
 }

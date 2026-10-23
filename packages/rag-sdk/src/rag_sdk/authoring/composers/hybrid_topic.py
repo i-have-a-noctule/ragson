@@ -22,6 +22,9 @@ from rag_sdk.authoring.folder_layouts import (
     heading_tree_root_folder,
 )
 from rag_sdk.authoring.schemas import (
+    COMPOSITION_STEP_ASSEMBLING,
+    COMPOSITION_STEP_CLUSTERING,
+    COMPOSITION_STEP_SEGMENTING,
     BundleComposerName,
     BundleLayout,
     ComposedBundle,
@@ -38,10 +41,16 @@ from rag_sdk.authoring.schemas import (
 )
 from rag_sdk.authoring.segmentation import qualify_titles, segment_document
 from rag_sdk.conversion.schemas import ConversionResult, ConversionStatus
+from rag_sdk.core.progress import ProgressListener, ProgressUpdate
 from rag_sdk.tracing.base import TracingRuntime
 
 MAX_UNITS = 2000
 MINIMUM_TOPIC_CLUSTERS = 2
+SINGLE_STEP_TOTAL = 1
+
+
+def _stage_started(step: str) -> ProgressUpdate:
+    return ProgressUpdate(step=step, done=0, total=SINGLE_STEP_TOTAL)
 
 
 def _topic_document(unit: KnowledgeUnit) -> TopicDocument:
@@ -103,7 +112,10 @@ class HybridTopicComposer(BundleComposer):
         self._config = config or HybridTopicComposerConfig()
 
     @override
-    def _compose(self, request: CompositionRequest) -> CompositionResult:
+    def _compose(
+        self, request: CompositionRequest, progress: ProgressListener
+    ) -> CompositionResult:
+        progress(_stage_started(COMPOSITION_STEP_SEGMENTING))
         converted = [
             conversion
             for conversion in request.documents
@@ -120,11 +132,13 @@ class HybridTopicComposer(BundleComposer):
             raise NoConvertibleDocumentsError(knowledge_base_id=request.knowledge_base_id)
         if len(units) > MAX_UNITS:
             raise CompositionTooLargeError(units=len(units), limit=MAX_UNITS)
+        progress(_stage_started(COMPOSITION_STEP_CLUSTERING))
         clustering = self._cluster(units, self._config.cluster_distance_threshold)
         surviving, source_documents = _merge_duplicates(
             units, clustering.similarities, self._config.duplicate_similarity
         )
         layout = self._layout(surviving, clustering)
+        progress(_stage_started(COMPOSITION_STEP_ASSEMBLING))
         root_folder = self._root_folder(request, converted, units, surviving, clustering, layout)
         titles = [unit.title for unit in units]
         paths = concept_paths(root_folder, titles)
@@ -151,6 +165,11 @@ class HybridTopicComposer(BundleComposer):
             log=bundle_log(
                 request, composer=self.name, converted_documents=len(converted), layout=layout
             ),
+        )
+        progress(
+            ProgressUpdate(
+                step=COMPOSITION_STEP_ASSEMBLING, done=SINGLE_STEP_TOTAL, total=SINGLE_STEP_TOTAL
+            )
         )
         return CompositionResult(
             bundle=bundle,

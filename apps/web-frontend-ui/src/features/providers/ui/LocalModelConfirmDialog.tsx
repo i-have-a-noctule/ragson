@@ -5,6 +5,7 @@ import { useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
+import { Button } from "@/shared/ui/button";
 import { useDownloadLocalModel } from "../api/provider-mutations";
 import { localModelInspectionQueryOptions } from "../api/provider-queries";
 import { describeDownloadSize } from "../model/model-catalog";
@@ -81,7 +82,7 @@ function DialogBody({
 
 	if (inspection.isPending) {
 		return (
-			<div className="drawer-body" aria-busy="true">
+			<div className="drawer-body scroll-visible" aria-busy="true">
 				<span className="skeleton skeleton-node" />
 				<div className="skeleton-lines">
 					<span className="skeleton" />
@@ -92,7 +93,7 @@ function DialogBody({
 	}
 	if (inspection.isError) {
 		return (
-			<div className="drawer-body">
+			<div className="drawer-body scroll-visible">
 				<Alert>
 					{messageOf(inspection.error, "Could not read this model.")}
 				</Alert>
@@ -105,7 +106,7 @@ function DialogBody({
 	const shipsUntrustedCode = !model.curated && model.requires_remote_code;
 	const isAlreadyReady = model.state === "ready";
 	return (
-		<div className="drawer-body">
+		<div className="drawer-body scroll-visible">
 			<p className="subhead">
 				<a href={model.huggingface_url} target="_blank" rel="noreferrer">
 					{model.model_id}
@@ -145,12 +146,12 @@ function DialogBody({
 			{isAlreadyReady && <p className="form-note">Already downloaded.</p>}
 			{error && <Alert>{error}</Alert>}
 			<div className="drawer-actions">
-				<DialogPrimitive.Close className="btn btn-quiet">
-					Cancel
-				</DialogPrimitive.Close>
-				<button
+				<Button asChild variant="quiet">
+					<DialogPrimitive.Close>Cancel</DialogPrimitive.Close>
+				</Button>
+				<Button
 					type="button"
-					className="btn btn-primary"
+					variant="primary"
 					disabled={
 						!canWrite ||
 						isStarting ||
@@ -162,7 +163,7 @@ function DialogBody({
 				>
 					<Download size={14} aria-hidden="true" />
 					{isStarting ? "Starting download" : "Download"}
-				</button>
+				</Button>
 			</div>
 		</div>
 	);

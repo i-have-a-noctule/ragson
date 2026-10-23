@@ -5,12 +5,15 @@ import { type SyntheticEvent, useState } from "react";
 import { type ProviderSelection, useProviders } from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
+import { Button } from "@/shared/ui/button";
 import { StatusPill } from "@/shared/ui/StatusPill";
+import { StepBar } from "@/shared/ui/StepBar";
 import { useBuildIndex } from "../api/knowledge-base-mutations";
 import { indexesQueryOptions } from "../api/knowledge-base-queries";
 import { describeChunking } from "../model/chunkers";
 import type { ChunkingConfig } from "../model/knowledge-base-types";
 import { EmbeddingPicker } from "./EmbeddingPicker";
+import { IndexBuildProgress } from "./IndexBuildProgress";
 
 interface IndexStepProps {
 	knowledgeBaseId: string;
@@ -35,9 +38,12 @@ function BuildStatus({
 		);
 	if (!defaultIndex || defaultIndex.status === "building")
 		return (
-			<div className="draft-stage" data-state="running" aria-live="polite">
-				<span>Chunking and embedding every concept</span>
-				<StatusPill status="running" label="Building" />
+			<div className="draft-stages">
+				<div className="draft-stage" data-state="running" aria-live="polite">
+					<span>Chunking and embedding every concept</span>
+					<StatusPill status="running" label="Building" />
+				</div>
+				<IndexBuildProgress progress={defaultIndex?.progress} />
 			</div>
 		);
 	if (defaultIndex.status === "failed")
@@ -49,12 +55,12 @@ function BuildStatus({
 				<StatusPill status="done" label="Ready" />
 			</div>
 			<div className="run-actions">
-				<Link to="/knowledge-bases" className="btn btn-quiet">
-					Go to knowledge bases
-				</Link>
-				<Link to="/experiments/new" className="btn btn-link">
-					Run an experiment on it
-				</Link>
+				<Button asChild variant="quiet">
+					<Link to="/knowledge-bases">Go to knowledge bases</Link>
+				</Button>
+				<Button asChild variant="link">
+					<Link to="/experiments/new">Run an experiment on it</Link>
+				</Button>
 			</div>
 		</div>
 	);
@@ -104,9 +110,37 @@ export function IndexStep({
 			aria-labelledby="index-step-title"
 			onSubmit={(event) => void submit(event)}
 		>
-			<h2 className="panel-title" id="index-step-title">
-				Build the default index
-			</h2>
+			<StepBar
+				heading={
+					<h2 className="panel-title" id="index-step-title">
+						Build the default index
+					</h2>
+				}
+				actions={
+					!builtWith && (
+						<>
+							<Button
+								type="button"
+								variant="quiet"
+								disabled={isStarting}
+								onClick={onBack}
+							>
+								Back
+							</Button>
+							<Button
+								type="submit"
+								variant="primary"
+								disabled={isStarting}
+								aria-busy={isStarting || undefined}
+							>
+								<Hammer size={14} aria-hidden="true" />
+								{isStarting ? "Starting build" : "Build index"}
+							</Button>
+						</>
+					)
+				}
+			/>
+			{failureMessage && <Alert announces={false}>{failureMessage}</Alert>}
 			<p className="hint">
 				Chunking: {describeChunking(chunking)}. Every chunk is embedded once, so
 				this takes about as long as the documents are large.
@@ -118,33 +152,12 @@ export function IndexStep({
 					onSelectionChange={setEmbedding}
 				/>
 			)}
-			{builtWith ? (
+			{builtWith && (
 				<BuildStatus
 					knowledgeBaseId={knowledgeBaseId}
 					embedding={builtWith.embedding}
 				/>
-			) : (
-				<div className="run-actions">
-					<button
-						type="button"
-						className="btn btn-quiet"
-						disabled={isStarting}
-						onClick={onBack}
-					>
-						Back
-					</button>
-					<button
-						type="submit"
-						className="btn btn-primary"
-						disabled={isStarting}
-						aria-busy={isStarting || undefined}
-					>
-						<Hammer size={14} aria-hidden="true" />
-						{isStarting ? "Starting build" : "Build index"}
-					</button>
-				</div>
 			)}
-			{failureMessage && <Alert announces={false}>{failureMessage}</Alert>}
 		</form>
 	);
 }

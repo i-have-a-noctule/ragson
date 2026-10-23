@@ -5,6 +5,7 @@ from rag_sdk.authoring.errors import NoConvertibleDocumentsError
 from rag_sdk.authoring.schemas import BundleComposerName, CompositionRequest, CompositionResult
 from rag_sdk.conversion.schemas import ConversionResult, ConversionStatus
 from rag_sdk.core.component import Component
+from rag_sdk.core.progress import ProgressListener, ignore_progress
 from rag_sdk.tracing.payloads import observation_usage
 from rag_sdk.tracing.schemas import ObservationUpdate, SpanRequest
 
@@ -18,7 +19,9 @@ class BundleComposer(Component):
     name: ClassVar[BundleComposerName]
 
     @final
-    def compose(self, request: CompositionRequest) -> CompositionResult:
+    def compose(
+        self, request: CompositionRequest, *, progress: ProgressListener = ignore_progress
+    ) -> CompositionResult:
         has_convertible_document = any(
             conversion.status is ConversionStatus.CONVERTED for conversion in request.documents
         )
@@ -36,7 +39,7 @@ class BundleComposer(Component):
             },
         )
         with self._tracing.span(span) as observation:
-            composition = self._compose(canonical_request)
+            composition = self._compose(canonical_request, progress)
             observation.update(
                 ObservationUpdate(
                     metadata={
@@ -51,4 +54,6 @@ class BundleComposer(Component):
             return composition
 
     @abstractmethod
-    def _compose(self, request: CompositionRequest) -> CompositionResult: ...
+    def _compose(
+        self, request: CompositionRequest, progress: ProgressListener
+    ) -> CompositionResult: ...

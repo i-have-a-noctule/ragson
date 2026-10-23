@@ -14,6 +14,7 @@ const knowledgeBase = (
 	description: null,
 	origin: "uploaded",
 	ingested: true,
+	documents: 14,
 	chunks: 120,
 	embedding_model: "text-embedding-3-small",
 	last_ingested_at: null,

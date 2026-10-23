@@ -1,7 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Play } from "lucide-react";
 import { type SyntheticEvent, useState } from "react";
-import { useDatasets } from "@/features/datasets";
+import { useDatasetGenerationModel, useDatasets } from "@/features/datasets";
 import {
 	DEFAULT_INDEX_ID,
 	useIndexCatalog,
@@ -23,12 +23,24 @@ import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
 import { toggled } from "@/shared/lib/set-membership";
 import { Alert } from "@/shared/ui/Alert";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
 import { OptionCheckbox } from "@/shared/ui/OptionCheckbox";
+import { StepBar } from "@/shared/ui/StepBar";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/shared/ui/select";
 import { useSubmitExperiment } from "../api/experiment-mutations";
 import { readExperimentRequest } from "../model/experiment-requests";
+import { describeRunPlan, runCountOf } from "../model/run-plan";
 
 const EXPERIMENT_NAME_MAXIMUM_LENGTH = 120;
-const FIRST_SELECTED_BASELINE = "";
+const FIRST_SELECTED_BASELINE = "first-selected";
 
 export function ExperimentForm() {
 	const navigate = useNavigate();
@@ -61,6 +73,11 @@ export function ExperimentForm() {
 	const caseCount =
 		assignedDatasets.find((dataset) => dataset.dataset_id === datasetId)
 			?.case_count ?? 0;
+	const generationModel = useDatasetGenerationModel(datasetId);
+	const judgeModel =
+		providerSelections.judge_llm?.model || providerSelections.llm?.model;
+	const isJudgedByItsWriter =
+		generationModel !== null && generationModel === judgeModel;
 	const [strategies, setStrategies] = useState<ReadonlySet<StrategyName>>(
 		() => new Set(STRATEGY_NAMES),
 	);
@@ -85,7 +102,12 @@ export function ExperimentForm() {
 	const indexIds = readyIndexes
 		.map((index) => index.index_id)
 		.filter((indexId) => chosenIndexIds.has(indexId));
-	const runCount = caseCount * chosenStrategies.length * indexIds.length;
+	const runPlan = {
+		caseCount,
+		strategyCount: chosenStrategies.length,
+		indexCount: indexIds.length,
+	};
+	const hasRuns = runCountOf(runPlan) > 0;
 	const [failureMessage, setFailureMessage] = useState<string | null>(null);
 
 	const chooseKnowledgeBase = (nextKnowledgeBaseId: string) => {
@@ -135,16 +157,34 @@ export function ExperimentForm() {
 			aria-labelledby="experiment-form-title"
 			onSubmit={(event) => void submit(event)}
 		>
-			<h2 className="panel-title" id="experiment-form-title">
-				New experiment
-			</h2>
+			<StepBar
+				heading={
+					<h2 className="panel-title" id="experiment-form-title">
+						New experiment
+					</h2>
+				}
+				actions={
+					<>
+						<p className="hint" aria-live="polite">
+							{describeRunPlan(runPlan)}
+						</p>
+						<Button
+							type="submit"
+							variant="primary"
+							disabled={isSubmitting || !hasRuns}
+							aria-busy={isSubmitting || undefined}
+						>
+							<Play size={14} aria-hidden="true" />
+							{isSubmitting ? "Starting experiment" : "Run experiment"}
+						</Button>
+					</>
+				}
+			/>
+			{failureMessage && <Alert>{failureMessage}</Alert>}
 			<div className="field">
-				<label className="field-label" htmlFor="experiment-name">
-					Name
-				</label>
-				<input
+				<Label htmlFor="experiment-name">Name</Label>
+				<Input
 					id="experiment-name"
-					className="field-input"
 					value={name}
 					maxLength={EXPERIMENT_NAME_MAXIMUM_LENGTH}
 					required
@@ -155,21 +195,22 @@ export function ExperimentForm() {
 			<div className="field">
 				{ingestedKnowledgeBases.length > 0 ? (
 					<>
-						<label className="field-label" htmlFor="experiment-knowledge-base">
-							Knowledge base
-						</label>
-						<select
-							id="experiment-knowledge-base"
-							className="select-input"
+						<Label htmlFor="experiment-knowledge-base">Knowledge base</Label>
+						<Select
 							value={knowledgeBaseId ?? ""}
-							onChange={(event) => chooseKnowledgeBase(event.target.value)}
+							onValueChange={chooseKnowledgeBase}
 						>
-							{ingestedKnowledgeBases.map((knowledgeBase) => (
-								<option key={knowledgeBase.id} value={knowledgeBase.id}>
-									{knowledgeBase.id}
-								</option>
-							))}
-						</select>
+							<SelectTrigger id="experiment-knowledge-base">
+								<SelectValue placeholder="Pick a knowledge base" />
+							</SelectTrigger>
+							<SelectContent>
+								{ingestedKnowledgeBases.map((knowledgeBase) => (
+									<SelectItem key={knowledgeBase.id} value={knowledgeBase.id}>
+										{knowledgeBase.id}
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
 					</>
 				) : (
 					<span className="field-label">Knowledge base</span>
@@ -190,9 +231,7 @@ export function ExperimentForm() {
 			</div>
 			{knowledgeBaseId && (
 				<div className="field">
-					<label className="field-label" htmlFor="experiment-dataset">
-						Dataset
-					</label>
+					<Label htmlFor="experiment-dataset">Dataset</Label>
 					{datasets.isPending && <span className="skeleton skeleton-option" />}
 					{datasets.isError && (
 						<Alert>
@@ -204,28 +243,34 @@ export function ExperimentForm() {
 							<p className="hint">
 								No dataset is assigned to this knowledge base.
 							</p>
-							<Link className="btn btn-quiet" to="/datasets">
-								Open Datasets
-							</Link>
+							<Button asChild variant="quiet">
+								<Link to="/datasets">Open Datasets</Link>
+							</Button>
 						</div>
 					)}
 					{assignedDatasets.length > 0 && (
-						<select
-							id="experiment-dataset"
-							className="select-input"
-							value={datasetId ?? ""}
-							onChange={(event) => setChosenDatasetId(event.target.value)}
-						>
-							{assignedDatasets.map((dataset) => (
-								<option
-									key={dataset.dataset_id}
-									value={dataset.dataset_id}
-									disabled={dataset.case_count === 0}
-								>
-									{dataset.name} · {formatInt(dataset.case_count)} cases
-								</option>
-							))}
-						</select>
+						<Select value={datasetId ?? ""} onValueChange={setChosenDatasetId}>
+							<SelectTrigger id="experiment-dataset">
+								<SelectValue placeholder="Pick a dataset" />
+							</SelectTrigger>
+							<SelectContent>
+								{assignedDatasets.map((dataset) => (
+									<SelectItem
+										key={dataset.dataset_id}
+										value={dataset.dataset_id}
+										disabled={dataset.case_count === 0}
+									>
+										{dataset.name} · {formatInt(dataset.case_count)} cases
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+					)}
+					{isJudgedByItsWriter && (
+						<p className="hint">
+							This dataset was written by the same model that judges answers;
+							scores may favour it.
+						</p>
 					)}
 				</div>
 			)}
@@ -253,28 +298,29 @@ export function ExperimentForm() {
 				</div>
 			</fieldset>
 			<div className="field">
-				<label className="field-label" htmlFor="experiment-baseline">
-					Baseline
-				</label>
-				<select
-					id="experiment-baseline"
-					className="select-input"
+				<Label htmlFor="experiment-baseline">Baseline</Label>
+				<Select
 					value={baselineStrategy ?? FIRST_SELECTED_BASELINE}
-					onChange={(event) =>
+					onValueChange={(value) =>
 						setBaselineStrategy(
-							chosenStrategies.find(
-								(strategy) => strategy === event.target.value,
-							) ?? null,
+							chosenStrategies.find((strategy) => strategy === value) ?? null,
 						)
 					}
 				>
-					<option value={FIRST_SELECTED_BASELINE}>First selected</option>
-					{chosenStrategies.map((strategy) => (
-						<option key={strategy} value={strategy}>
-							{strategyInfo(strategy).label}
-						</option>
-					))}
-				</select>
+					<SelectTrigger id="experiment-baseline">
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						<SelectItem value={FIRST_SELECTED_BASELINE}>
+							First selected
+						</SelectItem>
+						{chosenStrategies.map((strategy) => (
+							<SelectItem key={strategy} value={strategy}>
+								{strategyInfo(strategy).label}
+							</SelectItem>
+						))}
+					</SelectContent>
+				</Select>
 			</div>
 			{knowledgeBaseId && (
 				<fieldset className="field" aria-busy={!isIndexCatalogLoaded}>
@@ -305,23 +351,6 @@ export function ExperimentForm() {
 					</div>
 				</fieldset>
 			)}
-			<div className="composer-footer">
-				<p className="hint" aria-live="polite">
-					{formatInt(caseCount)} questions ×{" "}
-					{formatInt(chosenStrategies.length)} architectures ×{" "}
-					{formatInt(indexIds.length)} indexes = {formatInt(runCount)} runs
-				</p>
-				<button
-					type="submit"
-					className="btn btn-primary"
-					disabled={isSubmitting}
-					aria-busy={isSubmitting || undefined}
-				>
-					<Play size={14} aria-hidden="true" />
-					{isSubmitting ? "Starting experiment" : "Run experiment"}
-				</button>
-			</div>
-			{failureMessage && <Alert>{failureMessage}</Alert>}
 		</form>
 	);
 }

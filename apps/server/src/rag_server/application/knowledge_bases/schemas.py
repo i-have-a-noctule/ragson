@@ -25,6 +25,7 @@ class KnowledgeBaseInfo(FrozenModel):
     description: str | None
     origin: KnowledgeBaseOrigin
     ingested: bool
+    documents: int
     chunks: int
     last_ingested_at: datetime | None
     embedding_model: str | None

@@ -2,6 +2,10 @@ import { Check } from "lucide-react";
 import { type SyntheticEvent, useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import { Textarea } from "@/shared/ui/textarea";
 import { useUpdateKnowledgeBaseDetails } from "../api/knowledge-base-mutations";
 import {
 	detailsFromDraft,
@@ -60,12 +64,9 @@ export function KnowledgeBaseDetailsForm({
 				Edit details
 			</h3>
 			<div className="field">
-				<label className="field-label" htmlFor={`${fieldId}-name`}>
-					Name
-				</label>
-				<input
+				<Label htmlFor={`${fieldId}-name`}>Name</Label>
+				<Input
 					id={`${fieldId}-name`}
-					className="field-input"
 					value={name}
 					maxLength={KNOWLEDGE_BASE_NAME_MAXIMUM_LENGTH}
 					required
@@ -78,12 +79,9 @@ export function KnowledgeBaseDetailsForm({
 				</p>
 			</div>
 			<div className="field">
-				<label className="field-label" htmlFor={`${fieldId}-description`}>
-					Description
-				</label>
-				<textarea
+				<Label htmlFor={`${fieldId}-description`}>Description</Label>
+				<Textarea
 					id={`${fieldId}-description`}
-					className="field-textarea"
 					value={description}
 					maxLength={KNOWLEDGE_BASE_DESCRIPTION_MAXIMUM_LENGTH}
 					onChange={(event) => setDescription(event.target.value)}
@@ -91,18 +89,18 @@ export function KnowledgeBaseDetailsForm({
 			</div>
 			{failureMessage && <Alert>{failureMessage}</Alert>}
 			<div className="run-actions">
-				<button type="button" className="btn btn-link" onClick={onCancel}>
+				<Button type="button" variant="link" onClick={onCancel}>
 					Cancel
-				</button>
-				<button
+				</Button>
+				<Button
 					type="submit"
-					className="btn btn-primary"
+					variant="primary"
 					disabled={isSaving}
 					aria-busy={isSaving || undefined}
 				>
 					<Check size={14} aria-hidden="true" />
 					{isSaving ? "Saving details" : "Save details"}
-				</button>
+				</Button>
 			</div>
 		</form>
 	);

@@ -22,6 +22,7 @@ from rag_server.application.knowledge_bases.service import ensure_knowledge_base
 from rag_server.application.providers.errors import (
     CapabilityNotEnabledError,
     MissingProviderRoleError,
+    ModelCannotCallToolsError,
 )
 from rag_server.application.providers.resolution import ProviderSelectionResolver
 from rag_server.application.providers.role_schemas import ProviderSelection, ProviderSelections
@@ -55,6 +56,7 @@ CONFLICTING_EXECUTION_ERRORS = (
 )
 INVALID_PROVIDER_SELECTION_ERRORS = (
     MissingProviderRoleError,
+    ModelCannotCallToolsError,
     UnknownConnectionError,
     CapabilityNotEnabledError,
     InvalidConnectionConfigurationError,

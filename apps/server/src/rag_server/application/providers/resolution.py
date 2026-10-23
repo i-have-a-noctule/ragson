@@ -1,7 +1,11 @@
 from dataclasses import replace
 
 from rag_sdk.strategies.schemas import ProviderProvenance
-from rag_server.application.providers.errors import MissingProviderRoleError
+from rag_server.application.providers.errors import (
+    MissingProviderRoleError,
+    ModelCannotCallToolsError,
+)
+from rag_server.application.providers.model_listing import tool_calling_support
 from rag_server.application.providers.role_schemas import (
     ProviderRole,
     ProviderSelection,
@@ -37,6 +41,16 @@ class ProviderSelectionResolver:
 
     def resolve_language_model(self, selection: ProviderSelection | None) -> ResolvedRoleKey:
         return self._required(ProviderRole.LLM, selection)
+
+    def resolve_tool_calling_language_model(
+        self, selection: ProviderSelection | None
+    ) -> ResolvedRoleKey:
+        key = self.resolve_language_model(selection)
+        provider_type = self._connections.get_connection(key.connection_id).provider_type
+        cannot_call_tools = tool_calling_support(provider_type, key.model) is False
+        if cannot_call_tools:
+            raise ModelCannotCallToolsError(model=key.model)
+        return key
 
     def _required(
         self, role: ProviderRole, explicit_selection: ProviderSelection | None

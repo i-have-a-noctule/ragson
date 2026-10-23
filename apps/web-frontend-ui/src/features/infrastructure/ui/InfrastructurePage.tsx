@@ -3,6 +3,7 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 import { StatusLight } from "@/features/providers";
 import { Alert } from "@/shared/ui/Alert";
+import { Button } from "@/shared/ui/button";
 import {
 	type InventoryGroup,
 	ResourceInventory,
@@ -126,16 +127,16 @@ function ReadyInfrastructure({
 					}
 					footer={
 						<div className="inventory-footer">
-							<button
+							<Button
 								type="button"
-								className="btn btn-primary"
+								variant="primary"
 								disabled={!canWrite}
 								title={canWrite ? undefined : READ_ONLY_REASON}
 								onClick={onAdd}
 							>
 								<Plus size={14} aria-hidden="true" />
 								Add connection
-							</button>
+							</Button>
 							<SupportedVersions infrastructureTypes={catalog.types} />
 						</div>
 					}
@@ -195,9 +196,9 @@ export function InfrastructurePage({ search }: InfrastructurePageProps) {
 			{state.status === "failed" && (
 				<Alert>
 					<span>{state.message}</span>
-					<button type="button" className="text-btn" onClick={state.retry}>
+					<Button type="button" variant="text" onClick={state.retry}>
 						Try again
-					</button>
+					</Button>
 				</Alert>
 			)}
 			{state.status === "ready" && (

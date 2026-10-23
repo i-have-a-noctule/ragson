@@ -1,17 +1,29 @@
+from collections.abc import Sequence
 from typing import ClassVar
 
 from typing_extensions import override
 
 from rag_sdk.authoring.clustering import TopicClusterer
+from rag_sdk.authoring.planning import ConceptPlanner
 from rag_sdk.authoring.schemas import (
+    AgentConceptProposal,
+    AgentFolderProposal,
+    ConceptCatalogue,
+    ConceptCatalogueRequest,
+    ConceptPlannerName,
+    FolderPlan,
+    FolderPlanRequest,
     TopicClustererName,
     TopicClusteringRequest,
     TopicClusteringResult,
 )
+from rag_sdk.core.schemas import ModelUsage
+from rag_sdk.tracing.base import TracingRuntime
 
 SAME_TOPIC_SIMILARITY = 0.5
 FAKE_SILHOUETTE = 0.5
 MINIMUM_TOPICS_FOR_SILHOUETTE = 2
+FAKE_PLANNER_USAGE = ModelUsage(prompt_tokens=10, completion_tokens=5)
 
 
 def _topic_word(title: str) -> str:
@@ -44,4 +56,35 @@ class FakeTopicClusterer(TopicClusterer):
                 for row in range(len(topics))
             ),
             silhouette=FAKE_SILHOUETTE if has_comparable_topics else None,
+        )
+
+
+class FakeConceptPlanner(ConceptPlanner):
+    name: ClassVar[ConceptPlannerName] = ConceptPlannerName.AGENT
+
+    def __init__(
+        self,
+        *,
+        folders: Sequence[AgentFolderProposal],
+        concepts: Sequence[AgentConceptProposal],
+        tracing: TracingRuntime | None = None,
+    ) -> None:
+        super().__init__(tracing=tracing)
+        self._folders = tuple(folders)
+        self._concepts = tuple(concepts)
+        self.folder_requests: list[FolderPlanRequest] = []
+        self.catalogue_requests: list[ConceptCatalogueRequest] = []
+
+    @override
+    def _plan_folders(self, request: FolderPlanRequest) -> FolderPlan:
+        self.folder_requests.append(request)
+        return FolderPlan(folders=self._folders, usage=FAKE_PLANNER_USAGE)
+
+    @override
+    def _catalogue(self, request: ConceptCatalogueRequest) -> ConceptCatalogue:
+        self.catalogue_requests.append(request)
+        batch_unit_ids = {unit.unit_id for unit in request.units}
+        return ConceptCatalogue(
+            concepts=tuple(concept for concept in self._concepts if concept.id in batch_unit_ids),
+            usage=FAKE_PLANNER_USAGE,
         )

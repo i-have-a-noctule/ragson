@@ -8,6 +8,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 from typing_extensions import override
 
+from rag_sdk.core.progress import ProgressListener, ignore_progress
 from rag_sdk.ingestion.errors import IngestionError
 from rag_sdk.ingestion.pipeline import IngestionPipeline
 from rag_sdk.ingestion.schemas import IngestionReport, IngestionRequest
@@ -112,7 +113,9 @@ def wait_for_index_builds(
 
 class FailingPipeline(IngestionPipeline):
     @override
-    def ingest(self, request: IngestionRequest) -> IngestionReport:
+    def ingest(
+        self, request: IngestionRequest, *, progress: ProgressListener = ignore_progress
+    ) -> IngestionReport:
         raise IngestionError("stores unreachable")
 
 
@@ -163,6 +166,7 @@ def test_ingest_then_listing_status_and_incremental_reingest(tmp_path):
         listing = client.get("/knowledge-bases").json()
         assert [knowledge_base["id"] for knowledge_base in listing] == ["demo_kb"]
         assert listing[0]["ingested"] is True
+        assert listing[0]["documents"] == report["concepts"]
         assert listing[0]["chunks"] == report["chunks_upserted"]
         assert listing[0]["last_ingestion_error"] is None
 

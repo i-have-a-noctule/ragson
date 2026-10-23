@@ -4,6 +4,18 @@ import { type SyntheticEvent, useState } from "react";
 
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import {
+	Select,
+	SelectContent,
+	SelectGroup,
+	SelectItem,
+	SelectLabel,
+	SelectTrigger,
+	SelectValue,
+} from "@/shared/ui/select";
 import {
 	useCreateProviderConnection,
 	useUpdateProviderConnection,
@@ -91,28 +103,30 @@ function ProviderTypeField({
 }) {
 	return (
 		<div className="field">
-			<label className="field-label" htmlFor="provider-type">
-				Provider
-			</label>
-			<select
-				id="provider-type"
-				className="select-input"
+			<Label htmlFor="provider-type">Provider</Label>
+			<Select
 				value={providerType?.provider_type ?? ""}
-				onChange={(event) => onChange(event.target.value)}
+				onValueChange={onChange}
 			>
-				{groupedProviderTypes(providerTypes).map((group) => (
-					<optgroup key={group.label} label={group.label}>
-						{group.providerTypes.map((candidate) => (
-							<option
-								key={candidate.provider_type}
-								value={candidate.provider_type}
-							>
-								{candidate.display_name}
-							</option>
-						))}
-					</optgroup>
-				))}
-			</select>
+				<SelectTrigger id="provider-type">
+					<SelectValue placeholder="Pick a provider" />
+				</SelectTrigger>
+				<SelectContent>
+					{groupedProviderTypes(providerTypes).map((group) => (
+						<SelectGroup key={group.label}>
+							<SelectLabel>{group.label}</SelectLabel>
+							{group.providerTypes.map((candidate) => (
+								<SelectItem
+									key={candidate.provider_type}
+									value={candidate.provider_type}
+								>
+									{candidate.display_name}
+								</SelectItem>
+							))}
+						</SelectGroup>
+					))}
+				</SelectContent>
+			</Select>
 			{providerType && (
 				<a
 					className="side-link"
@@ -177,7 +191,7 @@ function FormBody({
 
 	return (
 		<form
-			className="drawer-body"
+			className="drawer-body scroll-visible"
 			noValidate
 			onSubmit={(event) => void submit(event)}
 		>
@@ -191,12 +205,9 @@ function FormBody({
 				/>
 			)}
 			<div className="field">
-				<label className="field-label" htmlFor="connection-name">
-					Name
-				</label>
-				<input
+				<Label htmlFor="connection-name">Name</Label>
+				<Input
 					id="connection-name"
-					className="field-input"
 					value={values.displayName}
 					maxLength={DISPLAY_NAME_MAX_LENGTH}
 					required
@@ -245,12 +256,12 @@ function FormBody({
 			)}
 			{error && <Alert>{error}</Alert>}
 			<div className="drawer-actions">
-				<DialogPrimitive.Close className="btn btn-quiet">
-					Cancel
-				</DialogPrimitive.Close>
-				<button
+				<Button asChild variant="quiet">
+					<DialogPrimitive.Close>Cancel</DialogPrimitive.Close>
+				</Button>
+				<Button
 					type="submit"
-					className="btn btn-primary"
+					variant="primary"
 					disabled={isSaving}
 					aria-busy={isSaving || undefined}
 				>
@@ -260,7 +271,7 @@ function FormBody({
 						<Plus size={14} aria-hidden="true" />
 					)}
 					{isSaving ? "Saving" : connection ? "Save changes" : "Add connection"}
-				</button>
+				</Button>
 			</div>
 		</form>
 	);

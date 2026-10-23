@@ -1,5 +1,6 @@
 import asyncio
 from datetime import UTC, datetime
+from functools import partial
 from typing import assert_never
 
 from rag_sdk.chunking.schemas import (
@@ -12,6 +13,7 @@ from rag_sdk.chunking.schemas import (
     WholeDocumentChunking,
 )
 from rag_sdk.core.errors import RagSdkError
+from rag_sdk.core.progress import ProgressUpdate
 from rag_sdk.core.schemas import DEFAULT_INDEX_ID
 from rag_sdk.ingestion.pipeline import IngestionPipeline
 from rag_sdk.vector_stores.base import VectorStore
@@ -60,6 +62,11 @@ def index_id_for(chunking: ChunkingConfig) -> str:
             )
         case _:
             assert_never(chunking)
+
+
+# Called from the ingestion worker thread, so the update replaces the whole frozen value.
+def _record_build_progress(build: IndexBuild, update: ProgressUpdate) -> None:
+    build.progress = update
 
 
 def _index_collections(
@@ -115,6 +122,7 @@ def _with_build_state(stored: IndexInfo | None, build: IndexBuild) -> IndexInfo:
             "status": build.status,
             "chunker": build.chunking.chunker,
             "chunking": build.chunking,
+            "progress": build.progress,
             "error": build.error,
         }
     )
@@ -169,6 +177,7 @@ async def _run_build(build: IndexBuild, pipeline: IngestionPipeline) -> None:
             chunking=build.chunking,
             index_id=build.index_id,
             rebuild=True,
+            progress=partial(_record_build_progress, build),
         )
         build.status = IndexStatus.READY
     except RagSdkError as error:
@@ -184,6 +193,7 @@ async def _run_build(build: IndexBuild, pipeline: IngestionPipeline) -> None:
         if build.status is IndexStatus.BUILDING:
             build.status = IndexStatus.FAILED
             build.error = build.error or UNEXPECTED_BUILD_FAILURE
+        build.progress = None
         build.finished_at = datetime.now(UTC)
 
 

@@ -1,4 +1,8 @@
 import type { ChangeEvent } from "react";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import { Textarea } from "@/shared/ui/textarea";
 import { isSecretField, secretPlaceholderFor } from "../model/connection-form";
 import type { CredentialFieldView } from "../model/provider-types";
 
@@ -41,12 +45,9 @@ export function CredentialInput({
 	if (!isSecretField(field)) {
 		return (
 			<div className="field">
-				<label className="field-label" htmlFor={inputId}>
-					{label}
-				</label>
-				<input
+				<Label htmlFor={inputId}>{label}</Label>
+				<Input
 					id={inputId}
-					className="field-input"
 					type={field.kind === "url" ? "url" : "text"}
 					value={settingValue}
 					placeholder={field.placeholder ?? undefined}
@@ -60,14 +61,11 @@ export function CredentialInput({
 	const placeholder = secretPlaceholderFor(field, secretHint, isCleared);
 	return (
 		<div className="field">
-			<label className="field-label" htmlFor={inputId}>
-				{label}
-			</label>
+			<Label htmlFor={inputId}>{label}</Label>
 			{field.kind === "json_secret" ? (
 				<>
-					<textarea
+					<Textarea
 						id={inputId}
-						className="field-textarea"
 						rows={SERVICE_ACCOUNT_TEXTAREA_ROWS}
 						spellCheck={false}
 						value={secretValue}
@@ -89,9 +87,8 @@ export function CredentialInput({
 					/>
 				</>
 			) : (
-				<input
+				<Input
 					id={inputId}
-					className="field-input"
 					type="password"
 					autoComplete="off"
 					value={secretValue}
@@ -101,13 +98,13 @@ export function CredentialInput({
 				/>
 			)}
 			{canClear && (
-				<button
+				<Button
 					type="button"
-					className="text-btn"
+					variant="text"
 					onClick={() => onSecretClear(field.name)}
 				>
 					Clear saved value
-				</button>
+				</Button>
 			)}
 		</div>
 	);

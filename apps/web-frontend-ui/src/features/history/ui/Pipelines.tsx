@@ -11,6 +11,20 @@ import {
 } from "@/shared/lib/format";
 import { placeholderKeys } from "@/shared/lib/placeholder-keys";
 import { Alert } from "@/shared/ui/Alert";
+import { Button } from "@/shared/ui/button";
+import {
+	Collapsible,
+	CollapsibleContent,
+	CollapsibleTrigger,
+} from "@/shared/ui/collapsible";
+import {
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "@/shared/ui/table";
 import {
 	buildAnswerPrompt,
 	MAX_ANSWER_PASSAGE_CHARS,
@@ -174,16 +188,16 @@ function SignalCell({
 	const entry = signal.entries.get(row.chunk.chunk_id);
 	if (!entry) {
 		return (
-			<td className="sig-cell">
+			<TableCell className="sig-cell">
 				<span className="sig-absent" aria-hidden="true">
 					·
 				</span>
 				<span className="sr-only">Not in this list</span>
-			</td>
+			</TableCell>
 		);
 	}
 	return (
-		<td className="sig-cell">
+		<TableCell className="sig-cell">
 			<div className="sig">
 				<span className="sig-rank">
 					<span className="sr-only">rank </span>#{entry.rank}
@@ -198,7 +212,7 @@ function SignalCell({
 				</span>
 				<SignalExtras chunk={entry.chunk} />
 			</div>
-		</td>
+		</TableCell>
 	);
 }
 
@@ -226,7 +240,7 @@ function PassageCell({
 		.join(" › ");
 	const judgeReason = chunk.signals.evidence_reason ?? "";
 	return (
-		<th scope="row" className="cand-cell">
+		<TableHead scope="row" className="cand-cell">
 			<div className="cand">
 				{row.contextRank !== null ? (
 					<span className="ctx-rank" title="Position in the prompt">
@@ -244,19 +258,23 @@ function PassageCell({
 							<span className="mono">judge:</span> {judgeReason}
 						</p>
 					)}
-					<details className="disclosure">
-						<summary>{describePassageText(row, truncatesAtLimit)}</summary>
-						<pre className="code-block">{chunk.text}</pre>
-					</details>
+					<Collapsible>
+						<CollapsibleTrigger>
+							{describePassageText(row, truncatesAtLimit)}
+						</CollapsibleTrigger>
+						<CollapsibleContent>
+							<pre className="code-block">{chunk.text}</pre>
+						</CollapsibleContent>
+					</Collapsible>
 				</div>
 			</div>
-		</th>
+		</TableHead>
 	);
 }
 
 function OutcomeCell({ row }: { row: CandidateRow }) {
 	return (
-		<td className="outcome-cell">
+		<TableCell className="outcome-cell">
 			{row.contextRank !== null ? (
 				<span className="outcome" data-outcome="context">
 					To the model, #{row.contextRank}
@@ -266,7 +284,7 @@ function OutcomeCell({ row }: { row: CandidateRow }) {
 					Cut at {row.cutAt.toLowerCase()}
 				</span>
 			)}
-		</td>
+		</TableCell>
 	);
 }
 
@@ -306,58 +324,56 @@ function Candidates({ result }: { result: RAGResult }) {
 					</span>
 				</p>
 			</div>
-			<div className="table-scroll">
-				<table className="funnel">
-					<caption className="sr-only">
-						Every candidate passage, its rank and score at each stage, and
-						whether it reached the model
-					</caption>
-					<thead>
-						<tr>
-							<th scope="col" rowSpan={2} className="cand-head">
-								Passage
-							</th>
-							{stages.map((stage) => (
-								<th
-									key={stage.key}
-									scope="colgroup"
-									colSpan={stage.signals.length}
-									className="stage-head"
-								>
-									{stage.label}
-								</th>
-							))}
-							<th scope="col" rowSpan={2}>
-								Outcome
-							</th>
-						</tr>
-						<tr>
-							{signals.map((signal) => (
-								<th key={signal.key} scope="col" className="sig-head">
-									{signal.label}
-								</th>
-							))}
-						</tr>
-					</thead>
-					<tbody>
-						{rows.map((row) => (
-							<tr
-								key={row.chunk.chunk_id}
-								className={row.contextRank !== null ? "is-context" : "is-cut"}
+			<Table variant="funnel" containerClassName="table-scroll-capped">
+				<caption className="sr-only">
+					Every candidate passage, its rank and score at each stage, and whether
+					it reached the model
+				</caption>
+				<TableHeader>
+					<TableRow>
+						<TableHead scope="col" rowSpan={2} className="cand-head">
+							Passage
+						</TableHead>
+						{stages.map((stage) => (
+							<TableHead
+								key={stage.key}
+								scope="colgroup"
+								colSpan={stage.signals.length}
+								className="stage-head"
 							>
-								<PassageCell
-									row={row}
-									truncatesAtLimit={result.strategy !== AGENTIC_STRATEGY}
-								/>
-								{signals.map((signal) => (
-									<SignalCell key={signal.key} row={row} signal={signal} />
-								))}
-								<OutcomeCell row={row} />
-							</tr>
+								{stage.label}
+							</TableHead>
 						))}
-					</tbody>
-				</table>
-			</div>
+						<TableHead scope="col" rowSpan={2}>
+							Outcome
+						</TableHead>
+					</TableRow>
+					<TableRow>
+						{signals.map((signal) => (
+							<TableHead key={signal.key} scope="col" className="sig-head">
+								{signal.label}
+							</TableHead>
+						))}
+					</TableRow>
+				</TableHeader>
+				<TableBody>
+					{rows.map((row) => (
+						<TableRow
+							key={row.chunk.chunk_id}
+							className={row.contextRank !== null ? "is-context" : "is-cut"}
+						>
+							<PassageCell
+								row={row}
+								truncatesAtLimit={result.strategy !== AGENTIC_STRATEGY}
+							/>
+							{signals.map((signal) => (
+								<SignalCell key={signal.key} row={row} signal={signal} />
+							))}
+							<OutcomeCell row={row} />
+						</TableRow>
+					))}
+				</TableBody>
+			</Table>
 		</section>
 	);
 }
@@ -388,13 +404,15 @@ function ToolCall({ step, position }: { step: TraceStep; position: number }) {
 				</dl>
 			)}
 			{toolResult && (
-				<details className="disclosure">
-					<summary>
+				<Collapsible>
+					<CollapsibleTrigger>
 						What the tool returned, {formatInt(characterCount(toolResult))}{" "}
 						characters
-					</summary>
-					<pre className="code-block">{toolResult}</pre>
-				</details>
+					</CollapsibleTrigger>
+					<CollapsibleContent>
+						<pre className="code-block">{toolResult}</pre>
+					</CollapsibleContent>
+				</Collapsible>
 			)}
 		</li>
 	);
@@ -444,48 +462,44 @@ function AgentPassages({ result }: { result: RAGResult }) {
 					passage.
 				</p>
 			</div>
-			<div className="table-scroll">
-				<table className="funnel">
-					<caption className="sr-only">
-						Passages the agent touched through its tools
-					</caption>
-					<thead>
-						<tr>
-							<th scope="col" className="cand-head">
-								Passage
-							</th>
-							<th scope="col">Found by</th>
-							<th scope="col">Score</th>
-						</tr>
-					</thead>
-					<tbody>
-						{result.chunks.map((chunk, position) => {
-							const contextRank = position + 1;
-							const row: CandidateRow = {
-								chunk,
-								contextRank,
-								lastStageIndex: 0,
-								bestRankInLastStage: contextRank,
-								cutAt: "",
-							};
-							const foundBy = chunk.signals.found_by ?? "tool";
-							return (
-								<tr key={chunk.chunk_id} className="is-context">
-									<PassageCell row={row} truncatesAtLimit={false} />
-									<td>
-										<span className="tag tag-mono">{foundBy}</span>
-									</td>
-									<td className="sig-cell">
-										<span className="sig-score">
-											{formatScore(chunk.score)}
-										</span>
-									</td>
-								</tr>
-							);
-						})}
-					</tbody>
-				</table>
-			</div>
+			<Table variant="funnel">
+				<caption className="sr-only">
+					Passages the agent touched through its tools
+				</caption>
+				<TableHeader>
+					<TableRow>
+						<TableHead scope="col" className="cand-head">
+							Passage
+						</TableHead>
+						<TableHead scope="col">Found by</TableHead>
+						<TableHead scope="col">Score</TableHead>
+					</TableRow>
+				</TableHeader>
+				<TableBody>
+					{result.chunks.map((chunk, position) => {
+						const contextRank = position + 1;
+						const row: CandidateRow = {
+							chunk,
+							contextRank,
+							lastStageIndex: 0,
+							bestRankInLastStage: contextRank,
+							cutAt: "",
+						};
+						const foundBy = chunk.signals.found_by ?? "tool";
+						return (
+							<TableRow key={chunk.chunk_id} className="is-context">
+								<PassageCell row={row} truncatesAtLimit={false} />
+								<TableCell>
+									<span className="tag tag-mono">{foundBy}</span>
+								</TableCell>
+								<TableCell className="sig-cell">
+									<span className="sig-score">{formatScore(chunk.score)}</span>
+								</TableCell>
+							</TableRow>
+						);
+					})}
+				</TableBody>
+			</Table>
 		</section>
 	);
 }
@@ -587,22 +601,24 @@ function PromptPanel({ result }: { result: RAGResult }) {
 					{earlierCall && ` ${earlierCall}`}
 				</p>
 			</div>
-			<details className="disclosure prompt-disclosure">
-				<summary>
+			<Collapsible className="prompt-disclosure">
+				<CollapsibleTrigger>
 					User message, {formatInt(characterCount(userMessage))} characters
-				</summary>
-				<div className="messages">
-					<Message speaker="User" content={userMessage} />
-				</div>
-			</details>
+				</CollapsibleTrigger>
+				<CollapsibleContent>
+					<div className="messages">
+						<Message speaker="User" content={userMessage} />
+					</div>
+				</CollapsibleContent>
+			</Collapsible>
 			<div className="copy-row">
-				<button
+				<Button
 					type="button"
-					className="btn btn-quiet"
+					variant="quiet"
 					onClick={() => void copyToClipboard(result).then(setCopyStatus)}
 				>
 					Copy the message
-				</button>
+				</Button>
 				<span className="hint" role="status">
 					{copyStatus}
 				</span>
@@ -685,12 +701,16 @@ function PipelineDetail({
 				<AnswerPanel result={result} />
 				<PromptPanel key={runKey} result={result} />
 			</div>
-			<details className="disclosure raw-trace">
-				<summary>Raw trace, {result.trace.length} steps as JSON</summary>
-				<pre className="code-block">
-					{JSON.stringify(result.trace, null, 2)}
-				</pre>
-			</details>
+			<Collapsible className="raw-trace">
+				<CollapsibleTrigger>
+					Raw trace, {result.trace.length} steps as JSON
+				</CollapsibleTrigger>
+				<CollapsibleContent>
+					<pre className="code-block">
+						{JSON.stringify(result.trace, null, 2)}
+					</pre>
+				</CollapsibleContent>
+			</Collapsible>
 		</>
 	);
 }

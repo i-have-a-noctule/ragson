@@ -54,7 +54,7 @@ class OrganiserModelResolver:
                 key = self._embedding_key()
                 return DraftOrganiser(composer=composer, embedding_model=key.model)
             case BundleComposerName.AGENTIC:
-                key = self._resolver.resolve_language_model(language_model)
+                key = self._resolver.resolve_tool_calling_language_model(language_model)
                 return DraftOrganiser(
                     composer=composer,
                     language_model=ProviderSelection(
@@ -71,7 +71,7 @@ class OrganiserModelResolver:
                     embedding_model=self._factory.embedding_model(self._embedding_key())
                 )
             case BundleComposerName.AGENTIC:
-                key = self._resolver.resolve_language_model(organiser.language_model)
+                key = self._resolver.resolve_tool_calling_language_model(organiser.language_model)
                 return ComposerModels(language_model=self._factory.language_model(key))
             case BundleComposerName.HYBRID_TOPIC:
                 return ComposerModels()

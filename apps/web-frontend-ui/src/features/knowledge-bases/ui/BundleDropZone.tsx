@@ -1,4 +1,5 @@
 import { type DragEvent, useCallback, useRef, useState } from "react";
+import { Button } from "@/shared/ui/button";
 import {
 	BUNDLE_ARCHIVE_ACCEPT,
 	bundleSelectionLabel,
@@ -81,26 +82,29 @@ export function BundleDropZone({
 					}}
 				/>
 				<div className="run-actions">
-					<button
+					<Button
 						type="button"
-						className="btn btn-quiet"
+						variant="quiet"
 						disabled={isDisabled}
 						onClick={() => archiveInput.current?.click()}
 					>
 						Choose a .zip
-					</button>
-					<button
+					</Button>
+					<Button
 						type="button"
-						className="btn btn-quiet"
+						variant="quiet"
 						disabled={isDisabled}
 						onClick={() => folderInput.current?.click()}
 					>
 						Choose a folder
-					</button>
+					</Button>
 				</div>
 			</fieldset>
 			{files.length > 0 && (
-				<ul className="selected-files" aria-label="Selected bundle">
+				<ul
+					className="selected-files scroll-visible"
+					aria-label="Selected bundle"
+				>
 					<li className="selected-file">
 						<span className="selected-file-name">
 							{bundleSelectionLabel(files)}
@@ -110,14 +114,14 @@ export function BundleDropZone({
 								files.reduce((total, file) => total + file.size, 0),
 							)}
 						</span>
-						<button
+						<Button
 							type="button"
-							className="text-btn"
+							variant="text"
 							disabled={isDisabled}
 							onClick={() => onFilesChange([])}
 						>
 							Remove
-						</button>
+						</Button>
 					</li>
 				</ul>
 			)}

@@ -1,6 +1,19 @@
 import { strategyInfo } from "@/features/strategies";
 import { formatInt } from "@/shared/lib/format";
+import {
+	Collapsible,
+	CollapsibleContent,
+	CollapsibleTrigger,
+} from "@/shared/ui/collapsible";
 import { StatusPill } from "@/shared/ui/StatusPill";
+import {
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "@/shared/ui/table";
 import {
 	type EvaluationFinding,
 	evaluationFindings,
@@ -104,12 +117,12 @@ const CHECK_COLUMNS = [
 function NotMeasuredCell({ metric }: { metric: ReferenceFreeMetric }) {
 	const reason = NOT_MEASURED_REASONS[metric] ?? "Not measured.";
 	return (
-		<td>
+		<TableCell>
 			<span className="muted" title={reason}>
 				n/a
 			</span>
 			<span className="sr-only"> ({reason})</span>
-		</td>
+		</TableCell>
 	);
 }
 
@@ -123,9 +136,9 @@ function MeasuredCell({ evaluation, metric, format }: MeasuredCellProps) {
 	const measurement = metricOf(evaluation, metric);
 	if (measurement === null) return <NotMeasuredCell metric={metric} />;
 	return (
-		<td>
+		<TableCell>
 			<span className="metric-value">{format(measurement)}</span>
-		</td>
+		</TableCell>
 	);
 }
 
@@ -140,12 +153,12 @@ function GateCell({
 }) {
 	const status = gateStatusOf(evaluation, gate);
 	return (
-		<td>
+		<TableCell>
 			<span className="check-result" data-status={status}>
 				<span className="sr-only">{GATE_STATUS_LABELS[status]}: </span>
 				{measurement}
 			</span>
-		</td>
+		</TableCell>
 	);
 }
 
@@ -225,7 +238,7 @@ function EvaluationCells({ evaluation }: { evaluation: AnswerEvaluation }) {
 			{overRefusal === null ? (
 				<NotMeasuredCell metric="over_refusal" />
 			) : (
-				<td>{overRefusal ? "Yes" : "No"}</td>
+				<TableCell>{overRefusal ? "Yes" : "No"}</TableCell>
 			)}
 		</>
 	);
@@ -233,13 +246,13 @@ function EvaluationCells({ evaluation }: { evaluation: AnswerEvaluation }) {
 
 function WaitingCells() {
 	return CHECK_COLUMNS.map((column) => (
-		<td key={column}>
+		<TableCell key={column}>
 			<span
 				className="skeleton"
 				style={{ width: EVALUATION_SKELETON_WIDTH_PX }}
 			/>
 			<span className="sr-only">Waiting</span>
-		</td>
+		</TableCell>
 	));
 }
 
@@ -254,8 +267,8 @@ function CheckRow({
 }) {
 	const evaluation = evaluationOf(run);
 	return (
-		<tr>
-			<th scope="row" className="sticky-col">
+		<TableRow>
+			<TableHead scope="row" className="sticky-col">
 				<span className="strategy-cell">
 					{strategyInfo(run.strategy).label}
 					{comparesIndexes(view) && (
@@ -265,16 +278,16 @@ function CheckRow({
 						<span className="row-error">{run.evaluation_error}</span>
 					)}
 				</span>
-			</th>
-			<td>
+			</TableHead>
+			<TableCell>
 				<VerdictPill run={run} jobEnded={jobEnded} />
-			</td>
+			</TableCell>
 			{evaluation ? (
 				<EvaluationCells evaluation={evaluation} />
 			) : (
 				<WaitingCells />
 			)}
-		</tr>
+		</TableRow>
 	);
 }
 
@@ -291,47 +304,47 @@ function AnswerChecks({ view }: { view: RunView }) {
 					expected answer is needed. Checks run once every run has finished.
 				</p>
 			</div>
-			<div className="table-scroll">
-				<table className="scoreboard">
-					<caption className="sr-only">
-						Hallucination checks and grounding measurements per run
-					</caption>
-					<thead>
-						<tr>
-							<th scope="col" className="sticky-col">
-								Run
-							</th>
-							<th scope="col">Verdict</th>
-							{CHECK_COLUMNS.map((column) => (
-								<th key={column} scope="col">
-									{column}
-								</th>
-							))}
-						</tr>
-					</thead>
-					<tbody>
-						{runsOfView(view).map((run) => (
-							<CheckRow
-								key={runKeyOf(run)}
-								view={view}
-								run={run}
-								jobEnded={jobEnded}
-							/>
+			<Table containerClassName="table-scroll-capped">
+				<caption className="sr-only">
+					Hallucination checks and grounding measurements per run
+				</caption>
+				<TableHeader>
+					<TableRow>
+						<TableHead scope="col" className="sticky-col">
+							Run
+						</TableHead>
+						<TableHead scope="col">Verdict</TableHead>
+						{CHECK_COLUMNS.map((column) => (
+							<TableHead key={column} scope="col">
+								{column}
+							</TableHead>
 						))}
-					</tbody>
-				</table>
-			</div>
-			<details className="disclosure latency-glossary">
-				<summary>What each check measures</summary>
-				<dl className="latency-glossary-list">
-					{GLOSSARY.map((entry) => (
-						<div key={entry.term} className="latency-glossary-item">
-							<dt>{entry.term}</dt>
-							<dd>{entry.description}</dd>
-						</div>
+					</TableRow>
+				</TableHeader>
+				<TableBody>
+					{runsOfView(view).map((run) => (
+						<CheckRow
+							key={runKeyOf(run)}
+							view={view}
+							run={run}
+							jobEnded={jobEnded}
+						/>
 					))}
-				</dl>
-			</details>
+				</TableBody>
+			</Table>
+			<Collapsible className="latency-glossary">
+				<CollapsibleTrigger>What each check measures</CollapsibleTrigger>
+				<CollapsibleContent>
+					<dl className="latency-glossary-list">
+						{GLOSSARY.map((entry) => (
+							<div key={entry.term} className="latency-glossary-item">
+								<dt>{entry.term}</dt>
+								<dd>{entry.description}</dd>
+							</div>
+						))}
+					</dl>
+				</CollapsibleContent>
+			</Collapsible>
 		</section>
 	);
 }
@@ -423,47 +436,47 @@ function OverlapHeaders({
 	orderedResults: RAGResult[];
 }) {
 	const strategyHeaders = orderedResults.map((result) => (
-		<th
+		<TableHead
 			key={runKeyFor(result.strategy, result.index_id)}
 			scope="col"
 			title={runTitle(view, result.strategy, result.index_id)}
 		>
 			{strategyInfo(result.strategy).shortLabel}
-		</th>
+		</TableHead>
 	));
 	if (!comparesIndexes(view)) {
 		return (
-			<tr>
-				<th scope="col">Passage</th>
+			<TableRow>
+				<TableHead scope="col">Passage</TableHead>
 				{strategyHeaders}
-				<th scope="col">Used by</th>
-			</tr>
+				<TableHead scope="col">Used by</TableHead>
+			</TableRow>
 		);
 	}
 	return (
 		<>
-			<tr>
-				<th scope="col" rowSpan={2}>
+			<TableRow>
+				<TableHead scope="col" rowSpan={2}>
 					Passage
-				</th>
+				</TableHead>
 				{view.indexIds.map((indexId) => {
 					const columnCount = runsOnIndex(orderedResults, indexId);
 					return columnCount ? (
-						<th
+						<TableHead
 							key={indexId}
 							scope="colgroup"
 							colSpan={columnCount}
 							className="stage-head"
 						>
 							{indexId}
-						</th>
+						</TableHead>
 					) : null;
 				})}
-				<th scope="col" rowSpan={2}>
+				<TableHead scope="col" rowSpan={2}>
 					Used by
-				</th>
-			</tr>
-			<tr>{strategyHeaders}</tr>
+				</TableHead>
+			</TableRow>
+			<TableRow>{strategyHeaders}</TableRow>
 		</>
 	);
 }
@@ -479,7 +492,7 @@ function RankCell({
 		runKeyFor(result.strategy, result.index_id),
 	);
 	return (
-		<td className="rank-cell">
+		<TableCell className="rank-cell">
 			{rank ? (
 				<span className="ctx-rank">
 					<span className="sr-only">position </span>
@@ -488,7 +501,7 @@ function RankCell({
 			) : (
 				<span className="sr-only">not used</span>
 			)}
-		</td>
+		</TableCell>
 	);
 }
 
@@ -516,40 +529,38 @@ function Overlap({ view }: { view: RunView }) {
 						" Passages are counted per index: each index cuts documents differently, so rows from different indexes never merge."}
 				</p>
 			</div>
-			<div className="table-scroll">
-				<table className="matrix">
-					<caption className="sr-only">
-						Passages used by each run, with their position in the prompt
-					</caption>
-					<thead>
-						<OverlapHeaders view={view} orderedResults={orderedResults} />
-					</thead>
-					<tbody>
-						{passageUsages.map((usage) => (
-							<tr key={usage.passageKey}>
-								<th scope="row">
-									<span className="passage-label">
-										<code>{usage.conceptPath}</code>
-										{usage.label && <span>{usage.label}</span>}
-										<IndexChip view={view} indexId={usage.indexId} />
-									</span>
-								</th>
-								{orderedResults.map((result) => (
-									<RankCell
-										key={runKeyFor(result.strategy, result.index_id)}
-										usage={usage}
-										result={result}
-									/>
-								))}
-								<td className="used-by">
-									{usage.ranksByRunKey.size} of{" "}
-									{runsOnIndex(orderedResults, usage.indexId)}
-								</td>
-							</tr>
-						))}
-					</tbody>
-				</table>
-			</div>
+			<Table variant="matrix" containerClassName="table-scroll-capped">
+				<caption className="sr-only">
+					Passages used by each run, with their position in the prompt
+				</caption>
+				<TableHeader>
+					<OverlapHeaders view={view} orderedResults={orderedResults} />
+				</TableHeader>
+				<TableBody>
+					{passageUsages.map((usage) => (
+						<TableRow key={usage.passageKey}>
+							<TableHead scope="row">
+								<span className="passage-label">
+									<code>{usage.conceptPath}</code>
+									{usage.label && <span>{usage.label}</span>}
+									<IndexChip view={view} indexId={usage.indexId} />
+								</span>
+							</TableHead>
+							{orderedResults.map((result) => (
+								<RankCell
+									key={runKeyFor(result.strategy, result.index_id)}
+									usage={usage}
+									result={result}
+								/>
+							))}
+							<TableCell className="used-by">
+								{usage.ranksByRunKey.size} of{" "}
+								{runsOnIndex(orderedResults, usage.indexId)}
+							</TableCell>
+						</TableRow>
+					))}
+				</TableBody>
+			</Table>
 		</section>
 	);
 }

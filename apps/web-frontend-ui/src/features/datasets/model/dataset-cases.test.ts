@@ -4,9 +4,7 @@ import {
 	casesInCategory,
 	categoriesOf,
 	formatSourcePaths,
-	parseDatasetFile,
 	parseSourcePaths,
-	withKnowledgeBaseAssignment,
 } from "./dataset-cases";
 import type { DatasetCase } from "./dataset-types";
 
@@ -39,39 +37,4 @@ test("splits source paths on new lines and commas", () => {
 		"c.md",
 	]);
 	expect(formatSourcePaths(["a.md", "b.md"])).toBe("a.md\nb.md");
-});
-
-test("adds or removes one knowledge base", () => {
-	expect(withKnowledgeBaseAssignment(["docs"], "wiki", true)).toEqual([
-		"docs",
-		"wiki",
-	]);
-	expect(withKnowledgeBaseAssignment(["docs", "wiki"], "docs", false)).toEqual([
-		"wiki",
-	]);
-});
-
-test("reads an exported dataset and fills optional fields", () => {
-	const read = parseDatasetFile(
-		JSON.stringify({
-			name: "Support",
-			cases: [{ question: "Q", expected_answer: "A" }],
-		}),
-	);
-	expect(read).toEqual({
-		ok: true,
-		datasetFile: {
-			name: "Support",
-			description: "",
-			knowledge_base_ids: [],
-			cases: [
-				{ question: "Q", expected_answer: "A", expected_source_paths: [] },
-			],
-		},
-	});
-});
-
-test("rejects files that are not a dataset", () => {
-	expect(parseDatasetFile("not json").ok).toBe(false);
-	expect(parseDatasetFile(JSON.stringify({ name: "No cases" })).ok).toBe(false);
 });

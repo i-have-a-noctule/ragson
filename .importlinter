@@ -18,6 +18,7 @@ layers =
     rag_server.api
     rag_server.composition
     rag_server.application
+    rag_server.agents
     rag_server.infrastructure
     rag_server.config
 
@@ -51,6 +52,9 @@ name = vendor SDKs only inside their integration
 type = forbidden
 source_modules =
     rag_sdk.core
+    rag_sdk.knowledge
+    rag_sdk.language_models
+    rag_sdk.prompts
     rag_sdk.retrieval
     rag_sdk.reranking
     rag_sdk.strategies
@@ -77,4 +81,5 @@ forbidden_modules =
     scipy
     numpy
     okf_schema
+    pydantic_ai
 allow_indirect_imports = True

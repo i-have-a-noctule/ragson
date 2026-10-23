@@ -43,3 +43,9 @@ class LiveModelListingError(ProviderError):
 
 class RerankProbeFallbackError(ProviderError):
     pass
+
+
+class ModelCannotCallToolsError(ProviderError, ValueError):
+    def __init__(self, *, model: str) -> None:
+        self.model = model
+        super().__init__(f"{model} cannot call tools. Pick another language model in Models")

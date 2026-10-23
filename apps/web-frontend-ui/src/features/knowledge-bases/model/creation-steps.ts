@@ -161,6 +161,9 @@ export function sourceSummary({
 		: "Documents";
 }
 
+// The knowledge base list does not say which organiser built it, only that it was organised.
+const PUBLISHED_ORGANISE_SUMMARY = "Organised into concepts";
+
 export const organiseSummary = (
 	composer: BundleComposerName,
 	model: string | null | undefined,
@@ -206,6 +209,7 @@ export function stepSummaries({
 				documentCount: 0,
 				bundleLabel: null,
 			}),
+			organise: PUBLISHED_ORGANISE_SUMMARY,
 			review: "Published",
 			chunking: chunkingSummary,
 		};

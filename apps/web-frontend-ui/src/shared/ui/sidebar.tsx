@@ -263,8 +263,7 @@ function SidebarTrigger({
 		<Button
 			data-sidebar="trigger"
 			data-slot="sidebar-trigger"
-			variant="ghost"
-			size="icon"
+			variant="text"
 			className={cn("size-7", className)}
 			onClick={(event) => {
 				onClick?.(event);

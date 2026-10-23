@@ -8,6 +8,12 @@ import {
 import { formatMs } from "@/shared/lib/format";
 import { prefersReducedMotion } from "@/shared/lib/motion";
 import { type VectorBarShape, vectorBars } from "@/shared/lib/vector-bars";
+import { Button } from "@/shared/ui/button";
+import {
+	Collapsible,
+	CollapsibleContent,
+	CollapsibleTrigger,
+} from "@/shared/ui/collapsible";
 import {
 	PlaybackLabel,
 	playbackLabelOf,
@@ -603,9 +609,9 @@ function Inspector({
 						<p className="hint">{passage.label}</p>
 					)}
 				</div>
-				<button type="button" className="btn btn-quiet" onClick={onClear}>
+				<Button type="button" variant="quiet" onClick={onClear}>
 					Stop following
-				</button>
+				</Button>
 			</div>
 			<ol className="wt-journey">
 				{journey.map((appearance) => (
@@ -625,10 +631,12 @@ function Inspector({
 				))}
 			</ol>
 			{text && (
-				<details className="disclosure">
-					<summary>Passage text</summary>
-					<pre className="code-block">{text}</pre>
-				</details>
+				<Collapsible>
+					<CollapsibleTrigger>Passage text</CollapsibleTrigger>
+					<CollapsibleContent>
+						<pre className="code-block">{text}</pre>
+					</CollapsibleContent>
+				</Collapsible>
 			)}
 		</>
 	);

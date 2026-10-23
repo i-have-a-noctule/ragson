@@ -48,7 +48,7 @@ src/
     infrastructure.tsx
     history/                      index.tsx, $executionId.tsx
     knowledge-bases/              index.tsx, new.tsx
-    datasets/                     index.tsx, $datasetId.tsx
+    datasets/                     index.tsx, generate.tsx, $datasetId.tsx
     experiments/                  index.tsx, new.tsx, $experimentId.tsx
   features/
     health/                       /health (the rail's backend status)
@@ -61,9 +61,9 @@ src/
     experiments/                  /experiments/*
   shared/
     api/                          client.ts, schema.gen.ts, api-error.ts, errors.ts, polling.ts
-    ui/                           shadcn primitives + design-system composites (StatusPill, Alert, ConfirmButton, OptionCheckbox, PlaybackLabel, ResourceInventory), css-custom-properties.d.ts
-    lib/                          format.ts, motion.ts, stored-value.ts, cn.ts, platform.ts, records.ts, set-membership.ts, placeholder-keys.ts, vector-bars.ts
-    hooks/                        useDebouncedValue.ts, useKeyboardShortcuts.ts, useIsMobile.ts, useNow.ts
+    ui/                           shadcn primitives (button, input, textarea, label, select, popover, command, table, collapsible, sidebar, sheet, tooltip, separator, skeleton) + design-system composites (StatusPill, Alert, ConfirmButton, OptionCheckbox, PlaybackLabel, ResourceInventory, ProgressBar, StepBar), css-custom-properties.d.ts
+    lib/                          format.ts, motion.ts, stored-value.ts, cn.ts, platform.ts, records.ts, set-membership.ts, placeholder-keys.ts, vector-bars.ts, progress.ts, shuffled-cycle.ts
+    hooks/                        useDebouncedValue.ts, useKeyboardShortcuts.ts, useIsMobile.ts, useNow.ts, useRotatingMessage.ts
     styles/                       index.css (entry), global.css, tokens.css, base/shell/controls/feedback/tags css, sections/*.css
 ```
 
@@ -118,8 +118,8 @@ features/experiments/
 - **Client.** `shared/api/client.ts` creates the single `openapi-fetch` client. `shared/api/api-error.ts` registers a middleware that turns failed responses into `ApiError` with a readable message (backend unreachable, backend outdated, FastAPI `detail`, validation issues). The error classes (`ApiError`, `BackendUnreachableError`, `EmptyResponseError`) live in `shared/api/errors.ts`; a feature that needs its own errors declares them in `model/<feature>-errors.ts`, never next to behavior.
 - **Loading.** Each query is defined once with `queryOptions()`. Route loaders start it with `void queryClient.prefetchQuery(...)`, which never throws and does not block navigation; with `defaultPreload: "intent"` it also runs when a link is hovered. Components read the same definition with `useQuery(...)` and render their own skeleton and error states, so a backend outage shows the screen's alert with a retry button instead of a route error. Do not await loaders or use `ensureQueryData` for these screens: either one replaces the screen's own error state with the route error boundary.
 - **Request bodies with server defaults.** `openapi-typescript` marks every field that has a server default as required. Requests that send only the changed strategy parameters (`/experiments`) type the body as `StrategyParameterOverrides` in `model/` and convert it once in the mutation, with a comment. Do not generate with `--default-non-nullable false`: it makes every defaulted response field optional too.
-- **Multipart uploads.** `openapi-typescript` types `list[UploadFile]` as `string[]`. The draft upload mutation (`useStartDraft`) and the OKF bundle import mutation (`useStartImport`) each cast their `File[]` once, with a comment. Their `bodySerializer` builds the `FormData` with `uploadFormData` from `model/upload-limits.ts` and `bundleFormData` from `model/bundle-selection.ts`, which sends each file's relative path next to it.
-- **Background jobs.** Batch runs, experiments, index builds, connection tests, model downloads and database copies are polled with `refetchInterval: (query) => isTerminal(query.state.data?.status) ? false : INTERVAL_MS`. The `isTerminal` helper lives in `shared/api/polling.ts`.
+- **Multipart uploads.** `openapi-typescript` types `UploadFile` as `string` (and `list[UploadFile]` as `string[]`). The draft upload mutation (`useStartDraft`), the OKF bundle import mutation (`useStartImport`) and the dataset file import mutation (`useImportDatasetFile`) each cast their files once, with a comment. Their `bodySerializer` builds the `FormData` with `uploadFormData` from `knowledge-bases/model/upload-limits.ts`, `bundleFormData` from `knowledge-bases/model/bundle-selection.ts` (which sends each file's relative path next to it) and `datasetUploadFormData` from `datasets/model/dataset-upload.ts`.
+- **Background jobs.** Batch runs, experiments, dataset generations, index builds, connection tests, model downloads and database copies are polled with `refetchInterval: (query) => isTerminal(query.state.data?.status) ? false : INTERVAL_MS`. The `isTerminal` helper lives in `shared/api/polling.ts`. Drafts, index builds and dataset generations carry a `progress: ProgressUpdate` (step, done, total) and poll at `FAST_POLL_INTERVAL_MS` while active; `shared/ui/ProgressBar` renders it with a caption from `shared/lib/progress.ts` and a rotating message from `useRotatingMessage`. Progress step names are wire contracts, kept as label maps in `knowledge-bases/model/progress-steps.ts` and `datasets/model/generation-steps.ts`.
 
 ## Rules
 
@@ -135,13 +135,29 @@ features/experiments/
    - Choices saved in this browser (provider selections, parameter overrides, whether the section rail is expanded) use `storedValue` from `shared/lib/stored-value.ts`: localStorage, read through a zod schema, shared by every component through `useSyncExternalStore`.
    - "Reset every architecture" lives in the strategies context column while the parameter cards keep drafts, so a module-level counter in `useStrategyParameters` remounts the cards.
 10. **Query keys.** Each feature has one key factory rooted at its name: `['experiments']`, `['experiments', 'list']`, `['experiments', 'detail', experimentId]`. Mutations invalidate their feature's root key, plus any other feature key they change.
-11. **No manual polling.** No `setTimeout` or `setInterval` loops for server data. Use `refetchInterval` with a terminal-status predicate.
+11. **No manual polling.** No `setTimeout` or `setInterval` loops for server data. Use `refetchInterval` with a terminal-status predicate. Timers that only animate the UI (the rotating progress messages in `useRotatingMessage`) are not polling.
 12. **Pure logic in `model/`, tested next to it.** `ui/` renders only. Non-trivial logic (a branch, a loop, a parser) in `model/` has a Vitest test beside it.
 13. **Wire contracts are named constants.** Trace step names (`retrieve.vector`, `fuse.reciprocal_rank_fusion`, `rerank.llm`, …) are a contract with the backend (see the root `AGENTS.md`). Keep them as named constants in `features/history/model/trace-steps.ts`, and compare step names only through those constants. Scores are in `[0, 1]`, higher is better.
 14. **Design system.** Styling uses the role tokens in `shared/styles/tokens.css` and follows the root `DESIGN.md`. shadcn primitives live in `shared/ui` and are themed through those tokens, not restyled per feature. The section stylesheets stay global in `shared/styles` (`sections/*.css` included), because their class names are shared across features and their import order in `global.css` is the cascade order. Tailwind's preflight is left out. Biome formats them but does not lint them; the vendored shadcn primitives are not linted either. CSS custom properties in `style` props are typed by `shared/ui/css-custom-properties.d.ts`, so they need no cast. An irreversible action (delete, a store switch that re-ingests) asks for a second click through `ConfirmButton`, never `window.confirm`.
 15. **One import alias.** Import with `@/...`. Do not use `#/...` or relative paths that climb out of a feature (`../../`).
 16. **Homogeneity.** A new feature copies an existing feature's shape. If a better pattern appears, change it in this document first and migrate every feature, rather than mixing patterns.
-17. **Code over comments.** Names, constants and types carry the meaning. A comment exists only to explain a non-obvious why (a mirrored backend constant, a browser quirk). No casts and no lint suppressions outside the vendored shadcn files; the documented parameter-body cast in the experiment mutation and the multipart file casts in `useStartDraft` and `useStartImport` are the exceptions. List keys come from the data, never from an array index.
+17. **Basic controls are shadcn primitives.** Features never render a native `<button>`, text `<input>`, `<textarea>`, `<select>`, `<datalist>`, `<table>` or `<details>` for a basic control, and never write the recipe classes (`btn*`, `text-btn`, `field-input`, `field-textarea`, `field-label`, `select-input`, `scoreboard`, `disclosure`). They use the primitive from `shared/ui`:
+
+    | Control | Primitive | Notes |
+    |---|---|---|
+    | Button, or a link styled as one | `Button` (`variant`: `primary`, `quiet`, `link`, `text`) | A `Link` or dialog `Close` goes inside `<Button asChild>`. One `primary` per screen. |
+    | Text field | `Input` | |
+    | Multi-line field | `Textarea` | |
+    | Field label | `Label` | `legend.field-label` stays for fieldsets. |
+    | Choice from a fixed list | `Select` with `SelectTrigger`, `SelectValue`, `SelectContent`, `SelectItem` (`SelectGroup` and `SelectLabel` for groups) | Radix forbids `""` as an item value, so name the sentinel (`"server-default"`). |
+    | Choice from a long list that also accepts free text | `Popover` + `Command` (cmdk), as in `providers/ui/ModelCombobox.tsx` | Pass `label` to `Command`: cmdk replaces the input's `id`, so `htmlFor` cannot reach it. |
+    | Data table | `Table` with `TableHeader`, `TableBody`, `TableRow`, `TableHead`, `TableCell` | `variant` picks `scoreboard` (default), `funnel` or `matrix`; `containerClassName` adds `table-scroll-capped`. |
+    | Show/hide section | `Collapsible` with `CollapsibleTrigger`, `CollapsibleContent` | |
+
+    Each primitive owns its Ragson recipe (the classes above, defined in `shared/styles`), so features pass layout classes only. The recipes live in the components layer, not in Tailwind utilities, because utilities outrank that layer and would override every section rule. For the same reason a Ragson class name that is also a Tailwind utility is excluded in `index.css` (`@source not inline("block")`). Bespoke interactive surfaces that are not basic controls (player controls, tree nodes, timeline steps, tabs, rail items, palette rows) and the option cards (radio and checkbox inside `option`, `choice-option`, `check-row`) stay native semantic elements styled by their section class. A new kind of basic control gets a shadcn primitive first (`pnpm dlx shadcn@latest add <name>`, then point its imports at `@/shared/lib/cn` and swap its Tailwind classes for a Ragson recipe), never a hand-rolled one in a feature.
+18. **Code over comments.** Names, constants and types carry the meaning. A comment exists only to explain a non-obvious why (a mirrored backend constant, a browser quirk). No casts and no lint suppressions outside the vendored shadcn files; the documented parameter-body cast in the experiment mutation and the multipart file casts in `useStartDraft`, `useStartImport` and `useImportDatasetFile` are the exceptions. List keys come from the data, never from an array index.
+
+19. **Long content scrolls in place; step actions stay on screen.** A table or list whose row count comes from data (uploaded files, dataset cases, models, experiments) caps its height and scrolls with a visible scrollbar: `Table` takes `containerClassName="table-scroll-capped"`, any other list adds `scroll-visible` and a max height. A wizard step or a form whose primary action would fall below the fold (knowledge base steps, Re-index, New experiment, Generate dataset) opens with `StepBar` (`shared/ui`), which pins its heading and its actions (Back, the primary action) under the workspace bar; details follow below it. In a drawer the actions go in `.drawer-actions` as the last child of a `drawer-body scroll-visible`, which pins them to the drawer's bottom edge. A preview that can grow with the data (every chunk of a knowledge base) opens in the right-side `.drawer`, never inline, and is turned off past a size the browser cannot render (`MAX_PREVIEW_DOCUMENTS`).
 
 ## Enforcement
 
@@ -151,7 +167,7 @@ features/experiments/
 | 7 | Pre-push hook (`.githooks/pre-push` → `make check-api-contract`): regenerates `schema.gen.ts`, fails on `git diff`, and type-checks the frontend — only when the push touches `apps/server/src` or `packages/rag-sdk/src` | Active (local: `make install` sets `core.hooksPath`; CI regen still not wired) |
 | 12 | `pnpm test` | Active |
 | Formatting, recommended lint | `pnpm check` (Biome) | Active |
-| 1, 2, 5, 6, 8–11, 13, 14, 16, 17 | Review against this document | Manual |
+| 1, 2, 5, 6, 8–11, 13, 14, 16–19 | Review against this document | Manual |
 | Answer prompt matches the backend | `pnpm check:prompt` (needs uv) | Active |
 
 When a rule moves from "Not wired yet" to active, update this table.
@@ -166,6 +182,8 @@ When a rule moves from "Not wired yet" to active, update this table.
 - [ ] Polling uses `refetchInterval`.
 - [ ] New logic in `model/` has a test next to it.
 - [ ] Styling uses tokens from `DESIGN.md`.
+- [ ] Basic controls use the `shared/ui` primitives (rule 17), not native elements or recipe classes.
+- [ ] Data-sized tables and lists are capped with a visible scrollbar, and step actions sit in a `StepBar` (rule 19).
 
 ## Open decisions
 

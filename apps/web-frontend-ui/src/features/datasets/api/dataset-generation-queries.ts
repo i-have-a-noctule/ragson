@@ -1,0 +1,20 @@
+import { queryOptions } from "@tanstack/react-query";
+
+import { api, dataOf } from "@/shared/api/client";
+import { FAST_POLL_INTERVAL_MS, pollUntilTerminal } from "@/shared/api/polling";
+import { datasetKeys } from "./dataset-queries";
+
+export const datasetGenerationQueryOptions = (generationId: string) =>
+	queryOptions({
+		queryKey: datasetKeys.generation(generationId),
+		queryFn: async () =>
+			dataOf(
+				await api.GET("/datasets/generations/{generation_id}", {
+					params: { path: { generation_id: generationId } },
+				}),
+			),
+		refetchInterval: (query) =>
+			pollUntilTerminal(query.state.data?.status, FAST_POLL_INTERVAL_MS),
+		// A 404 means the server forgot the job (a restart or eviction); retrying cannot help.
+		retry: false,
+	});

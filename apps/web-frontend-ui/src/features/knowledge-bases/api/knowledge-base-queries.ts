@@ -8,7 +8,7 @@ import {
 import type { ProviderSelection } from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
 import { api, dataOf } from "@/shared/api/client";
-import { POLL_INTERVAL_MS } from "@/shared/api/polling";
+import { FAST_POLL_INTERVAL_MS } from "@/shared/api/polling";
 import { PREVIEW_DOCUMENTS_PER_PAGE } from "../model/chunking-preview";
 import type {
 	ChunkingConfig,
@@ -73,7 +73,7 @@ export const indexesQueryOptions = (
 			),
 		refetchInterval: (query) =>
 			query.state.data?.some((index) => index.status === "building")
-				? POLL_INTERVAL_MS
+				? FAST_POLL_INTERVAL_MS
 				: false,
 	});
 

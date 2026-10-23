@@ -47,8 +47,48 @@
 	gap: var(--spacing-8);
 }
 
-.model-combobox .field-input {
+.model-combobox .command {
 	flex: 1 1 220px;
+	min-width: 0;
+}
+
+.model-combobox-menu {
+	width: max(var(--radix-popper-anchor-width), 440px);
+	max-width: calc(100vw - var(--spacing-32));
+}
+
+.model-combobox-id {
+	min-width: 0;
+	overflow-wrap: anywhere;
+	font-family: var(--font-code);
+	font-size: var(--text-label);
+	color: var(--text-strong);
+}
+
+.model-combobox-download-item .model-combobox-id {
+	color: var(--text-muted);
+}
+
+.model-combobox-download {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: var(--spacing-4);
+	padding: 2px var(--spacing-8);
+	border-radius: var(--radius-badges);
+	background: var(--surface-raised);
+	font-size: var(--text-label);
+	color: var(--text-strong);
+}
+
+.model-combobox-download-item[data-selected="true"] .model-combobox-download {
+	background: var(--tint-brand);
+	color: var(--accent-brand);
+}
+
+.model-combobox-download-item[data-disabled="true"] .model-combobox-download {
+	background: transparent;
+	color: var(--text-subtle);
 }
 
 .model-combobox .text-btn {
@@ -70,6 +110,16 @@
 	gap: var(--spacing-8);
 	padding-top: var(--spacing-16);
 	border-top: 1px solid var(--border-hairline);
+}
+
+/* A drawer's actions stay on its bottom edge while a long form scrolls behind them. */
+.drawer-body > .drawer-actions {
+	position: sticky;
+	bottom: calc(-1 * var(--spacing-24));
+	z-index: 1;
+	margin-bottom: calc(-1 * var(--spacing-24));
+	padding-bottom: var(--spacing-24);
+	background: var(--surface-nested);
 }
 
 .connections-head {
@@ -246,6 +296,10 @@
 
 .catalog-search .field-input {
 	padding-left: 44px;
+}
+
+.catalog-table {
+	min-width: 640px;
 }
 
 .catalog-table td {

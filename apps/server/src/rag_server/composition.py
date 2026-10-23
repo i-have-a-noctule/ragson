@@ -35,6 +35,7 @@ from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.tracing.noop import NoopTracingRuntime
 from rag_sdk.vector_stores.base import VectorStore
 from rag_server.application.connections.schemas import SecretRotationReport
+from rag_server.application.dataset_generation.schemas import DatasetGeneration
 from rag_server.application.datasets.service import seed_datasets
 from rag_server.application.evaluation.factory import AnswerEvaluatorFactory
 from rag_server.application.execution.tuning import ExecutionTuning
@@ -432,6 +433,10 @@ def get_experiments_registry(request: Request) -> JobRegistry[Experiment]:
     return request.app.state.experiments
 
 
+def get_dataset_generations_registry(request: Request) -> JobRegistry[DatasetGeneration]:
+    return request.app.state.dataset_generations
+
+
 def get_index_build_registry(request: Request) -> IndexBuildRegistry:
     return request.app.state.index_builds
 
@@ -544,6 +549,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.tracing = overridden_provider(app, get_tracing)()
     app.state.jobs = JobRegistry()
     app.state.experiments = JobRegistry()
+    app.state.dataset_generations = JobRegistry()
     app.state.index_builds = IndexBuildRegistry()
     app.state.local_model_downloads = LocalModelDownloadRegistry()
     app.state.reindex_lock = asyncio.Lock()

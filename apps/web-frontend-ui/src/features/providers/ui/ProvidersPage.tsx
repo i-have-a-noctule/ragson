@@ -3,6 +3,7 @@ import { Boxes, Plus } from "lucide-react";
 import { useState } from "react";
 
 import { Alert } from "@/shared/ui/Alert";
+import { Button } from "@/shared/ui/button";
 import {
 	type InventoryGroup,
 	ResourceInventory,
@@ -119,16 +120,16 @@ function ReadyProviders({
 					}
 					footer={
 						<div className="inventory-footer">
-							<button
+							<Button
 								type="button"
-								className="btn btn-primary"
+								variant="primary"
 								disabled={!canWrite}
 								title={canWrite ? undefined : READ_ONLY_REASON}
 								onClick={onAdd}
 							>
 								<Plus size={14} aria-hidden="true" />
 								Add connection
-							</button>
+							</Button>
 						</div>
 					}
 				/>
@@ -197,9 +198,9 @@ export function ProvidersPage({ search }: ProvidersPageProps) {
 			{providers.status === "failed" && (
 				<Alert>
 					<span>{providers.message}</span>
-					<button type="button" className="text-btn" onClick={providers.retry}>
+					<Button type="button" variant="text" onClick={providers.retry}>
 						Try again
-					</button>
+					</Button>
 				</Alert>
 			)}
 			{providers.status === "ready" && (

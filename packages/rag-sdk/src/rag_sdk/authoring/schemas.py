@@ -10,6 +10,12 @@ from rag_sdk.core.schemas import FrozenModel, ModelUsage, Score
 
 OKF_VERSION = "0.2"
 
+COMPOSITION_STEP_SEGMENTING = "segmenting"
+COMPOSITION_STEP_CLUSTERING = "clustering"
+COMPOSITION_STEP_PLANNING_FOLDERS = "planning_folders"
+COMPOSITION_STEP_CATALOGUING = "cataloguing"
+COMPOSITION_STEP_ASSEMBLING = "assembling"
+
 BundleLayout = Literal["topic_clusters", "heading_tree", "agent_folders"]
 
 
@@ -28,6 +34,10 @@ class ConceptType(StrEnum):
 class BundleValidatorName(StrEnum):
     OKF_SCHEMA = "okf_schema"
     OKFLINT = "okflint"
+
+
+class ConceptPlannerName(StrEnum):
+    AGENT = "agent"
 
 
 class TopicClustererName(StrEnum):
@@ -229,13 +239,13 @@ class FolderForPrompt(FrozenModel):
     description: str
 
 
-class FolderPlanPromptRequest(FrozenModel):
+class FolderPlanRequest(FrozenModel):
     knowledge_base_title: str
     max_folders: int = Field(ge=1)
     units: tuple[UnitForPrompt, ...]
 
 
-class ConceptPlanPromptRequest(FrozenModel):
+class ConceptCatalogueRequest(FrozenModel):
     folders: tuple[FolderForPrompt, ...]
     catalogue: tuple[UnitReference, ...]
     units: tuple[UnitForPrompt, ...]
@@ -263,3 +273,13 @@ class AgentConceptProposal(BaseModel):
     concept_type: str = Field(default="", alias="type")
     related: tuple[str, ...] = ()
     duplicate_of: str | None = None
+
+
+class FolderPlan(FrozenModel):
+    folders: tuple[AgentFolderProposal, ...]
+    usage: ModelUsage = ModelUsage()
+
+
+class ConceptCatalogue(FrozenModel):
+    concepts: tuple[AgentConceptProposal, ...]
+    usage: ModelUsage = ModelUsage()

@@ -18,6 +18,7 @@
 
 .alert-body {
 	display: grid;
+	justify-items: start;
 	gap: var(--spacing-8);
 }
 
@@ -26,7 +27,6 @@
 }
 
 .alert .text-btn {
-	width: fit-content;
 	border-color: var(--border-emphasis);
 	color: var(--text-muted);
 }
@@ -53,6 +53,7 @@
 /* Eyebrow Pill Badge recipe and its states. */
 .status-pill {
 	display: inline-flex;
+	justify-self: start;
 	align-items: center;
 	gap: var(--spacing-8);
 	padding: var(--spacing-4) var(--spacing-12);
@@ -96,4 +97,55 @@
 		transform: scale(0.55);
 		opacity: 0.5;
 	}
+}
+
+.progress-bar {
+	display: grid;
+	gap: var(--spacing-8);
+}
+
+.progress-bar-track {
+	position: relative;
+	height: 6px;
+	overflow: hidden;
+	border-radius: var(--radius-badges);
+	background: var(--surface-raised);
+}
+
+.progress-bar-fill {
+	display: block;
+	width: var(--progress-percent);
+	height: 100%;
+	border-radius: inherit;
+	background: var(--fill-data);
+	transition: width 300ms ease;
+}
+
+.progress-bar-track[data-indeterminate] .progress-bar-fill {
+	width: 35%;
+	animation: progress-slide 1.4s ease-in-out infinite;
+}
+
+@keyframes progress-slide {
+	from {
+		transform: translateX(-100%);
+	}
+
+	to {
+		transform: translateX(290%);
+	}
+}
+
+.progress-bar-caption {
+	font-size: var(--text-label);
+	line-height: var(--leading-label);
+	color: var(--text-strong);
+	font-variant-numeric: tabular-nums;
+}
+
+.progress-bar-message {
+	min-height: calc(var(--text-label) * var(--leading-label));
+	font-size: var(--text-label);
+	line-height: var(--leading-label);
+	color: var(--text-subtle);
 }

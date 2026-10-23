@@ -52,7 +52,7 @@ export const SECTIONS: SectionInfo[] = [
 	},
 	{
 		path: "/datasets",
-		label: "Test sets",
+		label: "Datasets",
 		group: "Data",
 		shortcutKey: "4",
 		Icon: Database,
