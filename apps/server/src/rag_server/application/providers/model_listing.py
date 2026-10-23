@@ -21,7 +21,7 @@ from rag_server.infrastructure.catalogs.schemas import (
     ProviderTypeSpec,
 )
 from rag_server.infrastructure.connections.openrouter_models import (
-    fetch_openrouter_embedding_model_ids,
+    fetch_openrouter_model_ids,
 )
 from rag_server.infrastructure.connections.schemas import (
     ConnectionCredentials,
@@ -40,6 +40,13 @@ MODEL_COST_MODE_BY_CAPABILITY: dict[ProviderCapability, str] = {
     ProviderCapability.LLM: "chat",
     ProviderCapability.EMBEDDING: "embedding",
     ProviderCapability.RERANK: "rerank",
+    ProviderCapability.DECISION: "evaluation",
+}
+# OpenRouter's /models filter names each kind of model by what it outputs.
+OPENROUTER_OUTPUT_MODALITY_BY_CAPABILITY: dict[ProviderCapability, str] = {
+    ProviderCapability.EMBEDDING: "embeddings",
+    ProviderCapability.RERANK: "rerank",
+    ProviderCapability.DECISION: "decisions",
 }
 API_KEY_ARGUMENT = "api_key"
 LIVE_LISTING_ARGUMENTS = (API_KEY_ARGUMENT, "api_base")
@@ -186,12 +193,15 @@ def _provider_model_ids(
     spec: ProviderTypeSpec, capability: ProviderCapability, listing_arguments: JsonObject
 ) -> list[str]:
     api_key = listing_arguments.get(API_KEY_ARGUMENT)
-    is_openrouter_embedding = (
-        spec.provider_type is ProviderType.OPENROUTER and capability is ProviderCapability.EMBEDDING
+    output_modality = OPENROUTER_OUTPUT_MODALITY_BY_CAPABILITY.get(capability)
+    is_openrouter_modality = (
+        spec.provider_type is ProviderType.OPENROUTER and output_modality is not None
     )
-    if is_openrouter_embedding and isinstance(api_key, str):
-        return fetch_openrouter_embedding_model_ids(
-            api_key=api_key, timeout_seconds=LIVE_LISTING_TIMEOUT_SECONDS
+    if is_openrouter_modality and output_modality and isinstance(api_key, str):
+        return fetch_openrouter_model_ids(
+            api_key=api_key,
+            output_modality=output_modality,
+            timeout_seconds=LIVE_LISTING_TIMEOUT_SECONDS,
         )
     return get_litellm().get_valid_models(
         check_provider_endpoint=True,
@@ -316,11 +326,28 @@ def _with_openrouter_price(
     )
 
 
+def _openrouter_modality_options(
+    capability: ProviderCapability, output_modality: str, openrouter_catalog: OpenRouterCatalog
+) -> list[ProviderModelOption]:
+    return [
+        ProviderModelOption(model=model.model_id, capability=capability, source="catalog")
+        for model in sorted(openrouter_catalog.models.values(), key=attrgetter("model_id"))
+        if output_modality in model.output_modalities
+    ]
+
+
+def _bundled_benchmark(spec: ProviderTypeSpec, model: str) -> ModelBenchmark | None:
+    benchmark = model_benchmark(model)
+    if benchmark is not None or spec.provider_type is not ProviderType.OPENROUTER:
+        return benchmark
+    return model_benchmark(_bare_model_id(model, (model.split("/", 1)[0],)))
+
+
 def _with_metadata(
     option: ProviderModelOption, spec: ProviderTypeSpec, openrouter_catalog: OpenRouterCatalog
 ) -> ProviderModelOption:
     openrouter_model = _openrouter_model(spec, option.model, openrouter_catalog)
-    benchmark = model_benchmark(option.model) or _language_model_benchmark(
+    benchmark = _bundled_benchmark(spec, option.model) or _language_model_benchmark(
         option, openrouter_model, openrouter_catalog.retrieved_on
     )
     priced_option = _with_openrouter_price(option, spec, openrouter_model)
@@ -337,8 +364,16 @@ def list_models(
     openrouter_catalog: OpenRouterCatalog,
 ) -> list[ProviderModelOption]:
     spec = provider_type_spec(credentials.connection.provider_type)
+    output_modality = OPENROUTER_OUTPUT_MODALITY_BY_CAPABILITY.get(capability)
+    openrouter_catalog_options = (
+        _openrouter_modality_options(capability, output_modality, openrouter_catalog)
+        if spec.provider_type is ProviderType.OPENROUTER and output_modality and not live
+        else []
+    )
     if spec.provider_type is ProviderType.LOCAL:
         options = _local_options(local_models, capability)
+    elif openrouter_catalog_options:
+        options = openrouter_catalog_options
     else:
         lists_live_models = live and spec.supports_live_model_listing
         live_options = _live_options(credentials, capability) if lists_live_models else []

@@ -12,8 +12,12 @@ export const MEMORY_ESTIMATE_ASSUMPTION =
 const BYTES_PER_MEGABYTE = 1_000_000;
 const PRICE_SIGNIFICANT_DIGITS = 3;
 const BENCHMARK_DECIMAL_PLACES = 1;
-const ARTIFICIAL_ANALYSIS_ATTRIBUTION =
-	"Artificial Analysis (artificialanalysis.ai)";
+const SOURCE_ATTRIBUTIONS: Partial<Record<ModelBenchmark["name"], string>> = {
+	artificial_analysis_intelligence:
+		"AA = Artificial Analysis (artificialanalysis.ai)",
+	agentset_elo: "ELO = Agentset reranker ranking",
+	ettin_rerank: "nDCG = Ettin reranker study",
+};
 
 const BENCHMARK_SHORT_LABELS: Record<ModelBenchmark["name"], string> = {
 	mteb_retrieval: "MTEB",
@@ -95,9 +99,7 @@ export interface BenchmarkSource {
 }
 
 const sourceAttribution = (benchmark: ModelBenchmark) =>
-	benchmark.name === "artificial_analysis_intelligence"
-		? ARTIFICIAL_ANALYSIS_ATTRIBUTION
-		: benchmark.source_label;
+	SOURCE_ATTRIBUTIONS[benchmark.name] ?? benchmark.source_label;
 
 export function benchmarkSourcesOf(
 	options: readonly ProviderModelOption[],

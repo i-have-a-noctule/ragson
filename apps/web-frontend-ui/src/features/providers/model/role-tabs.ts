@@ -1,7 +1,6 @@
 import { compareProviderPopularity } from "./provider-popularity";
 import { LOCAL_CONNECTION_ID, ROLE_CAPABILITY } from "./provider-roles";
 import type {
-	ProviderCapability,
 	ProviderConnectionView,
 	ProviderRole,
 	ProviderType,
@@ -9,48 +8,34 @@ import type {
 	RoleDefaultsView,
 } from "./provider-types";
 
-export const ROLE_TAB_ORDER: readonly ProviderRole[] = [
-	"llm",
-	"judge_llm",
-	"embedding",
-	"rerank",
-	"decision",
-];
-export const CONNECTIONS_TAB = "connections";
-export const PROVIDER_TABS = [...ROLE_TAB_ORDER, CONNECTIONS_TAB] as const;
-export type ProviderTab = (typeof PROVIDER_TABS)[number];
+// The judge LLM is not a tab: it uses the LLM default, and a run can pick its own judge.
+export const ROLE_TABS = ["llm", "embedding", "rerank", "decision"] as const;
+export type RoleTab = (typeof ROLE_TABS)[number];
 
-export const ROLE_TITLES: Record<ProviderRole, string> = {
-	llm: "Answer LLM",
-	judge_llm: "Judge LLM",
+export const ROLE_TITLES: Record<RoleTab, string> = {
+	llm: "LLM",
 	embedding: "Embedding",
 	rerank: "Rerank",
 	decision: "Decision",
 };
 
-export const ROLE_DESCRIPTIONS: Record<ProviderRole, string> = {
-	llm: "Writes every answer. Strategies that rewrite queries or run an agent call it too.",
-	judge_llm:
-		"Scores answers during evaluation. Without its own default it uses the answer LLM.",
+export const ROLE_DESCRIPTIONS: Record<RoleTab, string> = {
+	llm: "The default language model for every job that needs one: writing answers, rewriting queries, running agents and judging answers. A run can choose a different LLM for each job.",
 	embedding:
 		"Turns chunks and questions into vectors. Changing it needs an index built with the new model.",
 	rerank:
-		"Reorders retrieved chunks before the answer. A dedicated reranker scores each pair; any connected LLM can also rerank the list in one call.",
+		"A reranker scores each retrieved chunk against the question and reorders them before the answer. Without one, the LLM reranks the list in one call.",
 	decision:
 		"Makes yes or no calls, such as the correctness check during evaluation. Leave it unset to skip them.",
 };
 
 export const OPTIONAL_ROLES: ReadonlySet<ProviderRole> = new Set([
-	"judge_llm",
 	"rerank",
 	"decision",
 ]);
 
-const MAX_PROVIDER_FILTERS = 6;
-
 export interface RoleProviders {
-	dedicated: ProviderConnectionView[];
-	listwise: ProviderConnectionView[];
+	connected: ProviderConnectionView[];
 	available: ProviderTypeView[];
 }
 
@@ -62,23 +47,20 @@ const byPopularityThenName = (
 	first.display_name.localeCompare(second.display_name);
 
 export function roleProviders(
-	role: ProviderRole,
+	role: RoleTab,
 	connections: readonly ProviderConnectionView[],
 	providerTypes: readonly ProviderTypeView[],
 ): RoleProviders {
 	const capability = ROLE_CAPABILITY[role];
-	const serves = (connection: ProviderConnectionView) =>
-		connection.enabled_capabilities.includes(capability);
-	const isListwiseReranker = (connection: ProviderConnectionView) =>
-		role === "rerank" &&
-		!serves(connection) &&
-		connection.enabled_capabilities.includes("llm");
 	const connectedTypes = new Set(
 		connections.map((connection) => connection.provider_type),
 	);
 	return {
-		dedicated: connections.filter(serves).sort(byPopularityThenName),
-		listwise: connections.filter(isListwiseReranker).sort(byPopularityThenName),
+		connected: connections
+			.filter((connection) =>
+				connection.enabled_capabilities.includes(capability),
+			)
+			.sort(byPopularityThenName),
 		available: providerTypes
 			.filter(
 				(providerType) =>
@@ -94,13 +76,10 @@ export function roleProviders(
 
 export function providerFiltersOf(providers: RoleProviders): ProviderType[] {
 	const providerTypes = new Set<ProviderType>([
-		...providers.dedicated.map((connection) => connection.provider_type),
-		...providers.listwise.map((connection) => connection.provider_type),
+		...providers.connected.map((connection) => connection.provider_type),
 		...providers.available.map((providerType) => providerType.provider_type),
 	]);
-	return [...providerTypes]
-		.sort(compareProviderPopularity)
-		.slice(0, MAX_PROVIDER_FILTERS);
+	return [...providerTypes].sort(compareProviderPopularity);
 }
 
 export function filteredRoleProviders(
@@ -108,50 +87,38 @@ export function filteredRoleProviders(
 	providerFilter: ProviderType | null,
 ): RoleProviders {
 	if (providerFilter === null) return providers;
-	const isChosen = (providerType: ProviderType) =>
-		providerType === providerFilter;
 	return {
-		dedicated: providers.dedicated.filter((connection) =>
-			isChosen(connection.provider_type),
+		connected: providers.connected.filter(
+			(connection) => connection.provider_type === providerFilter,
 		),
-		listwise: providers.listwise.filter((connection) =>
-			isChosen(connection.provider_type),
-		),
-		available: providers.available.filter((providerType) =>
-			isChosen(providerType.provider_type),
+		available: providers.available.filter(
+			(providerType) => providerType.provider_type === providerFilter,
 		),
 	};
 }
 
-export function listingCapabilityFor(
-	role: ProviderRole,
-	connection: ProviderConnectionView,
-): ProviderCapability {
-	const capability = ROLE_CAPABILITY[role];
-	return connection.enabled_capabilities.includes(capability)
-		? capability
-		: "llm";
-}
-
 export function initialRoleConnectionId(
-	role: ProviderRole,
+	role: RoleTab,
 	defaults: RoleDefaultsView,
 	providers: RoleProviders,
 ): string | null {
 	const defaultConnectionId = defaults.defaults[role]?.connection_id;
-	if (defaultConnectionId) return defaultConnectionId;
-	const remoteConnection = [...providers.dedicated, ...providers.listwise].find(
+	const servesTheRole = providers.connected.some(
+		(connection) => connection.connection_id === defaultConnectionId,
+	);
+	if (defaultConnectionId && servesTheRole) return defaultConnectionId;
+	const remoteConnection = providers.connected.find(
 		(connection) => connection.connection_id !== LOCAL_CONNECTION_ID,
 	);
 	return (
 		remoteConnection?.connection_id ??
-		providers.dedicated[0]?.connection_id ??
+		providers.connected[0]?.connection_id ??
 		null
 	);
 }
 
 export function isRoleDefault(
-	role: ProviderRole,
+	role: RoleTab,
 	defaults: RoleDefaultsView,
 	connectionId: string,
 ): boolean {

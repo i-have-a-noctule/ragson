@@ -552,3 +552,15 @@ button.rack-engine:focus-visible {
 		justify-items: start;
 	}
 }
+
+.rack-engine-mark .brand-logo {
+	width: 30px;
+	height: 30px;
+	color: var(--text-strong);
+}
+
+.rack-slot-mark .brand-logo {
+	width: 18px;
+	height: 18px;
+	color: var(--text-strong);
+}

@@ -189,7 +189,7 @@ def builtin_infrastructure_connections(settings: Settings) -> tuple[DiscoveredCo
         builtin_connection(
             name=InfrastructureType.CHROMA.value,
             connection_type=InfrastructureType.CHROMA.value,
-            display_name="Chroma (default)",
+            display_name="Chroma (local server)",
             settings={"host": settings.chroma_host, "port": str(settings.chroma_port)},
         ),
         builtin_connection(

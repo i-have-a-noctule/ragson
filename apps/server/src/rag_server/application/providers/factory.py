@@ -8,6 +8,7 @@ from rag_sdk.integrations.litellm.embedding_model import LiteLLMEmbeddingModel
 from rag_sdk.integrations.litellm.language_model import LiteLLMLanguageModel
 from rag_sdk.integrations.litellm.reranker import LiteLLMReranker
 from rag_sdk.integrations.litellm.schemas import LiteLLMCallArguments
+from rag_sdk.integrations.openrouter.reranker import OpenRouterReranker
 from rag_sdk.integrations.sentence_transformers.cross_encoder_reranker import (
     CrossEncoderReranker,
 )
@@ -30,6 +31,7 @@ from rag_server.infrastructure.catalogs.schemas import (
     ProviderCredentials,
     ProviderType,
 )
+from rag_server.infrastructure.connections.credentials import API_KEY_FIELD
 from rag_server.infrastructure.connections.errors import (
     InvalidConnectionConfigurationError,
     UnknownConnectionError,
@@ -122,9 +124,26 @@ class ProviderFactory:
     ) -> Reranker:
         if credentials.connection.provider_type is ProviderType.LOCAL:
             return CrossEncoderReranker(model_name=model, tracing=tracing)
+        if credentials.connection.provider_type is ProviderType.OPENROUTER:
+            return self._openrouter_reranker(credentials, model, tracing=tracing)
         return LiteLLMReranker(
             call_arguments=self._litellm_arguments(credentials, ProviderCapability.RERANK, model),
             display_model_name=model,
+            max_attempts=self._settings.provider_max_attempts,
+            random_seed=self._settings.execution_random_seed,
+            tracing=tracing,
+        )
+
+    def _openrouter_reranker(
+        self, credentials: ProviderCredentials, model: str, *, tracing: TracingRuntime | None
+    ) -> Reranker:
+        api_key = credentials.secret_values.get(API_KEY_FIELD)
+        if api_key is None:
+            raise InvalidConnectionConfigurationError("the OpenRouter connection has no API key")
+        return OpenRouterReranker(
+            api_key=api_key,
+            model=model,
+            timeout_seconds=self._settings.provider_request_timeout_seconds,
             max_attempts=self._settings.provider_max_attempts,
             random_seed=self._settings.execution_random_seed,
             tracing=tracing,

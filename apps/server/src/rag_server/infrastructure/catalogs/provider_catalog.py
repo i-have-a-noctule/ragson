@@ -71,7 +71,7 @@ _PROVIDER_SPECS: tuple[ProviderTypeSpec, ...] = (
     _api_key_provider(
         ProviderType.OPENROUTER,
         "OpenRouter",
-        frozenset({LLM, EMBEDDING, DECISION}),
+        frozenset({LLM, EMBEDDING, DECISION, RERANK}),
         "OPENROUTER_API_KEY",
         "https://openrouter.ai/docs",
         supports_live_model_listing=True,
@@ -194,6 +194,15 @@ _PROVIDER_SPECS: tuple[ProviderTypeSpec, ...] = (
         "VOYAGE_API_KEY",
         "https://docs.voyageai.com",
         supports_live_model_listing=False,
+    ),
+    _api_key_provider(
+        ProviderType.TYPESAFE,
+        "JEV by TypeSafe",
+        frozenset({DECISION}),
+        "TYPESAFE_API_KEY",
+        "https://typesafe.ai",
+        supports_live_model_listing=False,
+        openrouter_creator="typesafe",
     ),
     ProviderTypeSpec(
         provider_type=ProviderType.AZURE_OPENAI,

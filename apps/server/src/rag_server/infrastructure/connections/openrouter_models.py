@@ -5,10 +5,10 @@ from rag_server.infrastructure.connections.errors import ModelCatalogUnavailable
 from rag_server.infrastructure.connections.schemas import OpenRouterModelInfo
 
 OPENROUTER_API_BASE = "https://openrouter.ai/api/v1"
-# litellm's OpenRouter listing calls /models, which lists chat models only.
-OPENROUTER_EMBEDDING_MODELS_URL = f"{OPENROUTER_API_BASE}/embeddings/models"
+# /models lists chat models only unless output_modalities asks for another kind.
 OPENROUTER_MODEL_CATALOG_URL = f"{OPENROUTER_API_BASE}/models"
-OPENROUTER_EVERY_OUTPUT_MODALITY = {"output_modalities": "all"}
+OUTPUT_MODALITIES_PARAMETER = "output_modalities"
+EVERY_OUTPUT_MODALITY = "all"
 TOKENS_PER_MILLION = 1_000_000
 # OpenRouter prices variable-cost routers as "-1" per token.
 DYNAMIC_PRICE = -1.0
@@ -39,12 +39,19 @@ class _OpenRouterBenchmarks(BaseModel):
     artificial_analysis: _ArtificialAnalysisScores | None = None
 
 
+class _OpenRouterArchitecture(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    output_modalities: tuple[str, ...] = ()
+
+
 class _OpenRouterCatalogModel(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     id: str
     pricing: _OpenRouterPricing | None = None
     benchmarks: _OpenRouterBenchmarks | None = None
+    architecture: _OpenRouterArchitecture | None = None
 
 
 class _OpenRouterCatalog(BaseModel):
@@ -59,9 +66,12 @@ class _OpenRouterModelList(BaseModel):
     data: tuple[_OpenRouterModel, ...]
 
 
-def fetch_openrouter_embedding_model_ids(*, api_key: str, timeout_seconds: float) -> list[str]:
+def fetch_openrouter_model_ids(
+    *, api_key: str, output_modality: str, timeout_seconds: float
+) -> list[str]:
     response = httpx.get(
-        OPENROUTER_EMBEDDING_MODELS_URL,
+        OPENROUTER_MODEL_CATALOG_URL,
+        params={OUTPUT_MODALITIES_PARAMETER: output_modality},
         headers={"Authorization": f"Bearer {api_key}"},
         timeout=timeout_seconds,
     )
@@ -88,6 +98,7 @@ def _model_info(model: _OpenRouterCatalogModel) -> OpenRouterModelInfo:
         input_cost_per_million_tokens=_per_million(pricing.prompt),
         output_cost_per_million_tokens=_per_million(pricing.completion),
         intelligence_index=artificial_analysis.intelligence_index if artificial_analysis else None,
+        output_modalities=model.architecture.output_modalities if model.architecture else (),
     )
 
 
@@ -95,7 +106,7 @@ def fetch_openrouter_model_catalog(*, timeout_seconds: float) -> tuple[OpenRoute
     try:
         response = httpx.get(
             OPENROUTER_MODEL_CATALOG_URL,
-            params=OPENROUTER_EVERY_OUTPUT_MODALITY,
+            params={OUTPUT_MODALITIES_PARAMETER: EVERY_OUTPUT_MODALITY},
             timeout=timeout_seconds,
         )
         response.raise_for_status()

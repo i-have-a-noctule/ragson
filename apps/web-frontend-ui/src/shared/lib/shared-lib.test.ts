@@ -1,6 +1,5 @@
 import { expect, test } from "vitest";
 
-import { monogramOf } from "./monogram";
 import { placeholderKeys } from "./placeholder-keys";
 import { primaryModifierLabel, searchShortcutLabel } from "./platform";
 import { toggled } from "./set-membership";
@@ -40,11 +39,4 @@ test("samples the same bars from the same text, and survives empty text", () => 
 	expect(vectorBars("", shape).map((bar) => bar.heightPercent)).toEqual([
 		20, 20, 20,
 	]);
-});
-
-test("a monogram is the first two letters of a name", () => {
-	expect(monogramOf("Qdrant")).toBe("Qd");
-	expect(monogramOf("pgvector")).toBe("Pg");
-	expect(monogramOf("AWS Bedrock")).toBe("Aw");
-	expect(monogramOf("  ")).toBe("?");
 });
