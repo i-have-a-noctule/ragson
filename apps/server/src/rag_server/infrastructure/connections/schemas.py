@@ -163,3 +163,4 @@ class OpenRouterModelInfo(FrozenModel):
     input_cost_per_million_tokens: float | None
     output_cost_per_million_tokens: float | None
     intelligence_index: float | None
+    output_modalities: tuple[str, ...] = ()

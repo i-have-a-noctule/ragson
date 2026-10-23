@@ -2,7 +2,7 @@ import { Plus, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { StatusBadge } from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
-import { monogramOf } from "@/shared/lib/monogram";
+import { BrandLogo } from "@/shared/ui/BrandLogo";
 import { Button } from "@/shared/ui/button";
 import { useTestInfrastructureConnection } from "../api/infrastructure-mutations";
 import { KIND_LABELS } from "../model/infrastructure-catalog";
@@ -16,6 +16,7 @@ import type {
 	InfrastructureKind,
 	InfrastructureTypeView,
 } from "../model/infrastructure-types";
+import { STORAGE_LOGOS } from "../model/storage-logos";
 
 const EMPTY_BAY_NOTES: Record<InfrastructureKind, string> = {
 	vector_store:
@@ -52,8 +53,8 @@ function EngineSlot({
 			title={`${connection.display_name}, ${SOURCE_LABELS[connection.source]}`}
 			onClick={() => onSelect(connection.connection_id)}
 		>
-			<span className="rack-slot-mark" aria-hidden="true">
-				{monogramOf(connection.type_display_name)}
+			<span className="rack-slot-mark">
+				<BrandLogo logo={STORAGE_LOGOS[connection.infrastructure_type]} />
 			</span>
 			{connection.display_name}
 		</button>
@@ -113,8 +114,8 @@ function Bay({
 					}
 					onClick={() => onSelect(active.connection_id)}
 				>
-					<span className="rack-engine-mark" aria-hidden="true">
-						{monogramOf(active.type_display_name)}
+					<span className="rack-engine-mark">
+						<BrandLogo logo={STORAGE_LOGOS[active.infrastructure_type]} />
 					</span>
 					<span className="rack-engine-text">
 						<span className="rack-engine-name">
@@ -173,10 +174,15 @@ function Bay({
 									title={writeTitle}
 									onClick={() => onAdd(infrastructureType)}
 								>
-									<span className="rack-slot-mark" aria-hidden="true">
-										<Plus size={12} />
+									<span className="rack-slot-mark">
+										<BrandLogo
+											logo={
+												STORAGE_LOGOS[infrastructureType.infrastructure_type]
+											}
+										/>
 									</span>
 									{infrastructureType.display_name}
+									<Plus size={12} aria-hidden="true" />
 								</button>
 							))}
 						</div>

@@ -127,7 +127,7 @@ test("Artificial Analysis scores carry their required attribution", () => {
 	expect(benchmarkSourcesOf(options)).toEqual([
 		{ label: "MTEB", rankingUrl: "https://example.org" },
 		{
-			label: "Artificial Analysis (artificialanalysis.ai)",
+			label: "AA = Artificial Analysis (artificialanalysis.ai)",
 			rankingUrl: "https://example.org",
 		},
 	]);

@@ -27,6 +27,7 @@ class ProviderType(StrEnum):
     COHERE = "cohere"
     JINA_AI = "jina_ai"
     VOYAGE = "voyage"
+    TYPESAFE = "typesafe"
     AZURE_OPENAI = "azure_openai"
     AZURE_AI = "azure_ai"
     BEDROCK = "bedrock"

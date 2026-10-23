@@ -140,7 +140,7 @@ _INFRASTRUCTURE_SPECS = (
     InfrastructureTypeSpec(
         infrastructure_type=InfrastructureType.PINECONE,
         kind=InfrastructureKind.VECTOR_STORE,
-        display_name="Pinecone (slow for BM25)",
+        display_name="Pinecone",
         credential_fields=(
             _field(
                 "api_key", "API key", SECRET, required=True, environment_variable="PINECONE_API_KEY"

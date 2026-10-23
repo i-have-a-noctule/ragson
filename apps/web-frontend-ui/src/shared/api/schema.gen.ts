@@ -2865,7 +2865,7 @@ export interface components {
          * ProviderType
          * @enum {string}
          */
-        ProviderType: "openrouter" | "openai" | "anthropic" | "gemini" | "xai" | "cerebras" | "groq" | "mistral" | "deepseek" | "together_ai" | "fireworks_ai" | "cohere" | "jina_ai" | "voyage" | "azure_openai" | "azure_ai" | "bedrock" | "vertex_ai" | "ollama" | "openai_compatible" | "anthropic_compatible" | "local";
+        ProviderType: "openrouter" | "openai" | "anthropic" | "gemini" | "xai" | "cerebras" | "groq" | "mistral" | "deepseek" | "together_ai" | "fireworks_ai" | "cohere" | "jina_ai" | "voyage" | "typesafe" | "azure_openai" | "azure_ai" | "bedrock" | "vertex_ai" | "ollama" | "openai_compatible" | "anthropic_compatible" | "local";
         /** ProviderTypeView */
         ProviderTypeView: {
             /** Capabilities */

@@ -13,6 +13,7 @@ export const PROVIDER_POPULARITY: readonly ProviderType[] = [
 	"xai",
 	"deepseek",
 	"groq",
+	"typesafe",
 	"cohere",
 	"voyage",
 	"together_ai",
@@ -32,14 +33,39 @@ export const MODEL_CREATOR_POPULARITY: readonly string[] = [
 	"anthropic",
 	"google",
 	"meta-llama",
+	"meta",
 	"mistralai",
 	"x-ai",
 	"deepseek",
 	"qwen",
+	"z-ai",
+	"moonshotai",
+	"minimax",
 	"cohere",
 	"amazon",
 	"microsoft",
 	"nvidia",
+	"perplexity",
+	"ai21",
+	"bytedance-seed",
+	"bytedance",
+	"tencent",
+	"alibaba",
+	"baidu",
+	"stepfun",
+	"nousresearch",
+	"ibm-granite",
+	"liquid",
+	"upstage",
+	"cloudflare",
+	"voyageai",
+	"baai",
+	"sentence-transformers",
+	"elevenlabs",
+	"recraft",
+	"black-forest-labs",
+	"aion-labs",
+	"typesafe",
 ];
 
 export const MODEL_CREATOR_LABELS: Readonly<Record<string, string>> = {
@@ -47,18 +73,51 @@ export const MODEL_CREATOR_LABELS: Readonly<Record<string, string>> = {
 	anthropic: "Anthropic",
 	google: "Google",
 	"meta-llama": "Meta",
+	meta: "Meta",
 	mistralai: "Mistral",
 	"x-ai": "xAI",
 	deepseek: "DeepSeek",
 	qwen: "Qwen",
+	"z-ai": "Z.ai",
+	moonshotai: "Moonshot AI",
+	minimax: "MiniMax",
 	cohere: "Cohere",
 	amazon: "Amazon",
 	microsoft: "Microsoft",
 	nvidia: "NVIDIA",
+	perplexity: "Perplexity",
+	ai21: "AI21 Labs",
+	"bytedance-seed": "ByteDance Seed",
+	bytedance: "ByteDance",
+	tencent: "Tencent",
+	alibaba: "Alibaba",
+	baidu: "Baidu",
+	stepfun: "StepFun",
+	nousresearch: "Nous Research",
+	"ibm-granite": "IBM Granite",
+	liquid: "Liquid AI",
+	upstage: "Upstage",
+	cloudflare: "Cloudflare",
+	voyageai: "Voyage AI",
+	baai: "BAAI",
+	"sentence-transformers": "Sentence Transformers",
+	elevenlabs: "ElevenLabs",
+	recraft: "Recraft",
+	"black-forest-labs": "Black Forest Labs",
+	"aion-labs": "Aion Labs",
+	typesafe: "TypeSafe",
+	togethercomputer: "Together AI",
+	inception: "Inception",
+	baseten: "Baseten",
+	respan: "Respan",
+	"nace-ai": "Nace AI",
+	scaledown: "ScaleDown",
+	jaredpalmer: "Jared Palmer",
 };
 
-const MAX_LISTED_CREATORS = 8;
 const CREATOR_SEPARATOR = "/";
+// OpenRouter prefixes its moving "latest" aliases with "~" (~perplexity/pplx-decider-latest).
+const ALIAS_MARKER = /^~/;
 
 function popularityRank<Name>(ranking: readonly Name[], name: Name): number {
 	const rank = ranking.indexOf(name);
@@ -82,8 +141,9 @@ export function byProviderPopularity<Item>(
 }
 
 export function modelCreatorOf(modelId: string): string | null {
-	const separatorIndex = modelId.indexOf(CREATOR_SEPARATOR);
-	return separatorIndex > 0 ? modelId.slice(0, separatorIndex) : null;
+	const routedId = modelId.replace(ALIAS_MARKER, "");
+	const separatorIndex = routedId.indexOf(CREATOR_SEPARATOR);
+	return separatorIndex > 0 ? routedId.slice(0, separatorIndex) : null;
 }
 
 export const modelCreatorLabel = (creator: string) =>
@@ -101,19 +161,32 @@ export function modelCreatorsOf(
 				(modelCountByCreator.get(creator) ?? 0) + 1,
 			);
 	}
-	return [...modelCountByCreator.keys()]
-		.sort(
-			(first, second) =>
-				popularityRank(MODEL_CREATOR_POPULARITY, first) -
-					popularityRank(MODEL_CREATOR_POPULARITY, second) ||
-				(modelCountByCreator.get(second) ?? 0) -
-					(modelCountByCreator.get(first) ?? 0) ||
-				first.localeCompare(second),
-		)
-		.slice(0, MAX_LISTED_CREATORS);
+	return [...modelCountByCreator.keys()].sort(
+		(first, second) =>
+			popularityRank(MODEL_CREATOR_POPULARITY, first) -
+				popularityRank(MODEL_CREATOR_POPULARITY, second) ||
+			(modelCountByCreator.get(second) ?? 0) -
+				(modelCountByCreator.get(first) ?? 0) ||
+			first.localeCompare(second),
+	);
 }
 
 export const isFromCreator = (
 	option: ProviderModelOption,
 	creator: string | null,
 ) => creator === null || modelCreatorOf(option.model) === creator;
+
+// Picking a maker swaps in its newest model, unless the chosen one is already theirs.
+export function modelForMaker(
+	currentModel: string,
+	creator: string | null,
+	options: readonly ProviderModelOption[],
+): string {
+	const keepsCurrentModel =
+		creator === null || modelCreatorOf(currentModel) === creator;
+	if (keepsCurrentModel) return currentModel;
+	return (
+		options.find((option) => isFromCreator(option, creator))?.model ??
+		currentModel
+	);
+}

@@ -5,6 +5,7 @@ import {
 	isFromCreator,
 	modelCreatorOf,
 	modelCreatorsOf,
+	modelForMaker,
 } from "./provider-popularity";
 import type { ProviderModelOption, ProviderType } from "./provider-types";
 
@@ -26,6 +27,7 @@ test("the most used providers come first", () => {
 test("a routed model id names its creator", () => {
 	expect(modelCreatorOf("anthropic/claude-opus-5.5")).toBe("anthropic");
 	expect(modelCreatorOf("gpt-5")).toBeNull();
+	expect(modelCreatorOf("~perplexity/pplx-decider-latest")).toBe("perplexity");
 });
 
 test("creators are listed by popularity, then by how many models they have", () => {
@@ -53,4 +55,24 @@ test("filtering by creator keeps every option when none is chosen", () => {
 		false,
 	);
 	expect(isFromCreator(option("gpt-5"), null)).toBe(true);
+});
+
+test("choosing a maker switches to its first listed model", () => {
+	const options = [
+		option("anthropic/claude-opus-5.5"),
+		option("anthropic/claude-sonnet-5.5"),
+		option("openai/gpt-6-luna"),
+	];
+	expect(modelForMaker("openai/gpt-6-luna", "anthropic", options)).toBe(
+		"anthropic/claude-opus-5.5",
+	);
+	expect(
+		modelForMaker("anthropic/claude-sonnet-5.5", "anthropic", options),
+	).toBe("anthropic/claude-sonnet-5.5");
+	expect(modelForMaker("openai/gpt-6-luna", null, options)).toBe(
+		"openai/gpt-6-luna",
+	);
+	expect(modelForMaker("openai/gpt-6-luna", "qwen", options)).toBe(
+		"openai/gpt-6-luna",
+	);
 });

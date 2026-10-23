@@ -66,7 +66,7 @@ JEVBENCH_VERSION = "v1.6.1"
 JEVBENCH_URL = f"https://benchmarkheaven.com/api/decision-results/jevbench/{JEVBENCH_VERSION}/json"
 JEVBENCH_SOURCE_URL = "https://benchmarkheaven.com"
 # typesafe/jev-1.14 is unmeasured; it must never inherit 1.13's score.
-JEVBENCH_ALIASES = {"jev-1.13.0": "typesafe/jev-1.13"}
+JEVBENCH_ALIASES = {"jev-1.13.0": ("typesafe/jev-1.13", "jev-1.13.0")}
 
 
 class _MtebModel(BaseModel):
@@ -178,7 +178,8 @@ def _decision_benchmarks(client: httpx.Client, today: date) -> dict[str, ModelBe
             source_url=JEVBENCH_SOURCE_URL,
             retrieved_on=today,
         )
-        for jevbench_key, model_id in JEVBENCH_ALIASES.items()
+        for jevbench_key, model_ids in JEVBENCH_ALIASES.items()
+        for model_id in model_ids
         if jevbench_key in composites
     }
 

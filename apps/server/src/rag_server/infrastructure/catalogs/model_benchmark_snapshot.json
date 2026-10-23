@@ -1306,6 +1306,15 @@
       "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
       "retrieved_on": "2026-10-23"
     },
+    "hotchpotch/bekko-static-embedding-v1": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 49.96,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
     "ibm-granite/granite-embedding-107m-multilingual": {
       "name": "mteb_retrieval",
       "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
@@ -1520,6 +1529,15 @@
       "benchmark_version": null,
       "source_label": "MTEB",
       "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "jev-1.13.0": {
+      "name": "jevbench",
+      "label": "JevBench composite",
+      "value": 71.49,
+      "benchmark_version": "v1.6.1",
+      "source_label": "JevBench (Benchmark Heaven)",
+      "source_url": "https://benchmarkheaven.com",
       "retrieved_on": "2026-10-23"
     },
     "jina-embeddings-v3": {

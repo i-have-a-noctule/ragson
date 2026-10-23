@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { Download, RefreshCw } from "lucide-react";
+import { ChevronDown, Download, RefreshCw } from "lucide-react";
 import { Fragment, useRef, useState } from "react";
 
 import { messageOf } from "@/shared/api/api-error";
+import { BrandLogo } from "@/shared/ui/BrandLogo";
 import { Button } from "@/shared/ui/button";
 import {
 	Command,
@@ -13,6 +14,13 @@ import {
 	CommandList,
 } from "@/shared/ui/command";
 import { Popover, PopoverAnchor, PopoverContent } from "@/shared/ui/popover";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/shared/ui/select";
 import {
 	connectionModelsQueryOptions,
 	localModelsQueryOptions,
@@ -29,10 +37,12 @@ import {
 	formatHardware,
 	sourcesHeading,
 } from "../model/model-option-facts";
+import { modelCreatorLogo } from "../model/provider-logos";
 import {
 	isFromCreator,
 	modelCreatorLabel,
 	modelCreatorsOf,
+	modelForMaker,
 } from "../model/provider-popularity";
 import type {
 	LocalModelRequest,
@@ -41,6 +51,8 @@ import type {
 import { LocalModelConfirmDialog } from "./LocalModelConfirmDialog";
 
 const NO_LOCAL_MODELS = [] as const;
+const CATALOG_LISTING = { live: false } as const;
+const EVERY_CREATOR = "every-creator";
 
 interface ModelComboboxProps {
 	label: string;
@@ -71,9 +83,8 @@ export function ModelCombobox({
 		...connectionModelsQueryOptions(
 			connectionId,
 			capability,
-			listing?.live ?? false,
+			(listing ?? CATALOG_LISTING).live,
 		),
-		enabled: listing !== null,
 	});
 	const options = models.data ?? [];
 	const hasLocalOptions = options.some((option) => option.source === "local");
@@ -120,24 +131,65 @@ export function ModelCombobox({
 				{label}
 			</span>
 			<div className="model-combobox">
+				{offersCreatorFilter && (
+					<Select
+						value={creatorFilter ?? EVERY_CREATOR}
+						onValueChange={(chosenCreator) => {
+							const creator =
+								chosenCreator === EVERY_CREATOR ? null : chosenCreator;
+							setCreatorFilter(creator);
+							onChange(modelForMaker(value, creator, selectable));
+						}}
+					>
+						<SelectTrigger
+							className="model-combobox-creator"
+							aria-label={`${label}, made by`}
+						>
+							<SelectValue />
+						</SelectTrigger>
+						<SelectContent>
+							<SelectItem value={EVERY_CREATOR}>Every maker</SelectItem>
+							{creators.map((creator) => {
+								const creatorLogo = modelCreatorLogo(creator);
+								return (
+									<SelectItem key={creator} value={creator}>
+										<span className="logo-option">
+											{creatorLogo && <BrandLogo logo={creatorLogo} />}
+											{modelCreatorLabel(creator)}
+										</span>
+									</SelectItem>
+								);
+							})}
+						</SelectContent>
+					</Select>
+				)}
 				<Popover open={isOpen} onOpenChange={setIsOpen}>
 					<Command label={label} shouldFilter={isFilteringByInput} loop>
 						<PopoverAnchor asChild>
-							<CommandInput
-								ref={inputRef}
-								value={value}
-								placeholder={placeholder ?? "Pick or type a model id"}
-								autoComplete="off"
-								spellCheck={false}
-								aria-invalid={isUndownloadedLocalModel || undefined}
-								onFocus={openList}
-								onClick={openList}
-								onValueChange={(model) => {
-									onChange(model);
-									setIsFilteringByInput(true);
-									setIsOpen(true);
-								}}
-							/>
+							<div
+								className="model-combobox-field"
+								data-open={isOpen || undefined}
+							>
+								<CommandInput
+									ref={inputRef}
+									value={value}
+									placeholder={placeholder ?? "Choose or type a model"}
+									autoComplete="off"
+									spellCheck={false}
+									aria-invalid={isUndownloadedLocalModel || undefined}
+									onFocus={openList}
+									onClick={openList}
+									onValueChange={(model) => {
+										onChange(model);
+										setIsFilteringByInput(true);
+										setIsOpen(true);
+									}}
+								/>
+								<ChevronDown
+									className="model-combobox-chevron"
+									aria-hidden="true"
+								/>
+							</div>
 						</PopoverAnchor>
 						<PopoverContent
 							className="model-combobox-menu"
@@ -150,25 +202,6 @@ export function ModelCombobox({
 									event.preventDefault();
 							}}
 						>
-							{offersCreatorFilter && (
-								<div
-									className="segmented model-combobox-creators"
-									role="radiogroup"
-									aria-label="Made by"
-								>
-									{[null, ...creators].map((creator) => (
-										<label key={creator ?? "every-creator"}>
-											<input
-												type="radio"
-												name={`${label}-creator`}
-												checked={creatorFilter === creator}
-												onChange={() => setCreatorFilter(creator)}
-											/>
-											{creator ? modelCreatorLabel(creator) : "All"}
-										</label>
-									))}
-								</div>
-							)}
 							<CommandList aria-label={`${label} options`}>
 								{models.isPending ? (
 									<p className="command-empty">Loading models</p>

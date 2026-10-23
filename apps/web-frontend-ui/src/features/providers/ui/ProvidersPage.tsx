@@ -1,42 +1,25 @@
 import { useNavigate } from "@tanstack/react-router";
-import { Boxes, Plus } from "lucide-react";
+import { Plus, X } from "lucide-react";
+import { Dialog as DialogPrimitive } from "radix-ui";
 import { useState } from "react";
 
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
-import {
-	type InventoryGroup,
-	ResourceInventory,
-} from "@/shared/ui/ResourceInventory";
 import { type ProvidersState, useProviders } from "../api/provider-queries";
 import {
-	ALL_MODELS_ITEM_ID,
 	activeProviderTab,
-	availableItemId,
-	availableProviderTypes,
-	connectedInventoryOrder,
-	describeRoleCount,
 	findConnection,
-	inventorySelectionOf,
 	type ProvidersSearch,
 	type ProviderView,
 } from "../model/provider-inventory";
 import type {
 	ProviderConnectionView,
 	ProviderType,
-	ProviderTypeView,
 } from "../model/provider-types";
-import {
-	CONNECTIONS_TAB,
-	type ProviderTab,
-	ROLE_TAB_ORDER,
-	ROLE_TITLES,
-} from "../model/role-tabs";
+import { ROLE_TABS, ROLE_TITLES, type RoleTab } from "../model/role-tabs";
 import { ConnectionForm } from "./ConnectionForm";
 import { ConnectionInspector } from "./ConnectionInspector";
-import { ModelCatalog } from "./ModelCatalog";
 import { RoleDefaultsPanel } from "./RoleDefaultsPanel";
-import { StatusLight } from "./StatusBadge";
 
 const KEY_GENERATION_COMMAND =
 	'uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"';
@@ -51,78 +34,25 @@ type FormTarget = {
 
 function ProvidersSkeleton() {
 	return (
-		<div className="resource-layout" aria-busy="true">
-			<div className="resource-inventory skeleton-lines">
+		<div className="role-layout" aria-busy="true">
+			<div className="role-main">
 				<span className="skeleton skeleton-node" />
-				<span className="skeleton skeleton-node" />
-			</div>
-			<div className="resource-inspector">
 				<span className="skeleton skeleton-node" />
 			</div>
 		</div>
 	);
 }
 
-function inventoryGroups({
-	connections,
-	providerTypes,
-	canWrite,
-}: {
-	connections: ProviderConnectionView[];
-	providerTypes: ProviderTypeView[];
-	canWrite: boolean;
-}): InventoryGroup[] {
-	return [
-		{
-			id: "catalog",
-			label: "Catalog",
-			items: [
-				{
-					id: ALL_MODELS_ITEM_ID,
-					label: "All models",
-					marker: <Boxes size={14} aria-hidden="true" />,
-				},
-			],
-		},
-		{
-			id: "connected",
-			label: "Connected",
-			emptyNote: "No connections yet. Add one to use its models.",
-			items: connectedInventoryOrder(connections).map((connection) => ({
-				id: connection.connection_id,
-				label: connection.display_name,
-				marker: <StatusLight state={connection.status.state} />,
-				tag: describeRoleCount(connection),
-				tagTone: "active",
-			})),
-		},
-		{
-			id: "available",
-			label: "Available to add",
-			tone: "available",
-			items: availableProviderTypes(providerTypes, connections).map(
-				(providerType) => ({
-					id: availableItemId(providerType.provider_type),
-					label: providerType.display_name,
-					marker: <Plus size={12} aria-hidden="true" />,
-					disabled: !canWrite,
-					title: canWrite ? undefined : READ_ONLY_REASON,
-				}),
-			),
-		},
-	];
-}
-
-interface ProviderTabsProps {
-	activeTab: ProviderTab;
+interface RoleTabsProps {
+	activeTab: RoleTab;
 	state: ReadyProvidersState;
-	onTabChange: (tab: ProviderTab) => void;
+	onTabChange: (tab: RoleTab) => void;
 }
 
-function ProviderTabs({ activeTab, state, onTabChange }: ProviderTabsProps) {
+function RoleTabs({ activeTab, state, onTabChange }: RoleTabsProps) {
 	return (
 		<nav className="role-tabs" aria-label="Model roles">
-			{ROLE_TAB_ORDER.map((role) => (
+			{ROLE_TABS.map((role) => (
 				<button
 					key={role}
 					type="button"
@@ -138,16 +68,76 @@ function ProviderTabs({ activeTab, state, onTabChange }: ProviderTabsProps) {
 					/>
 				</button>
 			))}
-			<button
-				type="button"
-				className="role-tab"
-				aria-current={activeTab === CONNECTIONS_TAB ? "page" : undefined}
-				onClick={() => onTabChange(CONNECTIONS_TAB)}
-			>
-				Connections
-				<span className="role-tab-count">{state.connections.length}</span>
-			</button>
 		</nav>
+	);
+}
+
+interface ManageConnectionDrawerProps {
+	state: ReadyProvidersState;
+	connection: ProviderConnectionView | null;
+	view: ProviderView;
+	canWrite: boolean;
+	onViewChange: (view: ProviderView) => void;
+	onEdit: (connection: ProviderConnectionView) => void;
+	onClose: () => void;
+}
+
+function ManageConnectionDrawer({
+	state,
+	connection,
+	view,
+	canWrite,
+	onViewChange,
+	onEdit,
+	onClose,
+}: ManageConnectionDrawerProps) {
+	return (
+		<DialogPrimitive.Root
+			open={connection !== null}
+			onOpenChange={(isOpen) => !isOpen && onClose()}
+		>
+			<DialogPrimitive.Portal>
+				<DialogPrimitive.Overlay className="drawer-backdrop" />
+				<DialogPrimitive.Content
+					className="drawer drawer-wide"
+					aria-describedby={undefined}
+				>
+					<div className="drawer-panel">
+						<header className="drawer-head">
+							<DialogPrimitive.Title className="drawer-title">
+								Manage {connection?.display_name}
+							</DialogPrimitive.Title>
+							<DialogPrimitive.Close
+								className="drawer-close"
+								aria-label="Close"
+							>
+								<X aria-hidden="true" />
+							</DialogPrimitive.Close>
+						</header>
+						{connection && (
+							<div className="drawer-body scroll-visible">
+								<ConnectionInspector
+									key={connection.connection_id}
+									connection={connection}
+									providerType={state.catalog.types.find(
+										(providerType) =>
+											providerType.provider_type === connection.provider_type,
+									)}
+									connections={state.connections}
+									defaults={state.defaults}
+									view={view}
+									canWrite={canWrite}
+									writeDisabledReason={READ_ONLY_REASON}
+									onViewChange={onViewChange}
+									onEdit={onEdit}
+									onDeleted={onClose}
+								/>
+							</div>
+						)}
+					</div>
+				</DialogPrimitive.Content>
+			</DialogPrimitive.Portal>
+		</DialogPrimitive.Root>
 	);
 }
 
@@ -166,25 +156,10 @@ function ReadyProviders({
 	onEdit,
 	onAdd,
 }: ReadyProvidersProps) {
-	const { catalog, connections, defaults } = state;
+	const { catalog, connections } = state;
 	const canWrite = catalog.admin_token_configured;
-	const selected = findConnection(connections, search.connection);
 	const activeTab = activeProviderTab(search);
-
-	const chooseItem = (itemId: string) => {
-		const selection = inventorySelectionOf(itemId);
-		if (selection.kind === "catalog")
-			return onSearchChange({ tab: CONNECTIONS_TAB });
-		if (selection.kind === "connection")
-			return onSearchChange({
-				tab: CONNECTIONS_TAB,
-				connection: selection.connectionId,
-			});
-		const providerType = catalog.types.find(
-			(candidate) => candidate.provider_type === selection.providerType,
-		);
-		onAdd(providerType?.provider_type ?? null);
-	};
+	const managedConnection = findConnection(connections, search.connection);
 
 	return (
 		<>
@@ -201,96 +176,47 @@ function ReadyProviders({
 				<Alert announces={false}>Read-only. {READ_ONLY_REASON}</Alert>
 			)}
 
-			<ProviderTabs
-				activeTab={activeTab}
+			<div className="role-toolbar">
+				<RoleTabs
+					activeTab={activeTab}
+					state={state}
+					onTabChange={(tab) => onSearchChange({ tab })}
+				/>
+				<Button
+					type="button"
+					variant="quiet"
+					disabled={!canWrite}
+					title={canWrite ? undefined : READ_ONLY_REASON}
+					onClick={() => onAdd(null)}
+				>
+					<Plus size={14} aria-hidden="true" />
+					Add connection
+				</Button>
+			</div>
+
+			<RoleDefaultsPanel
+				key={activeTab}
+				role={activeTab}
 				state={state}
-				onTabChange={(tab) => onSearchChange({ tab })}
+				canWrite={canWrite}
+				writeDisabledReason={READ_ONLY_REASON}
+				onAddConnection={onAdd}
+				onManageConnection={(connectionId) =>
+					onSearchChange({ tab: activeTab, connection: connectionId })
+				}
 			/>
 
-			{activeTab !== CONNECTIONS_TAB && (
-				<RoleDefaultsPanel
-					key={activeTab}
-					role={activeTab}
-					state={state}
-					canWrite={canWrite}
-					writeDisabledReason={READ_ONLY_REASON}
-					onAddConnection={onAdd}
-				/>
-			)}
-
-			{activeTab === CONNECTIONS_TAB && (
-				<div className="resource-layout">
-					<ResourceInventory
-						label="Providers"
-						groups={inventoryGroups({
-							connections,
-							providerTypes: catalog.types,
-							canWrite,
-						})}
-						selectedId={selected?.connection_id ?? ALL_MODELS_ITEM_ID}
-						onSelect={chooseItem}
-						header={
-							<Button
-								type="button"
-								variant="primary"
-								disabled={!canWrite}
-								title={canWrite ? undefined : READ_ONLY_REASON}
-								onClick={() => onAdd(null)}
-							>
-								<Plus size={14} aria-hidden="true" />
-								Add connection
-							</Button>
-						}
-					/>
-					{selected ? (
-						<ConnectionInspector
-							key={selected.connection_id}
-							connection={selected}
-							providerType={catalog.types.find(
-								(providerType) =>
-									providerType.provider_type === selected.provider_type,
-							)}
-							connections={connections}
-							defaults={defaults}
-							view={search.view ?? "overview"}
-							canWrite={canWrite}
-							writeDisabledReason={READ_ONLY_REASON}
-							onViewChange={(view: ProviderView) =>
-								onSearchChange({
-									tab: CONNECTIONS_TAB,
-									connection: selected.connection_id,
-									view,
-								})
-							}
-							onEdit={onEdit}
-							onDeleted={() => onSearchChange({ tab: CONNECTIONS_TAB })}
-						/>
-					) : (
-						<section
-							className="resource-inspector"
-							aria-labelledby="inspector-title"
-						>
-							<header className="inspector-title">
-								<span className="inspector-eyebrow">Providers</span>
-								<h1 className="display" id="inspector-title">
-									All models
-								</h1>
-								<p className="subhead">
-									Every model your connections offer and the role it serves by
-									default. A run can pick its own model for any role; these
-									defaults fill in the rest.
-								</p>
-							</header>
-							<ModelCatalog
-								connections={connections}
-								defaults={defaults}
-								canWrite={canWrite}
-								writeDisabledReason={READ_ONLY_REASON}
-							/>
-						</section>
-					)}
-				</div>
-			)}
+			<ManageConnectionDrawer
+				state={state}
+				connection={managedConnection}
+				view={search.view ?? "overview"}
+				canWrite={canWrite}
+				onViewChange={(view) =>
+					onSearchChange({ ...search, tab: activeTab, view })
+				}
+				onEdit={onEdit}
+				onClose={() => onSearchChange({ tab: activeTab })}
+			/>
 		</>
 	);
 }

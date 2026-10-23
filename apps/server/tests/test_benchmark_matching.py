@@ -234,3 +234,75 @@ def test_startup_probes_stop_once_shutdown_is_requested(monkeypatch):
 
     assert probed == ["env:openrouter"]
     assert tested == 1
+
+
+def test_openrouter_rerank_lists_only_its_rerank_models_with_their_benchmark():
+    rerank_model = OpenRouterModelInfo(
+        model_id="voyageai/rerank-2.5",
+        input_cost_per_million_tokens=0.0,
+        output_cost_per_million_tokens=0.0,
+        intelligence_index=None,
+        output_modalities=("rerank",),
+    )
+    options = list_models(
+        credentials_for(ProviderType.OPENROUTER),
+        ProviderCapability.RERANK,
+        live=False,
+        local_models=MagicMock(),
+        settings=Settings(),
+        openrouter_catalog=OpenRouterCatalog(
+            models={OPUS.model_id: OPUS, rerank_model.model_id: rerank_model},
+            retrieved_on=CATALOG_DAY,
+        ),
+    )
+
+    assert [option.model for option in options] == ["voyageai/rerank-2.5"]
+    assert options[0].benchmark is not None
+    assert options[0].benchmark.name == "agentset_elo"
+    assert options[0].input_cost_per_million_tokens is None
+
+
+def test_openrouter_decision_models_come_from_its_decisions_listing():
+    jev = OpenRouterModelInfo(
+        model_id="typesafe/jev-1.13",
+        input_cost_per_million_tokens=0.042,
+        output_cost_per_million_tokens=0.0,
+        intelligence_index=None,
+        output_modalities=("decisions",),
+    )
+    decider = jev.model_copy(update={"model_id": "perplexity/pplx-decider-v1.2"})
+    options = list_models(
+        credentials_for(ProviderType.OPENROUTER),
+        ProviderCapability.DECISION,
+        live=False,
+        local_models=MagicMock(),
+        settings=Settings(),
+        openrouter_catalog=OpenRouterCatalog(
+            models={OPUS.model_id: OPUS, jev.model_id: jev, decider.model_id: decider},
+            retrieved_on=CATALOG_DAY,
+        ),
+    )
+
+    assert [option.model for option in options] == [
+        "perplexity/pplx-decider-v1.2",
+        "typesafe/jev-1.13",
+    ]
+    assert options[1].benchmark is not None
+    assert options[1].benchmark.name == "jevbench"
+
+
+def test_typesafe_lists_its_jev_decision_models():
+    options = list_models(
+        credentials_for(ProviderType.TYPESAFE),
+        ProviderCapability.DECISION,
+        live=False,
+        local_models=MagicMock(),
+        settings=Settings(),
+        openrouter_catalog=OpenRouterCatalog(),
+    )
+
+    models = [option.model for option in options]
+    assert "jev-1.13.0" in models
+    jev = next(option for option in options if option.model == "jev-1.13.0")
+    assert jev.benchmark is not None
+    assert jev.benchmark.name == "jevbench"

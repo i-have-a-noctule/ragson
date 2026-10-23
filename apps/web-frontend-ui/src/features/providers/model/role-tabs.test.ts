@@ -11,7 +11,6 @@ import {
 	filteredRoleProviders,
 	initialRoleConnectionId,
 	isRoleDefault,
-	listingCapabilityFor,
 	providerFiltersOf,
 	roleProviders,
 } from "./role-tabs";
@@ -60,6 +59,7 @@ const providerTypes = [
 	typeOf("voyage", ["embedding", "rerank"]),
 	typeOf("jina_ai", ["embedding", "rerank"]),
 	typeOf("openai", ["llm", "embedding"]),
+	typeOf("anthropic", ["llm"]),
 	typeOf("cohere", ["llm", "embedding", "rerank"]),
 	typeOf("local", ["embedding", "rerank"]),
 ];
@@ -77,16 +77,13 @@ const defaults = (
 	},
 });
 
-test("rerank separates dedicated rerankers, LLM listwise and providers to add", () => {
+test("rerank lists only providers that serve rerank models", () => {
 	const providers = roleProviders(
 		"rerank",
 		[local, anthropic, cohere],
 		providerTypes,
 	);
-	expect(
-		providers.dedicated.map((connection) => connection.provider_type),
-	).toEqual(["cohere", "local"]);
-	expect(providers.listwise).toEqual([anthropic]);
+	expect(providers.connected).toEqual([cohere, local]);
 	expect(
 		providers.available.map((providerType) => providerType.provider_type),
 	).toEqual(["voyage", "jina_ai"]);
@@ -94,26 +91,20 @@ test("rerank separates dedicated rerankers, LLM listwise and providers to add", 
 
 test("provider filters list every provider of the role, most used first", () => {
 	const providers = roleProviders(
-		"rerank",
+		"embedding",
 		[local, anthropic, cohere],
 		providerTypes,
 	);
 	expect(providerFiltersOf(providers)).toEqual([
-		"anthropic",
+		"openai",
 		"cohere",
 		"voyage",
 		"jina_ai",
 		"local",
 	]);
 	const onlyCohere = filteredRoleProviders(providers, "cohere");
-	expect(onlyCohere.dedicated).toEqual([cohere]);
-	expect(onlyCohere.listwise).toEqual([]);
+	expect(onlyCohere.connected).toEqual([cohere]);
 	expect(onlyCohere.available).toEqual([]);
-});
-
-test("an LLM-only connection lists its LLM models for rerank", () => {
-	expect(listingCapabilityFor("rerank", anthropic)).toBe("llm");
-	expect(listingCapabilityFor("rerank", cohere)).toBe("rerank");
 });
 
 test("the role opens on its default, else the first remote connection", () => {
@@ -130,6 +121,13 @@ test("the role opens on its default, else the first remote connection", () => {
 		cohere.connection_id,
 	);
 	expect(initialRoleConnectionId("rerank", defaults(null), providers)).toBe(
+		cohere.connection_id,
+	);
+	const listwiseDefault = defaults({
+		connection_id: anthropic.connection_id,
+		model: "claude-sonnet-5-5",
+	});
+	expect(initialRoleConnectionId("rerank", listwiseDefault, providers)).toBe(
 		cohere.connection_id,
 	);
 	expect(isRoleDefault("rerank", cohereDefault, cohere.connection_id)).toBe(
