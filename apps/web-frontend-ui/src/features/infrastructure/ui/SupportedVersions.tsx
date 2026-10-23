@@ -1,5 +1,10 @@
 import { Fragment } from "react";
 import {
+	Collapsible,
+	CollapsibleContent,
+	CollapsibleTrigger,
+} from "@/shared/ui/collapsible";
+import {
 	INFRASTRUCTURE_KINDS,
 	typesForKind,
 	versionLabel,
@@ -15,24 +20,22 @@ export function SupportedVersions({
 		typesForKind(infrastructureTypes, kind),
 	);
 	return (
-		<section className="block" aria-labelledby="supported-versions-title">
-			<div className="block-head">
-				<h2 className="panel-title" id="supported-versions-title">
-					Supported versions
-				</h2>
+		<Collapsible>
+			<CollapsibleTrigger>Supported versions</CollapsibleTrigger>
+			<CollapsibleContent>
 				<p className="hint">
 					Connections to older servers fail their test and cannot be made
 					active.
 				</p>
-			</div>
-			<dl className="kv">
-				{orderedTypes.map((infrastructureType) => (
-					<Fragment key={infrastructureType.infrastructure_type}>
-						<dt>{infrastructureType.display_name}</dt>
-						<dd>{versionLabel(infrastructureType)}</dd>
-					</Fragment>
-				))}
-			</dl>
-		</section>
+				<dl className="kv">
+					{orderedTypes.map((infrastructureType) => (
+						<Fragment key={infrastructureType.infrastructure_type}>
+							<dt>{infrastructureType.display_name}</dt>
+							<dd>{versionLabel(infrastructureType)}</dd>
+						</Fragment>
+					))}
+				</dl>
+			</CollapsibleContent>
+		</Collapsible>
 	);
 }

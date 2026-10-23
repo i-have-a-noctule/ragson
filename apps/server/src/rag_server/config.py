@@ -6,9 +6,11 @@ from dotenv import dotenv_values
 from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from rag_sdk.authoring.schemas import BundleComposerName
 from rag_sdk.chunking.schemas import ChunkerName
 
 ENV_FILE = Path(".env")
+MEBIBYTE = 1024 * 1024
 
 
 class Settings(BaseSettings):
@@ -54,7 +56,18 @@ class Settings(BaseSettings):
     chroma_port: int = 8010
 
     knowledge_bases_directory: Path = Path("./data/knowledge_bases")
+    knowledge_base_uploads_directory: Path = Path("./data/knowledge_base_uploads")
+    upload_max_file_bytes: int = Field(default=25 * MEBIBYTE, gt=0)
+    upload_max_files: int = Field(default=50, ge=1)
+    upload_max_total_bytes: int = Field(default=200 * MEBIBYTE, gt=0)
+    default_bundle_composer: BundleComposerName = BundleComposerName.HYBRID_TOPIC
+    # Small CPU-friendly model, so local clustering runs on a small server instance.
+    authoring_embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
+    okf_import_max_files: int = Field(default=5000, ge=1)
     bootstrap_on_startup: bool = True
+    test_connections_on_startup: bool = True
+    fetch_live_model_benchmarks: bool = True
+    model_catalog_refresh_hours: int = Field(default=24, ge=1)
 
     default_chunker: ChunkerName = ChunkerName.MARKDOWN_HEADINGS
     chunk_size_chars: int = 1200
@@ -81,6 +94,14 @@ class Settings(BaseSettings):
     evaluation_minimum_context_similarity: float = Field(default=0.3, ge=-1.0, le=1.0)
     evaluation_over_refusal_context_similarity: float = Field(default=0.5, ge=-1.0, le=1.0)
     evaluation_max_concurrent_runs: int = Field(default=1, ge=1, le=8)
+
+    agent_request_limit: int = Field(default=40, ge=1, le=500)
+    agent_output_retries: int = Field(default=2, ge=0, le=5)
+    dataset_generation_max_cases: int = Field(default=60, ge=5, le=200)
+    dataset_generation_batch_size: int = Field(default=5, ge=1, le=10)
+    dataset_generation_top_up_rounds: int = Field(default=2, ge=0, le=5)
+    dataset_generation_concept_characters: int = Field(default=2500, ge=200)
+    dataset_upload_max_bytes: int = Field(default=5_000_000, ge=1)
 
 
 def read_provider_environment(env_file: Path = ENV_FILE) -> dict[str, str]:

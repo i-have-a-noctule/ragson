@@ -11,7 +11,7 @@
 	display: grid;
 	gap: var(--spacing-24);
 	padding: var(--spacing-24);
-	border: 1px solid var(--border-hairline);
+	box-shadow: var(--elevation-card);
 	border-radius: var(--radius-cards);
 	background: var(--surface-nested);
 	scroll-margin-top: var(--spacing-24);
@@ -95,7 +95,7 @@
 	text-decoration: underline;
 	text-decoration-color: var(--accent-brand);
 	text-underline-offset: 2px;
-	border-radius: var(--radius-2xl);
+	border-radius: var(--radius-cards);
 }
 
 .source-link:hover {
@@ -115,6 +115,6 @@
 .field-error:not(:empty) {
 	width: fit-content;
 	padding: var(--spacing-4) var(--spacing-12);
-	border-radius: var(--radius-2xl);
+	border-radius: var(--radius-cards);
 	background: var(--tint-error);
 }

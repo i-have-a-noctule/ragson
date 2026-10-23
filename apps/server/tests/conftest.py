@@ -182,22 +182,29 @@ class TestHarness:
         )
 
     def pipeline(
-        self, embedding_model: EmbeddingModel | None = None, *, include_graph: bool = True
+        self,
+        embedding_model: EmbeddingModel | None = None,
+        *,
+        include_graph: bool = True,
+        embed_batch_size: int | None = None,
     ) -> IngestionPipeline:
+        config = IngestionConfig(
+            knowledge_bases_directory=self.settings.knowledge_bases_directory,
+            default_chunking=default_chunking_config(
+                chunker=self.settings.default_chunker,
+                chunk_size=self.settings.chunk_size_chars,
+                chunk_overlap=self.settings.chunk_overlap_chars,
+            ),
+            embedding_provider_type=FAKE_EMBEDDING_PROVIDER_TYPE,
+        )
+        if embed_batch_size is not None:
+            config = config.model_copy(update={"embed_batch_size": embed_batch_size})
         return IngestionPipeline(
             loader=self.knowledge_base_loader,
             embedding_model=embedding_model or self.embedding_model,
             vector_store=self.vector_store,
             graph_store=self.graph_store if include_graph else None,
-            config=IngestionConfig(
-                knowledge_bases_directory=self.settings.knowledge_bases_directory,
-                default_chunking=default_chunking_config(
-                    chunker=self.settings.default_chunker,
-                    chunk_size=self.settings.chunk_size_chars,
-                    chunk_overlap=self.settings.chunk_overlap_chars,
-                ),
-                embedding_provider_type=FAKE_EMBEDDING_PROVIDER_TYPE,
-            ),
+            config=config,
             tracing=self.tracing,
         )
 
@@ -218,7 +225,12 @@ def build_harness(
     )
     overrides: dict[str, object] = {
         "history_database_path": history_database_path,
+        "knowledge_base_uploads_directory": knowledge_bases_directory.with_name(
+            f"{knowledge_bases_directory.name}-uploads"
+        ),
         "bootstrap_on_startup": False,
+        "test_connections_on_startup": False,
+        "fetch_live_model_benchmarks": False,
         "default_chunker": ChunkerName.MARKDOWN_HEADINGS,
         **settings_overrides,
     }
@@ -289,6 +301,14 @@ class FakeProviderSelectionResolver:
 
     def resolve_embedding(self, selection: ProviderSelection | None) -> ResolvedRoleKey:
         return fake_role_key(selection, FAKE_EMBEDDINGS_MODEL_NAME)
+
+    def resolve_language_model(self, selection: ProviderSelection | None) -> ResolvedRoleKey:
+        return fake_role_key(selection, "fake-chat")
+
+    def resolve_tool_calling_language_model(
+        self, selection: ProviderSelection | None
+    ) -> ResolvedRoleKey:
+        return self.resolve_language_model(selection)
 
 
 def execution_tuning_from_settings(settings: Settings) -> ExecutionTuning:

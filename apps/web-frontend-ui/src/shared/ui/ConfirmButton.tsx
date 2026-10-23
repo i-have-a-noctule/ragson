@@ -1,10 +1,11 @@
 import { useState } from "react";
+import { Button, type ButtonVariant } from "@/shared/ui/button";
 
 interface ConfirmButtonProps {
 	label: string;
 	confirmLabel: string;
 	confirmNote?: string;
-	className?: string;
+	variant?: ButtonVariant;
 	title?: string;
 	disabled?: boolean;
 	onConfirm: () => Promise<void>;
@@ -14,7 +15,7 @@ export function ConfirmButton({
 	label,
 	confirmLabel,
 	confirmNote,
-	className = "btn btn-quiet",
+	variant = "quiet",
 	title,
 	disabled,
 	onConfirm,
@@ -36,9 +37,9 @@ export function ConfirmButton({
 	};
 	return (
 		<>
-			<button
+			<Button
 				type="button"
-				className={className}
+				variant={variant}
 				title={title}
 				disabled={disabled || isWorking}
 				aria-busy={isWorking || undefined}
@@ -46,7 +47,7 @@ export function ConfirmButton({
 				onClick={() => void confirmAndRun()}
 			>
 				{isConfirming ? confirmLabel : label}
-			</button>
+			</Button>
 			{isConfirming && confirmNote && (
 				<span className="hint" role="status">
 					{confirmNote}

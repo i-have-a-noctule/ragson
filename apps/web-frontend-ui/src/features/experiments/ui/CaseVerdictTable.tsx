@@ -1,6 +1,14 @@
 import { Fragment } from "react";
 import { type StrategyName, strategyInfo } from "@/features/strategies";
 import {
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "@/shared/ui/table";
+import {
 	caseVerdictOf,
 	categoryOf,
 	orderByCategory,
@@ -49,58 +57,54 @@ export function CaseVerdictTable({
 	);
 	const comparesIndexes = indexIds.length > 1;
 	return (
-		<div className="table-scroll">
-			<table className="scoreboard">
-				<caption className="sr-only">
-					Check verdict and correctness per question and architecture
-				</caption>
-				<thead>
-					<tr>
-						<th scope="col" className="sticky-col">
-							Question
-						</th>
-						{columns.map(({ strategy, indexId }) => (
-							<th key={`${strategy}|${indexId}`} scope="col">
-								{strategyInfo(strategy).shortLabel}
-								{comparesIndexes && (
-									<span className="index-chip">{indexId}</span>
-								)}
-							</th>
-						))}
-					</tr>
-				</thead>
-				<tbody>
-					{orderedRows.map((row, rowIndex) => (
-						<Fragment key={row.case.case_id}>
-							{groupByCategory && startsCategory(orderedRows, rowIndex) && (
-								<tr className="category-row">
-									<th
-										colSpan={columns.length + QUESTION_COLUMN_COUNT}
-										scope="rowgroup"
-									>
-										{categoryOf(row) ?? UNCATEGORIZED_LABEL}
-									</th>
-								</tr>
-							)}
-							<tr>
-								<th scope="row" className="sticky-col history-question">
-									{row.case.question}
-								</th>
-								{columns.map(({ strategy, indexId }) => (
-									<td key={`${strategy}|${indexId}`}>
-										<CaseVerdict
-											run={row.runs.find(
-												(run) =>
-													run.strategy === strategy && run.index_id === indexId,
-											)}
-										/>
-									</td>
-								))}
-							</tr>
-						</Fragment>
+		<Table containerClassName="table-scroll-capped">
+			<caption className="sr-only">
+				Check verdict and correctness per question and architecture
+			</caption>
+			<TableHeader>
+				<TableRow>
+					<TableHead scope="col" className="sticky-col">
+						Question
+					</TableHead>
+					{columns.map(({ strategy, indexId }) => (
+						<TableHead key={`${strategy}|${indexId}`} scope="col">
+							{strategyInfo(strategy).shortLabel}
+							{comparesIndexes && <span className="index-chip">{indexId}</span>}
+						</TableHead>
 					))}
-				</tbody>
-			</table>
-		</div>
+				</TableRow>
+			</TableHeader>
+			<TableBody>
+				{orderedRows.map((row, rowIndex) => (
+					<Fragment key={row.case.case_id}>
+						{groupByCategory && startsCategory(orderedRows, rowIndex) && (
+							<TableRow className="category-row">
+								<TableHead
+									colSpan={columns.length + QUESTION_COLUMN_COUNT}
+									scope="rowgroup"
+								>
+									{categoryOf(row) ?? UNCATEGORIZED_LABEL}
+								</TableHead>
+							</TableRow>
+						)}
+						<TableRow>
+							<TableHead scope="row" className="sticky-col history-question">
+								{row.case.question}
+							</TableHead>
+							{columns.map(({ strategy, indexId }) => (
+								<TableCell key={`${strategy}|${indexId}`}>
+									<CaseVerdict
+										run={row.runs.find(
+											(run) =>
+												run.strategy === strategy && run.index_id === indexId,
+										)}
+									/>
+								</TableCell>
+							))}
+						</TableRow>
+					</Fragment>
+				))}
+			</TableBody>
+		</Table>
 	);
 }

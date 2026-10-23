@@ -1,3 +1,5 @@
+from datetime import UTC, datetime
+
 from rag_sdk.chunks.schemas import Chunk, ConceptAttributes
 from rag_sdk.core.schemas import FrozenModel
 
@@ -9,6 +11,14 @@ ORDINAL_FIELD = "ordinal"
 HEADING_PATH_FIELD = "heading_path"
 CONTENT_HASH_FIELD = "content_hash"
 CONCEPT_FIELD = "concept_json"
+CONCEPT_TYPE_FIELD = "concept_type"
+STATUS_FIELD = "status"
+TRUST_TIER_FIELD = "trust_tier"
+TAGS_FIELD = "tags"
+STALE_AFTER_TIMESTAMP_FIELD = "stale_after_timestamp"
+# Stores cannot compare against a missing value, so a concept that never goes stale stores
+# a timestamp no query time reaches (9999-12-31T23:59:59Z).
+NEVER_STALE_TIMESTAMP = 253_402_300_799.0
 
 
 class StoredChunkRecord(FrozenModel):
@@ -24,9 +34,14 @@ def chunk_to_record(chunk: Chunk) -> StoredChunkRecord:
         ORDINAL_FIELD: chunk.ordinal,
         CONTENT_HASH_FIELD: chunk.content_hash,
         CONCEPT_FIELD: chunk.concept.model_dump_json(),
+        STATUS_FIELD: chunk.concept.status,
+        TRUST_TIER_FIELD: chunk.concept.trust_tier,
+        STALE_AFTER_TIMESTAMP_FIELD: stale_after_timestamp(chunk.concept),
     }
     if chunk.heading_path is not None:
         fields[HEADING_PATH_FIELD] = chunk.heading_path
+    if chunk.concept.concept_type is not None:
+        fields[CONCEPT_TYPE_FIELD] = chunk.concept.concept_type
     return StoredChunkRecord(chunk_id=chunk.chunk_id, text=chunk.text, fields=fields)
 
 
@@ -45,3 +60,13 @@ def chunk_from_record(record: StoredChunkRecord) -> Chunk:
         content_hash=str(record.fields[CONTENT_HASH_FIELD]),
         concept=ConceptAttributes.model_validate_json(str(record.fields[CONCEPT_FIELD])),
     )
+
+
+def stale_after_timestamp(concept: ConceptAttributes) -> float:
+    if concept.stale_after is None:
+        return NEVER_STALE_TIMESTAMP
+    return concept.stale_after.timestamp()
+
+
+def current_timestamp() -> float:
+    return datetime.now(UTC).timestamp()

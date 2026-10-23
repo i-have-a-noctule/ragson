@@ -26,16 +26,19 @@ from rag_server.infrastructure.app_database.schemas import (
     MAXIMUM_DATASET_CASES,
     Dataset,
     DatasetCase,
+    DatasetGenerationSummary,
     DatasetSource,
     DatasetSummary,
     DatasetSummaryQuery,
 )
 from rag_server.infrastructure.datasets.dataset_files import read_dataset_files
 from rag_server.infrastructure.datasets.schemas import DatasetFile, DatasetFileCase
+from rag_server.infrastructure.datasets.uploaded_files import parse_uploaded_dataset
 from rag_server.logging_config import get_logger
 
 USER_DATASET_SOURCE: DatasetSource = "user"
 SEED_DATASET_SOURCE: DatasetSource = "seed"
+GENERATED_DATASET_SOURCE: DatasetSource = "generated"
 
 logger = get_logger(__name__)
 
@@ -159,6 +162,44 @@ class DatasetService:
             "dataset_imported", dataset_id=dataset.dataset_id, case_count=len(dataset.cases)
         )
         return dataset
+
+    def create_generated(
+        self,
+        *,
+        knowledge_base_id: str,
+        name: str,
+        description: str,
+        cases: Sequence[DatasetCase],
+        generation: DatasetGenerationSummary,
+    ) -> Dataset:
+        self._ensure_knowledge_bases_exist((knowledge_base_id,))
+        dataset = Dataset(
+            dataset_id=_new_identifier(),
+            name=name,
+            description=description,
+            source=GENERATED_DATASET_SOURCE,
+            knowledge_base_ids=(knowledge_base_id,),
+            cases=tuple(cases),
+            generation=generation,
+            created_at=generation.generated_at,
+            updated_at=generation.generated_at,
+        )
+        self._store.save(dataset)
+        logger.info(
+            "dataset_generated",
+            dataset_id=dataset.dataset_id,
+            knowledge_base_id=knowledge_base_id,
+            case_count=len(dataset.cases),
+        )
+        return dataset
+
+    def import_uploaded(
+        self, file_name: str, content: bytes, *, knowledge_base_id: str, name: str | None
+    ) -> Dataset:
+        dataset_file = parse_uploaded_dataset(file_name, content, name=name)
+        return self.import_dataset(
+            dataset_file.model_copy(update={"knowledge_base_ids": (knowledge_base_id,)})
+        )
 
     def export_dataset(self, dataset_id: str) -> DatasetFile:
         return dataset_file_of(self._store.get(dataset_id))

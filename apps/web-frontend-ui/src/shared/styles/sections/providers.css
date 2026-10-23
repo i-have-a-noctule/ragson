@@ -1,4 +1,4 @@
-/* Pill text field: the .number-input recipe without its numeric width cap. */
+/* Text field: the .number-input recipe without its numeric width cap. */
 .field-input {
 	width: 100%;
 	min-width: 0;
@@ -47,8 +47,63 @@
 	gap: var(--spacing-8);
 }
 
-.model-combobox .field-input {
+.model-combobox .command {
 	flex: 1 1 220px;
+	min-width: 0;
+}
+
+.model-combobox-menu {
+	width: max(var(--radix-popper-anchor-width), min(560px, 100vw - 32px));
+	max-width: calc(100vw - var(--spacing-32));
+}
+
+.model-combobox-id {
+	min-width: 0;
+	overflow-wrap: anywhere;
+	font-family: var(--font-code);
+	font-size: var(--text-label);
+	color: var(--text-strong);
+}
+
+.model-combobox-facts {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: var(--spacing-8);
+	font-variant-numeric: tabular-nums;
+}
+
+.model-combobox-sources {
+	padding: var(--spacing-8) var(--spacing-12);
+	border-top: 1px solid var(--border-hairline);
+	font-size: var(--text-label);
+	line-height: var(--leading-label);
+}
+
+.model-combobox-download-item .model-combobox-id {
+	color: var(--text-muted);
+}
+
+.model-combobox-download {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: var(--spacing-4);
+	padding: 2px var(--spacing-8);
+	border-radius: var(--radius-badges);
+	background: var(--surface-raised);
+	font-size: var(--text-label);
+	color: var(--text-strong);
+}
+
+.model-combobox-download-item[data-selected="true"] .model-combobox-download {
+	background: var(--tint-brand);
+	color: var(--accent-brand);
+}
+
+.model-combobox-download-item[data-disabled="true"] .model-combobox-download {
+	background: transparent;
+	color: var(--text-subtle);
 }
 
 .model-combobox .text-btn {
@@ -70,6 +125,16 @@
 	gap: var(--spacing-8);
 	padding-top: var(--spacing-16);
 	border-top: 1px solid var(--border-hairline);
+}
+
+/* A drawer's actions stay on its bottom edge while a long form scrolls behind them. */
+.drawer-body > .drawer-actions {
+	position: sticky;
+	bottom: calc(-1 * var(--spacing-24));
+	z-index: 1;
+	margin-bottom: calc(-1 * var(--spacing-24));
+	padding-bottom: var(--spacing-24);
+	background: var(--surface-nested);
 }
 
 .connections-head {
@@ -135,7 +200,7 @@
 	display: grid;
 	gap: var(--spacing-12);
 	padding: var(--spacing-8) var(--spacing-12);
-	border-radius: var(--radius-2xl);
+	border-radius: var(--radius-cards);
 }
 
 .role-defaults li[data-source="broken"] {
@@ -163,7 +228,7 @@
 	display: grid;
 	gap: var(--spacing-12);
 	padding: var(--spacing-16);
-	border-radius: var(--radius-2xl);
+	border-radius: var(--radius-cards);
 	background: var(--surface-nested);
 }
 
@@ -189,7 +254,7 @@
 	align-items: center;
 	gap: var(--spacing-12) var(--spacing-16);
 	padding: var(--spacing-12) var(--spacing-16);
-	border: 1px solid var(--border-hairline);
+	box-shadow: var(--elevation-card);
 	border-radius: var(--radius-cards);
 	background: var(--surface-nested);
 }
@@ -248,6 +313,10 @@
 	padding-left: 44px;
 }
 
+.catalog-table {
+	min-width: 640px;
+}
+
 .catalog-table td {
 	vertical-align: middle;
 }
@@ -293,7 +362,7 @@
 	display: grid;
 	gap: var(--spacing-8);
 	padding: var(--spacing-16);
-	border-radius: var(--radius-2xl);
+	border-radius: var(--radius-cards);
 	background: var(--surface-nested);
 }
 
@@ -317,12 +386,12 @@
 	display: flex;
 	align-items: center;
 	gap: var(--spacing-8);
-	font-size: 12px;
+	font-size: var(--text-label-sm);
 	color: var(--text-muted);
 }
 
 .provider-picker .tag {
-	font-size: 12px;
+	font-size: var(--text-label-sm);
 }
 
 .provider-picker .field {
@@ -337,5 +406,253 @@
 	display: flex;
 	flex-wrap: wrap;
 	gap: var(--spacing-4) var(--spacing-8);
+	font-size: var(--text-label);
+}
+
+/* Models page: one tab per job, then the providers that can do it and the default model. */
+.role-tabs {
+	display: flex;
+	flex-wrap: wrap;
+	align-self: flex-start;
+	width: fit-content;
+	max-width: 100%;
+	gap: var(--spacing-4);
+	padding: var(--spacing-4);
+	border-radius: var(--radius-cards);
+	background: var(--surface-card);
+	box-shadow: var(--elevation-hairline);
+}
+
+.role-tab {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	min-height: 40px;
+	padding: 0 var(--spacing-16);
+	border: 0;
+	border-radius: var(--radius-buttons);
+	background: transparent;
+	font: inherit;
+	font-size: var(--text-body-sm);
+	font-weight: var(--font-weight-medium);
+	color: var(--text-muted);
+	cursor: pointer;
+	transition: background-color 150ms ease;
+}
+
+.role-tab:hover {
+	background: var(--surface-nested);
+}
+
+.role-tab[aria-current="page"] {
+	background: var(--surface-raised);
+	color: var(--text-strong);
+	box-shadow: var(--elevation-hairline);
+}
+
+.role-tab:focus-visible {
+	outline: var(--focus-ring);
+	outline-offset: 2px;
+}
+
+.role-tab-mark {
+	width: 8px;
+	height: 8px;
+	border-radius: var(--radius-badges);
+	box-shadow: inset 0 0 0 1.5px var(--text-subtle);
+}
+
+.role-tab-mark[data-set] {
+	background: var(--accent-action);
+	box-shadow: none;
+}
+
+.role-tab-count {
+	font-family: var(--font-code);
+	font-size: var(--text-caption);
+	color: var(--text-subtle);
+}
+
+.role-layout {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	gap: var(--spacing-32);
+}
+
+.role-main {
+	display: grid;
+	flex: 999 1 560px;
+	align-content: start;
+	gap: var(--spacing-24);
+	min-width: 0;
+}
+
+.role-main > .segmented {
+	border-radius: var(--radius-cards);
+}
+
+.role-group {
+	display: grid;
+	gap: var(--spacing-12);
+	min-inline-size: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.role-choices {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+	gap: var(--spacing-12);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.role-choice,
+.role-available {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-12);
+	min-height: 64px;
+	padding: var(--spacing-12) var(--spacing-16);
+	border-radius: var(--radius-cards);
+	background: var(--surface-card);
+	box-shadow: var(--elevation-hairline);
+}
+
+.role-choice {
+	cursor: pointer;
+	transition: background-color 150ms ease;
+}
+
+.role-choice:hover {
+	background: var(--surface-nested);
+}
+
+.role-choice input {
+	position: absolute;
+	inset: 0;
+	margin: 0;
+	opacity: 0;
+	cursor: inherit;
+}
+
+.role-choice[data-checked] {
+	background: var(--tint-brand);
+	box-shadow: var(--elevation-selected);
+}
+
+.role-choice:has(input:focus-visible) {
+	outline: var(--focus-ring);
+	outline-offset: 2px;
+}
+
+.role-choice-text {
+	display: grid;
+	flex: 1;
+	gap: 2px;
+	min-width: 0;
+}
+
+.role-choice-name {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
+}
+
+.role-choice-model {
+	overflow-wrap: anywhere;
+	font-family: var(--font-code);
+	font-size: var(--text-label-sm);
+	color: var(--text-muted);
+}
+
+.provider-mark {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 36px;
+	height: 36px;
+	border-radius: var(--radius-inputs);
+	background: var(--surface-raised);
+	box-shadow: var(--elevation-hairline);
+	font-family: var(--font-code);
+	font-size: var(--text-label-sm);
+	font-weight: var(--font-weight-medium);
+	color: var(--text-body);
+}
+
+.role-default-card {
+	flex: 1 1 300px;
+	max-width: 420px;
+}
+
+.role-current {
+	margin: 0;
+	overflow-wrap: anywhere;
+	color: var(--text-strong);
+}
+
+.role-model-facts {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-8) var(--spacing-12);
+	margin: 0;
+}
+
+.benchmark-link {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-4);
+	font-family: var(--font-code);
+	font-size: var(--text-label-sm);
+	font-variant-numeric: tabular-nums;
+	color: var(--accent-brand);
+	text-decoration: underline;
+	text-decoration-color: rgb(from var(--accent-brand) r g b / 0.4);
+	text-underline-offset: 3px;
+}
+
+.benchmark-link:hover {
+	color: var(--text-strong);
+	text-decoration-color: currentcolor;
+}
+
+.benchmark-link:focus-visible,
+.model-combobox-sources a:focus-visible {
+	outline: var(--focus-ring);
+	outline-offset: 2px;
+}
+
+.benchmark-missing {
+	font-family: var(--font-code);
+	font-size: var(--text-label-sm);
+	color: var(--text-subtle);
+}
+
+.model-combobox-sources a {
+	color: var(--accent-brand);
+}
+
+.model-combobox-sources a:hover {
+	color: var(--text-strong);
+}
+
+.model-combobox-creators {
+	margin: var(--spacing-8) var(--spacing-8) 0;
+}
+
+.model-combobox-creators label {
+	min-height: 32px;
+	padding: var(--spacing-4) var(--spacing-12);
 	font-size: var(--text-label);
 }

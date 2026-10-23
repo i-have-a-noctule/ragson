@@ -4,13 +4,14 @@ from collections.abc import Coroutine
 from functools import partial
 from typing import Generic, TypeVar
 
+from rag_server.application.dataset_generation.schemas import DatasetGeneration
 from rag_server.application.jobs.errors import UnknownJobError
 from rag_server.application.jobs.schemas import BatchJob, Experiment, JobStatus
 from rag_server.logging_config import get_logger
 
 MAX_COMPLETED_JOBS = 50
 
-TrackedJob = TypeVar("TrackedJob", BatchJob, Experiment)
+TrackedJob = TypeVar("TrackedJob", BatchJob, Experiment, DatasetGeneration)
 
 logger = get_logger(__name__)
 
@@ -47,9 +48,11 @@ class JobRegistry(Generic[TrackedJob]):
             self._jobs.popitem(last=False)
 
 
-def _tracked_job_id(job: BatchJob | Experiment) -> str:
+def _tracked_job_id(job: BatchJob | Experiment | DatasetGeneration) -> str:
     if isinstance(job, Experiment):
         return job.experiment_id
+    if isinstance(job, DatasetGeneration):
+        return job.generation_id
     return job.job_id
 
 

@@ -1,9 +1,10 @@
+from datetime import UTC, datetime
 from functools import partial
 
 from typing_extensions import override
 
 from rag_sdk.chunks.building import retrieved
-from rag_sdk.chunks.schemas import RetrievedChunk
+from rag_sdk.chunks.schemas import ConceptFilter, RetrievedChunk
 from rag_sdk.core.latency import measure_latency
 from rag_sdk.retrieval.base import Retriever
 from rag_sdk.retrieval.lexical_index import LexicalIndex, LexicalIndexCache, tokenize
@@ -53,7 +54,9 @@ class BM25Retriever(Retriever):
                 chunk
                 for index in indexes
                 if index is not None
-                for chunk in _ranked_by_normalized_bm25(index, tokenized_query, request.top_k)
+                for chunk in _ranked_by_normalized_bm25(
+                    index, tokenized_query, request.top_k, request.concept_filter
+                )
             )
         return Ranking(candidates=candidates)
 
@@ -79,13 +82,22 @@ class BM25Retriever(Retriever):
 
 
 def _ranked_by_normalized_bm25(
-    index: LexicalIndex, tokenized_query: list[str], top_k: int
+    index: LexicalIndex,
+    tokenized_query: list[str],
+    top_k: int,
+    concept_filter: ConceptFilter | None,
 ) -> list[RetrievedChunk]:
     scores = index.scores(tokenized_query)
-    maximum_score = max(scores, default=0.0)
+    now = datetime.now(UTC)
+    allowed_positions = [
+        position
+        for position, chunk in enumerate(index.chunks)
+        if concept_filter is None or concept_filter.matches(chunk.concept, now=now)
+    ]
+    maximum_score = max((scores[position] for position in allowed_positions), default=0.0)
     if maximum_score <= 0:
         return []
-    ranked_positions = sorted(range(len(scores)), key=scores.__getitem__, reverse=True)
+    ranked_positions = sorted(allowed_positions, key=scores.__getitem__, reverse=True)
     return [
         retrieved(index.chunks[position], score=scores[position] / maximum_score)
         for position in ranked_positions[:top_k]

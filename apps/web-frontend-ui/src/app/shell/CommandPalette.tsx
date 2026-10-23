@@ -1,12 +1,7 @@
-import { Check, CornerDownLeft, History, Search } from "lucide-react";
+import { CornerDownLeft, History, Search } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { recentOpenableRuns, useExecutions } from "@/features/history";
-import {
-	STRATEGIES,
-	type StrategyName,
-	type UnavailableStrategies,
-} from "@/features/strategies";
 import { messageOf } from "@/shared/api/api-error";
 import { formatDateTime } from "@/shared/lib/format";
 import { matchesQuery } from "./command-palette-search";
@@ -16,11 +11,8 @@ const ITEM_SELECTOR = "[data-palette-item]";
 
 interface CommandPaletteProps {
 	isOpen: boolean;
-	selectedStrategies: ReadonlySet<StrategyName>;
-	unavailableStrategies: UnavailableStrategies;
 	onOpenChange: (isOpen: boolean) => void;
 	onSectionChange: (section: SectionInfo) => void;
-	onStrategyToggle: (strategy: StrategyName, isSelected: boolean) => void;
 	onOpenExecution: (executionId: string) => void;
 }
 
@@ -42,11 +34,8 @@ function moveFocus(list: HTMLElement | null, offset: number): void {
 
 export function CommandPalette({
 	isOpen,
-	selectedStrategies,
-	unavailableStrategies,
 	onOpenChange,
 	onSectionChange,
-	onStrategyToggle,
 	onOpenExecution,
 }: CommandPaletteProps) {
 	const [query, setQuery] = useState("");
@@ -70,15 +59,11 @@ export function CommandPalette({
 	const sections = SECTIONS.filter((sectionInfo) =>
 		matchesQuery(sectionInfo.label, query),
 	);
-	const strategies = STRATEGIES.filter((strategy) =>
-		matchesQuery(`${strategy.label} ${strategy.pipeline}`, query),
-	);
 	const runs = recentRuns.filter((summary) =>
 		matchesQuery(summary.question, query),
 	);
 	const hasNoMatches =
-		sections.length + strategies.length + runs.length === 0 &&
-		!executions.isPending;
+		sections.length + runs.length === 0 && !executions.isPending;
 
 	const handleInputKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
 		if (event.key === "ArrowDown") {
@@ -116,8 +101,8 @@ export function CommandPalette({
 						<input
 							className="palette-input"
 							type="text"
-							aria-label="Search sections, architectures and saved runs"
-							placeholder="Search sections, architectures and saved runs"
+							aria-label="Search sections and saved runs"
+							placeholder="Search sections and saved runs"
 							value={query}
 							onChange={(event) => setQuery(event.target.value)}
 							onKeyDown={handleInputKeyDown}
@@ -143,44 +128,6 @@ export function CommandPalette({
 										<kbd>{sectionInfo.shortcutKey}</kbd>
 									</button>
 								))}
-							</section>
-						)}
-						{strategies.length > 0 && (
-							<section
-								className="palette-group"
-								aria-label="Architectures in the next run"
-							>
-								<p className="palette-group-label">
-									Architectures in the next run
-								</p>
-								{strategies.map((strategy) => {
-									const isSelected = selectedStrategies.has(strategy.id);
-									const unavailableReason = unavailableStrategies.get(
-										strategy.id,
-									);
-									return (
-										<button
-											key={strategy.id}
-											type="button"
-											className="palette-item"
-											data-palette-item
-											aria-pressed={isSelected}
-											disabled={unavailableReason !== undefined}
-											title={unavailableReason}
-											onClick={() => onStrategyToggle(strategy.id, !isSelected)}
-										>
-											<span className="check-box" aria-hidden="true">
-												<Check strokeWidth={3} />
-											</span>
-											<span className="palette-item-label">
-												{strategy.label}
-											</span>
-											<span className="palette-item-meta">
-												{strategy.pipeline}
-											</span>
-										</button>
-									);
-								})}
 							</section>
 						)}
 						{executions.isError && (
@@ -215,8 +162,8 @@ export function CommandPalette({
 						)}
 						{hasNoMatches && (
 							<p className="palette-note">
-								Nothing matchesQuery “{query.trim()}”. Try an architecture name
-								or a word from a saved question.
+								Nothing matches “{query.trim()}”. Try a section name or a word
+								from a saved question.
 							</p>
 						)}
 					</div>

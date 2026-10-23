@@ -1,0 +1,100 @@
+from collections.abc import Mapping
+from enum import StrEnum
+from pathlib import Path
+from typing import Literal
+
+from pydantic import Field
+
+from rag_sdk.core.schemas import FrozenModel
+
+MAXIMUM_HEADING_LEVEL = 6
+
+
+class DocumentFormat(StrEnum):
+    PDF = "pdf"
+    DOC = "doc"
+    DOCX = "docx"
+    ODT = "odt"
+    RTF = "rtf"
+    EPUB = "epub"
+    PPT = "ppt"
+    PPTX = "pptx"
+    ODP = "odp"
+    XLS = "xls"
+    XLSX = "xlsx"
+    ODS = "ods"
+    CSV = "csv"
+    HTML = "html"
+    MARKDOWN = "markdown"
+    TEXT = "text"
+    IMAGE = "image"
+
+
+class DocumentConverterName(StrEnum):
+    ROUTING = "routing"
+    ANYDOC = "anydoc"
+    MARKDOWNIFY = "markdownify"
+    PASSTHROUGH = "passthrough"
+    IMAGE_NOTICE = "image_notice"
+
+
+class SourceDocument(FrozenModel):
+    file_name: str = Field(min_length=1)
+    path: Path
+    format: DocumentFormat
+    sha256: str = Field(min_length=1)
+    size_bytes: int = Field(ge=0)
+
+
+BlockKind = Literal["heading", "paragraph", "list", "table", "code", "quote", "rule"]
+
+
+class TableData(FrozenModel):
+    header: tuple[str, ...]
+    rows: tuple[tuple[str, ...], ...]
+
+
+class DocumentBlock(FrozenModel):
+    kind: BlockKind
+    text: str
+    level: int | None = Field(default=None, ge=1, le=MAXIMUM_HEADING_LEVEL)
+    ordered: bool = False
+    items: tuple[str, ...] = ()
+    table: TableData | None = None
+
+
+class ConversionStatus(StrEnum):
+    CONVERTED = "converted"
+    SKIPPED = "skipped"
+    FAILED = "failed"
+
+
+class ConversionLimitation(StrEnum):
+    IMAGE_TEXT_EXTRACTION_UNSUPPORTED = "image_text_extraction_unsupported"
+    SCANNED_PDF_NEEDS_OCR = "scanned_pdf_needs_ocr"
+
+
+LIMITATION_MESSAGES: Mapping[ConversionLimitation, str] = {
+    ConversionLimitation.IMAGE_TEXT_EXTRACTION_UNSUPPORTED: (
+        "Images are not processed yet: text extraction from images (OCR) is not supported."
+    ),
+    ConversionLimitation.SCANNED_PDF_NEEDS_OCR: (
+        "This PDF has no text layer (scanned). Scanned PDFs are not processed yet: "
+        "OCR is not supported."
+    ),
+}
+
+
+class ConversionRequest(FrozenModel):
+    document: SourceDocument
+
+
+class ConversionResult(FrozenModel):
+    document: SourceDocument
+    status: ConversionStatus
+    converter: DocumentConverterName
+    title: str | None = None
+    blocks: tuple[DocumentBlock, ...] = ()
+    markdown: str = ""
+    limitation: ConversionLimitation | None = None
+    error: str | None = None

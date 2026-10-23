@@ -1,0 +1,54 @@
+import { expect, test } from "vitest";
+
+import {
+	checkUploadSelection,
+	fileSizeLabel,
+	MAX_FILE_BYTES,
+	MAX_FILES,
+	uploadFormData,
+} from "./upload-limits";
+
+const fileOf = (name: string, size = 10) =>
+	new File([new Uint8Array(size)], name);
+
+test("a supported selection passes", () => {
+	expect(
+		checkUploadSelection([fileOf("handbook.docx"), fileOf("notes.MD")]),
+	).toEqual({ ok: true });
+});
+
+test.each([
+	[[], "Add at least one document."],
+	[[fileOf("archive.zip")], "archive.zip is not a supported format."],
+	[[fileOf("README")], "README is not a supported format."],
+])("an invalid selection explains why", (files, message) => {
+	expect(checkUploadSelection(files)).toEqual({ ok: false, message });
+});
+
+test("too many files are rejected", () => {
+	const files = Array.from({ length: MAX_FILES + 1 }, (_, position) =>
+		fileOf(`file-${position}.txt`),
+	);
+	expect(checkUploadSelection(files).ok).toBe(false);
+});
+
+test("oversized files are rejected", () => {
+	const check = checkUploadSelection([fileOf("big.pdf", MAX_FILE_BYTES + 1)]);
+	expect(check).toEqual({
+		ok: false,
+		message: "big.pdf is larger than 25.0 MB.",
+	});
+});
+
+test("file sizes read in KB below a megabyte", () => {
+	expect(fileSizeLabel(10)).toBe("1 KB");
+	expect(fileSizeLabel(2048)).toBe("2 KB");
+	expect(fileSizeLabel(3 * 1024 * 1024)).toBe("3.0 MB");
+});
+
+test("the multipart body carries the title only when it is set", () => {
+	const files = [fileOf("a.md"), fileOf("b.txt")];
+	expect(uploadFormData("Handbook", files).get("title")).toBe("Handbook");
+	expect(uploadFormData(null, files).has("title")).toBe(false);
+	expect(uploadFormData(null, files).getAll("files")).toHaveLength(2);
+});

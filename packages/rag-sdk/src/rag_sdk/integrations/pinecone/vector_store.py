@@ -4,9 +4,10 @@ from contextlib import suppress
 from typing import TypedDict
 
 from pinecone import Index, NotFoundError, Pinecone, PineconeError, ServerlessSpec
+from pydantic import JsonValue
 from typing_extensions import override
 
-from rag_sdk.chunks.schemas import Chunk
+from rag_sdk.chunks.schemas import Chunk, ConceptFilter
 from rag_sdk.core.schemas import JsonObject
 from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.vector_stores.base import VectorStore
@@ -17,14 +18,21 @@ from rag_sdk.vector_stores.catalog import (
 )
 from rag_sdk.vector_stores.errors import CollectionNotFoundError, VectorStoreOperationError
 from rag_sdk.vector_stores.records import (
+    CONCEPT_TYPE_FIELD,
+    STALE_AFTER_TIMESTAMP_FIELD,
+    STATUS_FIELD,
+    TAGS_FIELD,
+    TRUST_TIER_FIELD,
     RecordFieldValue,
     StoredChunkRecord,
     chunk_from_record,
     chunk_to_record,
+    current_timestamp,
 )
 from rag_sdk.vector_stores.schemas import (
     ChunkDeletionRequest,
     ChunkFetchRequest,
+    StoredVector,
     VectorCollection,
     VectorMatch,
     VectorQueryRequest,
@@ -61,16 +69,32 @@ def _chunk_from_metadata(chunk_id: str, metadata: Mapping[str, object] | None) -
 class PineconeVectorRecord(TypedDict):
     id: str
     values: list[float]
-    metadata: dict[str, RecordFieldValue]
+    metadata: JsonObject
 
 
 def _chunk_vector(chunk: Chunk, vector: Sequence[float]) -> PineconeVectorRecord:
     record = chunk_to_record(chunk)
-    return {
-        "id": record.chunk_id,
-        "values": list(vector),
-        "metadata": {TEXT_FIELD: record.text, **record.fields},
-    }
+    metadata: JsonObject = {TEXT_FIELD: record.text, **record.fields}
+    # Pinecone documents lists of strings, not empty lists, as metadata values.
+    if chunk.concept.tags:
+        metadata[TAGS_FIELD] = list(chunk.concept.tags)
+    return {"id": record.chunk_id, "values": list(vector), "metadata": metadata}
+
+
+def _concept_metadata_filter(concept_filter: ConceptFilter) -> JsonObject:
+    conditions: list[JsonValue] = [
+        {field_name: {"$in": list(allowed_values)}}
+        for field_name, allowed_values in (
+            (CONCEPT_TYPE_FIELD, concept_filter.concept_types),
+            (STATUS_FIELD, concept_filter.statuses),
+            (TRUST_TIER_FIELD, concept_filter.trust_tiers),
+            (TAGS_FIELD, concept_filter.tags),
+        )
+        if allowed_values
+    ]
+    if concept_filter.exclude_stale:
+        conditions.append({STALE_AFTER_TIMESTAMP_FIELD: {"$gt": current_timestamp()}})
+    return {"$and": conditions}
 
 
 class PineconeVectorStore(VectorStore):
@@ -141,6 +165,9 @@ class PineconeVectorStore(VectorStore):
             namespace=request.collection,
             vector=list(request.vector),
             top_k=request.top_k,
+            filter=_concept_metadata_filter(request.concept_filter)
+            if request.concept_filter
+            else None,
             include_metadata=True,
         )
         return tuple(
@@ -162,6 +189,21 @@ class PineconeVectorStore(VectorStore):
         # scans the namespace; graph seeds are small enough that this stays cheap.
         wanted_paths = set(request.concept_paths)
         return tuple(chunk for chunk in stored_chunks if chunk.concept_path in wanted_paths)
+
+    @override
+    def _fetch_vectors(self, collection: str) -> tuple[StoredVector, ...]:
+        chunk_index = self._collection_index(collection)
+        return tuple(
+            StoredVector(
+                chunk=_chunk_from_metadata(chunk_id, stored_vector.metadata),
+                vector=tuple(stored_vector.values),
+            )
+            for page in chunk_index.list(namespace=collection, limit=FETCH_BATCH_SIZE)
+            for chunk_id, stored_vector in chunk_index.fetch(
+                ids=[listed.id for listed in page.vectors if listed.id is not None],
+                namespace=collection,
+            ).vectors.items()
+        )
 
     @override
     def _delete_chunks(self, request: ChunkDeletionRequest) -> None:

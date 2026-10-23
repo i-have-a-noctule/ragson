@@ -1,5 +1,6 @@
 from pydantic import Field
 
+from rag_sdk.chunks.schemas import ConceptFilter
 from rag_sdk.core.schemas import DEFAULT_INDEX_ID, FrozenModel
 from rag_sdk.strategies.schemas import RAGQuery, StrategyName, StrategyParameterSet
 from rag_server.application.providers.role_schemas import ProviderSelections
@@ -12,6 +13,7 @@ class ExecuteQueryRequest(FrozenModel):
     index_id: str = DEFAULT_INDEX_ID
     providers: ProviderSelections = ProviderSelections()
     parameters: StrategyParameterSet = StrategyParameterSet()
+    concept_filter: ConceptFilter | None = None
 
     @property
     def rag_query(self) -> RAGQuery:
@@ -21,4 +23,5 @@ class ExecuteQueryRequest(FrozenModel):
             knowledge_base_ids=self.knowledge_base_ids,
             index_id=self.index_id,
             parameters=self.parameters,
+            concept_filter=self.concept_filter,
         )

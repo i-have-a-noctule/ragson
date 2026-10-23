@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { KnowledgeBaseDatasets } from "@/features/datasets";
 import {
 	KnowledgeBasesPage,
 	knowledgeBasesQueryOptions,
@@ -10,10 +9,5 @@ export const Route = createFileRoute("/knowledge-bases/")({
 	loader: ({ context: { queryClient } }) => {
 		void queryClient.prefetchQuery(knowledgeBasesQueryOptions());
 	},
-	component: KnowledgeBasesRoute,
+	component: KnowledgeBasesPage,
 });
-
-// Datasets depend on knowledge bases, so the route slots the datasets panel into the page.
-function KnowledgeBasesRoute() {
-	return <KnowledgeBasesPage datasets={<KnowledgeBaseDatasets />} />;
-}

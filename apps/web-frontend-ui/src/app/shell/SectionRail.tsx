@@ -5,22 +5,29 @@ import { useBackendHealth } from "@/features/health";
 import { searchShortcutLabel } from "@/shared/lib/platform";
 import { useSidebar } from "@/shared/ui/sidebar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
-import { SECTIONS, type SectionInfo } from "./sections";
+import { groupedSections, SECTIONS, type SectionInfo } from "./sections";
+
+export const SECTION_RAIL_ID = "section-rail";
 
 interface SectionRailProps {
 	section: SectionInfo | undefined;
+	isExpanded: boolean;
 	onSectionChange: (section: SectionInfo) => void;
 	onOpenSearch: () => void;
 }
 
+// Labels are visible while the rail is expanded, so the tooltip only names icons shown on their own.
 function RailTooltip({
 	label,
+	isLabelVisible,
 	children,
 }: {
 	label: string;
+	isLabelVisible: boolean;
 	children: ReactNode;
 }) {
 	const { isMobile } = useSidebar();
+	if (isLabelVisible && !isMobile) return children;
 	return (
 		<Tooltip>
 			<TooltipTrigger asChild>{children}</TooltipTrigger>
@@ -33,60 +40,90 @@ function RailTooltip({
 
 export function SectionRail({
 	section,
+	isExpanded,
 	onSectionChange,
 	onOpenSearch,
 }: SectionRailProps) {
 	const health = useBackendHealth();
-	const activeIndex = SECTIONS.findIndex(
-		(candidate) => candidate.path === section?.path,
-	);
 	const shortcutLabel = searchShortcutLabel(navigator.userAgent);
 	return (
-		<nav className="rail" aria-label="Sections">
+		<nav
+			id={SECTION_RAIL_ID}
+			className="rail"
+			aria-label="Sections"
+			data-state={isExpanded ? "expanded" : "collapsed"}
+		>
 			<div className="rail-brand" data-state={health.state}>
-				<RailTooltip label={`Ragson, ${health.text.toLowerCase()}`}>
+				<RailTooltip
+					label={`Ragson, ${health.text.toLowerCase()}`}
+					isLabelVisible={isExpanded}
+				>
 					<a className="rail-logo" href="/" aria-label="Ragson, home">
-						<img src="/icon-192.png" alt="" width="192" height="192" />
-						<span className="rail-health" aria-hidden="true" />
+						<span className="rail-logo-mark">
+							<img src="/icon-192.png" alt="" width="192" height="192" />
+							<span className="rail-health" aria-hidden="true" />
+						</span>
+						<span className="rail-label rail-brand-text" aria-hidden="true">
+							<span className="rail-brand-name">Ragson</span>
+							<span className="rail-brand-status">{health.text}</span>
+						</span>
 					</a>
 				</RailTooltip>
 				<p className="sr-only" role="status">
 					{health.text}
 				</p>
 			</div>
-			<RailTooltip label={`Search runs and settings, ${shortcutLabel}`}>
+			<RailTooltip
+				label={`Search runs and settings, ${shortcutLabel}`}
+				isLabelVisible={isExpanded}
+			>
 				<button
 					type="button"
 					className="rail-item"
-					aria-label="Search runs and settings"
 					aria-keyshortcuts="Meta+K Control+K"
 					onClick={onOpenSearch}
 				>
 					<Search aria-hidden="true" />
+					<span className="rail-label">Search</span>
+					<span className="rail-shortcut" aria-hidden="true">
+						{shortcutLabel}
+					</span>
 				</button>
 			</RailTooltip>
-			<div className="rail-sections" style={{ "--active-index": activeIndex }}>
-				<span className="rail-thumb" aria-hidden="true" />
-				{SECTIONS.map((candidate) => (
-					<RailTooltip
-						key={candidate.path}
-						label={`${candidate.label}, press ${candidate.shortcutKey}`}
-					>
-						<button
-							type="button"
-							className="rail-item"
-							aria-label={candidate.label}
-							aria-current={
-								candidate.path === section?.path ? "page" : undefined
-							}
-							aria-keyshortcuts={candidate.shortcutKey}
-							onClick={() => onSectionChange(candidate)}
+			{groupedSections(SECTIONS).map((group) => (
+				<section
+					key={group.label}
+					className="rail-group"
+					aria-labelledby={`rail-group-${group.label}`}
+				>
+					<h2 className="rail-group-label" id={`rail-group-${group.label}`}>
+						{group.label}
+					</h2>
+					{group.sections.map((candidate) => (
+						<RailTooltip
+							key={candidate.path}
+							label={`${candidate.label}, press ${candidate.shortcutKey}`}
+							isLabelVisible={isExpanded}
 						>
-							<candidate.Icon aria-hidden="true" />
-						</button>
-					</RailTooltip>
-				))}
-			</div>
+							<button
+								type="button"
+								className="rail-item"
+								aria-current={
+									candidate.path === section?.path ? "page" : undefined
+								}
+								aria-keyshortcuts={candidate.shortcutKey}
+								onClick={() => onSectionChange(candidate)}
+							>
+								<candidate.Icon aria-hidden="true" />
+								<span className="rail-label">{candidate.label}</span>
+								<span className="rail-shortcut" aria-hidden="true">
+									{candidate.shortcutKey}
+								</span>
+							</button>
+						</RailTooltip>
+					))}
+				</section>
+			))}
 		</nav>
 	);
 }

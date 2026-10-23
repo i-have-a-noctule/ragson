@@ -1,0 +1,113 @@
+import { Check } from "lucide-react";
+import { type SyntheticEvent, useId, useState } from "react";
+import { messageOf } from "@/shared/api/api-error";
+import { Alert } from "@/shared/ui/Alert";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import { Textarea } from "@/shared/ui/textarea";
+import { useUpdateKnowledgeBaseDetails } from "../api/knowledge-base-mutations";
+import {
+	detailsFromDraft,
+	KNOWLEDGE_BASE_DESCRIPTION_MAXIMUM_LENGTH,
+	KNOWLEDGE_BASE_NAME_MAXIMUM_LENGTH,
+} from "../model/knowledge-base-details";
+import type { KnowledgeBaseInfo } from "../model/knowledge-base-types";
+import { detailsReadiness } from "../model/step-readiness";
+import { ReadinessHint } from "./ReadinessHint";
+
+interface KnowledgeBaseDetailsFormProps {
+	knowledgeBase: KnowledgeBaseInfo;
+	onCancel: () => void;
+	onSaved: (message: string) => void;
+}
+
+export function KnowledgeBaseDetailsForm({
+	knowledgeBase,
+	onCancel,
+	onSaved,
+}: KnowledgeBaseDetailsFormProps) {
+	const updateDetails = useUpdateKnowledgeBaseDetails();
+	const [name, setName] = useState(knowledgeBase.name ?? knowledgeBase.id);
+	const [description, setDescription] = useState(
+		knowledgeBase.description ?? "",
+	);
+	const [failureMessage, setFailureMessage] = useState<string | null>(null);
+	const fieldId = `knowledge-base-details-${knowledgeBase.id}`;
+	const isSaving = updateDetails.isPending;
+	const readiness = detailsReadiness(name);
+	const readinessHintId = useId();
+	const isBlocked = !isSaving && !readiness.ready;
+
+	const submit = async (event: SyntheticEvent<HTMLFormElement>) => {
+		event.preventDefault();
+		const details = detailsFromDraft(name, description);
+		if (!details) return;
+		setFailureMessage(null);
+		try {
+			await updateDetails.mutateAsync({
+				knowledgeBaseId: knowledgeBase.id,
+				details,
+			});
+			onSaved(`Saved the details of ${details.name}.`);
+		} catch (error) {
+			setFailureMessage(messageOf(error, "The details could not be saved."));
+		}
+	};
+
+	return (
+		<form
+			className="record-form"
+			noValidate
+			aria-labelledby={`${fieldId}-title`}
+			onSubmit={(event) => void submit(event)}
+		>
+			<h3 className="block-title" id={`${fieldId}-title`}>
+				Edit details
+			</h3>
+			<div className="field">
+				<Label htmlFor={`${fieldId}-name`}>Name</Label>
+				<Input
+					id={`${fieldId}-name`}
+					value={name}
+					maxLength={KNOWLEDGE_BASE_NAME_MAXIMUM_LENGTH}
+					required
+					aria-describedby={`${fieldId}-id-hint`}
+					onChange={(event) => setName(event.target.value)}
+				/>
+				<p className="hint" id={`${fieldId}-id-hint`}>
+					The id <code className="index-chip">{knowledgeBase.id}</code> stays
+					the same, so datasets and experiments keep pointing here.
+				</p>
+			</div>
+			<div className="field">
+				<Label htmlFor={`${fieldId}-description`}>Description</Label>
+				<Textarea
+					id={`${fieldId}-description`}
+					value={description}
+					maxLength={KNOWLEDGE_BASE_DESCRIPTION_MAXIMUM_LENGTH}
+					onChange={(event) => setDescription(event.target.value)}
+				/>
+			</div>
+			{failureMessage && <Alert>{failureMessage}</Alert>}
+			<div className="run-actions">
+				<Button type="button" variant="link" onClick={onCancel}>
+					Cancel
+				</Button>
+				{isBlocked && (
+					<ReadinessHint id={readinessHintId} readiness={readiness} />
+				)}
+				<Button
+					type="submit"
+					variant="primary"
+					disabled={isSaving || !readiness.ready}
+					aria-busy={isSaving || undefined}
+					aria-describedby={isBlocked ? readinessHintId : undefined}
+				>
+					<Check size={14} aria-hidden="true" />
+					{isSaving ? "Saving details" : "Save details"}
+				</Button>
+			</div>
+		</form>
+	);
+}

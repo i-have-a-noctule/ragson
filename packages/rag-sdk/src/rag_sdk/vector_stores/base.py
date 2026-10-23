@@ -13,6 +13,9 @@ from rag_sdk.vector_stores.errors import CollectionNotFoundError, VectorStoreOpe
 from rag_sdk.vector_stores.schemas import (
     ChunkDeletionRequest,
     ChunkFetchRequest,
+    CollectionCopyRequest,
+    CollectionManifest,
+    StoredVector,
     VectorCollection,
     VectorMatch,
     VectorQueryRequest,
@@ -108,6 +111,36 @@ class VectorStore(ManagedClient):
             return tuple(sorted(self._list_collections()))
 
     @final
+    def copy_collection(self, request: CollectionCopyRequest) -> None:
+        span = SpanRequest(
+            name=self.span_name("copy_collection"),
+            metadata={"component": self.name, "source": request.source, "target": request.target},
+        )
+        with self._tracing.span(span) as observation:
+            source = self.describe_collection(request.source)
+            if source is None or source.manifest is None:
+                raise CollectionNotFoundError(collection=request.source)
+            stored_vectors = self._stored_vectors(request.source)
+            self.delete_collection(request.target)
+            self.upsert(
+                VectorUpsertRequest(
+                    collection=request.target,
+                    chunks=tuple(stored.chunk for stored in stored_vectors),
+                    vectors=tuple(stored.vector for stored in stored_vectors),
+                    manifest=_manifest_for_index(source.manifest, request.index_id),
+                )
+            )
+            observation.update(ObservationUpdate(metadata={"copied": len(stored_vectors)}))
+
+    @final
+    def _stored_vectors(self, collection: str) -> tuple[StoredVector, ...]:
+        with self._vendor_errors_wrapped("copy_collection", VectorStoreOperationError):
+            try:
+                return self._fetch_vectors(collection)
+            except CollectionNotFoundError:
+                return ()
+
+    @final
     def _matches(self, request: VectorQueryRequest) -> Sequence[VectorMatch]:
         with self._vendor_errors_wrapped("query", VectorStoreOperationError):
             try:
@@ -125,6 +158,9 @@ class VectorStore(ManagedClient):
     def _fetch(self, request: ChunkFetchRequest) -> tuple[Chunk, ...]: ...
 
     @abstractmethod
+    def _fetch_vectors(self, collection: str) -> tuple[StoredVector, ...]: ...
+
+    @abstractmethod
     def _delete_chunks(self, request: ChunkDeletionRequest) -> None: ...
 
     @abstractmethod
@@ -135,6 +171,18 @@ class VectorStore(ManagedClient):
 
     @abstractmethod
     def _list_collections(self) -> Sequence[str]: ...
+
+
+def _manifest_for_index(manifest: CollectionManifest, index_id: str) -> CollectionManifest:
+    last_report = manifest.last_report
+    return manifest.model_copy(
+        update={
+            "index_id": index_id,
+            "last_report": last_report.model_copy(update={"index_id": index_id})
+            if last_report
+            else None,
+        }
+    )
 
 
 def _unit_interval_similarity(match: VectorMatch) -> float:

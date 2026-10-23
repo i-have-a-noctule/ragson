@@ -83,6 +83,7 @@ class RetrieveAndAnswerStrategy(RAGStrategy):
                 knowledge_base_ids=query.knowledge_base_ids,
                 top_k=self._top_k,
                 index_id=query.index_id,
+                concept_filter=query.concept_filter,
             )
         )
         run.record_retrieval(retrieval)
@@ -131,6 +132,7 @@ class RerankAndAnswerStrategy(RAGStrategy):
                 knowledge_base_ids=query.knowledge_base_ids,
                 top_k=self._candidate_count,
                 index_id=query.index_id,
+                concept_filter=query.concept_filter,
             )
         )
         run.record_retrieval(retrieval)

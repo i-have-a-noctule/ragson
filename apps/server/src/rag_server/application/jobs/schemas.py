@@ -5,6 +5,7 @@ from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from rag_sdk.chunks.schemas import ConceptFilter
 from rag_sdk.core.schemas import DEFAULT_INDEX_ID
 from rag_sdk.evaluation.evaluators.answer_evaluator import AnswerEvaluator
 from rag_sdk.evaluation.schemas import (
@@ -79,6 +80,7 @@ class BatchRequest(BaseModel):
     index_ids: list[str] = Field(default=[DEFAULT_INDEX_ID], min_length=1)
     providers: ProviderSelections = Field(default_factory=ProviderSelections)
     parameters: StrategyParameterSet = Field(default_factory=StrategyParameterSet)
+    concept_filter: ConceptFilter | None = None
 
 
 class BatchSubmission(BaseModel):

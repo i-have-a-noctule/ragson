@@ -6,6 +6,7 @@ from pydantic import Field
 from rag_sdk.core.schemas import FrozenModel, JsonObject, ModelUsage
 
 ChatRole = Literal["system", "user", "assistant", "tool"]
+ToolChoice = Literal["auto", "required", "none"]
 
 
 class LanguageModelName(StrEnum):
@@ -43,6 +44,7 @@ class CompletionRequest(FrozenModel):
     messages: tuple[ChatMessage, ...] = Field(min_length=1)
     tools: tuple[ToolSpec, ...] = ()
     prompt_name: str | None = None
+    tool_choice: ToolChoice | None = None
 
 
 class CompletionResult(FrozenModel):

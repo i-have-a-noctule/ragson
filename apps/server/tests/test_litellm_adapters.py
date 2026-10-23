@@ -10,7 +10,7 @@ from rag_sdk.integrations.litellm.embedding_model import LiteLLMEmbeddingModel
 from rag_sdk.integrations.litellm.language_model import LiteLLMLanguageModel, to_tool_call
 from rag_sdk.integrations.litellm.schemas import LiteLLMCallArguments
 from rag_sdk.language_models.errors import LanguageModelRequestError, MalformedToolArgumentsError
-from rag_sdk.language_models.schemas import ChatMessage, CompletionRequest
+from rag_sdk.language_models.schemas import ChatMessage, CompletionRequest, ToolSpec
 from rag_server.application.providers.call_arguments import build_litellm_arguments
 from rag_server.infrastructure.catalogs.schemas import (
     ProviderCapability,
@@ -57,6 +57,38 @@ def test_vendor_errors_are_wrapped_and_secrets_redacted(mocker):
 
     with pytest.raises(EmbeddingRequestError, match="embedding request failed"):
         embedding_model.embed(EmbeddingRequest(texts=("texto",), input_type="document"))
+
+
+def completion_response() -> SimpleNamespace:
+    return SimpleNamespace(
+        choices=[
+            SimpleNamespace(
+                message=SimpleNamespace(content="hola", tool_calls=None), finish_reason="stop"
+            )
+        ],
+        usage=None,
+    )
+
+
+def test_tool_choice_is_forwarded_only_with_tools(mocker):
+    completion = mocker.patch("litellm.completion", return_value=completion_response())
+    language_model = LiteLLMLanguageModel(
+        call_arguments=CALL_ARGUMENTS, display_model_name="test-model", max_attempts=1
+    )
+    search_tool = ToolSpec(name="search", description="Search", parameters_schema={})
+
+    language_model.complete(
+        CompletionRequest(
+            messages=(ChatMessage.user("hola"),), tools=(search_tool,), tool_choice="required"
+        )
+    )
+    language_model.complete(
+        CompletionRequest(messages=(ChatMessage.user("hola"),), tool_choice="required")
+    )
+
+    with_tools, without_tools = (call.kwargs for call in completion.call_args_list)
+    assert with_tools["tool_choice"] == "required"
+    assert "tool_choice" not in without_tools
 
 
 def test_malformed_tool_arguments_raise_sdk_error():

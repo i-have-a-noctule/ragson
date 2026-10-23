@@ -15,3 +15,12 @@ class EmbeddingDimensionMismatchError(RetrievalError):
             f"embeddings but the selected embedding model produces {query_dimensions}; "
             "rebuild the index with this model"
         )
+
+
+class ConceptFilterUnsupportedError(RetrievalError):
+    def __init__(self, *, collection: str) -> None:
+        self.collection = collection
+        super().__init__(
+            f"collection '{collection}' was indexed before concept attributes became "
+            "filterable; re-ingest the index to filter by concept"
+        )

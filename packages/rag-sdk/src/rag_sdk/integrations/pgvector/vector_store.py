@@ -5,6 +5,7 @@ from pgvector.sqlalchemy import Vector
 from pydantic import TypeAdapter
 from sqlalchemy import (
     Column,
+    ColumnElement,
     Connection,
     Engine,
     Integer,
@@ -19,13 +20,13 @@ from sqlalchemy import (
     select,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import JSONB, array
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.sql.selectable import Exists
 from typing_extensions import override
 
-from rag_sdk.chunks.schemas import Chunk
+from rag_sdk.chunks.schemas import Chunk, ConceptFilter
 from rag_sdk.core.schemas import JsonObject
 from rag_sdk.integrations.pgvector.database_url import psycopg_url
 from rag_sdk.tracing.base import TracingRuntime
@@ -33,14 +34,21 @@ from rag_sdk.vector_stores.base import VectorStore
 from rag_sdk.vector_stores.catalog import manifest_from_json
 from rag_sdk.vector_stores.errors import CollectionNotFoundError, VectorStoreOperationError
 from rag_sdk.vector_stores.records import (
+    CONCEPT_TYPE_FIELD,
+    STALE_AFTER_TIMESTAMP_FIELD,
+    STATUS_FIELD,
+    TAGS_FIELD,
+    TRUST_TIER_FIELD,
     RecordFieldValue,
     StoredChunkRecord,
     chunk_from_record,
     chunk_to_record,
+    current_timestamp,
 )
 from rag_sdk.vector_stores.schemas import (
     ChunkDeletionRequest,
     ChunkFetchRequest,
+    StoredVector,
     VectorCollection,
     VectorMatch,
     VectorQueryRequest,
@@ -83,7 +91,7 @@ class ChunkRow(TypedDict):
     chunk_id: str
     text: str
     concept_path: str
-    metadata: dict[str, RecordFieldValue]
+    metadata: JsonObject
     embedding: list[float]
 
 
@@ -117,9 +125,29 @@ def _chunk_row(collection: str, chunk: Chunk, vector: Sequence[float]) -> ChunkR
         "chunk_id": record.chunk_id,
         "text": record.text,
         "concept_path": chunk.concept_path,
-        "metadata": record.fields,
+        "metadata": {**record.fields, TAGS_FIELD: list(chunk.concept.tags)},
         "embedding": list(vector),
     }
+
+
+def _concept_conditions(concept_filter: ConceptFilter) -> list[ColumnElement[bool]]:
+    stored_fields = VECTOR_CHUNKS.c.metadata
+    conditions = [
+        stored_fields[field_name].astext.in_(allowed_values)
+        for field_name, allowed_values in (
+            (CONCEPT_TYPE_FIELD, concept_filter.concept_types),
+            (STATUS_FIELD, concept_filter.statuses),
+            (TRUST_TIER_FIELD, concept_filter.trust_tiers),
+        )
+        if allowed_values
+    ]
+    if concept_filter.tags:
+        conditions.append(stored_fields[TAGS_FIELD].has_any(array(concept_filter.tags)))
+    if concept_filter.exclude_stale:
+        conditions.append(
+            stored_fields[STALE_AFTER_TIMESTAMP_FIELD].as_float() > current_timestamp()
+        )
+    return conditions
 
 
 class PgvectorVectorStore(VectorStore):
@@ -181,9 +209,12 @@ class PgvectorVectorStore(VectorStore):
     @override
     def _query(self, request: VectorQueryRequest) -> Sequence[VectorMatch]:
         distance = VECTOR_CHUNKS.c.embedding.cosine_distance(list(request.vector)).label("distance")
+        concept_conditions = (
+            _concept_conditions(request.concept_filter) if request.concept_filter else []
+        )
         statement = (
             select(*CHUNK_RECORD_COLUMNS, distance)
-            .where(VECTOR_CHUNKS.c.collection == request.collection)
+            .where(VECTOR_CHUNKS.c.collection == request.collection, *concept_conditions)
             .order_by(distance)
             .limit(request.top_k)
         )
@@ -206,6 +237,22 @@ class PgvectorVectorStore(VectorStore):
             self._ensure_collection_exists(connection, request.collection)
             rows = connection.execute(statement).mappings().all()
         return tuple(_chunk_from_row(row) for row in rows)
+
+    @override
+    def _fetch_vectors(self, collection: str) -> tuple[StoredVector, ...]:
+        statement = select(*CHUNK_RECORD_COLUMNS, VECTOR_CHUNKS.c.embedding).where(
+            VECTOR_CHUNKS.c.collection == collection
+        )
+        with self._engine.connect() as connection:
+            self._ensure_collection_exists(connection, collection)
+            rows = connection.execute(statement).mappings().all()
+        return tuple(
+            StoredVector(
+                chunk=_chunk_from_row(row),
+                vector=tuple(float(component) for component in row["embedding"]),
+            )
+            for row in rows
+        )
 
     @override
     def _delete_chunks(self, request: ChunkDeletionRequest) -> None:

@@ -3,6 +3,9 @@ import type { components } from "@/shared/api/schema.gen";
 type Schemas = components["schemas"];
 
 export type KnowledgeBaseInfo = Schemas["KnowledgeBaseInfo"];
+export type KnowledgeBaseDetails = Schemas["KnowledgeBaseDetails"];
+export type KnowledgeBaseStatus = Schemas["KnowledgeBaseStatus"];
+export type IngestionReport = Schemas["IngestionReport"];
 export type IndexInfo = Schemas["IndexInfo"];
 export type IndexStatus = Schemas["IndexStatus"];
 export type IndexBuildRequest = Schemas["IndexBuildRequest"];

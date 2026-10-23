@@ -109,6 +109,8 @@ class LiteLLMLanguageModel(LanguageModel):
         }
         if request.tools:
             completion_arguments["tools"] = [to_tool_spec(tool) for tool in request.tools]
+            if request.tool_choice is not None:
+                completion_arguments["tool_choice"] = request.tool_choice
         with translated_litellm_errors(
             operation="chat request",
             secret_values=self._call_arguments.secret_values,

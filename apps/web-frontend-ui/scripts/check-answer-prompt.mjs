@@ -1,8 +1,8 @@
-// Fails if src/features/playground/model/answer-prompt.ts drifts from AnswerPrompt in packages/rag-sdk/src/rag_sdk/strategies/prompts.py.
+// Fails if src/features/history/model/answer-prompt.ts drifts from AnswerPrompt in packages/rag-sdk/src/rag_sdk/strategies/prompts.py.
 // Run: pnpm check:prompt  (needs uv)
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
-import { buildAnswerPrompt } from '../src/features/playground/model/answer-prompt.ts';
+import { buildAnswerPrompt } from '../src/features/history/model/answer-prompt.ts';
 
 const repositoryRoot = new URL('../../../', import.meta.url).pathname;
 const query = '¿Qué es la búsqueda híbrida? 🔎';

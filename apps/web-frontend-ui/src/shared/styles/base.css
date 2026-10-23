@@ -84,6 +84,40 @@ kbd {
 	border: 0;
 }
 
+/*
+ * Scroll areas that hide part of their content keep a visible scrollbar, so readers know there is
+ * more. Styling the WebKit pseudo-elements turns off macOS overlay scrollbars that only show while
+ * scrolling; Chromium ignores them once scrollbar-color is set, so that is left to other engines.
+ */
+.scroll-visible::-webkit-scrollbar {
+	width: 10px;
+	height: 10px;
+}
+
+.scroll-visible::-webkit-scrollbar-track {
+	background: var(--surface-nested);
+}
+
+.scroll-visible::-webkit-scrollbar-thumb {
+	border: 2px solid var(--surface-nested);
+	border-radius: var(--radius-badges);
+	background: var(--border-strong);
+}
+
+.scroll-visible::-webkit-scrollbar-thumb:hover {
+	background: var(--text-subtle);
+}
+
+.scroll-visible::-webkit-scrollbar-corner {
+	background: var(--surface-nested);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+	.scroll-visible {
+		scrollbar-color: var(--border-strong) var(--surface-nested);
+	}
+}
+
 @media (prefers-reduced-motion: reduce) {
 	*,
 	*::before,

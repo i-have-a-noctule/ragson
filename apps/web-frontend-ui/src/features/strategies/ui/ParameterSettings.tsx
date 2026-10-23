@@ -1,4 +1,5 @@
 import { scrollBehavior } from "@/shared/lib/motion";
+import { Button } from "@/shared/ui/button";
 import { useSidebar } from "@/shared/ui/sidebar";
 import { changedCountLabel } from "../model/parameter-overrides";
 import { orderedCatalogs, strategyInfo } from "../model/strategy-catalog";
@@ -45,14 +46,14 @@ export function ParameterSettings() {
 						</li>
 					))}
 				</ul>
-				<button
+				<Button
 					type="button"
-					className="text-btn"
+					variant="text"
 					disabled={customizedCount === 0}
 					onClick={resetAll}
 				>
 					Reset every architecture
-				</button>
+				</Button>
 			</nav>
 		</div>
 	);

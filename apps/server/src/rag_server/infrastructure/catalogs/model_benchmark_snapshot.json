@@ -1,0 +1,2300 @@
+{
+  "generated_on": "2026-10-23",
+  "models": {
+    "Alibaba-NLP/gte-Qwen1.5-7B-instruct": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 57.77,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Alibaba-NLP/gte-Qwen2-1.5B-instruct": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 60.78,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Alibaba-NLP/gte-Qwen2-7B-instruct": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 60.08,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Alibaba-NLP/gte-multilingual-base": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 50.87,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "BAAI/bge-base-en-v1.5": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 38.61,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "BAAI/bge-large-en-v1.5": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 39.0,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "BAAI/bge-m3": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 54.59,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "BAAI/bge-reranker-v2-m3": {
+      "name": "ettin_rerank",
+      "label": "MTEB(eng, v2) Retrieval after reranking · nDCG@10",
+      "value": 55.26,
+      "benchmark_version": null,
+      "source_label": "Ettin reranker study",
+      "source_url": "https://huggingface.co/blog/ettin-reranker",
+      "retrieved_on": "2026-10-23"
+    },
+    "BAAI/bge-small-en-v1.5": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 36.26,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "BidirLM/BidirLM-0.6B-Embedding": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 59.06,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "BidirLM/BidirLM-1.7B-Embedding": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 62.24,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "BidirLM/BidirLM-1B-Embedding": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 61.61,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "BidirLM/BidirLM-270M-Embedding": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 54.59,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "BidirLM/BidirLM-Omni-2.5B-Embedding": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 61.04,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "ByteDance-Seed/Seed1.5-Embedding": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 67.45,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Bytedance/Seed1.6-embedding": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 64.9,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Bytedance/Seed1.6-embedding-1215": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 66.05,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Cohere/Cohere-embed-english-light-v3.0": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 41.78,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Cohere/Cohere-embed-english-v3.0": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 45.41,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Cohere/Cohere-embed-multilingual-light-v3.0": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 55.79,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Cohere/Cohere-embed-multilingual-v3.0": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 59.22,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "DataScience-UIBK/uibk-embedding-v1": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 62.48,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "DeepPavlov/distilrubert-small-cased-conversational": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 11.29,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "DeepPavlov/rubert-base-cased": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 2.37,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "DeepPavlov/rubert-base-cased-sentence": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 9.16,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Gameselo/STS-multilingual-mpnet-base-v2": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 34.66,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "GeoGPT-Research-Project/GeoEmbedding": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 60.91,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "GritLM/GritLM-7B": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 58.31,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "GritLM/GritLM-8x7B": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 57.54,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "HIT-TMG/KaLM-embedding-multilingual-mini-instruct-v1": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 50.84,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "HIT-TMG/KaLM-embedding-multilingual-mini-v1": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 54.17,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Haon-Chen/e5-omni-3B": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 51.19,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Haon-Chen/e5-omni-7B": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 48.83,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Haon-Chen/speed-embedding-7b-instruct": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 39.06,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "ICT-TIME-and-Querit/BOOM_4B_v1": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 62.21,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "ICT-TIME-and-Querit/ICT-TIME-and-Querit-embedding-v1": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 63.99,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "IEITYuan/Yuan-embedding-2.0-en": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 70.69,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Jaume/gemma-2b-embeddings": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 13.05,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "KaLM-Embedding/KaLM-embedding-multilingual-mini-instruct-v2.5": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 58.45,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Kingsoft-LLM/QZhou-Embedding": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 67.12,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "KiteFishAI/Nano-Em1-0.6B-v2": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 43.25,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "KiteFishAI/Nano-Em1-0.6B-v2.1": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 46.63,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "LCO-Embedding/LCO-Embedding-Omni-3B": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 43.79,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "LCO-Embedding/LCO-Embedding-Omni-7B": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 45.27,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Lajavaness/bilingual-embedding-base": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 52.96,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Lajavaness/bilingual-embedding-large": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 55.1,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Lajavaness/bilingual-embedding-small": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 49.55,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Linq-AI-Research/Linq-Embed-Mistral": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 58.69,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "ManiacLabs/miniac-embed": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 45.0,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "McGill-NLP/LLM2Vec-Mistral-7B-Instruct-v2-mntp-supervised": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 43.07,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "McGill-NLP/LLM2Vec-Mistral-7B-Instruct-v2-mntp-unsup-simcse": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 30.57,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Mihaiii/Bulbasaur": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 29.88,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Mihaiii/Ivysaur": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 34.42,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Mihaiii/Squirtle": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 24.85,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Mihaiii/Venusaur": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 25.64,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Mihaiii/Wartortle": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 27.21,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Mihaiii/gte-micro": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 26.16,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Mihaiii/gte-micro-v4": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 30.54,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "MongoDB/mdbr-leaf-mt": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 51.38,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "NovaSearch/jasper_en_vision_language_v1": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 55.12,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "NovaSearch/stella_en_1.5B_v5": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 52.84,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "NovaSearch/stella_en_400M_v5": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 42.58,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Octen/Octen-Embedding-8B": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 71.61,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Omartificial-Intelligence-Space/Arabert-all-nli-triplet-Matryoshka": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 12.74,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Omartificial-Intelligence-Space/Arabic-MiniLM-L12-v2-all-nli-triplet": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 35.06,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Omartificial-Intelligence-Space/Arabic-all-nli-triplet-Matryoshka": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 38.47,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Omartificial-Intelligence-Space/Arabic-labse-Matryoshka": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 36.98,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Omartificial-Intelligence-Space/Arabic-mpnet-base-all-nli-triplet": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 13.12,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Omartificial-Intelligence-Space/Marbert-all-nli-triplet-Matryoshka": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 9.19,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "OrdalieTech/Solon-embeddings-large-0.1": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 55.69,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Qwen/Qwen3-Embedding-0.6B": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 64.65,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Qwen/Qwen3-Embedding-4B": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 69.6,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Qwen/Qwen3-Embedding-8B": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 70.88,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "RiverRider/motherlode-code-small-en-v0.1": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 50.55,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Salesforce/SFR-Embedding-2_R": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 57.93,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Salesforce/SFR-Embedding-Mistral": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 59.44,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Snowflake/snowflake-arctic-embed-l": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 39.66,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Snowflake/snowflake-arctic-embed-l-v2.0": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 58.36,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Snowflake/snowflake-arctic-embed-m": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 39.33,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Snowflake/snowflake-arctic-embed-m-long": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 39.3,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Snowflake/snowflake-arctic-embed-m-v1.5": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 38.69,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Snowflake/snowflake-arctic-embed-m-v2.0": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 54.83,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Snowflake/snowflake-arctic-embed-s": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 39.84,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Snowflake/snowflake-arctic-embed-xs": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 35.23,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Tarka-AIR/Tarka-Embedding-150M-V1": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 51.52,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Tarka-AIR/Tarka-Embedding-350M-V1": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 55.15,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "Tevatron/OmniEmbed-v0.1": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 52.16,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "VPLabs/SearchMap_Preview": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 52.21,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "WhereIsAI/UAE-Large-V1": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 41.21,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "aari1995/German_Semantic_STS_V2": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 21.8,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "abhinand/MedEmbed-small-v0.1": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 35.16,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "ai-forever/ru-en-RoSBERTa": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 32.68,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "ai-forever/sbert_large_mt_nlu_ru": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 8.47,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "ai-forever/sbert_large_nlu_ru": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 7.8,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "ai-sage/Giga-Embeddings-instruct": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 59.68,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "ai-sage/Giga-Embeddings-instruct-10B-A1.8B-0826": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 64.08,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "ai-sage/Giga-Embeddings-instruct-3B-0826": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 60.82,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "ai-sage/Giga-Embeddings-instruct-480M-0826": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 56.3,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "annamodels/LGAI-Embedding-Preview": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 66.18,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "avsolatorio/GIST-Embedding-v0": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 38.45,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "avsolatorio/GIST-all-MiniLM-L6-v2": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 33.3,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "avsolatorio/GIST-large-Embedding-v0": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 40.41,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "avsolatorio/GIST-small-Embedding-v0": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 37.22,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "avsolatorio/NoInstruct-small-Embedding-v0": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 37.81,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "bigscience/sgpt-bloom-7b1-msmarco": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 35.27,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "brahmairesearch/slx-v0.1": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 32.51,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "cnmoro/static-nomic-384-pten-v2-st": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 38.54,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "codefuse-ai/F2LLM-0.6B": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 55.7,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "codefuse-ai/F2LLM-1.7B": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 57.83,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "codefuse-ai/F2LLM-4B": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 59.63,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "codefuse-ai/F2LLM-v2-0.6B": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 59.3,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "codefuse-ai/F2LLM-v2-1.7B": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 61.97,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "codefuse-ai/F2LLM-v2-14B": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 66.5,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "codefuse-ai/F2LLM-v2-160M": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 54.08,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "codefuse-ai/F2LLM-v2-330M": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 56.5,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "codefuse-ai/F2LLM-v2-4B": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 64.84,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "codefuse-ai/F2LLM-v2-80M": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 50.14,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "codefuse-ai/F2LLM-v2-8B": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 66.15,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "cointegrated/LaBSE-en-ru": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 24.79,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "cointegrated/rubert-tiny": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 12.09,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "cointegrated/rubert-tiny2": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 14.35,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "consciousAI/cai-lunaris-text-embeddings": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 23.49,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "cross-encoder/ms-marco-MiniLM-L-6-v2": {
+      "name": "ettin_rerank",
+      "label": "MTEB(eng, v2) Retrieval after reranking · nDCG@10",
+      "value": 50.82,
+      "benchmark_version": null,
+      "source_label": "Ettin reranker study",
+      "source_url": "https://huggingface.co/blog/ettin-reranker",
+      "retrieved_on": "2026-10-23"
+    },
+    "deepfile/embedder-100p": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 32.9,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "deepvk/USER-base": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 24.32,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "deepvk/USER-bge-m3": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 46.55,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "deepvk/deberta-v1-base": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 5.54,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "dmis-lab/UltraBERT-Embed-150M": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 57.2,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "dwzhu/e5-base-4k": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 36.78,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "embed-english-light-v3.0": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 41.78,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "embed-english-v3.0": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 45.41,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "embed-multilingual-light-v3.0": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 55.79,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "embed-multilingual-v3.0": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 59.22,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "encord-team/ebind-full": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 31.94,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "geevec-ai/geevec-embeddings-1.0": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 79.94,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "geevec-ai/geevec-embeddings-1.0-lite": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 70.91,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "gemini-embedding-001": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 67.71,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "google/embeddinggemma-2": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 60.6,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "google/embeddinggemma-300m": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 62.49,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "google/gemini-embedding-001": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 67.71,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "google/text-embedding-004": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 59.06,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "google/text-embedding-005": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 58.77,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "google/text-multilingual-embedding-002": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 59.68,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "hotchpotch/bekko-embedding-v1-a25m": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 57.52,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "hotchpotch/bekko-embedding-v1-a8m": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 56.27,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "ibm-granite/granite-embedding-107m-multilingual": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 48.08,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "ibm-granite/granite-embedding-125m-english": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 39.26,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "ibm-granite/granite-embedding-278m-multilingual": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 52.2,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "ibm-granite/granite-embedding-30m-english": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 36.43,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "ibm-granite/granite-embedding-311m-multilingual-r2": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 65.21,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "ibm-granite/granite-embedding-97m-multilingual-r2": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 60.32,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "ibm-granite/granite-embedding-english-r2": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 56.43,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "ibm-granite/granite-embedding-small-english-r2": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 53.93,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "infgrad/Jasper-Token-Compression-600M": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 66.19,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "infgrad/stella-base-en-v2": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 35.28,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "infly/inf-retriever-v1": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 66.48,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "infly/inf-retriever-v1-1.5b": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 62.96,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "intfloat/e5-base": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 37.69,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "intfloat/e5-base-v2": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 40.49,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "intfloat/e5-large": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 38.5,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "intfloat/e5-large-v2": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 40.06,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "intfloat/e5-mistral-7b-instruct": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 55.75,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "intfloat/e5-small": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 36.25,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "intfloat/e5-small-v2": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 39.38,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "intfloat/multilingual-e5-base": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 52.72,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "intfloat/multilingual-e5-large": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 51.53,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "intfloat/multilingual-e5-large-instruct": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 57.11,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "intfloat/multilingual-e5-small": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 46.43,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "jcorners/ingot-8b-r3": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 70.0,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "jina-embeddings-v3": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 55.76,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "jina-reranker-v2-base-multilingual": {
+      "name": "agentset_elo",
+      "label": "Agentset reranker ELO",
+      "value": 1327.0,
+      "benchmark_version": null,
+      "source_label": "Agentset",
+      "source_url": "https://agentset.ai/rerankers",
+      "retrieved_on": "2026-02-15"
+    },
+    "jinaai/jina-embedding-b-en-v1": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 46.38,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "jinaai/jina-embedding-s-en-v1": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 41.67,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "jinaai/jina-embeddings-v2-base-en": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 10.7,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "jinaai/jina-embeddings-v2-small-en": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 13.45,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "jinaai/jina-embeddings-v3": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 55.76,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "jinaai/jina-embeddings-v4": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 56.15,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "jinaai/jina-embeddings-v5-omni-nano": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 63.26,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "jinaai/jina-embeddings-v5-omni-small": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 64.88,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "jinaai/jina-embeddings-v5-text-nano": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 63.26,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "jinaai/jina-embeddings-v5-text-small": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 64.88,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "lightonai/SlideOn": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 58.62,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "lightonai/mSlideOn": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 60.63,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "malenia1/ternary-weight-embedding": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 10.63,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "manu/bge-m3-custom-fr": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 53.26,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "manu/sentence_croissant_alpha_v0.2": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 36.48,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "manu/sentence_croissant_alpha_v0.3": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 37.27,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "manu/sentence_croissant_alpha_v0.4": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 38.35,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "microsoft/harrier-oss-v1-0.6b": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 70.75,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "microsoft/harrier-oss-v1-270m": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 66.38,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "microsoft/harrier-oss-v1-27b": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 78.27,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "minishlab/M2V_base_glove": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 24.38,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "minishlab/M2V_base_glove_subword": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 24.12,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "minishlab/M2V_base_output": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 24.74,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "minishlab/potion-base-2M": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 23.99,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "minishlab/potion-base-32M": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 32.67,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "minishlab/potion-base-4M": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 27.23,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "minishlab/potion-base-8M": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 28.63,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "minishlab/potion-multilingual-128M": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 37.86,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "minishlab/potion-retrieval-32M": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 35.06,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "mixedbread-ai/deepset-mxbai-embed-de-large-v1": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 51.95,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "mixedbread-ai/mxbai-embed-large-v1": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 40.3,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "mixedbread-ai/mxbai-rerank-base-v1": {
+      "name": "ettin_rerank",
+      "label": "MTEB(eng, v2) Retrieval after reranking · nDCG@10",
+      "value": 48.65,
+      "benchmark_version": null,
+      "source_label": "Ettin reranker study",
+      "source_url": "https://huggingface.co/blog/ettin-reranker",
+      "retrieved_on": "2026-10-23"
+    },
+    "mongodb/voyage-3": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 66.18,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "mongodb/voyage-3-lite": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 58.6,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "mongodb/voyage-3.5": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 64.01,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "mteb/baseline-bm25s": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 44.24,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "mteb/baseline-random-encoder": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 1.08,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "nomic-ai/nomic-embed-text-v1": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 37.05,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "nomic-ai/nomic-embed-text-v1-ablated": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 40.74,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "nomic-ai/nomic-embed-text-v1-unsupervised": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 40.66,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "nomic-ai/nomic-embed-text-v1.5": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 34.09,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "nomic-ai/nomic-embed-text-v2-moe": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 57.21,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "nvidia/NV-Embed-v1": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 53.98,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "nvidia/NV-Embed-v2": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 56.72,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "nvidia/llama-embed-nemotron-8b": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 68.69,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "omarelshehy/arabic-english-sts-matryoshka": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 31.72,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "openai/text-embedding-3-large": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 59.32,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "openai/text-embedding-3-small": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 53.48,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "perplexity-ai/pplx-embed-v1-0.6b": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 65.41,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "perplexity-ai/pplx-embed-v1-4b": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 69.66,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "prdev/mini-gte": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 53.23,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "rerank-2.5": {
+      "name": "agentset_elo",
+      "label": "Agentset reranker ELO",
+      "value": 1544.0,
+      "benchmark_version": null,
+      "source_label": "Agentset",
+      "source_url": "https://agentset.ai/rerankers",
+      "retrieved_on": "2026-02-15"
+    },
+    "rerank-2.5-lite": {
+      "name": "agentset_elo",
+      "label": "Agentset reranker ELO",
+      "value": 1520.0,
+      "benchmark_version": null,
+      "source_label": "Agentset",
+      "source_url": "https://agentset.ai/rerankers",
+      "retrieved_on": "2026-02-15"
+    },
+    "rerank-v3.5": {
+      "name": "agentset_elo",
+      "label": "Agentset reranker ELO",
+      "value": 1451.0,
+      "benchmark_version": null,
+      "source_label": "Agentset",
+      "source_url": "https://agentset.ai/rerankers",
+      "retrieved_on": "2026-02-15"
+    },
+    "rerank-v4.0-fast": {
+      "name": "agentset_elo",
+      "label": "Agentset reranker ELO",
+      "value": 1510.0,
+      "benchmark_version": null,
+      "source_label": "Agentset",
+      "source_url": "https://agentset.ai/rerankers",
+      "retrieved_on": "2026-02-15"
+    },
+    "rerank-v4.0-pro": {
+      "name": "agentset_elo",
+      "label": "Agentset reranker ELO",
+      "value": 1629.0,
+      "benchmark_version": null,
+      "source_label": "Agentset",
+      "source_url": "https://agentset.ai/rerankers",
+      "retrieved_on": "2026-02-15"
+    },
+    "sdadas/mmlw-e5-base": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 30.79,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "sdadas/mmlw-e5-large": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 33.33,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "sdadas/mmlw-e5-small": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 31.05,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "sdadas/mmlw-roberta-base": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 30.39,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "sdadas/mmlw-roberta-large": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 31.75,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "sentence-transformers/LaBSE": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 33.17,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "sentence-transformers/all-MiniLM-L12-v2": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 43.67,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "sentence-transformers/all-MiniLM-L6-v2": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 32.51,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "sentence-transformers/all-mpnet-base-v2": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 44.54,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 36.61,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "sentence-transformers/paraphrase-multilingual-mpnet-base-v2": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 39.76,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "sentence-transformers/static-retrieval-mrl-en-v1": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 34.95,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "sentence-transformers/static-similarity-mrl-multilingual-v1": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 41.21,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "sergeyzh/LaBSE-ru-turbo": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 28.51,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "sergeyzh/rubert-tiny-turbo": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 21.26,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "shibing624/text2vec-base-multilingual": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 26.99,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "silma-ai/silma-embeddding-matryoshka-v0.1": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 15.75,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "tencent/KaLM-Embedding-Gemma3-12B-2511": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 75.66,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "text-embedding-3-large": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 59.32,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "text-embedding-3-small": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(eng, v2) Retrieval · nDCG@10",
+      "value": 53.48,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "thenlper/gte-base": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 35.86,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "thenlper/gte-large": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 38.23,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "thenlper/gte-small": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 35.99,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "typesafe/jev-1.13": {
+      "name": "jevbench",
+      "label": "JevBench composite",
+      "value": 71.49,
+      "benchmark_version": "v1.6.1",
+      "source_label": "JevBench (Benchmark Heaven)",
+      "source_url": "https://benchmarkheaven.com",
+      "retrieved_on": "2026-10-23"
+    },
+    "voyage-3": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 66.18,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "voyage-3-lite": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 58.6,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "voyage-3.5": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 64.01,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    },
+    "zeroentropy/zembed-1": {
+      "name": "mteb_retrieval",
+      "label": "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+      "value": 63.35,
+      "benchmark_version": null,
+      "source_label": "MTEB",
+      "source_url": "https://huggingface.co/spaces/mteb/leaderboard",
+      "retrieved_on": "2026-10-23"
+    }
+  }
+}

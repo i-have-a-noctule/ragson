@@ -1,4 +1,6 @@
+export { useDownloadLocalModel } from "./api/provider-mutations";
 export {
+	localModelsQueryOptions,
 	type ProvidersState,
 	providerCatalogQueryOptions,
 	providerConnectionsQueryOptions,
@@ -7,6 +9,7 @@ export {
 	useProviders,
 } from "./api/provider-queries";
 export { isSecretField } from "./model/connection-form";
+export { providersSearchSchema } from "./model/provider-inventory";
 export {
 	CAPABILITY_LABELS,
 	isAwaitingBackgroundTest,
@@ -28,7 +31,7 @@ export { ModelCombobox } from "./ui/ModelCombobox";
 export { ProvenanceList } from "./ui/ProvenanceList";
 export { ProviderRolePickers } from "./ui/ProviderRolePickers";
 export { ProvidersPage } from "./ui/ProvidersPage";
-export { StatusBadge } from "./ui/StatusBadge";
+export { StatusBadge, StatusLight } from "./ui/StatusBadge";
 export {
 	useProviderSelections,
 	useSettledEmbeddingSelection,

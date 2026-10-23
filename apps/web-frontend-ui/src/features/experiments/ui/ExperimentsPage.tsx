@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
-
+import { Plus } from "lucide-react";
+import { Button } from "@/shared/ui/button";
 import { useExperiments } from "../api/experiment-queries";
 import { ExperimentList } from "./ExperimentList";
 
@@ -17,16 +18,19 @@ export function ExperimentsPage() {
 				</p>
 			</section>
 			<div className="history-toolbar">
-				<Link className="btn btn-primary" to="/experiments/new">
-					New experiment
-				</Link>
-				<button
+				<Button asChild variant="primary">
+					<Link to="/experiments/new">
+						<Plus size={14} aria-hidden="true" />
+						New experiment
+					</Link>
+				</Button>
+				<Button
 					type="button"
-					className="btn btn-quiet"
+					variant="quiet"
 					onClick={() => void experiments.refetch()}
 				>
 					Refresh
-				</button>
+				</Button>
 			</div>
 			<ExperimentList />
 		</div>

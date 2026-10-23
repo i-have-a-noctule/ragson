@@ -12,6 +12,18 @@ export const PREVIEW_DOCUMENTS_PER_PAGE = 10;
 
 const MIN_HIGHLIGHTED_OVERLAP_CHARACTERS = 8;
 
+// Each preview request chunks every document for the totals, which is too slow to browse past this size.
+export const MAX_PREVIEW_DOCUMENTS = 10_000;
+
+export type PreviewAvailability = "available" | "loading" | "too_large";
+
+export function previewAvailability(
+	documentCount: number | undefined,
+): PreviewAvailability {
+	if (documentCount === undefined) return "loading";
+	return documentCount >= MAX_PREVIEW_DOCUMENTS ? "too_large" : "available";
+}
+
 export function chunkSizeLimit(chunking: ChunkingConfig): number | null {
 	switch (chunking.chunker) {
 		case "fixed_size":

@@ -8,6 +8,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 from typing_extensions import override
 
+from rag_sdk.core.progress import ProgressListener, ignore_progress
 from rag_sdk.ingestion.errors import IngestionError
 from rag_sdk.ingestion.pipeline import IngestionPipeline
 from rag_sdk.ingestion.schemas import IngestionReport, IngestionRequest
@@ -39,6 +40,7 @@ from rag_server.composition import (
 from rag_server.infrastructure.app_database.schemas import ExperimentSummary, StoredExperiment
 from rag_server.main import create_app
 from tests.conftest import (
+    DEMO_HYBRID_CONCEPT_PATH,
     DEMO_KNOWLEDGE_BASE_ID,
     TestHarness,
     build_harness,
@@ -111,7 +113,9 @@ def wait_for_index_builds(
 
 class FailingPipeline(IngestionPipeline):
     @override
-    def ingest(self, request: IngestionRequest) -> IngestionReport:
+    def ingest(
+        self, request: IngestionRequest, *, progress: ProgressListener = ignore_progress
+    ) -> IngestionReport:
         raise IngestionError("stores unreachable")
 
 
@@ -162,6 +166,7 @@ def test_ingest_then_listing_status_and_incremental_reingest(tmp_path):
         listing = client.get("/knowledge-bases").json()
         assert [knowledge_base["id"] for knowledge_base in listing] == ["demo_kb"]
         assert listing[0]["ingested"] is True
+        assert listing[0]["documents"] == report["concepts"]
         assert listing[0]["chunks"] == report["chunks_upserted"]
         assert listing[0]["last_ingestion_error"] is None
 
@@ -296,6 +301,49 @@ def test_batch_job_completes_with_all_strategies(tmp_path):
         assert all(run["status"] == "done" for run in job["runs"]), job["runs"]
         assert all(run["index_id"] == "default" for run in job["runs"])
         assert job["runs"][0]["result"]["answer"]
+
+
+def test_batch_concept_filter_limits_every_run_to_matching_concepts(tmp_path):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    client, _ = make_client(tmp_path)
+    retrieval_strategies = ["simple", "hybrid_bm25", "knowledge_graph", "multi_query"]
+    with client:
+        client.post(f"/knowledge-bases/{DEMO_KNOWLEDGE_BASE_ID}/ingest")
+        submit_response = client.post(
+            "/rag/batch",
+            json={
+                "query": DEMO_QUERY,
+                "knowledge_base_ids": [DEMO_KNOWLEDGE_BASE_ID],
+                "strategies": retrieval_strategies,
+                "concept_filter": {"tags": ["retrieval"], "exclude_stale": True},
+            },
+        )
+        assert submit_response.status_code == 202
+        job = wait_for_job_completion(client, submit_response.json()["job_id"])
+
+    assert job["status"] == "completed", job
+    assert all(run["status"] == "done" for run in job["runs"]), job["runs"]
+    for run in job["runs"]:
+        answered_paths = {chunk["concept_path"] for chunk in run["result"]["chunks"]}
+        assert answered_paths == {DEMO_HYBRID_CONCEPT_PATH}, run["strategy"]
+
+
+def test_batch_rejects_a_concept_filter_without_constraints(tmp_path):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    client, _ = make_client(tmp_path)
+    with client:
+        response = client.post(
+            "/rag/batch",
+            json={
+                "query": DEMO_QUERY,
+                "knowledge_base_ids": [DEMO_KNOWLEDGE_BASE_ID],
+                "strategies": ["simple"],
+                "concept_filter": {},
+            },
+        )
+
+    assert response.status_code == 422
+    assert "at least one constraint" in response.text
 
 
 def test_startup_bootstrap_ingests_without_manual_post(tmp_path):

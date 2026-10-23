@@ -7,11 +7,17 @@ from rag_sdk.chunking.schemas import ChunkerName, ChunkingConfig
 from rag_sdk.chunks.schemas import Chunk
 from rag_sdk.core.schemas import DEFAULT_INDEX_ID, FrozenModel, ModelUsage
 
+INGESTION_STEP_CHUNKING = "chunking"
+INGESTION_STEP_EMBEDDING = "embedding"
+INGESTION_STEP_LINKING = "linking"
+
 
 class IngestionConfig(FrozenModel):
     knowledge_bases_directory: Path
     default_chunking: ChunkingConfig
     embedding_provider_type: str
+    embed_batch_size: int = Field(default=256, ge=1)
+    graph_batch_size: int = Field(default=100, ge=1)
 
 
 class IngestionRequest(FrozenModel):

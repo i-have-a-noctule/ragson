@@ -44,6 +44,18 @@ class IndexBuildRegistry:
     def forget(self, knowledge_base_id: str, embedding_model: str, index_id: str) -> None:
         self._builds.pop(build_key(knowledge_base_id, embedding_model, index_id), None)
 
+    def is_building_any(self, knowledge_base_id: str) -> bool:
+        return any(
+            build.status is IndexStatus.BUILDING
+            for (build_knowledge_base_id, _, _), build in self._builds.items()
+            if build_knowledge_base_id == knowledge_base_id
+        )
+
+    def forget_knowledge_base(self, knowledge_base_id: str) -> None:
+        self._builds = {
+            key: build for key, build in self._builds.items() if key[0] != knowledge_base_id
+        }
+
 
 def _finish_task(
     running_tasks: set[asyncio.Task[None]], index_id: str, task: asyncio.Task[None]

@@ -1,6 +1,11 @@
 import { expect, test } from "vitest";
 
-import { bucketLabel, highlightedOverlapLengths } from "./chunking-preview";
+import {
+	bucketLabel,
+	highlightedOverlapLengths,
+	MAX_PREVIEW_DOCUMENTS,
+	previewAvailability,
+} from "./chunking-preview";
 import { pageSlots, visiblePageNumbers } from "./preview-pages";
 import { overlapWithPrevious } from "./text-overlap";
 
@@ -88,4 +93,10 @@ test("keys page slots, naming each gap after the page that follows it", () => {
 		"gap-before-20",
 		"page-20",
 	]);
+});
+
+test("turns the chunk preview off for very large knowledge bases", () => {
+	expect(previewAvailability(undefined)).toBe("loading");
+	expect(previewAvailability(MAX_PREVIEW_DOCUMENTS - 1)).toBe("available");
+	expect(previewAvailability(MAX_PREVIEW_DOCUMENTS)).toBe("too_large");
 });

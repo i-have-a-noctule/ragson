@@ -1,0 +1,55 @@
+import type { ProviderSelection } from "@/features/providers";
+import { checkBundleSelection } from "./bundle-selection";
+import type { ChunkingDraft } from "./chunking-draft";
+import type { CreationSetup } from "./creation-steps";
+import type { OfferedComposer } from "./organisers";
+import { checkUploadSelection } from "./upload-limits";
+
+export type Readiness = { ready: true } | { ready: false; reason: string };
+
+export const READY: Readiness = { ready: true };
+export const NAME_FIRST_MESSAGE = "Name the knowledge base first.";
+export const CHOOSE_ORGANISER_MESSAGE = "Choose who organises the documents.";
+export const CHOOSE_EMBEDDING_MODEL_MESSAGE =
+	"Pick an embedding model or set Embedding back to Server default.";
+
+const notReady = (reason: string): Readiness => ({ ready: false, reason });
+
+export function sourceReadiness({
+	setup,
+	isAddingToExisting,
+	idProblem,
+}: {
+	setup: CreationSetup;
+	isAddingToExisting: boolean;
+	idProblem: string | null;
+}): Readiness {
+	const isNameMissing = !isAddingToExisting && !setup.name.trim();
+	if (isNameMissing) return notReady(NAME_FIRST_MESSAGE);
+	if (idProblem) return notReady(idProblem);
+	const selection =
+		setup.source === "documents"
+			? checkUploadSelection(setup.documents)
+			: checkBundleSelection(setup.bundle);
+	return selection.ok ? READY : notReady(selection.message);
+}
+
+export const organiseReadiness = (
+	composer: OfferedComposer | null,
+): Readiness => (composer ? READY : notReady(CHOOSE_ORGANISER_MESSAGE));
+
+export const chunkingReadiness = (draft: ChunkingDraft): Readiness =>
+	draft.ok ? READY : notReady(draft.message);
+
+export function embeddingReadiness(
+	embedding: ProviderSelection | null,
+): Readiness {
+	const isModelMissing = embedding !== null && !embedding.model.trim();
+	return isModelMissing ? notReady(CHOOSE_EMBEDDING_MODEL_MESSAGE) : READY;
+}
+
+export const detailsReadiness = (name: string): Readiness =>
+	name.trim() ? READY : notReady(NAME_FIRST_MESSAGE);
+
+export const firstUnready = (...readinesses: Readiness[]): Readiness =>
+	readinesses.find((readiness) => !readiness.ready) ?? READY;

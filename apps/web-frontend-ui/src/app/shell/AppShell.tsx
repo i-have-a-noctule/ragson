@@ -1,28 +1,13 @@
-import { useLocation, useNavigate, useSearch } from "@tanstack/react-router";
-import {
-	type CSSProperties,
-	type ReactNode,
-	useCallback,
-	useEffect,
-	useState,
-} from "react";
+import { useLocation, useNavigate } from "@tanstack/react-router";
+import { type ReactNode, useCallback, useState } from "react";
 
 import { ExperimentSettings } from "@/features/experiments";
-import {
-	chosenStrategiesOf,
-	type PlaygroundSearch,
-	PlaygroundSettings,
-} from "@/features/playground";
-import {
-	ParameterSettings,
-	type StrategyName,
-	useStrategyParameters,
-} from "@/features/strategies";
+import { ParameterSettings } from "@/features/strategies";
 import { useKeyboardShortcuts } from "@/shared/hooks/useKeyboardShortcuts";
-import { toggled } from "@/shared/lib/set-membership";
 import { SidebarInset, SidebarProvider } from "@/shared/ui/sidebar";
 import { CommandPalette } from "./CommandPalette";
 import { ContextColumn } from "./ContextColumn";
+import { useRailExpanded } from "./rail-state";
 import { SectionRail } from "./SectionRail";
 import {
 	type SectionInfo,
@@ -32,17 +17,12 @@ import {
 } from "./sections";
 import { WorkspaceBar } from "./WorkspaceBar";
 
-const CONTEXT_COLUMN_WIDTH: CSSProperties = {
-	"--sidebar-width": "var(--context-width)",
-};
-
 interface ContextPanel {
 	label: string;
 	content: ReactNode;
 }
 
 const CONTEXT_PANELS: Partial<Record<SectionPath, ContextPanel>> = {
-	"/playground": { label: "Run settings", content: <PlaygroundSettings /> },
 	"/strategies": { label: "Parameter list", content: <ParameterSettings /> },
 	"/experiments": {
 		label: "Experiment providers",
@@ -50,46 +30,18 @@ const CONTEXT_PANELS: Partial<Record<SectionPath, ContextPanel>> = {
 	},
 };
 
-// Leaving the playground drops its choices from the URL, so the shell keeps the last ones for the way back.
-function useRememberedPlaygroundSearch() {
-	const currentSearch = useSearch({ from: "/playground", shouldThrow: false });
-	const [rememberedSearch, setRememberedSearch] = useState<PlaygroundSearch>(
-		{},
-	);
-	useEffect(() => {
-		if (currentSearch) setRememberedSearch(currentSearch);
-	}, [currentSearch]);
-	return {
-		playgroundSearch: currentSearch ?? rememberedSearch,
-		isOnPlayground: currentSearch !== undefined,
-		setRememberedSearch,
-	};
-}
-
 export function AppShell({ children }: { children: ReactNode }) {
 	const navigate = useNavigate();
 	const { pathname } = useLocation();
 	const section = sectionOf(pathname);
 	const contextPanel = section ? CONTEXT_PANELS[section.path] : undefined;
 	const [isSearchOpen, setIsSearchOpen] = useState(false);
-	const { unavailableStrategies } = useStrategyParameters();
-	const { playgroundSearch, isOnPlayground, setRememberedSearch } =
-		useRememberedPlaygroundSearch();
-	const selectedStrategies = new Set(
-		[...chosenStrategiesOf(playgroundSearch)].filter(
-			(strategy) => !unavailableStrategies.has(strategy),
-		),
-	);
+	const { isExpanded: isRailExpanded, setExpanded: setRailExpanded } =
+		useRailExpanded();
 
 	const showSection = useCallback(
-		(nextSection: SectionInfo) => {
-			if (nextSection.path === "/playground") {
-				void navigate({ to: "/playground", search: playgroundSearch });
-				return;
-			}
-			void navigate({ to: nextSection.path });
-		},
-		[navigate, playgroundSearch],
+		(nextSection: SectionInfo) => void navigate({ to: nextSection.path }),
+		[navigate],
 	);
 
 	const openSearch = useCallback(() => setIsSearchOpen(true), []);
@@ -102,26 +54,21 @@ export function AppShell({ children }: { children: ReactNode }) {
 	);
 	useKeyboardShortcuts(openSearch, showSectionForKey);
 
-	const toggleStrategy = (strategy: StrategyName, isSelected: boolean) => {
-		const nextSearch = {
-			...playgroundSearch,
-			strategies: toggled(
-				chosenStrategiesOf(playgroundSearch),
-				strategy,
-				isSelected,
-			),
-		};
-		if (isOnPlayground) {
-			void navigate({ to: "/playground", search: nextSearch, replace: true });
-		} else {
-			setRememberedSearch(nextSearch);
-		}
-	};
-
 	return (
-		<SidebarProvider style={CONTEXT_COLUMN_WIDTH}>
+		// The provider's open state is the section rail's, so its toggle and ⌘B collapse the rail.
+		<SidebarProvider
+			open={isRailExpanded}
+			onOpenChange={setRailExpanded}
+			style={{
+				"--sidebar-width": "var(--context-width)",
+				"--rail-width": isRailExpanded
+					? "var(--rail-width-expanded)"
+					: "var(--rail-width-collapsed)",
+			}}
+		>
 			<SectionRail
 				section={section}
+				isExpanded={isRailExpanded}
 				onSectionChange={showSection}
 				onOpenSearch={openSearch}
 			/>
@@ -139,11 +86,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 			</SidebarInset>
 			<CommandPalette
 				isOpen={isSearchOpen}
-				selectedStrategies={selectedStrategies}
-				unavailableStrategies={unavailableStrategies}
 				onOpenChange={setIsSearchOpen}
 				onSectionChange={showSection}
-				onStrategyToggle={toggleStrategy}
 				onOpenExecution={(executionId) =>
 					void navigate({
 						to: "/history/$executionId",

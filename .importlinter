@@ -18,6 +18,7 @@ layers =
     rag_server.api
     rag_server.composition
     rag_server.application
+    rag_server.agents
     rag_server.infrastructure
     rag_server.config
 
@@ -41,6 +42,8 @@ source_modules =
     rag_sdk.strategies
     rag_sdk.evaluation
     rag_sdk.ingestion
+    rag_sdk.conversion
+    rag_sdk.authoring
     rag_sdk.testing
 forbidden_modules = rag_sdk.integrations
 
@@ -49,11 +52,16 @@ name = vendor SDKs only inside their integration
 type = forbidden
 source_modules =
     rag_sdk.core
+    rag_sdk.knowledge
+    rag_sdk.language_models
+    rag_sdk.prompts
     rag_sdk.retrieval
     rag_sdk.reranking
     rag_sdk.strategies
     rag_sdk.evaluation
     rag_sdk.ingestion
+    rag_sdk.conversion
+    rag_sdk.authoring
     rag_server.api
     rag_server.application
 forbidden_modules =
@@ -66,4 +74,12 @@ forbidden_modules =
     sentence_transformers
     lettucedetect
     langfuse
+    anydoc
+    markdownify
+    bs4
+    sklearn
+    scipy
+    numpy
+    okf_schema
+    pydantic_ai
 allow_indirect_imports = True

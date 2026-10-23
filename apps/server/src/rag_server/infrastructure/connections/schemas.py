@@ -156,3 +156,10 @@ class LegacyMigrationReport(FrozenModel):
     connections_migrated: int = 0
     statuses_migrated: int = 0
     defaults_migrated: int = 0
+
+
+class OpenRouterModelInfo(FrozenModel):
+    model_id: str
+    input_cost_per_million_tokens: float | None
+    output_cost_per_million_tokens: float | None
+    intelligence_index: float | None

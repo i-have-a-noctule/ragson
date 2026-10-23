@@ -1,11 +1,30 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { Check, Plus } from "lucide-react";
 import { Fragment, type SyntheticEvent, useState } from "react";
-import { useKnowledgeBases } from "@/features/knowledge-bases";
-import { messageOf } from "@/shared/api/api-error";
+import { isRetryable, messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
+import { Button } from "@/shared/ui/button";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/shared/ui/select";
+import {
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "@/shared/ui/table";
+import { Textarea } from "@/shared/ui/textarea";
 import {
 	useAddDatasetCase,
 	useAssignDatasetKnowledgeBases,
@@ -16,11 +35,8 @@ import {
 	useUpdateDatasetCase,
 } from "../api/dataset-mutations";
 import { datasetQueryOptions } from "../api/dataset-queries";
-import {
-	casesInCategory,
-	categoriesOf,
-	withKnowledgeBaseAssignment,
-} from "../model/dataset-cases";
+import { casesInCategory, categoriesOf } from "../model/dataset-cases";
+import { primaryKnowledgeBaseId } from "../model/dataset-knowledge-bases";
 import type {
 	Dataset,
 	DatasetCase,
@@ -28,15 +44,18 @@ import type {
 	DatasetMutationOutcome,
 	DatasetPatch,
 } from "../model/dataset-types";
+import { categoryLabel } from "../model/query-types";
 import { DatasetCaseForm } from "./DatasetCaseForm";
 import {
 	DATASET_DESCRIPTION_MAXIMUM_LENGTH,
 	DATASET_NAME_MAXIMUM_LENGTH,
 } from "./DatasetCreateForm";
+import { DatasetGenerationBlock } from "./DatasetGenerationBlock";
+import { DatasetSourceTag } from "./DatasetSourceTag";
 import { downloadDatasetFile } from "./download-dataset-file";
-import { KnowledgeBasePicker } from "./KnowledgeBasePicker";
+import { KnowledgeBaseSelect } from "./KnowledgeBaseSelect";
 
-const ALL_CATEGORIES = "";
+const ALL_CATEGORIES = "all-categories";
 const DELETE_CONFIRMATION_LABEL = "Delete for good";
 const CASE_TABLE_COLUMN_COUNT = 5;
 
@@ -96,7 +115,9 @@ function DetailsBlock({
 			<div className="block-head">
 				<h2 className="panel-title" id="dataset-details-title">
 					{dataset.name}{" "}
-					{isSeedDataset && <span className="tag">Seed file</span>}
+					{dataset.source !== "user" && (
+						<DatasetSourceTag source={dataset.source} />
+					)}
 				</h2>
 				{isSeedDataset && (
 					<p className="hint">
@@ -106,12 +127,9 @@ function DetailsBlock({
 				)}
 			</div>
 			<div className="field">
-				<label className="field-label" htmlFor="dataset-name">
-					Name
-				</label>
-				<input
+				<Label htmlFor="dataset-name">Name</Label>
+				<Input
 					id="dataset-name"
-					className="field-input"
 					value={name}
 					maxLength={DATASET_NAME_MAXIMUM_LENGTH}
 					required
@@ -119,12 +137,9 @@ function DetailsBlock({
 				/>
 			</div>
 			<div className="field">
-				<label className="field-label" htmlFor="dataset-description">
-					Description
-				</label>
-				<textarea
+				<Label htmlFor="dataset-description">Description</Label>
+				<Textarea
 					id="dataset-description"
-					className="field-textarea"
 					value={description}
 					maxLength={DATASET_DESCRIPTION_MAXIMUM_LENGTH}
 					onChange={(event) => setDescription(event.target.value)}
@@ -132,14 +147,15 @@ function DetailsBlock({
 			</div>
 			{failureMessage && <Alert>{failureMessage}</Alert>}
 			<div className="run-actions">
-				<button
+				<Button
 					type="submit"
-					className="btn btn-primary"
+					variant="primary"
 					disabled={!hasChanges || isSaving}
 					aria-busy={isSaving || undefined}
 				>
+					<Check size={14} aria-hidden="true" />
 					Save details
-				</button>
+				</Button>
 			</div>
 		</form>
 	);
@@ -147,24 +163,22 @@ function DetailsBlock({
 
 function AssignmentBlock({
 	dataset,
-	knowledgeBaseIds,
 	onAssign,
 }: {
 	dataset: Dataset;
-	knowledgeBaseIds: string[] | null;
 	onAssign: (knowledgeBaseIds: string[]) => Promise<DatasetMutationOutcome>;
 }) {
 	const [isAssigning, setIsAssigning] = useState(false);
 	const [failureMessage, setFailureMessage] = useState<string | null>(null);
+	const linkedCount = dataset.knowledge_base_ids.length;
+	const isLinkedToSeveral = linkedCount > 1;
+	const primaryKnowledgeBase = primaryKnowledgeBaseId(
+		dataset.knowledge_base_ids,
+	);
 
-	const toggle = async (knowledgeBaseId: string, isSelected: boolean) => {
-		const nextKnowledgeBaseIds = withKnowledgeBaseAssignment(
-			dataset.knowledge_base_ids,
-			knowledgeBaseId,
-			isSelected,
-		);
+	const choose = async (knowledgeBaseId: string) => {
 		setIsAssigning(true);
-		const outcome = await onAssign(nextKnowledgeBaseIds);
+		const outcome = await onAssign([knowledgeBaseId]);
 		setIsAssigning(false);
 		setFailureMessage(outcome.ok ? null : outcome.message);
 	};
@@ -177,20 +191,34 @@ function AssignmentBlock({
 		>
 			<div className="block-head">
 				<h2 className="panel-title" id="dataset-knowledge-bases-title">
-					Knowledge bases
+					Knowledge base
 				</h2>
 				<p className="hint">
-					Experiments can run this dataset only on the knowledge bases checked
-					here.
+					Experiments run this dataset on the knowledge base its questions are
+					about.
 				</p>
 			</div>
-			<KnowledgeBasePicker
-				knowledgeBaseIds={knowledgeBaseIds}
-				selectedKnowledgeBaseIds={new Set(dataset.knowledge_base_ids)}
+			{isLinkedToSeveral && primaryKnowledgeBase && (
+				<div className="choice-note">
+					<p className="hint">
+						This dataset is linked to {linkedCount} knowledge bases. Saving
+						keeps only the one you choose.
+					</p>
+					<Button
+						type="button"
+						variant="quiet"
+						disabled={isAssigning}
+						onClick={() => void choose(primaryKnowledgeBase)}
+					>
+						Keep only {primaryKnowledgeBase}
+					</Button>
+				</div>
+			)}
+			<KnowledgeBaseSelect
+				id="dataset-knowledge-base"
+				value={primaryKnowledgeBase}
 				disabled={isAssigning}
-				onToggle={(knowledgeBaseId, isSelected) =>
-					void toggle(knowledgeBaseId, isSelected)
-				}
+				onChange={(knowledgeBaseId) => void choose(knowledgeBaseId)}
 			/>
 			{failureMessage && <Alert>{failureMessage}</Alert>}
 		</section>
@@ -242,118 +270,122 @@ function CasesBlock({
 			</div>
 			{categories.length > 0 && (
 				<div className="field">
-					<label className="field-label" htmlFor="dataset-category-filter">
-						Category
-					</label>
-					<select
-						id="dataset-category-filter"
-						className="select-input"
-						value={activeCategory}
-						onChange={(event) => setCategory(event.target.value)}
-					>
-						<option value={ALL_CATEGORIES}>All categories</option>
-						{categories.map((categoryName) => (
-							<option key={categoryName} value={categoryName}>
-								{categoryName}
-							</option>
-						))}
-					</select>
+					<Label htmlFor="dataset-category-filter">Category</Label>
+					<Select value={activeCategory} onValueChange={setCategory}>
+						<SelectTrigger id="dataset-category-filter">
+							<SelectValue />
+						</SelectTrigger>
+						<SelectContent>
+							<SelectItem value={ALL_CATEGORIES}>All categories</SelectItem>
+							{categories.map((categoryName) => (
+								<SelectItem key={categoryName} value={categoryName}>
+									{categoryLabel(categoryName)}
+								</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
 				</div>
 			)}
 			{failureMessage && <Alert>{failureMessage}</Alert>}
 			{shownCases.length > 0 ? (
-				<div className="table-scroll">
-					<table className="scoreboard history-table">
-						<caption className="sr-only">
-							Questions with their expected answers
-						</caption>
-						<thead>
-							<tr>
-								<th scope="col">Question</th>
-								<th scope="col">Expected answer</th>
-								<th scope="col">Category</th>
-								<th scope="col">Source paths</th>
-								<th scope="col">
-									<span className="sr-only">Actions</span>
-								</th>
-							</tr>
-						</thead>
-						<tbody>
-							{shownCases.map((datasetCase) => (
-								<Fragment key={datasetCase.case_id}>
-									<tr>
-										<th scope="row" className="history-question">
-											{datasetCase.question}
-										</th>
-										<td>
-											<span className="case-text">
-												{datasetCase.expected_answer}
+				<Table
+					className="history-table"
+					containerClassName="table-scroll-capped"
+				>
+					<caption className="sr-only">
+						Questions with their expected answers
+					</caption>
+					<TableHeader>
+						<TableRow>
+							<TableHead scope="col">Question</TableHead>
+							<TableHead scope="col">Expected answer</TableHead>
+							<TableHead scope="col">Category</TableHead>
+							<TableHead scope="col">Source paths</TableHead>
+							<TableHead scope="col">
+								<span className="sr-only">Actions</span>
+							</TableHead>
+						</TableRow>
+					</TableHeader>
+					<TableBody>
+						{shownCases.map((datasetCase) => (
+							<Fragment key={datasetCase.case_id}>
+								<TableRow>
+									<TableHead scope="row" className="history-question">
+										{datasetCase.question}
+									</TableHead>
+									<TableCell>
+										<span className="case-text">
+											{datasetCase.expected_answer}
+										</span>
+									</TableCell>
+									<TableCell>
+										{datasetCase.category ? (
+											categoryLabel(datasetCase.category)
+										) : (
+											<span className="muted">None</span>
+										)}
+									</TableCell>
+									<TableCell>
+										{datasetCase.expected_source_paths.length ? (
+											<span className="history-strategies">
+												{datasetCase.expected_source_paths.join(", ")}
 											</span>
-										</td>
-										<td>
-											{datasetCase.category ?? (
-												<span className="muted">None</span>
-											)}
-										</td>
-										<td>
-											{datasetCase.expected_source_paths.length ? (
-												<span className="history-strategies">
-													{datasetCase.expected_source_paths.join(", ")}
-												</span>
-											) : (
-												<span className="muted">None</span>
-											)}
-										</td>
-										<td>
-											<div className="run-actions">
-												<button
-													type="button"
-													className="btn btn-quiet"
-													aria-expanded={editingCaseId === datasetCase.case_id}
-													onClick={() =>
-														setEditingCaseId(
-															editingCaseId === datasetCase.case_id
-																? null
-																: datasetCase.case_id,
-														)
-													}
-												>
-													Edit
-												</button>
-												<ConfirmButton
-													label="Delete"
-													confirmLabel={DELETE_CONFIRMATION_LABEL}
-													onConfirm={() => remove(datasetCase)}
-												/>
-											</div>
-										</td>
-									</tr>
-									{editingCaseId === datasetCase.case_id && (
-										<tr>
-											<td colSpan={CASE_TABLE_COLUMN_COUNT}>
-												<DatasetCaseForm
-													initialCase={datasetCase}
-													submitLabel="Save case"
-													onSubmit={(draft) =>
-														onSave(datasetCase.case_id, draft)
-													}
-													onCancel={() => setEditingCaseId(null)}
-												/>
-											</td>
-										</tr>
-									)}
-								</Fragment>
-							))}
-						</tbody>
-					</table>
-				</div>
+										) : (
+											<span className="muted">None</span>
+										)}
+									</TableCell>
+									<TableCell>
+										<div className="run-actions">
+											<Button
+												type="button"
+												variant="quiet"
+												aria-expanded={editingCaseId === datasetCase.case_id}
+												onClick={() =>
+													setEditingCaseId(
+														editingCaseId === datasetCase.case_id
+															? null
+															: datasetCase.case_id,
+													)
+												}
+											>
+												Edit
+											</Button>
+											<ConfirmButton
+												label="Delete"
+												confirmLabel={DELETE_CONFIRMATION_LABEL}
+												onConfirm={() => remove(datasetCase)}
+											/>
+										</div>
+									</TableCell>
+								</TableRow>
+								{editingCaseId === datasetCase.case_id && (
+									<TableRow>
+										<TableCell colSpan={CASE_TABLE_COLUMN_COUNT}>
+											<DatasetCaseForm
+												initialCase={datasetCase}
+												submitLabel="Save case"
+												SubmitIcon={Check}
+												onSubmit={(draft) => onSave(datasetCase.case_id, draft)}
+												onCancel={() => setEditingCaseId(null)}
+											/>
+										</TableCell>
+									</TableRow>
+								)}
+							</Fragment>
+						))}
+					</TableBody>
+				</Table>
 			) : (
 				<div className="history-empty">
 					<p>No cases yet. Add the first question below.</p>
 				</div>
 			)}
 			<h3 className="block-title">Add a case</h3>
-			<DatasetCaseForm submitLabel="Add case" onSubmit={onAdd} />
+			<DatasetCaseForm
+				submitLabel="Add case"
+				SubmitIcon={Plus}
+				onSubmit={onAdd}
+			/>
 		</section>
 	);
 }
@@ -361,8 +393,6 @@ function CasesBlock({
 export function DatasetEditorPage({ datasetId }: DatasetEditorPageProps) {
 	const navigate = useNavigate();
 	const datasetQuery = useQuery(datasetQueryOptions(datasetId));
-	const knowledgeBaseIds =
-		useKnowledgeBases().data?.map((knowledgeBase) => knowledgeBase.id) ?? null;
 	const updateDataset = useUpdateDataset(datasetId);
 	const assignKnowledgeBases = useAssignDatasetKnowledgeBases();
 	const addCase = useAddDatasetCase(datasetId);
@@ -396,22 +426,24 @@ export function DatasetEditorPage({ datasetId }: DatasetEditorPageProps) {
 	return (
 		<div className="workspace-section">
 			<div className="history-detail" aria-busy={datasetQuery.isPending}>
-				<Link className="btn btn-quiet" to="/datasets">
-					Back to datasets
-				</Link>
+				<Button asChild variant="quiet">
+					<Link to="/datasets">Back to datasets</Link>
+				</Button>
 				{datasetQuery.isPending && <span className="skeleton skeleton-node" />}
 				{datasetQuery.isError && (
 					<Alert>
 						<span>
 							{messageOf(datasetQuery.error, "Could not load this dataset.")}
 						</span>
-						<button
-							type="button"
-							className="btn btn-quiet"
-							onClick={() => void datasetQuery.refetch()}
-						>
-							Try again
-						</button>
+						{isRetryable(datasetQuery.error) && (
+							<Button
+								type="button"
+								variant="quiet"
+								onClick={() => void datasetQuery.refetch()}
+							>
+								Try again
+							</Button>
+						)}
 					</Alert>
 				)}
 				{datasetQuery.isSuccess && (
@@ -426,9 +458,13 @@ export function DatasetEditorPage({ datasetId }: DatasetEditorPageProps) {
 								)
 							}
 						/>
+						{datasetQuery.data.generation && (
+							<DatasetGenerationBlock
+								generation={datasetQuery.data.generation}
+							/>
+						)}
 						<AssignmentBlock
 							dataset={datasetQuery.data}
-							knowledgeBaseIds={knowledgeBaseIds}
 							onAssign={(nextKnowledgeBaseIds) =>
 								outcomeOf(
 									assignKnowledgeBases.mutateAsync({
@@ -459,13 +495,13 @@ export function DatasetEditorPage({ datasetId }: DatasetEditorPageProps) {
 						/>
 						{failureMessage && <Alert>{failureMessage}</Alert>}
 						<div className="run-actions">
-							<button
+							<Button
 								type="button"
-								className="btn btn-quiet"
+								variant="quiet"
 								onClick={() => void exportToFile()}
 							>
 								Export JSON
-							</button>
+							</Button>
 							<ConfirmButton
 								label="Delete dataset"
 								confirmLabel={DELETE_CONFIRMATION_LABEL}

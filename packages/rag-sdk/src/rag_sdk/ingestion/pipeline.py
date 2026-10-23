@@ -3,11 +3,13 @@ from datetime import UTC, datetime
 
 from rag_sdk.chunking.base import Chunker
 from rag_sdk.chunking.factory import build_chunker
-from rag_sdk.chunking.schemas import ChunkingConfig, ChunkingRequest
+from rag_sdk.chunking.schemas import ChunkingConfig, ChunkingRequest, ChunkingResult
 from rag_sdk.chunks.schemas import Chunk
+from rag_sdk.core.batching import batched
 from rag_sdk.core.latency import MILLISECONDS_PER_SECOND
 from rag_sdk.core.logging import get_logger
-from rag_sdk.core.schemas import DEFAULT_INDEX_ID, summed_usage
+from rag_sdk.core.progress import ProgressListener, ProgressUpdate, ignore_progress
+from rag_sdk.core.schemas import DEFAULT_INDEX_ID, ModelUsage, summed_usage
 from rag_sdk.embeddings.base import EmbeddingModel
 from rag_sdk.embeddings.schemas import EmbeddingRequest
 from rag_sdk.graph_stores.base import GraphStore
@@ -18,6 +20,9 @@ from rag_sdk.graph_stores.schemas import (
 )
 from rag_sdk.ingestion.errors import EmbeddingDimensionsChangedError, EmbeddingModelMismatchError
 from rag_sdk.ingestion.schemas import (
+    INGESTION_STEP_CHUNKING,
+    INGESTION_STEP_EMBEDDING,
+    INGESTION_STEP_LINKING,
     ChunkDiff,
     EmbeddedChunks,
     GraphSyncReport,
@@ -33,6 +38,7 @@ from rag_sdk.tracing.schemas import ObservationUpdate, RootObservationRequest, S
 from rag_sdk.vector_stores.base import VectorStore
 from rag_sdk.vector_stores.naming import CollectionNamer
 from rag_sdk.vector_stores.schemas import (
+    CURRENT_RECORD_FORMAT_VERSION,
     ChunkDeletionRequest,
     ChunkFetchRequest,
     CollectionManifest,
@@ -57,6 +63,23 @@ def _stored_dimensions(existing: VectorCollection | None) -> int | None:
 
 def _duration_milliseconds_since(started: datetime) -> float:
     return (datetime.now(UTC) - started).total_seconds() * MILLISECONDS_PER_SECOND
+
+
+# A frontmatter edit keeps the text hash, so the stored concept attributes are compared too.
+def _differs(stored_chunk: Chunk | None, fresh_chunk: Chunk) -> bool:
+    return (
+        stored_chunk is None
+        or stored_chunk.content_hash != fresh_chunk.content_hash
+        or stored_chunk.concept != fresh_chunk.concept
+    )
+
+
+def _has_outdated_record_format(existing: VectorCollection | None) -> bool:
+    return (
+        existing is not None
+        and existing.manifest is not None
+        and not existing.manifest.has_current_record_format
+    )
 
 
 def _requires_rebuild(request: IngestionRequest, existing: VectorCollection | None) -> bool:
@@ -89,7 +112,9 @@ class IngestionPipeline:
     def embedding_model_name(self) -> str:
         return self._embedding_model.model_name
 
-    def ingest(self, request: IngestionRequest) -> IngestionReport:
+    def ingest(
+        self, request: IngestionRequest, *, progress: ProgressListener = ignore_progress
+    ) -> IngestionReport:
         root_request = RootObservationRequest(
             name=f"ingest.{request.knowledge_base_id}",
             input=request.model_dump(mode="json"),
@@ -97,12 +122,12 @@ class IngestionPipeline:
             tags=("ingest", request.knowledge_base_id, request.index_id),
         )
         with self._tracing.root_observation(root_request) as root:
-            report = self._ingest(request)
+            report = self._ingest(request, progress)
             report_payload = report.model_dump(mode="json")
             root.update(ObservationUpdate(output=report_payload, metadata=report_payload))
             return report
 
-    def _ingest(self, request: IngestionRequest) -> IngestionReport:
+    def _ingest(self, request: IngestionRequest, progress: ProgressListener) -> IngestionReport:
         ingestion_started = datetime.now(UTC)
         collection = self._collection_namer.collection_for(
             request.knowledge_base_id, request.index_id
@@ -131,12 +156,20 @@ class IngestionPipeline:
         chunker = build_chunker(
             resolved_chunking, embedding_model=self._embedding_model, tracing=self._tracing
         )
-        chunk_diff = self._chunk_diff(bundle, chunker, collection)
-        embedded = self._embed_and_upsert(collection, chunk_diff.changed_chunks, stored_dimensions)
+        chunk_diff = self._chunk_diff(
+            bundle,
+            chunker,
+            collection,
+            rewrites_every_chunk=_has_outdated_record_format(existing),
+            progress=progress,
+        )
+        embedded = self._embed_and_upsert(
+            collection, chunk_diff.changed_chunks, stored_dimensions, progress
+        )
         self._vector_store.delete_chunks(
             ChunkDeletionRequest(collection=collection, chunk_ids=chunk_diff.stale_chunk_ids)
         )
-        graph_sync = self._sync_graph(bundle)
+        graph_sync = self._sync_graph(bundle, progress)
         report = IngestionReport(
             knowledge_base_id=request.knowledge_base_id,
             index_id=request.index_id,
@@ -180,26 +213,43 @@ class IngestionPipeline:
             return existing.manifest.chunking
         return self._config.default_chunking
 
-    def _chunk_diff(self, bundle: KnowledgeBundle, chunker: Chunker, collection: str) -> ChunkDiff:
+    def _chunk_diff(
+        self,
+        bundle: KnowledgeBundle,
+        chunker: Chunker,
+        collection: str,
+        *,
+        rewrites_every_chunk: bool,
+        progress: ProgressListener,
+    ) -> ChunkDiff:
         with self._tracing.span(SpanRequest(name="ingest.chunk_diff")) as observation:
-            chunking_results = [
-                chunker.chunk(
-                    ChunkingRequest(knowledge_base_id=bundle.knowledge_base_id, concept=concept)
+            concept_count = len(bundle.concepts)
+            chunking_results: list[ChunkingResult] = []
+            for concept in bundle.concepts:
+                chunking_results.append(
+                    chunker.chunk(
+                        ChunkingRequest(knowledge_base_id=bundle.knowledge_base_id, concept=concept)
+                    )
                 )
-                for concept in bundle.concepts
-            ]
+                progress(
+                    ProgressUpdate(
+                        step=INGESTION_STEP_CHUNKING,
+                        done=len(chunking_results),
+                        total=concept_count,
+                    )
+                )
             fresh_chunks = tuple(chunk for result in chunking_results for chunk in result.chunks)
-            stored_hashes = {
-                chunk.chunk_id: chunk.content_hash
+            stored_chunks = {
+                chunk.chunk_id: chunk
                 for chunk in self._vector_store.fetch(ChunkFetchRequest(collection=collection))
             }
             changed_chunks = tuple(
                 chunk
                 for chunk in fresh_chunks
-                if stored_hashes.get(chunk.chunk_id) != chunk.content_hash
+                if rewrites_every_chunk or _differs(stored_chunks.get(chunk.chunk_id), chunk)
             )
             fresh_chunk_ids = {chunk.chunk_id for chunk in fresh_chunks}
-            stale_chunk_ids = tuple(sorted(set(stored_hashes) - fresh_chunk_ids))
+            stale_chunk_ids = tuple(sorted(set(stored_chunks) - fresh_chunk_ids))
             observation.update(
                 ObservationUpdate(
                     metadata={
@@ -236,41 +286,68 @@ class IngestionPipeline:
             )
 
     def _embed_and_upsert(
-        self, collection: str, chunks: Sequence[Chunk], stored_dimensions: int | None
+        self,
+        collection: str,
+        chunks: Sequence[Chunk],
+        stored_dimensions: int | None,
+        progress: ProgressListener,
     ) -> EmbeddedChunks:
-        if not chunks:
-            return EmbeddedChunks()
-        embedding = self._embedding_model.embed(
-            EmbeddingRequest(texts=tuple(chunk.text for chunk in chunks), input_type="document")
-        )
-        if stored_dimensions is not None and embedding.dimensions != stored_dimensions:
-            raise EmbeddingDimensionsChangedError(
-                collection=collection,
-                stored_dimensions=stored_dimensions,
-                embedded_dimensions=embedding.dimensions,
+        chunk_count = len(chunks)
+        progress(ProgressUpdate(step=INGESTION_STEP_EMBEDDING, done=0, total=chunk_count))
+        expected_dimensions = stored_dimensions
+        usage = ModelUsage()
+        upserted_count = 0
+        for batch in batched(chunks, self._config.embed_batch_size):
+            embedding = self._embedding_model.embed(
+                EmbeddingRequest(texts=tuple(chunk.text for chunk in batch), input_type="document")
             )
-        self._vector_store.upsert(
-            VectorUpsertRequest(
-                collection=collection, chunks=tuple(chunks), vectors=embedding.vectors
+            if expected_dimensions is not None and embedding.dimensions != expected_dimensions:
+                raise EmbeddingDimensionsChangedError(
+                    collection=collection,
+                    stored_dimensions=expected_dimensions,
+                    embedded_dimensions=embedding.dimensions,
+                )
+            expected_dimensions = embedding.dimensions
+            self._vector_store.upsert(
+                VectorUpsertRequest(collection=collection, chunks=batch, vectors=embedding.vectors)
             )
-        )
-        return EmbeddedChunks(dimensions=embedding.dimensions, usage=embedding.usage)
+            usage = usage.plus(embedding.usage)
+            upserted_count += len(batch)
+            progress(
+                ProgressUpdate(
+                    step=INGESTION_STEP_EMBEDDING, done=upserted_count, total=chunk_count
+                )
+            )
+        return EmbeddedChunks(dimensions=expected_dimensions, usage=usage)
 
-    def _sync_graph(self, bundle: KnowledgeBundle) -> GraphSyncReport:
+    def _sync_graph(self, bundle: KnowledgeBundle, progress: ProgressListener) -> GraphSyncReport:
         if self._graph_store is None:
+            progress(ProgressUpdate(step=INGESTION_STEP_LINKING, done=0, total=0))
             return GraphSyncReport()
-        self._graph_store.upsert_concepts(
-            GraphConceptUpsertRequest(
-                knowledge_base_id=bundle.knowledge_base_id, concepts=bundle.concepts
-            )
-        )
         existing_paths = bundle.paths
         resolvable_links = tuple(link for link in bundle.links if link.target in existing_paths)
-        edges_created = self._graph_store.upsert_links(
-            GraphLinkUpsertRequest(
-                knowledge_base_id=bundle.knowledge_base_id, links=resolvable_links
+        linking_total = len(bundle.concepts) + len(resolvable_links)
+        linked_count = 0
+        progress(ProgressUpdate(step=INGESTION_STEP_LINKING, done=0, total=linking_total))
+        for concept_batch in batched(bundle.concepts, self._config.graph_batch_size):
+            self._graph_store.upsert_concepts(
+                GraphConceptUpsertRequest(
+                    knowledge_base_id=bundle.knowledge_base_id, concepts=concept_batch
+                )
             )
-        )
+            linked_count += len(concept_batch)
+            progress(
+                ProgressUpdate(step=INGESTION_STEP_LINKING, done=linked_count, total=linking_total)
+            )
+        edges_created = 0
+        for link_batch in batched(resolvable_links, self._config.graph_batch_size):
+            edges_created += self._graph_store.upsert_links(
+                GraphLinkUpsertRequest(knowledge_base_id=bundle.knowledge_base_id, links=link_batch)
+            )
+            linked_count += len(link_batch)
+            progress(
+                ProgressUpdate(step=INGESTION_STEP_LINKING, done=linked_count, total=linking_total)
+            )
         concepts_deleted = self._graph_store.prune_concepts(
             GraphPruneRequest(
                 knowledge_base_id=bundle.knowledge_base_id,
@@ -307,6 +384,7 @@ class IngestionPipeline:
                     chunking=report.chunking,
                     last_ingested_at=report.ingested_at,
                     last_report=report,
+                    record_format_version=CURRENT_RECORD_FORMAT_VERSION,
                 ),
             )
         )

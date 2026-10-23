@@ -107,3 +107,12 @@ test("builds a create request with a trimmed name", () => {
 	});
 	expect(createRequest({ ...values, providerType: null })).toBeNull();
 });
+
+test("a new connection starts on the preselected provider type", () => {
+	expect(initialValues(null, providerTypes, "bedrock").providerType).toBe(
+		"bedrock",
+	);
+	expect(initialValues(null, providerTypes, "local").providerType).toBe(
+		"openai",
+	);
+});

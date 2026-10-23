@@ -1,4 +1,5 @@
 from collections.abc import Sequence
+from datetime import UTC, datetime
 from typing import ClassVar
 
 from typing_extensions import override
@@ -11,6 +12,7 @@ from rag_sdk.vector_stores.errors import CollectionNotFoundError
 from rag_sdk.vector_stores.schemas import (
     ChunkDeletionRequest,
     ChunkFetchRequest,
+    StoredVector,
     VectorCollection,
     VectorMatch,
     VectorQueryRequest,
@@ -56,6 +58,8 @@ class FakeVectorStore(VectorStore):
     @override
     def _query(self, request: VectorQueryRequest) -> Sequence[VectorMatch]:
         stored = self._stored(request.collection)
+        concept_filter = request.concept_filter
+        now = datetime.now(UTC)
         return [
             VectorMatch(
                 chunk=chunk,
@@ -73,6 +77,7 @@ class FakeVectorStore(VectorStore):
                 ),
             )
             for chunk_id, chunk in stored.chunks.items()
+            if concept_filter is None or concept_filter.matches(chunk.concept, now=now)
         ]
 
     @override
@@ -81,6 +86,14 @@ class FakeVectorStore(VectorStore):
         if request.concept_paths is None:
             return tuple(chunks)
         return tuple(chunk for chunk in chunks if chunk.concept_path in request.concept_paths)
+
+    @override
+    def _fetch_vectors(self, collection: str) -> tuple[StoredVector, ...]:
+        stored = self._stored(collection)
+        return tuple(
+            StoredVector(chunk=chunk, vector=stored.vectors[chunk_id])
+            for chunk_id, chunk in stored.chunks.items()
+        )
 
     @override
     def _delete_chunks(self, request: ChunkDeletionRequest) -> None:

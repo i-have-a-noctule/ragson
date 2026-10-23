@@ -1,18 +1,26 @@
 import { useQuery } from "@tanstack/react-query";
-import { Check, X } from "lucide-react";
+import { Check, Download, X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
+import { Button } from "@/shared/ui/button";
 import { useDownloadLocalModel } from "../api/provider-mutations";
 import { localModelInspectionQueryOptions } from "../api/provider-queries";
 import { describeDownloadSize } from "../model/model-catalog";
+import {
+	ACCELERATOR_LABELS,
+	describeBenchmarkSource,
+	formatHardware,
+	MEMORY_ESTIMATE_ASSUMPTION,
+} from "../model/model-option-facts";
 import { CAPABILITY_LABELS } from "../model/provider-roles";
 import type {
 	LocalModelInfo,
 	LocalModelRequest,
 } from "../model/provider-types";
+import { BenchmarkLink } from "./BenchmarkLink";
 
 interface LocalModelConfirmDialogProps {
 	request: LocalModelRequest | null;
@@ -22,7 +30,7 @@ interface LocalModelConfirmDialogProps {
 }
 
 function ModelFacts({ model }: { model: LocalModelInfo }) {
-	const facts: [string, string][] = [
+	const facts: [string, ReactNode][] = [
 		["Capability", CAPABILITY_LABELS[model.capability]],
 		["Download size", describeDownloadSize(model)],
 		[
@@ -37,16 +45,41 @@ function ModelFacts({ model }: { model: LocalModelInfo }) {
 		],
 		["Languages", model.languages ?? "Unknown"],
 		["License", model.license ?? "Unknown"],
+		[
+			"Benchmark",
+			model.benchmark ? (
+				<BenchmarkLink key="benchmark" benchmark={model.benchmark} />
+			) : (
+				"Not benchmarked"
+			),
+		],
+		[
+			"Parameters",
+			model.hardware ? formatInt(model.hardware.parameter_count) : "Unknown",
+		],
+		["Memory (estimated)", formatHardware(model.hardware)],
+		[
+			"Runs on",
+			model.hardware
+				? ACCELERATOR_LABELS[model.hardware.accelerator]
+				: "Unknown",
+		],
 	];
 	return (
-		<dl className="metric-strip">
-			{facts.map(([label, fact]) => (
-				<div key={label}>
-					<dt>{label}</dt>
-					<dd>{fact}</dd>
-				</div>
-			))}
-		</dl>
+		<>
+			<dl className="metric-strip">
+				{facts.map(([label, fact]) => (
+					<div key={label}>
+						<dt>{label}</dt>
+						<dd>{fact}</dd>
+					</div>
+				))}
+			</dl>
+			{model.benchmark && (
+				<p className="hint">{describeBenchmarkSource(model.benchmark)}</p>
+			)}
+			{model.hardware && <p className="hint">{MEMORY_ESTIMATE_ASSUMPTION}</p>}
+		</>
 	);
 }
 
@@ -81,7 +114,7 @@ function DialogBody({
 
 	if (inspection.isPending) {
 		return (
-			<div className="drawer-body" aria-busy="true">
+			<div className="drawer-body scroll-visible" aria-busy="true">
 				<span className="skeleton skeleton-node" />
 				<div className="skeleton-lines">
 					<span className="skeleton" />
@@ -92,7 +125,7 @@ function DialogBody({
 	}
 	if (inspection.isError) {
 		return (
-			<div className="drawer-body">
+			<div className="drawer-body scroll-visible">
 				<Alert>
 					{messageOf(inspection.error, "Could not read this model.")}
 				</Alert>
@@ -105,7 +138,7 @@ function DialogBody({
 	const shipsUntrustedCode = !model.curated && model.requires_remote_code;
 	const isAlreadyReady = model.state === "ready";
 	return (
-		<div className="drawer-body">
+		<div className="drawer-body scroll-visible">
 			<p className="subhead">
 				<a href={model.huggingface_url} target="_blank" rel="noreferrer">
 					{model.model_id}
@@ -145,12 +178,12 @@ function DialogBody({
 			{isAlreadyReady && <p className="form-note">Already downloaded.</p>}
 			{error && <Alert>{error}</Alert>}
 			<div className="drawer-actions">
-				<DialogPrimitive.Close className="btn btn-quiet">
-					Cancel
-				</DialogPrimitive.Close>
-				<button
+				<Button asChild variant="quiet">
+					<DialogPrimitive.Close>Cancel</DialogPrimitive.Close>
+				</Button>
+				<Button
 					type="button"
-					className="btn btn-primary"
+					variant="primary"
 					disabled={
 						!canWrite ||
 						isStarting ||
@@ -160,8 +193,9 @@ function DialogBody({
 					aria-busy={isStarting || undefined}
 					onClick={() => void start(model)}
 				>
+					<Download size={14} aria-hidden="true" />
 					{isStarting ? "Starting download" : "Download"}
-				</button>
+				</Button>
 			</div>
 		</div>
 	);

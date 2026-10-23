@@ -24,6 +24,8 @@ class LanguageModel(ModelBackedComponent):
         }
         if request.prompt_name is not None:
             metadata["prompt"] = request.prompt_name
+        if request.tool_choice is not None:
+            metadata["tool_choice"] = request.tool_choice
         generation = GenerationRequest(
             name=self.span_name("complete"),
             model=self.model_name,

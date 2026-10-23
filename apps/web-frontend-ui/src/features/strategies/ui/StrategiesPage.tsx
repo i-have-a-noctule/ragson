@@ -3,6 +3,9 @@ import { useRef, useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { placeholderKeys } from "@/shared/lib/placeholder-keys";
 import { Alert } from "@/shared/ui/Alert";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
 import { OptionCheckbox } from "@/shared/ui/OptionCheckbox";
 import {
 	changedValues,
@@ -67,12 +70,10 @@ function ParameterField({
 				/>
 			) : (
 				<>
-					<label className="field-label" htmlFor={id}>
-						{spec.title}
-					</label>
-					<input
-						id={id}
+					<Label htmlFor={id}>{spec.title}</Label>
+					<Input
 						className="number-input"
+						id={id}
 						type="number"
 						inputMode={spec.type === "integer" ? "numeric" : "decimal"}
 						step={spec.type === "integer" ? INTEGER_STEP : FLOAT_STEP}
@@ -174,14 +175,14 @@ function ParameterCard({
 				<span className="tag parameter-status" data-customized={isCustomized}>
 					{changedCountLabel(overrides, catalog.strategy)}
 				</span>
-				<button
+				<Button
 					type="button"
-					className="btn btn-quiet"
+					variant="quiet"
 					disabled={!isCustomized}
 					onClick={reset}
 				>
 					Reset to defaults
-				</button>
+				</Button>
 			</header>
 			<div className="parameter-fields">
 				{catalog.parameters.map((spec) => {
@@ -219,13 +220,13 @@ function CatalogBody() {
 					{messageOf(catalogQuery.error, "Could not load the parameters.")}
 				</span>
 				<span>Runs use the backend defaults until the parameters load.</span>
-				<button
+				<Button
 					type="button"
-					className="btn btn-quiet"
+					variant="quiet"
 					onClick={() => void catalogQuery.refetch()}
 				>
 					Try again
-				</button>
+				</Button>
 			</Alert>
 		);
 	}

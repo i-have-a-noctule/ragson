@@ -8,6 +8,14 @@ import { formatInt } from "@/shared/lib/format";
 import { scrollBehavior } from "@/shared/lib/motion";
 import { placeholderKeys } from "@/shared/lib/placeholder-keys";
 import { Alert } from "@/shared/ui/Alert";
+import { Label } from "@/shared/ui/label";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/shared/ui/select";
 import { chunkingPreviewQueryOptions } from "../api/knowledge-base-queries";
 import {
 	bucketLabel,
@@ -326,38 +334,26 @@ export function ChunkingPreview({
 
 	const preview = previewQuery.data ?? null;
 	return (
-		<section
-			className="form-step chunking-preview"
-			aria-labelledby="chunking-preview-title"
-			aria-busy={isWorking}
-		>
-			<h3 className="form-step-title" id="chunking-preview-title">
-				<span className="side-index">5</span>Preview every chunk
-			</h3>
-			<p className="hint">
-				The raw chunks this strategy produces for the whole knowledge base,
-				generated on the fly without embedding or saving anything. Documents are
-				split into pages so only one page renders at a time. It refreshes as you
-				change the strategy or its parameters.
-			</p>
+		<div className="chunking-preview" aria-busy={isWorking}>
 			<div className="preview-toolbar">
-				<div className="field preview-kb-field">
-					<label className="field-label" htmlFor="preview-kb">
-						Knowledge base
-					</label>
-					<select
-						id="preview-kb"
-						className="select-input"
+				<div className="field preview-knowledge-base-field">
+					<Label htmlFor="preview-knowledge-base">Knowledge base</Label>
+					<Select
 						value={knowledgeBaseId ?? ""}
 						disabled={knowledgeBaseIds.length <= 1}
-						onChange={(event) => setSelectedKnowledgeBaseId(event.target.value)}
+						onValueChange={setSelectedKnowledgeBaseId}
 					>
-						{knowledgeBaseIds.map((id) => (
-							<option key={id} value={id}>
-								{id}
-							</option>
-						))}
-					</select>
+						<SelectTrigger id="preview-knowledge-base">
+							<SelectValue placeholder="Pick a knowledge base" />
+						</SelectTrigger>
+						<SelectContent>
+							{knowledgeBaseIds.map((id) => (
+								<SelectItem key={id} value={id}>
+									{id}
+								</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
 				</div>
 				<p className="preview-status" role="status">
 					{isWorking && chunking ? describePreviewWork(chunking) : ""}
@@ -400,6 +396,6 @@ export function ChunkingPreview({
 					onPage={showPage}
 				/>
 			)}
-		</section>
+		</div>
 	);
 }

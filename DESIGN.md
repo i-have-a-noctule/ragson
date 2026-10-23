@@ -148,7 +148,9 @@ Ragson operates as a midnight command center: an almost pure-black canvas layere
 ### Primary CTA Button (Pill)
 **Role:** Main conversion action — 'Try Ragson for Free'
 
-Filled chartreuse (#eef35f) background, black (#000000) text at 14px TT Hoves Medium weight 500, 50px border-radius (fully pill), padding 12px 24px. Inner highlight: inset 0 2.5px 0 -2px rgba(255,255,255,0.1). No border, no outer shadow. Trailing arrow icon.
+Filled chartreuse (#eef35f) background, black (#000000) text at 14px TT Hoves Medium weight 500, 50px border-radius (fully pill), padding 12px 24px. Inner highlight: inset 0 2.5px 0 -2px rgba(255,255,255,0.1). No border, no outer shadow.
+
+**Rule: every view's primary action is a Live Wire pill with a contextual icon.** The one action a screen exists for (create, run, save, continue, build) uses this fill, and its label is led by a 14px line icon (1.5px stroke, same color as the text, `aria-hidden`) that names the intent: plus to create or add, play to run, check to save or confirm, right arrow to continue, download, upload to publish. The label still says the action in words; the icon never replaces it. Secondary actions keep the neutral pill treatments and need no icon.
 
 ### Secondary Text Link Button
 **Role:** Low-emphasis action — 'Request a Demo'
@@ -215,6 +217,7 @@ White or Signal Violet text at 14–16px TT Hoves Medium with letter-spacing ~0.
 ### Do
 - Use weight 300 (TT Hoves Light) for all display headlines 48px and above — the whisper-weight is the signature
 - Use #eef35f (Live Wire) for the single primary CTA on any given screen, and for one emphasis word in the largest headline
+- Give every view's primary action the Live Wire fill and a leading contextual icon (plus, play, check, arrow) next to its text label
 - Apply tight negative letter-spacing on all large text: -0.018em at 68px, scaling to 0 at 14px
 - Use 50px (pill) border-radius for all buttons, badges, and pill-shaped chips
 - Use 12px radius for product cards and image containers; 8px for inputs and smaller interactive elements

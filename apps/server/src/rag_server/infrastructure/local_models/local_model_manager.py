@@ -22,11 +22,16 @@ from rag_server.infrastructure.catalogs.local_model_catalog import (
     LOCAL_MODEL_CATALOG,
     local_model_spec,
 )
+from rag_server.infrastructure.catalogs.model_benchmark_catalog import model_benchmark
 from rag_server.infrastructure.catalogs.schemas import LocalModelSpec, ProviderCapability
 from rag_server.infrastructure.connections.errors import InvalidConnectionConfigurationError
 from rag_server.infrastructure.local_models.errors import (
     LocalModelDownloadError,
     LocalModelInspectionError,
+)
+from rag_server.infrastructure.local_models.hardware import (
+    estimate_local_model_hardware,
+    local_model_hardware,
 )
 from rag_server.infrastructure.local_models.schemas import (
     LocalModelInfo,
@@ -131,6 +136,11 @@ def _curated_info(spec: LocalModelSpec) -> LocalModelInfo:
         description=spec.description,
         requires_remote_code=spec.requires_remote_code,
         huggingface_url=HUGGING_FACE_URL_TEMPLATE.format(model_id=spec.model_id),
+        hardware=local_model_hardware(
+            parameter_count=spec.parameter_count,
+            estimated_memory_megabytes=spec.estimated_memory_megabytes,
+        ),
+        benchmark=model_benchmark(spec.model_id),
     )
 
 
@@ -142,6 +152,7 @@ def _custom_info(model_id: str, capability: ProviderCapability) -> LocalModelInf
         curated=False,
         size_bytes=None,
         huggingface_url=HUGGING_FACE_URL_TEMPLATE.format(model_id=model_id),
+        benchmark=model_benchmark(model_id),
     )
 
 
@@ -199,6 +210,7 @@ class LocalModelManager:
         )
         card_license = repository.card_data.license if repository.card_data else None
         ships_remote_code = any(filename.endswith(REMOTE_CODE_SUFFIX) for filename in filenames)
+        parameter_count = repository.safetensors.total if repository.safetensors else None
         base_info = self.model_info(model_id, spec.capability if spec else capability)
         return base_info.model_copy(
             update={
@@ -206,6 +218,7 @@ class LocalModelManager:
                 "size_is_approximate": not download_size_bytes,
                 "license": base_info.license or card_license,
                 "requires_remote_code": base_info.requires_remote_code or ships_remote_code,
+                "hardware": base_info.hardware or estimate_local_model_hardware(parameter_count),
             }
         )
 

@@ -1,3 +1,4 @@
+import { compareProviderPopularity } from "./provider-popularity";
 import type {
 	CreateProviderConnectionRequest,
 	CredentialFieldView,
@@ -62,8 +63,15 @@ function valuesForType(
 export function initialValues(
 	connection: ProviderConnectionView | null,
 	providerTypes: ProviderTypeView[],
+	initialProviderType: ProviderType | null = null,
 ): ConnectionFormValues {
-	if (!connection) return valuesForType(creatableTypes(providerTypes)[0]);
+	if (!connection) {
+		const offeredTypes = creatableTypes(providerTypes);
+		const preselected = offeredTypes.find(
+			(providerType) => providerType.provider_type === initialProviderType,
+		);
+		return valuesForType(preselected ?? offeredTypes[0]);
+	}
 	return {
 		providerType: connection.provider_type,
 		displayName: connection.display_name,
@@ -87,11 +95,15 @@ export const valuesForProviderType = (
 export function groupedProviderTypes(providerTypes: ProviderTypeView[]) {
 	return PROVIDER_GROUPS.map((group) => ({
 		label: group.label,
-		providerTypes: creatableTypes(providerTypes).filter((providerType) =>
-			group.providerTypes
-				? group.providerTypes.includes(providerType.provider_type)
-				: !GROUPED_PROVIDER_TYPES.has(providerType.provider_type),
-		),
+		providerTypes: creatableTypes(providerTypes)
+			.filter((providerType) =>
+				group.providerTypes
+					? group.providerTypes.includes(providerType.provider_type)
+					: !GROUPED_PROVIDER_TYPES.has(providerType.provider_type),
+			)
+			.sort((first, second) =>
+				compareProviderPopularity(first.provider_type, second.provider_type),
+			),
 	}));
 }
 
@@ -183,7 +195,7 @@ export function describeReadOnlySource(
 	providerType: ProviderTypeView | undefined,
 ): string {
 	if (connection.source === "builtin")
-		return "Always available. Download its models from the Models list above.";
+		return "Always available. Download its models in the Models view.";
 	const variables = providerType?.environment_variables.join(", ");
 	return variables
 		? `Configured from environment variables: ${variables}`

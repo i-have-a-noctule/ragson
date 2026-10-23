@@ -1,21 +1,32 @@
 import asyncio
 from collections.abc import Sequence
+from functools import partial
 from pathlib import Path
 
 from rag_sdk.chunking.schemas import ChunkingConfig
 from rag_sdk.core.errors import RagSdkError
+from rag_sdk.core.progress import ProgressListener, ignore_progress
 from rag_sdk.core.schemas import DEFAULT_INDEX_ID
 from rag_sdk.ingestion.pipeline import IngestionPipeline
 from rag_sdk.ingestion.schemas import IngestionReport, IngestionRequest
 from rag_sdk.knowledge.base import KnowledgeBaseLoader
 from rag_sdk.knowledge.errors import UnknownKnowledgeBaseError
+from rag_sdk.knowledge.okf_loader import count_concept_files
 from rag_sdk.knowledge.schemas import KnowledgeBaseSource, KnowledgeBundle
 from rag_sdk.vector_stores.base import VectorStore
 from rag_sdk.vector_stores.naming import CollectionNamer
 from rag_sdk.vector_stores.schemas import VectorCollection
+from rag_server.application.knowledge_base_drafts.storage import (
+    origin_of,
+    read_upload_manifest,
+    upload_paths,
+)
 from rag_server.application.knowledge_bases.errors import KnowledgeBaseNotIngestedError
 from rag_server.application.knowledge_bases.registry import available_knowledge_bases
-from rag_server.application.knowledge_bases.schemas import KnowledgeBaseInfo, KnowledgeBaseStatus
+from rag_server.application.knowledge_bases.schemas import (
+    KnowledgeBaseInfo,
+    KnowledgeBaseStatus,
+)
 from rag_server.config import Settings
 
 _ingest_locks_by_knowledge_base: dict[str, asyncio.Lock] = {}
@@ -24,6 +35,15 @@ _last_ingestion_errors_by_knowledge_base: dict[str, str] = {}
 
 def last_ingestion_error_for(knowledge_base_id: str) -> str | None:
     return _last_ingestion_errors_by_knowledge_base.get(knowledge_base_id)
+
+
+def ingest_lock_for(knowledge_base_id: str) -> asyncio.Lock:
+    return _ingest_locks_by_knowledge_base.setdefault(knowledge_base_id, asyncio.Lock())
+
+
+def forget_knowledge_base_state(knowledge_base_id: str) -> None:
+    _ingest_locks_by_knowledge_base.pop(knowledge_base_id, None)
+    _last_ingestion_errors_by_knowledge_base.pop(knowledge_base_id, None)
 
 
 def ensure_knowledge_base_exists(knowledge_base_id: str, settings: Settings) -> None:
@@ -88,15 +108,16 @@ async def run_ingestion(
     chunking: ChunkingConfig | None,
     rebuild: bool,
     index_id: str = DEFAULT_INDEX_ID,
+    progress: ProgressListener = ignore_progress,
 ) -> IngestionReport:
     is_default_index = index_id == DEFAULT_INDEX_ID
-    lock = _ingest_locks_by_knowledge_base.setdefault(knowledge_base_id, asyncio.Lock())
+    lock = ingest_lock_for(knowledge_base_id)
     request = IngestionRequest(
         knowledge_base_id=knowledge_base_id, index_id=index_id, chunking=chunking, rebuild=rebuild
     )
     async with lock:
         try:
-            report = await asyncio.to_thread(pipeline.ingest, request)
+            report = await asyncio.to_thread(partial(pipeline.ingest, request, progress=progress))
         except RagSdkError as error:
             if is_default_index:
                 _last_ingestion_errors_by_knowledge_base[knowledge_base_id] = str(error)
@@ -107,12 +128,17 @@ async def run_ingestion(
 
 
 def _knowledge_base_info(
-    knowledge_base_id: str, collection: VectorCollection | None
+    knowledge_base_id: str, collection: VectorCollection | None, settings: Settings
 ) -> KnowledgeBaseInfo:
     manifest = collection.manifest if collection else None
+    upload_manifest = read_upload_manifest(upload_paths(knowledge_base_id, settings))
     return KnowledgeBaseInfo(
         id=knowledge_base_id,
+        name=upload_manifest.title if upload_manifest else None,
+        description=upload_manifest.description if upload_manifest else None,
+        origin=origin_of(upload_manifest),
         ingested=collection is not None,
+        documents=count_concept_files(settings.knowledge_bases_directory / knowledge_base_id),
         chunks=collection.chunk_count if collection else 0,
         last_ingested_at=manifest.last_ingested_at if manifest else None,
         embedding_model=manifest.embedding_model if manifest else None,
@@ -128,13 +154,17 @@ def knowledge_base_infos(
         _knowledge_base_info(
             knowledge_base_id,
             vector_store.describe_collection(collection_namer.collection_for(knowledge_base_id)),
+            settings,
         )
         for knowledge_base_id in available_knowledge_bases(settings.knowledge_bases_directory)
     ]
 
 
 def knowledge_base_status(
-    knowledge_base_id: str, vector_store: VectorStore, embedding_model_name: str
+    knowledge_base_id: str,
+    settings: Settings,
+    vector_store: VectorStore,
+    embedding_model_name: str,
 ) -> KnowledgeBaseStatus:
     collection_namer = CollectionNamer(embedding_model_name=embedding_model_name)
     collection = vector_store.describe_collection(
@@ -142,7 +172,7 @@ def knowledge_base_status(
     )
     manifest = collection.manifest if collection else None
     return KnowledgeBaseStatus(
-        **_knowledge_base_info(knowledge_base_id, collection).model_dump(),
+        **_knowledge_base_info(knowledge_base_id, collection, settings).model_dump(),
         chunker=manifest.chunking.chunker if manifest else None,
         last_report=manifest.last_report if manifest else None,
     )

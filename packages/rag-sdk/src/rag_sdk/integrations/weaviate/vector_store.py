@@ -8,14 +8,14 @@ from pydantic import TypeAdapter
 from typing_extensions import override
 from weaviate.classes.config import Configure, DataType, Property, Tokenization, VectorDistances
 from weaviate.classes.init import Auth
-from weaviate.classes.query import Filter, MetadataQuery
+from weaviate.classes.query import Filter, FilterReturn, MetadataQuery
 from weaviate.collections import Collection
 from weaviate.collections.classes.internal import Object
 from weaviate.collections.classes.types import WeaviateField, WeaviateProperties
 from weaviate.exceptions import WeaviateBaseError
 from weaviate.util import generate_uuid5
 
-from rag_sdk.chunks.schemas import Chunk
+from rag_sdk.chunks.schemas import Chunk, ConceptFilter
 from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.vector_stores.base import VectorStore
 from rag_sdk.vector_stores.catalog import (
@@ -32,16 +32,24 @@ from rag_sdk.vector_stores.errors import (
 )
 from rag_sdk.vector_stores.records import (
     CONCEPT_PATH_FIELD,
+    CONCEPT_TYPE_FIELD,
     HEADING_PATH_FIELD,
     KNOWLEDGE_BASE_ID_FIELD,
+    STALE_AFTER_TIMESTAMP_FIELD,
+    STATUS_FIELD,
+    TAGS_FIELD,
+    TRUST_TIER_FIELD,
     RecordFieldValue,
     StoredChunkRecord,
     chunk_from_record,
     chunk_to_record,
+    current_timestamp,
+    stale_after_timestamp,
 )
 from rag_sdk.vector_stores.schemas import (
     ChunkDeletionRequest,
     ChunkFetchRequest,
+    StoredVector,
     VectorCollection,
     VectorMatch,
     VectorQueryRequest,
@@ -59,6 +67,15 @@ CHUNK_ID_FIELD = "chunk_id"
 TEXT_FIELD = "text"
 TITLE_FIELD = "title"
 CHUNK_RECORD_FIELD = "metadata_json"
+# Self-provided vectors created without a name live under Weaviate's "default" name.
+DEFAULT_VECTOR_NAME = "default"
+CONCEPT_FILTER_PROPERTIES = [
+    Property(name=CONCEPT_TYPE_FIELD, data_type=DataType.TEXT, tokenization=Tokenization.FIELD),
+    Property(name=STATUS_FIELD, data_type=DataType.TEXT, tokenization=Tokenization.FIELD),
+    Property(name=TRUST_TIER_FIELD, data_type=DataType.TEXT, tokenization=Tokenization.FIELD),
+    Property(name=TAGS_FIELD, data_type=DataType.TEXT_ARRAY, tokenization=Tokenization.FIELD),
+    Property(name=STALE_AFTER_TIMESTAMP_FIELD, data_type=DataType.NUMBER),
+]
 CHUNK_PROPERTIES = [
     Property(name=CHUNK_ID_FIELD, data_type=DataType.TEXT, tokenization=Tokenization.FIELD),
     Property(name=TEXT_FIELD, data_type=DataType.TEXT),
@@ -67,6 +84,7 @@ CHUNK_PROPERTIES = [
     Property(name=HEADING_PATH_FIELD, data_type=DataType.TEXT),
     Property(name=TITLE_FIELD, data_type=DataType.TEXT),
     Property(name=CHUNK_RECORD_FIELD, data_type=DataType.TEXT),
+    *CONCEPT_FILTER_PROPERTIES,
 ]
 CATALOG_PROPERTIES = [
     Property(name=CATALOG_NAME_FIELD, data_type=DataType.TEXT),
@@ -91,7 +109,30 @@ def _chunk_properties(chunk: Chunk) -> dict[str, WeaviateField]:
         HEADING_PATH_FIELD: chunk.heading_path,
         TITLE_FIELD: chunk.concept.title,
         CHUNK_RECORD_FIELD: json.dumps(record.fields),
+        CONCEPT_TYPE_FIELD: chunk.concept.concept_type,
+        STATUS_FIELD: chunk.concept.status,
+        TRUST_TIER_FIELD: chunk.concept.trust_tier,
+        TAGS_FIELD: list(chunk.concept.tags),
+        STALE_AFTER_TIMESTAMP_FIELD: stale_after_timestamp(chunk.concept),
     }
+
+
+def _concept_filter(concept_filter: ConceptFilter) -> FilterReturn:
+    conditions = [
+        Filter.by_property(property_name).contains_any(list(allowed_values))
+        for property_name, allowed_values in (
+            (CONCEPT_TYPE_FIELD, concept_filter.concept_types),
+            (STATUS_FIELD, concept_filter.statuses),
+            (TRUST_TIER_FIELD, concept_filter.trust_tiers),
+            (TAGS_FIELD, concept_filter.tags),
+        )
+        if allowed_values
+    ]
+    if concept_filter.exclude_stale:
+        conditions.append(
+            Filter.by_property(STALE_AFTER_TIMESTAMP_FIELD).greater_than(current_timestamp())
+        )
+    return Filter.all_of(conditions)
 
 
 def _chunk_from_object(stored_object: Object[WeaviateProperties, None]) -> Chunk:
@@ -103,6 +144,22 @@ def _chunk_from_object(stored_object: Object[WeaviateProperties, None]) -> Chunk
             fields=record_fields_adapter.validate_json(str(properties[CHUNK_RECORD_FIELD])),
         )
     )
+
+
+def _stored_vector(stored_object: Object[WeaviateProperties, None]) -> StoredVector:
+    stored_vector = stored_object.vector.get(DEFAULT_VECTOR_NAME)
+    dense_components = (
+        [component for component in stored_vector if isinstance(component, float)]
+        if stored_vector is not None
+        else []
+    )
+    if stored_vector is None or len(dense_components) != len(stored_vector):
+        raise VectorStoreOperationError(
+            client="WeaviateVectorStore",
+            operation="copy_collection",
+            cause=f"object {stored_object.uuid} has no single dense vector",
+        )
+    return StoredVector(chunk=_chunk_from_object(stored_object), vector=tuple(dense_components))
 
 
 def _cosine_similarity(stored_object: Object[WeaviateProperties, None]) -> float:
@@ -187,6 +244,7 @@ class WeaviateVectorStore(VectorStore):
         query_response = self._existing_collection(request.collection).query.near_vector(
             near_vector=list(request.vector),
             limit=request.top_k,
+            filters=_concept_filter(request.concept_filter) if request.concept_filter else None,
             return_metadata=MetadataQuery(distance=True),
         )
         return tuple(
@@ -219,6 +277,13 @@ class WeaviateVectorStore(VectorStore):
             if len(page_objects) < FETCH_PAGE_SIZE:
                 return tuple(matched_chunks)
             page_offset += FETCH_PAGE_SIZE
+
+    @override
+    def _fetch_vectors(self, collection: str) -> tuple[StoredVector, ...]:
+        return tuple(
+            _stored_vector(stored_object)
+            for stored_object in self._existing_collection(collection).iterator(include_vector=True)
+        )
 
     @override
     def _delete_chunks(self, request: ChunkDeletionRequest) -> None:
@@ -282,7 +347,17 @@ class WeaviateVectorStore(VectorStore):
                     )
                 ),
             )
-        return self._client.collections.use(collection_name)
+        chunk_collection = self._client.collections.use(collection_name)
+        self._ensure_concept_filter_properties(chunk_collection)
+        return chunk_collection
+
+    def _ensure_concept_filter_properties(self, chunk_collection: Collection) -> None:
+        existing_property_names = {
+            existing_property.name for existing_property in chunk_collection.config.get().properties
+        }
+        for concept_property in CONCEPT_FILTER_PROPERTIES:
+            if concept_property.name not in existing_property_names:
+                chunk_collection.config.add_property(concept_property)
 
     def _existing_collection(self, collection: str) -> Collection:
         collection_name = weaviate_collection_name(collection)

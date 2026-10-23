@@ -1,22 +1,26 @@
+import { useNavigate } from "@tanstack/react-router";
+import { Plus } from "lucide-react";
 import { useState } from "react";
 import { Alert } from "@/shared/ui/Alert";
+import { Button } from "@/shared/ui/button";
 import {
 	type InfrastructureState,
 	useInfrastructure,
 } from "../api/infrastructure-queries";
+import { activeConnectionOf } from "../model/infrastructure-catalog";
 import {
-	activeConnectionOf,
-	connectionsForKind,
-	INFRASTRUCTURE_KINDS,
-} from "../model/infrastructure-catalog";
+	type InfrastructureSearch,
+	selectedConnectionOf,
+	storageBays,
+} from "../model/infrastructure-inventory";
 import type {
 	InfrastructureConnectionView,
-	InfrastructureKind,
+	InfrastructureTypeView,
 } from "../model/infrastructure-types";
 import { DatabaseSwitchDialog } from "./DatabaseSwitchDialog";
-import { InfrastructureConnectionCard } from "./InfrastructureConnectionCard";
 import { InfrastructureConnectionForm } from "./InfrastructureConnectionForm";
-import { InfrastructureKindBlock } from "./InfrastructureKindBlock";
+import { InfrastructureInspector } from "./InfrastructureInspector";
+import { StorageRack } from "./StorageRack";
 import { SupportedVersions } from "./SupportedVersions";
 
 const KEY_GENERATION_COMMAND =
@@ -30,43 +34,39 @@ type ReadyInfrastructureState = Extract<
 >;
 type FormTarget = {
 	connection: InfrastructureConnectionView | null;
-	kind: InfrastructureKind | null;
+	infrastructureType: InfrastructureTypeView | null;
 } | null;
 
 function InfrastructureSkeleton() {
 	return (
-		<div className="skeleton-lines" aria-busy="true">
-			<span className="skeleton skeleton-node" />
-			<span className="skeleton skeleton-node" />
-			<span className="skeleton skeleton-node" />
+		<div className="storage-rack" aria-busy="true">
+			<span className="skeleton rack-bay-skeleton" />
+			<span className="skeleton rack-bay-skeleton" />
+			<span className="skeleton rack-bay-skeleton" />
 		</div>
 	);
 }
 
 interface ReadyInfrastructureProps {
 	state: ReadyInfrastructureState;
-	onAdd: (kind: InfrastructureKind) => void;
+	search: InfrastructureSearch;
+	onSearchChange: (search: InfrastructureSearch) => void;
+	onAdd: (infrastructureType: InfrastructureTypeView | null) => void;
 	onEdit: (connection: InfrastructureConnectionView) => void;
 	onDatabaseSwitch: (target: InfrastructureConnectionView) => void;
 }
 
 function ReadyInfrastructure({
 	state,
+	search,
+	onSearchChange,
 	onAdd,
 	onEdit,
 	onDatabaseSwitch,
 }: ReadyInfrastructureProps) {
 	const { catalog, connections, defaults, databaseCopy } = state;
 	const canWrite = catalog.admin_token_configured;
-	const typesByName = new Map(
-		catalog.types.map((infrastructureType) => [
-			infrastructureType.infrastructure_type,
-			infrastructureType,
-		]),
-	);
-	const connectionsGroupedByKind = INFRASTRUCTURE_KINDS.flatMap((kind) =>
-		connectionsForKind(connections, kind),
-	);
+	const selected = selectedConnectionOf(connections, search.connection);
 
 	return (
 		<>
@@ -83,50 +83,78 @@ function ReadyInfrastructure({
 				<Alert announces={false}>Read-only. {READ_ONLY_REASON}</Alert>
 			)}
 
-			{INFRASTRUCTURE_KINDS.map((kind) => (
-				<InfrastructureKindBlock
-					key={kind}
-					kind={kind}
-					connections={connections}
-					defaults={defaults}
-					databaseCopy={databaseCopy}
-					canWrite={canWrite}
-					writeDisabledReason={READ_ONLY_REASON}
-					onAdd={onAdd}
-					onDatabaseSwitch={onDatabaseSwitch}
-				/>
-			))}
+			<header className="inspector-head">
+				<div className="inspector-title">
+					<span className="inspector-eyebrow">Configure</span>
+					<h1 className="display">Storage</h1>
+					<p className="subhead">
+						Three bays, one active engine each. Pick an engine to see its
+						details, or add one that fits a bay.
+					</p>
+				</div>
+				<Button
+					type="button"
+					variant="primary"
+					disabled={!canWrite}
+					title={canWrite ? undefined : READ_ONLY_REASON}
+					onClick={() => onAdd(null)}
+				>
+					<Plus size={14} aria-hidden="true" />
+					Add connection
+				</Button>
+			</header>
 
+			<StorageRack
+				bays={storageBays(connections, catalog.types)}
+				selectedConnectionId={selected?.connection_id ?? null}
+				canWrite={canWrite}
+				writeDisabledReason={READ_ONLY_REASON}
+				onSelect={(connectionId) =>
+					onSearchChange({ connection: connectionId })
+				}
+				onAdd={onAdd}
+			/>
 			<SupportedVersions infrastructureTypes={catalog.types} />
 
-			<section
-				className="block"
-				aria-labelledby="infrastructure-connections-title"
-			>
-				<h2 className="panel-title" id="infrastructure-connections-title">
-					Connections
-				</h2>
-				<div className="connection-list">
-					{connectionsGroupedByKind.map((connection) => (
-						<InfrastructureConnectionCard
-							key={connection.connection_id}
-							connection={connection}
-							infrastructureType={typesByName.get(
-								connection.infrastructure_type,
-							)}
-							canWrite={canWrite}
-							writeDisabledReason={READ_ONLY_REASON}
-							onEdit={onEdit}
-						/>
-					))}
-				</div>
-			</section>
+			<div className="resource-layout">
+				{selected ? (
+					<InfrastructureInspector
+						key={selected.connection_id}
+						connection={selected}
+						infrastructureType={catalog.types.find(
+							(infrastructureType) =>
+								infrastructureType.infrastructure_type ===
+								selected.infrastructure_type,
+						)}
+						activeConnection={activeConnectionOf(connections, selected.kind)}
+						defaults={defaults}
+						databaseCopy={databaseCopy}
+						canWrite={canWrite}
+						writeDisabledReason={READ_ONLY_REASON}
+						onEdit={onEdit}
+						onDatabaseSwitch={onDatabaseSwitch}
+						onDeleted={() => onSearchChange({})}
+					/>
+				) : (
+					<section className="resource-inspector">
+						<p className="subhead">
+							No connections yet. Add a vector store and an app database to run
+							experiments.
+						</p>
+					</section>
+				)}
+			</div>
 		</>
 	);
 }
 
-export function InfrastructurePage() {
+interface InfrastructurePageProps {
+	search: InfrastructureSearch;
+}
+
+export function InfrastructurePage({ search }: InfrastructurePageProps) {
 	const state = useInfrastructure();
+	const navigate = useNavigate();
 	const [formTarget, setFormTarget] = useState<FormTarget>(null);
 	const [databaseSwitchTarget, setDatabaseSwitchTarget] =
 		useState<InfrastructureConnectionView | null>(null);
@@ -134,36 +162,31 @@ export function InfrastructurePage() {
 		state.status === "ready"
 			? activeConnectionOf(state.connections, "database")
 			: null;
+	const showSearch = (nextSearch: InfrastructureSearch) =>
+		void navigate({ to: "/infrastructure", search: nextSearch });
 
 	return (
 		<div className="workspace-section">
-			<section className="intro" aria-labelledby="infrastructure-title">
-				<h1 className="display" id="infrastructure-title">
-					Infrastructure
-				</h1>
-				<p className="subhead">
-					Where knowledge bases, run history and the concept graph live. Each
-					kind keeps one active connection: switching the vector store
-					re-ingests the knowledge bases, and the graph store is optional.
-				</p>
-			</section>
-
 			{state.status === "loading" && <InfrastructureSkeleton />}
 			{state.status === "failed" && (
 				<Alert>
 					<span>{state.message}</span>
-					<button type="button" className="text-btn" onClick={state.retry}>
+					<Button type="button" variant="text" onClick={state.retry}>
 						Try again
-					</button>
+					</Button>
 				</Alert>
 			)}
 			{state.status === "ready" && (
 				<>
 					<ReadyInfrastructure
 						state={state}
-						onAdd={(kind) => setFormTarget({ connection: null, kind })}
+						search={search}
+						onSearchChange={showSearch}
+						onAdd={(infrastructureType) =>
+							setFormTarget({ connection: null, infrastructureType })
+						}
 						onEdit={(connection) =>
-							setFormTarget({ connection, kind: connection.kind })
+							setFormTarget({ connection, infrastructureType: null })
 						}
 						onDatabaseSwitch={setDatabaseSwitchTarget}
 					/>
@@ -171,7 +194,14 @@ export function InfrastructurePage() {
 						isOpen={formTarget !== null}
 						infrastructureTypes={state.catalog.types}
 						connection={formTarget?.connection ?? null}
-						initialKind={formTarget?.kind ?? null}
+						initialKind={
+							formTarget?.connection?.kind ??
+							formTarget?.infrastructureType?.kind ??
+							null
+						}
+						initialType={
+							formTarget?.infrastructureType?.infrastructure_type ?? null
+						}
 						secretsStorageAvailable={state.catalog.secrets_storage_available}
 						onClose={() => setFormTarget(null)}
 					/>

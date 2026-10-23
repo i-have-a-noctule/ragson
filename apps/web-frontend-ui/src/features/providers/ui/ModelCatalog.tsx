@@ -1,12 +1,22 @@
 import { useQuery } from "@tanstack/react-query";
-import { Plus, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { type SyntheticEvent, useMemo, useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import type { components } from "@/shared/api/schema.gen";
 import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
 import { formatBytes } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
+import { Button } from "@/shared/ui/button";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
+import { Input } from "@/shared/ui/input";
+import {
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "@/shared/ui/table";
 import {
 	useDeleteLocalModel,
 	useUpdateRoleDefault,
@@ -25,10 +35,12 @@ import {
 	isModelDefaultFor,
 	limitConnectionCatalogMatches,
 	matchesCatalogSearch,
+	scopeCatalog,
 } from "../model/model-catalog";
 import {
 	CAPABILITY_LABELS,
 	CAPABILITY_ROLES,
+	LOCAL_CONNECTION_ID,
 	ROLE_LABELS,
 } from "../model/provider-roles";
 import type {
@@ -92,7 +104,7 @@ interface ModelCatalogProps {
 	defaults: RoleDefaultsView;
 	canWrite: boolean;
 	writeDisabledReason: string;
-	onAddConnection: () => void;
+	connectionId?: string;
 }
 
 const assignPanelId = (model: CatalogModel) =>
@@ -177,9 +189,8 @@ function CatalogToolbar({
 					Search models
 				</label>
 				<Search aria-hidden="true" />
-				<input
+				<Input
 					id="model-catalog-search"
-					className="field-input"
 					type="search"
 					placeholder="Search models, for example sonnet or bge"
 					autoComplete="off"
@@ -260,26 +271,26 @@ function RoleAssignments({
 									<span className="tag tag-default">In use</span>
 								)}
 								{isDefault && isSetHere && (
-									<button
+									<Button
 										type="button"
-										className="text-btn"
+										variant="text"
 										disabled={!canWrite || isSaving}
 										title={canWrite ? undefined : writeDisabledReason}
 										onClick={() => onAssign(role, null)}
 									>
 										Use environment default
-									</button>
+									</Button>
 								)}
 								{!isDefault && (
-									<button
+									<Button
 										type="button"
-										className="btn btn-link"
+										variant="link"
 										disabled={!canWrite || isSaving || mustDownloadFirst}
 										title={canWrite ? undefined : writeDisabledReason}
 										onClick={() => onAssign(role, selection)}
 									>
 										Make default
-									</button>
+									</Button>
 								)}
 							</div>
 						</li>
@@ -319,17 +330,17 @@ function CatalogRow({
 	const isDownloaded = localModel?.state === "ready";
 	const writeTitle = canWrite ? undefined : writeDisabledReason;
 	return (
-		<tr className={isAssigning ? "is-assigning" : undefined}>
-			<th scope="row" className="sticky-col">
+		<TableRow className={isAssigning ? "is-assigning" : undefined}>
+			<TableHead scope="row" className="sticky-col">
 				<span className="strategy-cell">
 					<span className="catalog-model-id">{model.model}</span>
 					<span className="strategy-id">{model.connectionName}</span>
 				</span>
-			</th>
-			<td>
+			</TableHead>
+			<TableCell>
 				<span className="tag">{CAPABILITY_LABELS[model.capability]}</span>
-			</td>
-			<td>
+			</TableCell>
+			<TableCell>
 				{model.usedBy.length > 0 ? (
 					<span className="catalog-used-by">
 						{model.usedBy.map(describeRoleUsage).join(", ")}
@@ -337,48 +348,48 @@ function CatalogRow({
 				) : (
 					<span className="hint">Not used</span>
 				)}
-			</td>
-			<td>
+			</TableCell>
+			<TableCell>
 				<ModelStatus model={model} />
-			</td>
-			<td>
+			</TableCell>
+			<TableCell>
 				<div className="catalog-actions">
 					{canDownload && localModel && (
-						<button
+						<Button
 							type="button"
-							className="btn btn-link"
+							variant="link"
 							disabled={!canWrite}
 							title={writeTitle}
 							onClick={() => onDownload(localModel)}
 						>
 							Download
-						</button>
+						</Button>
 					)}
 					{!canDownload && localModel?.state !== "downloading" && (
-						<button
+						<Button
 							type="button"
-							className="text-btn"
+							variant="text"
 							aria-expanded={isAssigning}
 							aria-controls={assignPanelId(model)}
 							onClick={onToggleAssign}
 						>
 							Use for
-						</button>
+						</Button>
 					)}
 					{isDownloaded && localModel && (
 						<ConfirmButton
 							label="Delete"
 							confirmLabel="Delete for good"
 							confirmNote="Removes it from the Hugging Face cache."
-							className="text-btn"
+							variant="text"
 							disabled={!canWrite}
 							title={writeTitle}
 							onConfirm={() => onDelete(localModel)}
 						/>
 					)}
 				</div>
-			</td>
-		</tr>
+			</TableCell>
+		</TableRow>
 	);
 }
 
@@ -399,21 +410,16 @@ function CustomModelForm({
 			<label className="sr-only" htmlFor="custom-local-model">
 				Hugging Face model id
 			</label>
-			<input
+			<Input
 				id="custom-local-model"
-				className="field-input"
 				placeholder="organization/model-name"
 				spellCheck={false}
 				value={modelId}
 				onChange={(event) => setModelId(event.target.value)}
 			/>
-			<button
-				type="submit"
-				className="btn btn-quiet"
-				disabled={!modelId.trim()}
-			>
+			<Button type="submit" variant="quiet" disabled={!modelId.trim()}>
 				Add Hugging Face {CAPABILITY_LABELS[capability].toLowerCase()} model
-			</button>
+			</Button>
 		</form>
 	);
 }
@@ -423,7 +429,7 @@ export function ModelCatalog({
 	defaults,
 	canWrite,
 	writeDisabledReason,
-	onAddConnection,
+	connectionId,
 }: ModelCatalogProps) {
 	const localModels = useQuery(localModelsQueryOptions());
 	const updateRoleDefault = useUpdateRoleDefault();
@@ -440,7 +446,15 @@ export function ModelCatalog({
 		SEARCH_DEBOUNCE_MS,
 	);
 	const isSearching = normalizedQuery.length > 0;
-	const connectionCatalogs = useConnectionCatalogs(connections, isSearching);
+	const scopedConnections = connectionId
+		? connections.filter(
+				(connection) => connection.connection_id === connectionId,
+			)
+		: connections;
+	const connectionCatalogs = useConnectionCatalogs(
+		scopedConnections,
+		isSearching,
+	);
 	const installableModels = localModels.data ?? NO_LOCAL_MODELS;
 	const connectionOptions =
 		isSearching && connectionCatalogs.status === "ready"
@@ -449,20 +463,30 @@ export function ModelCatalog({
 
 	const catalog = useMemo(
 		() =>
-			buildCatalog({
-				defaults,
-				connections,
-				localModels: installableModels,
-				connectionOptions,
-			}),
-		[defaults, connections, installableModels, connectionOptions],
+			scopeCatalog(
+				buildCatalog({
+					defaults,
+					connections,
+					localModels: installableModels,
+					connectionOptions,
+				}),
+				connectionId ?? null,
+			),
+		[defaults, connections, installableModels, connectionOptions, connectionId],
 	);
+	const localModelCount = catalog.filter(
+		(model) => model.localModel !== null,
+	).length;
 	const { shown, hiddenCount } = limitConnectionCatalogMatches(
 		catalog.filter((model) =>
 			matchesCatalogSearch(model, filter, normalizedQuery),
 		),
 	);
-	const huggingFaceCapability = huggingFaceCapabilityFor(filter);
+	const offersLocalModels =
+		!connectionId || connectionId === LOCAL_CONNECTION_ID;
+	const huggingFaceCapability = offersLocalModels
+		? huggingFaceCapabilityFor(filter)
+		: null;
 
 	const assign = async (
 		role: ProviderRole,
@@ -486,28 +510,11 @@ export function ModelCatalog({
 	};
 
 	return (
-		<section className="block" aria-labelledby="model-catalog-title">
-			<div className="connections-head">
-				<div className="block-head">
-					<h2 className="panel-title" id="model-catalog-title">
-						Models
-					</h2>
-					<p className="hint">
-						{catalogSummary(catalog, installableModels.length)}. Search to find
-						any model your connections offer.
-					</p>
-				</div>
-				<button
-					type="button"
-					className="btn btn-link"
-					disabled={!canWrite}
-					title={canWrite ? undefined : writeDisabledReason}
-					onClick={onAddConnection}
-				>
-					<Plus size={14} aria-hidden="true" />
-					Add connection
-				</button>
-			</div>
+		<section className="block" aria-label="Models">
+			<p className="hint">
+				{catalogSummary(catalog, localModelCount)}. Search to find any model{" "}
+				{connectionId ? "this connection offers" : "your connections offer"}.
+			</p>
 			<CatalogToolbar
 				query={query}
 				filter={filter}
@@ -528,89 +535,91 @@ export function ModelCatalog({
 			)}
 
 			{shown.length > 0 ? (
-				<div className="table-scroll">
-					<table className="scoreboard catalog-table">
-						<caption className="sr-only">
-							Models across connections, with the roles that use them
-						</caption>
-						<thead>
-							<tr>
-								<th scope="col" className="sticky-col">
-									Model
-								</th>
-								<th scope="col">Does</th>
-								<th scope="col">Used by</th>
-								<th scope="col">Status</th>
-								<th scope="col">
-									<span className="sr-only">Actions</span>
-								</th>
-							</tr>
-						</thead>
-						<tbody>
-							{shown.flatMap((model) => {
-								const isAssigning = assigningKey === model.key;
-								const row = (
-									<CatalogRow
-										key={model.key}
-										model={model}
-										isAssigning={isAssigning}
-										canWrite={canWrite}
-										writeDisabledReason={writeDisabledReason}
-										onToggleAssign={() =>
-											setAssigningKey(isAssigning ? null : model.key)
-										}
-										onDownload={(localModel) =>
-											setConfirmRequest({
-												modelId: localModel.model_id,
-												capability: localModel.capability,
-											})
-										}
-										onDelete={remove}
-									/>
-								);
-								if (!isAssigning) return [row];
-								return [
-									row,
-									<tr
-										key={`${model.key}-assign`}
-										className="catalog-assign-row"
-										id={assignPanelId(model)}
-									>
-										<td colSpan={COLUMN_COUNT}>
-											<RoleAssignments
-												model={model}
-												defaults={defaults}
-												connections={connections}
-												canWrite={canWrite}
-												writeDisabledReason={writeDisabledReason}
-												isSaving={updateRoleDefault.isPending}
-												onAssign={(role, selection) =>
-													void assign(role, selection)
-												}
-											/>
-										</td>
-									</tr>,
-								];
-							})}
-						</tbody>
-					</table>
-				</div>
+				<Table
+					className="catalog-table"
+					containerClassName="table-scroll-capped"
+				>
+					<caption className="sr-only">
+						Models across connections, with the roles that use them
+					</caption>
+					<TableHeader>
+						<TableRow>
+							<TableHead scope="col" className="sticky-col">
+								Model
+							</TableHead>
+							<TableHead scope="col">Does</TableHead>
+							<TableHead scope="col">Used by</TableHead>
+							<TableHead scope="col">Status</TableHead>
+							<TableHead scope="col">
+								<span className="sr-only">Actions</span>
+							</TableHead>
+						</TableRow>
+					</TableHeader>
+					<TableBody>
+						{shown.flatMap((model) => {
+							const isAssigning = assigningKey === model.key;
+							const row = (
+								<CatalogRow
+									key={model.key}
+									model={model}
+									isAssigning={isAssigning}
+									canWrite={canWrite}
+									writeDisabledReason={writeDisabledReason}
+									onToggleAssign={() =>
+										setAssigningKey(isAssigning ? null : model.key)
+									}
+									onDownload={(localModel) =>
+										setConfirmRequest({
+											modelId: localModel.model_id,
+											capability: localModel.capability,
+										})
+									}
+									onDelete={remove}
+								/>
+							);
+							if (!isAssigning) return [row];
+							return [
+								row,
+								<TableRow
+									key={`${model.key}-assign`}
+									className="catalog-assign-row"
+									id={assignPanelId(model)}
+								>
+									<TableCell colSpan={COLUMN_COUNT}>
+										<RoleAssignments
+											model={model}
+											defaults={defaults}
+											connections={connections}
+											canWrite={canWrite}
+											writeDisabledReason={writeDisabledReason}
+											isSaving={updateRoleDefault.isPending}
+											onAssign={(role, selection) =>
+												void assign(role, selection)
+											}
+										/>
+									</TableCell>
+								</TableRow>,
+							];
+						})}
+					</TableBody>
+				</Table>
 			) : (
-				localModels.isSuccess && (
+				localModels.isSuccess &&
+				(isSearching ? (
 					<div className="history-empty">
 						<p>
 							No model matches “{query.trim()}”. Try part of the id, like sonnet
 							or minilm.
 						</p>
-						<button
-							type="button"
-							className="text-btn"
-							onClick={() => setQuery("")}
-						>
+						<Button type="button" variant="text" onClick={() => setQuery("")}>
 							Clear search
-						</button>
+						</Button>
 					</div>
-				)
+				) : (
+					<p className="hint">
+						No model in use matches. Search to list every model on offer.
+					</p>
+				))
 			)}
 
 			{hiddenCount > 0 && (

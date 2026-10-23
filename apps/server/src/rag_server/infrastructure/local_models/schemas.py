@@ -2,7 +2,11 @@ from datetime import datetime
 from enum import StrEnum
 
 from rag_sdk.core.schemas import FrozenModel
-from rag_server.infrastructure.catalogs.schemas import ProviderCapability
+from rag_server.infrastructure.catalogs.schemas import (
+    LocalModelHardware,
+    ModelBenchmark,
+    ProviderCapability,
+)
 
 
 class LocalModelState(StrEnum):
@@ -37,3 +41,5 @@ class LocalModelInfo(FrozenModel):
     downloaded_bytes: int | None = None
     error: str | None = None
     huggingface_url: str
+    hardware: LocalModelHardware | None = None
+    benchmark: ModelBenchmark | None = None

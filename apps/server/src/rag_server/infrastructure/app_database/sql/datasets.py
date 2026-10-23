@@ -12,6 +12,7 @@ from rag_server.infrastructure.app_database.base import DatasetStore
 from rag_server.infrastructure.app_database.schemas import (
     Dataset,
     DatasetCase,
+    DatasetGenerationSummary,
     DatasetSummary,
     DatasetSummaryQuery,
 )
@@ -26,6 +27,14 @@ CASE_COUNT_LABEL = "case_count"
 FIRST_CASE_POSITION = 0
 NEXT_POSITION_OFFSET = 1
 NO_CASES = 0
+SUMMARY_COLUMNS = (
+    DATASETS.c.dataset_id,
+    DATASETS.c.name,
+    DATASETS.c.description,
+    DATASETS.c.source,
+    DATASETS.c.created_at,
+    DATASETS.c.updated_at,
+)
 
 
 def _dataset_row(dataset: Dataset) -> JsonObject:
@@ -36,6 +45,7 @@ def _dataset_row(dataset: Dataset) -> JsonObject:
         "source": dataset.source,
         "created_at": dataset.created_at.isoformat(),
         "updated_at": dataset.updated_at.isoformat(),
+        "generation": dataset.generation.model_dump_json() if dataset.generation else None,
     }
 
 
@@ -49,6 +59,12 @@ def _case_row(dataset_id: str, case: DatasetCase, position: int) -> JsonObject:
         "category": case.category,
         "expected_source_paths": json.dumps(case.expected_source_paths),
     }
+
+
+def _generation_from_column(generation_json: str | None) -> DatasetGenerationSummary | None:
+    if generation_json is None:
+        return None
+    return DatasetGenerationSummary.model_validate_json(generation_json)
 
 
 def _case_from_row(row: RowMapping) -> DatasetCase:
@@ -154,6 +170,7 @@ def _read_dataset(connection: Connection, dataset_id: str) -> Dataset | None:
     return Dataset.model_validate(
         {
             **dataset_row,
+            "generation": _generation_from_column(dataset_row["generation"]),
             "knowledge_base_ids": tuple(knowledge_base_ids),
             "cases": tuple(_case_from_row(case_row) for case_row in case_rows),
         }
@@ -191,7 +208,7 @@ class SqlDatasetStore(DatasetStore):
         )
         statement = (
             select(
-                DATASETS,
+                *SUMMARY_COLUMNS,
                 func.coalesce(case_counts.c[CASE_COUNT_LABEL], NO_CASES).label(CASE_COUNT_LABEL),
             )
             .select_from(

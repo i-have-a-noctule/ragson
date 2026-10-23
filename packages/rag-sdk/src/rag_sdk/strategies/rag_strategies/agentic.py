@@ -68,6 +68,7 @@ class AgenticRAGStrategy(RAGStrategy):
             graph_store=self._graph_store,
             knowledge_base_ids=query.knowledge_base_ids,
             index_id=query.index_id,
+            concept_filter=query.concept_filter,
             search_result_count=self._parameters.search_result_count,
             max_tool_result_characters=self._parameters.max_tool_result_characters,
         )

@@ -25,6 +25,8 @@ export type RoleDefaultsView = Schemas["RoleDefaultsView"];
 export type RoleDefaultSource = RoleDefaultsView["sources"][string];
 export type LocalModelState = Schemas["LocalModelState"];
 export type LocalModelInfo = Schemas["LocalModelInfo"];
+export type ModelBenchmark = Schemas["ModelBenchmark"];
+export type LocalModelHardware = Schemas["LocalModelHardware"];
 
 // The wire type allows null; the app leaves a role out instead.
 export type ProviderSelections = Partial<

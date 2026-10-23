@@ -8,6 +8,8 @@ export const datasetKeys = {
 		[...datasetKeys.all, "list", knowledgeBaseId] as const,
 	detail: (datasetId: string) =>
 		[...datasetKeys.all, "detail", datasetId] as const,
+	generation: (generationId: string) =>
+		[...datasetKeys.all, "generation", generationId] as const,
 };
 
 export const datasetsQueryOptions = (knowledgeBaseId: string | null = null) =>
@@ -38,4 +40,12 @@ export const datasetQueryOptions = (datasetId: string) =>
 
 export function useDatasets(knowledgeBaseId: string | null = null) {
 	return useQuery(datasetsQueryOptions(knowledgeBaseId));
+}
+
+export function useDatasetGenerationModel(datasetId: string | null) {
+	const dataset = useQuery({
+		...datasetQueryOptions(datasetId ?? ""),
+		enabled: datasetId !== null,
+	});
+	return dataset.data?.generation?.model ?? null;
 }

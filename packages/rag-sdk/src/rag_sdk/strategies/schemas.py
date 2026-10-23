@@ -5,7 +5,7 @@ from typing import Literal, Self
 from pydantic import Field, model_validator
 from pydantic.config import JsonDict
 
-from rag_sdk.chunks.schemas import RetrievedChunk
+from rag_sdk.chunks.schemas import ConceptFilter, RetrievedChunk
 from rag_sdk.core.schemas import (
     DEFAULT_INDEX_ID,
     FrozenModel,
@@ -472,6 +472,7 @@ class RAGQuery(FrozenModel):
     knowledge_base_ids: tuple[str, ...] = Field(min_length=1)
     index_id: str = DEFAULT_INDEX_ID
     parameters: StrategyParameterSet = StrategyParameterSet()
+    concept_filter: ConceptFilter | None = None
 
 
 class TraceStep(FrozenModel):

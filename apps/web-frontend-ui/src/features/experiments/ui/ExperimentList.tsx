@@ -3,7 +3,16 @@ import { strategyInfo } from "@/features/strategies";
 import { messageOf } from "@/shared/api/api-error";
 import { formatDateTime, formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
+import { Button } from "@/shared/ui/button";
 import { StatusPill } from "@/shared/ui/StatusPill";
+import {
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "@/shared/ui/table";
 import { useExperiments } from "../api/experiment-queries";
 import { EXPERIMENT_STATUS_PILLS } from "../model/experiment-status";
 
@@ -17,13 +26,13 @@ export function ExperimentList() {
 				<span>
 					{messageOf(experimentsQuery.error, "Could not load experiments.")}
 				</span>
-				<button
+				<Button
 					type="button"
-					className="btn btn-quiet"
+					variant="quiet"
 					onClick={() => void experimentsQuery.refetch()}
 				>
 					Try again
-				</button>
+				</Button>
 			</Alert>
 		);
 	}
@@ -47,64 +56,65 @@ export function ExperimentList() {
 					{formatInt(experiments.length)} most recent, newest first.
 				</p>
 			</div>
-			<div className="table-scroll">
-				<table className="scoreboard history-table">
-					<caption className="sr-only">
-						Experiments with their knowledge base, dataset, architectures and
-						status
-					</caption>
-					<thead>
-						<tr>
-							<th scope="col">Name</th>
-							<th scope="col">Knowledge base</th>
-							<th scope="col">Dataset</th>
-							<th scope="col">Architectures</th>
-							<th scope="col">Status</th>
-							<th scope="col">Created</th>
-						</tr>
-					</thead>
-					<tbody>
-						{experiments.map((experiment) => {
-							const statusPill = EXPERIMENT_STATUS_PILLS[experiment.status];
-							return (
-								<tr key={experiment.experiment_id}>
-									<th scope="row" className="history-question">
+			<Table className="history-table" containerClassName="table-scroll-capped">
+				<caption className="sr-only">
+					Experiments with their knowledge base, dataset, architectures and
+					status
+				</caption>
+				<TableHeader>
+					<TableRow>
+						<TableHead scope="col">Name</TableHead>
+						<TableHead scope="col">Knowledge base</TableHead>
+						<TableHead scope="col">Dataset</TableHead>
+						<TableHead scope="col">Architectures</TableHead>
+						<TableHead scope="col">Status</TableHead>
+						<TableHead scope="col">Created</TableHead>
+					</TableRow>
+				</TableHeader>
+				<TableBody>
+					{experiments.map((experiment) => {
+						const statusPill = EXPERIMENT_STATUS_PILLS[experiment.status];
+						return (
+							<TableRow key={experiment.experiment_id}>
+								<TableHead scope="row" className="history-question">
+									<Button asChild variant="link">
 										<Link
-											className="btn btn-link"
 											to="/experiments/$experimentId"
 											params={{ experimentId: experiment.experiment_id }}
 										>
 											{experiment.name}
 										</Link>
-									</th>
-									<td>
-										{experiment.knowledge_base_id ?? (
-											<span className="muted">Not recorded</span>
-										)}
-									</td>
-									<td>{experiment.dataset_name ?? experiment.dataset_id}</td>
-									<td>
-										<span className="history-strategies">
-											{experiment.strategies
-												.map((strategy) => strategyInfo(strategy).shortLabel)
-												.join(", ")}
-										</span>
-									</td>
-									<td>
-										<StatusPill
-											status={statusPill.status}
-											label={statusPill.label}
-										/>
-									</td>
-									<td className="history-when">
-										{formatDateTime(experiment.created_at)}
-									</td>
-								</tr>
-							);
-						})}
-					</tbody>
-				</table>
-			</div>
+									</Button>
+								</TableHead>
+								<TableCell>
+									{experiment.knowledge_base_id ?? (
+										<span className="muted">Not recorded</span>
+									)}
+								</TableCell>
+								<TableCell>
+									{experiment.dataset_name ?? experiment.dataset_id}
+								</TableCell>
+								<TableCell>
+									<span className="history-strategies">
+										{experiment.strategies
+											.map((strategy) => strategyInfo(strategy).shortLabel)
+											.join(", ")}
+									</span>
+								</TableCell>
+								<TableCell>
+									<StatusPill
+										status={statusPill.status}
+										label={statusPill.label}
+									/>
+								</TableCell>
+								<TableCell className="history-when">
+									{formatDateTime(experiment.created_at)}
+								</TableCell>
+							</TableRow>
+						);
+					})}
+				</TableBody>
+			</Table>
 		</section>
 	);
 }

@@ -1,5 +1,5 @@
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field, SecretStr
@@ -15,7 +15,13 @@ from rag_server.application.connections.schemas import (
     CredentialFieldView,
 )
 from rag_server.application.providers.role_schemas import ProviderRole, ProviderSelection
-from rag_server.infrastructure.catalogs.schemas import ProviderCapability, ProviderType
+from rag_server.infrastructure.catalogs.schemas import (
+    LocalModelHardware,
+    ModelBenchmark,
+    ProviderCapability,
+    ProviderType,
+)
+from rag_server.infrastructure.connections.schemas import OpenRouterModelInfo
 from rag_server.infrastructure.local_models.schemas import LocalModelState
 
 RoleDefaultSource = Literal["user", "environment", "fallback", "broken", "none"]
@@ -85,6 +91,14 @@ class ProviderModelOption(FrozenModel):
     output_cost_per_million_tokens: float | None = None
     supports_tool_calling: bool | None = None
     downloaded: bool | None = None
+    benchmark: ModelBenchmark | None = None
+    cost_per_thousand_queries: float | None = None
+    hardware: LocalModelHardware | None = None
+
+
+class OpenRouterCatalog(FrozenModel):
+    models: dict[str, OpenRouterModelInfo] = Field(default_factory=dict)
+    retrieved_on: date | None = None
 
 
 class RoleDefaultsView(FrozenModel):

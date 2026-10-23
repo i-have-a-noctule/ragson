@@ -1,3 +1,4 @@
+from datetime import date
 from enum import StrEnum
 from typing import Literal
 
@@ -62,6 +63,14 @@ class InfrastructureKind(StrEnum):
 
 
 LocalModelLanguages = Literal["multilingual", "english"]
+LocalModelAccelerator = Literal["cpu_ok", "gpu_recommended"]
+BenchmarkName = Literal[
+    "mteb_retrieval",
+    "ettin_rerank",
+    "agentset_elo",
+    "jevbench",
+    "artificial_analysis_intelligence",
+]
 
 
 class ProviderTypeSpec(ConnectionTypeSpec):
@@ -72,6 +81,7 @@ class ProviderTypeSpec(ConnectionTypeSpec):
     user_selectable_capabilities: bool = False
     model_cost_providers: tuple[str, ...] = ()
     model_routing_prefix_by_capability: dict[ProviderCapability, str] = Field(default_factory=dict)
+    openrouter_creator: str | None = None
 
     def model_routing_prefix_for(self, capability: ProviderCapability) -> str | None:
         return self.model_routing_prefix_by_capability.get(capability, self.model_routing_prefix)
@@ -92,6 +102,8 @@ class LocalModelSpec(FrozenModel):
     dimensions: int | None
     max_sequence_tokens: int
     approximate_size_megabytes: int
+    parameter_count: int
+    estimated_memory_megabytes: int
     languages: LocalModelLanguages
     license: str
     description: str
@@ -113,3 +125,25 @@ class InfrastructureConnection(TypedConnection):
 
 ProviderCredentials = ConnectionCredentials[ProviderConnection]
 InfrastructureCredentials = ConnectionCredentials[InfrastructureConnection]
+
+
+class ModelBenchmark(FrozenModel):
+    name: BenchmarkName
+    label: str
+    value: float
+    benchmark_version: str | None = None
+    source_label: str
+    source_url: str
+    retrieved_on: date
+
+
+class ModelBenchmarkSnapshot(FrozenModel):
+    generated_on: date
+    models: dict[str, ModelBenchmark]
+
+
+class LocalModelHardware(FrozenModel):
+    parameter_count: int
+    estimated_memory_megabytes: int
+    accelerator: LocalModelAccelerator
+    is_estimated: bool = True

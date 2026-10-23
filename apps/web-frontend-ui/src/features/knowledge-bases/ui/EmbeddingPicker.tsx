@@ -3,8 +3,16 @@ import {
 	type ProviderSelection,
 	type ProvidersState,
 } from "@/features/providers";
+import { Label } from "@/shared/ui/label";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/shared/ui/select";
 
-const SERVER_DEFAULT_VALUE = "";
+const SERVER_DEFAULT_VALUE = "server-default";
 
 interface EmbeddingPickerProps {
 	providers: ProvidersState;
@@ -34,36 +42,36 @@ export function EmbeddingPicker({
 	return (
 		<div className="parameter-grid">
 			<div className="field">
-				<label className="field-label" htmlFor="index-embedding-connection">
-					Embedding
-				</label>
-				<select
-					id="index-embedding-connection"
-					className="select-input"
+				<Label htmlFor="index-embedding-connection">Embedding</Label>
+				<Select
 					value={selection?.connection_id ?? SERVER_DEFAULT_VALUE}
-					onChange={(event) =>
+					onValueChange={(connectionId) =>
 						onSelectionChange(
-							event.target.value
-								? { connection_id: event.target.value, model: "" }
-								: null,
+							connectionId === SERVER_DEFAULT_VALUE
+								? null
+								: { connection_id: connectionId, model: "" },
 						)
 					}
 				>
-					<option value={SERVER_DEFAULT_VALUE}>Server default</option>
-					{embeddingConnections.map((connection) => (
-						<option
-							key={connection.connection_id}
-							value={connection.connection_id}
-						>
-							{connection.display_name}
-						</option>
-					))}
-				</select>
+					<SelectTrigger id="index-embedding-connection">
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						<SelectItem value={SERVER_DEFAULT_VALUE}>Server default</SelectItem>
+						{embeddingConnections.map((connection) => (
+							<SelectItem
+								key={connection.connection_id}
+								value={connection.connection_id}
+							>
+								{connection.display_name}
+							</SelectItem>
+						))}
+					</SelectContent>
+				</Select>
 			</div>
 			{selection && (
 				<ModelCombobox
 					key={selection.connection_id}
-					id="index-embedding-model"
 					label="Embedding model"
 					connectionId={selection.connection_id}
 					capability="embedding"

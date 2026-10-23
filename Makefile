@@ -2,11 +2,12 @@ export PYTHONPATH := packages/rag-sdk/src:apps/server/src
 
 WEB := pnpm --filter web-frontend-ui
 
-.PHONY: install infra-up infra-down dev-server dev-web build-web test test-sdk test-server lint format check-prompt check
+.PHONY: install infra-up infra-down dev-server dev-web build-web test test-sdk test-server lint format check-prompt check-api-contract refresh-model-benchmarks check
 
 install:
 	uv sync
 	pnpm install
+	git config core.hooksPath .githooks
 
 infra-up:
 	docker compose up -d
@@ -15,7 +16,7 @@ infra-down:
 	docker compose down
 
 dev-server:
-	uv run uvicorn rag_server.main:app --reload
+	uv run uvicorn rag_server.main:app --reload --reload-dir apps/server/src --reload-dir packages/rag-sdk/src
 
 dev-web:
 	$(WEB) dev
@@ -44,5 +45,13 @@ format:
 
 check-prompt:
 	$(WEB) check:prompt
+
+check-api-contract:
+	$(WEB) generate:api
+	git diff --exit-code -- apps/web-frontend-ui/src/shared/api/schema.gen.ts || (echo "API contract changed: run 'pnpm --filter web-frontend-ui generate:api' and commit the regenerated wire types"; exit 1)
+	$(WEB) exec tsc --noEmit
+
+refresh-model-benchmarks:
+	uv run python apps/server/scripts/refresh_model_benchmarks.py
 
 check: lint test build-web

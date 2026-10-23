@@ -40,7 +40,8 @@ DATASETS = Table(
     Column("source", Text, nullable=False),
     Column("created_at", Text, nullable=False),
     Column("updated_at", Text, nullable=False),
-    CheckConstraint("source IN ('user', 'seed')", name="datasets_source_check"),
+    Column("generation", Text, nullable=True),
+    CheckConstraint("source IN ('user', 'seed', 'generated')", name="datasets_source_check"),
 )
 Index("datasets_by_name", DATASETS.c.name)
 

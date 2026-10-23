@@ -5,7 +5,10 @@ from rag_sdk.core.latency import measure_latency
 from rag_sdk.embeddings.base import EmbeddingModel
 from rag_sdk.embeddings.schemas import EmbeddingRequest, EmbeddingVector
 from rag_sdk.retrieval.base import Retriever
-from rag_sdk.retrieval.errors import EmbeddingDimensionMismatchError
+from rag_sdk.retrieval.errors import (
+    ConceptFilterUnsupportedError,
+    EmbeddingDimensionMismatchError,
+)
 from rag_sdk.retrieval.schemas import Ranking, RetrievalRequest, RetrieverName
 from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.vector_stores.base import VectorStore
@@ -57,6 +60,14 @@ class VectorRetriever(Retriever):
                 indexed_dimensions=indexed_dimensions,
                 query_dimensions=len(query_vector),
             )
+        is_unfilterable = not described_collection.manifest.has_current_record_format
+        if request.concept_filter is not None and is_unfilterable:
+            raise ConceptFilterUnsupportedError(collection=collection)
         return self._vector_store.query(
-            VectorQueryRequest(collection=collection, vector=query_vector, top_k=request.top_k)
+            VectorQueryRequest(
+                collection=collection,
+                vector=query_vector,
+                top_k=request.top_k,
+                concept_filter=request.concept_filter,
+            )
         )

@@ -12,9 +12,9 @@ Monorepo: a uv workspace (root `pyproject.toml`) for Python and a pnpm workspace
 
 **Every change in `apps/web-frontend-ui` must follow @apps/web-frontend-ui/project-architecture.md** (layers, feature folders, backend connection, rules, and the change checklist). Check a change against it before calling it done. If a change needs to break a rule, update that document in the same change and explain why.
 
-`rag_sdk` families: `core`, `tracing`, `knowledge`, `chunks`, `chunking`, `language_models`, `prompts`, `embeddings`, `decisions`, `vector_stores`, `graph_stores`, `retrieval`, `reranking`, `strategies`, `evaluation`, `ingestion`, `testing`, `integrations/<vendor>` (`chroma`, `qdrant`, `pgvector`, `pinecone`, `weaviate`, `neo4j`, `litellm`, `sentence_transformers`, `lettucedetect`, `langfuse`).
+`rag_sdk` families: `core`, `tracing`, `knowledge`, `chunks`, `chunking`, `language_models`, `prompts`, `embeddings`, `decisions`, `vector_stores`, `graph_stores`, `retrieval`, `reranking`, `strategies`, `evaluation`, `ingestion`, `testing`, `integrations/<vendor>` (`chroma`, `qdrant`, `pgvector`, `pinecone`, `weaviate`, `neo4j`, `litellm`, `sentence_transformers`, `lettucedetect`, `langfuse`, `pydantic_ai`).
 
-`rag_server` layers, top to bottom: `main` → `api` → `composition` → `application` → `infrastructure` → `config`. A layer imports only the layers below it.
+`rag_server` layers, top to bottom: `main` → `api` → `composition` → `application` → `agents` → `infrastructure` → `config`. A layer imports only the layers below it.
 
 Tests live next to their package: `packages/rag-sdk/tests` (never import `rag_server`) and `apps/server/tests`. Fakes that subclass the SDK ABCs live in `rag_sdk.testing` (one module per family); the server test harness (`TestHarness`, `build_harness`, dependency overrides) lives in `apps/server/tests/conftest.py`.
 
@@ -22,7 +22,7 @@ Tests live next to their package: `packages/rag-sdk/tests` (never import `rag_se
 
 - `rag_sdk` never imports `rag_server`.
 - SDK families never import `rag_sdk.integrations`; integrations import families, never the reverse.
-- Vendor SDKs (`chromadb`, `qdrant_client`, `pinecone`, `weaviate`, `neo4j`, `litellm`, `sentence_transformers`, `lettucedetect`, `langfuse`, …) are imported only inside their `rag_sdk/integrations/<vendor>/` package.
+- Vendor SDKs (`chromadb`, `qdrant_client`, `pinecone`, `weaviate`, `neo4j`, `litellm`, `sentence_transformers`, `lettucedetect`, `langfuse`, `pydantic_ai`, …) are imported only inside their `rag_sdk/integrations/<vendor>/` package. The one exception is `pydantic_ai` in `rag_server/agents`, which builds agents on it.
 - `rag_server` layers follow the order above.
 
 ## Family contract pattern
@@ -42,6 +42,7 @@ Rules:
 - Constructors are keyword-only. Tuning lives in a frozen `*Config`.
 - Tracing is injected through `Component(tracing=...)`; the base opens the span, so hooks never trace.
 - Clients that own a connection extend `ManagedClient`: `is_reachable` / `server_version` / `close` are final; implement `_ping` / `_server_version` / `_close`; declare `vendor_errors`.
+- Long operations report progress through a keyword-only `progress: ProgressListener` (`rag_sdk/core/progress.py`): `BundleComposer.compose` and `IngestionPipeline.ingest`. It is the one exception to "one request DTO", because a callback isn't request data. Step names (`segmenting`, `cataloguing`, `chunking`, `embedding`, …) are a wire contract with `apps/web-frontend-ui` (`features/knowledge-bases/model/progress-steps.ts`).
 
 Canonical example:
 
@@ -62,6 +63,21 @@ class Retriever(Component):
 
 `prompts` is the one non-`Component` family besides `tracing`: a `Prompt` is a stateless renderer — `generate(request) -> str` builds the complete prompt text (instruction, dynamic payload, and a leading `Today's date: …` line) from a frozen request DTO; concrete prompts live co-located with their consumer family (e.g. `reranking/prompts.py`). Every LLM call sets `CompletionRequest.prompt_name` so traces and persisted records name the prompt that produced them.
 
+## Agents
+
+- Agents live in `rag_server/agents/<agent_name>/`, one folder per agent. Layer order: `application` → `agents` → `infrastructure`. Agents never import `application`, `api` or `composition`; application resolves models, loads data and passes them in.
+- Anatomy:
+  - `schemas.py`: frozen output and input models.
+  - `prompts.py`: `rag_sdk.prompts.base.Prompt` subclasses, one per `PromptName`.
+  - `agents.py`: functions that build a fresh `pydantic_ai.Agent` per run.
+  - `tools.py`: the deps dataclass and the tool functions, which read only deps.
+  - `errors.py`: the agent's errors. Pydantic AI's `AgentRunError` is translated here, so application never imports `pydantic_ai`.
+  - One entry module (`pipeline.py` or `planner.py`) that application calls.
+  - Pure helpers next to them, each with a test.
+- Models: an agent's model is always `LanguageModelAgentModel(language_model=..., prompt_name=...)` from `rag_sdk.integrations.pydantic_ai`, wrapping a `LanguageModel` that application resolved through `ProviderSelectionResolver` and `ProviderFactory`. There is one LLM configuration for single calls and agents. Never construct `pydantic_ai` providers or read credentials. Use one adapter per agent run, never shared between concurrent runs.
+- Every run passes `usage_limits=UsageLimits(request_limit=settings.agent_request_limit)` and the agent is built with `retries={"output": settings.agent_output_retries}`. Results report usage from `adapter.usage` (SDK `ModelUsage`, with cost), not Pydantic AI's `RunUsage`.
+- Structured output uses Pydantic AI's output tool; the adapter sends `tool_choice="required"` when the agent allows no text output. Models whose litellm catalog entry says `supports_function_calling: false` are refused before the run (`tool_calling_support` in `application/providers/model_listing.py`); an unknown value is allowed.
+
 ## Behaviour contracts
 
 - Every score is in `[0, 1]`, and higher is better. The bases check this (`ensure_unit_interval_scores`).
@@ -70,7 +86,8 @@ class Retriever(Component):
 - Authentication errors (`ProviderAuthenticationError` subclasses) always propagate; they are never swallowed into fallbacks.
 - Every result that consumed a model carries `usage: ModelUsage`. Strategies sum it into `TokenUsage.model_calls`.
 - Chunk data is typed: concept attributes go in `Chunk.concept`; retrieval/rerank/agent annotations go in `RetrievedChunk.signals`. No free-form metadata dicts.
-- Trace step names (`retrieve.vector`, `fuse.reciprocal_rank_fusion`, `rerank.llm`, …) are a wire contract with `apps/web-frontend-ui` (`features/playground/model/trace-steps.ts`). Span names are `<family>.<operation>`.
+- `ConceptFilter` (on `RAGQuery`, `RetrievalRequest`, `VectorQueryRequest`) restricts retrieval by concept type, tags, status and trust tier (any-of within a field, all fields combined), and can exclude chunks whose `stale_after` has passed at query time. Vector stores filter natively before `top_k`; the `Retriever` base drops anything outside the filter, so every retriever honours it. Stores keep these attributes as flat record fields (`vector_stores/records.py`); Chroma stores each tag as a `tag:<name>` boolean key because servers before 1.5 reject list metadata. The agentic strategy's `read_concept` / `follow_links` tools are not filtered.
+- Trace step names (`retrieve.vector`, `fuse.reciprocal_rank_fusion`, `rerank.llm`, …) are a wire contract with `apps/web-frontend-ui` (`features/history/model/trace-steps.ts`). Span names are `<family>.<operation>`.
 - RAG strategies declare the components they need as `requirements: ClassVar[frozenset[StrategyRequirement]]`. The server derives availability from those declarations everywhere: the factory refuses to build a strategy whose requirements are unmet (`StrategyUnavailableError`), and the strategy catalog endpoint marks it unavailable with the matching `REQUIREMENT_UNAVAILABLE_REASONS` entry.
 - `MetricValue` carries a `reason` (deterministic template from the metric's evidence); `AnswerEvaluation.metric_reasons` surfaces them per answer.
 - An `Experiment` (named evaluation) persists dataset, strategies, `parameters`, `provider_selections`, `execution_tuning` and full results via the `ExperimentStore`, and is addressable/comparable by `experiment_id`. The word "experiment" never refers to a single run — a run is a `StrategyRun`.
@@ -117,6 +134,7 @@ make check              # lint + test + build-web
 ## Data migrations (automatic, on boot)
 
 - **Vector collections**: on first boot after the SDK refactor, bootstrap rebuilds each knowledge base's **default** index when its collection has no `CollectionManifest`. That covers the legacy metadata format, including old Chroma L2 collections, which are recreated with cosine distance. This re-embeds whole knowledge bases once, so expect provider cost and time. Later boots are incremental. Legacy non-default index variants are not rebuilt and no longer appear in `GET /indexes`; rebuild them from the UI. A rebuild deletes the old collection before embedding, so a provider outage during that first boot leaves the knowledge base un-ingested until the next successful ingest.
+- **Filterable chunk records**: `CollectionManifest.record_format_version` 2 marks collections whose records carry the flat concept fields. The next ingest of an older collection re-upserts (and re-embeds) every chunk without deleting the collection; bootstrap does this for each default index on boot. Until then, a filtered query against it raises `ConceptFilterUnsupportedError` (HTTP 409 on `/rag/execute`, a failed run in `/rag/batch`). Ingestion also re-upserts chunks whose concept attributes changed, not only their text.
 - **Connections**: the six legacy tables (`provider_connections`, `provider_connection_status`, `provider_role_defaults`, `infrastructure_connections`, `infrastructure_connection_status`, `infrastructure_kind_defaults`) are migrated once, in one transaction, into `connections` / `connection_statuses` / `connection_defaults` in `data/providers.sqlite3`. Back that file up before upgrading an existing install.
 
 ## Conventions

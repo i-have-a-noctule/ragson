@@ -1,4 +1,6 @@
 import { formatBytes } from "@/shared/lib/format";
+import { MISSING_FACT, modelOptionFacts } from "./model-option-facts";
+import { compareNewestFirst } from "./model-recency";
 import {
 	LOCAL_CONNECTION_ID,
 	PROVIDER_ROLES,
@@ -11,6 +13,7 @@ import type {
 	CatalogModelSource,
 	ConnectionModelOption,
 	LocalModelInfo,
+	LocalModelState,
 	ProviderCapability,
 	ProviderConnectionView,
 	ProviderModelOption,
@@ -153,9 +156,19 @@ export function buildCatalog({
 	return [...models.values()].sort(
 		(first, second) =>
 			SOURCE_ORDER[first.source] - SOURCE_ORDER[second.source] ||
-			first.model.localeCompare(second.model),
+			(first.source === "connection_catalog"
+				? compareNewestFirst(first.model, second.model)
+				: first.model.localeCompare(second.model)),
 	);
 }
+
+export const scopeCatalog = (
+	models: CatalogModel[],
+	connectionId: string | null,
+) =>
+	connectionId
+		? models.filter((model) => model.connectionId === connectionId)
+		: models;
 
 export function matchesCatalogSearch(
 	model: CatalogModel,
@@ -238,8 +251,10 @@ export function catalogSummary(
 		(model) => model.source === "role_default" && !model.localModel,
 	).length;
 	const remoteLabel = remoteInUseCount === 1 ? "remote model" : "remote models";
+	const remoteSummary = `${remoteInUseCount} ${remoteLabel} in use`;
+	if (localModelCount === 0) return remoteSummary;
 	const localLabel = localModelCount === 1 ? "local model" : "local models";
-	return `${remoteInUseCount} ${remoteLabel} in use, ${localModelCount} ${localLabel} available`;
+	return `${remoteSummary}, ${localModelCount} ${localLabel} available`;
 }
 
 export const huggingFaceCapabilityFor = (
@@ -250,16 +265,75 @@ export const huggingFaceCapabilityFor = (
 export const isAwaitingDownload = (model: CatalogModel) =>
 	model.localModel !== null && model.localModel.state !== "ready";
 
-export function describeModelOption(option: ProviderModelOption): string {
-	if (option.source === "local") {
-		return option.downloaded
-			? "downloaded"
-			: "not downloaded, download it in Providers";
-	}
+export interface DownloadableModelOption {
+	option: ProviderModelOption;
+	isDownloading: boolean;
+}
+
+export interface ArrangedModelOptions {
+	selectable: ProviderModelOption[];
+	downloadable: DownloadableModelOption[];
+}
+
+const UNSCORED = Number.NEGATIVE_INFINITY;
+
+const benchmarkValueOf = (option: ProviderModelOption) =>
+	option.benchmark?.value ?? UNSCORED;
+
+// Local models of one capability share a benchmark, so the best scored come first.
+const byBenchmarkThenName = (
+	first: ProviderModelOption,
+	second: ProviderModelOption,
+) =>
+	benchmarkValueOf(second) - benchmarkValueOf(first) ||
+	first.model.localeCompare(second.model);
+
+// Downloaded local models come first; the rest can only be downloaded. Remote models are newest first.
+export function arrangeModelOptions(
+	options: readonly ProviderModelOption[],
+	localModels: readonly LocalModelInfo[],
+): ArrangedModelOptions {
+	const localStateOf = (option: ProviderModelOption): LocalModelState =>
+		localModels.find(
+			(localModel) =>
+				localModel.model_id === option.model &&
+				localModel.capability === option.capability,
+		)?.state ?? (option.downloaded ? "ready" : "not_downloaded");
+	const localOptions = options
+		.filter((option) => option.source === "local")
+		.sort(byBenchmarkThenName);
+	return {
+		selectable: [
+			...localOptions.filter((option) => localStateOf(option) === "ready"),
+			...options
+				.filter((option) => option.source !== "local")
+				.sort((first, second) => compareNewestFirst(first.model, second.model)),
+		],
+		downloadable: localOptions
+			.filter((option) => localStateOf(option) !== "ready")
+			.map((option) => ({
+				option,
+				isDownloading: localStateOf(option) === "downloading",
+			})),
+	};
+}
+
+function describeOptionSource(option: ProviderModelOption): string {
+	if (option.source === "local")
+		return option.downloaded ? "downloaded" : "not downloaded";
 	if (option.source === "live") return "from the provider";
 	return option.context_window_tokens
 		? `${option.context_window_tokens.toLocaleString("en-US")} tokens`
 		: "catalog";
+}
+
+export function describeModelOption(option: ProviderModelOption): string {
+	const { cost } = modelOptionFacts(option);
+	const description =
+		cost === MISSING_FACT ? describeOptionSource(option) : cost;
+	return option.supports_tool_calling === false
+		? `${description}, can't call tools`
+		: description;
 }
 
 export function describeDownloadSize(model: LocalModelInfo): string {

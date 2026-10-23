@@ -20,6 +20,7 @@ from rag_server.application.providers.local_model_operations import (
     start_local_model_download,
 )
 from rag_server.application.providers.model_listing import list_connection_models
+from rag_server.application.providers.openrouter_catalog import OpenRouterCatalogCache
 from rag_server.application.providers.registry import LocalModelDownloadRegistry
 from rag_server.application.providers.schemas import (
     ConnectionTestRequest,
@@ -35,6 +36,7 @@ from rag_server.application.providers.service import ProviderConnectionService
 from rag_server.composition import (
     get_local_model_downloads,
     get_local_model_manager,
+    get_openrouter_catalog_cache,
     get_provider_connection_service,
     get_provider_factory,
     get_settings,
@@ -162,6 +164,7 @@ def list_provider_connection_models(
     settings: Settings = Depends(get_settings),
     connections: ProviderConnectionService = Depends(get_provider_connection_service),
     local_models: LocalModelManager = Depends(get_local_model_manager),
+    openrouter_catalog: OpenRouterCatalogCache = Depends(get_openrouter_catalog_cache),
 ) -> list[ProviderModelOption]:
     with provider_errors_to_http():
         return list_connection_models(
@@ -171,6 +174,7 @@ def list_provider_connection_models(
             connections=connections,
             local_models=local_models,
             settings=settings,
+            openrouter_catalog=openrouter_catalog.catalog(),
         )
 
 

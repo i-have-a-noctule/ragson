@@ -18,6 +18,10 @@ profile:
       required: [type, title]
       optional: [description, status, generated]
       status_values: [draft, stable, deprecated]
+    reference:
+      required: [type, title]
+      optional: [description, tags, status, sources, generated]
+      status_values: [draft, stable, deprecated]
 
 hygiene:
   broken_links: warn

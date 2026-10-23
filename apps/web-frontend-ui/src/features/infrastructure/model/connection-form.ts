@@ -43,8 +43,15 @@ export function valuesForType(
 export function initialValues(
 	connection: InfrastructureConnectionView | null,
 	selectableTypes: InfrastructureTypeView[],
+	initialType: InfrastructureType | null = null,
 ): InfrastructureFormValues {
-	if (!connection) return valuesForType(selectableTypes[0]);
+	if (!connection) {
+		const preselected = selectableTypes.find(
+			(infrastructureType) =>
+				infrastructureType.infrastructure_type === initialType,
+		);
+		return valuesForType(preselected ?? selectableTypes[0]);
+	}
 	return {
 		infrastructureType: connection.infrastructure_type,
 		displayName: connection.display_name,

@@ -1,9 +1,10 @@
-import { ArrowLeft, ArrowRight, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { type CSSProperties, Fragment, useEffect, useState } from "react";
 import { formatInt } from "@/shared/lib/format";
 import { prefersReducedMotion } from "@/shared/lib/motion";
 import { type VectorBarShape, vectorBars } from "@/shared/lib/vector-bars";
+import { Button } from "@/shared/ui/button";
 import {
 	PlaybackLabel,
 	playbackLabelOf,
@@ -353,7 +354,7 @@ function ExplainerBody({
 
 	const playbackState = playbackStateOf(isPlaying, isAtEnd);
 	return (
-		<div className="drawer-body">
+		<div className="drawer-body scroll-visible">
 			<p className="explainer-summary">{info.summary}</p>
 			<p className="explainer-example">
 				<span className="index-chip">Sample document</span>
@@ -458,16 +459,17 @@ function ExplainerBody({
 			<ResultChunks explainer={explainer} />
 
 			<div className="explainer-footer">
-				<button
+				<Button
 					type="button"
-					className="btn btn-primary"
+					variant="primary"
 					onClick={() => onUseChunker(explainer.chunker)}
 				>
+					<Check size={14} aria-hidden="true" />
 					Use {info.label.toLowerCase()}
-				</button>
-				<DialogPrimitive.Close className="btn btn-quiet">
-					Close
-				</DialogPrimitive.Close>
+				</Button>
+				<Button asChild variant="quiet">
+					<DialogPrimitive.Close>Close</DialogPrimitive.Close>
+				</Button>
 			</div>
 		</div>
 	);

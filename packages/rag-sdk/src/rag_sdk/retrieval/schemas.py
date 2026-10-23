@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field
 
-from rag_sdk.chunks.schemas import RetrievedChunk
+from rag_sdk.chunks.schemas import ConceptFilter, RetrievedChunk
 from rag_sdk.core.schemas import DEFAULT_INDEX_ID, FrozenModel, ModelUsage
 
 DEFAULT_RANK_FUSION_SMOOTHING_CONSTANT = 60
@@ -29,6 +29,7 @@ class RetrievalRequest(FrozenModel):
     knowledge_base_ids: tuple[str, ...] = Field(min_length=1)
     top_k: int = Field(gt=0)
     index_id: str = DEFAULT_INDEX_ID
+    concept_filter: ConceptFilter | None = None
 
 
 class RankedList(FrozenModel):

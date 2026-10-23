@@ -50,6 +50,7 @@ def _api_key_provider(
     supports_live_model_listing: bool,
     model_cost_providers: tuple[str, ...] | None = None,
     model_routing_prefix_by_capability: Mapping[ProviderCapability, str] | None = None,
+    openrouter_creator: str | None = None,
 ) -> ProviderTypeSpec:
     return ProviderTypeSpec(
         provider_type=provider_type,
@@ -62,6 +63,7 @@ def _api_key_provider(
         supports_live_model_listing=supports_live_model_listing,
         model_cost_providers=model_cost_providers or (provider_type.value,),
         model_routing_prefix_by_capability=dict(model_routing_prefix_by_capability or {}),
+        openrouter_creator=openrouter_creator,
     )
 
 
@@ -87,6 +89,7 @@ _PROVIDER_SPECS: tuple[ProviderTypeSpec, ...] = (
         documentation_url="https://platform.openai.com/docs",
         supports_live_model_listing=True,
         model_cost_providers=("openai",),
+        openrouter_creator="openai",
     ),
     _api_key_provider(
         ProviderType.ANTHROPIC,
@@ -95,6 +98,7 @@ _PROVIDER_SPECS: tuple[ProviderTypeSpec, ...] = (
         "ANTHROPIC_API_KEY",
         "https://docs.anthropic.com",
         supports_live_model_listing=True,
+        openrouter_creator="anthropic",
     ),
     _api_key_provider(
         ProviderType.GEMINI,
@@ -103,6 +107,7 @@ _PROVIDER_SPECS: tuple[ProviderTypeSpec, ...] = (
         "GEMINI_API_KEY",
         "https://ai.google.dev/gemini-api/docs",
         supports_live_model_listing=True,
+        openrouter_creator="google",
     ),
     _api_key_provider(
         ProviderType.XAI,
@@ -111,6 +116,7 @@ _PROVIDER_SPECS: tuple[ProviderTypeSpec, ...] = (
         "XAI_API_KEY",
         "https://docs.x.ai",
         supports_live_model_listing=True,
+        openrouter_creator="x-ai",
     ),
     _api_key_provider(
         ProviderType.CEREBRAS,
@@ -135,6 +141,7 @@ _PROVIDER_SPECS: tuple[ProviderTypeSpec, ...] = (
         "MISTRAL_API_KEY",
         "https://docs.mistral.ai",
         supports_live_model_listing=True,
+        openrouter_creator="mistralai",
     ),
     _api_key_provider(
         ProviderType.DEEPSEEK,
@@ -143,6 +150,7 @@ _PROVIDER_SPECS: tuple[ProviderTypeSpec, ...] = (
         "DEEPSEEK_API_KEY",
         "https://api-docs.deepseek.com",
         supports_live_model_listing=False,
+        openrouter_creator="deepseek",
     ),
     _api_key_provider(
         ProviderType.TOGETHER_AI,
@@ -169,6 +177,7 @@ _PROVIDER_SPECS: tuple[ProviderTypeSpec, ...] = (
         supports_live_model_listing=False,
         model_cost_providers=("cohere", "cohere_chat"),
         model_routing_prefix_by_capability={LLM: "cohere_chat"},
+        openrouter_creator="cohere",
     ),
     _api_key_provider(
         ProviderType.JINA_AI,
@@ -296,6 +305,7 @@ _PROVIDER_SPECS: tuple[ProviderTypeSpec, ...] = (
         environment_activation_variable_sets=(("VERTEXAI_PROJECT", "VERTEXAI_LOCATION"),),
         documentation_url="https://cloud.google.com/vertex-ai/docs",
         model_cost_providers=("vertex_ai",),
+        openrouter_creator="google",
     ),
     ProviderTypeSpec(
         provider_type=ProviderType.OLLAMA,

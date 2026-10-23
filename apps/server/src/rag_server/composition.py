@@ -1,13 +1,24 @@
 import asyncio
+import shutil
+import threading
 from collections.abc import AsyncIterator, Callable
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from dataclasses import replace
+from datetime import timedelta
 from functools import lru_cache, partial
+from pathlib import Path
 from typing import TypeVar
 
 from fastapi import FastAPI, Request
 
+from rag_sdk.authoring.validation import BundleValidator
+from rag_sdk.authoring.validators.okflint_cli import OKFLintBundleValidator
 from rag_sdk.chunking.factory import default_chunking_config
+from rag_sdk.conversion.base import DocumentConverter
+from rag_sdk.conversion.converters.image_notice import ImageNoticeConverter
+from rag_sdk.conversion.converters.passthrough import PassthroughConverter
+from rag_sdk.conversion.converters.routing import RoutingDocumentConverter
+from rag_sdk.conversion.schemas import DocumentFormat
 from rag_sdk.evaluation.base import CorrectnessJudge, HallucinationDetector
 from rag_sdk.evaluation.evaluators.answer_evaluator import AnswerEvaluator
 from rag_sdk.evaluation.evaluators.decision_correctness_judge import DecisionCorrectnessJudge
@@ -26,10 +37,14 @@ from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.tracing.noop import NoopTracingRuntime
 from rag_sdk.vector_stores.base import VectorStore
 from rag_server.application.connections.schemas import SecretRotationReport
+from rag_server.application.dataset_generation.schemas import DatasetGeneration
 from rag_server.application.datasets.service import seed_datasets
 from rag_server.application.evaluation.factory import AnswerEvaluatorFactory
 from rag_server.application.execution.tuning import ExecutionTuning
 from rag_server.application.indexes.registry import IndexBuildRegistry
+from rag_server.application.infrastructure.connection_testing import (
+    probe_read_only_infrastructure_connections,
+)
 from rag_server.application.infrastructure.factory import InfrastructureFactory
 from rag_server.application.infrastructure.registry import DatabaseCopyTracker
 from rag_server.application.infrastructure.resolution import InfrastructureResolver
@@ -42,8 +57,14 @@ from rag_server.application.infrastructure.switching import (
 )
 from rag_server.application.jobs.registry import JobRegistry
 from rag_server.application.jobs.schemas import BatchExecution, BatchJob, Experiment
+from rag_server.application.knowledge_base_drafts.registry import KnowledgeBaseDraftRegistry
+from rag_server.application.knowledge_base_drafts.service import discard_stale_drafts
 from rag_server.application.knowledge_bases.bootstrap import bootstrap_knowledge_bases
+from rag_server.application.providers.connection_testing import (
+    probe_read_only_provider_connections,
+)
 from rag_server.application.providers.factory import ProviderFactory
+from rag_server.application.providers.openrouter_catalog import OpenRouterCatalogCache
 from rag_server.application.providers.registry import LocalModelDownloadRegistry
 from rag_server.application.providers.resolution import ProviderSelectionResolver
 from rag_server.application.providers.schemas import (
@@ -78,7 +99,11 @@ from rag_server.logging_config import configure_logging, get_logger
 
 logger = get_logger(__name__)
 
+MODEL_CATALOG_RETRY_AFTER = timedelta(minutes=5)
+MODEL_CATALOG_TIMEOUT_SECONDS = 10.0
+
 LOCAL_MODEL_MARKERS_DIRECTORY = "local_models"
+OKFLINT_EXECUTABLE = "okflint"
 CACHED_DEPENDENCY_SETS = 32
 TRACING_CONSTRUCTION_ERRORS = (ValueError, TypeError, OSError)
 
@@ -252,6 +277,49 @@ def get_knowledge_base_loader() -> KnowledgeBaseLoader:
 
 
 @lru_cache
+def get_document_converter() -> DocumentConverter:
+    # Deferred so the anydoc and markdownify SDKs load only when a document is converted.
+    from rag_sdk.integrations.anydoc.document_converter import (  # noqa: PLC0415
+        ANYDOC_FORMATS,
+        AnydocDocumentConverter,
+    )
+    from rag_sdk.integrations.markdownify.html_converter import (  # noqa: PLC0415
+        MarkdownifyHtmlConverter,
+    )
+
+    tracing = get_tracing()
+    anydoc_converter = AnydocDocumentConverter(tracing=tracing)
+    passthrough_converter = PassthroughConverter(tracing=tracing)
+    return RoutingDocumentConverter(
+        converters_by_format={
+            **dict.fromkeys(ANYDOC_FORMATS, anydoc_converter),
+            DocumentFormat.HTML: MarkdownifyHtmlConverter(tracing=tracing),
+            DocumentFormat.MARKDOWN: passthrough_converter,
+            DocumentFormat.TEXT: passthrough_converter,
+            DocumentFormat.IMAGE: ImageNoticeConverter(tracing=tracing),
+        },
+        tracing=tracing,
+    )
+
+
+@lru_cache
+def get_bundle_validators() -> tuple[BundleValidator, ...]:
+    # Deferred so okf-schema loads only when a draft is validated.
+    from rag_sdk.integrations.okf_schema.bundle_validator import (  # noqa: PLC0415
+        OKFSchemaBundleValidator,
+    )
+
+    tracing = get_tracing()
+    okflint_executable = shutil.which(OKFLINT_EXECUTABLE)
+    okflint_validators = (
+        (OKFLintBundleValidator(executable=Path(okflint_executable), tracing=tracing),)
+        if okflint_executable
+        else ()
+    )
+    return (OKFSchemaBundleValidator(tracing=tracing), *okflint_validators)
+
+
+@lru_cache
 def get_lexical_index_cache() -> LexicalIndexCache:
     return LexicalIndexCache()
 
@@ -377,8 +445,16 @@ def get_experiments_registry(request: Request) -> JobRegistry[Experiment]:
     return request.app.state.experiments
 
 
+def get_dataset_generations_registry(request: Request) -> JobRegistry[DatasetGeneration]:
+    return request.app.state.dataset_generations
+
+
 def get_index_build_registry(request: Request) -> IndexBuildRegistry:
     return request.app.state.index_builds
+
+
+def get_openrouter_catalog_cache(request: Request) -> OpenRouterCatalogCache:
+    return request.app.state.openrouter_catalog
 
 
 def get_local_model_downloads(request: Request) -> LocalModelDownloadRegistry:
@@ -387,6 +463,14 @@ def get_local_model_downloads(request: Request) -> LocalModelDownloadRegistry:
 
 def get_database_copy_tracker(request: Request) -> DatabaseCopyTracker:
     return request.app.state.database_copy
+
+
+def get_knowledge_base_draft_registry(request: Request) -> KnowledgeBaseDraftRegistry:
+    return request.app.state.knowledge_base_drafts
+
+
+def get_reindex_lock(request: Request) -> asyncio.Lock:
+    return request.app.state.reindex_lock
 
 
 def _resolve_default_embedding() -> ResolvedRoleKey:
@@ -425,6 +509,30 @@ def _log_secret_rotation(
         logger.warning(
             not_rotated_event, connection_ids=list(rotation_report.failed_connection_ids)
         )
+
+
+async def _test_read_only_connections(app: FastAPI, stop_requested: threading.Event) -> None:
+    try:
+        tested_providers = await asyncio.to_thread(
+            probe_read_only_provider_connections,
+            connections=overridden_provider(app, get_provider_connection_service)(),
+            factory=overridden_provider(app, get_provider_factory)(),
+            stop_requested=stop_requested,
+        )
+        tested_infrastructure = await asyncio.to_thread(
+            probe_read_only_infrastructure_connections,
+            connections=overridden_provider(app, get_infrastructure_connection_service)(),
+            factory=overridden_provider(app, get_infrastructure_factory)(),
+            stop_requested=stop_requested,
+        )
+    except Exception:
+        logger.exception("startup_connection_tests_failed")
+        return
+    logger.info(
+        "startup_connection_tests_finished",
+        providers=tested_providers,
+        infrastructure=tested_infrastructure,
+    )
 
 
 def _prepare_providers(app: FastAPI) -> None:
@@ -481,10 +589,22 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.tracing = overridden_provider(app, get_tracing)()
     app.state.jobs = JobRegistry()
     app.state.experiments = JobRegistry()
+    app.state.dataset_generations = JobRegistry()
     app.state.index_builds = IndexBuildRegistry()
     app.state.local_model_downloads = LocalModelDownloadRegistry()
     app.state.reindex_lock = asyncio.Lock()
     app.state.database_copy = DatabaseCopyTracker()
+    app.state.knowledge_base_drafts = KnowledgeBaseDraftRegistry()
+    app.state.openrouter_catalog = OpenRouterCatalogCache(
+        refresh_after=timedelta(hours=settings.model_catalog_refresh_hours),
+        retry_after=MODEL_CATALOG_RETRY_AFTER,
+        timeout_seconds=MODEL_CATALOG_TIMEOUT_SECONDS,
+        enabled=settings.fetch_live_model_benchmarks,
+    )
+    try:
+        discard_stale_drafts(settings)
+    except Exception:
+        logger.exception("stale_draft_cleanup_failed")
     try:
         _prepare_providers(app)
     except Exception:
@@ -500,6 +620,18 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             # Store clients can fail to construct (e.g. Chroma connects eagerly);
             # a broken bootstrap must never prevent the API from serving.
             logger.exception("bootstrap_failed")
+    app.state.openrouter_catalog.warm_up()
+    stop_connection_tests = threading.Event()
+    startup_connection_tests = (
+        asyncio.create_task(_test_read_only_connections(app, stop_connection_tests))
+        if settings.test_connections_on_startup
+        else None
+    )
     yield
+    if startup_connection_tests is not None:
+        stop_connection_tests.set()
+        startup_connection_tests.cancel()
+        with suppress(asyncio.CancelledError):
+            await startup_connection_tests
     overridden_provider(app, get_infrastructure_factory)().close_all()
     app.state.tracing.shutdown()

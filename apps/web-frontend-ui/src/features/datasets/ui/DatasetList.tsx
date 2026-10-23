@@ -2,15 +2,26 @@ import { Link } from "@tanstack/react-router";
 import { messageOf } from "@/shared/api/api-error";
 import { formatDateTime, formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
+import { Button } from "@/shared/ui/button";
+import {
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "@/shared/ui/table";
 import { useDatasets } from "../api/dataset-queries";
-import type { DatasetSource } from "../model/dataset-types";
+import { knowledgeBaseLabel } from "../model/dataset-knowledge-bases";
+import { DatasetSourceTag } from "./DatasetSourceTag";
 
-const SOURCE_LABELS: Record<DatasetSource, string> = {
-	seed: "Seed file",
-	user: "Created here",
-};
+export type DatasetPanel = "import" | "create";
 
-export function DatasetList() {
+export function DatasetList({
+	onOpenPanel,
+}: {
+	onOpenPanel: (panel: DatasetPanel) => void;
+}) {
 	const datasetsQuery = useDatasets();
 	if (datasetsQuery.isPending)
 		return <span className="skeleton skeleton-node" />;
@@ -20,13 +31,13 @@ export function DatasetList() {
 				<span>
 					{messageOf(datasetsQuery.error, "Could not load datasets.")}
 				</span>
-				<button
+				<Button
 					type="button"
-					className="btn btn-quiet"
+					variant="quiet"
 					onClick={() => void datasetsQuery.refetch()}
 				>
 					Try again
-				</button>
+				</Button>
 			</Alert>
 		);
 	}
@@ -34,7 +45,29 @@ export function DatasetList() {
 	if (datasets.length === 0) {
 		return (
 			<div className="history-empty">
-				<p>No datasets yet. Create one or import a JSON file.</p>
+				<p>
+					No datasets yet. Let an agent write one from a knowledge base, import
+					a file, or start an empty one.
+				</p>
+				<div className="run-actions">
+					<Button asChild variant="link">
+						<Link to="/datasets/generate">Generate with an agent</Link>
+					</Button>
+					<Button
+						type="button"
+						variant="quiet"
+						onClick={() => onOpenPanel("import")}
+					>
+						Import CSV or JSON
+					</Button>
+					<Button
+						type="button"
+						variant="quiet"
+						onClick={() => onOpenPanel("create")}
+					>
+						New empty dataset
+					</Button>
+				</div>
 			</div>
 		);
 	}
@@ -51,56 +84,58 @@ export function DatasetList() {
 					, sorted by name.
 				</p>
 			</div>
-			<div className="table-scroll">
-				<table className="scoreboard history-table">
-					<caption className="sr-only">
-						Datasets with their knowledge bases, case counts and sources
-					</caption>
-					<thead>
-						<tr>
-							<th scope="col">Name</th>
-							<th scope="col">Knowledge bases</th>
-							<th scope="col">Cases</th>
-							<th scope="col">Source</th>
-							<th scope="col">Updated</th>
-						</tr>
-					</thead>
-					<tbody>
-						{datasets.map((dataset) => (
-							<tr key={dataset.dataset_id}>
-								<th scope="row" className="history-question">
+			<Table className="history-table" containerClassName="table-scroll-capped">
+				<caption className="sr-only">
+					Datasets with their knowledge base, case count and source
+				</caption>
+				<TableHeader>
+					<TableRow>
+						<TableHead scope="col">Name</TableHead>
+						<TableHead scope="col">Knowledge base</TableHead>
+						<TableHead scope="col">Cases</TableHead>
+						<TableHead scope="col">Source</TableHead>
+						<TableHead scope="col">Updated</TableHead>
+					</TableRow>
+				</TableHeader>
+				<TableBody>
+					{datasets.map((dataset) => (
+						<TableRow key={dataset.dataset_id}>
+							<TableHead scope="row" className="history-question">
+								<Button asChild variant="link">
 									<Link
-										className="btn btn-link"
 										to="/datasets/$datasetId"
 										params={{ datasetId: dataset.dataset_id }}
 									>
 										{dataset.name}
 									</Link>
-									{dataset.description && (
-										<span className="hint">{dataset.description}</span>
-									)}
-								</th>
-								<td>
-									{dataset.knowledge_base_ids.length ? (
-										<span className="history-strategies">
-											{dataset.knowledge_base_ids.join(", ")}
-										</span>
-									) : (
-										<span className="muted">Not assigned</span>
-									)}
-								</td>
-								<td>{formatInt(dataset.case_count)}</td>
-								<td>
-									<span className="tag">{SOURCE_LABELS[dataset.source]}</span>
-								</td>
-								<td className="history-when">
-									{formatDateTime(dataset.updated_at)}
-								</td>
-							</tr>
-						))}
-					</tbody>
-				</table>
-			</div>
+								</Button>
+								{dataset.description && (
+									<span className="hint">{dataset.description}</span>
+								)}
+							</TableHead>
+							<TableCell>
+								{dataset.knowledge_base_ids.length ? (
+									<span
+										className="history-strategies"
+										title={dataset.knowledge_base_ids.join(", ")}
+									>
+										{knowledgeBaseLabel(dataset.knowledge_base_ids)}
+									</span>
+								) : (
+									<span className="muted">Not assigned</span>
+								)}
+							</TableCell>
+							<TableCell>{formatInt(dataset.case_count)}</TableCell>
+							<TableCell>
+								<DatasetSourceTag source={dataset.source} />
+							</TableCell>
+							<TableCell className="history-when">
+								{formatDateTime(dataset.updated_at)}
+							</TableCell>
+						</TableRow>
+					))}
+				</TableBody>
+			</Table>
 		</section>
 	);
 }

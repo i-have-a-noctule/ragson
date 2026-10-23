@@ -59,3 +59,15 @@ export const messageOf = (error: unknown, fallback: string) =>
 
 export const isNotFound = (error: unknown) =>
 	error instanceof ApiError && error.status === HTTP_NOT_FOUND;
+
+const HTTP_CLIENT_ERROR_MINIMUM = 400;
+const HTTP_SERVER_ERROR_MINIMUM = 500;
+const RETRYABLE_CLIENT_STATUSES: ReadonlySet<number> = new Set([408, 429]);
+
+export function isRetryable(error: unknown): boolean {
+	if (!(error instanceof ApiError)) return true;
+	const isClientError =
+		error.status >= HTTP_CLIENT_ERROR_MINIMUM &&
+		error.status < HTTP_SERVER_ERROR_MINIMUM;
+	return !isClientError || RETRYABLE_CLIENT_STATUSES.has(error.status);
+}

@@ -185,7 +185,7 @@
 
 .scene {
 	padding: var(--spacing-16);
-	border-radius: var(--radius-2xl);
+	border-radius: var(--radius-cards);
 	background: var(--surface-nested);
 }
 
@@ -198,7 +198,7 @@
 }
 
 .lane-cell {
-	border-radius: var(--radius-tags);
+	border-radius: var(--radius-badges);
 	background: var(--lane-color);
 	transform: scaleY(0);
 	transform-origin: top;
@@ -219,7 +219,7 @@
 	margin-left: var(--spacing-8);
 	padding: var(--spacing-8) var(--spacing-12);
 	border: 2px solid transparent;
-	border-radius: var(--radius-2xl);
+	border-radius: var(--radius-cards);
 	background: var(--row-color, transparent);
 	font-size: var(--text-body-sm);
 	line-height: var(--leading-body-sm);
@@ -268,7 +268,7 @@
 	max-width: 200px;
 	margin-left: auto;
 	padding: 0 var(--spacing-8);
-	border-radius: var(--radius-tags);
+	border-radius: var(--radius-badges);
 	background: rgb(from var(--surface-canvas) r g b / 0.7);
 	font-size: var(--text-label);
 	line-height: var(--leading-label);
@@ -289,7 +289,7 @@
 
 .scene-vector span {
 	width: 3px;
-	border-radius: var(--radius-tags);
+	border-radius: var(--radius-badges);
 	background: var(--accent-brand);
 	transform-origin: bottom;
 	animation: vector-bar-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
@@ -347,7 +347,7 @@
 
 .scene-gap[data-labelled] .gap-label {
 	padding: 0 var(--spacing-8);
-	border-radius: var(--radius-tags);
+	border-radius: var(--radius-badges);
 	background: var(--surface-raised);
 }
 
@@ -357,7 +357,7 @@
 	flex: 1;
 	max-width: 260px;
 	height: 8px;
-	border-radius: var(--radius-tags);
+	border-radius: var(--radius-badges);
 	background: var(--surface-card);
 }
 
@@ -376,7 +376,7 @@
 	position: absolute;
 	inset: 0 auto 0 0;
 	width: 0;
-	border-radius: var(--radius-tags);
+	border-radius: var(--radius-badges);
 	background: var(--fill-data);
 	transition:
 		width 600ms cubic-bezier(0.2, 0.8, 0.2, 1),
@@ -399,7 +399,7 @@
 	bottom: -6px;
 	left: var(--threshold);
 	width: 2px;
-	border-radius: var(--radius-tags);
+	border-radius: var(--radius-badges);
 	background: var(--accent-diagram);
 	opacity: 0;
 	transition: opacity 300ms ease;
@@ -411,7 +411,7 @@
 
 .gap-cut {
 	padding: 0 var(--spacing-8);
-	border-radius: var(--radius-tags);
+	border-radius: var(--radius-badges);
 	background: var(--accent-brand);
 	font-size: var(--text-label);
 	color: var(--text-strong);
@@ -437,7 +437,7 @@
 
 .stream-segment {
 	padding: 3px 0;
-	border-radius: var(--radius-2xl);
+	border-radius: var(--radius-cards);
 	background: transparent;
 	box-decoration-break: clone;
 	-webkit-box-decoration-break: clone;
@@ -464,7 +464,7 @@
 	height: 1.4em;
 	margin: 0;
 	vertical-align: middle;
-	border-radius: var(--radius-tags);
+	border-radius: var(--radius-badges);
 	background: var(--border-emphasis);
 	transform: scaleY(0);
 	transition:
@@ -548,7 +548,7 @@
 	content: "";
 	grid-area: 1 / 1;
 	height: 6px;
-	border-radius: var(--radius-tags);
+	border-radius: var(--radius-badges);
 	background: var(--surface-raised);
 }
 
@@ -556,7 +556,7 @@
 	grid-area: 1 / 1;
 	width: 0;
 	height: 6px;
-	border-radius: var(--radius-tags);
+	border-radius: var(--radius-badges);
 	background: var(--text-strong);
 }
 
@@ -623,13 +623,13 @@
 	gap: var(--spacing-16);
 	padding: var(--spacing-16) var(--spacing-20) var(--spacing-16)
 		var(--spacing-16);
-	border: 1px solid var(--border-hairline);
-	border-radius: var(--radius-2xl);
+	box-shadow: var(--elevation-card);
+	border-radius: var(--radius-cards);
 	background: var(--surface-nested);
 }
 
 .result-chunk-lane {
-	border-radius: var(--radius-tags);
+	border-radius: var(--radius-badges);
 	background: var(--lane-color);
 }
 
@@ -679,7 +679,7 @@
 .legend-lane {
 	width: 10px;
 	height: 16px;
-	border-radius: var(--radius-tags);
+	border-radius: var(--radius-badges);
 	background: var(--chunk-color-0);
 }
 
@@ -697,7 +697,7 @@
 .legend-cut {
 	width: 3px;
 	height: 16px;
-	border-radius: var(--radius-tags);
+	border-radius: var(--radius-badges);
 	background: var(--border-emphasis);
 }
 

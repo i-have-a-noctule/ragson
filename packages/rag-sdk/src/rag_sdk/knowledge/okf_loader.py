@@ -214,6 +214,12 @@ class OKFKnowledgeBaseLoader(KnowledgeBaseLoader):
         )
 
 
+def count_concept_files(bundle_root: Path) -> int:
+    if not bundle_root.is_dir():
+        return 0
+    return sum(1 for path in _markdown_files(bundle_root) if path.name not in RESERVED_FILENAMES)
+
+
 def _markdown_files(bundle_root: Path) -> list[Path]:
     return [
         path

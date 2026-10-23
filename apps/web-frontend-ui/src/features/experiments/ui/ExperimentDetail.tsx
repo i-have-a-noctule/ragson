@@ -3,10 +3,18 @@ import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useDatasets } from "@/features/datasets";
 import { ProvenanceList } from "@/features/providers";
-import { messageOf } from "@/shared/api/api-error";
+import { isRetryable, messageOf } from "@/shared/api/api-error";
 import { formatDateTime, formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
+import { Button } from "@/shared/ui/button";
 import { StatusPill } from "@/shared/ui/StatusPill";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/shared/ui/select";
 import {
 	experimentQueryOptions,
 	useExperiments,
@@ -58,31 +66,34 @@ function CompareBlock({
 					<label className="sr-only" htmlFor="experiment-compare-baseline">
 						Experiment to compare against
 					</label>
-					<select
-						id="experiment-compare-baseline"
-						className="select-input"
+					<Select
 						value={baselineExperimentId ?? ""}
-						onChange={(event) => setChosenBaselineId(event.target.value)}
+						onValueChange={setChosenBaselineId}
 					>
-						{comparable.map((candidate) => (
-							<option
-								key={candidate.experiment_id}
-								value={candidate.experiment_id}
-							>
-								{candidate.name} · {formatDateTime(candidate.created_at)}
-							</option>
-						))}
-					</select>
-					<button
+						<SelectTrigger id="experiment-compare-baseline">
+							<SelectValue placeholder="Pick an experiment" />
+						</SelectTrigger>
+						<SelectContent>
+							{comparable.map((candidate) => (
+								<SelectItem
+									key={candidate.experiment_id}
+									value={candidate.experiment_id}
+								>
+									{candidate.name} · {formatDateTime(candidate.created_at)}
+								</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
+					<Button
 						type="button"
-						className="btn btn-quiet"
+						variant="quiet"
 						disabled={baselineExperimentId === null}
 						onClick={() =>
 							baselineExperimentId && onCompare(baselineExperimentId)
 						}
 					>
 						Compare
-					</button>
+					</Button>
 				</div>
 			)}
 		</section>
@@ -109,13 +120,15 @@ export function ExperimentDetail({ experimentId }: ExperimentDetailProps) {
 				<span>
 					{messageOf(experimentQuery.error, "Could not load this experiment.")}
 				</span>
-				<button
-					type="button"
-					className="btn btn-quiet"
-					onClick={() => void experimentQuery.refetch()}
-				>
-					Try again
-				</button>
+				{isRetryable(experimentQuery.error) && (
+					<Button
+						type="button"
+						variant="quiet"
+						onClick={() => void experimentQuery.refetch()}
+					>
+						Try again
+					</Button>
+				)}
 			</Alert>
 		);
 	}
