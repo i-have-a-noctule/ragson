@@ -2,6 +2,7 @@ export {
 	parameterCatalogQueryOptions,
 	strategyKeys,
 } from "./api/strategy-queries";
+export { strategiesSearchSchema } from "./model/strategies-search";
 export {
 	comparedStrategies,
 	isStrategyName,
@@ -16,6 +17,6 @@ export type {
 	StrategyParameterOverrides,
 	UnavailableStrategies,
 } from "./model/strategy-types";
-export { ParameterSettings } from "./ui/ParameterSettings";
+export { ParameterLedger } from "./ui/ParameterLedger";
 export { StrategiesPage } from "./ui/StrategiesPage";
 export { useStrategyParameters } from "./ui/useStrategyParameters";

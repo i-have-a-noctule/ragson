@@ -8,6 +8,7 @@ import {
 	PARAMETER_OVERRIDES_STORAGE_KEY,
 	sanitizeOverrides,
 	storedOverridesSchema,
+	withoutParameter,
 } from "../model/parameter-overrides";
 import {
 	NO_UNAVAILABLE_STRATEGIES,
@@ -26,7 +27,7 @@ const storedOverrides = storedValue(
 	{},
 );
 
-// The reset control lives in the context column, so it bumps this counter to remount the cards with the defaults.
+// The changes ledger lives in the context column, so its resets bump this counter to remount the rows with the stored values.
 let resetGeneration = 0;
 const resetListeners = new Set<() => void>();
 const subscribeToResets = (onReset: () => void) => {
@@ -34,6 +35,12 @@ const subscribeToResets = (onReset: () => void) => {
 	return () => resetListeners.delete(onReset);
 };
 const readResetGeneration = () => resetGeneration;
+
+function writeAndRemount(nextOverrides: StrategyParameterOverrides) {
+	storedOverrides.write(nextOverrides);
+	resetGeneration += 1;
+	for (const onReset of resetListeners) onReset();
+}
 
 export function useStrategyParameters() {
 	const catalogQuery = useQuery(parameterCatalogQueryOptions());
@@ -61,11 +68,13 @@ export function useStrategyParameters() {
 		[],
 	);
 
-	const resetAll = useCallback(() => {
-		storedOverrides.write({});
-		resetGeneration += 1;
-		for (const onReset of resetListeners) onReset();
-	}, []);
+	const resetAll = useCallback(() => writeAndRemount({}), []);
+
+	const restoreParameter = useCallback(
+		(strategy: StrategyName, parameterName: string) =>
+			writeAndRemount(withoutParameter(overrides, strategy, parameterName)),
+		[overrides],
+	);
 
 	const parameterOverridesFor = useCallback(
 		(strategies: StrategyName[]) =>
@@ -85,6 +94,7 @@ export function useStrategyParameters() {
 		resetGeneration: generation,
 		storeOverrides,
 		resetAll,
+		restoreParameter,
 		parameterOverridesFor,
 		isStrategyCustomized,
 	};

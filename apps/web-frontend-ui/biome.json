@@ -48,6 +48,7 @@
 				"**/src/shared/ui/sheet.tsx",
 				"**/src/shared/ui/sidebar.tsx",
 				"**/src/shared/ui/skeleton.tsx",
+				"**/src/shared/ui/slider.tsx",
 				"**/src/shared/ui/tooltip.tsx"
 			],
 			"linter": {
