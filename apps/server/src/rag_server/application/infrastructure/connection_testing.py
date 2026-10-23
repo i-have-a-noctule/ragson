@@ -1,3 +1,4 @@
+import threading
 from datetime import UTC, datetime
 from time import perf_counter
 
@@ -103,3 +104,23 @@ def run_and_store_infrastructure_connection_test(
             connection_id,
             ConnectionStatus(state=ConnectionState.FAILING, checked_at=datetime.now(UTC)),
         )
+
+
+def probe_read_only_infrastructure_connections(
+    *,
+    connections: InfrastructureConnectionService,
+    factory: InfrastructureFactory,
+    stop_requested: threading.Event,
+) -> int:
+    tested_connection_ids = [
+        view.connection_id for view in connections.list_connections() if not view.editable
+    ]
+    tested_count = 0
+    for connection_id in tested_connection_ids:
+        if stop_requested.is_set():
+            break
+        run_and_store_infrastructure_connection_test(
+            connection_id, connections=connections, factory=factory
+        )
+        tested_count += 1
+    return tested_count

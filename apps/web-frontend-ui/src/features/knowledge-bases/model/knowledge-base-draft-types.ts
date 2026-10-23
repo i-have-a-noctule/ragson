@@ -10,3 +10,4 @@ export type DraftTreeEntry = Schemas["DraftTreeEntry"];
 export type ValidationFinding = Schemas["ValidationFinding"];
 export type BundleComposerName = Schemas["BundleComposerName"];
 export type DraftOrganiserInfo = Schemas["DraftOrganiserInfo"];
+export type DraftFileContent = Schemas["DraftFileContent"];

@@ -1,4 +1,5 @@
 import json
+import threading
 from collections.abc import Callable, Mapping
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -27,9 +28,11 @@ from rag_server.application.execution.service import (
     describe_strategy_parameters,
     ensure_strategies_available,
 )
+from rag_server.application.infrastructure import connection_testing as connection_testing_module
 from rag_server.application.infrastructure import factory as factory_module
 from rag_server.application.infrastructure.app_data import copy_app_data
 from rag_server.application.infrastructure.connection_testing import (
+    probe_read_only_infrastructure_connections,
     run_infrastructure_connection_test,
 )
 from rag_server.application.infrastructure.errors import (
@@ -614,3 +617,33 @@ def test_older_servers_are_rejected_and_cannot_be_activated(tmp_path, monkeypatc
         factory.vector_store(old_key)
     with pytest.raises(InfrastructureVersionNotSupportedError):
         service.update_defaults({InfrastructureKind.VECTOR_STORE: created.connection_id})
+
+
+def test_startup_probes_only_environment_and_builtin_connections(tmp_path, monkeypatch):
+    service = make_service(
+        tmp_path,
+        environment={"QDRANT_URL": "http://qdrant:6333"},
+        cipher=SecretCipher([Fernet.generate_key()]),
+    )
+    created = service.create_connection(
+        CreateInfrastructureConnectionRequest(
+            infrastructure_type=InfrastructureType.NEO4J,
+            display_name="Graph",
+            settings={"uri": "bolt://graph:7687"},
+            secrets={"password": SecretStr("graph-password-123")},
+        ).draft
+    )
+    probed_connection_ids: list[str] = []
+    monkeypatch.setattr(
+        connection_testing_module,
+        "run_and_store_infrastructure_connection_test",
+        lambda connection_id, **_: probed_connection_ids.append(connection_id),
+    )
+
+    probed_count = probe_read_only_infrastructure_connections(
+        connections=service, factory=make_factory(service), stop_requested=threading.Event()
+    )
+
+    assert probed_count == len(probed_connection_ids)
+    assert created.connection_id not in probed_connection_ids
+    assert {"env:qdrant", CHROMA_CONNECTION_ID, SQLITE_CONNECTION_ID} <= set(probed_connection_ids)

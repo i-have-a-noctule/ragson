@@ -1,0 +1,236 @@
+import threading
+from datetime import UTC, date, datetime, timedelta
+from types import SimpleNamespace
+from unittest.mock import MagicMock
+
+from rag_server.application.providers import connection_testing
+from rag_server.application.providers.benchmark_matching import openrouter_model_ids
+from rag_server.application.providers.model_listing import list_models
+from rag_server.application.providers.openrouter_catalog import OpenRouterCatalogCache
+from rag_server.application.providers.schemas import OpenRouterCatalog
+from rag_server.config import Settings
+from rag_server.infrastructure.catalogs.provider_catalog import provider_type_spec
+from rag_server.infrastructure.catalogs.schemas import (
+    ProviderCapability,
+    ProviderConnection,
+    ProviderCredentials,
+    ProviderType,
+)
+from rag_server.infrastructure.connections.errors import ModelCatalogUnavailableError
+from rag_server.infrastructure.connections.schemas import ConnectionSource, OpenRouterModelInfo
+
+CATALOG_DAY = date(2026, 10, 23)
+OPUS = OpenRouterModelInfo(
+    model_id="anthropic/claude-opus-5.5",
+    input_cost_per_million_tokens=4.0,
+    output_cost_per_million_tokens=20.0,
+    intelligence_index=57.6,
+)
+
+
+def credentials_for(provider_type: ProviderType) -> ProviderCredentials:
+    return ProviderCredentials(
+        connection=ProviderConnection(
+            connection_id=f"env:{provider_type.value}",
+            display_name=provider_type.value,
+            source=ConnectionSource.ENVIRONMENT,
+            provider_type=provider_type,
+            enabled_capabilities=frozenset(ProviderCapability),
+        ),
+    )
+
+
+def test_openrouter_ids_pass_through():
+    spec = provider_type_spec(ProviderType.OPENROUTER)
+    assert openrouter_model_ids(spec, "openai/gpt-5") == ("openai/gpt-5",)
+
+
+def test_direct_provider_ids_get_the_creator_prefix():
+    spec = provider_type_spec(ProviderType.OPENAI)
+    assert openrouter_model_ids(spec, "gpt-5") == ("openai/gpt-5",)
+
+
+def test_dashed_versions_also_try_the_dotted_openrouter_spelling():
+    spec = provider_type_spec(ProviderType.ANTHROPIC)
+    assert openrouter_model_ids(spec, "claude-opus-5-5") == (
+        "anthropic/claude-opus-5-5",
+        "anthropic/claude-opus-5.5",
+    )
+
+
+def test_providers_without_an_openrouter_creator_match_nothing():
+    spec = provider_type_spec(ProviderType.BEDROCK)
+    assert openrouter_model_ids(spec, "anthropic.claude-opus-5-5") == ()
+
+
+def test_the_catalog_cache_keeps_the_last_good_copy_and_retries_later():
+    clock = [datetime(2026, 10, 23, 9, tzinfo=UTC)]
+    fetch = MagicMock(return_value=(OPUS,))
+    cache = OpenRouterCatalogCache(
+        refresh_after=timedelta(hours=24),
+        retry_after=timedelta(minutes=5),
+        timeout_seconds=1.0,
+        enabled=True,
+        fetch=fetch,
+        now=lambda: clock[0],
+        run_refresh=lambda refresh: refresh(),
+    )
+
+    assert cache.catalog().models == {OPUS.model_id: OPUS}
+    assert cache.catalog().retrieved_on == CATALOG_DAY
+    assert fetch.call_count == 1
+
+    clock[0] += timedelta(hours=25)
+    fetch.side_effect = ModelCatalogUnavailableError(reason="offline")
+    assert cache.catalog().models == {OPUS.model_id: OPUS}
+    clock[0] += timedelta(minutes=1)
+    cache.catalog()
+    assert fetch.call_count == 2
+
+    clock[0] += timedelta(minutes=5)
+    cache.catalog()
+    assert fetch.call_count == 3
+
+
+def test_a_disabled_catalog_cache_never_fetches():
+    fetch = MagicMock()
+    cache = OpenRouterCatalogCache(
+        refresh_after=timedelta(hours=24),
+        retry_after=timedelta(minutes=5),
+        timeout_seconds=1.0,
+        enabled=False,
+        fetch=fetch,
+    )
+
+    assert cache.catalog().models == {}
+    fetch.assert_not_called()
+
+
+def test_language_models_get_the_artificial_analysis_index_and_openrouter_price():
+    options = list_models(
+        credentials_for(ProviderType.OPENROUTER),
+        ProviderCapability.LLM,
+        live=False,
+        local_models=MagicMock(),
+        settings=Settings(),
+        openrouter_catalog=OpenRouterCatalog(
+            models={OPUS.model_id: OPUS}, retrieved_on=CATALOG_DAY
+        ),
+    )
+
+    opus = next(option for option in options if option.model == OPUS.model_id)
+    assert opus.benchmark is not None
+    assert opus.benchmark.name == "artificial_analysis_intelligence"
+    assert opus.benchmark.value == OPUS.intelligence_index
+    assert opus.benchmark.retrieved_on == CATALOG_DAY
+    assert opus.input_cost_per_million_tokens is not None
+
+
+def test_embedding_models_get_their_bundled_mteb_score():
+    options = list_models(
+        credentials_for(ProviderType.OPENAI),
+        ProviderCapability.EMBEDDING,
+        live=False,
+        local_models=MagicMock(),
+        settings=Settings(),
+        openrouter_catalog=OpenRouterCatalog(),
+    )
+
+    small = next(option for option in options if option.model == "text-embedding-3-small")
+    assert small.benchmark is not None
+    assert small.benchmark.name == "mteb_retrieval"
+
+
+def test_rerank_models_with_a_per_query_price_report_it_per_thousand_queries():
+    options = list_models(
+        credentials_for(ProviderType.COHERE),
+        ProviderCapability.RERANK,
+        live=False,
+        local_models=MagicMock(),
+        settings=Settings(),
+        openrouter_catalog=OpenRouterCatalog(),
+    )
+
+    priced = [option for option in options if option.cost_per_thousand_queries is not None]
+    assert priced
+    assert all(option.cost_per_thousand_queries > 0 for option in priced)
+
+
+def test_a_refresh_in_flight_serves_the_current_catalog_without_waiting():
+    pending_refreshes = []
+    fetch = MagicMock(return_value=(OPUS,))
+    cache = OpenRouterCatalogCache(
+        refresh_after=timedelta(hours=24),
+        retry_after=timedelta(minutes=5),
+        timeout_seconds=1.0,
+        enabled=True,
+        fetch=fetch,
+        run_refresh=pending_refreshes.append,
+    )
+
+    assert cache.catalog().models == {}
+    assert cache.catalog().models == {}
+    assert len(pending_refreshes) == 1
+
+    pending_refreshes[0]()
+    assert cache.catalog().models == {OPUS.model_id: OPUS}
+    fetch.assert_called_once()
+
+
+def read_only_view(connection_id, provider_type, capabilities):
+    return SimpleNamespace(
+        connection_id=connection_id,
+        provider_type=provider_type,
+        enabled_capabilities=capabilities,
+        editable=False,
+    )
+
+
+def test_startup_probes_skip_connections_with_nothing_to_test(monkeypatch):
+    connections = MagicMock()
+    connections.list_connections.return_value = (
+        read_only_view("env:openrouter", ProviderType.OPENROUTER, [ProviderCapability.LLM]),
+        read_only_view(
+            "env:cohere", ProviderType.COHERE, [ProviderCapability.LLM, ProviderCapability.RERANK]
+        ),
+        read_only_view("env:deepseek", ProviderType.DEEPSEEK, [ProviderCapability.LLM]),
+    )
+    connections.default_models_for_connection.side_effect = lambda connection_id: (
+        {ProviderCapability.LLM: "deepseek-chat"} if connection_id == "env:deepseek" else {}
+    )
+    probed = []
+    monkeypatch.setattr(
+        connection_testing,
+        "run_and_store_connection_test",
+        lambda connection_id, **_: probed.append(connection_id),
+    )
+
+    tested = connection_testing.probe_read_only_provider_connections(
+        connections=connections, factory=MagicMock(), stop_requested=threading.Event()
+    )
+
+    assert probed == ["env:openrouter", "env:deepseek"]
+    assert tested == len(probed)
+
+
+def test_startup_probes_stop_once_shutdown_is_requested(monkeypatch):
+    connections = MagicMock()
+    connections.list_connections.return_value = (
+        read_only_view("env:openrouter", ProviderType.OPENROUTER, [ProviderCapability.LLM]),
+        read_only_view("env:openai", ProviderType.OPENAI, [ProviderCapability.LLM]),
+    )
+    stop_requested = threading.Event()
+    probed = []
+
+    def probe_then_stop(connection_id, **_):
+        probed.append(connection_id)
+        stop_requested.set()
+
+    monkeypatch.setattr(connection_testing, "run_and_store_connection_test", probe_then_stop)
+
+    tested = connection_testing.probe_read_only_provider_connections(
+        connections=connections, factory=MagicMock(), stop_requested=stop_requested
+    )
+
+    assert probed == ["env:openrouter"]
+    assert tested == 1

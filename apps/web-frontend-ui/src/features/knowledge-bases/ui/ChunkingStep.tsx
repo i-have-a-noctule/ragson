@@ -1,6 +1,5 @@
 import { ArrowRight } from "lucide-react";
-import { type SyntheticEvent, useState } from "react";
-import { Alert } from "@/shared/ui/Alert";
+import { type SyntheticEvent, useId, useState } from "react";
 import { Button } from "@/shared/ui/button";
 import { StepBar } from "@/shared/ui/StepBar";
 import {
@@ -12,8 +11,10 @@ import type {
 	ChunkerName,
 	ChunkingConfig,
 } from "../model/knowledge-base-types";
+import { chunkingReadiness } from "../model/step-readiness";
 import { ChunkingPreviewDrawer } from "./ChunkingPreviewDrawer";
 import { ChunkingStrategyFields } from "./ChunkingStrategyFields";
+import { ReadinessHint } from "./ReadinessHint";
 
 // Every OKF concept is already a titled Markdown document, so its headings are the natural cuts.
 const RECOMMENDED_CHUNKER: ChunkerName = "markdown_headings";
@@ -33,21 +34,14 @@ export function ChunkingStep({
 	const [drafts, setDrafts] = useState<ParameterDrafts>(() =>
 		defaultDrafts(RECOMMENDED_CHUNKER),
 	);
-	const [hasEditedSinceCheck, setHasEditedSinceCheck] = useState(true);
-	const [failureMessage, setFailureMessage] = useState<string | null>(null);
+	const readinessHintId = useId();
 	const draft = readChunkingDraft(chunker, drafts);
-	const invalidKey =
-		!draft.ok && !hasEditedSinceCheck ? draft.invalidKey : null;
+	const readiness = chunkingReadiness(draft);
+	const invalidKey = draft.ok ? null : draft.invalidKey;
 
 	const submit = (event: SyntheticEvent<HTMLFormElement>) => {
 		event.preventDefault();
-		if (!draft.ok) {
-			setHasEditedSinceCheck(false);
-			setFailureMessage(draft.message);
-			return;
-		}
-		setFailureMessage(null);
-		onConfirm(draft.chunking);
+		if (draft.ok) onConfirm(draft.chunking);
 	};
 
 	return (
@@ -71,14 +65,19 @@ export function ChunkingStep({
 							chunking={draft.ok ? draft.chunking : null}
 							embedding={null}
 						/>
-						<Button type="submit" variant="primary">
+						<ReadinessHint id={readinessHintId} readiness={readiness} />
+						<Button
+							type="submit"
+							variant="primary"
+							disabled={!readiness.ready}
+							aria-describedby={readiness.ready ? undefined : readinessHintId}
+						>
 							<ArrowRight size={14} aria-hidden="true" />
 							Continue to the index
 						</Button>
 					</>
 				}
 			/>
-			{failureMessage && <Alert announces={false}>{failureMessage}</Alert>}
 			<p className="hint">
 				Each OKF concept is one Markdown file. The chunker decides how much of a
 				concept one search result holds. Preview every chunk runs on the
@@ -95,10 +94,7 @@ export function ChunkingStep({
 					setChunker(nextChunker);
 					setDrafts(defaultDrafts(nextChunker));
 				}}
-				onDraftChange={(key, value) => {
-					setDrafts({ ...drafts, [key]: value });
-					setHasEditedSinceCheck(true);
-				}}
+				onDraftChange={(key, value) => setDrafts({ ...drafts, [key]: value })}
 			/>
 		</form>
 	);

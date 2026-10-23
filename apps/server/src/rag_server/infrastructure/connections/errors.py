@@ -62,3 +62,9 @@ class SecretsStorageUnavailableError(ConnectionManagementError):
 
 class SecretDecryptionError(ConnectionManagementError):
     pass
+
+
+class ModelCatalogUnavailableError(Exception):
+    def __init__(self, *, reason: str) -> None:
+        self.reason = reason
+        super().__init__(f"the model catalog could not be read: {reason}")

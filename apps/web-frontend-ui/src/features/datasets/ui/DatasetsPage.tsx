@@ -5,6 +5,7 @@ import { Button } from "@/shared/ui/button";
 import { DatasetCreateForm } from "./DatasetCreateForm";
 import { DatasetImportForm } from "./DatasetImportForm";
 import { DatasetList, type DatasetPanel } from "./DatasetList";
+import { KnowledgeBaseDatasets } from "./KnowledgeBaseDatasets";
 
 export function DatasetsPage() {
 	const [openPanel, setOpenPanel] = useState<DatasetPanel | null>(null);
@@ -51,6 +52,7 @@ export function DatasetsPage() {
 			{openPanel === "import" && <DatasetImportForm />}
 			{openPanel === "create" && <DatasetCreateForm />}
 			<DatasetList onOpenPanel={setOpenPanel} />
+			<KnowledgeBaseDatasets />
 		</div>
 	);
 }

@@ -5,6 +5,9 @@ export interface InventoryItem {
 	label: string;
 	marker: ReactNode;
 	tag?: string;
+	tagTone?: "active";
+	disabled?: boolean;
+	title?: string;
 }
 
 export interface InventoryGroup {
@@ -12,6 +15,7 @@ export interface InventoryGroup {
 	label: string;
 	items: InventoryItem[];
 	emptyNote?: string;
+	tone?: "available";
 }
 
 interface ResourceInventoryProps {
@@ -19,6 +23,7 @@ interface ResourceInventoryProps {
 	groups: InventoryGroup[];
 	selectedId: string | null;
 	onSelect: (id: string) => void;
+	header?: ReactNode;
 	footer?: ReactNode;
 }
 
@@ -27,14 +32,17 @@ export function ResourceInventory({
 	groups,
 	selectedId,
 	onSelect,
+	header,
 	footer,
 }: ResourceInventoryProps) {
 	return (
 		<nav className="resource-inventory" aria-label={label}>
+			{header && <div className="inventory-header">{header}</div>}
 			{groups.map((group) => (
 				<section
 					key={group.id}
 					className="inventory-group"
+					data-tone={group.tone}
 					aria-labelledby={`inventory-${group.id}`}
 				>
 					<h2 className="inventory-group-title" id={`inventory-${group.id}`}>
@@ -50,11 +58,17 @@ export function ResourceInventory({
 									type="button"
 									className="inventory-item"
 									aria-current={item.id === selectedId ? "true" : undefined}
+									disabled={item.disabled}
+									title={item.title}
 									onClick={() => onSelect(item.id)}
 								>
 									{item.marker}
 									<span className="inventory-item-label">{item.label}</span>
-									{item.tag && <span className="index-chip">{item.tag}</span>}
+									{item.tag && (
+										<span className="index-chip" data-tone={item.tagTone}>
+											{item.tag}
+										</span>
+									)}
 								</button>
 							</li>
 						))}

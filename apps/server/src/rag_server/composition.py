@@ -1,8 +1,10 @@
 import asyncio
 import shutil
+import threading
 from collections.abc import AsyncIterator, Callable
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from dataclasses import replace
+from datetime import timedelta
 from functools import lru_cache, partial
 from pathlib import Path
 from typing import TypeVar
@@ -40,6 +42,9 @@ from rag_server.application.datasets.service import seed_datasets
 from rag_server.application.evaluation.factory import AnswerEvaluatorFactory
 from rag_server.application.execution.tuning import ExecutionTuning
 from rag_server.application.indexes.registry import IndexBuildRegistry
+from rag_server.application.infrastructure.connection_testing import (
+    probe_read_only_infrastructure_connections,
+)
 from rag_server.application.infrastructure.factory import InfrastructureFactory
 from rag_server.application.infrastructure.registry import DatabaseCopyTracker
 from rag_server.application.infrastructure.resolution import InfrastructureResolver
@@ -55,7 +60,11 @@ from rag_server.application.jobs.schemas import BatchExecution, BatchJob, Experi
 from rag_server.application.knowledge_base_drafts.registry import KnowledgeBaseDraftRegistry
 from rag_server.application.knowledge_base_drafts.service import discard_stale_drafts
 from rag_server.application.knowledge_bases.bootstrap import bootstrap_knowledge_bases
+from rag_server.application.providers.connection_testing import (
+    probe_read_only_provider_connections,
+)
 from rag_server.application.providers.factory import ProviderFactory
+from rag_server.application.providers.openrouter_catalog import OpenRouterCatalogCache
 from rag_server.application.providers.registry import LocalModelDownloadRegistry
 from rag_server.application.providers.resolution import ProviderSelectionResolver
 from rag_server.application.providers.schemas import (
@@ -89,6 +98,9 @@ from rag_server.infrastructure.local_models.local_model_manager import LocalMode
 from rag_server.logging_config import configure_logging, get_logger
 
 logger = get_logger(__name__)
+
+MODEL_CATALOG_RETRY_AFTER = timedelta(minutes=5)
+MODEL_CATALOG_TIMEOUT_SECONDS = 10.0
 
 LOCAL_MODEL_MARKERS_DIRECTORY = "local_models"
 OKFLINT_EXECUTABLE = "okflint"
@@ -441,6 +453,10 @@ def get_index_build_registry(request: Request) -> IndexBuildRegistry:
     return request.app.state.index_builds
 
 
+def get_openrouter_catalog_cache(request: Request) -> OpenRouterCatalogCache:
+    return request.app.state.openrouter_catalog
+
+
 def get_local_model_downloads(request: Request) -> LocalModelDownloadRegistry:
     return request.app.state.local_model_downloads
 
@@ -493,6 +509,30 @@ def _log_secret_rotation(
         logger.warning(
             not_rotated_event, connection_ids=list(rotation_report.failed_connection_ids)
         )
+
+
+async def _test_read_only_connections(app: FastAPI, stop_requested: threading.Event) -> None:
+    try:
+        tested_providers = await asyncio.to_thread(
+            probe_read_only_provider_connections,
+            connections=overridden_provider(app, get_provider_connection_service)(),
+            factory=overridden_provider(app, get_provider_factory)(),
+            stop_requested=stop_requested,
+        )
+        tested_infrastructure = await asyncio.to_thread(
+            probe_read_only_infrastructure_connections,
+            connections=overridden_provider(app, get_infrastructure_connection_service)(),
+            factory=overridden_provider(app, get_infrastructure_factory)(),
+            stop_requested=stop_requested,
+        )
+    except Exception:
+        logger.exception("startup_connection_tests_failed")
+        return
+    logger.info(
+        "startup_connection_tests_finished",
+        providers=tested_providers,
+        infrastructure=tested_infrastructure,
+    )
 
 
 def _prepare_providers(app: FastAPI) -> None:
@@ -555,6 +595,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.reindex_lock = asyncio.Lock()
     app.state.database_copy = DatabaseCopyTracker()
     app.state.knowledge_base_drafts = KnowledgeBaseDraftRegistry()
+    app.state.openrouter_catalog = OpenRouterCatalogCache(
+        refresh_after=timedelta(hours=settings.model_catalog_refresh_hours),
+        retry_after=MODEL_CATALOG_RETRY_AFTER,
+        timeout_seconds=MODEL_CATALOG_TIMEOUT_SECONDS,
+        enabled=settings.fetch_live_model_benchmarks,
+    )
     try:
         discard_stale_drafts(settings)
     except Exception:
@@ -574,6 +620,18 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             # Store clients can fail to construct (e.g. Chroma connects eagerly);
             # a broken bootstrap must never prevent the API from serving.
             logger.exception("bootstrap_failed")
+    app.state.openrouter_catalog.warm_up()
+    stop_connection_tests = threading.Event()
+    startup_connection_tests = (
+        asyncio.create_task(_test_read_only_connections(app, stop_connection_tests))
+        if settings.test_connections_on_startup
+        else None
+    )
     yield
+    if startup_connection_tests is not None:
+        stop_connection_tests.set()
+        startup_connection_tests.cancel()
+        with suppress(asyncio.CancelledError):
+            await startup_connection_tests
     overridden_provider(app, get_infrastructure_factory)().close_all()
     app.state.tracing.shutdown()

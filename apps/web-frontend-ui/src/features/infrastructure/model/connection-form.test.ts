@@ -78,3 +78,13 @@ test("needs a type to create a connection", () => {
 		infrastructure_type: "qdrant",
 	});
 });
+
+test("a new connection starts on the preselected type", () => {
+	const selectable = creatableTypes(types, "database");
+	expect(initialValues(null, selectable, "postgres").infrastructureType).toBe(
+		"postgres",
+	);
+	expect(initialValues(null, selectable, "qdrant").infrastructureType).toBe(
+		"postgres",
+	);
+});

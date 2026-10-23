@@ -78,6 +78,30 @@ test("describes model options and download sizes", () => {
 			downloaded: false,
 		}),
 	).toBe("not downloaded");
+	expect(
+		describeModelOption({
+			model: "m",
+			capability: "llm",
+			source: "live",
+			input_cost_per_million_tokens: 4,
+			output_cost_per_million_tokens: 20,
+			supports_tool_calling: false,
+		}),
+	).toBe("$4 / $20 per M, can't call tools");
+	expect(
+		describeModelOption({
+			model: "m",
+			capability: "embedding",
+			source: "local",
+			downloaded: true,
+			hardware: {
+				parameter_count: 22_700_000,
+				estimated_memory_megabytes: 1200,
+				accelerator: "cpu_ok",
+				is_estimated: true,
+			},
+		}),
+	).toBe("~1.2 GB RAM");
 	const localModel = {
 		model_id: "bge",
 		capability: "embedding" as const,

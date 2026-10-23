@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { draftTreeOf } from "./draft-tree";
+import { draftTreeOf, shownBundlePath } from "./draft-tree";
 import type { DraftTreeEntry } from "./knowledge-base-draft-types";
 
 const entry = (path: string): DraftTreeEntry => ({
@@ -37,4 +37,18 @@ test("entries nest into folders listed before files", () => {
 
 test("an empty draft has an empty tree", () => {
 	expect(draftTreeOf([])).toEqual([]);
+});
+
+test("the chosen file is shown while the bundle lists it", () => {
+	const entries = [entry("index.md"), entry("leave/annual-leave.md")];
+	expect(shownBundlePath(entries, "leave/annual-leave.md")).toBe(
+		"leave/annual-leave.md",
+	);
+});
+
+test("a file missing from the bundle falls back to the first entry", () => {
+	expect(shownBundlePath([entry("leave/index.md")], "index.md")).toBe(
+		"leave/index.md",
+	);
+	expect(shownBundlePath([], "index.md")).toBeNull();
 });

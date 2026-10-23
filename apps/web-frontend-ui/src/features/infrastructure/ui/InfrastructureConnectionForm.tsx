@@ -39,6 +39,7 @@ import {
 import type {
 	InfrastructureConnectionView,
 	InfrastructureKind,
+	InfrastructureType,
 	InfrastructureTypeView,
 } from "../model/infrastructure-types";
 
@@ -49,6 +50,7 @@ interface InfrastructureConnectionFormProps {
 	infrastructureTypes: InfrastructureTypeView[];
 	connection: InfrastructureConnectionView | null;
 	initialKind: InfrastructureKind | null;
+	initialType: InfrastructureType | null;
 	secretsStorageAvailable: boolean;
 	onClose: () => void;
 }
@@ -122,6 +124,7 @@ function FormBody({
 	infrastructureTypes,
 	connection,
 	initialKind,
+	initialType,
 	secretsStorageAvailable,
 	onClose,
 }: Omit<InfrastructureConnectionFormProps, "isOpen">) {
@@ -129,7 +132,7 @@ function FormBody({
 	const updateConnection = useUpdateInfrastructureConnection();
 	const selectableTypes = creatableTypes(infrastructureTypes, initialKind);
 	const [values, setValues] = useState<InfrastructureFormValues>(() =>
-		initialValues(connection, selectableTypes),
+		initialValues(connection, selectableTypes, initialType),
 	);
 	const [error, setError] = useState<string | null>(null);
 	const isSaving = createConnection.isPending || updateConnection.isPending;
@@ -272,7 +275,7 @@ export function InfrastructureConnectionForm({
 							<FormBody
 								key={
 									connection?.connection_id ??
-									`new-${formProps.initialKind ?? "any"}`
+									`new-${formProps.initialKind ?? "any"}-${formProps.initialType ?? "any"}`
 								}
 								connection={connection}
 								onClose={onClose}

@@ -14,6 +14,7 @@ export {
 	indexDescriptionsFor,
 	selectableIndexes,
 } from "./model/index-catalog";
+export { displayNameOf } from "./model/knowledge-base-details";
 export type {
 	IndexCatalog,
 	KnowledgeBaseInfo,

@@ -11,17 +11,31 @@ import {
 import { type ProvidersState, useProviders } from "../api/provider-queries";
 import {
 	ALL_MODELS_ITEM_ID,
-	connectionsBySource,
+	activeProviderTab,
+	availableItemId,
+	availableProviderTypes,
+	connectedInventoryOrder,
 	describeRoleCount,
 	findConnection,
+	inventorySelectionOf,
 	type ProvidersSearch,
 	type ProviderView,
-	SOURCE_LABELS,
 } from "../model/provider-inventory";
-import type { ProviderConnectionView } from "../model/provider-types";
+import type {
+	ProviderConnectionView,
+	ProviderType,
+	ProviderTypeView,
+} from "../model/provider-types";
+import {
+	CONNECTIONS_TAB,
+	type ProviderTab,
+	ROLE_TAB_ORDER,
+	ROLE_TITLES,
+} from "../model/role-tabs";
 import { ConnectionForm } from "./ConnectionForm";
 import { ConnectionInspector } from "./ConnectionInspector";
 import { ModelCatalog } from "./ModelCatalog";
+import { RoleDefaultsPanel } from "./RoleDefaultsPanel";
 import { StatusLight } from "./StatusBadge";
 
 const KEY_GENERATION_COMMAND =
@@ -30,7 +44,10 @@ const READ_ONLY_REASON =
 	"Set ADMIN_API_TOKEN in rag-backend and RAG_ADMIN_API_TOKEN in web-frontend-ui to make changes.";
 
 type ReadyProvidersState = Extract<ProvidersState, { status: "ready" }>;
-type FormTarget = { connection: ProviderConnectionView | null } | null;
+type FormTarget = {
+	connection: ProviderConnectionView | null;
+	providerType: ProviderType | null;
+} | null;
 
 function ProvidersSkeleton() {
 	return (
@@ -46,9 +63,15 @@ function ProvidersSkeleton() {
 	);
 }
 
-function inventoryGroups(
-	connections: ProviderConnectionView[],
-): InventoryGroup[] {
+function inventoryGroups({
+	connections,
+	providerTypes,
+	canWrite,
+}: {
+	connections: ProviderConnectionView[];
+	providerTypes: ProviderTypeView[];
+	canWrite: boolean;
+}): InventoryGroup[] {
 	return [
 		{
 			id: "catalog",
@@ -61,17 +84,71 @@ function inventoryGroups(
 				},
 			],
 		},
-		...connectionsBySource(connections).map((group) => ({
-			id: group.source,
-			label: SOURCE_LABELS[group.source],
-			items: group.connections.map((connection) => ({
+		{
+			id: "connected",
+			label: "Connected",
+			emptyNote: "No connections yet. Add one to use its models.",
+			items: connectedInventoryOrder(connections).map((connection) => ({
 				id: connection.connection_id,
 				label: connection.display_name,
 				marker: <StatusLight state={connection.status.state} />,
 				tag: describeRoleCount(connection),
+				tagTone: "active",
 			})),
-		})),
+		},
+		{
+			id: "available",
+			label: "Available to add",
+			tone: "available",
+			items: availableProviderTypes(providerTypes, connections).map(
+				(providerType) => ({
+					id: availableItemId(providerType.provider_type),
+					label: providerType.display_name,
+					marker: <Plus size={12} aria-hidden="true" />,
+					disabled: !canWrite,
+					title: canWrite ? undefined : READ_ONLY_REASON,
+				}),
+			),
+		},
 	];
+}
+
+interface ProviderTabsProps {
+	activeTab: ProviderTab;
+	state: ReadyProvidersState;
+	onTabChange: (tab: ProviderTab) => void;
+}
+
+function ProviderTabs({ activeTab, state, onTabChange }: ProviderTabsProps) {
+	return (
+		<nav className="role-tabs" aria-label="Model roles">
+			{ROLE_TAB_ORDER.map((role) => (
+				<button
+					key={role}
+					type="button"
+					className="role-tab"
+					aria-current={activeTab === role ? "page" : undefined}
+					onClick={() => onTabChange(role)}
+				>
+					{ROLE_TITLES[role]}
+					<span
+						className="role-tab-mark"
+						data-set={Boolean(state.defaults.defaults[role]) || undefined}
+						aria-hidden="true"
+					/>
+				</button>
+			))}
+			<button
+				type="button"
+				className="role-tab"
+				aria-current={activeTab === CONNECTIONS_TAB ? "page" : undefined}
+				onClick={() => onTabChange(CONNECTIONS_TAB)}
+			>
+				Connections
+				<span className="role-tab-count">{state.connections.length}</span>
+			</button>
+		</nav>
+	);
 }
 
 interface ReadyProvidersProps {
@@ -79,7 +156,7 @@ interface ReadyProvidersProps {
 	search: ProvidersSearch;
 	onSearchChange: (search: ProvidersSearch) => void;
 	onEdit: (connection: ProviderConnectionView) => void;
-	onAdd: () => void;
+	onAdd: (providerType: ProviderType | null) => void;
 }
 
 function ReadyProviders({
@@ -92,6 +169,22 @@ function ReadyProviders({
 	const { catalog, connections, defaults } = state;
 	const canWrite = catalog.admin_token_configured;
 	const selected = findConnection(connections, search.connection);
+	const activeTab = activeProviderTab(search);
+
+	const chooseItem = (itemId: string) => {
+		const selection = inventorySelectionOf(itemId);
+		if (selection.kind === "catalog")
+			return onSearchChange({ tab: CONNECTIONS_TAB });
+		if (selection.kind === "connection")
+			return onSearchChange({
+				tab: CONNECTIONS_TAB,
+				connection: selection.connectionId,
+			});
+		const providerType = catalog.types.find(
+			(candidate) => candidate.provider_type === selection.providerType,
+		);
+		onAdd(providerType?.provider_type ?? null);
+	};
 
 	return (
 		<>
@@ -108,75 +201,96 @@ function ReadyProviders({
 				<Alert announces={false}>Read-only. {READ_ONLY_REASON}</Alert>
 			)}
 
-			<div className="resource-layout">
-				<ResourceInventory
-					label="Providers"
-					groups={inventoryGroups(connections)}
-					selectedId={selected?.connection_id ?? ALL_MODELS_ITEM_ID}
-					onSelect={(itemId) =>
-						onSearchChange(
-							itemId === ALL_MODELS_ITEM_ID ? {} : { connection: itemId },
-						)
-					}
-					footer={
-						<div className="inventory-footer">
+			<ProviderTabs
+				activeTab={activeTab}
+				state={state}
+				onTabChange={(tab) => onSearchChange({ tab })}
+			/>
+
+			{activeTab !== CONNECTIONS_TAB && (
+				<RoleDefaultsPanel
+					key={activeTab}
+					role={activeTab}
+					state={state}
+					canWrite={canWrite}
+					writeDisabledReason={READ_ONLY_REASON}
+					onAddConnection={onAdd}
+				/>
+			)}
+
+			{activeTab === CONNECTIONS_TAB && (
+				<div className="resource-layout">
+					<ResourceInventory
+						label="Providers"
+						groups={inventoryGroups({
+							connections,
+							providerTypes: catalog.types,
+							canWrite,
+						})}
+						selectedId={selected?.connection_id ?? ALL_MODELS_ITEM_ID}
+						onSelect={chooseItem}
+						header={
 							<Button
 								type="button"
 								variant="primary"
 								disabled={!canWrite}
 								title={canWrite ? undefined : READ_ONLY_REASON}
-								onClick={onAdd}
+								onClick={() => onAdd(null)}
 							>
 								<Plus size={14} aria-hidden="true" />
 								Add connection
 							</Button>
-						</div>
-					}
-				/>
-				{selected ? (
-					<ConnectionInspector
-						key={selected.connection_id}
-						connection={selected}
-						providerType={catalog.types.find(
-							(providerType) =>
-								providerType.provider_type === selected.provider_type,
-						)}
-						connections={connections}
-						defaults={defaults}
-						view={search.view ?? "overview"}
-						canWrite={canWrite}
-						writeDisabledReason={READ_ONLY_REASON}
-						onViewChange={(view: ProviderView) =>
-							onSearchChange({ connection: selected.connection_id, view })
 						}
-						onEdit={onEdit}
-						onDeleted={() => onSearchChange({})}
 					/>
-				) : (
-					<section
-						className="resource-inspector"
-						aria-labelledby="inspector-title"
-					>
-						<header className="inspector-title">
-							<span className="inspector-eyebrow">Providers</span>
-							<h1 className="display" id="inspector-title">
-								All models
-							</h1>
-							<p className="subhead">
-								Every model your connections offer and the role it serves by
-								default. A run can pick its own model for any role; these
-								defaults fill in the rest.
-							</p>
-						</header>
-						<ModelCatalog
+					{selected ? (
+						<ConnectionInspector
+							key={selected.connection_id}
+							connection={selected}
+							providerType={catalog.types.find(
+								(providerType) =>
+									providerType.provider_type === selected.provider_type,
+							)}
 							connections={connections}
 							defaults={defaults}
+							view={search.view ?? "overview"}
 							canWrite={canWrite}
 							writeDisabledReason={READ_ONLY_REASON}
+							onViewChange={(view: ProviderView) =>
+								onSearchChange({
+									tab: CONNECTIONS_TAB,
+									connection: selected.connection_id,
+									view,
+								})
+							}
+							onEdit={onEdit}
+							onDeleted={() => onSearchChange({ tab: CONNECTIONS_TAB })}
 						/>
-					</section>
-				)}
-			</div>
+					) : (
+						<section
+							className="resource-inspector"
+							aria-labelledby="inspector-title"
+						>
+							<header className="inspector-title">
+								<span className="inspector-eyebrow">Providers</span>
+								<h1 className="display" id="inspector-title">
+									All models
+								</h1>
+								<p className="subhead">
+									Every model your connections offer and the role it serves by
+									default. A run can pick its own model for any role; these
+									defaults fill in the rest.
+								</p>
+							</header>
+							<ModelCatalog
+								connections={connections}
+								defaults={defaults}
+								canWrite={canWrite}
+								writeDisabledReason={READ_ONLY_REASON}
+							/>
+						</section>
+					)}
+				</div>
+			)}
 		</>
 	);
 }
@@ -209,13 +323,25 @@ export function ProvidersPage({ search }: ProvidersPageProps) {
 						state={providers}
 						search={search}
 						onSearchChange={showSearch}
-						onEdit={(connection) => setFormTarget({ connection })}
-						onAdd={() => setFormTarget({ connection: null })}
+						onEdit={(connection) =>
+							setFormTarget({ connection, providerType: null })
+						}
+						onAdd={(providerType) =>
+							setFormTarget({ connection: null, providerType })
+						}
 					/>
 					<ConnectionForm
 						isOpen={formTarget !== null}
 						providerTypes={providers.catalog.types}
 						connection={formTarget?.connection ?? null}
+						initialProviderType={formTarget?.providerType ?? null}
+						connectedProviderTypes={
+							new Set(
+								providers.connections.map(
+									(connection) => connection.provider_type,
+								),
+							)
+						}
 						secretsStorageAvailable={
 							providers.catalog.secrets_storage_available
 						}

@@ -9,7 +9,6 @@ import {
 } from "../api/knowledge-base-draft-mutations";
 import { useKnowledgeBaseDraft } from "../api/knowledge-base-draft-queries";
 import { useKnowledgeBases } from "../api/knowledge-base-queries";
-import { checkBundleSelection } from "../model/bundle-selection";
 import {
 	type CreationSetup,
 	creationSteps,
@@ -23,7 +22,7 @@ import {
 	newKnowledgeBaseIdProblem,
 } from "../model/knowledge-base-slug";
 import type { ChunkingConfig } from "../model/knowledge-base-types";
-import { checkUploadSelection } from "../model/upload-limits";
+import { organiseReadiness, sourceReadiness } from "../model/step-readiness";
 import { ChunkingStep } from "./ChunkingStep";
 import { CreationStepper } from "./CreationStepper";
 import { DraftReview } from "./DraftReview";
@@ -33,8 +32,6 @@ import { SourceStep } from "./SourceStep";
 
 const IMPORT_SKIP_REASON = "Skipped: the bundle is already organised";
 const ADDING_SKIP_REASON = "Uses the organiser it was built with";
-const CHOOSE_ORGANISER_MESSAGE = "Choose who organises the documents.";
-const NAME_FIRST_MESSAGE = "Name the knowledge base first.";
 
 interface KnowledgeBaseCreatePageProps {
 	knowledgeBaseId?: string;
@@ -103,6 +100,12 @@ export function KnowledgeBaseCreatePage({
 					knowledgeBaseList.map(({ id }) => id),
 				);
 	const isUploading = startDraft.isPending || startImport.isPending;
+	const sourceStepReadiness = sourceReadiness({
+		setup,
+		isAddingToExisting: addingTo !== null,
+		idProblem,
+	});
+	const organiseStepReadiness = organiseReadiness(setup.composer);
 
 	const showDraft = (draftKnowledgeBaseId: string) =>
 		navigate({
@@ -140,13 +143,7 @@ export function KnowledgeBaseCreatePage({
 
 	const continueFromSource = async () => {
 		setFailureMessage(null);
-		if (!addingTo && !trimmedName) return setFailureMessage(NAME_FIRST_MESSAGE);
-		if (idProblem) return setFailureMessage(idProblem);
-		const selection =
-			setup.source === "documents"
-				? checkUploadSelection(setup.documents)
-				: checkBundleSelection(setup.bundle);
-		if (!selection.ok) return setFailureMessage(selection.message);
+		if (!sourceStepReadiness.ready) return;
 		if (setup.source === "okf_bundle") return submitImport();
 		if (addingTo) return submitDraft(null);
 		setSetupStep("organise");
@@ -154,7 +151,7 @@ export function KnowledgeBaseCreatePage({
 
 	const continueFromOrganise = async () => {
 		setFailureMessage(null);
-		if (!setup.composer) return setFailureMessage(CHOOSE_ORGANISER_MESSAGE);
+		if (!setup.composer) return;
 		await submitDraft(setup.composer);
 	};
 
@@ -205,6 +202,7 @@ export function KnowledgeBaseCreatePage({
 								setup={setup}
 								knowledgeBaseId={newKnowledgeBaseId}
 								idProblem={idProblem}
+								readiness={sourceStepReadiness}
 								isBusy={isUploading}
 								failureMessage={failureMessage}
 								onSetupChange={setSetup}
@@ -215,6 +213,7 @@ export function KnowledgeBaseCreatePage({
 						<OrganiseStep
 							composer={setup.composer}
 							documentCount={setup.documents.length}
+							readiness={organiseStepReadiness}
 							isStarting={isUploading}
 							failureMessage={failureMessage}
 							onComposerChange={(composer) => setSetup({ ...setup, composer })}

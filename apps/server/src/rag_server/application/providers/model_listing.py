@@ -1,16 +1,20 @@
 from collections.abc import Mapping
+from datetime import date
 from operator import attrgetter
 
 from rag_sdk.core.redaction import redact_secrets
 from rag_sdk.core.schemas import JsonObject
 from rag_sdk.integrations.litellm.runtime import get_litellm
+from rag_server.application.providers.benchmark_matching import openrouter_model_ids
 from rag_server.application.providers.call_arguments import build_litellm_arguments
 from rag_server.application.providers.errors import LiveModelListingError
-from rag_server.application.providers.schemas import ProviderModelOption
+from rag_server.application.providers.schemas import OpenRouterCatalog, ProviderModelOption
 from rag_server.application.providers.service import ProviderConnectionService
 from rag_server.config import Settings
+from rag_server.infrastructure.catalogs.model_benchmark_catalog import model_benchmark
 from rag_server.infrastructure.catalogs.provider_catalog import provider_type_spec
 from rag_server.infrastructure.catalogs.schemas import (
+    ModelBenchmark,
     ProviderCapability,
     ProviderCredentials,
     ProviderType,
@@ -19,11 +23,18 @@ from rag_server.infrastructure.catalogs.schemas import (
 from rag_server.infrastructure.connections.openrouter_models import (
     fetch_openrouter_embedding_model_ids,
 )
-from rag_server.infrastructure.connections.schemas import ConnectionCredentials
+from rag_server.infrastructure.connections.schemas import (
+    ConnectionCredentials,
+    OpenRouterModelInfo,
+)
 from rag_server.infrastructure.local_models.local_model_manager import LocalModelManager
 from rag_server.infrastructure.local_models.schemas import LocalModelState
 
 TOKENS_PER_MILLION = 1_000_000
+QUERIES_PER_THOUSAND = 1_000
+ARTIFICIAL_ANALYSIS_LABEL = "Artificial Analysis Intelligence Index"
+ARTIFICIAL_ANALYSIS_SOURCE_LABEL = "Artificial Analysis via OpenRouter"
+ARTIFICIAL_ANALYSIS_URL = "https://artificialanalysis.ai/leaderboards/models"
 EMPTY_LIVE_LISTING_ERROR = "the provider listed no models; check the credentials and base URL"
 MODEL_COST_MODE_BY_CAPABILITY: dict[ProviderCapability, str] = {
     ProviderCapability.LLM: "chat",
@@ -57,19 +68,38 @@ def _per_million(cost_per_token: object) -> float | None:
     return float(cost_per_token) * TOKENS_PER_MILLION
 
 
+def _per_thousand(cost_per_query: object) -> float | None:
+    if not isinstance(cost_per_query, int | float):
+        return None
+    return float(cost_per_query) * QUERIES_PER_THOUSAND
+
+
 def _routing_prefixes(spec: ProviderTypeSpec, capability: ProviderCapability) -> tuple[str, ...]:
     routing_prefix = spec.model_routing_prefix_for(capability)
     return tuple(prefix for prefix in (routing_prefix, *spec.model_cost_providers) if prefix)
 
 
+def _model_cost_ids(
+    spec: ProviderTypeSpec, capability: ProviderCapability, model: str
+) -> tuple[str, ...]:
+    return (*(f"{prefix}/{model}" for prefix in _routing_prefixes(spec, capability)), model)
+
+
+def _model_cost_details(
+    spec: ProviderTypeSpec, capability: ProviderCapability, model: str
+) -> Mapping[str, object] | None:
+    model_cost = get_litellm().model_cost
+    for catalog_id in _model_cost_ids(spec, capability, model):
+        model_details = model_cost.get(catalog_id)
+        if isinstance(model_details, Mapping):
+            return model_details
+    return None
+
+
 def tool_calling_support(provider_type: ProviderType, model: str) -> bool | None:
     spec = provider_type_spec(provider_type)
     model_cost = get_litellm().model_cost
-    catalog_ids = (
-        *(f"{prefix}/{model}" for prefix in _routing_prefixes(spec, ProviderCapability.LLM)),
-        model,
-    )
-    for catalog_id in catalog_ids:
+    for catalog_id in _model_cost_ids(spec, ProviderCapability.LLM, model):
         model_details = model_cost.get(catalog_id)
         supports_function_calling = (
             model_details.get("supports_function_calling")
@@ -95,6 +125,7 @@ def _catalog_option(
         ),
         input_cost_per_million_tokens=_per_million(model_details.get("input_cost_per_token")),
         output_cost_per_million_tokens=_per_million(model_details.get("output_cost_per_token")),
+        cost_per_thousand_queries=_per_thousand(model_details.get("input_cost_per_query")),
         supports_tool_calling=(
             supports_tool_calling if isinstance(supports_tool_calling, bool) else None
         ),
@@ -188,14 +219,23 @@ def fetch_live_model_ids(
     return sorted(_bare_model_id(model_id, prefixes) for model_id in model_ids)
 
 
+def _live_option(
+    spec: ProviderTypeSpec, capability: ProviderCapability, model_id: str
+) -> ProviderModelOption:
+    model_details = _model_cost_details(spec, capability, model_id)
+    if model_details is None:
+        return ProviderModelOption(model=model_id, capability=capability, source="live")
+    return _catalog_option(model_id, model_details, capability).model_copy(
+        update={"source": "live"}
+    )
+
+
 def _live_options(
     credentials: ProviderCredentials, capability: ProviderCapability
 ) -> list[ProviderModelOption]:
+    spec = provider_type_spec(credentials.connection.provider_type)
     model_ids = fetch_live_model_ids(credentials, capability)
-    return [
-        ProviderModelOption(model=model_id, capability=capability, source="live")
-        for model_id in model_ids
-    ]
+    return [_live_option(spec, capability, model_id) for model_id in model_ids]
 
 
 def _local_options(
@@ -208,6 +248,7 @@ def _local_options(
             source="local",
             context_window_tokens=local_model.max_sequence_tokens,
             downloaded=local_model.state is LocalModelState.READY,
+            hardware=local_model.hardware,
         )
         for local_model in local_models.list_models(capability)
     ]
@@ -220,6 +261,72 @@ def _deduplicated(options: list[ProviderModelOption]) -> list[ProviderModelOptio
     return list(unique_options.values())
 
 
+def _openrouter_model(
+    spec: ProviderTypeSpec, model: str, openrouter_catalog: OpenRouterCatalog
+) -> OpenRouterModelInfo | None:
+    for openrouter_model_id in openrouter_model_ids(spec, model):
+        openrouter_model = openrouter_catalog.models.get(openrouter_model_id)
+        if openrouter_model is not None:
+            return openrouter_model
+    return None
+
+
+def _language_model_benchmark(
+    option: ProviderModelOption,
+    openrouter_model: OpenRouterModelInfo | None,
+    retrieved_on: date | None,
+) -> ModelBenchmark | None:
+    is_language_model = option.capability is ProviderCapability.LLM
+    if not is_language_model or openrouter_model is None or retrieved_on is None:
+        return None
+    intelligence_index = openrouter_model.intelligence_index
+    if intelligence_index is None:
+        return None
+    return ModelBenchmark(
+        name="artificial_analysis_intelligence",
+        label=ARTIFICIAL_ANALYSIS_LABEL,
+        value=intelligence_index,
+        source_label=ARTIFICIAL_ANALYSIS_SOURCE_LABEL,
+        source_url=ARTIFICIAL_ANALYSIS_URL,
+        retrieved_on=retrieved_on,
+    )
+
+
+def _with_openrouter_price(
+    option: ProviderModelOption,
+    spec: ProviderTypeSpec,
+    openrouter_model: OpenRouterModelInfo | None,
+) -> ProviderModelOption:
+    has_price = (
+        option.input_cost_per_million_tokens is not None
+        or option.cost_per_thousand_queries is not None
+    )
+    # OpenRouter reports rerank prices as 0, so a rerank model keeps "unknown" over "free".
+    is_priced_by_openrouter = (
+        spec.provider_type is ProviderType.OPENROUTER
+        and option.capability is not ProviderCapability.RERANK
+    )
+    if has_price or not is_priced_by_openrouter or openrouter_model is None:
+        return option
+    return option.model_copy(
+        update={
+            "input_cost_per_million_tokens": openrouter_model.input_cost_per_million_tokens,
+            "output_cost_per_million_tokens": openrouter_model.output_cost_per_million_tokens,
+        }
+    )
+
+
+def _with_metadata(
+    option: ProviderModelOption, spec: ProviderTypeSpec, openrouter_catalog: OpenRouterCatalog
+) -> ProviderModelOption:
+    openrouter_model = _openrouter_model(spec, option.model, openrouter_catalog)
+    benchmark = model_benchmark(option.model) or _language_model_benchmark(
+        option, openrouter_model, openrouter_catalog.retrieved_on
+    )
+    priced_option = _with_openrouter_price(option, spec, openrouter_model)
+    return priced_option.model_copy(update={"benchmark": benchmark})
+
+
 def list_models(
     credentials: ProviderCredentials,
     capability: ProviderCapability,
@@ -227,13 +334,16 @@ def list_models(
     live: bool,
     local_models: LocalModelManager,
     settings: Settings,
+    openrouter_catalog: OpenRouterCatalog,
 ) -> list[ProviderModelOption]:
     spec = provider_type_spec(credentials.connection.provider_type)
     if spec.provider_type is ProviderType.LOCAL:
-        return _local_options(local_models, capability)
-    lists_live_models = live and spec.supports_live_model_listing
-    live_options = _live_options(credentials, capability) if lists_live_models else []
-    return _deduplicated([*live_options, *_catalog_options(spec, capability, settings)])
+        options = _local_options(local_models, capability)
+    else:
+        lists_live_models = live and spec.supports_live_model_listing
+        live_options = _live_options(credentials, capability) if lists_live_models else []
+        options = _deduplicated([*live_options, *_catalog_options(spec, capability, settings)])
+    return [_with_metadata(option, spec, openrouter_catalog) for option in options]
 
 
 def list_connection_models(
@@ -244,6 +354,7 @@ def list_connection_models(
     connections: ProviderConnectionService,
     local_models: LocalModelManager,
     settings: Settings,
+    openrouter_catalog: OpenRouterCatalog,
 ) -> list[ProviderModelOption]:
     credentials = (
         connections.get_credentials(connection_id)
@@ -251,5 +362,10 @@ def list_connection_models(
         else ConnectionCredentials(connection=connections.get_connection(connection_id))
     )
     return list_models(
-        credentials, capability, live=live, local_models=local_models, settings=settings
+        credentials,
+        capability,
+        live=live,
+        local_models=local_models,
+        settings=settings,
+        openrouter_catalog=openrouter_catalog,
     )

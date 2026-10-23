@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Cpu, Package, Sparkles } from "lucide-react";
-import { type ReactNode, type SyntheticEvent, useState } from "react";
+import { type ReactNode, type SyntheticEvent, useId, useState } from "react";
 import { useDownloadLocalModel } from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
@@ -14,7 +14,9 @@ import {
 	ORGANISER_COPY,
 	shortModelName,
 } from "../model/organisers";
+import type { Readiness } from "../model/step-readiness";
 import { ChoiceCard } from "./ChoiceCard";
+import { ReadinessHint } from "./ReadinessHint";
 
 const ORGANISER_ICONS: Record<OfferedComposer, ReactNode> = {
 	semantic_topic: <Cpu aria-hidden="true" />,
@@ -68,6 +70,7 @@ function OrganiserNote({
 interface OrganiseStepProps {
 	composer: OfferedComposer | null;
 	documentCount: number;
+	readiness: Readiness;
 	isStarting: boolean;
 	failureMessage: string | null;
 	onComposerChange: (composer: OfferedComposer) => void;
@@ -78,12 +81,15 @@ interface OrganiseStepProps {
 export function OrganiseStep({
 	composer,
 	documentCount,
+	readiness,
 	isStarting,
 	failureMessage,
 	onComposerChange,
 	onBack,
 	onContinue,
 }: OrganiseStepProps) {
+	const readinessHintId = useId();
+	const isBlocked = !isStarting && !readiness.ready;
 	const downloadModel = useDownloadLocalModel();
 	const [hasStartedDownload, setHasStartedDownload] = useState(false);
 	const [downloadFailure, setDownloadFailure] = useState<string | null>(null);
@@ -135,6 +141,9 @@ export function OrganiseStep({
 				}
 				actions={
 					<>
+						{isBlocked && (
+							<ReadinessHint id={readinessHintId} readiness={readiness} />
+						)}
 						<Button
 							type="button"
 							variant="quiet"
@@ -146,8 +155,9 @@ export function OrganiseStep({
 						<Button
 							type="submit"
 							variant="primary"
-							disabled={isStarting}
+							disabled={isStarting || !readiness.ready}
 							aria-busy={isStarting || undefined}
+							aria-describedby={isBlocked ? readinessHintId : undefined}
 						>
 							<Package size={14} aria-hidden="true" />
 							{isStarting ? "Uploading" : "Build the bundle"}

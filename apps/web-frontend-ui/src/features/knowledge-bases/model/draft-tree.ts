@@ -17,6 +17,8 @@ interface MutableFolder {
 	files: DraftTreeEntry[];
 }
 
+export const ROOT_INDEX_PATH = "index.md";
+
 const PATH_SEPARATOR = "/";
 
 const emptyFolder = (name: string, path: string): MutableFolder => ({
@@ -77,4 +79,12 @@ export function draftTreeOf(
 		folderFor(root, segments.slice(0, -1)).files.push(entry);
 	}
 	return frozenChildren(root);
+}
+
+export function shownBundlePath(
+	entries: readonly DraftTreeEntry[],
+	chosenPath: string,
+): string | null {
+	const isChosenListed = entries.some((entry) => entry.path === chosenPath);
+	return isChosenListed ? chosenPath : (entries[0]?.path ?? null);
 }

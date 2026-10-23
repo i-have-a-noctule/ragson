@@ -1,12 +1,20 @@
 import { expect, test } from "vitest";
 
 import {
-	connectionsBySource,
+	ALL_MODELS_ITEM_ID,
+	activeProviderTab,
+	availableItemId,
+	availableProviderTypes,
+	connectedInventoryOrder,
 	describeRoleCount,
 	findConnection,
+	inventorySelectionOf,
 	providersSearchSchema,
 } from "./provider-inventory";
-import type { ProviderConnectionView } from "./provider-types";
+import type {
+	ProviderConnectionView,
+	ProviderTypeView,
+} from "./provider-types";
 
 const openRouter: ProviderConnectionView = {
 	connection_id: "env:openrouter",
@@ -34,11 +42,60 @@ const local: ProviderConnectionView = {
 	default_for_roles: [],
 };
 
-test("groups connections by source, environment first, skipping empty sources", () => {
-	expect(connectionsBySource([local, openRouter])).toEqual([
-		{ source: "environment", connections: [openRouter] },
-		{ source: "builtin", connections: [local] },
+const anthropic: ProviderConnectionView = {
+	...openRouter,
+	connection_id: "user:anthropic",
+	provider_type: "anthropic",
+	display_name: "Anthropic",
+	source: "user",
+	default_for_roles: [],
+};
+
+test("lists connections in use first, then by name", () => {
+	expect(connectedInventoryOrder([local, anthropic, openRouter])).toEqual([
+		openRouter,
+		anthropic,
+		local,
 	]);
+});
+
+test("offers only provider types without a connection, never local", () => {
+	const typeOf = (
+		providerType: ProviderTypeView["provider_type"],
+	): ProviderTypeView => ({
+		provider_type: providerType,
+		display_name: providerType,
+		capabilities: ["llm"],
+		credential_fields: [],
+		documentation_url: "",
+		environment_variables: [],
+		supports_live_model_listing: false,
+		user_selectable_capabilities: false,
+	});
+	const available = availableProviderTypes(
+		[
+			typeOf("openrouter"),
+			typeOf("local"),
+			typeOf("openai"),
+			typeOf("anthropic"),
+		],
+		[openRouter, local, anthropic],
+	);
+	expect(available.map((providerType) => providerType.provider_type)).toEqual([
+		"openai",
+	]);
+});
+
+test("reads which inventory item was chosen", () => {
+	expect(inventorySelectionOf(ALL_MODELS_ITEM_ID)).toEqual({ kind: "catalog" });
+	expect(inventorySelectionOf(availableItemId("openai"))).toEqual({
+		kind: "available",
+		providerType: "openai",
+	});
+	expect(inventorySelectionOf("env:openrouter")).toEqual({
+		kind: "connection",
+		connectionId: "env:openrouter",
+	});
 });
 
 test("finds the selected connection, or none for the model catalog", () => {
@@ -48,9 +105,9 @@ test("finds the selected connection, or none for the model catalog", () => {
 });
 
 test("counts the roles a connection serves by default", () => {
-	expect(describeRoleCount(openRouter)).toBe("3 roles");
+	expect(describeRoleCount(openRouter)).toBe("In use · 3 roles");
 	expect(describeRoleCount({ ...openRouter, default_for_roles: ["llm"] })).toBe(
-		"1 role",
+		"In use · 1 role",
 	);
 	expect(describeRoleCount(local)).toBeUndefined();
 });
@@ -61,5 +118,16 @@ test("drops an unknown view from the URL", () => {
 	).toEqual({ connection: "a", view: undefined });
 	expect(providersSearchSchema.parse({ view: "models" })).toEqual({
 		view: "models",
+	});
+});
+
+test("the page opens on the answer LLM, or on connections when one is chosen", () => {
+	expect(activeProviderTab({})).toBe("llm");
+	expect(activeProviderTab({ connection: "env:openrouter" })).toBe(
+		"connections",
+	);
+	expect(activeProviderTab({ tab: "rerank" })).toBe("rerank");
+	expect(providersSearchSchema.parse({ tab: "billing" })).toEqual({
+		tab: undefined,
 	});
 });

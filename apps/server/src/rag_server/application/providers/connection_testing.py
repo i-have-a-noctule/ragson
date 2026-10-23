@@ -1,3 +1,4 @@
+import threading
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from time import perf_counter
@@ -19,7 +20,11 @@ from rag_server.application.providers.errors import (
 )
 from rag_server.application.providers.factory import ProviderFactory
 from rag_server.application.providers.model_listing import fetch_live_model_ids
-from rag_server.application.providers.service import ProviderConnectionService
+from rag_server.application.providers.schemas import ProviderConnectionView
+from rag_server.application.providers.service import (
+    LOCAL_CONNECTION_ID,
+    ProviderConnectionService,
+)
 from rag_server.infrastructure.catalogs.provider_catalog import provider_type_spec
 from rag_server.infrastructure.catalogs.schemas import ProviderCapability, ProviderCredentials
 from rag_server.infrastructure.connections.credentials import secret_values_for_redaction
@@ -196,3 +201,34 @@ def run_and_store_connection_test(
             connection_id,
             ConnectionStatus(state=ConnectionState.FAILING, checked_at=datetime.now(UTC)),
         )
+
+
+def _is_testable_without_input(
+    view: ProviderConnectionView, connections: ProviderConnectionService
+) -> bool:
+    if provider_type_spec(view.provider_type).supports_live_model_listing:
+        return True
+    default_models = connections.default_models_for_connection(view.connection_id)
+    return all(capability in default_models for capability in view.enabled_capabilities)
+
+
+def probe_read_only_provider_connections(
+    *,
+    connections: ProviderConnectionService,
+    factory: ProviderFactory,
+    stop_requested: threading.Event,
+) -> int:
+    tested_connection_ids = [
+        view.connection_id
+        for view in connections.list_connections()
+        if not view.editable
+        and view.connection_id != LOCAL_CONNECTION_ID
+        and _is_testable_without_input(view, connections)
+    ]
+    tested_count = 0
+    for connection_id in tested_connection_ids:
+        if stop_requested.is_set():
+            break
+        run_and_store_connection_test(connection_id, connections=connections, factory=factory)
+        tested_count += 1
+    return tested_count

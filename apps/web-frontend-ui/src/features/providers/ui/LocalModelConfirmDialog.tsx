@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Check, Download, X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
@@ -9,11 +9,18 @@ import { Button } from "@/shared/ui/button";
 import { useDownloadLocalModel } from "../api/provider-mutations";
 import { localModelInspectionQueryOptions } from "../api/provider-queries";
 import { describeDownloadSize } from "../model/model-catalog";
+import {
+	ACCELERATOR_LABELS,
+	describeBenchmarkSource,
+	formatHardware,
+	MEMORY_ESTIMATE_ASSUMPTION,
+} from "../model/model-option-facts";
 import { CAPABILITY_LABELS } from "../model/provider-roles";
 import type {
 	LocalModelInfo,
 	LocalModelRequest,
 } from "../model/provider-types";
+import { BenchmarkLink } from "./BenchmarkLink";
 
 interface LocalModelConfirmDialogProps {
 	request: LocalModelRequest | null;
@@ -23,7 +30,7 @@ interface LocalModelConfirmDialogProps {
 }
 
 function ModelFacts({ model }: { model: LocalModelInfo }) {
-	const facts: [string, string][] = [
+	const facts: [string, ReactNode][] = [
 		["Capability", CAPABILITY_LABELS[model.capability]],
 		["Download size", describeDownloadSize(model)],
 		[
@@ -38,16 +45,41 @@ function ModelFacts({ model }: { model: LocalModelInfo }) {
 		],
 		["Languages", model.languages ?? "Unknown"],
 		["License", model.license ?? "Unknown"],
+		[
+			"Benchmark",
+			model.benchmark ? (
+				<BenchmarkLink key="benchmark" benchmark={model.benchmark} />
+			) : (
+				"Not benchmarked"
+			),
+		],
+		[
+			"Parameters",
+			model.hardware ? formatInt(model.hardware.parameter_count) : "Unknown",
+		],
+		["Memory (estimated)", formatHardware(model.hardware)],
+		[
+			"Runs on",
+			model.hardware
+				? ACCELERATOR_LABELS[model.hardware.accelerator]
+				: "Unknown",
+		],
 	];
 	return (
-		<dl className="metric-strip">
-			{facts.map(([label, fact]) => (
-				<div key={label}>
-					<dt>{label}</dt>
-					<dd>{fact}</dd>
-				</div>
-			))}
-		</dl>
+		<>
+			<dl className="metric-strip">
+				{facts.map(([label, fact]) => (
+					<div key={label}>
+						<dt>{label}</dt>
+						<dd>{fact}</dd>
+					</div>
+				))}
+			</dl>
+			{model.benchmark && (
+				<p className="hint">{describeBenchmarkSource(model.benchmark)}</p>
+			)}
+			{model.hardware && <p className="hint">{MEMORY_ESTIMATE_ASSUMPTION}</p>}
+		</>
 	);
 }
 

@@ -229,6 +229,8 @@ def build_harness(
             f"{knowledge_bases_directory.name}-uploads"
         ),
         "bootstrap_on_startup": False,
+        "test_connections_on_startup": False,
+        "fetch_live_model_benchmarks": False,
         "default_chunker": ChunkerName.MARKDOWN_HEADINGS,
         **settings_overrides,
     }

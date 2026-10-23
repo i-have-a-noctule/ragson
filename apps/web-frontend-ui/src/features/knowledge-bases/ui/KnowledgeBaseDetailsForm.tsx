@@ -1,5 +1,5 @@
 import { Check } from "lucide-react";
-import { type SyntheticEvent, useState } from "react";
+import { type SyntheticEvent, useId, useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
@@ -13,6 +13,8 @@ import {
 	KNOWLEDGE_BASE_NAME_MAXIMUM_LENGTH,
 } from "../model/knowledge-base-details";
 import type { KnowledgeBaseInfo } from "../model/knowledge-base-types";
+import { detailsReadiness } from "../model/step-readiness";
+import { ReadinessHint } from "./ReadinessHint";
 
 interface KnowledgeBaseDetailsFormProps {
 	knowledgeBase: KnowledgeBaseInfo;
@@ -33,14 +35,14 @@ export function KnowledgeBaseDetailsForm({
 	const [failureMessage, setFailureMessage] = useState<string | null>(null);
 	const fieldId = `knowledge-base-details-${knowledgeBase.id}`;
 	const isSaving = updateDetails.isPending;
+	const readiness = detailsReadiness(name);
+	const readinessHintId = useId();
+	const isBlocked = !isSaving && !readiness.ready;
 
 	const submit = async (event: SyntheticEvent<HTMLFormElement>) => {
 		event.preventDefault();
 		const details = detailsFromDraft(name, description);
-		if (!details) {
-			setFailureMessage("Name the knowledge base first.");
-			return;
-		}
+		if (!details) return;
 		setFailureMessage(null);
 		try {
 			await updateDetails.mutateAsync({
@@ -92,11 +94,15 @@ export function KnowledgeBaseDetailsForm({
 				<Button type="button" variant="link" onClick={onCancel}>
 					Cancel
 				</Button>
+				{isBlocked && (
+					<ReadinessHint id={readinessHintId} readiness={readiness} />
+				)}
 				<Button
 					type="submit"
 					variant="primary"
-					disabled={isSaving}
+					disabled={isSaving || !readiness.ready}
 					aria-busy={isSaving || undefined}
+					aria-describedby={isBlocked ? readinessHintId : undefined}
 				>
 					<Check size={14} aria-hidden="true" />
 					{isSaving ? "Saving details" : "Save details"}

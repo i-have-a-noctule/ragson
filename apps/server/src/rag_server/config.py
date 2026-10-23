@@ -65,6 +65,9 @@ class Settings(BaseSettings):
     authoring_embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
     okf_import_max_files: int = Field(default=5000, ge=1)
     bootstrap_on_startup: bool = True
+    test_connections_on_startup: bool = True
+    fetch_live_model_benchmarks: bool = True
+    model_catalog_refresh_hours: int = Field(default=24, ge=1)
 
     default_chunker: ChunkerName = ChunkerName.MARKDOWN_HEADINGS
     chunk_size_chars: int = 1200

@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { useSettledEmbeddingSelection } from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
 import { placeholderKeys } from "@/shared/lib/placeholder-keys";
@@ -20,11 +20,7 @@ import { KnowledgeBaseLane } from "./KnowledgeBaseLane";
 
 const SKELETON_LANE_COUNT = 3;
 
-interface KnowledgeBasesPageProps {
-	datasets?: ReactNode;
-}
-
-export function KnowledgeBasesPage({ datasets }: KnowledgeBasesPageProps) {
+export function KnowledgeBasesPage() {
 	const knowledgeBases = useKnowledgeBases();
 	const catalogEmbedding = useSettledEmbeddingSelection();
 	const knowledgeBaseList = knowledgeBases.data ?? [];
@@ -110,8 +106,6 @@ export function KnowledgeBasesPage({ datasets }: KnowledgeBasesPageProps) {
 					/>
 				))}
 			</div>
-
-			{datasets}
 		</div>
 	);
 }

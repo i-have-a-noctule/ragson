@@ -189,6 +189,43 @@ test("offers downloaded local models first and the rest only for download", () =
 	]);
 });
 
+test("lists local models best scored first, unscored ones last", () => {
+	const scored = (model: string, value: number) => ({
+		model,
+		capability: "embedding" as const,
+		source: "local" as const,
+		downloaded: true,
+		benchmark: {
+			name: "mteb_retrieval" as const,
+			label: "MTEB(Multilingual, v2) Retrieval · nDCG@10",
+			value,
+			source_label: "MTEB",
+			source_url: "https://huggingface.co/spaces/mteb/leaderboard",
+			retrieved_on: "2026-10-23",
+		},
+	});
+	const { selectable } = arrangeModelOptions(
+		[
+			scored("BAAI/bge-small-en-v1.5", 36.26),
+			{
+				model: "acme/unscored",
+				capability: "embedding",
+				source: "local",
+				downloaded: true,
+			},
+			scored("Qwen/Qwen3-Embedding-0.6B", 64.65),
+			scored("BAAI/bge-m3", 54.59),
+		],
+		[],
+	);
+	expect(selectable.map((option) => option.model)).toEqual([
+		"Qwen/Qwen3-Embedding-0.6B",
+		"BAAI/bge-m3",
+		"BAAI/bge-small-en-v1.5",
+		"acme/unscored",
+	]);
+});
+
 test("lists remote models newest first", () => {
 	const { selectable, downloadable } = arrangeModelOptions(
 		[

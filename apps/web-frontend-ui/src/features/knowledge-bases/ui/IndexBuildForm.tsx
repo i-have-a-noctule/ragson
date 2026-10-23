@@ -1,5 +1,5 @@
 import { Hammer } from "lucide-react";
-import { type SyntheticEvent, useState } from "react";
+import { type SyntheticEvent, useId, useState } from "react";
 import { type ProviderSelection, useProviders } from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
@@ -12,9 +12,15 @@ import type {
 	ChunkerName,
 	KnowledgeBaseInfo,
 } from "../model/knowledge-base-types";
+import {
+	chunkingReadiness,
+	embeddingReadiness,
+	firstUnready,
+} from "../model/step-readiness";
 import { ChunkingPreviewDrawer } from "./ChunkingPreviewDrawer";
 import { ChunkingStrategyFields } from "./ChunkingStrategyFields";
 import { EmbeddingPicker } from "./EmbeddingPicker";
+import { ReadinessHint } from "./ReadinessHint";
 
 type IndexTarget = "new" | "replace";
 
@@ -45,15 +51,20 @@ export function IndexBuildForm({
 	);
 	const [target, setTarget] = useState<IndexTarget>("new");
 	const [embedding, setEmbedding] = useState<ProviderSelection | null>(null);
-	const [hasEditedSinceCheck, setHasEditedSinceCheck] = useState(true);
 	const [failureMessage, setFailureMessage] = useState<string | null>(null);
 	const chosenEmbedding = embedding?.model.trim()
 		? { ...embedding, model: embedding.model.trim() }
 		: null;
 
 	const draft = readChunkingDraft(chunker, drafts);
-	const invalidKey =
-		!draft.ok && !hasEditedSinceCheck ? draft.invalidKey : null;
+	const invalidKey = draft.ok ? null : draft.invalidKey;
+	const isStarting = buildIndex.isPending;
+	const readiness = firstUnready(
+		chunkingReadiness(draft),
+		embeddingReadiness(embedding),
+	);
+	const readinessHintId = useId();
+	const isBlocked = !isStarting && !readiness.ready;
 	const isReplacingDefault = !hasDefaultIndex || target === "replace";
 	const indexIdPreview = isReplacingDefault
 		? DEFAULT_INDEX_ID
@@ -64,17 +75,7 @@ export function IndexBuildForm({
 	const submit = async (event: SyntheticEvent) => {
 		event.preventDefault();
 		setFailureMessage(null);
-		if (embedding && !chosenEmbedding) {
-			setFailureMessage(
-				"Pick an embedding model or set Embedding back to Server default.",
-			);
-			return;
-		}
-		if (!draft.ok) {
-			setHasEditedSinceCheck(false);
-			setFailureMessage(draft.message);
-			return;
-		}
+		if (!draft.ok) return;
 		try {
 			await buildIndex.mutateAsync({
 				knowledgeBaseId: knowledgeBase.id,
@@ -121,14 +122,18 @@ export function IndexBuildForm({
 							chunking={draft.ok ? draft.chunking : null}
 							embedding={chosenEmbedding}
 						/>
+						{isBlocked && (
+							<ReadinessHint id={readinessHintId} readiness={readiness} />
+						)}
 						<Button
 							type="submit"
 							variant="primary"
-							disabled={buildIndex.isPending}
-							aria-busy={buildIndex.isPending || undefined}
+							disabled={isStarting || !readiness.ready}
+							aria-busy={isStarting || undefined}
+							aria-describedby={isBlocked ? readinessHintId : undefined}
 						>
 							<Hammer size={14} aria-hidden="true" />
-							{buildIndex.isPending ? "Starting build" : "Build index"}
+							{isStarting ? "Starting build" : "Build index"}
 						</Button>
 					</>
 				}
@@ -151,10 +156,7 @@ export function IndexBuildForm({
 					setChunker(nextChunker);
 					setDrafts(defaultDrafts(nextChunker));
 				}}
-				onDraftChange={(key, value) => {
-					setDrafts({ ...drafts, [key]: value });
-					setHasEditedSinceCheck(true);
-				}}
+				onDraftChange={(key, value) => setDrafts({ ...drafts, [key]: value })}
 			/>
 
 			<fieldset className="form-step">

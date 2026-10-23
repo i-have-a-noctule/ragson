@@ -5,6 +5,7 @@ import pytest
 
 from rag_server.application.providers.errors import LiveModelListingError
 from rag_server.application.providers.model_listing import fetch_live_model_ids, list_models
+from rag_server.application.providers.schemas import OpenRouterCatalog
 from rag_server.config import Settings
 from rag_server.infrastructure.catalogs.schemas import (
     ProviderCapability,
@@ -50,6 +51,7 @@ def test_openrouter_embedding_catalog_suggests_the_configured_embedding_model():
         live=False,
         local_models=MagicMock(),
         settings=Settings(embedding_model=EMBEDDING_MODEL),
+        openrouter_catalog=OpenRouterCatalog(),
     )
 
     assert [option.model for option in options] == [EMBEDDING_MODEL]

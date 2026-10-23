@@ -24,6 +24,12 @@ export const knowledgeBaseKeys = {
 		[...knowledgeBaseKeys.all, "draft", knowledgeBaseId] as const,
 	draftFile: (knowledgeBaseId: string, filePath: string) =>
 		[...knowledgeBaseKeys.draft(knowledgeBaseId), "file", filePath] as const,
+	files: (knowledgeBaseId: string) =>
+		[...knowledgeBaseKeys.all, "files", knowledgeBaseId] as const,
+	file: (knowledgeBaseId: string, filePath: string) =>
+		[...knowledgeBaseKeys.files(knowledgeBaseId), filePath] as const,
+	status: (knowledgeBaseId: string, embedding: ProviderSelection | null) =>
+		[...knowledgeBaseKeys.all, "status", knowledgeBaseId, embedding] as const,
 	indexes: (knowledgeBaseId: string, embedding: ProviderSelection | null) =>
 		[...knowledgeBaseKeys.all, "indexes", knowledgeBaseId, embedding] as const,
 	chunkingPreview: (
@@ -54,6 +60,54 @@ export const knowledgeBasesQueryOptions = () =>
 	queryOptions({
 		queryKey: knowledgeBaseKeys.list(),
 		queryFn: async () => dataOf(await api.GET("/knowledge-bases")),
+	});
+
+export const knowledgeBaseFilesQueryOptions = (knowledgeBaseId: string) =>
+	queryOptions({
+		queryKey: knowledgeBaseKeys.files(knowledgeBaseId),
+		queryFn: async () =>
+			dataOf(
+				await api.GET("/knowledge-bases/{knowledge_base_id}/files", {
+					params: { path: { knowledge_base_id: knowledgeBaseId } },
+				}),
+			),
+	});
+
+export const knowledgeBaseFileQueryOptions = (
+	knowledgeBaseId: string,
+	filePath: string,
+) =>
+	queryOptions({
+		queryKey: knowledgeBaseKeys.file(knowledgeBaseId, filePath),
+		queryFn: async () =>
+			dataOf(
+				await api.GET(
+					"/knowledge-bases/{knowledge_base_id}/files/{file_path}",
+					{
+						params: {
+							path: { knowledge_base_id: knowledgeBaseId, file_path: filePath },
+						},
+					},
+				),
+			),
+		retry: false,
+	});
+
+export const knowledgeBaseStatusQueryOptions = (
+	knowledgeBaseId: string,
+	embedding: ProviderSelection | null,
+) =>
+	queryOptions({
+		queryKey: knowledgeBaseKeys.status(knowledgeBaseId, embedding),
+		queryFn: async () =>
+			dataOf(
+				await api.GET("/knowledge-bases/{knowledge_base_id}/status", {
+					params: {
+						path: { knowledge_base_id: knowledgeBaseId },
+						query: embeddingQuery(embedding),
+					},
+				}),
+			),
 	});
 
 export const indexesQueryOptions = (
@@ -111,6 +165,27 @@ export const chunkingPreviewQueryOptions = (
 
 export function useKnowledgeBases() {
 	return useQuery(knowledgeBasesQueryOptions());
+}
+
+export function useKnowledgeBaseFiles(knowledgeBaseId: string) {
+	return useQuery(knowledgeBaseFilesQueryOptions(knowledgeBaseId));
+}
+
+export function useKnowledgeBaseFile(
+	knowledgeBaseId: string,
+	filePath: string | null,
+) {
+	return useQuery({
+		...knowledgeBaseFileQueryOptions(knowledgeBaseId, filePath ?? ""),
+		enabled: filePath !== null,
+	});
+}
+
+export function useKnowledgeBaseStatus(
+	knowledgeBaseId: string,
+	embedding: ProviderSelection | null,
+) {
+	return useQuery(knowledgeBaseStatusQueryOptions(knowledgeBaseId, embedding));
 }
 
 export function useIndexCatalog(

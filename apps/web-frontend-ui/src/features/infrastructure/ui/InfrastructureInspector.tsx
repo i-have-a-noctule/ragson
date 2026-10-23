@@ -285,9 +285,9 @@ export function InfrastructureInspector({
 					<span className="inspector-eyebrow">
 						{KIND_LABELS[connection.kind]} · {SOURCE_LABELS[connection.source]}
 					</span>
-					<h1 className="display" id="inspector-title">
+					<h2 className="display" id="inspector-title">
 						{connection.display_name}
-					</h1>
+					</h2>
 					<div className="inspector-status">
 						<StatusBadge state={connection.status.state} />
 						{connection.status.checked_at && (

@@ -1,5 +1,5 @@
 import { ArrowRight, FileText, FolderTree } from "lucide-react";
-import type { SyntheticEvent } from "react";
+import { type SyntheticEvent, useId } from "react";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
@@ -7,17 +7,21 @@ import { Label } from "@/shared/ui/label";
 import { StepBar } from "@/shared/ui/StepBar";
 import type { CreationSetup } from "../model/creation-steps";
 import type { KnowledgeBaseInfo } from "../model/knowledge-base-types";
+import type { Readiness } from "../model/step-readiness";
 import { BundleDropZone } from "./BundleDropZone";
 import { ChoiceCard } from "./ChoiceCard";
 import { DocumentDropZone } from "./DocumentDropZone";
+import { ReadinessHint } from "./ReadinessHint";
 
 const NAME_MAXIMUM_LENGTH = 120;
+const ID_HINT_ID = "knowledge-base-id-hint";
 
 interface SourceStepProps {
 	addingTo: KnowledgeBaseInfo | null;
 	setup: CreationSetup;
 	knowledgeBaseId: string;
 	idProblem: string | null;
+	readiness: Readiness;
 	isBusy: boolean;
 	failureMessage: string | null;
 	onSetupChange: (setup: CreationSetup) => void;
@@ -39,11 +43,17 @@ export function SourceStep({
 	setup,
 	knowledgeBaseId,
 	idProblem,
+	readiness,
 	isBusy,
 	failureMessage,
 	onSetupChange,
 	onContinue,
 }: SourceStepProps) {
+	const readinessHintId = useId();
+	const isBlocked = !isBusy && !readiness.ready;
+	const isBlockedByIdProblem =
+		isBlocked && idProblem !== null && readiness.reason === idProblem;
+	const blockingHintId = isBlockedByIdProblem ? ID_HINT_ID : readinessHintId;
 	const submit = (event: SyntheticEvent<HTMLFormElement>) => {
 		event.preventDefault();
 		onContinue();
@@ -63,15 +73,21 @@ export function SourceStep({
 					</h2>
 				}
 				actions={
-					<Button
-						type="submit"
-						variant="primary"
-						disabled={isBusy}
-						aria-busy={isBusy || undefined}
-					>
-						<ArrowRight size={14} aria-hidden="true" />
-						{continueLabel(setup, addingTo !== null, isBusy)}
-					</Button>
+					<>
+						{isBlocked && !isBlockedByIdProblem && (
+							<ReadinessHint id={readinessHintId} readiness={readiness} />
+						)}
+						<Button
+							type="submit"
+							variant="primary"
+							disabled={isBusy || !readiness.ready}
+							aria-busy={isBusy || undefined}
+							aria-describedby={isBlocked ? blockingHintId : undefined}
+						>
+							<ArrowRight size={14} aria-hidden="true" />
+							{continueLabel(setup, addingTo !== null, isBusy)}
+						</Button>
+					</>
 				}
 			/>
 			{failureMessage && <Alert announces={false}>{failureMessage}</Alert>}
@@ -83,14 +99,14 @@ export function SourceStep({
 						value={setup.name}
 						maxLength={NAME_MAXIMUM_LENGTH}
 						required
-						aria-describedby="knowledge-base-id-hint"
+						aria-describedby={ID_HINT_ID}
 						aria-invalid={idProblem ? true : undefined}
 						disabled={isBusy}
 						onChange={(event) =>
 							onSetupChange({ ...setup, name: event.target.value })
 						}
 					/>
-					<p className="hint" id="knowledge-base-id-hint">
+					<p className="hint" id={ID_HINT_ID}>
 						{idProblem ?? (
 							<>
 								Id{" "}

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Download, RefreshCw } from "lucide-react";
-import { useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 
 import { messageOf } from "@/shared/api/api-error";
 import { Button } from "@/shared/ui/button";
@@ -22,6 +22,18 @@ import {
 	arrangeModelOptions,
 	describeModelOption,
 } from "../model/model-catalog";
+import {
+	benchmarkSourcesOf,
+	describeBenchmarkSource,
+	formatBenchmark,
+	formatHardware,
+	sourcesHeading,
+} from "../model/model-option-facts";
+import {
+	isFromCreator,
+	modelCreatorLabel,
+	modelCreatorsOf,
+} from "../model/provider-popularity";
 import type {
 	LocalModelRequest,
 	ProviderCapability,
@@ -77,6 +89,13 @@ export function ModelCombobox({
 		options,
 		localModels.data ?? NO_LOCAL_MODELS,
 	);
+	const [creatorFilter, setCreatorFilter] = useState<string | null>(null);
+	const creators = modelCreatorsOf(selectable);
+	const offersCreatorFilter = creators.length > 1;
+	const shownOptions = selectable.filter((option) =>
+		isFromCreator(option, creatorFilter),
+	);
+	const benchmarkSources = benchmarkSourcesOf(options);
 	const isUndownloadedLocalModel = downloadable.some(
 		({ option }) => option.model === value,
 	);
@@ -131,6 +150,25 @@ export function ModelCombobox({
 									event.preventDefault();
 							}}
 						>
+							{offersCreatorFilter && (
+								<div
+									className="segmented model-combobox-creators"
+									role="radiogroup"
+									aria-label="Made by"
+								>
+									{[null, ...creators].map((creator) => (
+										<label key={creator ?? "every-creator"}>
+											<input
+												type="radio"
+												name={`${label}-creator`}
+												checked={creatorFilter === creator}
+												onChange={() => setCreatorFilter(creator)}
+											/>
+											{creator ? modelCreatorLabel(creator) : "All"}
+										</label>
+									))}
+								</div>
+							)}
 							<CommandList aria-label={`${label} options`}>
 								{models.isPending ? (
 									<p className="command-empty">Loading models</p>
@@ -139,15 +177,27 @@ export function ModelCombobox({
 										No listed model matches. The id you typed is used as is.
 									</CommandEmpty>
 								)}
-								{selectable.map((option) => (
+								{shownOptions.map((option) => (
 									<CommandItem
 										key={option.model}
 										value={option.model}
 										onSelect={chooseModel}
 									>
 										<span className="model-combobox-id">{option.model}</span>
-										<span className="menu-item-meta">
-											{describeModelOption(option)}
+										<span className="model-combobox-facts">
+											<span
+												className="menu-item-meta"
+												title={
+													option.benchmark
+														? describeBenchmarkSource(option.benchmark)
+														: undefined
+												}
+											>
+												{formatBenchmark(option.benchmark)}
+											</span>
+											<span className="menu-item-meta">
+												{describeModelOption(option)}
+											</span>
 										</span>
 									</CommandItem>
 								))}
@@ -164,6 +214,14 @@ export function ModelCombobox({
 												<span className="model-combobox-id">
 													{option.model}
 												</span>
+												<span className="model-combobox-facts">
+													<span className="menu-item-meta">
+														{formatBenchmark(option.benchmark)}
+													</span>
+													<span className="menu-item-meta">
+														{formatHardware(option.hardware)}
+													</span>
+												</span>
 												<span className="model-combobox-download">
 													{isDownloading ? (
 														"Downloading"
@@ -179,6 +237,23 @@ export function ModelCombobox({
 									</CommandGroup>
 								)}
 							</CommandList>
+							{benchmarkSources.length > 0 && (
+								<p className="hint model-combobox-sources">
+									{sourcesHeading(benchmarkSources)}:{" "}
+									{benchmarkSources.map((source, position) => (
+										<Fragment key={source.label}>
+											{position > 0 && " · "}
+											<a
+												href={source.rankingUrl}
+												target="_blank"
+												rel="noreferrer"
+											>
+												{source.label}
+											</a>
+										</Fragment>
+									))}
+								</p>
+							)}
 						</PopoverContent>
 					</Command>
 				</Popover>

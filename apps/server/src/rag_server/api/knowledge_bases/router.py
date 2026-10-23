@@ -21,6 +21,7 @@ from rag_server.api.knowledge_bases.dependencies import (
     get_organiser_model_resolver,
     get_preview_embedding_model,
     get_requested_ingestion_pipeline,
+    knowledge_base_contents_errors_to_http,
     knowledge_base_draft_errors_to_http,
     requested_embedding_model_name,
     requested_language_model_selection,
@@ -51,9 +52,14 @@ from rag_server.application.knowledge_base_drafts.organisers import OrganiserMod
 from rag_server.application.knowledge_base_drafts.schemas import (
     DraftFileContent,
     DraftOrganiserInfo,
+    DraftTreeEntry,
     KnowledgeBaseDraft,
 )
 from rag_server.application.knowledge_base_drafts.service import KnowledgeBaseDraftService
+from rag_server.application.knowledge_bases.contents import (
+    knowledge_base_tree,
+    read_knowledge_base_file,
+)
 from rag_server.application.knowledge_bases.schemas import (
     KnowledgeBaseDetails,
     KnowledgeBaseInfo,
@@ -131,6 +137,22 @@ def get_knowledge_base_status(
 ) -> KnowledgeBaseStatus:
     ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
     return knowledge_base_status(knowledge_base_id, settings, vector_store, embedding_model_name)
+
+
+@router.get("/{knowledge_base_id}/files", response_model=list[DraftTreeEntry])
+def list_knowledge_base_files(
+    knowledge_base_id: str, settings: Settings = Depends(get_settings)
+) -> list[DraftTreeEntry]:
+    with knowledge_base_contents_errors_to_http():
+        return knowledge_base_tree(knowledge_base_id, settings)
+
+
+@router.get("/{knowledge_base_id}/files/{file_path:path}", response_model=DraftFileContent)
+def get_knowledge_base_file(
+    knowledge_base_id: str, file_path: str, settings: Settings = Depends(get_settings)
+) -> DraftFileContent:
+    with knowledge_base_contents_errors_to_http():
+        return read_knowledge_base_file(knowledge_base_id, file_path, settings)
 
 
 @router.get("/{knowledge_base_id}/indexes", response_model=list[IndexInfo])

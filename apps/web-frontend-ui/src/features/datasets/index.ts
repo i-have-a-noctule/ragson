@@ -10,4 +10,3 @@ export type { DatasetSummary } from "./model/dataset-types";
 export { DatasetEditorPage } from "./ui/DatasetEditorPage";
 export { DatasetGenerationPage } from "./ui/DatasetGenerationPage";
 export { DatasetsPage } from "./ui/DatasetsPage";
-export { KnowledgeBaseDatasets } from "./ui/KnowledgeBaseDatasets";

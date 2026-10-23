@@ -526,6 +526,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/knowledge-bases/{knowledge_base_id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Knowledge Base Files */
+        get: operations["list_knowledge_base_files_knowledge_bases__knowledge_base_id__files_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/knowledge-bases/{knowledge_base_id}/files/{file_path}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Knowledge Base File */
+        get: operations["get_knowledge_base_file_knowledge_bases__knowledge_base_id__files__file_path__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/knowledge-bases/{knowledge_base_id}/indexes": {
         parameters: {
             query?: never;
@@ -2515,8 +2549,26 @@ export interface components {
             /** Model Id */
             model_id: string;
         };
+        /** LocalModelHardware */
+        LocalModelHardware: {
+            /**
+             * Accelerator
+             * @enum {string}
+             */
+            accelerator: "cpu_ok" | "gpu_recommended";
+            /** Estimated Memory Megabytes */
+            estimated_memory_megabytes: number;
+            /**
+             * Is Estimated
+             * @default true
+             */
+            is_estimated: boolean;
+            /** Parameter Count */
+            parameter_count: number;
+        };
         /** LocalModelInfo */
         LocalModelInfo: {
+            benchmark?: components["schemas"]["ModelBenchmark"] | null;
             capability: components["schemas"]["ProviderCapability"];
             /** Curated */
             curated: boolean;
@@ -2530,6 +2582,7 @@ export interface components {
             downloaded_bytes?: number | null;
             /** Error */
             error?: string | null;
+            hardware?: components["schemas"]["LocalModelHardware"] | null;
             /** Huggingface Url */
             huggingface_url: string;
             /** Languages */
@@ -2594,6 +2647,29 @@ export interface components {
             mean: number;
             /** Sample Count */
             sample_count: number;
+        };
+        /** ModelBenchmark */
+        ModelBenchmark: {
+            /** Benchmark Version */
+            benchmark_version?: string | null;
+            /** Label */
+            label: string;
+            /**
+             * Name
+             * @enum {string}
+             */
+            name: "mteb_retrieval" | "ettin_rerank" | "agentset_elo" | "jevbench" | "artificial_analysis_intelligence";
+            /**
+             * Retrieved On
+             * Format: date
+             */
+            retrieved_on: string;
+            /** Source Label */
+            source_label: string;
+            /** Source Url */
+            source_url: string;
+            /** Value */
+            value: number;
         };
         /** ModelUsage */
         ModelUsage: {
@@ -2726,11 +2802,15 @@ export interface components {
         };
         /** ProviderModelOption */
         ProviderModelOption: {
+            benchmark?: components["schemas"]["ModelBenchmark"] | null;
             capability: components["schemas"]["ProviderCapability"];
             /** Context Window Tokens */
             context_window_tokens?: number | null;
+            /** Cost Per Thousand Queries */
+            cost_per_thousand_queries?: number | null;
             /** Downloaded */
             downloaded?: boolean | null;
+            hardware?: components["schemas"]["LocalModelHardware"] | null;
             /** Input Cost Per Million Tokens */
             input_cost_per_million_tokens?: number | null;
             /** Model */
@@ -4546,6 +4626,69 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["KnowledgeBaseDraft"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_knowledge_base_files_knowledge_bases__knowledge_base_id__files_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                knowledge_base_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftTreeEntry"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_knowledge_base_file_knowledge_bases__knowledge_base_id__files__file_path__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                knowledge_base_id: string;
+                file_path: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftFileContent"];
                 };
             };
             /** @description Validation Error */

@@ -689,3 +689,9 @@
 	justify-items: start;
 	gap: var(--spacing-8);
 }
+
+.drawer-body .bundle-explorer {
+	grid-template-columns: minmax(0, 1fr);
+	grid-template-rows: 240px minmax(0, 1fr);
+	height: clamp(560px, 72vh, 820px);
+}

@@ -2,11 +2,13 @@ import { z } from "zod";
 
 import {
 	activeConnectionOf,
+	connectionsForKind,
 	INFRASTRUCTURE_KINDS,
 } from "./infrastructure-catalog";
 import type {
 	InfrastructureConnectionView,
 	InfrastructureKind,
+	InfrastructureTypeView,
 } from "./infrastructure-types";
 
 export const infrastructureSearchSchema = z.object({
@@ -42,4 +44,48 @@ export function selectedConnectionOf(
 		if (active) return active;
 	}
 	return connections[0] ?? null;
+}
+
+export function availableInfrastructureTypes(
+	infrastructureTypes: readonly InfrastructureTypeView[],
+	connections: readonly InfrastructureConnectionView[],
+): InfrastructureTypeView[] {
+	const connectedTypes = new Set(
+		connections.map((connection) => connection.infrastructure_type),
+	);
+	return infrastructureTypes.filter(
+		(infrastructureType) =>
+			infrastructureType.user_creatable &&
+			!connectedTypes.has(infrastructureType.infrastructure_type),
+	);
+}
+
+export interface StorageBay {
+	kind: InfrastructureKind;
+	active: InfrastructureConnectionView | null;
+	standby: InfrastructureConnectionView[];
+	available: InfrastructureTypeView[];
+}
+
+export function storageBays(
+	connections: InfrastructureConnectionView[],
+	infrastructureTypes: readonly InfrastructureTypeView[],
+): StorageBay[] {
+	const addableTypes = availableInfrastructureTypes(
+		infrastructureTypes,
+		connections,
+	);
+	return INFRASTRUCTURE_KINDS.map((kind) => {
+		const active = activeConnectionOf(connections, kind);
+		return {
+			kind,
+			active,
+			standby: connectionsForKind(connections, kind).filter(
+				(connection) => connection !== active,
+			),
+			available: addableTypes.filter(
+				(infrastructureType) => infrastructureType.kind === kind,
+			),
+		};
+	});
 }

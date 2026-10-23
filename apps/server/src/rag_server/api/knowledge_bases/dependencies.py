@@ -7,7 +7,7 @@ from rag_sdk.authoring.validation import BundleValidator
 from rag_sdk.conversion.base import DocumentConverter
 from rag_sdk.embeddings.base import EmbeddingModel
 from rag_sdk.ingestion.pipeline import IngestionPipeline
-from rag_sdk.knowledge.errors import UnknownKnowledgeBaseError
+from rag_sdk.knowledge.errors import KnowledgeBaseError, UnknownKnowledgeBaseError
 from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.vector_stores.errors import VectorStoreOperationError
 from rag_server.api.dependencies import (
@@ -37,6 +37,7 @@ from rag_server.application.knowledge_base_drafts.errors import (
 from rag_server.application.knowledge_base_drafts.organisers import OrganiserModelResolver
 from rag_server.application.knowledge_base_drafts.registry import KnowledgeBaseDraftRegistry
 from rag_server.application.knowledge_base_drafts.service import KnowledgeBaseDraftService
+from rag_server.application.knowledge_bases.errors import UnknownKnowledgeBaseFileError
 from rag_server.application.providers.resolution import ProviderSelectionResolver
 from rag_server.application.providers.role_schemas import ProviderSelection
 from rag_server.composition import (
@@ -68,6 +69,7 @@ INCOMPLETE_LANGUAGE_MODEL_SELECTION_DETAIL = (
     "llm_connection_id and llm_model must be provided together"
 )
 DRAFT_NOT_FOUND_ERRORS = (UnknownDraftError, UnknownDraftFileError, UnknownKnowledgeBaseError)
+CONTENTS_NOT_FOUND_ERRORS = (UnknownKnowledgeBaseError, UnknownKnowledgeBaseFileError)
 DRAFT_CONFLICT_ERRORS = (
     BuiltInKnowledgeBaseError,
     DraftInProgressError,
@@ -202,3 +204,13 @@ def knowledge_base_draft_errors_to_http() -> Generator[None, None, None]:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(error)
         ) from error
+
+
+@contextmanager
+def knowledge_base_contents_errors_to_http() -> Generator[None, None, None]:
+    try:
+        yield
+    except CONTENTS_NOT_FOUND_ERRORS as error:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
+    except KnowledgeBaseError as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error

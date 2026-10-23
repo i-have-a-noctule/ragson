@@ -36,6 +36,7 @@ import { CAPABILITY_LABELS } from "../model/provider-roles";
 import type {
 	ProviderCapability,
 	ProviderConnectionView,
+	ProviderType,
 	ProviderTypeView,
 } from "../model/provider-types";
 import { CredentialInput } from "./CredentialInput";
@@ -48,6 +49,8 @@ interface ConnectionFormProps {
 	isOpen: boolean;
 	providerTypes: ProviderTypeView[];
 	connection: ProviderConnectionView | null;
+	initialProviderType: ProviderType | null;
+	connectedProviderTypes: ReadonlySet<ProviderType>;
 	secretsStorageAvailable: boolean;
 	onClose: () => void;
 }
@@ -95,10 +98,12 @@ function CapabilityChecks({
 function ProviderTypeField({
 	providerTypes,
 	providerType,
+	connectedProviderTypes,
 	onChange,
 }: {
 	providerTypes: ProviderTypeView[];
 	providerType: ProviderTypeView | undefined;
+	connectedProviderTypes: ReadonlySet<ProviderType>;
 	onChange: (nextProviderType: string) => void;
 }) {
 	return (
@@ -121,6 +126,9 @@ function ProviderTypeField({
 									value={candidate.provider_type}
 								>
 									{candidate.display_name}
+									{connectedProviderTypes.has(candidate.provider_type) && (
+										<span className="menu-item-meta"> · connected</span>
+									)}
 								</SelectItem>
 							))}
 						</SelectGroup>
@@ -144,13 +152,15 @@ function ProviderTypeField({
 function FormBody({
 	providerTypes,
 	connection,
+	initialProviderType,
+	connectedProviderTypes,
 	secretsStorageAvailable,
 	onClose,
 }: Omit<ConnectionFormProps, "isOpen">) {
 	const createConnection = useCreateProviderConnection();
 	const updateConnection = useUpdateProviderConnection();
 	const [values, setValues] = useState<ConnectionFormValues>(() =>
-		initialValues(connection, providerTypes),
+		initialValues(connection, providerTypes, initialProviderType),
 	);
 	const [error, setError] = useState<string | null>(null);
 	const isSaving = createConnection.isPending || updateConnection.isPending;
@@ -199,6 +209,7 @@ function FormBody({
 				<ProviderTypeField
 					providerTypes={providerTypes}
 					providerType={providerType}
+					connectedProviderTypes={connectedProviderTypes}
 					onChange={(nextProviderType) =>
 						setValues(valuesForProviderType(providerTypes, nextProviderType))
 					}
@@ -310,7 +321,10 @@ export function ConnectionForm({
 						</header>
 						{isOpen && (
 							<FormBody
-								key={connection?.connection_id ?? "new"}
+								key={
+									connection?.connection_id ??
+									`new-${formProps.initialProviderType ?? "any"}`
+								}
 								connection={connection}
 								onClose={onClose}
 								{...formProps}

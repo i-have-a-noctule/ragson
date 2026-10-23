@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Hammer } from "lucide-react";
-import { type SyntheticEvent, useState } from "react";
+import { type SyntheticEvent, useId, useState } from "react";
 import { type ProviderSelection, useProviders } from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
@@ -12,8 +12,10 @@ import { useBuildIndex } from "../api/knowledge-base-mutations";
 import { indexesQueryOptions } from "../api/knowledge-base-queries";
 import { describeChunking } from "../model/chunkers";
 import type { ChunkingConfig } from "../model/knowledge-base-types";
+import { embeddingReadiness } from "../model/step-readiness";
 import { EmbeddingPicker } from "./EmbeddingPicker";
 import { IndexBuildProgress } from "./IndexBuildProgress";
+import { ReadinessHint } from "./ReadinessHint";
 
 interface IndexStepProps {
 	knowledgeBaseId: string;
@@ -82,15 +84,12 @@ export function IndexStep({
 		? { ...embedding, model: embedding.model.trim() }
 		: null;
 	const isStarting = buildIndex.isPending;
+	const readiness = embeddingReadiness(embedding);
+	const readinessHintId = useId();
+	const isBlocked = !isStarting && !readiness.ready;
 
 	const submit = async (event: SyntheticEvent<HTMLFormElement>) => {
 		event.preventDefault();
-		if (embedding && !chosenEmbedding) {
-			setFailureMessage(
-				"Pick an embedding model or set Embedding back to Server default.",
-			);
-			return;
-		}
 		setFailureMessage(null);
 		try {
 			await buildIndex.mutateAsync({
@@ -119,6 +118,9 @@ export function IndexStep({
 				actions={
 					!builtWith && (
 						<>
+							{isBlocked && (
+								<ReadinessHint id={readinessHintId} readiness={readiness} />
+							)}
 							<Button
 								type="button"
 								variant="quiet"
@@ -130,8 +132,9 @@ export function IndexStep({
 							<Button
 								type="submit"
 								variant="primary"
-								disabled={isStarting}
+								disabled={isStarting || !readiness.ready}
 								aria-busy={isStarting || undefined}
+								aria-describedby={isBlocked ? readinessHintId : undefined}
 							>
 								<Hammer size={14} aria-hidden="true" />
 								{isStarting ? "Starting build" : "Build index"}

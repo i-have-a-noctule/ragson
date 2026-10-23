@@ -24,6 +24,7 @@ import {
 } from "../model/pipeline-stages";
 import { IndexBuildForm } from "./IndexBuildForm";
 import { KnowledgeBaseActions } from "./KnowledgeBaseActions";
+import { KnowledgeBaseContentsDrawer } from "./KnowledgeBaseContentsDrawer";
 import { KnowledgeBaseDetailsForm } from "./KnowledgeBaseDetailsForm";
 import { KnowledgeBaseIndexes } from "./KnowledgeBaseIndexes";
 
@@ -129,6 +130,9 @@ export function KnowledgeBaseLane({
 					<StatePill state={knowledgeBaseState(knowledgeBase, indexes)} />
 				</div>
 				<div className="knowledge-base-actions">
+					{knowledgeBase.documents > 0 && (
+						<KnowledgeBaseContentsDrawer knowledgeBase={knowledgeBase} />
+					)}
 					{canEditDetails(knowledgeBase) && !isEditingDetails && (
 						<Button
 							type="button"
