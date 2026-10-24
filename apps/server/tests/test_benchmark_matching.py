@@ -7,7 +7,7 @@ from rag_server.application.providers import connection_testing
 from rag_server.application.providers.benchmark_matching import openrouter_model_ids
 from rag_server.application.providers.model_listing import list_models
 from rag_server.application.providers.openrouter_catalog import OpenRouterCatalogCache
-from rag_server.application.providers.schemas import OpenRouterCatalog
+from rag_server.application.providers.schemas import OpenRouterCatalog, VercelAIGatewayCatalog
 from rag_server.config import Settings
 from rag_server.infrastructure.catalogs.provider_catalog import provider_type_spec
 from rag_server.infrastructure.catalogs.schemas import (
@@ -116,6 +116,7 @@ def test_language_models_get_the_artificial_analysis_index_and_openrouter_price(
         openrouter_catalog=OpenRouterCatalog(
             models={OPUS.model_id: OPUS}, retrieved_on=CATALOG_DAY
         ),
+        vercel_ai_gateway_catalog=VercelAIGatewayCatalog(),
     )
 
     opus = next(option for option in options if option.model == OPUS.model_id)
@@ -134,6 +135,7 @@ def test_embedding_models_get_their_bundled_mteb_score():
         local_models=MagicMock(),
         settings=Settings(),
         openrouter_catalog=OpenRouterCatalog(),
+        vercel_ai_gateway_catalog=VercelAIGatewayCatalog(),
     )
 
     small = next(option for option in options if option.model == "text-embedding-3-small")
@@ -149,6 +151,7 @@ def test_rerank_models_with_a_per_query_price_report_it_per_thousand_queries():
         local_models=MagicMock(),
         settings=Settings(),
         openrouter_catalog=OpenRouterCatalog(),
+        vercel_ai_gateway_catalog=VercelAIGatewayCatalog(),
     )
 
     priced = [option for option in options if option.cost_per_thousand_queries is not None]
@@ -254,6 +257,7 @@ def test_openrouter_rerank_lists_only_its_rerank_models_with_their_benchmark():
             models={OPUS.model_id: OPUS, rerank_model.model_id: rerank_model},
             retrieved_on=CATALOG_DAY,
         ),
+        vercel_ai_gateway_catalog=VercelAIGatewayCatalog(),
     )
 
     assert [option.model for option in options] == ["voyageai/rerank-2.5"]
@@ -281,6 +285,7 @@ def test_openrouter_decision_models_come_from_its_decisions_listing():
             models={OPUS.model_id: OPUS, jev.model_id: jev, decider.model_id: decider},
             retrieved_on=CATALOG_DAY,
         ),
+        vercel_ai_gateway_catalog=VercelAIGatewayCatalog(),
     )
 
     assert [option.model for option in options] == [
@@ -299,6 +304,7 @@ def test_typesafe_lists_its_jev_decision_models():
         local_models=MagicMock(),
         settings=Settings(),
         openrouter_catalog=OpenRouterCatalog(),
+        vercel_ai_gateway_catalog=VercelAIGatewayCatalog(),
     )
 
     models = [option.model for option in options]

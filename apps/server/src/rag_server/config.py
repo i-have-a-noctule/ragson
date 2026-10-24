@@ -67,6 +67,7 @@ class Settings(BaseSettings):
     bootstrap_on_startup: bool = True
     test_connections_on_startup: bool = True
     fetch_live_model_benchmarks: bool = True
+    fetch_vercel_ai_gateway_catalog: bool = True
     model_catalog_refresh_hours: int = Field(default=24, ge=1)
 
     default_chunker: ChunkerName = ChunkerName.MARKDOWN_HEADINGS

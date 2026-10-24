@@ -36,5 +36,5 @@ test("splits source paths on new lines and commas", () => {
 		"b.md",
 		"c.md",
 	]);
-	expect(formatSourcePaths(["a.md", "b.md"])).toBe("a.md\nb.md");
+	expect(formatSourcePaths(["a.md", "b.md"])).toBe("a.md, b.md");
 });

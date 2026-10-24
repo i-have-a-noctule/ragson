@@ -73,6 +73,9 @@ from rag_server.application.providers.schemas import (
     ResolvedRoleKey,
 )
 from rag_server.application.providers.service import ProviderConnectionService
+from rag_server.application.providers.vercel_ai_gateway_catalog import (
+    VercelAIGatewayCatalogCache,
+)
 from rag_server.application.strategies.factory import StrategyFactory
 from rag_server.application.strategies.schemas import StrategyComponents
 from rag_server.config import Settings, read_provider_environment
@@ -82,7 +85,11 @@ from rag_server.infrastructure.app_database.base import (
     ExperimentStore,
 )
 from rag_server.infrastructure.catalogs.infrastructure_catalog import INFRASTRUCTURE_CATALOG
-from rag_server.infrastructure.catalogs.schemas import InfrastructureKind, InfrastructureType
+from rag_server.infrastructure.catalogs.schemas import (
+    InfrastructureKind,
+    InfrastructureType,
+    ProviderType,
+)
 from rag_server.infrastructure.connections.base import ConnectionStore
 from rag_server.infrastructure.connections.builtin_connections import builtin_connection
 from rag_server.infrastructure.connections.credentials import (
@@ -457,6 +464,10 @@ def get_openrouter_catalog_cache(request: Request) -> OpenRouterCatalogCache:
     return request.app.state.openrouter_catalog
 
 
+def get_vercel_ai_gateway_catalog_cache(request: Request) -> VercelAIGatewayCatalogCache:
+    return request.app.state.vercel_ai_gateway_catalog
+
+
 def get_local_model_downloads(request: Request) -> LocalModelDownloadRegistry:
     return request.app.state.local_model_downloads
 
@@ -543,6 +554,12 @@ def _prepare_providers(app: FastAPI) -> None:
         rotated_event="provider_secrets_rotated",
         not_rotated_event="provider_secrets_not_rotated",
     )
+    has_vercel_ai_gateway_connection = any(
+        connection.provider_type is ProviderType.VERCEL_AI_GATEWAY
+        for connection in connections.list_connections()
+    )
+    if has_vercel_ai_gateway_connection:
+        app.state.vercel_ai_gateway_catalog.warm_up()
 
 
 def _prepare_infrastructure(app: FastAPI, settings: Settings) -> None:
@@ -600,6 +617,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         retry_after=MODEL_CATALOG_RETRY_AFTER,
         timeout_seconds=MODEL_CATALOG_TIMEOUT_SECONDS,
         enabled=settings.fetch_live_model_benchmarks,
+    )
+    app.state.vercel_ai_gateway_catalog = VercelAIGatewayCatalogCache(
+        refresh_after=timedelta(hours=settings.model_catalog_refresh_hours),
+        retry_after=MODEL_CATALOG_RETRY_AFTER,
+        timeout_seconds=MODEL_CATALOG_TIMEOUT_SECONDS,
+        enabled=settings.fetch_vercel_ai_gateway_catalog,
     )
     try:
         discard_stale_drafts(settings)

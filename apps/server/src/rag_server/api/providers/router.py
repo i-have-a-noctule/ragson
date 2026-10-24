@@ -33,6 +33,9 @@ from rag_server.application.providers.schemas import (
     UpdateRoleDefaultsRequest,
 )
 from rag_server.application.providers.service import ProviderConnectionService
+from rag_server.application.providers.vercel_ai_gateway_catalog import (
+    VercelAIGatewayCatalogCache,
+)
 from rag_server.composition import (
     get_local_model_downloads,
     get_local_model_manager,
@@ -40,6 +43,7 @@ from rag_server.composition import (
     get_provider_connection_service,
     get_provider_factory,
     get_settings,
+    get_vercel_ai_gateway_catalog_cache,
 )
 from rag_server.config import Settings
 from rag_server.infrastructure.catalogs.schemas import ProviderCapability
@@ -165,6 +169,9 @@ def list_provider_connection_models(
     connections: ProviderConnectionService = Depends(get_provider_connection_service),
     local_models: LocalModelManager = Depends(get_local_model_manager),
     openrouter_catalog: OpenRouterCatalogCache = Depends(get_openrouter_catalog_cache),
+    vercel_ai_gateway_catalog_cache: VercelAIGatewayCatalogCache = Depends(
+        get_vercel_ai_gateway_catalog_cache
+    ),
 ) -> list[ProviderModelOption]:
     with provider_errors_to_http():
         return list_connection_models(
@@ -175,6 +182,7 @@ def list_provider_connection_models(
             local_models=local_models,
             settings=settings,
             openrouter_catalog=openrouter_catalog.catalog(),
+            vercel_ai_gateway_catalog_cache=vercel_ai_gateway_catalog_cache,
         )
 
 

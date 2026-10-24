@@ -4339,6 +4339,9 @@ topic-clustering = [
     { name = "numpy", version = "2.5.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "scikit-learn" },
 ]
+vercel-ai-gateway = [
+    { name = "httpx" },
+]
 weaviate = [
     { name = "weaviate-client" },
 ]
@@ -4349,6 +4352,7 @@ requires-dist = [
     { name = "firecrawl-anydoc", marker = "extra == 'anydoc'", specifier = "==0.2.4" },
     { name = "httpx", marker = "extra == 'litellm'", specifier = ">=0.28.1" },
     { name = "httpx", marker = "extra == 'openrouter'", specifier = ">=0.28.1" },
+    { name = "httpx", marker = "extra == 'vercel-ai-gateway'", specifier = ">=0.28.1" },
     { name = "langfuse", marker = "extra == 'langfuse'", specifier = ">=4.17" },
     { name = "lettucedetect", marker = "extra == 'lettucedetect'", specifier = ">=0.2.3" },
     { name = "litellm", marker = "extra == 'litellm'", specifier = "==1.105.1" },
@@ -4366,7 +4370,7 @@ requires-dist = [
     { name = "python-frontmatter", specifier = ">=1.1.0" },
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "qdrant-client", marker = "extra == 'qdrant'", specifier = ">=1.19.1" },
-    { name = "rag-sdk", extras = ["anydoc", "chroma", "html", "langfuse", "lettucedetect", "litellm", "local-models", "neo4j", "okf-validation", "openrouter", "pgvector", "pinecone", "pydantic-ai", "qdrant", "topic-clustering", "weaviate"], marker = "extra == 'all'", editable = "packages/rag-sdk" },
+    { name = "rag-sdk", extras = ["anydoc", "chroma", "html", "langfuse", "lettucedetect", "litellm", "local-models", "neo4j", "okf-validation", "openrouter", "pgvector", "pinecone", "pydantic-ai", "qdrant", "topic-clustering", "vercel-ai-gateway", "weaviate"], marker = "extra == 'all'", editable = "packages/rag-sdk" },
     { name = "rank-bm25", specifier = ">=0.2.2" },
     { name = "scikit-learn", marker = "extra == 'topic-clustering'", specifier = ">=1.9.1,<2" },
     { name = "sentence-transformers", marker = "extra == 'local-models'", specifier = ">=6.1.0" },
@@ -4375,7 +4379,7 @@ requires-dist = [
     { name = "typing-extensions", specifier = ">=4.12" },
     { name = "weaviate-client", marker = "extra == 'weaviate'", specifier = ">=4.23.1" },
 ]
-provides-extras = ["chroma", "qdrant", "pgvector", "pinecone", "weaviate", "neo4j", "litellm", "local-models", "lettucedetect", "langfuse", "all", "anydoc", "html", "topic-clustering", "okf-validation", "pydantic-ai", "openrouter"]
+provides-extras = ["chroma", "qdrant", "pgvector", "pinecone", "weaviate", "neo4j", "litellm", "local-models", "lettucedetect", "langfuse", "all", "anydoc", "html", "topic-clustering", "okf-validation", "pydantic-ai", "openrouter", "vercel-ai-gateway"]
 
 [[package]]
 name = "rag-server"

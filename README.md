@@ -22,9 +22,10 @@ cp .env.example .env                 # OPENROUTER_API_KEY y secretos de Langfuse
 cp apps/web-frontend-ui/.env.example apps/web-frontend-ui/.env
 make install                         # uv sync + pnpm install
 make infra-up                        # Neo4j + Chroma + Langfuse
-make dev-server                      # http://localhost:8000
-make dev-web                         # http://localhost:5174
+make dev                             # backend :8000 + frontend :5174 en una terminal
 ```
+
+Para levantarlos por separado: `make dev-server` (http://localhost:8000) y `make dev-web` (http://localhost:5174).
 
 ## Comandos
 

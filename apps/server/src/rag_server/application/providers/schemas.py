@@ -21,7 +21,10 @@ from rag_server.infrastructure.catalogs.schemas import (
     ProviderCapability,
     ProviderType,
 )
-from rag_server.infrastructure.connections.schemas import OpenRouterModelInfo
+from rag_server.infrastructure.connections.schemas import (
+    OpenRouterModelInfo,
+    VercelAIGatewayCatalogEntry,
+)
 from rag_server.infrastructure.local_models.schemas import LocalModelState
 
 RoleDefaultSource = Literal["user", "environment", "fallback", "broken", "none"]
@@ -98,6 +101,11 @@ class ProviderModelOption(FrozenModel):
 
 class OpenRouterCatalog(FrozenModel):
     models: dict[str, OpenRouterModelInfo] = Field(default_factory=dict)
+    retrieved_on: date | None = None
+
+
+class VercelAIGatewayCatalog(FrozenModel):
+    models: dict[str, VercelAIGatewayCatalogEntry] = Field(default_factory=dict)
     retrieved_on: date | None = None
 
 

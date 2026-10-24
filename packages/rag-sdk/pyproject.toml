@@ -49,7 +49,7 @@ langfuse = [
     "langfuse>=4.17",
 ]
 all = [
-    "rag-sdk[anydoc,chroma,html,langfuse,lettucedetect,litellm,local-models,neo4j,okf-validation,openrouter,pgvector,pinecone,pydantic-ai,qdrant,topic-clustering,weaviate]",
+    "rag-sdk[anydoc,chroma,html,langfuse,lettucedetect,litellm,local-models,neo4j,okf-validation,openrouter,pgvector,pinecone,pydantic-ai,qdrant,topic-clustering,vercel-ai-gateway,weaviate]",
 ]
 anydoc = [
     "firecrawl-anydoc==0.2.4",
@@ -68,6 +68,9 @@ pydantic-ai = [
     "pydantic-ai-slim==1.107.9",
 ]
 openrouter = [
+    "httpx>=0.28.1",
+]
+vercel-ai-gateway = [
     "httpx>=0.28.1",
 ]
 

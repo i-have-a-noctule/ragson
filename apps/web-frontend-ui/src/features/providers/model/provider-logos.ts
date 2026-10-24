@@ -17,6 +17,7 @@ const typesafe: BrandLogoAsset = { file: "typesafe.png", tone: "color" };
 // Local models are downloaded from Hugging Face.
 export const PROVIDER_LOGOS: Record<ProviderType, BrandLogoAsset> = {
 	openrouter: mono("openrouter"),
+	vercel_ai_gateway: mono("vercel"),
 	openai: mono("openai"),
 	anthropic: mono("anthropic"),
 	gemini: color("gemini"),
@@ -48,10 +49,13 @@ export const MODEL_CREATOR_LOGOS: Readonly<Record<string, BrandLogoAsset>> = {
 	"meta-llama": color("meta"),
 	meta: color("meta"),
 	mistralai: color("mistral"),
+	mistral: color("mistral"),
 	"x-ai": mono("xai"),
+	spacexai: mono("xai"),
 	deepseek: color("deepseek"),
 	qwen: color("qwen"),
 	"z-ai": mono("z-ai"),
+	zai: mono("z-ai"),
 	moonshotai: mono("moonshot"),
 	minimax: color("minimax"),
 	cohere: color("cohere"),
@@ -72,13 +76,16 @@ export const MODEL_CREATOR_LOGOS: Readonly<Record<string, BrandLogoAsset>> = {
 	upstage: color("upstage"),
 	cloudflare: color("cloudflare"),
 	voyageai: mono("voyage"),
+	voyage: mono("voyage"),
 	baai: mono("baai"),
 	"sentence-transformers": color("hugging-face"),
 	elevenlabs: mono("elevenlabs"),
 	recraft: mono("recraft"),
 	"black-forest-labs": mono("black-forest-labs"),
+	bfl: mono("black-forest-labs"),
 	"aion-labs": color("aion-labs"),
 	typesafe,
+	"typesafe-ai": typesafe,
 	togethercomputer: color("together"),
 };
 

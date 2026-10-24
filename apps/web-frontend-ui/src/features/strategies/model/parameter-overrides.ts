@@ -95,10 +95,19 @@ export function withoutStrategy(
 	return otherStrategies;
 }
 
-export function changedCountLabel(
+export function withoutParameter(
 	overrides: StrategyParameterOverrides,
 	strategy: StrategyName,
-): string {
-	const changedCount = Object.keys(overrides[strategy] ?? {}).length;
-	return changedCount ? `${changedCount} changed` : "Research defaults";
+	parameterName: string,
+): StrategyParameterOverrides {
+	const { [parameterName]: _removed, ...remaining } = overrides[strategy] ?? {};
+	const otherStrategies = withoutStrategy(overrides, strategy);
+	return Object.keys(remaining).length
+		? { ...otherStrategies, [strategy]: remaining }
+		: otherStrategies;
 }
+
+export const changedCountOf = (
+	overrides: StrategyParameterOverrides,
+	strategy: StrategyName,
+) => Object.keys(overrides[strategy] ?? {}).length;

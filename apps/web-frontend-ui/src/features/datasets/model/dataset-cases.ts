@@ -25,4 +25,4 @@ export const parseSourcePaths = (typedPaths: string) =>
 		.map((path) => path.trim())
 		.filter(Boolean);
 
-export const formatSourcePaths = (paths: string[]) => paths.join("\n");
+export const formatSourcePaths = (paths: readonly string[]) => paths.join(", ");
