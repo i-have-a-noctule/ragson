@@ -14,6 +14,7 @@ from rag_server.infrastructure.connections.schemas import (
 
 class ProviderType(StrEnum):
     OPENROUTER = "openrouter"
+    VERCEL_AI_GATEWAY = "vercel_ai_gateway"
     OPENAI = "openai"
     ANTHROPIC = "anthropic"
     GEMINI = "gemini"

@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Sparkles } from "lucide-react";
+import { ArrowLeft, Sparkles } from "lucide-react";
 import { type SyntheticEvent, useState } from "react";
 import {
 	type ProviderSelection,
@@ -17,7 +17,7 @@ import {
 	DEFAULT_GENERATION_SIZE,
 	GENERATION_SIZES,
 } from "../model/generation-steps";
-import { DATASET_NAME_MAXIMUM_LENGTH } from "./DatasetCreateForm";
+import { DATASET_NAME_MAXIMUM_LENGTH } from "../model/new-dataset";
 import { GenerationProgress } from "./GenerationProgress";
 import { KnowledgeBaseSelect } from "./KnowledgeBaseSelect";
 import { LanguageModelPicker } from "./LanguageModelPicker";
@@ -168,8 +168,11 @@ export function DatasetGenerationPage({
 		<div className="workspace-section">
 			<section className="intro" aria-labelledby="generate-dataset-title">
 				<div className="run-actions">
-					<Button asChild variant="quiet">
-						<Link to="/datasets">Back to datasets</Link>
+					<Button asChild variant="text">
+						<Link to="/datasets">
+							<ArrowLeft size={14} aria-hidden="true" />
+							Datasets
+						</Link>
 					</Button>
 				</div>
 				<h1 className="display" id="generate-dataset-title">

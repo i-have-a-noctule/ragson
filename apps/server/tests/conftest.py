@@ -231,6 +231,7 @@ def build_harness(
         "bootstrap_on_startup": False,
         "test_connections_on_startup": False,
         "fetch_live_model_benchmarks": False,
+        "fetch_vercel_ai_gateway_catalog": False,
         "default_chunker": ChunkerName.MARKDOWN_HEADINGS,
         **settings_overrides,
     }

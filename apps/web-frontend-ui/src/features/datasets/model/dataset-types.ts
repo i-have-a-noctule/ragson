@@ -7,6 +7,7 @@ export type DatasetSummary = Schemas["DatasetSummary"];
 export type DatasetSource = Dataset["source"];
 export type DatasetCase = Schemas["DatasetCase"];
 export type DatasetCaseDraft = Schemas["DatasetCaseDraft"];
+export type DatasetCasePatch = Schemas["DatasetCasePatch"];
 export type DatasetDraft = Schemas["DatasetDraft"];
 export type DatasetPatch = Schemas["DatasetPatch"];
 export type DatasetFile = Schemas["DatasetFile"];

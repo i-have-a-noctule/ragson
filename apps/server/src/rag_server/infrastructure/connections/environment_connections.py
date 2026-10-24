@@ -6,6 +6,7 @@ from rag_server.infrastructure.connections.schemas import (
     ENVIRONMENT_CONNECTION_PREFIX,
     ConnectionSource,
     ConnectionTypeSpec,
+    CredentialFieldSpec,
     DiscoveredConnection,
 )
 from rag_server.infrastructure.connections.secret_cipher import secret_hint
@@ -28,13 +29,30 @@ def _is_activated(spec: ConnectionTypeSpec, environment: Mapping[str, str]) -> b
     )
 
 
+def _configured_value(
+    field_spec: CredentialFieldSpec, environment: Mapping[str, str]
+) -> str | None:
+    candidate_variables = (
+        field_spec.environment_variable,
+        *field_spec.fallback_environment_variables,
+    )
+    return next(
+        (
+            environment[variable]
+            for variable in candidate_variables
+            if variable is not None and variable in environment
+        ),
+        None,
+    )
+
+
 def _environment_connection(
     connection_type: str, spec: ConnectionTypeSpec, environment: Mapping[str, str]
 ) -> DiscoveredConnection:
     configured_values = {
-        field_spec.name: (field_spec, environment[field_spec.environment_variable])
+        field_spec.name: (field_spec, configured_value)
         for field_spec in spec.credential_fields
-        if field_spec.environment_variable and field_spec.environment_variable in environment
+        if (configured_value := _configured_value(field_spec, environment)) is not None
     }
     return DiscoveredConnection(
         connection_id=environment_connection_id(connection_type),

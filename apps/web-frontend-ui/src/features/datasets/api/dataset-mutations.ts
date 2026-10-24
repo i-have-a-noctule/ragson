@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, dataOf } from "@/shared/api/client";
 import type {
 	DatasetCaseDraft,
+	DatasetCasePatch,
 	DatasetDraft,
 	DatasetGenerationRequest,
 	DatasetPatch,
@@ -17,6 +18,10 @@ function useInvalidateDatasets() {
 
 const datasetPath = (datasetId: string) => ({
 	params: { path: { dataset_id: datasetId } },
+});
+
+const casePath = (datasetId: string, caseId: string) => ({
+	params: { path: { dataset_id: datasetId, case_id: caseId } },
 });
 
 export function useCreateDataset() {
@@ -140,29 +145,55 @@ export function useUpdateDatasetCase(datasetId: string) {
 	return useMutation({
 		mutationFn: async ({
 			caseId,
-			draft,
+			patch,
 		}: {
 			caseId: string;
-			draft: DatasetCaseDraft;
+			patch: DatasetCasePatch;
 		}) =>
 			dataOf(
 				await api.PATCH("/datasets/{dataset_id}/cases/{case_id}", {
-					params: { path: { dataset_id: datasetId, case_id: caseId } },
-					body: draft,
+					...casePath(datasetId, caseId),
+					body: patch,
 				}),
 			),
 		onSuccess: invalidateDatasets,
 	});
 }
 
-export function useDeleteDatasetCase(datasetId: string) {
+// The server has no batch endpoint for cases, and every case write rewrites the dataset, so the
+// bulk mutations send one request after another and refetch once at the end.
+export function useUpdateDatasetCases(datasetId: string) {
 	const invalidateDatasets = useInvalidateDatasets();
 	return useMutation({
-		mutationFn: async (caseId: string) => {
-			await api.DELETE("/datasets/{dataset_id}/cases/{case_id}", {
-				params: { path: { dataset_id: datasetId, case_id: caseId } },
-			});
+		mutationFn: async ({
+			caseIds,
+			patch,
+		}: {
+			caseIds: readonly string[];
+			patch: DatasetCasePatch;
+		}) => {
+			for (const caseId of caseIds)
+				dataOf(
+					await api.PATCH("/datasets/{dataset_id}/cases/{case_id}", {
+						...casePath(datasetId, caseId),
+						body: patch,
+					}),
+				);
 		},
-		onSuccess: invalidateDatasets,
+		onSettled: invalidateDatasets,
+	});
+}
+
+export function useDeleteDatasetCases(datasetId: string) {
+	const invalidateDatasets = useInvalidateDatasets();
+	return useMutation({
+		mutationFn: async (caseIds: readonly string[]) => {
+			for (const caseId of caseIds)
+				await api.DELETE(
+					"/datasets/{dataset_id}/cases/{case_id}",
+					casePath(datasetId, caseId),
+				);
+		},
+		onSettled: invalidateDatasets,
 	});
 }

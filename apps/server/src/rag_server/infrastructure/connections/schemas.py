@@ -2,7 +2,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Generic, TypeVar
 
-from pydantic import Field, SecretStr
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 from rag_sdk.core.schemas import FrozenModel
 
@@ -48,6 +48,7 @@ class CredentialFieldSpec(FrozenModel):
     kind: CredentialFieldKind
     required: bool
     environment_variable: str | None
+    fallback_environment_variables: tuple[str, ...] = ()
     placeholder: str | None = None
 
     @property
@@ -164,3 +165,35 @@ class OpenRouterModelInfo(FrozenModel):
     output_cost_per_million_tokens: float | None
     intelligence_index: float | None
     output_modalities: tuple[str, ...] = ()
+
+
+class VercelAIGatewayCatalogEntry(FrozenModel):
+    model_id: str
+    model_type: str | None
+    context_window_tokens: int | None
+    input_cost_per_million_tokens: float | None
+    output_cost_per_million_tokens: float | None
+    supports_tool_calling: bool | None
+
+
+class VercelAIGatewayListedPricing(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    input: str | None = None
+    output: str | None = None
+
+
+class VercelAIGatewayListedModel(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    id: str
+    type: str | None = None
+    context_window: int | None = None
+    tags: tuple[str, ...] | None = None
+    pricing: VercelAIGatewayListedPricing | None = None
+
+
+class VercelAIGatewayModelListResponse(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    data: tuple[VercelAIGatewayListedModel, ...]

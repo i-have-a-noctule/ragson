@@ -2,7 +2,7 @@ export PYTHONPATH := packages/rag-sdk/src:apps/server/src
 
 WEB := pnpm --filter web-frontend-ui
 
-.PHONY: install infra-up infra-down dev-server dev-web build-web test test-sdk test-server lint format check-prompt check-api-contract refresh-model-benchmarks check
+.PHONY: install infra-up infra-down dev dev-server dev-web build-web test test-sdk test-server lint format check-prompt check-api-contract refresh-model-benchmarks check
 
 install:
 	uv sync
@@ -14,6 +14,10 @@ infra-up:
 
 infra-down:
 	docker compose down
+
+# Backend and frontend in one terminal, their logs interleaved; Ctrl+C stops both.
+dev:
+	$(MAKE) --no-print-directory -j2 dev-server dev-web
 
 dev-server:
 	uv run uvicorn rag_server.main:app --reload --reload-dir apps/server/src --reload-dir packages/rag-sdk/src

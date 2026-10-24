@@ -15,6 +15,10 @@ from rag_sdk.integrations.sentence_transformers.cross_encoder_reranker import (
 from rag_sdk.integrations.sentence_transformers.embedding_model import (
     SentenceTransformersEmbeddingModel,
 )
+from rag_sdk.integrations.vercel_ai_gateway.reranker import (
+    VERCEL_AI_GATEWAY_API_BASE,
+    VercelAIGatewayReranker,
+)
 from rag_sdk.language_models.base import LanguageModel
 from rag_sdk.reranking.base import Reranker
 from rag_sdk.reranking.rerankers.evidence_judge import EvidenceJudgeReranker
@@ -31,7 +35,11 @@ from rag_server.infrastructure.catalogs.schemas import (
     ProviderCredentials,
     ProviderType,
 )
-from rag_server.infrastructure.connections.credentials import API_KEY_FIELD
+from rag_server.infrastructure.connections.credentials import (
+    API_BASE_FIELD,
+    API_KEY_FIELD,
+    validate_api_base,
+)
 from rag_server.infrastructure.connections.errors import (
     InvalidConnectionConfigurationError,
     UnknownConnectionError,
@@ -126,6 +134,8 @@ class ProviderFactory:
             return CrossEncoderReranker(model_name=model, tracing=tracing)
         if credentials.connection.provider_type is ProviderType.OPENROUTER:
             return self._openrouter_reranker(credentials, model, tracing=tracing)
+        if credentials.connection.provider_type is ProviderType.VERCEL_AI_GATEWAY:
+            return self._vercel_ai_gateway_reranker(credentials, model, tracing=tracing)
         return LiteLLMReranker(
             call_arguments=self._litellm_arguments(credentials, ProviderCapability.RERANK, model),
             display_model_name=model,
@@ -143,6 +153,25 @@ class ProviderFactory:
         return OpenRouterReranker(
             api_key=api_key,
             model=model,
+            timeout_seconds=self._settings.provider_request_timeout_seconds,
+            max_attempts=self._settings.provider_max_attempts,
+            random_seed=self._settings.execution_random_seed,
+            tracing=tracing,
+        )
+
+    def _vercel_ai_gateway_reranker(
+        self, credentials: ProviderCredentials, model: str, *, tracing: TracingRuntime | None
+    ) -> Reranker:
+        api_key = credentials.secret_values.get(API_KEY_FIELD)
+        if api_key is None:
+            raise InvalidConnectionConfigurationError(
+                "the Vercel AI Gateway connection has no API key"
+            )
+        api_base = credentials.connection.settings.get(API_BASE_FIELD)
+        return VercelAIGatewayReranker(
+            api_key=api_key,
+            model=model,
+            api_base=validate_api_base(api_base) if api_base else VERCEL_AI_GATEWAY_API_BASE,
             timeout_seconds=self._settings.provider_request_timeout_seconds,
             max_attempts=self._settings.provider_max_attempts,
             random_seed=self._settings.execution_random_seed,

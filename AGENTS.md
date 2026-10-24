@@ -120,6 +120,7 @@ class Retriever(Component):
 
 ```bash
 make install            # uv sync + pnpm install
+make dev                # dev-server + dev-web in one terminal; Ctrl+C stops both
 make dev-server         # uvicorn rag_server.main:app --reload
 make dev-web            # vite dev
 make test               # or test-sdk / test-server

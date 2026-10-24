@@ -1,6 +1,7 @@
 from collections.abc import Mapping
 from datetime import date
 from operator import attrgetter
+from typing import TypeVar
 
 from rag_sdk.core.redaction import redact_secrets
 from rag_sdk.core.schemas import JsonObject
@@ -8,8 +9,16 @@ from rag_sdk.integrations.litellm.runtime import get_litellm
 from rag_server.application.providers.benchmark_matching import openrouter_model_ids
 from rag_server.application.providers.call_arguments import build_litellm_arguments
 from rag_server.application.providers.errors import LiveModelListingError
-from rag_server.application.providers.schemas import OpenRouterCatalog, ProviderModelOption
+from rag_server.application.providers.schemas import (
+    OpenRouterCatalog,
+    ProviderModelOption,
+    VercelAIGatewayCatalog,
+)
 from rag_server.application.providers.service import ProviderConnectionService
+from rag_server.application.providers.vercel_ai_gateway_catalog import (
+    EMPTY_VERCEL_AI_GATEWAY_CATALOG,
+    VercelAIGatewayCatalogCache,
+)
 from rag_server.config import Settings
 from rag_server.infrastructure.catalogs.model_benchmark_catalog import model_benchmark
 from rag_server.infrastructure.catalogs.provider_catalog import provider_type_spec
@@ -26,6 +35,12 @@ from rag_server.infrastructure.connections.openrouter_models import (
 from rag_server.infrastructure.connections.schemas import (
     ConnectionCredentials,
     OpenRouterModelInfo,
+    VercelAIGatewayCatalogEntry,
+)
+from rag_server.infrastructure.connections.vercel_ai_gateway_models import (
+    VERCEL_AI_GATEWAY_API_BASE,
+    VERCEL_AI_GATEWAY_MODEL_TYPE_BY_CAPABILITY,
+    fetch_vercel_ai_gateway_model_ids,
 )
 from rag_server.infrastructure.local_models.local_model_manager import LocalModelManager
 from rag_server.infrastructure.local_models.schemas import LocalModelState
@@ -49,8 +64,15 @@ OPENROUTER_OUTPUT_MODALITY_BY_CAPABILITY: dict[ProviderCapability, str] = {
     ProviderCapability.DECISION: "decisions",
 }
 API_KEY_ARGUMENT = "api_key"
-LIVE_LISTING_ARGUMENTS = (API_KEY_ARGUMENT, "api_base")
+API_BASE_ARGUMENT = "api_base"
+LIVE_LISTING_ARGUMENTS = (API_KEY_ARGUMENT, API_BASE_ARGUMENT)
 LIVE_LISTING_TIMEOUT_SECONDS = 30.0
+
+CREATOR_PREFIXED_PROVIDER_TYPES = frozenset(
+    {ProviderType.OPENROUTER, ProviderType.VERCEL_AI_GATEWAY}
+)
+
+KnownT = TypeVar("KnownT")
 
 
 def _bare_model_id(model_id: str, prefixes: tuple[str, ...]) -> str:
@@ -193,14 +215,22 @@ def _provider_model_ids(
     spec: ProviderTypeSpec, capability: ProviderCapability, listing_arguments: JsonObject
 ) -> list[str]:
     api_key = listing_arguments.get(API_KEY_ARGUMENT)
+    api_base = listing_arguments.get(API_BASE_ARGUMENT)
     output_modality = OPENROUTER_OUTPUT_MODALITY_BY_CAPABILITY.get(capability)
-    is_openrouter_modality = (
-        spec.provider_type is ProviderType.OPENROUTER and output_modality is not None
-    )
-    if is_openrouter_modality and output_modality and isinstance(api_key, str):
+    gateway_model_type = VERCEL_AI_GATEWAY_MODEL_TYPE_BY_CAPABILITY.get(capability)
+    is_openrouter = spec.provider_type is ProviderType.OPENROUTER
+    is_vercel_ai_gateway = spec.provider_type is ProviderType.VERCEL_AI_GATEWAY
+    if is_openrouter and output_modality is not None and isinstance(api_key, str):
         return fetch_openrouter_model_ids(
             api_key=api_key,
             output_modality=output_modality,
+            timeout_seconds=LIVE_LISTING_TIMEOUT_SECONDS,
+        )
+    if is_vercel_ai_gateway and gateway_model_type is not None and isinstance(api_key, str):
+        return fetch_vercel_ai_gateway_model_ids(
+            api_key=api_key,
+            api_base=api_base if isinstance(api_base, str) else VERCEL_AI_GATEWAY_API_BASE,
+            model_type=gateway_model_type,
             timeout_seconds=LIVE_LISTING_TIMEOUT_SECONDS,
         )
     return get_litellm().get_valid_models(
@@ -336,22 +366,91 @@ def _openrouter_modality_options(
     ]
 
 
+def _gateway_tool_calling(
+    entry: VercelAIGatewayCatalogEntry, capability: ProviderCapability
+) -> bool | None:
+    is_language_model = capability is ProviderCapability.LLM
+    return entry.supports_tool_calling if is_language_model else None
+
+
+def _gateway_catalog_option(
+    entry: VercelAIGatewayCatalogEntry, capability: ProviderCapability
+) -> ProviderModelOption:
+    return ProviderModelOption(
+        model=entry.model_id,
+        capability=capability,
+        source="catalog",
+        context_window_tokens=entry.context_window_tokens,
+        input_cost_per_million_tokens=entry.input_cost_per_million_tokens,
+        output_cost_per_million_tokens=entry.output_cost_per_million_tokens,
+        supports_tool_calling=_gateway_tool_calling(entry, capability),
+    )
+
+
+def _gateway_catalog_options(
+    capability: ProviderCapability, catalog: VercelAIGatewayCatalog
+) -> list[ProviderModelOption]:
+    gateway_model_type = VERCEL_AI_GATEWAY_MODEL_TYPE_BY_CAPABILITY.get(capability)
+    if gateway_model_type is None:
+        return []
+    return [
+        _gateway_catalog_option(entry, capability)
+        for entry in sorted(catalog.models.values(), key=attrgetter("model_id"))
+        if entry.model_type == gateway_model_type
+    ]
+
+
+def _first_known(preferred: KnownT | None, fallback: KnownT | None) -> KnownT | None:
+    return preferred if preferred is not None else fallback
+
+
+def _with_gateway_catalog_details(
+    option: ProviderModelOption, spec: ProviderTypeSpec, catalog: VercelAIGatewayCatalog
+) -> ProviderModelOption:
+    if spec.provider_type is not ProviderType.VERCEL_AI_GATEWAY:
+        return option
+    entry = catalog.models.get(option.model)
+    if entry is None:
+        return option
+    return option.model_copy(
+        update={
+            "context_window_tokens": _first_known(
+                entry.context_window_tokens, option.context_window_tokens
+            ),
+            "input_cost_per_million_tokens": _first_known(
+                entry.input_cost_per_million_tokens, option.input_cost_per_million_tokens
+            ),
+            "output_cost_per_million_tokens": _first_known(
+                entry.output_cost_per_million_tokens, option.output_cost_per_million_tokens
+            ),
+            "supports_tool_calling": _first_known(
+                _gateway_tool_calling(entry, option.capability), option.supports_tool_calling
+            ),
+        }
+    )
+
+
 def _bundled_benchmark(spec: ProviderTypeSpec, model: str) -> ModelBenchmark | None:
     benchmark = model_benchmark(model)
-    if benchmark is not None or spec.provider_type is not ProviderType.OPENROUTER:
+    names_models_by_creator = spec.provider_type in CREATOR_PREFIXED_PROVIDER_TYPES
+    if benchmark is not None or not names_models_by_creator:
         return benchmark
     return model_benchmark(_bare_model_id(model, (model.split("/", 1)[0],)))
 
 
 def _with_metadata(
-    option: ProviderModelOption, spec: ProviderTypeSpec, openrouter_catalog: OpenRouterCatalog
+    option: ProviderModelOption,
+    spec: ProviderTypeSpec,
+    openrouter_catalog: OpenRouterCatalog,
+    vercel_ai_gateway_catalog: VercelAIGatewayCatalog,
 ) -> ProviderModelOption:
     openrouter_model = _openrouter_model(spec, option.model, openrouter_catalog)
     benchmark = _bundled_benchmark(spec, option.model) or _language_model_benchmark(
         option, openrouter_model, openrouter_catalog.retrieved_on
     )
     priced_option = _with_openrouter_price(option, spec, openrouter_model)
-    return priced_option.model_copy(update={"benchmark": benchmark})
+    detailed_option = _with_gateway_catalog_details(priced_option, spec, vercel_ai_gateway_catalog)
+    return detailed_option.model_copy(update={"benchmark": benchmark})
 
 
 def list_models(
@@ -362,23 +461,36 @@ def list_models(
     local_models: LocalModelManager,
     settings: Settings,
     openrouter_catalog: OpenRouterCatalog,
+    vercel_ai_gateway_catalog: VercelAIGatewayCatalog,
 ) -> list[ProviderModelOption]:
     spec = provider_type_spec(credentials.connection.provider_type)
     output_modality = OPENROUTER_OUTPUT_MODALITY_BY_CAPABILITY.get(capability)
+    lists_openrouter_catalog = spec.provider_type is ProviderType.OPENROUTER and not live
+    lists_gateway_catalog = spec.provider_type is ProviderType.VERCEL_AI_GATEWAY and not live
     openrouter_catalog_options = (
         _openrouter_modality_options(capability, output_modality, openrouter_catalog)
-        if spec.provider_type is ProviderType.OPENROUTER and output_modality and not live
+        if lists_openrouter_catalog and output_modality is not None
+        else []
+    )
+    gateway_catalog_options = (
+        _gateway_catalog_options(capability, vercel_ai_gateway_catalog)
+        if lists_gateway_catalog
         else []
     )
     if spec.provider_type is ProviderType.LOCAL:
         options = _local_options(local_models, capability)
     elif openrouter_catalog_options:
         options = openrouter_catalog_options
+    elif gateway_catalog_options:
+        options = gateway_catalog_options
     else:
         lists_live_models = live and spec.supports_live_model_listing
         live_options = _live_options(credentials, capability) if lists_live_models else []
         options = _deduplicated([*live_options, *_catalog_options(spec, capability, settings)])
-    return [_with_metadata(option, spec, openrouter_catalog) for option in options]
+    return [
+        _with_metadata(option, spec, openrouter_catalog, vercel_ai_gateway_catalog)
+        for option in options
+    ]
 
 
 def list_connection_models(
@@ -390,11 +502,18 @@ def list_connection_models(
     local_models: LocalModelManager,
     settings: Settings,
     openrouter_catalog: OpenRouterCatalog,
+    vercel_ai_gateway_catalog_cache: VercelAIGatewayCatalogCache,
 ) -> list[ProviderModelOption]:
     credentials = (
         connections.get_credentials(connection_id)
         if live
         else ConnectionCredentials(connection=connections.get_connection(connection_id))
+    )
+    is_vercel_ai_gateway = credentials.connection.provider_type is ProviderType.VERCEL_AI_GATEWAY
+    vercel_ai_gateway_catalog = (
+        vercel_ai_gateway_catalog_cache.catalog()
+        if is_vercel_ai_gateway
+        else EMPTY_VERCEL_AI_GATEWAY_CATALOG
     )
     return list_models(
         credentials,
@@ -403,4 +522,5 @@ def list_connection_models(
         local_models=local_models,
         settings=settings,
         openrouter_catalog=openrouter_catalog,
+        vercel_ai_gateway_catalog=vercel_ai_gateway_catalog,
     )

@@ -86,17 +86,113 @@
 	overflow-wrap: anywhere;
 }
 
-.dataset-links {
-	display: grid;
+/* A lane offers its three ways to start a dataset: one neutral pill, then two text actions. */
+.dataset-lane-actions {
+	align-items: center;
 	gap: var(--spacing-4);
-	margin: 0;
-	padding: 0;
-	list-style: none;
 }
 
-.dataset-link {
+.history-detail > .inspector-head {
+	align-items: center;
+}
+
+/* Dataset case grid: each cell edits in place, a draft row on top adds a case. */
+.case-grid {
+	min-width: 960px;
+}
+
+.case-grid td,
+.case-grid th {
+	vertical-align: top;
+}
+
+.case-grid .case-select {
+	width: 48px;
+}
+
+.case-grid .case-category {
+	width: 184px;
+	min-width: 184px;
+}
+
+.case-category [data-slot="select-trigger"] {
+	width: 100%;
+}
+
+.case-grid tr[data-selected] {
+	background: var(--surface-spotlight);
+}
+
+.case-grid tr[data-draft] {
+	background: var(--surface-card);
+}
+
+/* A cell is a bespoke surface, not a basic button: it reads as table text until it is edited. */
+.case-cell {
+	display: block;
+	width: calc(100% + 2 * var(--spacing-12));
+	min-width: 20ch;
+	max-width: 48ch;
+	min-height: 40px;
+	padding: var(--spacing-8) var(--spacing-12);
+	margin: calc(var(--spacing-8) * -1) calc(var(--spacing-12) * -1);
+	border: 0;
+	border-radius: var(--radius-inputs);
+	background: transparent;
+	font: inherit;
+	font-size: var(--text-body-sm);
+	line-height: var(--leading-body-sm);
+	color: var(--text-body);
+	text-align: left;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	cursor: text;
+	transition: background-color 150ms ease;
+}
+
+.case-cell:hover:not(:disabled) {
+	background: var(--surface-raised);
+}
+
+.case-cell:disabled {
+	cursor: progress;
+}
+
+.case-cell:focus-visible {
+	outline: var(--focus-ring);
+	outline-offset: 0;
+}
+
+.case-cell.is-question {
+	color: var(--text-strong);
+	font-weight: var(--font-weight-medium);
+}
+
+.case-cell.is-paths {
+	font-family: var(--font-code);
+	font-size: var(--text-label);
+}
+
+.case-grid .field-textarea {
+	min-width: 20ch;
+	min-height: 0;
+}
+
+.case-selection {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--spacing-12);
+	padding: var(--spacing-8) var(--spacing-8) var(--spacing-8) var(--spacing-20);
+	border-radius: var(--radius-buttons);
+	background: var(--surface-raised);
+	box-shadow: var(--elevation-card);
+}
+
+.case-selection > :first-child {
+	flex: 1;
+}
+
+.case-selection [data-slot="select-trigger"] {
+	width: 200px;
 }

@@ -8,15 +8,25 @@ from rag_server.infrastructure.catalogs.schemas import (
 )
 from rag_server.infrastructure.connections.errors import UnknownConnectionTypeError
 from rag_server.infrastructure.connections.schemas import CredentialFieldKind, CredentialFieldSpec
+from rag_server.infrastructure.connections.vercel_ai_gateway_models import (
+    VERCEL_AI_GATEWAY_API_BASE,
+)
 
 LLM = ProviderCapability.LLM
 EMBEDDING = ProviderCapability.EMBEDDING
 DECISION = ProviderCapability.DECISION
 RERANK = ProviderCapability.RERANK
 
+VERCEL_DOCUMENTED_API_KEY_VARIABLE = "AI_GATEWAY_API_KEY"
+LITELLM_VERCEL_API_KEY_VARIABLE = "VERCEL_AI_GATEWAY_API_KEY"
+VERCEL_OIDC_TOKEN_VARIABLE = "VERCEL_OIDC_TOKEN"
+
 
 def api_key_field(
-    environment_variable: str | None, *, required: bool = True
+    environment_variable: str | None,
+    *,
+    required: bool = True,
+    fallback_environment_variables: tuple[str, ...] = (),
 ) -> CredentialFieldSpec:
     return CredentialFieldSpec(
         name="api_key",
@@ -24,6 +34,7 @@ def api_key_field(
         kind=CredentialFieldKind.SECRET,
         required=required,
         environment_variable=environment_variable,
+        fallback_environment_variables=fallback_environment_variables,
     )
 
 
@@ -75,6 +86,34 @@ _PROVIDER_SPECS: tuple[ProviderTypeSpec, ...] = (
         "OPENROUTER_API_KEY",
         "https://openrouter.ai/docs",
         supports_live_model_listing=True,
+    ),
+    ProviderTypeSpec(
+        provider_type=ProviderType.VERCEL_AI_GATEWAY,
+        display_name="Vercel AI Gateway",
+        model_routing_prefix=ProviderType.VERCEL_AI_GATEWAY.value,
+        capabilities=frozenset({LLM, EMBEDDING, RERANK}),
+        credential_fields=(
+            api_key_field(
+                VERCEL_DOCUMENTED_API_KEY_VARIABLE,
+                fallback_environment_variables=(
+                    LITELLM_VERCEL_API_KEY_VARIABLE,
+                    VERCEL_OIDC_TOKEN_VARIABLE,
+                ),
+            ),
+            api_base_field(
+                "VERCEL_AI_GATEWAY_API_BASE",
+                required=False,
+                placeholder=VERCEL_AI_GATEWAY_API_BASE,
+            ),
+        ),
+        environment_activation_variable_sets=(
+            (VERCEL_DOCUMENTED_API_KEY_VARIABLE,),
+            (LITELLM_VERCEL_API_KEY_VARIABLE,),
+            (VERCEL_OIDC_TOKEN_VARIABLE,),
+        ),
+        documentation_url="https://vercel.com/docs/ai-gateway",
+        supports_live_model_listing=True,
+        model_cost_providers=(ProviderType.VERCEL_AI_GATEWAY.value,),
     ),
     ProviderTypeSpec(
         provider_type=ProviderType.OPENAI,
