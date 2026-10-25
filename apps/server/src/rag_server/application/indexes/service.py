@@ -95,7 +95,8 @@ def _stored_index_info(
         knowledge_base_id=knowledge_base_id,
         index_id=index_id,
         is_default=index_id == DEFAULT_INDEX_ID,
-        status=IndexStatus.READY,
+        # Ingestion writes the manifest last; until then queries refuse the collection.
+        status=IndexStatus.READY if manifest else IndexStatus.BUILDING,
         chunker=manifest.chunking.chunker if manifest else None,
         chunking=manifest.chunking if manifest else None,
         chunks=collection.chunk_count,

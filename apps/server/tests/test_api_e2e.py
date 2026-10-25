@@ -16,8 +16,10 @@ from rag_sdk.language_models.errors import LanguageModelRequestError
 from rag_sdk.language_models.schemas import CompletionRequest, CompletionResult
 from rag_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME, FakeEmbeddingModel
 from rag_sdk.testing.language_models import FakeLanguageModel
+from rag_sdk.testing.vector_stores import FakeVectorStore
 from rag_sdk.tracing.noop import NoopTracingRuntime
 from rag_sdk.vector_stores.naming import collection_name_for
+from rag_sdk.vector_stores.schemas import VectorCollection
 from rag_server.api.experiments.dependencies import get_experiment_execution
 from rag_server.api.knowledge_bases.dependencies import (
     get_index_build_pipeline,
@@ -151,6 +153,35 @@ def test_health_reports_ok_then_degraded_when_vector_store_down(tmp_path):
         "database": True,
         "graph_store": True,
     }
+
+
+class UnreachableVectorStore(FakeVectorStore):
+    """A store whose server went away after the client connected."""
+
+    @override
+    def _describe_collection(self, collection: str) -> VectorCollection | None:
+        raise ConnectionError("Connection refused")
+
+
+def test_a_store_outage_after_connecting_is_service_unavailable(tmp_path):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    harness = build_harness(tmp_path, vector_store=UnreachableVectorStore())
+    client, _ = make_client(tmp_path, harness=harness)
+
+    with client:
+        listing = client.get("/knowledge-bases")
+        execution = client.post(
+            "/rag/execute",
+            json={
+                "query": "hybrid search",
+                "strategy": "simple",
+                "knowledge_base_ids": [DEMO_KNOWLEDGE_BASE_ID],
+            },
+        )
+
+    assert listing.status_code == 503
+    assert execution.status_code == 503
+    assert "Connection refused" in execution.json()["detail"]
 
 
 def test_ingest_then_listing_status_and_incremental_reingest(tmp_path):

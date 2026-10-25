@@ -26,6 +26,7 @@ def test_langfuse_keys_prefer_explicit_over_bootstrap_aliases(monkeypatch):
 def test_langfuse_defaults_to_disabled_keys_and_local_host(monkeypatch):
     for variable in LANGFUSE_KEY_VARIABLES:
         monkeypatch.delenv(variable, raising=False)
+    monkeypatch.delenv("LANGFUSE_TRACING_ENABLED", raising=False)
 
     settings = Settings(_env_file=None)
 

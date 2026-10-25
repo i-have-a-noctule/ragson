@@ -113,6 +113,10 @@ class LangfuseTracingRuntime(TracingRuntime):
                         name=request.name,
                         input=request.input,
                         metadata=request.metadata,
+                        # FastAPI's own OpenTelemetry span is current inside requests and the
+                        # jobs they start; without a fresh trace every run of a batch would
+                        # nest under it and share one trace (and its scores).
+                        trace_context={"trace_id": self._client.create_trace_id()},
                     )
                 )
             except BaseException:

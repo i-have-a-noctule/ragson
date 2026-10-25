@@ -1,6 +1,7 @@
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
+from threading import Lock
 from typing import TypeVar, assert_never
 
 from rag_sdk.core.errors import ManagedClientOperationError
@@ -247,6 +248,9 @@ class InfrastructureFactory:
         self._graph_stores: ClientCache[ConnectionKey, GraphStore] = ClientCache(
             maximum_entries=MAXIMUM_CACHED_CLIENTS_PER_KIND, retire=close_quietly
         )
+        # Store clients create their catalog on connect with check-then-create, so two connects to
+        # one store at once (a connection test beside a request) fail with "already exists".
+        self._connect_locks: dict[str, Lock] = {}
         connections.add_change_listener(self.evict_connection)
 
     def vector_store(self, key: ConnectionKey) -> VectorStore:
@@ -327,8 +331,10 @@ class InfrastructureFactory:
         *,
         tracing: TracingRuntime | None,
     ) -> ClientT:
+        connect_lock = self._connect_locks.setdefault(credentials.connection.connection_id, Lock())
         try:
-            client = build(credentials, tracing)
+            with connect_lock:
+                client = build(credentials, tracing)
         except ManagedClientOperationError as error:
             raise _unavailable(credentials, error) from None
         try:

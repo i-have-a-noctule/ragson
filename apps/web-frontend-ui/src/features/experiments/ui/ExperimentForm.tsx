@@ -4,6 +4,7 @@ import { type SyntheticEvent, useState } from "react";
 import { useDatasetGenerationModel, useDatasets } from "@/features/datasets";
 import {
 	DEFAULT_INDEX_ID,
+	displayNameOf,
 	useIndexCatalog,
 	useKnowledgeBases,
 } from "@/features/knowledge-bases";
@@ -206,7 +207,7 @@ export function ExperimentForm() {
 							<SelectContent>
 								{ingestedKnowledgeBases.map((knowledgeBase) => (
 									<SelectItem key={knowledgeBase.id} value={knowledgeBase.id}>
-										{knowledgeBase.id}
+										{displayNameOf(knowledgeBase)}
 									</SelectItem>
 								))}
 							</SelectContent>

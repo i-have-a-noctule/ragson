@@ -2,6 +2,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from starlette.status import HTTP_503_SERVICE_UNAVAILABLE
 
+from rag_sdk.core.errors import ManagedClientOperationError
 from rag_server.api.datasets.router import router as datasets_router
 from rag_server.api.experiments.router import router as experiments_router
 from rag_server.api.health import health_router
@@ -27,8 +28,9 @@ def create_app() -> FastAPI:
     app.include_router(infrastructure_router)
     app.include_router(health_router)
     # Store clients connect while FastAPI resolves dependencies, before any route body can map
-    # the failure, so this is the one error mapped globally.
+    # the failure, and a connected store can go away under any route, so both map globally.
     app.add_exception_handler(InfrastructureUnavailableError, infrastructure_unavailable_response)
+    app.add_exception_handler(ManagedClientOperationError, infrastructure_unavailable_response)
     return app
 
 

@@ -24,7 +24,7 @@ def make_factory(tmp_path) -> ProviderFactory:
         connections=MagicMock(),
         local_models=LocalModelManager(marker_directory=tmp_path / "local_models"),
         tracing=NoopTracingRuntime(),
-        settings=Settings(openrouter_api_key="test-key", embedding_batch_size=EMBEDDING_BATCH_SIZE),
+        settings=Settings(embedding_batch_size=EMBEDDING_BATCH_SIZE),
     )
 
 
