@@ -9,12 +9,6 @@ from rag_sdk.integrations.litellm.language_model import LiteLLMLanguageModel
 from rag_sdk.integrations.litellm.reranker import LiteLLMReranker
 from rag_sdk.integrations.litellm.schemas import LiteLLMCallArguments
 from rag_sdk.integrations.openrouter.reranker import OpenRouterReranker
-from rag_sdk.integrations.sentence_transformers.cross_encoder_reranker import (
-    CrossEncoderReranker,
-)
-from rag_sdk.integrations.sentence_transformers.embedding_model import (
-    SentenceTransformersEmbeddingModel,
-)
 from rag_sdk.integrations.vercel_ai_gateway.reranker import (
     VERCEL_AI_GATEWAY_API_BASE,
     VercelAIGatewayReranker,
@@ -131,6 +125,10 @@ class ProviderFactory:
         self, credentials: ProviderCredentials, model: str, *, tracing: TracingRuntime | None
     ) -> Reranker:
         if credentials.connection.provider_type is ProviderType.LOCAL:
+            from rag_sdk.integrations.sentence_transformers.cross_encoder_reranker import (  # noqa: PLC0415
+                CrossEncoderReranker,
+            )
+
             return CrossEncoderReranker(model_name=model, tracing=tracing)
         if credentials.connection.provider_type is ProviderType.OPENROUTER:
             return self._openrouter_reranker(credentials, model, tracing=tracing)
@@ -247,6 +245,10 @@ class ProviderFactory:
         )
 
     def _local_embedding_model(self, model: str, tracing: TracingRuntime | None) -> EmbeddingModel:
+        from rag_sdk.integrations.sentence_transformers.embedding_model import (  # noqa: PLC0415
+            SentenceTransformersEmbeddingModel,
+        )
+
         spec = local_model_spec(model)
         trusts_remote_code = bool(
             spec and spec.requires_remote_code and self._local_models.remote_code_accepted(model)

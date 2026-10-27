@@ -1,6 +1,8 @@
 import json
 import threading
+import time
 from collections.abc import Callable, Mapping
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -340,6 +342,47 @@ def test_factory_caches_by_revision_and_retires_edited_clients(tmp_path, monkeyp
     assert all(client.closed for client in built_clients)
 
 
+class OverlapDetectingBuilder:
+    """Fails like a real store does when two connects create its catalog at the same time."""
+
+    def __init__(self) -> None:
+        self._guard = threading.Lock()
+        self._building = 0
+        self.overlapped = False
+
+    def __call__(
+        self, credentials: InfrastructureCredentials, tracing: TracingRuntime | None
+    ) -> VersionedVectorStore:
+        with self._guard:
+            self._building += 1
+            self.overlapped = self.overlapped or self._building > 1
+        time.sleep(0.05)
+        with self._guard:
+            self._building -= 1
+        return VersionedVectorStore(SUPPORTED_QDRANT_VERSION)
+
+
+def test_concurrent_connects_to_one_connection_run_one_at_a_time(tmp_path, monkeypatch):
+    builder = OverlapDetectingBuilder()
+    install_vector_store_builder(monkeypatch, builder)
+    service = make_service(tmp_path)
+    created = service.create_connection(
+        CreateInfrastructureConnectionRequest(
+            infrastructure_type=InfrastructureType.QDRANT,
+            display_name="Qdrant",
+            settings={"url": "http://qdrant:6333"},
+        ).draft
+    )
+    factory = make_factory(service)
+    credentials = service.get_credentials(created.connection_id)
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        clients = list(pool.map(lambda _: factory.build_client(credentials), range(4)))
+
+    assert len(clients) == 4
+    assert builder.overlapped is False
+
+
 def stored_experiment(experiment_id: str) -> StoredExperiment:
     summary = ExperimentSummary(
         experiment_id=experiment_id,
@@ -495,7 +538,13 @@ def test_health_treats_a_missing_graph_as_disabled(tmp_path):
             if catalog["strategy"] == "knowledge_graph"
         )
 
-    assert health == {"status": "ok", "vector_store": True, "database": True, "graph_store": None}
+    assert health == {
+        "status": "ok",
+        "vector_store": True,
+        "database": True,
+        "graph_store": None,
+        "knowledge_bases": "skipped",
+    }
     assert knowledge_graph["available"] is False
 
 

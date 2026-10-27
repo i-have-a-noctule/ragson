@@ -2123,6 +2123,11 @@ export interface components {
             /** Graph Store */
             graph_store: boolean | null;
             /**
+             * Knowledge Bases
+             * @enum {string}
+             */
+            knowledge_bases: "syncing" | "ready" | "failed" | "skipped";
+            /**
              * Status
              * @enum {string}
              */
@@ -2371,6 +2376,11 @@ export interface components {
              * @default false
              */
             rebuilt: boolean;
+            /**
+             * Skipped Unchanged
+             * @default false
+             */
+            skipped_unchanged: boolean;
             /**
              * @default {
              *       "completion_tokens": 0,

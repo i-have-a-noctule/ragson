@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { Check } from "lucide-react";
 
-import { useKnowledgeBases } from "@/features/knowledge-bases";
+import { displayNameOf, useKnowledgeBases } from "@/features/knowledge-bases";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import {
@@ -40,6 +40,12 @@ export function KnowledgeBaseSelect({
 	const knowledgeBaseIds = knowledgeBases.data.map(
 		(knowledgeBase) => knowledgeBase.id,
 	);
+	const namesById = new Map(
+		knowledgeBases.data.map((knowledgeBase) => [
+			knowledgeBase.id,
+			displayNameOf(knowledgeBase),
+		]),
+	);
 	const isUnlisted = value !== null && !knowledgeBaseIds.includes(value);
 	const choices = isUnlisted ? [...knowledgeBaseIds, value] : knowledgeBaseIds;
 	if (choices.length === 0)
@@ -58,7 +64,7 @@ export function KnowledgeBaseSelect({
 				<SelectContent>
 					{choices.map((knowledgeBaseId) => (
 						<SelectItem key={knowledgeBaseId} value={knowledgeBaseId}>
-							{knowledgeBaseId}
+							{namesById.get(knowledgeBaseId) ?? knowledgeBaseId}
 						</SelectItem>
 					))}
 				</SelectContent>
@@ -80,7 +86,9 @@ export function KnowledgeBaseSelect({
 						<Check />
 					</span>
 					<span className="option-text">
-						<span className="option-title">{knowledgeBaseId}</span>
+						<span className="option-title">
+							{namesById.get(knowledgeBaseId) ?? knowledgeBaseId}
+						</span>
 						{isUnlisted && knowledgeBaseId === value && (
 							<span className="option-meta">{MISSING_KNOWLEDGE_BASE_META}</span>
 						)}

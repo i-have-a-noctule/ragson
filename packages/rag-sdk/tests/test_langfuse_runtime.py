@@ -113,6 +113,23 @@ def test_root_handle_exposes_trace_id_and_scores_reach_the_client(mocker):
     )
 
 
+def test_every_root_observation_starts_its_own_trace(mocker):
+    runtime = make_runtime(mocker, yielding_observation(_FakeObservation()))
+    runtime._client.create_trace_id.side_effect = ["a" * 32, "b" * 32]
+
+    with runtime.root_observation(ROOT), runtime.span(CHILD):
+        pass
+    with runtime.root_observation(ROOT):
+        pass
+
+    calls = runtime._client.start_as_current_observation.call_args_list
+    assert [call.kwargs.get("trace_context") for call in calls] == [
+        {"trace_id": "a" * 32},
+        None,
+        {"trace_id": "b" * 32},
+    ]
+
+
 def test_score_failure_is_demoted_to_a_warning(mocker):
     runtime = make_runtime(mocker, yielding_observation(_FakeObservation()))
     runtime._client.create_score.side_effect = RuntimeError("langfuse down")

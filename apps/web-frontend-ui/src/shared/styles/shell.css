@@ -35,7 +35,7 @@
 	margin-bottom: var(--spacing-16);
 }
 
-.rail-brand[data-state="ok"] {
+.rail-brand:is([data-state="ok"], [data-state="syncing"]) {
 	--health-color: var(--accent-action);
 }
 
@@ -88,7 +88,7 @@
 	background: var(--health-color);
 }
 
-.rail-brand[data-state="checking"] .rail-health {
+.rail-brand:is([data-state="checking"], [data-state="syncing"]) .rail-health {
 	animation: breathe 1.6s ease-in-out infinite;
 }
 

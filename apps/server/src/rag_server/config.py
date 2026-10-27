@@ -23,7 +23,6 @@ class Settings(BaseSettings):
     )
 
     environment: Literal["development", "production"] = "development"
-    openrouter_api_key: str = ""
 
     default_connection_id: str = "env:openrouter"
     chat_connection_id: str | None = None

@@ -137,7 +137,7 @@ def _knowledge_base_info(
         name=upload_manifest.title if upload_manifest else None,
         description=upload_manifest.description if upload_manifest else None,
         origin=origin_of(upload_manifest),
-        ingested=collection is not None,
+        ingested=manifest is not None,
         documents=count_concept_files(settings.knowledge_bases_directory / knowledge_base_id),
         chunks=collection.chunk_count if collection else 0,
         last_ingested_at=manifest.last_ingested_at if manifest else None,

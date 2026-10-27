@@ -34,6 +34,8 @@ class CollectionManifest(FrozenModel):
     last_ingested_at: datetime
     last_report: IngestionReport | None = None
     record_format_version: int = LEGACY_RECORD_FORMAT_VERSION
+    source_fingerprint: str | None = None
+    source_fingerprint_expires_at: datetime | None = None
 
     @property
     def has_current_record_format(self) -> bool:

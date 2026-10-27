@@ -21,6 +21,7 @@ const report: IngestionReport = {
 	ingested_at: "2026-10-23T09:30:00Z",
 	duration_ms: 4200,
 	rebuilt: false,
+	skipped_unchanged: false,
 	usage: { prompt_tokens: 0, completion_tokens: 0, cost_usd: null },
 };
 

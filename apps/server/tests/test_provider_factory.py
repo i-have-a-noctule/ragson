@@ -24,7 +24,7 @@ def make_factory(tmp_path) -> ProviderFactory:
         connections=MagicMock(),
         local_models=LocalModelManager(marker_directory=tmp_path / "local_models"),
         tracing=NoopTracingRuntime(),
-        settings=Settings(openrouter_api_key="test-key", embedding_batch_size=EMBEDDING_BATCH_SIZE),
+        settings=Settings(embedding_batch_size=EMBEDDING_BATCH_SIZE),
     )
 
 
@@ -43,7 +43,7 @@ def credentials_for(provider_type: ProviderType, connection_id: str) -> Provider
 
 def test_local_embedding_models_wire_model_specific_options(tmp_path, mocker):
     sentence_transformers_cls = mocker.patch(
-        "rag_server.application.providers.factory.SentenceTransformersEmbeddingModel"
+        "rag_sdk.integrations.sentence_transformers.embedding_model.SentenceTransformersEmbeddingModel"
     )
     factory = make_factory(tmp_path)
     local_credentials = credentials_for(ProviderType.LOCAL, LOCAL_CONNECTION_ID)

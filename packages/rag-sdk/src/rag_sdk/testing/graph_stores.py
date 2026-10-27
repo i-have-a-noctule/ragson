@@ -5,6 +5,8 @@ from typing_extensions import override
 
 from rag_sdk.graph_stores.base import GraphStore
 from rag_sdk.graph_stores.schemas import (
+    GraphConceptHashes,
+    GraphConceptHashesRequest,
     GraphConceptUpsertRequest,
     GraphLinkUpsertRequest,
     GraphNeighborhood,
@@ -98,6 +100,13 @@ class FakeGraphStore(GraphStore):
                 for link in knowledge_base_links
                 if link.source in nodes_by_path and link.target in nodes_by_path
             ),
+        )
+
+    @override
+    def _concept_hashes(self, request: GraphConceptHashesRequest) -> GraphConceptHashes:
+        stored_nodes = self.nodes.get(request.knowledge_base_id, {})
+        return GraphConceptHashes(
+            content_hashes_by_path={path: node.content_hash for path, node in stored_nodes.items()}
         )
 
     @override

@@ -5,6 +5,8 @@ from typing import ClassVar, final
 from rag_sdk.core.managed_client import ManagedClient
 from rag_sdk.graph_stores.errors import GraphStoreOperationError
 from rag_sdk.graph_stores.schemas import (
+    GraphConceptHashes,
+    GraphConceptHashesRequest,
     GraphConceptUpsertRequest,
     GraphLinkUpsertRequest,
     GraphNeighborhood,
@@ -72,6 +74,19 @@ class GraphStore(ManagedClient):
             return neighborhood
 
     @final
+    def concept_hashes(self, request: GraphConceptHashesRequest) -> GraphConceptHashes:
+        span = self._span("concept_hashes", request.knowledge_base_id, 0)
+        with (
+            self._tracing.span(span) as observation,
+            self._vendor_errors_wrapped("concept_hashes", GraphStoreOperationError),
+        ):
+            concept_hashes = self._concept_hashes(request)
+            observation.update(
+                ObservationUpdate(metadata={"concepts": len(concept_hashes.content_hashes_by_path)})
+            )
+            return concept_hashes
+
+    @final
     def delete_knowledge_base(self, knowledge_base_id: str) -> None:
         span = self._span("delete_knowledge_base", knowledge_base_id, 0)
         with (
@@ -107,6 +122,9 @@ class GraphStore(ManagedClient):
 
     @abstractmethod
     def _neighborhood(self, request: NeighborhoodRequest) -> GraphNeighborhood: ...
+
+    @abstractmethod
+    def _concept_hashes(self, request: GraphConceptHashesRequest) -> GraphConceptHashes: ...
 
     @abstractmethod
     def _delete_knowledge_base(self, knowledge_base_id: str) -> None: ...

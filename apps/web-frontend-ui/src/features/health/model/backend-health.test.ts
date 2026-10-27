@@ -1,6 +1,10 @@
 import { expect, test } from "vitest";
 
-import { describeHealth, isRagBackendHealth } from "./backend-health";
+import {
+	describeHealth,
+	type HealthStatus,
+	isRagBackendHealth,
+} from "./backend-health";
 
 test("recognises a rag-backend health body", () => {
 	expect(
@@ -22,6 +26,7 @@ test("names every unreachable store", () => {
 			vector_store: false,
 			database: true,
 			graph_store: false,
+			knowledge_bases: "ready",
 		}),
 	).toEqual({
 		state: "degraded",
@@ -33,6 +38,40 @@ test("names every unreachable store", () => {
 			vector_store: true,
 			database: true,
 			graph_store: true,
+			knowledge_bases: "ready",
 		}).state,
+	).toBe("ok");
+});
+
+test("an unreachable store outranks the knowledge base sync", () => {
+	expect(
+		describeHealth({
+			status: "degraded",
+			vector_store: false,
+			database: true,
+			graph_store: null,
+			knowledge_bases: "syncing",
+		}).state,
+	).toBe("degraded");
+});
+
+test("describes the knowledge base sync of a reachable backend", () => {
+	const reachable: Omit<HealthStatus, "knowledge_bases"> = {
+		status: "ok",
+		vector_store: true,
+		database: true,
+		graph_store: null,
+	};
+
+	expect(describeHealth({ ...reachable, knowledge_bases: "syncing" })).toEqual({
+		state: "syncing",
+		text: "Syncing knowledge bases",
+	});
+	expect(describeHealth({ ...reachable, knowledge_bases: "failed" })).toEqual({
+		state: "degraded",
+		text: "Knowledge base sync failed",
+	});
+	expect(
+		describeHealth({ ...reachable, knowledge_bases: "skipped" }).state,
 	).toBe("ok");
 });

@@ -72,6 +72,14 @@ def test_rank_fusion_output_preserves_ids_sorted_descending(ranked_lists):
         assert earlier.score > later.score or (is_score_tie and is_tie_broken_by_id)
 
 
+@pytest.mark.parametrize("list_count", [5, 10])
+def test_a_chunk_first_in_every_list_scores_exactly_one(list_count):
+    # Summing 1 / (k + 1) list_count times overshoots list_count / (k + 1) by one ulp.
+    fused = fuse_by_reciprocal_rank([[make_chunk("top")]] * list_count, SMOOTHING_CONSTANT)
+
+    assert fused[0].score == 1.0
+
+
 def test_same_chunk_id_in_two_knowledge_bases_stays_two_candidates():
     first = make_chunk("index").model_copy(update={"knowledge_base_id": "first_kb"})
     second = make_chunk("index").model_copy(update={"knowledge_base_id": "second_kb"})
