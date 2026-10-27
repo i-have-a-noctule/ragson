@@ -10,13 +10,13 @@ install:
 	git config core.hooksPath .githooks
 
 infra-up:
-	docker compose up -d
+	docker compose up -d --wait
 
 infra-down:
 	docker compose down
 
-# Backend and frontend in one terminal, their logs interleaved; Ctrl+C stops both.
-dev:
+# Starts the Docker stack, then backend and frontend in one terminal, their logs interleaved; Ctrl+C stops both (the containers keep running).
+dev: infra-up
 	$(MAKE) --no-print-directory -j2 dev-server dev-web
 
 dev-server:

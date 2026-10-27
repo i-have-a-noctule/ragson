@@ -1,3 +1,6 @@
+# Kept from before the monorepo move so the existing containers and volumes are reused.
+name: rag-backend
+
 services:
   # ---------------------------------------------------------------------------
   # RAG stores
@@ -21,6 +24,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+      # A cold start takes about 90s, which would otherwise exhaust the retries and fail `make infra-up`.
+      start_period: 120s
 
   chroma:
     image: chromadb/chroma:1.0.15
