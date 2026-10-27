@@ -1,6 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { api, dataOf } from "@/shared/api/client";
 import { BackendUnreachableError } from "@/shared/api/errors";
+import { pollUntilTerminal } from "@/shared/api/polling";
 import { isRagBackendHealth } from "../model/backend-health";
 
 const NOT_RAG_BACKEND_MESSAGE =
@@ -21,4 +22,6 @@ export const healthQueryOptions = () =>
 			return health;
 		},
 		retry: false,
+		refetchInterval: (query) =>
+			pollUntilTerminal(query.state.data?.knowledge_bases),
 	});

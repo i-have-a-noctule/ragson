@@ -2,7 +2,7 @@ import type { components } from "@/shared/api/schema.gen";
 
 export type HealthStatus = components["schemas"]["HealthStatus"];
 
-export type HealthState = "checking" | "ok" | "degraded" | "down";
+export type HealthState = "checking" | "syncing" | "ok" | "degraded" | "down";
 
 export interface BackendHealth {
 	state: HealthState;
@@ -34,7 +34,8 @@ export function isRagBackendHealth(candidate: unknown): boolean {
 }
 
 export function describeHealth(health: HealthStatus): BackendHealth {
-	if (health.status === "ok") return { state: "ok", text: "Backend connected" };
+	if (health.status === "ok")
+		return describeKnowledgeBaseSync(health.knowledge_bases);
 	const unreachableStores = [
 		health.vector_store === false && "Vector store",
 		health.database === false && "App database",
@@ -44,4 +45,14 @@ export function describeHealth(health: HealthStatus): BackendHealth {
 		state: "degraded",
 		text: `${unreachableStores.join(" and ")} unreachable`,
 	};
+}
+
+function describeKnowledgeBaseSync(
+	knowledgeBaseSync: HealthStatus["knowledge_bases"],
+): BackendHealth {
+	if (knowledgeBaseSync === "syncing")
+		return { state: "syncing", text: "Syncing knowledge bases" };
+	if (knowledgeBaseSync === "failed")
+		return { state: "degraded", text: "Knowledge base sync failed" };
+	return { state: "ok", text: "Backend connected" };
 }

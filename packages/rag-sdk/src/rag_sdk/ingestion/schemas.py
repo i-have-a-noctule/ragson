@@ -27,6 +27,11 @@ class IngestionRequest(FrozenModel):
     rebuild: bool = False
 
 
+class SourceFingerprint(FrozenModel):
+    digest: str
+    expires_at: datetime | None
+
+
 class IngestionReport(FrozenModel):
     knowledge_base_id: str
     index_id: str
@@ -45,6 +50,7 @@ class IngestionReport(FrozenModel):
     ingested_at: datetime
     duration_ms: float
     rebuilt: bool = False
+    skipped_unchanged: bool = False
     usage: ModelUsage = ModelUsage()
 
 

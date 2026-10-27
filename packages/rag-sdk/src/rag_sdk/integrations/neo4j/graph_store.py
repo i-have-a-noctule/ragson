@@ -1,12 +1,16 @@
 # pyright: reportUnknownMemberType=false
+import threading
 from collections.abc import Sequence
 
 from neo4j import GraphDatabase, Session
 from neo4j.exceptions import DriverError, Neo4jError
 from typing_extensions import override
 
+from rag_sdk.core.logging import get_logger
 from rag_sdk.graph_stores.base import GraphStore
 from rag_sdk.graph_stores.schemas import (
+    GraphConceptHashes,
+    GraphConceptHashesRequest,
     GraphConceptUpsertRequest,
     GraphLinkUpsertRequest,
     GraphNeighborhood,
@@ -17,6 +21,8 @@ from rag_sdk.graph_stores.schemas import (
 )
 from rag_sdk.knowledge.schemas import ConceptLink
 from rag_sdk.tracing.base import TracingRuntime
+
+logger = get_logger(__name__)
 
 SERVER_AGENT_SEPARATOR = "/"
 
@@ -59,6 +65,16 @@ WHERE a.path IN $node_paths AND b.path IN $node_paths
 RETURN a.path AS source, b.path AS target
 """
 
+CONCEPT_HASHES_QUERY = """
+MATCH (c:Concept {knowledge_base_id: $knowledge_base_id})
+RETURN c.path AS path, c.content_hash AS content_hash
+"""
+
+CONCEPT_INDEX_QUERY = """
+CREATE INDEX concept_knowledge_base_path IF NOT EXISTS
+FOR (c:Concept) ON (c.knowledge_base_id, c.path)
+"""
+
 DELETE_KNOWLEDGE_BASE_QUERY = """
 MATCH (c:Concept {knowledge_base_id: $knowledge_base_id})
 DETACH DELETE c
@@ -86,6 +102,8 @@ class Neo4jGraphStore(GraphStore):
         super().__init__(tracing=tracing)
         self._driver = GraphDatabase.driver(uri, auth=(user, password))
         self._database = database
+        self._concept_index_lock = threading.Lock()
+        self._concept_index_attempted = False
 
     @override
     def _ping(self) -> bool:
@@ -170,6 +188,18 @@ class Neo4jGraphStore(GraphStore):
         )
 
     @override
+    def _concept_hashes(self, request: GraphConceptHashesRequest) -> GraphConceptHashes:
+        with self._session() as session:
+            records = session.run(
+                CONCEPT_HASHES_QUERY, knowledge_base_id=request.knowledge_base_id
+            ).data()
+        return GraphConceptHashes(
+            content_hashes_by_path={
+                str(record["path"]): str(record["content_hash"]) for record in records
+            }
+        )
+
+    @override
     def _delete_knowledge_base(self, knowledge_base_id: str) -> None:
         with self._session() as session:
             session.run(DELETE_KNOWLEDGE_BASE_QUERY, knowledge_base_id=knowledge_base_id).consume()
@@ -206,4 +236,18 @@ class Neo4jGraphStore(GraphStore):
         ]
 
     def _session(self) -> Session:
+        self._ensure_concept_index()
         return self._driver.session(database=self._database)
+
+    def _ensure_concept_index(self) -> None:
+        with self._concept_index_lock:
+            if self._concept_index_attempted:
+                return
+            # The index only speeds lookups up: a server that refuses it (no schema privilege)
+            # must keep serving, while a connection error is retried with the next session.
+            try:
+                with self._driver.session(database=self._database) as session:
+                    session.run(CONCEPT_INDEX_QUERY).consume()
+            except Neo4jError as error:
+                logger.warning("neo4j_concept_index_not_created", error=str(error))
+            self._concept_index_attempted = True

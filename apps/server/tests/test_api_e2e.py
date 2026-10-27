@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import threading
 import time
 from datetime import UTC, datetime
 from pathlib import Path
@@ -8,7 +9,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 from typing_extensions import override
 
-from rag_sdk.core.progress import ProgressListener, ignore_progress
+from rag_sdk.core.progress import ProgressListener, ProgressUpdate, ignore_progress
 from rag_sdk.ingestion.errors import IngestionError
 from rag_sdk.ingestion.pipeline import IngestionPipeline
 from rag_sdk.ingestion.schemas import IngestionReport, IngestionRequest
@@ -52,6 +53,7 @@ from tests.conftest import (
 
 DEMO_QUERY = "¿Qué es la búsqueda híbrida en RAG?"
 JOB_POLL_INTERVAL_SECONDS = 0.05
+HELD_PIPELINE_POLL_SECONDS = 0.05
 LOCAL_CONNECTION_ID = "builtin:local"
 BGE_M3_MODEL_ID = "BAAI/bge-m3"
 BGE_M3_SELECTION = {"connection_id": LOCAL_CONNECTION_ID, "model": BGE_M3_MODEL_ID}
@@ -101,6 +103,16 @@ def wait_for_job_completion(client: TestClient, job_id: str, timeout_seconds: fl
     raise TimeoutError(f"job {job_id} did not finish in {timeout_seconds}s")
 
 
+def wait_for_knowledge_base_sync(client: TestClient, timeout_seconds: float = 10.0) -> dict:
+    deadline = time.monotonic() + timeout_seconds
+    while time.monotonic() < deadline:
+        health = client.get("/health").json()
+        if health["knowledge_bases"] != "syncing":
+            return health
+        time.sleep(JOB_POLL_INTERVAL_SECONDS)
+    raise TimeoutError(f"the knowledge base sync did not finish in {timeout_seconds}s")
+
+
 def wait_for_index_builds(
     client: TestClient, knowledge_base_id: str, timeout_seconds: float = 10.0
 ) -> list[dict]:
@@ -146,12 +158,14 @@ def test_health_reports_ok_then_degraded_when_vector_store_down(tmp_path):
         "vector_store": True,
         "database": True,
         "graph_store": True,
+        "knowledge_bases": "skipped",
     }
     assert degraded.json() == {
         "status": "degraded",
         "vector_store": False,
         "database": True,
         "graph_store": True,
+        "knowledge_bases": "skipped",
     }
 
 
@@ -384,7 +398,9 @@ def test_startup_bootstrap_ingests_without_manual_post(tmp_path):
     client, _ = make_client(tmp_path, harness=harness)
 
     with client:
+        health = wait_for_knowledge_base_sync(client)
         listing = client.get("/knowledge-bases").json()
+        assert health["knowledge_bases"] == "ready"
         assert listing[0]["ingested"] is True
         assert listing[0]["chunks"] > 0
 
@@ -402,13 +418,60 @@ def test_startup_bootstrap_failure_does_not_crash_app_and_records_error(tmp_path
     client, _ = make_client(tmp_path, harness=harness, pipeline=make_failing_pipeline(harness))
 
     with client:
-        health = client.get("/health")
+        health = wait_for_knowledge_base_sync(client)
         listing = client.get("/knowledge-bases").json()
 
-    assert health.status_code == 200
-    assert health.json()["status"] == "ok"
+    assert health["status"] == "ok"
+    assert health["knowledge_bases"] == "failed"
     assert listing[0]["ingested"] is False
     assert listing[0]["last_ingestion_error"] == "stores unreachable"
+
+
+class HeldPipeline(IngestionPipeline):
+    release: threading.Event
+
+    @override
+    def ingest(
+        self, request: IngestionRequest, *, progress: ProgressListener = ignore_progress
+    ) -> IngestionReport:
+        while not self.release.wait(timeout=HELD_PIPELINE_POLL_SECONDS):
+            progress(ProgressUpdate(step="chunking", done=0, total=1))
+        return super().ingest(request, progress=progress)
+
+
+def make_held_pipeline(harness: TestHarness) -> HeldPipeline:
+    working_pipeline = harness.pipeline()
+    held_pipeline = HeldPipeline.__new__(HeldPipeline)
+    held_pipeline.__dict__.update(working_pipeline.__dict__)
+    held_pipeline.release = threading.Event()
+    return held_pipeline
+
+
+def test_api_answers_while_the_startup_bootstrap_runs(tmp_path):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    harness = build_harness(tmp_path, bootstrap_on_startup=True)
+    held_pipeline = make_held_pipeline(harness)
+    client, _ = make_client(tmp_path, harness=harness, pipeline=held_pipeline)
+
+    with client:
+        health_during_sync = client.get("/health").json()
+        held_pipeline.release.set()
+        health_after_sync = wait_for_knowledge_base_sync(client)
+
+    assert health_during_sync["knowledge_bases"] == "syncing"
+    assert health_after_sync["knowledge_bases"] == "ready"
+
+
+def test_shutdown_stops_the_startup_bootstrap_before_it_writes(tmp_path):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    harness = build_harness(tmp_path, bootstrap_on_startup=True)
+    client, _ = make_client(tmp_path, harness=harness, pipeline=make_held_pipeline(harness))
+
+    with client:
+        assert client.get("/health").json()["knowledge_bases"] == "syncing"
+
+    assert client.app.state.knowledge_base_bootstrap.state == "syncing"
+    assert harness.vector_store.collections == {}
 
 
 def test_failed_ingest_surfaces_error_and_clears_after_successful_reingest(tmp_path):

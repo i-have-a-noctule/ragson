@@ -19,15 +19,13 @@ from rag_sdk.conversion.converters.image_notice import ImageNoticeConverter
 from rag_sdk.conversion.converters.passthrough import PassthroughConverter
 from rag_sdk.conversion.converters.routing import RoutingDocumentConverter
 from rag_sdk.conversion.schemas import DocumentFormat
+from rag_sdk.core.progress import ProgressUpdate
 from rag_sdk.evaluation.base import CorrectnessJudge, HallucinationDetector
 from rag_sdk.evaluation.evaluators.answer_evaluator import AnswerEvaluator
 from rag_sdk.evaluation.evaluators.decision_correctness_judge import DecisionCorrectnessJudge
 from rag_sdk.graph_stores.base import GraphStore
 from rag_sdk.ingestion.pipeline import IngestionPipeline
 from rag_sdk.ingestion.schemas import IngestionConfig
-from rag_sdk.integrations.lettucedetect.hallucination_detector import (
-    LettuceDetectHallucinationDetector,
-)
 from rag_sdk.integrations.litellm.runtime import configure_litellm_runtime
 from rag_sdk.integrations.litellm.schemas import LiteLLMRuntimeConfig
 from rag_sdk.knowledge.base import KnowledgeBaseLoader
@@ -60,6 +58,8 @@ from rag_server.application.jobs.schemas import BatchExecution, BatchJob, Experi
 from rag_server.application.knowledge_base_drafts.registry import KnowledgeBaseDraftRegistry
 from rag_server.application.knowledge_base_drafts.service import discard_stale_drafts
 from rag_server.application.knowledge_bases.bootstrap import bootstrap_knowledge_bases
+from rag_server.application.knowledge_bases.errors import KnowledgeBaseBootstrapStoppedError
+from rag_server.application.knowledge_bases.registry import KnowledgeBaseBootstrapTracker
 from rag_server.application.providers.connection_testing import (
     probe_read_only_provider_connections,
 )
@@ -113,6 +113,7 @@ LOCAL_MODEL_MARKERS_DIRECTORY = "local_models"
 OKFLINT_EXECUTABLE = "okflint"
 CACHED_DEPENDENCY_SETS = 32
 TRACING_CONSTRUCTION_ERRORS = (ValueError, TypeError, OSError)
+BOOTSTRAP_STOP_TIMEOUT_SECONDS = 10.0
 
 
 @lru_cache
@@ -365,6 +366,11 @@ def get_strategy_components(resolved: ResolvedProviders) -> StrategyComponents:
 
 @lru_cache
 def get_hallucination_detector() -> HallucinationDetector:
+    # Deferred so torch loads only when an answer is checked, not at server start.
+    from rag_sdk.integrations.lettucedetect.hallucination_detector import (  # noqa: PLC0415
+        LettuceDetectHallucinationDetector,
+    )
+
     return LettuceDetectHallucinationDetector(
         model_name=get_settings().hallucination_detector_model, tracing=get_tracing()
     )
@@ -480,6 +486,10 @@ def get_knowledge_base_draft_registry(request: Request) -> KnowledgeBaseDraftReg
     return request.app.state.knowledge_base_drafts
 
 
+def get_knowledge_base_bootstrap_tracker(request: Request) -> KnowledgeBaseBootstrapTracker:
+    return request.app.state.knowledge_base_bootstrap
+
+
 def get_reindex_lock(request: Request) -> asyncio.Lock:
     return request.app.state.reindex_lock
 
@@ -578,24 +588,66 @@ def _prepare_infrastructure(app: FastAPI, settings: Settings) -> None:
     logger.info("datasets_seeded", count=seeded_datasets)
 
 
-async def _bootstrap(app: FastAPI, settings: Settings) -> None:
+def _stop_when_requested(stop_requested: threading.Event, update: ProgressUpdate) -> None:
+    if stop_requested.is_set():
+        raise KnowledgeBaseBootstrapStoppedError
+
+
+async def _bootstrap(app: FastAPI, settings: Settings, stop_requested: threading.Event) -> None:
+    tracker: KnowledgeBaseBootstrapTracker = app.state.knowledge_base_bootstrap
     resolver = overridden_provider(app, get_provider_selection_resolver)()
     try:
         default_embedding_key = resolver.resolve_embedding(None)
     except BOOTSTRAP_SKIPPING_ERRORS as error:
         logger.warning("bootstrap_skipped_no_embedding_provider", reason=str(error))
+        tracker.skip()
         return
-    infrastructure_key = overridden_provider(app, get_active_infrastructure_key)()
     async with app.state.reindex_lock:
-        await bootstrap_knowledge_bases(
-            settings=settings,
-            pipeline=overridden_provider(app, get_ingestion_pipeline)(
-                default_embedding_key, infrastructure_key
-            ),
-            vector_store=overridden_provider(app, get_vector_store)(),
-            graph_store=overridden_provider(app, get_graph_store)(),
+        # Resolved inside the lock, so a store switch made meanwhile is the one synced.
+        infrastructure_key = overridden_provider(app, get_active_infrastructure_key)()
+        # Built off the event loop: a local embedding model imports torch and store clients
+        # connect eagerly, either of which would stall the requests the API already serves.
+        pipeline = await asyncio.to_thread(
+            overridden_provider(app, get_ingestion_pipeline),
+            default_embedding_key,
+            infrastructure_key,
         )
-    app.state.tracing.flush()
+        vector_store = await asyncio.to_thread(overridden_provider(app, get_vector_store))
+        graph_store = await asyncio.to_thread(overridden_provider(app, get_graph_store))
+        summary = await bootstrap_knowledge_bases(
+            settings=settings,
+            pipeline=pipeline,
+            vector_store=vector_store,
+            graph_store=graph_store,
+            progress=partial(_stop_when_requested, stop_requested),
+        )
+    await asyncio.to_thread(app.state.tracing.flush)
+    tracker.finish(summary)
+
+
+async def _run_bootstrap(app: FastAPI, settings: Settings, stop_requested: threading.Event) -> None:
+    try:
+        await _bootstrap(app, settings, stop_requested)
+    except KnowledgeBaseBootstrapStoppedError:
+        logger.info("bootstrap_stopped")
+    except Exception:
+        # Store clients can fail to construct (e.g. Chroma connects eagerly);
+        # a broken bootstrap must never prevent the API from serving.
+        logger.exception("bootstrap_failed")
+        app.state.knowledge_base_bootstrap.fail()
+
+
+async def _stop_bootstrap(
+    bootstrap_task: asyncio.Task[None], stop_requested: threading.Event
+) -> None:
+    stop_requested.set()
+    # Wait before cancelling: a cancel releases the locks while the ingest thread keeps
+    # writing, so the thread first gets the chance to stop at its next progress update.
+    with suppress(TimeoutError):
+        await asyncio.wait_for(asyncio.shield(bootstrap_task), BOOTSTRAP_STOP_TIMEOUT_SECONDS)
+    bootstrap_task.cancel()
+    with suppress(asyncio.CancelledError):
+        await bootstrap_task
 
 
 @asynccontextmanager
@@ -612,6 +664,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.reindex_lock = asyncio.Lock()
     app.state.database_copy = DatabaseCopyTracker()
     app.state.knowledge_base_drafts = KnowledgeBaseDraftRegistry()
+    app.state.knowledge_base_bootstrap = KnowledgeBaseBootstrapTracker()
     app.state.openrouter_catalog = OpenRouterCatalogCache(
         refresh_after=timedelta(hours=settings.model_catalog_refresh_hours),
         retry_after=MODEL_CATALOG_RETRY_AFTER,
@@ -636,13 +689,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         _prepare_infrastructure(app, settings)
     except Exception:
         logger.exception("infrastructure_preparation_failed")
+    bootstrap_stop_requested = threading.Event()
+    bootstrap_task = None
     if settings.bootstrap_on_startup:
-        try:
-            await _bootstrap(app, settings)
-        except Exception:
-            # Store clients can fail to construct (e.g. Chroma connects eagerly);
-            # a broken bootstrap must never prevent the API from serving.
-            logger.exception("bootstrap_failed")
+        app.state.knowledge_base_bootstrap.start()
+        bootstrap_task = asyncio.create_task(
+            _run_bootstrap(app, settings, bootstrap_stop_requested)
+        )
     app.state.openrouter_catalog.warm_up()
     stop_connection_tests = threading.Event()
     startup_connection_tests = (
@@ -651,6 +704,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         else None
     )
     yield
+    if bootstrap_task is not None:
+        await _stop_bootstrap(bootstrap_task, bootstrap_stop_requested)
     if startup_connection_tests is not None:
         stop_connection_tests.set()
         startup_connection_tests.cancel()

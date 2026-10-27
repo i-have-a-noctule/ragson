@@ -22,6 +22,9 @@ MAXIMUM_BREAKPOINT_PERCENTILE = 99
 DEFAULT_SENTENCE_BUFFER_SIZE = 1
 MAXIMUM_SENTENCE_BUFFER_SIZE = 5
 DEFAULT_MAXIMUM_SEMANTIC_CHUNK_CHARACTERS = 2000
+# Part of the ingestion source fingerprint: bump it when any chunker, or text_splitting.py,
+# changes its output, so unchanged knowledge bases are chunked again.
+CHUNKING_ALGORITHM_VERSION = 1
 
 
 class ChunkerName(StrEnum):

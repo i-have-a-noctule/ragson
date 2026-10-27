@@ -538,7 +538,13 @@ def test_health_treats_a_missing_graph_as_disabled(tmp_path):
             if catalog["strategy"] == "knowledge_graph"
         )
 
-    assert health == {"status": "ok", "vector_store": True, "database": True, "graph_store": None}
+    assert health == {
+        "status": "ok",
+        "vector_store": True,
+        "database": True,
+        "graph_store": None,
+        "knowledge_bases": "skipped",
+    }
     assert knowledge_graph["available"] is False
 
 

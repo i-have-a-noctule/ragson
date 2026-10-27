@@ -9,6 +9,7 @@ from rag_sdk.core.schemas import FrozenModel
 from rag_sdk.ingestion.schemas import IngestionReport
 
 BootstrapOutcome = Literal["ingested", "rebuilt", "failed"]
+KnowledgeBaseSyncState = Literal["syncing", "ready", "failed", "skipped"]
 MAX_KNOWLEDGE_BASE_NAME_CHARACTERS = 120
 MAX_KNOWLEDGE_BASE_DESCRIPTION_CHARACTERS = 2000
 

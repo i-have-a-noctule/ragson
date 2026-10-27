@@ -1,8 +1,14 @@
+from datetime import UTC, datetime, timedelta
+
 import pytest
 from typing_extensions import override
 
+from rag_sdk.chunking.schemas import WholeDocumentChunking
+from rag_sdk.chunks.schemas import Chunk
 from rag_sdk.core.progress import ProgressUpdate
+from rag_sdk.embeddings.errors import EmbeddingRequestError
 from rag_sdk.embeddings.schemas import EmbeddingBatch, EmbeddingInputType
+from rag_sdk.graph_stores.schemas import GraphConceptUpsertRequest
 from rag_sdk.ingestion.errors import EmbeddingModelMismatchError
 from rag_sdk.ingestion.schemas import (
     INGESTION_STEP_CHUNKING,
@@ -11,11 +17,13 @@ from rag_sdk.ingestion.schemas import (
     IngestionRequest,
 )
 from rag_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME, FakeEmbeddingModel
+from rag_sdk.testing.graph_stores import FakeGraphStore
 from rag_sdk.testing.vector_stores import FakeVectorStore
 from rag_sdk.vector_stores.naming import collection_name_for
 from rag_sdk.vector_stores.schemas import (
     CURRENT_RECORD_FORMAT_VERSION,
     LEGACY_RECORD_FORMAT_VERSION,
+    ChunkFetchRequest,
     VectorUpsertRequest,
 )
 from tests.conftest import (
@@ -43,16 +51,43 @@ class CountingEmbeddingModel(FakeEmbeddingModel):
         return super()._embed_batch(texts, input_type)
 
 
+class FailingDocumentEmbeddingModel(FakeEmbeddingModel):
+    @override
+    def _embed_batch(
+        self, texts: tuple[str, ...], input_type: EmbeddingInputType
+    ) -> EmbeddingBatch:
+        if input_type == "document":
+            raise EmbeddingRequestError("provider rate limit")
+        return super()._embed_batch(texts, input_type)
+
+
 class CountingVectorStore(FakeVectorStore):
     def __init__(self) -> None:
         super().__init__()
         self.upserted_batch_sizes: list[int] = []
+        self.fetch_calls = 0
 
     @override
     def _upsert(self, request: VectorUpsertRequest) -> None:
         if request.chunks:
             self.upserted_batch_sizes.append(len(request.chunks))
         super()._upsert(request)
+
+    @override
+    def _fetch(self, request: ChunkFetchRequest) -> tuple[Chunk, ...]:
+        self.fetch_calls += 1
+        return super()._fetch(request)
+
+
+class CountingGraphStore(FakeGraphStore):
+    def __init__(self) -> None:
+        super().__init__()
+        self.concept_upserts = 0
+
+    @override
+    def _upsert_concepts(self, request: GraphConceptUpsertRequest) -> None:
+        self.concept_upserts += 1
+        super()._upsert_concepts(request)
 
 
 def test_ingest_reports_chunking_then_embedding_then_linking_progress(tmp_path):
@@ -222,3 +257,93 @@ def test_collection_with_legacy_record_format_rewrites_every_chunk(tmp_path):
     assert report.rebuilt is False
     assert report.chunks_upserted == report.chunks_total
     assert stored.manifest.record_format_version == CURRENT_RECORD_FORMAT_VERSION
+
+
+def test_unchanged_reingest_returns_early_with_the_last_counts(tmp_path):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    vector_store = CountingVectorStore()
+    harness = build_harness(tmp_path, vector_store=vector_store)
+    pipeline = harness.pipeline()
+    first_report = pipeline.ingest(DEMO_INGESTION)
+    fetch_calls_after_first_ingest = vector_store.fetch_calls
+
+    second_report = pipeline.ingest(DEMO_INGESTION)
+
+    assert second_report.skipped_unchanged is True
+    assert vector_store.fetch_calls == fetch_calls_after_first_ingest
+    assert second_report.chunks_total == first_report.chunks_total
+    assert second_report.chunks_unchanged == first_report.chunks_total
+    assert second_report.chunks_upserted == 0
+    assert second_report.edges_skipped_broken == first_report.edges_skipped_broken
+
+
+def test_ingest_stores_the_source_fingerprint_in_the_manifest(tmp_path):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    harness = build_harness(tmp_path)
+
+    harness.pipeline().ingest(DEMO_INGESTION)
+
+    manifest = harness.vector_store.collections[DEMO_COLLECTION].manifest
+    assert manifest is not None
+    assert manifest.source_fingerprint is not None
+
+
+def test_changed_concept_file_skips_the_early_return(tmp_path):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    harness = build_harness(tmp_path)
+    pipeline = harness.pipeline()
+    pipeline.ingest(DEMO_INGESTION)
+    with (tmp_path / DEMO_KNOWLEDGE_BASE_ID / "concepts" / "bm25.md").open("a") as concept_file:
+        concept_file.write("\nMás detalles sobre BM25.\n")
+
+    report = pipeline.ingest(DEMO_INGESTION)
+
+    assert report.skipped_unchanged is False
+    assert report.chunks_upserted > 0
+
+
+def test_expired_source_fingerprint_reingests(tmp_path):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    harness = build_harness(tmp_path)
+    pipeline = harness.pipeline()
+    pipeline.ingest(DEMO_INGESTION)
+    stored = harness.vector_store.collections[DEMO_COLLECTION]
+    assert stored.manifest is not None
+    stored.manifest = stored.manifest.model_copy(
+        update={"source_fingerprint_expires_at": datetime.now(UTC) - timedelta(minutes=1)}
+    )
+
+    report = pipeline.ingest(DEMO_INGESTION)
+
+    assert report.skipped_unchanged is False
+
+
+def test_unchanged_reingest_fills_an_empty_graph_then_leaves_it_alone(tmp_path):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    graph_store = CountingGraphStore()
+    harness = build_harness(tmp_path, graph_store=graph_store)
+    harness.pipeline(include_graph=False).ingest(DEMO_INGESTION)
+    pipeline = harness.pipeline()
+
+    filling_report = pipeline.ingest(DEMO_INGESTION)
+    upserts_after_filling = graph_store.concept_upserts
+    pipeline.ingest(DEMO_INGESTION)
+
+    assert filling_report.skipped_unchanged is True
+    assert filling_report.edges_created == 3
+    assert len(graph_store.nodes[DEMO_KNOWLEDGE_BASE_ID]) == filling_report.concepts
+    assert upserts_after_filling > 0
+    assert graph_store.concept_upserts == upserts_after_filling
+
+
+def test_an_ingest_that_fails_after_a_chunking_change_disables_the_early_return(tmp_path):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    harness = build_harness(tmp_path)
+    harness.pipeline().ingest(DEMO_INGESTION)
+    rechunking = DEMO_INGESTION.model_copy(update={"chunking": WholeDocumentChunking()})
+
+    with pytest.raises(EmbeddingRequestError):
+        harness.pipeline(FailingDocumentEmbeddingModel()).ingest(rechunking)
+    retry_report = harness.pipeline().ingest(DEMO_INGESTION)
+
+    assert retry_report.skipped_unchanged is False

@@ -14,11 +14,13 @@ from rag_sdk.embeddings.base import EmbeddingModel
 from rag_sdk.embeddings.schemas import EmbeddingRequest
 from rag_sdk.graph_stores.base import GraphStore
 from rag_sdk.graph_stores.schemas import (
+    GraphConceptHashesRequest,
     GraphConceptUpsertRequest,
     GraphLinkUpsertRequest,
     GraphPruneRequest,
 )
 from rag_sdk.ingestion.errors import EmbeddingDimensionsChangedError, EmbeddingModelMismatchError
+from rag_sdk.ingestion.fingerprint import source_fingerprint
 from rag_sdk.ingestion.schemas import (
     INGESTION_STEP_CHUNKING,
     INGESTION_STEP_EMBEDDING,
@@ -29,6 +31,7 @@ from rag_sdk.ingestion.schemas import (
     IngestionConfig,
     IngestionReport,
     IngestionRequest,
+    SourceFingerprint,
 )
 from rag_sdk.knowledge.base import KnowledgeBaseLoader
 from rag_sdk.knowledge.schemas import KnowledgeBaseSource, KnowledgeBundle
@@ -80,6 +83,24 @@ def _has_outdated_record_format(existing: VectorCollection | None) -> bool:
         and existing.manifest is not None
         and not existing.manifest.has_current_record_format
     )
+
+
+def _last_report_if_unchanged(
+    existing: VectorCollection | None, fingerprint: SourceFingerprint, *, now: datetime
+) -> IngestionReport | None:
+    manifest = existing.manifest if existing is not None else None
+    if manifest is None:
+        return None
+    fingerprint_expired = (
+        manifest.source_fingerprint_expires_at is not None
+        and manifest.source_fingerprint_expires_at <= now
+    )
+    is_unchanged = (
+        manifest.has_current_record_format
+        and manifest.source_fingerprint == fingerprint.digest
+        and not fingerprint_expired
+    )
+    return manifest.last_report if is_unchanged else None
 
 
 def _requires_rebuild(request: IngestionRequest, existing: VectorCollection | None) -> bool:
@@ -152,6 +173,25 @@ class IngestionPipeline:
             self._delete_existing(collection, request.knowledge_base_id, request.index_id)
         else:
             self._guard_embedding_model_change(collection, existing)
+        fingerprint = source_fingerprint(
+            bundle,
+            chunking=resolved_chunking,
+            embedding_model=self.embedding_model_name,
+            embedding_provider_type=self._config.embedding_provider_type,
+            now=ingestion_started,
+        )
+        unchanged_last_report = (
+            None
+            if requires_rebuild
+            else _last_report_if_unchanged(existing, fingerprint, now=ingestion_started)
+        )
+        if unchanged_last_report is not None:
+            return self._unchanged_report(
+                bundle,
+                unchanged_last_report,
+                ingestion_started=ingestion_started,
+                progress=progress,
+            )
         stored_dimensions = None if requires_rebuild else _stored_dimensions(existing)
         chunker = build_chunker(
             resolved_chunking, embedding_model=self._embedding_model, tracing=self._tracing
@@ -163,6 +203,8 @@ class IngestionPipeline:
             rewrites_every_chunk=_has_outdated_record_format(existing),
             progress=progress,
         )
+        if not requires_rebuild:
+            self._clear_source_fingerprint(collection, existing)
         embedded = self._embed_and_upsert(
             collection, chunk_diff.changed_chunks, stored_dimensions, progress
         )
@@ -190,7 +232,9 @@ class IngestionPipeline:
             rebuilt=requires_rebuild,
             usage=chunk_diff.usage.plus(embedded.usage),
         )
-        self._persist_manifest(collection, report, embedded.dimensions or stored_dimensions)
+        self._persist_manifest(
+            collection, report, embedded.dimensions or stored_dimensions, fingerprint
+        )
         logger.info(
             "ingestion_completed",
             knowledge_base_id=request.knowledge_base_id,
@@ -201,6 +245,47 @@ class IngestionPipeline:
             edges_created=report.edges_created,
             duration_ms=report.duration_ms,
             rebuilt=requires_rebuild,
+        )
+        return report
+
+    def _unchanged_report(
+        self,
+        bundle: KnowledgeBundle,
+        last_report: IngestionReport,
+        *,
+        ingestion_started: datetime,
+        progress: ProgressListener,
+    ) -> IngestionReport:
+        concept_count = len(bundle.concepts)
+        progress(
+            ProgressUpdate(step=INGESTION_STEP_CHUNKING, done=concept_count, total=concept_count)
+        )
+        progress(ProgressUpdate(step=INGESTION_STEP_EMBEDDING, done=0, total=0))
+        graph_sync = self._sync_graph_if_changed(bundle, progress)
+        report = IngestionReport(
+            knowledge_base_id=last_report.knowledge_base_id,
+            index_id=last_report.index_id,
+            concepts=concept_count,
+            chunks_total=last_report.chunks_total,
+            chunks_upserted=0,
+            chunks_unchanged=last_report.chunks_total,
+            chunks_deleted=0,
+            average_chunk_characters=last_report.average_chunk_characters,
+            concepts_deleted_from_graph=graph_sync.concepts_deleted,
+            edges_created=graph_sync.edges_created,
+            edges_skipped_broken=graph_sync.edges_skipped_broken,
+            embedding_model=last_report.embedding_model,
+            chunker=last_report.chunker,
+            chunking=last_report.chunking,
+            ingested_at=datetime.now(UTC),
+            duration_ms=_duration_milliseconds_since(ingestion_started),
+            skipped_unchanged=True,
+        )
+        logger.info(
+            "ingestion_skipped_unchanged",
+            knowledge_base_id=report.knowledge_base_id,
+            index_id=report.index_id,
+            duration_ms=report.duration_ms,
         )
         return report
 
@@ -320,6 +405,26 @@ class IngestionPipeline:
             )
         return EmbeddedChunks(dimensions=expected_dimensions, usage=usage)
 
+    def _sync_graph_if_changed(
+        self, bundle: KnowledgeBundle, progress: ProgressListener
+    ) -> GraphSyncReport:
+        if self._graph_store is None:
+            return self._sync_graph(bundle, progress)
+        stored_hashes = self._graph_store.concept_hashes(
+            GraphConceptHashesRequest(knowledge_base_id=bundle.knowledge_base_id)
+        )
+        bundle_hashes_by_path = {concept.path: concept.content_hash for concept in bundle.concepts}
+        if stored_hashes.content_hashes_by_path != bundle_hashes_by_path:
+            return self._sync_graph(bundle, progress)
+        concept_count = len(bundle_hashes_by_path)
+        progress(
+            ProgressUpdate(step=INGESTION_STEP_LINKING, done=concept_count, total=concept_count)
+        )
+        broken_link_count = sum(
+            1 for link in bundle.links if link.target not in bundle_hashes_by_path
+        )
+        return GraphSyncReport(edges_skipped_broken=broken_link_count)
+
     def _sync_graph(self, bundle: KnowledgeBundle, progress: ProgressListener) -> GraphSyncReport:
         if self._graph_store is None:
             progress(ProgressUpdate(step=INGESTION_STEP_LINKING, done=0, total=0))
@@ -329,6 +434,17 @@ class IngestionPipeline:
         linking_total = len(bundle.concepts) + len(resolvable_links)
         linked_count = 0
         progress(ProgressUpdate(step=INGESTION_STEP_LINKING, done=0, total=linking_total))
+        # Links go first and content hashes last: an interrupted sync leaves a hash that differs
+        # from the file, so _sync_graph_if_changed repeats it instead of trusting missing links.
+        edges_created = 0
+        for link_batch in batched(resolvable_links, self._config.graph_batch_size):
+            edges_created += self._graph_store.upsert_links(
+                GraphLinkUpsertRequest(knowledge_base_id=bundle.knowledge_base_id, links=link_batch)
+            )
+            linked_count += len(link_batch)
+            progress(
+                ProgressUpdate(step=INGESTION_STEP_LINKING, done=linked_count, total=linking_total)
+            )
         for concept_batch in batched(bundle.concepts, self._config.graph_batch_size):
             self._graph_store.upsert_concepts(
                 GraphConceptUpsertRequest(
@@ -336,15 +452,6 @@ class IngestionPipeline:
                 )
             )
             linked_count += len(concept_batch)
-            progress(
-                ProgressUpdate(step=INGESTION_STEP_LINKING, done=linked_count, total=linking_total)
-            )
-        edges_created = 0
-        for link_batch in batched(resolvable_links, self._config.graph_batch_size):
-            edges_created += self._graph_store.upsert_links(
-                GraphLinkUpsertRequest(knowledge_base_id=bundle.knowledge_base_id, links=link_batch)
-            )
-            linked_count += len(link_batch)
             progress(
                 ProgressUpdate(step=INGESTION_STEP_LINKING, done=linked_count, total=linking_total)
             )
@@ -360,8 +467,29 @@ class IngestionPipeline:
             concepts_deleted=concepts_deleted,
         )
 
+    # An ingest that fails after its first write must not leave a fingerprint that would make
+    # the next ingest trust the half-written collection.
+    def _clear_source_fingerprint(self, collection: str, existing: VectorCollection | None) -> None:
+        manifest = existing.manifest if existing is not None else None
+        if manifest is None or manifest.source_fingerprint is None:
+            return
+        self._vector_store.upsert(
+            VectorUpsertRequest(
+                collection=collection,
+                chunks=(),
+                vectors=(),
+                manifest=manifest.model_copy(
+                    update={"source_fingerprint": None, "source_fingerprint_expires_at": None}
+                ),
+            )
+        )
+
     def _persist_manifest(
-        self, collection: str, report: IngestionReport, embedding_dimensions: int | None
+        self,
+        collection: str,
+        report: IngestionReport,
+        embedding_dimensions: int | None,
+        fingerprint: SourceFingerprint,
     ) -> None:
         if embedding_dimensions is None:
             logger.warning(
@@ -385,6 +513,8 @@ class IngestionPipeline:
                     last_ingested_at=report.ingested_at,
                     last_report=report,
                     record_format_version=CURRENT_RECORD_FORMAT_VERSION,
+                    source_fingerprint=fingerprint.digest,
+                    source_fingerprint_expires_at=fingerprint.expires_at,
                 ),
             )
         )
