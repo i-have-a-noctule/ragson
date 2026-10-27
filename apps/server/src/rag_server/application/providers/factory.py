@@ -125,7 +125,6 @@ class ProviderFactory:
         self, credentials: ProviderCredentials, model: str, *, tracing: TracingRuntime | None
     ) -> Reranker:
         if credentials.connection.provider_type is ProviderType.LOCAL:
-            # Deferred so torch loads only when a local reranker is built, not at server start.
             from rag_sdk.integrations.sentence_transformers.cross_encoder_reranker import (  # noqa: PLC0415
                 CrossEncoderReranker,
             )
@@ -246,7 +245,6 @@ class ProviderFactory:
         )
 
     def _local_embedding_model(self, model: str, tracing: TracingRuntime | None) -> EmbeddingModel:
-        # Deferred so torch loads only when a local embedding model is built, not at server start.
         from rag_sdk.integrations.sentence_transformers.embedding_model import (  # noqa: PLC0415
             SentenceTransformersEmbeddingModel,
         )

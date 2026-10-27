@@ -347,3 +347,27 @@ def test_an_ingest_that_fails_after_a_chunking_change_disables_the_early_return(
     retry_report = harness.pipeline().ingest(DEMO_INGESTION)
 
     assert retry_report.skipped_unchanged is False
+
+
+class GraphSyncInterruptedError(Exception):
+    pass
+
+
+def interrupt_after_first_graph_batch(update: ProgressUpdate) -> None:
+    if update.step == INGESTION_STEP_LINKING and update.done > 0:
+        raise GraphSyncInterruptedError
+
+
+def test_unchanged_reingest_repairs_a_graph_sync_interrupted_after_its_first_batch(tmp_path):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    harness = build_harness(tmp_path)
+    harness.pipeline(include_graph=False).ingest(DEMO_INGESTION)
+    pipeline = harness.pipeline()
+    with pytest.raises(GraphSyncInterruptedError):
+        pipeline.ingest(DEMO_INGESTION, progress=interrupt_after_first_graph_batch)
+
+    repair_report = pipeline.ingest(DEMO_INGESTION)
+
+    assert repair_report.skipped_unchanged is True
+    assert len(harness.graph_store.links[DEMO_KNOWLEDGE_BASE_ID]) == 3
+    assert len(harness.graph_store.nodes[DEMO_KNOWLEDGE_BASE_ID]) == repair_report.concepts

@@ -236,15 +236,13 @@ class Neo4jGraphStore(GraphStore):
         ]
 
     def _session(self) -> Session:
-        self._ensure_concept_index()
+        self._create_concept_index_once()
         return self._driver.session(database=self._database)
 
-    def _ensure_concept_index(self) -> None:
+    def _create_concept_index_once(self) -> None:
         with self._concept_index_lock:
             if self._concept_index_attempted:
                 return
-            # The index only speeds lookups up: a server that refuses it (no schema privilege)
-            # must keep serving, while a connection error is retried with the next session.
             try:
                 with self._driver.session(database=self._database) as session:
                     session.run(CONCEPT_INDEX_QUERY).consume()

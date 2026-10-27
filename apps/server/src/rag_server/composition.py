@@ -113,7 +113,7 @@ LOCAL_MODEL_MARKERS_DIRECTORY = "local_models"
 OKFLINT_EXECUTABLE = "okflint"
 CACHED_DEPENDENCY_SETS = 32
 TRACING_CONSTRUCTION_ERRORS = (ValueError, TypeError, OSError)
-BOOTSTRAP_STOP_TIMEOUT_SECONDS = 10.0
+BOOTSTRAP_GRACEFUL_STOP_TIMEOUT_SECONDS = 10.0
 
 
 @lru_cache
@@ -366,7 +366,6 @@ def get_strategy_components(resolved: ResolvedProviders) -> StrategyComponents:
 
 @lru_cache
 def get_hallucination_detector() -> HallucinationDetector:
-    # Deferred so torch loads only when an answer is checked, not at server start.
     from rag_sdk.integrations.lettucedetect.hallucination_detector import (  # noqa: PLC0415
         LettuceDetectHallucinationDetector,
     )
@@ -603,10 +602,7 @@ async def _bootstrap(app: FastAPI, settings: Settings, stop_requested: threading
         tracker.skip()
         return
     async with app.state.reindex_lock:
-        # Resolved inside the lock, so a store switch made meanwhile is the one synced.
         infrastructure_key = overridden_provider(app, get_active_infrastructure_key)()
-        # Built off the event loop: a local embedding model imports torch and store clients
-        # connect eagerly, either of which would stall the requests the API already serves.
         pipeline = await asyncio.to_thread(
             overridden_provider(app, get_ingestion_pipeline),
             default_embedding_key,
@@ -631,8 +627,6 @@ async def _run_bootstrap(app: FastAPI, settings: Settings, stop_requested: threa
     except KnowledgeBaseBootstrapStoppedError:
         logger.info("bootstrap_stopped")
     except Exception:
-        # Store clients can fail to construct (e.g. Chroma connects eagerly);
-        # a broken bootstrap must never prevent the API from serving.
         logger.exception("bootstrap_failed")
         app.state.knowledge_base_bootstrap.fail()
 
@@ -641,10 +635,10 @@ async def _stop_bootstrap(
     bootstrap_task: asyncio.Task[None], stop_requested: threading.Event
 ) -> None:
     stop_requested.set()
-    # Wait before cancelling: a cancel releases the locks while the ingest thread keeps
-    # writing, so the thread first gets the chance to stop at its next progress update.
     with suppress(TimeoutError):
-        await asyncio.wait_for(asyncio.shield(bootstrap_task), BOOTSTRAP_STOP_TIMEOUT_SECONDS)
+        await asyncio.wait_for(
+            asyncio.shield(bootstrap_task), BOOTSTRAP_GRACEFUL_STOP_TIMEOUT_SECONDS
+        )
     bootstrap_task.cancel()
     with suppress(asyncio.CancelledError):
         await bootstrap_task

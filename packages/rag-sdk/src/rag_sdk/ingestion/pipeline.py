@@ -434,8 +434,6 @@ class IngestionPipeline:
         linking_total = len(bundle.concepts) + len(resolvable_links)
         linked_count = 0
         progress(ProgressUpdate(step=INGESTION_STEP_LINKING, done=0, total=linking_total))
-        # Links go first and content hashes last: an interrupted sync leaves a hash that differs
-        # from the file, so _sync_graph_if_changed repeats it instead of trusting missing links.
         edges_created = 0
         for link_batch in batched(resolvable_links, self._config.graph_batch_size):
             edges_created += self._graph_store.upsert_links(
@@ -467,8 +465,6 @@ class IngestionPipeline:
             concepts_deleted=concepts_deleted,
         )
 
-    # An ingest that fails after its first write must not leave a fingerprint that would make
-    # the next ingest trust the half-written collection.
     def _clear_source_fingerprint(self, collection: str, existing: VectorCollection | None) -> None:
         manifest = existing.manifest if existing is not None else None
         if manifest is None or manifest.source_fingerprint is None:

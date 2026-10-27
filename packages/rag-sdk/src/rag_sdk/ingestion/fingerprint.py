@@ -24,14 +24,16 @@ def source_fingerprint(
         "record_format_version": CURRENT_RECORD_FORMAT_VERSION,
         "chunking_algorithm_version": CHUNKING_ALGORITHM_VERSION,
     }
-    # Stored records carry is_stale as of ingest time, so the fingerprint expires when the
-    # next concept turns stale.
+    return SourceFingerprint(
+        digest=sha256(json.dumps(fingerprint_inputs, sort_keys=True).encode()).hexdigest(),
+        expires_at=_next_concept_stale_after(bundle, now=now),
+    )
+
+
+def _next_concept_stale_after(bundle: KnowledgeBundle, *, now: datetime) -> datetime | None:
     upcoming_stale_dates = [
         concept.stale_after
         for concept in bundle.concepts
         if concept.stale_after is not None and concept.stale_after > now
     ]
-    return SourceFingerprint(
-        digest=sha256(json.dumps(fingerprint_inputs, sort_keys=True).encode()).hexdigest(),
-        expires_at=min(upcoming_stale_dates, default=None),
-    )
+    return min(upcoming_stale_dates, default=None)

@@ -15,8 +15,6 @@ infra-up:
 infra-down:
 	docker compose down
 
-# Checks the app ports, starts the Docker stack, then backend and frontend in one terminal, their logs
-# interleaved, and reports when both answer; Ctrl+C stops both (the containers keep running).
 dev:
 	@scripts/dev-check.sh ports
 	@$(MAKE) --no-print-directory infra-up

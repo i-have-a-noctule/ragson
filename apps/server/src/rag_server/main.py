@@ -44,7 +44,6 @@ async def infrastructure_unavailable_response(_request: Request, error: Exceptio
 async def store_operation_failed_response(_request: Request, error: Exception) -> JSONResponse:
     if not isinstance(error, ManagedClientOperationError):
         raise error
-    # The vendor's cause can quote SQL parameters or raw server responses, so it stays in the log.
     logger.warning(
         "store_operation_failed", client=error.client, operation=error.operation, cause=error.cause
     )

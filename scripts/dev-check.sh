@@ -1,12 +1,9 @@
 #!/usr/bin/env bash
-# Console checks for `make dev`: `ports` refuses to start when the app ports are taken,
-# `ready` waits for the UI and API to answer, prints whether the setup worked, then reports
-# the background knowledge base sync.
 set -uo pipefail
 
-API_PORT=8000  # uvicorn's default; RAG_API_URL in apps/web-frontend-ui/.env points here
-WEB_PORT=5174  # server.port in apps/web-frontend-ui/vite.config.ts
-LANGFUSE_URL=http://localhost:3001  # langfuse-web in docker-compose.yml
+API_PORT=8000
+WEB_PORT=5174
+LANGFUSE_URL=http://localhost:3001
 READY_TIMEOUT_SECONDS=120
 SYNC_POLL_INTERVAL_SECONDS=5
 

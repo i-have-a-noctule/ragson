@@ -12,7 +12,6 @@ class UnknownKnowledgeBaseFileError(Exception):
         super().__init__(f"no file {file_path!r} in the knowledge base {knowledge_base_id}")
 
 
-# Deliberately not a RagSdkError: the bootstrap's per-knowledge-base handlers must let it through.
 class KnowledgeBaseBootstrapStoppedError(Exception):
     def __init__(self) -> None:
         super().__init__("knowledge base bootstrap stopped before it finished")
