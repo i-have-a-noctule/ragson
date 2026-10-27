@@ -181,7 +181,8 @@ def test_a_store_outage_after_connecting_is_service_unavailable(tmp_path):
 
     assert listing.status_code == 503
     assert execution.status_code == 503
-    assert "Connection refused" in execution.json()["detail"]
+    assert "the store is unavailable" in execution.json()["detail"]
+    assert "Connection refused" not in execution.json()["detail"]
 
 
 def test_ingest_then_listing_status_and_incremental_reingest(tmp_path):

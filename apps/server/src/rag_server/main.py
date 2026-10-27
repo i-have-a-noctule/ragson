@@ -14,6 +14,9 @@ from rag_server.api.providers.router import router as providers_router
 from rag_server.api.rag.router import router as rag_router
 from rag_server.application.infrastructure.errors import InfrastructureUnavailableError
 from rag_server.composition import lifespan
+from rag_server.logging_config import get_logger
+
+logger = get_logger(__name__)
 
 
 def create_app() -> FastAPI:
@@ -30,12 +33,25 @@ def create_app() -> FastAPI:
     # Store clients connect while FastAPI resolves dependencies, before any route body can map
     # the failure, and a connected store can go away under any route, so both map globally.
     app.add_exception_handler(InfrastructureUnavailableError, infrastructure_unavailable_response)
-    app.add_exception_handler(ManagedClientOperationError, infrastructure_unavailable_response)
+    app.add_exception_handler(ManagedClientOperationError, store_operation_failed_response)
     return app
 
 
 async def infrastructure_unavailable_response(_request: Request, error: Exception) -> JSONResponse:
     return JSONResponse(status_code=HTTP_503_SERVICE_UNAVAILABLE, content={"detail": str(error)})
+
+
+async def store_operation_failed_response(_request: Request, error: Exception) -> JSONResponse:
+    if not isinstance(error, ManagedClientOperationError):
+        raise error
+    # The vendor's cause can quote SQL parameters or raw server responses, so it stays in the log.
+    logger.warning(
+        "store_operation_failed", client=error.client, operation=error.operation, cause=error.cause
+    )
+    return JSONResponse(
+        status_code=HTTP_503_SERVICE_UNAVAILABLE,
+        content={"detail": f"{error.client} {error.operation} failed: the store is unavailable"},
+    )
 
 
 app = create_app()

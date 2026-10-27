@@ -20,6 +20,8 @@ export default defineConfig({
 	],
 	server: {
 		port: 5174,
+		// Fail on a busy port instead of moving to the next one, away from the URL `make dev` reports.
+		strictPort: true,
 		proxy: {
 			"/api": {
 				target: RAG_API_URL,
