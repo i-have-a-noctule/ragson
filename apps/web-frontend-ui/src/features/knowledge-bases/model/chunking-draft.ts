@@ -19,6 +19,21 @@ export const defaultDrafts = (chunker: ChunkerName): ParameterDrafts =>
 		]),
 	);
 
+// The rail and the stepper need a number while the typed draft is empty or out of bounds.
+export function parameterValueOf(
+	parameter: ChunkingParameter,
+	draft: string | undefined,
+): number {
+	const typedValue = Number(draft);
+	if (!draft?.trim() || !Number.isFinite(typedValue)) {
+		return parameter.defaultValue;
+	}
+	return Math.min(
+		parameter.max,
+		Math.max(parameter.min, Math.round(typedValue)),
+	);
+}
+
 function readParameter(
 	parameter: ChunkingParameter,
 	draft: string | undefined,

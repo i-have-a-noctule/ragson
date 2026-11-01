@@ -16,6 +16,7 @@
 @import "./sections/chunking.css";
 @import "./sections/chunking-explainer.css";
 @import "./sections/parameters.css";
+@import "./sections/architecture-explainer.css";
 @import "./sections/latency.css";
 @import "./sections/walkthrough.css";
 @import "./sections/history.css";

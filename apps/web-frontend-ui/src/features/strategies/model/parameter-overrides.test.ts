@@ -5,7 +5,6 @@ import {
 	isWithinBounds,
 	overridesForStrategies,
 	sanitizeOverrides,
-	withoutParameter,
 	withoutStrategy,
 } from "./parameter-overrides";
 import type { ParameterSpec, StrategyParameterCatalog } from "./strategy-types";
@@ -82,18 +81,4 @@ test("selects overrides for the chosen strategies only", () => {
 test("counts the changed parameters of a strategy", () => {
 	expect(changedCountOf({ simple: { top_k: 8 } }, "simple")).toBe(1);
 	expect(changedCountOf({}, "simple")).toBe(0);
-});
-
-test("removes one parameter and drops a strategy left empty", () => {
-	const overrides = {
-		hybrid_bm25: { top_k: 8, retriever_candidate_count: 35 },
-		simple: { top_k: 3 },
-	};
-	expect(withoutParameter(overrides, "hybrid_bm25", "top_k")).toEqual({
-		hybrid_bm25: { retriever_candidate_count: 35 },
-		simple: { top_k: 3 },
-	});
-	expect(withoutParameter(overrides, "simple", "top_k")).toEqual({
-		hybrid_bm25: { top_k: 8, retriever_candidate_count: 35 },
-	});
 });

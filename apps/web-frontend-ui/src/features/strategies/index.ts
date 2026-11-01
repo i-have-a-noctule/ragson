@@ -17,6 +17,5 @@ export type {
 	StrategyParameterOverrides,
 	UnavailableStrategies,
 } from "./model/strategy-types";
-export { ParameterLedger } from "./ui/ParameterLedger";
 export { StrategiesPage } from "./ui/StrategiesPage";
 export { useStrategyParameters } from "./ui/useStrategyParameters";

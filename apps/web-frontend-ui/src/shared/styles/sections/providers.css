@@ -1,4 +1,4 @@
-/* Text field: the .number-input recipe without its numeric width cap. */
+/* Text field: a Carbon well with a hairline border, full width. */
 .field-input {
 	width: 100%;
 	min-width: 0;

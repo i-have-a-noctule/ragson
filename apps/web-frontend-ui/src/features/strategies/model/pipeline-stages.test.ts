@@ -1,11 +1,6 @@
 import { expect, test } from "vitest";
 
-import {
-	STRATEGY_PIPELINES,
-	settingCountOf,
-	stageLabelsOf,
-	stageParameters,
-} from "./pipeline-stages";
+import { columnParameters, unstagedParameters } from "./pipeline-stages";
 import type { ParameterSpec, StrategyParameterCatalog } from "./strategy-types";
 
 const spec = (name: string): ParameterSpec => ({
@@ -36,32 +31,14 @@ const hybrid: StrategyParameterCatalog = {
 
 const names = (specs: ParameterSpec[]) => specs.map((each) => each.name);
 
-test("shows every parameter when no stage is selected", () => {
-	expect(stageParameters(hybrid, null)).toHaveLength(4);
-});
-
-test("filters to a stage and keeps parameters the map does not know", () => {
-	expect(names(stageParameters(hybrid, "bm25"))).toEqual([
-		"bm25_length_normalization",
-		"retriever_candidate_count",
-		"added_by_backend",
-	]);
-	expect(names(stageParameters(hybrid, "answer"))).toEqual([
-		"top_k",
-		"added_by_backend",
+test("lists each column's settings once, even when two stages share one", () => {
+	expect(columnParameters(hybrid).map(names)).toEqual([
+		["bm25_length_normalization", "retriever_candidate_count"],
+		[],
+		["top_k"],
 	]);
 });
 
-test("counts only the stage settings the catalog has", () => {
-	const [searchColumn] = STRATEGY_PIPELINES.hybrid_bm25;
-	const bm25Stage = searchColumn?.find((stage) => stage.id === "bm25");
-	expect(bm25Stage && settingCountOf(hybrid, bm25Stage)).toBe(2);
-});
-
-test("names every stage a parameter belongs to", () => {
-	expect(stageLabelsOf("hybrid_bm25", "retriever_candidate_count")).toEqual([
-		"vector",
-		"bm25",
-	]);
-	expect(stageLabelsOf("simple", "unknown")).toEqual([]);
+test("keeps the parameters the map does not know in their own group", () => {
+	expect(names(unstagedParameters(hybrid))).toEqual(["added_by_backend"]);
 });

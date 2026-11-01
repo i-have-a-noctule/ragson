@@ -95,18 +95,6 @@ export function withoutStrategy(
 	return otherStrategies;
 }
 
-export function withoutParameter(
-	overrides: StrategyParameterOverrides,
-	strategy: StrategyName,
-	parameterName: string,
-): StrategyParameterOverrides {
-	const { [parameterName]: _removed, ...remaining } = overrides[strategy] ?? {};
-	const otherStrategies = withoutStrategy(overrides, strategy);
-	return Object.keys(remaining).length
-		? { ...otherStrategies, [strategy]: remaining }
-		: otherStrategies;
-}
-
 export const changedCountOf = (
 	overrides: StrategyParameterOverrides,
 	strategy: StrategyName,
