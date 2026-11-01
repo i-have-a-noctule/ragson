@@ -4,28 +4,34 @@ import { messageOf } from "@/shared/api/api-error";
 import { placeholderKeys } from "@/shared/lib/placeholder-keys";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { effectiveValuesOf, modelCallsOf } from "../model/model-calls";
 import type { StrategiesSearch } from "../model/strategies-search";
 import { orderedCatalogs, STRATEGIES } from "../model/strategy-catalog";
-import { ArchitectureRow } from "./ArchitectureRow";
+import { ArchitectureStrip } from "./ArchitectureStrip";
+import { ArchitectureWorkbench } from "./ArchitectureWorkbench";
+import { ModelCallLedger } from "./ModelCallLedger";
 import { useStrategyParameters } from "./useStrategyParameters";
 
-interface ArchitectureListProps {
-	openArchitecture: StrategiesSearch["architecture"];
-	onOpenArchitectureChange: (
-		architecture: StrategiesSearch["architecture"],
-	) => void;
-}
+function ArchitectureMap({ search }: { search: StrategiesSearch }) {
+	const { catalogQuery, overrides, storeOverrides } = useStrategyParameters();
+	const navigate = useNavigate();
+	const updateSearch = (next: StrategiesSearch) =>
+		void navigate({ to: "/strategies", search: { ...search, ...next } });
 
-function ArchitectureList({
-	openArchitecture,
-	onOpenArchitectureChange,
-}: ArchitectureListProps) {
-	const { catalogQuery, overrides, resetGeneration, storeOverrides } =
-		useStrategyParameters();
 	if (catalogQuery.isPending) {
-		return placeholderKeys(STRATEGIES.length).map((placeholderKey) => (
-			<span key={placeholderKey} className="skeleton skeleton-architecture" />
-		));
+		return (
+			<>
+				<div className="architecture-strip" aria-hidden="true">
+					{placeholderKeys(STRATEGIES.length).map((placeholderKey) => (
+						<span
+							key={placeholderKey}
+							className="skeleton skeleton-architecture"
+						/>
+					))}
+				</div>
+				<span className="skeleton skeleton-workbench" />
+			</>
+		);
 	}
 	if (catalogQuery.isError) {
 		return (
@@ -44,23 +50,41 @@ function ArchitectureList({
 			</Alert>
 		);
 	}
-	return orderedCatalogs(catalogQuery.data).map((catalog) => (
-		<ArchitectureRow
-			key={`${catalog.strategy}-${resetGeneration}`}
-			catalog={catalog}
-			overrides={overrides}
-			isOpen={openArchitecture === catalog.strategy}
-			onOpenChange={(isOpen) =>
-				onOpenArchitectureChange(isOpen ? catalog.strategy : undefined)
-			}
-			onOverridesChange={storeOverrides}
-		/>
-	));
+	const catalogs = orderedCatalogs(catalogQuery.data);
+	const selected =
+		catalogs.find((catalog) => catalog.strategy === search.architecture) ??
+		catalogs[0];
+	if (!selected) return null;
+	const callPlan = modelCallsOf(
+		selected.strategy,
+		effectiveValuesOf(selected, overrides),
+	);
+	return (
+		<>
+			<ArchitectureStrip
+				catalogs={catalogs}
+				overrides={overrides}
+				selected={selected.strategy}
+				onSelect={(architecture) => updateSearch({ architecture })}
+			/>
+			<div className="architecture-layout">
+				<ArchitectureWorkbench
+					key={selected.strategy}
+					catalog={selected}
+					overrides={overrides}
+					callPlan={callPlan}
+					view={search.view ?? "calls"}
+					onViewChange={(view) => updateSearch({ view })}
+					onOverridesChange={storeOverrides}
+				/>
+				<ModelCallLedger plan={callPlan} />
+			</div>
+		</>
+	);
 }
 
 export function StrategiesPage({ search }: { search: StrategiesSearch }) {
 	const { catalogQuery } = useStrategyParameters();
-	const navigate = useNavigate();
 	return (
 		<div className="workspace-section">
 			<section className="intro" aria-labelledby="architectures-title">
@@ -68,17 +92,13 @@ export function StrategiesPage({ search }: { search: StrategiesSearch }) {
 					Architectures
 				</h1>
 				<p className="subhead">
-					Each architecture runs with its own settings. Open one to tune it
-					stage by stage; every default comes with the guidance it is based on.
+					Model calls drive cost and latency. See how many each architecture
+					makes per question, and tune every stage with the settings right under
+					it.
 				</p>
 			</section>
-			<div className="architecture-list" aria-busy={catalogQuery.isPending}>
-				<ArchitectureList
-					openArchitecture={search.architecture}
-					onOpenArchitectureChange={(architecture) =>
-						void navigate({ to: "/strategies", search: { architecture } })
-					}
-				/>
+			<div className="architecture-map" aria-busy={catalogQuery.isPending}>
+				<ArchitectureMap search={search} />
 			</div>
 		</div>
 	);

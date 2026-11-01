@@ -2,7 +2,6 @@ import { useLocation, useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useCallback, useState } from "react";
 
 import { ExperimentSettings } from "@/features/experiments";
-import { ParameterLedger } from "@/features/strategies";
 import { useKeyboardShortcuts } from "@/shared/hooks/useKeyboardShortcuts";
 import { SidebarInset, SidebarProvider } from "@/shared/ui/sidebar";
 import { CommandPalette } from "./CommandPalette";
@@ -23,10 +22,6 @@ interface ContextPanel {
 }
 
 const CONTEXT_PANELS: Partial<Record<SectionPath, ContextPanel>> = {
-	"/strategies": {
-		label: "Architecture changes",
-		content: <ParameterLedger />,
-	},
 	"/experiments": {
 		label: "Experiment providers",
 		content: <ExperimentSettings />,

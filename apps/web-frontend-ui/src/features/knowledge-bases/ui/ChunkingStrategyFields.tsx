@@ -1,10 +1,12 @@
 import { ArrowRight } from "lucide-react";
 import { useState } from "react";
 import { formatInt } from "@/shared/lib/format";
-import { Input } from "@/shared/ui/input";
-import { Label } from "@/shared/ui/label";
+import { NumberSetting } from "@/shared/ui/SettingCard";
 import { CHUNKERS, chunkerInfo } from "../model/chunkers";
-import type { ParameterDrafts } from "../model/chunking-draft";
+import {
+	type ParameterDrafts,
+	parameterValueOf,
+} from "../model/chunking-draft";
 import type { ChunkerName } from "../model/knowledge-base-types";
 import { ChunkerExplainer } from "./ChunkerExplainer";
 
@@ -89,30 +91,32 @@ export function ChunkingStrategyFields({
 						<p className="hint">This strategy has no parameters.</p>
 					)}
 					{parameters.map((parameter) => {
-						const inputId = `parameter-${parameter.key}`;
+						const draft = drafts[parameter.key] ?? "";
+						const defaultText = String(parameter.defaultValue);
 						return (
-							<div key={`${chunker}-${parameter.key}`} className="field">
-								<Label htmlFor={inputId}>{parameter.label}</Label>
-								<Input
-									className="number-input"
-									id={inputId}
-									type="number"
-									inputMode="numeric"
-									step={1}
-									min={parameter.min}
-									max={parameter.max}
-									value={drafts[parameter.key] ?? ""}
-									aria-describedby={`${inputId}-hint`}
-									aria-invalid={invalidKey === parameter.key || undefined}
-									onChange={(event) =>
-										onDraftChange(parameter.key, event.target.value)
-									}
-								/>
-								<p className="hint" id={`${inputId}-hint`}>
-									{parameter.hint} {formatInt(parameter.min)} to{" "}
-									{formatInt(parameter.max)}.
-								</p>
-							</div>
+							<NumberSetting
+								key={`${chunker}-${parameter.key}`}
+								id={`parameter-${parameter.key}`}
+								title={parameter.label}
+								name={parameter.key}
+								hint={parameter.hint}
+								recommendation={`${formatInt(parameter.min)} to ${formatInt(parameter.max)}`}
+								defaultText={defaultText}
+								isChanged={draft !== defaultText}
+								draft={draft}
+								value={parameterValueOf(parameter, draft)}
+								defaultValue={parameter.defaultValue}
+								range={{
+									minimum: parameter.min,
+									maximum: parameter.max,
+									step: 1,
+								}}
+								invalid={invalidKey === parameter.key}
+								onDraftChange={(nextDraft) =>
+									onDraftChange(parameter.key, nextDraft)
+								}
+								onRestore={() => onDraftChange(parameter.key, defaultText)}
+							/>
 						);
 					})}
 				</div>

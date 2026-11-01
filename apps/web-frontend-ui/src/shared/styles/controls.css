@@ -205,39 +205,6 @@ legend.field-label + * {
 	clear: both;
 }
 
-.number-input {
-	width: 100%;
-	max-width: 184px;
-	min-height: 40px;
-	padding: var(--spacing-8) var(--spacing-16);
-	border: 1px solid var(--border-hairline);
-	border-radius: var(--radius-inputs);
-	background: var(--surface-nested);
-	color: var(--text-strong);
-	font-size: var(--text-body-sm);
-	font-variant-numeric: tabular-nums;
-}
-
-.number-input[aria-invalid="true"] {
-	border-color: var(--border-emphasis);
-	background: var(--tint-error);
-}
-
-.number-input::placeholder {
-	color: var(--text-subtle);
-}
-
-.sidebar .number-input {
-	border-color: var(--accent-brand);
-	background: transparent;
-	color: var(--text-strong);
-}
-
-.sidebar .number-input::placeholder {
-	color: var(--text-subtle);
-	opacity: 0.8;
-}
-
 .segmented {
 	display: inline-flex;
 	flex-wrap: wrap;
@@ -491,4 +458,231 @@ legend.field-label + * {
 
 .slider-thumb:active {
 	cursor: grabbing;
+}
+
+/*
+ * Setting card (shared/ui/SettingCard): a Carbon well per tunable value. A stepper with the exact
+ * value between its buttons, a thin rail with the recommended band in Circuit Teal (a diagram mark,
+ * never text), the default as a Smoke tick and the slider thumb as the value. A changed setting gets
+ * the selected ring and a Signal Violet tag; its Restore sits in the footer.
+ */
+.setting-card {
+	display: grid;
+	gap: var(--spacing-12);
+	min-width: 0;
+	padding: var(--spacing-16);
+	border-radius: var(--radius-inputs);
+	background: var(--surface-nested);
+	box-shadow: var(--elevation-hairline);
+	transition: box-shadow 150ms ease;
+}
+
+.setting-card[data-changed="true"] {
+	box-shadow: var(--elevation-selected);
+}
+
+.setting-card-head {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: var(--spacing-8);
+}
+
+.setting-card-title {
+	display: grid;
+	gap: 2px;
+	min-width: 0;
+}
+
+.setting-card-title .field-label {
+	margin: 0;
+	font-size: var(--text-label);
+	line-height: var(--leading-label);
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
+}
+
+.setting-card-name {
+	font-family: var(--font-code);
+	font-size: var(--text-caption);
+	line-height: var(--leading-caption);
+	color: var(--text-subtle);
+	overflow-wrap: anywhere;
+}
+
+.setting-card .setting-card-tag {
+	flex: none;
+	background: var(--tint-brand);
+	color: var(--accent-brand);
+}
+
+.setting-card-hint {
+	font-size: var(--text-label-sm);
+	line-height: 1.45;
+	color: var(--text-muted);
+}
+
+.setting-card-stepper {
+	display: grid;
+	grid-template-columns: 40px minmax(0, 1fr) 40px;
+	align-items: center;
+	gap: var(--spacing-8);
+}
+
+.setting-card .setting-card-step {
+	width: 40px;
+	padding: 0;
+}
+
+.setting-card-step svg {
+	width: 16px;
+	height: 16px;
+}
+
+.setting-card .setting-card-input {
+	width: 100%;
+	min-height: 40px;
+	padding: 0 var(--spacing-4);
+	border: 1px solid transparent;
+	border-radius: var(--radius-inputs);
+	background: transparent;
+	font-family: var(--font-code);
+	font-size: var(--text-body-md);
+	color: var(--text-strong);
+	text-align: center;
+	font-variant-numeric: tabular-nums;
+	appearance: textfield;
+	transition:
+		border-color 150ms ease,
+		background-color 150ms ease;
+}
+
+.setting-card .setting-card-input::-webkit-inner-spin-button,
+.setting-card .setting-card-input::-webkit-outer-spin-button {
+	margin: 0;
+	appearance: none;
+}
+
+.setting-card .setting-card-input:hover {
+	border-color: var(--border-hairline);
+}
+
+.setting-card .setting-card-input:focus-visible {
+	border-color: var(--accent-brand);
+	outline: none;
+	background: var(--surface-card);
+}
+
+.setting-card .setting-card-input[aria-invalid="true"] {
+	border-color: var(--border-emphasis);
+	background: var(--tint-error);
+}
+
+.setting-card .setting-card-switch {
+	width: 100%;
+	min-height: 40px;
+	padding: 0 var(--spacing-16);
+}
+
+.setting-card .setting-card-switch[aria-checked="true"] {
+	background: var(--tint-brand);
+	box-shadow: inset 0 0 0 0.5px var(--accent-brand);
+}
+
+/* Marks paint over the track and under the thumb, inset by half the thumb width so they line up. */
+.setting-rail {
+	--rail-thumb-half: 2px;
+	position: relative;
+	height: 20px;
+}
+
+.setting-rail-marks {
+	position: absolute;
+	z-index: 1;
+	inset: 0 var(--rail-thumb-half);
+	pointer-events: none;
+}
+
+.setting-rail-band {
+	position: absolute;
+	top: 50%;
+	left: var(--band-start);
+	width: calc(var(--band-end) - var(--band-start));
+	min-width: 3px;
+	height: 4px;
+	margin-top: -2px;
+	border-radius: var(--radius-badges);
+	background: color-mix(in srgb, var(--accent-diagram) 45%, transparent);
+}
+
+.setting-rail-default {
+	position: absolute;
+	top: 50%;
+	left: var(--mark-at);
+	width: 2px;
+	height: 10px;
+	margin: -5px 0 0 -1px;
+	border-radius: 1px;
+	background: var(--text-subtle);
+}
+
+.setting-rail .slider {
+	position: relative;
+	height: 20px;
+}
+
+.setting-rail .slider-track {
+	height: 4px;
+	background: var(--surface-raised);
+}
+
+.setting-rail .slider-range {
+	background: transparent;
+}
+
+/* A 4px bar reads as the value mark; the pseudo-element keeps a 24px grab target around it. */
+.setting-rail .slider-thumb {
+	position: relative;
+	z-index: 2;
+	width: 4px;
+	height: 14px;
+	border-radius: 2px;
+}
+
+.setting-rail .slider-thumb::before {
+	content: "";
+	position: absolute;
+	inset: -5px -10px;
+}
+
+.setting-rail .slider-thumb:hover {
+	box-shadow: 0 0 0 3px var(--tint-brand);
+}
+
+.setting-card-foot {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--spacing-8);
+	min-height: 28px;
+	font-size: var(--text-label-sm);
+	line-height: var(--leading-label-sm);
+	color: var(--text-muted);
+	font-variant-numeric: tabular-nums;
+}
+
+.setting-card .setting-card-restore {
+	min-height: 28px;
+	padding: 0 var(--spacing-12);
+	font-size: var(--text-label-sm);
+}
+
+.setting-card-details .disclosure-trigger {
+	min-height: 28px;
+	font-size: var(--text-label-sm);
+}
+
+.setting-card-details[data-state="open"] .disclosure-trigger {
+	margin-bottom: var(--spacing-4);
 }
