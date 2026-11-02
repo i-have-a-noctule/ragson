@@ -1,17 +1,33 @@
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
+from typing import TypeVar
 
 import pytest
 
+from rag_sdk.chunks.schemas import RetrievedChunk
 from rag_sdk.core.errors import ModelUnavailableError
 from rag_sdk.embeddings.errors import EmbeddingModelLoadError, EmbeddingRequestError
 from rag_sdk.embeddings.schemas import EmbeddingRequest
+from rag_sdk.integrations.sentence_transformers.cross_encoder_reranker import (
+    CrossEncoderReranker,
+)
 from rag_sdk.integrations.sentence_transformers.embedding_model import (
     SentenceTransformersEmbeddingModel,
 )
+from rag_sdk.reranking.schemas import RerankRequest
 
 SENTENCE_TRANSFORMER_CLASS = (
     "rag_sdk.integrations.sentence_transformers.embedding_model.SentenceTransformer"
 )
+CROSS_ENCODER_CLASS = (
+    "rag_sdk.integrations.sentence_transformers.cross_encoder_reranker.CrossEncoder"
+)
+SECONDS_ON_DEVICE = 0.02
+CALLS_PER_COMPONENT = 4
+
+ResultT = TypeVar("ResultT")
 
 
 def fake_encode_returning(vectors: list[list[float]]) -> list[SimpleNamespace]:
@@ -79,3 +95,56 @@ def test_queries_get_prompt_name_while_documents_do_not(mocker):
     assert encode.call_args_list[1].kwargs["prompt_name"] is None
     assert encode.call_args_list[0].kwargs["normalize_embeddings"] is True
     assert encode.call_args_list[0].kwargs["convert_to_numpy"] is False
+
+
+class DeviceOccupancy:
+    def __init__(self) -> None:
+        self._counter_lock = threading.Lock()
+        self._active_calls = 0
+        self.most_concurrent_calls = 0
+
+    def occupy(self, result: ResultT) -> ResultT:
+        with self._counter_lock:
+            self._active_calls += 1
+            self.most_concurrent_calls = max(self.most_concurrent_calls, self._active_calls)
+        time.sleep(SECONDS_ON_DEVICE)
+        with self._counter_lock:
+            self._active_calls -= 1
+        return result
+
+
+def test_local_models_never_run_on_the_device_at_the_same_time(mocker):
+    occupancy = DeviceOccupancy()
+    mocker.patch(SENTENCE_TRANSFORMER_CLASS).return_value.encode.side_effect = lambda texts, **_: (
+        occupancy.occupy(fake_encode_returning([[0.1, 0.2] for _ in texts]))
+    )
+    mocker.patch(CROSS_ENCODER_CLASS).return_value.predict.side_effect = lambda pairs: (
+        occupancy.occupy([0.5 for _ in pairs])
+    )
+    query_embedding_model = SentenceTransformersEmbeddingModel(
+        model_name="sentence-transformers/all-MiniLM-L6-v2", batch_size=8
+    )
+    scorer_embedding_model = SentenceTransformersEmbeddingModel(
+        model_name="sentence-transformers/all-MiniLM-L6-v2", batch_size=8
+    )
+    reranker = CrossEncoderReranker(model_name="cross-encoder/ms-marco-MiniLM-L-6-v2")
+    chunk = RetrievedChunk(
+        chunk_id="a",
+        knowledge_base_id="demo_kb",
+        concept_path="concepts/a.md",
+        ordinal=0,
+        text="text for a",
+        content_hash="a",
+        score=0.5,
+    )
+    calls = [
+        lambda: query_embedding_model.embed(documents("pregunta")),
+        lambda: scorer_embedding_model.embed(documents("contexto")),
+        lambda: reranker.rerank(RerankRequest(query="pregunta", chunks=(chunk,), top_k=1)),
+    ] * CALLS_PER_COMPONENT
+
+    with ThreadPoolExecutor(max_workers=len(calls)) as executor:
+        for future in [executor.submit(call) for call in calls]:
+            future.result()
+
+    assert occupancy.most_concurrent_calls == 1
