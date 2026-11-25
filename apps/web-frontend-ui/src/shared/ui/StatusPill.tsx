@@ -1,4 +1,4 @@
-import { Check, CircleAlert } from "lucide-react";
+import { Check, CircleAlert, Clock, RefreshCw } from "lucide-react";
 import type { ReactNode } from "react";
 import type { components } from "@/shared/api/schema.gen";
 
@@ -12,8 +12,8 @@ const DEFAULT_LABELS: Record<RunStatus, string> = {
 };
 
 const STATUS_MARKERS: Record<RunStatus, ReactNode> = {
-	pending: null,
-	running: <span className="pulse" aria-hidden="true" />,
+	pending: <Clock aria-hidden="true" />,
+	running: <RefreshCw aria-hidden="true" />,
 	done: <Check aria-hidden="true" />,
 	failed: <CircleAlert aria-hidden="true" />,
 };

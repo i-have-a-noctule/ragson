@@ -1,5 +1,12 @@
 import { Link } from "@tanstack/react-router";
-import { PenLine, Sparkles, Upload } from "lucide-react";
+import {
+	CircleDashed,
+	Layers,
+	List,
+	PenLine,
+	Sparkles,
+	Upload,
+} from "lucide-react";
 import {
 	displayNameOf,
 	type KnowledgeBaseInfo,
@@ -9,20 +16,14 @@ import { messageOf } from "@/shared/api/api-error";
 import { formatDateTime, formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
-import {
-	Table,
-	TableBody,
-	TableCell,
-	TableHead,
-	TableHeader,
-	TableRow,
-} from "@/shared/ui/table";
+import { Panel, PanelGrid } from "@/shared/ui/Panel";
 import { useDatasets } from "../api/dataset-queries";
 import { NO_KNOWLEDGE_BASE_LABEL } from "../model/dataset-knowledge-bases";
 import {
 	type DatasetLane as DatasetLaneData,
 	datasetLanes,
 } from "../model/dataset-lanes";
+import type { DatasetSummary } from "../model/dataset-types";
 import type { NewDatasetRequest } from "../model/new-dataset";
 import { DatasetSourceTag } from "./DatasetSourceTag";
 
@@ -66,6 +67,51 @@ function LaneActions({
 	);
 }
 
+function DatasetPanel({
+	dataset,
+	knowledgeBaseName,
+}: {
+	dataset: DatasetSummary;
+	knowledgeBaseName: string;
+}) {
+	return (
+		<Panel
+			icon={List}
+			title={
+				<Link
+					className="dataset-panel-link"
+					to="/datasets/$datasetId"
+					params={{ datasetId: dataset.dataset_id }}
+				>
+					{dataset.name}
+				</Link>
+			}
+			titleId={`dataset-panel-${dataset.dataset_id}`}
+			span={3}
+			className="dataset-panel"
+		>
+			<div className="dataset-panel-count">
+				<span className="mc-kpi">{formatInt(dataset.case_count)}</span>
+				<span className="mc-sub">
+					{dataset.case_count === 1 ? "case" : "cases"}
+				</span>
+			</div>
+			<div className="dataset-panel-origin">
+				<DatasetSourceTag source={dataset.source} />
+				<span className="mc-sub">{knowledgeBaseName}</span>
+			</div>
+			{dataset.description && (
+				<p className="mc-sub dataset-panel-description">
+					{dataset.description}
+				</p>
+			)}
+			<span className="mc-sub">
+				Updated {formatDateTime(dataset.updated_at)}
+			</span>
+		</Panel>
+	);
+}
+
 function DatasetLane({
 	lane,
 	knowledgeBase,
@@ -75,15 +121,17 @@ function DatasetLane({
 	knowledgeBase: KnowledgeBaseInfo | undefined;
 	onNewDataset: OpenNewDataset;
 }) {
-	const titleId = `dataset-lane-${lane.knowledgeBaseId ?? "unassigned"}`;
+	const laneKey = lane.knowledgeBaseId ?? "unassigned";
+	const titleId = `dataset-lane-${laneKey}`;
 	const title = knowledgeBase
 		? displayNameOf(knowledgeBase)
 		: NO_KNOWLEDGE_BASE_LABEL;
 	return (
-		<section className="knowledge-base-lane" aria-labelledby={titleId}>
-			<div className="knowledge-base-lane-head">
-				<div className="knowledge-base-lane-title">
+		<section className="dataset-lane" aria-labelledby={titleId}>
+			<div className="dataset-lane-head">
+				<div className="dataset-lane-title">
 					<h2 className="block-title" id={titleId}>
+						<Layers className="title-icon" aria-hidden="true" />
 						{title}
 					</h2>
 					{lane.datasets.length > 0 && (
@@ -102,64 +150,36 @@ function DatasetLane({
 					/>
 				)}
 			</div>
-			{lane.datasets.length === 0 ? (
+			{!lane.knowledgeBaseId && (
 				<p className="hint">
-					No dataset yet, so experiments cannot run on this knowledge base.
-					Generate one with an agent, import a CSV, or write the cases by hand.
+					Not linked to a knowledge base on this server. Open one to assign it
+					before running it in an experiment.
 				</p>
-			) : (
-				<>
-					{!lane.knowledgeBaseId && (
-						<p className="hint">
-							Not linked to a knowledge base on this server. Open one to assign
-							it before running it in an experiment.
-						</p>
-					)}
-					<Table
-						className="history-table"
-						containerClassName="table-scroll-capped"
-					>
-						<caption className="sr-only">
-							Datasets for {title}, with their case count, source and last
-							update
-						</caption>
-						<TableHeader>
-							<TableRow>
-								<TableHead scope="col">Name</TableHead>
-								<TableHead scope="col">Cases</TableHead>
-								<TableHead scope="col">Source</TableHead>
-								<TableHead scope="col">Updated</TableHead>
-							</TableRow>
-						</TableHeader>
-						<TableBody>
-							{lane.datasets.map((dataset) => (
-								<TableRow key={dataset.dataset_id}>
-									<TableHead scope="row" className="history-question">
-										<Button asChild variant="link">
-											<Link
-												to="/datasets/$datasetId"
-												params={{ datasetId: dataset.dataset_id }}
-											>
-												{dataset.name}
-											</Link>
-										</Button>
-										{dataset.description && (
-											<span className="hint">{dataset.description}</span>
-										)}
-									</TableHead>
-									<TableCell>{formatInt(dataset.case_count)}</TableCell>
-									<TableCell>
-										<DatasetSourceTag source={dataset.source} />
-									</TableCell>
-									<TableCell className="history-when">
-										{formatDateTime(dataset.updated_at)}
-									</TableCell>
-								</TableRow>
-							))}
-						</TableBody>
-					</Table>
-				</>
 			)}
+			<PanelGrid>
+				{lane.datasets.length === 0 ? (
+					<Panel
+						icon={CircleDashed}
+						title="No dataset yet"
+						titleId={`${titleId}-empty`}
+						span={6}
+					>
+						<p className="mc-sub dataset-panel-description">
+							Experiments cannot run on this knowledge base until it has one.
+							Generate one with an agent, import a CSV, or write the cases by
+							hand.
+						</p>
+					</Panel>
+				) : (
+					lane.datasets.map((dataset) => (
+						<DatasetPanel
+							key={dataset.dataset_id}
+							dataset={dataset}
+							knowledgeBaseName={title}
+						/>
+					))
+				)}
+			</PanelGrid>
 		</section>
 	);
 }
@@ -219,7 +239,7 @@ export function DatasetLanes({
 			</div>
 		);
 	return (
-		<div className="knowledge-base-lanes">
+		<div className="dataset-lanes">
 			{lanes.map((lane) => (
 				<DatasetLane
 					key={lane.knowledgeBaseId ?? "unassigned"}

@@ -1,3 +1,4 @@
+import { MessageSquare } from "lucide-react";
 import { Fragment } from "react";
 import { type StrategyName, strategyInfo } from "@/features/strategies";
 import {
@@ -63,7 +64,7 @@ export function CaseVerdictTable({
 			</caption>
 			<TableHeader>
 				<TableRow>
-					<TableHead scope="col" className="sticky-col">
+					<TableHead scope="col" className="sticky-col" icon={MessageSquare}>
 						Question
 					</TableHead>
 					{columns.map(({ strategy, indexId }) => (

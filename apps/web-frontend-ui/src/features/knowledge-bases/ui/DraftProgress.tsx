@@ -1,3 +1,4 @@
+import { RefreshCw } from "lucide-react";
 import { useRotatingMessage } from "@/shared/hooks/useRotatingMessage";
 import { type ProgressUpdate, progressPercent } from "@/shared/lib/progress";
 import { ProgressBar } from "@/shared/ui/ProgressBar";
@@ -30,6 +31,7 @@ export function DraftProgress({
 		<section className="block" aria-labelledby="draft-progress-title">
 			<div className="block-head">
 				<h2 className="panel-title" id="draft-progress-title">
+					<RefreshCw className="title-icon" aria-hidden="true" />
 					Building the knowledge base
 				</h2>
 				<p className="hint">

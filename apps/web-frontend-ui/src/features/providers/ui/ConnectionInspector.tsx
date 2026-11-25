@@ -1,3 +1,4 @@
+import { Link, ShieldCheck, Users } from "lucide-react";
 import { Fragment, useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { formatDateTime, formatMs } from "@/shared/lib/format";
@@ -232,12 +233,14 @@ export function ConnectionInspector({
 				<div className="inspector-grid">
 					<section className="inspector-card" aria-labelledby="checks-title">
 						<h2 className="inspector-card-title" id="checks-title">
+							<ShieldCheck className="title-icon" aria-hidden="true" />
 							Capabilities
 						</h2>
 						<CapabilityChecks connection={connection} />
 					</section>
 					<section className="inspector-card" aria-labelledby="roles-title">
 						<h2 className="inspector-card-title" id="roles-title">
+							<Users className="title-icon" aria-hidden="true" />
 							Default for
 						</h2>
 						{connection.default_for_roles.length > 0 ? (
@@ -260,6 +263,7 @@ export function ConnectionInspector({
 						aria-labelledby="connection-title"
 					>
 						<h2 className="inspector-card-title" id="connection-title">
+							<Link className="title-icon" aria-hidden="true" />
 							Connection
 						</h2>
 						<ConnectionFacts

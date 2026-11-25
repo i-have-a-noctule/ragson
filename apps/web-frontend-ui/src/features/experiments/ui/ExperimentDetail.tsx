@@ -1,5 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
+import {
+	FlaskConical,
+	GitCompareArrows,
+	ListChecks,
+	Target,
+} from "lucide-react";
 import { useState } from "react";
 import { useDatasets } from "@/features/datasets";
 import { ProvenanceList } from "@/features/providers";
@@ -53,6 +59,7 @@ function CompareBlock({
 		<section className="block" aria-labelledby="experiment-compare-title">
 			<div className="block-head">
 				<h3 className="block-title" id="experiment-compare-title">
+					<GitCompareArrows className="title-icon" aria-hidden="true" />
 					Compare
 				</h3>
 				{comparable.length === 0 && (
@@ -154,6 +161,7 @@ export function ExperimentDetail({ experimentId }: ExperimentDetailProps) {
 			<section className="block" aria-labelledby="experiment-detail-title">
 				<div className="block-head">
 					<h2 className="block-title" id="experiment-detail-title">
+						<FlaskConical className="title-icon" aria-hidden="true" />
 						{experiment.name}{" "}
 						<StatusPill status={statusPill.status} label={statusPill.label} />
 					</h2>
@@ -191,6 +199,7 @@ export function ExperimentDetail({ experimentId }: ExperimentDetailProps) {
 				>
 					<div className="block-head">
 						<h3 className="block-title" id="experiment-scorecards-title">
+							<Target className="title-icon" aria-hidden="true" />
 							Scorecards
 						</h3>
 						<p className="hint">
@@ -207,6 +216,7 @@ export function ExperimentDetail({ experimentId }: ExperimentDetailProps) {
 				<section className="block" aria-labelledby="experiment-cases-title">
 					<div className="block-head">
 						<h3 className="block-title" id="experiment-cases-title">
+							<ListChecks className="title-icon" aria-hidden="true" />
 							Every question
 						</h3>
 					</div>

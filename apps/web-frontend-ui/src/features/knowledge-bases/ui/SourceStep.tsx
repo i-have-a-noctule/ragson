@@ -1,4 +1,4 @@
-import { ArrowRight, FileText, FolderTree } from "lucide-react";
+import { ArrowRight, FileText, FolderTree, Upload } from "lucide-react";
 import { type SyntheticEvent, useId } from "react";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
@@ -69,6 +69,7 @@ export function SourceStep({
 			<StepBar
 				heading={
 					<h2 className="panel-title" id="source-step-title">
+						<Upload className="title-icon" aria-hidden="true" />
 						{addingTo ? "Documents to add" : "What are you starting from?"}
 					</h2>
 				}

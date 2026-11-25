@@ -1,8 +1,10 @@
 import { useNavigate } from "@tanstack/react-router";
-import { Plus } from "lucide-react";
+import { Plus, Server } from "lucide-react";
 import { useState } from "react";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { PageHeader } from "@/shared/ui/PageHeader";
+import { PanelGrid } from "@/shared/ui/Panel";
 import {
 	type InfrastructureState,
 	useInfrastructure,
@@ -12,6 +14,7 @@ import {
 	type InfrastructureSearch,
 	selectedConnectionOf,
 	storageBays,
+	storagePanels,
 } from "../model/infrastructure-inventory";
 import type {
 	InfrastructureConnectionView,
@@ -20,7 +23,7 @@ import type {
 import { DatabaseSwitchDialog } from "./DatabaseSwitchDialog";
 import { InfrastructureConnectionForm } from "./InfrastructureConnectionForm";
 import { InfrastructureInspector } from "./InfrastructureInspector";
-import { StorageRack } from "./StorageRack";
+import { StoragePanels } from "./StoragePanels";
 import { SupportedVersions } from "./SupportedVersions";
 
 const KEY_GENERATION_COMMAND =
@@ -39,10 +42,11 @@ type FormTarget = {
 
 function InfrastructureSkeleton() {
 	return (
-		<div className="storage-rack" aria-busy="true">
-			<span className="skeleton rack-bay-skeleton" />
-			<span className="skeleton rack-bay-skeleton" />
-			<span className="skeleton rack-bay-skeleton" />
+		<div className="mc-grid" aria-busy="true">
+			<span className="skeleton storage-panel-skeleton" />
+			<span className="skeleton storage-panel-skeleton" />
+			<span className="skeleton storage-panel-skeleton" />
+			<span className="skeleton storage-panel-skeleton" />
 		</div>
 	);
 }
@@ -83,38 +87,40 @@ function ReadyInfrastructure({
 				<Alert announces={false}>Read-only. {READ_ONLY_REASON}</Alert>
 			)}
 
-			<header className="inspector-head">
-				<div className="inspector-title">
-					<span className="inspector-eyebrow">Configure</span>
-					<h1 className="display">Storage</h1>
-					<p className="subhead">
-						Three bays, one active engine each. Pick an engine to see its
-						details, or add one that fits a bay.
-					</p>
-				</div>
-				<Button
-					type="button"
-					variant="primary"
-					disabled={!canWrite}
-					title={canWrite ? undefined : READ_ONLY_REASON}
-					onClick={() => onAdd(null)}
-				>
-					<Plus size={14} aria-hidden="true" />
-					Add connection
-				</Button>
-			</header>
-
-			<StorageRack
-				bays={storageBays(connections, catalog.types)}
-				selectedConnectionId={selected?.connection_id ?? null}
-				canWrite={canWrite}
-				writeDisabledReason={READ_ONLY_REASON}
-				onSelect={(connectionId) =>
-					onSearchChange({ connection: connectionId })
+			<PageHeader
+				icon={Server}
+				title="Storage"
+				description="One active store per kind: vector store, app database and graph store. Open a connection to see its details, or configure a vendor that is not set up yet."
+				actions={
+					<Button
+						type="button"
+						variant="primary"
+						disabled={!canWrite}
+						title={canWrite ? undefined : READ_ONLY_REASON}
+						onClick={() => onAdd(null)}
+					>
+						<Plus size={14} aria-hidden="true" />
+						Add connection
+					</Button>
 				}
-				onAdd={onAdd}
 			/>
-			<SupportedVersions infrastructureTypes={catalog.types} />
+
+			<PanelGrid>
+				<StoragePanels
+					panels={storagePanels(storageBays(connections, catalog.types))}
+					selectedConnectionId={selected?.connection_id ?? null}
+					canWrite={canWrite}
+					writeDisabledReason={READ_ONLY_REASON}
+					onSelect={(connectionId) =>
+						onSearchChange({ connection: connectionId })
+					}
+					onAdd={onAdd}
+					onEdit={onEdit}
+					onDatabaseSwitch={onDatabaseSwitch}
+					onDeleted={() => onSearchChange({})}
+				/>
+				<SupportedVersions infrastructureTypes={catalog.types} />
+			</PanelGrid>
 
 			<div className="resource-layout">
 				{selected ? (

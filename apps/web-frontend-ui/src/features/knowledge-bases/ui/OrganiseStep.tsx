@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Cpu, Package, Sparkles } from "lucide-react";
+import { Cpu, FolderTree, Package, Sparkles } from "lucide-react";
 import { type ReactNode, type SyntheticEvent, useId, useState } from "react";
 import { useDownloadLocalModel } from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
@@ -132,6 +132,7 @@ export function OrganiseStep({
 			<StepBar
 				heading={
 					<h2 className="panel-title" id="organise-step-title">
+						<FolderTree className="title-icon" aria-hidden="true" />
 						Who should organise{" "}
 						{documentCount === 1
 							? "this document"

@@ -214,3 +214,14 @@ export function unstagedParameters(
 	);
 	return catalog.parameters.filter((spec) => !staged.has(spec.name));
 }
+
+export const pipelineSummaryOf = (strategy: StrategyName) =>
+	STRATEGY_PIPELINES[strategy]
+		.map((column) => column.map((stage) => stage.label).join(" and "))
+		.join(", then ");
+
+// The first three architectures get wider panels so the grid fills two rows: 3 × 4 then 4 × 3.
+const WIDE_PANEL_COUNT = 3;
+
+export const architecturePanelSpan = (index: number): 4 | 3 =>
+	index < WIDE_PANEL_COUNT ? 4 : 3;

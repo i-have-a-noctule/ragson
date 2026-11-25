@@ -84,6 +84,7 @@ test("counts finished runs and finds comparable experiments", () => {
 	expect(experimentProgress({ cases })).toEqual({
 		finishedRuns: 1,
 		totalRuns: 2,
+		failedRuns: 0,
 	});
 	expect(
 		comparableExperiments(

@@ -1,3 +1,4 @@
+import type { LucideIcon } from "lucide-react";
 import type * as React from "react";
 import { cn } from "@/shared/lib/cn";
 
@@ -34,8 +35,24 @@ function TableRow(props: React.ComponentProps<"tr">) {
 	return <tr data-slot="table-row" {...props} />;
 }
 
-function TableHead(props: React.ComponentProps<"th">) {
-	return <th data-slot="table-head" {...props} />;
+// DESIGN.md labels every static column with an icon; dynamic headers (names, ids) pass none.
+function TableHead({
+	icon: Icon,
+	children,
+	...props
+}: React.ComponentProps<"th"> & { icon?: LucideIcon }) {
+	return (
+		<th data-slot="table-head" {...props}>
+			{Icon ? (
+				<span className="th-label">
+					<Icon aria-hidden="true" />
+					{children}
+				</span>
+			) : (
+				children
+			)}
+		</th>
+	);
 }
 
 function TableCell(props: React.ComponentProps<"td">) {

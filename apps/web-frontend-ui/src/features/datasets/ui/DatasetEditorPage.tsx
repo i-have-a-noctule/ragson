@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Check, Download } from "lucide-react";
+import { ArrowLeft, Check, Database, Download, Layers } from "lucide-react";
 import { type SyntheticEvent, useState } from "react";
 import { isRetryable, messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
@@ -89,6 +89,7 @@ function DetailsBlock({
 		>
 			<div className="block-head">
 				<h2 className="panel-title" id="dataset-details-title">
+					<Database className="title-icon" aria-hidden="true" />
 					{dataset.name}{" "}
 					{dataset.source !== "user" && (
 						<DatasetSourceTag source={dataset.source} />
@@ -166,6 +167,7 @@ function AssignmentBlock({
 		>
 			<div className="block-head">
 				<h2 className="panel-title" id="dataset-knowledge-bases-title">
+					<Layers className="title-icon" aria-hidden="true" />
 					Knowledge base
 				</h2>
 				<p className="hint">

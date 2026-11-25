@@ -1,3 +1,4 @@
+import { Activity, Cpu, Database, LayoutGrid, Ruler } from "lucide-react";
 import { useState } from "react";
 import { formatInt } from "@/shared/lib/format";
 import { Button } from "@/shared/ui/button";
@@ -37,7 +38,7 @@ function SizeBar({
 	);
 }
 
-function IndexStatus({ index }: { index: IndexInfo }) {
+export function IndexStatusPill({ index }: { index: IndexInfo }) {
 	switch (index.status) {
 		case "building":
 			return <StatusPill status="running" label="Building" />;
@@ -103,13 +104,21 @@ export function KnowledgeBaseIndexes({
 			<caption className="sr-only">Indexes of {knowledgeBaseId}</caption>
 			<TableHeader>
 				<TableRow>
-					<TableHead scope="col" className="sticky-col">
+					<TableHead scope="col" className="sticky-col" icon={Database}>
 						Index
 					</TableHead>
-					<TableHead scope="col">Embedding</TableHead>
-					<TableHead scope="col">Status</TableHead>
-					<TableHead scope="col">Chunks</TableHead>
-					<TableHead scope="col">Average chunk</TableHead>
+					<TableHead scope="col" icon={Cpu}>
+						Embedding
+					</TableHead>
+					<TableHead scope="col" icon={Activity}>
+						Status
+					</TableHead>
+					<TableHead scope="col" icon={LayoutGrid}>
+						Chunks
+					</TableHead>
+					<TableHead scope="col" icon={Ruler}>
+						Average chunk
+					</TableHead>
 					<TableHead scope="col">
 						<span className="sr-only">Actions</span>
 					</TableHead>
@@ -140,7 +149,7 @@ export function KnowledgeBaseIndexes({
 						</TableCell>
 						<TableCell>
 							<div className="index-status-cell">
-								<IndexStatus index={index} />
+								<IndexStatusPill index={index} />
 								{index.status === "building" && (
 									<IndexBuildProgress progress={index.progress} />
 								)}

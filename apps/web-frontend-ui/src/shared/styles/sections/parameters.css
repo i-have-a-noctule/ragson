@@ -1,31 +1,35 @@
 /*
- * Architectures: the model-call map. A strip of every architecture with its model calls as Signal
- * Violet dots, then the selected one's pipeline as stage columns, each with its settings right under
- * it (shared/ui/SettingCard), and the call ledger beside it. Stage colors follow the latency
- * stages: Silver retrieval, Smoke fusion, Circuit Teal scoring, Signal Violet model calls.
+ * Architectures: one Mission Control panel per architecture with its pipeline as a small flow
+ * diagram and its model calls per question, then the selected one's stage columns, each with its
+ * settings right under it (shared/ui/SettingCard), and the call ledger beside it. Stage colors
+ * follow the latency stages: Silver retrieval, Smoke fusion, Circuit Teal scoring, Signal Violet
+ * model calls.
  */
 .architecture-map {
 	display: grid;
-	gap: var(--spacing-24);
+	gap: var(--spacing-12);
 }
 
 .architecture-map .alert-body .btn {
 	width: fit-content;
 }
 
-.architecture-strip {
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-	gap: var(--spacing-12);
-}
-
-.architecture-strip > li {
-	display: grid;
-}
-
 .skeleton-architecture {
-	height: 112px;
+	grid-column: span var(--span, 3);
+	height: 188px;
 	border-radius: var(--radius-cards);
+}
+
+@media (max-width: 1100px) {
+	.skeleton-architecture {
+		grid-column: span min(var(--span, 3) * 2, 12);
+	}
+}
+
+@media (max-width: 720px) {
+	.skeleton-architecture {
+		grid-column: 1 / -1;
+	}
 }
 
 .skeleton-workbench {
@@ -34,87 +38,127 @@
 	border-radius: var(--radius-cards);
 }
 
-.architecture-card {
-	display: grid;
-	align-content: start;
-	gap: var(--spacing-12);
-	min-height: 112px;
-	padding: var(--spacing-16);
-	border: 0;
-	border-radius: var(--radius-cards);
-	background: var(--surface-card);
-	box-shadow: var(--elevation-card);
-	font: inherit;
-	text-align: left;
-	color: var(--text-strong);
-	cursor: pointer;
+/* The whole panel is the select control: the button stretches over it. */
+.architecture-panel {
+	position: relative;
 	transition:
 		background-color 150ms ease,
 		box-shadow 150ms ease;
 }
 
-.architecture-card:hover {
+.architecture-panel:hover {
 	background: var(--surface-nested);
 }
 
-.architecture-card:focus-visible {
-	outline: var(--focus-ring);
-	outline-offset: 2px;
-}
-
-.architecture-card[aria-pressed="true"] {
+.architecture-panel:has(.architecture-panel-select[aria-pressed="true"]) {
 	background: var(--surface-nested);
 	box-shadow: var(--elevation-selected);
 }
 
-.architecture-card[data-available="false"] .architecture-card-name {
-	color: var(--text-muted);
+.architecture-panel-select {
+	position: absolute;
+	inset: 0;
+	border: 0;
+	border-radius: inherit;
+	background: transparent;
+	cursor: pointer;
 }
 
-.architecture-card-head {
-	display: flex;
-	align-items: flex-start;
-	justify-content: space-between;
-	gap: var(--spacing-8);
+.architecture-panel-select:focus-visible {
+	outline: var(--focus-ring);
+	outline-offset: 2px;
 }
 
-.architecture-card-name {
-	font-size: var(--text-body-sm);
-	line-height: var(--leading-body-sm);
-	font-weight: var(--font-weight-medium);
-}
-
-.architecture-card .architecture-card-changed {
+.architecture-panel .architecture-panel-changed {
 	flex: none;
 	background: var(--tint-brand);
 	color: var(--accent-brand);
 }
 
-.architecture-card-calls {
-	font-family: var(--font-code);
-	font-size: var(--text-label-sm);
-	line-height: var(--leading-label-sm);
-	color: var(--text-subtle);
+.architecture-panel-calls {
+	display: grid;
+	gap: var(--spacing-4);
 }
 
-.call-dots {
+.architecture-panel-bound {
+	font-size: var(--text-body-sm);
+	color: var(--text-muted);
+}
+
+.architecture-panel-requirement[data-available="false"] {
+	color: var(--status-error);
+}
+
+.pipeline-flow {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 5px;
-	min-height: 12px;
+	align-items: center;
+	gap: var(--spacing-8) 18px;
 }
 
-.call-dot {
-	width: 12px;
-	height: 12px;
-	border-radius: 50%;
-	background: var(--accent-brand);
-	box-shadow: inset 0 0 0 2px var(--accent-brand);
+.pipeline-flow-column {
+	position: relative;
+	display: grid;
+	gap: var(--spacing-4);
 }
 
-/* The last call of an upper bound (the agent's forced answer) may not happen: hollow. */
-.call-dot[data-bound="true"] {
-	background: transparent;
+/* The arrow to the next column runs through the gap: a teal hairline and a tip. */
+.pipeline-flow-column:not(:last-child)::after {
+	content: "";
+	position: absolute;
+	top: 50%;
+	right: -14px;
+	width: 10px;
+	height: 1.5px;
+	background: var(--accent-diagram);
+}
+
+.pipeline-flow-column:not(:last-child)::before {
+	content: "";
+	position: absolute;
+	top: calc(50% - 2.75px);
+	right: -15px;
+	border: 3.5px solid transparent;
+	border-right: 0;
+	border-left: 5px solid var(--accent-diagram);
+}
+
+.pipeline-flow-node {
+	display: inline-flex;
+	align-items: center;
+	height: 22px;
+	padding: 0 7px;
+	border-radius: var(--radius-inputs);
+	background: var(--surface-nested);
+	box-shadow: inset 0 0 0 1px
+		color-mix(in srgb, var(--accent-diagram) 45%, transparent);
+	font-size: var(--text-caption);
+	white-space: nowrap;
+	color: var(--text-body);
+}
+
+.pipeline-flow-node[data-kind="scoring"] {
+	background: color-mix(in srgb, var(--accent-diagram) 14%, transparent);
+	box-shadow: inset 0 0 0 1px var(--accent-diagram);
+	color: var(--text-strong);
+}
+
+.pipeline-flow-node[data-kind="model"] {
+	background: var(--tint-brand);
+	box-shadow: inset 0 0 0 1px var(--accent-brand);
+	color: var(--text-strong);
+}
+
+/* Inside the detail panel the workbench and the ledger drop their own card surface. */
+.architecture-detail .architecture-workbench {
+	padding: 0;
+	background: none;
+	box-shadow: none;
+}
+
+.architecture-detail .call-ledger {
+	background: var(--surface-nested);
+	box-shadow: none;
 }
 
 .architecture-layout {

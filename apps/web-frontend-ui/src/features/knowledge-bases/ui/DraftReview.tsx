@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Upload } from "lucide-react";
+import { ListChecks, Upload } from "lucide-react";
 import { useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
@@ -104,6 +104,7 @@ export function DraftReview({
 			<StepBar
 				heading={
 					<h2 className="panel-title" id="draft-review-title">
+						<ListChecks className="title-icon" aria-hidden="true" />
 						{STEP_HEADINGS[step]}
 					</h2>
 				}

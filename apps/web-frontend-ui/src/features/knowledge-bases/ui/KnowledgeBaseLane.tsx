@@ -1,11 +1,20 @@
 import { Link } from "@tanstack/react-router";
+import { Layers } from "lucide-react";
 import { useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { Panel } from "@/shared/ui/Panel";
 import { StatusPill } from "@/shared/ui/StatusPill";
-import { describeIndex } from "../model/chunkers";
+import {
+	buildTrack,
+	firstStepOfStage,
+	headlineCount,
+	type TrackStep,
+} from "../model/build-track";
+import { chunkerLabelOf, describeIndex } from "../model/chunkers";
+import type { CreationStepId } from "../model/creation-steps";
 import {
 	canEditDetails,
 	displayNameOf,
@@ -19,10 +28,10 @@ import {
 	attentionReasons,
 	type KnowledgeBaseState,
 	knowledgeBaseState,
-	type PipelineStageId,
 	pipelineStages,
 } from "../model/pipeline-stages";
 import { IndexBuildForm } from "./IndexBuildForm";
+import { IndexBuildProgress } from "./IndexBuildProgress";
 import { KnowledgeBaseActions } from "./KnowledgeBaseActions";
 import { KnowledgeBaseContentsDrawer } from "./KnowledgeBaseContentsDrawer";
 import { KnowledgeBaseDetailsForm } from "./KnowledgeBaseDetailsForm";
@@ -73,10 +82,12 @@ export function KnowledgeBaseLane({
 	onDeleteIndex,
 	onMakeDefaultIndex,
 }: KnowledgeBaseLaneProps) {
-	const [openStage, setOpenStage] = useState<PipelineStageId | null>(null);
+	const [openStepId, setOpenStepId] = useState<CreationStepId | null>(null);
 	const [isEditingDetails, setIsEditingDetails] = useState(false);
 	const [notice, setNotice] = useState<Notice>(null);
 	const stages = pipelineStages(knowledgeBase, indexes);
+	const track = buildTrack(knowledgeBase, indexes);
+	const openStep = track.find((step) => step.id === openStepId);
 	const reasons = attentionReasons(knowledgeBase, indexes);
 	const defaultIndex = indexes.find((index) => index.is_default);
 	const titleId = `knowledge-base-${knowledgeBase.id}`;
@@ -117,40 +128,36 @@ export function KnowledgeBaseLane({
 		}
 	};
 
+	const toggleStep = (step: TrackStep) =>
+		setOpenStepId(openStepId === step.id ? null : step.id);
+
+	const isExpanded = Boolean(openStep) || isBuildFormOpen || isEditingDetails;
+	const count = headlineCount(knowledgeBase);
+	const building = indexes.find((index) => index.status === "building");
+	const openStage = openStep
+		? stages.find((stage) => stage.id === openStep.stage)
+		: undefined;
+
 	return (
-		<section className="knowledge-base-lane" aria-labelledby={titleId}>
-			<div className="knowledge-base-lane-head">
-				<div className="knowledge-base-lane-title">
-					<h2 className="block-title" id={titleId}>
-						{displayNameOf(knowledgeBase)}
-					</h2>
-					{showsIdBesideName(knowledgeBase) && (
-						<code className="index-chip">{knowledgeBase.id}</code>
-					)}
-					<StatePill state={knowledgeBaseState(knowledgeBase, indexes)} />
-				</div>
-				<div className="knowledge-base-actions">
-					{knowledgeBase.documents > 0 && (
-						<KnowledgeBaseContentsDrawer knowledgeBase={knowledgeBase} />
-					)}
-					{canEditDetails(knowledgeBase) && !isEditingDetails && (
-						<Button
-							type="button"
-							variant="quiet"
-							onClick={() => {
-								setNotice(null);
-								setIsEditingDetails(true);
-							}}
-						>
-							Edit details
-						</Button>
-					)}
-					<KnowledgeBaseActions knowledgeBase={knowledgeBase} />
-				</div>
+		<Panel
+			icon={Layers}
+			title={displayNameOf(knowledgeBase)}
+			titleId={titleId}
+			span={isExpanded ? 12 : 4}
+			aside={<StatePill state={knowledgeBaseState(knowledgeBase, indexes)} />}
+			className="knowledge-base-panel"
+		>
+			<div className="knowledge-base-count">
+				<span className="mc-kpi">{formatInt(count.value)}</span>
+				<span className="mc-sub">{count.unit}</span>
 			</div>
 
+			{showsIdBesideName(knowledgeBase) && (
+				<code className="knowledge-base-id">{knowledgeBase.id}</code>
+			)}
+
 			{knowledgeBase.description && !isEditingDetails && (
-				<p className="hint">{knowledgeBase.description}</p>
+				<p className="mc-sub">{knowledgeBase.description}</p>
 			)}
 
 			{isEditingDetails && (
@@ -169,21 +176,19 @@ export function KnowledgeBaseLane({
 			{reasons.length > 0 && (
 				<Alert announces={false}>
 					{reasons.map((reason) => {
-						const stageLabel = stages.find(
-							(stage) => stage.id === reason.stage,
-						)?.label;
+						const step = firstStepOfStage(track, reason.stage);
 						return (
 							<div key={reason.key} className="attention-reason">
 								<p>{reason.summary}</p>
 								<code>{reason.detail}</code>
-								{openStage !== reason.stage && (
+								{step && openStep?.stage !== reason.stage && (
 									<Button
 										type="button"
 										variant="text"
 										aria-controls={panelId}
-										onClick={() => setOpenStage(reason.stage)}
+										onClick={() => setOpenStepId(step.id)}
 									>
-										Open {stageLabel?.toLowerCase()}
+										Open {step.label.toLowerCase()}
 									</Button>
 								)}
 							</div>
@@ -193,37 +198,60 @@ export function KnowledgeBaseLane({
 			)}
 
 			<ol
-				className="knowledge-base-stages"
-				aria-label={`Pipeline of ${knowledgeBase.id}`}
+				className="knowledge-base-track"
+				aria-label={`Build track of ${knowledgeBase.id}`}
 			>
-				{stages.map((stage) => (
-					<li key={stage.id} className="knowledge-base-stage-slot">
+				{track.map((step) => (
+					<li key={step.id}>
 						<button
 							type="button"
-							className="knowledge-base-stage"
-							data-signal={stage.signal}
-							aria-expanded={openStage === stage.id}
+							className="knowledge-base-track-step"
+							data-state={step.state}
+							aria-expanded={openStepId === step.id}
 							aria-controls={panelId}
-							onClick={() =>
-								setOpenStage(openStage === stage.id ? null : stage.id)
-							}
+							onClick={() => toggleStep(step)}
 						>
-							<span className="knowledge-base-stage-label">
-								{stage.label}
-								<span className="knowledge-base-stage-led" aria-hidden="true" />
-							</span>
-							<span className="knowledge-base-stage-value">{stage.value}</span>
-							<span className="knowledge-base-stage-detail">
-								{stage.detail}
-							</span>
+							<i aria-hidden="true" />
+							{step.label}
 						</button>
 					</li>
 				))}
 			</ol>
 
-			{openStage && (
+			{building ? (
+				<IndexBuildProgress progress={building.progress} />
+			) : indexes.length > 0 ? (
+				<ul className="knowledge-base-index-chips" aria-label="Indexes">
+					{indexes.map((index) => (
+						<li
+							key={index.index_id}
+							className="knowledge-base-index-chip"
+							data-status={index.status}
+						>
+							<span>{chunkerLabelOf(index)}</span>
+							<span className="knowledge-base-index-chip-separator">/</span>
+							<span className="knowledge-base-index-chip-model">
+								{index.embedding_model ?? "Server default"}
+							</span>
+							{index.is_default && (
+								<span className="knowledge-base-index-chip-default">
+									default
+								</span>
+							)}
+						</li>
+					))}
+				</ul>
+			) : (
+				<p className="mc-sub">No index yet</p>
+			)}
+
+			{openStep && openStage && (
 				<div className="knowledge-base-stage-panel" id={panelId}>
-					{openStage === "sources" && (
+					<p className="knowledge-base-stage-summary">
+						<strong>{openStage.value}</strong>
+						<span>{openStage.detail}</span>
+					</p>
+					{openStep.stage === "sources" && (
 						<>
 							<p>{SOURCE_NOTES[knowledgeBase.origin]}</p>
 							{knowledgeBase.origin === "uploaded" && (
@@ -238,14 +266,14 @@ export function KnowledgeBaseLane({
 							)}
 						</>
 					)}
-					{openStage === "okf" && (
+					{openStep.stage === "okf" && (
 						<p>
 							Every document is stored as OKF markdown with concept front
 							matter. Chunking reads this copy, so changing the chunking never
 							converts the documents again.
 						</p>
 					)}
-					{openStage === "chunks" && (
+					{openStep.stage === "chunks" && (
 						<>
 							{defaultIndex ? (
 								<dl className="knowledge-base-facts">
@@ -279,7 +307,7 @@ export function KnowledgeBaseLane({
 							</Button>
 						</>
 					)}
-					{openStage === "vectors" && (
+					{openStep.stage === "vectors" && (
 						<>
 							{indexes.length ? (
 								<KnowledgeBaseIndexes
@@ -306,7 +334,7 @@ export function KnowledgeBaseLane({
 					onCancel={onCloseBuildForm}
 					onBuilt={(message) => {
 						setNotice({ message, isError: false });
-						setOpenStage("vectors");
+						setOpenStepId("index");
 						onCloseBuildForm();
 					}}
 				/>
@@ -320,6 +348,25 @@ export function KnowledgeBaseLane({
 						<p className="form-note">{notice.message}</p>
 					))}
 			</div>
-		</section>
+
+			<div className="knowledge-base-panel-actions">
+				{knowledgeBase.documents > 0 && (
+					<KnowledgeBaseContentsDrawer knowledgeBase={knowledgeBase} />
+				)}
+				{canEditDetails(knowledgeBase) && !isEditingDetails && (
+					<Button
+						type="button"
+						variant="quiet"
+						onClick={() => {
+							setNotice(null);
+							setIsEditingDetails(true);
+						}}
+					>
+						Edit details
+					</Button>
+				)}
+				<KnowledgeBaseActions knowledgeBase={knowledgeBase} />
+			</div>
+		</Panel>
 	);
 }

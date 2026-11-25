@@ -102,6 +102,10 @@
 	--tracking-body-sm: 0;
 	--text-body-md: 16px;
 	--leading-body-md: 1.7;
+	/* Console sizes (DESIGN.md, section 3): the page title and the stat tile value. */
+	--text-page-title: 24px;
+	--leading-page-title: 1.25;
+	--text-stat: 28px;
 	--text-subheading: 20px;
 	--leading-subheading: 1.29;
 	--tracking-subheading: -0.02em;

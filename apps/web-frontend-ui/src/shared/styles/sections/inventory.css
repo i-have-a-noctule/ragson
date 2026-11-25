@@ -334,233 +334,86 @@
 	color: var(--text-muted);
 }
 
-/* Storage rack: one bay per kind of store, its active engine and the engines that fit it. */
-.storage-rack {
-	display: grid;
-	gap: var(--spacing-16);
-}
-
-.rack-bay {
-	display: grid;
-	grid-template-columns: minmax(180px, 1fr) minmax(240px, 1.6fr) minmax(
-			220px,
-			1.6fr
-		) auto;
-	align-items: center;
-	gap: var(--spacing-24);
-	padding: var(--spacing-20) var(--spacing-24);
+/* Storage panels: one Mission Control panel per storage connection, and one per vendor not configured yet. */
+.storage-panel-skeleton {
+	grid-column: span 3;
+	height: 168px;
 	border-radius: var(--radius-cards);
-	background: var(--surface-card);
-	box-shadow: var(--elevation-card);
 }
 
-.rack-bay[data-selected] {
-	box-shadow: var(--elevation-bevel), var(--elevation-selected);
-}
-
-.rack-bay[data-empty] {
-	background: var(--surface-canvas);
-	box-shadow: inset 0 0 0 1px var(--border-hairline);
-}
-
-@media (max-width: 1023px) {
-	.rack-bay {
-		grid-template-columns: minmax(0, 1fr);
-		gap: var(--spacing-16);
+@media (max-width: 1100px) {
+	.storage-panel-skeleton {
+		grid-column: span 6;
 	}
 }
 
-.rack-bay-skeleton {
-	height: 120px;
-	border-radius: var(--radius-cards);
+.storage-panel-selected {
+	box-shadow: var(--elevation-bevel), var(--elevation-selected);
 }
 
-.rack-bay-label {
-	display: grid;
-	gap: var(--spacing-4);
-	min-width: 0;
+/* Panel requires a section icon; on these panels the vendor mark takes its place. */
+.storage-panel .mc-panel-title > svg {
+	display: none;
 }
 
-.rack-bay-title {
-	margin: 0;
-	font-size: var(--text-subheading);
-	line-height: var(--leading-subheading);
-	font-weight: var(--font-weight-medium);
+.storage-panel .mc-panel-title {
 	color: var(--text-strong);
 }
 
-.rack-engine {
-	display: flex;
-	align-items: center;
-	gap: var(--spacing-16);
+.storage-panel-name {
 	min-width: 0;
-	padding: var(--spacing-8);
-	margin: calc(var(--spacing-8) * -1);
-	border: 0;
-	border-radius: var(--radius-cards);
-	background: transparent;
-	font: inherit;
-	color: inherit;
-	text-align: left;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
-button.rack-engine {
-	cursor: pointer;
-	transition: background-color 150ms ease;
-}
-
-button.rack-engine:hover {
-	background: var(--surface-nested);
-}
-
-button.rack-engine:focus-visible {
-	outline: var(--focus-ring);
-	outline-offset: 2px;
-}
-
-.rack-engine-mark {
-	display: inline-flex;
+.storage-panel .brand-logo {
+	width: 18px;
+	height: 18px;
 	flex: none;
-	align-items: center;
-	justify-content: center;
-	width: 56px;
-	height: 56px;
-	border-radius: var(--radius-cards);
-	background: var(--surface-raised);
-	box-shadow: var(--elevation-card);
-	font-family: var(--font-code);
-	font-size: var(--text-body-sm);
-	font-weight: var(--font-weight-medium);
 	color: var(--text-strong);
 }
 
-.rack-engine[data-empty] .rack-engine-mark {
-	background: var(--surface-card);
-	box-shadow: inset 0 0 0 1px var(--border-hairline);
-}
-
-.rack-engine-text {
-	display: grid;
+.storage-panel-address {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
 	gap: var(--spacing-8);
 	min-width: 0;
+	font-size: var(--text-label-sm);
 }
 
-.rack-engine-name {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: var(--spacing-8);
-	font-size: var(--text-subheading);
-	line-height: var(--leading-subheading);
-	font-weight: var(--font-weight-medium);
-	color: var(--text-strong);
-	overflow-wrap: anywhere;
+.storage-panel-address code {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--text-muted);
 }
 
-.rack-engine-name .index-chip[data-tone="active"] {
+.storage-panel-address .index-chip[data-tone="active"] {
+	flex: none;
 	background: var(--tint-brand);
 	color: var(--text-strong);
 }
 
-.rack-engine-meta {
+.storage-panel .alert {
+	padding: var(--spacing-12) var(--spacing-16);
+	overflow-wrap: anywhere;
+}
+
+.storage-panel-actions {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--spacing-8);
 }
 
-.rack-slots {
-	display: grid;
-	gap: var(--spacing-12);
-	min-width: 0;
-}
-
-.rack-slot-group {
-	display: grid;
-	gap: var(--spacing-8);
-}
-
-.rack-slot-row {
+.storage-panel-unconfigured {
 	display: flex;
 	flex-wrap: wrap;
-	gap: var(--spacing-8);
-}
-
-.rack-slot {
-	display: inline-flex;
 	align-items: center;
+	justify-content: space-between;
 	gap: var(--spacing-8);
-	min-height: 40px;
-	padding: var(--spacing-4) var(--spacing-12) var(--spacing-4) var(--spacing-4);
-	border: 0;
-	border-radius: var(--radius-buttons);
-	background: var(--surface-nested);
-	box-shadow: var(--elevation-hairline);
-	font: inherit;
-	font-size: var(--text-label);
-	color: var(--text-body);
-	cursor: pointer;
-	transition: background-color 150ms ease;
-}
-
-.rack-slot:hover:not(:disabled) {
-	background: var(--surface-raised);
-}
-
-.rack-slot[aria-current="true"] {
-	box-shadow: var(--elevation-selected);
-	color: var(--text-strong);
-}
-
-.rack-slot[data-tone="available"] {
-	background: transparent;
-	color: var(--text-muted);
-}
-
-.rack-slot:disabled {
-	cursor: not-allowed;
-	opacity: 0.6;
-}
-
-.rack-slot:focus-visible {
-	outline: var(--focus-ring);
-	outline-offset: 2px;
-}
-
-.rack-slot-mark {
-	display: inline-flex;
-	flex: none;
-	align-items: center;
-	justify-content: center;
-	width: 32px;
-	height: 32px;
-	border-radius: var(--radius-badges);
-	background: var(--surface-raised);
-	font-family: var(--font-code);
-	font-size: var(--text-caption);
-	color: var(--text-body);
-}
-
-.rack-actions {
-	display: grid;
-	justify-items: end;
-	gap: var(--spacing-8);
-}
-
-@media (max-width: 1023px) {
-	.rack-actions {
-		justify-items: start;
-	}
-}
-
-.rack-engine-mark .brand-logo {
-	width: 30px;
-	height: 30px;
-	color: var(--text-strong);
-}
-
-.rack-slot-mark .brand-logo {
-	width: 18px;
-	height: 18px;
-	color: var(--text-strong);
+	font-size: var(--text-body-sm);
 }

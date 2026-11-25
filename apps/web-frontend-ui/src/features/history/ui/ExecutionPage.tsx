@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { Database, ListChecks } from "lucide-react";
 
 import { CaseVerdictTable, ScorecardTable } from "@/features/experiments";
 import {
@@ -34,6 +35,7 @@ function EvaluationDetail({
 			<section className="block" aria-labelledby="scorecards-title">
 				<div className="block-head">
 					<h2 className="block-title" id="scorecards-title">
+						<Database className="title-icon" aria-hidden="true" />
 						Dataset {job.dataset_id}, {formatInt(job.cases.length)} questions
 					</h2>
 					<p className="hint">
@@ -50,6 +52,7 @@ function EvaluationDetail({
 			<section className="block" aria-labelledby="cases-title">
 				<div className="block-head">
 					<h3 className="block-title" id="cases-title">
+						<ListChecks className="title-icon" aria-hidden="true" />
 						Every question
 					</h3>
 				</div>

@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Play } from "lucide-react";
+import { FlaskConical, Play } from "lucide-react";
 import { type SyntheticEvent, useState } from "react";
 import { useDatasetGenerationModel, useDatasets } from "@/features/datasets";
 import {
@@ -161,6 +161,7 @@ export function ExperimentForm() {
 			<StepBar
 				heading={
 					<h2 className="panel-title" id="experiment-form-title">
+						<FlaskConical className="title-icon" aria-hidden="true" />
 						New experiment
 					</h2>
 				}

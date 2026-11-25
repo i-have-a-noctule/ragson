@@ -1,9 +1,6 @@
+import { ShieldCheck } from "lucide-react";
 import { Fragment } from "react";
-import {
-	Collapsible,
-	CollapsibleContent,
-	CollapsibleTrigger,
-} from "@/shared/ui/collapsible";
+import { Panel } from "@/shared/ui/Panel";
 import {
 	INFRASTRUCTURE_KINDS,
 	typesForKind,
@@ -20,22 +17,23 @@ export function SupportedVersions({
 		typesForKind(infrastructureTypes, kind),
 	);
 	return (
-		<Collapsible>
-			<CollapsibleTrigger>Supported versions</CollapsibleTrigger>
-			<CollapsibleContent>
-				<p className="hint">
-					Connections to older servers fail their test and cannot be made
-					active.
-				</p>
-				<dl className="kv">
-					{orderedTypes.map((infrastructureType) => (
-						<Fragment key={infrastructureType.infrastructure_type}>
-							<dt>{infrastructureType.display_name}</dt>
-							<dd>{versionLabel(infrastructureType)}</dd>
-						</Fragment>
-					))}
-				</dl>
-			</CollapsibleContent>
-		</Collapsible>
+		<Panel
+			icon={ShieldCheck}
+			title="Version support"
+			titleId="version-support-title"
+			span={3}
+		>
+			<dl className="kv">
+				{orderedTypes.map((infrastructureType) => (
+					<Fragment key={infrastructureType.infrastructure_type}>
+						<dt>{infrastructureType.display_name}</dt>
+						<dd>{versionLabel(infrastructureType)}</dd>
+					</Fragment>
+				))}
+			</dl>
+			<p className="mc-sub">
+				Connections to older servers fail their test and cannot be made active.
+			</p>
+		</Panel>
 	);
 }

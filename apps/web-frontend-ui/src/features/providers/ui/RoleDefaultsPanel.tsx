@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Check, Plus } from "lucide-react";
+import { Check, CircleCheck, PlugZap, Plus } from "lucide-react";
 import { useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
@@ -245,13 +245,7 @@ export function RoleDefaultsPanel({
 	return (
 		<div className="role-layout">
 			<div className="role-main">
-				<header className="inspector-title">
-					<span className="inspector-eyebrow">Default for every run</span>
-					<h1 className="display" id="role-title">
-						{ROLE_TITLES[role]}
-					</h1>
-					<p className="subhead">{ROLE_DESCRIPTIONS[role]}</p>
-				</header>
+				<p className="hint">{ROLE_DESCRIPTIONS[role]}</p>
 
 				{providerFilters.length > 1 && (
 					<div className="field role-provider-filter">
@@ -301,6 +295,7 @@ export function RoleDefaultsPanel({
 						aria-labelledby="role-available-title"
 					>
 						<h2 className="inspector-card-title" id="role-available-title">
+							<PlugZap className="title-icon" aria-hidden="true" />
 							Available to add
 						</h2>
 						<ul className="role-choices">
@@ -335,7 +330,10 @@ export function RoleDefaultsPanel({
 				className="inspector-card role-default-card"
 				aria-label="Default model"
 			>
-				<h2 className="inspector-card-title">Current default</h2>
+				<h2 className="inspector-card-title">
+					<CircleCheck className="title-icon" aria-hidden="true" />
+					Current default
+				</h2>
 				<p className="role-current">
 					{describeCurrentDefault(role, defaults, connections)}
 				</p>

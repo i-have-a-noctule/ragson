@@ -1,3 +1,4 @@
+import { SlidersHorizontal } from "lucide-react";
 import { useState } from "react";
 
 import { Alert } from "@/shared/ui/Alert";
@@ -112,6 +113,7 @@ export function ArchitectureWorkbench({
 			<div className="architecture-workbench-head">
 				<div className="architecture-workbench-intro">
 					<h2 className="block-title" id="architecture-workbench-title">
+						<SlidersHorizontal className="title-icon" aria-hidden="true" />
 						{strategy.label}
 					</h2>
 					<p className="architecture-workbench-description">

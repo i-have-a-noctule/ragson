@@ -1,3 +1,11 @@
+import {
+	CircleAlert,
+	FileText,
+	Gavel,
+	History,
+	ListChecks,
+	Users,
+} from "lucide-react";
 import { strategyInfo } from "@/features/strategies";
 import { formatInt } from "@/shared/lib/format";
 import {
@@ -297,6 +305,7 @@ function AnswerChecks({ view }: { view: RunView }) {
 		<section className="block" aria-labelledby="checks-title">
 			<div className="block-head">
 				<h3 className="block-title" id="checks-title">
+					<ListChecks className="title-icon" aria-hidden="true" />
 					Answer checks
 				</h3>
 				<p className="hint">
@@ -310,10 +319,12 @@ function AnswerChecks({ view }: { view: RunView }) {
 				</caption>
 				<TableHeader>
 					<TableRow>
-						<TableHead scope="col" className="sticky-col">
+						<TableHead scope="col" className="sticky-col" icon={History}>
 							Run
 						</TableHead>
-						<TableHead scope="col">Verdict</TableHead>
+						<TableHead scope="col" icon={Gavel}>
+							Verdict
+						</TableHead>
 						{CHECK_COLUMNS.map((column) => (
 							<TableHead key={column} scope="col">
 								{column}
@@ -398,6 +409,7 @@ function Findings({ view }: { view: RunView }) {
 		<section className="block" aria-labelledby="findings-title">
 			<div className="block-head">
 				<h3 className="block-title" id="findings-title">
+					<CircleAlert className="title-icon" aria-hidden="true" />
 					What the checks found
 				</h3>
 				<p className="hint">
@@ -447,16 +459,20 @@ function OverlapHeaders({
 	if (!comparesIndexes(view)) {
 		return (
 			<TableRow>
-				<TableHead scope="col">Passage</TableHead>
+				<TableHead scope="col" icon={FileText}>
+					Passage
+				</TableHead>
 				{strategyHeaders}
-				<TableHead scope="col">Used by</TableHead>
+				<TableHead scope="col" icon={Users}>
+					Used by
+				</TableHead>
 			</TableRow>
 		);
 	}
 	return (
 		<>
 			<TableRow>
-				<TableHead scope="col" rowSpan={2}>
+				<TableHead scope="col" rowSpan={2} icon={FileText}>
 					Passage
 				</TableHead>
 				{view.indexIds.map((indexId) => {
@@ -472,7 +488,7 @@ function OverlapHeaders({
 						</TableHead>
 					) : null;
 				})}
-				<TableHead scope="col" rowSpan={2}>
+				<TableHead scope="col" rowSpan={2} icon={Users}>
 					Used by
 				</TableHead>
 			</TableRow>
@@ -520,6 +536,7 @@ function Overlap({ view }: { view: RunView }) {
 		<section className="block" aria-labelledby="overlap-title">
 			<div className="block-head">
 				<h3 className="block-title" id="overlap-title">
+					<FileText className="title-icon" aria-hidden="true" />
 					Retrieved passages
 				</h3>
 				<p className="hint">

@@ -1,3 +1,12 @@
+import {
+	FileText,
+	GitCompareArrows,
+	ListChecks,
+	MessageSquare,
+	SlidersHorizontal,
+	Target,
+	Timer,
+} from "lucide-react";
 import { type StrategyName, strategyInfo } from "@/features/strategies";
 import { formatInt, formatPercent, formatSeconds } from "@/shared/lib/format";
 import {
@@ -67,15 +76,29 @@ export function ScorecardTable({
 			<caption className="sr-only">Scorecard per architecture</caption>
 			<TableHeader>
 				<TableRow>
-					<TableHead scope="col" className="sticky-col">
+					<TableHead
+						scope="col"
+						className="sticky-col"
+						icon={SlidersHorizontal}
+					>
 						Architecture
 					</TableHead>
-					<TableHead scope="col">Answers</TableHead>
-					<TableHead scope="col">Passed checks</TableHead>
-					<TableHead scope="col">Correct</TableHead>
-					<TableHead scope="col">Source recall</TableHead>
-					<TableHead scope="col">Latency</TableHead>
-					<TableHead scope="col">
+					<TableHead scope="col" icon={MessageSquare}>
+						Answers
+					</TableHead>
+					<TableHead scope="col" icon={ListChecks}>
+						Passed checks
+					</TableHead>
+					<TableHead scope="col" icon={Target}>
+						Correct
+					</TableHead>
+					<TableHead scope="col" icon={FileText}>
+						Source recall
+					</TableHead>
+					<TableHead scope="col" icon={Timer}>
+						Latency
+					</TableHead>
+					<TableHead scope="col" icon={GitCompareArrows}>
 						Correct vs {strategyInfo(baselineStrategy).shortLabel}
 					</TableHead>
 				</TableRow>

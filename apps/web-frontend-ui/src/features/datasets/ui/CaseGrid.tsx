@@ -1,4 +1,13 @@
-import { Check, Plus, X } from "lucide-react";
+import {
+	Check,
+	CircleCheck,
+	FileText,
+	List,
+	MessageSquare,
+	Plus,
+	Tag,
+	X,
+} from "lucide-react";
 import {
 	type KeyboardEvent,
 	type SyntheticEvent,
@@ -381,6 +390,7 @@ export function CaseGrid({ dataset }: { dataset: Dataset }) {
 		<section className="block" aria-labelledby="dataset-cases-title">
 			<div className="block-head">
 				<h2 className="panel-title" id="dataset-cases-title">
+					<List className="title-icon" aria-hidden="true" />
 					Cases <span className="tag">{formatInt(dataset.cases.length)}</span>
 				</h2>
 				<p className="hint">
@@ -461,12 +471,18 @@ export function CaseGrid({ dataset }: { dataset: Dataset }) {
 								/>
 							)}
 						</TableHead>
-						<TableHead scope="col">Question</TableHead>
-						<TableHead scope="col">Expected answer</TableHead>
-						<TableHead scope="col" className="case-category">
+						<TableHead scope="col" icon={MessageSquare}>
+							Question
+						</TableHead>
+						<TableHead scope="col" icon={CircleCheck}>
+							Expected answer
+						</TableHead>
+						<TableHead scope="col" className="case-category" icon={Tag}>
 							Category
 						</TableHead>
-						<TableHead scope="col">Source paths</TableHead>
+						<TableHead scope="col" icon={FileText}>
+							Source paths
+						</TableHead>
 					</TableRow>
 				</TableHeader>
 				<TableBody>

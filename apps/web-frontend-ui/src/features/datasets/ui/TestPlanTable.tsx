@@ -1,3 +1,4 @@
+import { Info, List, Tags } from "lucide-react";
 import { formatInt } from "@/shared/lib/format";
 import {
 	Table,
@@ -18,9 +19,15 @@ export function TestPlanTable({ plan }: { plan: TestPlan }) {
 			</caption>
 			<TableHeader>
 				<TableRow>
-					<TableHead scope="col">Query type</TableHead>
-					<TableHead scope="col">Cases</TableHead>
-					<TableHead scope="col">Why</TableHead>
+					<TableHead scope="col" icon={Tags}>
+						Query type
+					</TableHead>
+					<TableHead scope="col" icon={List}>
+						Cases
+					</TableHead>
+					<TableHead scope="col" icon={Info}>
+						Why
+					</TableHead>
 				</TableRow>
 			</TableHeader>
 			<TableBody>

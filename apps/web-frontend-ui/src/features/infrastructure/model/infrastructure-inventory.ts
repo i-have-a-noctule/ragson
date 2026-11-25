@@ -89,3 +89,38 @@ export function storageBays(
 		};
 	});
 }
+
+export type StoragePanel =
+	| { kind: InfrastructureKind; connection: InfrastructureConnectionView }
+	| {
+			kind: InfrastructureKind;
+			infrastructureType: InfrastructureTypeView;
+			isKindEmpty: boolean;
+	  };
+
+// Per kind: the active connection, its standbys, then the vendors that could be added.
+export function storagePanels(bays: StorageBay[]): StoragePanel[] {
+	return bays.flatMap(({ kind, active, standby, available }) => [
+		...[...(active ? [active] : []), ...standby].map((connection) => ({
+			kind,
+			connection,
+		})),
+		...available.map((infrastructureType) => ({
+			kind,
+			infrastructureType,
+			isKindEmpty: active === null,
+		})),
+	]);
+}
+
+const ADDRESS_SETTINGS = ["url", "uri", "database_url", "path"] as const;
+
+export function connectionAddress(
+	settings: Record<string, string>,
+): string | null {
+	if (settings.host) {
+		return settings.port ? `${settings.host}:${settings.port}` : settings.host;
+	}
+	const field = ADDRESS_SETTINGS.find((name) => settings[name]);
+	return field ? settings[field] : null;
+}

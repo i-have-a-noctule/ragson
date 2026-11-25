@@ -2,8 +2,10 @@ import { expect, test } from "vitest";
 
 import {
 	availableInfrastructureTypes,
+	connectionAddress,
 	selectedConnectionOf,
 	storageBays,
+	storagePanels,
 } from "./infrastructure-inventory";
 import type {
 	InfrastructureConnectionView,
@@ -112,4 +114,41 @@ test("each bay holds its active engine, the standby ones and the types to add", 
 	).toEqual(["postgres"]);
 	expect(graphBay.active).toBeNull();
 	expect(graphBay.standby).toEqual([]);
+});
+
+test("lists each kind's active connection, its standbys, then the vendors to add", () => {
+	const panels = storagePanels(
+		storageBays([standbyChroma, sqlite, chroma], types),
+	);
+	expect(
+		panels.map((panel) =>
+			"connection" in panel
+				? panel.connection.connection_id
+				: `add:${panel.infrastructureType.infrastructure_type}:${panel.isKindEmpty}`,
+		),
+	).toEqual([
+		"builtin:chroma",
+		"env:chroma",
+		"add:qdrant:false",
+		"builtin:sqlite",
+		"add:postgres:false",
+	]);
+	const neo4j = typeView("neo4j", "graph_store");
+	expect(storagePanels(storageBays([], [neo4j]))).toEqual([
+		{ kind: "graph_store", infrastructureType: neo4j, isKindEmpty: true },
+	]);
+});
+
+test("shows host and port, else the first address setting, else nothing", () => {
+	expect(connectionAddress({ host: "localhost", port: "8010" })).toBe(
+		"localhost:8010",
+	);
+	expect(connectionAddress({ host: "chroma" })).toBe("chroma");
+	expect(
+		connectionAddress({ uri: "bolt://localhost:7687", user: "neo4j" }),
+	).toBe("bolt://localhost:7687");
+	expect(connectionAddress({ path: "data/rag.sqlite3" })).toBe(
+		"data/rag.sqlite3",
+	);
+	expect(connectionAddress({ cloud: "aws", region: "us-east-1" })).toBeNull();
 });

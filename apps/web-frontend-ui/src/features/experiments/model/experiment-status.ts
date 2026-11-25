@@ -29,6 +29,7 @@ export function experimentProgress(experiment: Pick<Experiment, "cases">) {
 		finishedRuns: runs.filter((run) => FINISHED_RUN_STATUSES.has(run.status))
 			.length,
 		totalRuns: runs.length,
+		failedRuns: runs.filter((run) => run.status === "failed").length,
 	};
 }
 

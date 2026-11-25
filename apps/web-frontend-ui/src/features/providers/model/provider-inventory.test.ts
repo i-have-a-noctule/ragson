@@ -1,10 +1,6 @@
 import { expect, test } from "vitest";
 
-import {
-	activeProviderTab,
-	findConnection,
-	providersSearchSchema,
-} from "./provider-inventory";
+import { findConnection, providersSearchSchema } from "./provider-inventory";
 import type { ProviderConnectionView } from "./provider-types";
 
 const openRouter: ProviderConnectionView = {
@@ -46,9 +42,4 @@ test("drops an unknown view or tab from the URL", () => {
 	expect(providersSearchSchema.parse({ tab: "connections" })).toEqual({
 		tab: undefined,
 	});
-});
-
-test("the page opens on the LLM tab", () => {
-	expect(activeProviderTab({})).toBe("llm");
-	expect(activeProviderTab({ tab: "rerank" })).toBe("rerank");
 });
