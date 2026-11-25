@@ -23,6 +23,7 @@ from rag_server.application.providers.errors import (
     CapabilityNotEnabledError,
     MissingProviderRoleError,
     ModelCannotCallToolsError,
+    ModelNotFoundError,
 )
 from rag_server.application.providers.resolution import ProviderSelectionResolver
 from rag_server.application.providers.role_schemas import ProviderSelection, ProviderSelections
@@ -60,6 +61,7 @@ INVALID_PROVIDER_SELECTION_ERRORS = (
     UnknownConnectionError,
     CapabilityNotEnabledError,
     InvalidConnectionConfigurationError,
+    ModelNotFoundError,
 )
 UNAVAILABLE_PROVIDER_ERRORS = (
     SecretsStorageUnavailableError,

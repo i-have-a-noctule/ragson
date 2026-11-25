@@ -33,12 +33,14 @@ class Settings(BaseSettings):
 
     embedding_model: str = "openai/text-embedding-3-small"
     chat_model: str = "openai/gpt-6-luna"
-    judge_model: str = "openai/gpt-6-luna"
+    # Empty: the judge uses the LLM default model.
+    judge_model: str = ""
+    # OpenRouter alias that always points to the newest Jev release.
     decision_model: str = Field(
-        default="typesafe/jev-1.14",
+        default="~typesafe/jev-latest",
         validation_alias=AliasChoices("DECISION_MODEL", "JEV_MODEL", "decision_model"),
     )
-    rerank_model: str = ""
+    rerank_model: str = "cohere/rerank-5-fast"
     embedding_batch_size: int = 64
 
     provider_connections_database_path: Path = Path("./data/providers.sqlite3")

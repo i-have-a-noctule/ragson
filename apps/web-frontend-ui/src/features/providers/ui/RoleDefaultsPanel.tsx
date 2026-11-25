@@ -22,6 +22,7 @@ import {
 	describeCurrentDefault,
 	describeModelOption,
 } from "../model/model-catalog";
+import { verificationTag } from "../model/provider-board";
 import { PROVIDER_LOGOS } from "../model/provider-logos";
 import { ROLE_CAPABILITY } from "../model/provider-roles";
 import type {
@@ -214,10 +215,13 @@ export function RoleDefaultsPanel({
 				? { connection_id: chosenConnectionId, model }
 				: null;
 		try {
-			await updateRoleDefault.mutateAsync({ role, selection });
+			const saved = await updateRoleDefault.mutateAsync({ role, selection });
+			const tag = selection
+				? verificationTag(saved.verifications?.[role])
+				: null;
 			setNotice({
 				message: selection
-					? `${ROLE_TITLES[role]} now uses ${model}.`
+					? `${ROLE_TITLES[role]} now uses ${model}.${tag ? ` Could not verify it: ${tag.reason}` : ""}`
 					: `${ROLE_TITLES[role]} default cleared.`,
 				isError: false,
 			});

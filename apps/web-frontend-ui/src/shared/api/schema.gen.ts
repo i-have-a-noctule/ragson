@@ -2696,6 +2696,17 @@ export interface components {
              */
             prompt_tokens: number;
         };
+        /** ModelVerification */
+        ModelVerification: {
+            /** Reason */
+            reason?: string | null;
+            status: components["schemas"]["ModelVerificationStatus"];
+        };
+        /**
+         * ModelVerificationStatus
+         * @enum {string}
+         */
+        ModelVerificationStatus: "verified" | "not_found" | "unverified";
         /** MultiQueryParameters */
         MultiQueryParameters: {
             /**
@@ -3021,6 +3032,10 @@ export interface components {
             /** Sources */
             sources: {
                 [key: string]: "user" | "environment" | "fallback" | "broken" | "none";
+            };
+            /** Verifications */
+            verifications?: {
+                [key: string]: components["schemas"]["ModelVerification"];
             };
         };
         /**

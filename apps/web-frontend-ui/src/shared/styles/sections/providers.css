@@ -832,3 +832,19 @@ button.provider-tile:focus-visible {
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
+
+.role-verification {
+	flex: none;
+	padding: 0 6px;
+	border-radius: var(--radius-badges);
+	font-size: var(--text-caption);
+	line-height: 18px;
+	color: var(--text-muted);
+	box-shadow: var(--elevation-hairline);
+}
+
+.role-verification[data-tone="alert"] {
+	color: var(--status-error);
+	background: var(--tint-error);
+	box-shadow: none;
+}

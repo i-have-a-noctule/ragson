@@ -2,6 +2,7 @@ import { compareProviderPopularity } from "./provider-popularity";
 import { ROLE_LABELS } from "./provider-roles";
 import type {
 	ConnectionState,
+	ModelVerification,
 	ProviderConnectionView,
 	ProviderTypeView,
 } from "./provider-types";
@@ -54,4 +55,28 @@ export function unconnectedProviderTypes(
 		.sort((first, second) =>
 			compareProviderPopularity(first.provider_type, second.provider_type),
 		);
+}
+
+export interface VerificationTag {
+	label: string;
+	tone: "warn" | "alert";
+	reason: string;
+}
+
+export function verificationTag(
+	verification: ModelVerification | undefined,
+): VerificationTag | null {
+	if (verification?.status === "unverified")
+		return {
+			label: "Not verified",
+			tone: "warn",
+			reason: verification.reason ?? "The model id could not be checked.",
+		};
+	if (verification?.status === "not_found")
+		return {
+			label: "Not found",
+			tone: "alert",
+			reason: verification.reason ?? "The provider does not list this model.",
+		};
+	return null;
 }

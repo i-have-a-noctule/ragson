@@ -4,6 +4,7 @@ import {
 	connectionHealth,
 	connectionNote,
 	unconnectedProviderTypes,
+	verificationTag,
 } from "./provider-board";
 import type {
 	ConnectionState,
@@ -76,4 +77,17 @@ test("unconnectedProviderTypes leaves out connected and local providers", () => 
 	expect(available.map((providerType) => providerType.provider_type)).toEqual([
 		"openai",
 	]);
+});
+
+test("verificationTag marks unverified and missing models, and nothing else", () => {
+	expect(
+		verificationTag({ status: "unverified", reason: "No catalog." }),
+	).toEqual({ label: "Not verified", tone: "warn", reason: "No catalog." });
+	expect(verificationTag({ status: "not_found", reason: null })).toEqual({
+		label: "Not found",
+		tone: "alert",
+		reason: "The provider does not list this model.",
+	});
+	expect(verificationTag({ status: "verified", reason: null })).toBeNull();
+	expect(verificationTag(undefined)).toBeNull();
 });

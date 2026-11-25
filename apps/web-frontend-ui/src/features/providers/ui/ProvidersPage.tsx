@@ -22,6 +22,7 @@ import {
 	connectionHealth,
 	connectionNote,
 	unconnectedProviderTypes,
+	verificationTag,
 } from "../model/provider-board";
 import {
 	findConnection,
@@ -122,6 +123,7 @@ function RoleAssignments({
 					const connection = selection
 						? findConnection(connections, selection.connection_id)
 						: null;
+					const tag = verificationTag(defaults.verifications?.[role]);
 					return (
 						<li key={role}>
 							<button
@@ -141,6 +143,15 @@ function RoleAssignments({
 											/>
 										)}
 										<span className="mc-mono">{selection.model}</span>
+										{tag && (
+											<span
+												className="role-verification"
+												data-tone={tag.tone}
+												title={tag.reason}
+											>
+												{tag.label}
+											</span>
+										)}
 									</span>
 								) : (
 									<span className="role-assignment-model" data-empty="true">

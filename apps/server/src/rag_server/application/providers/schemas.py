@@ -1,5 +1,6 @@
 from dataclasses import dataclass, replace
 from datetime import date, datetime
+from enum import StrEnum
 from typing import Literal
 
 from pydantic import BaseModel, Field, SecretStr
@@ -109,9 +110,21 @@ class VercelAIGatewayCatalog(FrozenModel):
     retrieved_on: date | None = None
 
 
+class ModelVerificationStatus(StrEnum):
+    VERIFIED = "verified"
+    NOT_FOUND = "not_found"
+    UNVERIFIED = "unverified"
+
+
+class ModelVerification(FrozenModel):
+    status: ModelVerificationStatus
+    reason: str | None = None
+
+
 class RoleDefaultsView(FrozenModel):
     defaults: dict[ProviderRole, ProviderSelection | None]
     sources: dict[ProviderRole, RoleDefaultSource]
+    verifications: dict[ProviderRole, ModelVerification] = Field(default_factory=dict)
 
 
 class LocalModelDownload(BaseModel):

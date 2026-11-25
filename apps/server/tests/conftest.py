@@ -79,6 +79,9 @@ def tracing_disabled():
     # this a developer's Langfuse keys in .env would send test spans to their real project.
     with pytest.MonkeyPatch.context() as patch:
         patch.setenv("LANGFUSE_TRACING_ENABLED", "false")
+        # The model catalog caches are composition singletons built from get_settings().
+        patch.setenv("FETCH_LIVE_MODEL_BENCHMARKS", "false")
+        patch.setenv("FETCH_VERCEL_AI_GATEWAY_CATALOG", "false")
         get_settings.cache_clear()
         get_tracing.cache_clear()
         yield
