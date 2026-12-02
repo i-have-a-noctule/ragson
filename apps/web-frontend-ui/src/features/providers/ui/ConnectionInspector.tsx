@@ -178,7 +178,8 @@ export function ConnectionInspector({
 								label="Delete"
 								confirmLabel="Delete for good"
 								confirmNote="Role defaults that use it are cleared."
-								variant="text"
+								variant="quiet"
+								tone="danger"
 								disabled={!canWrite}
 								title={writeTitle}
 								onConfirm={remove}
@@ -196,7 +197,7 @@ export function ConnectionInspector({
 					)}
 					<Button
 						type="button"
-						variant="quiet"
+						variant="secondary"
 						disabled={!canWrite || isTesting || isLocked}
 						title={writeTitle}
 						aria-busy={isTesting || undefined}

@@ -5,6 +5,7 @@ import {
 	Cpu,
 	Database,
 	FileText,
+	Info,
 	Layers,
 	LayoutGrid,
 	Plus,
@@ -44,6 +45,8 @@ import {
 } from "../model/index-catalog";
 import { displayNameOf } from "../model/knowledge-base-details";
 import {
+	type IndexBlocker,
+	indexBlocker,
 	type KnowledgeBaseStats,
 	knowledgeBaseStats,
 } from "../model/knowledge-base-stats";
@@ -79,6 +82,32 @@ function KnowledgeBaseStatTiles({ stats }: { stats: KnowledgeBaseStats }) {
 				tone={stats.failed > 0 ? "alert" : undefined}
 			/>
 		</>
+	);
+}
+
+function IndexBlockerBanner({ blocker }: { blocker: IndexBlocker }) {
+	if (blocker.unindexedCount === 0) return null;
+	const { continueWith } = blocker;
+	return (
+		<div className="knowledge-base-blocker" role="status">
+			<Info size={16} aria-hidden="true" />
+			<p>
+				{blocker.unindexedCount === 1
+					? "1 knowledge base has no index."
+					: `${blocker.unindexedCount} knowledge bases have no index.`}{" "}
+				Experiments need one.
+			</p>
+			{continueWith && (
+				<Button asChild variant="secondary">
+					<Link
+						to="/knowledge-bases/new"
+						search={{ knowledgeBaseId: continueWith.id, step: "chunking" }}
+					>
+						Continue {displayNameOf(continueWith)}
+					</Link>
+				</Button>
+			)}
+		</div>
 	);
 }
 
@@ -188,7 +217,7 @@ export function KnowledgeBasesPage() {
 				icon={Layers}
 				title="Knowledge bases"
 				titleId="knowledge-bases-title"
-				description="Each knowledge base is a pipeline: its sources become OKF markdown, the markdown is split into chunks, and the chunks are embedded as vectors. Open a stage to change it."
+				description="Upload documents, split them into chunks and build a search index. Experiments search this index."
 				actions={
 					<Button asChild variant="primary">
 						<Link to="/knowledge-bases/new">
@@ -203,12 +232,15 @@ export function KnowledgeBasesPage() {
 					{messageOf(knowledgeBases.error, "Could not load knowledge bases.")}
 					<Button
 						type="button"
-						variant="text"
+						variant="quiet"
 						onClick={() => void knowledgeBases.refetch()}
 					>
 						Retry
 					</Button>
 				</Alert>
+			)}
+			{knowledgeBases.isSuccess && (
+				<IndexBlockerBanner blocker={indexBlocker(knowledgeBaseList)} />
 			)}
 
 			<div aria-busy={!isCatalogLoaded}>

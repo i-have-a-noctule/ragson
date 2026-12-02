@@ -41,7 +41,10 @@ export function TestPlanTable({ plan }: { plan: TestPlan }) {
 						</TableHead>
 						<TableCell>{formatInt(quota.count)}</TableCell>
 						<TableCell>
-							<span className="case-text">
+							<span
+								className="case-text test-plan-why"
+								title={quota.rationale || undefined}
+							>
 								{quota.rationale || (
 									<span className="muted">No reason given</span>
 								)}

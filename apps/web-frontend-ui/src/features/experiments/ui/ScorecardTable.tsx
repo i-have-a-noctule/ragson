@@ -17,6 +17,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/shared/ui/table";
+import { comparesArchitectures } from "../model/experiment-comparison";
 import type {
 	MetricSummary,
 	StrategyScorecard,
@@ -71,6 +72,7 @@ export function ScorecardTable({
 	scorecards,
 	baselineStrategy,
 }: ScorecardTableProps) {
+	const showsDifference = comparesArchitectures(scorecards);
 	return (
 		<Table>
 			<caption className="sr-only">Scorecard per architecture</caption>
@@ -98,9 +100,11 @@ export function ScorecardTable({
 					<TableHead scope="col" icon={Timer}>
 						Latency
 					</TableHead>
-					<TableHead scope="col" icon={GitCompareArrows}>
-						Correct vs {strategyInfo(baselineStrategy).shortLabel}
-					</TableHead>
+					{showsDifference && (
+						<TableHead scope="col" icon={GitCompareArrows}>
+							Correct vs {strategyInfo(baselineStrategy).shortLabel}
+						</TableHead>
+					)}
 				</TableRow>
 			</TableHeader>
 			<TableBody>
@@ -137,12 +141,14 @@ export function ScorecardTable({
 								format={formatSeconds}
 							/>
 						</TableCell>
-						<TableCell>
-							<DifferenceText
-								scorecard={scorecard}
-								baseline={baselineStrategy}
-							/>
-						</TableCell>
+						{showsDifference && (
+							<TableCell>
+								<DifferenceText
+									scorecard={scorecard}
+									baseline={baselineStrategy}
+								/>
+							</TableCell>
+						)}
 					</TableRow>
 				))}
 			</TableBody>

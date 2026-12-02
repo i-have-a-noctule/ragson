@@ -41,11 +41,11 @@ test("describes role defaults and listwise rerank connections", () => {
 		"OpenAI prod, gpt-5",
 	);
 	expect(describeRoleDefault("rerank", defaults, [connection])).toBe(
-		"LLM listwise",
+		"LLM reorders passages",
 	);
 	expect(describeRoleDefault("embedding", defaults, [connection])).toBe("none");
 	expect(describeConnectionForRole("rerank", connection)).toBe(
-		"OpenAI prod (LLM listwise)",
+		"OpenAI prod (LLM reorders passages)",
 	);
 	expect(describeConnectionForRole("llm", connection)).toBe("OpenAI prod");
 });

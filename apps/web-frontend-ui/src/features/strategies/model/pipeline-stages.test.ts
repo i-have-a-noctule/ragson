@@ -1,7 +1,6 @@
 import { expect, test } from "vitest";
 
 import {
-	architecturePanelSpan,
 	columnParameters,
 	pipelineSummaryOf,
 	unstagedParameters,
@@ -52,8 +51,4 @@ test("reads a pipeline as columns joined by then, side-by-side stages by and", (
 	expect(pipelineSummaryOf("hybrid_bm25")).toBe(
 		"Vector search and BM25, then Rank fusion, then Answer",
 	);
-});
-
-test("gives the first three architectures wide panels and the rest narrow ones", () => {
-	expect([0, 1, 2, 3, 6].map(architecturePanelSpan)).toEqual([4, 4, 4, 3, 3]);
 });

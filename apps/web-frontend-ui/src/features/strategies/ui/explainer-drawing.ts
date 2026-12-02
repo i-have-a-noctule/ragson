@@ -24,7 +24,8 @@ export const COLOR = {
 	canvas: "var(--surface-canvas)",
 	nested: "var(--surface-nested)",
 	raised: "var(--surface-raised)",
-	hairline: "var(--border-hairline)",
+	// Rows on the canvas have no stroke at rest (DESIGN.md, earned containers); a highlight fades one in.
+	restingStroke: "transparent",
 	strongBorder: "var(--border-strong)",
 	questionTint: "var(--tint-brand)",
 	answerTint: "var(--tint-action)",

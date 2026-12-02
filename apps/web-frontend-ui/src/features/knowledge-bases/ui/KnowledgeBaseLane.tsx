@@ -1,10 +1,11 @@
 import { Link } from "@tanstack/react-router";
-import { Layers } from "lucide-react";
+import { Layers, Lock, Pencil } from "lucide-react";
 import { useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { IconButton } from "@/shared/ui/IconButton";
 import { Panel } from "@/shared/ui/Panel";
 import { StatusPill } from "@/shared/ui/StatusPill";
 import {
@@ -255,7 +256,7 @@ export function KnowledgeBaseLane({
 						<>
 							<p>{SOURCE_NOTES[knowledgeBase.origin]}</p>
 							{knowledgeBase.origin === "uploaded" && (
-								<Button asChild variant="link">
+								<Button asChild variant="text">
 									<Link
 										to="/knowledge-bases/new"
 										search={{ knowledgeBaseId: knowledgeBase.id }}
@@ -302,7 +303,7 @@ export function KnowledgeBaseLane({
 										: "No index yet. Choose how to split the documents to build the first one."}
 								</p>
 							)}
-							<Button type="button" variant="quiet" onClick={openBuildForm}>
+							<Button type="button" variant="secondary" onClick={openBuildForm}>
 								{defaultIndex ? "Change chunking" : "Choose chunking"}
 							</Button>
 						</>
@@ -319,7 +320,7 @@ export function KnowledgeBaseLane({
 							) : (
 								<p>No index yet.</p>
 							)}
-							<Button type="button" variant="quiet" onClick={openBuildForm}>
+							<Button type="button" variant="secondary" onClick={openBuildForm}>
 								{defaultIndex ? "Change embedding model" : "Build first index"}
 							</Button>
 						</>
@@ -354,16 +355,23 @@ export function KnowledgeBaseLane({
 					<KnowledgeBaseContentsDrawer knowledgeBase={knowledgeBase} />
 				)}
 				{canEditDetails(knowledgeBase) && !isEditingDetails && (
-					<Button
-						type="button"
-						variant="quiet"
+					<IconButton
+						icon={Pencil}
+						label="Edit details"
 						onClick={() => {
 							setNotice(null);
 							setIsEditingDetails(true);
 						}}
+					/>
+				)}
+				{knowledgeBase.origin === "built_in" && (
+					<span
+						className="tag knowledge-base-built-in"
+						title="Seed knowledge base. It cannot be edited or deleted."
 					>
-						Edit details
-					</Button>
+						<Lock size={12} aria-hidden="true" />
+						Built in
+					</span>
 				)}
 				<KnowledgeBaseActions knowledgeBase={knowledgeBase} />
 			</div>

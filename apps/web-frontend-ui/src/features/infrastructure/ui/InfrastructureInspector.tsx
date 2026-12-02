@@ -128,6 +128,7 @@ function SlotControls({
 						title={writeTitle}
 						onApply={applyDefault}
 						onDatabaseSwitch={onDatabaseSwitch}
+						variant="secondary"
 					/>
 				)}
 				{connection.active &&
@@ -270,7 +271,7 @@ export function InfrastructureInspector({
 					)}
 					<Button
 						type="button"
-						variant="quiet"
+						variant="secondary"
 						disabled={!canWrite || isTesting || isLocked}
 						title={writeTitle}
 						aria-busy={isTesting || undefined}

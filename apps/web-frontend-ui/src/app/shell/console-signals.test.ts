@@ -51,9 +51,10 @@ test("datasets count their cases", () => {
 
 test("connections alert on failing or degraded states", () => {
 	expect(connectionsSignal(["ok", "failing", "degraded"]).line).toBe(
-		"2 failing",
+		"1 failing",
 	);
-	expect(connectionsSignal(["ok", "unverified"]).line).toBe("1 of 2 healthy");
+	expect(connectionsSignal(["ok", "degraded"]).line).toBe("1 partly working");
+	expect(connectionsSignal(["ok", "unverified"]).line).toBe("1 of 2 working");
 	expect(connectionsSignal([]).level).toBe("idle");
 	expect(connectionsHealth(["ok", "failing"])).toEqual({
 		healthy: 1,

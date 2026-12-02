@@ -73,7 +73,7 @@
 
 .history-run-row {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) minmax(64px, 120px) 72px;
+	grid-template-columns: minmax(0, 1fr) minmax(64px, 120px) 104px;
 	gap: var(--spacing-12);
 	align-items: center;
 	font-size: var(--text-label-sm);
@@ -104,4 +104,21 @@
 
 .history-run-link:hover {
 	color: var(--accent-brand);
+}
+
+.history-run-list-capped {
+	max-height: 32rem;
+	overflow-y: auto;
+	padding-right: var(--spacing-8);
+}
+
+.history-run-ratio[data-tone="alert"] {
+	color: var(--status-error);
+}
+
+.history-unreadable {
+	display: grid;
+	gap: var(--spacing-16);
+	justify-items: start;
+	max-width: 64ch;
 }

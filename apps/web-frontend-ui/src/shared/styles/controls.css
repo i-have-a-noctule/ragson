@@ -203,6 +203,55 @@
 	min-width: 0;
 }
 
+/* Section (shared/ui/Section): an unframed group for configure screens and drawers.
+   Earned containers: it never takes a fill or a stroke; a hairline splits two sections. */
+.page-section {
+	display: grid;
+	align-content: start;
+	gap: var(--spacing-16);
+	min-width: 0;
+}
+
+.page-section-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--spacing-8) var(--spacing-12);
+	min-width: 0;
+	min-height: 30px;
+}
+
+.page-section-title {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	min-width: 0;
+	margin: 0;
+	font-size: var(--text-body-sm);
+	line-height: var(--leading-body-sm);
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
+}
+
+.page-section-title svg {
+	width: 16px;
+	height: 16px;
+	flex: none;
+	color: var(--text-subtle);
+}
+
+.section-stack {
+	display: grid;
+	min-width: 0;
+}
+
+.section-stack > .page-section + .page-section {
+	margin-top: var(--spacing-24);
+	padding-top: var(--spacing-24);
+	border-top: 1px solid var(--border-hairline);
+}
+
 .mc-panel-skeleton {
 	grid-column: span var(--span, 12);
 	height: 160px;
@@ -400,60 +449,112 @@ kbd {
 	cursor: progress;
 }
 
-/* Secondary Text Link Button: low-emphasis navigation into a pipeline. */
-.btn-link {
-	padding: var(--spacing-12) var(--spacing-16);
-	background: transparent;
-	font-size: var(--text-body-sm);
-	box-shadow: var(--elevation-hairline);
-}
-
-.btn-link:hover:not(:disabled) {
-	background: var(--surface-raised);
-}
-
-.link-arrow {
-	flex: none;
-}
-
-.scoreboard .btn-link {
-	padding: var(--spacing-8) var(--spacing-16);
-	font-size: var(--text-label);
-}
-
-.btn-quiet {
+/*
+ * The weight ladder (DESIGN.md section 7, Buttons), heaviest first:
+ *   primary    Live Wire fill. One per screen, or one per drawer or dialog footer.
+ *   secondary  Graphite fill. The main action of one region: a banner, an empty state, a header.
+ *   quiet      No fill until hover. Cancel, Back, Try again, Refresh, supporting actions.
+ *   text       Violet text link. The usual action on a row or card, or an action inside a sentence.
+ *   icon       A round icon with a tooltip (shared/ui/IconButton). Routine item actions.
+ * A danger tone turns any rung Coral; destructive actions always go through ConfirmButton.
+ */
+.btn-secondary {
 	padding: var(--spacing-12) var(--spacing-24);
 	background: var(--surface-raised);
 	font-size: var(--text-body-sm);
 	box-shadow: var(--elevation-hairline);
 }
 
-.btn-quiet:hover:not(:disabled) {
+.btn-secondary:hover:not(:disabled) {
 	background: var(--surface-raised-hover);
+}
+
+.btn-quiet {
+	padding: var(--spacing-12) var(--spacing-16);
+	background: transparent;
+	font-size: var(--text-body-sm);
+	color: var(--text-body);
+}
+
+.btn-quiet:hover:not(:disabled) {
+	background: var(--surface-raised);
+	color: var(--text-strong);
+}
+
+.btn-icon {
+	width: 36px;
+	height: 36px;
+	min-height: 36px;
+	padding: 0;
+	background: transparent;
+	color: var(--text-muted);
+}
+
+.btn-icon:hover:not(:disabled) {
+	background: var(--surface-raised);
+	color: var(--text-strong);
+}
+
+.btn-icon svg {
+	flex: none;
+	width: 16px;
+	height: 16px;
+}
+
+.btn[data-tone="danger"] {
+	color: var(--status-error);
+}
+
+.btn-secondary[data-tone="danger"] {
+	background: var(--tint-error);
+	box-shadow: inset 0 0 0 0.5px
+		color-mix(in srgb, var(--status-error) 45%, transparent);
+}
+
+.btn[data-tone="danger"]:hover:not(:disabled) {
+	background: var(--tint-error);
+	color: var(--status-error);
+}
+
+.link-arrow {
+	flex: none;
 }
 
 .text-btn {
 	display: inline-flex;
 	align-items: center;
-	justify-content: center;
-	gap: var(--spacing-8);
-	min-height: 40px;
-	padding: 0 var(--spacing-16);
-	text-decoration: none;
-	white-space: nowrap;
+	gap: 6px;
+	min-height: 32px;
+	padding: 0 2px;
 	border: 0;
-	border-radius: var(--radius-buttons);
-	background: transparent;
+	border-radius: var(--radius-inputs);
+	background: none;
+	font: inherit;
 	font-size: var(--text-label);
 	font-weight: var(--font-weight-medium);
-	color: var(--text-strong);
-	box-shadow: var(--elevation-hairline);
+	color: var(--accent-brand);
+	text-decoration: underline;
+	text-decoration-color: transparent;
+	text-underline-offset: 3px;
+	white-space: nowrap;
 	cursor: pointer;
-	transition: background-color 150ms ease;
+	transition:
+		color 150ms ease,
+		text-decoration-color 150ms ease;
 }
 
 .text-btn:hover:not(:disabled) {
-	background: var(--surface-raised);
+	text-decoration-color: currentColor;
+}
+
+.text-btn svg {
+	width: 14px;
+	height: 14px;
+	flex: none;
+}
+
+.text-btn[data-tone="danger"] {
+	color: var(--status-error);
 }
 
 .text-btn:disabled {

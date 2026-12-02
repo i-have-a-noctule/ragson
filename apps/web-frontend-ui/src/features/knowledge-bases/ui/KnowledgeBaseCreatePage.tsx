@@ -177,7 +177,7 @@ export function KnowledgeBaseCreatePage({
 				icon={Layers}
 				title={title}
 				titleId="knowledge-base-create-title"
-				description="Start from documents or from an OKF bundle you already have. Documents are converted to Markdown and organised into concepts, either on this server or by an AI agent. Review the bundle, publish it, then choose how it is chunked and build its index."
+				description="5 steps. After you publish, you can leave and continue later from Knowledge bases."
 			/>
 
 			{hasLostDraft && !uploadedKnowledgeBase && (
@@ -229,7 +229,7 @@ export function KnowledgeBaseCreatePage({
 							{messageOf(draft.error, "Could not load the draft.")}{" "}
 							<Button
 								type="button"
-								variant="text"
+								variant="quiet"
 								onClick={() => void draft.refetch()}
 							>
 								Retry

@@ -315,7 +315,7 @@ export function RoleDefaultsPanel({
 									</span>
 									<Button
 										type="button"
-										variant="quiet"
+										variant="text"
 										disabled={!canWrite}
 										title={canWrite ? undefined : writeDisabledReason}
 										onClick={() => onAddConnection(providerType.provider_type)}
@@ -386,7 +386,7 @@ export function RoleDefaultsPanel({
 					{canClear && (
 						<Button
 							type="button"
-							variant="text"
+							variant="quiet"
 							disabled={updateRoleDefault.isPending}
 							onClick={() => void saveDefault(null)}
 						>

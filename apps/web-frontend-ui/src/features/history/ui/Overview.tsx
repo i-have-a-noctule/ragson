@@ -129,7 +129,7 @@ function InspectButton({
 	onInspect: (runKey: string) => void;
 }) {
 	return (
-		<Button type="button" variant="link" onClick={() => onInspect(runKey)}>
+		<Button type="button" variant="text" onClick={() => onInspect(runKey)}>
 			{label}
 			<ArrowUpRight className="link-arrow" size={12} aria-hidden="true" />
 		</Button>

@@ -93,7 +93,7 @@ export function KnowledgeBaseContentsDrawer({
 	return (
 		<DialogPrimitive.Root open={isOpen} onOpenChange={setIsOpen}>
 			<DialogPrimitive.Trigger asChild>
-				<Button type="button" variant="quiet">
+				<Button type="button" variant="text">
 					<Eye size={14} aria-hidden="true" />
 					View
 				</Button>

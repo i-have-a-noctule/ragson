@@ -50,7 +50,7 @@ function OrganiserNote({
 						: `Needs the local model ${modelName}, which is not on this server yet.`}
 				</p>
 				{!isDownloading && (
-					<Button type="button" variant="quiet" onClick={onDownload}>
+					<Button type="button" variant="secondary" onClick={onDownload}>
 						Download {modelName}
 					</Button>
 				)}
@@ -60,7 +60,7 @@ function OrganiserNote({
 	return (
 		<div className="choice-note">
 			<p className="hint">{organiser.unavailable_reason}</p>
-			<Button asChild variant="link">
+			<Button asChild variant="text">
 				<Link to="/providers">Open Providers</Link>
 			</Button>
 		</div>
@@ -183,7 +183,7 @@ export function OrganiseStep({
 					{messageOf(organisers.error, "Could not load the organisers.")}{" "}
 					<Button
 						type="button"
-						variant="text"
+						variant="quiet"
 						onClick={() => void organisers.refetch()}
 					>
 						Retry

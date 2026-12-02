@@ -1,10 +1,9 @@
-import { compareProviderPopularity } from "./provider-popularity";
+import { isProblemState } from "@/shared/lib/connection-status";
 import { ROLE_LABELS } from "./provider-roles";
 import type {
 	ConnectionState,
 	ModelVerification,
 	ProviderConnectionView,
-	ProviderTypeView,
 } from "./provider-types";
 
 const HEALTH_ORDER: ConnectionState[] = [
@@ -31,31 +30,34 @@ export function connectionHealth(
 	})).filter((health) => health.count > 0);
 }
 
-export function connectionNote(connection: ProviderConnectionView): string {
-	if (connection.default_for_roles.length === 0)
-		return connection.provider_display_name;
+export function connectionUsage(connection: ProviderConnectionView): string {
+	if (connection.default_for_roles.length === 0) return "No default role";
 	return `Default for ${connection.default_for_roles
 		.map((role) => ROLE_LABELS[role])
 		.join(", ")}`;
 }
 
-export function unconnectedProviderTypes(
-	providerTypes: readonly ProviderTypeView[],
+const attentionRank = (connection: ProviderConnectionView) => {
+	if (isProblemState(connection.status.state)) return 0;
+	if (connection.default_for_roles.length > 0) return 1;
+	return 2;
+};
+
+// Problems first, then the connections that serve a role, then the rest by name.
+export const orderedConnections = (
 	connections: readonly ProviderConnectionView[],
-): ProviderTypeView[] {
-	const connectedTypes = new Set(
-		connections.map((connection) => connection.provider_type),
+) =>
+	[...connections].sort(
+		(first, second) =>
+			attentionRank(first) - attentionRank(second) ||
+			first.display_name.localeCompare(second.display_name),
 	);
-	return providerTypes
-		.filter(
-			(providerType) =>
-				!connectedTypes.has(providerType.provider_type) &&
-				providerType.provider_type !== "local",
-		)
-		.sort((first, second) =>
-			compareProviderPopularity(first.provider_type, second.provider_type),
-		);
-}
+
+export const problemConnectionCount = (
+	connections: readonly ProviderConnectionView[],
+) =>
+	connections.filter((connection) => isProblemState(connection.status.state))
+		.length;
 
 export interface VerificationTag {
 	label: string;

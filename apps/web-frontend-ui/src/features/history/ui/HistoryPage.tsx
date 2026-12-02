@@ -4,11 +4,10 @@ import {
 	History,
 	ListChecks,
 	MessageSquare,
-	Plus,
 	RefreshCw,
 	SlidersHorizontal,
 } from "lucide-react";
-import { ExperimentList, useExperiments } from "@/features/experiments";
+import { displayNameOf, useKnowledgeBases } from "@/features/knowledge-bases";
 import { strategyInfo } from "@/features/strategies";
 import { isRetryable, messageOf } from "@/shared/api/api-error";
 import { formatDateTime, formatInt, formatPercent } from "@/shared/lib/format";
@@ -19,7 +18,7 @@ import { PageHeader } from "@/shared/ui/PageHeader";
 import { Meter, Panel, PanelGrid } from "@/shared/ui/Panel";
 import { StatTile } from "@/shared/ui/StatTile";
 import { useExecutions } from "../api/history-queries";
-import { recentOpenableRuns } from "../model/executions";
+import { countLabel, questionRuns, runVerdict } from "../model/executions";
 import type { ExecutionSummary } from "../model/history-types";
 import { runTotals, strategyUsage } from "../model/run-totals";
 
@@ -31,9 +30,9 @@ function RunStatTiles({ summaries }: { summaries: ExecutionSummary[] }) {
 		<>
 			<StatTile
 				icon={History}
-				label="Recent runs"
+				label="Showing newest"
 				value={formatInt(totals.runs)}
-				note="Newest saved runs"
+				note="Newest saved question runs"
 			/>
 			<StatTile
 				icon={MessageSquare}
@@ -62,20 +61,65 @@ function RunStatTiles({ summaries }: { summaries: ExecutionSummary[] }) {
 	);
 }
 
+function RunContext({ summary }: { summary: ExecutionSummary }) {
+	const knowledgeBases = useKnowledgeBases();
+	const names = summary.knowledge_base_ids.map((knowledgeBaseId) => {
+		const knowledgeBase = knowledgeBases.data?.find(
+			(candidate) => candidate.id === knowledgeBaseId,
+		);
+		return knowledgeBase ? displayNameOf(knowledgeBase) : knowledgeBaseId;
+	});
+	const architectures =
+		summary.strategies.length === 1
+			? strategyInfo(summary.strategies[0]).label
+			: countLabel(summary.strategies.length, "architecture");
+	return (
+		<span className="mc-sub">
+			{[...names, architectures, formatDateTime(summary.created_at)].join(
+				" · ",
+			)}
+		</span>
+	);
+}
+
+function RunRatio({ summary }: { summary: ExecutionSummary }) {
+	const verdict = runVerdict(summary);
+	if (!verdict)
+		return (
+			<>
+				<span />
+				<span>Not scored</span>
+			</>
+		);
+	return (
+		<>
+			<Meter
+				fraction={summary.passed_count / summary.scored_count}
+				label="Passed checks"
+			/>
+			<span
+				className="history-run-ratio"
+				data-tone={verdict.allFailed ? "alert" : undefined}
+			>
+				{verdict.label}
+			</span>
+		</>
+	);
+}
+
 function RecentRunsPanel({ summaries }: { summaries: ExecutionSummary[] }) {
-	const recent = recentOpenableRuns(summaries);
 	return (
 		<Panel
 			icon={History}
-			title="Recent runs"
+			title="Question runs"
 			titleId="history-recent-title"
 			span={7}
 		>
-			{recent.length === 0 ? (
-				<p className="hint">No saved runs yet.</p>
+			{summaries.length === 0 ? (
+				<p className="hint">No saved question runs yet.</p>
 			) : (
-				<ul className="history-run-list">
-					{recent.map((summary) => (
+				<ul className="history-run-list history-run-list-capped scroll-visible">
+					{summaries.map((summary) => (
 						<li key={summary.execution_id} className="history-run-row">
 							<div className="history-run-question">
 								<Link
@@ -85,31 +129,9 @@ function RecentRunsPanel({ summaries }: { summaries: ExecutionSummary[] }) {
 								>
 									{summary.question}
 								</Link>
-								<span className="mc-sub">
-									{formatInt(summary.strategies.length)}{" "}
-									{summary.strategies.length === 1
-										? "architecture"
-										: "architectures"}{" "}
-									· {formatDateTime(summary.created_at)}
-								</span>
+								<RunContext summary={summary} />
 							</div>
-							{summary.scored_count === 0 ? (
-								<>
-									<span />
-									<span>Not scored</span>
-								</>
-							) : (
-								<>
-									<Meter
-										fraction={summary.passed_count / summary.scored_count}
-										label="Passed checks"
-									/>
-									<span>
-										{formatInt(summary.passed_count)} /{" "}
-										{formatInt(summary.scored_count)}
-									</span>
-								</>
-							)}
+							<RunRatio summary={summary} />
 						</li>
 					))}
 				</ul>
@@ -142,7 +164,7 @@ function ArchitectureUsagePanel({
 								fraction={runCount / summaries.length}
 								label={`Runs with ${strategyInfo(strategy).label}`}
 							/>
-							<span>{formatInt(runCount)} runs</span>
+							<span>{countLabel(runCount, "run")}</span>
 						</div>
 					))}
 				</div>
@@ -174,17 +196,17 @@ function RunPanels() {
 		return placeholderKeys(TILE_COUNT).map((key) => (
 			<span key={key} className="skeleton stat-tile-skeleton" />
 		));
+	const runs = questionRuns(executions.data);
 	return (
 		<>
-			<RunStatTiles summaries={executions.data} />
-			<RecentRunsPanel summaries={executions.data} />
-			<ArchitectureUsagePanel summaries={executions.data} />
+			<RunStatTiles summaries={runs} />
+			<RecentRunsPanel summaries={runs} />
+			<ArchitectureUsagePanel summaries={runs} />
 		</>
 	);
 }
 
 export function HistoryPage() {
-	const experiments = useExperiments();
 	const executions = useExecutions();
 	return (
 		<div className="workspace-section">
@@ -192,32 +214,29 @@ export function HistoryPage() {
 				icon={History}
 				title="Runs"
 				titleId="history-title"
-				description="Every question run and every experiment on this platform, newest first, saved in the active app database. Open one to read its answers and scores again."
-				actions={
+				description={
 					<>
-						<Button
-							type="button"
-							variant="quiet"
-							onClick={() => {
-								void experiments.refetch();
-								void executions.refetch();
-							}}
-						>
-							<RefreshCw size={14} aria-hidden="true" />
-							Refresh
-						</Button>
-						<Button asChild variant="primary">
-							<Link to="/experiments/new">
-								<Plus size={14} aria-hidden="true" />
-								New experiment
-							</Link>
-						</Button>
+						Every question run on this platform, newest first, saved in the
+						active app database. Open one to read its answers and scores again.{" "}
+						<Link to="/experiments">
+							Experiments are on the Experiments screen
+						</Link>
+						.
 					</>
+				}
+				actions={
+					<Button
+						type="button"
+						variant="quiet"
+						onClick={() => void executions.refetch()}
+					>
+						<RefreshCw size={14} aria-hidden="true" />
+						Refresh
+					</Button>
 				}
 			/>
 			<PanelGrid>
 				<RunPanels />
-				<ExperimentList />
 			</PanelGrid>
 		</div>
 	);

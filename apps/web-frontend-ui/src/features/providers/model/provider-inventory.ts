@@ -8,7 +8,14 @@ import { ROLE_TABS } from "./role-tabs";
 export const PROVIDER_VIEWS = ["overview", "models"] as const;
 export type ProviderView = (typeof PROVIDER_VIEWS)[number];
 
+export const PROVIDER_SECTIONS = ["defaults", "connections"] as const;
+export type ProviderSection = (typeof PROVIDER_SECTIONS)[number];
+
+export const isProviderSection = (value: string): value is ProviderSection =>
+	PROVIDER_SECTIONS.some((section) => section === value);
+
 export const providersSearchSchema = z.object({
+	section: z.enum(PROVIDER_SECTIONS).optional().catch(undefined),
 	tab: z.enum(ROLE_TABS).optional().catch(undefined),
 	connection: z.string().optional(),
 	view: z.enum(PROVIDER_VIEWS).optional().catch(undefined),

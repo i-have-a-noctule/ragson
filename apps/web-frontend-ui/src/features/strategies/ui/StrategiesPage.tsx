@@ -1,19 +1,15 @@
-import { Link, useNavigate } from "@tanstack/react-router";
-import { Play, SlidersHorizontal } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
+import { SlidersHorizontal } from "lucide-react";
 
 import { messageOf } from "@/shared/api/api-error";
-import { placeholderKeys } from "@/shared/lib/placeholder-keys";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { PageHeader } from "@/shared/ui/PageHeader";
-import { Panel, PanelGrid } from "@/shared/ui/Panel";
 import { effectiveValuesOf, modelCallsOf } from "../model/model-calls";
-import { architecturePanelSpan } from "../model/pipeline-stages";
 import type { StrategiesSearch } from "../model/strategies-search";
-import { orderedCatalogs, STRATEGIES } from "../model/strategy-catalog";
-import { ArchitecturePanels } from "./ArchitecturePanels";
-import { ArchitectureWorkbench } from "./ArchitectureWorkbench";
-import { ModelCallLedger } from "./ModelCallLedger";
+import { orderedCatalogs } from "../model/strategy-catalog";
+import { ArchitectureDetail } from "./ArchitectureDetail";
+import { ArchitectureList } from "./ArchitectureList";
 import { useStrategyParameters } from "./useStrategyParameters";
 
 function ArchitectureMap({ search }: { search: StrategiesSearch }) {
@@ -24,19 +20,10 @@ function ArchitectureMap({ search }: { search: StrategiesSearch }) {
 
 	if (catalogQuery.isPending) {
 		return (
-			<>
-				<PanelGrid>
-					{placeholderKeys(STRATEGIES.length).map((placeholderKey, index) => (
-						<span
-							key={placeholderKey}
-							className="skeleton skeleton-architecture"
-							style={{ "--span": architecturePanelSpan(index) }}
-							aria-hidden="true"
-						/>
-					))}
-				</PanelGrid>
-				<span className="skeleton skeleton-workbench" aria-hidden="true" />
-			</>
+			<div className="architecture-split">
+				<span className="skeleton skeleton-architecture-list" />
+				<span className="skeleton skeleton-workbench" />
+			</div>
 		);
 	}
 	if (catalogQuery.isError) {
@@ -61,40 +48,27 @@ function ArchitectureMap({ search }: { search: StrategiesSearch }) {
 		catalogs.find((catalog) => catalog.strategy === search.architecture) ??
 		catalogs[0];
 	if (!selected) return null;
-	const callPlan = modelCallsOf(
-		selected.strategy,
-		effectiveValuesOf(selected, overrides),
-	);
 	return (
-		<>
-			<ArchitecturePanels
+		<div className="architecture-split">
+			<ArchitectureList
 				catalogs={catalogs}
 				overrides={overrides}
 				selected={selected.strategy}
 				onSelect={(architecture) => updateSearch({ architecture })}
 			/>
-			<PanelGrid>
-				<Panel
-					icon={SlidersHorizontal}
-					title="Settings and model calls"
-					titleId="architecture-detail-title"
-					className="architecture-detail"
-				>
-					<div className="architecture-layout">
-						<ArchitectureWorkbench
-							key={selected.strategy}
-							catalog={selected}
-							overrides={overrides}
-							callPlan={callPlan}
-							view={search.view ?? "calls"}
-							onViewChange={(view) => updateSearch({ view })}
-							onOverridesChange={storeOverrides}
-						/>
-						<ModelCallLedger plan={callPlan} />
-					</div>
-				</Panel>
-			</PanelGrid>
-		</>
+			<ArchitectureDetail
+				key={selected.strategy}
+				catalog={selected}
+				overrides={overrides}
+				callPlan={modelCallsOf(
+					selected.strategy,
+					effectiveValuesOf(selected, overrides),
+				)}
+				view={search.view ?? "settings"}
+				onViewChange={(view) => updateSearch({ view })}
+				onOverridesChange={storeOverrides}
+			/>
+		</div>
 	);
 }
 
@@ -106,15 +80,7 @@ export function StrategiesPage({ search }: { search: StrategiesSearch }) {
 				icon={SlidersHorizontal}
 				title="Architectures"
 				titleId="architectures-title"
-				description="Model calls drive cost and latency. See how many each architecture makes per question, and tune every stage with the settings right under it."
-				actions={
-					<Button asChild variant="primary">
-						<Link to="/experiments/new">
-							<Play size={14} aria-hidden="true" />
-							Run an experiment
-						</Link>
-					</Button>
-				}
+				description="Choose an architecture to see how it answers a question and tune each stage. Model calls drive cost and latency. Experiments use the settings saved here."
 			/>
 			<div className="architecture-map" aria-busy={catalogQuery.isPending}>
 				<ArchitectureMap search={search} />

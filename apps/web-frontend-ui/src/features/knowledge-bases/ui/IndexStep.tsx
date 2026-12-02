@@ -60,7 +60,7 @@ function BuildStatus({
 				<Button asChild variant="quiet">
 					<Link to="/knowledge-bases">Go to knowledge bases</Link>
 				</Button>
-				<Button asChild variant="link">
+				<Button asChild variant="secondary">
 					<Link to="/experiments/new">Run an experiment on it</Link>
 				</Button>
 			</div>

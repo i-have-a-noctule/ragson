@@ -84,7 +84,7 @@ export function BundleDropZone({
 				<div className="run-actions">
 					<Button
 						type="button"
-						variant="quiet"
+						variant="secondary"
 						disabled={isDisabled}
 						onClick={() => archiveInput.current?.click()}
 					>

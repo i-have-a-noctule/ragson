@@ -120,7 +120,7 @@ export function WorkspaceBar({
 					<HealthLed
 						Icon={Plug}
 						label={`Models ${modelsHealth.healthy}/${modelsHealth.total}`}
-						detail={`${modelsHealth.healthy} of ${modelsHealth.total} model connections healthy`}
+						detail={`${modelsHealth.healthy} of ${modelsHealth.total} model connections working`}
 						level={modelsHealth.level}
 					/>
 				)}
@@ -128,7 +128,7 @@ export function WorkspaceBar({
 					<HealthLed
 						Icon={Server}
 						label={`Storage ${storageHealth.healthy}/${storageHealth.total}`}
-						detail={`${storageHealth.healthy} of ${storageHealth.total} storage connections healthy`}
+						detail={`${storageHealth.healthy} of ${storageHealth.total} storage connections working`}
 						level={storageHealth.level}
 					/>
 				)}

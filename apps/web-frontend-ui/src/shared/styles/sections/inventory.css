@@ -248,17 +248,16 @@
 	display: grid;
 	align-items: start;
 	grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
-	gap: var(--spacing-16);
+	gap: var(--spacing-24) var(--spacing-40);
 }
 
+/* Inside a drawer (a frame) the groups are unframed: a hairline above each one, no card. */
 .inspector-card {
 	display: grid;
 	align-content: start;
 	gap: var(--spacing-16);
-	padding: var(--spacing-20) var(--spacing-24);
-	border-radius: var(--radius-cards);
-	background: var(--surface-card);
-	box-shadow: var(--elevation-card);
+	padding-top: var(--spacing-16);
+	border-top: 1px solid var(--border-hairline);
 }
 
 .inspector-card-title {
@@ -334,86 +333,164 @@
 	color: var(--text-muted);
 }
 
-/* Storage panels: one Mission Control panel per storage connection, and one per vendor not configured yet. */
-.storage-panel-skeleton {
-	grid-column: span 3;
+/* Storage: one unframed section per kind, split by hairlines. Each shows its active store as one
+   row; Change opens a chooser drawer (DESIGN.md, earned containers). */
+.storage-slots {
+	min-width: 0;
+}
+
+.storage-slot-skeleton {
+	display: block;
 	height: 168px;
 	border-radius: var(--radius-cards);
 }
 
-@media (max-width: 1100px) {
-	.storage-panel-skeleton {
-		grid-column: span 6;
-	}
-}
-
-.storage-panel-selected {
-	box-shadow: var(--elevation-bevel), var(--elevation-selected);
-}
-
-/* Panel requires a section icon; on these panels the vendor mark takes its place. */
-.storage-panel .mc-panel-title > svg {
-	display: none;
-}
-
-.storage-panel .mc-panel-title {
-	color: var(--text-strong);
-}
-
-.storage-panel-name {
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.storage-panel .brand-logo {
-	width: 18px;
-	height: 18px;
-	flex: none;
-	color: var(--text-strong);
-}
-
-.storage-panel-address {
-	display: flex;
+.store-row,
+.store-choice {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto auto;
 	align-items: center;
-	justify-content: space-between;
-	gap: var(--spacing-8);
+	gap: var(--spacing-8) var(--spacing-16);
 	min-width: 0;
-	font-size: var(--text-label-sm);
 }
 
-.storage-panel-address code {
+/* A slot holds one store, so its row is plain: nothing to select, nothing to frame. */
+.store-row {
+	padding: var(--spacing-4) 0;
+}
+
+.store-mark {
+	display: grid;
+	place-items: center;
+	width: 28px;
+	height: 28px;
+}
+
+.store-mark .brand-logo {
+	width: 22px;
+	height: 22px;
+	color: var(--text-strong);
+}
+
+.store-row-text {
+	display: grid;
+	gap: 2px;
 	min-width: 0;
+}
+
+.store-row-name {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-4) var(--spacing-8);
+	min-width: 0;
+}
+
+.store-row-name .tag {
+	font-size: var(--text-caption);
+	line-height: 18px;
+	background: var(--surface-raised);
+}
+
+.store-row-address {
 	overflow: hidden;
+	font-size: var(--text-label-sm);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 	color: var(--text-muted);
 }
 
-.storage-panel-address .index-chip[data-tone="active"] {
-	flex: none;
-	background: var(--tint-brand);
-	color: var(--text-strong);
+.store-status {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-8);
 }
 
-.storage-panel .alert {
-	padding: var(--spacing-12) var(--spacing-16);
+.store-row-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--spacing-4);
+}
+
+.store-row > .store-problem,
+.store-row > .row-problem,
+.store-choice > .store-problem {
+	grid-column: 2 / -1;
+}
+
+.store-problem {
+	display: grid;
+	gap: var(--spacing-4);
+	min-width: 0;
+}
+
+.store-problem-details pre {
+	max-height: 160px;
+	margin: var(--spacing-4) 0 0;
+	overflow: auto;
+	font-size: var(--text-label-sm);
+	white-space: pre-wrap;
 	overflow-wrap: anywhere;
+	color: var(--text-muted);
 }
 
-.storage-panel-actions {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: var(--spacing-8);
+@media (max-width: 720px) {
+	.store-row,
+	.store-choice {
+		grid-template-columns: auto minmax(0, 1fr);
+	}
+
+	.store-row > .store-status,
+	.store-choice > .status-pill {
+		grid-column: 2 / -1;
+	}
+
+	.store-row > .store-row-actions,
+	.store-choice > .store-row-actions {
+		grid-column: 1 / -1;
+		justify-content: flex-start;
+	}
 }
 
-.storage-panel-unconfigured {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	justify-content: space-between;
+.store-chooser {
+	display: grid;
+	gap: var(--spacing-16);
+}
+
+/* In the chooser drawer the stores are rows; the active one is the current selection (a fill). */
+.store-choices {
+	display: grid;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.store-choice {
+	padding: var(--spacing-12);
+	border-radius: var(--radius-inputs);
+}
+
+.store-choice + .store-choice:not([data-active]) {
+	box-shadow: inset 0 1px 0 var(--border-hairline);
+}
+
+.store-choice[data-active] {
+	background: var(--surface-raised);
+}
+
+.store-choice[data-active] + .store-choice {
+	box-shadow: none;
+}
+
+.tag-active {
+	background: var(--tint-brand);
+	color: var(--accent-brand);
+}
+
+.supported-versions [data-slot="collapsible-content"] {
+	display: grid;
 	gap: var(--spacing-8);
-	font-size: var(--text-body-sm);
+	padding-top: var(--spacing-8);
 }

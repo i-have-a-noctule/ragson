@@ -1,4 +1,11 @@
-import { Activity, Cpu, Database, LayoutGrid, Ruler } from "lucide-react";
+import {
+	Activity,
+	Cpu,
+	Database,
+	LayoutGrid,
+	Ruler,
+	Trash2,
+} from "lucide-react";
 import { useState } from "react";
 import { formatInt } from "@/shared/lib/format";
 import { Button } from "@/shared/ui/button";
@@ -68,7 +75,7 @@ function MakeDefaultButton({
 	return (
 		<Button
 			type="button"
-			variant="quiet"
+			variant="text"
 			disabled={index.status !== "ready" || isWorking}
 			aria-busy={isWorking || undefined}
 			onClick={() => void makeDefault()}
@@ -188,6 +195,9 @@ export function KnowledgeBaseIndexes({
 									/>
 									<ConfirmButton
 										label="Delete"
+										icon={Trash2}
+										variant="text"
+										tone="danger"
 										confirmLabel="Delete for good"
 										disabled={index.status === "building"}
 										onConfirm={() => onDelete(index)}

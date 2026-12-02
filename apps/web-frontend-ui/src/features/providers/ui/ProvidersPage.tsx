@@ -1,44 +1,30 @@
 import { useNavigate } from "@tanstack/react-router";
-import {
-	Activity,
-	ChevronRight,
-	Plug,
-	PlugZap,
-	Plus,
-	Users,
-	X,
-} from "lucide-react";
-import { Dialog as DialogPrimitive } from "radix-ui";
-import { type ReactNode, useState } from "react";
+import { Plug, Plus, Users } from "lucide-react";
+import { Tabs as TabsPrimitive } from "radix-ui";
+import { useState } from "react";
 
 import { Alert } from "@/shared/ui/Alert";
-import { BrandLogo } from "@/shared/ui/BrandLogo";
 import { Button } from "@/shared/ui/button";
 import { PageHeader } from "@/shared/ui/PageHeader";
-import { Meter, Panel, PanelGrid } from "@/shared/ui/Panel";
+import { SideDrawer } from "@/shared/ui/SideDrawer";
 import { type ProvidersState, useProviders } from "../api/provider-queries";
-import { describeCurrentDefault } from "../model/model-catalog";
-import {
-	connectionHealth,
-	connectionNote,
-	unconnectedProviderTypes,
-	verificationTag,
-} from "../model/provider-board";
+import { problemConnectionCount } from "../model/provider-board";
 import {
 	findConnection,
+	isProviderSection,
 	type ProvidersSearch,
 	type ProviderView,
 } from "../model/provider-inventory";
-import { PROVIDER_LOGOS } from "../model/provider-logos";
 import type {
 	ProviderConnectionView,
 	ProviderType,
 } from "../model/provider-types";
-import { ROLE_TABS, ROLE_TITLES, type RoleTab } from "../model/role-tabs";
+import { ROLE_TITLES } from "../model/role-tabs";
 import { ConnectionForm } from "./ConnectionForm";
 import { ConnectionInspector } from "./ConnectionInspector";
+import { ConnectionsPanel } from "./ConnectionsPanel";
+import { DefaultModelsPanel } from "./DefaultModelsPanel";
 import { RoleDefaultsPanel } from "./RoleDefaultsPanel";
-import { StatusBadge, StatusLight } from "./StatusBadge";
 
 const KEY_GENERATION_COMMAND =
 	'uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"';
@@ -53,239 +39,15 @@ type FormTarget = {
 
 function ProvidersSkeleton() {
 	return (
-		<div className="mc-grid" aria-busy="true">
-			<span className="skeleton mc-panel-skeleton" style={{ "--span": 7 }} />
-			<span className="skeleton mc-panel-skeleton" style={{ "--span": 5 }} />
-			<span className="skeleton mc-panel-skeleton" style={{ "--span": 12 }} />
+		<div className="models-tabs" aria-busy="true">
+			<span className="skeleton models-tabs-skeleton" />
+			<span className="skeleton models-panel-skeleton" />
 		</div>
 	);
 }
 
-interface SideDrawerProps {
-	isOpen: boolean;
-	title: ReactNode;
-	onClose: () => void;
-	children: ReactNode;
-}
-
-function SideDrawer({ isOpen, title, onClose, children }: SideDrawerProps) {
-	return (
-		<DialogPrimitive.Root
-			open={isOpen}
-			onOpenChange={(open) => !open && onClose()}
-		>
-			<DialogPrimitive.Portal>
-				<DialogPrimitive.Overlay className="drawer-backdrop" />
-				<DialogPrimitive.Content
-					className="drawer drawer-wide"
-					aria-describedby={undefined}
-				>
-					<div className="drawer-panel">
-						<header className="drawer-head">
-							<DialogPrimitive.Title className="drawer-title">
-								{title}
-							</DialogPrimitive.Title>
-							<DialogPrimitive.Close
-								className="drawer-close"
-								aria-label="Close"
-							>
-								<X aria-hidden="true" />
-							</DialogPrimitive.Close>
-						</header>
-						{isOpen && (
-							<div className="drawer-body scroll-visible">{children}</div>
-						)}
-					</div>
-				</DialogPrimitive.Content>
-			</DialogPrimitive.Portal>
-		</DialogPrimitive.Root>
-	);
-}
-
-function RoleAssignments({
-	state,
-	onOpenRole,
-}: {
-	state: ReadyProvidersState;
-	onOpenRole: (role: RoleTab) => void;
-}) {
-	const { connections, defaults } = state;
-	return (
-		<Panel
-			icon={Users}
-			title="Role assignments"
-			titleId="role-assignments-title"
-			span={7}
-		>
-			<ul className="role-assignments">
-				{ROLE_TABS.map((role) => {
-					const selection = defaults.defaults[role];
-					const connection = selection
-						? findConnection(connections, selection.connection_id)
-						: null;
-					const tag = verificationTag(defaults.verifications?.[role]);
-					return (
-						<li key={role}>
-							<button
-								type="button"
-								className="role-assignment"
-								onClick={() => onOpenRole(role)}
-							>
-								<span className="role-assignment-name">
-									<span className="mc-name">{ROLE_TITLES[role]}</span>
-									<span className="mc-sub mc-mono">{role}</span>
-								</span>
-								{selection ? (
-									<span className="role-assignment-model">
-										{connection && (
-											<BrandLogo
-												logo={PROVIDER_LOGOS[connection.provider_type]}
-											/>
-										)}
-										<span className="mc-mono">{selection.model}</span>
-										{tag && (
-											<span
-												className="role-verification"
-												data-tone={tag.tone}
-												title={tag.reason}
-											>
-												{tag.label}
-											</span>
-										)}
-									</span>
-								) : (
-									<span className="role-assignment-model" data-empty="true">
-										{describeCurrentDefault(role, defaults, connections)}
-									</span>
-								)}
-								<ChevronRight aria-hidden="true" />
-							</button>
-						</li>
-					);
-				})}
-			</ul>
-		</Panel>
-	);
-}
-
-function ConnectionHealth({
-	connections,
-}: {
-	connections: ProviderConnectionView[];
-}) {
-	const health = connectionHealth(connections);
-	return (
-		<Panel
-			icon={Activity}
-			title="Connection health"
-			titleId="connection-health-title"
-			span={5}
-		>
-			<div>
-				<div className="mc-kpi">{connections.length}</div>
-				<div className="mc-sub">
-					{connections.length === 1 ? "connection" : "connections"}
-				</div>
-			</div>
-			<div className="mc-stack">
-				{health.map(({ state, count }) => (
-					<div className="mc-bar-row" key={state}>
-						<StatusBadge state={state} />
-						<Meter
-							fraction={count / connections.length}
-							label={`${count} of ${connections.length}`}
-							isBest={state === "ok"}
-						/>
-						<span>{count}</span>
-					</div>
-				))}
-			</div>
-		</Panel>
-	);
-}
-
-interface ConnectionsBoardProps {
-	state: ReadyProvidersState;
-	canWrite: boolean;
-	onManage: (connectionId: string) => void;
-	onAdd: (providerType: ProviderType) => void;
-}
-
-function ConnectionsBoard({
-	state,
-	canWrite,
-	onManage,
-	onAdd,
-}: ConnectionsBoardProps) {
-	const available = unconnectedProviderTypes(
-		state.catalog.types,
-		state.connections,
-	);
-	return (
-		<>
-			<Panel icon={Plug} title="Connections" titleId="connections-title">
-				<ul className="provider-tiles">
-					{state.connections.map((connection) => (
-						<li key={connection.connection_id}>
-							<button
-								type="button"
-								className="provider-tile"
-								data-state={connection.status.state}
-								onClick={() => onManage(connection.connection_id)}
-							>
-								<span className="provider-mark">
-									<BrandLogo logo={PROVIDER_LOGOS[connection.provider_type]} />
-								</span>
-								<span className="provider-tile-text">
-									<span className="mc-name">{connection.display_name}</span>
-									<span className="mc-sub">{connectionNote(connection)}</span>
-								</span>
-								<StatusLight state={connection.status.state} />
-							</button>
-						</li>
-					))}
-				</ul>
-			</Panel>
-			{available.length > 0 && (
-				<Panel
-					icon={PlugZap}
-					title="Available to add"
-					titleId="available-providers-title"
-				>
-					<ul className="provider-tiles">
-						{available.map((providerType) => (
-							<li
-								key={providerType.provider_type}
-								className="provider-tile"
-								data-state="off"
-							>
-								<span className="provider-mark">
-									<BrandLogo
-										logo={PROVIDER_LOGOS[providerType.provider_type]}
-									/>
-								</span>
-								<span className="provider-tile-text">
-									<span className="mc-name">{providerType.display_name}</span>
-									<span className="mc-sub">Not connected</span>
-								</span>
-								<Button
-									type="button"
-									variant="quiet"
-									disabled={!canWrite}
-									title={canWrite ? undefined : READ_ONLY_REASON}
-									onClick={() => onAdd(providerType.provider_type)}
-								>
-									<Plus size={14} aria-hidden="true" />
-									Connect
-								</Button>
-							</li>
-						))}
-					</ul>
-				</Panel>
-			)}
-		</>
-	);
-}
+const needFixLabel = (count: number) =>
+	count === 1 ? ", 1 needs a fix" : `, ${count} need a fix`;
 
 interface ReadyProvidersProps {
 	state: ReadyProvidersState;
@@ -304,10 +66,16 @@ function ReadyProviders({
 }: ReadyProvidersProps) {
 	const { catalog, connections } = state;
 	const canWrite = catalog.admin_token_configured;
+	const section = search.section ?? "defaults";
 	const openRole = search.tab;
 	const managedConnection = findConnection(connections, search.connection);
+	const problemCount = problemConnectionCount(connections);
+	const showInSection = (next: ProvidersSearch) =>
+		onSearchChange({ section: search.section, ...next });
 	const manage = (connectionId: string) =>
-		onSearchChange({ tab: openRole, connection: connectionId });
+		showInSection({ tab: openRole, connection: connectionId });
+	const fixConnection = (connection: ProviderConnectionView) =>
+		connection.editable ? onEdit(connection) : manage(connection.connection_id);
 
 	return (
 		<>
@@ -324,24 +92,64 @@ function ReadyProviders({
 				<Alert announces={false}>Read-only. {READ_ONLY_REASON}</Alert>
 			)}
 
-			<PanelGrid>
-				<RoleAssignments
-					state={state}
-					onOpenRole={(role) => onSearchChange({ tab: role })}
-				/>
-				<ConnectionHealth connections={connections} />
-				<ConnectionsBoard
-					state={state}
-					canWrite={canWrite}
-					onManage={manage}
-					onAdd={onAdd}
-				/>
-			</PanelGrid>
+			<TabsPrimitive.Root
+				value={section}
+				onValueChange={(value) => {
+					if (isProviderSection(value)) onSearchChange({ section: value });
+				}}
+				className="models-tabs"
+			>
+				<TabsPrimitive.List
+					className="view-tabs view-tabs-line"
+					aria-label="Models"
+				>
+					<TabsPrimitive.Trigger value="defaults" className="view-tab">
+						<Users size={14} aria-hidden="true" />
+						Default models
+					</TabsPrimitive.Trigger>
+					<TabsPrimitive.Trigger value="connections" className="view-tab">
+						<Plug size={14} aria-hidden="true" />
+						Connections
+						<span className="view-tab-count">{connections.length}</span>
+						{problemCount > 0 && (
+							<>
+								<span
+									className="status-light"
+									data-state="failing"
+									aria-hidden="true"
+								/>
+								<span className="sr-only">{needFixLabel(problemCount)}</span>
+							</>
+						)}
+					</TabsPrimitive.Trigger>
+				</TabsPrimitive.List>
+				<TabsPrimitive.Content value="defaults" className="models-tab">
+					<DefaultModelsPanel
+						state={state}
+						canWrite={canWrite}
+						writeDisabledReason={READ_ONLY_REASON}
+						onOpenRole={(role) => showInSection({ tab: role })}
+						onFixConnection={fixConnection}
+						onAddConnection={() => onAdd(null)}
+					/>
+				</TabsPrimitive.Content>
+				<TabsPrimitive.Content value="connections" className="models-tab">
+					<ConnectionsPanel
+						connections={connections}
+						canWrite={canWrite}
+						writeDisabledReason={READ_ONLY_REASON}
+						onManage={manage}
+						onFixConnection={fixConnection}
+						onAddConnection={() => onAdd(null)}
+					/>
+				</TabsPrimitive.Content>
+			</TabsPrimitive.Root>
 
 			<SideDrawer
 				isOpen={openRole !== undefined}
+				isWide
 				title={openRole ? `${ROLE_TITLES[openRole]} default` : null}
-				onClose={() => onSearchChange({})}
+				onClose={() => showInSection({})}
 			>
 				{openRole && (
 					<RoleDefaultsPanel
@@ -358,8 +166,9 @@ function ReadyProviders({
 
 			<SideDrawer
 				isOpen={managedConnection !== null}
+				isWide
 				title={`Manage ${managedConnection?.display_name ?? ""}`}
-				onClose={() => onSearchChange({ tab: openRole })}
+				onClose={() => showInSection({ tab: openRole })}
 			>
 				{managedConnection && (
 					<ConnectionInspector
@@ -378,7 +187,7 @@ function ReadyProviders({
 							onSearchChange({ ...search, view })
 						}
 						onEdit={onEdit}
-						onDeleted={() => onSearchChange({ tab: openRole })}
+						onDeleted={() => showInSection({ tab: openRole })}
 					/>
 				)}
 			</SideDrawer>
@@ -404,7 +213,7 @@ export function ProvidersPage({ search }: ProvidersPageProps) {
 			<PageHeader
 				icon={Plug}
 				title="Models"
-				description="Connect model providers and pick the default model for each role. A run can still choose its own."
+				description="Choose the default model for each role, and manage the provider connections behind them. An experiment can still choose its own."
 				actions={
 					<Button
 						type="button"
@@ -424,7 +233,7 @@ export function ProvidersPage({ search }: ProvidersPageProps) {
 			{providers.status === "failed" && (
 				<Alert>
 					<span>{providers.message}</span>
-					<Button type="button" variant="text" onClick={providers.retry}>
+					<Button type="button" variant="quiet" onClick={providers.retry}>
 						Try again
 					</Button>
 				</Alert>

@@ -13,9 +13,10 @@ The token values below are the ones in `apps/web-frontend-ui/src/shared/styles/t
 1. **State first.** The user must see what is running, what failed, and what needs attention from any screen. The sidebar status lines, the health LEDs in the top bar, and the status pills carry this information.
 2. **Summary before detail.** A screen starts with an icon header, then a row of stat tiles, then panels and tables.
 3. **Icons label everything.** Every section, page header, panel title, stat label, status pill and primary action has an icon. An icon never stands alone without a visible label or an accessible name.
-4. **One primary action per screen.** The Live Wire pill is the main action of the screen. All other actions are neutral pills.
+4. **Rank every action by weight.** One Live Wire pill per screen is the main action. Every other action takes the lightest rung of the button weight ladder (section 7, Buttons) that still reads, so the eye finds what matters before it reads a label.
 5. **Depth from tone, not shadow.** Surfaces stack from Void to Obsidian to Carbon to Graphite. Hairline insets separate them. There are no drop shadows, except for floating layers (popover, dialog, toast).
 6. **Dense but calm.** Body text is 14px. Labels are 12-13px. Numbers and identifiers use the mono font. Large light display type is not used in the console.
+7. **A frame has to earn its place.** A box (a fill with radius, a stroke, or both) is a role, not a layout tool. Group content with headings, space and hairlines first. Only the four roles in section 4 ("Earned containers") get a frame, and a frame never sits inside another frame, except a control or the current selection.
 
 ---
 
@@ -26,8 +27,8 @@ The token values below are the ones in `apps/web-frontend-ui/src/shared/styles/t
 | Name | Value | Token | Use in the console |
 |---|---|---|---|
 | Void Black | `#000000` | `--color-void-black` | Page canvas behind the workspace |
-| Obsidian | `#0e0f11` | `--color-obsidian` | Sidebar, panels, stat tiles, cards |
-| Carbon | `#141617` | `--color-carbon` | Inputs, wells, nested blocks inside a panel, icon tiles in rows |
+| Obsidian | `#0e0f11` | `--color-obsidian` | Sidebar, dashboard panels, stat tiles, diagram canvases, drawers |
+| Carbon | `#141617` | `--color-carbon` | Inputs, pickers, row hover, rows on a diagram canvas |
 | Graphite | `#1d2023` | `--color-graphite` | Neutral buttons, selected rows, current sidebar item, chips, meter tracks |
 | Slate | `#21223a` | `--color-slate` | The one spotlight surface on a screen (for example the active pipeline stage) |
 | Ash | `#303438` | `--color-ash` | Hairlines and dividers |
@@ -107,20 +108,36 @@ Rules:
 | Element | Radius |
 |---|---|
 | Buttons, pills, badges, chips, segmented controls | 50px |
-| Panels, stat tiles, cards, drawers | 12px |
-| Inputs, wells, pickers, sidebar items | 8-10px |
+| Dashboard panels, stat tiles, diagram canvases, drawers | 12px |
+| Inputs, pickers, selected rows, sidebar items | 8-10px |
 | Icon tiles | 8px (28-30px tile) or 10px (40px tile) |
 
 - Base unit: 4px. Use the `--spacing-*` scale only.
 - Gaps: 12px between panels in a grid, 16-20px inside a panel, 2px between sidebar items, 14px between sidebar groups.
+- Sections: 24px of space above and below, one hairline between two sections that follow each other.
 - Workspace padding: 24px on desktop, 16px on phones.
 
+### Earned containers
+
+A frame is a fill with a radius, a stroke, or both. An element gets a frame only when it has one of these four roles:
+
+1. **Floating layer:** drawer, dialog, popover, menu, toast.
+2. **Control or status signal:** button, input, picker, chip, tag, status pill, segmented control, inline alert, a tunable setting card (`SettingCard`).
+3. **The current selection:** the one selected row or option in a list. A fill, no stroke.
+4. **Data canvas:** a diagram, a chart, a code block, a table scroller, a dashboard instrument panel, a stat tile.
+
+Everything else has no frame: page sections, groups of fields, facts, list items, explanations, empty states, the vendor logo next to a name. It sits on its parent surface and is grouped by a heading (14px medium with a 16px icon), 20-24px of space, and at most one hairline between two groups.
+
+Nesting: a frame never holds another frame, except a control or the current selection. A data canvas holds rows and marks, not boxes: the items in a diagram list are rows on one tone, with no stroke.
+
+Self-check before a UI change is done: name the role of every frame you added. If it has none, remove the frame.
+
 Elevation tokens:
-- `--elevation-hairline`: inset 0.5px white at 10%. Buttons, inputs, chips, nested blocks.
+- `--elevation-hairline`: inset 0.5px white at 10%. Buttons, inputs, pickers, chips. Never a static block.
 - `--elevation-bevel`: top inset highlight. The primary button.
-- `--elevation-card`: bevel plus hairline. Panels, stat tiles, cards.
-- `--elevation-decorative`: stronger bevel and hairline. Floating popovers, the spotlight surface.
-- `--elevation-selected`: 1px violet inset. Selected cards and the spotlight stage.
+- `--elevation-card`: bevel plus hairline. Dashboard panels and stat tiles (data canvases).
+- `--elevation-decorative`: stronger bevel and hairline. Floating layers.
+- `--elevation-selected`: 1px violet inset. A selected option card in a picker (a control). A selected row uses the Graphite fill instead.
 
 ---
 
@@ -193,7 +210,13 @@ A secondary column next to the sidebar is allowed only where a section needs per
 Obsidian, 12px radius, `--elevation-card`, 18px padding. A 12px label with a 14px icon, a 28px value, and a 12px note under it. A failure count uses Coral for the value. Tiles sit in a row of 2-4 under the page header and show only real numbers from the API. Never invent a number.
 
 ### Panel
-Obsidian, 12px radius, `--elevation-card`, 18-20px padding. The title is 14px medium with a 16px icon in Smoke. Actions in the title row are small pills or icon buttons. Panels sit on a 12-column grid with 12px gaps.
+A data canvas (role 4 in "Earned containers"): dashboard instruments and stat groups. Obsidian, 12px radius, `--elevation-card`, 18-20px padding. The title is 14px medium with a 16px icon in Smoke. Actions in the title row are small pills or icon buttons. Panels sit on a 12-column grid with 12px gaps. A panel holds rows, charts, tables and controls, never another panel, card or well.
+
+### Section (`shared/ui/Section`)
+The unframed group for configure and detail screens (Architectures, Models, Storage, drawers). A heading row (14px medium Paper title, 16px icon, optional meta or actions on the right), then the content on the parent surface. Two sections that follow each other are split by one hairline and 24px of space. A section never gets a fill or a stroke.
+
+### Tabs
+Tabs that switch the whole body of a screen (Models: Default models and Connections; Architectures: Settings and How it works) are underline tabs: a hairline under the row, a 2px violet line under the current tab. The pill segmented control is for a view switch inside one component.
 
 ### Status pill (`shared/ui/StatusPill`)
 22px high, 50px radius, Graphite fill, 12px medium text, a 13px icon from the status table. Failed pills use `--tint-error` and Coral text.
@@ -201,8 +224,22 @@ Obsidian, 12px radius, `--elevation-card`, 18-20px padding. The title is 14px me
 ### LED
 7px dot. Healthy: violet with a 3px ring at 18%. Running: white and pulsing. Failed: coral. Idle: a 1.5px Fog ring with no fill.
 
-### Buttons (`shared/ui/Button`)
-50px pill radius in every variant. Height 36px (30px small). Every button that starts work has a leading icon (`Plus`, `Play`, `Check`, `RefreshCw`, `Upload`, `Download`). Variants: `primary` (Live Wire, black text, bevel), default (Graphite, hairline), `quiet` (transparent, Graphite on hover), `link`, `text`. Destructive actions use the Coral tint and go through `ConfirmButton`.
+### Buttons and the weight ladder (`shared/ui/Button`, `shared/ui/IconButton`, `shared/ui/ConfirmButton`)
+Keep the actions; rank them by weight. Every action takes the lightest rung that still reads. `variant` is required on `Button`, so every button states its rung.
+
+| Rung | Variant | Look | Use it for | Limit |
+|---|---|---|---|---|
+| 1 | `primary` | Live Wire pill, black text, bevel | The main action of the screen, or of a drawer or dialog footer | One per screen (one per footer) |
+| 2 | `secondary` | Graphite pill with a hairline | The main action of one region: a banner, an empty state, an inspector header, a lane | One per region |
+| 3 | `quiet` | No fill until hover (then Graphite) | Cancel, Back, Close, Try again, Refresh, and supporting actions next to a primary or secondary | No limit, never alone as the main action |
+| 4 | `text` | Violet text, underline on hover | The usual action on a row, card or table row (View, Manage, Change, Make default), or an action inside a sentence | One per item |
+| 5 | `icon` (`IconButton`) | 36px round icon, tooltip and `aria-label` | Routine actions repeated on items (Test, Details, Edit, Delete, Remove) | Any, always with a tooltip |
+
+- A row, card or table row never holds a `primary` or `secondary` pill. Items use `text` and `icon` only.
+- Danger: `tone="danger"` turns any rung Coral. Destructive actions always go through `ConfirmButton`. On an item it rests as a trash icon (`icon={Trash2}`) and opens into its Coral confirm label on the first click; in a header it is a `quiet` danger button.
+- Every button that starts work has a leading icon (`Plus`, `Play`, `Check`, `RefreshCw`, `Upload`, `Download`). Pills have a 50px radius; `primary` is 44px high, `secondary` and `quiet` 40px, `icon` 36px.
+- Order inside a group: the heavier action last (on the right), the usual `text` action before the icons.
+- Self-check before a UI change is done: name the rung of every button you added and check the limits above. Two buttons with the same weight in one region means one of them is the wrong rung.
 
 ### Tables (`shared/ui/Table`)
 13px cells, 11px uppercase headers in Smoke, hairline rows, a light hover. The selected row has a Graphite fill. Scores show a 6px meter and a mono value. The best value in a column is violet. Tables with data-sized rows are capped and scroll (`table-scroll-capped`).
@@ -217,10 +254,10 @@ Carbon fill, 8px radius, hairline, a violet 1px inset on focus. Labels are 12-13
 4px track on Graphite, white fill, a caption with the step name, and a mono `done / total · %`. Long jobs also show in the sidebar "Running now" block.
 
 ### Errors and empty states
-Errors are inline, near what failed, with `role="alert"`, a `CircleAlert` icon, a Coral title, and a Silver sentence that says how to fix it. An empty state says what will appear there and has the action that creates the first item.
+Errors are inline, near what failed, with `role="alert"`, a `CircleAlert` icon, a Coral title, and a Silver sentence that says how to fix it. An empty state says what will appear there and has the action that creates the first item. It has no frame: a 40px icon tile, a title, one sentence and the action, centred on the parent surface.
 
 ### Diagrams
-Pipeline stages are 8px-radius nodes on Carbon with a teal 1px inset, joined by 1.5px teal connectors. LLM stages use the violet tint. Scoring stages use the teal tint. Teal is for diagrams only.
+Pipeline stages are 8px-radius nodes on Carbon with a teal 1px inset, joined by 1.5px teal connectors. LLM stages use the violet tint. Scoring stages use the teal tint. Teal is for diagrams only. An animated or drawn diagram sits on one Obsidian canvas with no stroke; the lists inside it are Carbon rows with no stroke, and its groups are labels, not boxes.
 
 ---
 
@@ -241,17 +278,24 @@ Pipeline stages are 8px-radius nodes on Carbon with a teal 1px inset, joined by 
 - Show live state in the sidebar and top bar, from the API.
 - Put an icon on every label that names a field, a metric or a section.
 - Use one Live Wire button per screen, with a leading icon.
+- Give every other action the lightest rung of the weight ladder: `text` and `icon` on items, `secondary` once per region, `quiet` for Cancel, Back and Try again.
 - Use mono text for ids, models, paths, numbers and step names.
 - Separate surfaces with tone and hairlines.
+- Group content with a heading, space and one hairline before you reach for a box.
+- Show a list of similar things as rows split by hairlines; mark the selected row with the Graphite fill.
 
 ### Do not
 - Use hero headlines, display type above 32px, testimonial or logo-strip layouts, or marketing copy.
 - Use drop shadows for depth, or gradients for decoration.
 - Use Live Wire for anything other than the primary action.
+- Put a filled pill (`primary` or `secondary`) on a row, card or table row, or repeat the same filled pill on every item.
+- Ship an icon-only button without `IconButton` (tooltip and accessible name).
 - Use teal for text or buttons, or coral for anything that is not an error.
 - Show an icon without a label or an accessible name.
 - Invent numbers. A stat tile with no data shows a skeleton while loading and is hidden when the API has no value.
 - Put body text below 14px, or use em-dashes in UI copy.
+- Add a frame without one of the four roles in "Earned containers", or put a frame inside a frame (controls and the current selection are the only exceptions).
+- Put a vendor logo, a fact or a list item in its own tile or well.
 
 ---
 
@@ -262,6 +306,8 @@ Pipeline stages are 8px-radius nodes on Carbon with a teal 1px inset, joined by 
 - Border: `#303438` hairline, `#3a3d40` strong.
 - Signals: `#b6abff` healthy and brand, `#ffffff` running, `#ff8a7a` failed, `#61626b` ring for idle.
 - Primary action: `#eef35f` pill with black text, one per screen.
+- Button ladder: `primary` once per screen, `secondary` once per region, `quiet` for Cancel/Back/Retry, `text` and `icon` on items, `tone="danger"` plus `ConfirmButton` for destructive actions.
 - Diagrams: `#00cbaa`.
 - Radii: 50px pills, 12px panels, 8px inputs.
+- Frames: only floating layers, controls, the current selection and data canvases. No frame inside a frame.
 - Fonts: Inter 400/500, JetBrains Mono for data.

@@ -7,6 +7,7 @@ import {
 	useTestInfrastructureConnection,
 	useUpdateInfrastructureDefaults,
 } from "../api/infrastructure-mutations";
+import { makeActiveBlockReason } from "../model/infrastructure-inventory";
 import type {
 	InfrastructureConnectionView,
 	InfrastructureKind,
@@ -75,6 +76,7 @@ interface MakeActiveButtonProps {
 	title: string | undefined;
 	onApply: (connectionId: string) => Promise<void>;
 	onDatabaseSwitch: (target: InfrastructureConnectionView) => void;
+	variant: "secondary" | "text";
 }
 
 // A vector store switch re-ingests every knowledge base, and a database switch offers to copy history first.
@@ -84,32 +86,42 @@ export function MakeActiveButton({
 	title,
 	onApply,
 	onDatabaseSwitch,
+	variant,
 }: MakeActiveButtonProps) {
-	if (connection.kind === "vector_store")
-		return (
+	const blockReason = makeActiveBlockReason(connection.status.state);
+	const isDisabled = disabled || blockReason !== null;
+	const button =
+		connection.kind === "vector_store" ? (
 			<ConfirmButton
 				label="Make active"
 				confirmLabel="Re-ingest and switch"
 				confirmNote={REINDEX_NOTE}
-				disabled={disabled}
+				variant={variant}
+				disabled={isDisabled}
 				title={title}
 				onConfirm={() => onApply(connection.connection_id)}
 			/>
+		) : (
+			<Button
+				type="button"
+				variant={variant}
+				disabled={isDisabled}
+				title={title}
+				onClick={() =>
+					connection.kind === "database"
+						? onDatabaseSwitch(connection)
+						: void onApply(connection.connection_id)
+				}
+			>
+				Make active
+			</Button>
 		);
+	if (!blockReason) return button;
 	return (
-		<Button
-			type="button"
-			variant="quiet"
-			disabled={disabled}
-			title={title}
-			onClick={() =>
-				connection.kind === "database"
-					? onDatabaseSwitch(connection)
-					: void onApply(connection.connection_id)
-			}
-		>
-			Make active
-		</Button>
+		<>
+			{button}
+			<span className="hint">{blockReason}</span>
+		</>
 	);
 }
 
@@ -130,7 +142,8 @@ export function DeleteConnectionButton({
 		<ConfirmButton
 			label="Delete"
 			confirmLabel="Delete for good"
-			variant="text"
+			variant="quiet"
+			tone="danger"
 			disabled={!canWrite || connection.active}
 			title={connection.active ? ACTIVE_DELETE_REASON : writeTitle}
 			onConfirm={onConfirm}

@@ -43,3 +43,12 @@ test("drops an unknown view or tab from the URL", () => {
 		tab: undefined,
 	});
 });
+
+test("keeps a known section and drops anything else", () => {
+	expect(providersSearchSchema.parse({ section: "connections" })).toEqual({
+		section: "connections",
+	});
+	expect(providersSearchSchema.parse({ section: "roles" })).toEqual({
+		section: undefined,
+	});
+});

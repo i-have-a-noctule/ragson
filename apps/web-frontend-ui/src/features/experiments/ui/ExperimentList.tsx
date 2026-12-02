@@ -124,7 +124,7 @@ export function ExperimentList() {
 						return (
 							<TableRow key={experiment.experiment_id}>
 								<TableHead scope="row" className="history-question">
-									<Button asChild variant="link">
+									<Button asChild variant="text">
 										<Link
 											to="/experiments/$experimentId"
 											params={{ experimentId: experiment.experiment_id }}

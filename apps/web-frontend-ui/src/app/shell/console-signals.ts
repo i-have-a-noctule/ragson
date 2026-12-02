@@ -1,4 +1,5 @@
 import type { components } from "@/shared/api/schema.gen";
+import { CONNECTION_STATE_LABELS } from "@/shared/lib/connection-status";
 
 export type SignalLevel = "ok" | "busy" | "alert" | "idle";
 
@@ -59,20 +60,27 @@ export function datasetsSignal(
 	return { line: counted(cases, "case"), level: "ok" };
 }
 
-const isFailingState = (state: ConnectionState) =>
-	state === "failing" || state === "degraded";
+const stateWord = (state: ConnectionState) =>
+	CONNECTION_STATE_LABELS[state].toLowerCase();
 
 export function connectionsSignal(
 	states: readonly ConnectionState[],
 ): SectionSignal {
 	if (states.length === 0) return { line: "Not connected", level: "idle" };
-	const failing = countOf(states, isFailingState);
-	if (failing > 0) return { line: `${failing} failing`, level: "alert" };
-	const healthy = countOf(states, (state) => state === "ok");
-	return { line: `${healthy} of ${states.length} healthy`, level: "ok" };
+	const failing = countOf(states, (state) => state === "failing");
+	if (failing > 0)
+		return { line: `${failing} ${stateWord("failing")}`, level: "alert" };
+	const degraded = countOf(states, (state) => state === "degraded");
+	if (degraded > 0)
+		return { line: `${degraded} ${stateWord("degraded")}`, level: "alert" };
+	const working = countOf(states, (state) => state === "ok");
+	return {
+		line: `${working} of ${states.length} ${stateWord("ok")}`,
+		level: "ok",
+	};
 }
 
-/** Health LED for a set of connections: the top bar shows `healthy/total`. */
+/** Health LED for a set of connections: the top bar shows `working/total`. */
 export function connectionsHealth(states: readonly ConnectionState[]) {
 	return {
 		healthy: countOf(states, (state) => state === "ok"),

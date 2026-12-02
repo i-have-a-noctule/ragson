@@ -92,7 +92,7 @@ export function KnowledgeBaseDetailsForm({
 			</div>
 			{failureMessage && <Alert>{failureMessage}</Alert>}
 			<div className="run-actions">
-				<Button type="button" variant="link" onClick={onCancel}>
+				<Button type="button" variant="quiet" onClick={onCancel}>
 					Cancel
 				</Button>
 				{isBlocked && (

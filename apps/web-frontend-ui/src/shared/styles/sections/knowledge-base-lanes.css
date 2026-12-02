@@ -187,7 +187,7 @@
 }
 
 /* A compact action row: the panel is narrow, so its buttons drop to label size. */
-.knowledge-base-panel-actions .btn {
+.knowledge-base-panel-actions .btn:not(.btn-icon) {
 	min-height: 32px;
 	padding: var(--spacing-8) var(--spacing-16);
 	font-size: var(--text-label);
@@ -267,4 +267,32 @@
 	font-size: var(--text-label);
 	line-height: var(--leading-label);
 	color: var(--text-muted);
+}
+
+.knowledge-base-blocker {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--spacing-12);
+	align-items: center;
+	padding: var(--spacing-12) var(--spacing-20);
+	border-radius: var(--radius-cards);
+	background: var(--surface-raised);
+	color: var(--text-strong);
+	font-size: var(--text-body-sm);
+}
+
+.knowledge-base-blocker > svg {
+	flex: none;
+	color: var(--text-muted);
+}
+
+.knowledge-base-blocker > p {
+	flex: 1 1 16rem;
+	margin: 0;
+}
+
+.knowledge-base-built-in {
+	display: inline-flex;
+	gap: var(--spacing-4);
+	align-items: center;
 }

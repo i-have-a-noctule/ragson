@@ -1,5 +1,5 @@
 import { ArrowRight, FileText, FolderTree, Upload } from "lucide-react";
-import { type SyntheticEvent, useId } from "react";
+import { type SyntheticEvent, useId, useRef, useState } from "react";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
@@ -7,7 +7,7 @@ import { Label } from "@/shared/ui/label";
 import { StepBar } from "@/shared/ui/StepBar";
 import type { CreationSetup } from "../model/creation-steps";
 import type { KnowledgeBaseInfo } from "../model/knowledge-base-types";
-import type { Readiness } from "../model/step-readiness";
+import { NAME_FIRST_MESSAGE, type Readiness } from "../model/step-readiness";
 import { BundleDropZone } from "./BundleDropZone";
 import { ChoiceCard } from "./ChoiceCard";
 import { DocumentDropZone } from "./DocumentDropZone";
@@ -15,6 +15,7 @@ import { ReadinessHint } from "./ReadinessHint";
 
 const NAME_MAXIMUM_LENGTH = 120;
 const ID_HINT_ID = "knowledge-base-id-hint";
+const NAME_ERROR_ID = "knowledge-base-name-error";
 
 interface SourceStepProps {
 	addingTo: KnowledgeBaseInfo | null;
@@ -50,12 +51,21 @@ export function SourceStep({
 	onContinue,
 }: SourceStepProps) {
 	const readinessHintId = useId();
-	const isBlocked = !isBusy && !readiness.ready;
+	const nameInput = useRef<HTMLInputElement>(null);
+	const [showsNameError, setShowsNameError] = useState(false);
+	const isNameMissing =
+		!readiness.ready && readiness.reason === NAME_FIRST_MESSAGE;
+	const isBlocked = !isBusy && !readiness.ready && !isNameMissing;
 	const isBlockedByIdProblem =
 		isBlocked && idProblem !== null && readiness.reason === idProblem;
 	const blockingHintId = isBlockedByIdProblem ? ID_HINT_ID : readinessHintId;
 	const submit = (event: SyntheticEvent<HTMLFormElement>) => {
 		event.preventDefault();
+		if (isNameMissing) {
+			setShowsNameError(true);
+			nameInput.current?.focus();
+			return;
+		}
 		onContinue();
 	};
 
@@ -81,7 +91,7 @@ export function SourceStep({
 						<Button
 							type="submit"
 							variant="primary"
-							disabled={isBusy || !readiness.ready}
+							disabled={isBusy || isBlocked}
 							aria-busy={isBusy || undefined}
 							aria-describedby={isBlocked ? blockingHintId : undefined}
 						>
@@ -94,19 +104,31 @@ export function SourceStep({
 			{failureMessage && <Alert announces={false}>{failureMessage}</Alert>}
 			{!addingTo && (
 				<div className="field">
-					<Label htmlFor="knowledge-base-name">Name</Label>
+					<Label htmlFor="knowledge-base-name">Name (required)</Label>
 					<Input
+						ref={nameInput}
 						id="knowledge-base-name"
 						value={setup.name}
 						maxLength={NAME_MAXIMUM_LENGTH}
 						required
-						aria-describedby={ID_HINT_ID}
-						aria-invalid={idProblem ? true : undefined}
+						aria-describedby={
+							showsNameError && isNameMissing
+								? `${NAME_ERROR_ID} ${ID_HINT_ID}`
+								: ID_HINT_ID
+						}
+						aria-invalid={
+							idProblem || (showsNameError && isNameMissing) ? true : undefined
+						}
 						disabled={isBusy}
 						onChange={(event) =>
 							onSetupChange({ ...setup, name: event.target.value })
 						}
 					/>
+					{showsNameError && isNameMissing && (
+						<p className="field-error" id={NAME_ERROR_ID} role="alert">
+							Enter a name to continue
+						</p>
+					)}
 					<p className="hint" id={ID_HINT_ID}>
 						{idProblem ?? (
 							<>
@@ -127,8 +149,8 @@ export function SourceStep({
 						value="documents"
 						checked={setup.source === "documents"}
 						icon={<FileText aria-hidden="true" />}
-						title="Documents"
-						summary="PDF, Word, Excel, PowerPoint, HTML, Markdown or text. They are converted to Markdown and organised into a new OKF bundle."
+						title="Documents to convert"
+						summary="Pick this if you have PDF, Word, Excel, PowerPoint, HTML, Markdown or text files. They are converted to Markdown and organised into a new OKF bundle."
 						facts={["Converted for you", "You choose who organises them"]}
 						onChoose={() => onSetupChange({ ...setup, source: "documents" })}
 					/>
@@ -137,8 +159,8 @@ export function SourceStep({
 						value="okf_bundle"
 						checked={setup.source === "okf_bundle"}
 						icon={<FolderTree aria-hidden="true" />}
-						title="An OKF bundle"
-						summary="A folder or .zip of Markdown concepts with an index.md. It is validated and imported as it is, nothing is rewritten."
+						title="Ready-made bundle (OKF)"
+						summary="Pick this if you already have a folder or .zip of Markdown concepts with an index.md. It is validated and imported as it is, nothing is rewritten."
 						facts={["Kept exactly as uploaded", "No organising step"]}
 						onChoose={() => onSetupChange({ ...setup, source: "okf_bundle" })}
 					/>

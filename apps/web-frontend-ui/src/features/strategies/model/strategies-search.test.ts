@@ -13,13 +13,13 @@ test("keeps a known architecture and drops anything else", () => {
 });
 
 test("keeps a known view and drops anything else", () => {
-	expect(strategiesSearchSchema.parse({ view: "flow" })).toEqual({
-		view: "flow",
+	expect(strategiesSearchSchema.parse({ view: "settings" })).toEqual({
+		view: "settings",
 	});
 	expect(strategiesSearchSchema.parse({ view: "explain" })).toEqual({
 		view: "explain",
 	});
-	expect(strategiesSearchSchema.parse({ view: "graph" })).toEqual({
+	expect(strategiesSearchSchema.parse({ view: "calls" })).toEqual({
 		view: undefined,
 	});
 });

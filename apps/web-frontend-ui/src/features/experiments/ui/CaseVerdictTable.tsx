@@ -1,5 +1,6 @@
 import { MessageSquare } from "lucide-react";
 import { Fragment } from "react";
+import { categoryLabel } from "@/features/datasets";
 import { type StrategyName, strategyInfo } from "@/features/strategies";
 import {
 	Table,
@@ -84,7 +85,7 @@ export function CaseVerdictTable({
 									colSpan={columns.length + QUESTION_COLUMN_COUNT}
 									scope="rowgroup"
 								>
-									{categoryOf(row) ?? UNCATEGORIZED_LABEL}
+									{categoryLabel(categoryOf(row) ?? UNCATEGORIZED_LABEL)}
 								</TableHead>
 							</TableRow>
 						)}

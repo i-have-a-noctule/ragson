@@ -119,6 +119,56 @@ button.progress-chip {
 	background: var(--surface-raised);
 }
 
+.view-tab:has(svg) {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-8);
+}
+
+/* Underline tabs switch the whole body of a screen; the pill well above switches a view inside one. */
+.view-tabs-line {
+	gap: var(--spacing-24);
+	width: 100%;
+	margin-top: 0;
+	padding: 0;
+	border-radius: 0;
+	background: none;
+	box-shadow: inset 0 -1px 0 var(--border-hairline);
+}
+
+.view-tabs-line .view-tab {
+	min-height: 40px;
+	padding: var(--spacing-8) 0;
+	border-radius: 0;
+	box-shadow: inset 0 -2px 0 transparent;
+	transition:
+		color 150ms ease,
+		box-shadow 150ms ease;
+}
+
+.view-tabs-line .view-tab:hover {
+	background: none;
+	color: var(--text-strong);
+}
+
+.view-tabs-line .view-tab[aria-selected="true"] {
+	background: none;
+	color: var(--text-strong);
+	box-shadow: inset 0 -2px 0 var(--accent-brand);
+}
+
+.view-tabs-line .view-tab:focus-visible {
+	outline: var(--focus-ring);
+	outline-offset: 2px;
+	border-radius: var(--radius-inputs);
+}
+
+.view-tab-count {
+	font-family: var(--font-code);
+	font-size: var(--text-label-sm);
+	color: var(--text-subtle);
+}
+
 .view-body {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);

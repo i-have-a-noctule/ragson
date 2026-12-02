@@ -358,11 +358,6 @@
 	gap: var(--spacing-8);
 }
 
-.catalog-actions .btn-link {
-	padding: var(--spacing-8) var(--spacing-16);
-	font-size: var(--text-label);
-}
-
 .catalog-assign-row > td {
 	padding: 0 var(--spacing-12) var(--spacing-16);
 	background: var(--surface-card);
@@ -533,16 +528,14 @@
 	color: var(--text-muted);
 }
 
+/* A vendor logo sits on its row with no tile (earned containers: a logo is not a container). */
 .provider-mark {
 	display: inline-flex;
 	flex: none;
 	align-items: center;
 	justify-content: center;
-	width: 36px;
-	height: 36px;
-	border-radius: var(--radius-inputs);
-	background: var(--surface-raised);
-	box-shadow: var(--elevation-hairline);
+	width: 28px;
+	height: 28px;
 	font-family: var(--font-code);
 	font-size: var(--text-label-sm);
 	font-weight: var(--font-weight-medium);
@@ -677,160 +670,235 @@
 	width: min(1040px, 100vw);
 }
 
-/* Models board: role rows and provider tiles inside Mission Control panels. */
-.role-assignments,
-.provider-tiles {
+/* Models: two tabs, Default models (one picker per role) and Connections (one row per connection). */
+.models-tabs {
+	display: grid;
+	gap: var(--spacing-16);
+	min-width: 0;
+}
+
+.models-tabs .view-tabs {
+	margin-top: 0;
+}
+
+.models-tab:focus-visible {
+	outline: var(--focus-ring);
+	outline-offset: 4px;
+	border-radius: var(--radius-cards);
+}
+
+.models-tabs-skeleton {
+	display: block;
+	width: 320px;
+	max-width: 100%;
+	height: 50px;
+	border-radius: var(--radius-buttons);
+}
+
+.models-panel-skeleton {
+	display: block;
+	height: 360px;
+	border-radius: var(--radius-cards);
+}
+
+.role-rows,
+.connection-rows {
+	display: grid;
 	margin: 0;
 	padding: 0;
 	list-style: none;
 }
 
-.role-assignments {
+.role-row {
 	display: grid;
-}
-
-.role-assignment {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) auto 16px;
+	grid-template-columns: minmax(0, 1fr) minmax(220px, 360px);
 	align-items: center;
-	gap: var(--spacing-12);
-	width: 100%;
-	padding: 10px 0;
-	border: 0;
+	gap: var(--spacing-8) var(--spacing-24);
+	padding: var(--spacing-12) 0;
 	border-bottom: 1px solid var(--border-hairline);
-	background: transparent;
-	font: inherit;
-	color: inherit;
-	text-align: left;
-	cursor: pointer;
 }
 
-.role-assignments li:last-child .role-assignment {
+.role-row:last-child {
 	border-bottom: 0;
+	padding-bottom: 0;
 }
 
-.role-assignment > svg {
-	width: 16px;
-	height: 16px;
-	color: var(--text-subtle);
+.role-row:first-child {
+	padding-top: 0;
 }
 
-.role-assignment:hover > svg {
-	color: var(--text-strong);
+@media (max-width: 720px) {
+	.role-row {
+		grid-template-columns: minmax(0, 1fr);
+	}
 }
 
-.role-assignment:focus-visible {
-	outline: var(--focus-ring);
-	outline-offset: 2px;
-	border-radius: var(--radius-inputs);
-}
-
-.role-assignment-name {
+.role-row-name {
 	display: grid;
 	gap: 2px;
 	min-width: 0;
 }
 
-.role-assignment-model {
-	display: inline-flex;
+.role-row-title {
+	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--spacing-8);
-	max-width: 280px;
-	min-height: 32px;
+}
+
+.role-row-title .tag {
+	font-size: var(--text-caption);
+	line-height: 18px;
+	background: var(--surface-raised);
+}
+
+/* The current model reads as a field: a Carbon well with a chevron, because a click opens its picker. */
+.role-picker {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	width: 100%;
+	min-width: 0;
+	min-height: 40px;
 	padding: 0 var(--spacing-12);
+	border: 0;
 	border-radius: var(--radius-inputs);
 	background: var(--surface-nested);
 	box-shadow: var(--elevation-hairline);
-	font-size: var(--text-label-sm);
+	font: inherit;
+	font-size: var(--text-label);
+	text-align: left;
 	color: var(--text-strong);
-	transition: background-color 150ms ease;
+	cursor: pointer;
+	transition:
+		background-color 150ms ease,
+		box-shadow 150ms ease;
 }
 
-.role-assignment-model .mc-mono {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+.role-picker:hover {
+	background: var(--surface-raised);
+	box-shadow: inset 0 0 0 0.5px var(--border-emphasis);
 }
 
-.role-assignment-model .brand-logo {
-	width: 14px;
-	height: 14px;
+.role-picker:focus-visible {
+	outline: var(--focus-ring);
+	outline-offset: 2px;
+}
+
+.role-picker[data-empty] {
+	color: var(--text-subtle);
+}
+
+.role-picker .brand-logo {
+	width: 16px;
+	height: 16px;
 	flex: none;
 }
 
-.role-assignment-model[data-empty] {
+.role-picker-model {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.role-picker-chevron {
+	width: 16px;
+	height: 16px;
+	flex: none;
 	color: var(--text-subtle);
-	background: transparent;
 }
 
-.role-assignment:hover .role-assignment-model {
-	background: var(--surface-raised);
+.role-picker:hover .role-picker-chevron {
+	color: var(--text-strong);
 }
 
-.provider-tiles {
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-	gap: var(--spacing-8);
-}
-
-.provider-tile {
-	display: grid;
-	grid-template-columns: auto minmax(0, 1fr) auto;
-	align-items: center;
-	gap: var(--spacing-12);
-	width: 100%;
-	min-height: 64px;
-	padding: var(--spacing-12);
-	border: 0;
+.role-problem {
+	padding: var(--spacing-12) var(--spacing-16);
 	border-radius: var(--radius-inputs);
-	background: var(--surface-nested);
-	box-shadow: var(--elevation-hairline);
-	font: inherit;
-	color: inherit;
-	text-align: left;
-}
-
-button.provider-tile {
-	cursor: pointer;
-	transition: background-color 150ms ease;
-}
-
-button.provider-tile:hover {
-	background: var(--surface-raised);
-}
-
-button.provider-tile:focus-visible {
-	outline: var(--focus-ring);
-	outline-offset: 2px;
-}
-
-.provider-tile[data-state="failing"],
-.provider-tile[data-state="degraded"],
-.provider-tile[data-state="unsupported"] {
 	background: var(--tint-error);
+	color: var(--text-strong);
 }
 
-.provider-tile[data-state="failing"] .mc-sub,
-.provider-tile[data-state="degraded"] .mc-sub,
-.provider-tile[data-state="unsupported"] .mc-sub {
+.role-problem > svg {
 	color: var(--status-error);
 }
 
-.provider-tile[data-state="off"] .provider-mark,
-.provider-tile[data-state="off"] .provider-tile-text {
-	opacity: 0.6;
+.role-row-title .tag-unavailable {
+	background: var(--tint-error);
 }
 
-.provider-tile-text {
+.connection-health {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--spacing-4) var(--spacing-16);
+	font-size: var(--text-label-sm);
+	color: var(--text-muted);
+}
+
+.connection-health-item {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.connection-row {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto auto;
+	align-items: center;
+	gap: var(--spacing-8) var(--spacing-12);
+	padding: var(--spacing-12) 0;
+	border-bottom: 1px solid var(--border-hairline);
+}
+
+.connection-row:first-child {
+	padding-top: 0;
+}
+
+.connection-row:last-child {
+	border-bottom: 0;
+	padding-bottom: 0;
+}
+
+.connection-row-text {
 	display: grid;
 	gap: 2px;
 	min-width: 0;
 }
 
-.provider-tile-text > span {
+.connection-row-text > span {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
+}
+
+.connection-row-actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: var(--spacing-4);
+}
+
+.connection-row > .row-problem {
+	grid-column: 2 / -1;
+}
+
+@media (max-width: 720px) {
+	.connection-row {
+		grid-template-columns: auto minmax(0, 1fr) auto;
+	}
+
+	.connection-row-actions {
+		grid-column: 1 / -1;
+		justify-content: flex-start;
+	}
+}
+
+@media (max-width: 599px) {
+	.models-tabs .view-tab {
+		padding-inline: var(--spacing-12);
+	}
 }
 
 .role-verification {

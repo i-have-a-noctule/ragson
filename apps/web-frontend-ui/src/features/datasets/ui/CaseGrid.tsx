@@ -19,8 +19,8 @@ import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
 import { toggled } from "@/shared/lib/set-membership";
 import { Alert } from "@/shared/ui/Alert";
-import { Button } from "@/shared/ui/button";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
+import { IconButton } from "@/shared/ui/IconButton";
 import { Label } from "@/shared/ui/label";
 import {
 	Select,
@@ -268,16 +268,13 @@ function DraftCaseRow({
 	return (
 		<TableRow data-draft="">
 			<TableCell className="case-select">
-				<Button
-					type="button"
-					variant="text"
-					aria-label="Add case"
+				<IconButton
+					icon={Plus}
+					label="Add case"
 					disabled={isAdding}
 					aria-busy={isAdding || undefined}
 					onClick={() => void add()}
-				>
-					<Plus size={14} aria-hidden="true" />
-				</Button>
+				/>
 			</TableCell>
 			<TableCell>
 				<Textarea
@@ -437,19 +434,18 @@ export function CaseGrid({ dataset }: { dataset: Dataset }) {
 						onChange={(value) => void categorizeChosen(value)}
 					/>
 					<ConfirmButton
+						tone="danger"
+						variant="quiet"
 						label={`Delete ${formatInt(chosenIds.length)}`}
 						confirmLabel={DELETE_CONFIRMATION_LABEL}
 						disabled={isSaving}
 						onConfirm={deleteChosen}
 					/>
-					<Button
-						type="button"
-						variant="text"
-						aria-label="Clear selection"
+					<IconButton
+						icon={X}
+						label="Clear selection"
 						onClick={() => setSelectedIds([])}
-					>
-						<X size={14} aria-hidden="true" />
-					</Button>
+					/>
 				</div>
 			)}
 			{failureMessage && <Alert>{failureMessage}</Alert>}

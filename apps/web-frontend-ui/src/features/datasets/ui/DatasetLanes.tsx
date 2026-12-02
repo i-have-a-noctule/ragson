@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import {
 	CircleDashed,
+	FlaskConical,
 	Layers,
 	List,
 	PenLine,
@@ -23,6 +24,7 @@ import {
 	type DatasetLane as DatasetLaneData,
 	datasetLanes,
 } from "../model/dataset-lanes";
+import { nameWithinGroup } from "../model/dataset-names";
 import type { DatasetSummary } from "../model/dataset-types";
 import type { NewDatasetRequest } from "../model/new-dataset";
 import { DatasetSourceTag } from "./DatasetSourceTag";
@@ -41,7 +43,7 @@ function LaneActions({
 }) {
 	return (
 		<div className="run-actions dataset-lane-actions">
-			<Button asChild variant="quiet">
+			<Button asChild variant="secondary">
 				<Link to="/datasets/generate" search={{ knowledgeBaseId }}>
 					<Sparkles size={14} aria-hidden="true" />
 					Generate
@@ -49,7 +51,7 @@ function LaneActions({
 			</Button>
 			<Button
 				type="button"
-				variant="text"
+				variant="quiet"
 				onClick={() => onNewDataset({ knowledgeBaseId, method: "import" })}
 			>
 				<Upload size={14} aria-hidden="true" />
@@ -57,7 +59,7 @@ function LaneActions({
 			</Button>
 			<Button
 				type="button"
-				variant="text"
+				variant="quiet"
 				onClick={() => onNewDataset({ knowledgeBaseId, method: "empty" })}
 			>
 				<PenLine size={14} aria-hidden="true" />
@@ -70,10 +72,16 @@ function LaneActions({
 function DatasetPanel({
 	dataset,
 	knowledgeBaseName,
+	knowledgeBaseId,
 }: {
 	dataset: DatasetSummary;
 	knowledgeBaseName: string;
+	knowledgeBaseId: string | null;
 }) {
+	const shortName = nameWithinGroup(
+		dataset.name,
+		knowledgeBaseId ? [knowledgeBaseName, knowledgeBaseId] : [],
+	);
 	return (
 		<Panel
 			icon={List}
@@ -82,8 +90,9 @@ function DatasetPanel({
 					className="dataset-panel-link"
 					to="/datasets/$datasetId"
 					params={{ datasetId: dataset.dataset_id }}
+					title={shortName === dataset.name ? undefined : dataset.name}
 				>
-					{dataset.name}
+					{shortName}
 				</Link>
 			}
 			titleId={`dataset-panel-${dataset.dataset_id}`}
@@ -108,6 +117,17 @@ function DatasetPanel({
 			<span className="mc-sub">
 				Updated {formatDateTime(dataset.updated_at)}
 			</span>
+			{knowledgeBaseId && (
+				<Button asChild variant="text" className="dataset-panel-run">
+					<Link
+						to="/experiments/new"
+						search={{ knowledgeBaseId, datasetId: dataset.dataset_id }}
+					>
+						<FlaskConical size={14} aria-hidden="true" />
+						Run experiment
+					</Link>
+				</Button>
+			)}
 		</Panel>
 	);
 }
@@ -150,6 +170,21 @@ function DatasetLane({
 					/>
 				)}
 			</div>
+			{knowledgeBase && !knowledgeBase.ingested && (
+				<p className="hint dataset-lane-readiness">
+					No index: experiments cannot run yet.{" "}
+					{knowledgeBase.origin === "built_in" ? (
+						<Link to="/knowledge-bases">See knowledge bases</Link>
+					) : (
+						<Link
+							to="/knowledge-bases/new"
+							search={{ knowledgeBaseId: knowledgeBase.id, step: "chunking" }}
+						>
+							Build index
+						</Link>
+					)}
+				</p>
+			)}
 			{!lane.knowledgeBaseId && (
 				<p className="hint">
 					Not linked to a knowledge base on this server. Open one to assign it
@@ -176,6 +211,7 @@ function DatasetLane({
 							key={dataset.dataset_id}
 							dataset={dataset}
 							knowledgeBaseName={title}
+							knowledgeBaseId={lane.knowledgeBaseId}
 						/>
 					))
 				)}
@@ -233,7 +269,7 @@ export function DatasetLanes({
 					Datasets are written for a knowledge base, and there is none yet.
 					Create one first, then generate its questions here.
 				</p>
-				<Button asChild variant="link">
+				<Button asChild variant="secondary">
 					<Link to="/knowledge-bases/new">Create a knowledge base</Link>
 				</Button>
 			</div>

@@ -77,7 +77,7 @@ export function isAwaitingBackgroundTest(
 
 const ROLE_FALLBACK_LABELS: Partial<Record<ProviderRole, string>> = {
 	judge_llm: "uses LLM",
-	rerank: "LLM listwise",
+	rerank: "LLM reorders passages",
 	decision: "off",
 };
 
@@ -101,6 +101,6 @@ export function describeConnectionForRole(
 	const isListwiseFallback =
 		role === "rerank" && !connection.enabled_capabilities.includes("rerank");
 	return isListwiseFallback
-		? `${connection.display_name} (LLM listwise)`
+		? `${connection.display_name} (LLM reorders passages)`
 		: connection.display_name;
 }

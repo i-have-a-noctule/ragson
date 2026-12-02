@@ -91,7 +91,7 @@ export function DraftReview({
 					running questions against it.
 				</p>
 				<div className="run-actions">
-					<Button asChild variant="quiet">
+					<Button asChild variant="secondary">
 						<Link to="/knowledge-bases">Go to knowledge bases</Link>
 					</Button>
 				</div>
@@ -112,6 +112,8 @@ export function DraftReview({
 					isProcessed && (
 						<>
 							<ConfirmButton
+								tone="danger"
+								variant="quiet"
 								label={
 									isReviewable ? "Discard draft" : "Discard and start over"
 								}

@@ -170,7 +170,7 @@ export function DatasetGenerationPage({
 		<div className="workspace-section">
 			<section className="intro" aria-labelledby="generate-dataset-title">
 				<div className="run-actions">
-					<Button asChild variant="text">
+					<Button asChild variant="quiet">
 						<Link to="/datasets">
 							<ArrowLeft size={14} aria-hidden="true" />
 							Datasets

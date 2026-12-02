@@ -51,7 +51,7 @@ function OpenExperimentLink({
 	label: string;
 }) {
 	return (
-		<Button asChild variant="link">
+		<Button asChild variant="text">
 			<Link to="/experiments/$experimentId" params={{ experimentId }}>
 				{label}
 				<ArrowRight size={14} aria-hidden="true" />
@@ -101,7 +101,7 @@ function ScorecardPanel({
 	return (
 		<Panel
 			icon={Target}
-			title={`Scorecard · ${summary.name}`}
+			title={`Latest completed: ${summary.name}`}
 			titleId="experiment-overview-scorecard"
 			span={span}
 			aside={
@@ -114,6 +114,13 @@ function ScorecardPanel({
 				</span>
 			}
 		>
+			{query.data && (
+				<p className="mc-sub">
+					Knowledge base: {query.data.knowledge_base_id} · Dataset:{" "}
+					{query.data.dataset_name} · {formatInt(query.data.cases.length)}{" "}
+					{query.data.cases.length === 1 ? "question" : "questions"}
+				</p>
+			)}
 			{!query.data ? (
 				<DetailState query={query} />
 			) : rows.length === 0 ? (

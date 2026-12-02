@@ -2,15 +2,15 @@ import { expect, test } from "vitest";
 
 import {
 	connectionHealth,
-	connectionNote,
-	unconnectedProviderTypes,
+	connectionUsage,
+	orderedConnections,
+	problemConnectionCount,
 	verificationTag,
 } from "./provider-board";
 import type {
 	ConnectionState,
 	ProviderConnectionView,
 	ProviderType,
-	ProviderTypeView,
 } from "./provider-types";
 
 const connectionOf = (
@@ -33,17 +33,6 @@ const connectionOf = (
 	updated_at: null,
 });
 
-const typeOf = (providerType: ProviderType): ProviderTypeView => ({
-	provider_type: providerType,
-	display_name: providerType,
-	capabilities: ["llm"],
-	credential_fields: [],
-	documentation_url: "",
-	environment_variables: [],
-	supports_live_model_listing: false,
-	user_selectable_capabilities: false,
-});
-
 test("connectionHealth counts each state in a fixed order and drops empty states", () => {
 	const health = connectionHealth([
 		connectionOf("groq", "failing"),
@@ -57,26 +46,45 @@ test("connectionHealth counts each state in a fixed order and drops empty states
 	]);
 });
 
-test("connectionNote names the default roles, or the provider when it has none", () => {
+test("connectionUsage names the default roles, or says there is none", () => {
 	const openRouter = {
 		...connectionOf("openrouter", "ok"),
 		default_for_roles: ["llm" as const, "embedding" as const],
 	};
 
-	expect(connectionNote(openRouter)).toBe("Default for LLM, Embedding");
-	expect(connectionNote(connectionOf("groq", "ok"))).toBe("groq provider");
+	expect(connectionUsage(openRouter)).toBe("Default for LLM, Embedding");
+	expect(connectionUsage(connectionOf("groq", "ok"))).toBe("No default role");
 });
 
-test("unconnectedProviderTypes leaves out connected and local providers", () => {
-	const types = [typeOf("openai"), typeOf("local"), typeOf("groq")];
-
-	const available = unconnectedProviderTypes(types, [
-		connectionOf("groq", "ok"),
+test("orderedConnections puts problems first, then connections in use, then the rest by name", () => {
+	const inUse = {
+		...connectionOf("openai", "ok"),
+		default_for_roles: ["llm" as const],
+	};
+	const ordered = orderedConnections([
+		connectionOf("mistral", "ok"),
+		inUse,
+		connectionOf("groq", "unverified"),
+		connectionOf("cohere", "failing"),
 	]);
 
-	expect(available.map((providerType) => providerType.provider_type)).toEqual([
+	expect(ordered.map((connection) => connection.display_name)).toEqual([
+		"cohere",
 		"openai",
+		"groq",
+		"mistral",
 	]);
+});
+
+test("problemConnectionCount counts failing, degraded and unsupported connections", () => {
+	expect(
+		problemConnectionCount([
+			connectionOf("cohere", "failing"),
+			connectionOf("groq", "degraded"),
+			connectionOf("openai", "ok"),
+			connectionOf("mistral", "unverified"),
+		]),
+	).toBe(2);
 });
 
 test("verificationTag marks unverified and missing models, and nothing else", () => {
