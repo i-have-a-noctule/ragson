@@ -113,7 +113,6 @@ MODEL_CATALOG_TIMEOUT_SECONDS = 10.0
 LOCAL_MODEL_MARKERS_DIRECTORY = "local_models"
 OKFLINT_EXECUTABLE = "okflint"
 CACHED_DEPENDENCY_SETS = 32
-TRACING_CONSTRUCTION_ERRORS = (ValueError, TypeError, OSError)
 BOOTSTRAP_GRACEFUL_STOP_TIMEOUT_SECONDS = 10.0
 
 
@@ -124,28 +123,7 @@ def get_settings() -> Settings:
 
 @lru_cache
 def get_tracing() -> TracingRuntime:
-    settings = get_settings()
-    enabled = (
-        settings.langfuse_tracing_enabled
-        and settings.langfuse_public_key
-        and settings.langfuse_secret_key
-    )
-    if not enabled:
-        return NoopTracingRuntime()
-    # Deferred so the langfuse SDK is only imported when tracing is on.
-    from rag_sdk.integrations.langfuse.tracing_runtime import (  # noqa: PLC0415
-        LangfuseTracingRuntime,
-    )
-
-    try:
-        return LangfuseTracingRuntime(
-            public_key=settings.langfuse_public_key,
-            secret_key=settings.langfuse_secret_key,
-            host=settings.langfuse_host,
-        )
-    except TRACING_CONSTRUCTION_ERRORS as error:
-        logger.warning("tracing_init_failed", error=str(error))
-        return NoopTracingRuntime()
+    return NoopTracingRuntime()
 
 
 @lru_cache

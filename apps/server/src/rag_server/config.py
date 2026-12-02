@@ -75,20 +75,6 @@ class Settings(BaseSettings):
     chunk_size_chars: int = 1200
     chunk_overlap_chars: int = 200
 
-    langfuse_public_key: str = Field(
-        default="",
-        validation_alias=AliasChoices("LANGFUSE_PUBLIC_KEY", "LANGFUSE_INIT_PROJECT_PUBLIC_KEY"),
-    )
-    langfuse_secret_key: str = Field(
-        default="",
-        validation_alias=AliasChoices("LANGFUSE_SECRET_KEY", "LANGFUSE_INIT_PROJECT_SECRET_KEY"),
-    )
-    langfuse_host: str = Field(
-        default="http://localhost:3001",
-        validation_alias=AliasChoices("LANGFUSE_HOST", "LANGFUSE_BASE_URL"),
-    )
-    langfuse_tracing_enabled: bool = True
-
     hallucination_detector_model: str = "KRLabsOrg/lettucedect-v2-mmbert-base"
     evaluation_datasets_directory: Path = Path("./evaluation_datasets")
     history_database_path: Path = Path("./data/rag.sqlite3")

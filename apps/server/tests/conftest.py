@@ -75,10 +75,7 @@ FAKE_INFRASTRUCTURE_KEY = ResolvedInfrastructureKey(
 
 @pytest.fixture(autouse=True, scope="session")
 def tracing_disabled():
-    # Composition providers call get_tracing() directly, past dependency_overrides; without
-    # this a developer's Langfuse keys in .env would send test spans to their real project.
     with pytest.MonkeyPatch.context() as patch:
-        patch.setenv("LANGFUSE_TRACING_ENABLED", "false")
         # The model catalog caches are composition singletons built from get_settings().
         patch.setenv("FETCH_LIVE_MODEL_BENCHMARKS", "false")
         patch.setenv("FETCH_VERCEL_AI_GATEWAY_CATALOG", "false")

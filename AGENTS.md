@@ -12,7 +12,7 @@ Monorepo: a uv workspace (root `pyproject.toml`) for Python and a pnpm workspace
 
 **Every change in `apps/web-frontend-ui` must follow @apps/web-frontend-ui/project-architecture.md** (layers, feature folders, backend connection, rules, and the change checklist). Check a change against it before calling it done. If a change needs to break a rule, update that document in the same change and explain why.
 
-`rag_sdk` families: `core`, `tracing`, `knowledge`, `chunks`, `chunking`, `language_models`, `prompts`, `embeddings`, `decisions`, `vector_stores`, `graph_stores`, `retrieval`, `reranking`, `strategies`, `evaluation`, `ingestion`, `testing`, `integrations/<vendor>` (`chroma`, `qdrant`, `pgvector`, `pinecone`, `weaviate`, `neo4j`, `litellm`, `sentence_transformers`, `lettucedetect`, `langfuse`, `pydantic_ai`).
+`rag_sdk` families: `core`, `tracing`, `knowledge`, `chunks`, `chunking`, `language_models`, `prompts`, `embeddings`, `decisions`, `vector_stores`, `graph_stores`, `retrieval`, `reranking`, `strategies`, `evaluation`, `ingestion`, `testing`, `integrations/<vendor>` (`chroma`, `qdrant`, `pgvector`, `pinecone`, `weaviate`, `neo4j`, `litellm`, `sentence_transformers`, `lettucedetect`, `pydantic_ai`).
 
 `rag_server` layers, top to bottom: `main` → `api` → `composition` → `application` → `agents` → `infrastructure` → `config`. A layer imports only the layers below it.
 
@@ -22,7 +22,7 @@ Tests live next to their package: `packages/rag-sdk/tests` (never import `rag_se
 
 - `rag_sdk` never imports `rag_server`.
 - SDK families never import `rag_sdk.integrations`; integrations import families, never the reverse.
-- Vendor SDKs (`chromadb`, `qdrant_client`, `pinecone`, `weaviate`, `neo4j`, `litellm`, `sentence_transformers`, `lettucedetect`, `langfuse`, `pydantic_ai`, …) are imported only inside their `rag_sdk/integrations/<vendor>/` package. The one exception is `pydantic_ai` in `rag_server/agents`, which builds agents on it.
+- Vendor SDKs (`chromadb`, `qdrant_client`, `pinecone`, `weaviate`, `neo4j`, `litellm`, `sentence_transformers`, `lettucedetect`, `pydantic_ai`, …) are imported only inside their `rag_sdk/integrations/<vendor>/` package. The one exception is `pydantic_ai` in `rag_server/agents`, which builds agents on it.
 - `rag_server` layers follow the order above.
 
 ## Family contract pattern
