@@ -6,6 +6,7 @@ export {
 	useDatasetGenerationModel,
 	useDatasets,
 } from "./api/dataset-queries";
+export { datasetsSearchSchema } from "./model/dataset-tabs";
 export type { DatasetSummary } from "./model/dataset-types";
 export { categoryLabel } from "./model/query-types";
 export { DatasetEditorPage } from "./ui/DatasetEditorPage";

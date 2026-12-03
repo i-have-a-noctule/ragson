@@ -9,7 +9,7 @@ import type {
 	IndexInfo,
 	KnowledgeBaseInfo,
 } from "../model/knowledge-base-types";
-import { KnowledgeBaseLane } from "./KnowledgeBaseLane";
+import { KnowledgeBaseInspector } from "./KnowledgeBaseInspector";
 
 const updateDetails = vi.hoisted(() => ({
 	mutateAsync: vi.fn(async () => ({})),
@@ -54,8 +54,8 @@ const indexes: IndexInfo[] = [
 	},
 ];
 
-function renderLane(
-	overrides: Partial<Parameters<typeof KnowledgeBaseLane>[0]> = {},
+function renderInspector(
+	overrides: Partial<Parameters<typeof KnowledgeBaseInspector>[0]> = {},
 ) {
 	const props = {
 		knowledgeBase,
@@ -70,14 +70,14 @@ function renderLane(
 	};
 	render(
 		<QueryClientProvider client={new QueryClient()}>
-			<KnowledgeBaseLane {...props} />
+			<KnowledgeBaseInspector {...props} />
 		</QueryClientProvider>,
 	);
 	return props;
 }
 
 test("shows the build track, the chunk count and flags a failed index", () => {
-	renderLane();
+	renderInspector();
 
 	const track = screen.getByRole("list", {
 		name: "Build track of support-tickets",
@@ -96,14 +96,14 @@ test("shows the build track, the chunk count and flags a failed index", () => {
 });
 
 test("opens a step with its stage summary", async () => {
-	renderLane();
+	renderInspector();
 
 	await userEvent.click(screen.getByRole("button", { name: "Organise" }));
 	expect(screen.getByText("Converted")).toBeInTheDocument();
 });
 
 test("opens one stage panel at a time and closes it on a second click", async () => {
-	renderLane();
+	renderInspector();
 	const vectors = screen.getByRole("button", { name: "Build index" });
 
 	await userEvent.click(vectors);
@@ -123,7 +123,7 @@ test("opens one stage panel at a time and closes it on a second click", async ()
 });
 
 test("asks the page to open the build form from the chunk stage", async () => {
-	const props = renderLane();
+	const props = renderInspector();
 
 	await userEvent.click(screen.getByRole("button", { name: "Chunking" }));
 	await userEvent.click(
@@ -134,7 +134,7 @@ test("asks the page to open the build form from the chunk stage", async () => {
 });
 
 test("deletes an index after a second click and reports it", async () => {
-	const props = renderLane();
+	const props = renderInspector();
 
 	await userEvent.click(screen.getByRole("button", { name: "Build index" }));
 	const table = screen.getByRole("table", {
@@ -153,7 +153,7 @@ test("deletes an index after a second click and reports it", async () => {
 });
 
 test("shows the backend message when deleting an index fails", async () => {
-	renderLane({
+	renderInspector({
 		onDeleteIndex: vi.fn(async () => {
 			throw new ApiError("The vector store is unreachable.", 503);
 		}),
@@ -173,12 +173,9 @@ test("shows the backend message when deleting an index fails", async () => {
 	).toBeInTheDocument();
 });
 
-test("titles the lane with the name and keeps the id beside it", () => {
-	renderLane();
+test("keeps the id beside the name, which the drawer title shows", () => {
+	renderInspector();
 
-	expect(
-		screen.getByRole("heading", { name: "Support tickets" }),
-	).toBeInTheDocument();
 	expect(screen.getByText("support-tickets")).toBeInTheDocument();
 	expect(
 		screen.getByText("Tickets exported from the help desk."),
@@ -186,13 +183,11 @@ test("titles the lane with the name and keeps the id beside it", () => {
 });
 
 test("offers no details editing for a built-in knowledge base", () => {
-	renderLane({
+	renderInspector({
 		knowledgeBase: { ...knowledgeBase, name: null, origin: "built_in" },
 	});
 
-	expect(
-		screen.getByRole("heading", { name: "support-tickets" }),
-	).toBeInTheDocument();
+	expect(screen.queryByText("support-tickets")).not.toBeInTheDocument();
 	expect(
 		screen.queryByRole("button", { name: "Edit details" }),
 	).not.toBeInTheDocument();
@@ -200,7 +195,7 @@ test("offers no details editing for a built-in knowledge base", () => {
 
 test("saves edited details and reports it", async () => {
 	updateDetails.mutateAsync.mockClear();
-	renderLane();
+	renderInspector();
 
 	await userEvent.click(screen.getByRole("button", { name: "Edit details" }));
 	const name = screen.getByRole("textbox", { name: "Name" });
@@ -223,7 +218,7 @@ test("saves edited details and reports it", async () => {
 
 test("refuses to save a blank name", async () => {
 	updateDetails.mutateAsync.mockClear();
-	renderLane();
+	renderInspector();
 
 	await userEvent.click(screen.getByRole("button", { name: "Edit details" }));
 	await userEvent.clear(screen.getByRole("textbox", { name: "Name" }));
@@ -254,7 +249,7 @@ async function openIndexesTable() {
 }
 
 test("makes a ready index the default and leaves failed ones alone", async () => {
-	const props = renderLane({ indexes: indexesWithReadyVariant });
+	const props = renderInspector({ indexes: indexesWithReadyVariant });
 
 	const table = await openIndexesTable();
 	const [failedRow, readyRow] = within(table)
@@ -278,7 +273,7 @@ test("makes a ready index the default and leaves failed ones alone", async () =>
 });
 
 test("shows the backend message when making an index the default fails", async () => {
-	renderLane({
+	renderInspector({
 		indexes: indexesWithReadyVariant,
 		onMakeDefaultIndex: vi.fn(async () => {
 			throw new ApiError("index recursive-800-100 is still building", 409);

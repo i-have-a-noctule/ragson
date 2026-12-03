@@ -15,6 +15,7 @@ export {
 	selectableIndexes,
 } from "./model/index-catalog";
 export { displayNameOf } from "./model/knowledge-base-details";
+export { knowledgeBasesSearchSchema } from "./model/knowledge-base-stages";
 export type {
 	IndexCatalog,
 	KnowledgeBaseInfo,

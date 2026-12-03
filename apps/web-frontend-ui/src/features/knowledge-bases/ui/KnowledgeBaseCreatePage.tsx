@@ -3,6 +3,7 @@ import { Layers } from "lucide-react";
 import { useState } from "react";
 import { isNotFound, messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
+import { BackLink } from "@/shared/ui/BackLink";
 import { Button } from "@/shared/ui/button";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import {
@@ -173,6 +174,7 @@ export function KnowledgeBaseCreatePage({
 
 	return (
 		<div className="workspace-section">
+			<BackLink to="/knowledge-bases" label="Knowledge bases" />
 			<PageHeader
 				icon={Layers}
 				title={title}

@@ -1,17 +1,19 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import {
-	ArrowLeft,
+	AlignLeft,
 	Check,
 	Database,
 	Download,
 	Layers,
 	List,
+	Tag,
 } from "lucide-react";
 import { type SyntheticEvent, useState } from "react";
 import { isRetryable, messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
+import { BackLink } from "@/shared/ui/BackLink";
 import { Button } from "@/shared/ui/button";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
 import { Input } from "@/shared/ui/input";
@@ -109,7 +111,9 @@ function DetailsBlock({
 				)}
 			</div>
 			<div className="field">
-				<Label htmlFor="dataset-name">Name</Label>
+				<Label htmlFor="dataset-name" icon={Tag}>
+					Name
+				</Label>
 				<Input
 					id="dataset-name"
 					value={name}
@@ -119,7 +123,9 @@ function DetailsBlock({
 				/>
 			</div>
 			<div className="field">
-				<Label htmlFor="dataset-description">Description</Label>
+				<Label htmlFor="dataset-description" icon={AlignLeft}>
+					Description
+				</Label>
 				<Textarea
 					id="dataset-description"
 					value={description}
@@ -241,14 +247,7 @@ export function DatasetEditorPage({ datasetId }: DatasetEditorPageProps) {
 	return (
 		<div className="workspace-section">
 			<div className="history-detail" aria-busy={datasetQuery.isPending}>
-				<div className="inspector-head">
-					<Button asChild variant="quiet">
-						<Link to="/datasets">
-							<ArrowLeft size={14} aria-hidden="true" />
-							Datasets
-						</Link>
-					</Button>
-				</div>
+				<BackLink to="/datasets" label="Datasets" />
 				{datasetQuery.isSuccess && (
 					<PageHeader
 						icon={List}

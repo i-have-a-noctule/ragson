@@ -1,10 +1,19 @@
-import { X } from "lucide-react";
+import { ArrowLeft, X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
-import type { ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
+import { Button } from "@/shared/ui/button";
+
+/** A drawer opened from another drawer goes back to it, one step, instead of closing both. */
+export interface DrawerBack {
+	label: string;
+	onBack: () => void;
+}
 
 interface SideDrawerProps {
 	isOpen: boolean;
 	title: ReactNode;
+	description?: ReactNode;
+	back?: DrawerBack;
 	isWide?: boolean;
 	onClose: () => void;
 	children: ReactNode;
@@ -13,10 +22,13 @@ interface SideDrawerProps {
 export function SideDrawer({
 	isOpen,
 	title,
+	description,
+	back,
 	isWide = false,
 	onClose,
 	children,
 }: SideDrawerProps) {
+	const contentRef = useRef<HTMLDivElement>(null);
 	return (
 		<DialogPrimitive.Root
 			open={isOpen}
@@ -25,14 +37,39 @@ export function SideDrawer({
 			<DialogPrimitive.Portal>
 				<DialogPrimitive.Overlay className="drawer-backdrop" />
 				<DialogPrimitive.Content
+					ref={contentRef}
 					className={isWide ? "drawer drawer-wide" : "drawer"}
-					aria-describedby={undefined}
+					{...(description ? {} : { "aria-describedby": undefined })}
+					tabIndex={-1}
+					// Radix focuses the first control, the close button, which then shows its focus ring.
+					onOpenAutoFocus={(event) => {
+						event.preventDefault();
+						contentRef.current?.focus();
+					}}
 				>
 					<div className="drawer-panel">
 						<header className="drawer-head">
-							<DialogPrimitive.Title className="drawer-title">
-								{title}
-							</DialogPrimitive.Title>
+							<div className="drawer-heading">
+								{back && (
+									<Button
+										type="button"
+										variant="quiet"
+										className="back-link"
+										onClick={back.onBack}
+									>
+										<ArrowLeft size={14} aria-hidden="true" />
+										{back.label}
+									</Button>
+								)}
+								<DialogPrimitive.Title className="drawer-title">
+									{title}
+								</DialogPrimitive.Title>
+								{description && (
+									<DialogPrimitive.Description className="hint">
+										{description}
+									</DialogPrimitive.Description>
+								)}
+							</div>
 							<DialogPrimitive.Close
 								className="drawer-close"
 								aria-label="Close"

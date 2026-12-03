@@ -1,37 +1,22 @@
-/* Loading lanes, still used by the datasets screen. */
-.knowledge-base-lanes {
+/* The details drawer: the facts, build track and indexes of one knowledge base, unframed. */
+.knowledge-base-inspector {
 	display: grid;
 	gap: var(--spacing-16);
+	min-width: 0;
 }
 
-.knowledge-base-lane-skeleton {
-	height: 168px;
-	border-radius: var(--radius-cards);
-}
-
-/* Knowledge bases page: one Mission Control panel per knowledge base. */
-.mc-grid > .knowledge-base-panel-skeleton {
-	grid-column: span 4;
-	height: 220px;
-	border-radius: var(--radius-cards);
-}
-
-/* A column, so the action row sits on the bottom edge of every panel in a row. */
-.mc-panel.knowledge-base-panel {
-	display: flex;
-	flex-direction: column;
-}
-
-.knowledge-base-panel p {
+.knowledge-base-inspector p {
 	margin: 0;
 }
 
-.knowledge-base-panel .mc-panel-title {
-	overflow-wrap: anywhere;
+.knowledge-base-inspector-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-8) var(--spacing-12);
 }
 
 .knowledge-base-id {
-	margin-top: calc(var(--spacing-8) * -1);
 	font-family: var(--font-code);
 	font-size: var(--text-label-sm);
 	color: var(--text-subtle);
@@ -176,21 +161,13 @@
 	color: var(--accent-brand);
 }
 
-.knowledge-base-panel-actions {
-	margin-top: auto;
+.knowledge-base-inspector-actions {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--spacing-8);
 	padding-top: var(--spacing-12);
 	box-shadow: inset 0 0.5px 0 var(--border-hairline);
-}
-
-/* A compact action row: the panel is narrow, so its buttons drop to label size. */
-.knowledge-base-panel-actions .btn:not(.btn-icon) {
-	min-height: 32px;
-	padding: var(--spacing-8) var(--spacing-16);
-	font-size: var(--text-label);
 }
 
 .knowledge-base-stage-summary {
@@ -267,28 +244,6 @@
 	font-size: var(--text-label);
 	line-height: var(--leading-label);
 	color: var(--text-muted);
-}
-
-.knowledge-base-blocker {
-	display: flex;
-	flex-wrap: wrap;
-	gap: var(--spacing-12);
-	align-items: center;
-	padding: var(--spacing-12) var(--spacing-20);
-	border-radius: var(--radius-cards);
-	background: var(--surface-raised);
-	color: var(--text-strong);
-	font-size: var(--text-body-sm);
-}
-
-.knowledge-base-blocker > svg {
-	flex: none;
-	color: var(--text-muted);
-}
-
-.knowledge-base-blocker > p {
-	flex: 1 1 16rem;
-	margin: 0;
 }
 
 .knowledge-base-built-in {

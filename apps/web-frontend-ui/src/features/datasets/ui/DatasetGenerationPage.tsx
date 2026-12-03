@@ -1,5 +1,5 @@
-import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Sparkles } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
+import { Hash, Layers, Sparkles, Tag } from "lucide-react";
 import { type SyntheticEvent, useState } from "react";
 import {
 	type ProviderSelection,
@@ -8,6 +8,7 @@ import {
 } from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
+import { BackLink } from "@/shared/ui/BackLink";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
@@ -116,7 +117,10 @@ function GenerationForm({
 				whose quotes it can find in the cited concepts.
 			</p>
 			<fieldset className="field">
-				<legend className="field-label">Knowledge base</legend>
+				<legend className="field-label">
+					<Layers className="field-label-icon" aria-hidden="true" />
+					Knowledge base
+				</legend>
 				<KnowledgeBaseSelect
 					id="generation-knowledge-base"
 					value={knowledgeBaseId}
@@ -130,7 +134,10 @@ function GenerationForm({
 				onSelectionChange={setChosenLanguageModel}
 			/>
 			<fieldset className="field">
-				<legend className="field-label">Cases</legend>
+				<legend className="field-label">
+					<Hash className="field-label-icon" aria-hidden="true" />
+					Cases
+				</legend>
 				<div className="segmented">
 					{GENERATION_SIZES.map((size) => (
 						<label key={size}>
@@ -148,7 +155,9 @@ function GenerationForm({
 				</div>
 			</fieldset>
 			<div className="field">
-				<Label htmlFor="generation-name">Name</Label>
+				<Label htmlFor="generation-name" icon={Tag}>
+					Name
+				</Label>
 				<Input
 					id="generation-name"
 					value={name}
@@ -169,14 +178,7 @@ export function DatasetGenerationPage({
 	return (
 		<div className="workspace-section">
 			<section className="intro" aria-labelledby="generate-dataset-title">
-				<div className="run-actions">
-					<Button asChild variant="quiet">
-						<Link to="/datasets">
-							<ArrowLeft size={14} aria-hidden="true" />
-							Datasets
-						</Link>
-					</Button>
-				</div>
+				<BackLink to="/datasets" label="Datasets" />
 				<PageHeader
 					icon={Sparkles}
 					title="Generate a dataset"

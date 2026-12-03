@@ -4,6 +4,7 @@ import { StatusBadge } from "@/features/providers";
 import { formatDateTime, formatMs } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { CheckError } from "@/shared/ui/CheckError";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
 import {
 	DEFAULT_SOURCE_LABELS,
@@ -58,7 +59,7 @@ function CheckOutcome({
 	connection: InfrastructureConnectionView;
 }) {
 	const [check] = connection.status.checks;
-	if (check?.error) return <p className="row-error">{check.error}</p>;
+	if (check?.error) return <CheckError error={check.error} />;
 	if (connection.status.state === "ok" && check?.latency_ms != null)
 		return (
 			<span className="hint">Reachable in {formatMs(check.latency_ms)}</span>

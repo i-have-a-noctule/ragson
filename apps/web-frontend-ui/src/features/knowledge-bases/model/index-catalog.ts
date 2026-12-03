@@ -2,7 +2,6 @@ import { describeIndex } from "./chunkers";
 import type {
 	IndexCatalog,
 	IndexInfo,
-	KnowledgeBaseInfo,
 	SelectableIndex,
 } from "./knowledge-base-types";
 
@@ -18,22 +17,6 @@ export const indexesOf = (catalog: IndexCatalog, knowledgeBaseId: string) =>
 export const isAnyIndexBuilding = (catalog: IndexCatalog) =>
 	[...catalog.indexesByKnowledgeBase.values()].some((indexes) =>
 		indexes.some((index) => index.status === "building"),
-	);
-
-export interface IndexHealthRow {
-	knowledgeBase: KnowledgeBaseInfo;
-	index: IndexInfo;
-}
-
-export const indexHealthRows = (
-	knowledgeBases: KnowledgeBaseInfo[],
-	catalog: IndexCatalog,
-): IndexHealthRow[] =>
-	knowledgeBases.flatMap((knowledgeBase) =>
-		indexesOf(catalog, knowledgeBase.id).map((index) => ({
-			knowledgeBase,
-			index,
-		})),
 	);
 
 function readyIndexIn(

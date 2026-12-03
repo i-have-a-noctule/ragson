@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, Layers } from "lucide-react";
 import { useRef, useState } from "react";
 import type { ProviderSelection } from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
@@ -337,7 +337,9 @@ export function ChunkingPreview({
 		<div className="chunking-preview" aria-busy={isWorking}>
 			<div className="preview-toolbar">
 				<div className="field preview-knowledge-base-field">
-					<Label htmlFor="preview-knowledge-base">Knowledge base</Label>
+					<Label htmlFor="preview-knowledge-base" icon={Layers}>
+						Knowledge base
+					</Label>
 					<Select
 						value={knowledgeBaseId ?? ""}
 						disabled={knowledgeBaseIds.length <= 1}

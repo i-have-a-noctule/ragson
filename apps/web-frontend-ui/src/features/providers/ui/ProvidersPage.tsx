@@ -167,7 +167,15 @@ function ReadyProviders({
 			<SideDrawer
 				isOpen={managedConnection !== null}
 				isWide
-				title={`Manage ${managedConnection?.display_name ?? ""}`}
+				title="Connection details"
+				back={
+					openRole
+						? {
+								label: `${ROLE_TITLES[openRole]} default`,
+								onBack: () => showInSection({ tab: openRole }),
+							}
+						: undefined
+				}
 				onClose={() => showInSection({ tab: openRole })}
 			>
 				{managedConnection && (
@@ -253,6 +261,19 @@ export function ProvidersPage({ search }: ProvidersPageProps) {
 					/>
 					<ConnectionForm
 						isOpen={formTarget !== null}
+						back={
+							search.connection
+								? {
+										label: "Connection details",
+										onBack: () => setFormTarget(null),
+									}
+								: search.tab
+									? {
+											label: `${ROLE_TITLES[search.tab]} default`,
+											onBack: () => setFormTarget(null),
+										}
+									: undefined
+						}
 						providerTypes={providers.catalog.types}
 						connection={formTarget?.connection ?? null}
 						initialProviderType={formTarget?.providerType ?? null}

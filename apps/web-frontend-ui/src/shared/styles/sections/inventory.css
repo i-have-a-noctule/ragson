@@ -206,44 +206,6 @@
 	gap: var(--spacing-8);
 }
 
-.inspector-views {
-	display: inline-flex;
-	width: fit-content;
-	min-inline-size: 0;
-	margin: 0;
-	padding: var(--spacing-4);
-	gap: var(--spacing-4);
-	box-shadow: var(--elevation-hairline);
-	border-radius: var(--radius-buttons);
-}
-
-.inspector-views button {
-	min-height: 36px;
-	padding: 0 var(--spacing-20);
-	border: 0;
-	border-radius: var(--radius-buttons);
-	background: transparent;
-	font-size: var(--text-body-sm);
-	color: var(--text-muted);
-	cursor: pointer;
-	transition: background-color 150ms ease;
-}
-
-.inspector-views button:hover {
-	background: var(--surface-card);
-}
-
-.inspector-views button[aria-pressed="true"] {
-	background: var(--surface-raised);
-	color: var(--text-strong);
-	box-shadow: var(--elevation-hairline);
-}
-
-.inspector-views button:focus-visible {
-	outline: var(--focus-ring);
-	outline-offset: 1px;
-}
-
 .inspector-grid {
 	display: grid;
 	align-items: start;
@@ -318,16 +280,12 @@
 	color: var(--text-muted);
 }
 
-.inspector-checks .row-error {
+.inspector-checks .check-error {
 	grid-column: 1 / -1;
-	max-width: none;
-	margin-top: 0;
 }
 
+/* An explanation, so it has no frame (DESIGN.md section 4). */
 .inspector-note {
-	padding: var(--spacing-12) var(--spacing-16);
-	border-radius: var(--radius-inputs);
-	background: var(--surface-nested);
 	font-size: var(--text-label);
 	line-height: var(--leading-label);
 	color: var(--text-muted);

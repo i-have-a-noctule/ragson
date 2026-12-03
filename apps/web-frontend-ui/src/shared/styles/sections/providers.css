@@ -137,8 +137,24 @@
 	border-top: 1px solid var(--border-hairline);
 }
 
-/* A drawer's actions stay on its bottom edge while a long form scrolls behind them. */
-.drawer-body > .drawer-actions {
+/* A form inside a drawer lays its fields out on the drawer body itself. */
+.drawer-form {
+	display: contents;
+}
+
+/*
+ * A drawer's actions sit on its bottom edge (rule 19): the body becomes a column that fills the
+ * panel, the actions take the space left above them, and they stay there while a long form scrolls.
+ */
+.drawer-body:has(> .drawer-actions, > .drawer-form > .drawer-actions) {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+}
+
+.drawer-body > .drawer-actions,
+.drawer-form > .drawer-actions {
+	margin-top: auto;
 	position: sticky;
 	bottom: calc(-1 * var(--spacing-24));
 	z-index: 1;
@@ -744,6 +760,41 @@
 	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--spacing-8);
+}
+
+/* Controls on the right of a role row (a picker, a text action, an icon), used by Knowledge bases and Datasets too. */
+.role-row-controls {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--spacing-8);
+	min-width: 0;
+}
+
+.role-row-controls .role-picker {
+	flex: 1;
+}
+
+.role-picker .role-picker-icon {
+	width: 16px;
+	height: 16px;
+	flex: none;
+	color: var(--text-subtle);
+}
+
+/* A tab whose body is an intro line, then role rows (Knowledge bases, Datasets). */
+.role-tab-body {
+	display: grid;
+	gap: var(--spacing-16);
+	min-width: 0;
+}
+
+/* Progress and failure reasons span the whole row, under the name and the controls. */
+.role-row-extra {
+	grid-column: 1 / -1;
+	display: grid;
+	gap: var(--spacing-8);
+	min-width: 0;
 }
 
 .role-row-title .tag {

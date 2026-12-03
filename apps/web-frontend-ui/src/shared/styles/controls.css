@@ -323,6 +323,16 @@
 	line-height: var(--leading-body-sm);
 }
 
+/* DESIGN.md: every label that names a field carries a 14px icon in Smoke. */
+.field-label-icon {
+	display: inline-block;
+	width: 14px;
+	height: 14px;
+	margin-right: var(--spacing-8);
+	vertical-align: -2px;
+	color: var(--text-subtle);
+}
+
 .count {
 	font-size: var(--text-label);
 	font-variant-numeric: tabular-nums;
@@ -479,6 +489,17 @@ kbd {
 .btn-quiet:hover:not(:disabled) {
 	background: var(--surface-raised);
 	color: var(--text-strong);
+}
+
+/*
+ * Back from a child screen or a stacked drawer: a quiet button whose arrow lines up with the page
+ * header or drawer title under it (the negative margin takes back the quiet padding).
+ */
+.back-link {
+	justify-self: start;
+	align-self: start;
+	margin-left: calc(-1 * var(--spacing-16));
+	color: var(--text-muted);
 }
 
 .btn-icon {
@@ -759,6 +780,22 @@ legend.field-label + * {
 .menu-item-check svg {
 	width: 14px;
 	height: 14px;
+}
+
+/* Model and store pickers show the vendor mark before the name (DESIGN.md section 7). */
+[data-slot="select-item"] .brand-logo,
+[data-slot="select-trigger"] .brand-logo {
+	display: inline-block;
+	width: 16px;
+	height: 16px;
+	margin-right: var(--spacing-8);
+	vertical-align: -3px;
+}
+
+/* A documentation link under a field: a text action with its external-link mark. */
+.field-link {
+	justify-self: start;
+	gap: var(--spacing-4);
 }
 
 .menu-item-meta {

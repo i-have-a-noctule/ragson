@@ -1,12 +1,21 @@
-import { Check, Plus, X } from "lucide-react";
+import {
+	Check,
+	ExternalLink,
+	Plug,
+	Plus,
+	ShieldCheck,
+	Tag,
+} from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { type SyntheticEvent, useState } from "react";
 
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
+import { BrandLogo } from "@/shared/ui/BrandLogo";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
+import { type DrawerBack, SideDrawer } from "@/shared/ui/SideDrawer";
 import {
 	Select,
 	SelectContent,
@@ -32,6 +41,7 @@ import {
 	withClearedSecret,
 	withSecret,
 } from "../model/connection-form";
+import { PROVIDER_LOGOS } from "../model/provider-logos";
 import { CAPABILITY_LABELS } from "../model/provider-roles";
 import type {
 	ProviderCapability,
@@ -47,6 +57,7 @@ const NO_PROVIDER_ERROR = "Pick a provider.";
 
 interface ConnectionFormProps {
 	isOpen: boolean;
+	back?: DrawerBack;
 	providerTypes: ProviderTypeView[];
 	connection: ProviderConnectionView | null;
 	initialProviderType: ProviderType | null;
@@ -66,7 +77,10 @@ function CapabilityChecks({
 }) {
 	return (
 		<fieldset className="field">
-			<legend className="field-label">Capabilities</legend>
+			<legend className="field-label">
+				<ShieldCheck className="field-label-icon" aria-hidden="true" />
+				Capabilities
+			</legend>
 			<div className="capability-checks">
 				{providerType.capabilities.map((capability) => (
 					<label key={capability} className="check-row">
@@ -108,7 +122,9 @@ function ProviderTypeField({
 }) {
 	return (
 		<div className="field">
-			<Label htmlFor="provider-type">Provider</Label>
+			<Label htmlFor="provider-type" icon={Plug}>
+				Provider
+			</Label>
 			<Select
 				value={providerType?.provider_type ?? ""}
 				onValueChange={onChange}
@@ -125,6 +141,7 @@ function ProviderTypeField({
 									key={candidate.provider_type}
 									value={candidate.provider_type}
 								>
+									<BrandLogo logo={PROVIDER_LOGOS[candidate.provider_type]} />
 									{candidate.display_name}
 									{connectedProviderTypes.has(candidate.provider_type) && (
 										<span className="menu-item-meta"> · connected</span>
@@ -136,14 +153,16 @@ function ProviderTypeField({
 				</SelectContent>
 			</Select>
 			{providerType && (
-				<a
-					className="side-link"
-					href={providerType.documentation_url}
-					target="_blank"
-					rel="noreferrer"
-				>
-					{providerType.display_name} documentation
-				</a>
+				<Button asChild variant="text" className="field-link">
+					<a
+						href={providerType.documentation_url}
+						target="_blank"
+						rel="noreferrer"
+					>
+						{providerType.display_name} documentation
+						<ExternalLink size={14} aria-hidden="true" />
+					</a>
+				</Button>
 			)}
 		</div>
 	);
@@ -156,7 +175,7 @@ function FormBody({
 	connectedProviderTypes,
 	secretsStorageAvailable,
 	onClose,
-}: Omit<ConnectionFormProps, "isOpen">) {
+}: Omit<ConnectionFormProps, "isOpen" | "back">) {
 	const createConnection = useCreateProviderConnection();
 	const updateConnection = useUpdateProviderConnection();
 	const [values, setValues] = useState<ConnectionFormValues>(() =>
@@ -201,7 +220,7 @@ function FormBody({
 
 	return (
 		<form
-			className="drawer-body scroll-visible"
+			className="drawer-form"
 			noValidate
 			onSubmit={(event) => void submit(event)}
 		>
@@ -216,7 +235,9 @@ function FormBody({
 				/>
 			)}
 			<div className="field">
-				<Label htmlFor="connection-name">Name</Label>
+				<Label htmlFor="connection-name" icon={Tag}>
+					Name
+				</Label>
 				<Input
 					id="connection-name"
 					value={values.displayName}
@@ -290,49 +311,29 @@ function FormBody({
 
 export function ConnectionForm({
 	isOpen,
+	back,
 	onClose,
 	connection,
 	...formProps
 }: ConnectionFormProps) {
 	return (
-		<DialogPrimitive.Root
-			open={isOpen}
-			onOpenChange={(nextIsOpen) => !nextIsOpen && onClose()}
+		<SideDrawer
+			isOpen={isOpen}
+			title={
+				connection ? `Edit ${connection.display_name}` : "Add a connection"
+			}
+			back={back}
+			onClose={onClose}
 		>
-			<DialogPrimitive.Portal>
-				<DialogPrimitive.Overlay className="drawer-backdrop" />
-				<DialogPrimitive.Content
-					className="drawer"
-					aria-describedby={undefined}
-				>
-					<div className="drawer-panel">
-						<header className="drawer-head">
-							<DialogPrimitive.Title className="drawer-title">
-								{connection
-									? `Edit ${connection.display_name}`
-									: "Add a connection"}
-							</DialogPrimitive.Title>
-							<DialogPrimitive.Close
-								className="drawer-close"
-								aria-label="Close"
-							>
-								<X aria-hidden="true" />
-							</DialogPrimitive.Close>
-						</header>
-						{isOpen && (
-							<FormBody
-								key={
-									connection?.connection_id ??
-									`new-${formProps.initialProviderType ?? "any"}`
-								}
-								connection={connection}
-								onClose={onClose}
-								{...formProps}
-							/>
-						)}
-					</div>
-				</DialogPrimitive.Content>
-			</DialogPrimitive.Portal>
-		</DialogPrimitive.Root>
+			<FormBody
+				key={
+					connection?.connection_id ??
+					`new-${formProps.initialProviderType ?? "any"}`
+				}
+				connection={connection}
+				onClose={onClose}
+				{...formProps}
+			/>
+		</SideDrawer>
 	);
 }

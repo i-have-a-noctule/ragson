@@ -1,12 +1,14 @@
-import { Check, Plus, X } from "lucide-react";
+import { Check, ExternalLink, Plus, Server, Tag } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { type SyntheticEvent, useState } from "react";
 import { CredentialInput, isSecretField } from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
+import { BrandLogo } from "@/shared/ui/BrandLogo";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
+import { type DrawerBack, SideDrawer } from "@/shared/ui/SideDrawer";
 import {
 	Select,
 	SelectContent,
@@ -41,11 +43,13 @@ import type {
 	InfrastructureKind,
 	InfrastructureTypeView,
 } from "../model/infrastructure-types";
+import { STORAGE_LOGOS } from "../model/storage-logos";
 
 const DISPLAY_NAME_MAX_LENGTH = 80;
 
 interface InfrastructureConnectionFormProps {
 	isOpen: boolean;
+	back?: DrawerBack;
 	infrastructureTypes: InfrastructureTypeView[];
 	connection: InfrastructureConnectionView | null;
 	initialKind: InfrastructureKind | null;
@@ -68,7 +72,9 @@ function TypeField({
 	})).filter((group) => group.types.length > 0);
 	return (
 		<div className="field">
-			<Label htmlFor="infrastructure-type">Type</Label>
+			<Label htmlFor="infrastructure-type" icon={Server}>
+				Type
+			</Label>
 			<Select
 				value={infrastructureType?.infrastructure_type ?? ""}
 				onValueChange={(infrastructureTypeName) =>
@@ -92,6 +98,9 @@ function TypeField({
 									key={candidate.infrastructure_type}
 									value={candidate.infrastructure_type}
 								>
+									<BrandLogo
+										logo={STORAGE_LOGOS[candidate.infrastructure_type]}
+									/>
 									{candidate.display_name}
 								</SelectItem>
 							))}
@@ -104,14 +113,16 @@ function TypeField({
 					<p className="hint">
 						{describeVersionRequirement(infrastructureType)}
 					</p>
-					<a
-						className="side-link"
-						href={infrastructureType.documentation_url}
-						target="_blank"
-						rel="noreferrer"
-					>
-						{infrastructureType.display_name} documentation
-					</a>
+					<Button asChild variant="text" className="field-link">
+						<a
+							href={infrastructureType.documentation_url}
+							target="_blank"
+							rel="noreferrer"
+						>
+							{infrastructureType.display_name} documentation
+							<ExternalLink size={14} aria-hidden="true" />
+						</a>
+					</Button>
 				</>
 			)}
 		</div>
@@ -124,7 +135,7 @@ function FormBody({
 	initialKind,
 	secretsStorageAvailable,
 	onClose,
-}: Omit<InfrastructureConnectionFormProps, "isOpen">) {
+}: Omit<InfrastructureConnectionFormProps, "isOpen" | "back">) {
 	const createConnection = useCreateInfrastructureConnection();
 	const updateConnection = useUpdateInfrastructureConnection();
 	const selectableTypes = creatableTypes(infrastructureTypes, initialKind);
@@ -162,7 +173,7 @@ function FormBody({
 
 	return (
 		<form
-			className="drawer-body scroll-visible"
+			className="drawer-form"
 			noValidate
 			onSubmit={(event) => void submit(event)}
 		>
@@ -174,7 +185,9 @@ function FormBody({
 				/>
 			)}
 			<div className="field">
-				<Label htmlFor="infrastructure-connection-name">Name</Label>
+				<Label htmlFor="infrastructure-connection-name" icon={Tag}>
+					Name
+				</Label>
 				<Input
 					id="infrastructure-connection-name"
 					value={values.displayName}
@@ -239,49 +252,28 @@ function FormBody({
 
 export function InfrastructureConnectionForm({
 	isOpen,
+	back,
 	onClose,
 	connection,
 	...formProps
 }: InfrastructureConnectionFormProps) {
 	return (
-		<DialogPrimitive.Root
-			open={isOpen}
-			onOpenChange={(nextIsOpen) => !nextIsOpen && onClose()}
+		<SideDrawer
+			isOpen={isOpen}
+			title={
+				connection ? `Edit ${connection.display_name}` : "Add a connection"
+			}
+			back={back}
+			onClose={onClose}
 		>
-			<DialogPrimitive.Portal>
-				<DialogPrimitive.Overlay className="drawer-backdrop" />
-				<DialogPrimitive.Content
-					className="drawer"
-					aria-describedby={undefined}
-				>
-					<div className="drawer-panel">
-						<header className="drawer-head">
-							<DialogPrimitive.Title className="drawer-title">
-								{connection
-									? `Edit ${connection.display_name}`
-									: "Add a connection"}
-							</DialogPrimitive.Title>
-							<DialogPrimitive.Close
-								className="drawer-close"
-								aria-label="Close"
-							>
-								<X aria-hidden="true" />
-							</DialogPrimitive.Close>
-						</header>
-						{isOpen && (
-							<FormBody
-								key={
-									connection?.connection_id ??
-									`new-${formProps.initialKind ?? "any"}`
-								}
-								connection={connection}
-								onClose={onClose}
-								{...formProps}
-							/>
-						)}
-					</div>
-				</DialogPrimitive.Content>
-			</DialogPrimitive.Portal>
-		</DialogPrimitive.Root>
+			<FormBody
+				key={
+					connection?.connection_id ?? `new-${formProps.initialKind ?? "any"}`
+				}
+				connection={connection}
+				onClose={onClose}
+				{...formProps}
+			/>
+		</SideDrawer>
 	);
 }

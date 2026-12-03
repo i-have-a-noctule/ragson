@@ -1,5 +1,15 @@
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowRight, Check, Plus, Upload, X } from "lucide-react";
+import {
+	AlignLeft,
+	ArrowRight,
+	Check,
+	FileUp,
+	Layers,
+	ListChecks,
+	Plus,
+	Tag,
+	Upload,
+} from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { type ChangeEvent, type SyntheticEvent, useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
@@ -7,6 +17,7 @@ import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
+import { SideDrawer } from "@/shared/ui/SideDrawer";
 import { Textarea } from "@/shared/ui/textarea";
 import {
 	useCreateDataset,
@@ -117,13 +128,16 @@ function NewDatasetForm({ request }: { request: NewDatasetRequest }) {
 
 	return (
 		<form
-			className="drawer-body scroll-visible"
+			className="drawer-form"
 			noValidate
 			aria-label="New dataset"
 			onSubmit={(event) => void submit(event)}
 		>
 			<fieldset className="field">
-				<legend className="field-label">Knowledge base</legend>
+				<legend className="field-label">
+					<Layers className="field-label-icon" aria-hidden="true" />
+					Knowledge base
+				</legend>
 				<KnowledgeBaseSelect
 					id="new-dataset-knowledge-base"
 					value={knowledgeBaseId}
@@ -136,7 +150,10 @@ function NewDatasetForm({ request }: { request: NewDatasetRequest }) {
 				</p>
 			</fieldset>
 			<fieldset className="field">
-				<legend className="field-label">How do you want to fill it?</legend>
+				<legend className="field-label">
+					<ListChecks className="field-label-icon" aria-hidden="true" />
+					How do you want to fill it?
+				</legend>
 				<div className="options">
 					{NEW_DATASET_METHODS.map((choice) => (
 						<label key={choice} className="option">
@@ -171,7 +188,9 @@ function NewDatasetForm({ request }: { request: NewDatasetRequest }) {
 			{method === "import" && (
 				<>
 					<div className="field">
-						<Label htmlFor="new-dataset-file">File</Label>
+						<Label htmlFor="new-dataset-file" icon={FileUp}>
+							File
+						</Label>
 						<Input
 							id="new-dataset-file"
 							type="file"
@@ -186,7 +205,9 @@ function NewDatasetForm({ request }: { request: NewDatasetRequest }) {
 						</p>
 					</div>
 					<div className="field">
-						<Label htmlFor="new-dataset-import-name">Name</Label>
+						<Label htmlFor="new-dataset-import-name" icon={Tag}>
+							Name
+						</Label>
 						<Input
 							id="new-dataset-import-name"
 							value={name}
@@ -201,7 +222,9 @@ function NewDatasetForm({ request }: { request: NewDatasetRequest }) {
 			{method === "empty" && (
 				<>
 					<div className="field">
-						<Label htmlFor="new-dataset-name">Name</Label>
+						<Label htmlFor="new-dataset-name" icon={Tag}>
+							Name
+						</Label>
 						<Input
 							id="new-dataset-name"
 							value={name}
@@ -212,7 +235,9 @@ function NewDatasetForm({ request }: { request: NewDatasetRequest }) {
 						/>
 					</div>
 					<div className="field">
-						<Label htmlFor="new-dataset-description">Description</Label>
+						<Label htmlFor="new-dataset-description" icon={AlignLeft}>
+							Description
+						</Label>
 						<Textarea
 							id="new-dataset-description"
 							value={description}
@@ -266,34 +291,13 @@ export function NewDatasetDrawer({
 	onClose: () => void;
 }) {
 	return (
-		<DialogPrimitive.Root
-			open={request !== null}
-			onOpenChange={(isOpen) => !isOpen && onClose()}
+		<SideDrawer
+			isOpen={request !== null}
+			title="New dataset"
+			description="Questions with expected answers about one knowledge base."
+			onClose={onClose}
 		>
-			<DialogPrimitive.Portal>
-				<DialogPrimitive.Overlay className="drawer-backdrop" />
-				<DialogPrimitive.Content className="drawer">
-					<div className="drawer-panel">
-						<header className="drawer-head">
-							<div className="drawer-heading">
-								<DialogPrimitive.Title className="drawer-title">
-									New dataset
-								</DialogPrimitive.Title>
-								<DialogPrimitive.Description className="hint">
-									Questions with expected answers about one knowledge base.
-								</DialogPrimitive.Description>
-							</div>
-							<DialogPrimitive.Close
-								className="drawer-close"
-								aria-label="Close"
-							>
-								<X aria-hidden="true" />
-							</DialogPrimitive.Close>
-						</header>
-						{request && <NewDatasetForm request={request} />}
-					</div>
-				</DialogPrimitive.Content>
-			</DialogPrimitive.Portal>
-		</DialogPrimitive.Root>
+			{request && <NewDatasetForm request={request} />}
+		</SideDrawer>
 	);
 }

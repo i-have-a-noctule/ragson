@@ -1,10 +1,10 @@
-import { Eye, X } from "lucide-react";
-import { Dialog as DialogPrimitive } from "radix-ui";
+import { Eye } from "lucide-react";
 import { Fragment, useState } from "react";
 import { useSettledEmbeddingSelection } from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { SideDrawer } from "@/shared/ui/SideDrawer";
 import {
 	useKnowledgeBaseFile,
 	useKnowledgeBaseFiles,
@@ -91,42 +91,29 @@ export function KnowledgeBaseContentsDrawer({
 }) {
 	const [isOpen, setIsOpen] = useState(false);
 	return (
-		<DialogPrimitive.Root open={isOpen} onOpenChange={setIsOpen}>
-			<DialogPrimitive.Trigger asChild>
-				<Button type="button" variant="text">
-					<Eye size={14} aria-hidden="true" />
-					View
-				</Button>
-			</DialogPrimitive.Trigger>
-			<DialogPrimitive.Portal>
-				<DialogPrimitive.Overlay className="drawer-backdrop" />
-				<DialogPrimitive.Content className="drawer">
-					<div className="drawer-panel">
-						<header className="drawer-head">
-							<div className="drawer-heading">
-								<DialogPrimitive.Title className="drawer-title">
-									{displayNameOf(knowledgeBase)}
-								</DialogPrimitive.Title>
-								<DialogPrimitive.Description className="hint">
-									The published OKF bundle and its last ingestion.
-								</DialogPrimitive.Description>
-							</div>
-							<DialogPrimitive.Close
-								className="drawer-close"
-								aria-label="Close"
-							>
-								<X aria-hidden="true" />
-							</DialogPrimitive.Close>
-						</header>
-						{isOpen && (
-							<div className="drawer-body scroll-visible">
-								<IngestionFacts knowledgeBaseId={knowledgeBase.id} />
-								<KnowledgeBaseFiles knowledgeBaseId={knowledgeBase.id} />
-							</div>
-						)}
-					</div>
-				</DialogPrimitive.Content>
-			</DialogPrimitive.Portal>
-		</DialogPrimitive.Root>
+		<>
+			<Button
+				type="button"
+				variant="text"
+				aria-haspopup="dialog"
+				onClick={() => setIsOpen(true)}
+			>
+				<Eye size={14} aria-hidden="true" />
+				View
+			</Button>
+			<SideDrawer
+				isOpen={isOpen}
+				title={displayNameOf(knowledgeBase)}
+				description="The published OKF bundle and its last ingestion."
+				back={{
+					label: `${displayNameOf(knowledgeBase)} details`,
+					onBack: () => setIsOpen(false),
+				}}
+				onClose={() => setIsOpen(false)}
+			>
+				<IngestionFacts knowledgeBaseId={knowledgeBase.id} />
+				<KnowledgeBaseFiles knowledgeBaseId={knowledgeBase.id} />
+			</SideDrawer>
+		</>
 	);
 }

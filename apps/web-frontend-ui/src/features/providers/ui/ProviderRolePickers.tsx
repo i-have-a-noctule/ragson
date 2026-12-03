@@ -1,3 +1,4 @@
+import { Cpu } from "lucide-react";
 import { Alert } from "@/shared/ui/Alert";
 import { Label } from "@/shared/ui/label";
 import {
@@ -67,7 +68,7 @@ export function ProviderRolePickers() {
 				);
 				return (
 					<div key={role} className="provider-picker">
-						<Label htmlFor={selectId}>
+						<Label htmlFor={selectId} icon={Cpu}>
 							{ROLE_LABELS[role]}
 							{OPTIONAL_ROLES.has(role) && (
 								<span className="tag">Optional</span>

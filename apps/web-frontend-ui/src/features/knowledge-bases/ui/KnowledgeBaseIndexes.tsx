@@ -56,7 +56,7 @@ export function IndexStatusPill({ index }: { index: IndexInfo }) {
 	}
 }
 
-function MakeDefaultButton({
+export function MakeDefaultButton({
 	index,
 	onMakeDefault,
 }: {

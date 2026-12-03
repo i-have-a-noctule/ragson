@@ -61,6 +61,9 @@ interface ReadyInfrastructureProps {
 	onDatabaseSwitch: (target: InfrastructureConnectionView) => void;
 }
 
+const chooserTitle = (kind: InfrastructureKind) =>
+	`Choose the ${KIND_LABELS[kind].toLowerCase()}`;
+
 function ReadyInfrastructure({
 	state,
 	search,
@@ -112,11 +115,7 @@ function ReadyInfrastructure({
 
 			<SideDrawer
 				isOpen={chosenBay !== undefined}
-				title={
-					chosenBay
-						? `Choose the ${KIND_LABELS[chosenBay.kind].toLowerCase()}`
-						: null
-				}
+				title={chosenBay ? chooserTitle(chosenBay.kind) : null}
 				onClose={() => onSearchChange({})}
 			>
 				{chosenBay && (
@@ -125,7 +124,9 @@ function ReadyInfrastructure({
 						canWrite={canWrite}
 						writeDisabledReason={READ_ONLY_REASON}
 						onAdd={() => onAdd(chosenBay.kind)}
-						onDetails={showDetails}
+						onDetails={(connectionId) =>
+							onSearchChange({ kind: chosenBay.kind, connection: connectionId })
+						}
 						onEdit={onEdit}
 						onDatabaseSwitch={onDatabaseSwitch}
 					/>
@@ -136,6 +137,14 @@ function ReadyInfrastructure({
 				isOpen={detailed !== undefined}
 				isWide
 				title="Connection details"
+				back={
+					chosenBay
+						? {
+								label: chooserTitle(chosenBay.kind),
+								onBack: () => onSearchChange({ kind: chosenBay.kind }),
+							}
+						: undefined
+				}
 				onClose={() => onSearchChange({})}
 			>
 				{detailed && (
@@ -223,6 +232,19 @@ export function InfrastructurePage({ search }: InfrastructurePageProps) {
 					/>
 					<InfrastructureConnectionForm
 						isOpen={formTarget !== null}
+						back={
+							search.connection
+								? {
+										label: "Connection details",
+										onBack: () => setFormTarget(null),
+									}
+								: search.kind
+									? {
+											label: chooserTitle(search.kind),
+											onBack: () => setFormTarget(null),
+										}
+									: undefined
+						}
 						infrastructureTypes={state.catalog.types}
 						connection={formTarget?.connection ?? null}
 						initialKind={formTarget?.kind ?? null}
