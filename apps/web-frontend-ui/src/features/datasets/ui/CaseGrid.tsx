@@ -6,6 +6,7 @@ import {
 	MessageSquare,
 	Plus,
 	Tag,
+	Tags,
 	X,
 } from "lucide-react";
 import {
@@ -403,7 +404,9 @@ export function CaseGrid({ dataset }: { dataset: Dataset }) {
 			</div>
 			{categories.length > 0 && (
 				<div className="field">
-					<Label htmlFor="dataset-category-filter">Category</Label>
+					<Label htmlFor="dataset-category-filter" icon={Tags}>
+						Category
+					</Label>
 					<Select value={activeCategory} onValueChange={setCategory}>
 						<SelectTrigger id="dataset-category-filter">
 							<SelectValue />

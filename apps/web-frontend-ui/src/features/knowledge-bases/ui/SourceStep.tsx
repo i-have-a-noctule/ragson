@@ -1,4 +1,4 @@
-import { ArrowRight, FileText, FolderTree, Upload } from "lucide-react";
+import { ArrowRight, FileText, FolderTree, Tag, Upload } from "lucide-react";
 import { type SyntheticEvent, useId, useRef, useState } from "react";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
@@ -104,7 +104,9 @@ export function SourceStep({
 			{failureMessage && <Alert announces={false}>{failureMessage}</Alert>}
 			{!addingTo && (
 				<div className="field">
-					<Label htmlFor="knowledge-base-name">Name (required)</Label>
+					<Label htmlFor="knowledge-base-name" icon={Tag}>
+						Name (required)
+					</Label>
 					<Input
 						ref={nameInput}
 						id="knowledge-base-name"

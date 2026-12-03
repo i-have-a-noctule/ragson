@@ -1,3 +1,4 @@
+import { Cpu } from "lucide-react";
 import {
 	ModelCombobox,
 	type ProviderSelection,
@@ -42,7 +43,9 @@ export function EmbeddingPicker({
 	return (
 		<div className="parameter-grid">
 			<div className="field">
-				<Label htmlFor="index-embedding-connection">Embedding</Label>
+				<Label htmlFor="index-embedding-connection" icon={Cpu}>
+					Embedding
+				</Label>
 				<Select
 					value={selection?.connection_id ?? SERVER_DEFAULT_VALUE}
 					onValueChange={(connectionId) =>

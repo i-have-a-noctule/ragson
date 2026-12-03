@@ -1,3 +1,4 @@
+import { Cpu } from "lucide-react";
 import {
 	ModelCombobox,
 	type ProviderSelection,
@@ -42,7 +43,9 @@ export function LanguageModelPicker({
 	return (
 		<div className="parameter-grid">
 			<div className="field">
-				<Label htmlFor="generation-llm-connection">Language model</Label>
+				<Label htmlFor="generation-llm-connection" icon={Cpu}>
+					Language model
+				</Label>
 				<Select
 					value={selection?.connection_id ?? SERVER_DEFAULT_VALUE}
 					onValueChange={(connectionId) =>

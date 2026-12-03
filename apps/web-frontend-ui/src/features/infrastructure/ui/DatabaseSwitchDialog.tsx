@@ -1,9 +1,10 @@
-import { ArrowLeftRight, Check, X } from "lucide-react";
+import { ArrowLeftRight, Check } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { SideDrawer } from "@/shared/ui/SideDrawer";
 import { useUpdateInfrastructureDefaults } from "../api/infrastructure-mutations";
 import type {
 	InfrastructureChange,
@@ -44,7 +45,7 @@ function DialogBody({
 	};
 
 	return (
-		<div className="drawer-body scroll-visible">
+		<>
 			<p className="subhead">
 				{currentName} to {target.display_name}
 			</p>
@@ -83,7 +84,7 @@ function DialogBody({
 					{isSwitching ? "Switching" : "Switch database"}
 				</Button>
 			</div>
-		</div>
+		</>
 	);
 }
 
@@ -93,38 +94,14 @@ export function DatabaseSwitchDialog({
 	...bodyProps
 }: DatabaseSwitchDialogProps) {
 	return (
-		<DialogPrimitive.Root
-			open={target !== null}
-			onOpenChange={(isOpen) => !isOpen && onClose()}
+		<SideDrawer
+			isOpen={target !== null}
+			title="Switch the app database"
+			onClose={onClose}
 		>
-			<DialogPrimitive.Portal>
-				<DialogPrimitive.Overlay className="drawer-backdrop" />
-				<DialogPrimitive.Content
-					className="drawer"
-					aria-describedby={undefined}
-				>
-					<div className="drawer-panel">
-						<header className="drawer-head">
-							<DialogPrimitive.Title className="drawer-title">
-								Switch the app database
-							</DialogPrimitive.Title>
-							<DialogPrimitive.Close
-								className="drawer-close"
-								aria-label="Close"
-							>
-								<X aria-hidden="true" />
-							</DialogPrimitive.Close>
-						</header>
-						{target && (
-							<DialogBody
-								key={target.connection_id}
-								target={target}
-								{...bodyProps}
-							/>
-						)}
-					</div>
-				</DialogPrimitive.Content>
-			</DialogPrimitive.Portal>
-		</DialogPrimitive.Root>
+			{target && (
+				<DialogBody key={target.connection_id} target={target} {...bodyProps} />
+			)}
+		</SideDrawer>
 	);
 }

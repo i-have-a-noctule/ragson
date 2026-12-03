@@ -473,9 +473,9 @@
 	border-radius: var(--radius-inputs);
 }
 
+/* The current step is the current selection: a Graphite fill, no stroke. */
 .creation-step[data-state="current"] {
-	background: var(--surface-spotlight);
-	box-shadow: var(--elevation-hairline);
+	background: var(--surface-raised);
 }
 
 .creation-step-number {
@@ -560,12 +560,12 @@
 	align-content: start;
 	gap: var(--spacing-12);
 	padding: var(--spacing-20) var(--spacing-24);
-	border: 1px solid var(--border-hairline);
 	border-radius: var(--radius-cards);
-	background: var(--surface-nested);
+	background: var(--surface-card);
+	box-shadow: var(--elevation-hairline);
 	transition:
 		background-color 150ms ease,
-		border-color 150ms ease;
+		box-shadow 150ms ease;
 }
 
 .choice-option {
@@ -624,12 +624,13 @@
 }
 
 .choice-card:hover:not(:has(input:disabled)) {
-	background: var(--surface-card);
+	background: var(--surface-nested);
 }
 
+/* A chosen option card in a picker: Graphite with the 1px violet inset (DESIGN.md section 4). */
 .choice-card:has(input:checked) {
-	border-color: var(--accent-brand);
 	background: var(--surface-raised);
+	box-shadow: var(--elevation-selected);
 }
 
 .choice-card:has(input:focus-visible) {
@@ -655,18 +656,21 @@
 	display: flex;
 	align-items: center;
 	gap: var(--spacing-8);
-	font-size: var(--text-subheading);
-	line-height: var(--leading-subheading);
-	letter-spacing: var(--tracking-subheading);
+	font-size: var(--text-body-md);
+	line-height: var(--leading-body-sm);
 	font-weight: var(--font-weight-medium);
 	color: var(--text-strong);
 }
 
 .choice-title svg {
-	width: 20px;
-	height: 20px;
+	width: 16px;
+	height: 16px;
 	flex: none;
-	color: var(--text-muted);
+	color: var(--text-subtle);
+}
+
+.choice-card:has(input:checked) .choice-title svg {
+	color: var(--accent-brand);
 }
 
 .choice-summary {
@@ -675,6 +679,12 @@
 	font-size: var(--text-body-sm);
 	line-height: var(--leading-body-sm);
 	color: var(--text-body);
+}
+
+/* Tags are 20px on Carbon with a hairline (DESIGN.md section 7), so they still read on the card. */
+.choice-card .tag {
+	background: var(--surface-nested);
+	box-shadow: var(--elevation-hairline);
 }
 
 .choice-card .index-chip {

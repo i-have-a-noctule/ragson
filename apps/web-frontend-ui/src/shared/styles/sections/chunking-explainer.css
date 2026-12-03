@@ -27,6 +27,14 @@
 	animation: backdrop-out 220ms ease-in forwards;
 }
 
+/*
+ * SideDrawer focuses the drawer itself when it opens, so the close button shows no ring. The drawer
+ * is only the start point for the keyboard: Tab moves to its first control, which shows the ring.
+ */
+.drawer:focus {
+	outline: none;
+}
+
 .drawer-panel {
 	display: flex;
 	flex-direction: column;

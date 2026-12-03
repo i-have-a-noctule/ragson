@@ -1,3 +1,9 @@
+import {
+	Globe,
+	KeyRound,
+	type LucideIcon,
+	TextCursorInput,
+} from "lucide-react";
 import type { ChangeEvent } from "react";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
@@ -5,6 +11,13 @@ import { Label } from "@/shared/ui/label";
 import { Textarea } from "@/shared/ui/textarea";
 import { isSecretField, secretPlaceholderFor } from "../model/connection-form";
 import type { CredentialFieldView } from "../model/provider-types";
+
+const FIELD_ICONS: Record<CredentialFieldView["kind"], LucideIcon> = {
+	text: TextCursorInput,
+	url: Globe,
+	secret: KeyRound,
+	json_secret: KeyRound,
+};
 
 const SERVICE_ACCOUNT_TEXTAREA_ROWS = 5;
 
@@ -45,7 +58,9 @@ export function CredentialInput({
 	if (!isSecretField(field)) {
 		return (
 			<div className="field">
-				<Label htmlFor={inputId}>{label}</Label>
+				<Label htmlFor={inputId} icon={FIELD_ICONS[field.kind]}>
+					{label}
+				</Label>
 				<Input
 					id={inputId}
 					type={field.kind === "url" ? "url" : "text"}
@@ -61,7 +76,9 @@ export function CredentialInput({
 	const placeholder = secretPlaceholderFor(field, secretHint, isCleared);
 	return (
 		<div className="field">
-			<Label htmlFor={inputId}>{label}</Label>
+			<Label htmlFor={inputId} icon={FIELD_ICONS[field.kind]}>
+				{label}
+			</Label>
 			{field.kind === "json_secret" ? (
 				<>
 					<Textarea
@@ -105,6 +122,11 @@ export function CredentialInput({
 				>
 					Clear saved value
 				</Button>
+			)}
+			{secretsStorageAvailable && (
+				<p className="hint">
+					Stored encrypted on the server. It is not shown again after you save.
+				</p>
 			)}
 		</div>
 	);

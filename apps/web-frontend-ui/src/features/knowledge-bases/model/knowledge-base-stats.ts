@@ -25,19 +25,3 @@ export function knowledgeBaseStats(
 		{ total: 0, indexed: 0, documents: 0, chunks: 0, failed: 0 },
 	);
 }
-
-export interface IndexBlocker {
-	unindexedCount: number;
-	continueWith: KnowledgeBaseInfo | undefined;
-}
-
-/** Knowledge bases without an index block experiments; the user can continue only their own ones. */
-export function indexBlocker(
-	knowledgeBases: readonly KnowledgeBaseInfo[],
-): IndexBlocker {
-	const unindexed = knowledgeBases.filter((base) => !base.ingested);
-	return {
-		unindexedCount: unindexed.length,
-		continueWith: unindexed.find((base) => base.origin !== "built_in"),
-	};
-}

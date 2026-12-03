@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Check, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { type CSSProperties, Fragment, useEffect, useState } from "react";
 import { formatInt } from "@/shared/lib/format";
@@ -10,6 +10,7 @@ import {
 	playbackLabelOf,
 	playbackStateOf,
 } from "@/shared/ui/PlaybackLabel";
+import { SideDrawer } from "@/shared/ui/SideDrawer";
 import {
 	CHUNKER_EXPLAINERS,
 	type ChunkerExplainer as ChunkerExplainerModel,
@@ -354,7 +355,7 @@ function ExplainerBody({
 
 	const playbackState = playbackStateOf(isPlaying, isAtEnd);
 	return (
-		<div className="drawer-body scroll-visible">
+		<>
 			<p className="explainer-summary">{info.summary}</p>
 			<p className="explainer-example">
 				<span className="index-chip">Sample document</span>
@@ -471,7 +472,7 @@ function ExplainerBody({
 					<DialogPrimitive.Close>Close</DialogPrimitive.Close>
 				</Button>
 			</div>
-		</div>
+		</>
 	);
 }
 
@@ -484,41 +485,19 @@ export function ChunkerExplainer({
 	if (chunker !== null && chunker !== shownChunker) setShownChunker(chunker);
 	const explainer = shownChunker ? CHUNKER_EXPLAINERS[shownChunker] : null;
 	return (
-		<DialogPrimitive.Root
-			open={chunker !== null}
-			onOpenChange={(isOpen) => !isOpen && onClose()}
+		<SideDrawer
+			isOpen={chunker !== null}
+			title={explainer ? chunkerInfo(explainer.chunker).label : null}
+			description="How this chunker splits a sample document, step by step."
+			onClose={onClose}
 		>
-			<DialogPrimitive.Portal>
-				<DialogPrimitive.Overlay className="drawer-backdrop" />
-				<DialogPrimitive.Content
-					className="drawer"
-					aria-describedby={undefined}
-				>
-					{explainer && (
-						<div className="drawer-panel">
-							<header className="drawer-head">
-								<div className="drawer-heading">
-									<p className="eyebrow">How it works</p>
-									<DialogPrimitive.Title className="drawer-title">
-										{chunkerInfo(explainer.chunker).label}
-									</DialogPrimitive.Title>
-								</div>
-								<DialogPrimitive.Close
-									className="drawer-close"
-									aria-label="Close"
-								>
-									<X aria-hidden="true" />
-								</DialogPrimitive.Close>
-							</header>
-							<ExplainerBody
-								key={explainer.chunker}
-								explainer={explainer}
-								onUseChunker={onUseChunker}
-							/>
-						</div>
-					)}
-				</DialogPrimitive.Content>
-			</DialogPrimitive.Portal>
-		</DialogPrimitive.Root>
+			{explainer && (
+				<ExplainerBody
+					key={explainer.chunker}
+					explainer={explainer}
+					onUseChunker={onUseChunker}
+				/>
+			)}
+		</SideDrawer>
 	);
 }

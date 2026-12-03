@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { ArchiveX, Database, History, ListChecks } from "lucide-react";
 
 import { CaseVerdictTable, ScorecardTable } from "@/features/experiments";
@@ -14,6 +13,7 @@ import {
 import { isRetryable, messageOf } from "@/shared/api/api-error";
 import { formatDateTime, formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
+import { BackLink } from "@/shared/ui/BackLink";
 import { Button } from "@/shared/ui/button";
 import {
 	Collapsible,
@@ -92,14 +92,6 @@ function StoredRun({ record }: { record: ExecutionRecord }) {
 	);
 }
 
-function BackToRuns() {
-	return (
-		<Button asChild variant="quiet">
-			<Link to="/history">Back to runs</Link>
-		</Button>
-	);
-}
-
 function UnreadableRun({ executionId }: { executionId: string }) {
 	return (
 		<>
@@ -109,7 +101,6 @@ function UnreadableRun({ executionId }: { executionId: string }) {
 				title="This run uses an old save format"
 				titleId="run-title"
 				description="An earlier version of Ragson saved this run in a format that this version cannot read, so its answers and scores cannot be shown."
-				actions={<BackToRuns />}
 			/>
 			<Collapsible className="history-unreadable">
 				<CollapsibleTrigger>Details</CollapsibleTrigger>
@@ -132,15 +123,12 @@ function RunPageHeader({ record }: { record: ExecutionRecord }) {
 			title={record.summary.question}
 			titleId="run-title"
 			actions={
-				<>
-					{verdict && (
-						<StatusPill
-							status={verdict.allFailed ? "failed" : "done"}
-							label={verdict.label}
-						/>
-					)}
-					<BackToRuns />
-				</>
+				verdict && (
+					<StatusPill
+						status={verdict.allFailed ? "failed" : "done"}
+						label={verdict.label}
+					/>
+				)
 			}
 		/>
 	);
@@ -151,11 +139,13 @@ export function ExecutionPage({ executionId }: { executionId: string }) {
 	if (execution.isError && isUnreadableRunError(execution.error))
 		return (
 			<div className="workspace-section">
+				<BackLink to="/history" label="Runs" />
 				<UnreadableRun executionId={executionId} />
 			</div>
 		);
 	return (
 		<div className="workspace-section">
+			<BackLink to="/history" label="Runs" />
 			{execution.data ? (
 				<RunPageHeader record={execution.data} />
 			) : (
@@ -164,7 +154,6 @@ export function ExecutionPage({ executionId }: { executionId: string }) {
 					eyebrow="Runs"
 					title="Saved run"
 					titleId="run-title"
-					actions={<BackToRuns />}
 				/>
 			)}
 			<div className="history-detail" aria-busy={execution.isPending}>

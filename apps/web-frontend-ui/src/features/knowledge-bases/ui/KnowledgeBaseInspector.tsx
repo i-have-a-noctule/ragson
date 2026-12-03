@@ -1,13 +1,11 @@
 import { Link } from "@tanstack/react-router";
-import { Layers, Lock, Pencil } from "lucide-react";
+import { Lock, Pencil } from "lucide-react";
 import { useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { IconButton } from "@/shared/ui/IconButton";
-import { Panel } from "@/shared/ui/Panel";
-import { StatusPill } from "@/shared/ui/StatusPill";
 import {
 	buildTrack,
 	firstStepOfStage,
@@ -18,7 +16,6 @@ import { chunkerLabelOf, describeIndex } from "../model/chunkers";
 import type { CreationStepId } from "../model/creation-steps";
 import {
 	canEditDetails,
-	displayNameOf,
 	showsIdBesideName,
 } from "../model/knowledge-base-details";
 import type {
@@ -27,7 +24,6 @@ import type {
 } from "../model/knowledge-base-types";
 import {
 	attentionReasons,
-	type KnowledgeBaseState,
 	knowledgeBaseState,
 	pipelineStages,
 } from "../model/pipeline-stages";
@@ -37,21 +33,9 @@ import { KnowledgeBaseActions } from "./KnowledgeBaseActions";
 import { KnowledgeBaseContentsDrawer } from "./KnowledgeBaseContentsDrawer";
 import { KnowledgeBaseDetailsForm } from "./KnowledgeBaseDetailsForm";
 import { KnowledgeBaseIndexes } from "./KnowledgeBaseIndexes";
+import { KnowledgeBaseStatePill } from "./KnowledgeBaseStatePill";
 
 type Notice = { message: string; isError: boolean } | null;
-
-function StatePill({ state }: { state: KnowledgeBaseState }) {
-	switch (state) {
-		case "building":
-			return <StatusPill status="running" label="Building" />;
-		case "needs_attention":
-			return <StatusPill status="failed" label="Needs attention" />;
-		case "not_indexed":
-			return <StatusPill status="pending" label="Not indexed" />;
-		case "ready":
-			return <StatusPill status="done" label="Ready" showsMarker={false} />;
-	}
-}
 
 const SOURCE_NOTES: Record<KnowledgeBaseInfo["origin"], string> = {
 	uploaded:
@@ -62,7 +46,7 @@ const SOURCE_NOTES: Record<KnowledgeBaseInfo["origin"], string> = {
 		"These documents ship with the server and are ingested again on startup.",
 };
 
-interface KnowledgeBaseLaneProps {
+interface KnowledgeBaseInspectorProps {
 	knowledgeBase: KnowledgeBaseInfo;
 	indexes: IndexInfo[];
 	loadError: string | undefined;
@@ -73,7 +57,8 @@ interface KnowledgeBaseLaneProps {
 	onMakeDefaultIndex: (index: IndexInfo) => Promise<void>;
 }
 
-export function KnowledgeBaseLane({
+/** Everything about one knowledge base, shown in the details drawer of the Knowledge bases screen. */
+export function KnowledgeBaseInspector({
 	knowledgeBase,
 	indexes,
 	loadError,
@@ -82,7 +67,7 @@ export function KnowledgeBaseLane({
 	onCloseBuildForm,
 	onDeleteIndex,
 	onMakeDefaultIndex,
-}: KnowledgeBaseLaneProps) {
+}: KnowledgeBaseInspectorProps) {
 	const [openStepId, setOpenStepId] = useState<CreationStepId | null>(null);
 	const [isEditingDetails, setIsEditingDetails] = useState(false);
 	const [notice, setNotice] = useState<Notice>(null);
@@ -91,8 +76,7 @@ export function KnowledgeBaseLane({
 	const openStep = track.find((step) => step.id === openStepId);
 	const reasons = attentionReasons(knowledgeBase, indexes);
 	const defaultIndex = indexes.find((index) => index.is_default);
-	const titleId = `knowledge-base-${knowledgeBase.id}`;
-	const panelId = `${titleId}-stage`;
+	const panelId = `knowledge-base-${knowledgeBase.id}-stage`;
 
 	const openBuildForm = () => {
 		setNotice(null);
@@ -132,7 +116,6 @@ export function KnowledgeBaseLane({
 	const toggleStep = (step: TrackStep) =>
 		setOpenStepId(openStepId === step.id ? null : step.id);
 
-	const isExpanded = Boolean(openStep) || isBuildFormOpen || isEditingDetails;
 	const count = headlineCount(knowledgeBase);
 	const building = indexes.find((index) => index.status === "building");
 	const openStage = openStep
@@ -140,22 +123,20 @@ export function KnowledgeBaseLane({
 		: undefined;
 
 	return (
-		<Panel
-			icon={Layers}
-			title={displayNameOf(knowledgeBase)}
-			titleId={titleId}
-			span={isExpanded ? 12 : 4}
-			aside={<StatePill state={knowledgeBaseState(knowledgeBase, indexes)} />}
-			className="knowledge-base-panel"
-		>
+		<div className="knowledge-base-inspector">
+			<div className="knowledge-base-inspector-head">
+				<KnowledgeBaseStatePill
+					state={knowledgeBaseState(knowledgeBase, indexes)}
+				/>
+				{showsIdBesideName(knowledgeBase) && (
+					<code className="knowledge-base-id">{knowledgeBase.id}</code>
+				)}
+			</div>
+
 			<div className="knowledge-base-count">
 				<span className="mc-kpi">{formatInt(count.value)}</span>
 				<span className="mc-sub">{count.unit}</span>
 			</div>
-
-			{showsIdBesideName(knowledgeBase) && (
-				<code className="knowledge-base-id">{knowledgeBase.id}</code>
-			)}
 
 			{knowledgeBase.description && !isEditingDetails && (
 				<p className="mc-sub">{knowledgeBase.description}</p>
@@ -350,7 +331,7 @@ export function KnowledgeBaseLane({
 					))}
 			</div>
 
-			<div className="knowledge-base-panel-actions">
+			<div className="knowledge-base-inspector-actions">
 				{knowledgeBase.documents > 0 && (
 					<KnowledgeBaseContentsDrawer knowledgeBase={knowledgeBase} />
 				)}
@@ -375,6 +356,6 @@ export function KnowledgeBaseLane({
 				)}
 				<KnowledgeBaseActions knowledgeBase={knowledgeBase} />
 			</div>
-		</Panel>
+		</div>
 	);
 }

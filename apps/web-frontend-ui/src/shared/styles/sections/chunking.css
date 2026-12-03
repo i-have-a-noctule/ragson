@@ -1,17 +1,7 @@
+/* Like .record-form: a form sits on the page surface, unframed. */
 .index-form {
-	--form-padding: var(--spacing-24);
 	display: grid;
 	gap: var(--spacing-32);
-	padding: var(--form-padding);
-	box-shadow: var(--elevation-card);
-	border-radius: var(--radius-cards);
-	background: var(--surface-nested);
-}
-
-@media (min-width: 1024px) {
-	.index-form {
-		--form-padding: var(--card-padding);
-	}
 }
 
 .form-step {
@@ -73,8 +63,9 @@
 	background: var(--surface-raised);
 }
 
-.option-light .option-box {
-	border-color: var(--border-emphasis);
+.option-light:has(input:checked) {
+	background: var(--surface-raised);
+	box-shadow: var(--elevation-selected);
 }
 
 .option-light .option-title,

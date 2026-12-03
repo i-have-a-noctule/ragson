@@ -1,5 +1,14 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { FlaskConical, Play } from "lucide-react";
+import {
+	Database,
+	Flag,
+	FlaskConical,
+	Layers,
+	LayoutGrid,
+	Play,
+	SlidersHorizontal,
+	Tag,
+} from "lucide-react";
 import { type SyntheticEvent, useState } from "react";
 import { useDatasetGenerationModel, useDatasets } from "@/features/datasets";
 import {
@@ -216,7 +225,9 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 			/>
 			{failureMessage && <Alert>{failureMessage}</Alert>}
 			<div className="field">
-				<Label htmlFor="experiment-name">Name</Label>
+				<Label htmlFor="experiment-name" icon={Tag}>
+					Name
+				</Label>
 				<Input
 					id="experiment-name"
 					value={name}
@@ -227,7 +238,9 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 				/>
 			</div>
 			<div className="field">
-				<Label htmlFor="experiment-knowledge-base">Knowledge base</Label>
+				<Label htmlFor="experiment-knowledge-base" icon={Layers}>
+					Knowledge base
+				</Label>
 				{knowledgeBases.isSuccess && (
 					<Select
 						value={knowledgeBaseId ?? ""}
@@ -270,7 +283,9 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 			</div>
 			{knowledgeBaseId && (
 				<div className="field">
-					<Label htmlFor="experiment-dataset">Dataset</Label>
+					<Label htmlFor="experiment-dataset" icon={Database}>
+						Dataset
+					</Label>
 					{datasets.isPending && <span className="skeleton skeleton-option" />}
 					{datasets.isError && (
 						<Alert>
@@ -314,7 +329,10 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 				</div>
 			)}
 			<fieldset className="field">
-				<legend className="field-label">Architectures</legend>
+				<legend className="field-label">
+					<SlidersHorizontal className="field-label-icon" aria-hidden="true" />
+					Architectures
+				</legend>
 				<div className="options options-inline">
 					{STRATEGIES.map((strategy) => (
 						<OptionCheckbox
@@ -337,7 +355,9 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 				</div>
 			</fieldset>
 			<div className="field">
-				<Label htmlFor="experiment-baseline">Baseline</Label>
+				<Label htmlFor="experiment-baseline" icon={Flag}>
+					Baseline
+				</Label>
 				{chosenStrategies.length > 0 ? (
 					<Select
 						value={baselineStrategy ?? undefined}
@@ -365,7 +385,10 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 			</div>
 			{knowledgeBaseId && (
 				<fieldset className="field" aria-busy={!isIndexCatalogLoaded}>
-					<legend className="field-label">Indexes</legend>
+					<legend className="field-label">
+						<LayoutGrid className="field-label-icon" aria-hidden="true" />
+						Indexes
+					</legend>
 					{!isIndexCatalogLoaded && (
 						<span className="skeleton skeleton-option" />
 					)}

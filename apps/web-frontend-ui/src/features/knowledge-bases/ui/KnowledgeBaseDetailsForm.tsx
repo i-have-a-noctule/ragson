@@ -1,4 +1,4 @@
-import { Check, Pencil } from "lucide-react";
+import { AlignLeft, Check, Pencil, Tag } from "lucide-react";
 import { type SyntheticEvent, useId, useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
@@ -67,7 +67,9 @@ export function KnowledgeBaseDetailsForm({
 				Edit details
 			</h3>
 			<div className="field">
-				<Label htmlFor={`${fieldId}-name`}>Name</Label>
+				<Label htmlFor={`${fieldId}-name`} icon={Tag}>
+					Name
+				</Label>
 				<Input
 					id={`${fieldId}-name`}
 					value={name}
@@ -82,7 +84,9 @@ export function KnowledgeBaseDetailsForm({
 				</p>
 			</div>
 			<div className="field">
-				<Label htmlFor={`${fieldId}-description`}>Description</Label>
+				<Label htmlFor={`${fieldId}-description`} icon={AlignLeft}>
+					Description
+				</Label>
 				<Textarea
 					id={`${fieldId}-description`}
 					value={description}

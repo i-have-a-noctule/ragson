@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { Check, Download, X } from "lucide-react";
+import { Check, Download } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { type ReactNode, useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { SideDrawer } from "@/shared/ui/SideDrawer";
 import { useDownloadLocalModel } from "../api/provider-mutations";
 import { localModelInspectionQueryOptions } from "../api/provider-queries";
 import { describeDownloadSize } from "../model/model-catalog";
@@ -114,7 +115,7 @@ function DialogBody({
 
 	if (inspection.isPending) {
 		return (
-			<div className="drawer-body scroll-visible" aria-busy="true">
+			<div aria-busy="true">
 				<span className="skeleton skeleton-node" />
 				<div className="skeleton-lines">
 					<span className="skeleton" />
@@ -125,11 +126,7 @@ function DialogBody({
 	}
 	if (inspection.isError) {
 		return (
-			<div className="drawer-body scroll-visible">
-				<Alert>
-					{messageOf(inspection.error, "Could not read this model.")}
-				</Alert>
-			</div>
+			<Alert>{messageOf(inspection.error, "Could not read this model.")}</Alert>
 		);
 	}
 
@@ -138,7 +135,7 @@ function DialogBody({
 	const shipsUntrustedCode = !model.curated && model.requires_remote_code;
 	const isAlreadyReady = model.state === "ready";
 	return (
-		<div className="drawer-body scroll-visible">
+		<>
 			<p className="subhead">
 				<a href={model.huggingface_url} target="_blank" rel="noreferrer">
 					{model.model_id}
@@ -197,7 +194,7 @@ function DialogBody({
 					{isStarting ? "Starting download" : "Download"}
 				</Button>
 			</div>
-		</div>
+		</>
 	);
 }
 
@@ -207,38 +204,18 @@ export function LocalModelConfirmDialog({
 	...bodyProps
 }: LocalModelConfirmDialogProps) {
 	return (
-		<DialogPrimitive.Root
-			open={request !== null}
-			onOpenChange={(isOpen) => !isOpen && onClose()}
+		<SideDrawer
+			isOpen={request !== null}
+			title="Download a local model"
+			onClose={onClose}
 		>
-			<DialogPrimitive.Portal>
-				<DialogPrimitive.Overlay className="drawer-backdrop" />
-				<DialogPrimitive.Content
-					className="drawer"
-					aria-describedby={undefined}
-				>
-					<div className="drawer-panel">
-						<header className="drawer-head">
-							<DialogPrimitive.Title className="drawer-title">
-								Download a local model
-							</DialogPrimitive.Title>
-							<DialogPrimitive.Close
-								className="drawer-close"
-								aria-label="Close"
-							>
-								<X aria-hidden="true" />
-							</DialogPrimitive.Close>
-						</header>
-						{request && (
-							<DialogBody
-								key={`${request.modelId}-${request.capability}`}
-								request={request}
-								{...bodyProps}
-							/>
-						)}
-					</div>
-				</DialogPrimitive.Content>
-			</DialogPrimitive.Portal>
-		</DialogPrimitive.Root>
+			{request && (
+				<DialogBody
+					key={`${request.modelId}-${request.capability}`}
+					request={request}
+					{...bodyProps}
+				/>
+			)}
+		</SideDrawer>
 	);
 }

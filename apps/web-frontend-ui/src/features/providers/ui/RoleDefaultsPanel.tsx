@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Check, CircleCheck, PlugZap, Plus } from "lucide-react";
+import { Check, CircleCheck, Plug, PlugZap, Plus } from "lucide-react";
 import { useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
@@ -253,7 +253,9 @@ export function RoleDefaultsPanel({
 
 				{providerFilters.length > 1 && (
 					<div className="field role-provider-filter">
-						<Label htmlFor={`role-provider-filter-${role}`}>Provider</Label>
+						<Label htmlFor={`role-provider-filter-${role}`} icon={Plug}>
+							Provider
+						</Label>
 						<Select
 							value={providerFilter ?? EVERY_PROVIDER}
 							onValueChange={(value) =>

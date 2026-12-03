@@ -1,9 +1,11 @@
-import { Link, ShieldCheck, Users } from "lucide-react";
+import { Boxes, LayoutDashboard, Link, ShieldCheck, Users } from "lucide-react";
+import { Tabs as TabsPrimitive } from "radix-ui";
 import { Fragment, useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { formatDateTime, formatMs } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { CheckError } from "@/shared/ui/CheckError";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
 import {
 	useDeleteProviderConnection,
@@ -28,6 +30,11 @@ const VIEW_LABELS: Record<ProviderView, string> = {
 	overview: "Overview",
 	models: "Models",
 };
+
+const VIEW_ICONS = { overview: LayoutDashboard, models: Boxes } as const;
+
+const isProviderView = (value: string): value is ProviderView =>
+	PROVIDER_VIEWS.some((candidate) => candidate === value);
 
 interface ConnectionInspectorProps {
 	connection: ProviderConnectionView;
@@ -70,8 +77,8 @@ function CapabilityChecks({
 								Failed
 							</span>
 						)}
-						{check && !check.succeeded && (
-							<span className="row-error">{check.error}</span>
+						{check && !check.succeeded && check.error && (
+							<CheckError error={check.error} />
 						)}
 					</li>
 				);
@@ -159,9 +166,9 @@ export function ConnectionInspector({
 					<span className="inspector-eyebrow">
 						Model provider · {SOURCE_LABELS[connection.source]}
 					</span>
-					<h1 className="display" id="inspector-title">
+					<h2 className="display" id="inspector-title">
 						{connection.display_name}
-					</h1>
+					</h2>
 					<div className="inspector-status">
 						<StatusBadge state={connection.status.state} />
 						{connection.status.checked_at && (
@@ -216,19 +223,31 @@ export function ConnectionInspector({
 			)}
 			{error && <Alert>{error}</Alert>}
 
-			<fieldset className="inspector-views">
-				<legend className="sr-only">Show</legend>
-				{PROVIDER_VIEWS.map((candidate) => (
-					<button
-						key={candidate}
-						type="button"
-						aria-pressed={candidate === view}
-						onClick={() => onViewChange(candidate)}
-					>
-						{VIEW_LABELS[candidate]}
-					</button>
-				))}
-			</fieldset>
+			<TabsPrimitive.Root
+				value={view}
+				onValueChange={(value) => {
+					if (isProviderView(value)) onViewChange(value);
+				}}
+			>
+				<TabsPrimitive.List
+					className="view-tabs view-tabs-line"
+					aria-label="Connection views"
+				>
+					{PROVIDER_VIEWS.map((candidate) => {
+						const Icon = VIEW_ICONS[candidate];
+						return (
+							<TabsPrimitive.Trigger
+								key={candidate}
+								value={candidate}
+								className="view-tab"
+							>
+								<Icon size={14} aria-hidden="true" />
+								{VIEW_LABELS[candidate]}
+							</TabsPrimitive.Trigger>
+						);
+					})}
+				</TabsPrimitive.List>
+			</TabsPrimitive.Root>
 
 			{view === "overview" ? (
 				<div className="inspector-grid">
