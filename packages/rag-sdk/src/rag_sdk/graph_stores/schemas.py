@@ -37,6 +37,14 @@ class GraphPruneRequest(FrozenModel):
     keep_paths: tuple[str, ...]
 
 
+class GraphConceptHashesRequest(FrozenModel):
+    knowledge_base_id: str = Field(min_length=1)
+
+
+class GraphConceptHashes(FrozenModel):
+    content_hashes_by_path: dict[str, str]
+
+
 class NeighborhoodRequest(FrozenModel):
     knowledge_base_id: str
     seed_paths: tuple[str, ...] = Field(min_length=1)

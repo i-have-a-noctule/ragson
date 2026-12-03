@@ -53,7 +53,9 @@ from rag_server.composition import (
     get_infrastructure_resolver,
     get_knowledge_base_loader,
     get_provider_selection_resolver,
+    get_settings,
     get_strategy_factory,
+    get_tracing,
 )
 from rag_server.config import Settings
 from rag_server.infrastructure.app_database.base import ExecutionHistoryStore
@@ -69,6 +71,19 @@ FAKE_INFRASTRUCTURE_KEY = ResolvedInfrastructureKey(
     vector_store=ConnectionKey(connection_id=FAKE_CONNECTION_ID, revision=FAKE_REVISION),
     graph_store=None,
 )
+
+
+@pytest.fixture(autouse=True, scope="session")
+def tracing_disabled():
+    with pytest.MonkeyPatch.context() as patch:
+        # The model catalog caches are composition singletons built from get_settings().
+        patch.setenv("FETCH_LIVE_MODEL_BENCHMARKS", "false")
+        patch.setenv("FETCH_VERCEL_AI_GATEWAY_CATALOG", "false")
+        get_settings.cache_clear()
+        get_tracing.cache_clear()
+        yield
+    get_settings.cache_clear()
+    get_tracing.cache_clear()
 
 
 @pytest.fixture(autouse=True)
@@ -236,7 +251,6 @@ def build_harness(
         **settings_overrides,
     }
     settings = Settings(
-        openrouter_api_key="test-key",
         embedding_model=FAKE_EMBEDDINGS_MODEL_NAME,
         knowledge_bases_directory=knowledge_bases_directory,
         **overrides,  # pyright: ignore[reportArgumentType]

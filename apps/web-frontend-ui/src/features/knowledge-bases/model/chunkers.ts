@@ -192,3 +192,6 @@ export function describeIndex(index: IndexInfo): string {
 		? `${index.chunker} (parameters not recorded)`
 		: "Chunking not recorded";
 }
+
+export const chunkerLabelOf = (index: IndexInfo): string =>
+	index.chunker ? chunkerInfo(index.chunker).label : "Not recorded";

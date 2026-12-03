@@ -1,13 +1,22 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Check, Download } from "lucide-react";
+import {
+	ArrowLeft,
+	Check,
+	Database,
+	Download,
+	Layers,
+	List,
+} from "lucide-react";
 import { type SyntheticEvent, useState } from "react";
 import { isRetryable, messageOf } from "@/shared/api/api-error";
+import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
+import { PageHeader } from "@/shared/ui/PageHeader";
 import { Textarea } from "@/shared/ui/textarea";
 import {
 	useAssignDatasetKnowledgeBases,
@@ -89,10 +98,8 @@ function DetailsBlock({
 		>
 			<div className="block-head">
 				<h2 className="panel-title" id="dataset-details-title">
-					{dataset.name}{" "}
-					{dataset.source !== "user" && (
-						<DatasetSourceTag source={dataset.source} />
-					)}
+					<Database className="title-icon" aria-hidden="true" />
+					Details
 				</h2>
 				{isSeedDataset && (
 					<p className="hint">
@@ -166,6 +173,7 @@ function AssignmentBlock({
 		>
 			<div className="block-head">
 				<h2 className="panel-title" id="dataset-knowledge-bases-title">
+					<Layers className="title-icon" aria-hidden="true" />
 					Knowledge base
 				</h2>
 				<p className="hint">
@@ -181,7 +189,7 @@ function AssignmentBlock({
 					</p>
 					<Button
 						type="button"
-						variant="quiet"
+						variant="secondary"
 						disabled={isAssigning}
 						onClick={() => void choose(primaryKnowledgeBase)}
 					>
@@ -234,33 +242,51 @@ export function DatasetEditorPage({ datasetId }: DatasetEditorPageProps) {
 		<div className="workspace-section">
 			<div className="history-detail" aria-busy={datasetQuery.isPending}>
 				<div className="inspector-head">
-					<Button asChild variant="text">
+					<Button asChild variant="quiet">
 						<Link to="/datasets">
 							<ArrowLeft size={14} aria-hidden="true" />
 							Datasets
 						</Link>
 					</Button>
-					{datasetQuery.isSuccess && (
-						<div className="run-actions">
-							<Button
-								type="button"
-								variant="quiet"
-								disabled={exportDataset.isPending}
-								aria-busy={exportDataset.isPending || undefined}
-								onClick={() => void exportToFile()}
-							>
-								<Download size={14} aria-hidden="true" />
-								Export JSON
-							</Button>
-							<ConfirmButton
-								label="Delete dataset"
-								confirmLabel={DELETE_CONFIRMATION_LABEL}
-								variant="text"
-								onConfirm={removeDataset}
-							/>
-						</div>
-					)}
 				</div>
+				{datasetQuery.isSuccess && (
+					<PageHeader
+						icon={List}
+						eyebrow="Datasets"
+						title={datasetQuery.data.name}
+						titleId="dataset-editor-title"
+						description={
+							<span className="dataset-editor-facts">
+								<DatasetSourceTag source={datasetQuery.data.source} />
+								{formatInt(datasetQuery.data.cases.length)}{" "}
+								{datasetQuery.data.cases.length === 1 ? "case" : "cases"}
+							</span>
+						}
+						actions={
+							<>
+								<Button
+									type="button"
+									variant="quiet"
+									disabled={exportDataset.isPending}
+									aria-busy={exportDataset.isPending || undefined}
+									onClick={() => void exportToFile()}
+								>
+									<Download size={14} aria-hidden="true" />
+									Export JSON
+								</Button>
+								<span className="dataset-editor-danger">
+									<ConfirmButton
+										label="Delete dataset"
+										confirmLabel={DELETE_CONFIRMATION_LABEL}
+										tone="danger"
+										variant="quiet"
+										onConfirm={removeDataset}
+									/>
+								</span>
+							</>
+						}
+					/>
+				)}
 				{failureMessage && <Alert>{failureMessage}</Alert>}
 				{datasetQuery.isPending && <span className="skeleton skeleton-node" />}
 				{datasetQuery.isError && (

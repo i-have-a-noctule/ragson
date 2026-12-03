@@ -19,15 +19,13 @@ from rag_sdk.conversion.converters.image_notice import ImageNoticeConverter
 from rag_sdk.conversion.converters.passthrough import PassthroughConverter
 from rag_sdk.conversion.converters.routing import RoutingDocumentConverter
 from rag_sdk.conversion.schemas import DocumentFormat
+from rag_sdk.core.progress import ProgressUpdate
 from rag_sdk.evaluation.base import CorrectnessJudge, HallucinationDetector
 from rag_sdk.evaluation.evaluators.answer_evaluator import AnswerEvaluator
 from rag_sdk.evaluation.evaluators.decision_correctness_judge import DecisionCorrectnessJudge
 from rag_sdk.graph_stores.base import GraphStore
 from rag_sdk.ingestion.pipeline import IngestionPipeline
 from rag_sdk.ingestion.schemas import IngestionConfig
-from rag_sdk.integrations.lettucedetect.hallucination_detector import (
-    LettuceDetectHallucinationDetector,
-)
 from rag_sdk.integrations.litellm.runtime import configure_litellm_runtime
 from rag_sdk.integrations.litellm.schemas import LiteLLMRuntimeConfig
 from rag_sdk.knowledge.base import KnowledgeBaseLoader
@@ -60,10 +58,13 @@ from rag_server.application.jobs.schemas import BatchExecution, BatchJob, Experi
 from rag_server.application.knowledge_base_drafts.registry import KnowledgeBaseDraftRegistry
 from rag_server.application.knowledge_base_drafts.service import discard_stale_drafts
 from rag_server.application.knowledge_bases.bootstrap import bootstrap_knowledge_bases
+from rag_server.application.knowledge_bases.errors import KnowledgeBaseBootstrapStoppedError
+from rag_server.application.knowledge_bases.registry import KnowledgeBaseBootstrapTracker
 from rag_server.application.providers.connection_testing import (
     probe_read_only_provider_connections,
 )
 from rag_server.application.providers.factory import ProviderFactory
+from rag_server.application.providers.model_verification import ModelVerifier
 from rag_server.application.providers.openrouter_catalog import OpenRouterCatalogCache
 from rag_server.application.providers.registry import LocalModelDownloadRegistry
 from rag_server.application.providers.resolution import ProviderSelectionResolver
@@ -112,7 +113,7 @@ MODEL_CATALOG_TIMEOUT_SECONDS = 10.0
 LOCAL_MODEL_MARKERS_DIRECTORY = "local_models"
 OKFLINT_EXECUTABLE = "okflint"
 CACHED_DEPENDENCY_SETS = 32
-TRACING_CONSTRUCTION_ERRORS = (ValueError, TypeError, OSError)
+BOOTSTRAP_GRACEFUL_STOP_TIMEOUT_SECONDS = 10.0
 
 
 @lru_cache
@@ -122,28 +123,7 @@ def get_settings() -> Settings:
 
 @lru_cache
 def get_tracing() -> TracingRuntime:
-    settings = get_settings()
-    enabled = (
-        settings.langfuse_tracing_enabled
-        and settings.langfuse_public_key
-        and settings.langfuse_secret_key
-    )
-    if not enabled:
-        return NoopTracingRuntime()
-    # Deferred so the langfuse SDK is only imported when tracing is on.
-    from rag_sdk.integrations.langfuse.tracing_runtime import (  # noqa: PLC0415
-        LangfuseTracingRuntime,
-    )
-
-    try:
-        return LangfuseTracingRuntime(
-            public_key=settings.langfuse_public_key,
-            secret_key=settings.langfuse_secret_key,
-            host=settings.langfuse_host,
-        )
-    except TRACING_CONSTRUCTION_ERRORS as error:
-        logger.warning("tracing_init_failed", error=str(error))
-        return NoopTracingRuntime()
+    return NoopTracingRuntime()
 
 
 @lru_cache
@@ -161,6 +141,28 @@ def get_connection_store() -> ConnectionStore:
 
 
 @lru_cache
+def openrouter_catalog_cache() -> OpenRouterCatalogCache:
+    settings = get_settings()
+    return OpenRouterCatalogCache(
+        refresh_after=timedelta(hours=settings.model_catalog_refresh_hours),
+        retry_after=MODEL_CATALOG_RETRY_AFTER,
+        timeout_seconds=MODEL_CATALOG_TIMEOUT_SECONDS,
+        enabled=settings.fetch_live_model_benchmarks,
+    )
+
+
+@lru_cache
+def vercel_ai_gateway_catalog_cache() -> VercelAIGatewayCatalogCache:
+    settings = get_settings()
+    return VercelAIGatewayCatalogCache(
+        refresh_after=timedelta(hours=settings.model_catalog_refresh_hours),
+        retry_after=MODEL_CATALOG_RETRY_AFTER,
+        timeout_seconds=MODEL_CATALOG_TIMEOUT_SECONDS,
+        enabled=settings.fetch_vercel_ai_gateway_catalog,
+    )
+
+
+@lru_cache
 def get_provider_connection_service() -> ProviderConnectionService:
     settings = get_settings()
     return ProviderConnectionService(
@@ -171,6 +173,10 @@ def get_provider_connection_service() -> ProviderConnectionService:
             read_provider_environment()
         ),
         local_models=get_local_model_manager(),
+        model_verifier=ModelVerifier(
+            openrouter_catalog=openrouter_catalog_cache(),
+            vercel_ai_gateway_catalog=vercel_ai_gateway_catalog_cache(),
+        ),
     )
 
 
@@ -365,6 +371,10 @@ def get_strategy_components(resolved: ResolvedProviders) -> StrategyComponents:
 
 @lru_cache
 def get_hallucination_detector() -> HallucinationDetector:
+    from rag_sdk.integrations.lettucedetect.hallucination_detector import (  # noqa: PLC0415
+        LettuceDetectHallucinationDetector,
+    )
+
     return LettuceDetectHallucinationDetector(
         model_name=get_settings().hallucination_detector_model, tracing=get_tracing()
     )
@@ -480,6 +490,10 @@ def get_knowledge_base_draft_registry(request: Request) -> KnowledgeBaseDraftReg
     return request.app.state.knowledge_base_drafts
 
 
+def get_knowledge_base_bootstrap_tracker(request: Request) -> KnowledgeBaseBootstrapTracker:
+    return request.app.state.knowledge_base_bootstrap
+
+
 def get_reindex_lock(request: Request) -> asyncio.Lock:
     return request.app.state.reindex_lock
 
@@ -578,24 +592,61 @@ def _prepare_infrastructure(app: FastAPI, settings: Settings) -> None:
     logger.info("datasets_seeded", count=seeded_datasets)
 
 
-async def _bootstrap(app: FastAPI, settings: Settings) -> None:
+def _stop_when_requested(stop_requested: threading.Event, update: ProgressUpdate) -> None:
+    if stop_requested.is_set():
+        raise KnowledgeBaseBootstrapStoppedError
+
+
+async def _bootstrap(app: FastAPI, settings: Settings, stop_requested: threading.Event) -> None:
+    tracker: KnowledgeBaseBootstrapTracker = app.state.knowledge_base_bootstrap
     resolver = overridden_provider(app, get_provider_selection_resolver)()
     try:
         default_embedding_key = resolver.resolve_embedding(None)
     except BOOTSTRAP_SKIPPING_ERRORS as error:
         logger.warning("bootstrap_skipped_no_embedding_provider", reason=str(error))
+        tracker.skip()
         return
-    infrastructure_key = overridden_provider(app, get_active_infrastructure_key)()
     async with app.state.reindex_lock:
-        await bootstrap_knowledge_bases(
-            settings=settings,
-            pipeline=overridden_provider(app, get_ingestion_pipeline)(
-                default_embedding_key, infrastructure_key
-            ),
-            vector_store=overridden_provider(app, get_vector_store)(),
-            graph_store=overridden_provider(app, get_graph_store)(),
+        infrastructure_key = overridden_provider(app, get_active_infrastructure_key)()
+        pipeline = await asyncio.to_thread(
+            overridden_provider(app, get_ingestion_pipeline),
+            default_embedding_key,
+            infrastructure_key,
         )
-    app.state.tracing.flush()
+        vector_store = await asyncio.to_thread(overridden_provider(app, get_vector_store))
+        graph_store = await asyncio.to_thread(overridden_provider(app, get_graph_store))
+        summary = await bootstrap_knowledge_bases(
+            settings=settings,
+            pipeline=pipeline,
+            vector_store=vector_store,
+            graph_store=graph_store,
+            progress=partial(_stop_when_requested, stop_requested),
+        )
+    await asyncio.to_thread(app.state.tracing.flush)
+    tracker.finish(summary)
+
+
+async def _run_bootstrap(app: FastAPI, settings: Settings, stop_requested: threading.Event) -> None:
+    try:
+        await _bootstrap(app, settings, stop_requested)
+    except KnowledgeBaseBootstrapStoppedError:
+        logger.info("bootstrap_stopped")
+    except Exception:
+        logger.exception("bootstrap_failed")
+        app.state.knowledge_base_bootstrap.fail()
+
+
+async def _stop_bootstrap(
+    bootstrap_task: asyncio.Task[None], stop_requested: threading.Event
+) -> None:
+    stop_requested.set()
+    with suppress(TimeoutError):
+        await asyncio.wait_for(
+            asyncio.shield(bootstrap_task), BOOTSTRAP_GRACEFUL_STOP_TIMEOUT_SECONDS
+        )
+    bootstrap_task.cancel()
+    with suppress(asyncio.CancelledError):
+        await bootstrap_task
 
 
 @asynccontextmanager
@@ -612,18 +663,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.reindex_lock = asyncio.Lock()
     app.state.database_copy = DatabaseCopyTracker()
     app.state.knowledge_base_drafts = KnowledgeBaseDraftRegistry()
-    app.state.openrouter_catalog = OpenRouterCatalogCache(
-        refresh_after=timedelta(hours=settings.model_catalog_refresh_hours),
-        retry_after=MODEL_CATALOG_RETRY_AFTER,
-        timeout_seconds=MODEL_CATALOG_TIMEOUT_SECONDS,
-        enabled=settings.fetch_live_model_benchmarks,
-    )
-    app.state.vercel_ai_gateway_catalog = VercelAIGatewayCatalogCache(
-        refresh_after=timedelta(hours=settings.model_catalog_refresh_hours),
-        retry_after=MODEL_CATALOG_RETRY_AFTER,
-        timeout_seconds=MODEL_CATALOG_TIMEOUT_SECONDS,
-        enabled=settings.fetch_vercel_ai_gateway_catalog,
-    )
+    app.state.knowledge_base_bootstrap = KnowledgeBaseBootstrapTracker()
+    # The same caches back model listing and the model id check in role validation.
+    app.state.openrouter_catalog = openrouter_catalog_cache()
+    app.state.vercel_ai_gateway_catalog = vercel_ai_gateway_catalog_cache()
     try:
         discard_stale_drafts(settings)
     except Exception:
@@ -636,14 +679,15 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         _prepare_infrastructure(app, settings)
     except Exception:
         logger.exception("infrastructure_preparation_failed")
+    bootstrap_stop_requested = threading.Event()
+    bootstrap_task = None
     if settings.bootstrap_on_startup:
-        try:
-            await _bootstrap(app, settings)
-        except Exception:
-            # Store clients can fail to construct (e.g. Chroma connects eagerly);
-            # a broken bootstrap must never prevent the API from serving.
-            logger.exception("bootstrap_failed")
+        app.state.knowledge_base_bootstrap.start()
+        bootstrap_task = asyncio.create_task(
+            _run_bootstrap(app, settings, bootstrap_stop_requested)
+        )
     app.state.openrouter_catalog.warm_up()
+    app.state.vercel_ai_gateway_catalog.warm_up()
     stop_connection_tests = threading.Event()
     startup_connection_tests = (
         asyncio.create_task(_test_read_only_connections(app, stop_connection_tests))
@@ -651,6 +695,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         else None
     )
     yield
+    if bootstrap_task is not None:
+        await _stop_bootstrap(bootstrap_task, bootstrap_stop_requested)
     if startup_connection_tests is not None:
         stop_connection_tests.set()
         startup_connection_tests.cancel()

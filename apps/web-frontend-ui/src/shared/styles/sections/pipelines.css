@@ -103,9 +103,9 @@
 }
 
 .panel-title {
-	font-size: var(--text-heading-sm);
-	line-height: var(--leading-heading-sm);
-	letter-spacing: var(--tracking-heading-sm);
+	font-size: var(--text-subheading);
+	line-height: var(--leading-subheading);
+	letter-spacing: var(--tracking-subheading);
 	color: var(--text-strong);
 }
 

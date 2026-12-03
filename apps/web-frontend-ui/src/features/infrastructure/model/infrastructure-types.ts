@@ -3,6 +3,7 @@ import type { components } from "@/shared/api/schema.gen";
 type Schemas = components["schemas"];
 
 export type InfrastructureKind = Schemas["InfrastructureKind"];
+export type ConnectionState = Schemas["ConnectionState"];
 export type InfrastructureType = Schemas["InfrastructureType"];
 export type InfrastructureTypeView = Schemas["InfrastructureTypeView"];
 export type InfrastructureCatalogResponse =

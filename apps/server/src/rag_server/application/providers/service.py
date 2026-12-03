@@ -9,7 +9,9 @@ from rag_server.application.connections.service import ConnectionService, Connec
 from rag_server.application.providers.errors import (
     CapabilityNotEnabledError,
     LocalModelInUseError,
+    ModelNotFoundError,
 )
+from rag_server.application.providers.model_verification import ModelVerifier
 from rag_server.application.providers.role_schemas import (
     ROLE_CAPABILITY,
     ProviderRole,
@@ -17,6 +19,8 @@ from rag_server.application.providers.role_schemas import (
 )
 from rag_server.application.providers.role_settings import role_settings
 from rag_server.application.providers.schemas import (
+    ModelVerification,
+    ModelVerificationStatus,
     ProviderConnectionView,
     ResolvedRoleKey,
     RoleDefault,
@@ -62,6 +66,7 @@ BROKEN_DEFAULT_ERRORS = (
     CapabilityNotEnabledError,
     SecretsStorageUnavailableError,
     LocalModelNotDownloadedError,
+    ModelNotFoundError,
 )
 
 
@@ -90,9 +95,11 @@ class ProviderConnectionService(
         cipher: SecretCipher | None,
         environment_connections: Sequence[DiscoveredConnection],
         local_models: LocalModelManager,
+        model_verifier: ModelVerifier,
     ) -> None:
         self._settings = settings
         self._local_models = local_models
+        self._model_verifier = model_verifier
         super().__init__(
             store=store,
             cipher=cipher,
@@ -110,9 +117,17 @@ class ProviderConnectionService(
 
     def role_defaults_view(self) -> RoleDefaultsView:
         role_defaults = self._effective_role_defaults()
+        verifications: dict[ProviderRole, ModelVerification] = {}
+        for role, role_default in role_defaults.items():
+            if role_default.selection is None:
+                continue
+            verification = self.verify_selection(role, role_default.selection)
+            if verification is not None:
+                verifications[role] = verification
         return RoleDefaultsView(
             defaults={role: role_default.selection for role, role_default in role_defaults.items()},
             sources={role: role_default.source for role, role_default in role_defaults.items()},
+            verifications=verifications,
         )
 
     def update_role_defaults(self, request: UpdateRoleDefaultsRequest) -> RoleDefaultsView:
@@ -143,11 +158,7 @@ class ProviderConnectionService(
                 f"connection {connection.connection_id} is locked; set PROVIDER_SECRETS_MASTER_KEYS"
             )
         required_capability = ROLE_CAPABILITY[role]
-        reranks_with_llm = (
-            role is ProviderRole.RERANK
-            and ProviderCapability.RERANK not in connection.enabled_capabilities
-            and ProviderCapability.LLM in connection.enabled_capabilities
-        )
+        reranks_with_llm = self._reranks_with_llm(role, connection)
         lacks_required_capability = (
             required_capability not in connection.enabled_capabilities and not reranks_with_llm
         )
@@ -161,11 +172,41 @@ class ProviderConnectionService(
         )
         if is_missing_local_model:
             raise LocalModelNotDownloadedError(model_id=selection.model)
+        verification = self._verification(role, connection, selection.model)
+        if verification.status is ModelVerificationStatus.NOT_FOUND:
+            raise ModelNotFoundError(model=selection.model, reason=verification.reason or "")
         return ResolvedRoleKey(
             connection_id=connection.connection_id,
             revision=connection.revision,
             model=selection.model,
             via_fallback=reranks_with_llm,
+        )
+
+    def verify_selection(
+        self, role: ProviderRole, selection: ProviderSelection
+    ) -> ModelVerification | None:
+        try:
+            connection = self.get_connection(selection.connection_id)
+        except UnknownConnectionError:
+            return None
+        return self._verification(role, connection, selection.model)
+
+    def _verification(
+        self, role: ProviderRole, connection: ProviderConnection, model: str
+    ) -> ModelVerification:
+        capability = (
+            ProviderCapability.LLM
+            if self._reranks_with_llm(role, connection)
+            else ROLE_CAPABILITY[role]
+        )
+        return self._model_verifier.verify(connection.provider_type, capability, model)
+
+    @staticmethod
+    def _reranks_with_llm(role: ProviderRole, connection: ProviderConnection) -> bool:
+        return (
+            role is ProviderRole.RERANK
+            and ProviderCapability.RERANK not in connection.enabled_capabilities
+            and ProviderCapability.LLM in connection.enabled_capabilities
         )
 
     def default_models_for_connection(self, connection_id: str) -> dict[ProviderCapability, str]:

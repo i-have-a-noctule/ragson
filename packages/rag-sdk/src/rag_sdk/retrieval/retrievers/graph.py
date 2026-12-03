@@ -22,6 +22,7 @@ from rag_sdk.vector_stores.naming import CollectionNamer
 from rag_sdk.vector_stores.schemas import ChunkFetchRequest
 
 SEED_HOPS = 0
+MINIMUM_EXPANSION_HOPS = 1
 UNKNOWN_HOPS_SCORE = 0.0
 
 
@@ -145,9 +146,12 @@ class GraphRetriever(Retriever):
     ) -> RetrievedChunk:
         if hops is None:
             return retrieved(chunk, score=UNKNOWN_HOPS_SCORE)
+        # A seed concept's other chunks come back at hop 0 but were not matched by the seed
+        # retriever, so they decay one step; otherwise they tie the best seed's score.
         return retrieved(
             chunk,
-            score=maximum_seed_score * self._config.neighbor_score_decay**hops,
+            score=maximum_seed_score
+            * self._config.neighbor_score_decay ** max(hops, MINIMUM_EXPANSION_HOPS),
             signals=ChunkSignals(graph_hops=hops),
         )
 

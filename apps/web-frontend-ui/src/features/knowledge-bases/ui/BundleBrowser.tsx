@@ -110,7 +110,7 @@ function FileContent({ file }: { file: UseQueryResult<DraftFileContent> }) {
 					{messageOf(file.error, "Could not load this file.")}
 					<Button
 						type="button"
-						variant="text"
+						variant="quiet"
 						onClick={() => void file.refetch()}
 					>
 						Try again

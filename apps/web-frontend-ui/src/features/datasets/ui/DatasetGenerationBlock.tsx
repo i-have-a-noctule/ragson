@@ -1,3 +1,4 @@
+import { Sparkles } from "lucide-react";
 import { formatCost, formatDateTime, formatInt } from "@/shared/lib/format";
 import type { DatasetGenerationSummary } from "../model/dataset-types";
 import { TestPlanTable } from "./TestPlanTable";
@@ -11,6 +12,7 @@ export function DatasetGenerationBlock({
 		<section className="block" aria-labelledby="dataset-generation-title">
 			<div className="block-head">
 				<h2 className="panel-title" id="dataset-generation-title">
+					<Sparkles className="title-icon" aria-hidden="true" />
 					How an agent wrote this dataset
 				</h2>
 				<p className="hint">

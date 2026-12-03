@@ -1,12 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
+import {
+	FlaskConical,
+	GitCompareArrows,
+	ListChecks,
+	Target,
+} from "lucide-react";
 import { useState } from "react";
 import { useDatasets } from "@/features/datasets";
-import { ProvenanceList } from "@/features/providers";
 import { isRetryable, messageOf } from "@/shared/api/api-error";
 import { formatDateTime, formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { PageHeader } from "@/shared/ui/PageHeader";
 import { StatusPill } from "@/shared/ui/StatusPill";
 import {
 	Select,
@@ -16,9 +22,18 @@ import {
 	SelectValue,
 } from "@/shared/ui/select";
 import {
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "@/shared/ui/table";
+import {
 	experimentQueryOptions,
 	useExperiments,
 } from "../api/experiment-queries";
+import { comparesArchitectures } from "../model/experiment-comparison";
 import {
 	comparableExperiments,
 	EXPERIMENT_STATUS_PILLS,
@@ -26,11 +41,52 @@ import {
 	isExperimentActive,
 } from "../model/experiment-status";
 import type { Experiment, ExperimentSummary } from "../model/experiment-types";
+import { modelsUsedRows } from "../model/models-used";
 import { CaseVerdictTable } from "./CaseVerdictTable";
 import { ScorecardTable } from "./ScorecardTable";
 
 const COMPLETED_STATUS = "completed";
 const FAILED_STATUS = "failed";
+
+const counted = (count: number, singular: string, plural: string) =>
+	`${formatInt(count)} ${count === 1 ? singular : plural}`;
+
+function ModelsUsedTable({ experiment }: { experiment: Experiment }) {
+	const rows = modelsUsedRows(experiment.providers_used ?? []);
+	if (rows.length === 0) return null;
+	return (
+		<section className="block" aria-labelledby="experiment-models-title">
+			<div className="block-head">
+				<h3 className="block-title" id="experiment-models-title">
+					Models used
+				</h3>
+			</div>
+			<Table>
+				<caption className="sr-only">Models this experiment used</caption>
+				<TableHeader>
+					<TableRow>
+						<TableHead scope="col">Role</TableHead>
+						<TableHead scope="col">Model</TableHead>
+						<TableHead scope="col">Connection</TableHead>
+						<TableHead scope="col">Source</TableHead>
+					</TableRow>
+				</TableHeader>
+				<TableBody>
+					{rows.map((row) => (
+						<TableRow key={row.role}>
+							<TableHead scope="row">{row.label}</TableHead>
+							<TableCell>
+								<code>{row.model}</code>
+							</TableCell>
+							<TableCell>{row.connection}</TableCell>
+							<TableCell className="muted">{row.source}</TableCell>
+						</TableRow>
+					))}
+				</TableBody>
+			</Table>
+		</section>
+	);
+}
 
 interface ExperimentDetailProps {
 	experimentId: string;
@@ -53,6 +109,7 @@ function CompareBlock({
 		<section className="block" aria-labelledby="experiment-compare-title">
 			<div className="block-head">
 				<h3 className="block-title" id="experiment-compare-title">
+					<GitCompareArrows className="title-icon" aria-hidden="true" />
 					Compare
 				</h3>
 				{comparable.length === 0 && (
@@ -86,7 +143,7 @@ function CompareBlock({
 					</Select>
 					<Button
 						type="button"
-						variant="quiet"
+						variant="secondary"
 						disabled={baselineExperimentId === null}
 						onClick={() =>
 							baselineExperimentId && onCompare(baselineExperimentId)
@@ -151,39 +208,58 @@ export function ExperimentDetail({ experimentId }: ExperimentDetailProps) {
 
 	return (
 		<>
-			<section className="block" aria-labelledby="experiment-detail-title">
-				<div className="block-head">
-					<h2 className="block-title" id="experiment-detail-title">
-						{experiment.name}{" "}
+			<PageHeader
+				icon={FlaskConical}
+				eyebrow="Experiments"
+				title={experiment.name}
+				titleId="experiment-detail-title"
+				description={
+					<span className="experiment-summary-chips">
 						<StatusPill status={statusPill.status} label={statusPill.label} />
-					</h2>
+						<span className="tag">
+							Knowledge base: {experiment.knowledge_base_id}
+						</span>
+						<span className="tag">
+							Dataset: {experiment.dataset_name}
+							{isDatasetDeleted ? " (deleted)" : ""}
+						</span>
+						<span className="tag">
+							{counted(experiment.cases.length, "question", "questions")}
+						</span>
+						<span className="tag">
+							{counted(
+								experiment.strategies.length,
+								"architecture",
+								"architectures",
+							)}
+						</span>
+						{experiment.created_at && (
+							<span className="tag">
+								{formatDateTime(experiment.created_at)}
+							</span>
+						)}
+					</span>
+				}
+			/>
+			{isActive && (
+				<div className="field" aria-live="polite">
 					<p className="hint">
-						{experiment.knowledge_base_id} · {experiment.dataset_name}
-						{isDatasetDeleted ? " (deleted)" : ""} ·{" "}
-						{formatInt(experiment.cases.length)} questions ·{" "}
-						{experiment.created_at ? formatDateTime(experiment.created_at) : ""}
+						{formatInt(progress.finishedRuns)} of{" "}
+						{formatInt(progress.totalRuns)} runs finished
 					</p>
-					<ProvenanceList providers={experiment.providers_used} />
+					<progress
+						value={progress.finishedRuns}
+						max={progress.totalRuns}
+						aria-label="Runs finished"
+					/>
 				</div>
-				{isActive && (
-					<div className="field" aria-live="polite">
-						<p className="hint">
-							{formatInt(progress.finishedRuns)} of{" "}
-							{formatInt(progress.totalRuns)} runs finished
-						</p>
-						<progress
-							value={progress.finishedRuns}
-							max={progress.totalRuns}
-							aria-label="Runs finished"
-						/>
-					</div>
-				)}
-				{experiment.status === FAILED_STATUS && (
-					<Alert>
-						This experiment failed. Check the backend logs for the failing runs.
-					</Alert>
-				)}
-			</section>
+			)}
+			{experiment.status === FAILED_STATUS && (
+				<Alert>
+					This experiment failed. Check the backend logs for the failing runs.
+				</Alert>
+			)}
+			<ModelsUsedTable experiment={experiment} />
 			{experiment.status === COMPLETED_STATUS && (
 				<section
 					className="block"
@@ -191,6 +267,7 @@ export function ExperimentDetail({ experimentId }: ExperimentDetailProps) {
 				>
 					<div className="block-head">
 						<h3 className="block-title" id="experiment-scorecards-title">
+							<Target className="title-icon" aria-hidden="true" />
 							Scorecards
 						</h3>
 						<p className="hint">
@@ -201,12 +278,18 @@ export function ExperimentDetail({ experimentId }: ExperimentDetailProps) {
 						scorecards={experiment.scorecards ?? []}
 						baselineStrategy={experiment.baseline_strategy}
 					/>
+					{!comparesArchitectures(experiment.scorecards ?? []) && (
+						<p className="hint">
+							Add a second architecture to see differences.
+						</p>
+					)}
 				</section>
 			)}
 			{!isActive && (
 				<section className="block" aria-labelledby="experiment-cases-title">
 					<div className="block-head">
 						<h3 className="block-title" id="experiment-cases-title">
+							<ListChecks className="title-icon" aria-hidden="true" />
 							Every question
 						</h3>
 					</div>

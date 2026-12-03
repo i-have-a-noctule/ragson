@@ -1,3 +1,10 @@
+import {
+	CircleAlert,
+	FileText,
+	Hash,
+	MessageSquare,
+	ShieldCheck,
+} from "lucide-react";
 import { formatInt } from "@/shared/lib/format";
 import { StatusPill } from "@/shared/ui/StatusPill";
 import {
@@ -32,11 +39,21 @@ function FindingTable({
 			<caption className="sr-only">Validation errors and warnings</caption>
 			<TableHeader>
 				<TableRow>
-					<TableHead scope="col">Severity</TableHead>
-					<TableHead scope="col">Code</TableHead>
-					<TableHead scope="col">File</TableHead>
-					<TableHead scope="col">Message</TableHead>
-					<TableHead scope="col">Validator</TableHead>
+					<TableHead scope="col" icon={CircleAlert}>
+						Severity
+					</TableHead>
+					<TableHead scope="col" icon={Hash}>
+						Code
+					</TableHead>
+					<TableHead scope="col" icon={FileText}>
+						File
+					</TableHead>
+					<TableHead scope="col" icon={MessageSquare}>
+						Message
+					</TableHead>
+					<TableHead scope="col" icon={ShieldCheck}>
+						Validator
+					</TableHead>
 				</TableRow>
 			</TableHeader>
 			<TableBody>
@@ -83,6 +100,7 @@ export function ValidationReport({
 		<section className="block" aria-labelledby="draft-validation-title">
 			<div className="block-head">
 				<h2 className="panel-title" id="draft-validation-title">
+					<ShieldCheck className="title-icon" aria-hidden="true" />
 					Validation
 				</h2>
 				<p className="hint">

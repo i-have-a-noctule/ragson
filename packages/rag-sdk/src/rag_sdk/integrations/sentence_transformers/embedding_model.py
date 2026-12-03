@@ -16,6 +16,7 @@ from rag_sdk.embeddings.schemas import (
     EmbeddingModelName,
     EmbeddingVector,
 )
+from rag_sdk.integrations.sentence_transformers.device_lock import TORCH_DEVICE_LOCK
 from rag_sdk.tracing.base import TracingRuntime
 
 logger = get_logger(__name__)
@@ -64,23 +65,24 @@ class SentenceTransformersEmbeddingModel(EmbeddingModel):
         prefixed_texts = _with_prefix(
             texts, self._query_prefix if is_query else self._document_prefix
         )
-        try:
-            embeddings = self._model.get().encode(
-                prefixed_texts,
-                prompt_name=self._query_prompt_name if is_query else None,
-                normalize_embeddings=True,
-                convert_to_numpy=False,
+        with TORCH_DEVICE_LOCK:
+            try:
+                embeddings = self._model.get().encode(
+                    prefixed_texts,
+                    prompt_name=self._query_prompt_name if is_query else None,
+                    normalize_embeddings=True,
+                    convert_to_numpy=False,
+                )
+            except (RuntimeError, ValueError) as error:
+                raise EmbeddingRequestError(
+                    f"local embedding model '{self._model_name}' failed to encode: {error}"
+                ) from error
+            return EmbeddingBatch(
+                vectors=tuple(
+                    embedding_vector_adapter.validate_python(embedding.tolist())
+                    for embedding in embeddings
+                )
             )
-        except (RuntimeError, ValueError) as error:
-            raise EmbeddingRequestError(
-                f"local embedding model '{self._model_name}' failed to encode: {error}"
-            ) from error
-        return EmbeddingBatch(
-            vectors=tuple(
-                embedding_vector_adapter.validate_python(embedding.tolist())
-                for embedding in embeddings
-            )
-        )
 
     def _load_model(self) -> SentenceTransformer:
         logger.info("local_embedding_model_loading", model_id=self._model_name)

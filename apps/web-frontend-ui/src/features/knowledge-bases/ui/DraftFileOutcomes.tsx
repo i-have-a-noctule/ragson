@@ -1,3 +1,4 @@
+import { CircleCheck, FileText, HardDrive, StickyNote } from "lucide-react";
 import { StatusPill } from "@/shared/ui/StatusPill";
 import {
 	Table,
@@ -41,6 +42,7 @@ export function DraftFileOutcomes({
 	return (
 		<section className="block" aria-labelledby="draft-files-title">
 			<h2 className="panel-title" id="draft-files-title">
+				<FileText className="title-icon" aria-hidden="true" />
 				Documents
 			</h2>
 			<p className="table-summary">
@@ -57,12 +59,18 @@ export function DraftFileOutcomes({
 				</caption>
 				<TableHeader>
 					<TableRow>
-						<TableHead scope="col" className="sticky-col">
+						<TableHead scope="col" className="sticky-col" icon={FileText}>
 							File
 						</TableHead>
-						<TableHead scope="col">Size</TableHead>
-						<TableHead scope="col">Result</TableHead>
-						<TableHead scope="col">Notes</TableHead>
+						<TableHead scope="col" icon={HardDrive}>
+							Size
+						</TableHead>
+						<TableHead scope="col" icon={CircleCheck}>
+							Result
+						</TableHead>
+						<TableHead scope="col" icon={StickyNote}>
+							Notes
+						</TableHead>
 					</TableRow>
 				</TableHeader>
 				<TableBody>

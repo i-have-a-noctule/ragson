@@ -11,6 +11,7 @@ import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
+import { PageHeader } from "@/shared/ui/PageHeader";
 import { StepBar } from "@/shared/ui/StepBar";
 import { useStartDatasetGeneration } from "../api/dataset-mutations";
 import {
@@ -92,6 +93,7 @@ function GenerationForm({
 			<StepBar
 				heading={
 					<h2 className="panel-title" id="dataset-generation-title">
+						<Sparkles className="title-icon" aria-hidden="true" />
 						What should the agent write about?
 					</h2>
 				}
@@ -168,20 +170,19 @@ export function DatasetGenerationPage({
 		<div className="workspace-section">
 			<section className="intro" aria-labelledby="generate-dataset-title">
 				<div className="run-actions">
-					<Button asChild variant="text">
+					<Button asChild variant="quiet">
 						<Link to="/datasets">
 							<ArrowLeft size={14} aria-hidden="true" />
 							Datasets
 						</Link>
 					</Button>
 				</div>
-				<h1 className="display" id="generate-dataset-title">
-					Generate a dataset
-				</h1>
-				<p className="subhead">
-					An agent writes test cases from one knowledge base, using the language
-					model you pick.
-				</p>
+				<PageHeader
+					icon={Sparkles}
+					title="Generate a dataset"
+					titleId="generate-dataset-title"
+					description="An agent writes test cases from one knowledge base, using the language model you pick."
+				/>
 			</section>
 			{generationId ? (
 				<GenerationProgress generationId={generationId} />

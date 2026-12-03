@@ -1,12 +1,29 @@
+from pathlib import Path
+
+from typing_extensions import override
+
+from rag_sdk.chunks.building import retrieved
+from rag_sdk.chunks.schemas import RetrievedChunk
+from rag_sdk.core.schemas import DEFAULT_INDEX_ID
+from rag_sdk.ingestion.schemas import IngestionRequest
+from rag_sdk.retrieval.base import Retriever
 from rag_sdk.retrieval.retrievers.graph import GraphRetriever
 from rag_sdk.retrieval.retrievers.vector import VectorRetriever
 from rag_sdk.retrieval.schemas import (
     DEFAULT_GRAPH_SEED_CHUNK_COUNT,
     GraphExpansionDetails,
+    Ranking,
     RetrievalRequest,
+    RetrieverName,
 )
 from rag_sdk.vector_stores.naming import CollectionNamer
-from tests.conftest import DEMO_KNOWLEDGE_BASE_ID, TestHarness, build_ingested_harness
+from rag_sdk.vector_stores.schemas import ChunkFetchRequest
+from tests.conftest import (
+    DEMO_KNOWLEDGE_BASE_ID,
+    TestHarness,
+    build_harness,
+    build_ingested_harness,
+)
 
 SPANISH_QUERY = "¿Qué es la búsqueda híbrida en RAG?"
 
@@ -51,6 +68,64 @@ def test_graph_expansion_preserves_seed_scores_and_reaches_neighbor_concepts(tmp
     assert isinstance(retrieval.details, GraphExpansionDetails)
     assert retrieval.details.expanded_nodes > 0
     assert all(0.0 <= chunk.score <= 1.0 for chunk in retrieval.chunks)
+
+
+class FixedSeedRetriever(Retriever):
+    name = RetrieverName.VECTOR
+
+    def __init__(self, seeds: tuple[RetrievedChunk, ...]) -> None:
+        super().__init__()
+        self._seeds = seeds
+
+    @override
+    def _retrieve(self, request: RetrievalRequest) -> Ranking:
+        return Ranking(candidates=self._seeds)
+
+
+def write_two_section_concept(directory: Path, name: str, topic: str) -> None:
+    section = f"{topic} details. " * 30
+    (directory / f"{name}.md").write_text(
+        f"---\ntype: concept\ntitle: {name}\n---\n\n# {name}\n\n## First\n\n{section}\n\n"
+        f"## Second\n\n{section}\n",
+        encoding="utf-8",
+    )
+
+
+def test_unmatched_chunks_of_seed_concepts_rank_below_the_best_seed(tmp_path):
+    bundle = tmp_path / DEMO_KNOWLEDGE_BASE_ID
+    bundle.mkdir()
+    # "alpha" sorts before "zeta", so a tie on score would put the weak concept first.
+    write_two_section_concept(bundle, "zeta", "Vacation")
+    write_two_section_concept(bundle, "alpha", "Relocation")
+    harness = build_harness(tmp_path)
+    harness.pipeline().ingest(IngestionRequest(knowledge_base_id=DEMO_KNOWLEDGE_BASE_ID))
+    namer = CollectionNamer(embedding_model_name=harness.embedding_model.model_name)
+    stored = harness.vector_store.fetch(
+        ChunkFetchRequest(
+            collection=namer.collection_for(DEMO_KNOWLEDGE_BASE_ID, DEFAULT_INDEX_ID),
+            concept_paths=("zeta.md", "alpha.md"),
+        )
+    )
+    chunks_by_id = {chunk.chunk_id: chunk for chunk in stored}
+    best_seed = chunks_by_id["zeta.md::0"]
+    weak_seed = chunks_by_id["alpha.md::0"]
+    graph_retriever = GraphRetriever(
+        seed_retriever=FixedSeedRetriever(
+            (retrieved(best_seed, score=0.9), retrieved(weak_seed, score=0.5))
+        ),
+        vector_store=harness.vector_store,
+        graph_store=harness.graph_store,
+        collection_namer=namer,
+    )
+
+    retrieval = graph_retriever.retrieve(
+        RetrievalRequest(query="vacation", knowledge_base_ids=(DEMO_KNOWLEDGE_BASE_ID,), top_k=10)
+    )
+
+    assert len(stored) == 4
+    assert retrieval.chunks[0].chunk_id == best_seed.chunk_id
+    seed_ids = {best_seed.chunk_id, weak_seed.chunk_id}
+    assert all(chunk.score < 0.9 for chunk in retrieval.chunks if chunk.chunk_id not in seed_ids)
 
 
 def test_graph_retrieval_returns_empty_without_ingested_content(tmp_path):

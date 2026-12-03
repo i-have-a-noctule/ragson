@@ -1,4 +1,4 @@
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, LayoutGrid } from "lucide-react";
 import { type SyntheticEvent, useId, useState } from "react";
 import { Button } from "@/shared/ui/button";
 import { StepBar } from "@/shared/ui/StepBar";
@@ -54,6 +54,7 @@ export function ChunkingStep({
 			<StepBar
 				heading={
 					<h2 className="panel-title" id="chunking-step-title">
+						<LayoutGrid className="title-icon" aria-hidden="true" />
 						How should each concept be split for search?
 					</h2>
 				}

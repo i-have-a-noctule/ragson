@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { Sparkles } from "lucide-react";
 import { messageOf } from "@/shared/api/api-error";
 import { ApiError, HTTP_NOT_FOUND } from "@/shared/api/errors";
 import { useRotatingMessage } from "@/shared/hooks/useRotatingMessage";
@@ -98,6 +99,7 @@ export function GenerationProgress({ generationId }: { generationId: string }) {
 		<section className="block" aria-labelledby="generation-progress-title">
 			<div className="block-head">
 				<h2 className="panel-title" id="generation-progress-title">
+					<Sparkles className="title-icon" aria-hidden="true" />
 					{isRunning ? "Writing a dataset for" : "Dataset for"}{" "}
 					{generation.knowledge_base_id}
 				</h2>

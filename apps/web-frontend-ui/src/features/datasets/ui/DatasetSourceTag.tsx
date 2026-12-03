@@ -1,9 +1,9 @@
 import type { DatasetSource } from "../model/dataset-types";
 
 const SOURCE_LABELS: Record<DatasetSource, string> = {
-	seed: "Seed",
-	generated: "Generated",
-	user: "Yours",
+	seed: "Built in",
+	generated: "Made by AI agent",
+	user: "Written by you",
 };
 
 export function DatasetSourceTag({ source }: { source: DatasetSource }) {

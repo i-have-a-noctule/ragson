@@ -1,12 +1,6 @@
 import { expect, test } from "vitest";
 
-import {
-	parseRecommendedRange,
-	percentAlong,
-	railBoundsOf,
-	railMarksOf,
-	standingOf,
-} from "./parameter-range";
+import { parseRecommendedRange, railBoundsOf } from "./parameter-range";
 import type { ParameterSpec } from "./strategy-types";
 
 const candidates: ParameterSpec = {
@@ -63,21 +57,4 @@ test("steps past an exclusive minimum and skips booleans", () => {
 		step: 0.05,
 	});
 	expect(railBoundsOf(dropIrrelevant)).toBeNull();
-});
-
-test("places the band and default along the rail", () => {
-	const bounds = { minimum: 0, maximum: 100, step: 1 };
-	expect(percentAlong(bounds, 150)).toBe(100);
-	expect(percentAlong(bounds, -5)).toBe(0);
-	expect(railMarksOf({ ...candidates, minimum: 0 }, bounds)).toEqual({
-		band: { start: 20, end: 50 },
-		defaultAt: 20,
-	});
-});
-
-test("tells where a value sits against the recommendation", () => {
-	expect(standingOf(candidates, 10)).toBe("below");
-	expect(standingOf(candidates, 35)).toBe("inside");
-	expect(standingOf(candidates, 51)).toBe("above");
-	expect(standingOf(dropIrrelevant, 1)).toBeNull();
 });

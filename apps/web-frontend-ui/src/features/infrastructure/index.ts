@@ -1,4 +1,5 @@
 export {
+	infrastructureConnectionsQueryOptions,
 	infrastructureDefaultsQueryOptions,
 	infrastructureKeys,
 } from "./api/infrastructure-queries";

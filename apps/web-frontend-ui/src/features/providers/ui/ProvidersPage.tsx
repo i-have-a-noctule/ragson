@@ -1,14 +1,17 @@
 import { useNavigate } from "@tanstack/react-router";
-import { Plus, X } from "lucide-react";
-import { Dialog as DialogPrimitive } from "radix-ui";
+import { Plug, Plus, Users } from "lucide-react";
+import { Tabs as TabsPrimitive } from "radix-ui";
 import { useState } from "react";
 
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { PageHeader } from "@/shared/ui/PageHeader";
+import { SideDrawer } from "@/shared/ui/SideDrawer";
 import { type ProvidersState, useProviders } from "../api/provider-queries";
+import { problemConnectionCount } from "../model/provider-board";
 import {
-	activeProviderTab,
 	findConnection,
+	isProviderSection,
 	type ProvidersSearch,
 	type ProviderView,
 } from "../model/provider-inventory";
@@ -16,9 +19,11 @@ import type {
 	ProviderConnectionView,
 	ProviderType,
 } from "../model/provider-types";
-import { ROLE_TABS, ROLE_TITLES, type RoleTab } from "../model/role-tabs";
+import { ROLE_TITLES } from "../model/role-tabs";
 import { ConnectionForm } from "./ConnectionForm";
 import { ConnectionInspector } from "./ConnectionInspector";
+import { ConnectionsPanel } from "./ConnectionsPanel";
+import { DefaultModelsPanel } from "./DefaultModelsPanel";
 import { RoleDefaultsPanel } from "./RoleDefaultsPanel";
 
 const KEY_GENERATION_COMMAND =
@@ -34,112 +39,15 @@ type FormTarget = {
 
 function ProvidersSkeleton() {
 	return (
-		<div className="role-layout" aria-busy="true">
-			<div className="role-main">
-				<span className="skeleton skeleton-node" />
-				<span className="skeleton skeleton-node" />
-			</div>
+		<div className="models-tabs" aria-busy="true">
+			<span className="skeleton models-tabs-skeleton" />
+			<span className="skeleton models-panel-skeleton" />
 		</div>
 	);
 }
 
-interface RoleTabsProps {
-	activeTab: RoleTab;
-	state: ReadyProvidersState;
-	onTabChange: (tab: RoleTab) => void;
-}
-
-function RoleTabs({ activeTab, state, onTabChange }: RoleTabsProps) {
-	return (
-		<nav className="role-tabs" aria-label="Model roles">
-			{ROLE_TABS.map((role) => (
-				<button
-					key={role}
-					type="button"
-					className="role-tab"
-					aria-current={activeTab === role ? "page" : undefined}
-					onClick={() => onTabChange(role)}
-				>
-					{ROLE_TITLES[role]}
-					<span
-						className="role-tab-mark"
-						data-set={Boolean(state.defaults.defaults[role]) || undefined}
-						aria-hidden="true"
-					/>
-				</button>
-			))}
-		</nav>
-	);
-}
-
-interface ManageConnectionDrawerProps {
-	state: ReadyProvidersState;
-	connection: ProviderConnectionView | null;
-	view: ProviderView;
-	canWrite: boolean;
-	onViewChange: (view: ProviderView) => void;
-	onEdit: (connection: ProviderConnectionView) => void;
-	onClose: () => void;
-}
-
-function ManageConnectionDrawer({
-	state,
-	connection,
-	view,
-	canWrite,
-	onViewChange,
-	onEdit,
-	onClose,
-}: ManageConnectionDrawerProps) {
-	return (
-		<DialogPrimitive.Root
-			open={connection !== null}
-			onOpenChange={(isOpen) => !isOpen && onClose()}
-		>
-			<DialogPrimitive.Portal>
-				<DialogPrimitive.Overlay className="drawer-backdrop" />
-				<DialogPrimitive.Content
-					className="drawer drawer-wide"
-					aria-describedby={undefined}
-				>
-					<div className="drawer-panel">
-						<header className="drawer-head">
-							<DialogPrimitive.Title className="drawer-title">
-								Manage {connection?.display_name}
-							</DialogPrimitive.Title>
-							<DialogPrimitive.Close
-								className="drawer-close"
-								aria-label="Close"
-							>
-								<X aria-hidden="true" />
-							</DialogPrimitive.Close>
-						</header>
-						{connection && (
-							<div className="drawer-body scroll-visible">
-								<ConnectionInspector
-									key={connection.connection_id}
-									connection={connection}
-									providerType={state.catalog.types.find(
-										(providerType) =>
-											providerType.provider_type === connection.provider_type,
-									)}
-									connections={state.connections}
-									defaults={state.defaults}
-									view={view}
-									canWrite={canWrite}
-									writeDisabledReason={READ_ONLY_REASON}
-									onViewChange={onViewChange}
-									onEdit={onEdit}
-									onDeleted={onClose}
-								/>
-							</div>
-						)}
-					</div>
-				</DialogPrimitive.Content>
-			</DialogPrimitive.Portal>
-		</DialogPrimitive.Root>
-	);
-}
+const needFixLabel = (count: number) =>
+	count === 1 ? ", 1 needs a fix" : `, ${count} need a fix`;
 
 interface ReadyProvidersProps {
 	state: ReadyProvidersState;
@@ -158,8 +66,16 @@ function ReadyProviders({
 }: ReadyProvidersProps) {
 	const { catalog, connections } = state;
 	const canWrite = catalog.admin_token_configured;
-	const activeTab = activeProviderTab(search);
+	const section = search.section ?? "defaults";
+	const openRole = search.tab;
 	const managedConnection = findConnection(connections, search.connection);
+	const problemCount = problemConnectionCount(connections);
+	const showInSection = (next: ProvidersSearch) =>
+		onSearchChange({ section: search.section, ...next });
+	const manage = (connectionId: string) =>
+		showInSection({ tab: openRole, connection: connectionId });
+	const fixConnection = (connection: ProviderConnectionView) =>
+		connection.editable ? onEdit(connection) : manage(connection.connection_id);
 
 	return (
 		<>
@@ -176,47 +92,105 @@ function ReadyProviders({
 				<Alert announces={false}>Read-only. {READ_ONLY_REASON}</Alert>
 			)}
 
-			<div className="role-toolbar">
-				<RoleTabs
-					activeTab={activeTab}
-					state={state}
-					onTabChange={(tab) => onSearchChange({ tab })}
-				/>
-				<Button
-					type="button"
-					variant="quiet"
-					disabled={!canWrite}
-					title={canWrite ? undefined : READ_ONLY_REASON}
-					onClick={() => onAdd(null)}
+			<TabsPrimitive.Root
+				value={section}
+				onValueChange={(value) => {
+					if (isProviderSection(value)) onSearchChange({ section: value });
+				}}
+				className="models-tabs"
+			>
+				<TabsPrimitive.List
+					className="view-tabs view-tabs-line"
+					aria-label="Models"
 				>
-					<Plus size={14} aria-hidden="true" />
-					Add connection
-				</Button>
-			</div>
+					<TabsPrimitive.Trigger value="defaults" className="view-tab">
+						<Users size={14} aria-hidden="true" />
+						Default models
+					</TabsPrimitive.Trigger>
+					<TabsPrimitive.Trigger value="connections" className="view-tab">
+						<Plug size={14} aria-hidden="true" />
+						Connections
+						<span className="view-tab-count">{connections.length}</span>
+						{problemCount > 0 && (
+							<>
+								<span
+									className="status-light"
+									data-state="failing"
+									aria-hidden="true"
+								/>
+								<span className="sr-only">{needFixLabel(problemCount)}</span>
+							</>
+						)}
+					</TabsPrimitive.Trigger>
+				</TabsPrimitive.List>
+				<TabsPrimitive.Content value="defaults" className="models-tab">
+					<DefaultModelsPanel
+						state={state}
+						canWrite={canWrite}
+						writeDisabledReason={READ_ONLY_REASON}
+						onOpenRole={(role) => showInSection({ tab: role })}
+						onFixConnection={fixConnection}
+						onAddConnection={() => onAdd(null)}
+					/>
+				</TabsPrimitive.Content>
+				<TabsPrimitive.Content value="connections" className="models-tab">
+					<ConnectionsPanel
+						connections={connections}
+						canWrite={canWrite}
+						writeDisabledReason={READ_ONLY_REASON}
+						onManage={manage}
+						onFixConnection={fixConnection}
+						onAddConnection={() => onAdd(null)}
+					/>
+				</TabsPrimitive.Content>
+			</TabsPrimitive.Root>
 
-			<RoleDefaultsPanel
-				key={activeTab}
-				role={activeTab}
-				state={state}
-				canWrite={canWrite}
-				writeDisabledReason={READ_ONLY_REASON}
-				onAddConnection={onAdd}
-				onManageConnection={(connectionId) =>
-					onSearchChange({ tab: activeTab, connection: connectionId })
-				}
-			/>
+			<SideDrawer
+				isOpen={openRole !== undefined}
+				isWide
+				title={openRole ? `${ROLE_TITLES[openRole]} default` : null}
+				onClose={() => showInSection({})}
+			>
+				{openRole && (
+					<RoleDefaultsPanel
+						key={openRole}
+						role={openRole}
+						state={state}
+						canWrite={canWrite}
+						writeDisabledReason={READ_ONLY_REASON}
+						onAddConnection={onAdd}
+						onManageConnection={manage}
+					/>
+				)}
+			</SideDrawer>
 
-			<ManageConnectionDrawer
-				state={state}
-				connection={managedConnection}
-				view={search.view ?? "overview"}
-				canWrite={canWrite}
-				onViewChange={(view) =>
-					onSearchChange({ ...search, tab: activeTab, view })
-				}
-				onEdit={onEdit}
-				onClose={() => onSearchChange({ tab: activeTab })}
-			/>
+			<SideDrawer
+				isOpen={managedConnection !== null}
+				isWide
+				title={`Manage ${managedConnection?.display_name ?? ""}`}
+				onClose={() => showInSection({ tab: openRole })}
+			>
+				{managedConnection && (
+					<ConnectionInspector
+						key={managedConnection.connection_id}
+						connection={managedConnection}
+						providerType={catalog.types.find(
+							(providerType) =>
+								providerType.provider_type === managedConnection.provider_type,
+						)}
+						connections={connections}
+						defaults={state.defaults}
+						view={search.view ?? "overview"}
+						canWrite={canWrite}
+						writeDisabledReason={READ_ONLY_REASON}
+						onViewChange={(view: ProviderView) =>
+							onSearchChange({ ...search, view })
+						}
+						onEdit={onEdit}
+						onDeleted={() => showInSection({ tab: openRole })}
+					/>
+				)}
+			</SideDrawer>
 		</>
 	);
 }
@@ -231,14 +205,35 @@ export function ProvidersPage({ search }: ProvidersPageProps) {
 	const [formTarget, setFormTarget] = useState<FormTarget>(null);
 	const showSearch = (nextSearch: ProvidersSearch) =>
 		void navigate({ to: "/providers", search: nextSearch });
+	const canWrite =
+		providers.status === "ready" && providers.catalog.admin_token_configured;
 
 	return (
 		<div className="workspace-section">
+			<PageHeader
+				icon={Plug}
+				title="Models"
+				description="Choose the default model for each role, and manage the provider connections behind them. An experiment can still choose its own."
+				actions={
+					<Button
+						type="button"
+						variant="primary"
+						disabled={!canWrite}
+						title={canWrite ? undefined : READ_ONLY_REASON}
+						onClick={() =>
+							setFormTarget({ connection: null, providerType: null })
+						}
+					>
+						<Plus size={14} aria-hidden="true" />
+						Add connection
+					</Button>
+				}
+			/>
 			{providers.status === "loading" && <ProvidersSkeleton />}
 			{providers.status === "failed" && (
 				<Alert>
 					<span>{providers.message}</span>
-					<Button type="button" variant="text" onClick={providers.retry}>
+					<Button type="button" variant="quiet" onClick={providers.retry}>
 						Try again
 					</Button>
 				</Alert>

@@ -119,11 +119,6 @@
 	width: 120px;
 }
 
-.latency-run .btn-link {
-	padding: var(--spacing-8) var(--spacing-16);
-	font-size: var(--text-label);
-}
-
 .latency-bar {
 	display: flex;
 	gap: 2px;

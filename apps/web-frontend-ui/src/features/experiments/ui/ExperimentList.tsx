@@ -1,9 +1,20 @@
 import { Link } from "@tanstack/react-router";
+import {
+	Activity,
+	Clock,
+	Database,
+	FlaskConical,
+	Layers,
+	SlidersHorizontal,
+	Tag,
+} from "lucide-react";
+import type { ReactNode } from "react";
 import { strategyInfo } from "@/features/strategies";
 import { messageOf } from "@/shared/api/api-error";
 import { formatDateTime, formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { Panel } from "@/shared/ui/Panel";
 import { StatusPill } from "@/shared/ui/StatusPill";
 import {
 	Table,
@@ -16,46 +27,70 @@ import {
 import { useExperiments } from "../api/experiment-queries";
 import { EXPERIMENT_STATUS_PILLS } from "../model/experiment-status";
 
+function ExperimentListPanel({
+	aside,
+	children,
+}: {
+	aside?: ReactNode;
+	children: ReactNode;
+}) {
+	return (
+		<Panel
+			icon={FlaskConical}
+			title="Saved experiments"
+			titleId="experiment-list-title"
+			aside={aside}
+		>
+			{children}
+		</Panel>
+	);
+}
+
+/** The saved experiments as a full-width panel of a `PanelGrid`. */
 export function ExperimentList() {
 	const experimentsQuery = useExperiments();
 	if (experimentsQuery.isPending)
-		return <span className="skeleton skeleton-node" />;
+		return (
+			<ExperimentListPanel>
+				<span className="skeleton skeleton-node" />
+			</ExperimentListPanel>
+		);
 	if (experimentsQuery.isError) {
 		return (
-			<Alert>
-				<span>
-					{messageOf(experimentsQuery.error, "Could not load experiments.")}
-				</span>
-				<Button
-					type="button"
-					variant="quiet"
-					onClick={() => void experimentsQuery.refetch()}
-				>
-					Try again
-				</Button>
-			</Alert>
+			<ExperimentListPanel>
+				<Alert>
+					<span>
+						{messageOf(experimentsQuery.error, "Could not load experiments.")}
+					</span>
+					<Button
+						type="button"
+						variant="quiet"
+						onClick={() => void experimentsQuery.refetch()}
+					>
+						Try again
+					</Button>
+				</Alert>
+			</ExperimentListPanel>
 		);
 	}
 	const experiments = experimentsQuery.data;
 	if (experiments.length === 0) {
 		return (
-			<div className="history-empty">
-				<p>
+			<ExperimentListPanel>
+				<p className="hint">
 					No experiments yet. Create one to compare architectures on a dataset.
 				</p>
-			</div>
+			</ExperimentListPanel>
 		);
 	}
 	return (
-		<section className="block" aria-labelledby="experiment-list-title">
-			<div className="block-head">
-				<h2 className="block-title" id="experiment-list-title">
-					Saved experiments
-				</h2>
+		<ExperimentListPanel
+			aside={
 				<p className="hint">
 					{formatInt(experiments.length)} most recent, newest first.
 				</p>
-			</div>
+			}
+		>
 			<Table className="history-table" containerClassName="table-scroll-capped">
 				<caption className="sr-only">
 					Experiments with their knowledge base, dataset, architectures and
@@ -63,12 +98,24 @@ export function ExperimentList() {
 				</caption>
 				<TableHeader>
 					<TableRow>
-						<TableHead scope="col">Name</TableHead>
-						<TableHead scope="col">Knowledge base</TableHead>
-						<TableHead scope="col">Dataset</TableHead>
-						<TableHead scope="col">Architectures</TableHead>
-						<TableHead scope="col">Status</TableHead>
-						<TableHead scope="col">Created</TableHead>
+						<TableHead scope="col" icon={Tag}>
+							Name
+						</TableHead>
+						<TableHead scope="col" icon={Layers}>
+							Knowledge base
+						</TableHead>
+						<TableHead scope="col" icon={Database}>
+							Dataset
+						</TableHead>
+						<TableHead scope="col" icon={SlidersHorizontal}>
+							Architectures
+						</TableHead>
+						<TableHead scope="col" icon={Activity}>
+							Status
+						</TableHead>
+						<TableHead scope="col" icon={Clock}>
+							Created
+						</TableHead>
 					</TableRow>
 				</TableHeader>
 				<TableBody>
@@ -77,7 +124,7 @@ export function ExperimentList() {
 						return (
 							<TableRow key={experiment.experiment_id}>
 								<TableHead scope="row" className="history-question">
-									<Button asChild variant="link">
+									<Button asChild variant="text">
 										<Link
 											to="/experiments/$experimentId"
 											params={{ experimentId: experiment.experiment_id }}
@@ -115,6 +162,6 @@ export function ExperimentList() {
 					})}
 				</TableBody>
 			</Table>
-		</section>
+		</ExperimentListPanel>
 	);
 }

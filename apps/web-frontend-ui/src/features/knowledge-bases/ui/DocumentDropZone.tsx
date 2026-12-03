@@ -1,5 +1,8 @@
+import { X } from "lucide-react";
 import { type DragEvent, useRef, useState } from "react";
+
 import { Button } from "@/shared/ui/button";
+import { IconButton } from "@/shared/ui/IconButton";
 import { UPLOAD_LIMITATION_NOTE } from "../model/conversion-limitations";
 import {
 	ACCEPT_ATTRIBUTE,
@@ -75,7 +78,7 @@ export function DocumentDropZone({
 				/>
 				<Button
 					type="button"
-					variant="quiet"
+					variant="secondary"
 					disabled={isDisabled}
 					onClick={() => fileInput.current?.click()}
 				>
@@ -93,11 +96,10 @@ export function DocumentDropZone({
 							<span className="selected-file-size">
 								{fileSizeLabel(file.size)}
 							</span>
-							<Button
-								type="button"
-								variant="text"
+							<IconButton
+								icon={X}
+								label={`Remove ${file.name}`}
 								disabled={isDisabled}
-								aria-label={`Remove ${file.name}`}
 								onClick={() =>
 									onFilesChange(
 										files.filter(
@@ -105,9 +107,7 @@ export function DocumentDropZone({
 										),
 									)
 								}
-							>
-								Remove
-							</Button>
+							/>
 						</li>
 					))}
 				</ul>

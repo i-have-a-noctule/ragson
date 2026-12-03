@@ -113,7 +113,7 @@ export function IndexBuildForm({
 				}
 				actions={
 					<>
-						<Button type="button" variant="link" onClick={onCancel}>
+						<Button type="button" variant="quiet" onClick={onCancel}>
 							Cancel
 						</Button>
 						<ChunkingPreviewDrawer

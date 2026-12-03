@@ -2,7 +2,7 @@ from collections.abc import Sequence
 
 from rag_sdk.chunks.building import ChunkIdentity, chunk_identity
 from rag_sdk.chunks.schemas import RetrievedChunk
-from rag_sdk.core.ranking import ranked_by_relevance
+from rag_sdk.core.ranking import ranked_by_relevance, unit_interval
 
 FIRST_RANK = 1
 
@@ -22,6 +22,8 @@ def fuse_by_reciprocal_rank(
             fused_scores[identity] = fused_scores.get(identity, 0.0) + reciprocal_rank
             chunks_by_identity.setdefault(identity, chunk)
     return ranked_by_relevance(
-        chunk.model_copy(update={"score": fused_scores[identity] / maximum_fused_score})
+        chunk.model_copy(
+            update={"score": unit_interval(fused_scores[identity] / maximum_fused_score)}
+        )
         for identity, chunk in chunks_by_identity.items()
     )

@@ -1,31 +1,30 @@
 import { useNavigate } from "@tanstack/react-router";
+import { SlidersHorizontal } from "lucide-react";
 
 import { messageOf } from "@/shared/api/api-error";
-import { placeholderKeys } from "@/shared/lib/placeholder-keys";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { PageHeader } from "@/shared/ui/PageHeader";
+import { effectiveValuesOf, modelCallsOf } from "../model/model-calls";
 import type { StrategiesSearch } from "../model/strategies-search";
-import { orderedCatalogs, STRATEGIES } from "../model/strategy-catalog";
-import { ArchitectureRow } from "./ArchitectureRow";
+import { orderedCatalogs } from "../model/strategy-catalog";
+import { ArchitectureDetail } from "./ArchitectureDetail";
+import { ArchitectureList } from "./ArchitectureList";
 import { useStrategyParameters } from "./useStrategyParameters";
 
-interface ArchitectureListProps {
-	openArchitecture: StrategiesSearch["architecture"];
-	onOpenArchitectureChange: (
-		architecture: StrategiesSearch["architecture"],
-	) => void;
-}
+function ArchitectureMap({ search }: { search: StrategiesSearch }) {
+	const { catalogQuery, overrides, storeOverrides } = useStrategyParameters();
+	const navigate = useNavigate();
+	const updateSearch = (next: StrategiesSearch) =>
+		void navigate({ to: "/strategies", search: { ...search, ...next } });
 
-function ArchitectureList({
-	openArchitecture,
-	onOpenArchitectureChange,
-}: ArchitectureListProps) {
-	const { catalogQuery, overrides, resetGeneration, storeOverrides } =
-		useStrategyParameters();
 	if (catalogQuery.isPending) {
-		return placeholderKeys(STRATEGIES.length).map((placeholderKey) => (
-			<span key={placeholderKey} className="skeleton skeleton-architecture" />
-		));
+		return (
+			<div className="architecture-split">
+				<span className="skeleton skeleton-architecture-list" />
+				<span className="skeleton skeleton-workbench" />
+			</div>
+		);
 	}
 	if (catalogQuery.isError) {
 		return (
@@ -44,41 +43,47 @@ function ArchitectureList({
 			</Alert>
 		);
 	}
-	return orderedCatalogs(catalogQuery.data).map((catalog) => (
-		<ArchitectureRow
-			key={`${catalog.strategy}-${resetGeneration}`}
-			catalog={catalog}
-			overrides={overrides}
-			isOpen={openArchitecture === catalog.strategy}
-			onOpenChange={(isOpen) =>
-				onOpenArchitectureChange(isOpen ? catalog.strategy : undefined)
-			}
-			onOverridesChange={storeOverrides}
-		/>
-	));
+	const catalogs = orderedCatalogs(catalogQuery.data);
+	const selected =
+		catalogs.find((catalog) => catalog.strategy === search.architecture) ??
+		catalogs[0];
+	if (!selected) return null;
+	return (
+		<div className="architecture-split">
+			<ArchitectureList
+				catalogs={catalogs}
+				overrides={overrides}
+				selected={selected.strategy}
+				onSelect={(architecture) => updateSearch({ architecture })}
+			/>
+			<ArchitectureDetail
+				key={selected.strategy}
+				catalog={selected}
+				overrides={overrides}
+				callPlan={modelCallsOf(
+					selected.strategy,
+					effectiveValuesOf(selected, overrides),
+				)}
+				view={search.view ?? "settings"}
+				onViewChange={(view) => updateSearch({ view })}
+				onOverridesChange={storeOverrides}
+			/>
+		</div>
+	);
 }
 
 export function StrategiesPage({ search }: { search: StrategiesSearch }) {
 	const { catalogQuery } = useStrategyParameters();
-	const navigate = useNavigate();
 	return (
 		<div className="workspace-section">
-			<section className="intro" aria-labelledby="architectures-title">
-				<h1 className="display" id="architectures-title">
-					Architectures
-				</h1>
-				<p className="subhead">
-					Each architecture runs with its own settings. Open one to tune it
-					stage by stage; every default comes with the guidance it is based on.
-				</p>
-			</section>
-			<div className="architecture-list" aria-busy={catalogQuery.isPending}>
-				<ArchitectureList
-					openArchitecture={search.architecture}
-					onOpenArchitectureChange={(architecture) =>
-						void navigate({ to: "/strategies", search: { architecture } })
-					}
-				/>
+			<PageHeader
+				icon={SlidersHorizontal}
+				title="Architectures"
+				titleId="architectures-title"
+				description="Choose an architecture to see how it answers a question and tune each stage. Model calls drive cost and latency. Experiments use the settings saved here."
+			/>
+			<div className="architecture-map" aria-busy={catalogQuery.isPending}>
+				<ArchitectureMap search={search} />
 			</div>
 		</div>
 	);

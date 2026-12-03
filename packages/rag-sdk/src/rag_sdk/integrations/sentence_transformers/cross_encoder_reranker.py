@@ -7,6 +7,7 @@ from rag_sdk.core.errors import ModelUnavailableError
 from rag_sdk.core.lazy_loading import LazyLoadedModel
 from rag_sdk.core.logging import get_logger
 from rag_sdk.core.ranking import unit_interval
+from rag_sdk.integrations.sentence_transformers.device_lock import TORCH_DEVICE_LOCK
 from rag_sdk.reranking.base import Reranker
 from rag_sdk.reranking.errors import RerankingFailedError
 from rag_sdk.reranking.schemas import PassageJudgment, PassageScoring, RerankerName, RerankRequest
@@ -31,9 +32,10 @@ class CrossEncoderReranker(Reranker):
     @override
     def _score(self, request: RerankRequest) -> PassageScoring:
         try:
-            relevance_probabilities = self._model.get().predict(
-                [(request.query, chunk.text) for chunk in request.chunks]
-            )
+            with TORCH_DEVICE_LOCK:
+                relevance_probabilities = self._model.get().predict(
+                    [(request.query, chunk.text) for chunk in request.chunks]
+                )
         except (RuntimeError, ValueError) as error:
             raise RerankingFailedError(
                 f"cross-encoder '{self._model_name}' failed to score: {error}"

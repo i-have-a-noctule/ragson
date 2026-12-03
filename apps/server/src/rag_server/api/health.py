@@ -6,9 +6,11 @@ from rag_server.application.infrastructure.errors import (
     InfrastructureUnavailableError,
     MissingInfrastructureConnectionError,
 )
+from rag_server.application.knowledge_bases.registry import KnowledgeBaseBootstrapTracker
 from rag_server.composition import (
     get_app_database,
     get_graph_store,
+    get_knowledge_base_bootstrap_tracker,
     get_vector_store,
     overridden_provider,
 )
@@ -52,6 +54,9 @@ def health(
     vector_store_is_reachable: bool = Depends(vector_store_reachable),
     database_is_reachable: bool = Depends(database_reachable),
     graph_store_is_reachable: bool | None = Depends(graph_store_reachable),
+    knowledge_base_bootstrap: KnowledgeBaseBootstrapTracker = Depends(
+        get_knowledge_base_bootstrap_tracker
+    ),
 ) -> HealthStatus:
     is_healthy = (
         vector_store_is_reachable
@@ -63,4 +68,5 @@ def health(
         vector_store=vector_store_is_reachable,
         database=database_is_reachable,
         graph_store=graph_store_is_reachable,
+        knowledge_bases=knowledge_base_bootstrap.state,
     )

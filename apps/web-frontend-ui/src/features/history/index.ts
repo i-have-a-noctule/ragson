@@ -1,5 +1,6 @@
 export {
 	executionQueryOptions,
+	executionsQueryOptions,
 	historyKeys,
 	useExecutions,
 } from "./api/history-queries";

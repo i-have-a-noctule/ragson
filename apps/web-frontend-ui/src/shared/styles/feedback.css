@@ -27,8 +27,8 @@
 }
 
 .alert .text-btn {
-	border-color: var(--border-emphasis);
-	color: var(--text-muted);
+	color: var(--text-strong);
+	text-decoration-color: var(--border-emphasis);
 }
 
 .skeleton {
@@ -55,32 +55,50 @@
 	display: inline-flex;
 	justify-self: start;
 	align-items: center;
-	gap: var(--spacing-8);
-	padding: var(--spacing-4) var(--spacing-12);
+	gap: 6px;
+	min-height: 22px;
+	padding: 2px var(--spacing-12) 2px var(--spacing-8);
 	border-radius: var(--radius-badges);
-	background: var(--surface-card);
-	font-size: var(--text-label);
-	line-height: var(--leading-label);
+	background: var(--surface-raised);
+	color: var(--text-body);
+	font-size: var(--text-label-sm);
+	line-height: var(--leading-label-sm);
+	font-weight: var(--font-weight-medium);
 	white-space: nowrap;
 }
 
 .status-pill svg {
-	width: 12px;
-	height: 12px;
+	width: 13px;
+	height: 13px;
 	flex: none;
 }
 
-.status-pill[data-status="done"] {
-	background: var(--tint-brand);
+.status-pill[data-status="done"] svg {
+	color: var(--accent-brand);
+}
+
+.status-pill[data-status="running"] svg {
 	color: var(--text-strong);
+	animation: spin 1.6s linear infinite;
 }
 
 .status-pill[data-status="pending"] {
 	color: var(--text-muted);
 }
 
+.status-pill[data-status="pending"] svg {
+	color: var(--text-subtle);
+}
+
 .status-pill[data-status="failed"] {
 	background: var(--tint-error);
+	color: var(--status-error);
+}
+
+@keyframes spin {
+	to {
+		transform: rotate(360deg);
+	}
 }
 
 .pulse {
@@ -148,4 +166,90 @@
 	font-size: var(--text-label);
 	line-height: var(--leading-label);
 	color: var(--text-subtle);
+}
+
+/* Empty state (shared/ui/EmptyState): what is missing, why it matters, and the action that fills it. */
+.empty-state {
+	display: grid;
+	justify-items: center;
+	gap: var(--spacing-8);
+	padding: var(--spacing-32) var(--spacing-16);
+	text-align: center;
+}
+
+.empty-state-icon {
+	display: grid;
+	place-items: center;
+	width: 40px;
+	height: 40px;
+	margin-bottom: var(--spacing-4);
+	border-radius: var(--radius-cards);
+	background: var(--surface-raised);
+	box-shadow: var(--elevation-card);
+	color: var(--text-subtle);
+}
+
+.empty-state-icon svg {
+	width: 18px;
+	height: 18px;
+}
+
+.empty-state-title {
+	margin: 0;
+	font-size: var(--text-body-sm);
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
+}
+
+.empty-state-body {
+	max-width: 52ch;
+	margin: 0 0 var(--spacing-8);
+	font-size: var(--text-label);
+	line-height: var(--leading-label);
+	color: var(--text-muted);
+}
+
+/* A problem shown on the row that has it, with its fix next to it. */
+.row-problem {
+	display: grid;
+	grid-template-columns: 14px minmax(0, 1fr);
+	align-items: start;
+	gap: var(--spacing-8);
+	min-width: 0;
+	font-size: var(--text-label);
+	line-height: var(--leading-label);
+	color: var(--status-error);
+}
+
+.row-problem > svg {
+	width: 14px;
+	height: 14px;
+	margin-top: 2px;
+}
+
+.row-problem > p {
+	min-width: 0;
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+/* Provider errors can run to a full stack trace; two lines say enough, the drawer has the rest. */
+.row-problem-text {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+}
+
+.row-problem .text-btn {
+	color: var(--text-strong);
+}
+
+.panel-intro {
+	max-width: 70ch;
+	margin: 0;
+	font-size: var(--text-label);
+	line-height: var(--leading-label);
+	color: var(--text-muted);
 }

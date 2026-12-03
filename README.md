@@ -9,7 +9,7 @@ Monorepo para ejecutar y **comparar arquitecturas RAG** sobre bases de conocimie
 | `apps/web-frontend-ui` | `web-frontend-ui` | UI Vite + TanStack Router/Query para comparar estrategias; en desarrollo hace de proxy de `/api` hacia el servidor |
 
 Python se gestiona con un workspace de **uv** (`pyproject.toml` raíz) y JavaScript con un
-workspace de **pnpm** (`pnpm-workspace.yaml`). La infraestructura local (stores y Langfuse)
+workspace de **pnpm** (`pnpm-workspace.yaml`). La infraestructura local (stores)
 está en `docker-compose.yml`; `.env`, `data/` y `evaluation_datasets/` viven en la raíz
 porque el servidor se ejecuta desde aquí.
 
@@ -18,10 +18,10 @@ porque el servidor se ejecuta desde aquí.
 Requisitos: Python 3.11+, uv, Node 22.12+, pnpm 10, Docker.
 
 ```bash
-cp .env.example .env                 # OPENROUTER_API_KEY y secretos de Langfuse
+cp .env.example .env                 # OPENROUTER_API_KEY
 cp apps/web-frontend-ui/.env.example apps/web-frontend-ui/.env
 make install                         # uv sync + pnpm install
-make infra-up                        # Neo4j + Chroma + Langfuse
+make infra-up                        # Neo4j + Chroma
 make dev                             # backend :8000 + frontend :5174 en una terminal
 ```
 

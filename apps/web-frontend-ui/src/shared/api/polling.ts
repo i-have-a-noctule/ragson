@@ -10,6 +10,7 @@ const ACTIVE_STATUSES: ReadonlySet<string> = new Set([
 	"composing",
 	"validating",
 	"publishing",
+	"syncing",
 ]);
 
 export const isTerminal = (status: string | null | undefined) =>

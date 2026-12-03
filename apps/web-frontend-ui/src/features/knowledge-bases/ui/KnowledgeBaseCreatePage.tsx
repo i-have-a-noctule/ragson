@@ -1,8 +1,10 @@
 import { useNavigate } from "@tanstack/react-router";
+import { Layers } from "lucide-react";
 import { useState } from "react";
 import { isNotFound, messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { PageHeader } from "@/shared/ui/PageHeader";
 import {
 	useStartDraft,
 	useStartImport,
@@ -171,17 +173,12 @@ export function KnowledgeBaseCreatePage({
 
 	return (
 		<div className="workspace-section">
-			<section className="intro" aria-labelledby="knowledge-base-create-title">
-				<h1 className="display" id="knowledge-base-create-title">
-					{title}
-				</h1>
-				<p className="subhead">
-					Start from documents or from an OKF bundle you already have. Documents
-					are converted to Markdown and organised into concepts, either on this
-					server or by an AI agent. Review the bundle, publish it, then choose
-					how it is chunked and build its index.
-				</p>
-			</section>
+			<PageHeader
+				icon={Layers}
+				title={title}
+				titleId="knowledge-base-create-title"
+				description="5 steps. After you publish, you can leave and continue later from Knowledge bases."
+			/>
 
 			{hasLostDraft && !uploadedKnowledgeBase && (
 				<p className="hint" role="status">
@@ -232,7 +229,7 @@ export function KnowledgeBaseCreatePage({
 							{messageOf(draft.error, "Could not load the draft.")}{" "}
 							<Button
 								type="button"
-								variant="text"
+								variant="quiet"
 								onClick={() => void draft.refetch()}
 							>
 								Retry

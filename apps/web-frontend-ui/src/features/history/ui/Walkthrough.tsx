@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, Play } from "lucide-react";
 import {
 	type CSSProperties,
 	type KeyboardEvent,
@@ -741,6 +741,7 @@ export function Walkthrough({ result }: { result: RAGResult }) {
 		>
 			<div className="panel-head">
 				<h3 className="panel-title" id="walkthrough-title">
+					<Play className="title-icon" aria-hidden="true" />
 					Watch it run
 				</h3>
 				<p className="hint">

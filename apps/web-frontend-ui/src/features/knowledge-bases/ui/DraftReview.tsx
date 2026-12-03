@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Upload } from "lucide-react";
+import { ListChecks, Upload } from "lucide-react";
 import { useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
@@ -91,7 +91,7 @@ export function DraftReview({
 					running questions against it.
 				</p>
 				<div className="run-actions">
-					<Button asChild variant="quiet">
+					<Button asChild variant="secondary">
 						<Link to="/knowledge-bases">Go to knowledge bases</Link>
 					</Button>
 				</div>
@@ -104,6 +104,7 @@ export function DraftReview({
 			<StepBar
 				heading={
 					<h2 className="panel-title" id="draft-review-title">
+						<ListChecks className="title-icon" aria-hidden="true" />
 						{STEP_HEADINGS[step]}
 					</h2>
 				}
@@ -111,6 +112,8 @@ export function DraftReview({
 					isProcessed && (
 						<>
 							<ConfirmButton
+								tone="danger"
+								variant="quiet"
 								label={
 									isReviewable ? "Discard draft" : "Discard and start over"
 								}

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Search } from "lucide-react";
+import { Activity, Cpu, Search, Trash2, Users, Zap } from "lucide-react";
 import { type SyntheticEvent, useMemo, useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import type { components } from "@/shared/api/schema.gen";
@@ -284,7 +284,7 @@ function RoleAssignments({
 								{!isDefault && (
 									<Button
 										type="button"
-										variant="link"
+										variant="text"
 										disabled={!canWrite || isSaving || mustDownloadFirst}
 										title={canWrite ? undefined : writeDisabledReason}
 										onClick={() => onAssign(role, selection)}
@@ -357,7 +357,7 @@ function CatalogRow({
 					{canDownload && localModel && (
 						<Button
 							type="button"
-							variant="link"
+							variant="text"
 							disabled={!canWrite}
 							title={writeTitle}
 							onClick={() => onDownload(localModel)}
@@ -381,7 +381,9 @@ function CatalogRow({
 							label="Delete"
 							confirmLabel="Delete for good"
 							confirmNote="Removes it from the Hugging Face cache."
+							icon={Trash2}
 							variant="text"
+							tone="danger"
 							disabled={!canWrite}
 							title={writeTitle}
 							onConfirm={() => onDelete(localModel)}
@@ -417,7 +419,7 @@ function CustomModelForm({
 				value={modelId}
 				onChange={(event) => setModelId(event.target.value)}
 			/>
-			<Button type="submit" variant="quiet" disabled={!modelId.trim()}>
+			<Button type="submit" variant="secondary" disabled={!modelId.trim()}>
 				Add Hugging Face {CAPABILITY_LABELS[capability].toLowerCase()} model
 			</Button>
 		</form>
@@ -544,12 +546,18 @@ export function ModelCatalog({
 					</caption>
 					<TableHeader>
 						<TableRow>
-							<TableHead scope="col" className="sticky-col">
+							<TableHead scope="col" className="sticky-col" icon={Cpu}>
 								Model
 							</TableHead>
-							<TableHead scope="col">Does</TableHead>
-							<TableHead scope="col">Used by</TableHead>
-							<TableHead scope="col">Status</TableHead>
+							<TableHead scope="col" icon={Zap}>
+								Does
+							</TableHead>
+							<TableHead scope="col" icon={Users}>
+								Used by
+							</TableHead>
+							<TableHead scope="col" icon={Activity}>
+								Status
+							</TableHead>
 							<TableHead scope="col">
 								<span className="sr-only">Actions</span>
 							</TableHead>

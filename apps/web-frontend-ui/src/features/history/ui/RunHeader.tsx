@@ -65,8 +65,6 @@ export function RunHeader({
 }) {
 	return (
 		<header className="run-head">
-			<p className="eyebrow">Comparing answers to</p>
-			<h2 className="run-question">{view.query}</h2>
 			<p className="pipeline">{view.settingsLine}</p>
 			<ol className="progress" aria-label="Runs in this comparison">
 				{runsOfView(view).map((run) => (

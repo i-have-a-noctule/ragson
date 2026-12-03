@@ -2,7 +2,6 @@ import { useLocation, useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useCallback, useState } from "react";
 
 import { ExperimentSettings } from "@/features/experiments";
-import { ParameterLedger } from "@/features/strategies";
 import { useKeyboardShortcuts } from "@/shared/hooks/useKeyboardShortcuts";
 import { SidebarInset, SidebarProvider } from "@/shared/ui/sidebar";
 import { CommandPalette } from "./CommandPalette";
@@ -15,6 +14,7 @@ import {
 	sectionForShortcut,
 	sectionOf,
 } from "./sections";
+import { useConsoleSignals } from "./useConsoleSignals";
 import { WorkspaceBar } from "./WorkspaceBar";
 
 interface ContextPanel {
@@ -23,10 +23,6 @@ interface ContextPanel {
 }
 
 const CONTEXT_PANELS: Partial<Record<SectionPath, ContextPanel>> = {
-	"/strategies": {
-		label: "Architecture changes",
-		content: <ParameterLedger />,
-	},
 	"/experiments": {
 		label: "Experiment providers",
 		content: <ExperimentSettings />,
@@ -41,6 +37,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 	const [isSearchOpen, setIsSearchOpen] = useState(false);
 	const { isExpanded: isRailExpanded, setExpanded: setRailExpanded } =
 		useRailExpanded();
+	const { signals, running, modelsHealth, storageHealth } = useConsoleSignals();
 
 	const showSection = useCallback(
 		(nextSection: SectionInfo) => void navigate({ to: nextSection.path }),
@@ -72,6 +69,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 			<SectionRail
 				section={section}
 				isExpanded={isRailExpanded}
+				signals={signals}
+				running={running}
 				onSectionChange={showSection}
 				onOpenSearch={openSearch}
 			/>
@@ -84,6 +83,9 @@ export function AppShell({ children }: { children: ReactNode }) {
 				<WorkspaceBar
 					section={section}
 					contextLabel={contextPanel?.label ?? null}
+					modelsHealth={modelsHealth}
+					storageHealth={storageHealth}
+					onOpenSearch={openSearch}
 				/>
 				<div className="workspace">{children}</div>
 			</SidebarInset>

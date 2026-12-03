@@ -1,21 +1,31 @@
+import type { LucideIcon } from "lucide-react";
 import { useState } from "react";
-import { Button, type ButtonVariant } from "@/shared/ui/button";
+import {
+	Button,
+	type ButtonTone,
+	type ButtonVariant,
+} from "@/shared/ui/button";
 
 interface ConfirmButtonProps {
 	label: string;
 	confirmLabel: string;
 	confirmNote?: string;
-	variant?: ButtonVariant;
+	variant?: Exclude<ButtonVariant, "icon">;
+	tone?: ButtonTone;
+	icon?: LucideIcon;
 	title?: string;
 	disabled?: boolean;
 	onConfirm: () => Promise<void>;
 }
 
+// With an icon it rests as an icon button (rung 5) and opens into its confirm label on the first click.
 export function ConfirmButton({
 	label,
 	confirmLabel,
 	confirmNote,
 	variant = "quiet",
+	tone,
+	icon: Icon,
 	title,
 	disabled,
 	onConfirm,
@@ -35,18 +45,22 @@ export function ConfirmButton({
 			setIsConfirming(false);
 		}
 	};
+	const restsAsIcon = Icon !== undefined && !isConfirming;
 	return (
 		<>
 			<Button
 				type="button"
-				variant={variant}
-				title={title}
+				variant={restsAsIcon ? "icon" : variant}
+				tone={tone}
+				title={title ?? (restsAsIcon ? label : undefined)}
+				aria-label={restsAsIcon ? label : undefined}
 				disabled={disabled || isWorking}
 				aria-busy={isWorking || undefined}
 				onBlur={() => setIsConfirming(false)}
 				onClick={() => void confirmAndRun()}
 			>
-				{isConfirming ? confirmLabel : label}
+				{restsAsIcon ? <Icon aria-hidden="true" /> : null}
+				{restsAsIcon ? null : isConfirming ? confirmLabel : label}
 			</Button>
 			{isConfirming && confirmNote && (
 				<span className="hint" role="status">

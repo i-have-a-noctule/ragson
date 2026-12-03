@@ -1,6 +1,10 @@
 import { expect, test } from "vitest";
-import { indexIdFor } from "./chunkers";
-import { defaultDrafts, readChunkingDraft } from "./chunking-draft";
+import { chunkerInfo, indexIdFor } from "./chunkers";
+import {
+	defaultDrafts,
+	parameterValueOf,
+	readChunkingDraft,
+} from "./chunking-draft";
 
 test("reads the default parameters of every chunker", () => {
 	for (const chunker of [
@@ -46,4 +50,13 @@ test("rejects an overlap as large as the window", () => {
 	});
 	expect(draft.ok).toBe(false);
 	if (!draft.ok) expect(draft.invalidKey).toBe("sentence_overlap");
+});
+
+test("gives the setting rail a number for empty or out-of-range drafts", () => {
+	const [chunkSize] = chunkerInfo("recursive").parameters;
+	if (!chunkSize) throw new Error("recursive has a chunk size");
+	expect(parameterValueOf(chunkSize, "1500")).toBe(1500);
+	expect(parameterValueOf(chunkSize, "")).toBe(chunkSize.defaultValue);
+	expect(parameterValueOf(chunkSize, "abc")).toBe(chunkSize.defaultValue);
+	expect(parameterValueOf(chunkSize, "99999")).toBe(chunkSize.max);
 });

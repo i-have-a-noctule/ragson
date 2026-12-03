@@ -1,18 +1,21 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Play } from "lucide-react";
+import { FlaskConical, Play } from "lucide-react";
 import { type SyntheticEvent, useState } from "react";
 import { useDatasetGenerationModel, useDatasets } from "@/features/datasets";
 import {
 	DEFAULT_INDEX_ID,
+	displayNameOf,
 	useIndexCatalog,
 	useKnowledgeBases,
 } from "@/features/knowledge-bases";
 import {
+	missingModelMessage,
 	useProviderSelections,
 	useSettledEmbeddingSelection,
 } from "@/features/providers";
 import {
 	comparedStrategies,
+	isStrategyName,
 	STRATEGIES,
 	STRATEGY_NAMES,
 	type StrategyName,
@@ -37,12 +40,14 @@ import {
 } from "@/shared/ui/select";
 import { useSubmitExperiment } from "../api/experiment-mutations";
 import { readExperimentRequest } from "../model/experiment-requests";
+import type { NewExperimentSearch } from "../model/new-experiment-search";
 import { describeRunPlan, runCountOf } from "../model/run-plan";
+import { effectiveBaseline, missingRunReasons } from "../model/run-readiness";
 
 const EXPERIMENT_NAME_MAXIMUM_LENGTH = 120;
-const FIRST_SELECTED_BASELINE = "first-selected";
+const PREFERRED_BASELINE: StrategyName = "simple";
 
-export function ExperimentForm() {
+export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 	const navigate = useNavigate();
 	const knowledgeBases = useKnowledgeBases();
 	const { unavailableStrategies, parameterOverridesFor } =
@@ -55,12 +60,18 @@ export function ExperimentForm() {
 	const [name, setName] = useState("");
 	const [chosenKnowledgeBaseId, setChosenKnowledgeBaseId] = useState<
 		string | null
-	>(null);
+	>(prefill.knowledgeBaseId ?? null);
 	const knowledgeBaseId =
-		chosenKnowledgeBaseId ?? ingestedKnowledgeBases[0]?.id ?? null;
+		ingestedKnowledgeBases.find(
+			(knowledgeBase) => knowledgeBase.id === chosenKnowledgeBaseId,
+		)?.id ??
+		ingestedKnowledgeBases[0]?.id ??
+		null;
 	const datasets = useDatasets(knowledgeBaseId);
 	const assignedDatasets = (knowledgeBaseId && datasets.data) || [];
-	const [chosenDatasetId, setChosenDatasetId] = useState<string | null>(null);
+	const [chosenDatasetId, setChosenDatasetId] = useState<string | null>(
+		prefill.datasetId ?? null,
+	);
 	const runnableDatasets = assignedDatasets.filter(
 		(dataset) => dataset.case_count > 0,
 	);
@@ -78,15 +89,22 @@ export function ExperimentForm() {
 		providerSelections.judge_llm?.model || providerSelections.llm?.model;
 	const isJudgedByItsWriter =
 		generationModel !== null && generationModel === judgeModel;
-	const [strategies, setStrategies] = useState<ReadonlySet<StrategyName>>(
-		() => new Set(STRATEGY_NAMES),
+	const [strategies, setStrategies] = useState<ReadonlySet<StrategyName>>(() =>
+		prefill.strategy && isStrategyName(prefill.strategy)
+			? new Set([prefill.strategy])
+			: new Set(STRATEGY_NAMES),
 	);
 	const chosenStrategies = comparedStrategies(
 		strategies,
 		unavailableStrategies,
 	);
-	const [baselineStrategy, setBaselineStrategy] = useState<StrategyName | null>(
+	const [pickedBaseline, setPickedBaseline] = useState<StrategyName | null>(
 		null,
+	);
+	const baselineStrategy = effectiveBaseline(
+		chosenStrategies,
+		pickedBaseline,
+		PREFERRED_BASELINE,
 	);
 	const [chosenIndexIds, setChosenIndexIds] = useState<ReadonlySet<string>>(
 		new Set([DEFAULT_INDEX_ID]),
@@ -108,6 +126,14 @@ export function ExperimentForm() {
 		indexCount: indexIds.length,
 	};
 	const hasRuns = runCountOf(runPlan) > 0;
+	const missingReasons = missingRunReasons({
+		name,
+		knowledgeBaseId,
+		datasetId,
+		strategyCount: chosenStrategies.length,
+		indexCount: indexIds.length,
+		missingModel: missingModelMessage(providerSelections),
+	});
 	const [failureMessage, setFailureMessage] = useState<string | null>(null);
 
 	const chooseKnowledgeBase = (nextKnowledgeBaseId: string) => {
@@ -160,6 +186,7 @@ export function ExperimentForm() {
 			<StepBar
 				heading={
 					<h2 className="panel-title" id="experiment-form-title">
+						<FlaskConical className="title-icon" aria-hidden="true" />
 						New experiment
 					</h2>
 				}
@@ -168,10 +195,17 @@ export function ExperimentForm() {
 						<p className="hint" aria-live="polite">
 							{describeRunPlan(runPlan)}
 						</p>
+						{missingReasons.length > 0 && (
+							<ul className="run-blockers" aria-label="Before you can run">
+								{missingReasons.map((reason) => (
+									<li key={reason}>{reason}</li>
+								))}
+							</ul>
+						)}
 						<Button
 							type="submit"
 							variant="primary"
-							disabled={isSubmitting || !hasRuns}
+							disabled={isSubmitting || !hasRuns || missingReasons.length > 0}
 							aria-busy={isSubmitting || undefined}
 						>
 							<Play size={14} aria-hidden="true" />
@@ -193,27 +227,30 @@ export function ExperimentForm() {
 				/>
 			</div>
 			<div className="field">
-				{ingestedKnowledgeBases.length > 0 ? (
-					<>
-						<Label htmlFor="experiment-knowledge-base">Knowledge base</Label>
-						<Select
-							value={knowledgeBaseId ?? ""}
-							onValueChange={chooseKnowledgeBase}
-						>
-							<SelectTrigger id="experiment-knowledge-base">
-								<SelectValue placeholder="Pick a knowledge base" />
-							</SelectTrigger>
-							<SelectContent>
-								{ingestedKnowledgeBases.map((knowledgeBase) => (
-									<SelectItem key={knowledgeBase.id} value={knowledgeBase.id}>
-										{knowledgeBase.id}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-					</>
-				) : (
-					<span className="field-label">Knowledge base</span>
+				<Label htmlFor="experiment-knowledge-base">Knowledge base</Label>
+				{knowledgeBases.isSuccess && (
+					<Select
+						value={knowledgeBaseId ?? ""}
+						onValueChange={chooseKnowledgeBase}
+					>
+						<SelectTrigger id="experiment-knowledge-base">
+							<SelectValue placeholder="No knowledge base has an index yet" />
+						</SelectTrigger>
+						<SelectContent>
+							{knowledgeBases.data.map((knowledgeBase) => (
+								<SelectItem
+									key={knowledgeBase.id}
+									value={knowledgeBase.id}
+									disabled={!knowledgeBase.ingested}
+								>
+									{displayNameOf(knowledgeBase)}
+									{!knowledgeBase.ingested && (
+										<span className="tag tag-warn">No index</span>
+									)}
+								</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
 				)}
 				{knowledgeBases.isPending && (
 					<span className="skeleton skeleton-option" />
@@ -223,11 +260,13 @@ export function ExperimentForm() {
 						{messageOf(knowledgeBases.error, "Could not load knowledge bases.")}
 					</Alert>
 				)}
-				{knowledgeBases.isSuccess && ingestedKnowledgeBases.length === 0 && (
-					<p className="hint">
-						Ingest a knowledge base in Knowledge bases first.
-					</p>
-				)}
+				{knowledgeBases.isSuccess &&
+					ingestedKnowledgeBases.length < knowledgeBases.data.length && (
+						<p className="hint">
+							Knowledge bases marked No index cannot run yet.{" "}
+							<Link to="/knowledge-bases">Build an index</Link>
+						</p>
+					)}
 			</div>
 			{knowledgeBaseId && (
 				<div className="field">
@@ -243,7 +282,7 @@ export function ExperimentForm() {
 							<p className="hint">
 								No dataset is assigned to this knowledge base.
 							</p>
-							<Button asChild variant="quiet">
+							<Button asChild variant="text">
 								<Link to="/datasets">Open Datasets</Link>
 							</Button>
 						</div>
@@ -299,28 +338,30 @@ export function ExperimentForm() {
 			</fieldset>
 			<div className="field">
 				<Label htmlFor="experiment-baseline">Baseline</Label>
-				<Select
-					value={baselineStrategy ?? FIRST_SELECTED_BASELINE}
-					onValueChange={(value) =>
-						setBaselineStrategy(
-							chosenStrategies.find((strategy) => strategy === value) ?? null,
-						)
-					}
-				>
-					<SelectTrigger id="experiment-baseline">
-						<SelectValue />
-					</SelectTrigger>
-					<SelectContent>
-						<SelectItem value={FIRST_SELECTED_BASELINE}>
-							First selected
-						</SelectItem>
-						{chosenStrategies.map((strategy) => (
-							<SelectItem key={strategy} value={strategy}>
-								{strategyInfo(strategy).label}
-							</SelectItem>
-						))}
-					</SelectContent>
-				</Select>
+				{chosenStrategies.length > 0 ? (
+					<Select
+						value={baselineStrategy ?? undefined}
+						onValueChange={(value) =>
+							setPickedBaseline(
+								chosenStrategies.find((strategy) => strategy === value) ?? null,
+							)
+						}
+					>
+						<SelectTrigger id="experiment-baseline">
+							<SelectValue />
+						</SelectTrigger>
+						<SelectContent>
+							{chosenStrategies.map((strategy) => (
+								<SelectItem key={strategy} value={strategy}>
+									{strategyInfo(strategy).label}
+								</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
+				) : (
+					<p className="hint">Choose an architecture first.</p>
+				)}
+				<p className="hint">Other scores show the difference from this one.</p>
 			</div>
 			{knowledgeBaseId && (
 				<fieldset className="field" aria-busy={!isIndexCatalogLoaded}>

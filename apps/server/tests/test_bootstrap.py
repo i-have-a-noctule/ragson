@@ -1,9 +1,11 @@
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
+import pytest
 from typing_extensions import override
 
 from rag_sdk.chunking.schemas import WholeDocumentChunking
+from rag_sdk.core.progress import ProgressUpdate
 from rag_sdk.graph_stores.schemas import GraphConceptUpsertRequest
 from rag_sdk.knowledge.schemas import KnowledgeBaseSource
 from rag_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME
@@ -11,6 +13,9 @@ from rag_sdk.testing.vector_stores import FakeVectorStore
 from rag_sdk.vector_stores.naming import collection_name_for
 from rag_sdk.vector_stores.schemas import CollectionManifest, VectorUpsertRequest
 from rag_server.application.knowledge_bases.bootstrap import bootstrap_knowledge_bases
+from rag_server.application.knowledge_bases.errors import KnowledgeBaseBootstrapStoppedError
+from rag_server.application.knowledge_bases.registry import KnowledgeBaseBootstrapTracker
+from rag_server.application.knowledge_bases.schemas import BootstrapSummary
 from tests.conftest import DEMO_KNOWLEDGE_BASE_ID, build_harness, write_demo_bundle
 from tests.test_ingestion_pipeline import CountingEmbeddingModel
 
@@ -231,3 +236,41 @@ async def test_bootstrap_prunes_deleted_document(tmp_path):
         "concepts/orphan.md",
     }
     assert counting_embedding_model.document_batches == calls_before
+
+
+def stop_at_first_update(update: ProgressUpdate) -> None:
+    raise KnowledgeBaseBootstrapStoppedError
+
+
+async def test_a_stop_request_ends_the_bootstrap_instead_of_failing_a_knowledge_base(tmp_path):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    harness = build_harness(tmp_path)
+
+    with pytest.raises(KnowledgeBaseBootstrapStoppedError):
+        await bootstrap_knowledge_bases(
+            harness.settings,
+            harness.pipeline(),
+            harness.vector_store,
+            harness.graph_store,
+            progress=stop_at_first_update,
+        )
+
+
+def test_bootstrap_tracker_reports_failed_when_any_knowledge_base_failed():
+    tracker = KnowledgeBaseBootstrapTracker()
+    initial_state = tracker.state
+    tracker.start()
+    syncing_state = tracker.state
+
+    tracker.finish(BootstrapSummary(ingested=("demo",), failed=("broken",)))
+
+    assert (initial_state, syncing_state, tracker.state) == ("skipped", "syncing", "failed")
+
+
+def test_bootstrap_tracker_reports_ready_when_every_knowledge_base_synced():
+    tracker = KnowledgeBaseBootstrapTracker()
+    tracker.start()
+
+    tracker.finish(BootstrapSummary(ingested=("demo",)))
+
+    assert tracker.state == "ready"

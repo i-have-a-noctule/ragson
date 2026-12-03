@@ -4,185 +4,218 @@ import type {
 	StrategyParameterCatalog,
 } from "./strategy-types";
 
+export type StageKind = "retrieval" | "fusion" | "scoring" | "model";
+
+// "per-turn" repeats once per agent turn; "at-turn-cap" runs only when the agent reaches its cap.
+export type ModelCallRole = "once" | "per-turn" | "at-turn-cap";
+
+export interface ModelCallSpec {
+	role: ModelCallRole;
+	does: string;
+}
+
 export interface PipelineStage {
 	id: string;
 	label: string;
+	kind: StageKind;
+	modelCall?: ModelCallSpec;
 	parameterNames: readonly string[];
 }
 
+export const STAGE_KIND_LABELS: Record<StageKind, string> = {
+	retrieval: "Retrieval",
+	fusion: "Fusion",
+	scoring: "Scoring",
+	model: "Model call",
+};
+
+const ANSWER: PipelineStage = {
+	id: "answer",
+	label: "Answer",
+	kind: "model",
+	modelCall: {
+		role: "once",
+		does: "Writes the answer from the top passages and cites them.",
+	},
+	parameterNames: ["top_k"],
+};
+
+const FUSION: PipelineStage = {
+	id: "fusion",
+	label: "Rank fusion",
+	kind: "fusion",
+	parameterNames: ["rank_fusion_smoothing_constant"],
+};
+
+const BM25: PipelineStage = {
+	id: "bm25",
+	label: "BM25",
+	kind: "retrieval",
+	parameterNames: [
+		"bm25_term_frequency_saturation",
+		"bm25_length_normalization",
+	],
+};
+
+const VECTOR: PipelineStage = {
+	id: "vector",
+	label: "Vector search",
+	kind: "retrieval",
+	parameterNames: [],
+};
+
 // Stages in one column run side by side. Mirrors the steps each backend strategy runs
 // (rag_sdk/strategies/rag_strategies); parameter names are the backend's. A parameter the map does
-// not know still shows under every stage filter, so a new backend setting is never hidden.
+// not know still shows in its own group, so a new backend setting is never hidden.
 export const STRATEGY_PIPELINES: Record<StrategyName, PipelineStage[][]> = {
-	simple: [
-		[{ id: "vector", label: "vector", parameterNames: [] }],
-		[{ id: "answer", label: "answer", parameterNames: ["top_k"] }],
-	],
+	simple: [[VECTOR], [ANSWER]],
 	hybrid_bm25: [
 		[
+			{ ...VECTOR, parameterNames: ["retriever_candidate_count"] },
 			{
-				id: "vector",
-				label: "vector",
-				parameterNames: ["retriever_candidate_count"],
-			},
-			{
-				id: "bm25",
-				label: "bm25",
-				parameterNames: [
-					"retriever_candidate_count",
-					"bm25_term_frequency_saturation",
-					"bm25_length_normalization",
-				],
+				...BM25,
+				parameterNames: ["retriever_candidate_count", ...BM25.parameterNames],
 			},
 		],
-		[
-			{
-				id: "fusion",
-				label: "rrf",
-				parameterNames: ["rank_fusion_smoothing_constant"],
-			},
-		],
-		[{ id: "answer", label: "answer", parameterNames: ["top_k"] }],
+		[FUSION],
+		[ANSWER],
 	],
 	hybrid_bm25_rerank: [
-		[
-			{ id: "vector", label: "vector", parameterNames: [] },
-			{
-				id: "bm25",
-				label: "bm25",
-				parameterNames: [
-					"bm25_term_frequency_saturation",
-					"bm25_length_normalization",
-				],
-			},
-		],
-		[
-			{
-				id: "fusion",
-				label: "rrf",
-				parameterNames: ["rank_fusion_smoothing_constant"],
-			},
-		],
+		[VECTOR, BM25],
+		[FUSION],
 		[
 			{
 				id: "rerank",
-				label: "llm rerank",
+				label: "LLM rerank",
+				kind: "scoring",
+				modelCall: {
+					role: "once",
+					does: "Reads the fused candidates together and reorders them.",
+				},
 				parameterNames: ["rerank_candidate_count"],
 			},
 		],
-		[{ id: "answer", label: "answer", parameterNames: ["top_k"] }],
+		[ANSWER],
 	],
 	evidence_judge: [
-		[
-			{ id: "vector", label: "vector", parameterNames: [] },
-			{
-				id: "bm25",
-				label: "bm25",
-				parameterNames: [
-					"bm25_term_frequency_saturation",
-					"bm25_length_normalization",
-				],
-			},
-		],
-		[
-			{
-				id: "fusion",
-				label: "rrf",
-				parameterNames: ["rank_fusion_smoothing_constant"],
-			},
-		],
+		[VECTOR, BM25],
+		[FUSION],
 		[
 			{
 				id: "judge",
-				label: "evidence judge",
+				label: "Evidence judge",
+				kind: "scoring",
+				modelCall: {
+					role: "once",
+					does: "Judges each candidate for relevance, trust tier, status and staleness.",
+				},
 				parameterNames: ["judge_candidate_count", "drop_irrelevant_passages"],
 			},
 		],
-		[{ id: "answer", label: "answer", parameterNames: ["top_k"] }],
+		[ANSWER],
 	],
 	knowledge_graph: [
 		[
 			{
 				id: "seeds",
-				label: "vector seeds",
+				label: "Vector seeds",
+				kind: "retrieval",
 				parameterNames: ["seed_chunk_count"],
 			},
 		],
 		[
 			{
 				id: "graph",
-				label: "graph expand",
+				label: "Graph expand",
+				kind: "scoring",
 				parameterNames: ["max_hops", "neighbor_score_decay"],
 			},
 		],
-		[{ id: "answer", label: "answer", parameterNames: ["top_k"] }],
+		[ANSWER],
 	],
 	multi_query: [
 		[
 			{
 				id: "variants",
-				label: "llm variants",
+				label: "Question variants",
+				kind: "model",
+				modelCall: {
+					role: "once",
+					does: "Rewrites the question several ways before any search runs.",
+				},
 				parameterNames: ["variant_count", "include_original_query"],
 			},
 		],
 		[
 			{
 				id: "vector",
-				label: "vector × n",
+				label: "Vector × n",
+				kind: "retrieval",
 				parameterNames: ["retriever_candidate_count"],
 			},
 		],
-		[
-			{
-				id: "fusion",
-				label: "rrf",
-				parameterNames: ["rank_fusion_smoothing_constant"],
-			},
-		],
-		[{ id: "answer", label: "answer", parameterNames: ["top_k"] }],
+		[FUSION],
+		[ANSWER],
 	],
 	agentic: [
-		[{ id: "agent", label: "agent loop", parameterNames: ["max_iterations"] }],
+		[
+			{
+				id: "agent",
+				label: "Agent turn",
+				kind: "model",
+				modelCall: {
+					role: "per-turn",
+					does: "Reads the evidence so far and calls a tool, or answers.",
+				},
+				parameterNames: ["max_iterations"],
+			},
+		],
 		[
 			{
 				id: "tools",
-				label: "search, read, follow links",
+				label: "Search, read, follow links",
+				kind: "retrieval",
 				parameterNames: ["search_result_count", "max_tool_result_characters"],
 			},
 		],
-		[{ id: "answer", label: "answer", parameterNames: [] }],
+		[
+			{
+				id: "answer",
+				label: "Forced answer",
+				kind: "model",
+				modelCall: {
+					role: "at-turn-cap",
+					does: "Only when the turn cap is reached: answers with the evidence gathered.",
+				},
+				parameterNames: [],
+			},
+		],
 	],
 };
 
-const pipelineStagesOf = (strategy: StrategyName) =>
+export const pipelineStagesOf = (strategy: StrategyName) =>
 	STRATEGY_PIPELINES[strategy].flat();
 
-export function stageParameters(
+// Each column lists the settings of its stages once, in catalog order.
+export function columnParameters(
 	catalog: StrategyParameterCatalog,
-	stageId: string | null,
-): ParameterSpec[] {
-	if (stageId === null) return catalog.parameters;
-	const stages = pipelineStagesOf(catalog.strategy);
-	const stage = stages.find((candidate) => candidate.id === stageId);
-	if (!stage) return catalog.parameters;
-	const stagedNames = new Set(stages.flatMap((each) => each.parameterNames));
-	return catalog.parameters.filter(
-		(spec) =>
-			stage.parameterNames.includes(spec.name) || !stagedNames.has(spec.name),
-	);
+): ParameterSpec[][] {
+	return STRATEGY_PIPELINES[catalog.strategy].map((column) => {
+		const names = new Set(column.flatMap((stage) => stage.parameterNames));
+		return catalog.parameters.filter((spec) => names.has(spec.name));
+	});
 }
 
-export const settingCountOf = (
+export function unstagedParameters(
 	catalog: StrategyParameterCatalog,
-	stage: PipelineStage,
-) =>
-	catalog.parameters.filter((spec) => stage.parameterNames.includes(spec.name))
-		.length;
+): ParameterSpec[] {
+	const staged = new Set(
+		pipelineStagesOf(catalog.strategy).flatMap((stage) => stage.parameterNames),
+	);
+	return catalog.parameters.filter((spec) => !staged.has(spec.name));
+}
 
-export const stageLabelsOf = (
-	strategy: StrategyName,
-	parameterName: string,
-): string[] =>
-	pipelineStagesOf(strategy)
-		.filter((stage) => stage.parameterNames.includes(parameterName))
-		.map((stage) => stage.label);
+export const pipelineSummaryOf = (strategy: StrategyName) =>
+	STRATEGY_PIPELINES[strategy]
+		.map((column) => column.map((stage) => stage.label).join(" and "))
+		.join(", then ");

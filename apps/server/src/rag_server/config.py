@@ -23,7 +23,6 @@ class Settings(BaseSettings):
     )
 
     environment: Literal["development", "production"] = "development"
-    openrouter_api_key: str = ""
 
     default_connection_id: str = "env:openrouter"
     chat_connection_id: str | None = None
@@ -34,12 +33,14 @@ class Settings(BaseSettings):
 
     embedding_model: str = "openai/text-embedding-3-small"
     chat_model: str = "openai/gpt-6-luna"
-    judge_model: str = "openai/gpt-6-luna"
+    # Empty: the judge uses the LLM default model.
+    judge_model: str = ""
+    # OpenRouter alias that always points to the newest Jev release.
     decision_model: str = Field(
-        default="typesafe/jev-1.14",
+        default="~typesafe/jev-latest",
         validation_alias=AliasChoices("DECISION_MODEL", "JEV_MODEL", "decision_model"),
     )
-    rerank_model: str = ""
+    rerank_model: str = "cohere/rerank-5-fast"
     embedding_batch_size: int = 64
 
     provider_connections_database_path: Path = Path("./data/providers.sqlite3")
@@ -73,20 +74,6 @@ class Settings(BaseSettings):
     default_chunker: ChunkerName = ChunkerName.MARKDOWN_HEADINGS
     chunk_size_chars: int = 1200
     chunk_overlap_chars: int = 200
-
-    langfuse_public_key: str = Field(
-        default="",
-        validation_alias=AliasChoices("LANGFUSE_PUBLIC_KEY", "LANGFUSE_INIT_PROJECT_PUBLIC_KEY"),
-    )
-    langfuse_secret_key: str = Field(
-        default="",
-        validation_alias=AliasChoices("LANGFUSE_SECRET_KEY", "LANGFUSE_INIT_PROJECT_SECRET_KEY"),
-    )
-    langfuse_host: str = Field(
-        default="http://localhost:3001",
-        validation_alias=AliasChoices("LANGFUSE_HOST", "LANGFUSE_BASE_URL"),
-    )
-    langfuse_tracing_enabled: bool = True
 
     hallucination_detector_model: str = "KRLabsOrg/lettucedect-v2-mmbert-base"
     evaluation_datasets_directory: Path = Path("./evaluation_datasets")

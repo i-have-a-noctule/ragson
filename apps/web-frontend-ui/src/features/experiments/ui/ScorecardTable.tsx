@@ -1,3 +1,12 @@
+import {
+	FileText,
+	GitCompareArrows,
+	ListChecks,
+	MessageSquare,
+	SlidersHorizontal,
+	Target,
+	Timer,
+} from "lucide-react";
 import { type StrategyName, strategyInfo } from "@/features/strategies";
 import { formatInt, formatPercent, formatSeconds } from "@/shared/lib/format";
 import {
@@ -8,6 +17,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/shared/ui/table";
+import { comparesArchitectures } from "../model/experiment-comparison";
 import type {
 	MetricSummary,
 	StrategyScorecard,
@@ -62,22 +72,39 @@ export function ScorecardTable({
 	scorecards,
 	baselineStrategy,
 }: ScorecardTableProps) {
+	const showsDifference = comparesArchitectures(scorecards);
 	return (
 		<Table>
 			<caption className="sr-only">Scorecard per architecture</caption>
 			<TableHeader>
 				<TableRow>
-					<TableHead scope="col" className="sticky-col">
+					<TableHead
+						scope="col"
+						className="sticky-col"
+						icon={SlidersHorizontal}
+					>
 						Architecture
 					</TableHead>
-					<TableHead scope="col">Answers</TableHead>
-					<TableHead scope="col">Passed checks</TableHead>
-					<TableHead scope="col">Correct</TableHead>
-					<TableHead scope="col">Source recall</TableHead>
-					<TableHead scope="col">Latency</TableHead>
-					<TableHead scope="col">
-						Correct vs {strategyInfo(baselineStrategy).shortLabel}
+					<TableHead scope="col" icon={MessageSquare}>
+						Answers
 					</TableHead>
+					<TableHead scope="col" icon={ListChecks}>
+						Passed checks
+					</TableHead>
+					<TableHead scope="col" icon={Target}>
+						Correct
+					</TableHead>
+					<TableHead scope="col" icon={FileText}>
+						Source recall
+					</TableHead>
+					<TableHead scope="col" icon={Timer}>
+						Latency
+					</TableHead>
+					{showsDifference && (
+						<TableHead scope="col" icon={GitCompareArrows}>
+							Correct vs {strategyInfo(baselineStrategy).shortLabel}
+						</TableHead>
+					)}
 				</TableRow>
 			</TableHeader>
 			<TableBody>
@@ -114,12 +141,14 @@ export function ScorecardTable({
 								format={formatSeconds}
 							/>
 						</TableCell>
-						<TableCell>
-							<DifferenceText
-								scorecard={scorecard}
-								baseline={baselineStrategy}
-							/>
-						</TableCell>
+						{showsDifference && (
+							<TableCell>
+								<DifferenceText
+									scorecard={scorecard}
+									baseline={baselineStrategy}
+								/>
+							</TableCell>
+						)}
 					</TableRow>
 				))}
 			</TableBody>

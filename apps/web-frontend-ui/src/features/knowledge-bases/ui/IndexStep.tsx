@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Hammer } from "lucide-react";
+import { Database, Hammer } from "lucide-react";
 import { type SyntheticEvent, useId, useState } from "react";
 import { type ProviderSelection, useProviders } from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
@@ -60,7 +60,7 @@ function BuildStatus({
 				<Button asChild variant="quiet">
 					<Link to="/knowledge-bases">Go to knowledge bases</Link>
 				</Button>
-				<Button asChild variant="link">
+				<Button asChild variant="secondary">
 					<Link to="/experiments/new">Run an experiment on it</Link>
 				</Button>
 			</div>
@@ -112,6 +112,7 @@ export function IndexStep({
 			<StepBar
 				heading={
 					<h2 className="panel-title" id="index-step-title">
+						<Database className="title-icon" aria-hidden="true" />
 						Build the default index
 					</h2>
 				}

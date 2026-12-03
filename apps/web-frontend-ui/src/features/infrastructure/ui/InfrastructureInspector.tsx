@@ -1,15 +1,10 @@
-import { Fragment, useState } from "react";
+import { Link, Server } from "lucide-react";
+import { Fragment } from "react";
 import { StatusBadge } from "@/features/providers";
-import { messageOf } from "@/shared/api/api-error";
 import { formatDateTime, formatMs } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
-import {
-	useDeleteInfrastructureConnection,
-	useTestInfrastructureConnection,
-	useUpdateInfrastructureDefaults,
-} from "../api/infrastructure-mutations";
 import {
 	DEFAULT_SOURCE_LABELS,
 	describeCopy,
@@ -28,13 +23,16 @@ import type {
 	InfrastructureKind,
 	InfrastructureTypeView,
 } from "../model/infrastructure-types";
+import {
+	DeleteConnectionButton,
+	MakeActiveButton,
+	REINDEX_NOTE,
+	useActiveConnectionChange,
+	useConnectionActions,
+} from "./ConnectionControls";
 
-const REINDEX_NOTE = "Knowledge bases will be re-ingested in the new store.";
 const DATABASE_RESET_NOTE =
 	"Run history is not copied to the default app database.";
-const REINDEX_STARTED_HINT =
-	"Re-ingesting knowledge bases in the background. Check Knowledge bases for progress.";
-const ACTIVE_DELETE_REASON = "Activate another connection first";
 
 const RESET_CONFIRMATIONS: Partial<Record<InfrastructureKind, string>> = {
 	vector_store: REINDEX_NOTE,
@@ -87,31 +85,17 @@ function SlotControls({
 	writeDisabledReason,
 	onDatabaseSwitch,
 }: SlotControlsProps) {
-	const updateDefaults = useUpdateInfrastructureDefaults();
-	const [error, setError] = useState<string | null>(null);
-	const [hint, setHint] = useState<string | null>(null);
 	const { kind } = connection;
+	const {
+		apply: applyDefault,
+		isSaving,
+		error,
+		hint,
+	} = useActiveConnectionChange(kind);
 	const kindLabel = KIND_LABELS[kind].toLowerCase();
-	const isSaving = updateDefaults.isPending;
 	const writeTitle = canWrite ? undefined : writeDisabledReason;
 	const isLocked = connection.status.state === "locked";
 	const resetNote = RESET_CONFIRMATIONS[kind];
-
-	const applyDefault = async (connectionId: string | null) => {
-		setError(null);
-		try {
-			const change = await updateDefaults.mutateAsync({
-				active: { [kind]: connectionId },
-			});
-			setHint(
-				change.vector_store_reindex_started ? REINDEX_STARTED_HINT : null,
-			);
-		} catch (saveError) {
-			setError(
-				messageOf(saveError, "The active connection could not be changed."),
-			);
-		}
-	};
 
 	const makeActiveDisabled = !canWrite || isSaving || isLocked;
 
@@ -137,31 +121,15 @@ function SlotControls({
 				<p className="inspector-note">{describeCopy(databaseCopy)}</p>
 			)}
 			<div className="inspector-actions">
-				{!connection.active && kind === "vector_store" && (
-					<ConfirmButton
-						label="Make active"
-						confirmLabel="Re-ingest and switch"
-						confirmNote={REINDEX_NOTE}
+				{!connection.active && (
+					<MakeActiveButton
+						connection={connection}
 						disabled={makeActiveDisabled}
 						title={writeTitle}
-						onConfirm={() => applyDefault(connection.connection_id)}
+						onApply={applyDefault}
+						onDatabaseSwitch={onDatabaseSwitch}
+						variant="secondary"
 					/>
-				)}
-				{!connection.active && kind !== "vector_store" && (
-					<Button
-						type="button"
-						variant="quiet"
-						disabled={makeActiveDisabled}
-						title={writeTitle}
-						aria-busy={isSaving || undefined}
-						onClick={() =>
-							kind === "database"
-								? onDatabaseSwitch(connection)
-								: void applyDefault(connection.connection_id)
-						}
-					>
-						Make active
-					</Button>
 				)}
 				{connection.active &&
 					defaults.sources[kind] === "user" &&
@@ -252,31 +220,14 @@ export function InfrastructureInspector({
 	onDatabaseSwitch,
 	onDeleted,
 }: InfrastructureInspectorProps) {
-	const testConnection = useTestInfrastructureConnection();
-	const removeConnection = useDeleteInfrastructureConnection();
-	const [error, setError] = useState<string | null>(null);
-	const isTesting = testConnection.isPending;
+	const {
+		test: runTest,
+		remove,
+		isTesting,
+		error,
+	} = useConnectionActions(connection.connection_id);
 	const isLocked = connection.status.state === "locked";
 	const writeTitle = canWrite ? undefined : writeDisabledReason;
-
-	const runTest = async () => {
-		setError(null);
-		try {
-			await testConnection.mutateAsync(connection.connection_id);
-		} catch (testError) {
-			setError(messageOf(testError, "The test could not run."));
-		}
-	};
-
-	const deleteConnection = async () => {
-		setError(null);
-		try {
-			await removeConnection.mutateAsync(connection.connection_id);
-			onDeleted();
-		} catch (deleteError) {
-			setError(messageOf(deleteError, "The connection could not be deleted."));
-		}
-	};
 
 	return (
 		<section className="resource-inspector" aria-labelledby="inspector-title">
@@ -301,13 +252,11 @@ export function InfrastructureInspector({
 				<div className="inspector-actions">
 					{connection.editable && (
 						<>
-							<ConfirmButton
-								label="Delete"
-								confirmLabel="Delete for good"
-								variant="text"
-								disabled={!canWrite || connection.active}
-								title={connection.active ? ACTIVE_DELETE_REASON : writeTitle}
-								onConfirm={deleteConnection}
+							<DeleteConnectionButton
+								connection={connection}
+								canWrite={canWrite}
+								writeTitle={writeTitle}
+								onConfirm={() => remove(onDeleted)}
 							/>
 							<Button
 								type="button"
@@ -322,7 +271,7 @@ export function InfrastructureInspector({
 					)}
 					<Button
 						type="button"
-						variant="quiet"
+						variant="secondary"
 						disabled={!canWrite || isTesting || isLocked}
 						title={writeTitle}
 						aria-busy={isTesting || undefined}
@@ -344,6 +293,7 @@ export function InfrastructureInspector({
 			<div className="inspector-grid">
 				<section className="inspector-card" aria-labelledby="slot-title">
 					<h2 className="inspector-card-title" id="slot-title">
+						<Server className="title-icon" aria-hidden="true" />
 						{KIND_LABELS[connection.kind]}
 					</h2>
 					<SlotControls
@@ -358,6 +308,7 @@ export function InfrastructureInspector({
 				</section>
 				<section className="inspector-card" aria-labelledby="connection-title">
 					<h2 className="inspector-card-title" id="connection-title">
+						<Link className="title-icon" aria-hidden="true" />
 						Connection
 					</h2>
 					<ConnectionFacts

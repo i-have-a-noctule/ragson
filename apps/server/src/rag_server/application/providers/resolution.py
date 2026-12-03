@@ -12,12 +12,16 @@ from rag_server.application.providers.role_schemas import (
     ProviderSelections,
 )
 from rag_server.application.providers.schemas import (
+    ModelVerificationStatus,
     ResolvedProviders,
     ResolvedProvidersKey,
     ResolvedRoleKey,
 )
 from rag_server.application.providers.service import ProviderConnectionService
 from rag_server.config import Settings
+from rag_server.logging_config import get_logger
+
+logger = get_logger(__name__)
 
 
 class ProviderSelectionResolver:
@@ -66,7 +70,17 @@ class ProviderSelectionResolver:
         selection = explicit_selection or self._connections.default_selection(role).selection
         if selection is None:
             return None
-        return self._connections.validate_selection(role, selection)
+        resolved = self._connections.validate_selection(role, selection)
+        verification = self._connections.verify_selection(role, selection)
+        if verification is not None and verification.status is ModelVerificationStatus.UNVERIFIED:
+            logger.warning(
+                "provider_model_unverified",
+                role=role.value,
+                connection_id=selection.connection_id,
+                model=selection.model,
+                reason=verification.reason,
+            )
+        return resolved
 
     def _resolved_judge(
         self, explicit_selection: ProviderSelection | None, llm: ResolvedRoleKey

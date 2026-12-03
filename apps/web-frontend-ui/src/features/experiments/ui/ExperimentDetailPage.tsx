@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { Button } from "@/shared/ui/button";
+import type { NewExperimentSearch } from "../model/new-experiment-search";
 import { ExperimentComparisonView } from "./ExperimentComparisonView";
 import { ExperimentDetail } from "./ExperimentDetail";
 import { ExperimentForm } from "./ExperimentForm";
@@ -18,10 +19,10 @@ function ExperimentPage({ children }: { children: ReactNode }) {
 	);
 }
 
-export function NewExperimentPage() {
+export function NewExperimentPage({ search }: { search: NewExperimentSearch }) {
 	return (
 		<ExperimentPage>
-			<ExperimentForm />
+			<ExperimentForm prefill={search} />
 		</ExperimentPage>
 	);
 }

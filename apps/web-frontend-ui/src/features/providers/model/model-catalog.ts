@@ -204,7 +204,7 @@ const MAX_CONNECTION_CATALOG_MATCHES = 25;
 
 const FALLBACK_DESCRIPTIONS: Partial<Record<ProviderRole, string>> = {
 	judge_llm: "Uses the LLM connection",
-	rerank: "LLM listwise reranking with the LLM role",
+	rerank: "Uses the LLM model to reorder passages.",
 	decision: "Correctness judge turned off",
 };
 
