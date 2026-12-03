@@ -1,17 +1,27 @@
-import { Search } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { Activity, FlaskConical, Search } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { useBackendHealth } from "@/features/health";
 import { searchShortcutLabel } from "@/shared/lib/platform";
 import { useSidebar } from "@/shared/ui/sidebar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
-import { groupedSections, SECTIONS, type SectionInfo } from "./sections";
+import type { SectionSignal } from "./console-signals";
+import {
+	groupedSections,
+	SECTIONS,
+	type SectionInfo,
+	type SectionPath,
+} from "./sections";
+import type { RunningExperiment } from "./useConsoleSignals";
 
 export const SECTION_RAIL_ID = "section-rail";
 
 interface SectionRailProps {
 	section: SectionInfo | undefined;
 	isExpanded: boolean;
+	signals: Partial<Record<SectionPath, SectionSignal>>;
+	running: RunningExperiment[];
 	onSectionChange: (section: SectionInfo) => void;
 	onOpenSearch: () => void;
 }
@@ -41,6 +51,8 @@ function RailTooltip({
 export function SectionRail({
 	section,
 	isExpanded,
+	signals,
+	running,
 	onSectionChange,
 	onOpenSearch,
 }: SectionRailProps) {
@@ -74,12 +86,12 @@ export function SectionRail({
 				</p>
 			</div>
 			<RailTooltip
-				label={`Search runs and settings, ${shortcutLabel}`}
+				label={`Search or run a command, ${shortcutLabel}`}
 				isLabelVisible={isExpanded}
 			>
 				<button
 					type="button"
-					className="rail-item"
+					className="rail-item rail-search"
 					aria-keyshortcuts="Meta+K Control+K"
 					onClick={onOpenSearch}
 				>
@@ -99,31 +111,80 @@ export function SectionRail({
 					<h2 className="rail-group-label" id={`rail-group-${group.label}`}>
 						{group.label}
 					</h2>
-					{group.sections.map((candidate) => (
+					{group.sections.map((candidate) => {
+						const signal = signals[candidate.path];
+						const tooltip = [
+							candidate.label,
+							signal?.line,
+							`press ${candidate.shortcutKey}`,
+						]
+							.filter(Boolean)
+							.join(", ");
+						return (
+							<RailTooltip
+								key={candidate.path}
+								label={tooltip}
+								isLabelVisible={isExpanded}
+							>
+								<button
+									type="button"
+									className="rail-item"
+									aria-current={
+										candidate.path === section?.path ? "page" : undefined
+									}
+									aria-keyshortcuts={candidate.shortcutKey}
+									onClick={() => onSectionChange(candidate)}
+								>
+									<candidate.Icon aria-hidden="true" />
+									<span className="rail-label rail-text">
+										<span className="rail-name">{candidate.label}</span>
+										{signal && (
+											<span className="rail-status">{signal.line}</span>
+										)}
+									</span>
+									{signal && signal.level !== "ok" && (
+										<span
+											className="signal-led"
+											data-level={signal.level}
+											aria-hidden="true"
+										/>
+									)}
+								</button>
+							</RailTooltip>
+						);
+					})}
+				</section>
+			))}
+			{running.length > 0 && (
+				<section className="rail-running" aria-labelledby="rail-running-title">
+					<h2 className="rail-group-label" id="rail-running-title">
+						<Activity aria-hidden="true" />
+						Running now
+					</h2>
+					{running.map((experiment) => (
 						<RailTooltip
-							key={candidate.path}
-							label={`${candidate.label}, press ${candidate.shortcutKey}`}
+							key={experiment.experimentId}
+							label={`${experiment.name}, running`}
 							isLabelVisible={isExpanded}
 						>
-							<button
-								type="button"
-								className="rail-item"
-								aria-current={
-									candidate.path === section?.path ? "page" : undefined
-								}
-								aria-keyshortcuts={candidate.shortcutKey}
-								onClick={() => onSectionChange(candidate)}
+							<Link
+								className="rail-job"
+								to="/experiments/$experimentId"
+								params={{ experimentId: experiment.experimentId }}
 							>
-								<candidate.Icon aria-hidden="true" />
-								<span className="rail-label">{candidate.label}</span>
-								<span className="rail-shortcut" aria-hidden="true">
-									{candidate.shortcutKey}
+								<span className="rail-job-icon">
+									<FlaskConical aria-hidden="true" />
 								</span>
-							</button>
+								<span className="rail-label rail-text">
+									<span className="rail-name">{experiment.name}</span>
+									<span className="rail-status">Running</span>
+								</span>
+								<span className="rail-job-track" aria-hidden="true" />
+							</Link>
 						</RailTooltip>
 					))}
 				</section>
-			))}
+			)}
 		</nav>
 	);
 }

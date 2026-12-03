@@ -76,25 +76,35 @@ function renderLane(
 	return props;
 }
 
-test("shows the pipeline stages and flags a failed index", () => {
+test("shows the build track, the chunk count and flags a failed index", () => {
 	renderLane();
 
-	const pipeline = screen.getByRole("list", {
-		name: "Pipeline of support-tickets",
+	const track = screen.getByRole("list", {
+		name: "Build track of support-tickets",
 	});
-	const stages = within(pipeline).getAllByRole("button");
-	expect(stages.map((stage) => stage.textContent)).toEqual([
-		expect.stringContaining("Sources"),
-		expect.stringContaining("OKF markdown"),
-		expect.stringContaining("Fixed size"),
-		expect.stringContaining("semantic-p95 failed"),
+	const steps = within(track).getAllByRole("button");
+	expect(steps.map((step) => step.textContent)).toEqual([
+		"Source",
+		"Organise",
+		"Review bundle",
+		"Chunking",
+		"Build index",
 	]);
+	expect(steps[4]).toHaveAttribute("data-state", "failed");
+	expect(screen.getByText("9,120")).toBeInTheDocument();
 	expect(screen.getByText("Needs attention")).toBeInTheDocument();
+});
+
+test("opens a step with its stage summary", async () => {
+	renderLane();
+
+	await userEvent.click(screen.getByRole("button", { name: "Organise" }));
+	expect(screen.getByText("Converted")).toBeInTheDocument();
 });
 
 test("opens one stage panel at a time and closes it on a second click", async () => {
 	renderLane();
-	const vectors = screen.getByRole("button", { name: /Vectors/ });
+	const vectors = screen.getByRole("button", { name: "Build index" });
 
 	await userEvent.click(vectors);
 	expect(vectors).toHaveAttribute("aria-expanded", "true");
@@ -102,11 +112,11 @@ test("opens one stage panel at a time and closes it on a second click", async ()
 		screen.getByRole("table", { name: "Indexes of support-tickets" }),
 	).toBeInTheDocument();
 
-	await userEvent.click(screen.getByRole("button", { name: /Chunks/ }));
+	await userEvent.click(screen.getByRole("button", { name: "Chunking" }));
 	expect(vectors).toHaveAttribute("aria-expanded", "false");
 	expect(screen.queryByRole("table")).not.toBeInTheDocument();
 
-	await userEvent.click(screen.getByRole("button", { name: /Chunks/ }));
+	await userEvent.click(screen.getByRole("button", { name: "Chunking" }));
 	expect(
 		screen.queryByRole("button", { name: "Change chunking" }),
 	).not.toBeInTheDocument();
@@ -115,7 +125,7 @@ test("opens one stage panel at a time and closes it on a second click", async ()
 test("asks the page to open the build form from the chunk stage", async () => {
 	const props = renderLane();
 
-	await userEvent.click(screen.getByRole("button", { name: /Chunks/ }));
+	await userEvent.click(screen.getByRole("button", { name: "Chunking" }));
 	await userEvent.click(
 		screen.getByRole("button", { name: "Change chunking" }),
 	);
@@ -126,7 +136,7 @@ test("asks the page to open the build form from the chunk stage", async () => {
 test("deletes an index after a second click and reports it", async () => {
 	const props = renderLane();
 
-	await userEvent.click(screen.getByRole("button", { name: /Vectors/ }));
+	await userEvent.click(screen.getByRole("button", { name: "Build index" }));
 	const table = screen.getByRole("table", {
 		name: "Indexes of support-tickets",
 	});
@@ -149,7 +159,7 @@ test("shows the backend message when deleting an index fails", async () => {
 		}),
 	});
 
-	await userEvent.click(screen.getByRole("button", { name: /Vectors/ }));
+	await userEvent.click(screen.getByRole("button", { name: "Build index" }));
 	const table = screen.getByRole("table", {
 		name: "Indexes of support-tickets",
 	});
@@ -239,7 +249,7 @@ const indexesWithReadyVariant: IndexInfo[] = [
 ];
 
 async function openIndexesTable() {
-	await userEvent.click(screen.getByRole("button", { name: /Vectors/ }));
+	await userEvent.click(screen.getByRole("button", { name: "Build index" }));
 	return screen.getByRole("table", { name: "Indexes of support-tickets" });
 }
 

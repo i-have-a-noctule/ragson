@@ -1,3 +1,4 @@
+import { isProblemState } from "@/shared/lib/connection-status";
 import { compareProviderPopularity } from "./provider-popularity";
 import { LOCAL_CONNECTION_ID, ROLE_CAPABILITY } from "./provider-roles";
 import type {
@@ -24,9 +25,16 @@ export const ROLE_DESCRIPTIONS: Record<RoleTab, string> = {
 	embedding:
 		"Turns chunks and questions into vectors. Changing it needs an index built with the new model.",
 	rerank:
-		"A reranker scores each retrieved chunk against the question and reorders them before the answer. Without one, the LLM reranks the list in one call.",
+		"A reranker scores each retrieved chunk against the question and reorders them before the answer. Without one, the LLM model reorders the passages in one call.",
 	decision:
 		"Makes yes or no calls, such as the correctness check during evaluation. Leave it unset to skip them.",
+};
+
+export const ROLE_SUMMARIES: Record<RoleTab, string> = {
+	llm: "Writes answers, rewrites questions, runs agents and judges answers.",
+	embedding: "Turns chunks and questions into vectors.",
+	rerank: "Reorders the retrieved passages before the answer.",
+	decision: "Makes yes or no calls during evaluation.",
 };
 
 export const OPTIONAL_ROLES: ReadonlySet<ProviderRole> = new Set([
@@ -126,4 +134,26 @@ export function isRoleDefault(
 	return (
 		isChosenOnPurpose && defaults.defaults[role]?.connection_id === connectionId
 	);
+}
+
+export interface RoleProblem {
+	connection: ProviderConnectionView;
+	roles: RoleTab[];
+}
+
+// One entry per connection that needs a fix, with the default roles that depend on it.
+export function roleProblems(
+	defaults: RoleDefaultsView,
+	connections: readonly ProviderConnectionView[],
+): RoleProblem[] {
+	return connections
+		.filter((connection) => isProblemState(connection.status.state))
+		.map((connection) => ({
+			connection,
+			roles: ROLE_TABS.filter(
+				(role) =>
+					defaults.defaults[role]?.connection_id === connection.connection_id,
+			),
+		}))
+		.filter((problem) => problem.roles.length > 0);
 }

@@ -1,4 +1,4 @@
-import { Check } from "lucide-react";
+import { Check, Pencil } from "lucide-react";
 import { type SyntheticEvent, useId, useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
@@ -63,6 +63,7 @@ export function KnowledgeBaseDetailsForm({
 			onSubmit={(event) => void submit(event)}
 		>
 			<h3 className="block-title" id={`${fieldId}-title`}>
+				<Pencil className="title-icon" aria-hidden="true" />
 				Edit details
 			</h3>
 			<div className="field">
@@ -91,7 +92,7 @@ export function KnowledgeBaseDetailsForm({
 			</div>
 			{failureMessage && <Alert>{failureMessage}</Alert>}
 			<div className="run-actions">
-				<Button type="button" variant="link" onClick={onCancel}>
+				<Button type="button" variant="quiet" onClick={onCancel}>
 					Cancel
 				</Button>
 				{isBlocked && (

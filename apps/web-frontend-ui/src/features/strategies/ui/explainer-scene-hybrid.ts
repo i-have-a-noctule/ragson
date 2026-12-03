@@ -96,13 +96,13 @@ export const hybridScene: ExplainerScene = (root, timeline) => {
 			if (!item) return;
 			timeline.to(
 				item.frame,
-				{ stroke: [COLOR.hairline, source.color] },
+				{ stroke: [COLOR.restingStroke, source.color] },
 				at,
 				200,
 			);
 			timeline.to(
 				item.frame,
-				{ stroke: [source.color, COLOR.hairline] },
+				{ stroke: [source.color, COLOR.restingStroke] },
 				at + 900,
 				400,
 			);

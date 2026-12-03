@@ -1,4 +1,4 @@
-/* Knowledge bases page: one lane per knowledge base, its pipeline drawn as four stages. */
+/* Loading lanes, still used by the datasets screen. */
 .knowledge-base-lanes {
 	display: grid;
 	gap: var(--spacing-16);
@@ -9,174 +9,201 @@
 	border-radius: var(--radius-cards);
 }
 
-.knowledge-base-lane {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr);
-	gap: var(--spacing-16);
-	padding: var(--spacing-20);
+/* Knowledge bases page: one Mission Control panel per knowledge base. */
+.mc-grid > .knowledge-base-panel-skeleton {
+	grid-column: span 4;
+	height: 220px;
 	border-radius: var(--radius-cards);
-	background: var(--surface-card);
-	box-shadow: var(--elevation-card);
 }
 
-@media (min-width: 1024px) {
-	.knowledge-base-lane {
-		padding: var(--spacing-24);
-	}
+/* A column, so the action row sits on the bottom edge of every panel in a row. */
+.mc-panel.knowledge-base-panel {
+	display: flex;
+	flex-direction: column;
 }
 
-.knowledge-base-lane p {
+.knowledge-base-panel p {
 	margin: 0;
 }
 
-.knowledge-base-lane-head {
+.knowledge-base-panel .mc-panel-title {
+	overflow-wrap: anywhere;
+}
+
+.knowledge-base-id {
+	margin-top: calc(var(--spacing-8) * -1);
+	font-family: var(--font-code);
+	font-size: var(--text-label-sm);
+	color: var(--text-subtle);
+	overflow-wrap: anywhere;
+}
+
+.knowledge-base-count {
 	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
+	align-items: baseline;
 	justify-content: space-between;
 	gap: var(--spacing-12);
 }
 
-.knowledge-base-lane-title {
+/* The five creation steps as dots joined by short hairlines; each dot opens its stage. */
+.knowledge-base-track {
 	display: flex;
 	flex-wrap: wrap;
-	align-items: center;
-	gap: var(--spacing-12);
-	min-width: 0;
-}
-
-.knowledge-base-lane-title .block-title {
+	row-gap: var(--spacing-4);
 	margin: 0;
-	overflow-wrap: anywhere;
+	padding: 0;
+	list-style: none;
 }
 
-.knowledge-base-stages {
+.knowledge-base-track > li {
+	position: relative;
+	display: flex;
+	padding-right: 22px;
+}
+
+.knowledge-base-track > li:not(:last-child)::after {
+	content: "";
+	position: absolute;
+	right: 6px;
+	top: 50%;
+	width: 10px;
+	height: 1px;
+	background: var(--border-hairline);
+}
+
+.knowledge-base-track-step {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 2px 0;
+	border: 0;
+	background: transparent;
+	color: var(--text-subtle);
+	font: inherit;
+	font-size: var(--text-label-sm);
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.knowledge-base-track-step:hover,
+.knowledge-base-track-step[aria-expanded="true"] {
+	color: var(--text-strong);
+}
+
+.knowledge-base-track-step:focus-visible {
+	outline: var(--focus-ring);
+	outline-offset: 2px;
+	border-radius: var(--radius-inputs);
+}
+
+.knowledge-base-track-step i {
+	width: 8px;
+	height: 8px;
+	flex: none;
+	border-radius: var(--radius-badges);
+	box-shadow: inset 0 0 0 1.5px var(--border-strong);
+}
+
+.knowledge-base-track-step[data-state="done"] {
+	color: var(--text-muted);
+}
+
+.knowledge-base-track-step[data-state="done"] i {
+	background: var(--accent-brand);
+	box-shadow: none;
+}
+
+.knowledge-base-track-step[data-state="current"] {
+	color: var(--text-strong);
+}
+
+.knowledge-base-track-step[data-state="current"] i {
+	background: var(--text-strong);
+	box-shadow: 0 0 0 3px rgb(255 255 255 / 0.15);
+}
+
+.knowledge-base-track-step[data-state="failed"] i {
+	background: var(--status-error);
+	box-shadow: none;
+}
+
+.knowledge-base-track-step[data-state="skipped"] {
+	text-decoration: line-through;
+}
+
+.knowledge-base-index-chips {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr);
+	justify-items: start;
 	gap: var(--spacing-8);
 	margin: 0;
 	padding: 0;
 	list-style: none;
 }
 
-.knowledge-base-stage-slot {
-	position: relative;
-	display: flex;
-	min-width: 0;
-}
-
-/* Wide screens draw the pipeline as a row joined by Circuit Teal links; idle stages get a hairline. */
-@media (min-width: 900px) {
-	.knowledge-base-stages {
-		grid-template-columns: repeat(4, minmax(0, 1fr));
-		gap: var(--spacing-24);
-	}
-
-	.knowledge-base-stage-slot + .knowledge-base-stage-slot::before {
-		content: "";
-		position: absolute;
-		top: 50%;
-		right: 100%;
-		width: var(--spacing-24);
-		height: 1.5px;
-		background: var(--accent-diagram);
-	}
-
-	.knowledge-base-stage-slot:has(> [data-signal="idle"])::before {
-		background: var(--border-hairline);
-	}
-}
-
-.knowledge-base-stage {
-	display: grid;
-	flex: 1;
-	gap: var(--spacing-4);
-	min-width: 0;
-	padding: var(--spacing-12) var(--spacing-16);
-	border: 0;
-	border-radius: var(--radius-inputs);
-	background: var(--surface-nested);
-	color: var(--text-body);
-	font: inherit;
-	text-align: left;
-	cursor: pointer;
-	transition:
-		background-color 150ms ease,
-		box-shadow 150ms ease;
-}
-
-.knowledge-base-stage:hover {
-	background: var(--surface-raised);
-}
-
-.knowledge-base-stage:focus-visible {
-	outline: var(--focus-ring);
-	outline-offset: 2px;
-}
-
-.knowledge-base-stage[data-signal="idle"] {
-	background: transparent;
-	box-shadow: inset 0 0 0 1px var(--border-hairline);
-}
-
-.knowledge-base-stage[aria-expanded="true"] {
-	background: var(--surface-raised);
-	box-shadow: var(--elevation-selected);
-}
-
-.knowledge-base-stage-label {
-	display: flex;
+.knowledge-base-index-chip {
+	display: inline-flex;
 	align-items: center;
-	justify-content: space-between;
-	gap: var(--spacing-8);
-	font-size: var(--text-caption);
-	line-height: var(--leading-caption);
-	letter-spacing: var(--tracking-eyebrow);
-	text-transform: uppercase;
-	color: var(--text-subtle);
-	font-weight: var(--font-weight-medium);
-}
-
-.knowledge-base-stage-led {
-	width: 8px;
-	height: 8px;
-	flex: none;
+	gap: 6px;
+	max-width: 100%;
+	min-height: 28px;
+	padding: 0 10px;
 	border-radius: var(--radius-badges);
-	background: var(--accent-brand);
+	background: var(--surface-nested);
+	box-shadow: var(--elevation-hairline);
+	font-size: var(--text-label-sm);
+	color: var(--text-body);
+	white-space: nowrap;
 }
 
-[data-signal="idle"] .knowledge-base-stage-led {
-	background: var(--border-strong);
+.knowledge-base-index-chip[data-status="failed"] {
+	background: var(--tint-error);
 }
 
-[data-signal="building"] .knowledge-base-stage-led {
-	background: var(--accent-action);
-	animation: pulse 1.2s ease-in-out infinite;
+.knowledge-base-index-chip-separator {
+	color: var(--border-strong);
 }
 
-[data-signal="failed"] .knowledge-base-stage-led {
-	background: var(--status-error);
+.knowledge-base-index-chip-model {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	font-family: var(--font-code);
+	color: var(--text-muted);
 }
 
-.knowledge-base-stage-value,
-.knowledge-base-stage-detail {
-	overflow-wrap: anywhere;
+.knowledge-base-index-chip-default {
+	font-size: 11px;
+	color: var(--accent-brand);
 }
 
-.knowledge-base-stage-value {
-	font-size: var(--text-body-sm);
-	line-height: var(--leading-body-sm);
+.knowledge-base-panel-actions {
+	margin-top: auto;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-8);
+	padding-top: var(--spacing-12);
+	box-shadow: inset 0 0.5px 0 var(--border-hairline);
+}
+
+/* A compact action row: the panel is narrow, so its buttons drop to label size. */
+.knowledge-base-panel-actions .btn:not(.btn-icon) {
+	min-height: 32px;
+	padding: var(--spacing-8) var(--spacing-16);
+	font-size: var(--text-label);
+}
+
+.knowledge-base-stage-summary {
+	display: grid;
+	gap: var(--spacing-4);
+}
+
+.knowledge-base-stage-summary strong {
 	color: var(--text-strong);
 	font-weight: var(--font-weight-medium);
 }
 
-[data-signal="idle"] .knowledge-base-stage-value {
-	color: var(--text-muted);
-}
-
-.knowledge-base-stage-detail {
-	font-size: var(--text-label);
-	line-height: var(--leading-label);
+.knowledge-base-stage-summary span {
 	color: var(--text-subtle);
 }
 
@@ -240,4 +267,32 @@
 	font-size: var(--text-label);
 	line-height: var(--leading-label);
 	color: var(--text-muted);
+}
+
+.knowledge-base-blocker {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--spacing-12);
+	align-items: center;
+	padding: var(--spacing-12) var(--spacing-20);
+	border-radius: var(--radius-cards);
+	background: var(--surface-raised);
+	color: var(--text-strong);
+	font-size: var(--text-body-sm);
+}
+
+.knowledge-base-blocker > svg {
+	flex: none;
+	color: var(--text-muted);
+}
+
+.knowledge-base-blocker > p {
+	flex: 1 1 16rem;
+	margin: 0;
+}
+
+.knowledge-base-built-in {
+	display: inline-flex;
+	gap: var(--spacing-4);
+	align-items: center;
 }

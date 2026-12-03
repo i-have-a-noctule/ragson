@@ -3,7 +3,6 @@ set -uo pipefail
 
 API_PORT=8000
 WEB_PORT=5174
-LANGFUSE_URL=http://localhost:3001
 READY_TIMEOUT_SECONDS=120
 SYNC_POLL_INTERVAL_SECONDS=5
 
@@ -51,8 +50,7 @@ wait_until_ready() {
 		printf '\n%s⚠ Running, but some infrastructure is unreachable: %s%s\n' "$YELLOW$BOLD" "$health" "$RESET"
 	fi
 	printf '  UI        http://localhost:%s\n' "$WEB_PORT"
-	printf '  API docs  http://127.0.0.1:%s/docs\n' "$API_PORT"
-	printf '  Langfuse  %s\n\n' "$LANGFUSE_URL"
+	printf '  API docs  http://127.0.0.1:%s/docs\n\n' "$API_PORT"
 	if [[ $health == *'"knowledge_bases":"syncing"'* ]]; then
 		wait_until_synced
 	fi

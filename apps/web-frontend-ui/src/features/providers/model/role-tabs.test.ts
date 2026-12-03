@@ -12,6 +12,7 @@ import {
 	initialRoleConnectionId,
 	isRoleDefault,
 	providerFiltersOf,
+	roleProblems,
 	roleProviders,
 } from "./role-tabs";
 
@@ -136,4 +137,24 @@ test("the role opens on its default, else the first remote connection", () => {
 	expect(isRoleDefault("rerank", defaults(null), cohere.connection_id)).toBe(
 		false,
 	);
+});
+
+test("roleProblems groups the default roles under the failing connection they use", () => {
+	const failingCohere = {
+		...cohere,
+		status: { state: "failing" as const, checks: [], checked_at: null },
+	};
+	const roleDefaults: RoleDefaultsView = {
+		...defaults({ connection_id: cohere.connection_id, model: "rerank-v3" }),
+		defaults: {
+			llm: { connection_id: anthropic.connection_id, model: "claude" },
+			embedding: { connection_id: cohere.connection_id, model: "embed-v4" },
+			rerank: { connection_id: cohere.connection_id, model: "rerank-v3" },
+		},
+	};
+
+	expect(roleProblems(roleDefaults, [failingCohere, anthropic])).toEqual([
+		{ connection: failingCohere, roles: ["embedding", "rerank"] },
+	]);
+	expect(roleProblems(roleDefaults, [cohere, anthropic])).toEqual([]);
 });

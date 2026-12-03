@@ -35,7 +35,7 @@ export const EMPTY_SETUP: CreationSetup = {
 	composer: null,
 };
 
-const CREATION_STEP_ORDER: readonly CreationStepId[] = [
+export const CREATION_STEP_ORDER: readonly CreationStepId[] = [
 	"source",
 	"organise",
 	"review",
@@ -43,7 +43,7 @@ const CREATION_STEP_ORDER: readonly CreationStepId[] = [
 	"index",
 ];
 
-const STEP_LABELS: Record<CreationStepId, string> = {
+export const CREATION_STEP_LABELS: Record<CreationStepId, string> = {
 	source: "Source",
 	organise: "Organise",
 	review: "Review bundle",
@@ -94,7 +94,7 @@ export function creationSteps({
 		return {
 			id,
 			number: position + 1,
-			label: STEP_LABELS[id],
+			label: CREATION_STEP_LABELS[id],
 			state: stateOf(position, currentPosition, isSkipped),
 			summary:
 				(isSkipped ? organiseSkipReason : summaries[id]) ??

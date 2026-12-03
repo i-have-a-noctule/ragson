@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { ArchiveX, Database, History, ListChecks } from "lucide-react";
 
 import { CaseVerdictTable, ScorecardTable } from "@/features/experiments";
 import {
@@ -14,7 +15,15 @@ import { isRetryable, messageOf } from "@/shared/api/api-error";
 import { formatDateTime, formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import {
+	Collapsible,
+	CollapsibleContent,
+	CollapsibleTrigger,
+} from "@/shared/ui/collapsible";
+import { PageHeader } from "@/shared/ui/PageHeader";
+import { StatusPill } from "@/shared/ui/StatusPill";
 import { executionQueryOptions } from "../api/history-queries";
+import { isUnreadableRunError, runVerdict } from "../model/executions";
 import type { EvaluationJob, ExecutionRecord } from "../model/history-types";
 import { storedRunOf } from "../model/stored-runs";
 import { RunPanel } from "./RunPanel";
@@ -34,6 +43,7 @@ function EvaluationDetail({
 			<section className="block" aria-labelledby="scorecards-title">
 				<div className="block-head">
 					<h2 className="block-title" id="scorecards-title">
+						<Database className="title-icon" aria-hidden="true" />
 						Dataset {job.dataset_id}, {formatInt(job.cases.length)} questions
 					</h2>
 					<p className="hint">
@@ -50,6 +60,7 @@ function EvaluationDetail({
 			<section className="block" aria-labelledby="cases-title">
 				<div className="block-head">
 					<h3 className="block-title" id="cases-title">
+						<ListChecks className="title-icon" aria-hidden="true" />
 						Every question
 					</h3>
 				</div>
@@ -81,14 +92,82 @@ function StoredRun({ record }: { record: ExecutionRecord }) {
 	);
 }
 
+function BackToRuns() {
+	return (
+		<Button asChild variant="quiet">
+			<Link to="/history">Back to runs</Link>
+		</Button>
+	);
+}
+
+function UnreadableRun({ executionId }: { executionId: string }) {
+	return (
+		<>
+			<PageHeader
+				icon={ArchiveX}
+				eyebrow="Runs"
+				title="This run uses an old save format"
+				titleId="run-title"
+				description="An earlier version of Ragson saved this run in a format that this version cannot read, so its answers and scores cannot be shown."
+				actions={<BackToRuns />}
+			/>
+			<Collapsible className="history-unreadable">
+				<CollapsibleTrigger>Details</CollapsibleTrigger>
+				<CollapsibleContent>
+					<p className="hint">
+						Run id <code>{executionId}</code>
+					</p>
+				</CollapsibleContent>
+			</Collapsible>
+		</>
+	);
+}
+
+function RunPageHeader({ record }: { record: ExecutionRecord }) {
+	const verdict = runVerdict(record.summary);
+	return (
+		<PageHeader
+			icon={History}
+			eyebrow={`Runs / ${formatDateTime(record.summary.created_at)}`}
+			title={record.summary.question}
+			titleId="run-title"
+			actions={
+				<>
+					{verdict && (
+						<StatusPill
+							status={verdict.allFailed ? "failed" : "done"}
+							label={verdict.label}
+						/>
+					)}
+					<BackToRuns />
+				</>
+			}
+		/>
+	);
+}
+
 export function ExecutionPage({ executionId }: { executionId: string }) {
 	const execution = useQuery(executionQueryOptions(executionId));
+	if (execution.isError && isUnreadableRunError(execution.error))
+		return (
+			<div className="workspace-section">
+				<UnreadableRun executionId={executionId} />
+			</div>
+		);
 	return (
 		<div className="workspace-section">
+			{execution.data ? (
+				<RunPageHeader record={execution.data} />
+			) : (
+				<PageHeader
+					icon={History}
+					eyebrow="Runs"
+					title="Saved run"
+					titleId="run-title"
+					actions={<BackToRuns />}
+				/>
+			)}
 			<div className="history-detail" aria-busy={execution.isPending}>
-				<Button asChild variant="quiet">
-					<Link to="/history">Back to runs</Link>
-				</Button>
 				{execution.isPending && <span className="skeleton skeleton-node" />}
 				{execution.isError && (
 					<Alert>

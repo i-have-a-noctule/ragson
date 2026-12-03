@@ -256,14 +256,14 @@ function SidebarTrigger({
 	className,
 	onClick,
 	...props
-}: React.ComponentProps<typeof Button>) {
+}: Omit<React.ComponentProps<typeof Button>, "variant">) {
 	const { toggleSidebar } = useSidebar();
 
 	return (
 		<Button
 			data-sidebar="trigger"
 			data-slot="sidebar-trigger"
-			variant="text"
+			variant="icon"
 			className={cn("size-7", className)}
 			onClick={(event) => {
 				onClick?.(event);

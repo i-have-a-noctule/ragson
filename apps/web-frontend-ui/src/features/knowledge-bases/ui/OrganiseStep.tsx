@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Cpu, Package, Sparkles } from "lucide-react";
+import { Cpu, FolderTree, Package, Sparkles } from "lucide-react";
 import { type ReactNode, type SyntheticEvent, useId, useState } from "react";
 import { useDownloadLocalModel } from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
@@ -50,7 +50,7 @@ function OrganiserNote({
 						: `Needs the local model ${modelName}, which is not on this server yet.`}
 				</p>
 				{!isDownloading && (
-					<Button type="button" variant="quiet" onClick={onDownload}>
+					<Button type="button" variant="secondary" onClick={onDownload}>
 						Download {modelName}
 					</Button>
 				)}
@@ -60,7 +60,7 @@ function OrganiserNote({
 	return (
 		<div className="choice-note">
 			<p className="hint">{organiser.unavailable_reason}</p>
-			<Button asChild variant="link">
+			<Button asChild variant="text">
 				<Link to="/providers">Open Providers</Link>
 			</Button>
 		</div>
@@ -132,6 +132,7 @@ export function OrganiseStep({
 			<StepBar
 				heading={
 					<h2 className="panel-title" id="organise-step-title">
+						<FolderTree className="title-icon" aria-hidden="true" />
 						Who should organise{" "}
 						{documentCount === 1
 							? "this document"
@@ -182,7 +183,7 @@ export function OrganiseStep({
 					{messageOf(organisers.error, "Could not load the organisers.")}{" "}
 					<Button
 						type="button"
-						variant="text"
+						variant="quiet"
 						onClick={() => void organisers.refetch()}
 					>
 						Retry

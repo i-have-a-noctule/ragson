@@ -10,7 +10,7 @@ export const strategiesSearchSchema = z.object({
 		)
 		.optional()
 		.catch(undefined),
-	view: z.enum(["calls", "flow", "explain"]).optional().catch(undefined),
+	view: z.enum(["settings", "explain"]).optional().catch(undefined),
 });
 
 export type StrategiesSearch = z.infer<typeof strategiesSearchSchema>;

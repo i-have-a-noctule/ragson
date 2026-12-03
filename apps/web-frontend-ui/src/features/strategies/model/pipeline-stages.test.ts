@@ -1,6 +1,10 @@
 import { expect, test } from "vitest";
 
-import { columnParameters, unstagedParameters } from "./pipeline-stages";
+import {
+	columnParameters,
+	pipelineSummaryOf,
+	unstagedParameters,
+} from "./pipeline-stages";
 import type { ParameterSpec, StrategyParameterCatalog } from "./strategy-types";
 
 const spec = (name: string): ParameterSpec => ({
@@ -41,4 +45,10 @@ test("lists each column's settings once, even when two stages share one", () => 
 
 test("keeps the parameters the map does not know in their own group", () => {
 	expect(names(unstagedParameters(hybrid))).toEqual(["added_by_backend"]);
+});
+
+test("reads a pipeline as columns joined by then, side-by-side stages by and", () => {
+	expect(pipelineSummaryOf("hybrid_bm25")).toBe(
+		"Vector search and BM25, then Rank fusion, then Answer",
+	);
 });

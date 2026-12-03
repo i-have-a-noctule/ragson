@@ -1,18 +1,10 @@
 import { Check, CircleAlert, Lock } from "lucide-react";
 import type { ReactNode } from "react";
 import type { components } from "@/shared/api/schema.gen";
+import { CONNECTION_STATE_LABELS } from "@/shared/lib/connection-status";
 import type { ConnectionState } from "../model/provider-types";
 
 type RunStatus = components["schemas"]["RunStatus"];
-
-const STATE_LABELS: Record<ConnectionState, string> = {
-	unverified: "Not tested",
-	ok: "Working",
-	degraded: "Partly working",
-	failing: "Failing",
-	locked: "Locked",
-	unsupported: "Unsupported version",
-};
 
 const STATE_PILL_STATUS: Record<ConnectionState, RunStatus> = {
 	unverified: "pending",
@@ -35,7 +27,7 @@ const STATE_MARKERS: Record<ConnectionState, ReactNode> = {
 export function StatusLight({ state }: { state: ConnectionState }) {
 	return (
 		<span className="status-light" data-state={state}>
-			<span className="sr-only">{STATE_LABELS[state]}</span>
+			<span className="sr-only">{CONNECTION_STATE_LABELS[state]}</span>
 		</span>
 	);
 }
@@ -44,7 +36,7 @@ export function StatusBadge({ state }: { state: ConnectionState }) {
 	return (
 		<span className="status-pill" data-status={STATE_PILL_STATUS[state]}>
 			{STATE_MARKERS[state]}
-			{STATE_LABELS[state]}
+			{CONNECTION_STATE_LABELS[state]}
 		</span>
 	);
 }

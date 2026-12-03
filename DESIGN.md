@@ -1,516 +1,313 @@
-# Ragson — Style Reference
-> Midnight control room with violet and chartreuse signal lights. The whole interface sits on a near-black void, with two accent colors pulsing like status LEDs across instrument-panel components — restrained, engineered, and slightly futuristic without being showy.
+# Ragson Console: Design Guide
 
-**Theme:** dark
+> **Direction: Mission Control.** A dark operations console for people who build, run and compare RAG architectures. A left sidebar shows the live state of every section. A breadcrumb bar shows system health. Every screen opens with an icon header, then numbers, then the detail. Color is a signal, not decoration.
 
-Source measurements are normalized; roles and recommendations are interpreted. Font summary lists are independent, not paired by position. HTML examples are reconstructions, not source components.
+**Theme:** dark only. **Product:** an internal user console (`apps/web-frontend-ui`). There are no marketing pages. Do not use landing-page patterns: hero headlines, testimonial cards, logo strips, or display type larger than 32px.
 
-Ragson operates as a midnight command center: an almost pure-black canvas layered with charcoal surfaces, where electric violet and chartreuse act as live-signal accents rather than decoration. The system speaks in quiet, light-weight typography — large headlines sit at TT Hoves Light with tight negative tracking, body text at TT Hoves Regular — letting the type architecture carry the weight while color is used as functional punctuation. Components feel instrument-panel: pill buttons, hairline-inset highlights replacing drop shadows, and rounded-but-not-soft 8–12px radii that read as engineered hardware rather than soft material. The result is a dark, security-grade interface that feels more like a control surface than a marketing page: every chromatic moment earns its screen real estate.
+The token values below are the ones in `apps/web-frontend-ui/src/shared/styles/tokens.css`. If this guide and that file disagree, the code is correct and this guide must be updated.
 
-## Tokens — Colors
+---
 
-| Name | Value | Token | Role |
-|------|-------|-------|------|
-| Void Black | `#000000` | `--color-void-black` | Page canvas, hero backgrounds, full-bleed sections |
-| Obsidian | `#0e0f11` | `--color-obsidian` | Card surfaces, elevated panels, content containers above the page |
-| Carbon | `#141617` | `--color-carbon` | Secondary surface layer, input fields, nested containers |
-| Graphite | `#1d2023` | `--color-graphite` | Supporting neutral for secondary UI, dividers, and muted labels. Do not promote it to the primary CTA color |
-| Slate | `#21223a` | `--color-slate` | Subtle violet-tinted surface for spotlight/featured cards |
-| Ash | `#303438` | `--color-ash` | Hairline borders and dividers, very low-contrast separation |
-| Steel | `#3a3d40` | `--color-steel` | Slightly stronger borders, subtle outer shadow tint |
-| Fog | `#61626b` | `--color-fog` | Muted helper text, disabled labels, low-priority metadata |
-| Smoke | `#8d8d96` | `--color-smoke` | Secondary icons, inactive navigation items, tertiary text |
-| Cloud | `#a1a1aa` | `--color-cloud` | Body text secondary, link text in resting state, icon strokes |
-| Silver | `#cfcfd3` | `--color-silver` | Body text default, paragraph copy, description text |
-| Bone | `#999999` | `--color-bone` | Captions, fine print, decorative text |
-| Paper White | `#ffffff` | `--color-paper-white` | Primary headings, button text on dark fills, high-emphasis text |
-| Signal Violet | `#b6abff` | `--color-signal-violet` | Brand accent — highlighted phrases, feature body text, link emphasis, inline brand moments |
-| Live Wire | `#eef35f` | `--color-live-wire` | The single filled primary CTA per screen, one emphasis word in the largest headline, and the live/connected status LED |
-| Circuit Teal | `#00cbaa` | `--color-circuit-teal` | Decorative icon and illustration accent — network node strokes, lock/connection diagrams, graphic highlights |
-| Signal Coral | `#ff8a7a` | `--color-signal-coral` | Errors only: failed runs and checks, connection failures, destructive actions. Always paired with text or an icon (9.2:1 on Void Black) |
+## 1. Principles
 
-## Tokens — Typography
+1. **State first.** The user must see what is running, what failed, and what needs attention from any screen. The sidebar status lines, the health LEDs in the top bar, and the status pills carry this information.
+2. **Summary before detail.** A screen starts with an icon header, then a row of stat tiles, then panels and tables.
+3. **Icons label everything.** Every section, page header, panel title, stat label, status pill and primary action has an icon. An icon never stands alone without a visible label or an accessible name.
+4. **Rank every action by weight.** One Live Wire pill per screen is the main action. Every other action takes the lightest rung of the button weight ladder (section 7, Buttons) that still reads, so the eye finds what matters before it reads a label.
+5. **Depth from tone, not shadow.** Surfaces stack from Void to Obsidian to Carbon to Graphite. Hairline insets separate them. There are no drop shadows, except for floating layers (popover, dialog, toast).
+6. **Dense but calm.** Body text is 14px. Labels are 12-13px. Numbers and identifiers use the mono font. Large light display type is not used in the console.
+7. **A frame has to earn its place.** A box (a fill with radius, a stroke, or both) is a role, not a layout tool. Group content with headings, space and hairlines first. Only the four roles in section 4 ("Earned containers") get a frame, and a frame never sits inside another frame, except a control or the current selection.
 
-### sans-serif — sans-serif — detected in extracted data but not described by AI · `--font-sans-serif`
-- **Weights:** 400
-- **Sizes:** 12px
-- **Line height:** 1.2
-- **Role:** sans-serif — detected in extracted data but not described by AI
+---
 
-### TT Hoves Light — Display and headline — all large hero/section headlines (48–68px) use weight 300 with tight negative tracking (-0.018em to -0.007em). The whisper-weight at huge sizes is the brand's signature: confidence through restraint, not volume. · `--font-tt-hoves-light`
-- **Substitute:** Söhne, Inter Light, Manrope Light
-- **Weights:** 300, 400
-- **Sizes:** 22px, 24px, 48px, 54px, 55px, 62px, 68px
-- **Line height:** 1.10–1.50
-- **Letter spacing:** -0.018em at 68px, -0.016em at 62px, -0.010em at 55px, -0.009em at 54px, -0.007em at 48px
-- **Role:** Display and headline — all large hero/section headlines (48–68px) use weight 300 with tight negative tracking (-0.018em to -0.007em). The whisper-weight at huge sizes is the brand's signature: confidence through restraint, not volume.
+## 2. Color
 
-### TT Hoves Medium — Subheadings, feature card titles, navigation, button labels — the workhorse of the system. 32px appears as a mid-tier section heading, 20px as card titles. · `--font-tt-hoves-medium`
-- **Substitute:** Söhne, Inter, Manrope
-- **Weights:** 400, 500
-- **Sizes:** 11px, 12px, 13px, 14px, 15px, 16px, 17px, 20px, 32px
-- **Line height:** 1.04–1.50
-- **Letter spacing:** -0.020em to +0.023em (wider tracking on small caps-style labels like eyebrow text)
-- **Role:** Subheadings, feature card titles, navigation, button labels — the workhorse of the system. 32px appears as a mid-tier section heading, 20px as card titles.
+### Palette
 
-### TT Hoves Regular — Body text and long-form copy — paragraph text at 16px with generous 1.5–1.7 line-height, smaller annotations at 11–14px · `--font-tt-hoves-regular`
-- **Substitute:** Söhne, Inter, Manrope
-- **Weights:** 400
-- **Sizes:** 11px, 12px, 14px, 15px, 16px, 17px
-- **Line height:** 1.14–1.70
-- **Letter spacing:** -0.010em to +0.014em
-- **Role:** Body text and long-form copy — paragraph text at 16px with generous 1.5–1.7 line-height, smaller annotations at 11–14px
+| Name | Value | Token | Use in the console |
+|---|---|---|---|
+| Void Black | `#000000` | `--color-void-black` | Page canvas behind the workspace |
+| Obsidian | `#0e0f11` | `--color-obsidian` | Sidebar, dashboard panels, stat tiles, diagram canvases, drawers |
+| Carbon | `#141617` | `--color-carbon` | Inputs, pickers, row hover, rows on a diagram canvas |
+| Graphite | `#1d2023` | `--color-graphite` | Neutral buttons, selected rows, current sidebar item, chips, meter tracks |
+| Slate | `#21223a` | `--color-slate` | The one spotlight surface on a screen (for example the active pipeline stage) |
+| Ash | `#303438` | `--color-ash` | Hairlines and dividers |
+| Steel | `#3a3d40` | `--color-steel` | Stronger borders, hover on Graphite |
+| Fog | `#61626b` | `--color-fog` | Disabled text and decoration only. Never for text that must be read |
+| Smoke | `#8d8d96` | `--color-smoke` | Faintest readable text: eyebrows, captions, table headers, icon labels (4.9:1 on Graphite) |
+| Cloud | `#a1a1aa` | `--color-cloud` | Secondary text, inactive navigation |
+| Silver | `#cfcfd3` | `--color-silver` | Body text, data bars |
+| Paper White | `#ffffff` | `--color-paper-white` | Titles, values, active navigation, running LED |
+| Signal Violet | `#b6abff` | `--color-signal-violet` | Brand emphasis, healthy and completed LEDs, best score, focus ring, current-section marker, LLM calls |
+| Live Wire | `#eef35f` | `--color-live-wire` | The filled primary action. Nothing else |
+| Circuit Teal | `#00cbaa` | `--color-circuit-teal` | Diagrams and the scoring stage only. Never text or buttons |
+| Signal Coral | `#ff8a7a` | `--color-signal-coral` | Errors, failures, destructive actions. Always with an icon or text |
 
-### Basis Grotesque Mono Pro — Code snippets, terminal-style text, and technical labels — used sparingly as a technical accent, never for body copy · `--font-basis-grotesque-mono-pro`
-- **Substitute:** JetBrains Mono, IBM Plex Mono, Berkeley Mono
-- **Weights:** 400
-- **Sizes:** 13px, 21px
-- **Line height:** 1.20–1.60
-- **Role:** Code snippets, terminal-style text, and technical labels — used sparingly as a technical accent, never for body copy
+### Roles
 
-### Inter — Secondary body text and supporting UI labels (appears as a fallback/supplement to TT Hoves Regular in some contexts) · `--font-inter`
-- **Substitute:** System sans-serif
-- **Weights:** 400, 500
-- **Sizes:** 12px, 14px, 16px
-- **Line height:** 1.00–1.50
-- **Letter spacing:** -0.010em to +0.010em
-- **Role:** Secondary body text and supporting UI labels (appears as a fallback/supplement to TT Hoves Regular in some contexts)
+Components read role tokens only, never palette names:
 
-### Type Scale
+| Role token | Maps to |
+|---|---|
+| `--surface-canvas` | Void Black |
+| `--surface-card` | Obsidian |
+| `--surface-nested` | Carbon |
+| `--surface-raised` | Graphite |
+| `--surface-raised-hover` | Steel |
+| `--surface-spotlight` | Slate |
+| `--text-strong` / `--text-body` / `--text-muted` / `--text-subtle` / `--text-disabled` | Paper White / Silver / Cloud / Smoke / Fog |
+| `--border-hairline` / `--border-strong` | Ash / Steel |
+| `--accent-brand` | Signal Violet |
+| `--accent-action` | Live Wire |
+| `--accent-diagram` | Circuit Teal |
+| `--status-error` | Signal Coral |
+| `--tint-brand` / `--tint-action` / `--tint-error` | 16% violet / 14% live wire / 14% coral backgrounds |
 
-| Role | Family | Weight | Size | Line Height | Letter Spacing | Token |
-|------|--------|--------|------|-------------|----------------|-------|
-| caption | — | — | 11px | 1.31 | 0.014px | `--text-caption` |
-| body-sm | — | — | 14px | 1.5 | -0.01px | `--text-body-sm` |
-| body-md | — | — | 16px | 1.7 | -0.01px | `--text-body-md` |
-| subheading | — | — | 20px | 1.29 | -0.02px | `--text-subheading` |
-| heading-sm | — | — | 32px | 1.27 | -0.02px | `--text-heading-sm` |
-| heading | — | — | 48px | 1.2 | -0.007px | `--text-heading` |
-| heading-lg | — | — | 55px | 1.2 | -0.009px | `--text-heading-lg` |
-| display | — | — | 68px | 1.1 | -0.018px | `--text-display` |
+### Status signals
 
-## Tokens — Spacing & Shapes
+One mapping, used everywhere (sidebar LEDs, top bar LEDs, status pills, KPI accents):
 
-**Base unit:** 4px
+| State | LED | Pill icon (lucide) | Color |
+|---|---|---|---|
+| Healthy, completed, connected | Filled dot with a soft ring | `Check` | Signal Violet |
+| Running, building, syncing | Filled dot that pulses | `RefreshCw`, turning | Paper White |
+| Failed, unreachable, key rejected | Filled dot | `CircleAlert` | Signal Coral on `--tint-error` |
+| Queued, idle, not configured | Hollow ring | `Clock` | Smoke |
 
-**Density:** comfortable
+Live Wire is never a status color.
 
-### Spacing Scale
+---
 
-| Name | Value | Token |
-|------|-------|-------|
-| 4 | 4px | `--spacing-4` |
-| 8 | 8px | `--spacing-8` |
-| 12 | 12px | `--spacing-12` |
-| 16 | 16px | `--spacing-16` |
-| 20 | 20px | `--spacing-20` |
-| 24 | 24px | `--spacing-24` |
-| 32 | 32px | `--spacing-32` |
-| 40 | 40px | `--spacing-40` |
-| 48 | 48px | `--spacing-48` |
-| 60 | 60px | `--spacing-60` |
-| 64 | 64px | `--spacing-64` |
-| 80 | 80px | `--spacing-80` |
-| 100 | 100px | `--spacing-100` |
-| 120 | 120px | `--spacing-120` |
-| 160 | 160px | `--spacing-160` |
-| 200 | 200px | `--spacing-200` |
+## 3. Typography
 
-### Border Radius
+Inter is the documented substitute for TT Hoves. JetBrains Mono is the code face.
 
-| Element | Value |
-|---------|-------|
-| cards | 12px |
-| badges | 50px |
-| images | 12px |
-| inputs | 8px |
-| buttons | 50px |
+| Token | Size | Line height | Weight | Use |
+|---|---|---|---|---|
+| `--text-heading-sm` | 32px | 1.27 | 500 | Rare. Only a full-screen empty state |
+| `--text-page-title` | 24px | 1.25 | 500, tracking -0.02em | The `h1` in the page header (`.display`) |
+| `--text-subheading` | 20px | 1.29 | 500 | Drawer and dialog titles |
+| `--text-body-md` | 16px | 1.7 | 400 | Long explanations, answers |
+| `--text-body-sm` | 14px | 1.5 | 400 / 500 | Body, table cells, sidebar items, panel titles |
+| `--text-label` | 13px | 1.4 | 500 | Buttons, field labels |
+| `--text-label-sm` | 12px | 1.2 | 400 / 500 | Sidebar status lines, stat labels, captions, pills |
+| `--text-caption` | 11px | 1.31 | 500, uppercase, tracking 0.023em | Eyebrows, group labels, table headers |
+| `--text-stat` | 28px | 1.1 | 500, tabular, tracking -0.02em | The number in a stat tile |
 
-### Shadows
+Rules:
+- Use weight 300 only at 48px and larger. The console does not use these sizes.
+- Use mono (`--font-code`) for ids, step names, model names, file paths, counts in badges, latencies and scores.
+- Use `font-variant-numeric: tabular-nums` wherever numbers line up.
+- Do not set body text below 14px. Labels and metadata can be 11-13px.
+- No em-dashes or en-dashes in any UI string.
 
-| Name | Value | Token |
-|------|-------|-------|
-| subtle | `rgba(255, 255, 255, 0.1) 0px 0px 0px 0.5px inset` | `--shadow-subtle` |
-| subtle-2 | `rgba(255, 255, 255, 0.1) 0px 2.5px 0px -2px inset` | `--shadow-subtle-2` |
-| subtle-3 | `rgb(58, 61, 64) 0px 0px 0px 0.5px` | `--shadow-subtle-3` |
-| subtle-4 | `rgb(48, 52, 56) 0px 0px 0px 0.5px` | `--shadow-subtle-4` |
-| subtle-5 | `rgba(255, 255, 255, 0.15) 0px 2.5px 0px -2px inset, rgba(...` | `--shadow-subtle-5` |
+---
 
-### Layout
+## 4. Shape, space and elevation
 
-- **Page max-width:** 1200px
-- **Section gap:** 80px
-- **Card padding:** 32px
-- **Element gap:** 20px
+| Element | Radius |
+|---|---|
+| Buttons, pills, badges, chips, segmented controls | 50px |
+| Dashboard panels, stat tiles, diagram canvases, drawers | 12px |
+| Inputs, pickers, selected rows, sidebar items | 8-10px |
+| Icon tiles | 8px (28-30px tile) or 10px (40px tile) |
 
-## Components
+- Base unit: 4px. Use the `--spacing-*` scale only.
+- Gaps: 12px between panels in a grid, 16-20px inside a panel, 2px between sidebar items, 14px between sidebar groups.
+- Sections: 24px of space above and below, one hairline between two sections that follow each other.
+- Workspace padding: 24px on desktop, 16px on phones.
 
-### Primary CTA Button (Pill)
-**Role:** Main conversion action — 'Try Ragson for Free'
+### Earned containers
 
-Filled chartreuse (#eef35f) background, black (#000000) text at 14px TT Hoves Medium weight 500, 50px border-radius (fully pill), padding 12px 24px. Inner highlight: inset 0 2.5px 0 -2px rgba(255,255,255,0.1). No border, no outer shadow.
+A frame is a fill with a radius, a stroke, or both. An element gets a frame only when it has one of these four roles:
 
-**Rule: every view's primary action is a Live Wire pill with a contextual icon.** The one action a screen exists for (create, run, save, continue, build) uses this fill, and its label is led by a 14px line icon (1.5px stroke, same color as the text, `aria-hidden`) that names the intent: plus to create or add, play to run, check to save or confirm, right arrow to continue, download, upload to publish. The label still says the action in words; the icon never replaces it. Secondary actions keep the neutral pill treatments and need no icon.
+1. **Floating layer:** drawer, dialog, popover, menu, toast.
+2. **Control or status signal:** button, input, picker, chip, tag, status pill, segmented control, inline alert, a tunable setting card (`SettingCard`).
+3. **The current selection:** the one selected row or option in a list. A fill, no stroke.
+4. **Data canvas:** a diagram, a chart, a code block, a table scroller, a dashboard instrument panel, a stat tile.
 
-### Secondary Text Link Button
-**Role:** Low-emphasis action — 'Request a Demo'
+Everything else has no frame: page sections, groups of fields, facts, list items, explanations, empty states, the vendor logo next to a name. It sits on its parent surface and is grouped by a heading (14px medium with a 16px icon), 20-24px of space, and at most one hairline between two groups.
 
-Transparent background, white (#ffffff) text at 14px TT Hoves Medium, 50px pill radius, padding 12px 16px. Trailing arrow icon. Inset hairline highlight on hover: rgba(255,255,255,0.1).
+Nesting: a frame never holds another frame, except a control or the current selection. A data canvas holds rows and marks, not boxes: the items in a diagram list are rows on one tone, with no stroke.
 
-### Nav Pill Button (Header)
-**Role:** Header actions — 'Request Demo', 'Try for Free'
+Self-check before a UI change is done: name the role of every frame you added. If it has none, remove the frame.
 
-White (#ffffff) text on transparent resting, becomes a white-fill with black-text style on the 'Request Demo' button (pill, 50px radius, 12px 20px padding, 14px Medium). Sits inside a dark header with inset hairline highlight rgba(255,255,255,0.1) 0px 0px 0px 0.5px.
+Elevation tokens:
+- `--elevation-hairline`: inset 0.5px white at 10%. Buttons, inputs, pickers, chips. Never a static block.
+- `--elevation-bevel`: top inset highlight. The primary button.
+- `--elevation-card`: bevel plus hairline. Dashboard panels and stat tiles (data canvases).
+- `--elevation-decorative`: stronger bevel and hairline. Floating layers.
+- `--elevation-selected`: 1px violet inset. A selected option card in a picker (a control). A selected row uses the Graphite fill instead.
 
-### Feature Card
-**Role:** Mid-page feature/benefit block in 3-column grid
+---
 
-Obsidian (#0e0f11) or transparent background, no visible border. Bold subheading at 20px TT Hoves Medium, white. Body text at 16px TT Hoves Regular, Silver (#cfcfd3) or Signal Violet (#b6abff) for emphasized phrases, line-height 1.7. No card radius, no shadow — cards are typographic blocks, not containers.
+## 5. Iconography
 
-### Eyebrow Pill Badge
-**Role:** Small context label above headlines — 'New: Ragson MSP Portal'
+- Library: `lucide-react` only, at stroke 1.5 (set globally on `.lucide`).
+- Sizes: 18px in navigation, 20px in the page-header icon tile, 16px in buttons and panel titles, 14px in labels, stats and pills, 12px inside chips.
+- Color: icons in labels use `--text-subtle`. The current section icon and healthy icons use `--accent-brand`. Error icons use `--status-error`.
+- Each section has one icon and uses it everywhere (sidebar, breadcrumb, page header, command palette):
 
-Dark Graphite (#1d2023) background, white text at 12px TT Hoves Medium, 50px pill radius, padding 6px 12px, with a subtle border or inset highlight. Trailing chevron icon.
+| Section | Icon |
+|---|---|
+| Experiments | `FlaskConical` |
+| Runs | `History` |
+| Knowledge bases | `Layers` |
+| Datasets | `Database` |
+| Architectures | `SlidersHorizontal` |
+| Models | `Plug` |
+| Storage | `Server` |
 
-### Testimonial Card
-**Role:** Customer quote in a grid layout
+- Common label icons: `Target` (scores), `Clock` (time and latency), `Hash` (counts and tokens), `FileText` (documents, sources), `LayoutGrid` (chunks), `Cpu` (models), `Coins` (cost), `Activity` (status, live work), `CircleAlert` (failures).
+- Icon-only buttons need an `aria-label` and a tooltip.
+- Vendor marks (providers, stores) are the official SVGs in `public/logos/`, drawn with `BrandLogo`. A mono mark takes the current text color.
 
-Obsidian (#0e0f11) surface, 12px radius, 32px padding. Quote text at 16px TT Hoves Regular in Silver (#cfcfd3), customer photo (circular, 40px), name at 14px Medium white, role/title at 12px regular in Smoke (#8d8d96). No visible card border.
+---
 
-### G2 Review Widget (Floating)
-**Role:** Social proof callout — '4.9 ★★★★★'
+## 6. The console shell (Mission Control)
 
-Pill-shaped dark card with rounded ends, Obsidian background, 50px radius, inset white highlight. Large score '4.9' at 32px TT Hoves Medium white, five white stars, 'Based on 50+ G2 reviews' caption at 12px, G2 logo on the right.
+```
+┌───────────────┬──────────────────────────────────────────────────────────┐
+│ ◉ Ragson      │ ⚗ Run › Experiments          ◎ API ● ◎ Models 5/6 ● ⌘ │  top bar
+│ [⌕ Search ⌘K] ├──────────────────────────────────────────────────────────┤
+│ RUN           │ [⚗] Experiments                      (Compare) (+ New)   │  page header
+│ ⚗ Experiments●│ ┌stat┐ ┌stat┐ ┌stat┐ ┌stat┐                              │  stat tiles
+│   1 running   │ ┌panel──────────────────────┐ ┌panel──────────┐        │  panel grid
+│ ⟲ Runs       ●│ │ ...                       │ │ ...           │        │
+│ DATA ...      │ └───────────────────────────┘ └───────────────┘        │
+│ RUNNING NOW   │                                                          │
+│ ⚗ Agentic ▬▬  │                                                          │
+│ ● Backend ok  │                                                          │
+└───────────────┴──────────────────────────────────────────────────────────┘
+```
 
-### Customer Logo Strip
-**Role:** Social proof band of customer logos
+### Sidebar (`app/shell/SectionRail`)
+- Obsidian surface, 248px wide when expanded, 72px collapsed, a top row of icons below 768px.
+- **Head:** the Ragson mark with the backend health LED, the name, and the health text.
+- **Search:** a full-width search button that opens the command palette (`⌘K`).
+- **Groups:** Run, Data, Configure, with 11px uppercase labels.
+- **Item:** 18px icon, label, a 12px status line under the label, and an LED on the right. The status line is live data from that section (for example "1 running", "2 failed", "1 not indexed"). Hide the status line when there is no data. The current item has a Graphite fill, a hairline, a violet icon and a 3px violet marker on the left edge.
+- **Running now:** a block that lists running experiments with a progress line. Hide it when nothing runs.
+- **Foot:** backend status with its LED.
+- Collapsed: icons only, with a tooltip that names the section and its status.
 
-Transparent dark background, single row of monochrome white logos (hat, Confluent, Charlotte Tilbury, Blend, PayU, Windsurf, bitpando, Breeze, etc.) evenly spaced with generous gaps. Logos sit on the void canvas with no container or dividers.
+### Top bar (`app/shell/WorkspaceBar`)
+- 64px (`--workspace-bar-height`), sticky, hairline bottom border.
+- Left: the sidebar toggle, then a breadcrumb: section icon (violet), group name, chevron, section name.
+- Right: health LEDs with labels (API, Models `ok/total`, Storage `ok/total`), then a command-palette icon button.
 
-### Product Showcase Card
-**Role:** Product UI screenshot with branded surround
+### Context column
+A secondary column next to the sidebar is allowed only where a section needs persistent settings (Experiments: provider selection). It uses the Obsidian surface and the same panel rules.
 
-Chartreuse-tinted (#eef35f at low opacity) background panel with 12px radius, containing a product UI mockup (dark interface with email field, user avatar, URL). Category eyebrow text in green above the card title.
+---
 
-### Network Diagram (Hero Illustration)
-**Role:** Decorative hero visual — privileged access network
+## 7. Components
 
-Concentric circles on near-black background with Circuit Teal (#00cbaa) strokes and lock icons at nodes. Central hexagonal node filled with teal gear icon and a small green check badge. A laptop icon in the center. All line weights appear consistent at ~1.5px.
+### Page header (`shared/ui/PageHeader`)
+40px icon tile (Graphite, `--elevation-card`, violet icon), the `h1` at 24px, one line of subhead in Cloud, and the actions on the right. Actions are a neutral pill and at most one Live Wire pill. Every top-level screen and every create screen starts with it.
 
-### Onboarding Banner (Top Bar)
-**Role:** Persistent utility strip above navigation
+### Stat tile (`shared/ui/StatTile`)
+Obsidian, 12px radius, `--elevation-card`, 18px padding. A 12px label with a 14px icon, a 28px value, and a 12px note under it. A failure count uses Coral for the value. Tiles sit in a row of 2-4 under the page header and show only real numbers from the API. Never invent a number.
 
-Solid violet (#b6abff) background bar at ~40px height, black text reading 'Ragson Live Onboarding' with workshop/ongoing tags, and a 'Register >' link on the right. High-saturation violet against the dark page is the page's loudest chromatic moment.
+### Panel
+A data canvas (role 4 in "Earned containers"): dashboard instruments and stat groups. Obsidian, 12px radius, `--elevation-card`, 18-20px padding. The title is 14px medium with a 16px icon in Smoke. Actions in the title row are small pills or icon buttons. Panels sit on a 12-column grid with 12px gaps. A panel holds rows, charts, tables and controls, never another panel, card or well.
 
-### Header Navigation Bar
-**Role:** Primary site navigation
+### Section (`shared/ui/Section`)
+The unframed group for configure and detail screens (Architectures, Models, Storage, drawers). A heading row (14px medium Paper title, 16px icon, optional meta or actions on the right), then the content on the parent surface. Two sections that follow each other are split by one hairline and 24px of space. A section never gets a fill or a stroke.
 
-Transparent or near-black background, logo left (white Ragson mark), nav links in center (white, 14px Medium), Sign in + Request Demo (white pill) + Try for Free (white pill, dark text) on right. 16px row padding, 10–12px column gap between nav items.
+### Tabs
+Tabs that switch the whole body of a screen (Models: Default models and Connections; Architectures: Settings and How it works) are underline tabs: a hairline under the row, a 2px violet line under the current tab. The pill segmented control is for a view switch inside one component.
 
-### Link with Arrow (Inline Action)
-**Role:** Inline text link ending in a chevron — section footers
+### Status pill (`shared/ui/StatusPill`)
+22px high, 50px radius, Graphite fill, 12px medium text, a 13px icon from the status table. Failed pills use `--tint-error` and Coral text.
 
-White or Signal Violet text at 14–16px TT Hoves Medium with letter-spacing ~0.012em, followed by a right-pointing chevron icon in the same color. No underline. Used to link to detailed pages.
+### LED
+7px dot. Healthy: violet with a 3px ring at 18%. Running: white and pulsing. Failed: coral. Idle: a 1.5px Fog ring with no fill.
 
-## Do's and Don'ts
+### Buttons and the weight ladder (`shared/ui/Button`, `shared/ui/IconButton`, `shared/ui/ConfirmButton`)
+Keep the actions; rank them by weight. Every action takes the lightest rung that still reads. `variant` is required on `Button`, so every button states its rung.
+
+| Rung | Variant | Look | Use it for | Limit |
+|---|---|---|---|---|
+| 1 | `primary` | Live Wire pill, black text, bevel | The main action of the screen, or of a drawer or dialog footer | One per screen (one per footer) |
+| 2 | `secondary` | Graphite pill with a hairline | The main action of one region: a banner, an empty state, an inspector header, a lane | One per region |
+| 3 | `quiet` | No fill until hover (then Graphite) | Cancel, Back, Close, Try again, Refresh, and supporting actions next to a primary or secondary | No limit, never alone as the main action |
+| 4 | `text` | Violet text, underline on hover | The usual action on a row, card or table row (View, Manage, Change, Make default), or an action inside a sentence | One per item |
+| 5 | `icon` (`IconButton`) | 36px round icon, tooltip and `aria-label` | Routine actions repeated on items (Test, Details, Edit, Delete, Remove) | Any, always with a tooltip |
+
+- A row, card or table row never holds a `primary` or `secondary` pill. Items use `text` and `icon` only.
+- Danger: `tone="danger"` turns any rung Coral. Destructive actions always go through `ConfirmButton`. On an item it rests as a trash icon (`icon={Trash2}`) and opens into its Coral confirm label on the first click; in a header it is a `quiet` danger button.
+- Every button that starts work has a leading icon (`Plus`, `Play`, `Check`, `RefreshCw`, `Upload`, `Download`). Pills have a 50px radius; `primary` is 44px high, `secondary` and `quiet` 40px, `icon` 36px.
+- Order inside a group: the heavier action last (on the right), the usual `text` action before the icons.
+- Self-check before a UI change is done: name the rung of every button you added and check the limits above. Two buttons with the same weight in one region means one of them is the wrong rung.
+
+### Tables (`shared/ui/Table`)
+13px cells, 11px uppercase headers in Smoke, hairline rows, a light hover. The selected row has a Graphite fill. Scores show a 6px meter and a mono value. The best value in a column is violet. Tables with data-sized rows are capped and scroll (`table-scroll-capped`).
+
+### Inputs and pickers
+Carbon fill, 8px radius, hairline, a violet 1px inset on focus. Labels are 12-13px medium in Cloud. Model and store pickers show the vendor logo before the mono model name.
+
+### Chips and tags
+24px pills on Graphite with a 12px icon (architectures, roles). Tags are 20px on Carbon with a hairline. The brand tag (`default`, `Changed`) uses `--tint-brand` and violet text.
+
+### Progress
+4px track on Graphite, white fill, a caption with the step name, and a mono `done / total · %`. Long jobs also show in the sidebar "Running now" block.
+
+### Errors and empty states
+Errors are inline, near what failed, with `role="alert"`, a `CircleAlert` icon, a Coral title, and a Silver sentence that says how to fix it. An empty state says what will appear there and has the action that creates the first item. It has no frame: a 40px icon tile, a title, one sentence and the action, centred on the parent surface.
+
+### Diagrams
+Pipeline stages are 8px-radius nodes on Carbon with a teal 1px inset, joined by 1.5px teal connectors. LLM stages use the violet tint. Scoring stages use the teal tint. Teal is for diagrams only. An animated or drawn diagram sits on one Obsidian canvas with no stroke; the lists inside it are Carbon rows with no stroke, and its groups are labels, not boxes.
+
+---
+
+## 8. Motion
+
+- Feedback: 150ms color and background transitions.
+- The sidebar width changes in 200ms, linear.
+- Running LEDs pulse (1.6s). Running pill icons turn (1.6s linear).
+- Respect `prefers-reduced-motion`: all animation stops.
+- No entrance animations on page load.
+
+---
+
+## 9. Do and do not
 
 ### Do
-- Use weight 300 (TT Hoves Light) for all display headlines 48px and above — the whisper-weight is the signature
-- Use #eef35f (Live Wire) for the single primary CTA on any given screen, and for one emphasis word in the largest headline
-- Give every view's primary action the Live Wire fill and a leading contextual icon (plus, play, check, arrow) next to its text label
-- Apply tight negative letter-spacing on all large text: -0.018em at 68px, scaling to 0 at 14px
-- Use 50px (pill) border-radius for all buttons, badges, and pill-shaped chips
-- Use 12px radius for product cards and image containers; 8px for inputs and smaller interactive elements
-- Distinguish surfaces through tonal stacking (#000000 → #0e0f11 → #141617 → #1d2023) rather than drop shadows
-- Reserve Signal Violet (#b6abff) for inline brand emphasis within body text and for the top onboarding utility bar
+- Open every screen with the page header, then real stat tiles, then panels.
+- Show live state in the sidebar and top bar, from the API.
+- Put an icon on every label that names a field, a metric or a section.
+- Use one Live Wire button per screen, with a leading icon.
+- Give every other action the lightest rung of the weight ladder: `text` and `icon` on items, `secondary` once per region, `quiet` for Cancel, Back and Try again.
+- Use mono text for ids, models, paths, numbers and step names.
+- Separate surfaces with tone and hairlines.
+- Group content with a heading, space and one hairline before you reach for a box.
+- Show a list of similar things as rows split by hairlines; mark the selected row with the Graphite fill.
 
-### Don't
-- Never use drop shadows for elevation — the system communicates depth through inset hairline highlights and stacked dark surfaces
-- Never use more than one filled chartreuse CTA per viewport — it is a single-action accent
-- Never set body text below 14px or use weight 300 for body — light weights are reserved for large displays
-- Never add decorative gradients — the system is flat dark with chromatic accents, not glossy
-- Never use pure black (#000000) text on dark surfaces — text on dark should always be white or a silver tone (#cfcfd3 minimum)
-- Never break the 50px pill convention for buttons — outlined or ghost variants must also use the full pill radius
-- Never introduce photography with a warm or colorful treatment — all imagery is monochrome, vector, or UI-screenshot
+### Do not
+- Use hero headlines, display type above 32px, testimonial or logo-strip layouts, or marketing copy.
+- Use drop shadows for depth, or gradients for decoration.
+- Use Live Wire for anything other than the primary action.
+- Put a filled pill (`primary` or `secondary`) on a row, card or table row, or repeat the same filled pill on every item.
+- Ship an icon-only button without `IconButton` (tooltip and accessible name).
+- Use teal for text or buttons, or coral for anything that is not an error.
+- Show an icon without a label or an accessible name.
+- Invent numbers. A stat tile with no data shows a skeleton while loading and is hidden when the API has no value.
+- Put body text below 14px, or use em-dashes in UI copy.
+- Add a frame without one of the four roles in "Earned containers", or put a frame inside a frame (controls and the current selection are the only exceptions).
+- Put a vendor logo, a fact or a list item in its own tile or well.
 
-## Surfaces
+---
 
-| Level | Name | Value | Purpose |
-|-------|------|-------|---------|
-| 0 | Void | `#000000` | Page canvas — hero, full-bleed sections, body background |
-| 1 | Obsidian | `#0e0f11` | Primary card/panel surface above the page |
-| 2 | Carbon | `#141617` | Nested containers, input fields, secondary cards |
-| 3 | Graphite | `#1d2023` | Button resting fills, elevated chips, hover surfaces |
-| 4 | Slate | `#21223a` | Spotlight/featured surface with violet undertone for hero product cards |
+## 10. Agent quick reference
 
-## Elevation
-
-- **Buttons and links:** `inset 0 0 0 0.5px rgba(255, 255, 255, 0.1) — hairline inner highlight, no outer drop shadow`
-- **Primary CTA fill:** `inset 0 2.5px 0 -2px rgba(255, 255, 255, 0.1) — subtle top inner highlight giving a subtle beveled-LED appearance`
-- **Decorative borders:** `inset 0 2.5px 0 -2px rgba(255, 255, 255, 0.15), inset 0 0 0 0.5px rgba(255, 255, 255, 0.15)`
-
-## Imagery
-
-The site is primarily typographic and diagrammatic rather than photographic. The hero visual is a custom line-art network diagram (concentric circles, lock icons in teal, hexagonal node with gear, laptop) that communicates 'decentralized privileged access' through geometry rather than realism. The only product imagery is a small UI mockup (a dark login card) shown inside a chartreuse-tinted panel as a product showcase. The customer logo strip is monochrome white wordmarks — no lifestyle photography, no human faces outside tiny testimonial avatars. The visual language is instrument-panel/control-room: clean vector geometry, teal circuit accents, and a strict absence of photography. Iconography is consistently line-based with 1–1.5px stroke weights, monocolor (teal or white), and no fill decoration.
-
-## Layout
-
-Full-bleed dark layout with a max content width of ~1200px. The hero is a split composition: large left-aligned headline stack (4 lines, the last accented in chartreuse) with a right-aligned diagram visual. Below the hero, sections are full-width bands with 80px vertical padding and centered or left-aligned content stacks. Feature cards are arranged in a 3-column grid with equal-width columns and ~20px gaps, followed by a customer logo strip. The platform section introduces a 2-column layout (text-left, product-card-right). Testimonials use a responsive grid (3-column at desktop, wrapping on smaller viewports). A floating G2 review widget sits absolutely-positioned at center-screen, overlapping the testimonial grid. The overall rhythm is: bold hero → 3-column features → logo strip → 2-column product → testimonial grid. Navigation is a top bar with a persistent utility strip above it.
-
-## Agent Prompt Guide
-
-**Quick Color Reference**
-- text: #ffffff (primary) / #cfcfd3 (body) / #a1a1aa (secondary)
-- background: #000000 (canvas) / #0e0f11 (card) / #1d2023 (elevated)
-- border: #303438 (hairline) / #3a3d40 (stronger)
-- accent: #b6abff (violet) / #00cbaa (teal)
-- primary action: #eef35f (Live Wire), one filled pill per screen
-- error: #ff8a7a (Signal Coral), always with text or an icon
-
-**Example Component Prompts**
-
-The primary action is the filled Live Wire pill described under Primary CTA Button, one per screen; every other action uses the neutral pill treatments.
-
-2. *Feature card grid (3-column):* Transparent background. No card container. Subheading at 20px TT Hoves Medium weight 500 white. Body at 16px TT Hoves Regular #cfcfd3, line-height 1.7, with one emphasis phrase in #b6abff. 20px gap between cards.
-
-3. *Pill badge:* #1d2023 background, 50px radius, 6px 12px padding, white text at 12px TT Hoves Medium, 0.012em letter-spacing, trailing chevron icon in white.
-
-4. *Testimonial card:* #0e0f11 surface, 12px radius, 32px padding. Quote at 16px TT Hoves Regular #cfcfd3. 40px circular avatar, name at 14px Medium white, role at 12px Regular #8d8d96. No border, no shadow.
-
-5. *Product showcase card:* #eef35f at 15–20% opacity as panel background, 12px radius, containing a dark UI mockup (carbon #141617 fill, 8px radius input fields, white text, small avatar circle). Eyebrow label above in #eef35f at 12px Medium.
-
-## Color Pairing Logic
-
-The system uses a strict three-color logic: black/charcoal structural tones for everything that recedes, Signal Violet for inline brand warmth and the top utility bar, and Live Wire chartreuse exclusively for the primary action and one headline emphasis word. Circuit Teal is the fourth color but is reserved for illustrative/diagrammatic moments — it should never appear as a button or text color. Signal Coral sits outside that hierarchy: it marks errors and destructive actions only, never decoration. This creates a clear visual hierarchy: action > emphasis > brand warmth > structural.
-
-## Similar Brands
-
-- **Linear** — Same dark-canvas instrument-panel feel with subtle inset highlights replacing shadows, tight geometric typography, and a single vivid accent color used sparingly
-- **Vercel** — Near-black surface stack, light-weight display headlines with negative tracking, and a preference for pill buttons with subtle inner highlights over drop shadows
-- **Tailscale** — Same zero-trust/security-tools audience producing dark, technical interfaces with diagram-heavy hero illustrations and monochrome logo strips
-- **Cloudflare** — Dark product UI language with layered charcoal surfaces, violet/orange accent pair, and engineering-forward typographic restraint
-- **Cursor** — Premium dark developer-tool aesthetic with stacked surface levels, tight letter-spacing on displays, and a single saturated accent that reads as a status LED
-
-## Quick Start
-
-### CSS Custom Properties
-
-```css
-:root {
-  /* Colors */
-  --color-void-black: #000000;
-  --color-obsidian: #0e0f11;
-  --color-carbon: #141617;
-  --color-graphite: #1d2023;
-  --color-slate: #21223a;
-  --color-ash: #303438;
-  --color-steel: #3a3d40;
-  --color-fog: #61626b;
-  --color-smoke: #8d8d96;
-  --color-cloud: #a1a1aa;
-  --color-silver: #cfcfd3;
-  --color-bone: #999999;
-  --color-paper-white: #ffffff;
-  --color-signal-violet: #b6abff;
-  --color-live-wire: #eef35f;
-  --color-circuit-teal: #00cbaa;
-  --color-signal-coral: #ff8a7a;
-
-  /* Typography — Font Families */
-  --font-sans-serif: 'sans-serif', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-tt-hoves-light: 'TT Hoves Light', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-tt-hoves-medium: 'TT Hoves Medium', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-tt-hoves-regular: 'TT Hoves Regular', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-basis-grotesque-mono-pro: 'Basis Grotesque Mono Pro', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  --font-inter: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-
-  /* Typography — Scale */
-  --text-caption: 11px;
-  --leading-caption: 1.31;
-  --tracking-caption: 0.014px;
-  --text-body-sm: 14px;
-  --leading-body-sm: 1.5;
-  --tracking-body-sm: -0.01px;
-  --text-body-md: 16px;
-  --leading-body-md: 1.7;
-  --tracking-body: -0.01px;
-  --text-subheading: 20px;
-  --leading-subheading: 1.29;
-  --tracking-subheading: -0.02px;
-  --text-heading-sm: 32px;
-  --leading-heading-sm: 1.27;
-  --tracking-heading-sm: -0.02px;
-  --text-heading: 48px;
-  --leading-heading: 1.2;
-  --tracking-heading: -0.007px;
-  --text-heading-lg: 55px;
-  --leading-heading-lg: 1.2;
-  --tracking-heading-lg: -0.009px;
-  --text-display: 68px;
-  --leading-display: 1.1;
-  --tracking-display: -0.018px;
-
-  /* Typography — Weights */
-  --font-weight-light: 300;
-  --font-weight-regular: 400;
-  --font-weight-medium: 500;
-
-  /* Spacing */
-  --spacing-unit: 4px;
-  --spacing-4: 4px;
-  --spacing-8: 8px;
-  --spacing-12: 12px;
-  --spacing-16: 16px;
-  --spacing-20: 20px;
-  --spacing-24: 24px;
-  --spacing-32: 32px;
-  --spacing-40: 40px;
-  --spacing-48: 48px;
-  --spacing-60: 60px;
-  --spacing-64: 64px;
-  --spacing-80: 80px;
-  --spacing-100: 100px;
-  --spacing-120: 120px;
-  --spacing-160: 160px;
-  --spacing-200: 200px;
-
-  /* Layout */
-  --page-max-width: 1200px;
-  --section-gap: 80px;
-  --card-padding: 32px;
-  --element-gap: 20px;
-
-  /* Border Radius */
-  --radius-md: 4px;
-  --radius-lg: 8px;
-  --radius-xl: 12px;
-  --radius-2xl: 20px;
-  --radius-3xl: 24px;
-  --radius-full: 50px;
-  --radius-full-2: 91.06px;
-  --radius-full-3: 100px;
-  --radius-full-4: 133.33px;
-  --radius-full-5: 136.27px;
-  --radius-full-6: 500px;
-  --radius-full-7: 1000px;
-
-  /* Named Radii */
-  --radius-cards: 12px;
-  --radius-badges: 50px;
-  --radius-images: 12px;
-  --radius-inputs: 8px;
-  --radius-buttons: 50px;
-
-  /* Shadows */
-  --shadow-subtle: rgba(255, 255, 255, 0.1) 0px 0px 0px 0.5px inset;
-  --shadow-subtle-2: rgba(255, 255, 255, 0.1) 0px 2.5px 0px -2px inset;
-  --shadow-subtle-3: rgb(58, 61, 64) 0px 0px 0px 0.5px;
-  --shadow-subtle-4: rgb(48, 52, 56) 0px 0px 0px 0.5px;
-  --shadow-subtle-5: rgba(255, 255, 255, 0.15) 0px 2.5px 0px -2px inset, rgba(255, 255, 255, 0.15) 0px 0px 0px 0.5px inset;
-
-  /* Surfaces */
-  --surface-void: #000000;
-  --surface-obsidian: #0e0f11;
-  --surface-carbon: #141617;
-  --surface-graphite: #1d2023;
-  --surface-slate: #21223a;
-}
-```
-
-### Tailwind v4
-
-```css
-@theme {
-  /* Colors */
-  --color-void-black: #000000;
-  --color-obsidian: #0e0f11;
-  --color-carbon: #141617;
-  --color-graphite: #1d2023;
-  --color-slate: #21223a;
-  --color-ash: #303438;
-  --color-steel: #3a3d40;
-  --color-fog: #61626b;
-  --color-smoke: #8d8d96;
-  --color-cloud: #a1a1aa;
-  --color-silver: #cfcfd3;
-  --color-bone: #999999;
-  --color-paper-white: #ffffff;
-  --color-signal-violet: #b6abff;
-  --color-live-wire: #eef35f;
-  --color-circuit-teal: #00cbaa;
-  --color-signal-coral: #ff8a7a;
-
-  /* Typography */
-  --font-sans-serif: 'sans-serif', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-tt-hoves-light: 'TT Hoves Light', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-tt-hoves-medium: 'TT Hoves Medium', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-tt-hoves-regular: 'TT Hoves Regular', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-basis-grotesque-mono-pro: 'Basis Grotesque Mono Pro', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  --font-inter: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-
-  /* Typography — Scale */
-  --text-caption: 11px;
-  --leading-caption: 1.31;
-  --tracking-caption: 0.014px;
-  --text-body-sm: 14px;
-  --leading-body-sm: 1.5;
-  --tracking-body-sm: -0.01px;
-  --text-body-md: 16px;
-  --leading-body-md: 1.7;
-  --tracking-body: -0.01px;
-  --text-subheading: 20px;
-  --leading-subheading: 1.29;
-  --tracking-subheading: -0.02px;
-  --text-heading-sm: 32px;
-  --leading-heading-sm: 1.27;
-  --tracking-heading-sm: -0.02px;
-  --text-heading: 48px;
-  --leading-heading: 1.2;
-  --tracking-heading: -0.007px;
-  --text-heading-lg: 55px;
-  --leading-heading-lg: 1.2;
-  --tracking-heading-lg: -0.009px;
-  --text-display: 68px;
-  --leading-display: 1.1;
-  --tracking-display: -0.018px;
-
-  /* Spacing */
-  --spacing-4: 4px;
-  --spacing-8: 8px;
-  --spacing-12: 12px;
-  --spacing-16: 16px;
-  --spacing-20: 20px;
-  --spacing-24: 24px;
-  --spacing-32: 32px;
-  --spacing-40: 40px;
-  --spacing-48: 48px;
-  --spacing-60: 60px;
-  --spacing-64: 64px;
-  --spacing-80: 80px;
-  --spacing-100: 100px;
-  --spacing-120: 120px;
-  --spacing-160: 160px;
-  --spacing-200: 200px;
-
-  /* Border Radius */
-  --radius-md: 4px;
-  --radius-lg: 8px;
-  --radius-xl: 12px;
-  --radius-2xl: 20px;
-  --radius-3xl: 24px;
-  --radius-full: 50px;
-  --radius-full-2: 91.06px;
-  --radius-full-3: 100px;
-  --radius-full-4: 133.33px;
-  --radius-full-5: 136.27px;
-  --radius-full-6: 500px;
-  --radius-full-7: 1000px;
-
-  /* Shadows */
-  --shadow-subtle: rgba(255, 255, 255, 0.1) 0px 0px 0px 0.5px inset;
-  --shadow-subtle-2: rgba(255, 255, 255, 0.1) 0px 2.5px 0px -2px inset;
-  --shadow-subtle-3: rgb(58, 61, 64) 0px 0px 0px 0.5px;
-  --shadow-subtle-4: rgb(48, 52, 56) 0px 0px 0px 0.5px;
-  --shadow-subtle-5: rgba(255, 255, 255, 0.15) 0px 2.5px 0px -2px inset, rgba(255, 255, 255, 0.15) 0px 0px 0px 0.5px inset;
-}
-```
+- Surfaces: `#000000` canvas, `#0e0f11` panel and sidebar, `#141617` nested, `#1d2023` raised.
+- Text: `#ffffff` strong, `#cfcfd3` body, `#a1a1aa` muted, `#8d8d96` subtle.
+- Border: `#303438` hairline, `#3a3d40` strong.
+- Signals: `#b6abff` healthy and brand, `#ffffff` running, `#ff8a7a` failed, `#61626b` ring for idle.
+- Primary action: `#eef35f` pill with black text, one per screen.
+- Button ladder: `primary` once per screen, `secondary` once per region, `quiet` for Cancel/Back/Retry, `text` and `icon` on items, `tone="danger"` plus `ConfirmButton` for destructive actions.
+- Diagrams: `#00cbaa`.
+- Radii: 50px pills, 12px panels, 8px inputs.
+- Frames: only floating layers, controls, the current selection and data canvases. No frame inside a frame.
+- Fonts: Inter 400/500, JetBrains Mono for data.

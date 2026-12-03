@@ -213,7 +213,7 @@ export const multiQueryScene: ExplainerScene = (root, timeline) => {
 		if (index < TOP_K) {
 			timeline.to(
 				target.frame,
-				{ stroke: [COLOR.hairline, COLOR.passage] },
+				{ stroke: [COLOR.restingStroke, COLOR.passage] },
 				time + 1300 + index * 100,
 				300,
 			);

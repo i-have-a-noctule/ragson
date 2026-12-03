@@ -1,25 +1,313 @@
+/* The console page title (DESIGN.md: 24px, medium). The console has no display-size headlines. */
 .display {
-	max-width: 16ch;
-	font-size: var(--text-heading);
-	line-height: var(--leading-heading);
-	letter-spacing: var(--tracking-heading);
+	font-size: var(--text-page-title);
+	line-height: var(--leading-page-title);
+	letter-spacing: var(--tracking-subheading);
 	color: var(--text-strong);
-	font-weight: var(--font-weight-light);
-}
-
-@media (min-width: 768px) {
-	.display {
-		font-size: var(--text-heading-lg);
-		line-height: var(--leading-heading-lg);
-		letter-spacing: var(--tracking-heading-lg);
-	}
+	font-weight: var(--font-weight-medium);
 }
 
 .subhead {
-	max-width: 60ch;
-	font-size: var(--text-body-md);
-	line-height: var(--leading-body-md);
+	max-width: 72ch;
+	font-size: var(--text-body-sm);
+	line-height: var(--leading-body-sm);
 	font-weight: var(--font-weight-regular);
+	color: var(--text-muted);
+}
+
+/* Page header: icon tile, title and subhead, actions on the right. */
+.page-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-16);
+}
+
+.page-head-icon {
+	display: grid;
+	flex: none;
+	place-items: center;
+	align-self: flex-start;
+	width: 40px;
+	height: 40px;
+	border-radius: 10px;
+	background: var(--surface-raised);
+	box-shadow: var(--elevation-card);
+	color: var(--accent-brand);
+}
+
+.page-head-icon svg {
+	width: 20px;
+	height: 20px;
+}
+
+.page-head-text {
+	display: grid;
+	flex: 1 1 320px;
+	gap: var(--spacing-4);
+	min-width: 0;
+}
+
+.page-head-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-8);
+}
+
+/* Stat tiles: a row of real numbers under the page header. */
+.stat-tiles {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+	gap: var(--spacing-12);
+}
+
+.stat-tile {
+	display: grid;
+	align-content: start;
+	gap: var(--spacing-4);
+	padding: 18px;
+	border-radius: var(--radius-cards);
+	background: var(--surface-card);
+	box-shadow: var(--elevation-card);
+	min-width: 0;
+}
+
+.stat-tile-label {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	font-size: var(--text-label-sm);
+	line-height: var(--leading-label-sm);
+	color: var(--text-subtle);
+}
+
+.stat-tile-label svg {
+	width: 14px;
+	height: 14px;
+	flex: none;
+}
+
+.stat-tile-value {
+	font-size: var(--text-stat);
+	line-height: 1.1;
+	letter-spacing: var(--tracking-subheading);
+	font-weight: var(--font-weight-medium);
+	font-variant-numeric: tabular-nums;
+	color: var(--text-strong);
+}
+
+.stat-tile[data-tone="alert"] .stat-tile-value {
+	color: var(--status-error);
+}
+
+.stat-tile[data-tone="brand"] .stat-tile-value {
+	color: var(--accent-brand);
+}
+
+.stat-tile-skeleton {
+	height: 92px;
+	border-radius: var(--radius-cards);
+}
+
+.stat-tile-note {
+	font-size: var(--text-label-sm);
+	color: var(--text-muted);
+}
+
+/* Mission Control panel grid: 12 columns of instrument panels. */
+.mc-grid {
+	display: grid;
+	grid-template-columns: repeat(12, minmax(0, 1fr));
+	gap: var(--spacing-12);
+}
+
+.mc-grid > .stat-tile {
+	grid-column: span 3;
+}
+
+.mc-panel {
+	grid-column: span var(--span, 12);
+	display: grid;
+	align-content: start;
+	gap: 14px;
+	padding: 18px;
+	border-radius: var(--radius-cards);
+	background: var(--surface-card);
+	box-shadow: var(--elevation-card);
+	min-width: 0;
+}
+
+.mc-panel[data-tone="alert"] {
+	background: var(--tint-error);
+}
+
+.mc-panel-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--spacing-12);
+	flex-wrap: wrap;
+	min-width: 0;
+}
+
+.mc-panel-title {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	margin: 0;
+	min-width: 0;
+	font-size: var(--text-label-sm);
+	line-height: var(--leading-label-sm);
+	font-weight: var(--font-weight-medium);
+	letter-spacing: 0.02em;
+	color: var(--text-muted);
+}
+
+.mc-panel-title svg {
+	width: 14px;
+	height: 14px;
+	flex: none;
+	color: var(--text-subtle);
+}
+
+.mc-kpi {
+	font-size: var(--text-stat);
+	line-height: 1.1;
+	letter-spacing: var(--tracking-subheading);
+	font-weight: var(--font-weight-medium);
+	font-variant-numeric: tabular-nums;
+	color: var(--text-strong);
+}
+
+.mc-sub {
+	font-size: var(--text-label-sm);
+	color: var(--text-subtle);
+}
+
+.mc-name {
+	font-size: var(--text-body-sm);
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
+}
+
+.mc-mono {
+	font-family: var(--font-code);
+	letter-spacing: 0;
+}
+
+.mc-stack {
+	display: grid;
+	align-content: start;
+	gap: var(--spacing-8);
+	min-width: 0;
+}
+
+/* Section (shared/ui/Section): an unframed group for configure screens and drawers.
+   Earned containers: it never takes a fill or a stroke; a hairline splits two sections. */
+.page-section {
+	display: grid;
+	align-content: start;
+	gap: var(--spacing-16);
+	min-width: 0;
+}
+
+.page-section-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--spacing-8) var(--spacing-12);
+	min-width: 0;
+	min-height: 30px;
+}
+
+.page-section-title {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	min-width: 0;
+	margin: 0;
+	font-size: var(--text-body-sm);
+	line-height: var(--leading-body-sm);
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
+}
+
+.page-section-title svg {
+	width: 16px;
+	height: 16px;
+	flex: none;
+	color: var(--text-subtle);
+}
+
+.section-stack {
+	display: grid;
+	min-width: 0;
+}
+
+.section-stack > .page-section + .page-section {
+	margin-top: var(--spacing-24);
+	padding-top: var(--spacing-24);
+	border-top: 1px solid var(--border-hairline);
+}
+
+.mc-panel-skeleton {
+	grid-column: span var(--span, 12);
+	height: 160px;
+	border-radius: var(--radius-cards);
+}
+
+/* A label, a meter and a value on one row. */
+.mc-bar-row {
+	display: grid;
+	grid-template-columns: minmax(90px, 160px) minmax(0, 1fr) 64px;
+	gap: var(--spacing-12);
+	align-items: center;
+	font-size: var(--text-label-sm);
+}
+
+.mc-bar-row > :last-child {
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+	color: var(--text-muted);
+}
+
+.meter {
+	display: block;
+	width: 100%;
+	height: 6px;
+	border-radius: 3px;
+	background: var(--surface-raised);
+	overflow: hidden;
+}
+
+.meter i {
+	display: block;
+	height: 100%;
+	border-radius: 3px;
+	background: var(--fill-data);
+}
+
+.meter[data-best] i {
+	background: var(--accent-brand);
+}
+
+@media (max-width: 1100px) {
+	.mc-panel {
+		grid-column: span min(var(--span, 12) * 2, 12);
+	}
+
+	.mc-grid > .stat-tile {
+		grid-column: span 6;
+	}
+}
+
+@media (max-width: 720px) {
+	.mc-panel,
+	.mc-grid > .stat-tile {
+		grid-column: 1 / -1;
+	}
 }
 
 .eyebrow {
@@ -63,6 +351,43 @@
 	letter-spacing: var(--tracking-subheading);
 	color: var(--text-strong);
 	font-weight: var(--font-weight-medium);
+}
+
+/* Titles lead with a section icon (DESIGN.md, section 5). */
+.panel-title,
+.block-title,
+.inspector-card-title,
+.side-card-title {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-8);
+}
+
+.title-icon {
+	width: 18px;
+	height: 18px;
+	flex: none;
+	color: var(--text-subtle);
+}
+
+.inspector-card-title .title-icon,
+.side-card-title .title-icon {
+	width: 14px;
+	height: 14px;
+}
+
+.th-label {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.th-label svg {
+	width: 13px;
+	height: 13px;
+	flex: none;
+	color: var(--text-subtle);
 }
 
 kbd {
@@ -124,60 +449,112 @@ kbd {
 	cursor: progress;
 }
 
-/* Secondary Text Link Button: low-emphasis navigation into a pipeline. */
-.btn-link {
-	padding: var(--spacing-12) var(--spacing-16);
-	background: transparent;
-	font-size: var(--text-body-sm);
-	box-shadow: var(--elevation-hairline);
-}
-
-.btn-link:hover:not(:disabled) {
-	background: var(--surface-raised);
-}
-
-.link-arrow {
-	flex: none;
-}
-
-.scoreboard .btn-link {
-	padding: var(--spacing-8) var(--spacing-16);
-	font-size: var(--text-label);
-}
-
-.btn-quiet {
+/*
+ * The weight ladder (DESIGN.md section 7, Buttons), heaviest first:
+ *   primary    Live Wire fill. One per screen, or one per drawer or dialog footer.
+ *   secondary  Graphite fill. The main action of one region: a banner, an empty state, a header.
+ *   quiet      No fill until hover. Cancel, Back, Try again, Refresh, supporting actions.
+ *   text       Violet text link. The usual action on a row or card, or an action inside a sentence.
+ *   icon       A round icon with a tooltip (shared/ui/IconButton). Routine item actions.
+ * A danger tone turns any rung Coral; destructive actions always go through ConfirmButton.
+ */
+.btn-secondary {
 	padding: var(--spacing-12) var(--spacing-24);
 	background: var(--surface-raised);
 	font-size: var(--text-body-sm);
 	box-shadow: var(--elevation-hairline);
 }
 
-.btn-quiet:hover:not(:disabled) {
+.btn-secondary:hover:not(:disabled) {
 	background: var(--surface-raised-hover);
+}
+
+.btn-quiet {
+	padding: var(--spacing-12) var(--spacing-16);
+	background: transparent;
+	font-size: var(--text-body-sm);
+	color: var(--text-body);
+}
+
+.btn-quiet:hover:not(:disabled) {
+	background: var(--surface-raised);
+	color: var(--text-strong);
+}
+
+.btn-icon {
+	width: 36px;
+	height: 36px;
+	min-height: 36px;
+	padding: 0;
+	background: transparent;
+	color: var(--text-muted);
+}
+
+.btn-icon:hover:not(:disabled) {
+	background: var(--surface-raised);
+	color: var(--text-strong);
+}
+
+.btn-icon svg {
+	flex: none;
+	width: 16px;
+	height: 16px;
+}
+
+.btn[data-tone="danger"] {
+	color: var(--status-error);
+}
+
+.btn-secondary[data-tone="danger"] {
+	background: var(--tint-error);
+	box-shadow: inset 0 0 0 0.5px
+		color-mix(in srgb, var(--status-error) 45%, transparent);
+}
+
+.btn[data-tone="danger"]:hover:not(:disabled) {
+	background: var(--tint-error);
+	color: var(--status-error);
+}
+
+.link-arrow {
+	flex: none;
 }
 
 .text-btn {
 	display: inline-flex;
 	align-items: center;
-	justify-content: center;
-	gap: var(--spacing-8);
-	min-height: 40px;
-	padding: 0 var(--spacing-16);
-	text-decoration: none;
-	white-space: nowrap;
+	gap: 6px;
+	min-height: 32px;
+	padding: 0 2px;
 	border: 0;
-	border-radius: var(--radius-buttons);
-	background: transparent;
+	border-radius: var(--radius-inputs);
+	background: none;
+	font: inherit;
 	font-size: var(--text-label);
 	font-weight: var(--font-weight-medium);
-	color: var(--text-strong);
-	box-shadow: var(--elevation-hairline);
+	color: var(--accent-brand);
+	text-decoration: underline;
+	text-decoration-color: transparent;
+	text-underline-offset: 3px;
+	white-space: nowrap;
 	cursor: pointer;
-	transition: background-color 150ms ease;
+	transition:
+		color 150ms ease,
+		text-decoration-color 150ms ease;
 }
 
 .text-btn:hover:not(:disabled) {
-	background: var(--surface-raised);
+	text-decoration-color: currentColor;
+}
+
+.text-btn svg {
+	width: 14px;
+	height: 14px;
+	flex: none;
+}
+
+.text-btn[data-tone="danger"] {
+	color: var(--status-error);
 }
 
 .text-btn:disabled {

@@ -64,6 +64,7 @@ from rag_server.application.providers.connection_testing import (
     probe_read_only_provider_connections,
 )
 from rag_server.application.providers.factory import ProviderFactory
+from rag_server.application.providers.model_verification import ModelVerifier
 from rag_server.application.providers.openrouter_catalog import OpenRouterCatalogCache
 from rag_server.application.providers.registry import LocalModelDownloadRegistry
 from rag_server.application.providers.resolution import ProviderSelectionResolver
@@ -112,7 +113,6 @@ MODEL_CATALOG_TIMEOUT_SECONDS = 10.0
 LOCAL_MODEL_MARKERS_DIRECTORY = "local_models"
 OKFLINT_EXECUTABLE = "okflint"
 CACHED_DEPENDENCY_SETS = 32
-TRACING_CONSTRUCTION_ERRORS = (ValueError, TypeError, OSError)
 BOOTSTRAP_GRACEFUL_STOP_TIMEOUT_SECONDS = 10.0
 
 
@@ -123,28 +123,7 @@ def get_settings() -> Settings:
 
 @lru_cache
 def get_tracing() -> TracingRuntime:
-    settings = get_settings()
-    enabled = (
-        settings.langfuse_tracing_enabled
-        and settings.langfuse_public_key
-        and settings.langfuse_secret_key
-    )
-    if not enabled:
-        return NoopTracingRuntime()
-    # Deferred so the langfuse SDK is only imported when tracing is on.
-    from rag_sdk.integrations.langfuse.tracing_runtime import (  # noqa: PLC0415
-        LangfuseTracingRuntime,
-    )
-
-    try:
-        return LangfuseTracingRuntime(
-            public_key=settings.langfuse_public_key,
-            secret_key=settings.langfuse_secret_key,
-            host=settings.langfuse_host,
-        )
-    except TRACING_CONSTRUCTION_ERRORS as error:
-        logger.warning("tracing_init_failed", error=str(error))
-        return NoopTracingRuntime()
+    return NoopTracingRuntime()
 
 
 @lru_cache
@@ -162,6 +141,28 @@ def get_connection_store() -> ConnectionStore:
 
 
 @lru_cache
+def openrouter_catalog_cache() -> OpenRouterCatalogCache:
+    settings = get_settings()
+    return OpenRouterCatalogCache(
+        refresh_after=timedelta(hours=settings.model_catalog_refresh_hours),
+        retry_after=MODEL_CATALOG_RETRY_AFTER,
+        timeout_seconds=MODEL_CATALOG_TIMEOUT_SECONDS,
+        enabled=settings.fetch_live_model_benchmarks,
+    )
+
+
+@lru_cache
+def vercel_ai_gateway_catalog_cache() -> VercelAIGatewayCatalogCache:
+    settings = get_settings()
+    return VercelAIGatewayCatalogCache(
+        refresh_after=timedelta(hours=settings.model_catalog_refresh_hours),
+        retry_after=MODEL_CATALOG_RETRY_AFTER,
+        timeout_seconds=MODEL_CATALOG_TIMEOUT_SECONDS,
+        enabled=settings.fetch_vercel_ai_gateway_catalog,
+    )
+
+
+@lru_cache
 def get_provider_connection_service() -> ProviderConnectionService:
     settings = get_settings()
     return ProviderConnectionService(
@@ -172,6 +173,10 @@ def get_provider_connection_service() -> ProviderConnectionService:
             read_provider_environment()
         ),
         local_models=get_local_model_manager(),
+        model_verifier=ModelVerifier(
+            openrouter_catalog=openrouter_catalog_cache(),
+            vercel_ai_gateway_catalog=vercel_ai_gateway_catalog_cache(),
+        ),
     )
 
 
@@ -659,18 +664,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.database_copy = DatabaseCopyTracker()
     app.state.knowledge_base_drafts = KnowledgeBaseDraftRegistry()
     app.state.knowledge_base_bootstrap = KnowledgeBaseBootstrapTracker()
-    app.state.openrouter_catalog = OpenRouterCatalogCache(
-        refresh_after=timedelta(hours=settings.model_catalog_refresh_hours),
-        retry_after=MODEL_CATALOG_RETRY_AFTER,
-        timeout_seconds=MODEL_CATALOG_TIMEOUT_SECONDS,
-        enabled=settings.fetch_live_model_benchmarks,
-    )
-    app.state.vercel_ai_gateway_catalog = VercelAIGatewayCatalogCache(
-        refresh_after=timedelta(hours=settings.model_catalog_refresh_hours),
-        retry_after=MODEL_CATALOG_RETRY_AFTER,
-        timeout_seconds=MODEL_CATALOG_TIMEOUT_SECONDS,
-        enabled=settings.fetch_vercel_ai_gateway_catalog,
-    )
+    # The same caches back model listing and the model id check in role validation.
+    app.state.openrouter_catalog = openrouter_catalog_cache()
+    app.state.vercel_ai_gateway_catalog = vercel_ai_gateway_catalog_cache()
     try:
         discard_stale_drafts(settings)
     except Exception:
@@ -691,6 +687,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             _run_bootstrap(app, settings, bootstrap_stop_requested)
         )
     app.state.openrouter_catalog.warm_up()
+    app.state.vercel_ai_gateway_catalog.warm_up()
     stop_connection_tests = threading.Event()
     startup_connection_tests = (
         asyncio.create_task(_test_read_only_connections(app, stop_connection_tests))

@@ -15,6 +15,7 @@ from rag_server.application.providers.errors import (
     LiveModelListingError,
     LocalModelDownloadInProgressError,
     LocalModelInUseError,
+    ModelNotFoundError,
 )
 from rag_server.composition import get_settings
 from rag_server.config import Settings
@@ -50,6 +51,7 @@ UNPROCESSABLE_ERRORS = (
     InvalidConnectionConfigurationError,
     UnknownConnectionTypeError,
     CapabilityNotEnabledError,
+    ModelNotFoundError,
 )
 
 bearer_scheme = HTTPBearer(auto_error=False)

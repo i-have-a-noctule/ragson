@@ -1,4 +1,12 @@
-import { ArrowUpRight } from "lucide-react";
+import {
+	Activity,
+	ArrowUpRight,
+	LayoutGrid,
+	MessageSquare,
+	SlidersHorizontal,
+	Target,
+	Timer,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { strategyInfo } from "@/features/strategies";
 import { formatInt, formatMs, formatSeconds } from "@/shared/lib/format";
@@ -121,7 +129,7 @@ function InspectButton({
 	onInspect: (runKey: string) => void;
 }) {
 	return (
-		<Button type="button" variant="link" onClick={() => onInspect(runKey)}>
+		<Button type="button" variant="text" onClick={() => onInspect(runKey)}>
 			{label}
 			<ArrowUpRight className="link-arrow" size={12} aria-hidden="true" />
 		</Button>
@@ -382,6 +390,7 @@ function LatencyComparison({
 		<section className="block" aria-labelledby="latency-title">
 			<div className="block-head">
 				<h3 className="block-title" id="latency-title">
+					<Timer className="title-icon" aria-hidden="true" />
 					Where the time goes
 				</h3>
 				<p className="hint">
@@ -543,6 +552,7 @@ function Answers({
 		<section className="block" aria-labelledby="answers-title">
 			<div className="block-head">
 				<h3 className="block-title" id="answers-title">
+					<MessageSquare className="title-icon" aria-hidden="true" />
 					Answers
 				</h3>
 				<p className="hint">
@@ -676,6 +686,7 @@ function IndexMatrix({
 		<section className="block" aria-labelledby="index-matrix-title">
 			<div className="block-head">
 				<h3 className="block-title" id="index-matrix-title">
+					<LayoutGrid className="title-icon" aria-hidden="true" />
 					Chunking comparison
 				</h3>
 				<p className="hint">
@@ -690,7 +701,11 @@ function IndexMatrix({
 				</caption>
 				<TableHeader>
 					<TableRow>
-						<TableHead scope="col" className="sticky-col">
+						<TableHead
+							scope="col"
+							className="sticky-col"
+							icon={SlidersHorizontal}
+						>
 							Architecture
 						</TableHead>
 						{view.indexIds.map((indexId) => (
@@ -808,6 +823,7 @@ function Scoreboard({
 		<section className="block" aria-labelledby="scoreboard-title">
 			<div className="block-head">
 				<h3 className="block-title" id="scoreboard-title">
+					<Target className="title-icon" aria-hidden="true" />
 					Scoreboard
 				</h3>
 				<p className="hint">
@@ -828,7 +844,9 @@ function Scoreboard({
 							className="sticky-col"
 							onSort={onSort}
 						/>
-						<TableHead scope="col">Status</TableHead>
+						<TableHead scope="col" icon={Activity}>
+							Status
+						</TableHead>
 						{columns.map(({ metric }) => (
 							<SortHeader
 								key={metric.key}

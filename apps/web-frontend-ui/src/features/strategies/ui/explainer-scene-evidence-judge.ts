@@ -183,7 +183,7 @@ export const evidenceJudgeScene: ExplainerScene = (root, timeline) => {
 		);
 		timeline.to(
 			gateFrame,
-			{ stroke: [COLOR.hairline, COLOR.question] },
+			{ stroke: [COLOR.restingStroke, COLOR.question] },
 			time + 300,
 			200,
 		);
@@ -236,7 +236,9 @@ export const evidenceJudgeScene: ExplainerScene = (root, timeline) => {
 		timeline.to(reasonText, { text: [null, verdict.reason] }, verdictAt, 0);
 		timeline.to(
 			frame,
-			{ stroke: [COLOR.hairline, relevant ? COLOR.passage : COLOR.dropped] },
+			{
+				stroke: [COLOR.restingStroke, relevant ? COLOR.passage : COLOR.dropped],
+			},
 			verdictAt,
 			200,
 		);
@@ -264,7 +266,7 @@ export const evidenceJudgeScene: ExplainerScene = (root, timeline) => {
 		}
 		timeline.to(
 			gateFrame,
-			{ stroke: [COLOR.question, COLOR.hairline] },
+			{ stroke: [COLOR.question, COLOR.restingStroke] },
 			exitAt,
 			300,
 		);

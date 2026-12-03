@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Check, Plus } from "lucide-react";
+import { Check, CircleCheck, PlugZap, Plus } from "lucide-react";
 import { useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
@@ -22,6 +22,7 @@ import {
 	describeCurrentDefault,
 	describeModelOption,
 } from "../model/model-catalog";
+import { verificationTag } from "../model/provider-board";
 import { PROVIDER_LOGOS } from "../model/provider-logos";
 import { ROLE_CAPABILITY } from "../model/provider-roles";
 import type {
@@ -214,10 +215,13 @@ export function RoleDefaultsPanel({
 				? { connection_id: chosenConnectionId, model }
 				: null;
 		try {
-			await updateRoleDefault.mutateAsync({ role, selection });
+			const saved = await updateRoleDefault.mutateAsync({ role, selection });
+			const tag = selection
+				? verificationTag(saved.verifications?.[role])
+				: null;
 			setNotice({
 				message: selection
-					? `${ROLE_TITLES[role]} now uses ${model}.`
+					? `${ROLE_TITLES[role]} now uses ${model}.${tag ? ` Could not verify it: ${tag.reason}` : ""}`
 					: `${ROLE_TITLES[role]} default cleared.`,
 				isError: false,
 			});
@@ -245,13 +249,7 @@ export function RoleDefaultsPanel({
 	return (
 		<div className="role-layout">
 			<div className="role-main">
-				<header className="inspector-title">
-					<span className="inspector-eyebrow">Default for every run</span>
-					<h1 className="display" id="role-title">
-						{ROLE_TITLES[role]}
-					</h1>
-					<p className="subhead">{ROLE_DESCRIPTIONS[role]}</p>
-				</header>
+				<p className="hint">{ROLE_DESCRIPTIONS[role]}</p>
 
 				{providerFilters.length > 1 && (
 					<div className="field role-provider-filter">
@@ -301,6 +299,7 @@ export function RoleDefaultsPanel({
 						aria-labelledby="role-available-title"
 					>
 						<h2 className="inspector-card-title" id="role-available-title">
+							<PlugZap className="title-icon" aria-hidden="true" />
 							Available to add
 						</h2>
 						<ul className="role-choices">
@@ -316,7 +315,7 @@ export function RoleDefaultsPanel({
 									</span>
 									<Button
 										type="button"
-										variant="quiet"
+										variant="text"
 										disabled={!canWrite}
 										title={canWrite ? undefined : writeDisabledReason}
 										onClick={() => onAddConnection(providerType.provider_type)}
@@ -335,7 +334,10 @@ export function RoleDefaultsPanel({
 				className="inspector-card role-default-card"
 				aria-label="Default model"
 			>
-				<h2 className="inspector-card-title">Current default</h2>
+				<h2 className="inspector-card-title">
+					<CircleCheck className="title-icon" aria-hidden="true" />
+					Current default
+				</h2>
 				<p className="role-current">
 					{describeCurrentDefault(role, defaults, connections)}
 				</p>
@@ -384,7 +386,7 @@ export function RoleDefaultsPanel({
 					{canClear && (
 						<Button
 							type="button"
-							variant="text"
+							variant="quiet"
 							disabled={updateRoleDefault.isPending}
 							onClick={() => void saveDefault(null)}
 						>

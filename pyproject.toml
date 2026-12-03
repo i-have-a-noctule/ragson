@@ -83,9 +83,6 @@ ban-relative-imports = "all"
 "packages/rag-sdk/src/rag_sdk/tracing/*" = [
     "A002", # `input` mirrors the tracing observation kwarg
 ]
-"packages/rag-sdk/src/rag_sdk/integrations/langfuse/*" = [
-    "A002", # `input` mirrors the Langfuse SDK observation kwarg
-]
 "packages/rag-sdk/src/rag_sdk/strategies/*" = [
     "A002", # StrategyRun.stage(input=...) mirrors the tracing runtime kwarg
 ]

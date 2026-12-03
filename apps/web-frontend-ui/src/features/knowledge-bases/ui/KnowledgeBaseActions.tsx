@@ -1,6 +1,8 @@
+import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
+
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
 import { useDeleteKnowledgeBase } from "../api/knowledge-base-draft-mutations";
 import type { KnowledgeBaseInfo } from "../model/knowledge-base-types";
@@ -29,6 +31,9 @@ export function KnowledgeBaseActions({
 		<div className="knowledge-base-actions">
 			<ConfirmButton
 				label="Delete"
+				icon={Trash2}
+				variant="text"
+				tone="danger"
 				confirmLabel="Delete for good"
 				confirmNote="Removes its documents, every index, the graph and its dataset links."
 				onConfirm={remove}

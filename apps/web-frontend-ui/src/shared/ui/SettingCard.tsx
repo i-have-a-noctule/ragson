@@ -85,6 +85,7 @@ function SettingFrame({
 				{isChanged && (
 					<Button
 						type="button"
+						variant="text"
 						className="setting-card-restore"
 						aria-label={`Restore ${title} to ${defaultText}`}
 						onClick={onRestore}
@@ -124,6 +125,7 @@ export function NumberSetting({
 			<div className="setting-card-stepper">
 				<Button
 					type="button"
+					variant="secondary"
 					className="setting-card-step"
 					aria-label={`Decrease ${title}`}
 					disabled={value <= range.minimum}
@@ -146,6 +148,7 @@ export function NumberSetting({
 				/>
 				<Button
 					type="button"
+					variant="secondary"
 					className="setting-card-step"
 					aria-label={`Increase ${title}`}
 					disabled={value >= range.maximum}
@@ -195,6 +198,7 @@ export function BooleanSetting({
 		<SettingFrame {...frame}>
 			<Button
 				type="button"
+				variant="secondary"
 				role="switch"
 				className="setting-card-switch"
 				aria-checked={checked}

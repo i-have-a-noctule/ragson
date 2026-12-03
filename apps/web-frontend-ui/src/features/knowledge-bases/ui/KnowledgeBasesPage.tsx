@@ -1,11 +1,34 @@
 import { Link } from "@tanstack/react-router";
-import { Plus } from "lucide-react";
+import {
+	Activity,
+	CircleAlert,
+	Cpu,
+	Database,
+	FileText,
+	Info,
+	Layers,
+	LayoutGrid,
+	Plus,
+	Scissors,
+} from "lucide-react";
 import { useState } from "react";
 import { useSettledEmbeddingSelection } from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
+import { formatInt } from "@/shared/lib/format";
 import { placeholderKeys } from "@/shared/lib/placeholder-keys";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { PageHeader } from "@/shared/ui/PageHeader";
+import { Panel, PanelGrid } from "@/shared/ui/Panel";
+import { StatTile } from "@/shared/ui/StatTile";
+import {
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "@/shared/ui/table";
 import {
 	useDeleteIndex,
 	useMakeDefaultIndex,
@@ -14,11 +37,153 @@ import {
 	useIndexCatalog,
 	useKnowledgeBases,
 } from "../api/knowledge-base-queries";
-import { indexesOf } from "../model/index-catalog";
+import { chunkerLabelOf } from "../model/chunkers";
+import {
+	type IndexHealthRow,
+	indexesOf,
+	indexHealthRows,
+} from "../model/index-catalog";
+import { displayNameOf } from "../model/knowledge-base-details";
+import {
+	type IndexBlocker,
+	indexBlocker,
+	type KnowledgeBaseStats,
+	knowledgeBaseStats,
+} from "../model/knowledge-base-stats";
 import type { IndexInfo } from "../model/knowledge-base-types";
+import { IndexStatusPill } from "./KnowledgeBaseIndexes";
 import { KnowledgeBaseLane } from "./KnowledgeBaseLane";
 
 const SKELETON_LANE_COUNT = 3;
+
+function KnowledgeBaseStatTiles({ stats }: { stats: KnowledgeBaseStats }) {
+	return (
+		<>
+			<StatTile
+				icon={Layers}
+				label="Knowledge bases"
+				value={stats.total}
+				note={`${stats.indexed} indexed`}
+			/>
+			<StatTile
+				icon={FileText}
+				label="Documents"
+				value={formatInt(stats.documents)}
+			/>
+			<StatTile
+				icon={LayoutGrid}
+				label="Chunks"
+				value={formatInt(stats.chunks)}
+			/>
+			<StatTile
+				icon={CircleAlert}
+				label="Failed to index"
+				value={stats.failed}
+				tone={stats.failed > 0 ? "alert" : undefined}
+			/>
+		</>
+	);
+}
+
+function IndexBlockerBanner({ blocker }: { blocker: IndexBlocker }) {
+	if (blocker.unindexedCount === 0) return null;
+	const { continueWith } = blocker;
+	return (
+		<div className="knowledge-base-blocker" role="status">
+			<Info size={16} aria-hidden="true" />
+			<p>
+				{blocker.unindexedCount === 1
+					? "1 knowledge base has no index."
+					: `${blocker.unindexedCount} knowledge bases have no index.`}{" "}
+				Experiments need one.
+			</p>
+			{continueWith && (
+				<Button asChild variant="secondary">
+					<Link
+						to="/knowledge-bases/new"
+						search={{ knowledgeBaseId: continueWith.id, step: "chunking" }}
+					>
+						Continue {displayNameOf(continueWith)}
+					</Link>
+				</Button>
+			)}
+		</div>
+	);
+}
+
+function IndexHealthPanel({
+	rows,
+	isLoaded,
+}: {
+	rows: IndexHealthRow[];
+	isLoaded: boolean;
+}) {
+	return (
+		<Panel icon={Activity} title="Index health" titleId="index-health-title">
+			{rows.length > 0 ? (
+				<Table containerClassName="table-scroll-capped">
+					<caption className="sr-only">
+						Every index of every knowledge base
+					</caption>
+					<TableHeader>
+						<TableRow>
+							<TableHead scope="col" icon={Database}>
+								Index
+							</TableHead>
+							<TableHead scope="col" icon={Layers}>
+								Knowledge base
+							</TableHead>
+							<TableHead scope="col" icon={Scissors}>
+								Chunker
+							</TableHead>
+							<TableHead scope="col" icon={Cpu}>
+								Embedding model
+							</TableHead>
+							<TableHead scope="col" icon={LayoutGrid}>
+								Records
+							</TableHead>
+							<TableHead scope="col" icon={Activity}>
+								Status
+							</TableHead>
+						</TableRow>
+					</TableHeader>
+					<TableBody>
+						{rows.map(({ knowledgeBase, index }) => (
+							<TableRow key={`${knowledgeBase.id}/${index.index_id}`}>
+								<TableHead scope="row">
+									<code className="index-embedding">{index.index_id}</code>
+									{index.is_default && (
+										<>
+											{" "}
+											<span className="index-chip">default</span>
+										</>
+									)}
+								</TableHead>
+								<TableCell>{displayNameOf(knowledgeBase)}</TableCell>
+								<TableCell>{chunkerLabelOf(index)}</TableCell>
+								<TableCell>
+									<code className="index-embedding">
+										{index.embedding_model ?? "Server default"}
+									</code>
+								</TableCell>
+								<TableCell className="metric-value">
+									{formatInt(index.chunks)}
+								</TableCell>
+								<TableCell>
+									<IndexStatusPill index={index} />
+								</TableCell>
+							</TableRow>
+						))}
+					</TableBody>
+				</Table>
+			) : (
+				<p className="mc-sub">
+					{isLoaded ? "No index yet." : "Loading indexes."}
+				</p>
+			)}
+		</Panel>
+	);
+}
 
 export function KnowledgeBasesPage() {
 	const knowledgeBases = useKnowledgeBases();
@@ -48,63 +213,80 @@ export function KnowledgeBasesPage() {
 
 	return (
 		<div className="workspace-section">
-			<section className="intro" aria-labelledby="knowledge-bases-title">
-				<div className="inspector-head">
-					<h1 className="display" id="knowledge-bases-title">
-						Knowledge bases
-					</h1>
+			<PageHeader
+				icon={Layers}
+				title="Knowledge bases"
+				titleId="knowledge-bases-title"
+				description="Upload documents, split them into chunks and build a search index. Experiments search this index."
+				actions={
 					<Button asChild variant="primary">
 						<Link to="/knowledge-bases/new">
 							<Plus size={14} aria-hidden="true" />
 							New knowledge base
 						</Link>
 					</Button>
-				</div>
-				<p className="subhead">
-					Each knowledge base is a pipeline: its sources become OKF markdown,
-					the markdown is split into chunks, and the chunks are embedded as
-					vectors. Open a stage to change it.
-				</p>
-			</section>
+				}
+			/>
+			{knowledgeBases.isError && (
+				<Alert>
+					{messageOf(knowledgeBases.error, "Could not load knowledge bases.")}
+					<Button
+						type="button"
+						variant="quiet"
+						onClick={() => void knowledgeBases.refetch()}
+					>
+						Retry
+					</Button>
+				</Alert>
+			)}
+			{knowledgeBases.isSuccess && (
+				<IndexBlockerBanner blocker={indexBlocker(knowledgeBaseList)} />
+			)}
 
-			<div className="knowledge-base-lanes" aria-busy={!isCatalogLoaded}>
-				{knowledgeBases.isPending &&
-					placeholderKeys(SKELETON_LANE_COUNT).map((key) => (
-						<span key={key} className="skeleton knowledge-base-lane-skeleton" />
+			<div aria-busy={!isCatalogLoaded}>
+				<PanelGrid>
+					{knowledgeBaseList.length > 0 && (
+						<KnowledgeBaseStatTiles
+							stats={knowledgeBaseStats(knowledgeBaseList)}
+						/>
+					)}
+					{knowledgeBases.isPending &&
+						placeholderKeys(SKELETON_LANE_COUNT).map((key) => (
+							<span
+								key={key}
+								className="skeleton knowledge-base-panel-skeleton"
+							/>
+						))}
+					{knowledgeBases.isSuccess && knowledgeBaseList.length === 0 && (
+						<Panel icon={Layers} title="No knowledge base yet">
+							<p className="mc-sub">
+								Upload documents or import an OKF bundle to create the first
+								one.
+							</p>
+						</Panel>
+					)}
+					{knowledgeBaseList.map((knowledgeBase) => (
+						<KnowledgeBaseLane
+							key={knowledgeBase.id}
+							knowledgeBase={knowledgeBase}
+							indexes={indexesOf(catalog, knowledgeBase.id)}
+							loadError={catalog.loadErrorsByKnowledgeBase.get(
+								knowledgeBase.id,
+							)}
+							isBuildFormOpen={buildFormFor === knowledgeBase.id}
+							onOpenBuildForm={() => setBuildFormFor(knowledgeBase.id)}
+							onCloseBuildForm={() => setBuildFormFor(null)}
+							onDeleteIndex={removeIndex}
+							onMakeDefaultIndex={promoteIndex}
+						/>
 					))}
-				{knowledgeBases.isError && (
-					<Alert>
-						{messageOf(knowledgeBases.error, "Could not load knowledge bases.")}
-						<Button
-							type="button"
-							variant="text"
-							onClick={() => void knowledgeBases.refetch()}
-						>
-							Retry
-						</Button>
-					</Alert>
-				)}
-				{knowledgeBases.isSuccess && knowledgeBaseList.length === 0 && (
-					<div className="knowledge-base-lane">
-						<p>
-							No knowledge base yet. Upload documents or import an OKF bundle to
-							create the first one.
-						</p>
-					</div>
-				)}
-				{knowledgeBaseList.map((knowledgeBase) => (
-					<KnowledgeBaseLane
-						key={knowledgeBase.id}
-						knowledgeBase={knowledgeBase}
-						indexes={indexesOf(catalog, knowledgeBase.id)}
-						loadError={catalog.loadErrorsByKnowledgeBase.get(knowledgeBase.id)}
-						isBuildFormOpen={buildFormFor === knowledgeBase.id}
-						onOpenBuildForm={() => setBuildFormFor(knowledgeBase.id)}
-						onCloseBuildForm={() => setBuildFormFor(null)}
-						onDeleteIndex={removeIndex}
-						onMakeDefaultIndex={promoteIndex}
-					/>
-				))}
+					{knowledgeBaseList.length > 0 && (
+						<IndexHealthPanel
+							rows={indexHealthRows(knowledgeBaseList, catalog)}
+							isLoaded={isCatalogLoaded}
+						/>
+					)}
+				</PanelGrid>
 			</div>
 		</div>
 	);

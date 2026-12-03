@@ -5,7 +5,11 @@ import {
 	orderByCategory,
 	startsCategory,
 } from "./case-verdicts";
-import { formatDelta, trendOf } from "./experiment-comparison";
+import {
+	comparesArchitectures,
+	formatDelta,
+	trendOf,
+} from "./experiment-comparison";
 import { readExperimentRequest } from "./experiment-requests";
 import { comparableExperiments, experimentProgress } from "./experiment-status";
 import type {
@@ -84,6 +88,7 @@ test("counts finished runs and finds comparable experiments", () => {
 	expect(experimentProgress({ cases })).toEqual({
 		finishedRuns: 1,
 		totalRuns: 2,
+		failedRuns: 0,
 	});
 	expect(
 		comparableExperiments(
@@ -127,4 +132,14 @@ test("validates a draft before building the request", () => {
 			baseline_strategy: null,
 		},
 	});
+});
+
+test("a difference column needs two or more architectures", () => {
+	expect(comparesArchitectures([])).toBe(false);
+	expect(
+		comparesArchitectures([{ strategy: "simple" }, { strategy: "simple" }]),
+	).toBe(false);
+	expect(
+		comparesArchitectures([{ strategy: "simple" }, { strategy: "agentic" }]),
+	).toBe(true);
 });

@@ -1,3 +1,14 @@
+import {
+	CircleCheck,
+	Eye,
+	FileText,
+	Filter,
+	MessageSquare,
+	Search,
+	Target,
+	Workflow,
+	Wrench,
+} from "lucide-react";
 import { Fragment, useState } from "react";
 import { ProvenanceList } from "@/features/providers";
 import { strategyInfo } from "@/features/strategies";
@@ -132,6 +143,7 @@ function Flow({ result }: { result: RAGResult }) {
 		<section className="panel" aria-labelledby="flow-title">
 			<div className="panel-head">
 				<h3 className="panel-title" id="flow-title">
+					<Workflow className="title-icon" aria-hidden="true" />
 					How it ran
 				</h3>
 				<p className="hint">
@@ -297,6 +309,7 @@ function Candidates({ result }: { result: RAGResult }) {
 		<section className="panel" aria-labelledby="candidates-title">
 			<div className="panel-head">
 				<h3 className="panel-title" id="candidates-title">
+					<Filter className="title-icon" aria-hidden="true" />
 					Candidates
 				</h3>
 				<p className="funnel-count">
@@ -331,7 +344,12 @@ function Candidates({ result }: { result: RAGResult }) {
 				</caption>
 				<TableHeader>
 					<TableRow>
-						<TableHead scope="col" rowSpan={2} className="cand-head">
+						<TableHead
+							scope="col"
+							rowSpan={2}
+							className="cand-head"
+							icon={FileText}
+						>
 							Passage
 						</TableHead>
 						{stages.map((stage) => (
@@ -344,7 +362,7 @@ function Candidates({ result }: { result: RAGResult }) {
 								{stage.label}
 							</TableHead>
 						))}
-						<TableHead scope="col" rowSpan={2}>
+						<TableHead scope="col" rowSpan={2} icon={CircleCheck}>
 							Outcome
 						</TableHead>
 					</TableRow>
@@ -424,6 +442,7 @@ function AgentTimeline({ result }: { result: RAGResult }) {
 		<section className="panel" aria-labelledby="tools-title">
 			<div className="panel-head">
 				<h3 className="panel-title" id="tools-title">
+					<Wrench className="title-icon" aria-hidden="true" />
 					Tool calls
 				</h3>
 				<p className="hint">
@@ -455,6 +474,7 @@ function AgentPassages({ result }: { result: RAGResult }) {
 		<section className="panel" aria-labelledby="agent-passages-title">
 			<div className="panel-head">
 				<h3 className="panel-title" id="agent-passages-title">
+					<FileText className="title-icon" aria-hidden="true" />
 					Passages the agent collected
 				</h3>
 				<p className="hint">
@@ -468,11 +488,15 @@ function AgentPassages({ result }: { result: RAGResult }) {
 				</caption>
 				<TableHeader>
 					<TableRow>
-						<TableHead scope="col" className="cand-head">
+						<TableHead scope="col" className="cand-head" icon={FileText}>
 							Passage
 						</TableHead>
-						<TableHead scope="col">Found by</TableHead>
-						<TableHead scope="col">Score</TableHead>
+						<TableHead scope="col" icon={Search}>
+							Found by
+						</TableHead>
+						<TableHead scope="col" icon={Target}>
+							Score
+						</TableHead>
 					</TableRow>
 				</TableHeader>
 				<TableBody>
@@ -513,6 +537,7 @@ function AnswerPanel({ result }: { result: RAGResult }) {
 		<section className="panel panel-answer" aria-labelledby="answer-title">
 			<div className="panel-head">
 				<h3 className="panel-title" id="answer-title">
+					<MessageSquare className="title-icon" aria-hidden="true" />
 					Answer
 				</h3>
 			</div>
@@ -571,6 +596,7 @@ function PromptPanel({ result }: { result: RAGResult }) {
 			<section className="panel" aria-labelledby="prompt-title">
 				<div className="panel-head">
 					<h3 className="panel-title" id="prompt-title">
+						<Eye className="title-icon" aria-hidden="true" />
 						What the model saw
 					</h3>
 					<p className="hint">
@@ -592,6 +618,7 @@ function PromptPanel({ result }: { result: RAGResult }) {
 		<section className="panel" aria-labelledby="prompt-title">
 			<div className="panel-head">
 				<h3 className="panel-title" id="prompt-title">
+					<Eye className="title-icon" aria-hidden="true" />
 					What the model saw
 				</h3>
 				<p className="hint">

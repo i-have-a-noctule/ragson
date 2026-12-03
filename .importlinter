@@ -73,7 +73,6 @@ forbidden_modules =
     litellm
     sentence_transformers
     lettucedetect
-    langfuse
     anydoc
     markdownify
     bs4

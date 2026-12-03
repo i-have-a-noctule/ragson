@@ -1,209 +1,505 @@
 /*
- * Architectures: the model-call map. A strip of every architecture with its model calls as Signal
- * Violet dots, then the selected one's pipeline as stage columns, each with its settings right under
- * it (shared/ui/SettingCard), and the call ledger beside it. Stage colors follow the latency
+ * Architectures: a list of every architecture beside the selected one's detail, both unframed
+ * sections split by one vertical hairline (DESIGN.md, earned containers). The detail shows
+ * the pipeline as a small flow diagram, then a Settings tab with each pipeline step and its settings
+ * in run order, and a How it works tab with the animated explainer. Stage colors follow the latency
  * stages: Silver retrieval, Smoke fusion, Circuit Teal scoring, Signal Violet model calls.
  */
 .architecture-map {
 	display: grid;
-	gap: var(--spacing-24);
+	gap: var(--spacing-12);
 }
 
 .architecture-map .alert-body .btn {
 	width: fit-content;
 }
 
-.architecture-strip {
+.architecture-split {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-	gap: var(--spacing-12);
+	grid-template-columns: minmax(260px, 300px) minmax(0, 1fr);
+	align-items: start;
+	gap: var(--spacing-32) 0;
 }
 
-.architecture-strip > li {
-	display: grid;
+.architecture-split > * {
+	grid-column: auto;
 }
 
-.skeleton-architecture {
-	height: 112px;
-	border-radius: var(--radius-cards);
+@media (max-width: 1023px) {
+	.architecture-split {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.architecture-detail {
+		padding-top: var(--spacing-24);
+		border-top: 1px solid var(--border-hairline);
+	}
 }
 
+/* The list stays in view while the settings of a long pipeline scroll beside it. */
+@media (min-width: 1024px) {
+	.architecture-list {
+		position: sticky;
+		top: calc(var(--workspace-bar-height) + var(--spacing-16));
+		padding-right: var(--spacing-24);
+	}
+
+	.architecture-detail {
+		min-height: 100%;
+		padding-left: var(--spacing-32);
+		border-left: 1px solid var(--border-hairline);
+	}
+}
+
+.skeleton-architecture-list,
 .skeleton-workbench {
 	display: block;
 	height: 520px;
 	border-radius: var(--radius-cards);
 }
 
-.architecture-card {
+.architecture-options {
 	display: grid;
-	align-content: start;
-	gap: var(--spacing-12);
-	min-height: 112px;
-	padding: var(--spacing-16);
+	gap: 2px;
+	min-width: 0;
+	margin: 0;
+	padding: 0;
 	border: 0;
-	border-radius: var(--radius-cards);
-	background: var(--surface-card);
-	box-shadow: var(--elevation-card);
-	font: inherit;
-	text-align: left;
-	color: var(--text-strong);
+}
+
+/* A row is a radio: the native input covers it, the dot and the chevron show what a click does. */
+.architecture-option {
+	position: relative;
+	display: grid;
+	grid-template-columns: 16px minmax(0, 1fr) auto 16px;
+	grid-template-areas:
+		"radio title calls chevron"
+		"radio pipeline pipeline chevron";
+	align-items: center;
+	gap: 2px var(--spacing-12);
+	min-height: 56px;
+	padding: var(--spacing-8) var(--spacing-12);
+	border-radius: var(--radius-inputs);
 	cursor: pointer;
-	transition:
-		background-color 150ms ease,
-		box-shadow 150ms ease;
+	transition: background-color 150ms ease;
 }
 
-.architecture-card:hover {
+.architecture-option:hover {
 	background: var(--surface-nested);
 }
 
-.architecture-card:focus-visible {
+.architecture-option:has(input:checked) {
+	background: var(--surface-raised);
+}
+
+.architecture-option:has(input:focus-visible) {
 	outline: var(--focus-ring);
-	outline-offset: 2px;
+	outline-offset: 1px;
 }
 
-.architecture-card[aria-pressed="true"] {
-	background: var(--surface-nested);
-	box-shadow: var(--elevation-selected);
+.architecture-option input {
+	position: absolute;
+	inset: 0;
+	margin: 0;
+	opacity: 0;
+	cursor: inherit;
 }
 
-.architecture-card[data-available="false"] .architecture-card-name {
-	color: var(--text-muted);
+.architecture-option-radio {
+	grid-area: radio;
+	display: grid;
+	place-items: center;
+	width: 16px;
+	height: 16px;
+	border-radius: 50%;
+	box-shadow: inset 0 0 0 1.5px var(--border-strong);
 }
 
-.architecture-card-head {
+.architecture-option:has(input:checked) .architecture-option-radio {
+	box-shadow: inset 0 0 0 1.5px var(--accent-brand);
+}
+
+.architecture-option:has(input:checked) .architecture-option-radio::after {
+	content: "";
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: var(--accent-brand);
+}
+
+.architecture-option-text {
+	display: contents;
+}
+
+.architecture-option-title {
+	grid-area: title;
 	display: flex;
-	align-items: flex-start;
-	justify-content: space-between;
-	gap: var(--spacing-8);
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-4) 6px;
+	min-width: 0;
 }
 
-.architecture-card-name {
+.architecture-option-name {
 	font-size: var(--text-body-sm);
 	line-height: var(--leading-body-sm);
 	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
 }
 
-.architecture-card .architecture-card-changed {
-	flex: none;
+.architecture-option .tag {
+	font-size: var(--text-caption);
+	line-height: 18px;
+}
+
+.architecture-option-pipeline {
+	grid-area: pipeline;
+	font-family: var(--font-code);
+	font-size: var(--text-caption);
+	line-height: var(--leading-caption);
+	overflow-wrap: anywhere;
+	color: var(--text-subtle);
+}
+
+.architecture-option-calls {
+	grid-area: calls;
+	font-family: var(--font-code);
+	font-size: var(--text-label-sm);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	color: var(--text-muted);
+}
+
+.architecture-option-chevron {
+	grid-area: chevron;
+	width: 16px;
+	height: 16px;
+	color: var(--text-subtle);
+	transition: color 150ms ease;
+}
+
+.architecture-option:has(input:checked) .architecture-option-chevron {
+	color: var(--accent-brand);
+}
+
+.tag-changed {
 	background: var(--tint-brand);
 	color: var(--accent-brand);
 }
 
-.architecture-card-calls {
-	font-family: var(--font-code);
-	font-size: var(--text-label-sm);
-	line-height: var(--leading-label-sm);
-	color: var(--text-subtle);
+.tag-unavailable {
+	background: var(--tint-error);
+	color: var(--status-error);
 }
 
-.call-dots {
+/* The detail names the architecture it edits, so its title reads as a heading, not a panel label. */
+.architecture-detail {
+	gap: var(--spacing-20);
+}
+
+.architecture-detail .page-section-title {
+	font-size: var(--text-subheading);
+	line-height: var(--leading-subheading);
+	letter-spacing: var(--tracking-subheading);
+	color: var(--text-strong);
+}
+
+.architecture-detail .page-section-title svg {
+	width: 18px;
+	height: 18px;
+	color: var(--accent-brand);
+}
+
+.architecture-detail-aside {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 5px;
-	min-height: 12px;
+	align-items: center;
+	gap: var(--spacing-8);
 }
 
-.call-dot {
-	width: 12px;
-	height: 12px;
-	border-radius: 50%;
-	background: var(--accent-brand);
-	box-shadow: inset 0 0 0 2px var(--accent-brand);
-}
-
-/* The last call of an upper bound (the agent's forced answer) may not happen: hollow. */
-.call-dot[data-bound="true"] {
-	background: transparent;
-}
-
-.architecture-layout {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: flex-start;
-	gap: var(--spacing-24);
-}
-
-.architecture-workbench {
-	display: grid;
-	flex: 999 1 640px;
-	gap: var(--spacing-24);
-	min-width: 0;
-	padding: var(--spacing-24);
-	border-radius: var(--radius-cards);
-	background: var(--surface-card);
-	box-shadow: var(--elevation-card);
-}
-
-@media (min-width: 1024px) {
-	.architecture-workbench {
-		padding: var(--card-padding);
-	}
-}
-
-.architecture-workbench-head {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: flex-start;
-	justify-content: space-between;
-	gap: var(--spacing-16);
-}
-
-.architecture-workbench-intro {
-	display: grid;
-	gap: var(--spacing-4);
-	max-width: 60ch;
-}
-
-.architecture-workbench-description {
+.architecture-detail-description {
+	max-width: 70ch;
+	margin: calc(-1 * var(--spacing-8)) 0 0;
 	font-size: var(--text-body-sm);
 	line-height: var(--leading-body-sm);
 	color: var(--text-muted);
 }
 
-.architecture-workbench-actions {
+/* Two facts side by side on the page, split by one hairline: no wells. */
+.architecture-facts {
+	display: grid;
+	grid-template-columns: minmax(180px, max-content) minmax(0, 1fr);
+	gap: var(--spacing-16) 0;
+}
+
+.architecture-calls,
+.architecture-pipeline {
+	display: grid;
+	align-content: start;
+	gap: var(--spacing-8);
+	min-width: 0;
+}
+
+.architecture-calls {
+	padding-right: var(--spacing-32);
+}
+
+.architecture-pipeline {
+	padding-left: var(--spacing-32);
+	border-left: 1px solid var(--border-hairline);
+}
+
+@media (max-width: 720px) {
+	.architecture-facts {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.architecture-calls {
+		padding-right: 0;
+	}
+
+	.architecture-pipeline {
+		padding: var(--spacing-16) 0 0;
+		border-top: 1px solid var(--border-hairline);
+		border-left: 0;
+	}
+}
+
+.architecture-calls .mc-kpi {
+	color: var(--accent-brand);
+}
+
+.architecture-calls-bound {
+	font-size: var(--text-body-sm);
+	color: var(--text-muted);
+}
+
+.architecture-pipeline .pipeline-flow {
+	padding: var(--spacing-4) 0;
+}
+
+.pipeline-flow {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: var(--spacing-12);
+	gap: var(--spacing-8) 22px;
 }
 
-/* The top padding leaves room for the call badges that sit on the stage heads' top edge. */
-.stage-grid {
+.pipeline-flow-column {
+	position: relative;
 	display: grid;
-	grid-template-columns: repeat(var(--stage-columns), minmax(160px, 1fr));
-	align-items: start;
-	gap: var(--spacing-24);
-	padding: var(--spacing-12) 2px var(--spacing-8);
-	overflow-x: auto;
+	gap: var(--spacing-4);
 }
 
-.stage-column {
+/* The arrow to the next column runs through the gap: a teal hairline and a tip. */
+.pipeline-flow-column:not(:last-child)::after {
+	content: "";
+	position: absolute;
+	top: 50%;
+	right: -17px;
+	width: 12px;
+	height: 1.5px;
+	background: var(--accent-diagram);
+}
+
+.pipeline-flow-column:not(:last-child)::before {
+	content: "";
+	position: absolute;
+	top: calc(50% - 2.75px);
+	right: -18px;
+	border: 3.5px solid transparent;
+	border-right: 0;
+	border-left: 5px solid var(--accent-diagram);
+}
+
+.pipeline-flow-node {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	height: 28px;
+	padding: 0 10px;
+	border-radius: var(--radius-inputs);
+	background: var(--surface-card);
+	box-shadow: inset 0 0 0 1px
+		color-mix(in srgb, var(--accent-diagram) 45%, transparent);
+	font-size: var(--text-label-sm);
+	white-space: nowrap;
+	color: var(--text-body);
+}
+
+.pipeline-flow-node[data-kind="scoring"] {
+	background: color-mix(in srgb, var(--accent-diagram) 14%, transparent);
+	box-shadow: inset 0 0 0 1px var(--accent-diagram);
+	color: var(--text-strong);
+}
+
+.pipeline-flow-node[data-kind="model"] {
+	background: var(--tint-brand);
+	box-shadow: inset 0 0 0 1px var(--accent-brand);
+	color: var(--text-strong);
+}
+
+.pipeline-flow-call {
+	font-family: var(--font-code);
+	font-size: var(--text-caption);
+	color: var(--accent-brand);
+}
+
+.architecture-tabs {
+	display: grid;
+	gap: var(--spacing-20);
+	min-width: 0;
+}
+
+.architecture-tabs .view-tabs {
+	margin-top: 0;
+}
+
+.architecture-tab {
+	display: grid;
+	gap: var(--spacing-20);
+	min-width: 0;
+}
+
+.architecture-tab:focus-visible {
+	outline: var(--focus-ring);
+	outline-offset: 4px;
+	border-radius: var(--radius-inputs);
+}
+
+/* The settings follow the pipeline: one numbered step per column, joined by a teal thread. */
+.stage-sections {
+	display: grid;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.stage-section {
+	position: relative;
+	display: grid;
+	grid-template-columns: 28px minmax(0, 1fr);
+	gap: var(--spacing-16);
+	padding-bottom: var(--spacing-24);
+}
+
+.stage-section:last-child {
+	padding-bottom: 0;
+}
+
+.stage-section:not(:last-child)::before {
+	content: "";
+	position: absolute;
+	top: 32px;
+	bottom: var(--spacing-4);
+	left: 13.25px;
+	width: 1.5px;
+	background: color-mix(in srgb, var(--accent-diagram) 45%, transparent);
+}
+
+.stage-section-step {
+	display: grid;
+	place-items: center;
+	width: 28px;
+	height: 28px;
+	border-radius: 50%;
+	background: var(--surface-nested);
+	box-shadow: inset 0 0 0 1px
+		color-mix(in srgb, var(--accent-diagram) 55%, transparent);
+	font-family: var(--font-code);
+	font-size: var(--text-caption);
+	color: var(--text-muted);
+}
+
+.stage-section-body {
 	display: grid;
 	gap: var(--spacing-12);
 	min-width: 0;
-	transition: opacity 200ms ease;
+	padding-top: 3px;
 }
 
-.stage-column[data-dimmed="true"] {
-	opacity: 0.4;
+.stage-section-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-8) var(--spacing-20);
+	margin: 0;
+	font-size: var(--text-body-sm);
+	line-height: 22px;
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
 }
 
-.stage-column-count {
-	padding-top: var(--spacing-4);
+.stage-section-stage {
+	--stage-color: var(--fill-data);
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-8);
 }
 
-.stage-column-empty {
-	padding: var(--spacing-16);
-	border: 1px dashed var(--border-hairline);
-	border-radius: var(--radius-inputs);
+.stage-section-stage[data-kind="fusion"] {
+	--stage-color: var(--text-subtle);
+}
+
+.stage-section-stage[data-kind="scoring"] {
+	--stage-color: var(--accent-diagram);
+}
+
+.stage-section-stage[data-kind="model"] {
+	--stage-color: var(--accent-brand);
+}
+
+.stage-section-led {
+	flex: none;
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: var(--stage-color);
+}
+
+.stage-section-kind {
+	font-family: var(--font-code);
+	font-size: var(--text-caption);
+	font-weight: var(--font-weight-regular);
+	color: var(--text-subtle);
+}
+
+.stage-section-call {
+	display: flex;
+	align-items: baseline;
+	gap: 10px;
+	margin: 0;
+	font-size: var(--text-label);
+	line-height: var(--leading-label);
+	color: var(--text-muted);
+}
+
+.stage-section-badge {
+	flex: none;
+	padding: 0 var(--spacing-8);
+	border-radius: var(--radius-badges);
+	background: var(--tint-brand);
+	font-family: var(--font-code);
+	font-size: var(--text-caption);
+	line-height: 20px;
+	color: var(--accent-brand);
+}
+
+.stage-section-settings {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+	gap: var(--spacing-12);
+}
+
+.stage-section-empty {
+	margin: 0;
 	font-size: var(--text-label-sm);
 	line-height: 1.5;
 	color: var(--text-muted);
 }
 
+/* Run history tables reuse the .stage-head class name for their stage column groups. */
 .stage-head {
-	--stage-color: var(--fill-data);
 	position: relative;
 	display: grid;
 	gap: 6px;
@@ -222,18 +518,6 @@
 		opacity 200ms ease;
 }
 
-.stage-head[data-kind="fusion"] {
-	--stage-color: var(--text-subtle);
-}
-
-.stage-head[data-kind="scoring"] {
-	--stage-color: var(--accent-diagram);
-}
-
-.stage-head[data-kind="model"] {
-	--stage-color: var(--accent-brand);
-}
-
 .stage-head:hover {
 	background: var(--surface-raised);
 }
@@ -243,170 +527,8 @@
 	outline-offset: 2px;
 }
 
-.stage-head[aria-pressed="true"] {
-	background: var(--surface-raised);
-	box-shadow: var(--elevation-selected);
-}
-
-.stage-head[data-view="calls"][data-calls-model="true"] {
-	background: var(--surface-spotlight);
-	box-shadow: inset 0 0 0 1px var(--accent-brand);
-}
-
-.stage-head[data-view="calls"][data-calls-model="false"] {
-	opacity: 0.4;
-}
-
-/* The connector to the next column runs through the grid gap: a hairline and a chevron tip. */
-.stage-head[data-joins-next="true"]::after {
-	content: "";
-	position: absolute;
-	top: 50%;
-	right: calc(var(--spacing-24) * -1 + 4px);
-	width: calc(var(--spacing-24) - 8px);
-	height: 1px;
-	background: var(--border-strong);
-}
-
-.stage-head[data-joins-next="true"]::before {
-	content: "";
-	position: absolute;
-	top: calc(50% - 3px);
-	right: calc(var(--spacing-24) * -1 + 4px);
-	width: 6px;
-	height: 6px;
-	border-top: 1px solid var(--border-strong);
-	border-right: 1px solid var(--border-strong);
-	transform: rotate(45deg);
-}
-
-.stage-head-badge {
-	position: absolute;
-	top: -10px;
-	right: var(--spacing-12);
-	display: inline-flex;
-	align-items: center;
-	height: 20px;
-	padding: 0 var(--spacing-8);
-	border-radius: var(--radius-badges);
-	background: var(--accent-brand);
-	color: var(--text-inverse);
-	font-family: var(--font-code);
-	font-size: var(--text-caption);
-	font-weight: var(--font-weight-medium);
-}
-
-.stage-head-kind {
-	display: flex;
-	align-items: center;
-	gap: var(--spacing-8);
-	font-family: var(--font-code);
-	font-size: var(--text-caption);
-	line-height: var(--leading-caption);
-	color: var(--text-subtle);
-}
-
-.stage-led {
-	flex: none;
-	width: 8px;
-	height: 8px;
-	border-radius: 50%;
-	background: var(--stage-color);
-}
-
-.stage-head-label {
-	font-size: var(--text-body-sm);
-	line-height: var(--leading-body-sm);
-	font-weight: var(--font-weight-medium);
-}
-
-.stage-extra {
-	display: grid;
-	gap: var(--spacing-12);
-	padding-top: var(--spacing-16);
-	border-top: 1px solid var(--border-hairline);
-}
-
-.stage-extra-grid {
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(min(100%, 248px), 1fr));
-	gap: var(--spacing-12);
-}
-
-.setting-guidance {
-	display: grid;
-	gap: var(--spacing-8);
-	font-size: var(--text-label-sm);
-	line-height: 1.5;
-	color: var(--text-body);
-}
-
-.call-ledger {
-	display: grid;
-	flex: 1 1 280px;
-	gap: var(--spacing-20);
-	padding: var(--spacing-24);
-	border-radius: var(--radius-cards);
-	background: var(--surface-card);
-	box-shadow: var(--elevation-card);
-}
-
-@media (min-width: 1280px) {
-	.call-ledger {
-		max-width: 320px;
-	}
-}
-
-.call-ledger-head {
-	display: grid;
-	gap: var(--spacing-4);
-}
-
-.call-ledger-count {
-	font-family: var(--font-code);
-	font-size: var(--text-heading);
-	line-height: var(--leading-heading);
-	color: var(--accent-brand);
-	font-variant-numeric: tabular-nums;
-}
-
-.call-ledger-list {
-	display: grid;
-	gap: var(--spacing-8);
-}
-
-.call-ledger-entry {
-	display: grid;
-	grid-template-columns: 72px minmax(0, 1fr);
-	gap: var(--spacing-12);
-	padding: var(--spacing-12) var(--spacing-16);
-	border-radius: var(--radius-inputs);
-	background: var(--surface-nested);
-}
-
-.call-ledger-badge {
-	font-family: var(--font-code);
-	font-size: var(--text-caption);
-	line-height: 1.6;
-	color: var(--accent-brand);
-}
-
-.call-ledger-text {
-	display: grid;
-	gap: 2px;
-}
-
-.call-ledger-stage {
-	font-size: var(--text-label);
-	line-height: var(--leading-label);
-	font-weight: var(--font-weight-medium);
-	color: var(--text-strong);
-}
-
-.call-ledger-does {
-	font-size: var(--text-label-sm);
-	line-height: 1.45;
-	color: var(--text-muted);
+.stage-head:hover:not([aria-pressed="true"]) {
+	box-shadow: inset 0 0 0 1px var(--border-emphasis);
 }
 
 .source-list {

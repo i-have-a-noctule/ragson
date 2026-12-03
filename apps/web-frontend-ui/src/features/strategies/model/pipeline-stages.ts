@@ -214,3 +214,8 @@ export function unstagedParameters(
 	);
 	return catalog.parameters.filter((spec) => !staged.has(spec.name));
 }
+
+export const pipelineSummaryOf = (strategy: StrategyName) =>
+	STRATEGY_PIPELINES[strategy]
+		.map((column) => column.map((stage) => stage.label).join(" and "))
+		.join(", then ");

@@ -49,3 +49,9 @@ class ModelCannotCallToolsError(ProviderError, ValueError):
     def __init__(self, *, model: str) -> None:
         self.model = model
         super().__init__(f"{model} cannot call tools. Pick another language model in Models")
+
+
+class ModelNotFoundError(ProviderError, ValueError):
+    def __init__(self, *, model: str, reason: str) -> None:
+        self.model = model
+        super().__init__(f"{reason} Check the model id, or pick one from the list.")

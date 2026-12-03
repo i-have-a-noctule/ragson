@@ -88,7 +88,6 @@ def make_client(
     app.dependency_overrides[get_preview_embedding_model] = lambda: harness.embedding_model
     app.dependency_overrides[get_ingestion_pipeline] = lambda embedding, infrastructure: pipeline
     install_app_overrides(app, harness)
-    # Tests stay hermetic: no real Langfuse client (the local .env may contain keys).
     app.dependency_overrides[get_tracing] = NoopTracingRuntime
     return TestClient(app), harness
 

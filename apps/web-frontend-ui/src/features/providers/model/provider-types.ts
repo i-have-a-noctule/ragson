@@ -22,6 +22,7 @@ export type UpdateProviderConnectionRequest =
 	Schemas["UpdateProviderConnectionRequest"];
 export type ProviderModelOption = Schemas["ProviderModelOption"];
 export type RoleDefaultsView = Schemas["RoleDefaultsView"];
+export type ModelVerification = Schemas["ModelVerification"];
 export type RoleDefaultSource = RoleDefaultsView["sources"][string];
 export type LocalModelState = Schemas["LocalModelState"];
 export type LocalModelInfo = Schemas["LocalModelInfo"];

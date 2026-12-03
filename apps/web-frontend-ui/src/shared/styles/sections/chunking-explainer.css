@@ -81,11 +81,11 @@
 }
 
 .drawer-title {
-	font-size: var(--text-heading);
-	line-height: var(--leading-heading);
-	letter-spacing: var(--tracking-heading);
+	font-size: var(--text-subheading);
+	line-height: var(--leading-subheading);
+	letter-spacing: var(--tracking-subheading);
 	color: var(--text-strong);
-	font-weight: var(--font-weight-light);
+	font-weight: var(--font-weight-medium);
 }
 
 .drawer-close {
