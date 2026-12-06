@@ -31,6 +31,7 @@ import {
 } from "../model/knowledge-base-stages";
 import { attentionReasons } from "../model/pipeline-stages";
 import { IndexBuildProgress } from "./IndexBuildProgress";
+import { KeyRejectedFix } from "./KeyRejectedFix";
 import { KnowledgeBaseStatePill } from "./KnowledgeBaseStatePill";
 
 const STAGE_ICONS: Record<KnowledgeBaseStage, LucideIcon> = {
@@ -40,12 +41,10 @@ const STAGE_ICONS: Record<KnowledgeBaseStage, LucideIcon> = {
 };
 
 const STAGE_INTROS: Record<KnowledgeBaseStage, string> = {
-	ready:
-		"Experiments search the default index of these knowledge bases. Select an index to change it.",
+	ready: "Experiments search the default index. Select an index to change it.",
 	in_progress:
-		"These knowledge bases have no index to search yet. Experiments can use them when the index is built.",
-	attention:
-		"A step failed on these knowledge bases. The reason is on the row; open the details to fix the step.",
+		"No index to search yet. Experiments can use these when it is built.",
+	attention: "A step failed. Each row shows why and how to fix it.",
 };
 
 const STAGE_EMPTY_NOTES: Record<KnowledgeBaseStage, [string, string]> = {
@@ -230,6 +229,7 @@ function AttentionRow({
 								<span className="row-problem-text">{reason.summary}</span>
 							</p>
 						</div>
+						{reason.isKeyRejected && <KeyRejectedFix />}
 						<Collapsible className="store-problem-details">
 							<CollapsibleTrigger>Show details</CollapsibleTrigger>
 							<CollapsibleContent>

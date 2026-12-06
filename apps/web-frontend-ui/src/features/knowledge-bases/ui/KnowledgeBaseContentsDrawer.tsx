@@ -99,7 +99,7 @@ export function KnowledgeBaseContentsDrawer({
 				onClick={() => setIsOpen(true)}
 			>
 				<Eye size={14} aria-hidden="true" />
-				View
+				Browse files
 			</Button>
 			<SideDrawer
 				isOpen={isOpen}

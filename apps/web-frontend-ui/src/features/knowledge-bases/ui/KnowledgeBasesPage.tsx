@@ -137,7 +137,7 @@ export function KnowledgeBasesPage({
 				icon={Layers}
 				title="Knowledge bases"
 				titleId="knowledge-bases-title"
-				description="Upload documents, split them into chunks and build a search index. Experiments search this index."
+				description="The documents that experiments search. Upload them, then build a search index."
 				actions={
 					<Button asChild variant="primary">
 						<Link to="/knowledge-bases/new">
@@ -200,6 +200,9 @@ export function KnowledgeBasesPage({
 			<SideDrawer
 				isOpen={choosingIndexFor !== undefined}
 				title="Default index"
+				description={
+					choosingIndexFor && displayNameOf(choosingIndexFor.knowledgeBase)
+				}
 				onClose={() => show({})}
 			>
 				{choosingIndexFor && (

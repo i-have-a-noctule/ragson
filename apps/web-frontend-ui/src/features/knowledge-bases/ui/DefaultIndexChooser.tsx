@@ -41,9 +41,8 @@ export function DefaultIndexChooser({
 	return (
 		<div className="store-chooser">
 			<p className="panel-intro">
-				Experiments that use {displayNameOf(knowledgeBase)} search its default
-				index unless they choose their own. The previous default stays as its
-				own index.
+				Experiments search the default index of {displayNameOf(knowledgeBase)}.
+				The other indexes stay available.
 			</p>
 			<ul className="store-choices">
 				{ordered.map((index) => (

@@ -187,6 +187,30 @@
 }
 
 /* Datasets list: one row per dataset under its source tab, as the roles on Models. */
+/* Column labels over the rows, as table headers: they name the picker on the right. */
+.dataset-rows-head {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(220px, 360px);
+	gap: var(--spacing-24);
+	padding-bottom: var(--spacing-8);
+	border-bottom: 1px solid var(--border-hairline);
+	font-size: var(--text-caption);
+	line-height: var(--leading-caption);
+	letter-spacing: var(--tracking-eyebrow);
+	text-transform: uppercase;
+	color: var(--text-subtle);
+}
+
+.dataset-rows-head + .role-rows > .role-row:first-child {
+	padding-top: var(--spacing-12);
+}
+
+@media (max-width: 720px) {
+	.dataset-rows-head {
+		display: none;
+	}
+}
+
 .dataset-row-link {
 	overflow-wrap: anywhere;
 	color: var(--text-strong);

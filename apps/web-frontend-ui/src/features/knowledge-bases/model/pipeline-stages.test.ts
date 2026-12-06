@@ -141,8 +141,9 @@ describe("attentionReasons", () => {
 			[],
 		);
 		expect(reason.stage).toBe("sources");
-		expect(reason.summary).toContain("nothing to search yet");
+		expect(reason.summary).toBe("Ingestion failed. Nothing to search yet.");
 		expect(reason.detail).toBe("401 from the provider");
+		expect(reason.isKeyRejected).toBe(false);
 	});
 
 	test("keeps older chunks searchable when a later ingestion fails", () => {
@@ -150,7 +151,34 @@ describe("attentionReasons", () => {
 			knowledgeBase({ last_ingestion_error: "timeout" }),
 			[index()],
 		);
-		expect(reason.summary).toContain("previous successful ingestion");
+		expect(reason.summary).toBe(
+			"The last ingestion failed. Questions still search the previous chunks.",
+		);
+	});
+
+	test("names a rejected API key so the fix points at Models", () => {
+		const [ingestion, failedIndex] = attentionReasons(
+			knowledgeBase({
+				ingested: false,
+				last_ingestion_error:
+					"embedding request authentication failed: API key expired.",
+			}),
+			[
+				index({
+					index_id: "a",
+					status: "failed",
+					error: "Invalid API key provided",
+				}),
+			],
+		);
+		expect(ingestion.isKeyRejected).toBe(true);
+		expect(ingestion.summary).toBe(
+			"The API key was rejected. Nothing to search yet.",
+		);
+		expect(failedIndex.isKeyRejected).toBe(true);
+		expect(failedIndex.summary).toBe(
+			"Index a failed: the API key was rejected.",
+		);
 	});
 
 	test("lists every failed index with its error or a fallback", () => {

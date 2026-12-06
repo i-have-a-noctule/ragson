@@ -392,11 +392,9 @@ export function CaseGrid({ dataset }: { dataset: Dataset }) {
 					Cases <span className="tag">{formatInt(dataset.cases.length)}</span>
 				</h2>
 				<p className="hint">
-					Select a cell to edit it; Enter saves, Shift+Enter adds a line and
-					Escape cancels. Expected source paths are relative to the knowledge
-					base folder and separated by commas, for example
-					policies/paid-time-off-policy.md. Paths that a knowledge base does not
-					have are skipped when an experiment runs on it.
+					Select a cell to edit it. Enter saves, Shift+Enter adds a line, Escape
+					cancels. Source paths are files of the knowledge base, separated by
+					commas.
 				</p>
 				<p className="hint" role="status">
 					{isSaving ? "Saving" : "All changes saved"}

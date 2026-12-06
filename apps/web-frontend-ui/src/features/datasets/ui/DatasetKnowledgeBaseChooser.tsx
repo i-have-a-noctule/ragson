@@ -46,8 +46,8 @@ export function DatasetKnowledgeBaseChooser({
 	return (
 		<div className="store-chooser" aria-busy={assignKnowledgeBases.isPending}>
 			<p className="panel-intro">
-				Experiments run {dataset.name} on the knowledge base its questions are
-				about. They can run only when that knowledge base has an index.
+				Pick the knowledge base these questions are about. Experiments need it
+				to have an index.
 			</p>
 			{linkedCount > 1 && (
 				<p className="hint">

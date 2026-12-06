@@ -854,6 +854,13 @@
 	white-space: nowrap;
 }
 
+/* What blocks the chosen item (a knowledge base with no index), read before the chevron. */
+.role-picker-problem {
+	flex: none;
+	font-size: var(--text-label-sm);
+	color: var(--status-error);
+}
+
 .role-picker-chevron {
 	width: 16px;
 	height: 16px;
