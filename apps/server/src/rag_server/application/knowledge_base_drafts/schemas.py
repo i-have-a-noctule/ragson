@@ -11,6 +11,7 @@ from rag_sdk.authoring.schemas import (
     BundleValidatorName,
     ComposedLogEntry,
     ConceptType,
+    TabularStrategy,
     ValidationFinding,
 )
 from rag_sdk.conversion.schemas import ConversionLimitation, ConversionStatus, DocumentFormat
@@ -24,6 +25,8 @@ DRAFT_BUNDLE_DIRECTORY_NAME = "bundle"
 DRAFT_STEP_CONVERTING = "converting"
 DRAFT_STEP_VALIDATING = "validating"
 DRAFT_BUNDLE_ARCHIVE_NAME = "bundle.zip"
+TABLES_DATABASE_FILE_NAME = "tables.sqlite3"
+DEFAULT_TABULAR_STRATEGY = TabularStrategy.TABLE_PROFILES
 
 DraftTreeEntryKind = Literal["concept", "index", "log"]
 UploadSource = Literal["documents", "okf_bundle"]
@@ -117,6 +120,7 @@ class KnowledgeBaseDraft(BaseModel):
     title: str
     mode: DraftMode
     composer: BundleComposerName | None
+    tabular_strategy: TabularStrategy | None = None
     embedding_model: str | None = None
     language_model: ProviderSelection | None = None
     status: DraftStatus = DraftStatus.PENDING
@@ -140,6 +144,7 @@ class UploadManifest(FrozenModel):
     description: str | None = None
     source: UploadSource = "documents"
     composer: BundleComposerName | None
+    tabular_strategy: TabularStrategy = DEFAULT_TABULAR_STRATEGY
     embedding_model: str | None = None
     language_model: ProviderSelection | None = None
     created_at: datetime
@@ -176,6 +181,14 @@ class KnowledgeBaseUploadPaths(FrozenModel):
     @property
     def draft(self) -> Path:
         return self.root / "draft"
+
+    @property
+    def tables_database(self) -> Path:
+        return self.root / TABLES_DATABASE_FILE_NAME
+
+    @property
+    def draft_tables_database(self) -> Path:
+        return self.draft / TABLES_DATABASE_FILE_NAME
 
     @property
     def draft_originals(self) -> Path:

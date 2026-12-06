@@ -1016,6 +1016,7 @@ export interface components {
             llm_connection_id?: string | null;
             /** Llm Model */
             llm_model?: string | null;
+            tabular_strategy?: components["schemas"]["TabularStrategy"] | null;
             /** Title */
             title?: string | null;
         };
@@ -2476,6 +2477,7 @@ export interface components {
             started_at: string;
             /** @default pending */
             status: components["schemas"]["DraftStatus"];
+            tabular_strategy?: components["schemas"]["TabularStrategy"] | null;
             /** Title */
             title: string;
             /**
@@ -3297,6 +3299,11 @@ export interface components {
              */
             strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "multi_query" | "agentic";
         };
+        /**
+         * TabularStrategy
+         * @enum {string}
+         */
+        TabularStrategy: "table_profiles" | "rows_as_text";
         /** TestPlan */
         TestPlan: {
             /** Quotas */

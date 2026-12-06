@@ -2,8 +2,10 @@ import shutil
 from datetime import UTC, datetime
 from pathlib import Path
 
+from rag_sdk.authoring.schemas import TabularStrategy
 from rag_sdk.conversion.schemas import ConversionStatus
 from rag_server.application.knowledge_base_drafts.schemas import (
+    DEFAULT_TABULAR_STRATEGY,
     DraftFileOutcome,
     DraftMode,
     KnowledgeBaseDraft,
@@ -56,6 +58,23 @@ def _move_kept_originals(
     return tuple(kept_documents)
 
 
+def _publish_tables_database(paths: KnowledgeBaseUploadPaths) -> None:
+    if paths.draft_tables_database.is_file():
+        paths.draft_tables_database.replace(paths.tables_database)
+        return
+    paths.tables_database.unlink(missing_ok=True)
+
+
+def _published_tabular_strategy(
+    draft: KnowledgeBaseDraft, previous_manifest: UploadManifest | None
+) -> TabularStrategy:
+    if draft.tabular_strategy is not None:
+        return draft.tabular_strategy
+    if previous_manifest is not None:
+        return previous_manifest.tabular_strategy
+    return DEFAULT_TABULAR_STRATEGY
+
+
 def publish_draft_files(draft: KnowledgeBaseDraft, settings: Settings) -> None:
     paths = upload_paths(draft.knowledge_base_id, settings)
     previous_manifest = read_upload_manifest(paths)
@@ -67,6 +86,7 @@ def publish_draft_files(draft: KnowledgeBaseDraft, settings: Settings) -> None:
     kept_new_documents = _move_kept_originals(paths, draft)
     remove_directory(paths.converted)
     move_directory_contents(paths.draft_converted, paths.converted)
+    _publish_tables_database(paths)
     # Details edited while the draft was open win over the title the draft started with.
     write_upload_manifest(
         paths,
@@ -76,6 +96,7 @@ def publish_draft_files(draft: KnowledgeBaseDraft, settings: Settings) -> None:
             description=previous_manifest.description if previous_manifest else None,
             source="okf_bundle" if draft.mode is DraftMode.IMPORT_BUNDLE else "documents",
             composer=draft.composer,
+            tabular_strategy=_published_tabular_strategy(draft, previous_manifest),
             embedding_model=draft.embedding_model,
             language_model=draft.language_model,
             created_at=previous_manifest.created_at if previous_manifest else datetime.now(UTC),

@@ -19,6 +19,7 @@ from rag_sdk.graph_stores.errors import GraphStoreOperationError
 from rag_sdk.integrations.okf_schema.bundle_validator import OKFSchemaBundleValidator
 from rag_sdk.knowledge.okf_loader import OKFKnowledgeBaseLoader
 from rag_sdk.knowledge.schemas import KnowledgeBaseSource
+from rag_sdk.tables.stores.sqlite import SqliteTableStore
 from rag_sdk.testing.embeddings import FakeEmbeddingModel
 from rag_sdk.testing.graph_stores import FakeGraphStore
 from rag_sdk.testing.language_models import FakeLanguageModel
@@ -39,6 +40,7 @@ from rag_server.application.knowledge_base_drafts.schemas import (
     DraftOrganiser,
     DraftOrganiserInfo,
     KnowledgeBaseUploadPaths,
+    UploadManifest,
 )
 from rag_server.application.knowledge_base_drafts.service import discard_stale_drafts
 from rag_server.application.knowledge_base_drafts.storage import (
@@ -602,3 +604,70 @@ def test_organisers_report_why_one_is_unavailable(tmp_path):
     assert semantic.model == harness.settings.authoring_embedding_model
     assert agentic.available is True
     assert (agentic.model, agentic.connection_id) == ("default-chat", "openrouter")
+
+
+TRAVEL_EXPENSES_CSV = b"""Expense ID,Date,Category,Amount USD,Status
+EXP-1001,2026-03-14,Hotel,412.10,Approved
+EXP-1002,2026-04-02,Taxi,12.40,Pending
+EXP-1003,2026-10-31,Hotel,87.90,Approved
+"""
+
+
+def test_tabular_files_become_table_profiles_and_a_published_tables_file(tmp_path):
+    client, harness = _client(tmp_path)
+    paths = _upload_paths(harness, UPLOADED_ID)
+    with client:
+        _upload(
+            client,
+            UPLOADED_ID,
+            [("handbook.md", HANDBOOK_MARKDOWN.encode()), ("travel.csv", TRAVEL_EXPENSES_CSV)],
+        )
+        draft = _wait_for_draft(client, UPLOADED_ID)
+        assert draft["status"] == "ready", draft["error"]
+        assert draft["tabular_strategy"] == "table_profiles"
+        assert "tables/travel.md" in {entry["path"] for entry in draft["tree"]}
+        assert paths.draft_tables_database.is_file()
+
+        assert client.post(f"/knowledge-bases/{UPLOADED_ID}/draft/publish").status_code == 200
+
+    manifest = read_upload_manifest(paths)
+    assert manifest is not None
+    assert manifest.tabular_strategy == "table_profiles"
+    assert SqliteTableStore(database_path_of=lambda _: paths.tables_database).table_ids(
+        UPLOADED_ID
+    ) == ("travel",)
+
+
+def test_rows_as_text_keeps_tables_in_the_bundle_text(tmp_path):
+    client, harness = _client(tmp_path)
+    paths = _upload_paths(harness, UPLOADED_ID)
+    with client:
+        client.post(
+            f"/knowledge-bases/{UPLOADED_ID}/draft",
+            data={"title": "Travel", "tabular_strategy": "rows_as_text"},
+            files=[("files", ("travel.csv", TRAVEL_EXPENSES_CSV))],
+        )
+        draft = _wait_for_draft(client, UPLOADED_ID)
+        assert draft["status"] == "ready", draft["error"]
+        assert not any(entry["path"].startswith("tables/") for entry in draft["tree"])
+        assert client.post(f"/knowledge-bases/{UPLOADED_ID}/draft/publish").status_code == 200
+
+    manifest = read_upload_manifest(paths)
+    assert manifest is not None
+    assert manifest.tabular_strategy == "rows_as_text"
+    assert not paths.tables_database.exists()
+
+
+def test_manifests_written_before_tabular_strategies_read_as_table_profiles():
+    manifest = UploadManifest.model_validate(
+        {
+            "knowledge_base_id": "legacy",
+            "title": "Legacy",
+            "composer": "hybrid_topic",
+            "created_at": "2026-01-01T00:00:00Z",
+            "updated_at": "2026-01-01T00:00:00Z",
+            "documents": [],
+            "log": [],
+        }
+    )
+    assert manifest.tabular_strategy == "table_profiles"

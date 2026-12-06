@@ -3,7 +3,12 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from functools import partial
 
-from rag_sdk.authoring.schemas import BundleComposerName, ComposedLogEntry, ValidationSeverity
+from rag_sdk.authoring.schemas import (
+    BundleComposerName,
+    ComposedLogEntry,
+    TabularStrategy,
+    ValidationSeverity,
+)
 from rag_sdk.authoring.validation import BundleValidator
 from rag_sdk.conversion.base import DocumentConverter
 from rag_sdk.conversion.errors import UnsupportedDocumentFormatError
@@ -56,6 +61,7 @@ from rag_server.application.knowledge_base_drafts.publishing import (
 from rag_server.application.knowledge_base_drafts.registry import KnowledgeBaseDraftRegistry
 from rag_server.application.knowledge_base_drafts.schemas import (
     ACTIVE_DRAFT_STATUSES,
+    DEFAULT_TABULAR_STRATEGY,
     DraftFileContent,
     DraftMode,
     DraftOrganiser,
@@ -95,6 +101,16 @@ DRAFT_PROCESSING_ERRORS = (RagSdkError, KnowledgeBaseDraftError, OSError)
 FILE_COUNT_LIMIT = "file count"
 PREVIEWABLE_SUFFIX = ".md"
 TEXT_ENCODING = "utf-8"
+
+
+def _resolved_tabular_strategy(
+    requested: TabularStrategy | None, manifest: UploadManifest | None
+) -> TabularStrategy:
+    if requested is not None:
+        return requested
+    if manifest is not None:
+        return manifest.tabular_strategy
+    return DEFAULT_TABULAR_STRATEGY
 
 
 def _concept_count(draft: KnowledgeBaseDraft) -> int:
@@ -138,6 +154,7 @@ class KnowledgeBaseDraftService:
         uploads: Sequence[UploadedFileStream],
         composer: BundleComposerName | None = None,
         language_model: ProviderSelection | None = None,
+        tabular_strategy: TabularStrategy | None = None,
     ) -> KnowledgeBaseDraft:
         paths = upload_paths(knowledge_base_id, self._settings)
         manifest = read_upload_manifest(paths)
@@ -150,6 +167,7 @@ class KnowledgeBaseDraftService:
             title=manifest.title if manifest else (title or "").strip() or knowledge_base_id,
             mode=DraftMode.ADD_DOCUMENTS if manifest else DraftMode.CREATE,
             composer=organiser.composer,
+            tabular_strategy=_resolved_tabular_strategy(tabular_strategy, manifest),
             embedding_model=organiser.embedding_model,
             language_model=organiser.language_model,
             started_at=datetime.now(UTC),
@@ -441,6 +459,7 @@ class KnowledgeBaseDraftService:
                     conversions,
                     previous_log,
                     composer_name=composer,
+                    tabular_strategy=draft.tabular_strategy or DEFAULT_TABULAR_STRATEGY,
                     models=models,
                     settings=self._settings,
                     tracing=self._tracing,
