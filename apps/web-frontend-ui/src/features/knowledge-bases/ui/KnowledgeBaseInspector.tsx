@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Lock, Pencil } from "lucide-react";
+import { Hammer, Lock, Pencil } from "lucide-react";
 import { useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
@@ -32,7 +32,6 @@ import {
 	knowledgeBaseState,
 	pipelineStages,
 } from "../model/pipeline-stages";
-import { IndexBuildForm } from "./IndexBuildForm";
 import { IndexBuildProgress } from "./IndexBuildProgress";
 import { KeyRejectedFix } from "./KeyRejectedFix";
 import { KnowledgeBaseActions } from "./KnowledgeBaseActions";
@@ -56,9 +55,6 @@ interface KnowledgeBaseInspectorProps {
 	knowledgeBase: KnowledgeBaseInfo;
 	indexes: IndexInfo[];
 	loadError: string | undefined;
-	isBuildFormOpen: boolean;
-	onOpenBuildForm: () => void;
-	onCloseBuildForm: () => void;
 	onDeleteIndex: (index: IndexInfo) => Promise<void>;
 	onMakeDefaultIndex: (index: IndexInfo) => Promise<void>;
 }
@@ -68,9 +64,6 @@ export function KnowledgeBaseInspector({
 	knowledgeBase,
 	indexes,
 	loadError,
-	isBuildFormOpen,
-	onOpenBuildForm,
-	onCloseBuildForm,
 	onDeleteIndex,
 	onMakeDefaultIndex,
 }: KnowledgeBaseInspectorProps) {
@@ -83,11 +76,6 @@ export function KnowledgeBaseInspector({
 	const reasons = attentionReasons(knowledgeBase, indexes);
 	const defaultIndex = indexes.find((index) => index.is_default);
 	const panelId = `knowledge-base-${knowledgeBase.id}-stage`;
-
-	const openBuildForm = () => {
-		setNotice(null);
-		onOpenBuildForm();
-	};
 
 	const deleteIndex = async (index: IndexInfo) => {
 		try {
@@ -300,8 +288,14 @@ export function KnowledgeBaseInspector({
 										: "No index yet. Choose how to split the documents to build the first one."}
 								</p>
 							)}
-							<Button type="button" variant="secondary" onClick={openBuildForm}>
-								{defaultIndex ? "Change chunking" : "Choose chunking"}
+							<Button asChild variant="secondary">
+								<Link
+									to="/knowledge-bases/new-index"
+									search={{ knowledgeBaseId: knowledgeBase.id }}
+								>
+									<Hammer size={14} aria-hidden="true" />
+									{defaultIndex ? "Change chunking" : "Choose chunking"}
+								</Link>
 							</Button>
 						</>
 					)}
@@ -317,25 +311,20 @@ export function KnowledgeBaseInspector({
 							) : (
 								<p>No index yet.</p>
 							)}
-							<Button type="button" variant="secondary" onClick={openBuildForm}>
-								{defaultIndex ? "Change embedding model" : "Build first index"}
+							<Button asChild variant="secondary">
+								<Link
+									to="/knowledge-bases/new-index"
+									search={{ knowledgeBaseId: knowledgeBase.id }}
+								>
+									<Hammer size={14} aria-hidden="true" />
+									{defaultIndex
+										? "Change embedding model"
+										: "Build first index"}
+								</Link>
 							</Button>
 						</>
 					)}
 				</div>
-			)}
-
-			{isBuildFormOpen && (
-				<IndexBuildForm
-					knowledgeBase={knowledgeBase}
-					hasDefaultIndex={Boolean(defaultIndex)}
-					onCancel={onCloseBuildForm}
-					onBuilt={(message) => {
-						setNotice({ message, isError: false });
-						setOpenStepId("index");
-						onCloseBuildForm();
-					}}
-				/>
 			)}
 
 			<div role="status">

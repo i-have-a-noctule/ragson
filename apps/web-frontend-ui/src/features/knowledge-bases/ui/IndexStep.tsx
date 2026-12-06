@@ -1,71 +1,22 @@
-import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { Database, Hammer } from "lucide-react";
 import { type SyntheticEvent, useId, useState } from "react";
 import { type ProviderSelection, useProviders } from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
-import { StatusPill } from "@/shared/ui/StatusPill";
 import { StepBar } from "@/shared/ui/StepBar";
 import { useBuildIndex } from "../api/knowledge-base-mutations";
-import { indexesQueryOptions } from "../api/knowledge-base-queries";
-import { describeChunking } from "../model/chunkers";
+import { DEFAULT_INDEX_ID, describeChunking } from "../model/chunkers";
 import type { ChunkingConfig } from "../model/knowledge-base-types";
 import { embeddingReadiness } from "../model/step-readiness";
 import { EmbeddingPicker } from "./EmbeddingPicker";
-import { IndexBuildProgress } from "./IndexBuildProgress";
+import { IndexBuildStatus } from "./IndexBuildStatus";
 import { ReadinessHint } from "./ReadinessHint";
 
 interface IndexStepProps {
 	knowledgeBaseId: string;
 	chunking: ChunkingConfig;
 	onBack: () => void;
-}
-
-function BuildStatus({
-	knowledgeBaseId,
-	embedding,
-}: {
-	knowledgeBaseId: string;
-	embedding: ProviderSelection | null;
-}) {
-	const indexes = useQuery(indexesQueryOptions(knowledgeBaseId, embedding));
-	const defaultIndex = indexes.data?.find((index) => index.is_default);
-	if (indexes.isError)
-		return (
-			<Alert>
-				{messageOf(indexes.error, "Could not load the index status.")}
-			</Alert>
-		);
-	if (!defaultIndex || defaultIndex.status === "building")
-		return (
-			<div className="draft-stages">
-				<div className="draft-stage" data-state="running" aria-live="polite">
-					<span>Chunking and embedding every concept</span>
-					<StatusPill status="running" label="Building" />
-				</div>
-				<IndexBuildProgress progress={defaultIndex?.progress} />
-			</div>
-		);
-	if (defaultIndex.status === "failed")
-		return <Alert>{defaultIndex.error ?? "The index build failed."}</Alert>;
-	return (
-		<div className="draft-stages" aria-live="polite">
-			<div className="draft-stage">
-				<span>{knowledgeBaseId} is indexed and ready for questions.</span>
-				<StatusPill status="done" label="Ready" />
-			</div>
-			<div className="run-actions">
-				<Button asChild variant="quiet">
-					<Link to="/knowledge-bases">Go to knowledge bases</Link>
-				</Button>
-				<Button asChild variant="secondary">
-					<Link to="/experiments/new">Run an experiment on it</Link>
-				</Button>
-			</div>
-		</div>
-	);
 }
 
 export function IndexStep({
@@ -157,8 +108,9 @@ export function IndexStep({
 				/>
 			)}
 			{builtWith && (
-				<BuildStatus
+				<IndexBuildStatus
 					knowledgeBaseId={knowledgeBaseId}
+					indexId={DEFAULT_INDEX_ID}
 					embedding={builtWith.embedding}
 				/>
 			)}

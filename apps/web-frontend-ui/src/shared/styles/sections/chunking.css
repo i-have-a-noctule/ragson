@@ -126,45 +126,38 @@
 	outline-offset: 2px;
 }
 
-.chunker-explain {
+/* Sits above the card's full-size radio input, so a click plays the explainer instead of choosing the card. */
+.chunker-play {
 	position: relative;
 	z-index: 1;
-	display: inline-flex;
-	align-items: center;
-	gap: var(--spacing-8);
-	width: fit-content;
-	min-height: 40px;
-	padding: var(--spacing-8) var(--spacing-16);
-	margin-left: calc(var(--spacing-16) * -1);
-	border: 0;
-	border-radius: var(--radius-buttons);
-	background: transparent;
-	font-size: var(--text-body-sm);
-	color: var(--text-muted);
-	cursor: pointer;
-	transition: background-color 150ms ease;
+	justify-self: start;
 }
 
-.chunker-explain svg {
-	width: 16px;
-	height: 16px;
-	transition: transform 150ms ease;
-}
-
-.chunker-explain:hover {
-	background: var(--surface-nested);
-}
-
-.chunker-explain:hover svg {
-	transform: translateX(3px);
+.chunker-play svg {
+	fill: currentColor;
 }
 
 .chunker-name {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-12);
 	font-size: var(--text-subheading);
 	line-height: var(--leading-subheading);
 	letter-spacing: var(--tracking-subheading);
 	color: var(--text-strong);
 	font-weight: var(--font-weight-medium);
+}
+
+.chunker-icon {
+	width: 20px;
+	height: 20px;
+	flex: none;
+	color: var(--text-subtle);
+	transition: color 150ms ease;
+}
+
+.chunker-card:has(input:checked) .chunker-icon {
+	color: var(--accent-brand);
 }
 
 .chunker-summary {
