@@ -5,11 +5,13 @@ from typing import override
 from rag_sdk.authoring.base import BundleComposer
 from rag_sdk.authoring.block_rendering import render_blocks
 from rag_sdk.authoring.bundle_assembly import (
+    DOCUMENT_NOUN,
     bundle_indexes,
     bundle_log,
     citations,
     concept_body,
     concept_paths,
+    count_phrase,
 )
 from rag_sdk.authoring.clustering import TopicClusterer
 from rag_sdk.authoring.concept_typing import concept_type_of
@@ -214,7 +216,9 @@ class HybridTopicComposer(BundleComposer):
         clustering: TopicClusteringResult,
         layout: BundleLayout,
     ) -> TopicFolder:
-        description = f"Knowledge base generated from {len(converted)} documents."
+        description = (
+            f"Knowledge base generated from {count_phrase(len(converted), DOCUMENT_NOUN)}."
+        )
         if layout == "heading_tree":
             return heading_tree_root_folder(
                 surviving,

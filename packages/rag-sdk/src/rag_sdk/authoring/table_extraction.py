@@ -10,14 +10,32 @@ from rag_sdk.conversion.schemas import (
     TableData,
 )
 from rag_sdk.tables.identifiers import sql_identifier, unique_identifier
-from rag_sdk.tables.profiling import typed_table
-from rag_sdk.tables.schemas import StoredTable
+from rag_sdk.tables.profiling import infer_column_type, typed_table
+from rag_sdk.tables.schemas import ColumnType, StoredTable
 
 MINIMUM_NAMED_COLUMNS = 2
 SHEET_SEPARATOR = "__"
 FALLBACK_TABLE_IDENTIFIER = "table"
 FALLBACK_SHEET_IDENTIFIER = "sheet"
 FORMATS_WITHOUT_SHEETS = frozenset({DocumentFormat.CSV})
+
+
+def _is_label(cell: str) -> bool:
+    return infer_column_type([cell]) is ColumnType.TEXT
+
+
+def _with_label_header(table: TableData) -> TableData:
+    # The converter leaves the header empty when it cannot tell the header from the data (two
+    # columns with one name, a row longer than the header); a first row of labels is the header.
+    has_empty_header = not any(label.strip() for label in table.header)
+    if not has_empty_header or not table.rows:
+        return table
+    first_row, *data_rows = table.rows
+    labels = [cell for cell in first_row if cell.strip()]
+    is_label_row = len(labels) >= MINIMUM_NAMED_COLUMNS and all(_is_label(cell) for cell in labels)
+    if not is_label_row:
+        return table
+    return TableData(header=first_row, rows=tuple(data_rows))
 
 
 def _is_storable(table: TableData | None) -> bool:
@@ -61,15 +79,16 @@ def extract_tables(conversion: ConversionResult, taken_ids: set[str]) -> TableEx
         if block.kind == "heading":
             pending_heading = block
             continue
-        if block.table is not None and _is_storable(block.table):
+        table = _with_label_header(block.table) if block.table is not None else None
+        if table is not None and _is_storable(table):
             sheet = pending_heading.text if has_sheets and pending_heading else None
             tables.append(
                 typed_table(
                     table_id=_table_id(conversion.document.file_name, sheet, taken_ids),
                     source_file=conversion.document.file_name,
                     sheet=sheet,
-                    header=block.table.header,
-                    rows=block.table.rows,
+                    header=table.header,
+                    rows=table.rows,
                 )
             )
             continue

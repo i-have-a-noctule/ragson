@@ -37,6 +37,7 @@ from rag_server.application.knowledge_base_drafts.organisers import (
 from rag_server.application.knowledge_base_drafts.schemas import (
     DRAFT_STEP_CONVERTING,
     DRAFT_STEP_VALIDATING,
+    TABLE_KEPT_AS_TEXT_NOTE,
     DraftOrganiser,
     DraftOrganiserInfo,
     KnowledgeBaseUploadPaths,
@@ -620,11 +621,21 @@ def test_tabular_files_become_table_profiles_and_a_published_tables_file(tmp_pat
         _upload(
             client,
             UPLOADED_ID,
-            [("handbook.md", HANDBOOK_MARKDOWN.encode()), ("travel.csv", TRAVEL_EXPENSES_CSV)],
+            [
+                ("handbook.md", HANDBOOK_MARKDOWN.encode()),
+                ("travel.csv", TRAVEL_EXPENSES_CSV),
+                ("regions.csv", b"Region,Manager,Budget\n"),
+            ],
         )
         draft = _wait_for_draft(client, UPLOADED_ID)
         assert draft["status"] == "ready", draft["error"]
         assert draft["tabular_strategy"] == "table_profiles"
+        table_notes = {outcome["file_name"]: outcome["table_note"] for outcome in draft["files"]}
+        assert table_notes == {
+            "handbook.md": None,
+            "travel.csv": None,
+            "regions.csv": TABLE_KEPT_AS_TEXT_NOTE,
+        }
         assert "tables/travel.md" in {entry["path"] for entry in draft["tree"]}
         assert paths.draft_tables_database.is_file()
 

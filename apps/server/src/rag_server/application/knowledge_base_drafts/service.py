@@ -63,7 +63,9 @@ from rag_server.application.knowledge_base_drafts.registry import KnowledgeBaseD
 from rag_server.application.knowledge_base_drafts.schemas import (
     ACTIVE_DRAFT_STATUSES,
     DEFAULT_TABULAR_STRATEGY,
+    TABLE_KEPT_AS_TEXT_NOTE,
     DraftFileContent,
+    DraftFileOutcome,
     DraftMode,
     DraftOrganiser,
     DraftSources,
@@ -106,6 +108,17 @@ TEXT_ENCODING = "utf-8"
 
 def _concept_count(draft: KnowledgeBaseDraft) -> int:
     return sum(entry.kind == "concept" for entry in draft.tree)
+
+
+def _with_table_notes(
+    outcomes: list[DraftFileOutcome], tables_kept_as_text: tuple[str, ...]
+) -> list[DraftFileOutcome]:
+    return [
+        outcome.model_copy(update={"table_note": TABLE_KEPT_AS_TEXT_NOTE})
+        if outcome.file_name in tables_kept_as_text
+        else outcome
+        for outcome in outcomes
+    ]
 
 
 # Called from worker threads, so the update replaces the whole frozen value in one assignment.
@@ -442,7 +455,7 @@ class KnowledgeBaseDraftService:
             )
             draft.files = outcomes
             draft.status = DraftStatus.COMPOSING
-            composition, tree = await asyncio.to_thread(
+            composition, tree, tables_kept_as_text = await asyncio.to_thread(
                 partial(
                     compose_bundle,
                     draft,
@@ -457,6 +470,7 @@ class KnowledgeBaseDraftService:
                     progress=listener,
                 )
             )
+            draft.files = _with_table_notes(draft.files, tables_kept_as_text)
             draft.layout = composition.layout
             draft.usage = composition.usage
             draft.log = list(composition.bundle.log)

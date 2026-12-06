@@ -5,11 +5,13 @@ from typing import override
 from rag_sdk.authoring.base import BundleComposer
 from rag_sdk.authoring.block_rendering import render_blocks
 from rag_sdk.authoring.bundle_assembly import (
+    DOCUMENT_NOUN,
     bundle_indexes,
     bundle_log,
     citations,
     concept_body,
     concept_paths,
+    count_phrase,
 )
 from rag_sdk.authoring.concept_typing import concept_type_of
 from rag_sdk.authoring.descriptions import describe_unit, plain_text
@@ -312,7 +314,8 @@ class AgenticComposer(BundleComposer):
             path=ROOT_FOLDER_PATH,
             title=request.title,
             description=(
-                f"Knowledge base organised by an agent from {converted_documents} documents."
+                "Knowledge base organised by an agent from "
+                f"{count_phrase(converted_documents, DOCUMENT_NOUN)}."
             ),
             unit_indices=(),
             subfolders=tuple(

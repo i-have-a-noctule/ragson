@@ -1687,6 +1687,8 @@ export interface components {
             /** Size Bytes */
             size_bytes: number;
             status: components["schemas"]["ConversionStatus"];
+            /** Table Note */
+            table_note?: string | null;
         };
         /**
          * DraftMode
@@ -2462,7 +2464,7 @@ export interface components {
             knowledge_base_id: string;
             language_model?: components["schemas"]["ProviderSelection"] | null;
             /** Layout */
-            layout?: ("topic_clusters" | "heading_tree" | "agent_folders") | null;
+            layout?: ("topic_clusters" | "heading_tree" | "agent_folders" | "table_profiles") | null;
             /**
              * Log
              * @default []

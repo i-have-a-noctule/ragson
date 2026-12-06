@@ -12,6 +12,7 @@ const LAYOUT_LABELS: Record<
 	topic_clusters: "Grouped by topic across documents",
 	heading_tree: "Grouped by document headings",
 	agent_folders: "Folders and titles written by the agent",
+	table_profiles: "One profile for each table",
 };
 
 type DraftPreviewProps = Pick<

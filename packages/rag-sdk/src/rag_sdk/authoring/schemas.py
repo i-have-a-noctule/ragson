@@ -18,7 +18,7 @@ COMPOSITION_STEP_CATALOGUING = "cataloguing"
 COMPOSITION_STEP_ASSEMBLING = "assembling"
 PROFILING_TABLES_STEP = "profiling_tables"
 
-BundleLayout = Literal["topic_clusters", "heading_tree", "agent_folders"]
+BundleLayout = Literal["topic_clusters", "heading_tree", "agent_folders", "table_profiles"]
 
 
 class BundleComposerName(StrEnum):
@@ -326,3 +326,4 @@ class TableAuthoringResult(FrozenModel):
 class FormatRoutedComposition(FrozenModel):
     composition: CompositionResult
     tables: tuple[StoredTable, ...] = ()
+    tables_kept_as_text: tuple[str, ...] = ()

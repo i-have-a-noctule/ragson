@@ -26,7 +26,9 @@ function OutcomePill({ outcome }: { outcome: DraftFileOutcome }) {
 function outcomeNote(outcome: DraftFileOutcome): string | null {
 	if (outcome.duplicate_of)
 		return `Same content as ${outcome.duplicate_of}, so it is left out.`;
-	return outcome.limitation_message ?? outcome.error ?? null;
+	return (
+		outcome.limitation_message ?? outcome.table_note ?? outcome.error ?? null
+	);
 }
 
 interface DraftFileOutcomesProps {

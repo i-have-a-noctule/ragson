@@ -89,6 +89,11 @@ class UploadedDocument(FrozenModel):
     size_bytes: int = Field(ge=0)
 
 
+TABLE_KEPT_AS_TEXT_NOTE = (
+    "Kept as text: a table needs a header row with at least 2 names and 1 data row."
+)
+
+
 class StoredUpload(FrozenModel):
     size_bytes: int = Field(ge=0)
     sha256: str
@@ -104,6 +109,7 @@ class DraftFileOutcome(BaseModel):
     limitation_message: str | None = None
     error: str | None = None
     duplicate_of: str | None = None
+    table_note: str | None = None
     is_new: bool
 
 
