@@ -7,7 +7,6 @@ import {
 	Plus,
 	Upload,
 } from "lucide-react";
-import { useState } from "react";
 import { useSettledEmbeddingSelection } from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
@@ -95,7 +94,6 @@ export function KnowledgeBasesPage({
 	);
 	const deleteIndex = useDeleteIndex();
 	const makeDefaultIndex = useMakeDefaultIndex();
-	const [buildFormFor, setBuildFormFor] = useState<string | null>(null);
 
 	const groups = knowledgeBasesByStage(knowledgeBaseList, catalog);
 	const stage = search.stage ?? openingStage(groups);
@@ -125,11 +123,6 @@ export function KnowledgeBasesPage({
 			indexId: index.index_id,
 			embedding: catalogEmbedding,
 		});
-
-	const closeDetails = () => {
-		setBuildFormFor(null);
-		show({});
-	};
 
 	return (
 		<div className="workspace-section">
@@ -210,13 +203,6 @@ export function KnowledgeBasesPage({
 						key={choosingIndexFor.knowledgeBase.id}
 						staged={choosingIndexFor}
 						onMakeDefault={promoteIndex}
-						onBuildIndex={() => {
-							setBuildFormFor(choosingIndexFor.knowledgeBase.id);
-							show({
-								defaultIndex: choosingIndexFor.knowledgeBase.id,
-								details: choosingIndexFor.knowledgeBase.id,
-							});
-						}}
 					/>
 				)}
 			</SideDrawer>
@@ -224,18 +210,7 @@ export function KnowledgeBasesPage({
 				isOpen={detailed !== undefined}
 				isWide
 				title={detailed ? displayNameOf(detailed.knowledgeBase) : null}
-				back={
-					choosingIndexFor
-						? {
-								label: "Default index",
-								onBack: () => {
-									setBuildFormFor(null);
-									show({ defaultIndex: choosingIndexFor.knowledgeBase.id });
-								},
-							}
-						: undefined
-				}
-				onClose={closeDetails}
+				onClose={() => show({})}
 			>
 				{detailed && (
 					<KnowledgeBaseInspector
@@ -245,9 +220,6 @@ export function KnowledgeBasesPage({
 						loadError={catalog.loadErrorsByKnowledgeBase.get(
 							detailed.knowledgeBase.id,
 						)}
-						isBuildFormOpen={buildFormFor === detailed.knowledgeBase.id}
-						onOpenBuildForm={() => setBuildFormFor(detailed.knowledgeBase.id)}
-						onCloseBuildForm={() => setBuildFormFor(null)}
 						onDeleteIndex={removeIndex}
 						onMakeDefaultIndex={promoteIndex}
 					/>

@@ -1,0 +1,65 @@
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { FlaskConical } from "lucide-react";
+import type { ProviderSelection } from "@/features/providers";
+import { messageOf } from "@/shared/api/api-error";
+import { Alert } from "@/shared/ui/Alert";
+import { Button } from "@/shared/ui/button";
+import { StatusPill } from "@/shared/ui/StatusPill";
+import { indexesQueryOptions } from "../api/knowledge-base-queries";
+import { IndexBuildProgress } from "./IndexBuildProgress";
+
+interface IndexBuildStatusProps {
+	knowledgeBaseId: string;
+	indexId: string;
+	embedding: ProviderSelection | null;
+}
+
+export function IndexBuildStatus({
+	knowledgeBaseId,
+	indexId,
+	embedding,
+}: IndexBuildStatusProps) {
+	const indexes = useQuery(indexesQueryOptions(knowledgeBaseId, embedding));
+	const index = indexes.data?.find((each) => each.index_id === indexId);
+	if (indexes.isError)
+		return (
+			<Alert>
+				{messageOf(indexes.error, "Could not load the index status.")}
+			</Alert>
+		);
+	if (!index || index.status === "building")
+		return (
+			<div className="draft-stages">
+				<div className="draft-stage" data-state="running" aria-live="polite">
+					<span>Chunking and embedding every document</span>
+					<StatusPill status="running" label="Building" />
+				</div>
+				<IndexBuildProgress progress={index?.progress} />
+			</div>
+		);
+	if (index.status === "failed")
+		return <Alert>{index.error ?? "The index build failed."}</Alert>;
+	return (
+		<div className="draft-stages" aria-live="polite">
+			<div className="draft-stage">
+				<span>
+					Index <code className="index-chip">{indexId}</code> of{" "}
+					{knowledgeBaseId} is ready for questions.
+				</span>
+				<StatusPill status="done" label="Ready" />
+			</div>
+			<div className="run-actions">
+				<Button asChild variant="quiet">
+					<Link to="/knowledge-bases">Go to knowledge bases</Link>
+				</Button>
+				<Button asChild variant="secondary">
+					<Link to="/experiments/new">
+						<FlaskConical size={14} aria-hidden="true" />
+						Run an experiment on it
+					</Link>
+				</Button>
+			</div>
+		</div>
+	);
+}

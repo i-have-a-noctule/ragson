@@ -16,6 +16,7 @@ interface NewDatasetChoice {
 	method: NewDatasetMethod;
 	knowledgeBaseId: string | null;
 	hasFile: boolean;
+	fileErrorCount: number;
 	name: string;
 }
 
@@ -23,12 +24,15 @@ export function newDatasetProblem({
 	method,
 	knowledgeBaseId,
 	hasFile,
+	fileErrorCount,
 	name,
 }: NewDatasetChoice): string | null {
 	if (!knowledgeBaseId)
 		return "Pick the knowledge base these questions are about.";
 	if (method === "import" && !hasFile)
 		return "Choose a CSV or JSON file first.";
+	if (method === "import" && fileErrorCount > 0)
+		return "Fix the problems listed under the file, then choose it again.";
 	if (method === "empty" && !name.trim()) return "Name the dataset first.";
 	return null;
 }

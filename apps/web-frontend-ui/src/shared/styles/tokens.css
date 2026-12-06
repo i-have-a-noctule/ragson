@@ -163,8 +163,10 @@
 	--radius-inputs: 8px;
 	--radius-cards: 12px;
 	--radius-images: 12px;
-	--radius-badges: 50px;
-	--radius-buttons: 50px;
+	--radius-badges: 6px;
+	--radius-buttons: 8px;
+	/* Dots, LEDs, bars, tracks and number circles stay fully round. */
+	--radius-round: 50px;
 
 	/*
 	 * Chunk identities in the chunking explainer, cycled. Tints over Obsidian: the first four at one

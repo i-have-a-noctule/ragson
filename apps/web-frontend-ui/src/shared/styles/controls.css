@@ -412,7 +412,7 @@ kbd {
 	color: var(--text-strong);
 }
 
-/* Every button is a pill (DESIGN.md). Depth is an inset hairline or bevel, never a drop shadow. */
+/* Every button has the 8px control radius (DESIGN.md). Depth is an inset hairline or bevel, never a drop shadow. */
 .btn {
 	display: inline-flex;
 	align-items: center;
@@ -618,9 +618,11 @@ legend.field-label + * {
 	position: relative;
 	display: inline-flex;
 	align-items: center;
+	gap: var(--spacing-8);
 	min-height: 40px;
 	padding: var(--spacing-8) var(--spacing-20);
-	border-radius: var(--radius-buttons);
+	/* Inset by the track padding, so the inner corner follows the outer one. */
+	border-radius: calc(var(--radius-buttons) - var(--spacing-4));
 	font-size: var(--text-body-sm);
 	color: var(--text-muted);
 	cursor: pointer;
@@ -841,7 +843,7 @@ legend.field-label + * {
 	flex-grow: 1;
 	height: 2px;
 	overflow: hidden;
-	border-radius: var(--radius-badges);
+	border-radius: var(--radius-round);
 	background: var(--border-strong);
 }
 
@@ -855,7 +857,7 @@ legend.field-label + * {
 	display: block;
 	width: 16px;
 	height: 16px;
-	border-radius: var(--radius-badges);
+	border-radius: var(--radius-round);
 	background: var(--surface-inverse);
 	cursor: grab;
 	transition: box-shadow 150ms ease;
@@ -1025,7 +1027,7 @@ legend.field-label + * {
 	min-width: 3px;
 	height: 4px;
 	margin-top: -2px;
-	border-radius: var(--radius-badges);
+	border-radius: var(--radius-round);
 	background: color-mix(in srgb, var(--accent-diagram) 45%, transparent);
 }
 

@@ -10,6 +10,7 @@ import type {
 	KnowledgeBaseInfo,
 } from "../model/knowledge-base-types";
 import { KnowledgeBaseInspector } from "./KnowledgeBaseInspector";
+import { WithRouter } from "./test-router";
 
 const updateDetails = vi.hoisted(() => ({
 	mutateAsync: vi.fn(async () => ({})),
@@ -61,16 +62,15 @@ function renderInspector(
 		knowledgeBase,
 		indexes,
 		loadError: undefined,
-		isBuildFormOpen: false,
-		onOpenBuildForm: vi.fn(),
-		onCloseBuildForm: vi.fn(),
 		onDeleteIndex: vi.fn(async () => {}),
 		onMakeDefaultIndex: vi.fn(async () => {}),
 		...overrides,
 	};
 	render(
 		<QueryClientProvider client={new QueryClient()}>
-			<KnowledgeBaseInspector {...props} />
+			<WithRouter>
+				<KnowledgeBaseInspector {...props} />
+			</WithRouter>
 		</QueryClientProvider>,
 	);
 	return props;
@@ -122,15 +122,15 @@ test("opens one stage panel at a time and closes it on a second click", async ()
 	).not.toBeInTheDocument();
 });
 
-test("asks the page to open the build form from the chunk stage", async () => {
-	const props = renderInspector();
+test("links the chunk stage to the index builder screen", async () => {
+	renderInspector();
 
 	await userEvent.click(screen.getByRole("button", { name: "Chunking" }));
-	await userEvent.click(
-		screen.getByRole("button", { name: "Change chunking" }),
-	);
 
-	expect(props.onOpenBuildForm).toHaveBeenCalledOnce();
+	expect(screen.getByRole("link", { name: "Change chunking" })).toHaveAttribute(
+		"href",
+		"/knowledge-bases/new-index?knowledgeBaseId=support-tickets",
+	);
 });
 
 test("deletes an index after a second click and reports it", async () => {

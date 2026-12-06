@@ -21,5 +21,6 @@ export type {
 	KnowledgeBaseInfo,
 	SelectableIndex,
 } from "./model/knowledge-base-types";
+export { IndexBuildPage } from "./ui/IndexBuildPage";
 export { KnowledgeBaseCreatePage } from "./ui/KnowledgeBaseCreatePage";
 export { KnowledgeBasesPage } from "./ui/KnowledgeBasesPage";

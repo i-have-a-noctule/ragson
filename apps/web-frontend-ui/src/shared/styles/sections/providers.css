@@ -11,9 +11,37 @@
 	font-size: var(--text-body-sm);
 }
 
-.field-input[aria-invalid="true"] {
+.field-input[aria-invalid="true"],
+.field-textarea[aria-invalid="true"] {
 	border-color: var(--border-emphasis);
 	background: var(--tint-error);
+}
+
+/* A file field: the browser's own picker button, drawn as a small Graphite control. */
+.field-input[type="file"] {
+	padding: var(--spacing-4);
+	color: var(--text-muted);
+	cursor: pointer;
+}
+
+.field-input[type="file"]::file-selector-button {
+	min-height: 30px;
+	margin-right: var(--spacing-12);
+	padding: 0 var(--spacing-12);
+	border: 0;
+	border-radius: calc(var(--radius-inputs) - var(--spacing-4));
+	background: var(--surface-raised);
+	box-shadow: var(--elevation-hairline);
+	color: var(--text-strong);
+	font: inherit;
+	font-size: var(--text-label);
+	font-weight: var(--font-weight-medium);
+	cursor: pointer;
+	transition: background-color 150ms ease;
+}
+
+.field-input[type="file"]:hover:not(:disabled)::file-selector-button {
+	background: var(--surface-raised-hover);
 }
 
 .field-input::placeholder,

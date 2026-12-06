@@ -1,6 +1,16 @@
-import { ArrowRight } from "lucide-react";
+import {
+	BrainCircuit,
+	FileText,
+	Heading,
+	ListTree,
+	type LucideIcon,
+	Play,
+	Ruler,
+	TextQuote,
+} from "lucide-react";
 import { useState } from "react";
 import { formatInt } from "@/shared/lib/format";
+import { Button } from "@/shared/ui/button";
 import { BooleanSetting, NumberSetting } from "@/shared/ui/SettingCard";
 import { CHUNKERS, chunkerInfo } from "../model/chunkers";
 import {
@@ -9,6 +19,20 @@ import {
 } from "../model/chunking-draft";
 import type { ChunkerName } from "../model/knowledge-base-types";
 import { ChunkerExplainer } from "./ChunkerExplainer";
+
+const CHUNKER_ICONS: Record<ChunkerName, LucideIcon> = {
+	recursive: ListTree,
+	fixed_size: Ruler,
+	sentence: TextQuote,
+	markdown_headings: Heading,
+	semantic: BrainCircuit,
+	whole_doc: FileText,
+};
+
+function ChunkerIcon({ chunker }: { chunker: ChunkerName }) {
+	const Icon = CHUNKER_ICONS[chunker];
+	return <Icon className="chunker-icon" aria-hidden="true" />;
+}
 
 const BREADCRUMB_HINT =
 	"Starts each chunk with its file and section, for example q3-sales-review.pptx › Regional results. The agent can then read the whole document.";
@@ -63,7 +87,10 @@ export function ChunkingStrategyFields({
 									checked={chunker === chunkerOption.id}
 									onChange={() => onChunkerChange(chunkerOption.id)}
 								/>
-								<span className="chunker-name">{chunkerOption.label}</span>
+								<span className="chunker-name">
+									<ChunkerIcon chunker={chunkerOption.id} />
+									{chunkerOption.label}
+								</span>
 								{chunkerOption.id === recommendedChunker &&
 									recommendationLabel && (
 										<span className="tags">
@@ -77,15 +104,17 @@ export function ChunkingStrategyFields({
 									{chunkerOption.goodFor}
 								</span>
 							</label>
-							<button
+							<Button
 								type="button"
-								className="chunker-explain"
-								aria-label={`How ${chunkerOption.label.toLowerCase()} works`}
+								variant="text"
+								className="chunker-play"
+								aria-haspopup="dialog"
+								aria-label={`Play how ${chunkerOption.label.toLowerCase()} works`}
 								onClick={() => setExplainedChunker(chunkerOption.id)}
 							>
-								How it works
-								<ArrowRight aria-hidden="true" />
-							</button>
+								<Play size={14} aria-hidden="true" />
+								Play how it works
+							</Button>
 						</div>
 					))}
 				</div>

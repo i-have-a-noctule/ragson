@@ -3,6 +3,7 @@ import {
 	AlignLeft,
 	ArrowRight,
 	Check,
+	Download,
 	FileUp,
 	Layers,
 	ListChecks,
@@ -24,6 +25,20 @@ import {
 	useImportDatasetFile,
 } from "../api/dataset-mutations";
 import {
+	type CaseDraftProblem,
+	type CaseDraftRow,
+	emptyCaseDraftRow,
+	readCaseDraftRows,
+} from "../model/case-drafts";
+import {
+	CASE_TEMPLATE_FILE_NAME,
+	caseTemplateHref,
+} from "../model/case-template";
+import {
+	checkDatasetFile,
+	type DatasetFileCheck,
+} from "../model/dataset-file-check";
+import {
 	DATASET_FILE_ACCEPT,
 	datasetNameFromFile,
 } from "../model/dataset-upload";
@@ -35,6 +50,9 @@ import {
 	type NewDatasetRequest,
 	newDatasetProblem,
 } from "../model/new-dataset";
+import { CaseDraftRows } from "./CaseDraftRows";
+import { CaseFieldsGuide } from "./CaseFieldsGuide";
+import { DatasetFileCheckSummary } from "./DatasetFileCheckSummary";
 import { KnowledgeBaseSelect } from "./KnowledgeBaseSelect";
 
 const METHOD_CHOICES: Record<
@@ -47,11 +65,11 @@ const METHOD_CHOICES: Record<
 	},
 	import: {
 		title: "Import a file",
-		meta: "A CSV with question and expected_answer columns, or a JSON file from Export JSON.",
+		meta: "A CSV file with one case per row, from the template, or a JSON file from Export JSON.",
 	},
 	empty: {
 		title: "Write cases by hand",
-		meta: "Start empty and add questions in the dataset's case grid.",
+		meta: "Type the cases here, one at a time, with the same fields as the case grid.",
 	},
 };
 
@@ -64,16 +82,30 @@ function NewDatasetForm({ request }: { request: NewDatasetRequest }) {
 	);
 	const [method, setMethod] = useState(request.method);
 	const [file, setFile] = useState<File | null>(null);
+	const [fileCheck, setFileCheck] = useState<DatasetFileCheck | null>(null);
 	const [name, setName] = useState("");
 	const [description, setDescription] = useState("");
+	const [caseRows, setCaseRows] = useState<CaseDraftRow[]>(() => [
+		emptyCaseDraftRow(crypto.randomUUID()),
+	]);
+	const [caseProblems, setCaseProblems] = useState<CaseDraftProblem[]>([]);
 	const [failureMessage, setFailureMessage] = useState<string | null>(null);
 	const isWorking = createDataset.isPending || importDatasetFile.isPending;
 
-	const chooseFile = (event: ChangeEvent<HTMLInputElement>) => {
+	const chooseFile = async (event: ChangeEvent<HTMLInputElement>) => {
 		const chosenFile = event.currentTarget.files?.[0] ?? null;
 		setFile(chosenFile);
-		if (chosenFile && !name.trim())
-			setName(datasetNameFromFile(chosenFile.name));
+		setFileCheck(null);
+		setFailureMessage(null);
+		if (!chosenFile) return;
+		if (!name.trim()) setName(datasetNameFromFile(chosenFile.name));
+		setFileCheck(checkDatasetFile(chosenFile.name, await chosenFile.text()));
+	};
+
+	// Once problems show, they follow the typing, so a fixed field loses its error at once.
+	const changeCaseRows = (rows: CaseDraftRow[]) => {
+		setCaseRows(rows);
+		if (caseProblems.length) setCaseProblems(readCaseDraftRows(rows).problems);
 	};
 
 	const openDataset = (datasetId: string) =>
@@ -85,11 +117,20 @@ function NewDatasetForm({ request }: { request: NewDatasetRequest }) {
 			method,
 			knowledgeBaseId,
 			hasFile: file !== null,
+			fileErrorCount: fileCheck?.errors.length ?? 0,
 			name,
 		});
 		if (problem || !knowledgeBaseId) {
 			setFailureMessage(problem);
 			return;
+		}
+		const typedCases = readCaseDraftRows(caseRows);
+		if (method === "empty") {
+			setCaseProblems(typedCases.problems);
+			if (typedCases.problems.length) {
+				setFailureMessage(typedCases.problems[0].message);
+				return;
+			}
 		}
 		setFailureMessage(null);
 		try {
@@ -110,7 +151,7 @@ function NewDatasetForm({ request }: { request: NewDatasetRequest }) {
 					name: name.trim(),
 					description: description.trim(),
 					knowledge_base_ids: [knowledgeBaseId],
-					cases: [],
+					cases: typedCases.cases,
 				});
 				await openDataset(dataset.dataset_id);
 			}
@@ -187,6 +228,18 @@ function NewDatasetForm({ request }: { request: NewDatasetRequest }) {
 			)}
 			{method === "import" && (
 				<>
+					<div className="file-template">
+						<p className="hint">
+							Start from the template: it has every column and three example
+							cases to replace.
+						</p>
+						<Button asChild variant="text">
+							<a href={caseTemplateHref()} download={CASE_TEMPLATE_FILE_NAME}>
+								<Download size={14} aria-hidden="true" />
+								Download CSV template
+							</a>
+						</Button>
+					</div>
 					<div className="field">
 						<Label htmlFor="new-dataset-file" icon={FileUp}>
 							File
@@ -197,12 +250,19 @@ function NewDatasetForm({ request }: { request: NewDatasetRequest }) {
 							accept={DATASET_FILE_ACCEPT}
 							disabled={isWorking}
 							aria-describedby="new-dataset-file-hint"
-							onChange={chooseFile}
+							onChange={(event) => void chooseFile(event)}
 						/>
 						<p className="hint" id="new-dataset-file-hint">
-							CSV columns: question, expected_answer, and optionally case_id,
-							category and expected_source_paths separated by |.
+							The file is checked here before anything is uploaded.
 						</p>
+						{file && fileCheck && (
+							<DatasetFileCheckSummary
+								check={fileCheck}
+								rowLabel={
+									file.name.toLowerCase().endsWith(".json") ? "Case" : "Row"
+								}
+							/>
+						)}
 					</div>
 					<div className="field">
 						<Label htmlFor="new-dataset-import-name" icon={Tag}>
@@ -217,6 +277,7 @@ function NewDatasetForm({ request }: { request: NewDatasetRequest }) {
 							onChange={(event) => setName(event.target.value)}
 						/>
 					</div>
+					<CaseFieldsGuide />
 				</>
 			)}
 			{method === "empty" && (
@@ -246,6 +307,12 @@ function NewDatasetForm({ request }: { request: NewDatasetRequest }) {
 							onChange={(event) => setDescription(event.target.value)}
 						/>
 					</div>
+					<CaseDraftRows
+						rows={caseRows}
+						problems={caseProblems}
+						disabled={isWorking}
+						onRowsChange={changeCaseRows}
+					/>
 				</>
 			)}
 			{failureMessage && <Alert>{failureMessage}</Alert>}
@@ -256,7 +323,10 @@ function NewDatasetForm({ request }: { request: NewDatasetRequest }) {
 				<Button
 					type="submit"
 					variant="primary"
-					disabled={isWorking}
+					disabled={
+						isWorking ||
+						(method === "import" && (fileCheck?.errors.length ?? 0) > 0)
+					}
 					aria-busy={isWorking || undefined}
 				>
 					{method === "generate" && (

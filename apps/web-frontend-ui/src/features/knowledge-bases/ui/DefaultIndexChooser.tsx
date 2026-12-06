@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { CircleAlert, LayoutGrid, Plus } from "lucide-react";
 import { useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
@@ -12,14 +13,12 @@ import { IndexStatusPill, MakeDefaultButton } from "./KnowledgeBaseIndexes";
 interface DefaultIndexChooserProps {
 	staged: StagedKnowledgeBase;
 	onMakeDefault: (index: IndexInfo) => Promise<void>;
-	onBuildIndex: () => void;
 }
 
 // The default index first, then the others; like the store chooser on Storage.
 export function DefaultIndexChooser({
 	staged,
 	onMakeDefault,
-	onBuildIndex,
 }: DefaultIndexChooserProps) {
 	const { knowledgeBase, indexes } = staged;
 	const [failureMessage, setFailureMessage] = useState<string | null>(null);
@@ -82,9 +81,14 @@ export function DefaultIndexChooser({
 				</div>
 			)}
 			<div className="drawer-actions">
-				<Button type="button" variant="secondary" onClick={onBuildIndex}>
-					<Plus size={14} aria-hidden="true" />
-					Build another index
+				<Button asChild variant="secondary">
+					<Link
+						to="/knowledge-bases/new-index"
+						search={{ knowledgeBaseId: knowledgeBase.id }}
+					>
+						<Plus size={14} aria-hidden="true" />
+						Build another index
+					</Link>
 				</Button>
 			</div>
 		</div>

@@ -11,6 +11,7 @@ import type {
 } from "../model/knowledge-base-types";
 import { DefaultIndexChooser } from "./DefaultIndexChooser";
 import { KnowledgeBaseStageTabs } from "./KnowledgeBaseStageTabs";
+import { WithRouter } from "./test-router";
 
 const knowledgeBase: KnowledgeBaseInfo = {
 	id: "support-tickets",
@@ -95,11 +96,9 @@ test("says what will show on a tab with no knowledge base", () => {
 test("makes another ready index the default from the chooser", async () => {
 	const onMakeDefault = vi.fn(async () => {});
 	render(
-		<DefaultIndexChooser
-			staged={staged}
-			onMakeDefault={onMakeDefault}
-			onBuildIndex={vi.fn()}
-		/>,
+		<WithRouter>
+			<DefaultIndexChooser staged={staged} onMakeDefault={onMakeDefault} />
+		</WithRouter>,
 	);
 
 	expect(screen.getAllByRole("button", { name: "Make default" })).toHaveLength(
@@ -111,13 +110,14 @@ test("makes another ready index the default from the chooser", async () => {
 
 test("reports the backend message when the default cannot change", async () => {
 	render(
-		<DefaultIndexChooser
-			staged={staged}
-			onMakeDefault={vi.fn(async () => {
-				throw new ApiError("The index is still building.", 409);
-			})}
-			onBuildIndex={vi.fn()}
-		/>,
+		<WithRouter>
+			<DefaultIndexChooser
+				staged={staged}
+				onMakeDefault={vi.fn(async () => {
+					throw new ApiError("The index is still building.", 409);
+				})}
+			/>
+		</WithRouter>,
 	);
 
 	await userEvent.click(screen.getByRole("button", { name: "Make default" }));

@@ -1,0 +1,99 @@
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { Hammer, Layers } from "lucide-react";
+import { useState } from "react";
+import { useSettledEmbeddingSelection } from "@/features/providers";
+import { messageOf } from "@/shared/api/api-error";
+import { Alert } from "@/shared/ui/Alert";
+import { BackLink } from "@/shared/ui/BackLink";
+import { Button } from "@/shared/ui/button";
+import { EmptyState } from "@/shared/ui/EmptyState";
+import { PageHeader } from "@/shared/ui/PageHeader";
+import { Section } from "@/shared/ui/Section";
+import {
+	indexesQueryOptions,
+	useKnowledgeBases,
+} from "../api/knowledge-base-queries";
+import { displayNameOf } from "../model/knowledge-base-details";
+import { IndexBuildForm, type IndexBuildStart } from "./IndexBuildForm";
+import { IndexBuildStatus } from "./IndexBuildStatus";
+
+interface IndexBuildPageProps {
+	knowledgeBaseId: string;
+}
+
+export function IndexBuildPage({ knowledgeBaseId }: IndexBuildPageProps) {
+	const knowledgeBases = useKnowledgeBases();
+	const embedding = useSettledEmbeddingSelection();
+	const indexes = useQuery(indexesQueryOptions(knowledgeBaseId, embedding));
+	const [started, setStarted] = useState<IndexBuildStart | null>(null);
+	const knowledgeBase = knowledgeBases.data?.find(
+		(each) => each.id === knowledgeBaseId,
+	);
+	const name = knowledgeBase ? displayNameOf(knowledgeBase) : knowledgeBaseId;
+	const failedQuery = knowledgeBases.isError
+		? knowledgeBases
+		: indexes.isError
+			? indexes
+			: null;
+
+	return (
+		<div className="workspace-section">
+			<section className="intro" aria-labelledby="index-build-page-title">
+				<BackLink to="/knowledge-bases" label="Knowledge bases" />
+				<PageHeader
+					icon={Layers}
+					title={`New index for ${name}`}
+					titleId="index-build-page-title"
+					description="Choose how to split the documents and which model embeds them. Experiments can then compare this index with the others."
+				/>
+			</section>
+
+			{failedQuery && (
+				<Alert>
+					{messageOf(failedQuery.error, "Could not load the knowledge base.")}
+					<Button
+						type="button"
+						variant="quiet"
+						onClick={() => void failedQuery.refetch()}
+					>
+						Try again
+					</Button>
+				</Alert>
+			)}
+			{!failedQuery && (knowledgeBases.isPending || indexes.isPending) && (
+				<span className="skeleton skeleton-node" />
+			)}
+			{knowledgeBases.isSuccess && !knowledgeBase && (
+				<EmptyState
+					icon={Layers}
+					title="Knowledge base not found"
+					action={
+						<Button asChild variant="secondary">
+							<Link to="/knowledge-bases">Go to knowledge bases</Link>
+						</Button>
+					}
+				>
+					No knowledge base has the id {knowledgeBaseId}. It may have been
+					deleted.
+				</EmptyState>
+			)}
+			{knowledgeBase && indexes.isSuccess && !started && (
+				<IndexBuildForm
+					knowledgeBase={knowledgeBase}
+					defaultIndex={indexes.data.find((index) => index.is_default)}
+					onStarted={setStarted}
+				/>
+			)}
+			{knowledgeBase && started && (
+				<Section icon={Hammer} title="Building the index">
+					<IndexBuildStatus
+						knowledgeBaseId={knowledgeBase.id}
+						indexId={started.indexId}
+						embedding={started.embedding}
+					/>
+				</Section>
+			)}
+		</div>
+	);
+}
