@@ -13,6 +13,7 @@ export const PROGRESS_STEP_LABELS = {
 	clustering: "Grouping topics",
 	planning_folders: "Planning folders",
 	cataloguing: "Cataloguing sections",
+	profiling_tables: "Profiling tables",
 	assembling: "Assembling the bundle",
 	validating: "Validating the bundle",
 	chunking: "Chunking concepts",

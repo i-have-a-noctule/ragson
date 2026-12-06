@@ -2,7 +2,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api, dataOf } from "@/shared/api/client";
 import { bundleFormData, relativePathOf } from "../model/bundle-selection";
-import type { BundleComposerName } from "../model/knowledge-base-draft-types";
+import type {
+	BundleComposerName,
+	TabularStrategy,
+} from "../model/knowledge-base-draft-types";
 import { uploadFormData } from "../model/upload-limits";
 import { knowledgeBaseKeys } from "./knowledge-base-queries";
 
@@ -15,6 +18,7 @@ interface StartDraftInput {
 	title: string | null;
 	files: readonly File[];
 	composer: BundleComposerName | null;
+	tabularStrategy: TabularStrategy | null;
 }
 
 export function useStartDraft() {
@@ -25,15 +29,26 @@ export function useStartDraft() {
 			title,
 			files,
 			composer,
+			tabularStrategy,
 		}: StartDraftInput) =>
 			dataOf(
 				await api.POST("/knowledge-bases/{knowledge_base_id}/draft", {
 					params: { path: { knowledge_base_id: knowledgeBaseId } },
 					// The generated schema types binary uploads as strings; the multipart body carries
 					// File objects, which bodySerializer sends as they are.
-					body: { title, composer, files: files as unknown as string[] },
+					body: {
+						title,
+						composer,
+						tabular_strategy: tabularStrategy,
+						files: files as unknown as string[],
+					},
 					bodySerializer: (body) =>
-						uploadFormData(body.title ?? null, files, composer),
+						uploadFormData(
+							body.title ?? null,
+							files,
+							composer,
+							tabularStrategy,
+						),
 				}),
 			),
 		onSuccess: (draft) =>

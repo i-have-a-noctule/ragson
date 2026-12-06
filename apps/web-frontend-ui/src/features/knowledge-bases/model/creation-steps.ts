@@ -5,9 +5,11 @@ import { draftStepOf } from "./draft-steps";
 import type {
 	BundleComposerName,
 	KnowledgeBaseDraft,
+	TabularStrategy,
 } from "./knowledge-base-draft-types";
 import type { ChunkingConfig, KnowledgeBaseInfo } from "./knowledge-base-types";
 import { composerLabel, type OfferedComposer } from "./organisers";
+import { DEFAULT_TABULAR_STRATEGY } from "./tabular-strategy";
 
 export type CreationStepId =
 	| "source"
@@ -25,6 +27,7 @@ export interface CreationSetup {
 	documents: File[];
 	bundle: File[];
 	composer: OfferedComposer | null;
+	tabularStrategy: TabularStrategy;
 }
 
 export const EMPTY_SETUP: CreationSetup = {
@@ -33,6 +36,7 @@ export const EMPTY_SETUP: CreationSetup = {
 	documents: [],
 	bundle: [],
 	composer: null,
+	tabularStrategy: DEFAULT_TABULAR_STRATEGY,
 };
 
 export const CREATION_STEP_ORDER: readonly CreationStepId[] = [
