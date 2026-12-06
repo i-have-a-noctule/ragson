@@ -300,7 +300,7 @@ export function ChunkingPreview({
 		previewKey: "",
 		page: FIRST_PAGE,
 	});
-	const topNavigation = useRef<HTMLDivElement>(null);
+	const documentScroller = useRef<HTMLElement>(null);
 	const knowledgeBaseId =
 		selectedKnowledgeBaseId &&
 		knowledgeBaseIds.includes(selectedKnowledgeBaseId)
@@ -329,10 +329,7 @@ export function ChunkingPreview({
 
 	const showPage = (nextPage: number) => {
 		setPageChoice({ previewKey, page: nextPage });
-		topNavigation.current?.scrollIntoView({
-			block: "start",
-			behavior: scrollBehavior(),
-		});
+		documentScroller.current?.scrollTo({ top: 0, behavior: scrollBehavior() });
 	};
 
 	const preview = previewQuery.data ?? null;
@@ -367,16 +364,19 @@ export function ChunkingPreview({
 			<div className="preview-summary">
 				{preview && <Summary summary={preview.knowledge_base_summary} />}
 			</div>
-			<div ref={topNavigation}>
-				{preview && (
-					<PageNavigation
-						preview={preview}
-						label="Preview pages"
-						onPage={showPage}
-					/>
-				)}
-			</div>
-			<div className="preview-document">
+			{preview && (
+				<PageNavigation
+					preview={preview}
+					label="Preview pages"
+					onPage={showPage}
+				/>
+			)}
+			{/* Its own scroller, so a page of documents never makes the drawer scroll past the pager. */}
+			<section
+				ref={documentScroller}
+				className="preview-document scroll-visible"
+				aria-label="Chunks on this page"
+			>
 				{previewQuery.isPending && (
 					<div className="preview-chunks" aria-hidden="true">
 						{placeholderKeys(SKELETON_CHUNK_COUNT).map((placeholderKey) => (
@@ -393,14 +393,7 @@ export function ChunkingPreview({
 					</Alert>
 				)}
 				{preview && <Documents preview={preview} />}
-			</div>
-			{preview && (
-				<PageNavigation
-					preview={preview}
-					label="Preview pages, bottom"
-					onPage={showPage}
-				/>
-			)}
+			</section>
 		</div>
 	);
 }

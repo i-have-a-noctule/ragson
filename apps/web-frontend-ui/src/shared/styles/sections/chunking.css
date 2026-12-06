@@ -195,8 +195,21 @@
 }
 
 .chunking-preview {
-	display: grid;
+	display: flex;
+	flex-direction: column;
 	gap: var(--spacing-16);
+}
+
+/* In the drawer the preview fills the drawer, so the chunk canvas below the pager is the one thing that scrolls. */
+.drawer-body:has(> .chunking-preview) {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-height: 0;
+}
+
+.drawer-body > .chunking-preview {
+	flex: 1 0 0;
 }
 
 .chunking-preview[aria-busy="true"] .preview-document,
@@ -253,6 +266,7 @@
 
 .preview-document {
 	display: grid;
+	align-content: start;
 	gap: var(--spacing-16);
 }
 
@@ -278,7 +292,7 @@
 	display: grid;
 	gap: var(--spacing-8);
 	padding: var(--spacing-16) var(--spacing-20);
-	border-radius: var(--radius-cards);
+	border-radius: var(--radius-inputs);
 	background: var(--surface-nested);
 }
 
@@ -372,8 +386,40 @@
 	max-width: 320px;
 }
 
+/* A data canvas that takes the height left under the pager: a page of documents scrolls here, with its scrollbar in view. */
 .preview-document {
+	flex: 1 1 0;
 	gap: var(--spacing-24);
+	min-height: 360px;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	scrollbar-gutter: stable;
+	padding: var(--spacing-16) var(--spacing-12) var(--spacing-16)
+		var(--spacing-16);
+	border-radius: var(--radius-cards);
+	background: var(--surface-card);
+	box-shadow: var(--elevation-card);
+}
+
+.preview-document:focus-visible {
+	outline: var(--focus-ring);
+	outline-offset: 2px;
+}
+
+/* A page holds thousands of pixels of chunks, so the default thumb gets short and dim: keep it long and bright enough to find. */
+.preview-document::-webkit-scrollbar-thumb {
+	min-height: 48px;
+	background: var(--text-disabled);
+}
+
+.preview-document::-webkit-scrollbar-thumb:hover {
+	background: var(--text-subtle);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+	.preview-document {
+		scrollbar-color: var(--text-disabled) var(--surface-nested);
+	}
 }
 
 .preview-document-group {
