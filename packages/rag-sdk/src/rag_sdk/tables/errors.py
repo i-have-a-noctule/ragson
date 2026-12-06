@@ -27,3 +27,10 @@ class InvalidTableQueryError(TableError):
     def __init__(self, *, reason: str) -> None:
         self.reason = reason
         super().__init__(f"the query failed: {reason}")
+
+
+class TableWriteError(TableError):
+    def __init__(self, *, table_id: str, reason: str) -> None:
+        self.table_id = table_id
+        self.reason = reason
+        super().__init__(f"table {table_id} could not be stored: {reason}")

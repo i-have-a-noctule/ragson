@@ -23,7 +23,3 @@ def breadcrumb_of(concept: ConceptDoc, heading_path: str | None) -> str:
     headings = heading_path.split(HEADING_PATH_SEPARATOR) if heading_path else []
     trail = [origin, concept.title, *(heading for heading in headings if heading != concept.title)]
     return BREADCRUMB_SEPARATOR.join(part for part in trail if part)
-
-
-def upload_file_name_of(breadcrumb: str) -> str:
-    return breadcrumb.split(BREADCRUMB_SEPARATOR, 1)[0]

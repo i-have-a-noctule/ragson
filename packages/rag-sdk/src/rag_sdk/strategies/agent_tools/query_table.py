@@ -4,6 +4,7 @@ from typing import ClassVar
 from pydantic import JsonValue
 from typing_extensions import override
 
+from rag_sdk.authoring.table_profiles import TABLES_FOLDER
 from rag_sdk.chunks.building import text_content_hash
 from rag_sdk.chunks.schemas import AgentToolName
 from rag_sdk.core.schemas import FrozenModel
@@ -17,7 +18,6 @@ from rag_sdk.tables.schemas import TableQueryRequest, table_resource
 QUERY_TABLE_TOOL_NAME: AgentToolName = "query_table"
 QUERY_CHUNK_ID_SEPARATOR = "::query:"
 QUERY_DIGEST_CHARACTERS = 12
-TABLES_FOLDER = "tables"
 
 
 class QueryTableArguments(FrozenModel):
@@ -29,7 +29,8 @@ class QueryTableTool(AgentTool):
     name: ClassVar[AgentToolName] = QUERY_TABLE_TOOL_NAME
     guidance: ClassVar[str] = (
         "query_table: run one read-only SQLite SELECT on a table named in a table profile. "
-        "Use the table id as the table name. Use it for counts, sums, filters and exact values."
+        "Use the table id as the table name, and put a name in double quotes when it is an "
+        "SQL keyword. Use it for counts, sums, filters and exact values."
     )
 
     def __init__(self, *, table_store: TableStore, max_rows: int) -> None:
@@ -57,7 +58,7 @@ class QueryTableTool(AgentTool):
     @override
     def run(self, arguments: Mapping[str, JsonValue], context: AgentToolContext) -> AgentToolOutput:
         query_arguments = QueryTableArguments.model_validate(arguments)
-        table_id = query_arguments.table_id
+        table_id = query_arguments.table_id.strip().lower()
         knowledge_base_id = next(
             (
                 knowledge_base_id

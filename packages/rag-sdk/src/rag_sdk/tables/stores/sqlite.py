@@ -33,6 +33,9 @@ CONTINUE_QUERY = 0
 INTERRUPT_QUERY = 1
 TABLE_NAMES_QUERY = "SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name"
 READ_ONLY_URI_QUERY = "?mode=ro"
+SEVERAL_STATEMENTS_MESSAGE = "one statement at a time"
+MAXIMUM_VALUE_BYTES = 1_000_000
+MAXIMUM_SQL_CHARACTERS = 100_000
 
 
 def _allow_reads_only(action: int, *_: str | None) -> int:
@@ -41,6 +44,10 @@ def _allow_reads_only(action: int, *_: str | None) -> int:
 
 def _interrupt_after(deadline: float) -> int:
     return INTERRUPT_QUERY if time.monotonic() > deadline else CONTINUE_QUERY
+
+
+def _readable_cell(cell: TableCell | bytes) -> TableCell:
+    return cell.hex() if isinstance(cell, bytes) else cell
 
 
 def _read_only_connection(database_path: Path) -> sqlite3.Connection:
@@ -52,9 +59,13 @@ def _read_only_connection(database_path: Path) -> sqlite3.Connection:
 
 
 def _translated(error: sqlite3.Error, *, timeout_seconds: float) -> TableError:
-    if isinstance(error, sqlite3.ProgrammingError):
+    is_several_statements = isinstance(error, sqlite3.ProgrammingError) and (
+        SEVERAL_STATEMENTS_MESSAGE in str(error)
+    )
+    if is_several_statements:
         return ReadOnlyQueryError(reason="send exactly one SELECT statement")
-    error_code = error.sqlite_errorcode
+    # Errors that CPython raises itself (a failed UTF-8 decode) carry no SQLite error code.
+    error_code = getattr(error, "sqlite_errorcode", None)
     if error_code == sqlite3.SQLITE_INTERRUPT:
         return TableQueryTimeoutError(timeout_seconds=timeout_seconds)
     if error_code == sqlite3.SQLITE_AUTH:
@@ -93,6 +104,8 @@ class SqliteTableStore(TableStore):
         timeout_seconds = self._config.timeout_seconds
         with closing(_read_only_connection(database_path)) as connection:
             connection.set_authorizer(_allow_reads_only)
+            connection.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, MAXIMUM_VALUE_BYTES)
+            connection.setlimit(sqlite3.SQLITE_LIMIT_SQL_LENGTH, MAXIMUM_SQL_CHARACTERS)
             connection.set_progress_handler(
                 partial(_interrupt_after, time.monotonic() + timeout_seconds),
                 PROGRESS_HANDLER_INSTRUCTIONS,
@@ -103,7 +116,9 @@ class SqliteTableStore(TableStore):
             except sqlite3.Error as error:
                 raise _translated(error, timeout_seconds=timeout_seconds) from error
             columns = tuple(str(description[0]) for description in cursor.description or ())
-        rows: list[tuple[TableCell, ...]] = [tuple(row) for row in fetched_rows]
+        rows: list[tuple[TableCell, ...]] = [
+            tuple(_readable_cell(cell) for cell in row) for row in fetched_rows
+        ]
         return TableQueryResult(
             columns=columns,
             rows=tuple(rows[: request.max_rows]),

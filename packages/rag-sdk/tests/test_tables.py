@@ -6,6 +6,7 @@ from rag_sdk.tables.errors import (
     InvalidTableQueryError,
     ReadOnlyQueryError,
     TableNotFoundError,
+    TableWriteError,
 )
 from rag_sdk.tables.identifiers import sql_identifier, unique_identifier
 from rag_sdk.tables.profiling import infer_column_type, profile_table, typed_table
@@ -55,6 +56,7 @@ def test_sql_identifier_spells_labels_as_snake_case():
     assert sql_identifier("2026 budget") == "t_2026_budget"
     assert sql_identifier("Año") == "ano"
     assert sql_identifier("  ") == "column"
+    assert sql_identifier("SQLite Export") == "t_sqlite_export"
 
 
 def test_unique_identifier_numbers_repeated_names():
@@ -67,6 +69,7 @@ def test_infer_column_type_keeps_leading_zero_codes_as_text():
     assert infer_column_type(["1", "2.5"]) is ColumnType.REAL
     assert infer_column_type(["2026-01-05", "2026-01-06 10:00:00"]) is ColumnType.DATE
     assert infer_column_type(["02139", "10001"]) is ColumnType.TEXT
+    assert infer_column_type(["123456789012345678901234"]) is ColumnType.REAL
 
 
 def test_typed_table_drops_empty_rows_and_pads_short_rows():
@@ -152,3 +155,10 @@ def test_store_reports_sql_errors_and_unknown_tables(store, tmp_path):
 def test_table_resource_round_trips_the_table_id():
     resources = [table_resource(KNOWLEDGE_BASE_ID, "travel_expenses"), "upload://travel/a.csv"]
     assert table_ids_of(resources) == ("travel_expenses",)
+
+
+def test_write_tables_names_the_table_it_could_not_store(tmp_path):
+    database_path = tmp_path / "tables.sqlite3"
+    write_tables(database_path, [_table()])
+    with pytest.raises(TableWriteError, match="travel_expenses"):
+        write_tables(database_path, [_table()])

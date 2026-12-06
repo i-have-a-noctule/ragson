@@ -113,7 +113,21 @@ def test_read_document_reads_prose_and_points_tables_to_sql(tmp_path):
             ToolCall(call_id="r", name="read_document", arguments={"file_name": file_name})
         )
 
-    assert read("q3-sales-review.pptx") == "# Q3 sales"
+    assert read("q3-sales-review.pptx") == "# Q3 sales\n\n(cut at 10 characters)"
     assert read("travel.csv") == TABULAR_DOCUMENT_ANSWER
     assert read("../upload.json") == "document not found: ../upload.json"
     assert [chunk.concept_path for chunk in toolbox.touched_chunks] == ["q3-sales-review.pptx"]
+
+
+def test_query_table_accepts_any_case_and_returns_binary_cells_as_hex(table_toolbox):
+    assert (
+        table_toolbox.execute(_query_call("SELECT x'ff' AS raw", table_id="Travel_Expenses"))
+        == "| raw |\n| --- |\n| ff |"
+    )
+
+
+def test_query_table_reports_sql_errors_and_oversized_values(table_toolbox):
+    assert table_toolbox.execute(_query_call("SELECT ?")).startswith("the query failed")
+    assert table_toolbox.execute(_query_call("SELECT length(randomblob(500000000))")).startswith(
+        "the query failed"
+    )

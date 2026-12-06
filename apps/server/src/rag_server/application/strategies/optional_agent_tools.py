@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 
@@ -24,10 +25,21 @@ def _converted_directory(settings: Settings, knowledge_base_id: str) -> Path:
     return upload_paths(knowledge_base_id, settings).converted
 
 
+def _has_converted_documents(settings: Settings, knowledge_base_id: str) -> bool:
+    return _converted_directory(settings, knowledge_base_id).is_dir()
+
+
 class OptionalAgentTools:
-    def __init__(self, *, table_store: TableStore, document_reader: SourceDocumentReader) -> None:
+    def __init__(
+        self,
+        *,
+        table_store: TableStore,
+        document_reader: SourceDocumentReader,
+        has_converted_documents: Callable[[str], bool],
+    ) -> None:
         self._table_store = table_store
         self._document_reader = document_reader
+        self._has_converted_documents = has_converted_documents
 
     def for_query(
         self, query: RAGQuery, components: StrategyComponents, parameters: AgenticParameters
@@ -60,7 +72,12 @@ class OptionalAgentTools:
         collection_namer = CollectionNamer(
             embedding_model_name=components.embedding_model.model_name
         )
-        for knowledge_base_id in query.knowledge_base_ids:
+        readable_knowledge_base_ids = [
+            knowledge_base_id
+            for knowledge_base_id in query.knowledge_base_ids
+            if self._has_converted_documents(knowledge_base_id)
+        ]
+        for knowledge_base_id in readable_knowledge_base_ids:
             collection = components.vector_store.describe_collection(
                 collection_namer.collection_for(knowledge_base_id, query.index_id)
             )
@@ -78,4 +95,5 @@ def build_optional_agent_tools(settings: Settings, tracing: TracingRuntime) -> O
         document_reader=ConvertedMarkdownReader(
             converted_directory_of=partial(_converted_directory, settings), tracing=tracing
         ),
+        has_converted_documents=partial(_has_converted_documents, settings),
     )

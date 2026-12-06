@@ -20,10 +20,13 @@ INTEGER_PATTERN = re.compile(r"[+-]?(0|[1-9]\d*)")
 REAL_PATTERN = re.compile(r"[+-]?((0|[1-9]\d*)(\.\d*)?|\.\d+)([eE][+-]?\d+)?")
 ISO_DATE_PREFIX_PATTERN = re.compile(r"\d{4}-\d{2}-\d{2}")
 NUMERIC_COLUMN_TYPES = frozenset({ColumnType.INTEGER, ColumnType.REAL})
+SMALLEST_STORED_INTEGER = -(2**63)
+LARGEST_STORED_INTEGER = 2**63 - 1
 
 
 def _is_integer(cell: str) -> bool:
-    return INTEGER_PATTERN.fullmatch(cell) is not None
+    is_integer_text = INTEGER_PATTERN.fullmatch(cell) is not None
+    return is_integer_text and SMALLEST_STORED_INTEGER <= int(cell) <= LARGEST_STORED_INTEGER
 
 
 def _is_real(cell: str) -> bool:

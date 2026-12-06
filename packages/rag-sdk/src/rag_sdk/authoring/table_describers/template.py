@@ -14,6 +14,8 @@ ESCAPED_TABLE_CELL_SEPARATOR = "\\|"
 LIST_SEPARATOR = ", "
 MORE_VALUES_MARKER = "..."
 SECTION_SEPARATOR = "\n\n"
+MAXIMUM_CELL_CHARACTERS = 80
+CUT_CELL_MARKER = "..."
 TYPE_WORDS = {
     ColumnType.INTEGER: "number",
     ColumnType.REAL: "number",
@@ -22,14 +24,20 @@ TYPE_WORDS = {
 }
 
 
+def _short_cell(cell: str) -> str:
+    if len(cell) <= MAXIMUM_CELL_CHARACTERS:
+        return cell
+    return f"{cell[:MAXIMUM_CELL_CHARACTERS]}{CUT_CELL_MARKER}"
+
+
 def _text_values_phrase(column: ColumnProfile, row_count: int) -> str:
     distinct_values = column.distinct_values
-    listed_values = LIST_SEPARATOR.join(column.top_values)
+    listed_values = LIST_SEPARATOR.join(_short_cell(value) for value in column.top_values)
     if distinct_values <= TOP_VALUE_COUNT:
         return f"{distinct_values} values: {listed_values}"
     is_unique_per_row = distinct_values == row_count - column.empty_values
     if is_unique_per_row:
-        return f"{distinct_values} distinct values, for example {column.top_values[0]}"
+        return f"{distinct_values} distinct values, for example {_short_cell(column.top_values[0])}"
     return f"{distinct_values} values: {listed_values}{LIST_SEPARATOR}{MORE_VALUES_MARKER}"
 
 
@@ -49,7 +57,10 @@ def _column_line(column: ColumnProfile, row_count: int) -> str:
 
 
 def _escaped(cells: Sequence[str]) -> tuple[str, ...]:
-    return tuple(cell.replace(TABLE_CELL_SEPARATOR, ESCAPED_TABLE_CELL_SEPARATOR) for cell in cells)
+    return tuple(
+        _short_cell(cell).replace(TABLE_CELL_SEPARATOR, ESCAPED_TABLE_CELL_SEPARATOR)
+        for cell in cells
+    )
 
 
 def _sample_table(profile: TableProfile) -> str:

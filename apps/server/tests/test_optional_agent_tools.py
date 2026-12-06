@@ -64,6 +64,8 @@ def test_a_breadcrumb_index_adds_read_document_unless_its_toggle_is_off(tmp_path
             chunking=RecursiveChunking(include_breadcrumb=True),
         )
     )
+    assert "read_document" not in _offered_tool_names(harness, index_id=BREADCRUMB_INDEX_ID)
+    upload_paths(DEMO_KNOWLEDGE_BASE_ID, harness.settings).converted.mkdir(parents=True)
     assert "read_document" not in _offered_tool_names(harness)
     assert "read_document" in _offered_tool_names(harness, index_id=BREADCRUMB_INDEX_ID)
     assert "read_document" not in _offered_tool_names(

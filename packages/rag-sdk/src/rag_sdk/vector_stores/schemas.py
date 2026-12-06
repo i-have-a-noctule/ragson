@@ -13,8 +13,7 @@ from rag_sdk.ingestion.schemas import IngestionReport
 DistanceMetric = Literal["cosine"]
 # Version 2 stores concept attributes as flat, filterable record fields.
 LEGACY_RECORD_FORMAT_VERSION = 1
-FILTERABLE_RECORD_FORMAT_VERSION = 2
-CURRENT_RECORD_FORMAT_VERSION = 3
+CURRENT_RECORD_FORMAT_VERSION = 2
 
 
 class VectorStoreName(StrEnum):
@@ -41,10 +40,6 @@ class CollectionManifest(FrozenModel):
     @property
     def has_current_record_format(self) -> bool:
         return self.record_format_version >= CURRENT_RECORD_FORMAT_VERSION
-
-    @property
-    def has_filterable_records(self) -> bool:
-        return self.record_format_version >= FILTERABLE_RECORD_FORMAT_VERSION
 
 
 class VectorCollection(FrozenModel):

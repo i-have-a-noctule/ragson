@@ -3,6 +3,7 @@ from collections.abc import Mapping, Sequence
 from contextlib import closing
 from pathlib import Path
 
+from rag_sdk.tables.errors import TableWriteError
 from rag_sdk.tables.schemas import ColumnType, StoredTable, TableCell, TableColumn
 
 SQLITE_COLUMN_TYPES: Mapping[ColumnType, str] = {
@@ -51,5 +52,8 @@ def write_tables(database_path: Path, tables: Sequence[StoredTable]) -> None:
     database_path.parent.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(database_path)) as connection, connection:
         for table in tables:
-            connection.execute(_create_statement(table))
-            connection.executemany(_insert_statement(table), _stored_rows(table))
+            try:
+                connection.execute(_create_statement(table))
+                connection.executemany(_insert_statement(table), _stored_rows(table))
+            except sqlite3.Error as error:
+                raise TableWriteError(table_id=table.table_id, reason=str(error)) from error

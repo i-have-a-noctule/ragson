@@ -86,7 +86,6 @@ def publish_draft_files(draft: KnowledgeBaseDraft, settings: Settings) -> None:
     kept_new_documents = _move_kept_originals(paths, draft)
     remove_directory(paths.converted)
     move_directory_contents(paths.draft_converted, paths.converted)
-    _publish_tables_database(paths)
     # Details edited while the draft was open win over the title the draft started with.
     write_upload_manifest(
         paths,
@@ -112,6 +111,7 @@ def publish_draft_files(draft: KnowledgeBaseDraft, settings: Settings) -> None:
     if target.exists():
         target.replace(previous)
     staging.replace(target)
+    _publish_tables_database(paths)
     remove_directory(previous)
     remove_directory(paths.draft)
 

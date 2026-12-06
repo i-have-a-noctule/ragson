@@ -70,7 +70,9 @@ class ReadDocumentTool(AgentTool):
             return AgentToolOutput(text=TABULAR_DOCUMENT_ANSWER)
         except SourceDocumentNotFoundError:
             return AgentToolOutput(text=f"document not found: {file_name}")
-        document_text = document.markdown[: self._max_characters]
+        is_cut = len(document.markdown) > self._max_characters
+        cut_notice = f"\n\n(cut at {self._max_characters} characters)" if is_cut else ""
+        document_text = f"{document.markdown[: self._max_characters]}{cut_notice}"
         return AgentToolOutput(
             text=document_text,
             touched_chunks=(
