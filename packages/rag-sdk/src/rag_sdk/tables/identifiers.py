@@ -3,7 +3,7 @@ import unicodedata
 
 NON_IDENTIFIER_CHARACTERS = re.compile(r"[^a-z0-9]+")
 IDENTIFIER_SEPARATOR = "_"
-DIGIT_PREFIX = "t_"
+SAFE_IDENTIFIER_PREFIX = "t_"
 SQLITE_RESERVED_PREFIX = "sqlite_"
 DEFAULT_FALLBACK_IDENTIFIER = "column"
 FIRST_DUPLICATE_NUMBER = 2
@@ -22,7 +22,7 @@ def sql_identifier(text: str, *, fallback: str = DEFAULT_FALLBACK_IDENTIFIER) ->
         return fallback
     needs_prefix = identifier[0].isdigit() or identifier.startswith(SQLITE_RESERVED_PREFIX)
     if needs_prefix:
-        return f"{DIGIT_PREFIX}{identifier}"
+        return f"{SAFE_IDENTIFIER_PREFIX}{identifier}"
     return identifier
 
 

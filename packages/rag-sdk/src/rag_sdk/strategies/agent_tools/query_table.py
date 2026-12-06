@@ -1,4 +1,4 @@
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import ClassVar
 
 from pydantic import JsonValue
@@ -6,7 +6,7 @@ from typing_extensions import override
 
 from rag_sdk.authoring.table_profiles import TABLES_FOLDER
 from rag_sdk.chunks.building import text_content_hash
-from rag_sdk.chunks.schemas import AgentToolName
+from rag_sdk.chunks.schemas import AgentToolName, RetrievedChunk
 from rag_sdk.core.schemas import FrozenModel
 from rag_sdk.language_models.schemas import ToolSpec
 from rag_sdk.strategies.agent_tools.base import AgentTool, AgentToolContext, AgentToolOutput
@@ -23,6 +23,19 @@ QUERY_DIGEST_CHARACTERS = 12
 class QueryTableArguments(FrozenModel):
     table_id: str
     sql: str
+
+
+def _query_chunk(knowledge_base_id: str, table_id: str, sql: str, rows_text: str) -> RetrievedChunk:
+    query_digest = text_content_hash(sql)[:QUERY_DIGEST_CHARACTERS]
+    return synthetic_chunk(
+        chunk_id=(
+            f"{table_resource(knowledge_base_id, table_id)}{QUERY_CHUNK_ID_SEPARATOR}{query_digest}"
+        ),
+        knowledge_base_id=knowledge_base_id,
+        concept_path=f"{TABLES_FOLDER}/{table_id}.md",
+        text=f"{sql}\n\n{rows_text}",
+        found_by=QUERY_TABLE_TOOL_NAME,
+    )
 
 
 class QueryTableTool(AgentTool):
@@ -59,14 +72,7 @@ class QueryTableTool(AgentTool):
     def run(self, arguments: Mapping[str, JsonValue], context: AgentToolContext) -> AgentToolOutput:
         query_arguments = QueryTableArguments.model_validate(arguments)
         table_id = query_arguments.table_id.strip().lower()
-        knowledge_base_id = next(
-            (
-                knowledge_base_id
-                for knowledge_base_id in context.knowledge_base_ids
-                if table_id in self._table_store.table_ids(knowledge_base_id)
-            ),
-            None,
-        )
+        knowledge_base_id = self._knowledge_base_holding(table_id, context.knowledge_base_ids)
         if knowledge_base_id is None:
             return AgentToolOutput(text=f"table not found: {table_id}")
         try:
@@ -81,19 +87,21 @@ class QueryTableTool(AgentTool):
         except TableError as error:
             return AgentToolOutput(text=str(error))
         rows_text = markdown_rows(query_result)
-        query_digest = text_content_hash(query_arguments.sql)[:QUERY_DIGEST_CHARACTERS]
         return AgentToolOutput(
             text=rows_text,
             touched_chunks=(
-                synthetic_chunk(
-                    chunk_id=(
-                        f"{table_resource(knowledge_base_id, table_id)}"
-                        f"{QUERY_CHUNK_ID_SEPARATOR}{query_digest}"
-                    ),
-                    knowledge_base_id=knowledge_base_id,
-                    concept_path=f"{TABLES_FOLDER}/{table_id}.md",
-                    text=f"{query_arguments.sql}\n\n{rows_text}",
-                    found_by=self.name,
-                ),
+                _query_chunk(knowledge_base_id, table_id, query_arguments.sql, rows_text),
             ),
+        )
+
+    def _knowledge_base_holding(
+        self, table_id: str, knowledge_base_ids: Sequence[str]
+    ) -> str | None:
+        return next(
+            (
+                knowledge_base_id
+                for knowledge_base_id in knowledge_base_ids
+                if table_id in self._table_store.table_ids(knowledge_base_id)
+            ),
+            None,
         )

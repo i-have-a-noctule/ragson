@@ -57,6 +57,7 @@ from rag_server.application.knowledge_base_drafts.pipeline import (
 from rag_server.application.knowledge_base_drafts.publishing import (
     publish_draft_files,
     recover_interrupted_publishes,
+    resolved_tabular_strategy,
 )
 from rag_server.application.knowledge_base_drafts.registry import KnowledgeBaseDraftRegistry
 from rag_server.application.knowledge_base_drafts.schemas import (
@@ -101,16 +102,6 @@ DRAFT_PROCESSING_ERRORS = (RagSdkError, KnowledgeBaseDraftError, OSError)
 FILE_COUNT_LIMIT = "file count"
 PREVIEWABLE_SUFFIX = ".md"
 TEXT_ENCODING = "utf-8"
-
-
-def _resolved_tabular_strategy(
-    requested: TabularStrategy | None, manifest: UploadManifest | None
-) -> TabularStrategy:
-    if requested is not None:
-        return requested
-    if manifest is not None:
-        return manifest.tabular_strategy
-    return DEFAULT_TABULAR_STRATEGY
 
 
 def _concept_count(draft: KnowledgeBaseDraft) -> int:
@@ -167,7 +158,7 @@ class KnowledgeBaseDraftService:
             title=manifest.title if manifest else (title or "").strip() or knowledge_base_id,
             mode=DraftMode.ADD_DOCUMENTS if manifest else DraftMode.CREATE,
             composer=organiser.composer,
-            tabular_strategy=_resolved_tabular_strategy(tabular_strategy, manifest),
+            tabular_strategy=resolved_tabular_strategy(tabular_strategy, manifest),
             embedding_model=organiser.embedding_model,
             language_model=organiser.language_model,
             started_at=datetime.now(UTC),

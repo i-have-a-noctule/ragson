@@ -58,6 +58,16 @@ def _read_only_connection(database_path: Path) -> sqlite3.Connection:
     return connection
 
 
+def _guard_query(connection: sqlite3.Connection, *, timeout_seconds: float) -> None:
+    connection.set_authorizer(_allow_reads_only)
+    connection.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, MAXIMUM_VALUE_BYTES)
+    connection.setlimit(sqlite3.SQLITE_LIMIT_SQL_LENGTH, MAXIMUM_SQL_CHARACTERS)
+    connection.set_progress_handler(
+        partial(_interrupt_after, time.monotonic() + timeout_seconds),
+        PROGRESS_HANDLER_INSTRUCTIONS,
+    )
+
+
 def _translated(error: sqlite3.Error, *, timeout_seconds: float) -> TableError:
     is_several_statements = isinstance(error, sqlite3.ProgrammingError) and (
         SEVERAL_STATEMENTS_MESSAGE in str(error)
@@ -103,13 +113,7 @@ class SqliteTableStore(TableStore):
         database_path = self._database_path_of(request.knowledge_base_id)
         timeout_seconds = self._config.timeout_seconds
         with closing(_read_only_connection(database_path)) as connection:
-            connection.set_authorizer(_allow_reads_only)
-            connection.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, MAXIMUM_VALUE_BYTES)
-            connection.setlimit(sqlite3.SQLITE_LIMIT_SQL_LENGTH, MAXIMUM_SQL_CHARACTERS)
-            connection.set_progress_handler(
-                partial(_interrupt_after, time.monotonic() + timeout_seconds),
-                PROGRESS_HANDLER_INSTRUCTIONS,
-            )
+            _guard_query(connection, timeout_seconds=timeout_seconds)
             try:
                 cursor = connection.execute(request.sql)
                 fetched_rows = cursor.fetchmany(request.max_rows + 1)

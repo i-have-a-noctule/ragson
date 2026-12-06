@@ -720,6 +720,18 @@ function searchResultPassages(
 	});
 }
 
+function readDocumentId(
+	name: string,
+	toolArguments: Record<string, unknown>,
+): string | null {
+	const { concept_path: conceptPath, file_name: fileName } = toolArguments;
+	if (name === "read_concept" && typeof conceptPath === "string")
+		return `${conceptPath}${WHOLE_DOCUMENT_SUFFIX}`;
+	if (name === "read_document" && typeof fileName === "string")
+		return `${fileName}${SOURCE_DOCUMENT_SUFFIX}`;
+	return null;
+}
+
 function toolPassages(
 	name: string,
 	toolArguments: Record<string, unknown>,
@@ -727,22 +739,18 @@ function toolPassages(
 	passages: Map<string, PassageInfo>,
 ): string[] {
 	if (name === "search") return searchResultPassages(resultText, passages);
-	const documentId =
-		name === "read_concept" && typeof toolArguments.concept_path === "string"
-			? `${toolArguments.concept_path}${WHOLE_DOCUMENT_SUFFIX}`
-			: name === "read_document" && typeof toolArguments.file_name === "string"
-				? `${toolArguments.file_name}${SOURCE_DOCUMENT_SUFFIX}`
-				: null;
+	const documentId = readDocumentId(name, toolArguments);
 	return documentId && passages.has(documentId) ? [documentId] : [];
 }
 
 export function toolArgumentsText(toolArguments: Record<string, unknown>) {
 	const namedArgument = TOOL_ARGUMENT_KEYS.map(
 		(key) => toolArguments[key],
-	).find((argumentValue) => typeof argumentValue === "string");
-	return typeof namedArgument === "string"
-		? namedArgument
-		: Object.values(toolArguments).join(", ");
+	).find(
+		(argumentValue): argumentValue is string =>
+			typeof argumentValue === "string",
+	);
+	return namedArgument ?? Object.values(toolArguments).join(", ");
 }
 
 const TOOL_CAPTIONS: Record<string, (argumentsText: string) => string> = {

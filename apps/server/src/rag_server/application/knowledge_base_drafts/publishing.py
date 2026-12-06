@@ -65,13 +65,13 @@ def _publish_tables_database(paths: KnowledgeBaseUploadPaths) -> None:
     paths.tables_database.unlink(missing_ok=True)
 
 
-def _published_tabular_strategy(
-    draft: KnowledgeBaseDraft, previous_manifest: UploadManifest | None
+def resolved_tabular_strategy(
+    requested: TabularStrategy | None, manifest: UploadManifest | None
 ) -> TabularStrategy:
-    if draft.tabular_strategy is not None:
-        return draft.tabular_strategy
-    if previous_manifest is not None:
-        return previous_manifest.tabular_strategy
+    if requested is not None:
+        return requested
+    if manifest is not None:
+        return manifest.tabular_strategy
     return DEFAULT_TABULAR_STRATEGY
 
 
@@ -95,7 +95,7 @@ def publish_draft_files(draft: KnowledgeBaseDraft, settings: Settings) -> None:
             description=previous_manifest.description if previous_manifest else None,
             source="okf_bundle" if draft.mode is DraftMode.IMPORT_BUNDLE else "documents",
             composer=draft.composer,
-            tabular_strategy=_published_tabular_strategy(draft, previous_manifest),
+            tabular_strategy=resolved_tabular_strategy(draft.tabular_strategy, previous_manifest),
             embedding_model=draft.embedding_model,
             language_model=draft.language_model,
             created_at=previous_manifest.created_at if previous_manifest else datetime.now(UTC),
