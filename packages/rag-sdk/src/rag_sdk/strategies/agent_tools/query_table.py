@@ -1,0 +1,98 @@
+from collections.abc import Mapping
+from typing import ClassVar
+
+from pydantic import JsonValue
+from typing_extensions import override
+
+from rag_sdk.chunks.building import text_content_hash
+from rag_sdk.chunks.schemas import AgentToolName
+from rag_sdk.core.schemas import FrozenModel
+from rag_sdk.language_models.schemas import ToolSpec
+from rag_sdk.strategies.agent_tools.base import AgentTool, AgentToolContext, AgentToolOutput
+from rag_sdk.strategies.agent_tools.results import markdown_rows, synthetic_chunk
+from rag_sdk.tables.base import TableStore
+from rag_sdk.tables.errors import TableError
+from rag_sdk.tables.schemas import TableQueryRequest, table_resource
+
+QUERY_TABLE_TOOL_NAME: AgentToolName = "query_table"
+QUERY_CHUNK_ID_SEPARATOR = "::query:"
+QUERY_DIGEST_CHARACTERS = 12
+TABLES_FOLDER = "tables"
+
+
+class QueryTableArguments(FrozenModel):
+    table_id: str
+    sql: str
+
+
+class QueryTableTool(AgentTool):
+    name: ClassVar[AgentToolName] = QUERY_TABLE_TOOL_NAME
+    guidance: ClassVar[str] = (
+        "query_table: run one read-only SQLite SELECT on a table named in a table profile. "
+        "Use the table id as the table name. Use it for counts, sums, filters and exact values."
+    )
+
+    def __init__(self, *, table_store: TableStore, max_rows: int) -> None:
+        self._table_store = table_store
+        self._max_rows = max_rows
+
+    @override
+    def spec(self) -> ToolSpec:
+        return ToolSpec(
+            name=self.name,
+            description=self.guidance,
+            parameters_schema={
+                "type": "object",
+                "properties": {
+                    "table_id": {
+                        "type": "string",
+                        "description": "Table id from a table profile",
+                    },
+                    "sql": {"type": "string", "description": "One SQLite SELECT statement"},
+                },
+                "required": ["table_id", "sql"],
+            },
+        )
+
+    @override
+    def run(self, arguments: Mapping[str, JsonValue], context: AgentToolContext) -> AgentToolOutput:
+        query_arguments = QueryTableArguments.model_validate(arguments)
+        table_id = query_arguments.table_id
+        knowledge_base_id = next(
+            (
+                knowledge_base_id
+                for knowledge_base_id in context.knowledge_base_ids
+                if table_id in self._table_store.table_ids(knowledge_base_id)
+            ),
+            None,
+        )
+        if knowledge_base_id is None:
+            return AgentToolOutput(text=f"table not found: {table_id}")
+        try:
+            query_result = self._table_store.query(
+                TableQueryRequest(
+                    knowledge_base_id=knowledge_base_id,
+                    table_id=table_id,
+                    sql=query_arguments.sql,
+                    max_rows=self._max_rows,
+                )
+            )
+        except TableError as error:
+            return AgentToolOutput(text=str(error))
+        rows_text = markdown_rows(query_result)
+        query_digest = text_content_hash(query_arguments.sql)[:QUERY_DIGEST_CHARACTERS]
+        return AgentToolOutput(
+            text=rows_text,
+            touched_chunks=(
+                synthetic_chunk(
+                    chunk_id=(
+                        f"{table_resource(knowledge_base_id, table_id)}"
+                        f"{QUERY_CHUNK_ID_SEPARATOR}{query_digest}"
+                    ),
+                    knowledge_base_id=knowledge_base_id,
+                    concept_path=f"{TABLES_FOLDER}/{table_id}.md",
+                    text=f"{query_arguments.sql}\n\n{rows_text}",
+                    found_by=self.name,
+                ),
+            ),
+        )

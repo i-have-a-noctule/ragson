@@ -25,6 +25,7 @@ from rag_sdk.retrieval.schemas import (
     GraphRetrievalConfig,
     QueryExpansionConfig,
 )
+from rag_sdk.tables.schemas import MAXIMUM_QUERY_ROWS
 
 StrategyName = Literal[
     "simple",
@@ -66,6 +67,7 @@ def parameter_guidance(
 DEFAULT_TOP_K = 5
 DEFAULT_AGENT_SEARCH_RESULT_COUNT = 5
 DEFAULT_AGENT_MAX_TOOL_RESULT_CHARACTERS = 4000
+DEFAULT_AGENT_MAX_QUERY_ROWS = 50
 
 LOST_IN_THE_MIDDLE_SOURCE = ParameterSource(
     label="Liu et al. 2023, Lost in the Middle",
@@ -428,6 +430,38 @@ class AgenticParameters(StrategyParameters):
         ),
         json_schema_extra=parameter_guidance(
             recommended_range="2000-8000", sources=(AGENTIC_FAILURE_MODES_SOURCE,)
+        ),
+    )
+    read_document_tool: bool = Field(
+        default=True,
+        title="Read whole documents",
+        description=(
+            "Lets the agent read the full text of an original document named in a chunk "
+            "breadcrumb. It works only on an index built with breadcrumbs."
+        ),
+        json_schema_extra=parameter_guidance(
+            recommended_range="on", sources=(AGENTIC_FAILURE_MODES_SOURCE,)
+        ),
+    )
+    query_table_tool: bool = Field(
+        default=True,
+        title="Query tables with SQL",
+        description=(
+            "Lets the agent run one read-only SQL query on a CSV or Excel table. "
+            "It works only when the knowledge base stores tables."
+        ),
+        json_schema_extra=parameter_guidance(
+            recommended_range="on", sources=(AGENTIC_FAILURE_MODES_SOURCE,)
+        ),
+    )
+    max_query_rows: int = Field(
+        default=DEFAULT_AGENT_MAX_QUERY_ROWS,
+        ge=1,
+        le=MAXIMUM_QUERY_ROWS,
+        title="Rows per table query",
+        description="A table query returns at most this many rows to the agent.",
+        json_schema_extra=parameter_guidance(
+            recommended_range="20-100", sources=(AGENTIC_FAILURE_MODES_SOURCE,)
         ),
     )
 
