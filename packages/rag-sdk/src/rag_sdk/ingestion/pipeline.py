@@ -1,8 +1,8 @@
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
-from rag_sdk.chunking.base import Chunker
-from rag_sdk.chunking.factory import build_chunker
+from rag_sdk.chunking.factory import build_chunker_router
+from rag_sdk.chunking.routing import ChunkerRouter
 from rag_sdk.chunking.schemas import ChunkingConfig, ChunkingRequest, ChunkingResult
 from rag_sdk.chunks.schemas import Chunk
 from rag_sdk.core.batching import batched
@@ -193,7 +193,7 @@ class IngestionPipeline:
                 progress=progress,
             )
         stored_dimensions = None if requires_rebuild else _stored_dimensions(existing)
-        chunker = build_chunker(
+        chunker = build_chunker_router(
             resolved_chunking, embedding_model=self._embedding_model, tracing=self._tracing
         )
         chunk_diff = self._chunk_diff(
@@ -301,7 +301,7 @@ class IngestionPipeline:
     def _chunk_diff(
         self,
         bundle: KnowledgeBundle,
-        chunker: Chunker,
+        chunker: ChunkerRouter,
         collection: str,
         *,
         rewrites_every_chunk: bool,

@@ -10,10 +10,12 @@ from rag_sdk.chunking.chunkers.recursive import RecursiveChunker
 from rag_sdk.chunking.chunkers.semantic import SemanticChunker
 from rag_sdk.chunking.chunkers.sentence import SentenceChunker
 from rag_sdk.chunking.chunkers.whole_document import WholeDocumentChunker
-from rag_sdk.chunking.factory import build_chunker, default_chunking_config
+from rag_sdk.chunking.factory import build_chunker, build_chunker_router, default_chunking_config
+from rag_sdk.chunking.routing import content_kind_of
 from rag_sdk.chunking.schemas import (
     ChunkerName,
     ChunkingRequest,
+    ContentKind,
     FixedSizeChunking,
     MarkdownHeadingsChunking,
     RecursiveChunking,
@@ -23,7 +25,7 @@ from rag_sdk.chunking.schemas import (
 )
 from rag_sdk.chunking.text_splitting import percentile
 from rag_sdk.chunks.schemas import Chunk
-from rag_sdk.knowledge.schemas import ConceptDoc
+from rag_sdk.knowledge.schemas import ConceptDoc, SourceRef
 from rag_sdk.testing.embeddings import FakeEmbeddingModel
 
 KNOWLEDGE_BASE_ID = "test-knowledge-base"
@@ -196,3 +198,38 @@ def test_build_chunker_and_default_config_follow_requested_parameters():
     for chunker_name in ChunkerName:
         config = chunking_config_adapter.validate_python({"chunker": chunker_name})
         assert build_chunker(config, embedding_model=embedding_model).name == chunker_name
+
+
+TABLE_PROFILE_BODY = "\n".join(
+    [
+        "Table `travel_expenses` from travel-expenses.csv.",
+        *(f"- column_{position}: number, from 1 to 99" for position in range(200)),
+    ]
+)
+
+
+def test_router_keeps_a_table_profile_as_one_chunk():
+    table_concept = ConceptDoc(
+        path="tables/travel_expenses.md",
+        concept_type="reference",
+        title="Travel expenses",
+        body=TABLE_PROFILE_BODY,
+        content_hash="hash",
+        sources=(
+            SourceRef(resource="upload://travel/travel-expenses.csv"),
+            SourceRef(resource="table://travel/travel_expenses"),
+        ),
+    )
+    router = build_chunker_router(RecursiveChunking(), embedding_model=FakeEmbeddingModel())
+    assert content_kind_of(table_concept) is ContentKind.TABLE_PROFILE
+    table_chunks = router.chunk(
+        ChunkingRequest(knowledge_base_id=KNOWLEDGE_BASE_ID, concept=table_concept)
+    ).chunks
+    prose_chunks = router.chunk(
+        ChunkingRequest(
+            knowledge_base_id=KNOWLEDGE_BASE_ID, concept=make_concept(TABLE_PROFILE_BODY)
+        )
+    ).chunks
+    assert len(table_chunks) == 1
+    assert len(prose_chunks) > 1
+    assert router.name is ChunkerName.RECURSIVE

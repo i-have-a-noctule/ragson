@@ -34,6 +34,11 @@ class ChunkerName(StrEnum):
     SEMANTIC = "semantic"
 
 
+class ContentKind(StrEnum):
+    PROSE = "prose"
+    TABLE_PROFILE = "table_profile"
+
+
 class ChunkingParameters(FrozenModel):
     model_config = ConfigDict(frozen=True, extra="ignore")
 
