@@ -138,10 +138,29 @@ export function SectionRail({
 									<candidate.Icon aria-hidden="true" />
 									<span className="rail-label rail-text">
 										<span className="rail-name">{candidate.label}</span>
-										{signal && (
-											<span className="rail-status">{signal.line}</span>
+										{signal?.attention ? (
+											<span className="rail-status" data-level={signal.level}>
+												<span
+													className="signal-led"
+													data-level={signal.level}
+													aria-hidden="true"
+												/>
+												{signal.line}
+											</span>
+										) : (
+											<span className="rail-status">
+												{candidate.description}
+											</span>
 										)}
 									</span>
+									{signal && (
+										<span
+											className="rail-label rail-count"
+											data-level={signal.attention ? signal.level : undefined}
+										>
+											{signal.count}
+										</span>
+									)}
 									{signal && signal.level !== "ok" && (
 										<span
 											className="signal-led"

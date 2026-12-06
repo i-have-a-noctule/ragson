@@ -23,6 +23,7 @@ export type SectionGroup = "Run" | "Data" | "Configure";
 export interface SectionInfo {
 	path: SectionPath;
 	label: string;
+	description: string;
 	group: SectionGroup;
 	shortcutKey: string;
 	Icon: LucideIcon;
@@ -32,6 +33,7 @@ export const SECTIONS: SectionInfo[] = [
 	{
 		path: "/experiments",
 		label: "Experiments",
+		description: "Compare architectures",
 		group: "Run",
 		shortcutKey: "1",
 		Icon: FlaskConical,
@@ -39,6 +41,7 @@ export const SECTIONS: SectionInfo[] = [
 	{
 		path: "/history",
 		label: "Runs",
+		description: "Questions and traces",
 		group: "Run",
 		shortcutKey: "2",
 		Icon: History,
@@ -46,6 +49,7 @@ export const SECTIONS: SectionInfo[] = [
 	{
 		path: "/knowledge-bases",
 		label: "Knowledge bases",
+		description: "Indexed documents",
 		group: "Data",
 		shortcutKey: "3",
 		Icon: Layers,
@@ -53,6 +57,7 @@ export const SECTIONS: SectionInfo[] = [
 	{
 		path: "/datasets",
 		label: "Datasets",
+		description: "Test cases to score",
 		group: "Data",
 		shortcutKey: "4",
 		Icon: Database,
@@ -60,6 +65,7 @@ export const SECTIONS: SectionInfo[] = [
 	{
 		path: "/strategies",
 		label: "Architectures",
+		description: "RAG pipelines to tune",
 		group: "Configure",
 		shortcutKey: "5",
 		Icon: SlidersHorizontal,
@@ -67,6 +73,7 @@ export const SECTIONS: SectionInfo[] = [
 	{
 		path: "/providers",
 		label: "Models",
+		description: "LLMs & embeddings",
 		group: "Configure",
 		shortcutKey: "6",
 		Icon: Plug,
@@ -74,6 +81,7 @@ export const SECTIONS: SectionInfo[] = [
 	{
 		path: "/infrastructure",
 		label: "Storage",
+		description: "Vector & graph stores",
 		group: "Configure",
 		shortcutKey: "7",
 		Icon: Server,
