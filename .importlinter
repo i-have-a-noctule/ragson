@@ -45,6 +45,7 @@ source_modules =
     rag_sdk.conversion
     rag_sdk.authoring
     rag_sdk.tables
+    rag_sdk.source_documents
     rag_sdk.testing
 forbidden_modules = rag_sdk.integrations
 
