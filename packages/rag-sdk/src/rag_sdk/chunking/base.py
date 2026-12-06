@@ -2,6 +2,7 @@ from abc import abstractmethod
 from collections.abc import Sequence
 from typing import ClassVar, final
 
+from rag_sdk.chunking.breadcrumbs import BREADCRUMB_TEXT_SEPARATOR, breadcrumb_of
 from rag_sdk.chunking.schemas import (
     ChunkerName,
     ChunkingRequest,
@@ -10,7 +11,7 @@ from rag_sdk.chunking.schemas import (
     TextSplit,
 )
 from rag_sdk.chunks.building import concept_attributes_of, text_content_hash
-from rag_sdk.chunks.schemas import Chunk
+from rag_sdk.chunks.schemas import Chunk, ConceptAttributes
 from rag_sdk.core.component import Component
 from rag_sdk.knowledge.schemas import ConceptDoc
 from rag_sdk.tracing.payloads import observation_usage
@@ -53,15 +54,29 @@ def _chunks_from_sections(
         if section.text.strip()
     ]
     return tuple(
-        Chunk(
-            chunk_id=f"{request.concept.path}{CHUNK_ID_SEPARATOR}{ordinal}",
-            knowledge_base_id=request.knowledge_base_id,
-            concept_path=request.concept.path,
-            ordinal=ordinal,
-            heading_path=section.heading_path,
-            text=section.text,
-            content_hash=text_content_hash(section.text),
-            concept=concept_attributes,
-        )
+        _chunk(request, concept_attributes, ordinal, section)
         for ordinal, section in enumerate(non_empty_sections)
+    )
+
+
+def _chunk(
+    request: ChunkingRequest,
+    concept_attributes: ConceptAttributes,
+    ordinal: int,
+    section: TextSection,
+) -> Chunk:
+    breadcrumb = (
+        breadcrumb_of(request.concept, section.heading_path) if request.include_breadcrumb else None
+    )
+    text = f"{breadcrumb}{BREADCRUMB_TEXT_SEPARATOR}{section.text}" if breadcrumb else section.text
+    return Chunk(
+        chunk_id=f"{request.concept.path}{CHUNK_ID_SEPARATOR}{ordinal}",
+        knowledge_base_id=request.knowledge_base_id,
+        concept_path=request.concept.path,
+        ordinal=ordinal,
+        heading_path=section.heading_path,
+        breadcrumb=breadcrumb,
+        text=text,
+        content_hash=text_content_hash(text),
+        concept=concept_attributes,
     )

@@ -9,6 +9,7 @@ KNOWLEDGE_BASE_ID_FIELD = "knowledge_base_id"
 CONCEPT_PATH_FIELD = "concept_path"
 ORDINAL_FIELD = "ordinal"
 HEADING_PATH_FIELD = "heading_path"
+BREADCRUMB_FIELD = "breadcrumb"
 CONTENT_HASH_FIELD = "content_hash"
 CONCEPT_FIELD = "concept_json"
 CONCEPT_TYPE_FIELD = "concept_type"
@@ -40,6 +41,8 @@ def chunk_to_record(chunk: Chunk) -> StoredChunkRecord:
     }
     if chunk.heading_path is not None:
         fields[HEADING_PATH_FIELD] = chunk.heading_path
+    if chunk.breadcrumb is not None:
+        fields[BREADCRUMB_FIELD] = chunk.breadcrumb
     if chunk.concept.concept_type is not None:
         fields[CONCEPT_TYPE_FIELD] = chunk.concept.concept_type
     return StoredChunkRecord(chunk_id=chunk.chunk_id, text=chunk.text, fields=fields)
@@ -56,6 +59,7 @@ def chunk_from_record(record: StoredChunkRecord) -> Chunk:
         concept_path=str(record.fields[CONCEPT_PATH_FIELD]),
         ordinal=int(record.fields[ORDINAL_FIELD]),
         heading_path=_optional_text(record.fields.get(HEADING_PATH_FIELD)),
+        breadcrumb=_optional_text(record.fields.get(BREADCRUMB_FIELD)),
         text=record.text,
         content_hash=str(record.fields[CONTENT_HASH_FIELD]),
         concept=ConceptAttributes.model_validate_json(str(record.fields[CONCEPT_FIELD])),

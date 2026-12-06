@@ -201,6 +201,7 @@ class IngestionPipeline:
             chunker,
             collection,
             rewrites_every_chunk=_has_outdated_record_format(existing),
+            include_breadcrumb=resolved_chunking.include_breadcrumb,
             progress=progress,
         )
         if not requires_rebuild:
@@ -305,6 +306,7 @@ class IngestionPipeline:
         collection: str,
         *,
         rewrites_every_chunk: bool,
+        include_breadcrumb: bool,
         progress: ProgressListener,
     ) -> ChunkDiff:
         with self._tracing.span(SpanRequest(name="ingest.chunk_diff")) as observation:
@@ -313,7 +315,11 @@ class IngestionPipeline:
             for concept in bundle.concepts:
                 chunking_results.append(
                     chunker.chunk(
-                        ChunkingRequest(knowledge_base_id=bundle.knowledge_base_id, concept=concept)
+                        ChunkingRequest(
+                            knowledge_base_id=bundle.knowledge_base_id,
+                            concept=concept,
+                            include_breadcrumb=include_breadcrumb,
+                        )
                     )
                 )
                 progress(

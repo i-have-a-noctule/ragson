@@ -60,7 +60,7 @@ class VectorRetriever(Retriever):
                 indexed_dimensions=indexed_dimensions,
                 query_dimensions=len(query_vector),
             )
-        is_unfilterable = not described_collection.manifest.has_current_record_format
+        is_unfilterable = not described_collection.manifest.has_filterable_records
         if request.concept_filter is not None and is_unfilterable:
             raise ConceptFilterUnsupportedError(collection=collection)
         return self._vector_store.query(

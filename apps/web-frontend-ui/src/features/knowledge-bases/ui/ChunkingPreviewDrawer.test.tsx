@@ -8,7 +8,7 @@ const renderDrawer = (documentCount: number | undefined) =>
 		<ChunkingPreviewDrawer
 			knowledgeBaseId="support-tickets"
 			documentCount={documentCount}
-			chunking={{ chunker: "whole_doc" }}
+			chunking={{ chunker: "whole_doc", include_breadcrumb: false }}
 			embedding={null}
 		/>,
 	);

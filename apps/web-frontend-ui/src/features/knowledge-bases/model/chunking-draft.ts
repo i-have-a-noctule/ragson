@@ -52,28 +52,35 @@ function configFor(
 ): ChunkingConfig {
 	switch (chunker) {
 		case "whole_doc":
-			return { chunker };
+			return { chunker, include_breadcrumb: false };
 		case "fixed_size":
 		case "recursive":
 			return {
 				chunker,
 				chunk_size: values.chunk_size,
 				chunk_overlap: values.chunk_overlap,
+				include_breadcrumb: false,
 			};
 		case "sentence":
 			return {
 				chunker,
 				sentences_per_chunk: values.sentences_per_chunk,
 				sentence_overlap: values.sentence_overlap,
+				include_breadcrumb: false,
 			};
 		case "markdown_headings":
-			return { chunker, min_section_characters: values.min_section_characters };
+			return {
+				chunker,
+				min_section_characters: values.min_section_characters,
+				include_breadcrumb: false,
+			};
 		case "semantic":
 			return {
 				chunker,
 				breakpoint_percentile: values.breakpoint_percentile,
 				sentence_buffer_size: values.sentence_buffer_size,
 				max_chunk_characters: values.max_chunk_characters,
+				include_breadcrumb: false,
 			};
 	}
 }

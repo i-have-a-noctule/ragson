@@ -62,6 +62,7 @@ class Chunk(FrozenModel):
     concept_path: str
     ordinal: int = Field(ge=0)
     heading_path: str | None = None
+    breadcrumb: str | None = None
     text: str
     content_hash: str
     concept: ConceptAttributes = ConceptAttributes()

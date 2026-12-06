@@ -4,6 +4,7 @@ from hypothesis import strategies as st
 from pydantic import ValidationError
 
 from rag_sdk.chunking.base import Chunker
+from rag_sdk.chunking.breadcrumbs import BREADCRUMB_SEPARATOR
 from rag_sdk.chunking.chunkers.fixed_size import FixedSizeChunker
 from rag_sdk.chunking.chunkers.markdown_headings import MarkdownHeadingChunker
 from rag_sdk.chunking.chunkers.recursive import RecursiveChunker
@@ -233,3 +234,51 @@ def test_router_keeps_a_table_profile_as_one_chunk():
     assert len(table_chunks) == 1
     assert len(prose_chunks) > 1
     assert router.name is ChunkerName.RECURSIVE
+
+
+DECK_CONCEPT = ConceptDoc(
+    path="sales/regional-results.md",
+    concept_type="concept",
+    title="Regional results",
+    body="# Regional results\n\nEMEA grew 12 percent.\n\n## North\n\nNorth grew 4 percent.",
+    content_hash="hash",
+    sources=(SourceRef(resource="upload://sales/q3-sales-review.pptx"),),
+)
+
+
+def test_breadcrumb_starts_each_chunk_and_changes_its_hash():
+    chunker = RecursiveChunker(config=RecursiveChunking())
+    plain = chunker.chunk(ChunkingRequest(knowledge_base_id="sales", concept=DECK_CONCEPT)).chunks
+    with_breadcrumb = chunker.chunk(
+        ChunkingRequest(knowledge_base_id="sales", concept=DECK_CONCEPT, include_breadcrumb=True)
+    ).chunks
+    assert plain[0].breadcrumb is None
+    assert (
+        with_breadcrumb[0].breadcrumb
+        == f"q3-sales-review.pptx{BREADCRUMB_SEPARATOR}Regional results"
+    )
+    assert with_breadcrumb[0].text.startswith(
+        f"q3-sales-review.pptx{BREADCRUMB_SEPARATOR}Regional results\n\n"
+    )
+    assert with_breadcrumb[0].content_hash != plain[0].content_hash
+
+
+def test_breadcrumb_adds_the_heading_path_and_falls_back_to_the_concept_path():
+    chunker = MarkdownHeadingChunker(config=MarkdownHeadingsChunking(min_section_characters=0))
+    imported_concept = DECK_CONCEPT.model_copy(update={"sources": ()})
+    breadcrumbs = [
+        chunk.breadcrumb
+        for chunk in chunker.chunk(
+            ChunkingRequest(
+                knowledge_base_id="sales", concept=imported_concept, include_breadcrumb=True
+            )
+        ).chunks
+    ]
+    assert breadcrumbs[-1] == BREADCRUMB_SEPARATOR.join(
+        ("sales/regional-results.md", "Regional results", "North")
+    )
+
+
+def test_old_chunking_configs_load_without_a_breadcrumb():
+    config = chunking_config_adapter.validate_python({"chunker": "recursive", "chunk_size": 500})
+    assert config.include_breadcrumb is False

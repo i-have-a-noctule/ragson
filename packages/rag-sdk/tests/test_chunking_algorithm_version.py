@@ -53,6 +53,14 @@ CHUNK_OUTPUT_DIGESTS_BY_ALGORITHM_VERSION: dict[int, dict[str, str]] = {
         "markdown_headings": "155642afc86cf8f9bcbfe80eeb5aef9e91b42a1f2d2ea4871e3573922cf6a7e5",
         "semantic": "e006aea02b4b7745c3eb30384af8bb1d7bb96c8d694cd0ac92c0d07d6ca2d3b7",
     },
+    2: {
+        "whole_doc": "39e26aa7eece8398b73405caee5df5bcdff57c65a2d4975c5ed66d633b19510e",
+        "fixed_size": "0a477c4b1d7afaf388577ca4708df11a86e9e0f34cd2902448db50a1c7774ff1",
+        "recursive": "69d75977ef52b8858bfa2f482b672d3e0611d04223f4e56678d6d8cdf4f617ea",
+        "sentence": "e445970253e9cfa6536b5fce4dd8c1005362613d8b09a99000b4b8e533aea04b",
+        "markdown_headings": "f51c006601ce8cfec24af4765e50c0829843ec42ea3fb2be2cf57e923e43b606",
+        "semantic": "2cad0d3a3f06e69f58cd2fd8b9e90c89e2bd4ea1eb6f73aa353a35d0e83fb26c",
+    },
 }
 CHANGED_OUTPUT_MESSAGE = (
     "Chunker output changed. Bump CHUNKING_ALGORITHM_VERSION and record the new digests here, "

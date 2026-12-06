@@ -18,7 +18,7 @@ const index = (
 	status,
 	chunks: 10,
 	chunker: "whole_doc",
-	chunking: { chunker: "whole_doc" },
+	chunking: { chunker: "whole_doc", include_breadcrumb: false },
 });
 
 const catalog: IndexCatalog = {

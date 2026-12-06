@@ -28,7 +28,12 @@ test("builds a typed config the index id can be derived from", () => {
 	});
 	expect(draft).toEqual({
 		ok: true,
-		chunking: { chunker: "recursive", chunk_size: 800, chunk_overlap: 100 },
+		chunking: {
+			chunker: "recursive",
+			chunk_size: 800,
+			chunk_overlap: 100,
+			include_breadcrumb: false,
+		},
 	});
 	if (draft.ok) expect(indexIdFor(draft.chunking)).toBe("recursive-800-100");
 });

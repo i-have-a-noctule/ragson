@@ -2065,6 +2065,11 @@ export interface components {
              * @enum {string}
              */
             chunker: "fixed_size";
+            /**
+             * Include Breadcrumb
+             * @default false
+             */
+            include_breadcrumb: boolean;
         };
         /** FlaggedSpan */
         FlaggedSpan: {
@@ -2642,6 +2647,11 @@ export interface components {
              */
             chunker: "markdown_headings";
             /**
+             * Include Breadcrumb
+             * @default false
+             */
+            include_breadcrumb: boolean;
+            /**
              * Min Section Characters
              * @default 200
              */
@@ -2987,9 +2997,16 @@ export interface components {
              * @enum {string}
              */
             chunker: "recursive";
+            /**
+             * Include Breadcrumb
+             * @default false
+             */
+            include_breadcrumb: boolean;
         };
         /** RetrievedChunk */
         RetrievedChunk: {
+            /** Breadcrumb */
+            breadcrumb?: string | null;
             /** Chunk Id */
             chunk_id: string;
             /**
@@ -3070,6 +3087,11 @@ export interface components {
              */
             chunker: "semantic";
             /**
+             * Include Breadcrumb
+             * @default false
+             */
+            include_breadcrumb: boolean;
+            /**
              * Max Chunk Characters
              * @default 2000
              */
@@ -3087,6 +3109,11 @@ export interface components {
              * @enum {string}
              */
             chunker: "sentence";
+            /**
+             * Include Breadcrumb
+             * @default false
+             */
+            include_breadcrumb: boolean;
             /**
              * Sentence Overlap
              * @default 1
@@ -3367,6 +3394,11 @@ export interface components {
              * @enum {string}
              */
             chunker: "whole_doc";
+            /**
+             * Include Breadcrumb
+             * @default false
+             */
+            include_breadcrumb: boolean;
         };
     };
     responses: never;
