@@ -321,3 +321,113 @@
 	max-width: 240px;
 	text-align: right;
 }
+
+/* New dataset drawer: the fields of a case, unframed rows split by hairlines (DESIGN.md, earned containers). */
+.case-fields {
+	display: grid;
+	gap: var(--spacing-8);
+}
+
+.case-field-list {
+	display: grid;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.case-field {
+	display: grid;
+	grid-template-columns: 16px minmax(0, 1fr);
+	column-gap: var(--spacing-12);
+	row-gap: var(--spacing-4);
+	padding: var(--spacing-12) 0;
+}
+
+.case-field + .case-field {
+	border-top: 1px solid var(--border-hairline);
+}
+
+.case-field-icon {
+	width: 16px;
+	height: 16px;
+	margin-top: 2px;
+	color: var(--text-subtle);
+}
+
+.case-field-name {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-8);
+	font-size: var(--text-body-sm);
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
+}
+
+.case-field-name code {
+	font-family: var(--font-code);
+	font-size: var(--text-label);
+}
+
+.case-field-optional {
+	font-size: var(--text-label-sm);
+	font-weight: var(--font-weight-regular);
+	color: var(--text-subtle);
+}
+
+.case-field-description {
+	grid-column: 2;
+	font-size: var(--text-label);
+	line-height: var(--leading-label);
+	color: var(--text-muted);
+}
+
+.file-template {
+	display: grid;
+	justify-items: start;
+	gap: var(--spacing-8);
+}
+
+/* The file check under the file input: a ready line, or the problems with their row numbers. */
+.file-check {
+	display: grid;
+	gap: var(--spacing-8);
+}
+
+.file-check-ready {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	font-size: var(--text-body-sm);
+	color: var(--text-strong);
+}
+
+.file-check-ready svg {
+	width: 16px;
+	height: 16px;
+	color: var(--accent-brand);
+}
+
+.file-check-title {
+	color: var(--status-error);
+	font-weight: var(--font-weight-medium);
+}
+
+.file-issues {
+	display: grid;
+	gap: var(--spacing-4);
+	max-height: 168px;
+	margin: var(--spacing-8) 0 0;
+	padding: 0;
+	overflow-y: auto;
+	list-style: none;
+	font-size: var(--text-label);
+	line-height: var(--leading-label);
+}
+
+.file-issue-row {
+	margin-right: var(--spacing-8);
+	font-family: var(--font-code);
+	font-variant-numeric: tabular-nums;
+	color: var(--text-subtle);
+}

@@ -5,6 +5,7 @@ import { newDatasetProblem } from "./new-dataset";
 const choice = {
 	knowledgeBaseId: "noctule",
 	hasFile: false,
+	fileErrorCount: 0,
 	name: "",
 };
 
@@ -20,6 +21,14 @@ test("needs a file to import and a name to start empty", () => {
 	expect(
 		newDatasetProblem({ ...choice, method: "import", hasFile: true }),
 	).toBeNull();
+	expect(
+		newDatasetProblem({
+			...choice,
+			method: "import",
+			hasFile: true,
+			fileErrorCount: 2,
+		}),
+	).toMatch(/Fix the problems/);
 	expect(newDatasetProblem({ ...choice, method: "empty", name: "  " })).toMatch(
 		/Name/,
 	);
