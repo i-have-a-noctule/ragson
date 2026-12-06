@@ -23,6 +23,7 @@ from rag_sdk.tables.schemas import (
     TableQueryResult,
     TableStoreName,
 )
+from rag_sdk.tracing.base import TracingRuntime
 
 READ_ACTIONS = frozenset(
     {sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ, sqlite3.SQLITE_FUNCTION, sqlite3.SQLITE_RECURSIVE}
@@ -69,8 +70,9 @@ class SqliteTableStore(TableStore):
         *,
         database_path_of: Callable[[str], Path],
         config: SqliteTableStoreConfig | None = None,
+        tracing: TracingRuntime | None = None,
     ) -> None:
-        super().__init__()
+        super().__init__(tracing=tracing)
         self._database_path_of = database_path_of
         self._config = config or SqliteTableStoreConfig()
 

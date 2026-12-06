@@ -44,6 +44,7 @@ from rag_sdk.strategies.schemas import (
 )
 from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.vector_stores.naming import CollectionNamer
+from rag_server.application.strategies.optional_agent_tools import OptionalAgentTools
 from rag_server.application.strategies.schemas import StrategyComponents
 
 
@@ -54,11 +55,13 @@ class StrategyFactory:
         lexical_index_cache: LexicalIndexCache,
         knowledge_base_loader: KnowledgeBaseLoader,
         knowledge_bases_directory: Path,
+        optional_agent_tools: OptionalAgentTools,
         tracing: TracingRuntime,
     ) -> None:
         self._lexical_index_cache = lexical_index_cache
         self._knowledge_base_loader = knowledge_base_loader
         self._knowledge_bases_directory = knowledge_bases_directory
+        self._optional_agent_tools = optional_agent_tools
         self._tracing = tracing
 
     def build(self, query: RAGQuery, components: StrategyComponents) -> RAGStrategy:
@@ -85,7 +88,7 @@ class StrategyFactory:
             case "multi_query":
                 return self._multi_query_strategy(components, parameters.multi_query)
             case "agentic":
-                return self._agentic_strategy(components, parameters.agentic)
+                return self._agentic_strategy(query, components, parameters.agentic)
             case _:
                 assert_never(query.strategy)
 
@@ -166,7 +169,7 @@ class StrategyFactory:
         )
 
     def _agentic_strategy(
-        self, components: StrategyComponents, parameters: AgenticParameters
+        self, query: RAGQuery, components: StrategyComponents, parameters: AgenticParameters
     ) -> RAGStrategy:
         concept_lookup = ConceptLookup(
             loader=self._knowledge_base_loader,
@@ -185,6 +188,7 @@ class StrategyFactory:
             tools.append(
                 FollowLinksTool(concept_lookup=concept_lookup, graph_store=components.graph_store)
             )
+        tools.extend(self._optional_agent_tools.for_query(query, components, parameters))
         return AgenticRAGStrategy(
             language_model=components.language_model,
             tools=tools,
