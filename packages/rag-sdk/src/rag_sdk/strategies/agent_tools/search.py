@@ -1,0 +1,83 @@
+from collections.abc import Mapping
+from typing import ClassVar
+
+from pydantic import JsonValue
+from typing_extensions import override
+
+from rag_sdk.chunks.schemas import AgentToolName, RetrievedChunk
+from rag_sdk.core.schemas import FrozenModel
+from rag_sdk.language_models.schemas import ToolSpec
+from rag_sdk.retrieval.base import Retriever
+from rag_sdk.retrieval.schemas import RetrievalRequest
+from rag_sdk.strategies.agent_tools.base import AgentTool, AgentToolContext, AgentToolOutput
+
+SEARCH_TOOL_NAME: AgentToolName = "search"
+SEARCH_SNIPPET_CHARACTERS = 500
+RESULT_LINE_SEPARATOR = "\n"
+NO_RESULTS = "no results"
+
+
+class SearchToolArguments(FrozenModel):
+    query: str
+    top_k: int | None = None
+
+
+def _found_by_search(chunk: RetrievedChunk) -> RetrievedChunk:
+    return chunk.model_copy(
+        update={"signals": chunk.signals.model_copy(update={"found_by": SEARCH_TOOL_NAME})}
+    )
+
+
+def _result_line(chunk: RetrievedChunk) -> str:
+    return (
+        f"{chunk.chunk_id} | {chunk.concept_path} | {chunk.concept.title or ''} | "
+        f"{chunk.text[:SEARCH_SNIPPET_CHARACTERS]}"
+    )
+
+
+class SearchTool(AgentTool):
+    name: ClassVar[AgentToolName] = SEARCH_TOOL_NAME
+
+    def __init__(self, *, search_retriever: Retriever, search_result_count: int) -> None:
+        self._search_retriever = search_retriever
+        self._search_result_count = search_result_count
+
+    @override
+    def spec(self) -> ToolSpec:
+        return ToolSpec(
+            name=self.name,
+            description=(
+                "Hybrid (semantic + lexical) search over the knowledge base chunks. "
+                "Returns chunk ids, concept paths and snippets."
+            ),
+            parameters_schema={
+                "type": "object",
+                "properties": {
+                    "query": {"type": "string", "description": "Search query text"},
+                    "top_k": {
+                        "type": "integer",
+                        "description": "Number of chunks to return",
+                        "default": self._search_result_count,
+                    },
+                },
+                "required": ["query"],
+            },
+        )
+
+    @override
+    def run(self, arguments: Mapping[str, JsonValue], context: AgentToolContext) -> AgentToolOutput:
+        search_arguments = SearchToolArguments.model_validate(arguments)
+        retrieval = self._search_retriever.retrieve(
+            RetrievalRequest(
+                query=search_arguments.query,
+                knowledge_base_ids=context.knowledge_base_ids,
+                top_k=search_arguments.top_k or self._search_result_count,
+                index_id=context.index_id,
+                concept_filter=context.concept_filter,
+            )
+        )
+        result_lines = [_result_line(chunk) for chunk in retrieval.chunks]
+        return AgentToolOutput(
+            text=RESULT_LINE_SEPARATOR.join(result_lines) if result_lines else NO_RESULTS,
+            touched_chunks=tuple(_found_by_search(chunk) for chunk in retrieval.chunks),
+        )

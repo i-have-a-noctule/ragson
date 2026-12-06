@@ -30,11 +30,20 @@ FORCED_ANSWER_INSTRUCTION = (
 )
 
 CONVERSATION_SEPARATOR = "\n\n"
+MORE_TOOLS_HEADER = "More tools:"
 
 
 class ConversationRequest(FrozenModel):
     question: str
     messages: tuple[ChatMessage, ...]
+    tool_guidance: tuple[str, ...] = ()
+
+
+def _with_tool_guidance(instruction: str, tool_guidance: Sequence[str]) -> str:
+    if not tool_guidance:
+        return instruction
+    guidance_lines = "\n".join(f"- {line}" for line in tool_guidance)
+    return f"{instruction}\n{MORE_TOOLS_HEADER}\n{guidance_lines}"
 
 
 def _conversation_transcript(messages: Sequence[ChatMessage]) -> str:
@@ -58,7 +67,8 @@ class AgentNavigationPrompt(Prompt):
     @override
     def _render(self, request: FrozenModel) -> str:
         prompt_request = ConversationRequest.model_validate(request)
-        return f"{NAVIGATION_INSTRUCTION}\n\n{prompt_request.question}"
+        instruction = _with_tool_guidance(NAVIGATION_INSTRUCTION, prompt_request.tool_guidance)
+        return f"{instruction}\n\n{prompt_request.question}"
 
 
 class AgentNavigationWithoutGraphPrompt(Prompt):
@@ -67,7 +77,10 @@ class AgentNavigationWithoutGraphPrompt(Prompt):
     @override
     def _render(self, request: FrozenModel) -> str:
         prompt_request = ConversationRequest.model_validate(request)
-        return f"{NAVIGATION_INSTRUCTION_NO_GRAPH}\n\n{prompt_request.question}"
+        instruction = _with_tool_guidance(
+            NAVIGATION_INSTRUCTION_NO_GRAPH, prompt_request.tool_guidance
+        )
+        return f"{instruction}\n\n{prompt_request.question}"
 
 
 class ForcedAnswerPrompt(Prompt):

@@ -16,9 +16,9 @@ from typing_extensions import override
 
 from rag_sdk.ingestion.schemas import IngestionRequest
 from rag_sdk.integrations.pgvector.database_url import psycopg_url
-from rag_sdk.knowledge.concept_lookup import ConceptLookup
-from rag_sdk.retrieval.retrievers.vector import VectorRetriever
-from rag_sdk.strategies.agentic_toolbox import FOLLOW_LINKS_TOOL_NAME, AgenticToolbox
+from rag_sdk.strategies.agent_tools.follow_links import FOLLOW_LINKS_TOOL_NAME
+from rag_sdk.strategies.agent_tools.read_concept import READ_CONCEPT_TOOL_NAME
+from rag_sdk.strategies.agent_tools.search import SEARCH_TOOL_NAME
 from rag_sdk.strategies.errors import StrategyUnavailableError
 from rag_sdk.strategies.schemas import RAGQuery
 from rag_sdk.testing.vector_stores import FakeVectorStore
@@ -452,21 +452,11 @@ def test_graph_strategies_are_unavailable_without_a_graph(tmp_path):
         )
     }
     graphless_components = replace(harness.components, graph_store=None)
-    toolbox = AgenticToolbox(
-        search_retriever=VectorRetriever(
-            embedding_model=harness.embedding_model, vector_store=harness.vector_store
-        ),
-        concept_lookup=ConceptLookup(
-            loader=harness.knowledge_base_loader,
-            knowledge_bases_directory=harness.settings.knowledge_bases_directory,
-        ),
-        graph_store=None,
-        knowledge_base_ids=[DEMO_KNOWLEDGE_BASE_ID],
-        index_id="default",
-        concept_filter=None,
-        search_result_count=3,
-        max_tool_result_characters=1000,
+    agentic_query = RAGQuery(
+        query="q", strategy="agentic", knowledge_base_ids=(DEMO_KNOWLEDGE_BASE_ID,)
     )
+    harness.strategy_factory.build(agentic_query, graphless_components).execute(agentic_query)
+    offered_tool_names = {spec.name for spec in harness.language_model.requests[-1].tools}
 
     assert catalogs["knowledge_graph"].available is False
     assert catalogs["knowledge_graph"].unavailable_reason
@@ -485,7 +475,8 @@ def test_graph_strategies_are_unavailable_without_a_graph(tmp_path):
             ),
             graphless_components,
         )
-    assert FOLLOW_LINKS_TOOL_NAME not in {spec.name for spec in toolbox.tool_specs()}
+    assert offered_tool_names == {SEARCH_TOOL_NAME, READ_CONCEPT_TOOL_NAME}
+    assert FOLLOW_LINKS_TOOL_NAME not in offered_tool_names
 
 
 async def test_ingestion_and_bootstrap_work_without_a_graph(tmp_path):

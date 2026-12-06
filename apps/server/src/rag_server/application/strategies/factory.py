@@ -11,6 +11,10 @@ from rag_sdk.retrieval.retrievers.hybrid import HybridRetriever
 from rag_sdk.retrieval.retrievers.query_expansion import QueryExpansionRetriever
 from rag_sdk.retrieval.retrievers.vector import VectorRetriever
 from rag_sdk.retrieval.schemas import BM25Config, HybridRetrievalConfig
+from rag_sdk.strategies.agent_tools.base import AgentTool
+from rag_sdk.strategies.agent_tools.follow_links import FollowLinksTool
+from rag_sdk.strategies.agent_tools.read_concept import ReadConceptTool
+from rag_sdk.strategies.agent_tools.search import SearchTool
 from rag_sdk.strategies.answer_generator import AnswerGenerator
 from rag_sdk.strategies.base import RAGStrategy
 from rag_sdk.strategies.catalog import (
@@ -164,16 +168,26 @@ class StrategyFactory:
     def _agentic_strategy(
         self, components: StrategyComponents, parameters: AgenticParameters
     ) -> RAGStrategy:
+        concept_lookup = ConceptLookup(
+            loader=self._knowledge_base_loader,
+            knowledge_bases_directory=self._knowledge_bases_directory,
+        )
+        tools: list[AgentTool] = [
+            SearchTool(
+                search_retriever=self._hybrid_retriever(
+                    components, parameters=None, candidate_count=None
+                ),
+                search_result_count=parameters.search_result_count,
+            ),
+            ReadConceptTool(concept_lookup=concept_lookup),
+        ]
+        if components.graph_store is not None:
+            tools.append(
+                FollowLinksTool(concept_lookup=concept_lookup, graph_store=components.graph_store)
+            )
         return AgenticRAGStrategy(
             language_model=components.language_model,
-            search_retriever=self._hybrid_retriever(
-                components, parameters=None, candidate_count=None
-            ),
-            concept_lookup=ConceptLookup(
-                loader=self._knowledge_base_loader,
-                knowledge_bases_directory=self._knowledge_bases_directory,
-            ),
-            graph_store=components.graph_store,
+            tools=tools,
             parameters=parameters,
             tracing=self._tracing,
         )
