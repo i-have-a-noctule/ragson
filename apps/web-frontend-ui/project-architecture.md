@@ -144,7 +144,7 @@ features/experiments/
 
     | Control | Primitive | Notes |
     |---|---|---|
-    | Button, or a link styled as one | `Button` (`variant` is required: `primary`, `secondary`, `quiet`, `text`, `icon`; optional `tone="danger"`) | A `Link` or dialog `Close` goes inside `<Button asChild>`. Pick the rung from the weight ladder in `DESIGN.md` section 7: `primary` once per screen, `secondary` once per region, `quiet` for Cancel/Back/Retry, `text` and `icon` on items. Never a `primary` or `secondary` pill on a row, card or table row. |
+    | Button, or a link styled as one | `Button` (`variant` is required: `primary`, `secondary`, `quiet`, `text`, `icon`; optional `tone="danger"`) | A `Link` or dialog `Close` goes inside `<Button asChild>`. Pick the rung from the weight ladder in `DESIGN.md` section 7: `primary` once per screen, `secondary` once per region, `quiet` for Cancel/Back/Retry, `text` and `icon` on items. Never a `primary` or `secondary` button on a row, card or table row. |
     | Icon-only action | `IconButton` (`icon`, `label`) | Rung 5. The label is the tooltip and the accessible name. Never a `Button` with only an icon inside. |
     | Destructive action | `ConfirmButton` (`tone="danger"`) | On an item pass `icon={Trash2}` and `variant="text"`: it rests as an icon and opens into its confirm label. |
     | Text field | `Input` | |

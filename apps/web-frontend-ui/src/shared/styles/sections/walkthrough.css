@@ -19,7 +19,7 @@
 	content: "";
 	width: 16px;
 	height: 2px;
-	border-radius: var(--radius-badges);
+	border-radius: var(--radius-round);
 	background: var(--surface-raised);
 	transition: background-color 300ms ease;
 }
@@ -56,7 +56,7 @@
 	place-items: center;
 	width: 32px;
 	height: 32px;
-	border-radius: var(--radius-badges);
+	border-radius: var(--radius-round);
 	background: var(--surface-card);
 	font-size: var(--text-label);
 	font-variant-numeric: tabular-nums;
@@ -96,7 +96,7 @@
 	width: 12px;
 	height: 12px;
 	border: 1px solid var(--border-emphasis);
-	border-radius: var(--radius-badges);
+	border-radius: var(--radius-round);
 	background: var(--tint-brand);
 }
 
@@ -113,7 +113,7 @@
 
 .wt-progress {
 	height: 4px;
-	border-radius: var(--radius-badges);
+	border-radius: var(--radius-round);
 	background: var(--surface-raised);
 	overflow: hidden;
 }
@@ -122,7 +122,7 @@
 	display: block;
 	width: 0;
 	height: 100%;
-	border-radius: var(--radius-badges);
+	border-radius: var(--radius-round);
 	background: var(--fill-data);
 }
 
@@ -267,7 +267,7 @@
 	flex: 1;
 	max-width: 12px;
 	height: var(--bar);
-	border-radius: var(--radius-badges);
+	border-radius: var(--radius-round);
 	background: var(--accent-brand);
 	transform-origin: bottom;
 	animation: wt-bar-rise 500ms ease-out both;
@@ -398,7 +398,7 @@
 	height: 28px;
 	flex: none;
 	border: 1px solid var(--border-emphasis);
-	border-radius: var(--radius-badges);
+	border-radius: var(--radius-round);
 	font-size: var(--text-label);
 	font-variant-numeric: tabular-nums;
 	color: var(--text-muted);
@@ -444,7 +444,7 @@
 .wt-score-bar {
 	width: 56px;
 	height: 4px;
-	border-radius: var(--radius-badges);
+	border-radius: var(--radius-round);
 	background: var(--surface-raised);
 	overflow: hidden;
 }
@@ -454,7 +454,7 @@
 	width: var(--bar);
 	min-width: 2px;
 	height: 100%;
-	border-radius: var(--radius-badges);
+	border-radius: var(--radius-round);
 	background: var(--fill-data);
 	animation: wt-bar-grow 600ms ease-out both;
 	animation-delay: calc(var(--order) * 45ms + 250ms);

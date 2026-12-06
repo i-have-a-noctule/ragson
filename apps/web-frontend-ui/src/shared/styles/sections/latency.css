@@ -35,7 +35,7 @@
 	width: 12px;
 	height: 12px;
 	flex: none;
-	border-radius: var(--radius-badges);
+	border-radius: var(--radius-round);
 	background: var(--latency-color);
 	box-shadow: var(--latency-outline);
 }
@@ -140,15 +140,15 @@
 }
 
 .latency-segment:first-child {
-	border-radius: var(--radius-badges) 0 0 var(--radius-badges);
+	border-radius: var(--radius-round) 0 0 var(--radius-round);
 }
 
 .latency-segment:last-child {
-	border-radius: 0 var(--radius-badges) var(--radius-badges) 0;
+	border-radius: 0 var(--radius-round) var(--radius-round) 0;
 }
 
 .latency-segment:only-child {
-	border-radius: var(--radius-badges);
+	border-radius: var(--radius-round);
 }
 
 .latency-segment-label {
@@ -167,7 +167,7 @@
 
 .latency-skeleton {
 	height: 32px;
-	border-radius: var(--radius-badges);
+	border-radius: var(--radius-round);
 }
 
 .latency-steps {

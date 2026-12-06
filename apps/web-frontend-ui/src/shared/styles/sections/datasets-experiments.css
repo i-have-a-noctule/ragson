@@ -61,7 +61,7 @@
 	width: 8px;
 	height: 8px;
 	flex: none;
-	border-radius: var(--radius-badges);
+	border-radius: var(--radius-round);
 	background: var(--surface-raised);
 }
 
