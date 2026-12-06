@@ -1,11 +1,11 @@
 from collections.abc import Callable
 from threading import Lock
-from typing import Generic, TypeVar
+from typing import TypeVar
 
 ModelT = TypeVar("ModelT")
 
 
-class LazyLoadedModel(Generic[ModelT]):
+class LazyLoadedModel[ModelT]:
     def __init__(self, *, load: Callable[[], ModelT]) -> None:
         self._load = load
         self._model: ModelT | None = None

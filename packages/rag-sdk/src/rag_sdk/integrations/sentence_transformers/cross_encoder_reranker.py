@@ -1,7 +1,8 @@
 # pyright: reportUnknownMemberType=false
+from typing import override
+
 from sentence_transformers import CrossEncoder
 from torch.nn import Sigmoid
-from typing_extensions import override
 
 from rag_sdk.core.errors import ModelUnavailableError
 from rag_sdk.core.lazy_loading import LazyLoadedModel

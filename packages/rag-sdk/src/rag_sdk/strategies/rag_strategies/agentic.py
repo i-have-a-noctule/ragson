@@ -1,8 +1,6 @@
 from collections.abc import Sequence
 from time import perf_counter
-from typing import Literal
-
-from typing_extensions import override
+from typing import Literal, override
 
 from rag_sdk.core.latency import elapsed_milliseconds_since, measure_latency, record_latency
 from rag_sdk.language_models.base import LanguageModel

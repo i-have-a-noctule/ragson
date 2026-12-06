@@ -2,7 +2,7 @@ import asyncio
 from collections import OrderedDict
 from collections.abc import Coroutine
 from functools import partial
-from typing import Generic, TypeVar
+from typing import TypeVar
 
 from rag_server.application.dataset_generation.schemas import DatasetGeneration
 from rag_server.application.jobs.errors import UnknownJobError
@@ -16,7 +16,7 @@ TrackedJob = TypeVar("TrackedJob", BatchJob, Experiment, DatasetGeneration)
 logger = get_logger(__name__)
 
 
-class JobRegistry(Generic[TrackedJob]):
+class JobRegistry[TrackedJob: (BatchJob, Experiment, DatasetGeneration)]:
     def __init__(self) -> None:
         self._jobs: OrderedDict[str, TrackedJob] = OrderedDict()
         self._running_tasks: set[asyncio.Task[None]] = set()

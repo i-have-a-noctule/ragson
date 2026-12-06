@@ -1,8 +1,6 @@
 from collections.abc import Sequence
 from datetime import UTC, datetime
-from typing import ClassVar
-
-from typing_extensions import override
+from typing import ClassVar, override
 
 from rag_sdk.chunks.schemas import Chunk
 from rag_sdk.testing.schemas import StoredCollection

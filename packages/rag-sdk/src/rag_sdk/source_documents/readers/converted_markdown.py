@@ -1,16 +1,11 @@
 from collections.abc import Callable
 from pathlib import Path, PurePath
-
-from typing_extensions import override
+from typing import override
 
 from rag_sdk.conversion.errors import UnsupportedDocumentFormatError
-from rag_sdk.conversion.formats import detect_document_format, format_family_of
-from rag_sdk.conversion.schemas import FormatFamily
+from rag_sdk.conversion.formats import detect_document_format
 from rag_sdk.source_documents.base import SourceDocumentReader
-from rag_sdk.source_documents.errors import (
-    SourceDocumentNotFoundError,
-    TabularSourceDocumentError,
-)
+from rag_sdk.source_documents.errors import SourceDocumentNotFoundError
 from rag_sdk.source_documents.schemas import (
     SourceDocumentReaderName,
     SourceDocumentRequest,
@@ -52,8 +47,6 @@ class ConvertedMarkdownReader(SourceDocumentReader):
             document_format = detect_document_format(file_name)
         except UnsupportedDocumentFormatError as error:
             raise SourceDocumentNotFoundError(file_name=file_name) from error
-        if format_family_of(document_format) is FormatFamily.TABULAR:
-            raise TabularSourceDocumentError(file_name=file_name)
         for knowledge_base_id in request.knowledge_base_ids:
             converted_directory = self._converted_directory_of(knowledge_base_id)
             converted_path = converted_directory / f"{file_name}{CONVERTED_SUFFIX}"

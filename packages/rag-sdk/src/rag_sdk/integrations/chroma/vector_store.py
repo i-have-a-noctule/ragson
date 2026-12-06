@@ -1,5 +1,5 @@
 from collections.abc import Mapping, Sequence
-from typing import Literal
+from typing import Literal, override
 
 import chromadb
 import httpx
@@ -16,7 +16,6 @@ from chromadb.api.types import (
     Where,
 )
 from chromadb.errors import ChromaError, NotFoundError
-from typing_extensions import override
 
 from rag_sdk.chunks.schemas import Chunk, ConceptFilter
 from rag_sdk.tracing.base import TracingRuntime

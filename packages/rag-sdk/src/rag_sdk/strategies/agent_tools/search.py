@@ -1,8 +1,7 @@
 from collections.abc import Mapping
-from typing import ClassVar
+from typing import ClassVar, override
 
 from pydantic import JsonValue
-from typing_extensions import override
 
 from rag_sdk.chunks.schemas import AgentToolName, RetrievedChunk
 from rag_sdk.core.schemas import FrozenModel

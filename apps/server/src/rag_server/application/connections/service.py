@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
-from typing import ClassVar, Generic, TypeVar, final
+from typing import ClassVar, TypeVar, final
 from uuid import uuid4
 
 from pydantic import SecretStr
@@ -65,7 +65,11 @@ def _plain_secrets(secrets: Mapping[str, SecretStr]) -> dict[str, str]:
     return {field_name: secret.get_secret_value() for field_name, secret in secrets.items()}
 
 
-class ConnectionService(ABC, Generic[ConnectionT, ViewT, TypeSpecT]):
+class ConnectionService[
+    ConnectionT: TypedConnection,
+    ViewT: ConnectionView,
+    TypeSpecT: ConnectionTypeSpec,
+](ABC):
     domain: ClassVar[ConnectionDomain]
 
     def __init__(

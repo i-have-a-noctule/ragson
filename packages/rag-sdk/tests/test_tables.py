@@ -69,7 +69,12 @@ def test_infer_column_type_keeps_leading_zero_codes_as_text():
     assert infer_column_type(["1", "2.5"]) is ColumnType.REAL
     assert infer_column_type(["2026-01-05", "2026-01-06 10:00:00"]) is ColumnType.DATE
     assert infer_column_type(["02139", "10001"]) is ColumnType.TEXT
-    assert infer_column_type(["123456789012345678901234"]) is ColumnType.REAL
+    assert infer_column_type(["1e3", "2.5"]) is ColumnType.REAL
+
+
+def test_infer_column_type_keeps_integers_past_64_bits_as_text():
+    assert infer_column_type(["123456789012345678901234", "7"]) is ColumnType.TEXT
+    assert infer_column_type([str(2**63 - 1), str(-(2**63))]) is ColumnType.INTEGER
 
 
 def test_typed_table_drops_empty_rows_and_pads_short_rows():
@@ -150,6 +155,14 @@ def test_store_reports_sql_errors_and_unknown_tables(store, tmp_path):
         )
     empty_store = SqliteTableStore(database_path_of=lambda _: tmp_path / "missing.sqlite3")
     assert empty_store.table_ids(KNOWLEDGE_BASE_ID) == ()
+
+
+def test_store_refuses_a_double_quoted_name_that_is_not_a_column(store):
+    with pytest.raises(InvalidTableQueryError, match="no such column"):
+        _query(store, 'SELECT SUM("Amount USD") FROM travel_expenses')
+    total = _query(store, 'SELECT SUM("amount_usd") AS "total" FROM travel_expenses')
+    assert total.columns == ("total",)
+    assert total.rows == ((524.5,),)
 
 
 def test_table_resource_round_trips_the_table_id():

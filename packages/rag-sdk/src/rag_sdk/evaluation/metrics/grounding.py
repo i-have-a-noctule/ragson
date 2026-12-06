@@ -1,4 +1,4 @@
-from typing_extensions import override
+from typing import override
 
 from rag_sdk.evaluation.base import Metric
 from rag_sdk.evaluation.grounding import citations_outside_context, sentence_support

@@ -1,4 +1,4 @@
-from typing_extensions import override
+from typing import override
 
 from rag_sdk.core.schemas import FrozenModel
 from rag_sdk.prompts.base import Prompt

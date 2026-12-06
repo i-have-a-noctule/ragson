@@ -4,9 +4,7 @@ from collections.abc import Callable
 from contextlib import closing
 from functools import partial
 from pathlib import Path
-from typing import ClassVar
-
-from typing_extensions import override
+from typing import ClassVar, override
 
 from rag_sdk.tables.base import TableStore
 from rag_sdk.tables.errors import (
@@ -36,6 +34,7 @@ READ_ONLY_URI_QUERY = "?mode=ro"
 SEVERAL_STATEMENTS_MESSAGE = "one statement at a time"
 MAXIMUM_VALUE_BYTES = 1_000_000
 MAXIMUM_SQL_CHARACTERS = 100_000
+DOUBLE_QUOTED_STRINGS_ALLOWED = False
 
 
 def _allow_reads_only(action: int, *_: str | None) -> int:
@@ -59,6 +58,9 @@ def _read_only_connection(database_path: Path) -> sqlite3.Connection:
 
 
 def _guard_query(connection: sqlite3.Connection, *, timeout_seconds: float) -> None:
+    # SQLite reads an unknown "name" as a text value; agents quote column labels, which then
+    # sum or compare as text and give a wrong answer with no error.
+    connection.setconfig(sqlite3.SQLITE_DBCONFIG_DQS_DML, DOUBLE_QUOTED_STRINGS_ALLOWED)
     connection.set_authorizer(_allow_reads_only)
     connection.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, MAXIMUM_VALUE_BYTES)
     connection.setlimit(sqlite3.SQLITE_LIMIT_SQL_LENGTH, MAXIMUM_SQL_CHARACTERS)

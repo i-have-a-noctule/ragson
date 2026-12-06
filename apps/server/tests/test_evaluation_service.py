@@ -1,10 +1,9 @@
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import ClassVar
+from typing import ClassVar, override
 
 import pytest
-from typing_extensions import override
 
 from rag_sdk.chunks.schemas import RetrievedChunk
 from rag_sdk.decisions.base import DecisionModel

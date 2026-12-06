@@ -1,6 +1,5 @@
 from collections.abc import Sequence
-
-from typing_extensions import override
+from typing import override
 
 from rag_sdk.chunks.building import ChunkIdentity, chunk_identity, retrieved
 from rag_sdk.chunks.schemas import Chunk, ChunkSignals, RetrievedChunk

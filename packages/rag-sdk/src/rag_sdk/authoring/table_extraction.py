@@ -27,8 +27,12 @@ def _is_storable(table: TableData | None) -> bool:
     return len(named_columns) >= MINIMUM_NAMED_COLUMNS
 
 
+def file_table_identifier(file_name: str) -> str:
+    return sql_identifier(PurePath(file_name).stem, fallback=FALLBACK_TABLE_IDENTIFIER)
+
+
 def _table_id(file_name: str, sheet: str | None, taken_ids: set[str]) -> str:
-    file_identifier = sql_identifier(PurePath(file_name).stem, fallback=FALLBACK_TABLE_IDENTIFIER)
+    file_identifier = file_table_identifier(file_name)
     if sheet is None:
         return unique_identifier(file_identifier, taken_ids)
     sheet_identifier = sql_identifier(sheet, fallback=FALLBACK_SHEET_IDENTIFIER)

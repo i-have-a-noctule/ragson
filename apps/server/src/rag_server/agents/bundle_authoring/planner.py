@@ -1,6 +1,7 @@
+from typing import override
+
 from pydantic_ai.exceptions import AgentRunError
 from pydantic_ai.usage import UsageLimits
-from typing_extensions import override
 
 from rag_sdk.authoring.errors import AgentPlanError
 from rag_sdk.authoring.planning import ConceptPlanner

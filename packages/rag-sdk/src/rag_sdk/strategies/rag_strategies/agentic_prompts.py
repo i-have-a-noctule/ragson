@@ -1,7 +1,6 @@
 import json
 from collections.abc import Sequence
-
-from typing_extensions import override
+from typing import override
 
 from rag_sdk.core.schemas import FrozenModel
 from rag_sdk.language_models.schemas import ChatMessage

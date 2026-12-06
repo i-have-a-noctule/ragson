@@ -1,4 +1,4 @@
-from typing import Generic, Literal, TypeVar
+from typing import Literal, TypeVar
 
 from rag_sdk.core.schemas import FrozenModel
 from rag_server.application.knowledge_bases.schemas import KnowledgeBaseSyncState
@@ -14,7 +14,7 @@ class HealthStatus(FrozenModel):
     knowledge_bases: KnowledgeBaseSyncState
 
 
-class ConnectionCatalogResponse(FrozenModel, Generic[TypeViewT]):
+class ConnectionCatalogResponse[TypeViewT](FrozenModel):
     types: list[TypeViewT]
     secrets_storage_available: bool
     admin_token_configured: bool

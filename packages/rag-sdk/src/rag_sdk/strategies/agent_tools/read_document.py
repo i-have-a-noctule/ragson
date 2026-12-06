@@ -1,27 +1,35 @@
 from collections.abc import Mapping
-from typing import ClassVar
+from typing import ClassVar, override
 
 from pydantic import JsonValue
-from typing_extensions import override
 
+from rag_sdk.authoring.table_extraction import SHEET_SEPARATOR, file_table_identifier
 from rag_sdk.chunking.breadcrumbs import BREADCRUMB_SEPARATOR
 from rag_sdk.chunks.schemas import AgentToolName
+from rag_sdk.conversion.formats import format_family_of
+from rag_sdk.conversion.schemas import FormatFamily
 from rag_sdk.core.schemas import FrozenModel
 from rag_sdk.language_models.schemas import ToolSpec
 from rag_sdk.source_documents.base import SourceDocumentReader
-from rag_sdk.source_documents.errors import (
-    SourceDocumentNotFoundError,
-    TabularSourceDocumentError,
-)
-from rag_sdk.source_documents.schemas import SourceDocumentRequest
+from rag_sdk.source_documents.errors import SourceDocumentNotFoundError
+from rag_sdk.source_documents.schemas import SourceDocumentRequest, SourceDocumentResult
 from rag_sdk.strategies.agent_tools.base import AgentTool, AgentToolContext, AgentToolOutput
 from rag_sdk.strategies.agent_tools.results import synthetic_chunk
 
 READ_DOCUMENT_TOOL_NAME: AgentToolName = "read_document"
 DOCUMENT_CHUNK_ID_SUFFIX = "::document"
-TABULAR_DOCUMENT_ANSWER = (
-    "This file is a table. Search for its table profile, then use query_table."
-)
+TABLE_ID_SEPARATOR = ", "
+
+
+def stored_table_answer(table_ids: tuple[str, ...]) -> str:
+    return (
+        f"This file is stored as SQL tables: {TABLE_ID_SEPARATOR.join(table_ids)}. "
+        "Use query_table with one of these table ids."
+    )
+
+
+def _is_table_of_file(table_id: str, file_identifier: str) -> bool:
+    return table_id == file_identifier or table_id.startswith(f"{file_identifier}{SHEET_SEPARATOR}")
 
 
 class ReadDocumentArguments(FrozenModel):
@@ -36,9 +44,16 @@ class ReadDocumentTool(AgentTool):
         "Use it when the chunks of one document are not enough."
     )
 
-    def __init__(self, *, document_reader: SourceDocumentReader, max_characters: int) -> None:
+    def __init__(
+        self,
+        *,
+        document_reader: SourceDocumentReader,
+        max_characters: int,
+        queryable_table_ids: Mapping[str, tuple[str, ...]],
+    ) -> None:
         self._document_reader = document_reader
         self._max_characters = max_characters
+        self._queryable_table_ids = queryable_table_ids
 
     @override
     def spec(self) -> ToolSpec:
@@ -66,10 +81,11 @@ class ReadDocumentTool(AgentTool):
                     knowledge_base_ids=context.knowledge_base_ids, file_name=file_name
                 )
             )
-        except TabularSourceDocumentError:
-            return AgentToolOutput(text=TABULAR_DOCUMENT_ANSWER)
         except SourceDocumentNotFoundError:
             return AgentToolOutput(text=f"document not found: {file_name}")
+        stored_table_ids = self._stored_table_ids(document)
+        if stored_table_ids:
+            return AgentToolOutput(text=stored_table_answer(stored_table_ids))
         is_cut = len(document.markdown) > self._max_characters
         cut_notice = f"\n\n(cut at {self._max_characters} characters)" if is_cut else ""
         document_text = f"{document.markdown[: self._max_characters]}{cut_notice}"
@@ -84,4 +100,14 @@ class ReadDocumentTool(AgentTool):
                     found_by=self.name,
                 ),
             ),
+        )
+
+    def _stored_table_ids(self, document: SourceDocumentResult) -> tuple[str, ...]:
+        if format_family_of(document.document_format) is not FormatFamily.TABULAR:
+            return ()
+        file_identifier = file_table_identifier(document.file_name)
+        return tuple(
+            table_id
+            for table_id in self._queryable_table_ids.get(document.knowledge_base_id, ())
+            if _is_table_of_file(table_id, file_identifier)
         )

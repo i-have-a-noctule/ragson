@@ -1,8 +1,8 @@
 # pyright: reportMissingTypeStubs=false, reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false
 from collections.abc import Sequence
+from typing import override
 
 from lettucedetect.models.inference import HallucinationDetector as LettuceDetectModel
-from typing_extensions import override
 
 from rag_sdk.core.errors import ModelUnavailableError
 from rag_sdk.core.lazy_loading import LazyLoadedModel

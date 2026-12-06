@@ -1,8 +1,8 @@
 # pyright: reportMissingTypeStubs=false
 from pathlib import Path
+from typing import override
 
 from okf_schema.api import validate_bundle
-from typing_extensions import override
 
 from rag_sdk.authoring.schemas import (
     BundleValidationRequest,

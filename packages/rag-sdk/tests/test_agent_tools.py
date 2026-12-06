@@ -4,7 +4,7 @@ from rag_sdk.language_models.schemas import ToolCall
 from rag_sdk.source_documents.readers.converted_markdown import ConvertedMarkdownReader
 from rag_sdk.strategies.agent_tools.base import AgentToolContext
 from rag_sdk.strategies.agent_tools.query_table import QueryTableTool
-from rag_sdk.strategies.agent_tools.read_document import TABULAR_DOCUMENT_ANSWER, ReadDocumentTool
+from rag_sdk.strategies.agent_tools.read_document import ReadDocumentTool, stored_table_answer
 from rag_sdk.strategies.agentic_toolbox import AgenticToolbox
 from rag_sdk.strategies.rag_strategies.agentic_prompts import (
     NAVIGATION_INSTRUCTION,
@@ -95,15 +95,28 @@ def test_query_table_turns_refusals_into_text(table_toolbox):
     assert table_toolbox.touched_chunks == ()
 
 
-def test_read_document_reads_prose_and_points_tables_to_sql(tmp_path):
+@pytest.fixture
+def document_reader(tmp_path):
     converted = tmp_path / "sales" / "converted"
     converted.mkdir(parents=True)
     (converted / "q3-sales-review.pptx.md").write_text("# Q3 sales review\n\nEMEA grew.")
-    reader = ConvertedMarkdownReader(
+    (converted / "travel.csv.md").write_text("| trip | usd |")
+    (converted / "Sales 2026.xlsx.md").write_text("## Q3 Orders")
+    (converted / "header-only.csv.md").write_text("| region |")
+    return ConvertedMarkdownReader(
         converted_directory_of=lambda knowledge_base_id: tmp_path / knowledge_base_id / "converted"
     )
+
+
+def _document_reading(document_reader, queryable_table_ids):
     toolbox = AgenticToolbox(
-        tools=(ReadDocumentTool(document_reader=reader, max_characters=10),),
+        tools=(
+            ReadDocumentTool(
+                document_reader=document_reader,
+                max_characters=14,
+                queryable_table_ids=queryable_table_ids,
+            ),
+        ),
         context=CONTEXT,
         max_tool_result_characters=1000,
     )
@@ -113,10 +126,29 @@ def test_read_document_reads_prose_and_points_tables_to_sql(tmp_path):
             ToolCall(call_id="r", name="read_document", arguments={"file_name": file_name})
         )
 
-    assert read("q3-sales-review.pptx") == "# Q3 sales\n\n(cut at 10 characters)"
-    assert read("travel.csv") == TABULAR_DOCUMENT_ANSWER
+    return toolbox, read
+
+
+def test_read_document_returns_the_text_when_tables_cannot_be_queried(document_reader):
+    toolbox, read = _document_reading(document_reader, {})
+    assert read("q3-sales-review.pptx") == "# Q3 sales rev\n\n(cut at 14 characters)"
+    assert read("travel.csv") == "| trip | usd |"
     assert read("../upload.json") == "document not found: ../upload.json"
-    assert [chunk.concept_path for chunk in toolbox.touched_chunks] == ["q3-sales-review.pptx"]
+    assert [chunk.concept_path for chunk in toolbox.touched_chunks] == [
+        "q3-sales-review.pptx",
+        "travel.csv",
+    ]
+
+
+def test_read_document_names_the_stored_tables_of_a_queryable_file(document_reader):
+    stored_tables = {"sales": ("travel", "sales_2026__q3_orders", "sales_2026__regions")}
+    toolbox, read = _document_reading(document_reader, stored_tables)
+    assert read("travel.csv") == stored_table_answer(("travel",))
+    assert read("Sales 2026.xlsx") == stored_table_answer(
+        ("sales_2026__q3_orders", "sales_2026__regions")
+    )
+    assert read("header-only.csv") == "| region |"
+    assert toolbox.touched_chunks[-1].concept_path == "header-only.csv"
 
 
 def test_query_table_accepts_any_case_and_returns_binary_cells_as_hex(table_toolbox):

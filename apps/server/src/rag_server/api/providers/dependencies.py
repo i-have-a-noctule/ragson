@@ -1,12 +1,12 @@
 import hmac
 from collections.abc import Callable, Coroutine, Generator
 from contextlib import contextmanager
+from typing import override
 
 from fastapi import Depends, HTTPException, Request, Response, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from typing_extensions import override
 
 from rag_sdk.core.errors import ModelUnavailableError
 from rag_server.api.dependencies import SECRET_DECRYPTION_DETAIL

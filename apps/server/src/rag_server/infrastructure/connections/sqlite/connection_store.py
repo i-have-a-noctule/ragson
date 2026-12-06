@@ -5,9 +5,9 @@ from contextlib import closing
 from datetime import UTC, datetime
 from importlib.resources import files
 from pathlib import Path
+from typing import override
 
 from pydantic import TypeAdapter, ValidationError
-from typing_extensions import override
 
 from rag_server.infrastructure.connections.base import ConnectionStore
 from rag_server.infrastructure.connections.errors import ConnectionStoreError

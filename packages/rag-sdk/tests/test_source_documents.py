@@ -1,10 +1,7 @@
 import pytest
 
 from rag_sdk.conversion.schemas import DocumentFormat
-from rag_sdk.source_documents.errors import (
-    SourceDocumentNotFoundError,
-    TabularSourceDocumentError,
-)
+from rag_sdk.source_documents.errors import SourceDocumentNotFoundError
 from rag_sdk.source_documents.readers.converted_markdown import ConvertedMarkdownReader
 from rag_sdk.source_documents.schemas import SourceDocumentRequest
 
@@ -35,9 +32,12 @@ def test_reader_returns_the_converted_markdown_from_any_queried_knowledge_base(r
     assert document.document_format is DocumentFormat.PPTX
 
 
-def test_reader_refuses_tables(reader):
-    with pytest.raises(TabularSourceDocumentError):
-        _read(reader, "travel-expenses-2026.csv")
+def test_reader_returns_the_converted_text_of_a_table(reader, tmp_path):
+    table_markdown = "| trip | amount |\n| --- | --- |\n| TR-1 | 12.40 |"
+    (tmp_path / "sales" / "converted" / "travel-expenses-2026.csv.md").write_text(table_markdown)
+    document = _read(reader, "travel-expenses-2026.csv")
+    assert document.markdown == table_markdown
+    assert document.document_format is DocumentFormat.CSV
 
 
 @pytest.mark.parametrize(

@@ -1,4 +1,4 @@
-from typing_extensions import override
+from typing import override
 
 from rag_sdk.conversion.base import DocumentConverter
 from rag_sdk.conversion.schemas import (

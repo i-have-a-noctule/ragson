@@ -1,4 +1,4 @@
-from typing_extensions import override
+from typing import override
 
 from rag_sdk.decisions.base import DecisionModel
 from rag_sdk.decisions.errors import DecisionFailedError

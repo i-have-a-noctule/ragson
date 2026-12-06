@@ -1,6 +1,5 @@
 from functools import partial
-
-from typing_extensions import override
+from typing import override
 
 from rag_sdk.core.schemas import JsonObject, ModelUsage
 from rag_sdk.decisions.base import DecisionModel

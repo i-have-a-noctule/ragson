@@ -2,10 +2,10 @@ import json
 from collections import defaultdict
 from collections.abc import Iterator, Sequence
 from datetime import datetime
+from typing import override
 
 from sqlalchemy import Connection, Engine, RowMapping, delete, func, insert, select, update
 from sqlalchemy.exc import SQLAlchemyError
-from typing_extensions import override
 
 from rag_sdk.core.schemas import JsonObject
 from rag_server.infrastructure.app_database.base import DatasetStore

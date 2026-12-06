@@ -1,7 +1,7 @@
 from datetime import UTC, datetime, timedelta
+from typing import override
 
 import pytest
-from typing_extensions import override
 
 from rag_sdk.chunking.schemas import WholeDocumentChunking
 from rag_sdk.chunks.schemas import Chunk

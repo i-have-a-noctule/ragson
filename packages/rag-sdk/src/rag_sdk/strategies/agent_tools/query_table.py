@@ -1,8 +1,7 @@
 from collections.abc import Mapping, Sequence
-from typing import ClassVar
+from typing import ClassVar, override
 
 from pydantic import JsonValue
-from typing_extensions import override
 
 from rag_sdk.authoring.table_profiles import TABLES_FOLDER
 from rag_sdk.chunks.building import text_content_hash

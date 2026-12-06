@@ -2,7 +2,7 @@
 name = "rag-sdk"
 version = "0.1.0"
 description = "Interchangeable RAG primitives: retrievers, rerankers, chunkers, stores, models, strategies, evaluation"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 dependencies = [
     "markdown-it-py>=4.0",
     "pydantic>=2.7",

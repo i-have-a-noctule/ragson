@@ -25,8 +25,11 @@ LARGEST_STORED_INTEGER = 2**63 - 1
 
 
 def _is_integer(cell: str) -> bool:
-    is_integer_text = INTEGER_PATTERN.fullmatch(cell) is not None
-    return is_integer_text and SMALLEST_STORED_INTEGER <= int(cell) <= LARGEST_STORED_INTEGER
+    return INTEGER_PATTERN.fullmatch(cell) is not None
+
+
+def _fits_stored_integer(cell: str) -> bool:
+    return SMALLEST_STORED_INTEGER <= int(cell) <= LARGEST_STORED_INTEGER
 
 
 def _is_real(cell: str) -> bool:
@@ -52,7 +55,9 @@ def infer_column_type(cells: Sequence[str]) -> ColumnType:
     if not filled_cells:
         return ColumnType.TEXT
     if all(_is_integer(cell) for cell in filled_cells):
-        return ColumnType.INTEGER
+        # Integers past 64 bits are identifiers; as REAL they would lose digits.
+        fits_stored_integer = all(_fits_stored_integer(cell) for cell in filled_cells)
+        return ColumnType.INTEGER if fits_stored_integer else ColumnType.TEXT
     if all(_is_real(cell) for cell in filled_cells):
         return ColumnType.REAL
     if all(_is_iso_date(cell) for cell in filled_cells):

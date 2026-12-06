@@ -1,7 +1,6 @@
 import math
 from collections.abc import Sequence
-
-from typing_extensions import override
+from typing import override
 
 from rag_sdk.chunks.schemas import RetrievedChunk
 from rag_sdk.evaluation.base import Metric

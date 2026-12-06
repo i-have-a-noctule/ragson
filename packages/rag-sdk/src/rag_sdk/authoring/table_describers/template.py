@@ -1,6 +1,5 @@
 from collections.abc import Sequence
-
-from typing_extensions import override
+from typing import override
 
 from rag_sdk.authoring.block_rendering import render_table
 from rag_sdk.authoring.schemas import TableDescriberName, TableDescription, TableDescriptionRequest

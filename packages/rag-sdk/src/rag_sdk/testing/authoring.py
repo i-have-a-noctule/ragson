@@ -1,7 +1,5 @@
 from collections.abc import Sequence
-from typing import ClassVar
-
-from typing_extensions import override
+from typing import ClassVar, override
 
 from rag_sdk.authoring.clustering import TopicClusterer
 from rag_sdk.authoring.planning import ConceptPlanner

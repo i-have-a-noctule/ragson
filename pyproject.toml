@@ -1,7 +1,7 @@
 [project]
 name = "rag-architectures"
 version = "0.1.0"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 dependencies = ["rag-server"]
 
 [tool.uv.workspace]
@@ -14,13 +14,13 @@ rag-server = { workspace = true }
 [dependency-groups]
 dev = [
     "hypothesis>=6.168.5",
-    "okflint>=0.5.0 ; python_version >= '3.12'",
     "pytest>=8.3.0",
     "pytest-asyncio>=1.4.0",
     "pytest-mock>=3.16.0",
     "ruff>=0.9.0",
     "pyright>=1.1.414",
     "import-linter>=2.15",
+    "okflint>=0.5.0",
 ]
 
 [tool.pytest.ini_options]
@@ -29,7 +29,7 @@ addopts = "--import-mode=importlib"
 asyncio_mode = "auto"
 
 [tool.ruff]
-target-version = "py311"
+target-version = "py312"
 line-length = 100
 src = ["packages/rag-sdk/src", "apps/server/src", "packages/rag-sdk/tests", "apps/server/tests"]
 
@@ -39,7 +39,7 @@ select = [
     "W",   # pycodestyle warnings
     "F",   # pyflakes: unused imports/variables, undefined names
     "I",   # isort: import ordering
-    "UP",  # pyupgrade: modern syntax for py311
+    "UP",  # pyupgrade: modern syntax for py312
     "B",   # bugbear: common bug patterns
     "C4",  # comprehensions: unnecessary list()/len() patterns
     "SIM", # simplify: collapsible if/else, redundant constructs

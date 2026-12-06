@@ -1,7 +1,6 @@
 from collections.abc import Sequence
 from functools import partial
-
-from typing_extensions import override
+from typing import override
 
 from rag_sdk.authoring.base import BundleComposer
 from rag_sdk.authoring.block_rendering import render_blocks

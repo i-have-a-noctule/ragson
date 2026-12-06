@@ -1,9 +1,9 @@
 import asyncio
+from typing import override
 
 from pydantic_ai.messages import InstructionPart, ModelMessage, ModelResponse, TextPart
 from pydantic_ai.models import Model, ModelRequestParameters
 from pydantic_ai.settings import ModelSettings
-from typing_extensions import override
 
 from rag_sdk.core.schemas import ModelUsage
 from rag_sdk.integrations.pydantic_ai.messages import chat_messages, model_response, tool_specs

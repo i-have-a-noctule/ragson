@@ -1,6 +1,5 @@
 from pathlib import Path
-
-from typing_extensions import override
+from typing import override
 
 from rag_sdk.chunks.building import retrieved
 from rag_sdk.chunks.schemas import RetrievedChunk

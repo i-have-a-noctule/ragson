@@ -1,8 +1,7 @@
 from collections.abc import Sequence
-from typing import ClassVar
+from typing import ClassVar, override
 
 from pydantic import JsonValue
-from typing_extensions import override
 
 from rag_sdk.evaluation.base import Metric
 from rag_sdk.evaluation.schemas import EvaluationEvidence, MetricReading

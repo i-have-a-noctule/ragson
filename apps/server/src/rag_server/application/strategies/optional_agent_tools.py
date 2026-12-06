@@ -45,6 +45,7 @@ class OptionalAgentTools:
         self, query: RAGQuery, components: StrategyComponents, parameters: AgenticParameters
     ) -> tuple[AgentTool, ...]:
         tools: list[AgentTool] = []
+        queryable_table_ids = self._stored_table_ids(query) if parameters.query_table_tool else {}
         can_read_documents = parameters.read_document_tool and self._has_breadcrumb_index(
             query, components
         )
@@ -53,20 +54,25 @@ class OptionalAgentTools:
                 ReadDocumentTool(
                     document_reader=self._document_reader,
                     max_characters=parameters.max_tool_result_characters,
+                    queryable_table_ids=queryable_table_ids,
                 )
             )
-        can_query_tables = parameters.query_table_tool and self._has_stored_tables(query)
-        if can_query_tables:
+        if queryable_table_ids:
             tools.append(
                 QueryTableTool(table_store=self._table_store, max_rows=parameters.max_query_rows)
             )
         return tuple(tools)
 
-    def _has_stored_tables(self, query: RAGQuery) -> bool:
-        return any(
-            self._table_store.table_ids(knowledge_base_id)
+    def _stored_table_ids(self, query: RAGQuery) -> dict[str, tuple[str, ...]]:
+        stored_table_ids = {
+            knowledge_base_id: self._table_store.table_ids(knowledge_base_id)
             for knowledge_base_id in query.knowledge_base_ids
-        )
+        }
+        return {
+            knowledge_base_id: table_ids
+            for knowledge_base_id, table_ids in stored_table_ids.items()
+            if table_ids
+        }
 
     def _has_breadcrumb_index(self, query: RAGQuery, components: StrategyComponents) -> bool:
         collection_namer = CollectionNamer(

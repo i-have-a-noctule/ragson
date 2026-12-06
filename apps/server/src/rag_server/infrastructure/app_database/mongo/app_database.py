@@ -1,6 +1,7 @@
+from typing import override
+
 from pymongo import MongoClient
 from pymongo.errors import ConfigurationError, PyMongoError
-from typing_extensions import override
 
 from rag_sdk.tracing.base import TracingRuntime
 from rag_server.infrastructure.app_database.base import AppDatabase

@@ -1,7 +1,5 @@
 from collections.abc import Sequence
-from typing import ClassVar
-
-from typing_extensions import override
+from typing import ClassVar, override
 
 from rag_sdk.graph_stores.base import GraphStore
 from rag_sdk.graph_stores.schemas import (

@@ -1,4 +1,4 @@
-from typing_extensions import override
+from typing import override
 
 from rag_sdk.authoring.schemas import TableDescriberName, TableDescription, TableDescriptionRequest
 from rag_sdk.authoring.table_describers.base import TableDescriber

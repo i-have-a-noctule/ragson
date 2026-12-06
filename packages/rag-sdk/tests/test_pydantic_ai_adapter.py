@@ -1,6 +1,7 @@
+from typing import override
+
 import pytest
 from pydantic_ai import Agent
-from typing_extensions import override
 
 from rag_sdk.core.schemas import FrozenModel, ModelUsage
 from rag_sdk.integrations.pydantic_ai.language_model_adapter import LanguageModelAgentModel

@@ -1,8 +1,7 @@
 from collections.abc import Mapping
-from typing import ClassVar
+from typing import ClassVar, override
 
 from pydantic import JsonValue
-from typing_extensions import override
 
 from rag_sdk.chunks.building import concept_attributes_of, text_content_hash
 from rag_sdk.chunks.schemas import AgentToolName, ChunkSignals, RetrievedChunk

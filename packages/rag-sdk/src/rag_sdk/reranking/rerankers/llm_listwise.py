@@ -1,5 +1,6 @@
+from typing import override
+
 from pydantic import TypeAdapter, ValidationError
-from typing_extensions import override
 
 from rag_sdk.core.ranking import unit_interval
 from rag_sdk.language_models.base import LanguageModel

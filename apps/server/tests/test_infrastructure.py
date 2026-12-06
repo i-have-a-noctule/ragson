@@ -6,13 +6,12 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, override
 
 import pytest
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
-from typing_extensions import override
 
 from rag_sdk.ingestion.schemas import IngestionRequest
 from rag_sdk.integrations.pgvector.database_url import psycopg_url

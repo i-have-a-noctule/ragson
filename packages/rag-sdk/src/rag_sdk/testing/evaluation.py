@@ -1,8 +1,6 @@
 import re
 from collections.abc import Sequence
-from typing import ClassVar
-
-from typing_extensions import override
+from typing import ClassVar, override
 
 from rag_sdk.evaluation.base import CorrectnessJudge, HallucinationDetector
 from rag_sdk.evaluation.schemas import (

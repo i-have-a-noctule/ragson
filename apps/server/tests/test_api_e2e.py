@@ -5,9 +5,9 @@ import threading
 import time
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import override
 
 from fastapi.testclient import TestClient
-from typing_extensions import override
 
 from rag_sdk.chunking.schemas import RecursiveChunking
 from rag_sdk.core.progress import ProgressListener, ProgressUpdate, ignore_progress

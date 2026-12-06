@@ -520,7 +520,9 @@ def get_knowledge_base_reindex(request: Request) -> KnowledgeBaseReindex:
 ProviderT = TypeVar("ProviderT", bound=Callable[..., object])
 
 
-def overridden_provider(app: FastAPI, provider: ProviderT) -> ProviderT:
+def overridden_provider[ProviderT: Callable[..., object]](
+    app: FastAPI, provider: ProviderT
+) -> ProviderT:
     override_provider = app.dependency_overrides.get(provider)
     if override_provider is None:
         return provider
