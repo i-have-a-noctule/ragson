@@ -244,6 +244,21 @@
 	color: var(--text-subtle);
 }
 
+/* A section that needs attention shows its problem in place of its description. */
+.rail-status[data-level] {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-8);
+}
+
+.rail-status[data-level="busy"] {
+	color: var(--text-strong);
+}
+
+.rail-status[data-level="alert"] {
+	color: var(--status-error);
+}
+
 /* Status LEDs: violet healthy, white pulsing for work in progress, coral for failures, a ring when idle. */
 .signal-led {
 	width: 7px;
@@ -367,6 +382,33 @@
 .rail[data-state="collapsed"] .rail-label,
 .rail[data-state="collapsed"] .rail-shortcut {
 	opacity: 0;
+}
+
+/* 8px from the text, not the item's 12px gap, so the descriptions fit beside a "1/2". */
+.rail-count {
+	flex: none;
+	margin-left: calc(-1 * var(--spacing-4));
+	font-family: var(--font-code);
+	font-size: var(--text-label-sm);
+	font-weight: var(--font-weight-regular);
+	font-variant-numeric: tabular-nums;
+	text-align: right;
+	color: var(--text-subtle);
+}
+
+.rail-count[data-level="busy"] {
+	color: var(--text-strong);
+}
+
+.rail-count[data-level="alert"] {
+	color: var(--status-error);
+}
+
+/* Expanded, the status line carries the LED; the item's own LED is for icons shown alone. */
+@media (min-width: 768px) {
+	.rail[data-state="expanded"] .rail-item > .signal-led {
+		display: none;
+	}
 }
 
 /* The context column on desktop: in the page flow beside the rail, so it moves with the rail's width. */

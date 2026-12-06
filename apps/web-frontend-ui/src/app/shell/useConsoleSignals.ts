@@ -7,6 +7,7 @@ import { knowledgeBasesQueryOptions } from "@/features/knowledge-bases";
 import { providerConnectionsQueryOptions } from "@/features/providers";
 import { STRATEGIES } from "@/features/strategies";
 import {
+	architecturesSignal,
 	connectionsHealth,
 	connectionsSignal,
 	datasetsSignal,
@@ -38,10 +39,7 @@ export function useConsoleSignals() {
 	const storeStates = stores.data?.map((item) => item.status.state);
 
 	const signals: Partial<Record<SectionPath, SectionSignal>> = {
-		"/strategies": {
-			line: `${STRATEGIES.length} architectures`,
-			level: "ok",
-		},
+		"/strategies": architecturesSignal(STRATEGIES.length),
 	};
 	if (experimentStatuses) {
 		signals["/experiments"] = experimentsSignal(experimentStatuses);
