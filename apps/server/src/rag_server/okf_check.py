@@ -12,7 +12,6 @@ from pathlib import Path
 
 BUNDLES_ROOT = Path("./data/knowledge_bases")
 REQUIRED_TOOLS = ("okf-schema", "okflint")
-OKFLINT_MINIMUM_PYTHON_VERSION = (3, 12)
 EXIT_CODE_ALL_VALID = 0
 EXIT_CODE_VALIDATION_FAILED = 1
 EXIT_CODE_MISSING_TOOLS = 2
@@ -36,15 +35,6 @@ def main() -> int:
     if missing_tools:
         print(f"faltan las dependencias de desarrollo: {', '.join(missing_tools)}")
         print("ejecuta: uv sync")
-        okflint_needs_newer_python = (
-            "okflint" in missing_tools and sys.version_info < OKFLINT_MINIMUM_PYTHON_VERSION
-        )
-        if okflint_needs_newer_python:
-            print(
-                "nota: okflint solo publica ruedas para Python >= 3.12 y este proyecto "
-                "soporta 3.11; actualiza el intérprete o instálalo aparte con "
-                "`uv tool install okflint`."
-            )
         return EXIT_CODE_MISSING_TOOLS
 
     checks = [

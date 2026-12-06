@@ -1,8 +1,8 @@
 import json
 from functools import partial
+from typing import override
 
 from pydantic import JsonValue
-from typing_extensions import override
 
 from rag_sdk.core.schemas import JsonObject, ModelUsage
 from rag_sdk.integrations.litellm.costs import reported_cost_usd

@@ -1,4 +1,4 @@
-from typing_extensions import override
+from typing import override
 
 from rag_sdk.chunks.schemas import RetrievedChunk
 from rag_sdk.core.latency import measure_latency

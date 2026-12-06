@@ -1,8 +1,6 @@
 from abc import abstractmethod
 from datetime import UTC, datetime
-from typing import ClassVar, final
-
-from typing_extensions import override
+from typing import ClassVar, final, override
 
 from rag_sdk.chunks.schemas import RetrievedChunk
 from rag_sdk.core.component import ModelBackedComponent

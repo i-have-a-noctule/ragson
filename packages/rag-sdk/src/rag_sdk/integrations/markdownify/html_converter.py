@@ -1,6 +1,7 @@
+from typing import override
+
 from bs4 import BeautifulSoup
 from markdownify import MarkdownConverter
-from typing_extensions import override
 
 from rag_sdk.conversion.base import DocumentConverter
 from rag_sdk.conversion.markdown_blocks import blocks_from_markdown, first_heading_title

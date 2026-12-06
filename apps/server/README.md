@@ -92,7 +92,7 @@ Notas:
 
 ## Puesta en marcha
 
-Requisitos: Python 3.11+, uv, Docker. Todos los comandos se ejecutan desde la raíz del
+Requisitos: Python 3.12+, uv, Docker. Todos los comandos se ejecutan desde la raíz del
 monorepo (allí viven `.env`, `data/` y `evaluation_datasets/`).
 
 ```bash

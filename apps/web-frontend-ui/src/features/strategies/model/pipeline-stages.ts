@@ -173,9 +173,15 @@ export const STRATEGY_PIPELINES: Record<StrategyName, PipelineStage[][]> = {
 		[
 			{
 				id: "tools",
-				label: "Search, read, follow links",
+				label: "Search, read, follow links, query tables",
 				kind: "retrieval",
-				parameterNames: ["search_result_count", "max_tool_result_characters"],
+				parameterNames: [
+					"search_result_count",
+					"max_tool_result_characters",
+					"read_document_tool",
+					"query_table_tool",
+					"max_query_rows",
+				],
 			},
 		],
 		[

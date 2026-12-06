@@ -48,9 +48,28 @@ export interface AttentionReason {
 	stage: PipelineStageId;
 	summary: string;
 	detail: string;
+	/** The provider refused the API key: the fix is a connection on Models, not a step here. */
+	isKeyRejected: boolean;
 }
 
 const MISSING_REASON = "The server did not report a reason.";
+
+// The backend reports a rejected key only in the error text (ProviderAuthenticationError messages).
+const KEY_REJECTED_PATTERN = /authentication failed|api key/i;
+
+const isKeyRejectedError = (error: string) => KEY_REJECTED_PATTERN.test(error);
+
+function ingestionSummary(isKeyRejected: boolean, wasIngested: boolean) {
+	const cause = isKeyRejected
+		? "The API key was rejected."
+		: wasIngested
+			? "The last ingestion failed."
+			: "Ingestion failed.";
+	const effect = wasIngested
+		? "Questions still search the previous chunks."
+		: "Nothing to search yet.";
+	return `${cause} ${effect}`;
+}
 
 export function attentionReasons(
 	knowledgeBase: KnowledgeBaseInfo,
@@ -58,22 +77,29 @@ export function attentionReasons(
 ): AttentionReason[] {
 	const reasons: AttentionReason[] = [];
 	if (knowledgeBase.last_ingestion_error) {
+		const isKeyRejected = isKeyRejectedError(
+			knowledgeBase.last_ingestion_error,
+		);
 		reasons.push({
 			key: "ingestion",
 			stage: "sources",
-			summary: knowledgeBase.ingested
-				? "The last ingestion failed. Questions still search the chunks from the previous successful ingestion."
-				: "Ingestion failed, so this knowledge base has nothing to search yet.",
+			summary: ingestionSummary(isKeyRejected, knowledgeBase.ingested),
 			detail: knowledgeBase.last_ingestion_error,
+			isKeyRejected,
 		});
 	}
 	for (const index of indexes) {
 		if (index.status !== "failed") continue;
+		const detail = index.error ?? MISSING_REASON;
+		const isKeyRejected = isKeyRejectedError(detail);
 		reasons.push({
 			key: `index:${index.index_id}`,
 			stage: "vectors",
-			summary: `Index ${index.index_id} failed to build.`,
-			detail: index.error ?? MISSING_REASON,
+			summary: isKeyRejected
+				? `Index ${index.index_id} failed: the API key was rejected.`
+				: `Index ${index.index_id} failed to build.`,
+			detail,
+			isKeyRejected,
 		});
 	}
 	return reasons;

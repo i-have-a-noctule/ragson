@@ -1,9 +1,9 @@
 from collections.abc import Iterator, Mapping, Sequence
+from typing import override
 
 from pymongo import DESCENDING
 from pymongo.collection import Collection
 from pymongo.errors import PyMongoError
-from typing_extensions import override
 
 from rag_sdk.core.schemas import JsonObject
 from rag_server.infrastructure.app_database.base import ExecutionHistoryStore

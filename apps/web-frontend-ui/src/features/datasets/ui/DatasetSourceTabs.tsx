@@ -79,9 +79,6 @@ function DatasetRow({
 						{dataset.name}
 					</Link>
 					{showsSource && <DatasetSourceTag source={dataset.source} />}
-					{knowledgeBase && !knowledgeBase.ingested && (
-						<span className="tag tag-unavailable">No index</span>
-					)}
 				</span>
 				<span className="mc-sub dataset-row-summary">
 					{caseCountLabel(dataset.case_count)} ·{" "}
@@ -114,6 +111,9 @@ function DatasetRow({
 					</span>
 					<Layers className="role-picker-icon" aria-hidden="true" />
 					<span className="role-picker-model">{knowledgeBaseLabel}</span>
+					{knowledgeBase && !canRun && (
+						<span className="role-picker-problem">No index</span>
+					)}
 					{link.otherCount > 0 && (
 						<span className="mc-sub">+{link.otherCount}</span>
 					)}
@@ -137,7 +137,7 @@ function KnowledgeBasesWithoutDataset({
 			titleId="knowledge-bases-without-dataset-title"
 		>
 			<p className="panel-intro">
-				Experiments cannot run on these knowledge bases until one has a dataset.
+				Experiments need a dataset for these knowledge bases.
 			</p>
 			<ul className="role-rows">
 				{knowledgeBases.map((knowledgeBase) => (
@@ -234,10 +234,10 @@ export function DatasetSourceTabs({
 							</EmptyState>
 						) : (
 							<>
-								<p className="panel-intro">
-									Each dataset asks its questions about one knowledge base.
-									Select the knowledge base to change it.
-								</p>
+								<div className="dataset-rows-head" aria-hidden="true">
+									<span>Dataset</span>
+									<span>Knowledge base</span>
+								</div>
 								<ul className="role-rows">
 									{shown.map((dataset) => (
 										<DatasetRow

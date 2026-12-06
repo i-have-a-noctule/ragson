@@ -2,8 +2,8 @@ import math
 from collections.abc import Sequence
 from operator import attrgetter
 
-from rag_sdk.chunking.base import Chunker
-from rag_sdk.chunking.factory import build_chunker
+from rag_sdk.chunking.factory import build_chunker_router
+from rag_sdk.chunking.routing import ChunkerRouter
 from rag_sdk.chunking.schemas import ChunkerName, ChunkingRequest
 from rag_sdk.chunks.schemas import Chunk
 from rag_sdk.embeddings.base import EmbeddingModel
@@ -67,11 +67,19 @@ def _document_preview(concept: ConceptDoc, chunks: Sequence[Chunk]) -> DocumentC
 
 
 def _chunk_concepts(
-    chunker: Chunker, concepts: Sequence[ConceptDoc], knowledge_base_id: str
+    chunker: ChunkerRouter,
+    concepts: Sequence[ConceptDoc],
+    knowledge_base_id: str,
+    *,
+    include_breadcrumb: bool,
 ) -> dict[str, tuple[Chunk, ...]]:
     return {
         concept.path: chunker.chunk(
-            ChunkingRequest(knowledge_base_id=knowledge_base_id, concept=concept)
+            ChunkingRequest(
+                knowledge_base_id=knowledge_base_id,
+                concept=concept,
+                include_breadcrumb=include_breadcrumb,
+            )
         ).chunks
         for concept in concepts
     }
@@ -80,7 +88,7 @@ def _chunk_concepts(
 def preview_chunking(
     bundle: KnowledgeBundle, request: ChunkingPreviewRequest, embedding_model: EmbeddingModel
 ) -> ChunkingPreview:
-    chunker = build_chunker(request.chunking, embedding_model=embedding_model)
+    chunker = build_chunker_router(request.chunking, embedding_model=embedding_model)
     ordered_concepts = sorted(bundle.concepts, key=attrgetter("path"))
     page_count = max(math.ceil(len(ordered_concepts) / request.documents_per_page), 1)
     page = min(request.page, page_count)
@@ -92,6 +100,7 @@ def preview_chunking(
         chunker,
         page_concepts if embeds_every_sentence else ordered_concepts,
         bundle.knowledge_base_id,
+        include_breadcrumb=request.chunking.include_breadcrumb,
     )
     knowledge_base_summary = (
         None

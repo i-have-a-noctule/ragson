@@ -21,12 +21,13 @@ test("says what the preview is waiting for", () => {
 	expect(
 		describePreviewWork({
 			chunker: "semantic",
+			include_breadcrumb: false,
 			breakpoint_percentile: 95,
 			sentence_buffer_size: 1,
 			max_chunk_characters: 2000,
 		}),
 	).toMatch(/Embedding/);
-	expect(describePreviewWork({ chunker: "whole_doc" })).toBe(
-		"Chunking the knowledge base.",
-	);
+	expect(
+		describePreviewWork({ chunker: "whole_doc", include_breadcrumb: false }),
+	).toBe("Chunking the knowledge base.");
 });

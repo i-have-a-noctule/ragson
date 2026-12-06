@@ -885,11 +885,29 @@ export interface components {
              */
             max_iterations: number;
             /**
+             * Rows per table query
+             * @description A table query returns at most this many rows to the agent.
+             * @default 50
+             */
+            max_query_rows: number;
+            /**
              * Characters per tool result
              * @description Each tool result is cut to this length before it enters the agent's context, which keeps long concepts from bloating every later turn.
              * @default 4000
              */
             max_tool_result_characters: number;
+            /**
+             * Query tables with SQL
+             * @description Lets the agent run one read-only SQL query on a CSV or Excel table. It works only when the knowledge base stores tables.
+             * @default true
+             */
+            query_table_tool: boolean;
+            /**
+             * Read whole documents
+             * @description Lets the agent read the full text of an original document named in a chunk breadcrumb. It works only on an index built with breadcrumbs.
+             * @default true
+             */
+            read_document_tool: boolean;
             /**
              * Results per search
              * @description Passages the search tool returns when the agent does not ask for a number.
@@ -998,6 +1016,7 @@ export interface components {
             llm_connection_id?: string | null;
             /** Llm Model */
             llm_model?: string | null;
+            tabular_strategy?: components["schemas"]["TabularStrategy"] | null;
             /** Title */
             title?: string | null;
         };
@@ -1061,7 +1080,7 @@ export interface components {
             /** Evidence Verdict */
             evidence_verdict?: ("relevant" | "irrelevant" | "unjudged") | null;
             /** Found By */
-            found_by?: ("search" | "read_concept" | "follow_links") | null;
+            found_by?: ("search" | "read_concept" | "follow_links" | "read_document" | "query_table") | null;
             /** Graph Hops */
             graph_hops?: number | null;
             /**
@@ -1668,6 +1687,8 @@ export interface components {
             /** Size Bytes */
             size_bytes: number;
             status: components["schemas"]["ConversionStatus"];
+            /** Table Note */
+            table_note?: string | null;
         };
         /**
          * DraftMode
@@ -1824,7 +1845,10 @@ export interface components {
              * @default {
              *       "agentic": {
              *         "max_iterations": 5,
+             *         "max_query_rows": 50,
              *         "max_tool_result_characters": 4000,
+             *         "query_table_tool": true,
+             *         "read_document_tool": true,
              *         "search_result_count": 5
              *       },
              *       "evidence_judge": {
@@ -2065,6 +2089,11 @@ export interface components {
              * @enum {string}
              */
             chunker: "fixed_size";
+            /**
+             * Include Breadcrumb
+             * @default false
+             */
+            include_breadcrumb: boolean;
         };
         /** FlaggedSpan */
         FlaggedSpan: {
@@ -2435,7 +2464,7 @@ export interface components {
             knowledge_base_id: string;
             language_model?: components["schemas"]["ProviderSelection"] | null;
             /** Layout */
-            layout?: ("topic_clusters" | "heading_tree" | "agent_folders") | null;
+            layout?: ("topic_clusters" | "heading_tree" | "agent_folders" | "table_profiles") | null;
             /**
              * Log
              * @default []
@@ -2450,6 +2479,7 @@ export interface components {
             started_at: string;
             /** @default pending */
             status: components["schemas"]["DraftStatus"];
+            tabular_strategy?: components["schemas"]["TabularStrategy"] | null;
             /** Title */
             title: string;
             /**
@@ -2641,6 +2671,11 @@ export interface components {
              * @enum {string}
              */
             chunker: "markdown_headings";
+            /**
+             * Include Breadcrumb
+             * @default false
+             */
+            include_breadcrumb: boolean;
             /**
              * Min Section Characters
              * @default 200
@@ -2987,9 +3022,16 @@ export interface components {
              * @enum {string}
              */
             chunker: "recursive";
+            /**
+             * Include Breadcrumb
+             * @default false
+             */
+            include_breadcrumb: boolean;
         };
         /** RetrievedChunk */
         RetrievedChunk: {
+            /** Breadcrumb */
+            breadcrumb?: string | null;
             /** Chunk Id */
             chunk_id: string;
             /**
@@ -3070,6 +3112,11 @@ export interface components {
              */
             chunker: "semantic";
             /**
+             * Include Breadcrumb
+             * @default false
+             */
+            include_breadcrumb: boolean;
+            /**
              * Max Chunk Characters
              * @default 2000
              */
@@ -3087,6 +3134,11 @@ export interface components {
              * @enum {string}
              */
             chunker: "sentence";
+            /**
+             * Include Breadcrumb
+             * @default false
+             */
+            include_breadcrumb: boolean;
             /**
              * Sentence Overlap
              * @default 1
@@ -3148,7 +3200,10 @@ export interface components {
             /**
              * @default {
              *       "max_iterations": 5,
+             *       "max_query_rows": 50,
              *       "max_tool_result_characters": 4000,
+             *       "query_table_tool": true,
+             *       "read_document_tool": true,
              *       "search_result_count": 5
              *     }
              */
@@ -3246,6 +3301,11 @@ export interface components {
              */
             strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "multi_query" | "agentic";
         };
+        /**
+         * TabularStrategy
+         * @enum {string}
+         */
+        TabularStrategy: "table_profiles" | "rows_as_text";
         /** TestPlan */
         TestPlan: {
             /** Quotas */
@@ -3367,6 +3427,11 @@ export interface components {
              * @enum {string}
              */
             chunker: "whole_doc";
+            /**
+             * Include Breadcrumb
+             * @default false
+             */
+            include_breadcrumb: boolean;
         };
     };
     responses: never;

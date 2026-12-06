@@ -1,6 +1,6 @@
 from datetime import datetime
 from enum import StrEnum
-from typing import Generic, TypeVar
+from typing import TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
@@ -134,7 +134,7 @@ class TypedConnection(FrozenModel):
 ConnectionT = TypeVar("ConnectionT", bound=TypedConnection)
 
 
-class ConnectionCredentials(FrozenModel, Generic[ConnectionT]):
+class ConnectionCredentials[ConnectionT: TypedConnection](FrozenModel):
     connection: ConnectionT
     secret_values: dict[str, SecretStr] = Field(default_factory=dict, repr=False)
 

@@ -3,7 +3,12 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from functools import partial
 
-from rag_sdk.authoring.schemas import BundleComposerName, ComposedLogEntry, ValidationSeverity
+from rag_sdk.authoring.schemas import (
+    BundleComposerName,
+    ComposedLogEntry,
+    TabularStrategy,
+    ValidationSeverity,
+)
 from rag_sdk.authoring.validation import BundleValidator
 from rag_sdk.conversion.base import DocumentConverter
 from rag_sdk.conversion.errors import UnsupportedDocumentFormatError
@@ -52,11 +57,15 @@ from rag_server.application.knowledge_base_drafts.pipeline import (
 from rag_server.application.knowledge_base_drafts.publishing import (
     publish_draft_files,
     recover_interrupted_publishes,
+    resolved_tabular_strategy,
 )
 from rag_server.application.knowledge_base_drafts.registry import KnowledgeBaseDraftRegistry
 from rag_server.application.knowledge_base_drafts.schemas import (
     ACTIVE_DRAFT_STATUSES,
+    DEFAULT_TABULAR_STRATEGY,
+    TABLE_KEPT_AS_TEXT_NOTE,
     DraftFileContent,
+    DraftFileOutcome,
     DraftMode,
     DraftOrganiser,
     DraftSources,
@@ -101,6 +110,17 @@ def _concept_count(draft: KnowledgeBaseDraft) -> int:
     return sum(entry.kind == "concept" for entry in draft.tree)
 
 
+def _with_table_notes(
+    outcomes: list[DraftFileOutcome], tables_kept_as_text: tuple[str, ...]
+) -> list[DraftFileOutcome]:
+    return [
+        outcome.model_copy(update={"table_note": TABLE_KEPT_AS_TEXT_NOTE})
+        if outcome.file_name in tables_kept_as_text
+        else outcome
+        for outcome in outcomes
+    ]
+
+
 # Called from worker threads, so the update replaces the whole frozen value in one assignment.
 def _record_draft_progress(draft: KnowledgeBaseDraft, update: ProgressUpdate) -> None:
     draft.progress = update
@@ -138,6 +158,7 @@ class KnowledgeBaseDraftService:
         uploads: Sequence[UploadedFileStream],
         composer: BundleComposerName | None = None,
         language_model: ProviderSelection | None = None,
+        tabular_strategy: TabularStrategy | None = None,
     ) -> KnowledgeBaseDraft:
         paths = upload_paths(knowledge_base_id, self._settings)
         manifest = read_upload_manifest(paths)
@@ -150,6 +171,7 @@ class KnowledgeBaseDraftService:
             title=manifest.title if manifest else (title or "").strip() or knowledge_base_id,
             mode=DraftMode.ADD_DOCUMENTS if manifest else DraftMode.CREATE,
             composer=organiser.composer,
+            tabular_strategy=resolved_tabular_strategy(tabular_strategy, manifest),
             embedding_model=organiser.embedding_model,
             language_model=organiser.language_model,
             started_at=datetime.now(UTC),
@@ -433,7 +455,7 @@ class KnowledgeBaseDraftService:
             )
             draft.files = outcomes
             draft.status = DraftStatus.COMPOSING
-            composition, tree = await asyncio.to_thread(
+            composition, tree, tables_kept_as_text = await asyncio.to_thread(
                 partial(
                     compose_bundle,
                     draft,
@@ -441,12 +463,14 @@ class KnowledgeBaseDraftService:
                     conversions,
                     previous_log,
                     composer_name=composer,
+                    tabular_strategy=draft.tabular_strategy or DEFAULT_TABULAR_STRATEGY,
                     models=models,
                     settings=self._settings,
                     tracing=self._tracing,
                     progress=listener,
                 )
             )
+            draft.files = _with_table_notes(draft.files, tables_kept_as_text)
             draft.layout = composition.layout
             draft.usage = composition.usage
             draft.log = list(composition.bundle.log)

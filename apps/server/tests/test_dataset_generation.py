@@ -1,7 +1,7 @@
 import time
+from typing import override
 
 from fastapi.testclient import TestClient
-from typing_extensions import override
 
 from rag_sdk.core.schemas import JsonObject
 from rag_sdk.language_models.errors import LanguageModelAuthenticationError

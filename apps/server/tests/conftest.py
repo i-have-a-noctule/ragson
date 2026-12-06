@@ -38,6 +38,7 @@ from rag_server.application.providers.schemas import (
     ResolvedRoleKey,
 )
 from rag_server.application.strategies.factory import StrategyFactory
+from rag_server.application.strategies.optional_agent_tools import build_optional_agent_tools
 from rag_server.application.strategies.schemas import (
     REQUIREMENTS_GUARANTEED_BY_PROVIDERS,
     StrategyComponents,
@@ -165,6 +166,7 @@ class TestHarness:
             lexical_index_cache=self.lexical_index_cache,
             knowledge_base_loader=self.knowledge_base_loader,
             knowledge_bases_directory=self.settings.knowledge_bases_directory,
+            optional_agent_tools=build_optional_agent_tools(self.settings, self.tracing),
             tracing=self.tracing,
         )
 

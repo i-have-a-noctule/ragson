@@ -1,4 +1,4 @@
-from typing_extensions import override
+from typing import override
 
 from rag_server.infrastructure.connections.schemas import ConnectionDomain
 

@@ -1,15 +1,12 @@
 from collections.abc import Sequence
 from time import perf_counter
-from typing import Literal
-
-from typing_extensions import override
+from typing import Literal, override
 
 from rag_sdk.core.latency import elapsed_milliseconds_since, measure_latency, record_latency
-from rag_sdk.graph_stores.base import GraphStore
-from rag_sdk.knowledge.concept_lookup import ConceptLookup
 from rag_sdk.language_models.base import LanguageModel
 from rag_sdk.language_models.schemas import ChatMessage, CompletionRequest, ToolCall
-from rag_sdk.retrieval.base import Retriever
+from rag_sdk.strategies.agent_tools.base import NO_EXTRA_GUIDANCE, AgentTool, AgentToolContext
+from rag_sdk.strategies.agent_tools.follow_links import FOLLOW_LINKS_TOOL_NAME
 from rag_sdk.strategies.agentic_toolbox import AgenticToolbox
 from rag_sdk.strategies.base import RAGStrategy
 from rag_sdk.strategies.rag_strategies.agentic_prompts import (
@@ -36,22 +33,17 @@ class AgenticRAGStrategy(RAGStrategy):
         self,
         *,
         language_model: LanguageModel,
-        search_retriever: Retriever,
-        concept_lookup: ConceptLookup,
-        graph_store: GraphStore | None,
+        tools: Sequence[AgentTool],
         parameters: AgenticParameters,
         tracing: TracingRuntime | None = None,
     ) -> None:
         super().__init__(tracing=tracing)
         self._language_model = language_model
-        self._search_retriever = search_retriever
-        self._concept_lookup = concept_lookup
-        self._graph_store = graph_store
+        self._tools = tuple(tools)
         self._parameters = parameters
+        can_follow_links = any(tool.name == FOLLOW_LINKS_TOOL_NAME for tool in self._tools)
         self._navigation_prompt = (
-            AgentNavigationPrompt()
-            if graph_store is not None
-            else AgentNavigationWithoutGraphPrompt()
+            AgentNavigationPrompt() if can_follow_links else AgentNavigationWithoutGraphPrompt()
         )
         self._forced_answer_prompt = ForcedAnswerPrompt()
 
@@ -63,16 +55,21 @@ class AgenticRAGStrategy(RAGStrategy):
     @override
     def _execute(self, query: RAGQuery, run: StrategyRun) -> StrategyOutcome:
         toolbox = AgenticToolbox(
-            search_retriever=self._search_retriever,
-            concept_lookup=self._concept_lookup,
-            graph_store=self._graph_store,
-            knowledge_base_ids=query.knowledge_base_ids,
-            index_id=query.index_id,
-            concept_filter=query.concept_filter,
-            search_result_count=self._parameters.search_result_count,
+            tools=self._tools,
+            context=AgentToolContext(
+                knowledge_base_ids=query.knowledge_base_ids,
+                index_id=query.index_id,
+                concept_filter=query.concept_filter,
+            ),
             max_tool_result_characters=self._parameters.max_tool_result_characters,
         )
-        navigation_prompt_request = ConversationRequest(question=query.query, messages=())
+        navigation_prompt_request = ConversationRequest(
+            question=query.query,
+            messages=(),
+            tool_guidance=tuple(
+                tool.guidance for tool in self._tools if tool.guidance != NO_EXTRA_GUIDANCE
+            ),
+        )
         messages: list[ChatMessage] = [
             ChatMessage.user(self._navigation_prompt.generate(navigation_prompt_request)),
         ]

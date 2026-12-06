@@ -50,7 +50,7 @@ const indexes: IndexInfo[] = [
 		status: "failed",
 		chunks: 0,
 		chunker: "semantic",
-		error: "The embedding provider rejected the API key.",
+		error: "The embedding provider timed out.",
 	},
 ];
 

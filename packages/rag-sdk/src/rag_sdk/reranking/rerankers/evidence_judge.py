@@ -1,7 +1,6 @@
-from typing import ClassVar
+from typing import ClassVar, override
 
 from pydantic import TypeAdapter, ValidationError
-from typing_extensions import override
 
 from rag_sdk.chunks.schemas import EvidenceVerdict
 from rag_sdk.core.ranking import unit_interval

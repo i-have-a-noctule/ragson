@@ -146,7 +146,7 @@ test("a draft names its organiser model and an index names its chunking", () => 
 			language_model: { connection_id: "openrouter", model: "gpt-4.1-mini" },
 		},
 		publishedKnowledgeBase: null,
-		chunking: { chunker: "whole_doc" },
+		chunking: { chunker: "whole_doc", include_breadcrumb: false },
 	});
 	expect(summaries.organise).toBe("Agentic, gpt-4.1-mini");
 	expect(summaries.review).toBe("1 folder, 1 concept");

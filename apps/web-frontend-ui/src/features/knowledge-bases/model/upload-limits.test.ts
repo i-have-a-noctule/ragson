@@ -52,3 +52,11 @@ test("the multipart body carries the title only when it is set", () => {
 	expect(uploadFormData(null, files).has("title")).toBe(false);
 	expect(uploadFormData(null, files).getAll("files")).toHaveLength(2);
 });
+
+test("the form data carries the tabular strategy when one is chosen", () => {
+	const files = [fileOf("travel.csv")];
+	expect(
+		uploadFormData(null, files, null, "table_profiles").get("tabular_strategy"),
+	).toBe("table_profiles");
+	expect(uploadFormData(null, files).has("tabular_strategy")).toBe(false);
+});

@@ -1,8 +1,6 @@
 from collections.abc import Sequence
 from operator import attrgetter
-from typing import ClassVar
-
-from typing_extensions import override
+from typing import ClassVar, override
 
 from rag_server.application.connections.schemas import ConnectionDraft
 from rag_server.application.connections.service import ConnectionService, ConnectionWithStatus

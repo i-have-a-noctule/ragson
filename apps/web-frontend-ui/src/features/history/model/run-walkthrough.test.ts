@@ -1,7 +1,11 @@
 import { expect, test } from "vitest";
 
 import type { RAGResult, RetrievedChunk } from "./run-types";
-import { appearanceIn, buildWalkthrough } from "./run-walkthrough";
+import {
+	appearanceIn,
+	buildWalkthrough,
+	toolArgumentsText,
+} from "./run-walkthrough";
 
 const chunk = (chunkId: string, score: number): RetrievedChunk => ({
 	chunk_id: chunkId,
@@ -85,4 +89,39 @@ test("appearanceIn reports rank in a list, absence, and citation in the answer",
 			walkthrough.passages.get("uncited"),
 		),
 	).toMatchObject({ summary: "not cited", outcome: "absent" });
+});
+
+test("toolArgumentsText shows the file name of a read and the SQL of a query", () => {
+	expect(toolArgumentsText({ file_name: "q3-sales-review.pptx" })).toBe(
+		"q3-sales-review.pptx",
+	);
+	expect(
+		toolArgumentsText({
+			table_id: "travel",
+			sql: "SELECT SUM(amount_usd) FROM travel",
+		}),
+	).toBe("SELECT SUM(amount_usd) FROM travel");
+	expect(toolArgumentsText({ depth: 2 })).toBe("2");
+});
+
+test("a query_table call shows its SQL and its result rows", () => {
+	const agenticRun = buildWalkthrough({
+		...result,
+		strategy: "agentic",
+		trace: [
+			{
+				step: "agent.tool:query_table",
+				latency_ms: 4,
+				detail: {
+					arguments: { table_id: "travel", sql: "SELECT COUNT(*) FROM travel" },
+					result: "| total |\n| --- |\n| 150 |",
+				},
+			},
+		],
+	});
+	const toolStage = agenticRun.stages.find((stage) => stage.kind === "tool");
+	expect(toolStage?.caption).toBe(
+		"The agent queries a table: SELECT COUNT(*) FROM travel",
+	);
+	expect(toolStage?.toolCall?.resultLines).toContain("| 150 |");
 });

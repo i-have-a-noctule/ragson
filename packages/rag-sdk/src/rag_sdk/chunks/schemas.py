@@ -7,7 +7,7 @@ from rag_sdk.core.schemas import FrozenModel, Score
 from rag_sdk.knowledge.schemas import DEFAULT_CONCEPT_STATUS, TrustTier
 
 EvidenceVerdict = Literal["relevant", "irrelevant", "unjudged"]
-AgentToolName = Literal["search", "read_concept", "follow_links"]
+AgentToolName = Literal["search", "read_concept", "follow_links", "read_document", "query_table"]
 
 
 class ConceptAttributes(FrozenModel):
@@ -62,6 +62,7 @@ class Chunk(FrozenModel):
     concept_path: str
     ordinal: int = Field(ge=0)
     heading_path: str | None = None
+    breadcrumb: str | None = None
     text: str
     content_hash: str
     concept: ConceptAttributes = ConceptAttributes()

@@ -1,9 +1,9 @@
 import json
 from collections.abc import Iterator, Sequence
+from typing import override
 
 from sqlalchemy import Engine, RowMapping, select
 from sqlalchemy.exc import SQLAlchemyError
-from typing_extensions import override
 
 from rag_sdk.core.schemas import JsonObject
 from rag_server.infrastructure.app_database.base import ExperimentStore

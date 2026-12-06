@@ -27,7 +27,7 @@ def backoff_seconds(attempt: int, jitter: random.Random) -> float:
     return exponential_backoff + jitter.uniform(0, MAXIMUM_JITTER_SECONDS)
 
 
-def call_with_retries(
+def call_with_retries[ResultT](
     operation: Callable[[], ResultT], *, max_attempts: int, random_seed: int
 ) -> ResultT:
     retryable_errors = _retryable_errors()

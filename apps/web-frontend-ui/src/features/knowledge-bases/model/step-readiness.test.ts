@@ -94,9 +94,13 @@ test("organising waits for a chosen organiser", () => {
 
 test("chunking readiness carries the draft's problem", () => {
 	expect(
-		chunkingReadiness(readChunkingDraft("recursive", { chunk_size: "" })),
+		chunkingReadiness(
+			readChunkingDraft("recursive", { chunk_size: "" }, false),
+		),
 	).toMatchObject({ ready: false });
-	expect(chunkingReadiness(readChunkingDraft("whole_doc", {}))).toEqual(READY);
+	expect(chunkingReadiness(readChunkingDraft("whole_doc", {}, false))).toEqual(
+		READY,
+	);
 });
 
 test("a chosen embedding connection needs a model", () => {

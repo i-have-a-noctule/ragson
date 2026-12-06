@@ -2,7 +2,7 @@ import asyncio
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile, status
 
-from rag_sdk.authoring.schemas import BundleComposerName
+from rag_sdk.authoring.schemas import BundleComposerName, TabularStrategy
 from rag_sdk.embeddings.base import EmbeddingModel
 from rag_sdk.graph_stores.base import GraphStore
 from rag_sdk.ingestion.errors import IngestionError
@@ -272,6 +272,7 @@ async def create_knowledge_base_draft(
     files: list[UploadFile] = File(...),
     title: str | None = Form(default=None),
     composer: BundleComposerName | None = Form(default=None),
+    tabular_strategy: TabularStrategy | None = Form(default=None),
     language_model: ProviderSelection | None = Depends(requested_language_model_selection),
     service: KnowledgeBaseDraftService = Depends(get_knowledge_base_draft_service),
 ) -> KnowledgeBaseDraft:
@@ -282,6 +283,7 @@ async def create_knowledge_base_draft(
             uploads=files,
             composer=composer,
             language_model=language_model,
+            tabular_strategy=tabular_strategy,
         )
 
 

@@ -1,7 +1,5 @@
 from abc import ABC, abstractmethod
-from typing import final
-
-from typing_extensions import override
+from typing import final, override
 
 from rag_sdk.core.logging import get_logger
 from rag_sdk.tracing.errors import TracingError

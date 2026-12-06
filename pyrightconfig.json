@@ -6,7 +6,7 @@
   "exclude": [
     "**/__pycache__"
   ],
-  "pythonVersion": "3.11",
+  "pythonVersion": "3.12",
   "typeCheckingMode": "standard",
   "strict": [
     "packages/rag-sdk/src/rag_sdk"

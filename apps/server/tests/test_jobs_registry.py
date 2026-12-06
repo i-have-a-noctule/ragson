@@ -1,9 +1,9 @@
 import asyncio
 from dataclasses import replace
+from typing import override
 from uuid import uuid4
 
 import pytest
-from typing_extensions import override
 
 from rag_sdk.embeddings.schemas import EmbeddingBatch, EmbeddingInputType
 from rag_sdk.language_models.errors import LanguageModelRequestError

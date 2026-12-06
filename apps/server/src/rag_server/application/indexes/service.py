@@ -41,9 +41,17 @@ from rag_server.logging_config import get_logger
 
 logger = get_logger(__name__)
 UNEXPECTED_BUILD_FAILURE = "index build stopped by an unexpected error; see server logs"
+BREADCRUMB_INDEX_SUFFIX = "-breadcrumb"
 
 
 def index_id_for(chunking: ChunkingConfig) -> str:
+    chunker_index_id = _chunker_index_id(chunking)
+    if chunking.include_breadcrumb:
+        return f"{chunker_index_id}{BREADCRUMB_INDEX_SUFFIX}"
+    return chunker_index_id
+
+
+def _chunker_index_id(chunking: ChunkingConfig) -> str:
     match chunking:
         case WholeDocumentChunking():
             return "whole-doc"

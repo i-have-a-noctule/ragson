@@ -1,11 +1,10 @@
 import threading
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import suppress
-from typing import TypedDict
+from typing import TypedDict, override
 
 from pinecone import Index, NotFoundError, Pinecone, PineconeError, ServerlessSpec
 from pydantic import JsonValue
-from typing_extensions import override
 
 from rag_sdk.chunks.schemas import Chunk, ConceptFilter
 from rag_sdk.core.schemas import JsonObject

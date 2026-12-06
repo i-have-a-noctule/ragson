@@ -2,7 +2,7 @@ from collections.abc import Mapping
 from pathlib import PurePath
 
 from rag_sdk.conversion.errors import UnsupportedDocumentFormatError
-from rag_sdk.conversion.schemas import DocumentFormat
+from rag_sdk.conversion.schemas import DocumentFormat, FormatFamily
 
 EXTENSION_FORMATS: Mapping[str, DocumentFormat] = {
     "pdf": DocumentFormat.PDF,
@@ -40,6 +40,16 @@ EXTENSION_FORMATS: Mapping[str, DocumentFormat] = {
     "tiff": DocumentFormat.IMAGE,
     "bmp": DocumentFormat.IMAGE,
 }
+
+TABULAR_FORMATS = frozenset(
+    {DocumentFormat.CSV, DocumentFormat.XLS, DocumentFormat.XLSX, DocumentFormat.ODS}
+)
+
+
+def format_family_of(document_format: DocumentFormat) -> FormatFamily:
+    if document_format in TABULAR_FORMATS:
+        return FormatFamily.TABULAR
+    return FormatFamily.PROSE
 
 
 def detect_document_format(file_name: str) -> DocumentFormat:

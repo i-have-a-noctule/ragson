@@ -7,7 +7,9 @@ from rag_server.infrastructure.app_database.base import AppDatabase
 CopiedRecord = TypeVar("CopiedRecord")
 
 
-def _copy_all(records: Iterator[CopiedRecord], save: Callable[[CopiedRecord], None]) -> int:
+def _copy_all[CopiedRecord](
+    records: Iterator[CopiedRecord], save: Callable[[CopiedRecord], None]
+) -> int:
     copied_count = 0
     for record in records:
         save(record)

@@ -1,4 +1,5 @@
 from collections.abc import Iterator, Sequence
+from typing import override
 
 from qdrant_client import QdrantClient
 from qdrant_client.http.exceptions import ResponseHandlingException, UnexpectedResponse
@@ -15,7 +16,6 @@ from qdrant_client.models import (
     Record,
     VectorParams,
 )
-from typing_extensions import override
 
 from rag_sdk.chunks.schemas import Chunk, ConceptFilter
 from rag_sdk.core.schemas import JsonObject

@@ -11,6 +11,10 @@ from rag_sdk.retrieval.retrievers.hybrid import HybridRetriever
 from rag_sdk.retrieval.retrievers.query_expansion import QueryExpansionRetriever
 from rag_sdk.retrieval.retrievers.vector import VectorRetriever
 from rag_sdk.retrieval.schemas import BM25Config, HybridRetrievalConfig
+from rag_sdk.strategies.agent_tools.base import AgentTool
+from rag_sdk.strategies.agent_tools.follow_links import FollowLinksTool
+from rag_sdk.strategies.agent_tools.read_concept import ReadConceptTool
+from rag_sdk.strategies.agent_tools.search import SearchTool
 from rag_sdk.strategies.answer_generator import AnswerGenerator
 from rag_sdk.strategies.base import RAGStrategy
 from rag_sdk.strategies.catalog import (
@@ -40,6 +44,7 @@ from rag_sdk.strategies.schemas import (
 )
 from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.vector_stores.naming import CollectionNamer
+from rag_server.application.strategies.optional_agent_tools import OptionalAgentTools
 from rag_server.application.strategies.schemas import StrategyComponents
 
 
@@ -50,11 +55,13 @@ class StrategyFactory:
         lexical_index_cache: LexicalIndexCache,
         knowledge_base_loader: KnowledgeBaseLoader,
         knowledge_bases_directory: Path,
+        optional_agent_tools: OptionalAgentTools,
         tracing: TracingRuntime,
     ) -> None:
         self._lexical_index_cache = lexical_index_cache
         self._knowledge_base_loader = knowledge_base_loader
         self._knowledge_bases_directory = knowledge_bases_directory
+        self._optional_agent_tools = optional_agent_tools
         self._tracing = tracing
 
     def build(self, query: RAGQuery, components: StrategyComponents) -> RAGStrategy:
@@ -81,7 +88,7 @@ class StrategyFactory:
             case "multi_query":
                 return self._multi_query_strategy(components, parameters.multi_query)
             case "agentic":
-                return self._agentic_strategy(components, parameters.agentic)
+                return self._agentic_strategy(query, components, parameters.agentic)
             case _:
                 assert_never(query.strategy)
 
@@ -162,18 +169,29 @@ class StrategyFactory:
         )
 
     def _agentic_strategy(
-        self, components: StrategyComponents, parameters: AgenticParameters
+        self, query: RAGQuery, components: StrategyComponents, parameters: AgenticParameters
     ) -> RAGStrategy:
+        concept_lookup = ConceptLookup(
+            loader=self._knowledge_base_loader,
+            knowledge_bases_directory=self._knowledge_bases_directory,
+        )
+        tools: list[AgentTool] = [
+            SearchTool(
+                search_retriever=self._hybrid_retriever(
+                    components, parameters=None, candidate_count=None
+                ),
+                search_result_count=parameters.search_result_count,
+            ),
+            ReadConceptTool(concept_lookup=concept_lookup),
+        ]
+        if components.graph_store is not None:
+            tools.append(
+                FollowLinksTool(concept_lookup=concept_lookup, graph_store=components.graph_store)
+            )
+        tools.extend(self._optional_agent_tools.for_query(query, components, parameters))
         return AgenticRAGStrategy(
             language_model=components.language_model,
-            search_retriever=self._hybrid_retriever(
-                components, parameters=None, candidate_count=None
-            ),
-            concept_lookup=ConceptLookup(
-                loader=self._knowledge_base_loader,
-                knowledge_bases_directory=self._knowledge_bases_directory,
-            ),
-            graph_store=components.graph_store,
+            tools=tools,
             parameters=parameters,
             tracing=self._tracing,
         )

@@ -5,10 +5,11 @@ import threading
 import time
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import override
 
 from fastapi.testclient import TestClient
-from typing_extensions import override
 
+from rag_sdk.chunking.schemas import RecursiveChunking
 from rag_sdk.core.progress import ProgressListener, ProgressUpdate, ignore_progress
 from rag_sdk.ingestion.errors import IngestionError
 from rag_sdk.ingestion.pipeline import IngestionPipeline
@@ -32,6 +33,7 @@ from rag_server.api.rag.dependencies import (
     get_execution_components,
     get_execution_evaluator,
 )
+from rag_server.application.indexes.service import index_id_for
 from rag_server.application.providers.schemas import ResolvedProviders
 from rag_server.composition import (
     get_graph_store,
@@ -624,7 +626,7 @@ def test_index_variants_build_alongside_default_and_run_as_experiment_matrix(tmp
         ]
         assert all(index["status"] == "ready" and index["chunks"] > 0 for index in indexes)
         recursive_index = indexes[1]
-        assert recursive_index["chunking"] == recursive_chunking
+        assert recursive_index["chunking"] == {**recursive_chunking, "include_breadcrumb": False}
         assert recursive_index["average_chunk_characters"] <= 120
 
         submit_response = client.post(
@@ -672,7 +674,7 @@ def test_replacing_default_index_survives_incremental_reingest(tmp_path):
         )
         assert replace_response.json()["index_id"] == "default"
         indexes = wait_for_index_builds(client, DEMO_KNOWLEDGE_BASE_ID)
-        assert indexes[0]["chunking"] == whole_document_chunking
+        assert indexes[0]["chunking"] == {**whole_document_chunking, "include_breadcrumb": False}
         assert indexes[0]["chunks"] == 4
 
         reingest_report = client.post("/knowledge-bases/demo_kb/ingest").json()
@@ -1003,3 +1005,10 @@ def wait_for_history(
             return summaries
         time.sleep(JOB_POLL_INTERVAL_SECONDS)
     raise TimeoutError(f"history did not reach {expected_count} executions")
+
+
+def test_breadcrumb_indexes_get_their_own_id():
+    plain = RecursiveChunking(chunk_size=1000, chunk_overlap=200)
+    with_breadcrumb = plain.model_copy(update={"include_breadcrumb": True})
+    assert index_id_for(plain) == "recursive-1000-200"
+    assert index_id_for(with_breadcrumb) == "recursive-1000-200-breadcrumb"

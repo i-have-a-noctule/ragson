@@ -61,9 +61,9 @@ export const STRATEGIES: StrategyInfo[] = [
 		id: "agentic",
 		label: "Agentic",
 		shortLabel: "Agentic",
-		pipeline: "agent loop: search, read, follow links",
+		pipeline: "agent loop: search, read, follow links, query tables",
 		description:
-			"An agent decides what to search, which concepts to read and which links to follow.",
+			"An agent decides what to search, which concepts and documents to read, which links to follow and which tables to query.",
 	},
 ];
 

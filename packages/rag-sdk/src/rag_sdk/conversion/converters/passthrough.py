@@ -1,8 +1,8 @@
 import re
+from typing import override
 
 import frontmatter
 import yaml
-from typing_extensions import override
 
 from rag_sdk.conversion.base import DocumentConverter
 from rag_sdk.conversion.markdown_blocks import blocks_from_markdown, first_heading_title

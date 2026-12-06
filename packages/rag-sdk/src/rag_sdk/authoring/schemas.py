@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from rag_sdk.conversion.schemas import ConversionResult, DocumentBlock, SourceDocument
 from rag_sdk.core.schemas import FrozenModel, ModelUsage, Score
+from rag_sdk.tables.schemas import StoredTable, TableProfile
 
 OKF_VERSION = "0.2"
 
@@ -15,14 +16,25 @@ COMPOSITION_STEP_CLUSTERING = "clustering"
 COMPOSITION_STEP_PLANNING_FOLDERS = "planning_folders"
 COMPOSITION_STEP_CATALOGUING = "cataloguing"
 COMPOSITION_STEP_ASSEMBLING = "assembling"
+PROFILING_TABLES_STEP = "profiling_tables"
 
-BundleLayout = Literal["topic_clusters", "heading_tree", "agent_folders"]
+BundleLayout = Literal["topic_clusters", "heading_tree", "agent_folders", "table_profiles"]
 
 
 class BundleComposerName(StrEnum):
     HYBRID_TOPIC = "hybrid_topic"
     SEMANTIC_TOPIC = "semantic_topic"
     AGENTIC = "agentic"
+
+
+class TabularStrategy(StrEnum):
+    TABLE_PROFILES = "table_profiles"
+    ROWS_AS_TEXT = "rows_as_text"
+
+
+class TableDescriberName(StrEnum):
+    TEMPLATE = "template"
+    LANGUAGE_MODEL = "language_model"
 
 
 class ConceptType(StrEnum):
@@ -283,3 +295,35 @@ class FolderPlan(FrozenModel):
 class ConceptCatalogue(FrozenModel):
     concepts: tuple[AgentConceptProposal, ...]
     usage: ModelUsage = ModelUsage()
+
+
+class TableExtraction(FrozenModel):
+    tables: tuple[StoredTable, ...]
+    prose_remainder: ConversionResult | None
+
+
+class TableDescriptionRequest(FrozenModel):
+    profile: TableProfile
+
+
+class TableDescription(FrozenModel):
+    text: str
+    usage: ModelUsage = ModelUsage()
+
+
+class TableAuthoringRequest(FrozenModel):
+    knowledge_base_id: str = Field(min_length=1)
+    documents: tuple[ConversionResult, ...]
+
+
+class TableAuthoringResult(FrozenModel):
+    tables: tuple[StoredTable, ...]
+    concepts: tuple[ComposedConcept, ...]
+    prose_remainders: tuple[ConversionResult, ...]
+    usage: ModelUsage = ModelUsage()
+
+
+class FormatRoutedComposition(FrozenModel):
+    composition: CompositionResult
+    tables: tuple[StoredTable, ...] = ()
+    tables_kept_as_text: tuple[str, ...] = ()

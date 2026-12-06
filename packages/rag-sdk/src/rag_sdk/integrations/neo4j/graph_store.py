@@ -1,10 +1,10 @@
 # pyright: reportUnknownMemberType=false
 import threading
 from collections.abc import Sequence
+from typing import override
 
 from neo4j import GraphDatabase, Session
 from neo4j.exceptions import DriverError, Neo4jError
-from typing_extensions import override
 
 from rag_sdk.core.logging import get_logger
 from rag_sdk.graph_stores.base import GraphStore

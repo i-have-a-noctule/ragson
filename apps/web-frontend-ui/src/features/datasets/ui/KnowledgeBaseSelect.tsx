@@ -3,6 +3,7 @@ import { Check } from "lucide-react";
 
 import { displayNameOf, useKnowledgeBases } from "@/features/knowledge-bases";
 import { messageOf } from "@/shared/api/api-error";
+import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import {
 	Select,
@@ -44,6 +45,12 @@ export function KnowledgeBaseSelect({
 		knowledgeBases.data.map((knowledgeBase) => [
 			knowledgeBase.id,
 			displayNameOf(knowledgeBase),
+		]),
+	);
+	const metaById = new Map(
+		knowledgeBases.data.map((knowledgeBase) => [
+			knowledgeBase.id,
+			`${formatInt(knowledgeBase.documents)} ${knowledgeBase.documents === 1 ? "document" : "documents"}${knowledgeBase.ingested ? "" : " · No index"}`,
 		]),
 	);
 	const isUnlisted = value !== null && !knowledgeBaseIds.includes(value);
@@ -89,9 +96,9 @@ export function KnowledgeBaseSelect({
 						<span className="option-title">
 							{namesById.get(knowledgeBaseId) ?? knowledgeBaseId}
 						</span>
-						{isUnlisted && knowledgeBaseId === value && (
-							<span className="option-meta">{MISSING_KNOWLEDGE_BASE_META}</span>
-						)}
+						<span className="option-meta">
+							{metaById.get(knowledgeBaseId) ?? MISSING_KNOWLEDGE_BASE_META}
+						</span>
 					</span>
 				</label>
 			))}

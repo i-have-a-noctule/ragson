@@ -1,9 +1,9 @@
 # pyright: reportUnknownMemberType=false
 from collections.abc import Sequence
+from typing import override
 
 from pydantic import TypeAdapter
 from sentence_transformers import SentenceTransformer
-from typing_extensions import override
 
 from rag_sdk.core.errors import ModelUnavailableError
 from rag_sdk.core.lazy_loading import LazyLoadedModel

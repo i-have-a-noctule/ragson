@@ -3,8 +3,7 @@ import math
 import time
 from collections.abc import Sequence
 from types import SimpleNamespace
-
-from typing_extensions import override
+from typing import override
 
 from rag_sdk.chunks.schemas import Chunk, RetrievedChunk
 from rag_sdk.integrations.litellm.reranker import LiteLLMReranker

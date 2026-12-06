@@ -1,13 +1,13 @@
 from collections.abc import Sequence
-from typing import ClassVar
+from typing import ClassVar, override
 
 from pydantic import JsonValue
-from typing_extensions import override
 
 from rag_sdk.evaluation.base import Metric
 from rag_sdk.evaluation.schemas import EvaluationEvidence, MetricReading
 from rag_sdk.evaluation.text_analysis import content_tokens, extract_cited_paths
-from rag_sdk.strategies.agentic_toolbox import READ_CONCEPT_TOOL_NAME, SEARCH_TOOL_NAME
+from rag_sdk.strategies.agent_tools.read_concept import READ_CONCEPT_TOOL_NAME
+from rag_sdk.strategies.agent_tools.search import SEARCH_TOOL_NAME
 from rag_sdk.strategies.schemas import StrategyName, TraceStep
 
 TOOL_STEP_PREFIX = "agent.tool:"

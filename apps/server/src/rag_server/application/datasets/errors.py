@@ -1,6 +1,5 @@
 from collections.abc import Sequence
-
-from typing_extensions import override
+from typing import override
 
 
 class DatasetError(Exception):

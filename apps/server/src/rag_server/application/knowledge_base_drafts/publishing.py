@@ -2,8 +2,10 @@ import shutil
 from datetime import UTC, datetime
 from pathlib import Path
 
+from rag_sdk.authoring.schemas import TabularStrategy
 from rag_sdk.conversion.schemas import ConversionStatus
 from rag_server.application.knowledge_base_drafts.schemas import (
+    DEFAULT_TABULAR_STRATEGY,
     DraftFileOutcome,
     DraftMode,
     KnowledgeBaseDraft,
@@ -56,6 +58,23 @@ def _move_kept_originals(
     return tuple(kept_documents)
 
 
+def _publish_tables_database(paths: KnowledgeBaseUploadPaths) -> None:
+    if paths.draft_tables_database.is_file():
+        paths.draft_tables_database.replace(paths.tables_database)
+        return
+    paths.tables_database.unlink(missing_ok=True)
+
+
+def resolved_tabular_strategy(
+    requested: TabularStrategy | None, manifest: UploadManifest | None
+) -> TabularStrategy:
+    if requested is not None:
+        return requested
+    if manifest is not None:
+        return manifest.tabular_strategy
+    return DEFAULT_TABULAR_STRATEGY
+
+
 def publish_draft_files(draft: KnowledgeBaseDraft, settings: Settings) -> None:
     paths = upload_paths(draft.knowledge_base_id, settings)
     previous_manifest = read_upload_manifest(paths)
@@ -76,6 +95,7 @@ def publish_draft_files(draft: KnowledgeBaseDraft, settings: Settings) -> None:
             description=previous_manifest.description if previous_manifest else None,
             source="okf_bundle" if draft.mode is DraftMode.IMPORT_BUNDLE else "documents",
             composer=draft.composer,
+            tabular_strategy=resolved_tabular_strategy(draft.tabular_strategy, previous_manifest),
             embedding_model=draft.embedding_model,
             language_model=draft.language_model,
             created_at=previous_manifest.created_at if previous_manifest else datetime.now(UTC),
@@ -91,6 +111,7 @@ def publish_draft_files(draft: KnowledgeBaseDraft, settings: Settings) -> None:
     if target.exists():
         target.replace(previous)
     staging.replace(target)
+    _publish_tables_database(paths)
     remove_directory(previous)
     remove_directory(paths.draft)
 

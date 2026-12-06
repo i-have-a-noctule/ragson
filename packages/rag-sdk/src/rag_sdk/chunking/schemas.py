@@ -22,7 +22,7 @@ MAXIMUM_BREAKPOINT_PERCENTILE = 99
 DEFAULT_SENTENCE_BUFFER_SIZE = 1
 MAXIMUM_SENTENCE_BUFFER_SIZE = 5
 DEFAULT_MAXIMUM_SEMANTIC_CHUNK_CHARACTERS = 2000
-CHUNKING_ALGORITHM_VERSION = 1
+CHUNKING_ALGORITHM_VERSION = 2
 
 
 class ChunkerName(StrEnum):
@@ -34,8 +34,15 @@ class ChunkerName(StrEnum):
     SEMANTIC = "semantic"
 
 
+class ContentKind(StrEnum):
+    PROSE = "prose"
+    TABLE_PROFILE = "table_profile"
+
+
 class ChunkingParameters(FrozenModel):
     model_config = ConfigDict(frozen=True, extra="ignore")
+
+    include_breadcrumb: bool = False
 
 
 class WholeDocumentChunking(ChunkingParameters):
@@ -129,6 +136,7 @@ class TextSplit(FrozenModel):
 class ChunkingRequest(FrozenModel):
     knowledge_base_id: str
     concept: ConceptDoc
+    include_breadcrumb: bool = False
 
 
 class ChunkingResult(FrozenModel):

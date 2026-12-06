@@ -1,7 +1,7 @@
 from functools import partial
+from typing import override
 
 from pydantic import TypeAdapter, ValidationError
-from typing_extensions import override
 
 from rag_sdk.core.ranking import unit_interval
 from rag_sdk.core.schemas import ModelUsage

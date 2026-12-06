@@ -1,11 +1,11 @@
 # pyright: reportUnknownMemberType=false, reportUnknownArgumentType=false
 import json
 from collections.abc import Sequence
+from typing import override
 from urllib.parse import urlsplit
 
 import weaviate
 from pydantic import TypeAdapter
-from typing_extensions import override
 from weaviate.classes.config import Configure, DataType, Property, Tokenization, VectorDistances
 from weaviate.classes.init import Auth
 from weaviate.classes.query import Filter, FilterReturn, MetadataQuery

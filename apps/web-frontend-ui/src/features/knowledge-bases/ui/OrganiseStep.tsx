@@ -1,5 +1,12 @@
 import { Link } from "@tanstack/react-router";
-import { Cpu, FolderTree, Package, Sparkles } from "lucide-react";
+import {
+	Cpu,
+	FolderTree,
+	Package,
+	Rows3,
+	Sparkles,
+	Table2,
+} from "lucide-react";
 import { type ReactNode, type SyntheticEvent, useId, useState } from "react";
 import { useDownloadLocalModel } from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
@@ -7,7 +14,10 @@ import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { StepBar } from "@/shared/ui/StepBar";
 import { useDraftOrganisers } from "../api/knowledge-base-draft-queries";
-import type { DraftOrganiserInfo } from "../model/knowledge-base-draft-types";
+import type {
+	DraftOrganiserInfo,
+	TabularStrategy,
+} from "../model/knowledge-base-draft-types";
 import {
 	isOfferedComposer,
 	type OfferedComposer,
@@ -15,12 +25,18 @@ import {
 	shortModelName,
 } from "../model/organisers";
 import type { Readiness } from "../model/step-readiness";
+import { TABULAR_STRATEGY_OPTIONS } from "../model/tabular-strategy";
 import { ChoiceCard } from "./ChoiceCard";
 import { ReadinessHint } from "./ReadinessHint";
 
 const ORGANISER_ICONS: Record<OfferedComposer, ReactNode> = {
 	semantic_topic: <Cpu aria-hidden="true" />,
 	agentic: <Sparkles aria-hidden="true" />,
+};
+
+const TABULAR_STRATEGY_ICONS: Record<TabularStrategy, ReactNode> = {
+	table_profiles: <Table2 aria-hidden="true" />,
+	rows_as_text: <Rows3 aria-hidden="true" />,
 };
 
 interface OrganiserNoteProps {
@@ -69,22 +85,28 @@ function OrganiserNote({
 
 interface OrganiseStepProps {
 	composer: OfferedComposer | null;
+	tabularStrategy: TabularStrategy;
+	hasTabularFiles: boolean;
 	documentCount: number;
 	readiness: Readiness;
 	isStarting: boolean;
 	failureMessage: string | null;
 	onComposerChange: (composer: OfferedComposer) => void;
+	onTabularStrategyChange: (tabularStrategy: TabularStrategy) => void;
 	onBack: () => void;
 	onContinue: () => void;
 }
 
 export function OrganiseStep({
 	composer,
+	tabularStrategy,
+	hasTabularFiles,
 	documentCount,
 	readiness,
 	isStarting,
 	failureMessage,
 	onComposerChange,
+	onTabularStrategyChange,
 	onBack,
 	onContinue,
 }: OrganiseStepProps) {
@@ -226,6 +248,29 @@ export function OrganiseStep({
 				</fieldset>
 			)}
 			{downloadFailure && <Alert announces={false}>{downloadFailure}</Alert>}
+			{hasTabularFiles && (
+				<fieldset className="field" disabled={isStarting}>
+					<legend className="field-label">
+						<Table2 className="field-label-icon" aria-hidden="true" />
+						Tables (CSV and Excel)
+					</legend>
+					<div className="choice-grid choice-grid-rows">
+						{TABULAR_STRATEGY_OPTIONS.map((option) => (
+							<ChoiceCard
+								key={option.id}
+								name="tabular-strategy"
+								value={option.id}
+								checked={tabularStrategy === option.id}
+								icon={TABULAR_STRATEGY_ICONS[option.id]}
+								title={option.label}
+								summary={option.summary}
+								facts={option.facts}
+								onChoose={() => onTabularStrategyChange(option.id)}
+							/>
+						))}
+					</div>
+				</fieldset>
+			)}
 		</form>
 	);
 }

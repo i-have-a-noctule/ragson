@@ -1,10 +1,10 @@
 import random
 import time
 from http import HTTPStatus
+from typing import override
 
 import httpx
 from pydantic import SecretStr, ValidationError
-from typing_extensions import override
 
 from rag_sdk.core.ranking import unit_interval
 from rag_sdk.core.redaction import redact_secrets

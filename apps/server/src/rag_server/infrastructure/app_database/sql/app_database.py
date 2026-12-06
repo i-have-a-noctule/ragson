@@ -1,9 +1,9 @@
 import sqlite3
 from pathlib import Path
+from typing import override
 
 from sqlalchemy import Engine, create_engine, event, text
 from sqlalchemy.exc import SQLAlchemyError
-from typing_extensions import override
 
 from rag_sdk.integrations.pgvector.database_url import psycopg_url
 from rag_sdk.tracing.base import TracingRuntime

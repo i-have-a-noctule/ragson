@@ -183,8 +183,7 @@ function AssignmentBlock({
 					Knowledge base
 				</h2>
 				<p className="hint">
-					Experiments run this dataset on the knowledge base its questions are
-					about.
+					The questions are about this knowledge base. Experiments run on it.
 				</p>
 			</div>
 			{isLinkedToSeveral && primaryKnowledgeBase && (
@@ -316,11 +315,6 @@ export function DatasetEditorPage({ datasetId }: DatasetEditorPageProps) {
 								)
 							}
 						/>
-						{datasetQuery.data.generation && (
-							<DatasetGenerationBlock
-								generation={datasetQuery.data.generation}
-							/>
-						)}
 						<AssignmentBlock
 							dataset={datasetQuery.data}
 							onAssign={(nextKnowledgeBaseIds) =>
@@ -334,6 +328,11 @@ export function DatasetEditorPage({ datasetId }: DatasetEditorPageProps) {
 							}
 						/>
 						<CaseGrid dataset={datasetQuery.data} />
+						{datasetQuery.data.generation && (
+							<DatasetGenerationBlock
+								generation={datasetQuery.data.generation}
+							/>
+						)}
 					</>
 				)}
 			</div>

@@ -1,4 +1,4 @@
-from typing_extensions import override
+from typing import override
 
 from rag_sdk.evaluation.base import CorrectnessJudge, Metric
 from rag_sdk.evaluation.schemas import (

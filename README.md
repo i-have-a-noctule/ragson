@@ -15,7 +15,7 @@ porque el servidor se ejecuta desde aquí.
 
 ## Puesta en marcha
 
-Requisitos: Python 3.11+, uv, Node 22.12+, pnpm 10, Docker.
+Requisitos: Python 3.12+, uv, Node 22.12+, pnpm 10, Docker.
 
 ```bash
 cp .env.example .env                 # OPENROUTER_API_KEY

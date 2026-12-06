@@ -400,7 +400,7 @@ def _gateway_catalog_options(
     ]
 
 
-def _first_known(preferred: KnownT | None, fallback: KnownT | None) -> KnownT | None:
+def _first_known[KnownT](preferred: KnownT | None, fallback: KnownT | None) -> KnownT | None:
     return preferred if preferred is not None else fallback
 
 

@@ -1,8 +1,8 @@
 import subprocess
 from pathlib import Path
+from typing import override
 
 from pydantic import BaseModel, ConfigDict, TypeAdapter, ValidationError
-from typing_extensions import override
 
 from rag_sdk.authoring.errors import BundleValidatorUnavailableError
 from rag_sdk.authoring.schemas import (

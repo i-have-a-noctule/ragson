@@ -1,7 +1,7 @@
 import threading
 from collections import OrderedDict
 from collections.abc import Callable
-from typing import Generic, TypeVar
+from typing import TypeVar
 
 KeyT = TypeVar("KeyT")
 ClientT = TypeVar("ClientT")
@@ -10,7 +10,7 @@ ClientT = TypeVar("ClientT")
 RETIRED_CLIENT_GRACE_SECONDS = 300.0
 
 
-class ClientCache(Generic[KeyT, ClientT]):
+class ClientCache[KeyT, ClientT]:
     def __init__(
         self,
         *,

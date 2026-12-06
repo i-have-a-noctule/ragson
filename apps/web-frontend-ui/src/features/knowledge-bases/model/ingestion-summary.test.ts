@@ -17,7 +17,12 @@ const report: IngestionReport = {
 	edges_skipped_broken: 2,
 	embedding_model: "text-embedding-3-small",
 	chunker: "recursive",
-	chunking: { chunker: "recursive", chunk_size: 1000, chunk_overlap: 150 },
+	chunking: {
+		chunker: "recursive",
+		chunk_size: 1000,
+		chunk_overlap: 150,
+		include_breadcrumb: false,
+	},
 	ingested_at: "2026-10-23T09:30:00Z",
 	duration_ms: 4200,
 	rebuilt: false,

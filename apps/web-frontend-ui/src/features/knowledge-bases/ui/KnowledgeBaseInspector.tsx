@@ -5,6 +5,11 @@ import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import {
+	Collapsible,
+	CollapsibleContent,
+	CollapsibleTrigger,
+} from "@/shared/ui/collapsible";
 import { IconButton } from "@/shared/ui/IconButton";
 import {
 	buildTrack,
@@ -29,6 +34,7 @@ import {
 } from "../model/pipeline-stages";
 import { IndexBuildForm } from "./IndexBuildForm";
 import { IndexBuildProgress } from "./IndexBuildProgress";
+import { KeyRejectedFix } from "./KeyRejectedFix";
 import { KnowledgeBaseActions } from "./KnowledgeBaseActions";
 import { KnowledgeBaseContentsDrawer } from "./KnowledgeBaseContentsDrawer";
 import { KnowledgeBaseDetailsForm } from "./KnowledgeBaseDetailsForm";
@@ -162,17 +168,27 @@ export function KnowledgeBaseInspector({
 						return (
 							<div key={reason.key} className="attention-reason">
 								<p>{reason.summary}</p>
-								<code>{reason.detail}</code>
-								{step && openStep?.stage !== reason.stage && (
-									<Button
-										type="button"
-										variant="text"
-										aria-controls={panelId}
-										onClick={() => setOpenStepId(step.id)}
-									>
-										Open {step.label.toLowerCase()}
-									</Button>
+								{reason.isKeyRejected ? (
+									<KeyRejectedFix />
+								) : (
+									step &&
+									openStep?.stage !== reason.stage && (
+										<Button
+											type="button"
+											variant="text"
+											aria-controls={panelId}
+											onClick={() => setOpenStepId(step.id)}
+										>
+											Show the {step.label} step
+										</Button>
+									)
 								)}
+								<Collapsible className="store-problem-details">
+									<CollapsibleTrigger>Show details</CollapsibleTrigger>
+									<CollapsibleContent>
+										<pre>{reason.detail}</pre>
+									</CollapsibleContent>
+								</Collapsible>
 							</div>
 						);
 					})}

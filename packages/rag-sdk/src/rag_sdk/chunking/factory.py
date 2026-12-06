@@ -7,9 +7,11 @@ from rag_sdk.chunking.chunkers.recursive import RecursiveChunker
 from rag_sdk.chunking.chunkers.semantic import SemanticChunker
 from rag_sdk.chunking.chunkers.sentence import SentenceChunker
 from rag_sdk.chunking.chunkers.whole_document import WholeDocumentChunker
+from rag_sdk.chunking.routing import ChunkerRouter
 from rag_sdk.chunking.schemas import (
     ChunkerName,
     ChunkingConfig,
+    ContentKind,
     FixedSizeChunking,
     MarkdownHeadingsChunking,
     RecursiveChunking,
@@ -51,3 +53,15 @@ def build_chunker(
             return SemanticChunker(config=config, embedding_model=embedding_model, tracing=tracing)
         case _:
             assert_never(config)
+
+
+def build_chunker_router(
+    config: ChunkingConfig,
+    *,
+    embedding_model: EmbeddingModel,
+    tracing: TracingRuntime | None = None,
+) -> ChunkerRouter:
+    return ChunkerRouter(
+        routes={ContentKind.TABLE_PROFILE: WholeDocumentChunker(tracing=tracing)},
+        fallback=build_chunker(config, embedding_model=embedding_model, tracing=tracing),
+    )

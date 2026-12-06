@@ -1,8 +1,6 @@
 import math
 from hashlib import md5
-from typing import ClassVar
-
-from typing_extensions import override
+from typing import ClassVar, override
 
 from rag_sdk.embeddings.base import EmbeddingModel
 from rag_sdk.embeddings.schemas import EmbeddingBatch, EmbeddingInputType, EmbeddingModelName

@@ -131,6 +131,14 @@ const SEARCH_RESULT_SEPARATOR = " | ";
 const CHUNK_ID_SEPARATOR = "::";
 const CONCEPT_FILE_EXTENSION = ".md";
 const WHOLE_DOCUMENT_SUFFIX = "::doc";
+// Mirrors DOCUMENT_CHUNK_ID_SUFFIX in rag_sdk/strategies/agent_tools/read_document.py.
+const SOURCE_DOCUMENT_SUFFIX = "::document";
+const TOOL_ARGUMENT_KEYS = [
+	"query",
+	"concept_path",
+	"file_name",
+	"sql",
+] as const;
 const VECTOR_SIMILARITY: ScoreFormat = {
 	decimalPlaces: 3,
 	scale: 1,
@@ -712,6 +720,18 @@ function searchResultPassages(
 	});
 }
 
+function readDocumentId(
+	name: string,
+	toolArguments: Record<string, unknown>,
+): string | null {
+	const { concept_path: conceptPath, file_name: fileName } = toolArguments;
+	if (name === "read_concept" && typeof conceptPath === "string")
+		return `${conceptPath}${WHOLE_DOCUMENT_SUFFIX}`;
+	if (name === "read_document" && typeof fileName === "string")
+		return `${fileName}${SOURCE_DOCUMENT_SUFFIX}`;
+	return null;
+}
+
 function toolPassages(
 	name: string,
 	toolArguments: Record<string, unknown>,
@@ -719,13 +739,18 @@ function toolPassages(
 	passages: Map<string, PassageInfo>,
 ): string[] {
 	if (name === "search") return searchResultPassages(resultText, passages);
-	const conceptPath =
-		typeof toolArguments.concept_path === "string"
-			? toolArguments.concept_path
-			: "";
-	if (name !== "read_concept" || !conceptPath) return [];
-	const documentId = `${conceptPath}${WHOLE_DOCUMENT_SUFFIX}`;
-	return passages.has(documentId) ? [documentId] : [];
+	const documentId = readDocumentId(name, toolArguments);
+	return documentId && passages.has(documentId) ? [documentId] : [];
+}
+
+export function toolArgumentsText(toolArguments: Record<string, unknown>) {
+	const namedArgument = TOOL_ARGUMENT_KEYS.map(
+		(key) => toolArguments[key],
+	).find(
+		(argumentValue): argumentValue is string =>
+			typeof argumentValue === "string",
+	);
+	return namedArgument ?? Object.values(toolArguments).join(", ");
 }
 
 const TOOL_CAPTIONS: Record<string, (argumentsText: string) => string> = {
@@ -733,6 +758,9 @@ const TOOL_CAPTIONS: Record<string, (argumentsText: string) => string> = {
 	read_concept: (argumentsText) => `The agent reads ${argumentsText} in full`,
 	follow_links: (argumentsText) =>
 		`The agent follows the links of ${argumentsText}`,
+	read_document: (argumentsText) =>
+		`The agent reads the original document ${argumentsText}`,
+	query_table: (argumentsText) => `The agent queries a table: ${argumentsText}`,
 };
 
 const TOOL_DETAILS: Record<string, string> = {
@@ -741,6 +769,10 @@ const TOOL_DETAILS: Record<string, string> = {
 	read_concept:
 		"The whole document enters the agent's context, not just a chunk.",
 	follow_links: "The knowledge graph lists the concepts this one links to.",
+	read_document:
+		"The converted text of the uploaded file enters the agent's context.",
+	query_table:
+		"One read-only SQL query on a stored table; the rows come back exact.",
 };
 
 function agenticStages(
@@ -751,12 +783,7 @@ function agenticStages(
 	const toolStages = toolSteps.map((step, index): WalkthroughStage => {
 		const name = step.step.split(":")[1] ?? "tool";
 		const toolArguments = detailRecord(step, "arguments");
-		const argumentsText =
-			typeof toolArguments.query === "string"
-				? toolArguments.query
-				: typeof toolArguments.concept_path === "string"
-					? toolArguments.concept_path
-					: Object.values(toolArguments).join(", ");
+		const argumentsText = toolArgumentsText(toolArguments);
 		const resultText =
 			typeof step.detail?.result === "string" ? step.detail?.result : "";
 		const passageIds = toolPassages(name, toolArguments, resultText, passages);

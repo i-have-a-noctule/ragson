@@ -1,8 +1,8 @@
 from functools import partial
 from operator import attrgetter
+from typing import override
 
 from pydantic import TypeAdapter
-from typing_extensions import override
 
 from rag_sdk.core.schemas import ModelUsage
 from rag_sdk.embeddings.base import EmbeddingModel

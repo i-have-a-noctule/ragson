@@ -26,6 +26,7 @@ import {
 } from "../model/knowledge-base-slug";
 import type { ChunkingConfig } from "../model/knowledge-base-types";
 import { organiseReadiness, sourceReadiness } from "../model/step-readiness";
+import { hasTabularFile } from "../model/tabular-strategy";
 import { ChunkingStep } from "./ChunkingStep";
 import { CreationStepper } from "./CreationStepper";
 import { DraftReview } from "./DraftReview";
@@ -124,6 +125,7 @@ export function KnowledgeBaseCreatePage({
 				title: addingTo ? null : trimmedName,
 				files: setup.documents,
 				composer,
+				tabularStrategy: addingTo ? null : setup.tabularStrategy,
 			});
 			await showDraft(started.knowledge_base_id);
 		} catch (error) {
@@ -211,11 +213,18 @@ export function KnowledgeBaseCreatePage({
 					{current === "organise" && (
 						<OrganiseStep
 							composer={setup.composer}
+							tabularStrategy={setup.tabularStrategy}
+							hasTabularFiles={hasTabularFile(
+								setup.documents.map((document) => document.name),
+							)}
 							documentCount={setup.documents.length}
 							readiness={organiseStepReadiness}
 							isStarting={isUploading}
 							failureMessage={failureMessage}
 							onComposerChange={(composer) => setSetup({ ...setup, composer })}
+							onTabularStrategyChange={(tabularStrategy) =>
+								setSetup({ ...setup, tabularStrategy })
+							}
 							onBack={() => {
 								setFailureMessage(null);
 								setSetupStep("source");

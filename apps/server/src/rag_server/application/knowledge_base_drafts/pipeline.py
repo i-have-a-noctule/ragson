@@ -2,6 +2,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from rag_sdk.authoring.errors import BundleValidatorUnavailableError
+from rag_sdk.authoring.format_routing import FormatRoutedAuthoring
 from rag_sdk.authoring.okf_writer import INDEX_FILE_NAME, LOG_FILE_NAME, LOG_TITLE, write_okf_bundle
 from rag_sdk.authoring.okflint_manifest import okflint_manifest_yaml
 from rag_sdk.authoring.schemas import (
@@ -12,6 +13,7 @@ from rag_sdk.authoring.schemas import (
     ComposedLogEntry,
     CompositionRequest,
     CompositionResult,
+    TabularStrategy,
     ValidationFinding,
     ValidationSeverity,
 )
@@ -26,8 +28,12 @@ from rag_sdk.conversion.schemas import (
     SourceDocument,
 )
 from rag_sdk.core.progress import ProgressListener, ProgressUpdate
+from rag_sdk.tables.writing import write_tables
 from rag_sdk.tracing.base import TracingRuntime
-from rag_server.application.knowledge_base_drafts.factory import build_bundle_composer
+from rag_server.application.knowledge_base_drafts.factory import (
+    build_bundle_composer,
+    build_table_profile_author,
+)
 from rag_server.application.knowledge_base_drafts.organisers import ComposerModels
 from rag_server.application.knowledge_base_drafts.schemas import (
     DRAFT_BUNDLE_DIRECTORY_NAME,
@@ -176,15 +182,19 @@ def compose_bundle(
     previous_log: tuple[ComposedLogEntry, ...],
     *,
     composer_name: BundleComposerName,
+    tabular_strategy: TabularStrategy,
     models: ComposerModels,
     settings: Settings,
     tracing: TracingRuntime,
     progress: ProgressListener,
-) -> tuple[CompositionResult, list[DraftTreeEntry]]:
-    composer = build_bundle_composer(
-        composer_name, models=models, settings=settings, tracing=tracing
+) -> tuple[CompositionResult, list[DraftTreeEntry], tuple[str, ...]]:
+    authoring = FormatRoutedAuthoring(
+        composer=build_bundle_composer(
+            composer_name, models=models, settings=settings, tracing=tracing
+        ),
+        table_author=build_table_profile_author(tabular_strategy, models=models, tracing=tracing),
     )
-    composition = composer.compose(
+    routed = authoring.compose(
         CompositionRequest(
             knowledge_base_id=draft.knowledge_base_id,
             title=draft.title,
@@ -194,6 +204,10 @@ def compose_bundle(
         ),
         progress=progress,
     )
+    composition = routed.composition
+    paths.draft_tables_database.unlink(missing_ok=True)
+    if routed.tables:
+        write_tables(paths.draft_tables_database, routed.tables)
     written_paths = write_okf_bundle(
         composition.bundle,
         paths.draft_bundle,
@@ -205,7 +219,7 @@ def compose_bundle(
         _tree_entry(relative_path, composition.bundle, paths.draft_bundle)
         for relative_path in written_paths
     ]
-    return composition, tree
+    return composition, tree, routed.tables_kept_as_text
 
 
 def _finding_sort_key(finding: ValidationFinding) -> tuple[str, str, str, str, str]:

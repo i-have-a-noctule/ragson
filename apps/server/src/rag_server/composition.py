@@ -78,6 +78,7 @@ from rag_server.application.providers.vercel_ai_gateway_catalog import (
     VercelAIGatewayCatalogCache,
 )
 from rag_server.application.strategies.factory import StrategyFactory
+from rag_server.application.strategies.optional_agent_tools import build_optional_agent_tools
 from rag_server.application.strategies.schemas import StrategyComponents
 from rag_server.config import Settings, read_provider_environment
 from rag_server.infrastructure.app_database.base import (
@@ -343,6 +344,7 @@ def get_strategy_factory() -> StrategyFactory:
         lexical_index_cache=get_lexical_index_cache(),
         knowledge_base_loader=get_knowledge_base_loader(),
         knowledge_bases_directory=get_settings().knowledge_bases_directory,
+        optional_agent_tools=build_optional_agent_tools(get_settings(), get_tracing()),
         tracing=get_tracing(),
     )
 
@@ -518,7 +520,9 @@ def get_knowledge_base_reindex(request: Request) -> KnowledgeBaseReindex:
 ProviderT = TypeVar("ProviderT", bound=Callable[..., object])
 
 
-def overridden_provider(app: FastAPI, provider: ProviderT) -> ProviderT:
+def overridden_provider[ProviderT: Callable[..., object]](
+    app: FastAPI, provider: ProviderT
+) -> ProviderT:
     override_provider = app.dependency_overrides.get(provider)
     if override_provider is None:
         return provider

@@ -1,7 +1,6 @@
 from collections.abc import Generator
 from contextlib import contextmanager
-
-from typing_extensions import override
+from typing import override
 
 from rag_sdk.tracing.base import ObservationContext, TracingRuntime
 from rag_sdk.tracing.handles import NoopObservationHandle, ObservationHandle

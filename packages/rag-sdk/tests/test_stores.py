@@ -1,3 +1,5 @@
+from rag_sdk.chunking.breadcrumbs import BREADCRUMB_SEPARATOR
+from rag_sdk.chunks.schemas import Chunk
 from rag_sdk.core.schemas import DEFAULT_INDEX_ID
 from rag_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME
 from rag_sdk.vector_stores.naming import (
@@ -6,6 +8,7 @@ from rag_sdk.vector_stores.naming import (
     collection_name_for,
     embedding_model_digest,
 )
+from rag_sdk.vector_stores.records import chunk_from_record, chunk_to_record
 
 
 def test_collection_name_applies_prefix_lowercases_and_sanitizes():
@@ -50,3 +53,19 @@ def test_index_variants_get_their_own_collection_next_to_the_default():
 
     long_variant = collection_name_for("a" * 200, FAKE_EMBEDDINGS_MODEL_NAME, "recursive-1000-200")
     assert len(long_variant) == COLLECTION_NAME_MAX_LENGTH
+
+
+def test_record_round_trip_keeps_the_breadcrumb():
+    chunk = Chunk(
+        chunk_id="sales/regional-results.md::0",
+        knowledge_base_id="sales",
+        concept_path="sales/regional-results.md",
+        ordinal=0,
+        breadcrumb=f"q3-sales-review.pptx{BREADCRUMB_SEPARATOR}Regional results",
+        text=f"q3-sales-review.pptx{BREADCRUMB_SEPARATOR}Regional results\n\nEMEA grew 12 percent.",
+        content_hash="hash",
+    )
+    assert chunk_from_record(chunk_to_record(chunk)) == chunk
+    assert chunk_from_record(chunk_to_record(chunk.model_copy(update={"breadcrumb": None}))) == (
+        chunk.model_copy(update={"breadcrumb": None})
+    )

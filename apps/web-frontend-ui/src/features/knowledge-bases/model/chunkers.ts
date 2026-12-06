@@ -152,7 +152,9 @@ export function chunkerInfo(id: ChunkerName): ChunkerInfo {
 	return CHUNKERS_BY_ID.get(id) ?? CHUNKERS[0];
 }
 
-export function describeChunking(config: ChunkingConfig): string {
+const BREADCRUMB_DESCRIPTION = ", with breadcrumbs";
+
+function describeChunker(config: ChunkingConfig): string {
 	switch (config.chunker) {
 		case "recursive":
 		case "fixed_size":
@@ -168,8 +170,16 @@ export function describeChunking(config: ChunkingConfig): string {
 	}
 }
 
-// Mirrors index_id_for in apps/server/src/rag_server/application/indexes/service.py.
-export function indexIdFor(config: ChunkingConfig): string {
+export const describeChunking = (config: ChunkingConfig): string =>
+	config.include_breadcrumb
+		? `${describeChunker(config)}${BREADCRUMB_DESCRIPTION}`
+		: describeChunker(config);
+
+// Mirrors index_id_for and BREADCRUMB_INDEX_SUFFIX in
+// apps/server/src/rag_server/application/indexes/service.py.
+const BREADCRUMB_INDEX_SUFFIX = "-breadcrumb";
+
+function chunkerIndexIdFor(config: ChunkingConfig): string {
 	switch (config.chunker) {
 		case "whole_doc":
 			return "whole-doc";
@@ -185,6 +195,11 @@ export function indexIdFor(config: ChunkingConfig): string {
 			return `semantic-p${config.breakpoint_percentile}-buffer${config.sentence_buffer_size}-max${config.max_chunk_characters}`;
 	}
 }
+
+export const indexIdFor = (config: ChunkingConfig): string =>
+	config.include_breadcrumb
+		? `${chunkerIndexIdFor(config)}${BREADCRUMB_INDEX_SUFFIX}`
+		: chunkerIndexIdFor(config);
 
 export function describeIndex(index: IndexInfo): string {
 	if (index.chunking) return describeChunking(index.chunking);

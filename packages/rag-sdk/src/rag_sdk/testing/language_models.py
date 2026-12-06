@@ -1,10 +1,9 @@
 import json
 import re
 from collections.abc import Sequence
-from typing import ClassVar
+from typing import ClassVar, override
 
 from pydantic import JsonValue
-from typing_extensions import override
 
 from rag_sdk.core.schemas import JsonObject, ModelUsage
 from rag_sdk.language_models.base import LanguageModel

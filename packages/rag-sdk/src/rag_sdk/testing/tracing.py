@@ -1,6 +1,5 @@
 from contextlib import nullcontext
-
-from typing_extensions import override
+from typing import override
 
 from rag_sdk.testing.schemas import RecordedObservation
 from rag_sdk.tracing.base import ObservationContext, TracingRuntime

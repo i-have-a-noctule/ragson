@@ -1,4 +1,4 @@
-from typing_extensions import override
+from typing import override
 
 from rag_sdk.language_models.schemas import CompletionRequest, CompletionResult
 from rag_sdk.retrieval.retrievers.query_expansion import QueryExpansionRetriever

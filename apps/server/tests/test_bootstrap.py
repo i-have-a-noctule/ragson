@@ -1,8 +1,8 @@
 from collections.abc import Sequence
 from datetime import UTC, datetime
+from typing import override
 
 import pytest
-from typing_extensions import override
 
 from rag_sdk.chunking.schemas import WholeDocumentChunking
 from rag_sdk.core.progress import ProgressUpdate

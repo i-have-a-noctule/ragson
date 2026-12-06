@@ -69,7 +69,7 @@ export function DatasetsPage({ search }: { search: DatasetsSearch }) {
 				icon={Database}
 				title="Datasets"
 				titleId="datasets-title"
-				description="Questions with their expected answers, grouped by the knowledge base they are about. Run them in Experiments to compare architectures."
+				description="Test questions with expected answers. Experiments use them to score each architecture."
 				actions={
 					<Button
 						type="button"
@@ -143,7 +143,8 @@ export function DatasetsPage({ search }: { search: DatasetsSearch }) {
 
 			<SideDrawer
 				isOpen={choosingFor !== undefined}
-				title="Knowledge base"
+				title="Choose knowledge base"
+				description={choosingFor?.name}
 				onClose={() => show({})}
 			>
 				{choosingFor && (

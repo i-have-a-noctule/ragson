@@ -1,5 +1,5 @@
 from collections.abc import Sequence
-from typing import NotRequired, TypedDict
+from typing import NotRequired, TypedDict, override
 
 from pgvector.sqlalchemy import Vector
 from pydantic import TypeAdapter
@@ -24,7 +24,6 @@ from sqlalchemy.dialects.postgresql import JSONB, array
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.sql.selectable import Exists
-from typing_extensions import override
 
 from rag_sdk.chunks.schemas import Chunk, ConceptFilter
 from rag_sdk.core.schemas import JsonObject

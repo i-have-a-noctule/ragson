@@ -34,7 +34,10 @@ import type {
 import { FIRST_PAGE, pageSlots } from "../model/preview-pages";
 
 const PREVIEW_DEBOUNCE_MS = 350;
-const WHOLE_DOCUMENT_CHUNKING: ChunkingConfig = { chunker: "whole_doc" };
+const WHOLE_DOCUMENT_CHUNKING: ChunkingConfig = {
+	chunker: "whole_doc",
+	include_breadcrumb: false,
+};
 const PERCENT = 100;
 const BAR_DECIMAL_PLACES = 1;
 const SKELETON_CHUNK_COUNT = 3;
