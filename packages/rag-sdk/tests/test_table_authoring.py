@@ -14,6 +14,7 @@ from rag_sdk.authoring.schemas import (
     CompositionRequest,
     TableAuthoringRequest,
 )
+from rag_sdk.authoring.table_describers.language_model import LanguageModelTableDescriber
 from rag_sdk.authoring.table_describers.template import TemplateTableDescriber
 from rag_sdk.authoring.table_extraction import extract_tables
 from rag_sdk.authoring.table_profiles import TableProfileAuthor
@@ -28,11 +29,18 @@ from rag_sdk.conversion.schemas import (
     SourceDocument,
 )
 from rag_sdk.core.progress import ProgressUpdate
+from rag_sdk.core.schemas import ModelUsage
 from rag_sdk.integrations.okf_schema.bundle_validator import OKFSchemaBundleValidator
 from rag_sdk.knowledge.okf_loader import OKFKnowledgeBaseLoader
 from rag_sdk.knowledge.schemas import KnowledgeBaseSource
+from rag_sdk.language_models.errors import (
+    LanguageModelAuthenticationError,
+    LanguageModelRequestError,
+)
+from rag_sdk.prompts.schemas import PromptName
 from rag_sdk.tables.schemas import table_ids_of
 from rag_sdk.testing.authoring import FakeTopicClusterer
+from rag_sdk.testing.language_models import FAKE_USAGE, ScriptedLanguageModel
 
 GENERATED_AT = datetime(2026, 12, 6, 9, 30, tzinfo=UTC)
 TRAVEL_CSV = """| Expense ID | Date | Employee | Amount USD | Status |
@@ -221,3 +229,55 @@ def assert_bundle_is_valid(composition, bundle_root: Path) -> None:
         KnowledgeBaseSource(knowledge_base_id="operations", root=bundle_root)
     )
     assert len(bundle.concepts) == len(composition.bundle.concepts)
+
+
+class FailingLanguageModel(ScriptedLanguageModel):
+    def __init__(self, error: Exception) -> None:
+        super().__init__(contents=())
+        self._error = error
+
+    def _complete(self, request):
+        raise self._error
+
+
+def travel_table_request() -> TableAuthoringRequest:
+    return TableAuthoringRequest(
+        knowledge_base_id="operations",
+        documents=(converted("travel-expenses-2026.csv", DocumentFormat.CSV, TRAVEL_CSV),),
+    )
+
+
+def test_language_model_adds_one_subject_paragraph_to_the_profile():
+    subject = "Each row is one travel expense that an employee filed for approval."
+    language_model = ScriptedLanguageModel([subject])
+    tables = TableProfileAuthor(
+        describer=LanguageModelTableDescriber(language_model=language_model)
+    ).author(travel_table_request())
+    template_tables = TableProfileAuthor(describer=TemplateTableDescriber()).author(
+        travel_table_request()
+    )
+    body = tables.concepts[0].body
+    assert subject in body
+    assert body.replace(f"{subject}\n\n", "") == template_tables.concepts[0].body
+    assert tables.usage == FAKE_USAGE
+    assert language_model.requests[0].prompt_name == PromptName.AUTHORING_TABLE_SUBJECT.value
+
+
+def test_a_provider_outage_keeps_the_template_profile():
+    describer = LanguageModelTableDescriber(
+        language_model=FailingLanguageModel(LanguageModelRequestError("timeout"))
+    )
+    tables = TableProfileAuthor(describer=describer).author(travel_table_request())
+    template_tables = TableProfileAuthor(describer=TemplateTableDescriber()).author(
+        travel_table_request()
+    )
+    assert tables.concepts == template_tables.concepts
+    assert tables.usage == ModelUsage()
+
+
+def test_a_rejected_key_still_fails_the_draft():
+    describer = LanguageModelTableDescriber(
+        language_model=FailingLanguageModel(LanguageModelAuthenticationError("bad key"))
+    )
+    with pytest.raises(LanguageModelAuthenticationError):
+        TableProfileAuthor(describer=describer).author(travel_table_request())

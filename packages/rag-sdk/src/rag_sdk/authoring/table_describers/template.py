@@ -66,10 +66,11 @@ def _origin_line(profile: TableProfile) -> str:
     return f"Table `{profile.table_id}` from {profile.source_file}{sheet_phrase}."
 
 
-def table_profile_text(profile: TableProfile) -> str:
+def table_profile_text(profile: TableProfile, *, subject_paragraph: str | None = None) -> str:
     sections = [
         f"{_origin_line(profile)}\n"
         f"{profile.row_count} rows. Each row has {len(profile.columns)} columns.",
+        *([subject_paragraph] if subject_paragraph else []),
         "Columns:\n"
         + "\n".join(_column_line(column, profile.row_count) for column in profile.columns),
         f"Sample rows:\n{_sample_table(profile)}",
