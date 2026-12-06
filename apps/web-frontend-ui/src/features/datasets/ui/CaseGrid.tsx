@@ -48,7 +48,6 @@ import {
 import {
 	type CaseTextField,
 	caseDraftFrom,
-	categoryChoices,
 	categoryPatch,
 	cellEdit,
 	cellText,
@@ -63,6 +62,7 @@ import type {
 	DatasetCasePatch,
 } from "../model/dataset-types";
 import { categoryLabel } from "../model/query-types";
+import { CategorySelect } from "./CategorySelect";
 
 const ALL_CATEGORIES = "all-categories";
 const DELETE_CONFIRMATION_LABEL = "Delete for good";
@@ -160,38 +160,6 @@ function CaseCell({
 				</p>
 			)}
 		</>
-	);
-}
-
-function CategorySelect({
-	value,
-	label,
-	placeholder,
-	disabled,
-	onChange,
-}: {
-	value: string;
-	label: string;
-	placeholder?: string;
-	disabled?: boolean;
-	onChange: (value: string) => void;
-}) {
-	return (
-		<Select value={value} disabled={disabled} onValueChange={onChange}>
-			<SelectTrigger aria-label={label}>
-				<SelectValue placeholder={placeholder} />
-			</SelectTrigger>
-			<SelectContent>
-				<SelectItem value={NO_CATEGORY}>None</SelectItem>
-				{categoryChoices(value === NO_CATEGORY ? null : value).map(
-					(category) => (
-						<SelectItem key={category} value={category}>
-							{categoryLabel(category)}
-						</SelectItem>
-					),
-				)}
-			</SelectContent>
-		</Select>
 	);
 }
 

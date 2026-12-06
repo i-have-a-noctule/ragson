@@ -431,3 +431,73 @@
 	font-variant-numeric: tabular-nums;
 	color: var(--text-subtle);
 }
+
+/* Write cases by hand: one unframed row per case, split by hairlines; only the fields are controls. */
+.case-drafts {
+	display: grid;
+	gap: var(--spacing-8);
+}
+
+.case-drafts .field-label .tag {
+	font-family: var(--font-code);
+}
+
+.case-draft-list {
+	display: grid;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.case-draft {
+	display: grid;
+	grid-template-columns: 28px minmax(0, 1fr) auto;
+	align-items: start;
+	gap: var(--spacing-12);
+	padding: var(--spacing-16) 0;
+}
+
+.case-draft + .case-draft {
+	border-top: 1px solid var(--border-hairline);
+}
+
+.case-draft-number {
+	display: inline-grid;
+	place-items: center;
+	width: 28px;
+	height: 28px;
+	margin-top: 2px;
+	border-radius: var(--radius-round);
+	background: var(--surface-raised);
+	font-family: var(--font-code);
+	font-size: var(--text-label);
+	font-variant-numeric: tabular-nums;
+	color: var(--text-strong);
+}
+
+.case-draft-fields {
+	display: grid;
+	gap: var(--spacing-12);
+	min-width: 0;
+}
+
+.case-draft-meta {
+	display: grid;
+	grid-template-columns: minmax(0, 200px) minmax(0, 1fr);
+	gap: var(--spacing-12);
+}
+
+@media (max-width: 599px) {
+	.case-draft-meta {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+.case-draft-add {
+	justify-self: start;
+}
+
+/* Two lines per field keep several cases in view; a field still grows when dragged. */
+.case-draft .field-textarea {
+	min-height: 64px;
+}

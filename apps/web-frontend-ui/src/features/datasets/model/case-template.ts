@@ -30,6 +30,10 @@ const EXAMPLE_CASES: Partial<Record<CaseColumn, string>>[] = [
 export const csvCell = (text: string) =>
 	NEEDS_QUOTES.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 
+/** A data URL, so a plain link downloads the template without any script. */
+export const caseTemplateHref = () =>
+	`data:text/csv;charset=utf-8,${encodeURIComponent(caseTemplateCsv())}`;
+
 export function caseTemplateCsv(): string {
 	const rows = [
 		CASE_COLUMNS.join(","),

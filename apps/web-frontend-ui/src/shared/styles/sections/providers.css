@@ -11,7 +11,8 @@
 	font-size: var(--text-body-sm);
 }
 
-.field-input[aria-invalid="true"] {
+.field-input[aria-invalid="true"],
+.field-textarea[aria-invalid="true"] {
 	border-color: var(--border-emphasis);
 	background: var(--tint-error);
 }

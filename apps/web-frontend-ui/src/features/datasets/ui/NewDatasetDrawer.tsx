@@ -25,8 +25,14 @@ import {
 	useImportDatasetFile,
 } from "../api/dataset-mutations";
 import {
+	type CaseDraftProblem,
+	type CaseDraftRow,
+	emptyCaseDraftRow,
+	readCaseDraftRows,
+} from "../model/case-drafts";
+import {
 	CASE_TEMPLATE_FILE_NAME,
-	caseTemplateCsv,
+	caseTemplateHref,
 } from "../model/case-template";
 import {
 	checkDatasetFile,
@@ -44,9 +50,9 @@ import {
 	type NewDatasetRequest,
 	newDatasetProblem,
 } from "../model/new-dataset";
+import { CaseDraftRows } from "./CaseDraftRows";
 import { CaseFieldsGuide } from "./CaseFieldsGuide";
 import { DatasetFileCheckSummary } from "./DatasetFileCheckSummary";
-import { downloadTextFile } from "./download-dataset-file";
 import { KnowledgeBaseSelect } from "./KnowledgeBaseSelect";
 
 const METHOD_CHOICES: Record<
@@ -63,7 +69,7 @@ const METHOD_CHOICES: Record<
 	},
 	empty: {
 		title: "Write cases by hand",
-		meta: "Start empty and type each case, with its answer, category and sources, in the case grid.",
+		meta: "Type the cases here, one at a time, with the same fields as the case grid.",
 	},
 };
 
@@ -79,6 +85,10 @@ function NewDatasetForm({ request }: { request: NewDatasetRequest }) {
 	const [fileCheck, setFileCheck] = useState<DatasetFileCheck | null>(null);
 	const [name, setName] = useState("");
 	const [description, setDescription] = useState("");
+	const [caseRows, setCaseRows] = useState<CaseDraftRow[]>(() => [
+		emptyCaseDraftRow(crypto.randomUUID()),
+	]);
+	const [caseProblems, setCaseProblems] = useState<CaseDraftProblem[]>([]);
 	const [failureMessage, setFailureMessage] = useState<string | null>(null);
 	const isWorking = createDataset.isPending || importDatasetFile.isPending;
 
@@ -90,6 +100,12 @@ function NewDatasetForm({ request }: { request: NewDatasetRequest }) {
 		if (!chosenFile) return;
 		if (!name.trim()) setName(datasetNameFromFile(chosenFile.name));
 		setFileCheck(checkDatasetFile(chosenFile.name, await chosenFile.text()));
+	};
+
+	// Once problems show, they follow the typing, so a fixed field loses its error at once.
+	const changeCaseRows = (rows: CaseDraftRow[]) => {
+		setCaseRows(rows);
+		if (caseProblems.length) setCaseProblems(readCaseDraftRows(rows).problems);
 	};
 
 	const openDataset = (datasetId: string) =>
@@ -107,6 +123,14 @@ function NewDatasetForm({ request }: { request: NewDatasetRequest }) {
 		if (problem || !knowledgeBaseId) {
 			setFailureMessage(problem);
 			return;
+		}
+		const typedCases = readCaseDraftRows(caseRows);
+		if (method === "empty") {
+			setCaseProblems(typedCases.problems);
+			if (typedCases.problems.length) {
+				setFailureMessage(typedCases.problems[0].message);
+				return;
+			}
 		}
 		setFailureMessage(null);
 		try {
@@ -127,7 +151,7 @@ function NewDatasetForm({ request }: { request: NewDatasetRequest }) {
 					name: name.trim(),
 					description: description.trim(),
 					knowledge_base_ids: [knowledgeBaseId],
-					cases: [],
+					cases: typedCases.cases,
 				});
 				await openDataset(dataset.dataset_id);
 			}
@@ -209,19 +233,11 @@ function NewDatasetForm({ request }: { request: NewDatasetRequest }) {
 							Start from the template: it has every column and three example
 							cases to replace.
 						</p>
-						<Button
-							type="button"
-							variant="secondary"
-							onClick={() =>
-								downloadTextFile(
-									caseTemplateCsv(),
-									CASE_TEMPLATE_FILE_NAME,
-									"text/csv",
-								)
-							}
-						>
-							<Download size={14} aria-hidden="true" />
-							Download CSV template
+						<Button asChild variant="text">
+							<a href={caseTemplateHref()} download={CASE_TEMPLATE_FILE_NAME}>
+								<Download size={14} aria-hidden="true" />
+								Download CSV template
+							</a>
 						</Button>
 					</div>
 					<div className="field">
@@ -261,7 +277,7 @@ function NewDatasetForm({ request }: { request: NewDatasetRequest }) {
 							onChange={(event) => setName(event.target.value)}
 						/>
 					</div>
-					<CaseFieldsGuide showsColumns />
+					<CaseFieldsGuide />
 				</>
 			)}
 			{method === "empty" && (
@@ -291,11 +307,12 @@ function NewDatasetForm({ request }: { request: NewDatasetRequest }) {
 							onChange={(event) => setDescription(event.target.value)}
 						/>
 					</div>
-					<CaseFieldsGuide showsColumns={false} />
-					<p className="hint">
-						After you create the dataset, its case grid opens with one row per
-						case and one column per field.
-					</p>
+					<CaseDraftRows
+						rows={caseRows}
+						problems={caseProblems}
+						disabled={isWorking}
+						onRowsChange={changeCaseRows}
+					/>
 				</>
 			)}
 			{failureMessage && <Alert>{failureMessage}</Alert>}

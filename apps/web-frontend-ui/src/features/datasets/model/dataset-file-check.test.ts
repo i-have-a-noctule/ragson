@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { caseTemplateCsv } from "./case-template";
+import { caseTemplateCsv, caseTemplateHref } from "./case-template";
 import { checkDatasetFile, parseCsv } from "./dataset-file-check";
 
 const messagesOf = (issues: { row: number | null; message: string }[]) =>
@@ -24,6 +24,13 @@ test("detects a semicolon or tab delimiter from the header", () => {
 test("accepts the downloadable template with no issues", () => {
 	const check = checkDatasetFile("template.csv", caseTemplateCsv());
 	expect(check).toEqual({ caseCount: 3, errors: [], warnings: [] });
+});
+
+test("links to the same template text as a CSV data URL", () => {
+	const href = caseTemplateHref();
+	const prefix = "data:text/csv;charset=utf-8,";
+	expect(href.startsWith(prefix)).toBe(true);
+	expect(decodeURIComponent(href.slice(prefix.length))).toBe(caseTemplateCsv());
 });
 
 test("names each missing required column", () => {
