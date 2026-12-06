@@ -30,6 +30,11 @@ class DocumentFormat(StrEnum):
     IMAGE = "image"
 
 
+class FormatFamily(StrEnum):
+    PROSE = "prose"
+    TABULAR = "tabular"
+
+
 class DocumentConverterName(StrEnum):
     ROUTING = "routing"
     ANYDOC = "anydoc"

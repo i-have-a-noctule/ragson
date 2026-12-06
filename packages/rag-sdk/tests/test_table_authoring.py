@@ -1,0 +1,223 @@
+import hashlib
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+
+from rag_sdk.authoring.composers.hybrid_topic import HybridTopicComposer
+from rag_sdk.authoring.errors import NoConvertibleDocumentsError
+from rag_sdk.authoring.format_routing import FormatRoutedAuthoring
+from rag_sdk.authoring.okf_writer import write_okf_bundle
+from rag_sdk.authoring.schemas import (
+    PROFILING_TABLES_STEP,
+    BundleValidationRequest,
+    CompositionRequest,
+    TableAuthoringRequest,
+)
+from rag_sdk.authoring.table_describers.template import TemplateTableDescriber
+from rag_sdk.authoring.table_extraction import extract_tables
+from rag_sdk.authoring.table_profiles import TableProfileAuthor
+from rag_sdk.conversion.formats import format_family_of
+from rag_sdk.conversion.markdown_blocks import blocks_from_markdown, first_heading_title
+from rag_sdk.conversion.schemas import (
+    ConversionResult,
+    ConversionStatus,
+    DocumentConverterName,
+    DocumentFormat,
+    FormatFamily,
+    SourceDocument,
+)
+from rag_sdk.core.progress import ProgressUpdate
+from rag_sdk.integrations.okf_schema.bundle_validator import OKFSchemaBundleValidator
+from rag_sdk.knowledge.okf_loader import OKFKnowledgeBaseLoader
+from rag_sdk.knowledge.schemas import KnowledgeBaseSource
+from rag_sdk.tables.schemas import table_ids_of
+from rag_sdk.testing.authoring import FakeTopicClusterer
+
+GENERATED_AT = datetime(2026, 12, 6, 9, 30, tzinfo=UTC)
+TRAVEL_CSV = """| Expense ID | Date | Employee | Amount USD | Status |
+| --- | --- | --- | --- | --- |
+| EXP-1001 | 2026-03-14 | Mira Chen | 412.10 | Approved |
+| EXP-1002 | 2026-04-02 | Tomas Berg | 12.40 | Pending |
+| EXP-1003 | 2026-10-31 | Mira Chen | 1899.55 | Approved |
+"""
+WORKBOOK = """## Expenses
+
+| Expense ID | Amount USD |
+| --- | --- |
+| EXP-1 | 12.4 |
+
+## Notes
+
+|  |
+| --- |
+| These are notes about the workbook. |
+
+## Headcount
+
+| Team | People |
+| --- | --- |
+| Ops | 4 |
+"""
+HANDBOOK = """# Travel policy
+
+Employees book hotels through the travel desk. Receipts are due within thirty days.
+Every trip needs approval from a manager before the booking.
+"""
+
+
+def converted(file_name: str, document_format: DocumentFormat, markdown: str) -> ConversionResult:
+    blocks = blocks_from_markdown(markdown)
+    return ConversionResult(
+        document=SourceDocument(
+            file_name=file_name,
+            path=Path(file_name),
+            format=document_format,
+            sha256=hashlib.sha256(markdown.encode()).hexdigest(),
+            size_bytes=len(markdown),
+        ),
+        status=ConversionStatus.CONVERTED,
+        converter=DocumentConverterName.ANYDOC,
+        title=first_heading_title(blocks),
+        blocks=blocks,
+        markdown=markdown,
+    )
+
+
+def request_for(*documents: ConversionResult) -> CompositionRequest:
+    return CompositionRequest(
+        knowledge_base_id="operations",
+        title="Operations",
+        documents=documents,
+        generated_at=GENERATED_AT,
+    )
+
+
+def routed_authoring(*, with_tables: bool = True) -> FormatRoutedAuthoring:
+    return FormatRoutedAuthoring(
+        composer=HybridTopicComposer(clusterer=FakeTopicClusterer()),
+        table_author=TableProfileAuthor(describer=TemplateTableDescriber())
+        if with_tables
+        else None,
+    )
+
+
+def test_spreadsheets_and_csv_files_are_tabular():
+    assert format_family_of(DocumentFormat.XLSX) is FormatFamily.TABULAR
+    assert format_family_of(DocumentFormat.CSV) is FormatFamily.TABULAR
+    assert format_family_of(DocumentFormat.PPTX) is FormatFamily.PROSE
+
+
+def test_each_sheet_becomes_one_table_and_notes_stay_prose():
+    extraction = extract_tables(
+        converted("operations-workbook.xlsx", DocumentFormat.XLSX, WORKBOOK), set()
+    )
+    assert [table.table_id for table in extraction.tables] == [
+        "operations_workbook__expenses",
+        "operations_workbook__headcount",
+    ]
+    assert extraction.prose_remainder is not None
+    assert "notes about the workbook" in extraction.prose_remainder.markdown
+    assert "Headcount" not in extraction.prose_remainder.markdown
+
+
+def test_a_csv_table_keeps_the_file_stem_as_its_id():
+    taken_ids = {"travel_expenses_2026"}
+    extraction = extract_tables(
+        converted("travel-expenses-2026.csv", DocumentFormat.CSV, TRAVEL_CSV), taken_ids
+    )
+    assert extraction.tables[0].table_id == "travel_expenses_2026_2"
+    assert extraction.tables[0].sheet is None
+    assert extraction.prose_remainder is None
+
+
+def test_template_profile_names_every_column_and_the_table_id():
+    tables = TableProfileAuthor(describer=TemplateTableDescriber()).author(
+        TableAuthoringRequest(
+            knowledge_base_id="operations",
+            documents=(converted("travel-expenses-2026.csv", DocumentFormat.CSV, TRAVEL_CSV),),
+        )
+    )
+    concept = tables.concepts[0]
+    for column in ("expense_id", "date", "employee", "amount_usd", "status"):
+        assert f"- {column} (" in concept.body
+    assert "- amount_usd (Amount USD): number, from 12.40 to 1899.55, mean 774.68" in concept.body
+    assert "- status (Status): text, 2 values: Approved, Pending" in concept.body
+    assert "query_table with table_id `travel_expenses_2026`" in concept.body
+    assert concept.path == "tables/travel_expenses_2026.md"
+    assert table_ids_of(source.resource for source in concept.sources) == ("travel_expenses_2026",)
+
+
+def test_routed_bundle_holds_table_profiles_and_prose_concepts(tmp_path):
+    progress_updates: list[ProgressUpdate] = []
+    routed = routed_authoring().compose(
+        request_for(
+            converted("travel-expenses-2026.csv", DocumentFormat.CSV, TRAVEL_CSV),
+            converted("operations-workbook.xlsx", DocumentFormat.XLSX, WORKBOOK),
+            converted("travel-policy.md", DocumentFormat.MARKDOWN, HANDBOOK),
+        ),
+        progress=progress_updates.append,
+    )
+    concept_paths = {concept.path for concept in routed.composition.bundle.concepts}
+    assert {
+        "tables/travel_expenses_2026.md",
+        "tables/operations_workbook__expenses.md",
+        "tables/operations_workbook__headcount.md",
+    } <= concept_paths
+    assert len(routed.tables) == 3
+    assert progress_updates[0] == ProgressUpdate(step=PROFILING_TABLES_STEP, done=0, total=2)
+    assert_bundle_is_valid(routed.composition, tmp_path / "bundle")
+
+
+def test_a_draft_with_only_a_csv_file_publishes_a_valid_bundle(tmp_path):
+    routed = routed_authoring().compose(
+        request_for(converted("travel-expenses-2026.csv", DocumentFormat.CSV, TRAVEL_CSV))
+    )
+    assert [concept.path for concept in routed.composition.bundle.concepts] == [
+        "tables/travel_expenses_2026.md"
+    ]
+    assert_bundle_is_valid(routed.composition, tmp_path / "bundle")
+
+
+def test_rows_as_text_keeps_the_composer_output():
+    request = request_for(converted("travel-expenses-2026.csv", DocumentFormat.CSV, TRAVEL_CSV))
+    routed = routed_authoring(with_tables=False).compose(request)
+    direct = HybridTopicComposer(clusterer=FakeTopicClusterer()).compose(request)
+    assert routed.tables == ()
+    assert routed.composition == direct
+
+
+def test_a_csv_without_named_columns_goes_to_the_prose_path():
+    messy_csv = (
+        "|  |  |\n| --- | --- |\n| # Expenses of Tomas Berg in Austin |  |\n"
+        "| Client dinner: 293 USD |  |\n| Taxi: 251 USD |  |\n"
+    )
+    routed = routed_authoring().compose(
+        request_for(converted("scratch.csv", DocumentFormat.CSV, messy_csv))
+    )
+    assert routed.tables == ()
+    assert not any(
+        concept.path.startswith("tables/") for concept in routed.composition.bundle.concepts
+    )
+
+
+def test_a_failed_tabular_file_alone_cannot_be_composed():
+    failed_csv = converted("broken.csv", DocumentFormat.CSV, "").model_copy(
+        update={"status": ConversionStatus.FAILED, "error": "unreadable"}
+    )
+    with pytest.raises(NoConvertibleDocumentsError):
+        routed_authoring().compose(request_for(failed_csv))
+
+
+def assert_bundle_is_valid(composition, bundle_root: Path) -> None:
+    write_okf_bundle(
+        composition.bundle, bundle_root, generated_at=GENERATED_AT, composer=composition.composer
+    )
+    validation = OKFSchemaBundleValidator().validate(
+        BundleValidationRequest(bundle_root=bundle_root)
+    )
+    assert validation.findings == ()
+    bundle = OKFKnowledgeBaseLoader().load(
+        KnowledgeBaseSource(knowledge_base_id="operations", root=bundle_root)
+    )
+    assert len(bundle.concepts) == len(composition.bundle.concepts)
