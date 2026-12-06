@@ -49,30 +49,31 @@ function readParameter(
 function configFor(
 	chunker: ChunkerName,
 	values: Record<string, number>,
+	includeBreadcrumb: boolean,
 ): ChunkingConfig {
 	switch (chunker) {
 		case "whole_doc":
-			return { chunker, include_breadcrumb: false };
+			return { chunker, include_breadcrumb: includeBreadcrumb };
 		case "fixed_size":
 		case "recursive":
 			return {
 				chunker,
 				chunk_size: values.chunk_size,
 				chunk_overlap: values.chunk_overlap,
-				include_breadcrumb: false,
+				include_breadcrumb: includeBreadcrumb,
 			};
 		case "sentence":
 			return {
 				chunker,
 				sentences_per_chunk: values.sentences_per_chunk,
 				sentence_overlap: values.sentence_overlap,
-				include_breadcrumb: false,
+				include_breadcrumb: includeBreadcrumb,
 			};
 		case "markdown_headings":
 			return {
 				chunker,
 				min_section_characters: values.min_section_characters,
-				include_breadcrumb: false,
+				include_breadcrumb: includeBreadcrumb,
 			};
 		case "semantic":
 			return {
@@ -80,7 +81,7 @@ function configFor(
 				breakpoint_percentile: values.breakpoint_percentile,
 				sentence_buffer_size: values.sentence_buffer_size,
 				max_chunk_characters: values.max_chunk_characters,
-				include_breadcrumb: false,
+				include_breadcrumb: includeBreadcrumb,
 			};
 	}
 }
@@ -88,6 +89,7 @@ function configFor(
 export function readChunkingDraft(
 	chunker: ChunkerName,
 	drafts: ParameterDrafts,
+	includeBreadcrumb: boolean,
 ): ChunkingDraft {
 	const parameterValues: Record<string, number> = {};
 	for (const parameter of chunkerInfo(chunker).parameters) {
@@ -112,5 +114,8 @@ export function readChunkingDraft(
 			invalidKey: overlapKey,
 		};
 	}
-	return { ok: true, chunking: configFor(chunker, parameterValues) };
+	return {
+		ok: true,
+		chunking: configFor(chunker, parameterValues, includeBreadcrumb),
+	};
 }

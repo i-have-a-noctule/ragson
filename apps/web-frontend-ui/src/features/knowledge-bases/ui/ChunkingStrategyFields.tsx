@@ -1,7 +1,7 @@
 import { ArrowRight } from "lucide-react";
 import { useState } from "react";
 import { formatInt } from "@/shared/lib/format";
-import { NumberSetting } from "@/shared/ui/SettingCard";
+import { BooleanSetting, NumberSetting } from "@/shared/ui/SettingCard";
 import { CHUNKERS, chunkerInfo } from "../model/chunkers";
 import {
 	type ParameterDrafts,
@@ -10,26 +10,33 @@ import {
 import type { ChunkerName } from "../model/knowledge-base-types";
 import { ChunkerExplainer } from "./ChunkerExplainer";
 
+const BREADCRUMB_HINT =
+	"Starts each chunk with its file and section, for example q3-sales-review.pptx › Regional results. The agent can then read the whole document.";
+
 interface ChunkingStrategyFieldsProps {
 	chunker: ChunkerName;
 	drafts: ParameterDrafts;
+	includeBreadcrumb: boolean;
 	invalidKey: string | null;
 	firstStepNumber?: number;
 	recommendedChunker?: ChunkerName;
 	recommendationLabel?: string;
 	onChunkerChange: (chunker: ChunkerName) => void;
 	onDraftChange: (key: string, value: string) => void;
+	onIncludeBreadcrumbChange: (includeBreadcrumb: boolean) => void;
 }
 
 export function ChunkingStrategyFields({
 	chunker,
 	drafts,
+	includeBreadcrumb,
 	invalidKey,
 	firstStepNumber,
 	recommendedChunker,
 	recommendationLabel,
 	onChunkerChange,
 	onDraftChange,
+	onIncludeBreadcrumbChange,
 }: ChunkingStrategyFieldsProps) {
 	const [explainedChunker, setExplainedChunker] = useState<ChunkerName | null>(
 		null,
@@ -88,7 +95,7 @@ export function ChunkingStrategyFields({
 				<legend className="form-step-title">{stepNumber(1)}Parameters</legend>
 				<div className="parameter-grid">
 					{parameters.length === 0 && (
-						<p className="hint">This strategy has no parameters.</p>
+						<p className="hint">This strategy has no size parameters.</p>
 					)}
 					{parameters.map((parameter) => {
 						const draft = drafts[parameter.key] ?? "";
@@ -119,6 +126,17 @@ export function ChunkingStrategyFields({
 							/>
 						);
 					})}
+					<BooleanSetting
+						id="parameter-include_breadcrumb"
+						title="Add a breadcrumb to each chunk"
+						name="include_breadcrumb"
+						hint={BREADCRUMB_HINT}
+						defaultText="Off"
+						isChanged={includeBreadcrumb}
+						checked={includeBreadcrumb}
+						onCheckedChange={onIncludeBreadcrumbChange}
+						onRestore={() => onIncludeBreadcrumbChange(false)}
+					/>
 				</div>
 			</fieldset>
 

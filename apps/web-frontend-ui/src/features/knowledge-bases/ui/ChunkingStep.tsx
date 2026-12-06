@@ -35,7 +35,8 @@ export function ChunkingStep({
 		defaultDrafts(RECOMMENDED_CHUNKER),
 	);
 	const readinessHintId = useId();
-	const draft = readChunkingDraft(chunker, drafts);
+	const [includeBreadcrumb, setIncludeBreadcrumb] = useState(false);
+	const draft = readChunkingDraft(chunker, drafts, includeBreadcrumb);
 	const readiness = chunkingReadiness(draft);
 	const invalidKey = draft.ok ? null : draft.invalidKey;
 
@@ -88,6 +89,7 @@ export function ChunkingStep({
 			<ChunkingStrategyFields
 				chunker={chunker}
 				drafts={drafts}
+				includeBreadcrumb={includeBreadcrumb}
 				invalidKey={invalidKey}
 				recommendedChunker={RECOMMENDED_CHUNKER}
 				recommendationLabel="Recommended for OKF bundles"
@@ -96,6 +98,7 @@ export function ChunkingStep({
 					setDrafts(defaultDrafts(nextChunker));
 				}}
 				onDraftChange={(key, value) => setDrafts({ ...drafts, [key]: value })}
+				onIncludeBreadcrumbChange={setIncludeBreadcrumb}
 			/>
 		</form>
 	);

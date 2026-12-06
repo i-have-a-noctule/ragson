@@ -56,7 +56,8 @@ export function IndexBuildForm({
 		? { ...embedding, model: embedding.model.trim() }
 		: null;
 
-	const draft = readChunkingDraft(chunker, drafts);
+	const [includeBreadcrumb, setIncludeBreadcrumb] = useState(false);
+	const draft = readChunkingDraft(chunker, drafts, includeBreadcrumb);
 	const invalidKey = draft.ok ? null : draft.invalidKey;
 	const isStarting = buildIndex.isPending;
 	const readiness = firstUnready(
@@ -150,6 +151,7 @@ export function IndexBuildForm({
 			<ChunkingStrategyFields
 				chunker={chunker}
 				drafts={drafts}
+				includeBreadcrumb={includeBreadcrumb}
 				invalidKey={invalidKey}
 				firstStepNumber={1}
 				onChunkerChange={(nextChunker) => {
@@ -157,6 +159,7 @@ export function IndexBuildForm({
 					setDrafts(defaultDrafts(nextChunker));
 				}}
 				onDraftChange={(key, value) => setDrafts({ ...drafts, [key]: value })}
+				onIncludeBreadcrumbChange={setIncludeBreadcrumb}
 			/>
 
 			<fieldset className="form-step">
