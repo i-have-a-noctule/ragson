@@ -2863,6 +2863,18 @@ export interface components {
             /** Value */
             value: number;
         };
+        /** ModelCallSpec */
+        ModelCallSpec: {
+            /** Does */
+            does: string;
+            /** Repeats Parameter */
+            repeats_parameter?: string | null;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "once" | "per_turn" | "at_turn_cap";
+        };
         /** ModelUsage */
         ModelUsage: {
             /**
@@ -2983,6 +2995,24 @@ export interface components {
              * Format: password
              */
             new_password: string;
+        };
+        /** PipelineStageSpec */
+        PipelineStageSpec: {
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "retrieval" | "fusion" | "scoring" | "model";
+            /** Label */
+            label: string;
+            model_call?: components["schemas"]["ModelCallSpec"] | null;
+            /**
+             * Parameter Names
+             * @default []
+             */
+            parameter_names: string[];
         };
         /** ProgressUpdate */
         ProgressUpdate: {
@@ -3383,8 +3413,16 @@ export interface components {
              * @default true
              */
             available: boolean;
+            /** Description */
+            description: string;
+            /** Label */
+            label: string;
             /** Parameters */
             parameters: components["schemas"]["ParameterSpec"][];
+            /** Pipeline */
+            pipeline: components["schemas"]["PipelineStageSpec"][][];
+            /** Short Label */
+            short_label: string;
             /**
              * Strategy
              * @enum {string}
@@ -3463,6 +3501,8 @@ export interface components {
              */
             simple: components["schemas"]["SimpleParameters"];
         };
+        /** StrategyParameters */
+        StrategyParameters: Record<string, never>;
         /** StrategyRun */
         StrategyRun: {
             /** Contender Id */

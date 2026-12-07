@@ -29,6 +29,10 @@ const catalogOf = (
 	parameters: names.map(spec),
 	available: true,
 	unavailable_reason: null,
+	label: "",
+	short_label: "",
+	description: "",
+	pipeline: [],
 });
 
 const shape = (columns: ReturnType<typeof contenderColumns>) =>

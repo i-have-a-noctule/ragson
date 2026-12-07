@@ -12,6 +12,7 @@ from rag_sdk.retrieval.base import Retriever
 from rag_sdk.retrieval.schemas import RetrievalRequest
 from rag_sdk.strategies.answer_generator import AnswerGenerator, answer_with
 from rag_sdk.strategies.errors import StrategyMismatchError
+from rag_sdk.strategies.pipeline import PipelineColumns
 from rag_sdk.strategies.run import StrategyRun
 from rag_sdk.strategies.schemas import (
     RAGQuery,
@@ -27,6 +28,10 @@ class RAGStrategy(ModelBackedComponent):
     family: ClassVar[str] = "strategy"
     name: ClassVar[StrategyName]
     requirements: ClassVar[frozenset[StrategyRequirement]] = frozenset()
+    label: ClassVar[str]
+    short_label: ClassVar[str]
+    description: ClassVar[str]
+    pipeline: ClassVar[PipelineColumns]
 
     @final
     def execute(self, query: RAGQuery) -> RAGResult:

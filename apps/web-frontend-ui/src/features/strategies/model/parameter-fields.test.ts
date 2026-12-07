@@ -64,6 +64,10 @@ const catalog: StrategyParameterCatalog = {
 	parameters: [topK, candidateCount, decay],
 	available: true,
 	unavailable_reason: null,
+	label: "",
+	short_label: "",
+	description: "",
+	pipeline: [],
 };
 
 test("describes inclusive and exclusive bounds", () => {

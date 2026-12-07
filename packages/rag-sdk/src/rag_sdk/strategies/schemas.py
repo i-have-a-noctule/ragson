@@ -1,8 +1,20 @@
+from collections.abc import Mapping
 from datetime import datetime
 from enum import StrEnum
-from typing import Literal, Self
+from typing import Literal, Self, override
 
-from pydantic import Field, model_validator
+from pydantic import (
+    ConfigDict,
+    Field,
+    GetJsonSchemaHandler,
+    RootModel,
+    SerializeAsAny,
+    TypeAdapter,
+    ValidationError,
+    model_validator,
+)
+from pydantic.json_schema import JsonSchemaValue
+from pydantic_core import CoreSchema, InitErrorDetails, PydanticUndefined, core_schema
 
 from rag_sdk.chunks.schemas import ConceptFilter, RetrievedChunk
 from rag_sdk.core.parameters import ParameterSource, ParameterSpec, parameter_guidance
@@ -25,6 +37,7 @@ from rag_sdk.retrieval.schemas import (
     GraphRetrievalConfig,
     QueryExpansionConfig,
 )
+from rag_sdk.strategies.pipeline import PipelineStageSpec
 from rag_sdk.tables.schemas import MAXIMUM_QUERY_ROWS
 
 StrategyName = Literal[
@@ -446,18 +459,98 @@ class AgenticParameters(StrategyParameters):
     )
 
 
-class StrategyParameterSet(FrozenModel):
-    simple: SimpleParameters = SimpleParameters()
-    hybrid_bm25: HybridBM25Parameters = HybridBM25Parameters()
-    hybrid_bm25_rerank: HybridBM25RerankParameters = HybridBM25RerankParameters()
-    evidence_judge: EvidenceJudgeParameters = EvidenceJudgeParameters()
-    knowledge_graph: KnowledgeGraphParameters = KnowledgeGraphParameters()
-    multi_query: MultiQueryParameters = MultiQueryParameters()
-    agentic: AgenticParameters = AgenticParameters()
+STRATEGY_PARAMETER_MODELS: Mapping[StrategyName, type[StrategyParameters]] = {
+    "simple": SimpleParameters,
+    "hybrid_bm25": HybridBM25Parameters,
+    "hybrid_bm25_rerank": HybridBM25RerankParameters,
+    "evidence_judge": EvidenceJudgeParameters,
+    "knowledge_graph": KnowledgeGraphParameters,
+    "multi_query": MultiQueryParameters,
+    "agentic": AgenticParameters,
+}
+
+_raw_parameter_set_adapter = TypeAdapter(dict[str, object])
+
+# Only describes the wire shape: one typed property per strategy, as before the root model.
+_STRATEGY_PARAMETER_SET_SHAPE = core_schema.typed_dict_schema(
+    {
+        strategy: core_schema.typed_dict_field(
+            core_schema.with_default_schema(
+                parameters_model.__pydantic_core_schema__, default=parameters_model()
+            )
+        )
+        for strategy, parameters_model in STRATEGY_PARAMETER_MODELS.items()
+    },
+    extra_behavior="forbid",
+)
+
+
+def _validated_parameters(strategy: StrategyName, raw_parameters: object) -> StrategyParameters:
+    try:
+        return STRATEGY_PARAMETER_MODELS[strategy].model_validate(raw_parameters)
+    except ValidationError as error:
+        raise ValidationError.from_exception_data(
+            error.title,
+            [
+                InitErrorDetails(
+                    type=line_error["type"],
+                    loc=(strategy, *line_error["loc"]),
+                    input=line_error["input"],
+                    ctx=line_error.get("ctx", {}),
+                )
+                for line_error in error.errors()
+            ],
+        ) from error
+
+
+class StrategyParameterSet(RootModel[dict[StrategyName, SerializeAsAny[StrategyParameters]]]):
+    model_config = ConfigDict(frozen=True)
+    root: dict[StrategyName, SerializeAsAny[StrategyParameters]] = Field(
+        default_factory=dict[StrategyName, SerializeAsAny[StrategyParameters]]
+    )
+
+    @model_validator(mode="before")
+    @classmethod
+    def parse_each_strategy(cls, raw_parameter_set: object) -> dict[str, object]:
+        given = (
+            {}
+            if raw_parameter_set is PydanticUndefined
+            else _raw_parameter_set_adapter.validate_python(raw_parameter_set)
+        )
+        unknown_strategies = {
+            strategy: parameters
+            for strategy, parameters in given.items()
+            if strategy not in STRATEGY_PARAMETER_MODELS
+        }
+        return {
+            **{
+                strategy: _validated_parameters(strategy, given.get(strategy, {}))
+                for strategy in STRATEGY_PARAMETER_MODELS
+            },
+            **unknown_strategies,
+        }
+
+    def parameters_of(self, strategy: StrategyName) -> StrategyParameters:
+        return self.root[strategy]
+
+    @override
+    def __hash__(self) -> int:
+        return hash(tuple(self.root.items()))
+
+    @classmethod
+    @override
+    def __get_pydantic_json_schema__(
+        cls, core_schema: CoreSchema, handler: GetJsonSchemaHandler
+    ) -> JsonSchemaValue:
+        return {**handler(_STRATEGY_PARAMETER_SET_SHAPE), "title": cls.__name__}
 
 
 class StrategyParameterCatalog(FrozenModel):
     strategy: StrategyName
+    label: str
+    short_label: str
+    description: str
+    pipeline: list[list[PipelineStageSpec]]
     parameters: list[ParameterSpec]
     available: bool = True
     unavailable_reason: str | None = None

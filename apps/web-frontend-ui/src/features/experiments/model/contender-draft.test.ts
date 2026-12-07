@@ -49,12 +49,20 @@ const hybrid: StrategyParameterCatalog = {
 	parameters: [topK, candidates],
 	available: true,
 	unavailable_reason: null,
+	label: "",
+	short_label: "",
+	description: "",
+	pipeline: [],
 };
 const simple: StrategyParameterCatalog = {
 	strategy: "simple",
 	parameters: [topK],
 	available: true,
 	unavailable_reason: null,
+	label: "",
+	short_label: "",
+	description: "",
+	pipeline: [],
 };
 
 test("new contenders take the next free id and the saved values that differ", () => {

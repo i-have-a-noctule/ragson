@@ -32,6 +32,10 @@ const hybrid: StrategyParameterCatalog = {
 	],
 	available: true,
 	unavailable_reason: null,
+	label: "",
+	short_label: "",
+	description: "",
+	pipeline: [],
 };
 
 const names = (specs: ParameterSpec[]) => specs.map((each) => each.name);

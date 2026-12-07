@@ -3,6 +3,7 @@ import json
 import pytest
 from pydantic import ValidationError
 
+from rag_sdk.strategies.schemas import SimpleParameters
 from rag_server.application.jobs.legacy_experiments import (
     LegacyExperiment,
     experiment_from_legacy,
@@ -94,7 +95,10 @@ def test_a_legacy_experiment_becomes_one_contender_per_strategy_and_index():
         ("hybrid_bm25-default", "hybrid_bm25", "default"),
         ("hybrid_bm25-recursive-120-20", "hybrid_bm25", "recursive-120-20"),
     ]
-    assert all(contender.parameters.simple.top_k == 2 for contender in experiment.contenders)
+    assert all(
+        contender.parameters.parameters_of("simple") == SimpleParameters(top_k=2)
+        for contender in experiment.contenders
+    )
     assert all(
         contender.provider_selections == experiment.provider_selections
         for contender in experiment.contenders

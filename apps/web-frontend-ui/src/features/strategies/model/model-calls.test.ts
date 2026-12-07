@@ -23,6 +23,10 @@ const agentic: StrategyParameterCatalog = {
 	parameters: [maxIterations],
 	available: true,
 	unavailable_reason: null,
+	label: "",
+	short_label: "",
+	description: "",
+	pipeline: [],
 };
 
 test("counts one call per model stage for fixed pipelines", () => {

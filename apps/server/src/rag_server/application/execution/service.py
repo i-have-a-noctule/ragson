@@ -1,17 +1,14 @@
 from collections.abc import Iterable, Sequence
 
 from rag_sdk.core.errors import RagSdkError
-from rag_sdk.core.parameters import describe_parameters
 from rag_sdk.strategies.base import RAGStrategy
-from rag_sdk.strategies.catalog import STRATEGY_CLASSES, parameters_for, unavailable_reason
+from rag_sdk.strategies.catalog import unavailable_reason
 from rag_sdk.strategies.errors import StrategyUnavailableError
 from rag_sdk.strategies.schemas import (
     ProviderProvenance,
     RAGQuery,
     RAGResult,
     StrategyName,
-    StrategyParameterCatalog,
-    StrategyParameterSet,
     StrategyRequirement,
 )
 from rag_sdk.tracing.base import TracingRuntime
@@ -50,24 +47,6 @@ def execute_query(
         )
         root.update(ObservationUpdate(output=result.answer, metadata=result_metadata(result)))
         return result
-
-
-def describe_strategy_parameters(
-    *, satisfied_requirements: frozenset[StrategyRequirement]
-) -> list[StrategyParameterCatalog]:
-    defaults = StrategyParameterSet()
-    catalogs = []
-    for strategy in STRATEGY_CLASSES:
-        reason = unavailable_reason(strategy, satisfied_requirements=satisfied_requirements)
-        catalogs.append(
-            StrategyParameterCatalog(
-                strategy=strategy,
-                parameters=describe_parameters(type(parameters_for(defaults, strategy))),
-                available=reason is None,
-                unavailable_reason=reason,
-            )
-        )
-    return catalogs
 
 
 def ensure_strategies_available(

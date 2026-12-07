@@ -51,6 +51,10 @@ const simpleCatalog: StrategyParameterCatalog = {
 	parameters: [topK, rerank],
 	available: true,
 	unavailable_reason: null,
+	label: "",
+	short_label: "",
+	description: "",
+	pipeline: [],
 };
 
 test("checks bounds and whole numbers", () => {

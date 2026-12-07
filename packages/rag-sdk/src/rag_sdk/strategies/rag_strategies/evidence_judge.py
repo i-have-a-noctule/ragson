@@ -4,11 +4,34 @@ from rag_sdk.chunks.schemas import RetrievedChunk
 from rag_sdk.core.schemas import JsonObject
 from rag_sdk.reranking.schemas import RerankResult
 from rag_sdk.strategies.base import RerankAndAnswerStrategy
+from rag_sdk.strategies.pipeline import (
+    ANSWER,
+    BM25,
+    FUSION,
+    VECTOR,
+    ModelCallSpec,
+    PipelineStageSpec,
+)
 from rag_sdk.strategies.schemas import StrategyRequirement
+
+EVIDENCE_JUDGE = PipelineStageSpec(
+    id="judge",
+    label="Evidence judge",
+    kind="scoring",
+    model_call=ModelCallSpec(
+        role="once",
+        does="Judges each candidate for relevance, trust tier, status and staleness.",
+    ),
+    parameter_names=("judge_candidate_count", "drop_irrelevant_passages"),
+)
 
 
 class EvidenceJudgeRAGStrategy(RerankAndAnswerStrategy):
     name = "evidence_judge"
+    label = "Evidence judge"
+    short_label = "Judge"
+    description = "An LLM judge weighs relevance, trust tier, status and staleness."
+    pipeline = ((VECTOR, BM25), (FUSION,), (EVIDENCE_JUDGE,), (ANSWER,))
     requirements = frozenset({StrategyRequirement.EVIDENCE_JUDGE})
     rerank_step_name = "rerank.evidence_judge"
 

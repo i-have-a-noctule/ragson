@@ -40,12 +40,23 @@ from rag_sdk.strategies.schemas import (
     MultiQueryParameters,
     RAGQuery,
     SimpleParameters,
+    StrategyParameters,
     StrategyRequirement,
 )
 from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.vector_stores.naming import CollectionNamer
+from rag_server.application.strategies.errors import StrategyParametersMismatchError
 from rag_server.application.strategies.optional_agent_tools import OptionalAgentTools
 from rag_server.application.strategies.schemas import StrategyComponents
+
+
+def _parameters_as[P: StrategyParameters](query: RAGQuery, parameters_model: type[P]) -> P:
+    parameters = query.parameters.parameters_of(query.strategy)
+    if not isinstance(parameters, parameters_model):
+        raise StrategyParametersMismatchError(
+            strategy=query.strategy, received=type(parameters).__name__
+        )
+    return parameters
 
 
 class StrategyFactory:
@@ -73,22 +84,33 @@ class StrategyFactory:
         )
         if reason is not None:
             raise StrategyUnavailableError(strategy=query.strategy, reason=reason)
-        parameters = query.parameters
         match query.strategy:
             case "simple":
-                return self._simple_strategy(components, parameters.simple)
+                return self._simple_strategy(components, _parameters_as(query, SimpleParameters))
             case "hybrid_bm25":
-                return self._hybrid_bm25_strategy(components, parameters.hybrid_bm25)
+                return self._hybrid_bm25_strategy(
+                    components, _parameters_as(query, HybridBM25Parameters)
+                )
             case "hybrid_bm25_rerank":
-                return self._hybrid_bm25_rerank_strategy(components, parameters.hybrid_bm25_rerank)
+                return self._hybrid_bm25_rerank_strategy(
+                    components, _parameters_as(query, HybridBM25RerankParameters)
+                )
             case "evidence_judge":
-                return self._evidence_judge_strategy(components, parameters.evidence_judge)
+                return self._evidence_judge_strategy(
+                    components, _parameters_as(query, EvidenceJudgeParameters)
+                )
             case "knowledge_graph":
-                return self._knowledge_graph_strategy(components, parameters.knowledge_graph)
+                return self._knowledge_graph_strategy(
+                    components, _parameters_as(query, KnowledgeGraphParameters)
+                )
             case "multi_query":
-                return self._multi_query_strategy(components, parameters.multi_query)
+                return self._multi_query_strategy(
+                    components, _parameters_as(query, MultiQueryParameters)
+                )
             case "agentic":
-                return self._agentic_strategy(query, components, parameters.agentic)
+                return self._agentic_strategy(
+                    query, components, _parameters_as(query, AgenticParameters)
+                )
             case _:
                 assert_never(query.strategy)
 

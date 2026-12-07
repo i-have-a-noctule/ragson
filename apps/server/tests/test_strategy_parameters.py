@@ -4,19 +4,20 @@ from pydantic import ValidationError
 from rag_sdk.strategies.catalog import (
     ALL_STRATEGY_REQUIREMENTS,
     REQUIREMENT_UNAVAILABLE_REASONS,
+    STRATEGY_CLASSES,
     available_strategies,
-    parameters_for,
+    strategy_catalog,
     unavailable_reason,
     unmet_requirements,
 )
 from rag_sdk.strategies.schemas import (
+    STRATEGY_PARAMETER_MODELS,
     HybridBM25Parameters,
     RAGResult,
     StrategyParameterSet,
     StrategyRequirement,
 )
 from rag_sdk.testing.language_models import FAKE_VARIANT_TEXTS, RELEVANT_VERDICT_COUNT
-from rag_server.application.execution.service import describe_strategy_parameters
 from tests.conftest import build_ingested_harness
 from tests.test_api_e2e import (
     contender,
@@ -48,23 +49,37 @@ def test_candidate_pool_smaller_than_answer_is_rejected():
 def test_partial_overrides_keep_research_defaults_for_the_rest():
     parameter_set = StrategyParameterSet.model_validate({"hybrid_bm25": {"top_k": 8}})
 
-    assert parameter_set.hybrid_bm25.top_k == 8
-    assert parameter_set.hybrid_bm25.rank_fusion_smoothing_constant == 60
-    assert parameter_set.simple == StrategyParameterSet().simple
+    assert parameter_set.parameters_of("hybrid_bm25") == HybridBM25Parameters(top_k=8)
+    assert parameter_set.parameters_of("simple") == StrategyParameterSet().parameters_of("simple")
+
+
+def test_a_stored_parameter_set_reads_back_with_every_strategy():
+    stored = StrategyParameterSet.model_validate({"simple": {"top_k": 3}}).model_dump(mode="json")
+
+    assert list(stored) == list(STRATEGY_PARAMETER_MODELS)
+    assert StrategyParameterSet.model_validate(stored).parameters_of("simple").model_dump() == {
+        "top_k": 3
+    }
+
+
+def test_an_unknown_parameter_names_its_strategy():
+    with pytest.raises(ValidationError) as raised:
+        StrategyParameterSet.model_validate({"simple": {"unknown_setting": 1}})
+
+    assert raised.value.errors()[0]["loc"] == ("simple", "unknown_setting")
 
 
 def test_catalog_describes_every_strategy_with_defaults_and_sources():
     catalogs = {
         catalog.strategy: catalog
-        for catalog in describe_strategy_parameters(
-            satisfied_requirements=ALL_STRATEGY_REQUIREMENTS
-        )
+        for catalog in strategy_catalog(satisfied_requirements=ALL_STRATEGY_REQUIREMENTS)
     }
 
+    assert list(catalogs) == list(STRATEGY_CLASSES)
     assert sorted(catalogs) == available_strategies()
     defaults = StrategyParameterSet()
     for strategy, catalog in catalogs.items():
-        strategy_defaults = parameters_for(defaults, strategy).model_dump()
+        strategy_defaults = defaults.parameters_of(strategy).model_dump()
         assert {spec.name: spec.default for spec in catalog.parameters} == strategy_defaults
         assert all(spec.sources and spec.recommended_range for spec in catalog.parameters)
 
@@ -189,3 +204,16 @@ def test_strategy_requirements_drive_availability():
         == (REQUIREMENT_UNAVAILABLE_REASONS[StrategyRequirement.EVIDENCE_JUDGE])
     )
     assert unavailable_reason("simple", satisfied_requirements=frozenset()) is None
+
+
+def test_every_staged_parameter_belongs_to_its_strategy():
+    for catalog in strategy_catalog(satisfied_requirements=ALL_STRATEGY_REQUIREMENTS):
+        parameter_names = {spec.name for spec in catalog.parameters}
+        staged_names = {
+            name
+            for column in catalog.pipeline
+            for stage in column
+            for name in stage.parameter_names
+        }
+        assert staged_names <= parameter_names, catalog.strategy
+        assert catalog.label and catalog.short_label and catalog.description

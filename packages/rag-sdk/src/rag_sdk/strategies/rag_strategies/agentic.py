@@ -9,6 +9,7 @@ from rag_sdk.strategies.agent_tools.base import NO_EXTRA_GUIDANCE, AgentTool, Ag
 from rag_sdk.strategies.agent_tools.follow_links import FOLLOW_LINKS_TOOL_NAME
 from rag_sdk.strategies.agentic_toolbox import AgenticToolbox
 from rag_sdk.strategies.base import RAGStrategy
+from rag_sdk.strategies.pipeline import ModelCallSpec, PipelineStageSpec
 from rag_sdk.strategies.rag_strategies.agentic_prompts import (
     AgentNavigationPrompt,
     AgentNavigationWithoutGraphPrompt,
@@ -25,9 +26,49 @@ AgentStopReason = Literal["iteration_cap", "model_answered"]
 STOP_REASON_ITERATION_CAP: AgentStopReason = "iteration_cap"
 STOP_REASON_MODEL_ANSWERED: AgentStopReason = "model_answered"
 
+AGENT_TURN = PipelineStageSpec(
+    id="agent",
+    label="Agent turn",
+    kind="model",
+    model_call=ModelCallSpec(
+        role="per_turn",
+        does="Reads the evidence so far and calls a tool, or answers.",
+        repeats_parameter="max_iterations",
+    ),
+    parameter_names=("max_iterations",),
+)
+AGENT_TOOLS = PipelineStageSpec(
+    id="tools",
+    label="Search, read, follow links, query tables",
+    kind="retrieval",
+    parameter_names=(
+        "search_result_count",
+        "max_tool_result_characters",
+        "read_document_tool",
+        "query_table_tool",
+        "max_query_rows",
+    ),
+)
+FORCED_ANSWER = PipelineStageSpec(
+    id="answer",
+    label="Forced answer",
+    kind="model",
+    model_call=ModelCallSpec(
+        role="at_turn_cap",
+        does="Only when the turn cap is reached: answers with the evidence gathered.",
+    ),
+)
+
 
 class AgenticRAGStrategy(RAGStrategy):
     name = "agentic"
+    label = "Agentic"
+    short_label = "Agentic"
+    description = (
+        "An agent decides what to search, which concepts and documents to read, "
+        "which links to follow and which tables to query."
+    )
+    pipeline = ((AGENT_TURN,), (AGENT_TOOLS,), (FORCED_ANSWER,))
 
     def __init__(
         self,
