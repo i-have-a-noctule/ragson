@@ -7,10 +7,9 @@ from pydantic import Field
 from rag_sdk.chunks.schemas import ConceptFilter, RetrievedChunk
 from rag_sdk.core.schemas import DEFAULT_INDEX_ID, FrozenModel, ModelUsage
 from rag_sdk.fusion.schemas import RankFusionName
+from rag_sdk.lexical.schemas import BM25Config, LexicalScorerName
 from rag_sdk.query_transformation.schemas import QueryTransformerName
 
-DEFAULT_BM25_TERM_FREQUENCY_SATURATION = 1.2
-DEFAULT_BM25_LENGTH_NORMALIZATION = 0.75
 DEFAULT_GRAPH_SEED_CHUNK_COUNT = 5
 DEFAULT_GRAPH_MAX_HOPS = 1
 DEFAULT_GRAPH_NEIGHBOR_SCORE_DECAY = 0.5
@@ -89,11 +88,6 @@ class RetrievalResult(FrozenModel):
     usage: ModelUsage = ModelUsage()
 
 
-class BM25Config(FrozenModel):
-    term_frequency_saturation: float = Field(default=DEFAULT_BM25_TERM_FREQUENCY_SATURATION, ge=0)
-    length_normalization: float = Field(default=DEFAULT_BM25_LENGTH_NORMALIZATION, ge=0, le=1)
-
-
 class HybridRetrievalConfig(FrozenModel):
     candidate_count_per_retriever: int | None = Field(default=None, gt=0)
 
@@ -114,3 +108,4 @@ class LexicalIndexKey(FrozenModel):
     collection: str
     ingested_at: datetime
     config: BM25Config
+    scorer: LexicalScorerName = LexicalScorerName.BM25_OKAPI

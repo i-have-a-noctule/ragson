@@ -5,10 +5,11 @@ from typing import override
 from rag_sdk.chunks.building import retrieved
 from rag_sdk.chunks.schemas import ConceptFilter, RetrievedChunk
 from rag_sdk.core.latency import measure_latency
+from rag_sdk.lexical.base import LexicalScorer
+from rag_sdk.lexical.tokenization import tokenize
 from rag_sdk.retrieval.base import Retriever
-from rag_sdk.retrieval.lexical_index import LexicalIndex, LexicalIndexCache, tokenize
+from rag_sdk.retrieval.lexical_index import LexicalIndex, LexicalIndexCache
 from rag_sdk.retrieval.schemas import (
-    BM25Config,
     LexicalIndexKey,
     Ranking,
     RetrievalRequest,
@@ -29,14 +30,14 @@ class BM25Retriever(Retriever):
         vector_store: VectorStore,
         collection_namer: CollectionNamer,
         lexical_index_cache: LexicalIndexCache,
-        config: BM25Config | None = None,
+        scorer: LexicalScorer,
         tracing: TracingRuntime | None = None,
     ) -> None:
         super().__init__(tracing=tracing)
         self._vector_store = vector_store
         self._collection_namer = collection_namer
         self._lexical_index_cache = lexical_index_cache
-        self._config = config or BM25Config()
+        self._scorer = scorer
 
     @override
     def _retrieve(self, request: RetrievalRequest) -> Ranking:
@@ -67,7 +68,8 @@ class BM25Retriever(Retriever):
         cache_key = LexicalIndexKey(
             collection=collection,
             ingested_at=described_collection.manifest.last_ingested_at,
-            config=self._config,
+            config=self._scorer.config,
+            scorer=self._scorer.name,
         )
         return self._lexical_index_cache.get_or_build(
             cache_key, partial(self._build_index, collection)
@@ -77,7 +79,7 @@ class BM25Retriever(Retriever):
         stored_chunks = self._vector_store.fetch(ChunkFetchRequest(collection=collection))
         if not stored_chunks:
             return None
-        return LexicalIndex.for_chunks(stored_chunks, self._config)
+        return LexicalIndex.for_chunks(stored_chunks, scorer=self._scorer)
 
 
 def _ranked_by_normalized_bm25(

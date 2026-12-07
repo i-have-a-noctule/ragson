@@ -1,4 +1,4 @@
-from rag_sdk.retrieval.lexical_index import tokenize
+from rag_sdk.lexical.tokenization import tokenize
 
 
 def test_tokenize_lowercases_and_drops_english_stopwords():

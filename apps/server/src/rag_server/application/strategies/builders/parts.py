@@ -7,15 +7,18 @@ from rag_sdk.answering.schemas import AnswerGeneratorName
 from rag_sdk.fusion.base import RankFusion
 from rag_sdk.fusion.factory import build_rank_fusion
 from rag_sdk.fusion.schemas import RankFusionConfig
+from rag_sdk.integrations.rank_bm25.scorers import RANK_BM25_SCORERS
 from rag_sdk.knowledge.base import KnowledgeBaseLoader
 from rag_sdk.knowledge.concept_lookup import ConceptLookup
+from rag_sdk.lexical.base import LexicalScorer
+from rag_sdk.lexical.schemas import BM25Config, LexicalScorerName
 from rag_sdk.retrieval.base import Retriever
 from rag_sdk.retrieval.lexical_index import LexicalIndexCache
 from rag_sdk.retrieval.retrievers.bm25 import BM25Retriever
 from rag_sdk.retrieval.retrievers.graph import GraphRetriever
 from rag_sdk.retrieval.retrievers.hybrid import HybridRetriever
 from rag_sdk.retrieval.retrievers.vector import VectorRetriever
-from rag_sdk.retrieval.schemas import BM25Config, HybridRetrievalConfig
+from rag_sdk.retrieval.schemas import HybridRetrievalConfig
 from rag_sdk.selection.base import ContextSelector
 from rag_sdk.selection.selectors.judged_relevance import JudgedRelevanceContextSelector
 from rag_sdk.selection.selectors.minimum_score import MinimumScoreContextSelector
@@ -70,7 +73,10 @@ class StrategyParts:
             vector_store=self.components.vector_store,
             collection_namer=self._collection_namer(),
             lexical_index_cache=self.resources.lexical_index_cache,
-            config=parameters.bm25_config if parameters else BM25Config(),
+            scorer=self.lexical_scorer(
+                LexicalScorerName.BM25_OKAPI,
+                parameters.bm25_config if parameters else BM25Config(),
+            ),
             tracing=self.tracing,
         )
         component_retrievers: tuple[Retriever, ...] = (self.vector_retriever(), lexical_retriever)
@@ -81,6 +87,9 @@ class StrategyParts:
             config=HybridRetrievalConfig(candidate_count_per_retriever=candidate_count),
             tracing=self.tracing,
         )
+
+    def lexical_scorer(self, name: LexicalScorerName, config: BM25Config) -> LexicalScorer:
+        return RANK_BM25_SCORERS[name](config=config, tracing=self.tracing)
 
     def rank_fusion(self, config: RankFusionConfig) -> RankFusion:
         return build_rank_fusion(config, tracing=self.tracing)

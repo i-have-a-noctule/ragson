@@ -37,14 +37,16 @@ from rag_sdk.fusion.schemas import (
     RankFusionConfig,
     RankFusionName,
 )
-from rag_sdk.query_transformation.schemas import QueryTransformerName
-from rag_sdk.retrieval.schemas import (
+from rag_sdk.lexical.schemas import (
     DEFAULT_BM25_LENGTH_NORMALIZATION,
     DEFAULT_BM25_TERM_FREQUENCY_SATURATION,
+    BM25Config,
+)
+from rag_sdk.query_transformation.schemas import QueryTransformerName
+from rag_sdk.retrieval.schemas import (
     DEFAULT_GRAPH_MAX_HOPS,
     DEFAULT_GRAPH_NEIGHBOR_SCORE_DECAY,
     DEFAULT_GRAPH_SEED_CHUNK_COUNT,
-    BM25Config,
     GraphRetrievalConfig,
     TransformedQueryConfig,
 )
