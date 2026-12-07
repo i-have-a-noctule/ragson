@@ -10,6 +10,8 @@ export type Readiness = { ready: true } | { ready: false; reason: string };
 export const READY: Readiness = { ready: true };
 export const NAME_FIRST_MESSAGE = "Name the knowledge base first.";
 export const CHOOSE_ORGANISER_MESSAGE = "Choose who organises the documents.";
+export const CHOOSE_LANGUAGE_MODEL_MESSAGE =
+	"Pick a model for the agent, or choose the server default.";
 export const CHOOSE_EMBEDDING_MODEL_MESSAGE =
 	"Pick an embedding model or set Embedding back to Server default.";
 
@@ -34,9 +36,17 @@ export function sourceReadiness({
 	return selection.ok ? READY : notReady(selection.message);
 }
 
-export const organiseReadiness = (
+export function organiseReadiness(
 	composer: OfferedComposer | null,
-): Readiness => (composer ? READY : notReady(CHOOSE_ORGANISER_MESSAGE));
+	languageModel: ProviderSelection | null = null,
+): Readiness {
+	if (!composer) return notReady(CHOOSE_ORGANISER_MESSAGE);
+	const isModelMissing =
+		composer === "agentic" &&
+		languageModel !== null &&
+		!languageModel.model.trim();
+	return isModelMissing ? notReady(CHOOSE_LANGUAGE_MODEL_MESSAGE) : READY;
+}
 
 export const chunkingReadiness = (draft: ChunkingDraft): Readiness =>
 	draft.ok ? READY : notReady(draft.message);

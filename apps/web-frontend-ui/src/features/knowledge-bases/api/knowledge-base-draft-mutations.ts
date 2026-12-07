@@ -1,3 +1,4 @@
+import type { ProviderSelection } from "@/features/providers";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api, dataOf } from "@/shared/api/client";
@@ -19,6 +20,7 @@ interface StartDraftInput {
 	files: readonly File[];
 	composer: BundleComposerName | null;
 	tabularStrategy: TabularStrategy | null;
+	languageModel: ProviderSelection | null;
 }
 
 export function useStartDraft() {
@@ -30,6 +32,7 @@ export function useStartDraft() {
 			files,
 			composer,
 			tabularStrategy,
+			languageModel,
 		}: StartDraftInput) =>
 			dataOf(
 				await api.POST("/knowledge-bases/{knowledge_base_id}/draft", {
@@ -48,6 +51,7 @@ export function useStartDraft() {
 							files,
 							composer,
 							tabularStrategy,
+							languageModel,
 						),
 				}),
 			),

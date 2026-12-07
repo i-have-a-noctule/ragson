@@ -4,6 +4,7 @@ import { readChunkingDraft } from "./chunking-draft";
 import { type CreationSetup, EMPTY_SETUP } from "./creation-steps";
 import {
 	CHOOSE_EMBEDDING_MODEL_MESSAGE,
+	CHOOSE_LANGUAGE_MODEL_MESSAGE,
 	CHOOSE_ORGANISER_MESSAGE,
 	chunkingReadiness,
 	detailsReadiness,
@@ -90,6 +91,22 @@ test("organising waits for a chosen organiser", () => {
 		reason: CHOOSE_ORGANISER_MESSAGE,
 	});
 	expect(organiseReadiness("semantic_topic")).toEqual(READY);
+});
+
+test("the agent needs a model, or the server default", () => {
+	expect(organiseReadiness("agentic", null)).toEqual(READY);
+	expect(
+		organiseReadiness("agentic", { connection_id: "env:openai", model: "gpt-6" }),
+	).toEqual(READY);
+	expect(
+		organiseReadiness("agentic", { connection_id: "env:openai", model: " " }),
+	).toEqual({ ready: false, reason: CHOOSE_LANGUAGE_MODEL_MESSAGE });
+	expect(
+		organiseReadiness("semantic_topic", {
+			connection_id: "env:openai",
+			model: "",
+		}),
+	).toEqual(READY);
 });
 
 test("chunking readiness carries the draft's problem", () => {

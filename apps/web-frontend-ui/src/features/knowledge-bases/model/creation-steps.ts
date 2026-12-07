@@ -1,3 +1,4 @@
+import type { ProviderSelection } from "@/features/providers";
 import { formatInt } from "@/shared/lib/format";
 import { bundleSelectionLabel } from "./bundle-selection";
 import { describeChunking } from "./chunkers";
@@ -27,6 +28,8 @@ export interface CreationSetup {
 	documents: File[];
 	bundle: File[];
 	composer: OfferedComposer | null;
+	/** The agent model. Left undefined, the agent starts with the default LLM of the user. */
+	languageModel?: ProviderSelection | null;
 	tabularStrategy: TabularStrategy;
 }
 

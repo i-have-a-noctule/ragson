@@ -9,7 +9,12 @@ import {
 	Table2,
 } from "lucide-react";
 import { type ReactNode, type SyntheticEvent, useId, useState } from "react";
-import { useDownloadLocalModel } from "@/features/providers";
+import {
+	LanguageModelPicker,
+	type ProviderSelection,
+	useDownloadLocalModel,
+	useProviders,
+} from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
@@ -20,6 +25,7 @@ import type {
 	TabularStrategy,
 } from "../model/knowledge-base-draft-types";
 import {
+	inOrganiserOrder,
 	isOfferedComposer,
 	type OfferedComposer,
 	ORGANISER_COPY,
@@ -42,15 +48,19 @@ const TABULAR_STRATEGY_ICONS: Record<TabularStrategy, ReactNode> = {
 
 interface OrganiserNoteProps {
 	organiser: DraftOrganiserInfo;
+	/** The agent picks its model under the cards, so its card does not repeat it. */
+	showsModel: boolean;
 	isDownloading: boolean;
 	onDownload: () => void;
 }
 
 function OrganiserNote({
 	organiser,
+	showsModel,
 	isDownloading,
 	onDownload,
 }: OrganiserNoteProps) {
+	if (organiser.available && !showsModel) return null;
 	if (organiser.available)
 		return (
 			<p className="hint">
@@ -89,6 +99,7 @@ function OrganiserNote({
 
 interface OrganiseStepProps {
 	composer: OfferedComposer | null;
+	languageModel: ProviderSelection | null;
 	tabularStrategy: TabularStrategy;
 	hasTabularFiles: boolean;
 	documentCount: number;
@@ -96,6 +107,7 @@ interface OrganiseStepProps {
 	isStarting: boolean;
 	failureMessage: string | null;
 	onComposerChange: (composer: OfferedComposer) => void;
+	onLanguageModelChange: (languageModel: ProviderSelection | null) => void;
 	onTabularStrategyChange: (tabularStrategy: TabularStrategy) => void;
 	onBack: () => void;
 	onContinue: () => void;
@@ -103,6 +115,7 @@ interface OrganiseStepProps {
 
 export function OrganiseStep({
 	composer,
+	languageModel,
 	tabularStrategy,
 	hasTabularFiles,
 	documentCount,
@@ -110,6 +123,7 @@ export function OrganiseStep({
 	isStarting,
 	failureMessage,
 	onComposerChange,
+	onLanguageModelChange,
 	onTabularStrategyChange,
 	onBack,
 	onContinue,
@@ -122,7 +136,13 @@ export function OrganiseStep({
 	const organisers = useDraftOrganisers({
 		isWaitingForModel: hasStartedDownload,
 	});
-	const organiserList = organisers.data ?? [];
+	const providers = useProviders();
+	const organiserList = inOrganiserOrder(organisers.data ?? []);
+	const isAgenticChosen =
+		composer === "agentic" &&
+		organiserList.some(
+			(organiser) => organiser.composer === "agentic" && organiser.available,
+		);
 	const isSemanticReady = organiserList.some(
 		(organiser) =>
 			organiser.composer === "semantic_topic" && organiser.available,
@@ -241,6 +261,7 @@ export function OrganiseStep({
 							>
 								<OrganiserNote
 									organiser={organiser}
+									showsModel={offered !== "agentic"}
 									isDownloading={isDownloading}
 									onDownload={() =>
 										organiser.model && void download(organiser.model)
@@ -249,6 +270,23 @@ export function OrganiseStep({
 							</ChoiceCard>
 						);
 					})}
+				</fieldset>
+			)}
+			{isAgenticChosen && (
+				<fieldset className="field" disabled={isStarting}>
+					<legend className="field-label">
+						<Sparkles className="field-label-icon" aria-hidden="true" />
+						The agent model
+					</legend>
+					<p className="hint">
+						Starts with your default language model. Change it for this
+						knowledge base only.
+					</p>
+					<LanguageModelPicker
+						providers={providers}
+						selection={languageModel}
+						onSelectionChange={onLanguageModelChange}
+					/>
 				</fieldset>
 			)}
 			{downloadFailure && <Alert announces={false}>{downloadFailure}</Alert>}

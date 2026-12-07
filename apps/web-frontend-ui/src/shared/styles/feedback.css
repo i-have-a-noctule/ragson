@@ -16,6 +16,21 @@
 	color: var(--text-muted);
 }
 
+/* A notice is not a failure: the brand tint and a violet Info icon, never Coral. */
+.alert[data-tone="notice"] {
+	background: var(--tint-brand);
+	color: var(--text-body);
+}
+
+.alert[data-tone="notice"] .alert-icon {
+	color: var(--accent-brand);
+}
+
+.alert[data-tone="notice"] strong {
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
+}
+
 .alert-body {
 	display: grid;
 	justify-items: start;

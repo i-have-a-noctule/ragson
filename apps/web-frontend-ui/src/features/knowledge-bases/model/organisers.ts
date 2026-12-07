@@ -42,3 +42,21 @@ export const isOfferedComposer = (
 
 export const shortModelName = (modelId: string) =>
 	modelId.split("/").pop() || modelId;
+
+/** Agentic comes first: it is the organiser most knowledge bases use. */
+export const ORGANISER_ORDER: readonly OfferedComposer[] = [
+	"agentic",
+	"semantic_topic",
+];
+
+export function inOrganiserOrder<Organiser extends { composer: string }>(
+	organiserList: readonly Organiser[],
+): Organiser[] {
+	const rankOf = (organiser: Organiser) => {
+		const rank = ORGANISER_ORDER.findIndex(
+			(composer) => composer === organiser.composer,
+		);
+		return rank === -1 ? ORGANISER_ORDER.length : rank;
+	};
+	return [...organiserList].sort((left, right) => rankOf(left) - rankOf(right));
+}

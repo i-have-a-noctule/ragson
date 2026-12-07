@@ -31,6 +31,7 @@ export type {
 	ProviderSelections,
 } from "./model/provider-types";
 export { CredentialInput } from "./ui/CredentialInput";
+export { LanguageModelPicker } from "./ui/LanguageModelPicker";
 export { ModelCombobox } from "./ui/ModelCombobox";
 export { ProvenanceList } from "./ui/ProvenanceList";
 export { ProviderConnectionFormPage } from "./ui/ProviderConnectionFormPage";
@@ -40,6 +41,7 @@ export { ProviderRolePickers } from "./ui/ProviderRolePickers";
 export { ProvidersPage } from "./ui/ProvidersPage";
 export { StatusBadge, StatusLight } from "./ui/StatusBadge";
 export {
+	useDefaultSelection,
 	useProviderSelections,
 	useSettledEmbeddingSelection,
 } from "./ui/useProviderSelections";

@@ -17,11 +17,21 @@ const NAME_MAXIMUM_LENGTH = 120;
 const ID_HINT_ID = "knowledge-base-id-hint";
 const NAME_ERROR_ID = "knowledge-base-name-error";
 
+/** A typed name that is taken: the knowledge base is created as a numbered copy instead. */
+export interface KnowledgeBaseRenaming {
+	typedName: string;
+	createdAs: string;
+	takenByName: string;
+	/** The same name exists, rather than a name close enough to share storage. */
+	isRepeat: boolean;
+}
+
 interface SourceStepProps {
 	addingTo: KnowledgeBaseInfo | null;
 	setup: CreationSetup;
 	knowledgeBaseId: string;
 	idProblem: string | null;
+	renaming: KnowledgeBaseRenaming | null;
 	readiness: Readiness;
 	isBusy: boolean;
 	failureMessage: string | null;
@@ -44,6 +54,7 @@ export function SourceStep({
 	setup,
 	knowledgeBaseId,
 	idProblem,
+	renaming,
 	readiness,
 	isBusy,
 	failureMessage,
@@ -141,6 +152,27 @@ export function SourceStep({
 							</>
 						)}
 					</p>
+					{renaming && (
+						<Alert tone="notice">
+							<span>
+								{renaming.isRepeat ? (
+									<>
+										A knowledge base named{" "}
+										<strong>{renaming.takenByName}</strong> already exists.
+									</>
+								) : (
+									<>
+										<strong>{renaming.typedName}</strong> would share storage
+										with the knowledge base{" "}
+										<strong>{renaming.takenByName}</strong>.
+									</>
+								)}{" "}
+								This one will be created as{" "}
+								<strong>{renaming.createdAs}</strong>. To use another name,
+								change it above.
+							</span>
+						</Alert>
+					)}
 				</div>
 			)}
 			{!addingTo && (

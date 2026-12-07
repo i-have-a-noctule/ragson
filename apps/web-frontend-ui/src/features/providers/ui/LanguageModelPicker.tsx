@@ -1,9 +1,5 @@
 import { Cpu } from "lucide-react";
-import {
-	ModelCombobox,
-	type ProviderSelection,
-	type ProvidersState,
-} from "@/features/providers";
+import { useId } from "react";
 import { Label } from "@/shared/ui/label";
 import {
 	Select,
@@ -12,6 +8,9 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/shared/ui/select";
+import type { ProvidersState } from "../api/provider-queries";
+import type { ProviderSelection } from "../model/provider-types";
+import { ModelCombobox } from "./ModelCombobox";
 
 const SERVER_DEFAULT_VALUE = "server-default";
 
@@ -21,11 +20,13 @@ interface LanguageModelPickerProps {
 	onSelectionChange: (selection: ProviderSelection | null) => void;
 }
 
+/** A language model for one job: a connection with an LLM, then one of its models, or the server default. */
 export function LanguageModelPicker({
 	providers,
 	selection,
 	onSelectionChange,
 }: LanguageModelPickerProps) {
+	const connectionFieldId = useId();
 	if (providers.status !== "ready") return null;
 	const languageModelConnections = providers.connections.filter((connection) =>
 		connection.enabled_capabilities.includes("llm"),
@@ -43,7 +44,7 @@ export function LanguageModelPicker({
 	return (
 		<div className="parameter-grid">
 			<div className="field">
-				<Label htmlFor="generation-llm-connection" icon={Cpu}>
+				<Label htmlFor={connectionFieldId} icon={Cpu}>
 					Language model
 				</Label>
 				<Select
@@ -56,7 +57,7 @@ export function LanguageModelPicker({
 						)
 					}
 				>
-					<SelectTrigger id="generation-llm-connection">
+					<SelectTrigger id={connectionFieldId}>
 						<SelectValue />
 					</SelectTrigger>
 					<SelectContent>
