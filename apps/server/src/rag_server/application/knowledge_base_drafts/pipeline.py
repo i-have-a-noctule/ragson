@@ -32,7 +32,7 @@ from rag_sdk.tables.writing import write_tables
 from rag_sdk.tracing.base import TracingRuntime
 from rag_server.application.knowledge_base_drafts.factory import (
     build_bundle_composer,
-    build_table_profile_author,
+    build_table_author,
 )
 from rag_server.application.knowledge_base_drafts.organisers import ComposerModels
 from rag_server.application.knowledge_base_drafts.schemas import (
@@ -192,7 +192,7 @@ def compose_bundle(
         composer=build_bundle_composer(
             composer_name, models=models, settings=settings, tracing=tracing
         ),
-        table_author=build_table_profile_author(tabular_strategy, models=models, tracing=tracing),
+        table_author=build_table_author(tabular_strategy, models=models, tracing=tracing),
     )
     routed = authoring.compose(
         CompositionRequest(

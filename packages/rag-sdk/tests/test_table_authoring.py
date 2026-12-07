@@ -14,10 +14,11 @@ from rag_sdk.authoring.schemas import (
     CompositionRequest,
     TableAuthoringRequest,
 )
+from rag_sdk.authoring.table_authors.rows_as_text import RowsAsTextAuthor
+from rag_sdk.authoring.table_authors.table_profiles import TableProfileAuthor
 from rag_sdk.authoring.table_describers.language_model import LanguageModelTableDescriber
 from rag_sdk.authoring.table_describers.template import TemplateTableDescriber
 from rag_sdk.authoring.table_extraction import extract_tables
-from rag_sdk.authoring.table_profiles import TableProfileAuthor
 from rag_sdk.conversion.formats import format_family_of
 from rag_sdk.conversion.markdown_blocks import blocks_from_markdown, first_heading_title
 from rag_sdk.conversion.schemas import (
@@ -106,7 +107,7 @@ def routed_authoring(*, with_tables: bool = True) -> FormatRoutedAuthoring:
         composer=HybridTopicComposer(clusterer=FakeTopicClusterer()),
         table_author=TableProfileAuthor(describer=TemplateTableDescriber())
         if with_tables
-        else None,
+        else RowsAsTextAuthor(),
     )
 
 
@@ -192,6 +193,7 @@ def test_rows_as_text_keeps_the_composer_output():
     routed = routed_authoring(with_tables=False).compose(request)
     direct = HybridTopicComposer(clusterer=FakeTopicClusterer()).compose(request)
     assert routed.tables == ()
+    assert routed.tables_kept_as_text == ()
     assert routed.composition == direct
 
 

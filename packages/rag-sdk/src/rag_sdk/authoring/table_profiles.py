@@ -6,16 +6,9 @@ from rag_sdk.authoring.schemas import (
     ComposedConcept,
     ConceptType,
     SourceCitation,
-    TableAuthoringRequest,
-    TableAuthoringResult,
-    TableDescriptionRequest,
 )
-from rag_sdk.authoring.table_describers.base import TableDescriber
-from rag_sdk.authoring.table_extraction import extract_tables
 from rag_sdk.conversion.schemas import ConversionResult
-from rag_sdk.core.schemas import ModelUsage
-from rag_sdk.tables.profiling import profile_table
-from rag_sdk.tables.schemas import StoredTable, TableProfile, table_resource
+from rag_sdk.tables.schemas import TableProfile, table_resource
 
 TABLES_FOLDER = "tables"
 MAXIMUM_COLUMN_TAGS = 8
@@ -24,7 +17,7 @@ TABLE_SOURCE_ID = "src-2"
 FILE_NAME_WORD_SEPARATORS = re.compile(r"[-_\s]+")
 
 
-def _canonical_document_order(conversion: ConversionResult) -> tuple[str, str]:
+def canonical_document_order(conversion: ConversionResult) -> tuple[str, str]:
     return (conversion.document.file_name, conversion.document.sha256)
 
 
@@ -62,7 +55,7 @@ def _table_body(title: str, profile: TableProfile, description: str) -> str:
     return "\n\n".join([f"# {title}", description, source_lines, footnotes])
 
 
-def _table_concept(
+def table_concept(
     knowledge_base_id: str, profile: TableProfile, description: str
 ) -> ComposedConcept:
     title = _table_title(profile)
@@ -76,33 +69,3 @@ def _table_concept(
         sources=_table_sources(knowledge_base_id, profile),
         body=f"{_table_body(title, profile, description)}\n",
     )
-
-
-class TableProfileAuthor:
-    def __init__(self, *, describer: TableDescriber) -> None:
-        self._describer = describer
-
-    def author(self, request: TableAuthoringRequest) -> TableAuthoringResult:
-        taken_table_ids: set[str] = set()
-        tables: list[StoredTable] = []
-        concepts: list[ComposedConcept] = []
-        prose_remainders: list[ConversionResult] = []
-        usage = ModelUsage()
-        for conversion in sorted(request.documents, key=_canonical_document_order):
-            extraction = extract_tables(conversion, taken_table_ids)
-            if extraction.prose_remainder is not None:
-                prose_remainders.append(extraction.prose_remainder)
-            for table in extraction.tables:
-                profile = profile_table(table)
-                description = self._describer.describe(TableDescriptionRequest(profile=profile))
-                usage = usage.plus(description.usage)
-                tables.append(table)
-                concepts.append(
-                    _table_concept(request.knowledge_base_id, profile, description.text)
-                )
-        return TableAuthoringResult(
-            tables=tuple(tables),
-            concepts=tuple(concepts),
-            prose_remainders=tuple(prose_remainders),
-            usage=usage,
-        )
