@@ -252,3 +252,15 @@ def test_the_answer_style_reaches_the_answer_prompt(ingested_harness):
     assert result.answer
     assert "answer.synthesize" in trace_steps_by_name(result)
     assert ingested_harness.language_model.requests[-1].prompt_name == "answer.cite_first"
+
+
+def test_the_fusion_method_names_the_fusion_step(ingested_harness):
+    result = run_strategy(
+        ingested_harness,
+        "hybrid_bm25",
+        parameters={"hybrid_bm25": {"rank_fusion": "relative_score_fusion"}},
+    )
+
+    fusion_step = trace_steps_by_name(result)["fuse.relative_score_fusion"]
+    assert "smoothing_constant" not in fusion_step.detail
+    assert all(0.0 <= chunk.score <= 1.0 for chunk in result.chunks)

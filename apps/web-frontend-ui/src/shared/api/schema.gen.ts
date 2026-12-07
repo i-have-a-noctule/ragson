@@ -1430,6 +1430,7 @@ export interface components {
              *         "bm25_term_frequency_saturation": 1.2,
              *         "drop_irrelevant_passages": true,
              *         "judge_candidate_count": 20,
+             *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
              *         "top_k": 5
              *       },
@@ -1437,6 +1438,7 @@ export interface components {
              *         "answer_generator": "single_prompt",
              *         "bm25_length_normalization": 0.75,
              *         "bm25_term_frequency_saturation": 1.2,
+             *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
              *         "retriever_candidate_count": 20,
              *         "top_k": 5
@@ -1445,6 +1447,7 @@ export interface components {
              *         "answer_generator": "single_prompt",
              *         "bm25_length_normalization": 0.75,
              *         "bm25_term_frequency_saturation": 1.2,
+             *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
              *         "rerank_candidate_count": 20,
              *         "top_k": 5
@@ -1459,6 +1462,7 @@ export interface components {
              *       "multi_query": {
              *         "answer_generator": "single_prompt",
              *         "include_original_query": true,
+             *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
              *         "retriever_candidate_count": 10,
              *         "top_k": 5,
@@ -1985,6 +1989,12 @@ export interface components {
              */
             judge_candidate_count: number;
             /**
+             * Fusion method
+             * @description How the ranked lists merge into one. Relative score fusion ignores the rank fusion constant.
+             * @default reciprocal_rank_fusion
+             */
+            rank_fusion: components["schemas"]["RankFusionName"];
+            /**
              * Rank fusion constant (k)
              * @description Each list adds 1 / (k + rank) to a passage. A higher k flattens the gap between neighboring ranks, so passages both searches agree on win over a single top hit.
              * @default 60
@@ -2023,6 +2033,7 @@ export interface components {
              *         "bm25_term_frequency_saturation": 1.2,
              *         "drop_irrelevant_passages": true,
              *         "judge_candidate_count": 20,
+             *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
              *         "top_k": 5
              *       },
@@ -2030,6 +2041,7 @@ export interface components {
              *         "answer_generator": "single_prompt",
              *         "bm25_length_normalization": 0.75,
              *         "bm25_term_frequency_saturation": 1.2,
+             *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
              *         "retriever_candidate_count": 20,
              *         "top_k": 5
@@ -2038,6 +2050,7 @@ export interface components {
              *         "answer_generator": "single_prompt",
              *         "bm25_length_normalization": 0.75,
              *         "bm25_term_frequency_saturation": 1.2,
+             *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
              *         "rerank_candidate_count": 20,
              *         "top_k": 5
@@ -2052,6 +2065,7 @@ export interface components {
              *       "multi_query": {
              *         "answer_generator": "single_prompt",
              *         "include_original_query": true,
+             *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
              *         "retriever_candidate_count": 10,
              *         "top_k": 5,
@@ -2319,6 +2333,12 @@ export interface components {
              */
             bm25_term_frequency_saturation: number;
             /**
+             * Fusion method
+             * @description How the ranked lists merge into one. Relative score fusion ignores the rank fusion constant.
+             * @default reciprocal_rank_fusion
+             */
+            rank_fusion: components["schemas"]["RankFusionName"];
+            /**
              * Rank fusion constant (k)
              * @description Each list adds 1 / (k + rank) to a passage. A higher k flattens the gap between neighboring ranks, so passages both searches agree on win over a single top hit.
              * @default 60
@@ -2357,6 +2377,12 @@ export interface components {
              * @default 1.2
              */
             bm25_term_frequency_saturation: number;
+            /**
+             * Fusion method
+             * @description How the ranked lists merge into one. Relative score fusion ignores the rank fusion constant.
+             * @default reciprocal_rank_fusion
+             */
+            rank_fusion: components["schemas"]["RankFusionName"];
             /**
              * Rank fusion constant (k)
              * @description Each list adds 1 / (k + rank) to a passage. A higher k flattens the gap between neighboring ranks, so passages both searches agree on win over a single top hit.
@@ -2957,6 +2983,12 @@ export interface components {
              */
             include_original_query: boolean;
             /**
+             * Fusion method
+             * @description How the ranked lists merge into one. Relative score fusion ignores the rank fusion constant.
+             * @default reciprocal_rank_fusion
+             */
+            rank_fusion: components["schemas"]["RankFusionName"];
+            /**
              * Rank fusion constant (k)
              * @description Each variant list adds 1 / (k + rank) to a passage.
              * @default 60
@@ -3256,6 +3288,11 @@ export interface components {
             /** Trace Id */
             trace_id?: string | null;
         };
+        /**
+         * RankFusionName
+         * @enum {string}
+         */
+        RankFusionName: "reciprocal_rank_fusion" | "relative_score_fusion";
         /** RecursiveChunking */
         RecursiveChunking: {
             /**
@@ -3504,6 +3541,7 @@ export interface components {
              *       "bm25_term_frequency_saturation": 1.2,
              *       "drop_irrelevant_passages": true,
              *       "judge_candidate_count": 20,
+             *       "rank_fusion": "reciprocal_rank_fusion",
              *       "rank_fusion_smoothing_constant": 60,
              *       "top_k": 5
              *     }
@@ -3514,6 +3552,7 @@ export interface components {
              *       "answer_generator": "single_prompt",
              *       "bm25_length_normalization": 0.75,
              *       "bm25_term_frequency_saturation": 1.2,
+             *       "rank_fusion": "reciprocal_rank_fusion",
              *       "rank_fusion_smoothing_constant": 60,
              *       "retriever_candidate_count": 20,
              *       "top_k": 5
@@ -3525,6 +3564,7 @@ export interface components {
              *       "answer_generator": "single_prompt",
              *       "bm25_length_normalization": 0.75,
              *       "bm25_term_frequency_saturation": 1.2,
+             *       "rank_fusion": "reciprocal_rank_fusion",
              *       "rank_fusion_smoothing_constant": 60,
              *       "rerank_candidate_count": 20,
              *       "top_k": 5
@@ -3545,6 +3585,7 @@ export interface components {
              * @default {
              *       "answer_generator": "single_prompt",
              *       "include_original_query": true,
+             *       "rank_fusion": "reciprocal_rank_fusion",
              *       "rank_fusion_smoothing_constant": 60,
              *       "retriever_candidate_count": 10,
              *       "top_k": 5,

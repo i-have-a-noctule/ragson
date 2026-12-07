@@ -32,7 +32,11 @@ from rag_sdk.core.schemas import (
     LatencyComponent,
     TokenUsage,
 )
-from rag_sdk.fusion.schemas import DEFAULT_RANK_FUSION_SMOOTHING_CONSTANT, RankFusionConfig
+from rag_sdk.fusion.schemas import (
+    DEFAULT_RANK_FUSION_SMOOTHING_CONSTANT,
+    RankFusionConfig,
+    RankFusionName,
+)
 from rag_sdk.retrieval.schemas import (
     DEFAULT_BM25_LENGTH_NORMALIZATION,
     DEFAULT_BM25_TERM_FREQUENCY_SATURATION,
@@ -129,6 +133,29 @@ CITATION_GENERATION_SOURCE = ParameterSource(
     label="Gao et al. 2023, Enabling LLMs to generate text with citations",
     url="https://arxiv.org/abs/2305.14627",
 )
+WEAVIATE_FUSION_SOURCE = ParameterSource(
+    label="Weaviate, hybrid search fusion algorithms",
+    url="https://weaviate.io/blog/hybrid-search-fusion-algorithms",
+)
+
+RANK_FUSION_OPTIONS = (
+    ParameterOption(
+        value=RankFusionName.RECIPROCAL_RANK,
+        label="Reciprocal rank",
+        description="Adds 1 / (k + rank) from each list, so only the order of a list counts.",
+    ),
+    ParameterOption(
+        value=RankFusionName.RELATIVE_SCORE,
+        label="Relative score",
+        description=(
+            "Scales each list's scores to 0-1 and averages them, so the size of a lead counts."
+        ),
+    ),
+)
+
+RANK_FUSION_DESCRIPTION = (
+    "How the ranked lists merge into one. Relative score fusion ignores the rank fusion constant."
+)
 
 ANSWER_GENERATOR_OPTIONS = (
     ParameterOption(
@@ -178,6 +205,16 @@ class RankedRetrievalParameters(StrategyParameters):
 
 
 class HybridRetrievalParameters(RankedRetrievalParameters):
+    rank_fusion: RankFusionName = Field(
+        default=RankFusionName.RECIPROCAL_RANK,
+        title="Fusion method",
+        description=RANK_FUSION_DESCRIPTION,
+        json_schema_extra=choice_guidance(
+            options=RANK_FUSION_OPTIONS,
+            recommended_range="Reciprocal rank",
+            sources=(RECIPROCAL_RANK_FUSION_PAPER_SOURCE, WEAVIATE_FUSION_SOURCE),
+        ),
+    )
     rank_fusion_smoothing_constant: int = Field(
         default=DEFAULT_RANK_FUSION_SMOOTHING_CONSTANT,
         ge=1,
@@ -221,7 +258,9 @@ class HybridRetrievalParameters(RankedRetrievalParameters):
 
     @property
     def rank_fusion_config(self) -> RankFusionConfig:
-        return RankFusionConfig(smoothing_constant=self.rank_fusion_smoothing_constant)
+        return RankFusionConfig(
+            method=self.rank_fusion, smoothing_constant=self.rank_fusion_smoothing_constant
+        )
 
     @property
     def bm25_config(self) -> BM25Config:
@@ -401,6 +440,16 @@ class MultiQueryParameters(RankedRetrievalParameters):
             sources=(ELASTICSEARCH_RANK_FUSION_SOURCE,),
         ),
     )
+    rank_fusion: RankFusionName = Field(
+        default=RankFusionName.RECIPROCAL_RANK,
+        title="Fusion method",
+        description=RANK_FUSION_DESCRIPTION,
+        json_schema_extra=choice_guidance(
+            options=RANK_FUSION_OPTIONS,
+            recommended_range="Reciprocal rank",
+            sources=(RECIPROCAL_RANK_FUSION_PAPER_SOURCE, WEAVIATE_FUSION_SOURCE),
+        ),
+    )
     rank_fusion_smoothing_constant: int = Field(
         default=DEFAULT_RANK_FUSION_SMOOTHING_CONSTANT,
         ge=1,
@@ -428,7 +477,9 @@ class MultiQueryParameters(RankedRetrievalParameters):
 
     @property
     def rank_fusion_config(self) -> RankFusionConfig:
-        return RankFusionConfig(smoothing_constant=self.rank_fusion_smoothing_constant)
+        return RankFusionConfig(
+            method=self.rank_fusion, smoothing_constant=self.rank_fusion_smoothing_constant
+        )
 
 
 class AgenticParameters(StrategyParameters):

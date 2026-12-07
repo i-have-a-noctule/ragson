@@ -33,7 +33,7 @@ FUSION = PipelineStageSpec(
     id="fusion",
     label="Rank fusion",
     kind="fusion",
-    parameter_names=("rank_fusion_smoothing_constant",),
+    parameter_names=("rank_fusion", "rank_fusion_smoothing_constant"),
 )
 ANSWER = PipelineStageSpec(
     id="answer",

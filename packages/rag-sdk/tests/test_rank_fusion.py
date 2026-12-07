@@ -6,7 +6,8 @@ from hypothesis import strategies as st
 
 from rag_sdk.chunks.schemas import RetrievedChunk
 from rag_sdk.fusion.fusers.reciprocal_rank import ReciprocalRankFusion
-from rag_sdk.fusion.schemas import FusionRequest, RankFusionConfig
+from rag_sdk.fusion.fusers.relative_score import RelativeScoreFusion
+from rag_sdk.fusion.schemas import FusionRequest, RankFusionConfig, RankFusionName
 
 SMOOTHING_CONSTANT = 60
 RECIPROCAL_RANK_FUSION = ReciprocalRankFusion(
@@ -97,3 +98,48 @@ def test_same_chunk_id_in_two_knowledge_bases_stays_two_candidates():
 
     assert {chunk.knowledge_base_id for chunk in fused} == {"first_kb", "second_kb"}
     assert all(0.0 <= chunk.score <= 1.0 for chunk in fused)
+
+
+RELATIVE_SCORE_FUSION = RelativeScoreFusion(
+    config=RankFusionConfig(method=RankFusionName.RELATIVE_SCORE)
+)
+
+
+def scored_chunk(chunk_id: str, score: float) -> RetrievedChunk:
+    return make_chunk(chunk_id).model_copy(update={"score": score})
+
+
+def test_relative_score_fusion_rewards_the_size_of_a_lead():
+    vector_list = (scored_chunk("strong_twice", 0.9), scored_chunk("strong_once", 0.2))
+    bm25_list = (
+        scored_chunk("strong_once", 0.8),
+        scored_chunk("strong_twice", 0.75),
+        scored_chunk("weak", 0.1),
+    )
+
+    fused = RELATIVE_SCORE_FUSION.fuse(FusionRequest(ranked_lists=(vector_list, bm25_list)))
+
+    scores = {chunk.chunk_id: chunk.score for chunk in fused.chunks}
+    assert [chunk.chunk_id for chunk in fused.chunks] == ["strong_twice", "strong_once", "weak"]
+    assert scores["strong_twice"] == pytest.approx((1.0 + 0.65 / 0.7) / 2)
+    assert scores["strong_once"] == pytest.approx(0.5)
+    assert scores["weak"] == 0.0
+    reciprocal_rank_scores = {
+        chunk.chunk_id: chunk.score
+        for chunk in fused_by_reciprocal_rank([list(vector_list), list(bm25_list)])
+    }
+    assert reciprocal_rank_scores["strong_twice"] == reciprocal_rank_scores["strong_once"]
+
+
+def test_relative_score_fusion_averages_over_every_list():
+    only_in_one_list = scored_chunk("lonely", 0.4)
+    in_both_lists = scored_chunk("shared", 0.3)
+
+    fused = RELATIVE_SCORE_FUSION.fuse(
+        FusionRequest(ranked_lists=((only_in_one_list, in_both_lists), (in_both_lists,)))
+    )
+
+    scores = {chunk.chunk_id: chunk.score for chunk in fused.chunks}
+    assert scores["lonely"] == pytest.approx(0.5)
+    assert scores["shared"] == pytest.approx(0.5)
+    assert RELATIVE_SCORE_FUSION.fuse(FusionRequest(ranked_lists=((),))).chunks == ()

@@ -10,6 +10,7 @@ DEFAULT_RANK_FUSION_SMOOTHING_CONSTANT = 60
 
 class RankFusionName(StrEnum):
     RECIPROCAL_RANK = "reciprocal_rank_fusion"
+    RELATIVE_SCORE = "relative_score_fusion"
 
 
 class RankFusionConfig(FrozenModel):
