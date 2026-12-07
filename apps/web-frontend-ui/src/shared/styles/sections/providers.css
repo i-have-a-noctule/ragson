@@ -745,8 +745,7 @@
 	border-radius: var(--radius-cards);
 }
 
-.role-rows,
-.connection-rows {
+.role-rows {
 	display: grid;
 	margin: 0;
 	padding: 0;
@@ -790,19 +789,6 @@
 	gap: var(--spacing-8);
 }
 
-/* Controls on the right of a role row (a picker, a text action, an icon), used by Knowledge bases and Datasets too. */
-.role-row-controls {
-	display: flex;
-	align-items: center;
-	justify-content: flex-end;
-	gap: var(--spacing-8);
-	min-width: 0;
-}
-
-.role-row-controls .role-picker {
-	flex: 1;
-}
-
 .role-picker .role-picker-icon {
 	width: 16px;
 	height: 16px;
@@ -814,14 +800,6 @@
 .role-tab-body {
 	display: grid;
 	gap: var(--spacing-16);
-	min-width: 0;
-}
-
-/* Progress and failure reasons span the whole row, under the name and the controls. */
-.role-row-extra {
-	grid-column: 1 / -1;
-	display: grid;
-	gap: var(--spacing-8);
 	min-width: 0;
 }
 
@@ -927,58 +905,6 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
-}
-
-.connection-row {
-	display: grid;
-	grid-template-columns: auto minmax(0, 1fr) auto auto;
-	align-items: center;
-	gap: var(--spacing-8) var(--spacing-12);
-	padding: var(--spacing-12) 0;
-	border-bottom: 1px solid var(--border-hairline);
-}
-
-.connection-row:first-child {
-	padding-top: 0;
-}
-
-.connection-row:last-child {
-	border-bottom: 0;
-	padding-bottom: 0;
-}
-
-.connection-row-text {
-	display: grid;
-	gap: 2px;
-	min-width: 0;
-}
-
-.connection-row-text > span {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.connection-row-actions {
-	display: flex;
-	flex-wrap: wrap;
-	justify-content: flex-end;
-	gap: var(--spacing-4);
-}
-
-.connection-row > .row-problem {
-	grid-column: 2 / -1;
-}
-
-@media (max-width: 720px) {
-	.connection-row {
-		grid-template-columns: auto minmax(0, 1fr) auto;
-	}
-
-	.connection-row-actions {
-		grid-column: 1 / -1;
-		justify-content: flex-start;
-	}
 }
 
 @media (max-width: 599px) {

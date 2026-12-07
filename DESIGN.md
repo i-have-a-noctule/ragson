@@ -17,6 +17,7 @@ The token values below are the ones in `apps/web-frontend-ui/src/shared/styles/t
 5. **Depth from tone, not shadow.** Surfaces stack from Void to Obsidian to Carbon to Graphite. Hairline insets separate them. There are no drop shadows, except for floating layers (popover, dialog, toast).
 6. **Dense but calm.** Body text is 14px. Labels are 12-13px. Numbers and identifiers use the mono font. Large light display type is not used in the console.
 7. **A frame has to earn its place.** A box (a fill with radius, a stroke, or both) is a role, not a layout tool. Group content with headings, space and hairlines first. Only the four roles in section 4 ("Earned containers") get a frame, and a frame never sits inside another frame, except a control or the current selection.
+8. **Three levels of navigation, never more.** The sidebar opens a section (level 1). A child screen in the same section opens in place, with a Back arrow (level 2). A drawer or dialog does one short task on top of a screen (level 3). A drawer never opens another drawer or dialog, and the primary action of a section never opens one: it goes to its own screen. Section 6, "Navigation levels", has the rules.
 
 ---
 
@@ -116,7 +117,7 @@ Rules:
 - Base unit: 4px. Use the `--spacing-*` scale only.
 - Gaps: 12px between panels in a grid, 16-20px inside a panel, 2px between sidebar items, 14px between sidebar groups.
 - Sections: 24px of space above and below, one hairline between two sections that follow each other.
-- Workspace padding: 24px on desktop, 16px on phones.
+- Workspace padding: 40px on top on every screen size (it holds the back link of a level 2 screen), 40px on the sides on desktop, 16px on phones.
 
 ### Earned containers
 
@@ -200,12 +201,49 @@ Elevation tokens:
 ### Context column
 A secondary column next to the sidebar is allowed only where a section needs persistent settings (Experiments: provider selection). It uses the Obsidian surface and the same panel rules.
 
+### Navigation levels
+
+The console has three levels of navigation. Every screen, drawer and dialog belongs to exactly one of them.
+
+| Level | What it is | How the user opens it | How the user goes back |
+|---|---|---|---|
+| 1. Section | The one main screen of a sidebar item: Experiments, Runs, Knowledge bases, Datasets, Architectures, Models, Storage | The sidebar, the command palette, or its shortcut | Not applicable: it is the top |
+| 2. Child screen | A screen inside the same section: a detail, an editor, a create flow or a chooser with its own actions. It has its own route under the section path (`/datasets/$datasetId`, `/providers/connections/$connectionId`) | A link or a row action on a level 1 or level 2 screen | The `BackLink` (`ArrowLeft` and the name of the screen it returns to) above its `PageHeader` |
+| 3. Overlay | A `SideDrawer` or a dialog for one short task: a form, a confirm step, a picker, an explainer, a preview, a file browser | A button on a level 1 or level 2 screen | Close, Escape, Cancel or the backdrop. It closes back to the screen under it |
+
+Rules:
+
+1. **Level 1 is the sidebar.** Only the seven sections are level 1. Tabs, filters and the selected item of a list on a section screen stay on level 1, in its search params.
+2. **Level 2 opens in place, never in a drawer or a dialog.** It replaces the section screen in the workspace. The sidebar item and the breadcrumb of its section stay current, because its route starts with the section path.
+3. **Every level 2 screen has a Back arrow, and nothing moves.** `shared/ui/BackLink` sits above the `PageHeader`, as a compact 24px `quiet` link with the `ArrowLeft` icon. It is out of the page flow, in the workspace's top padding, so the icon tile and the title of a level 2 screen are at the same position as on its section screen. Do not put anything else above the `PageHeader` (no eyebrow that repeats the section name, no wrapper padding), and keep the title top-aligned with the icon tile. Back goes to the screen that opened it: the section screen, or the level 2 screen that linked to it (the link sends that origin in a search param). Back keeps the tab and the filters of the screen it returns to.
+4. **Level 3 opens only from a level 1 or level 2 screen.** A drawer or a dialog never opens another drawer or dialog, and a drawer has no Back button. When a task in a drawer needs a next step with its own overlay, that content is a level 2 screen instead: the drawer closes and the app goes to the level 2 screen, or the content moves to one.
+5. **Choose the level by the work, not by the size.** Use a level 2 screen when the content has its own tabs, more than one action that opens something, a list that grows with the data, or more than one step. Use a level 3 overlay when the user does one task and closes it: fill one form, confirm one change, pick one value, read one explainer or preview.
+6. **Parts of a control are not a level.** Popovers, menus, select lists, comboboxes and tooltips belong to the control that opens them, so they can open inside a drawer.
+7. **The command palette is the one exception.** `⌘K` can open from any level, because it only goes to a level 1 section and closes on the way.
+8. **A link to another section moves the sidebar.** Use one only when the target belongs to that section (open Models to fix a key). It opens the target section screen or its level 2 screen, never its drawer.
+9. **The primary action of a section opens a whole screen.** The Live Wire button on a level 1 screen (New experiment, New knowledge base, New dataset, Add connection) goes to a level 2 screen with a Back arrow, never to a drawer or a dialog. Knowledge bases is the model: New knowledge base opens `/knowledge-bases/new`. Every other way to the same task (an empty state, an Add button on a row group, a Connect link on a provider card) goes to the same screen, with the fields it already knows filled in. Creating and editing a record share that screen (`/new` and `/$id/edit`), so one form has one shape.
+10. **The primary action of a level 2 screen does its task in place.** It saves, starts or continues (Save default, Generate dataset, Add connection). It never opens a drawer or a dialog. A level 3 drawer or dialog has its own primary action in its footer, and that action closes it.
+
+Current map:
+
+| Section | Level 2 screens | Level 3 overlays |
+|---|---|---|
+| Experiments | New experiment (primary), experiment detail | None |
+| Runs | Saved run | None |
+| Knowledge bases | New knowledge base (primary), build an index, knowledge base details | Default index chooser, browse files, chunking explainer, chunking preview |
+| Datasets | New dataset (primary), generate a dataset, dataset editor | Knowledge base chooser |
+| Architectures | None (the selected architecture is a level 1 selection) | None |
+| Models | Add connection (primary), edit a connection, role default, connection details | Local model download confirm |
+| Storage | Add connection (primary), edit a connection, store chooser, connection details | Database switch confirm |
+
+Self-check before a UI change is done: name the level of every screen, drawer and dialog you added or changed. If a drawer or a dialog opens from another drawer, move one of them to a level 2 screen.
+
 ---
 
 ## 7. Components
 
 ### Page header (`shared/ui/PageHeader`)
-40px icon tile (Graphite, `--elevation-card`, violet icon), the `h1` at 24px, one line of subhead in Cloud, and the actions on the right. Actions are a neutral button and at most one Live Wire button. Every top-level screen and every create screen starts with it.
+40px icon tile (Graphite, `--elevation-card`, violet icon), the `h1` at 24px, one line of subhead in Cloud, and the actions on the right. Actions are a neutral button and at most one Live Wire button. Every level 1 and level 2 screen starts with it. On a level 2 screen the `BackLink` sits above it.
 
 ### Stat tile (`shared/ui/StatTile`)
 Obsidian, 12px radius, `--elevation-card`, 18px padding. A 12px label with a 14px icon, a 28px value, and a 12px note under it. A failure count uses Coral for the value. Tiles sit in a row of 2-4 under the page header and show only real numbers from the API. Never invent a number.
@@ -230,20 +268,47 @@ Keep the actions; rank them by weight. Every action takes the lightest rung that
 
 | Rung | Variant | Look | Use it for | Limit |
 |---|---|---|---|---|
-| 1 | `primary` | Live Wire button, black text, bevel | The main action of the screen, or of a drawer or dialog footer | One per screen (one per footer) |
+| 1 | `primary` | Live Wire button, black text, bevel | The main action of the screen, or of a drawer or dialog footer. On a section screen it goes to its own level 2 screen, never to a drawer or dialog | One per screen (one per footer) |
 | 2 | `secondary` | Graphite button with a hairline | The main action of one region: a banner, an empty state, an inspector header, a lane | One per region |
 | 3 | `quiet` | No fill until hover (then Graphite) | Cancel, Back, Close, Try again, Refresh, and supporting actions next to a primary or secondary | No limit, never alone as the main action |
-| 4 | `text` | Violet text, underline on hover | The usual action on a row, card or table row (View, Manage, Change, Make default), or an action inside a sentence | One per item |
+| 4 | `text` | Violet text, underline on hover, always with an icon | The usual action on a row, card or table row (View, Manage, Change, Make default), or an action inside a sentence | One per item |
 | 5 | `icon` (`IconButton`) | 36px square icon button, tooltip and `aria-label` | Routine actions repeated on items (Test, Details, Edit, Delete, Remove) | Any, always with a tooltip |
 
 - A row, card or table row never holds a `primary` or `secondary` button. Items use `text` and `icon` only.
 - Danger: `tone="danger"` turns any rung Coral. Destructive actions always go through `ConfirmButton`. On an item it rests as a trash icon (`icon={Trash2}`) and opens into its Coral confirm label on the first click; in a header it is a `quiet` danger button.
-- Every button that starts work has a leading icon (`Plus`, `Play`, `Check`, `RefreshCw`, `Upload`, `Download`). Buttons have an 8px radius; `primary` is 44px high, `secondary` and `quiet` 40px, `icon` 36px.
+- Every button that starts work has a leading icon (`Plus`, `Play`, `Check`, `RefreshCw`, `Upload`, `Download`).
+- **A text link that does something always shows an icon**, so it reads as an action and not as plain text. This covers `text` buttons and links inside sentences:
+    - An action puts the icon of its verb first: `Play` Run experiment, `Pencil` Edit, `Check` Make default, `RotateCcw` Restore, `X` Clear, `Download`, `Sparkles` Generate.
+    - A link that goes to another screen ends with `ArrowRight` (Manage, Open Models, Continue setup).
+    - A link to another site ends with `ExternalLink`.
+    - Use 14px in buttons and 12px inside a sentence.
+- The name of a table row that opens its screen ends with a `ChevronRight` (`DataTableRowLink`). Buttons have an 8px radius; `primary` is 44px high, `secondary` and `quiet` 40px, `icon` 36px.
 - Order inside a group: the heavier action last (on the right), the usual `text` action before the icons.
 - Self-check before a UI change is done: name the rung of every button you added and check the limits above. Two buttons with the same weight in one region means one of them is the wrong rung.
 
-### Tables (`shared/ui/Table`)
-13px cells, 11px uppercase headers in Smoke, hairline rows, a light hover. The selected row has a Graphite fill. Scores show a 6px meter and a mono value. The best value in a column is violet. Tables with data-sized rows are capped and scroll (`table-scroll-capped`).
+### Data table (`shared/ui/DataTable`): the official table
+Every list of records people open or act on (datasets, knowledge bases, experiments, runs, connections, indexes, stores) is a `DataTable`. It is the "Bulk selection" pattern, and nothing else draws a list of records:
+
+- **One data canvas.** Obsidian, 12px radius, `--elevation-card`. Nothing inside it gets a second frame, and on a dashboard grid it spans all 12 columns instead of sitting in a `Panel`.
+- **Toolbar.** The top band holds a one-line hint (or a search and filters) on the left and the real count on the right ("6 datasets").
+- **Selection bar.** When rows are selected, the toolbar turns Graphite and shows "N selected", a quiet Clear and the bulk actions. Heavier actions go last, the region action is `secondary`, and a delete is a quiet danger `ConfirmButton` with a `Trash2` label icon.
+- **Checkboxes only where a real bulk action exists.** Examples: delete, test, or compare two. A row that cannot take the action (built in, active, default) shows a disabled box with a tooltip that says why. Shift-click selects a range. The header box selects every selectable row and shows a dash when only some are selected.
+- **Real column headers.** 11px uppercase Smoke labels, each with its 13px icon, sticky while the body scrolls. Every column that holds data people compare sorts. The sorted column shows a violet arrow and sets `aria-sort`. Names sort ascending first; counts and dates descending first.
+- **Rows.**
+    - Cells are 13px with hairlines between rows.
+    - The hover is Carbon, and a selected row is Graphite.
+    - Numbers and dates are right-aligned in mono.
+    - The first column names the row. When the row opens a level 2 screen, the name is a `DataTableRowLink`: strong text with a trailing chevron.
+    - A picker in a cell (a control) may open a level 3 drawer.
+- **Row actions.** The last column holds only `text` buttons and `IconButton`s, with a delete as an icon `ConfirmButton`. Never a `primary` or `secondary` button on a row.
+- **States inside the canvas.**
+    - Loading shows skeleton rows.
+    - An error shows the inline alert with Try again.
+    - An empty list shows the `EmptyState`, with the action that fills it.
+- **Height.** The body caps at 560px and scrolls in place.
+- **Bulk deletes use one request.** Each record has a `POST /<records>/batch-delete` endpoint that returns `{ deleted, failures }`. The table names every item that stayed, with its reason.
+
+Comparison and visualization tables (scorecards, funnels, matrices, the editable case grid) are not lists of records. They keep `shared/ui/Table`: 13px cells, 11px uppercase headers in Smoke, hairline rows, a light hover. Scores show a 6px meter and a mono value, the best value in a column is violet, and data-sized tables are capped (`table-scroll-capped`).
 
 ### Inputs and pickers
 Carbon fill, 8px radius, hairline, a violet 1px inset on focus. Labels are 12-13px medium in Cloud. Model and store pickers show the vendor logo before the mono model name.
@@ -255,7 +320,7 @@ Carbon fill, 8px radius, hairline, a violet 1px inset on focus. Labels are 12-13
 4px track on Graphite, white fill, a caption with the step name, and a mono `done / total · %`. Long jobs also show in the sidebar "Running now" block.
 
 ### Errors and empty states
-Errors are inline, near what failed, with `role="alert"`, a `CircleAlert` icon, a Coral title, and a Silver sentence that says how to fix it. An empty state says what will appear there and has the action that creates the first item. It has no frame: a 40px icon tile, a title, one sentence and the action, centred on the parent surface.
+Errors are inline, near what failed, with `role="alert"`, a `CircleAlert` icon, a Coral title, and a Silver sentence that says how to fix it. Something the user should know that is not a failure (a repeated name that becomes "Name (2)") is a notice: `Alert tone="notice"`, with `role="status"`, the violet `--tint-brand` fill and an `Info` icon. Never Coral, and never a reason to stop the user. An empty state says what will appear there and has the action that creates the first item. It has no frame: a 40px icon tile, a title, one sentence and the action, centred on the parent surface.
 
 ### Diagrams
 Pipeline stages are 8px-radius nodes on Carbon with a teal 1px inset, joined by 1.5px teal connectors. LLM stages use the violet tint. Scoring stages use the teal tint. Teal is for diagrams only. An animated or drawn diagram sits on one Obsidian canvas with no stroke; the lists inside it are Carbon rows with no stroke, and its groups are labels, not boxes.
@@ -278,12 +343,14 @@ Pipeline stages are 8px-radius nodes on Carbon with a teal 1px inset, joined by 
 - Open every screen with the page header, then real stat tiles, then panels.
 - Show live state in the sidebar and top bar, from the API.
 - Put an icon on every label that names a field, a metric or a section.
-- Use one Live Wire button per screen, with a leading icon.
+- Use one Live Wire button per screen, with a leading icon. On a section screen it opens its own screen with a Back arrow.
 - Give every other action the lightest rung of the weight ladder: `text` and `icon` on items, `secondary` once per region, `quiet` for Cancel, Back and Try again.
 - Use mono text for ids, models, paths, numbers and step names.
 - Separate surfaces with tone and hairlines.
 - Group content with a heading, space and one hairline before you reach for a box.
-- Show a list of similar things as rows split by hairlines; mark the selected row with the Graphite fill.
+- Show a list of records as a `DataTable`: real column headers, sortable columns, checkboxes only where a bulk action exists, and the selected row in Graphite.
+- Give every text action and link an icon: the verb icon first, `ArrowRight` last for another screen, `ExternalLink` last for another site.
+- Open a detail, an editor or a chooser with its own actions as a level 2 screen, with a Back arrow above its page header.
 
 ### Do not
 - Use hero headlines, display type above 32px, testimonial or logo-strip layouts, or marketing copy.
@@ -297,6 +364,10 @@ Pipeline stages are 8px-radius nodes on Carbon with a teal 1px inset, joined by 
 - Put body text below 14px, or use em-dashes in UI copy.
 - Add a frame without one of the four roles in "Earned containers", or put a frame inside a frame (controls and the current selection are the only exceptions).
 - Put a vendor logo, a fact or a list item in its own tile or well.
+- Draw a list of records as plain rows with a fake header, or put a table canvas inside a `Panel`.
+- Leave a text action or a link without an icon.
+- Open a drawer or a dialog from another drawer or dialog, give a drawer a Back button, or show a level 2 screen in a drawer.
+- Open a drawer or a dialog from the primary action of a screen.
 
 ---
 
@@ -308,7 +379,9 @@ Pipeline stages are 8px-radius nodes on Carbon with a teal 1px inset, joined by 
 - Signals: `#b6abff` healthy and brand, `#ffffff` running, `#ff8a7a` failed, `#61626b` ring for idle.
 - Primary action: `#eef35f` button with black text, one per screen.
 - Button ladder: `primary` once per screen, `secondary` once per region, `quiet` for Cancel/Back/Retry, `text` and `icon` on items, `tone="danger"` plus `ConfirmButton` for destructive actions.
+- Lists of records: `DataTable` only. Text actions and links always carry an icon.
 - Diagrams: `#00cbaa`.
 - Radii: 12px panels, 8px buttons and inputs, 6px pills and chips, fully round only for dots and bars.
 - Frames: only floating layers, controls, the current selection and data canvases. No frame inside a frame.
 - Fonts: Inter 400/500, JetBrains Mono for data.
+- Navigation: level 1 is the sidebar section, level 2 is a child route in the same section with a `BackLink`, level 3 is one drawer or dialog. No drawer on a drawer. The primary action of a section opens a level 2 screen.

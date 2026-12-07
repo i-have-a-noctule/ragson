@@ -1,8 +1,9 @@
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import {
 	AlignLeft,
 	ArrowRight,
 	Check,
+	Database,
 	Download,
 	FileUp,
 	Layers,
@@ -11,14 +12,15 @@ import {
 	Tag,
 	Upload,
 } from "lucide-react";
-import { Dialog as DialogPrimitive } from "radix-ui";
 import { type ChangeEvent, type SyntheticEvent, useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
+import { BackLink } from "@/shared/ui/BackLink";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
-import { SideDrawer } from "@/shared/ui/SideDrawer";
+import { PageHeader } from "@/shared/ui/PageHeader";
+import { StepBar } from "@/shared/ui/StepBar";
 import { Textarea } from "@/shared/ui/textarea";
 import {
 	useCreateDataset,
@@ -45,9 +47,10 @@ import {
 import {
 	DATASET_DESCRIPTION_MAXIMUM_LENGTH,
 	DATASET_NAME_MAXIMUM_LENGTH,
+	DEFAULT_NEW_DATASET_METHOD,
 	NEW_DATASET_METHODS,
 	type NewDatasetMethod,
-	type NewDatasetRequest,
+	type NewDatasetSearch,
 	newDatasetProblem,
 } from "../model/new-dataset";
 import { CaseDraftRows } from "./CaseDraftRows";
@@ -73,14 +76,16 @@ const METHOD_CHOICES: Record<
 	},
 };
 
-function NewDatasetForm({ request }: { request: NewDatasetRequest }) {
+function NewDatasetForm({ search }: { search: NewDatasetSearch }) {
 	const navigate = useNavigate();
 	const createDataset = useCreateDataset();
 	const importDatasetFile = useImportDatasetFile();
 	const [knowledgeBaseId, setKnowledgeBaseId] = useState(
-		request.knowledgeBaseId,
+		search.knowledgeBaseId ?? null,
 	);
-	const [method, setMethod] = useState(request.method);
+	const [method, setMethod] = useState(
+		search.method ?? DEFAULT_NEW_DATASET_METHOD,
+	);
 	const [file, setFile] = useState<File | null>(null);
 	const [fileCheck, setFileCheck] = useState<DatasetFileCheck | null>(null);
 	const [name, setName] = useState("");
@@ -169,11 +174,55 @@ function NewDatasetForm({ request }: { request: NewDatasetRequest }) {
 
 	return (
 		<form
-			className="drawer-form"
+			className="record-form"
 			noValidate
-			aria-label="New dataset"
+			aria-labelledby="new-dataset-step-title"
 			onSubmit={(event) => void submit(event)}
 		>
+			<StepBar
+				heading={
+					<h2 className="panel-title" id="new-dataset-step-title">
+						<ListChecks className="title-icon" aria-hidden="true" />
+						Where do the cases come from?
+					</h2>
+				}
+				actions={
+					<>
+						<Button asChild variant="quiet">
+							<Link to="/datasets">Cancel</Link>
+						</Button>
+						<Button
+							type="submit"
+							variant="primary"
+							disabled={
+								isWorking ||
+								(method === "import" && (fileCheck?.errors.length ?? 0) > 0)
+							}
+							aria-busy={isWorking || undefined}
+						>
+							{method === "generate" && (
+								<>
+									Continue
+									<ArrowRight size={14} aria-hidden="true" />
+								</>
+							)}
+							{method === "import" && (
+								<>
+									<Upload size={14} aria-hidden="true" />
+									{isWorking ? "Importing file" : "Import file"}
+								</>
+							)}
+							{method === "empty" && (
+								<>
+									<Plus size={14} aria-hidden="true" />
+									{isWorking ? "Creating dataset" : "Create dataset"}
+								</>
+							)}
+						</Button>
+					</>
+				}
+			/>
+			{failureMessage && <Alert>{failureMessage}</Alert>}
 			<fieldset className="field">
 				<legend className="field-label">
 					<Layers className="field-label-icon" aria-hidden="true" />
@@ -315,59 +364,24 @@ function NewDatasetForm({ request }: { request: NewDatasetRequest }) {
 					/>
 				</>
 			)}
-			{failureMessage && <Alert>{failureMessage}</Alert>}
-			<div className="drawer-actions">
-				<Button asChild variant="quiet">
-					<DialogPrimitive.Close>Cancel</DialogPrimitive.Close>
-				</Button>
-				<Button
-					type="submit"
-					variant="primary"
-					disabled={
-						isWorking ||
-						(method === "import" && (fileCheck?.errors.length ?? 0) > 0)
-					}
-					aria-busy={isWorking || undefined}
-				>
-					{method === "generate" && (
-						<>
-							Continue
-							<ArrowRight size={14} aria-hidden="true" />
-						</>
-					)}
-					{method === "import" && (
-						<>
-							<Upload size={14} aria-hidden="true" />
-							{isWorking ? "Importing file" : "Import file"}
-						</>
-					)}
-					{method === "empty" && (
-						<>
-							<Plus size={14} aria-hidden="true" />
-							{isWorking ? "Creating dataset" : "Create dataset"}
-						</>
-					)}
-				</Button>
-			</div>
 		</form>
 	);
 }
 
-export function NewDatasetDrawer({
-	request,
-	onClose,
-}: {
-	request: NewDatasetRequest | null;
-	onClose: () => void;
-}) {
+/** Level 2 of the Datasets section: the screen that the New dataset action opens. */
+export function NewDatasetPage({ search }: { search: NewDatasetSearch }) {
 	return (
-		<SideDrawer
-			isOpen={request !== null}
-			title="New dataset"
-			description="Questions with expected answers about one knowledge base."
-			onClose={onClose}
-		>
-			{request && <NewDatasetForm request={request} />}
-		</SideDrawer>
+		<div className="workspace-section">
+			<section className="intro" aria-labelledby="new-dataset-title">
+				<BackLink to="/datasets" label="Datasets" />
+				<PageHeader
+					icon={Database}
+					title="New dataset"
+					titleId="new-dataset-title"
+					description="Questions with expected answers about one knowledge base."
+				/>
+			</section>
+			<NewDatasetForm search={search} />
+		</div>
 	);
 }

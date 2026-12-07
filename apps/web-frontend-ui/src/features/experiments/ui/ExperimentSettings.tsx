@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Plug } from "lucide-react";
+import { ArrowRight, Plug } from "lucide-react";
 
 import { ProviderRolePickers } from "@/features/providers";
 
@@ -17,6 +17,7 @@ export function ExperimentSettings() {
 					</h2>
 					<Link className="side-field-action" to="/providers">
 						Manage
+						<ArrowRight size={12} aria-hidden="true" />
 					</Link>
 				</div>
 				<ProviderRolePickers />

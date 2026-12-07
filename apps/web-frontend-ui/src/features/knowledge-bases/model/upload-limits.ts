@@ -1,3 +1,4 @@
+import type { ProviderSelection } from "@/features/providers";
 import type {
 	BundleComposerName,
 	TabularStrategy,
@@ -107,11 +108,17 @@ export function uploadFormData(
 	files: readonly File[],
 	composer: BundleComposerName | null = null,
 	tabularStrategy: TabularStrategy | null = null,
+	languageModel: ProviderSelection | null = null,
 ): FormData {
 	const form = new FormData();
 	if (title) form.append("title", title);
 	if (composer) form.append("composer", composer);
 	if (tabularStrategy) form.append("tabular_strategy", tabularStrategy);
+	// The server reads the agent model as two form fields (requested_language_model_selection).
+	if (languageModel) {
+		form.append("llm_connection_id", languageModel.connection_id);
+		form.append("llm_model", languageModel.model);
+	}
 	for (const file of files) form.append("files", file);
 	return form;
 }

@@ -9,8 +9,10 @@ import type { KnowledgeBaseInfo } from "../model/knowledge-base-types";
 
 export function KnowledgeBaseActions({
 	knowledgeBase,
+	onDeleted,
 }: {
 	knowledgeBase: KnowledgeBaseInfo;
+	onDeleted: () => void;
 }) {
 	const deleteKnowledgeBase = useDeleteKnowledgeBase();
 	const [failureMessage, setFailureMessage] = useState<string | null>(null);
@@ -20,6 +22,7 @@ export function KnowledgeBaseActions({
 		setFailureMessage(null);
 		try {
 			await deleteKnowledgeBase.mutateAsync(knowledgeBase.id);
+			onDeleted();
 		} catch (error) {
 			setFailureMessage(
 				messageOf(error, "The knowledge base could not be deleted."),

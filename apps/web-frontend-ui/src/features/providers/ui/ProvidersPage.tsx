@@ -1,41 +1,29 @@
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { Plug, Plus, Users } from "lucide-react";
 import { Tabs as TabsPrimitive } from "radix-ui";
-import { useState } from "react";
 
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { PageHeader } from "@/shared/ui/PageHeader";
-import { SideDrawer } from "@/shared/ui/SideDrawer";
 import { type ProvidersState, useProviders } from "../api/provider-queries";
 import { problemConnectionCount } from "../model/provider-board";
 import {
-	findConnection,
 	isProviderSection,
 	type ProvidersSearch,
-	type ProviderView,
+	READ_ONLY_REASON,
 } from "../model/provider-inventory";
 import type {
 	ProviderConnectionView,
 	ProviderType,
 } from "../model/provider-types";
-import { ROLE_TITLES } from "../model/role-tabs";
-import { ConnectionForm } from "./ConnectionForm";
-import { ConnectionInspector } from "./ConnectionInspector";
+import type { RoleTab } from "../model/role-tabs";
 import { ConnectionsPanel } from "./ConnectionsPanel";
 import { DefaultModelsPanel } from "./DefaultModelsPanel";
-import { RoleDefaultsPanel } from "./RoleDefaultsPanel";
 
 const KEY_GENERATION_COMMAND =
 	'uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"';
-const READ_ONLY_REASON =
-	"Set ADMIN_API_TOKEN in rag-backend and RAG_ADMIN_API_TOKEN in web-frontend-ui to make changes.";
 
 type ReadyProvidersState = Extract<ProvidersState, { status: "ready" }>;
-type FormTarget = {
-	connection: ProviderConnectionView | null;
-	providerType: ProviderType | null;
-} | null;
 
 function ProvidersSkeleton() {
 	return (
@@ -53,6 +41,8 @@ interface ReadyProvidersProps {
 	state: ReadyProvidersState;
 	search: ProvidersSearch;
 	onSearchChange: (search: ProvidersSearch) => void;
+	onOpenRole: (role: RoleTab) => void;
+	onManage: (connectionId: string) => void;
 	onEdit: (connection: ProviderConnectionView) => void;
 	onAdd: (providerType: ProviderType | null) => void;
 }
@@ -61,19 +51,15 @@ function ReadyProviders({
 	state,
 	search,
 	onSearchChange,
+	onOpenRole,
+	onManage: manage,
 	onEdit,
 	onAdd,
 }: ReadyProvidersProps) {
 	const { catalog, connections } = state;
 	const canWrite = catalog.admin_token_configured;
 	const section = search.section ?? "defaults";
-	const openRole = search.tab;
-	const managedConnection = findConnection(connections, search.connection);
 	const problemCount = problemConnectionCount(connections);
-	const showInSection = (next: ProvidersSearch) =>
-		onSearchChange({ section: search.section, ...next });
-	const manage = (connectionId: string) =>
-		showInSection({ tab: openRole, connection: connectionId });
 	const fixConnection = (connection: ProviderConnectionView) =>
 		connection.editable ? onEdit(connection) : manage(connection.connection_id);
 
@@ -128,7 +114,7 @@ function ReadyProviders({
 						state={state}
 						canWrite={canWrite}
 						writeDisabledReason={READ_ONLY_REASON}
-						onOpenRole={(role) => showInSection({ tab: role })}
+						onOpenRole={onOpenRole}
 						onFixConnection={fixConnection}
 						onAddConnection={() => onAdd(null)}
 					/>
@@ -138,67 +124,11 @@ function ReadyProviders({
 						connections={connections}
 						canWrite={canWrite}
 						writeDisabledReason={READ_ONLY_REASON}
-						onManage={manage}
 						onFixConnection={fixConnection}
 						onAddConnection={() => onAdd(null)}
 					/>
 				</TabsPrimitive.Content>
 			</TabsPrimitive.Root>
-
-			<SideDrawer
-				isOpen={openRole !== undefined}
-				isWide
-				title={openRole ? `${ROLE_TITLES[openRole]} default` : null}
-				onClose={() => showInSection({})}
-			>
-				{openRole && (
-					<RoleDefaultsPanel
-						key={openRole}
-						role={openRole}
-						state={state}
-						canWrite={canWrite}
-						writeDisabledReason={READ_ONLY_REASON}
-						onAddConnection={onAdd}
-						onManageConnection={manage}
-					/>
-				)}
-			</SideDrawer>
-
-			<SideDrawer
-				isOpen={managedConnection !== null}
-				isWide
-				title="Connection details"
-				back={
-					openRole
-						? {
-								label: `${ROLE_TITLES[openRole]} default`,
-								onBack: () => showInSection({ tab: openRole }),
-							}
-						: undefined
-				}
-				onClose={() => showInSection({ tab: openRole })}
-			>
-				{managedConnection && (
-					<ConnectionInspector
-						key={managedConnection.connection_id}
-						connection={managedConnection}
-						providerType={catalog.types.find(
-							(providerType) =>
-								providerType.provider_type === managedConnection.provider_type,
-						)}
-						connections={connections}
-						defaults={state.defaults}
-						view={search.view ?? "overview"}
-						canWrite={canWrite}
-						writeDisabledReason={READ_ONLY_REASON}
-						onViewChange={(view: ProviderView) =>
-							onSearchChange({ ...search, view })
-						}
-						onEdit={onEdit}
-						onDeleted={() => showInSection({ tab: openRole })}
-					/>
-				)}
-			</SideDrawer>
 		</>
 	);
 }
@@ -210,7 +140,7 @@ interface ProvidersPageProps {
 export function ProvidersPage({ search }: ProvidersPageProps) {
 	const providers = useProviders();
 	const navigate = useNavigate();
-	const [formTarget, setFormTarget] = useState<FormTarget>(null);
+	const section = search.section ?? "defaults";
 	const showSearch = (nextSearch: ProvidersSearch) =>
 		void navigate({ to: "/providers", search: nextSearch });
 	const canWrite =
@@ -223,18 +153,24 @@ export function ProvidersPage({ search }: ProvidersPageProps) {
 				title="Models"
 				description="Choose the default model for each role, and manage the provider connections behind them. An experiment can still choose its own."
 				actions={
-					<Button
-						type="button"
-						variant="primary"
-						disabled={!canWrite}
-						title={canWrite ? undefined : READ_ONLY_REASON}
-						onClick={() =>
-							setFormTarget({ connection: null, providerType: null })
-						}
-					>
-						<Plus size={14} aria-hidden="true" />
-						Add connection
-					</Button>
+					canWrite ? (
+						<Button asChild variant="primary">
+							<Link to="/providers/connections/new" search={{ section }}>
+								<Plus size={14} aria-hidden="true" />
+								Add connection
+							</Link>
+						</Button>
+					) : (
+						<Button
+							type="button"
+							variant="primary"
+							disabled
+							title={READ_ONLY_REASON}
+						>
+							<Plus size={14} aria-hidden="true" />
+							Add connection
+						</Button>
+					)
 				}
 			/>
 			{providers.status === "loading" && <ProvidersSkeleton />}
@@ -247,49 +183,37 @@ export function ProvidersPage({ search }: ProvidersPageProps) {
 				</Alert>
 			)}
 			{providers.status === "ready" && (
-				<>
-					<ReadyProviders
-						state={providers}
-						search={search}
-						onSearchChange={showSearch}
-						onEdit={(connection) =>
-							setFormTarget({ connection, providerType: null })
-						}
-						onAdd={(providerType) =>
-							setFormTarget({ connection: null, providerType })
-						}
-					/>
-					<ConnectionForm
-						isOpen={formTarget !== null}
-						back={
-							search.connection
-								? {
-										label: "Connection details",
-										onBack: () => setFormTarget(null),
-									}
-								: search.tab
-									? {
-											label: `${ROLE_TITLES[search.tab]} default`,
-											onBack: () => setFormTarget(null),
-										}
-									: undefined
-						}
-						providerTypes={providers.catalog.types}
-						connection={formTarget?.connection ?? null}
-						initialProviderType={formTarget?.providerType ?? null}
-						connectedProviderTypes={
-							new Set(
-								providers.connections.map(
-									(connection) => connection.provider_type,
-								),
-							)
-						}
-						secretsStorageAvailable={
-							providers.catalog.secrets_storage_available
-						}
-						onClose={() => setFormTarget(null)}
-					/>
-				</>
+				<ReadyProviders
+					state={providers}
+					search={search}
+					onSearchChange={showSearch}
+					onOpenRole={(role) =>
+						void navigate({
+							to: "/providers/roles/$role",
+							params: { role },
+						})
+					}
+					onManage={(connectionId) =>
+						void navigate({
+							to: "/providers/connections/$connectionId",
+							params: { connectionId },
+							search: { section },
+						})
+					}
+					onEdit={(connection) =>
+						void navigate({
+							to: "/providers/connections/$connectionId/edit",
+							params: { connectionId: connection.connection_id },
+							search: { section },
+						})
+					}
+					onAdd={(providerType) =>
+						void navigate({
+							to: "/providers/connections/new",
+							search: { section, providerType: providerType ?? undefined },
+						})
+					}
+				/>
 			)}
 		</div>
 	);

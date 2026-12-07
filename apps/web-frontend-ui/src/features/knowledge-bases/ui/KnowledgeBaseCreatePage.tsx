@@ -1,6 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { Layers } from "lucide-react";
 import { useState } from "react";
+import { useDefaultSelection } from "@/features/providers";
 import { isNotFound, messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { BackLink } from "@/shared/ui/BackLink";
@@ -20,9 +21,10 @@ import {
 	type SetupStep,
 	stepSummaries,
 } from "../model/creation-steps";
+import { displayNameOf } from "../model/knowledge-base-details";
 import {
 	knowledgeBaseIdFromName,
-	newKnowledgeBaseIdProblem,
+	knowledgeBaseNamingFor,
 } from "../model/knowledge-base-slug";
 import type { ChunkingConfig } from "../model/knowledge-base-types";
 import { organiseReadiness, sourceReadiness } from "../model/step-readiness";
@@ -49,6 +51,7 @@ export function KnowledgeBaseCreatePage({
 	const navigate = useNavigate();
 	const isPublished = step === "chunking";
 	const knowledgeBases = useKnowledgeBases();
+	const defaultLanguageModel = useDefaultSelection("llm");
 	const draft = useKnowledgeBaseDraft(knowledgeBaseId ?? null, {
 		isLive: !isPublished,
 	});
@@ -94,22 +97,36 @@ export function KnowledgeBaseCreatePage({
 	});
 
 	const trimmedName = setup.name.trim();
-	const newKnowledgeBaseId =
-		addingTo?.id ?? knowledgeBaseIdFromName(setup.name);
-	const idProblem =
-		addingTo || !trimmedName
+	const naming = knowledgeBaseNamingFor(
+		setup.name,
+		knowledgeBaseList.map(({ id }) => id),
+	);
+	const newKnowledgeBaseId = addingTo?.id ?? naming.knowledgeBaseId;
+	const idProblem = addingTo || !trimmedName ? null : naming.problem;
+	const takenBy = knowledgeBaseList.find(({ id }) => id === naming.takenById);
+	const renaming =
+		addingTo || !trimmedName || naming.problem || !naming.takenById
 			? null
-			: newKnowledgeBaseIdProblem(
-					newKnowledgeBaseId,
-					knowledgeBaseList.map(({ id }) => id),
-				);
+			: {
+					typedName: trimmedName,
+					createdAs: naming.name,
+					takenByName: takenBy ? displayNameOf(takenBy) : naming.takenById,
+					isRepeat: knowledgeBaseIdFromName(trimmedName) === naming.takenById,
+				};
 	const isUploading = startDraft.isPending || startImport.isPending;
 	const sourceStepReadiness = sourceReadiness({
 		setup,
 		isAddingToExisting: addingTo !== null,
 		idProblem,
 	});
-	const organiseStepReadiness = organiseReadiness(setup.composer);
+	const languageModel =
+		setup.languageModel === undefined
+			? defaultLanguageModel
+			: setup.languageModel;
+	const organiseStepReadiness = organiseReadiness(
+		setup.composer,
+		languageModel,
+	);
 
 	const showDraft = (draftKnowledgeBaseId: string) =>
 		navigate({
@@ -122,10 +139,11 @@ export function KnowledgeBaseCreatePage({
 		try {
 			const started = await startDraft.mutateAsync({
 				knowledgeBaseId: newKnowledgeBaseId,
-				title: addingTo ? null : trimmedName,
+				title: addingTo ? null : naming.name,
 				files: setup.documents,
 				composer,
 				tabularStrategy: addingTo ? null : setup.tabularStrategy,
+				languageModel: composer === "agentic" ? languageModel : null,
 			});
 			await showDraft(started.knowledge_base_id);
 		} catch (error) {
@@ -137,7 +155,7 @@ export function KnowledgeBaseCreatePage({
 		try {
 			const started = await startImport.mutateAsync({
 				knowledgeBaseId: newKnowledgeBaseId,
-				title: trimmedName,
+				title: naming.name,
 				files: setup.bundle,
 			});
 			await showDraft(started.knowledge_base_id);
@@ -203,6 +221,7 @@ export function KnowledgeBaseCreatePage({
 								setup={setup}
 								knowledgeBaseId={newKnowledgeBaseId}
 								idProblem={idProblem}
+								renaming={renaming}
 								readiness={sourceStepReadiness}
 								isBusy={isUploading}
 								failureMessage={failureMessage}
@@ -213,6 +232,7 @@ export function KnowledgeBaseCreatePage({
 					{current === "organise" && (
 						<OrganiseStep
 							composer={setup.composer}
+							languageModel={languageModel}
 							tabularStrategy={setup.tabularStrategy}
 							hasTabularFiles={hasTabularFile(
 								setup.documents.map((document) => document.name),
@@ -222,6 +242,9 @@ export function KnowledgeBaseCreatePage({
 							isStarting={isUploading}
 							failureMessage={failureMessage}
 							onComposerChange={(composer) => setSetup({ ...setup, composer })}
+							onLanguageModelChange={(nextLanguageModel) =>
+								setSetup({ ...setup, languageModel: nextLanguageModel })
+							}
 							onTabularStrategyChange={(tabularStrategy) =>
 								setSetup({ ...setup, tabularStrategy })
 							}

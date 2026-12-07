@@ -210,7 +210,6 @@ export function ExperimentDetail({ experimentId }: ExperimentDetailProps) {
 		<>
 			<PageHeader
 				icon={FlaskConical}
-				eyebrow="Experiments"
 				title={experiment.name}
 				titleId="experiment-detail-title"
 				description={

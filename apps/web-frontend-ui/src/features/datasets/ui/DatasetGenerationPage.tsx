@@ -2,6 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { Hash, Layers, Sparkles, Tag } from "lucide-react";
 import { type SyntheticEvent, useState } from "react";
 import {
+	LanguageModelPicker,
 	type ProviderSelection,
 	useProviderSelections,
 	useProviders,
@@ -22,7 +23,6 @@ import {
 import { DATASET_NAME_MAXIMUM_LENGTH } from "../model/new-dataset";
 import { GenerationProgress } from "./GenerationProgress";
 import { KnowledgeBaseSelect } from "./KnowledgeBaseSelect";
-import { LanguageModelPicker } from "./LanguageModelPicker";
 
 const SAVED_DEFAULT = undefined;
 

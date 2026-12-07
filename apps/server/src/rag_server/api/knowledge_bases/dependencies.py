@@ -17,6 +17,11 @@ from rag_server.api.dependencies import (
     resolve_embedding_or_http,
 )
 from rag_server.api.knowledge_bases.schemas import IngestRequestBody
+from rag_server.application.indexes.errors import (
+    DefaultIndexDeletionError,
+    IndexBuildInProgressError,
+    UnknownIndexError,
+)
 from rag_server.application.indexes.schemas import IndexBuildRequest
 from rag_server.application.ingestion.schemas import ChunkingPreviewRequest
 from rag_server.application.knowledge_base_drafts.errors import (
@@ -204,6 +209,16 @@ def knowledge_base_draft_errors_to_http() -> Generator[None, None, None]:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(error)
         ) from error
+
+
+@contextmanager
+def index_deletion_errors_to_http() -> Generator[None, None, None]:
+    try:
+        yield
+    except UnknownIndexError as error:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
+    except (DefaultIndexDeletionError, IndexBuildInProgressError) as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
 
 
 @contextmanager

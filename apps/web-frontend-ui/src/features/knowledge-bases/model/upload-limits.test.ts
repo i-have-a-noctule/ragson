@@ -53,6 +53,19 @@ test("the multipart body carries the title only when it is set", () => {
 	expect(uploadFormData(null, files).getAll("files")).toHaveLength(2);
 });
 
+test("the form data carries the agent model as two fields, only when one is chosen", () => {
+	const files = [fileOf("a.md")];
+	const form = uploadFormData("Handbook", files, "agentic", null, {
+		connection_id: "env:openrouter",
+		model: "openai/gpt-6-luna",
+	});
+	expect(form.get("llm_connection_id")).toBe("env:openrouter");
+	expect(form.get("llm_model")).toBe("openai/gpt-6-luna");
+	const withoutModel = uploadFormData("Handbook", files, "agentic");
+	expect(withoutModel.has("llm_connection_id")).toBe(false);
+	expect(withoutModel.has("llm_model")).toBe(false);
+});
+
 test("the form data carries the tabular strategy when one is chosen", () => {
 	const files = [fileOf("travel.csv")];
 	expect(

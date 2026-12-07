@@ -1,3 +1,4 @@
+import { X } from "lucide-react";
 import { type DragEvent, useCallback, useRef, useState } from "react";
 import { Button } from "@/shared/ui/button";
 import {
@@ -120,6 +121,7 @@ export function BundleDropZone({
 							disabled={isDisabled}
 							onClick={() => onFilesChange([])}
 						>
+							<X size={14} aria-hidden="true" />
 							Remove
 						</Button>
 					</li>

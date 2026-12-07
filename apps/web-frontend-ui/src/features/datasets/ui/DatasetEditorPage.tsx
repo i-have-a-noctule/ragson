@@ -8,6 +8,7 @@ import {
 	Layers,
 	List,
 	Tag,
+	Trash2,
 } from "lucide-react";
 import { type SyntheticEvent, useState } from "react";
 import { isRetryable, messageOf } from "@/shared/api/api-error";
@@ -250,7 +251,6 @@ export function DatasetEditorPage({ datasetId }: DatasetEditorPageProps) {
 				{datasetQuery.isSuccess && (
 					<PageHeader
 						icon={List}
-						eyebrow="Datasets"
 						title={datasetQuery.data.name}
 						titleId="dataset-editor-title"
 						description={
@@ -274,6 +274,7 @@ export function DatasetEditorPage({ datasetId }: DatasetEditorPageProps) {
 								</Button>
 								<span className="dataset-editor-danger">
 									<ConfirmButton
+										labelIcon={Trash2}
 										label="Delete dataset"
 										confirmLabel={DELETE_CONFIRMATION_LABEL}
 										tone="danger"

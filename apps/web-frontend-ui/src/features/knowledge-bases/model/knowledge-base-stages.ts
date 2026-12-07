@@ -70,8 +70,16 @@ export const openingStage = (
 
 export const knowledgeBasesSearchSchema = z.object({
 	stage: z.enum(KNOWLEDGE_BASE_STAGES).optional().catch(undefined),
-	details: z.string().optional().catch(undefined),
 	defaultIndex: z.string().optional().catch(undefined),
 });
 
 export type KnowledgeBasesSearch = z.infer<typeof knowledgeBasesSearchSchema>;
+
+/** The details screen keeps the stage tab it came from, so Back returns to it. */
+export const knowledgeBaseDetailsSearchSchema = knowledgeBasesSearchSchema.pick(
+	{ stage: true },
+);
+
+export type KnowledgeBaseDetailsSearch = z.infer<
+	typeof knowledgeBaseDetailsSearchSchema
+>;

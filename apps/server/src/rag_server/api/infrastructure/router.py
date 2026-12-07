@@ -1,12 +1,17 @@
 from fastapi import APIRouter, BackgroundTasks, Depends, Response, status
 
+from rag_server.api.batch_deletion import BatchDeletion
 from rag_server.api.infrastructure.dependencies import infrastructure_errors_to_http
 from rag_server.api.providers.dependencies import (
     InputRedactingRoute,
     is_admin_token_configured,
     require_admin_token,
 )
-from rag_server.api.schemas import ConnectionCatalogResponse
+from rag_server.api.schemas import (
+    BatchDeleteResult,
+    ConnectionBatchDeleteRequest,
+    ConnectionCatalogResponse,
+)
 from rag_server.application.infrastructure.catalog_views import infrastructure_type_views
 from rag_server.application.infrastructure.connection_testing import (
     run_and_store_infrastructure_connection_test,
@@ -41,11 +46,14 @@ from rag_server.composition import (
 )
 from rag_server.config import Settings
 from rag_server.infrastructure.connections.schemas import ConnectionStatus
+from rag_server.logging_config import get_logger
 
 router = APIRouter(
     prefix="/infrastructure", tags=["infrastructure"], route_class=InputRedactingRoute
 )
 admin_only = [Depends(require_admin_token)]
+
+logger = get_logger(__name__)
 
 
 @router.get("/types", response_model=ConnectionCatalogResponse[InfrastructureTypeView])
@@ -66,6 +74,24 @@ def list_infrastructure_connections(
 ) -> list[InfrastructureConnectionView]:
     with infrastructure_errors_to_http():
         return list(connections.list_connections())
+
+
+@router.post("/connections/batch-delete", response_model=BatchDeleteResult, dependencies=admin_only)
+def batch_delete_infrastructure_connections(
+    request: ConnectionBatchDeleteRequest,
+    connections: InfrastructureConnectionService = Depends(get_infrastructure_connection_service),
+) -> BatchDeleteResult:
+    batch = BatchDeletion()
+    for connection_id in request.connection_ids:
+        with batch.deleting(connection_id), infrastructure_errors_to_http():
+            connections.delete_connection(connection_id)
+    result = batch.result()
+    logger.info(
+        "infrastructure_connections_batch_deleted",
+        deleted=result.deleted,
+        failed=[failure.id for failure in result.failures],
+    )
+    return result
 
 
 @router.get("/connections/{connection_id}", response_model=InfrastructureConnectionView)

@@ -1,6 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Database, Layers, List, Plus, Sparkles } from "lucide-react";
-import { useState } from "react";
 import { useKnowledgeBases } from "@/features/knowledge-bases";
 import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
@@ -15,13 +14,8 @@ import { useDatasets } from "../api/dataset-queries";
 import { datasetStats } from "../model/dataset-stats";
 import type { DatasetsSearch } from "../model/dataset-tabs";
 import type { DatasetSummary } from "../model/dataset-types";
-import {
-	DEFAULT_NEW_DATASET_METHOD,
-	type NewDatasetRequest,
-} from "../model/new-dataset";
 import { DatasetKnowledgeBaseChooser } from "./DatasetKnowledgeBaseChooser";
 import { DatasetSourceTabs } from "./DatasetSourceTabs";
-import { NewDatasetDrawer } from "./NewDatasetDrawer";
 
 function DatasetStatTiles({ datasets }: { datasets: DatasetSummary[] }) {
 	if (datasets.length === 0) return null;
@@ -48,7 +42,6 @@ export function DatasetsPage({ search }: { search: DatasetsSearch }) {
 	const navigate = useNavigate();
 	const knowledgeBases = useKnowledgeBases();
 	const datasets = useDatasets();
-	const [request, setRequest] = useState<NewDatasetRequest | null>(null);
 	const show = (next: DatasetsSearch) =>
 		void navigate({
 			to: "/datasets",
@@ -71,18 +64,11 @@ export function DatasetsPage({ search }: { search: DatasetsSearch }) {
 				titleId="datasets-title"
 				description="Test questions with expected answers. Experiments use them to score each architecture."
 				actions={
-					<Button
-						type="button"
-						variant="primary"
-						onClick={() =>
-							setRequest({
-								knowledgeBaseId: null,
-								method: DEFAULT_NEW_DATASET_METHOD,
-							})
-						}
-					>
-						<Plus size={14} aria-hidden="true" />
-						New dataset
+					<Button asChild variant="primary">
+						<Link to="/datasets/new">
+							<Plus size={14} aria-hidden="true" />
+							New dataset
+						</Link>
 					</Button>
 				}
 			/>
@@ -156,7 +142,6 @@ export function DatasetsPage({ search }: { search: DatasetsSearch }) {
 					/>
 				)}
 			</SideDrawer>
-			<NewDatasetDrawer request={request} onClose={() => setRequest(null)} />
 		</div>
 	);
 }

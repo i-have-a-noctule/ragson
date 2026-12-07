@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import {
 	connectionAddress,
-	infrastructureSearchSchema,
+	infrastructureConnectionSearchSchema,
 	makeActiveBlockReason,
 	storageBays,
 } from "./infrastructure-inventory";
@@ -56,12 +56,12 @@ test("each bay holds its active store and the standby ones", () => {
 });
 
 test("keeps a known kind in the URL and drops anything else", () => {
-	expect(infrastructureSearchSchema.parse({ kind: "graph_store" })).toEqual({
-		kind: "graph_store",
-	});
-	expect(infrastructureSearchSchema.parse({ kind: "cache" })).toEqual({
-		kind: undefined,
-	});
+	expect(
+		infrastructureConnectionSearchSchema.parse({ kind: "graph_store" }),
+	).toEqual({ kind: "graph_store" });
+	expect(infrastructureConnectionSearchSchema.parse({ kind: "cache" })).toEqual(
+		{ kind: undefined },
+	);
 });
 
 test("shows host and port, else the first address setting, else nothing", () => {

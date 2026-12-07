@@ -1,6 +1,6 @@
 # rag-architectures
 
-The project rules live in `AGENTS.md` and the UI rules live in `DESIGN.md`. Both apply to every change; this file only imports them and names the two UI checks that every frontend change must pass.
+The project rules live in `AGENTS.md` and the UI rules live in `DESIGN.md`. Both apply to every change; this file only imports them and names the three UI checks that every frontend change must pass.
 
 @AGENTS.md
 @DESIGN.md
@@ -8,6 +8,7 @@ The project rules live in `AGENTS.md` and the UI rules live in `DESIGN.md`. Both
 ## UI checks before a frontend change is done
 
 1. **Earned containers** (`DESIGN.md` section 4). Name the role of every frame you added: floating layer, control or status signal, current selection, or data canvas. Remove any frame without one. No frame inside a frame, except a control or the current selection.
-2. **Button weight ladder** (`DESIGN.md` section 7). Name the rung of every button you added: `primary` once per screen, `secondary` once per region, `quiet` for Cancel, Back and Try again, `text` and `IconButton` on rows, cards and table rows. Destructive actions use `ConfirmButton` with `tone="danger"`.
+2. **Button weight ladder** (`DESIGN.md` section 7). Name the rung of every button you added: `primary` once per screen, `secondary` once per region, `quiet` for Cancel, Back and Try again, `text` and `IconButton` on rows, cards and table rows. Destructive actions use `ConfirmButton` with `tone="danger"`. Every text action and link has an icon (the verb icon first, `ArrowRight` last for another screen, `ExternalLink` last for another site). A list of records is a `DataTable`.
+3. **Navigation levels** (`DESIGN.md` section 6). Name the level of every screen, drawer and dialog you added or changed: level 1 is the sidebar section, level 2 is a child route of that section with a `BackLink` above its `PageHeader`, level 3 is one drawer or dialog. Never open a drawer or a dialog from another drawer or dialog, or from the primary action of a screen: the primary action of a section opens a level 2 screen.
 
-Changes in `apps/web-frontend-ui` also follow `apps/web-frontend-ui/project-architecture.md` (rules 14 and 17 hold these two checks).
+Changes in `apps/web-frontend-ui` also follow `apps/web-frontend-ui/project-architecture.md` (rules 14, 17 and 20 hold these three checks).

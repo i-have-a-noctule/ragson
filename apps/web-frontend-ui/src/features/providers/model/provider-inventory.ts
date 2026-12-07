@@ -16,12 +16,22 @@ export const isProviderSection = (value: string): value is ProviderSection =>
 
 export const providersSearchSchema = z.object({
 	section: z.enum(PROVIDER_SECTIONS).optional().catch(undefined),
-	tab: z.enum(ROLE_TABS).optional().catch(undefined),
-	connection: z.string().optional(),
-	view: z.enum(PROVIDER_VIEWS).optional().catch(undefined),
 });
 
 export type ProvidersSearch = z.infer<typeof providersSearchSchema>;
+
+/** The connection screen keeps where it was opened from (a role default or a Models tab), so Back returns there. */
+export const providerConnectionSearchSchema = providersSearchSchema.extend({
+	role: z.enum(ROLE_TABS).optional().catch(undefined),
+	view: z.enum(PROVIDER_VIEWS).optional().catch(undefined),
+});
+
+export type ProviderConnectionSearch = z.infer<
+	typeof providerConnectionSearchSchema
+>;
+
+export const READ_ONLY_REASON =
+	"Set ADMIN_API_TOKEN in rag-backend and RAG_ADMIN_API_TOKEN in web-frontend-ui to make changes.";
 
 export const SOURCE_LABELS: Record<ConnectionSource, string> = {
 	environment: "From environment",

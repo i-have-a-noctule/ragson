@@ -13,6 +13,8 @@ interface ConfirmButtonProps {
 	variant?: Exclude<ButtonVariant, "icon">;
 	tone?: ButtonTone;
 	icon?: LucideIcon;
+	/** A leading icon next to the label, for a labelled button (a selection bar). */
+	labelIcon?: LucideIcon;
 	title?: string;
 	disabled?: boolean;
 	onConfirm: () => Promise<void>;
@@ -26,6 +28,7 @@ export function ConfirmButton({
 	variant = "quiet",
 	tone,
 	icon: Icon,
+	labelIcon: LabelIcon,
 	title,
 	disabled,
 	onConfirm,
@@ -60,6 +63,9 @@ export function ConfirmButton({
 				onClick={() => void confirmAndRun()}
 			>
 				{restsAsIcon ? <Icon aria-hidden="true" /> : null}
+				{!restsAsIcon && LabelIcon ? (
+					<LabelIcon size={14} aria-hidden="true" />
+				) : null}
 				{restsAsIcon ? null : isConfirming ? confirmLabel : label}
 			</Button>
 			{isConfirming && confirmNote && (

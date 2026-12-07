@@ -1,24 +1,34 @@
 import { Link } from "@tanstack/react-router";
 import {
+	Activity,
+	ArrowRight,
 	Check,
 	ChevronRight,
 	CircleAlert,
+	FileText,
+	Hash,
+	Layers,
 	LayoutGrid,
 	type LucideIcon,
-	PanelRightOpen,
 	RefreshCw,
+	Trash2,
 } from "lucide-react";
 import { Tabs as TabsPrimitive } from "radix-ui";
 import type { ReactNode } from "react";
 import { formatInt } from "@/shared/lib/format";
 import { Button } from "@/shared/ui/button";
+import { ConfirmButton } from "@/shared/ui/ConfirmButton";
 import {
 	Collapsible,
 	CollapsibleContent,
 	CollapsibleTrigger,
 } from "@/shared/ui/collapsible";
+import {
+	DataTable,
+	type DataTableColumn,
+	DataTableRowLink,
+} from "@/shared/ui/DataTable";
 import { EmptyState } from "@/shared/ui/EmptyState";
-import { IconButton } from "@/shared/ui/IconButton";
 import { chunkerLabelOf } from "../model/chunkers";
 import { displayNameOf } from "../model/knowledge-base-details";
 import {
@@ -39,6 +49,9 @@ const STAGE_ICONS: Record<KnowledgeBaseStage, LucideIcon> = {
 	in_progress: RefreshCw,
 	attention: CircleAlert,
 };
+
+const countOf = (value: number, noun: string) =>
+	`${formatInt(value)} ${noun}${value === 1 ? "" : "s"}`;
 
 const STAGE_INTROS: Record<KnowledgeBaseStage, string> = {
 	ready: "Experiments search the default index. Select an index to change it.",
@@ -62,184 +75,230 @@ const STAGE_EMPTY_NOTES: Record<KnowledgeBaseStage, [string, string]> = {
 	],
 };
 
-const countOf = (value: number, noun: string) =>
-	`${formatInt(value)} ${noun}${value === 1 ? "" : "s"}`;
-
 type OpenKnowledgeBase = (knowledgeBaseId: string) => void;
 
-function RowName({
+const isDeletable = (staged: StagedKnowledgeBase) =>
+	staged.knowledgeBase.origin !== "built_in";
+
+function NameCell({
 	staged,
-	tags,
-	summary,
+	stage,
+	tag,
 }: {
 	staged: StagedKnowledgeBase;
-	tags?: ReactNode;
-	summary: string;
+	stage: KnowledgeBaseStage;
+	tag?: ReactNode;
 }) {
 	const { knowledgeBase } = staged;
 	return (
-		<div className="role-row-name">
-			<span className="role-row-title">
-				<span className="mc-name">{displayNameOf(knowledgeBase)}</span>
-				{knowledgeBase.origin === "built_in" && (
-					<span className="tag">Built in</span>
-				)}
-				{tags}
-			</span>
-			<span className="mc-sub">{summary}</span>
-		</div>
+		<span className="data-table-name">
+			<DataTableRowLink
+				to="/knowledge-bases/$knowledgeBaseId"
+				params={{ knowledgeBaseId: knowledgeBase.id }}
+				search={{ stage }}
+			>
+				{displayNameOf(knowledgeBase)}
+			</DataTableRowLink>
+			{knowledgeBase.origin === "built_in" && (
+				<span className="tag">Built in</span>
+			)}
+			{tag}
+		</span>
 	);
 }
 
-function DetailsButton({
+function DefaultIndexPicker({
 	staged,
-	onOpenDetails,
-}: {
-	staged: StagedKnowledgeBase;
-	onOpenDetails: OpenKnowledgeBase;
-}) {
-	return (
-		<IconButton
-			icon={PanelRightOpen}
-			label={`Details of ${displayNameOf(staged.knowledgeBase)}`}
-			onClick={() => onOpenDetails(staged.knowledgeBase.id)}
-		/>
-	);
-}
-
-function ReadyRow({
-	staged,
-	onOpenDetails,
 	onOpenDefaultIndex,
 }: {
 	staged: StagedKnowledgeBase;
-	onOpenDetails: OpenKnowledgeBase;
 	onOpenDefaultIndex: OpenKnowledgeBase;
 }) {
 	const { knowledgeBase, indexes } = staged;
 	const defaultIndex = indexes.find((index) => index.is_default);
-	const name = displayNameOf(knowledgeBase);
 	return (
-		<li className="role-row">
-			<RowName
-				staged={staged}
-				summary={`${countOf(knowledgeBase.documents, "document")} · ${countOf(knowledgeBase.chunks, "chunk")}`}
-			/>
-			<div className="role-row-controls">
-				<button
-					type="button"
-					className="role-picker"
-					data-empty={!defaultIndex || undefined}
-					onClick={() => onOpenDefaultIndex(knowledgeBase.id)}
-				>
-					<span className="sr-only">
-						Change the default index of {name}. Now:{" "}
+		<button
+			type="button"
+			className="role-picker"
+			data-empty={!defaultIndex || undefined}
+			onClick={() => onOpenDefaultIndex(knowledgeBase.id)}
+		>
+			<span className="sr-only">
+				Change the default index of {displayNameOf(knowledgeBase)}. Now:{" "}
+			</span>
+			<LayoutGrid className="role-picker-icon" aria-hidden="true" />
+			{defaultIndex ? (
+				<>
+					<span className="role-picker-model mc-mono">
+						{defaultIndex.index_id}
 					</span>
-					<LayoutGrid className="role-picker-icon" aria-hidden="true" />
-					{defaultIndex ? (
-						<>
-							<span className="role-picker-model mc-mono">
-								{defaultIndex.index_id}
-							</span>
-							<span className="mc-sub">{chunkerLabelOf(defaultIndex)}</span>
-						</>
-					) : (
-						<span className="role-picker-model">No default index</span>
-					)}
-					<ChevronRight className="role-picker-chevron" aria-hidden="true" />
-				</button>
-				<DetailsButton staged={staged} onOpenDetails={onOpenDetails} />
-			</div>
-		</li>
+					<span className="mc-sub">{chunkerLabelOf(defaultIndex)}</span>
+				</>
+			) : (
+				<span className="role-picker-model">No default index</span>
+			)}
+			<ChevronRight className="role-picker-chevron" aria-hidden="true" />
+		</button>
 	);
 }
 
-function InProgressRow({
-	staged,
-	onOpenDetails,
-}: {
-	staged: StagedKnowledgeBase;
-	onOpenDetails: OpenKnowledgeBase;
-}) {
+function ProgressCell({ staged }: { staged: StagedKnowledgeBase }) {
 	const { knowledgeBase, indexes } = staged;
 	const building = indexes.find((index) => index.status === "building");
-	const canContinue = !building && knowledgeBase.origin !== "built_in";
-	const summary = building
-		? `Building index ${building.index_id}`
-		: knowledgeBase.origin === "built_in"
-			? "No index yet. The backend builds the default one on startup."
-			: "No index yet. Choose how to split the documents to build the first one.";
+	if (building)
+		return (
+			<span className="data-table-progress">
+				<span className="data-table-meta">
+					Building index {building.index_id}
+				</span>
+				<IndexBuildProgress progress={building.progress} />
+			</span>
+		);
 	return (
-		<li className="role-row">
-			<RowName
-				staged={staged}
-				tags={<KnowledgeBaseStatePill state={staged.state} />}
-				summary={summary}
-			/>
-			<div className="role-row-controls">
-				{canContinue && (
-					<Button asChild variant="text">
-						<Link
-							to="/knowledge-bases/new"
-							search={{ knowledgeBaseId: knowledgeBase.id, step: "chunking" }}
-						>
-							Continue setup
-						</Link>
-					</Button>
-				)}
-				<DetailsButton staged={staged} onOpenDetails={onOpenDetails} />
-			</div>
-			{building && (
-				<div className="role-row-extra">
-					<IndexBuildProgress progress={building.progress} />
-				</div>
-			)}
-		</li>
+		<span className="data-table-muted">
+			{knowledgeBase.origin === "built_in"
+				? "No index yet. The backend builds the default one on startup."
+				: "No index yet. Choose how to split the documents."}
+		</span>
 	);
 }
 
-function AttentionRow({
-	staged,
-	onOpenDetails,
-}: {
-	staged: StagedKnowledgeBase;
-	onOpenDetails: OpenKnowledgeBase;
-}) {
-	const { knowledgeBase, indexes } = staged;
-	const reasons = attentionReasons(knowledgeBase, indexes);
-	const failedStep = reasons.some((reason) => reason.stage === "sources")
+function ProblemCell({ staged }: { staged: StagedKnowledgeBase }) {
+	const reasons = attentionReasons(staged.knowledgeBase, staged.indexes);
+	return (
+		<span className="data-table-problems">
+			{reasons.map((reason) => (
+				<span key={reason.key} className="store-problem">
+					<span className="row-problem">
+						<CircleAlert aria-hidden="true" />
+						<span className="row-problem-text">{reason.summary}</span>
+					</span>
+					{reason.isKeyRejected && <KeyRejectedFix />}
+					<Collapsible className="store-problem-details">
+						<CollapsibleTrigger>Show details</CollapsibleTrigger>
+						<CollapsibleContent>
+							<pre>{reason.detail}</pre>
+						</CollapsibleContent>
+					</Collapsible>
+				</span>
+			))}
+		</span>
+	);
+}
+
+const failedStepOf = (staged: StagedKnowledgeBase) =>
+	attentionReasons(staged.knowledgeBase, staged.indexes).some(
+		(reason) => reason.stage === "sources",
+	)
 		? "Ingestion failed"
 		: "Index failed";
-	return (
-		<li className="role-row">
-			<RowName
+
+const numberColumn = (
+	id: string,
+	header: string,
+	icon: LucideIcon,
+	valueOf: (staged: StagedKnowledgeBase) => number,
+): DataTableColumn<StagedKnowledgeBase> => ({
+	id,
+	header,
+	icon,
+	align: "end",
+	sortValue: valueOf,
+	cell: (staged) => (
+		<span className="data-table-number">{formatInt(valueOf(staged))}</span>
+	),
+});
+
+function columnsOf(
+	stage: KnowledgeBaseStage,
+	onOpenDefaultIndex: OpenKnowledgeBase,
+): DataTableColumn<StagedKnowledgeBase>[] {
+	const name: DataTableColumn<StagedKnowledgeBase> = {
+		id: "name",
+		header: "Knowledge base",
+		icon: Layers,
+		sortValue: (staged) => displayNameOf(staged.knowledgeBase),
+		cell: (staged) => (
+			<NameCell
 				staged={staged}
-				tags={<span className="tag tag-unavailable">{failedStep}</span>}
-				summary={countOf(knowledgeBase.documents, "document")}
+				stage={stage}
+				tag={
+					stage === "in_progress" ? (
+						<KnowledgeBaseStatePill state={staged.state} />
+					) : stage === "attention" ? (
+						<span className="tag tag-unavailable">{failedStepOf(staged)}</span>
+					) : undefined
+				}
 			/>
-			<div className="role-row-controls">
-				<DetailsButton staged={staged} onOpenDetails={onOpenDetails} />
-			</div>
-			<div className="role-row-extra">
-				{reasons.map((reason) => (
-					<div key={reason.key} className="store-problem">
-						<div className="row-problem">
-							<CircleAlert aria-hidden="true" />
-							<p>
-								<span className="row-problem-text">{reason.summary}</span>
-							</p>
-						</div>
-						{reason.isKeyRejected && <KeyRejectedFix />}
-						<Collapsible className="store-problem-details">
-							<CollapsibleTrigger>Show details</CollapsibleTrigger>
-							<CollapsibleContent>
-								<pre>{reason.detail}</pre>
-							</CollapsibleContent>
-						</Collapsible>
-					</div>
-				))}
-			</div>
-		</li>
+		),
+	};
+	const documents = numberColumn(
+		"documents",
+		"Documents",
+		FileText,
+		(staged) => staged.knowledgeBase.documents,
+	);
+	if (stage === "ready")
+		return [
+			name,
+			documents,
+			numberColumn(
+				"chunks",
+				"Chunks",
+				Hash,
+				(staged) => staged.knowledgeBase.chunks,
+			),
+			{
+				id: "default-index",
+				header: "Default index",
+				icon: LayoutGrid,
+				sortValue: (staged) =>
+					staged.indexes.find((index) => index.is_default)?.index_id ?? null,
+				cell: (staged) => (
+					<DefaultIndexPicker
+						staged={staged}
+						onOpenDefaultIndex={onOpenDefaultIndex}
+					/>
+				),
+			},
+		];
+	if (stage === "in_progress")
+		return [
+			name,
+			documents,
+			{
+				id: "progress",
+				header: "Progress",
+				icon: Activity,
+				cell: (staged) => <ProgressCell staged={staged} />,
+			},
+		];
+	return [
+		name,
+		documents,
+		{
+			id: "problem",
+			header: "Problem",
+			icon: CircleAlert,
+			cell: (staged) => <ProblemCell staged={staged} />,
+		},
+	];
+}
+
+function ContinueSetup({ staged }: { staged: StagedKnowledgeBase }) {
+	const { knowledgeBase, indexes } = staged;
+	const isBuilding = indexes.some((index) => index.status === "building");
+	if (isBuilding || knowledgeBase.origin === "built_in") return null;
+	return (
+		<Button asChild variant="text">
+			<Link
+				to="/knowledge-bases/new"
+				search={{ knowledgeBaseId: knowledgeBase.id, step: "chunking" }}
+			>
+				Continue setup
+				<ArrowRight size={14} aria-hidden="true" />
+			</Link>
+		</Button>
 	);
 }
 
@@ -248,8 +307,8 @@ interface KnowledgeBaseStageTabsProps {
 	stage: KnowledgeBaseStage;
 	isLoadingIndexes: boolean;
 	onStageChange: (stage: KnowledgeBaseStage) => void;
-	onOpenDetails: OpenKnowledgeBase;
 	onOpenDefaultIndex: OpenKnowledgeBase;
+	onDelete: (knowledgeBaseIds: string[]) => Promise<void>;
 }
 
 /** The Knowledge bases screen body: one underline tab per stage, like the roles on Models. */
@@ -258,8 +317,8 @@ export function KnowledgeBaseStageTabs({
 	stage,
 	isLoadingIndexes,
 	onStageChange,
-	onOpenDetails,
 	onOpenDefaultIndex,
+	onDelete,
 }: KnowledgeBaseStageTabsProps) {
 	const attentionCount = groups.attention.length;
 	return (
@@ -307,33 +366,55 @@ export function KnowledgeBaseStageTabs({
 								{emptyNote}
 							</EmptyState>
 						) : (
-							<>
-								<p className="panel-intro">{STAGE_INTROS[tab]}</p>
-								<ul className="role-rows">
-									{items.map((staged) =>
-										tab === "ready" ? (
-											<ReadyRow
-												key={staged.knowledgeBase.id}
-												staged={staged}
-												onOpenDetails={onOpenDetails}
-												onOpenDefaultIndex={onOpenDefaultIndex}
+							<DataTable
+								label={STAGE_TITLES[tab]}
+								columns={columnsOf(tab, onOpenDefaultIndex)}
+								rows={items}
+								rowKey={(staged) => staged.knowledgeBase.id}
+								rowLabel={(staged) => displayNameOf(staged.knowledgeBase)}
+								status="success"
+								empty={null}
+								initialSort={{ columnId: "name", direction: "ascending" }}
+								toolbar={<span>{STAGE_INTROS[tab]}</span>}
+								summary={countOf(items.length, "knowledge base")}
+								rowActions={(staged) => (
+									<span className="data-table-row-actions">
+										{tab === "in_progress" && <ContinueSetup staged={staged} />}
+										{isDeletable(staged) && (
+											<ConfirmButton
+												icon={Trash2}
+												variant="text"
+												tone="danger"
+												label={`Delete ${displayNameOf(staged.knowledgeBase)}`}
+												confirmLabel="Delete for good"
+												confirmNote="Removes its documents, every index, the graph and its dataset links."
+												onConfirm={() => onDelete([staged.knowledgeBase.id])}
 											/>
-										) : tab === "in_progress" ? (
-											<InProgressRow
-												key={staged.knowledgeBase.id}
-												staged={staged}
-												onOpenDetails={onOpenDetails}
-											/>
-										) : (
-											<AttentionRow
-												key={staged.knowledgeBase.id}
-												staged={staged}
-												onOpenDetails={onOpenDetails}
-											/>
-										),
-									)}
-								</ul>
-							</>
+										)}
+									</span>
+								)}
+								selection={{
+									isSelectable: isDeletable,
+									unselectableReason:
+										"Built-in knowledge bases cannot be deleted.",
+									actions: (selected, clear) => (
+										<ConfirmButton
+											variant="quiet"
+											tone="danger"
+											labelIcon={Trash2}
+											label={`Delete ${formatInt(selected.length)}`}
+											confirmLabel={`Delete ${formatInt(selected.length)} for good`}
+											confirmNote="Removes their documents, every index, the graph and their dataset links."
+											onConfirm={async () => {
+												await onDelete(
+													selected.map((staged) => staged.knowledgeBase.id),
+												);
+												clear();
+											}}
+										/>
+									),
+								}}
+							/>
 						)}
 					</TabsPrimitive.Content>
 				);

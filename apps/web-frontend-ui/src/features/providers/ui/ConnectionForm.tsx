@@ -6,7 +6,6 @@ import {
 	ShieldCheck,
 	Tag,
 } from "lucide-react";
-import { Dialog as DialogPrimitive } from "radix-ui";
 import { type SyntheticEvent, useState } from "react";
 
 import { messageOf } from "@/shared/api/api-error";
@@ -15,7 +14,7 @@ import { BrandLogo } from "@/shared/ui/BrandLogo";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
-import { type DrawerBack, SideDrawer } from "@/shared/ui/SideDrawer";
+import { StepBar } from "@/shared/ui/StepBar";
 import {
 	Select,
 	SelectContent,
@@ -56,14 +55,12 @@ const NO_CAPABILITY_ERROR = "Keep at least one capability.";
 const NO_PROVIDER_ERROR = "Pick a provider.";
 
 interface ConnectionFormProps {
-	isOpen: boolean;
-	back?: DrawerBack;
 	providerTypes: ProviderTypeView[];
 	connection: ProviderConnectionView | null;
 	initialProviderType: ProviderType | null;
 	connectedProviderTypes: ReadonlySet<ProviderType>;
 	secretsStorageAvailable: boolean;
-	onClose: () => void;
+	onDone: () => void;
 }
 
 function CapabilityChecks({
@@ -168,14 +165,15 @@ function ProviderTypeField({
 	);
 }
 
-function FormBody({
+/** The body of the add and edit connection screens. */
+export function ConnectionForm({
 	providerTypes,
 	connection,
 	initialProviderType,
 	connectedProviderTypes,
 	secretsStorageAvailable,
-	onClose,
-}: Omit<ConnectionFormProps, "isOpen" | "back">) {
+	onDone,
+}: ConnectionFormProps) {
 	const createConnection = useCreateProviderConnection();
 	const updateConnection = useUpdateProviderConnection();
 	const [values, setValues] = useState<ConnectionFormValues>(() =>
@@ -212,7 +210,7 @@ function FormBody({
 			} else if (creation) {
 				await createConnection.mutateAsync(creation);
 			}
-			onClose();
+			onDone();
 		} catch (saveError) {
 			setError(messageOf(saveError, "The connection could not be saved."));
 		}
@@ -220,10 +218,44 @@ function FormBody({
 
 	return (
 		<form
-			className="drawer-form"
+			className="record-form"
 			noValidate
+			aria-labelledby="connection-form-title"
 			onSubmit={(event) => void submit(event)}
 		>
+			<StepBar
+				heading={
+					<h2 className="panel-title" id="connection-form-title">
+						<Plug className="title-icon" aria-hidden="true" />
+						{connection ? "Change the connection" : "Connect a provider"}
+					</h2>
+				}
+				actions={
+					<>
+						<Button type="button" variant="quiet" onClick={onDone}>
+							Cancel
+						</Button>
+						<Button
+							type="submit"
+							variant="primary"
+							disabled={isSaving}
+							aria-busy={isSaving || undefined}
+						>
+							{connection ? (
+								<Check size={14} aria-hidden="true" />
+							) : (
+								<Plus size={14} aria-hidden="true" />
+							)}
+							{isSaving
+								? "Saving"
+								: connection
+									? "Save changes"
+									: "Add connection"}
+						</Button>
+					</>
+				}
+			/>
+			{error && <Alert>{error}</Alert>}
 			{!connection && (
 				<ProviderTypeField
 					providerTypes={providerTypes}
@@ -286,54 +318,6 @@ function FormBody({
 					}
 				/>
 			)}
-			{error && <Alert>{error}</Alert>}
-			<div className="drawer-actions">
-				<Button asChild variant="quiet">
-					<DialogPrimitive.Close>Cancel</DialogPrimitive.Close>
-				</Button>
-				<Button
-					type="submit"
-					variant="primary"
-					disabled={isSaving}
-					aria-busy={isSaving || undefined}
-				>
-					{connection ? (
-						<Check size={14} aria-hidden="true" />
-					) : (
-						<Plus size={14} aria-hidden="true" />
-					)}
-					{isSaving ? "Saving" : connection ? "Save changes" : "Add connection"}
-				</Button>
-			</div>
 		</form>
-	);
-}
-
-export function ConnectionForm({
-	isOpen,
-	back,
-	onClose,
-	connection,
-	...formProps
-}: ConnectionFormProps) {
-	return (
-		<SideDrawer
-			isOpen={isOpen}
-			title={
-				connection ? `Edit ${connection.display_name}` : "Add a connection"
-			}
-			back={back}
-			onClose={onClose}
-		>
-			<FormBody
-				key={
-					connection?.connection_id ??
-					`new-${formProps.initialProviderType ?? "any"}`
-				}
-				connection={connection}
-				onClose={onClose}
-				{...formProps}
-			/>
-		</SideDrawer>
 	);
 }

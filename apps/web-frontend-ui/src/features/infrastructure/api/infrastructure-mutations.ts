@@ -57,6 +57,19 @@ export function useDeleteInfrastructureConnection() {
 	});
 }
 
+export function useDeleteInfrastructureConnections() {
+	const invalidateInfrastructure = useInvalidateInfrastructure();
+	return useMutation({
+		mutationFn: async (connectionIds: string[]) =>
+			dataOf(
+				await api.POST("/infrastructure/connections/batch-delete", {
+					body: { connection_ids: connectionIds },
+				}),
+			),
+		onSettled: invalidateInfrastructure,
+	});
+}
+
 export function useTestInfrastructureConnection() {
 	const invalidateInfrastructure = useInvalidateInfrastructure();
 	return useMutation({

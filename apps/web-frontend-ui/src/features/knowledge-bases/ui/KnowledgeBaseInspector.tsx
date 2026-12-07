@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Hammer, Lock, Pencil } from "lucide-react";
+import { Eye, Hammer, Lock, Pencil, Plus } from "lucide-react";
 import { useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
@@ -55,17 +55,19 @@ interface KnowledgeBaseInspectorProps {
 	knowledgeBase: KnowledgeBaseInfo;
 	indexes: IndexInfo[];
 	loadError: string | undefined;
-	onDeleteIndex: (index: IndexInfo) => Promise<void>;
+	onDeleteIndexes: (indexes: IndexInfo[]) => Promise<void>;
 	onMakeDefaultIndex: (index: IndexInfo) => Promise<void>;
+	onDeleted: () => void;
 }
 
-/** Everything about one knowledge base, shown in the details drawer of the Knowledge bases screen. */
+/** Everything about one knowledge base, shown on its details screen. */
 export function KnowledgeBaseInspector({
 	knowledgeBase,
 	indexes,
 	loadError,
-	onDeleteIndex,
+	onDeleteIndexes,
 	onMakeDefaultIndex,
+	onDeleted,
 }: KnowledgeBaseInspectorProps) {
 	const [openStepId, setOpenStepId] = useState<CreationStepId | null>(null);
 	const [isEditingDetails, setIsEditingDetails] = useState(false);
@@ -77,16 +79,19 @@ export function KnowledgeBaseInspector({
 	const defaultIndex = indexes.find((index) => index.is_default);
 	const panelId = `knowledge-base-${knowledgeBase.id}-stage`;
 
-	const deleteIndex = async (index: IndexInfo) => {
+	const deleteIndexes = async (deleted: IndexInfo[]) => {
 		try {
-			await onDeleteIndex(index);
+			await onDeleteIndexes(deleted);
 			setNotice({
-				message: `Deleted index ${index.index_id}.`,
+				message:
+					deleted.length === 1
+						? `Deleted index ${deleted[0].index_id}.`
+						: `Deleted ${formatInt(deleted.length)} indexes.`,
 				isError: false,
 			});
 		} catch (error) {
 			setNotice({
-				message: messageOf(error, "The index could not be deleted."),
+				message: messageOf(error, "The indexes could not be deleted."),
 				isError: true,
 			});
 		}
@@ -167,6 +172,7 @@ export function KnowledgeBaseInspector({
 											aria-controls={panelId}
 											onClick={() => setOpenStepId(step.id)}
 										>
+											<Eye size={14} aria-hidden="true" />
 											Show the {step.label} step
 										</Button>
 									)
@@ -246,6 +252,7 @@ export function KnowledgeBaseInspector({
 										to="/knowledge-bases/new"
 										search={{ knowledgeBaseId: knowledgeBase.id }}
 									>
+										<Plus size={14} aria-hidden="true" />
 										Add documents
 									</Link>
 								</Button>
@@ -305,7 +312,7 @@ export function KnowledgeBaseInspector({
 								<KnowledgeBaseIndexes
 									knowledgeBaseId={knowledgeBase.id}
 									indexes={indexes}
-									onDelete={deleteIndex}
+									onDelete={deleteIndexes}
 									onMakeDefault={makeDefaultIndex}
 								/>
 							) : (
@@ -359,7 +366,10 @@ export function KnowledgeBaseInspector({
 						Built in
 					</span>
 				)}
-				<KnowledgeBaseActions knowledgeBase={knowledgeBase} />
+				<KnowledgeBaseActions
+					knowledgeBase={knowledgeBase}
+					onDeleted={onDeleted}
+				/>
 			</div>
 		</div>
 	);

@@ -2,7 +2,7 @@ import { useCallback, useMemo } from "react";
 
 import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
 import { storedValue, useStoredValue } from "@/shared/lib/stored-value";
-import { useProviderConnections } from "../api/provider-queries";
+import { useProviderConnections, useProviders } from "../api/provider-queries";
 import {
 	completeSelection,
 	knownSelections,
@@ -10,6 +10,7 @@ import {
 	storedSelectionsSchema,
 } from "../model/provider-selections";
 import type {
+	ProviderRole,
 	ProviderSelection,
 	ProviderSelections,
 } from "../model/provider-types";
@@ -59,4 +60,17 @@ export function useSettledEmbeddingSelection(): ProviderSelection | null {
 			connectionId && model ? { connection_id: connectionId, model } : null,
 		[connectionId, model],
 	);
+}
+
+/** The model a job starts with for a role: the choice saved in this browser, else the role default from Models. */
+export function useDefaultSelection(
+	role: ProviderRole,
+): ProviderSelection | null {
+	const { selections } = useProviderSelections();
+	const providers = useProviders();
+	const saved = selections[role];
+	if (saved) return saved;
+	return providers.status === "ready"
+		? (providers.defaults.defaults[role] ?? null)
+		: null;
 }
