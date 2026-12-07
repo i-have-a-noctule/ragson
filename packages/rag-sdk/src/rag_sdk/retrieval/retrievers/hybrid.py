@@ -54,11 +54,11 @@ class HybridRetriever(Retriever):
         )
         results = [retriever.retrieve(component_request) for retriever in self._retrievers]
         with measure_latency("candidate_ranking"):
-            fused = self._rank_fusion.fuse(
+            fusion = self._rank_fusion.fuse(
                 FusionRequest(ranked_lists=tuple(result.chunks for result in results))
             )
         return Ranking(
-            candidates=fused.chunks,
+            candidates=fusion.chunks,
             details=FusionDetails(
                 method=self._rank_fusion.name,
                 smoothing_constant=self._rank_fusion.smoothing_constant,

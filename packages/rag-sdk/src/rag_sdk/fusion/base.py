@@ -27,9 +27,9 @@ class RankFusion(Component):
         if not any(request.ranked_lists):
             return FusionResult(chunks=())
         with self._tracing.span(SpanRequest(name=self.span_name(self.name))):
-            fused = ranked_by_relevance(self._fuse(request))
-        ensure_unit_interval_scores(fused, component=self.span_name(self.name))
-        return FusionResult(chunks=fused)
+            fused_chunks = ranked_by_relevance(self._fuse(request))
+        ensure_unit_interval_scores(fused_chunks, component=self.span_name(self.name))
+        return FusionResult(chunks=fused_chunks)
 
     @abstractmethod
     def _fuse(self, request: FusionRequest) -> Iterable[RetrievedChunk]: ...

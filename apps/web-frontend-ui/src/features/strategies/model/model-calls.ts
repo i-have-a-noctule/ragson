@@ -1,3 +1,4 @@
+import { pipelineStagesOf } from "./pipeline-stages";
 import type {
 	ParameterValue,
 	StrategyParameterCatalog,
@@ -52,7 +53,7 @@ export function modelCallsOf(
 	const calls: ModelCall[] = [];
 	let total = 0;
 	let isUpperBound = false;
-	for (const stage of catalog.pipeline.flat()) {
+	for (const stage of pipelineStagesOf(catalog)) {
 		if (!stage.model_call) continue;
 		const count = repeatCountOf(stage.model_call.repeats_parameter, values);
 		if (stage.model_call.role !== "once") isUpperBound = true;

@@ -122,13 +122,13 @@ class StrategyParts:
     def context_selectors(
         self, parameters: RankedRetrievalParameters, *, drops_judged_irrelevant: bool = False
     ) -> tuple[ContextSelector, ...]:
-        judged: tuple[ContextSelector, ...] = (
+        judged_relevance_selectors: tuple[ContextSelector, ...] = (
             (JudgedRelevanceContextSelector(tracing=self.tracing),)
             if drops_judged_irrelevant
             else ()
         )
         has_minimum_score = parameters.minimum_passage_score > 0
-        minimum_score: tuple[ContextSelector, ...] = (
+        minimum_score_selectors: tuple[ContextSelector, ...] = (
             (
                 MinimumScoreContextSelector(
                     config=parameters.minimum_score_config, tracing=self.tracing
@@ -137,7 +137,7 @@ class StrategyParts:
             if has_minimum_score
             else ()
         )
-        return (*judged, *minimum_score)
+        return (*judged_relevance_selectors, *minimum_score_selectors)
 
     def concept_lookup(self) -> ConceptLookup:
         return ConceptLookup(

@@ -165,9 +165,11 @@ class ProviderConnectionService(
             raise CapabilityNotEnabledError(
                 connection_id=connection.connection_id, capability=required_capability
             )
-        is_missing_local_model = provider_adapter_for(
-            connection.provider_type
-        ).requires_downloaded_model and not self._local_models.is_downloaded(selection.model)
+        adapter = provider_adapter_for(connection.provider_type)
+        is_missing_local_model = (
+            adapter.requires_downloaded_model
+            and not self._local_models.is_downloaded(selection.model)
+        )
         if is_missing_local_model:
             raise LocalModelNotDownloadedError(model_id=selection.model)
         verification = self._verification(role, connection, selection.model)

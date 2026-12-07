@@ -99,9 +99,8 @@ class ProviderAdapter(ABC):
         listing_arguments, secret_values = live_listing_arguments(credentials, capability)
         try:
             model_ids = self._live_model_ids(spec, capability, listing_arguments)
-        except (
-            Exception
-        ) as error:  # litellm raises provider errors from many modules without a common base
+        # litellm raises provider errors from many modules without a common base
+        except Exception as error:
             raise LiveModelListingError(
                 f"live model listing failed: {redact_secrets(str(error), secret_values)}"
             ) from None

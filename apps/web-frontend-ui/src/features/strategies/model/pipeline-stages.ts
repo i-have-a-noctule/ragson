@@ -6,6 +6,8 @@ import type {
 
 export type StageKind = PipelineStage["kind"];
 
+export const ANSWER_STAGE_ID = "answer";
+
 export const STAGE_KIND_LABELS: Record<StageKind, string> = {
 	retrieval: "Retrieval",
 	fusion: "Fusion",
@@ -21,8 +23,12 @@ export function columnParameters(
 	catalog: StrategyParameterCatalog,
 ): ParameterSpec[][] {
 	return catalog.pipeline.map((column) => {
-		const names = new Set(column.flatMap((stage) => stage.parameter_names));
-		return catalog.parameters.filter((spec) => names.has(spec.name));
+		const stageParameterNames = new Set(
+			column.flatMap((stage) => stage.parameter_names),
+		);
+		return catalog.parameters.filter((spec) =>
+			stageParameterNames.has(spec.name),
+		);
 	});
 }
 

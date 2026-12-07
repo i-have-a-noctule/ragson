@@ -60,7 +60,7 @@ VERCEL_TO_OPENROUTER_CREATOR = {
 }
 
 
-def _tool_calling(
+def _supports_tool_calling(
     entry: VercelAIGatewayCatalogEntry, capability: ProviderCapability
 ) -> bool | None:
     is_language_model = capability is ProviderCapability.LLM
@@ -77,7 +77,7 @@ def _catalog_option(
         context_window_tokens=entry.context_window_tokens,
         input_cost_per_million_tokens=entry.input_cost_per_million_tokens,
         output_cost_per_million_tokens=entry.output_cost_per_million_tokens,
-        supports_tool_calling=_tool_calling(entry, capability),
+        supports_tool_calling=_supports_tool_calling(entry, capability),
     )
 
 
@@ -98,7 +98,7 @@ def _first_known[KnownT](preferred: KnownT | None, fallback: KnownT | None) -> K
     return preferred if preferred is not None else fallback
 
 
-def _verify(
+def _verify_in_catalog(
     capability: ProviderCapability, model: str, catalog: VercelAIGatewayCatalog
 ) -> ModelVerification:
     model_type = VERCEL_AI_GATEWAY_MODEL_TYPE_BY_CAPABILITY.get(capability)
@@ -199,7 +199,7 @@ class VercelAIGatewayProviderAdapter(LiteLLMProviderAdapter):
                     entry.output_cost_per_million_tokens, option.output_cost_per_million_tokens
                 ),
                 "supports_tool_calling": _first_known(
-                    _tool_calling(entry, option.capability), option.supports_tool_calling
+                    _supports_tool_calling(entry, option.capability), option.supports_tool_calling
                 ),
             }
         )
@@ -208,7 +208,7 @@ class VercelAIGatewayProviderAdapter(LiteLLMProviderAdapter):
     def verify_model(
         self, capability: ProviderCapability, model: str, catalogs: ProviderCatalogs
     ) -> ModelVerification:
-        return _verify(capability, model, catalogs.vercel_ai_gateway)
+        return _verify_in_catalog(capability, model, catalogs.vercel_ai_gateway)
 
     @override
     def openrouter_model_ids(self, spec: ProviderTypeSpec, model: str) -> tuple[str, ...]:

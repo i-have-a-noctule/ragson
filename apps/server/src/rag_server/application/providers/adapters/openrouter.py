@@ -68,7 +68,7 @@ def _modality_options(
     ]
 
 
-def _verify(
+def _verify_in_catalog(
     capability: ProviderCapability, model: str, catalog: OpenRouterCatalog
 ) -> ModelVerification:
     if not catalog.models:
@@ -174,7 +174,7 @@ class OpenRouterProviderAdapter(LiteLLMProviderAdapter):
     def verify_model(
         self, capability: ProviderCapability, model: str, catalogs: ProviderCatalogs
     ) -> ModelVerification:
-        return _verify(capability, model, catalogs.openrouter)
+        return _verify_in_catalog(capability, model, catalogs.openrouter)
 
     @override
     def openrouter_model_ids(self, spec: ProviderTypeSpec, model: str) -> tuple[str, ...]:

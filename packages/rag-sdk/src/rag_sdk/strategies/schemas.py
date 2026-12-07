@@ -652,7 +652,7 @@ STRATEGY_PARAMETER_MODELS: Mapping[StrategyName, type[StrategyParameters]] = {
 
 _raw_parameter_set_adapter = TypeAdapter(dict[str, object])
 
-# Only describes the wire shape: one typed property per strategy, as before the root model.
+# Only describes the wire shape: one typed property per strategy.
 _STRATEGY_PARAMETER_SET_SHAPE = core_schema.typed_dict_schema(
     {
         strategy: core_schema.typed_dict_field(
@@ -693,19 +693,21 @@ class StrategyParameterSet(RootModel[dict[StrategyName, SerializeAsAny[StrategyP
     @model_validator(mode="before")
     @classmethod
     def parse_each_strategy(cls, raw_parameter_set: object) -> dict[str, object]:
-        given = (
+        raw_parameters_by_strategy = (
             {}
             if raw_parameter_set is PydanticUndefined
             else _raw_parameter_set_adapter.validate_python(raw_parameter_set)
         )
         unknown_strategies = {
             strategy: parameters
-            for strategy, parameters in given.items()
+            for strategy, parameters in raw_parameters_by_strategy.items()
             if strategy not in STRATEGY_PARAMETER_MODELS
         }
         return {
             **{
-                strategy: _validated_parameters(strategy, given.get(strategy, {}))
+                strategy: _validated_parameters(
+                    strategy, raw_parameters_by_strategy.get(strategy, {})
+                )
                 for strategy in STRATEGY_PARAMETER_MODELS
             },
             **unknown_strategies,

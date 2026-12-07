@@ -54,11 +54,7 @@ class BM25Retriever(Retriever):
     @override
     def _retrieve(self, request: RetrievalRequest) -> Ranking:
         searches = [
-            _LexicalSearch(
-                knowledge_base_id=knowledge_base_id,
-                language=self._language_of(knowledge_base_id),
-                tokenized_query=tokenize(request.query, self._language_of(knowledge_base_id)),
-            )
+            self._search_for(knowledge_base_id, request.query)
             for knowledge_base_id in request.knowledge_base_ids
         ]
         searches_with_terms = [search for search in searches if search.tokenized_query]
@@ -80,8 +76,13 @@ class BM25Retriever(Retriever):
             )
         return Ranking(candidates=candidates)
 
-    def _language_of(self, knowledge_base_id: str) -> TextLanguage:
-        return self._text_languages.get(knowledge_base_id, TextLanguage.ENGLISH)
+    def _search_for(self, knowledge_base_id: str, query: str) -> _LexicalSearch:
+        language = self._text_languages.get(knowledge_base_id, TextLanguage.ENGLISH)
+        return _LexicalSearch(
+            knowledge_base_id=knowledge_base_id,
+            language=language,
+            tokenized_query=tokenize(query, language),
+        )
 
     def _index_for(self, search: _LexicalSearch, index_id: str) -> LexicalIndex | None:
         collection = self._collection_namer.collection_for(search.knowledge_base_id, index_id)

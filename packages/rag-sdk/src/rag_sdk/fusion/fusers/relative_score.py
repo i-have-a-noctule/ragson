@@ -26,16 +26,15 @@ class RelativeScoreFusion(RankFusion):
 
     @override
     def _fuse(self, request: FusionRequest) -> Iterable[RetrievedChunk]:
+        non_empty_lists = [ranked_list for ranked_list in request.ranked_lists if ranked_list]
         summed_scores: dict[ChunkIdentity, float] = {}
         chunks_by_identity: dict[ChunkIdentity, RetrievedChunk] = {}
-        for ranked_list in request.ranked_lists:
-            if not ranked_list:
-                continue
+        for ranked_list in non_empty_lists:
             for chunk, scaled_score in zip(ranked_list, _scaled_scores(ranked_list), strict=True):
                 identity = chunk_identity(chunk)
                 summed_scores[identity] = summed_scores.get(identity, 0.0) + scaled_score
                 chunks_by_identity.setdefault(identity, chunk)
-        list_count = sum(1 for ranked_list in request.ranked_lists if ranked_list)
+        list_count = len(non_empty_lists)
         return (
             chunk.model_copy(update={"score": unit_interval(summed_scores[identity] / list_count)})
             for identity, chunk in chunks_by_identity.items()

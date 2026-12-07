@@ -127,10 +127,9 @@ export function readChunkingDraft(
 		}
 		parameterValues[spec.name] = parameterValue;
 	}
-	const overlapKey =
-		chunker === "sentence" ? "sentence_overlap" : "chunk_overlap";
-	const windowKey =
-		chunker === "sentence" ? "sentences_per_chunk" : "chunk_size";
+	const isSentenceWindow = chunker === "sentence";
+	const overlapKey = isSentenceWindow ? "sentence_overlap" : "chunk_overlap";
+	const windowKey = isSentenceWindow ? "sentences_per_chunk" : "chunk_size";
 	const isOverlapTooLarge =
 		overlapKey in parameterValues &&
 		parameterValues[overlapKey] >= parameterValues[windowKey];

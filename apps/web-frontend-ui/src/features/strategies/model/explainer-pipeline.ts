@@ -1,7 +1,5 @@
-import type { StageKind } from "./pipeline-stages";
+import { ANSWER_STAGE_ID, type StageKind } from "./pipeline-stages";
 import type { PipelineStage, StrategyParameterCatalog } from "./strategy-types";
-
-const ANSWER_STAGE_ID = "answer";
 
 const KIND_SUMMARIES: Record<StageKind, string> = {
 	retrieval: "Finds candidate passages for the question.",

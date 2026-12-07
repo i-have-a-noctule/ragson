@@ -1,4 +1,5 @@
 import {
+	ANSWER_STAGE_ID,
 	columnParameters,
 	type ParameterSpec,
 	type PipelineStage,
@@ -12,8 +13,6 @@ export interface ContenderStageColumn {
 	parameters: readonly ParameterSpec[];
 	settings: readonly ContenderSetting[];
 }
-
-const ANSWER_STAGE_ID = "answer";
 
 const indexOfColumn = (
 	columns: readonly (readonly PipelineStage[])[],

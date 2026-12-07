@@ -56,7 +56,7 @@ class TransformedQueryRetriever(Retriever):
             variants.queries,
             include_original_query=self._config.include_original_query,
         )
-        results = [
+        query_results = [
             self._base_retriever.retrieve(
                 request.model_copy(
                     update={"query": query_text, "top_k": self._config.candidate_count_per_query}
@@ -65,11 +65,11 @@ class TransformedQueryRetriever(Retriever):
             for query_text in query_texts
         ]
         with measure_latency("candidate_ranking"):
-            fused = self._rank_fusion.fuse(
-                FusionRequest(ranked_lists=tuple(result.chunks for result in results))
+            fusion = self._rank_fusion.fuse(
+                FusionRequest(ranked_lists=tuple(result.chunks for result in query_results))
             )
         return Ranking(
-            candidates=fused.chunks,
+            candidates=fusion.chunks,
             details=QueryExpansionDetails(
                 transformer=self._transformer.name,
                 requested_variants=self._config.variant_count,
@@ -77,8 +77,8 @@ class TransformedQueryRetriever(Retriever):
                 fusion=FusionDetails(
                     method=self._rank_fusion.name,
                     smoothing_constant=self._rank_fusion.smoothing_constant,
-                    ranked_lists=ranked_lists_of(results, query_texts),
+                    ranked_lists=ranked_lists_of(query_results, query_texts),
                 ),
             ),
-            usage=variants.usage.plus(total_usage(results)),
+            usage=variants.usage.plus(total_usage(query_results)),
         )

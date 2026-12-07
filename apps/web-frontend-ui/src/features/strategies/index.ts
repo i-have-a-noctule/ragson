@@ -9,6 +9,7 @@ export {
 	stepOf,
 } from "./model/parameter-range";
 export {
+	ANSWER_STAGE_ID,
 	columnParameters,
 	type StageKind,
 	unstagedParameters,

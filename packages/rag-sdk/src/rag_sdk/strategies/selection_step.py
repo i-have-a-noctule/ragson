@@ -14,12 +14,12 @@ def select_context(
 ) -> ContextSelection:
     """Runs each selector on what the one before it kept, then cuts the survivors to top_k."""
     remaining = tuple(passages)
-    results: list[SelectionResult] = []
+    selection_results: list[SelectionResult] = []
     for selector in selectors:
-        result = selector.select(SelectionRequest(passages=remaining))
-        results.append(result)
-        remaining = result.kept
-    return ContextSelection(passages=remaining[:top_k], results=tuple(results))
+        selection_result = selector.select(SelectionRequest(passages=remaining))
+        selection_results.append(selection_result)
+        remaining = selection_result.kept
+    return ContextSelection(passages=remaining[:top_k], results=tuple(selection_results))
 
 
 def record_selection(run: StrategyRun, selection: ContextSelection) -> None:

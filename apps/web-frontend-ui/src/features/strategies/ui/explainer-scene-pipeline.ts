@@ -31,6 +31,10 @@ const STAGE_GAP = 104;
 const COLUMN_DURATION = 2700;
 const FIRST_COLUMN_AT = 1500;
 const PACKET_DELAYS = [0, 280];
+const EDGE_DRAW_DURATION = 650;
+const PACKET_START_OFFSET = 250;
+const STAGE_ACTIVATION_DELAY = 1200;
+const ANSWER_LEAD_TIME = 1000;
 
 interface Point {
 	x: number;
@@ -77,9 +81,15 @@ function connect(
 				),
 				"diagram-edge",
 			);
-			timeline.to(edge, { draw: [0, 1] }, at, 650);
+			timeline.to(edge, { draw: [0, 1] }, at, EDGE_DRAW_DURATION);
 			for (const delay of PACKET_DELAYS) {
-				packet(timeline, layers.packets, edge, at + 250 + delay, color);
+				packet(
+					timeline,
+					layers.packets,
+					edge,
+					at + PACKET_START_OFFSET + delay,
+					color,
+				);
 			}
 		}
 	}
@@ -115,11 +125,21 @@ export const pipelineScene =
 			connect(timeline, { edges, packets }, previous, current, time, color);
 			for (const spec of current) {
 				const tint = spec.kind === "answer" ? COLOR.answerTint : undefined;
-				activate(timeline, stageNode(nodes, spec), time + 1200, tint);
+				activate(
+					timeline,
+					stageNode(nodes, spec),
+					time + STAGE_ACTIVATION_DELAY,
+					tint,
+				);
 			}
 			previous = current;
 			time += COLUMN_DURATION;
 		});
 
-		answerPanel(timeline, root, time - 1000, SAMPLE_ANSWERS.withCalendar);
+		answerPanel(
+			timeline,
+			root,
+			time - ANSWER_LEAD_TIME,
+			SAMPLE_ANSWERS.withCalendar,
+		);
 	};
