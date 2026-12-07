@@ -1,5 +1,6 @@
 import { ArrowRight, LayoutGrid } from "lucide-react";
 import { type SyntheticEvent, useId, useState } from "react";
+import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { StepBar } from "@/shared/ui/StepBar";
 import {
@@ -7,11 +8,13 @@ import {
 	type ParameterDrafts,
 	readChunkingDraft,
 } from "../model/chunking-draft";
+import type { TabularStrategy } from "../model/knowledge-base-draft-types";
 import type {
 	ChunkerName,
 	ChunkingConfig,
 } from "../model/knowledge-base-types";
 import { chunkingReadiness } from "../model/step-readiness";
+import { TABULAR_STRATEGY_COPY } from "../model/tabular-strategy";
 import { ChunkingPreviewDrawer } from "./ChunkingPreviewDrawer";
 import { ChunkingStrategyFields } from "./ChunkingStrategyFields";
 import { ReadinessHint } from "./ReadinessHint";
@@ -22,12 +25,15 @@ const RECOMMENDED_CHUNKER: ChunkerName = "markdown_headings";
 interface ChunkingStepProps {
 	knowledgeBaseId: string;
 	documentCount: number | undefined;
+	/** How its tables were handled, or null when it has none. */
+	tableHandling: TabularStrategy | null;
 	onConfirm: (chunking: ChunkingConfig) => void;
 }
 
 export function ChunkingStep({
 	knowledgeBaseId,
 	documentCount,
+	tableHandling,
 	onConfirm,
 }: ChunkingStepProps) {
 	const [chunker, setChunker] = useState<ChunkerName>(RECOMMENDED_CHUNKER);
@@ -86,6 +92,11 @@ export function ChunkingStep({
 				published concepts. You can build more indexes with other chunkers
 				later.
 			</p>
+			{tableHandling && (
+				<Alert tone="notice" announces={false}>
+					{TABULAR_STRATEGY_COPY[tableHandling].chunkingNote}
+				</Alert>
+			)}
 			<ChunkingStrategyFields
 				chunker={chunker}
 				drafts={drafts}

@@ -1,11 +1,15 @@
 import asyncio
+from collections import Counter, defaultdict
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from functools import partial
 
+from rag_sdk.authoring.bundle_assembly import UPLOAD_RESOURCE_SCHEME
 from rag_sdk.authoring.schemas import (
     BundleComposerName,
+    ComposedConcept,
     ComposedLogEntry,
+    FormatRoutedComposition,
     TabularStrategy,
     ValidationSeverity,
 )
@@ -62,7 +66,6 @@ from rag_server.application.knowledge_base_drafts.publishing import (
 from rag_server.application.knowledge_base_drafts.registry import KnowledgeBaseDraftRegistry
 from rag_server.application.knowledge_base_drafts.schemas import (
     ACTIVE_DRAFT_STATUSES,
-    DEFAULT_TABULAR_STRATEGY,
     TABLE_KEPT_AS_TEXT_NOTE,
     DraftFileContent,
     DraftFileOutcome,
@@ -110,13 +113,35 @@ def _concept_count(draft: KnowledgeBaseDraft) -> int:
     return sum(entry.kind == "concept" for entry in draft.tree)
 
 
-def _with_table_notes(
-    outcomes: list[DraftFileOutcome], tables_kept_as_text: tuple[str, ...]
+def _cited_uploads(concept: ComposedConcept) -> set[str]:
+    return {
+        source.title
+        for source in concept.sources
+        if source.resource.startswith(UPLOAD_RESOURCE_SCHEME)
+    }
+
+
+def _with_composed_outcomes(
+    outcomes: list[DraftFileOutcome], routed: FormatRoutedComposition
 ) -> list[DraftFileOutcome]:
+    table_ids_by_file: dict[str, list[str]] = defaultdict(list)
+    for table in routed.tables:
+        table_ids_by_file[table.source_file].append(table.table_id)
+    concepts_by_file = Counter(
+        file_name
+        for concept in routed.composition.bundle.concepts
+        for file_name in _cited_uploads(concept)
+    )
     return [
-        outcome.model_copy(update={"table_note": TABLE_KEPT_AS_TEXT_NOTE})
-        if outcome.file_name in tables_kept_as_text
-        else outcome
+        outcome.model_copy(
+            update={
+                "table_note": TABLE_KEPT_AS_TEXT_NOTE
+                if outcome.file_name in routed.tables_kept_as_text
+                else outcome.table_note,
+                "tables": table_ids_by_file.get(outcome.file_name, []),
+                "concepts": concepts_by_file[outcome.file_name],
+            }
+        )
         for outcome in outcomes
     ]
 
@@ -171,7 +196,9 @@ class KnowledgeBaseDraftService:
             title=manifest.title if manifest else (title or "").strip() or knowledge_base_id,
             mode=DraftMode.ADD_DOCUMENTS if manifest else DraftMode.CREATE,
             composer=organiser.composer,
-            tabular_strategy=resolved_tabular_strategy(tabular_strategy, manifest),
+            tabular_strategy=resolved_tabular_strategy(
+                tabular_strategy, manifest, self._settings.default_tabular_strategy
+            ),
             embedding_model=organiser.embedding_model,
             language_model=organiser.language_model,
             started_at=datetime.now(UTC),
@@ -455,7 +482,7 @@ class KnowledgeBaseDraftService:
             )
             draft.files = outcomes
             draft.status = DraftStatus.COMPOSING
-            composition, tree, tables_kept_as_text = await asyncio.to_thread(
+            routed, tree = await asyncio.to_thread(
                 partial(
                     compose_bundle,
                     draft,
@@ -463,14 +490,16 @@ class KnowledgeBaseDraftService:
                     conversions,
                     previous_log,
                     composer_name=composer,
-                    tabular_strategy=draft.tabular_strategy or DEFAULT_TABULAR_STRATEGY,
+                    tabular_strategy=draft.tabular_strategy
+                    or self._settings.default_tabular_strategy,
                     models=models,
                     settings=self._settings,
                     tracing=self._tracing,
                     progress=listener,
                 )
             )
-            draft.files = _with_table_notes(draft.files, tables_kept_as_text)
+            composition = routed.composition
+            draft.files = _with_composed_outcomes(draft.files, routed)
             draft.layout = composition.layout
             draft.usage = composition.usage
             draft.log = list(composition.bundle.log)

@@ -230,7 +230,7 @@ Current map:
 |---|---|---|
 | Experiments | New experiment (primary), experiment detail | None |
 | Runs | Saved run | None |
-| Knowledge bases | New knowledge base (primary), build an index, knowledge base details | Default index chooser, browse files, chunking explainer, chunking preview |
+| Knowledge bases | New knowledge base (primary), build an index, knowledge base details | Default index chooser, browse files, file handling explainer, chunking explainer, chunking preview |
 | Datasets | New dataset (primary), generate a dataset, dataset editor | Knowledge base chooser |
 | Architectures | None (the selected architecture is a level 1 selection) | None |
 | Models | Add connection (primary), edit a connection, role default, connection details | Local model download confirm |

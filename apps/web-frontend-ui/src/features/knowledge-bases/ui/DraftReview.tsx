@@ -11,11 +11,13 @@ import {
 	useDiscardDraft,
 	usePublishDraft,
 } from "../api/knowledge-base-draft-mutations";
+import { useFileHandling } from "../api/knowledge-base-draft-queries";
 import {
 	type DraftStep,
 	draftStepOf,
 	ignoredFilesNote,
 } from "../model/draft-steps";
+import { tableHandlingOf } from "../model/file-routes";
 import type { KnowledgeBaseDraft } from "../model/knowledge-base-draft-types";
 import { DraftFileOutcomes } from "./DraftFileOutcomes";
 import { DraftPreview } from "./DraftPreview";
@@ -62,6 +64,13 @@ export function DraftReview({
 		(finding) => finding.severity === "error",
 	);
 	const isPublishing = publishDraft.isPending || draft.status === "publishing";
+	const routes = useFileHandling().data?.routes;
+	const profilesTables =
+		tableHandlingOf(
+			draft.files.map((file) => file.file_name),
+			routes ?? [],
+			draft.tabular_strategy,
+		) === "table_profiles";
 
 	const publish = async () => {
 		setFailureMessage(null);
@@ -153,6 +162,7 @@ export function DraftReview({
 					status={draft.status}
 					mode={draft.mode}
 					progress={draft.progress}
+					profilesTables={profilesTables}
 				/>
 			)}
 			{step === "failed" && draft.error && <Alert>{draft.error}</Alert>}
@@ -172,6 +182,9 @@ export function DraftReview({
 			<DraftFileOutcomes
 				files={draft.files}
 				isAddingDocuments={isAddingDocuments}
+				routes={routes}
+				tabularStrategy={draft.tabular_strategy ?? null}
+				isBundleBuilt={isProcessed}
 			/>
 			{isProcessed && draft.ignored_files.length > 0 && (
 				<p className="hint">{ignoredFilesNote(draft.ignored_files)}</p>

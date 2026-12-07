@@ -705,3 +705,101 @@
 	grid-template-rows: 240px minmax(0, 1fr);
 	height: clamp(560px, 72vh, 820px);
 }
+
+/* Files by route: the Source step groups, the file handling drawer and the route tags. */
+.file-route-groups {
+	display: grid;
+	gap: var(--spacing-16);
+	min-width: 0;
+}
+
+.file-route-group {
+	display: grid;
+	gap: var(--spacing-8);
+	min-width: 0;
+}
+
+.file-route-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: var(--spacing-4) var(--spacing-12);
+	margin: 0;
+	font-size: var(--text-body-sm);
+}
+
+.file-route-name,
+.file-route-title {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	margin: 0;
+	font-size: var(--text-body-sm);
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
+}
+
+.file-route-name svg,
+.file-route-title svg {
+	width: 16px;
+	height: 16px;
+	color: var(--text-subtle);
+}
+
+.file-route-group[data-route="unsupported"] .file-route-name,
+.file-route-group[data-route="unsupported"] .file-route-name svg,
+.file-route[data-route="unsupported"] .file-route-title svg {
+	color: var(--status-error);
+}
+
+.selected-file-format {
+	margin-left: auto;
+	font-family: var(--font-code);
+	font-size: var(--text-caption);
+	color: var(--text-muted);
+}
+
+.selected-file-format + .selected-file-size {
+	margin-left: 0;
+}
+
+.file-route {
+	display: grid;
+	gap: var(--spacing-12);
+	padding-block: var(--spacing-24);
+	border-top: 1px solid var(--border-hairline);
+}
+
+.file-route:first-child {
+	padding-top: 0;
+	border-top: 0;
+}
+
+.file-route-steps {
+	display: grid;
+	gap: var(--spacing-4);
+	margin: 0;
+	padding-left: var(--spacing-20);
+	font-size: var(--text-body-sm);
+	color: var(--text-body);
+}
+
+.file-route-tag {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-4);
+	white-space: nowrap;
+}
+
+.file-route-tag svg {
+	width: 12px;
+	height: 12px;
+	color: var(--text-subtle);
+}
+
+.knowledge-base-file-routes {
+	display: grid;
+	gap: var(--spacing-12);
+	width: 100%;
+	min-width: 0;
+}

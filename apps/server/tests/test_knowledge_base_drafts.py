@@ -13,7 +13,9 @@ from rag_sdk.authoring.schemas import (
     COMPOSITION_STEP_CLUSTERING,
     COMPOSITION_STEP_SEGMENTING,
     BundleComposerName,
+    TabularStrategy,
 )
+from rag_sdk.conversion.formats import EXTENSION_FORMATS
 from rag_sdk.core.progress import ProgressUpdate
 from rag_sdk.graph_stores.errors import GraphStoreOperationError
 from rag_sdk.integrations.okf_schema.bundle_validator import OKFSchemaBundleValidator
@@ -687,10 +689,30 @@ def test_tabular_files_become_table_profiles_and_a_published_tables_file(tmp_pat
             "travel.csv": None,
             "regions.csv": TABLE_KEPT_AS_TEXT_NOTE,
         }
+        outcomes = {outcome["file_name"]: outcome for outcome in draft["files"]}
+        assert outcomes["travel.csv"]["tables"] == ["travel"]
+        assert outcomes["regions.csv"]["tables"] == []
+        assert outcomes["handbook.md"]["tables"] == []
+        assert outcomes["travel.csv"]["concepts"] == 1
+        assert outcomes["handbook.md"]["concepts"] >= 1
         assert "tables/travel.md" in {entry["path"] for entry in draft["tree"]}
         assert paths.draft_tables_database.is_file()
 
         assert client.post(f"/knowledge-bases/{UPLOADED_ID}/draft/publish").status_code == 200
+        knowledge_bases = {
+            knowledge_base["id"]: knowledge_base
+            for knowledge_base in client.get("/knowledge-bases").json()
+        }
+        published = knowledge_bases[UPLOADED_ID]
+        assert published["tabular_strategy"] == "table_profiles"
+        assert published["composer"] == draft["composer"]
+        assert {source["file_name"] for source in published["source_files"]} == {
+            "handbook.md",
+            "travel.csv",
+            "regions.csv",
+        }
+        assert knowledge_bases[DEMO_KNOWLEDGE_BASE_ID]["source_files"] == []
+        assert knowledge_bases[DEMO_KNOWLEDGE_BASE_ID]["tabular_strategy"] is None
 
     manifest = read_upload_manifest(paths)
     assert manifest is not None
@@ -718,6 +740,43 @@ def test_rows_as_text_keeps_tables_in_the_bundle_text(tmp_path):
     assert manifest is not None
     assert manifest.tabular_strategy == "rows_as_text"
     assert not paths.tables_database.exists()
+
+
+def test_file_handling_sends_each_supported_extension_to_one_route(tmp_path):
+    client, _ = _client(tmp_path)
+    with client:
+        handling = client.get("/knowledge-bases/file-handling").json()
+
+    extensions = {route["name"]: set(route["extensions"]) for route in handling["routes"]}
+    assert {"pdf", "docx", "html", "md", "txt"} <= extensions["documents"]
+    assert {"csv", "xls", "xlsx", "ods"} <= extensions["tables"]
+    assert {"png", "jpg"} <= extensions["images"]
+    every_extension = [
+        extension for route in handling["routes"] for extension in route["extensions"]
+    ]
+    assert sorted(every_extension) == sorted(EXTENSION_FORMATS)
+    assert handling["tabular_strategies"] == ["table_profiles", "rows_as_text"]
+    assert handling["default_tabular_strategy"] == "table_profiles"
+
+
+def test_the_default_table_strategy_comes_from_the_settings(tmp_path):
+    client, harness = _client(tmp_path, default_tabular_strategy=TabularStrategy.ROWS_AS_TEXT)
+    paths = _upload_paths(harness, UPLOADED_ID)
+    with client:
+        assert (
+            client.get("/knowledge-bases/file-handling").json()["default_tabular_strategy"]
+            == "rows_as_text"
+        )
+        _upload(client, UPLOADED_ID, [("travel.csv", TRAVEL_EXPENSES_CSV)])
+        draft = _wait_for_draft(client, UPLOADED_ID)
+        assert draft["status"] == "ready", draft["error"]
+        assert draft["tabular_strategy"] == "rows_as_text"
+        assert draft["files"][0]["tables"] == []
+        assert client.post(f"/knowledge-bases/{UPLOADED_ID}/draft/publish").status_code == 200
+
+    manifest = read_upload_manifest(paths)
+    assert manifest is not None
+    assert manifest.tabular_strategy == "rows_as_text"
 
 
 def test_manifests_written_before_tabular_strategies_read_as_table_profiles():

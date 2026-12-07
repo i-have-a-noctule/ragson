@@ -168,6 +168,7 @@ test("a published knowledge base reads as organised and published", () => {
 			embedding_model: null,
 			last_ingested_at: null,
 			last_ingestion_error: null,
+			source_files: [],
 		},
 		chunking: null,
 	});

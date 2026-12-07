@@ -54,6 +54,20 @@ test("a taken id blocks the source step", () => {
 	).toEqual({ ready: false, reason: "handbook already exists." });
 });
 
+test("a file the server cannot read blocks the source step and is named", () => {
+	expect(
+		sourceReadiness({
+			setup: setupWith({ name: "Handbook", documents: [document] }),
+			isAddingToExisting: false,
+			idProblem: null,
+			unsupportedFileNames: ["orders.mdb"],
+		}),
+	).toEqual({
+		ready: false,
+		reason: "Remove the files the server cannot read: orders.mdb.",
+	});
+});
+
 test("the source step names the missing documents or bundle", () => {
 	expect(
 		sourceReadiness({

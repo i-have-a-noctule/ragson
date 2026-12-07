@@ -21,14 +21,21 @@ export function sourceReadiness({
 	setup,
 	isAddingToExisting,
 	idProblem,
+	unsupportedFileNames = [],
 }: {
 	setup: CreationSetup;
 	isAddingToExisting: boolean;
 	idProblem: string | null;
+	/** Documents in a format no route of the server reads. */
+	unsupportedFileNames?: readonly string[];
 }): Readiness {
 	const isNameMissing = !isAddingToExisting && !setup.name.trim();
 	if (isNameMissing) return notReady(NAME_FIRST_MESSAGE);
 	if (idProblem) return notReady(idProblem);
+	if (setup.source === "documents" && unsupportedFileNames.length > 0)
+		return notReady(
+			`Remove the files the server cannot read: ${unsupportedFileNames.join(", ")}.`,
+		);
 	const selection =
 		setup.source === "documents"
 			? checkUploadSelection(setup.documents)

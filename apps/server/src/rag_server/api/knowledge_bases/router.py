@@ -55,11 +55,13 @@ from rag_server.application.indexes.service import (
 )
 from rag_server.application.ingestion.schemas import ChunkingPreview, ChunkingPreviewRequest
 from rag_server.application.ingestion.service import preview_chunking
+from rag_server.application.knowledge_base_drafts.file_routes import file_handling
 from rag_server.application.knowledge_base_drafts.organisers import OrganiserModelResolver
 from rag_server.application.knowledge_base_drafts.schemas import (
     DraftFileContent,
     DraftOrganiserInfo,
     DraftTreeEntry,
+    FileHandling,
     KnowledgeBaseDraft,
 )
 from rag_server.application.knowledge_base_drafts.service import KnowledgeBaseDraftService
@@ -356,6 +358,11 @@ def list_draft_organisers(
     organisers: OrganiserModelResolver = Depends(get_organiser_model_resolver),
 ) -> list[DraftOrganiserInfo]:
     return organisers.organisers()
+
+
+@router.get("/file-handling", response_model=FileHandling)
+def get_file_handling(settings: Settings = Depends(get_settings)) -> FileHandling:
+    return file_handling(settings.default_tabular_strategy)
 
 
 @router.post(

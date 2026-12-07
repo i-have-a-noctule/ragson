@@ -540,6 +540,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/knowledge-bases/file-handling": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get File Handling */
+        get: operations["get_file_handling_knowledge_bases_file_handling_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/knowledge-bases/organisers": {
         parameters: {
             query?: never;
@@ -1869,6 +1886,11 @@ export interface components {
         };
         /** DraftFileOutcome */
         DraftFileOutcome: {
+            /**
+             * Concepts
+             * @default 0
+             */
+            concepts: number;
             /** Duplicate Of */
             duplicate_of?: string | null;
             /** Error */
@@ -1888,6 +1910,11 @@ export interface components {
             status: components["schemas"]["ConversionStatus"];
             /** Table Note */
             table_note?: string | null;
+            /**
+             * Tables
+             * @default []
+             */
+            tables: string[];
         };
         /**
          * DraftMode
@@ -2271,6 +2298,25 @@ export interface components {
             /** Strategies */
             strategies: ("simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "multi_query" | "agentic")[];
         };
+        /** FileHandling */
+        FileHandling: {
+            default_tabular_strategy: components["schemas"]["TabularStrategy"];
+            /** Routes */
+            routes: components["schemas"]["FileRoute"][];
+            /** Tabular Strategies */
+            tabular_strategies: components["schemas"]["TabularStrategy"][];
+        };
+        /** FileRoute */
+        FileRoute: {
+            /** Extensions */
+            extensions: string[];
+            name: components["schemas"]["FileRouteName"];
+        };
+        /**
+         * FileRouteName
+         * @enum {string}
+         */
+        FileRouteName: "documents" | "tables" | "images";
         /** FixedSizeChunking */
         FixedSizeChunking: {
             /**
@@ -2717,6 +2763,7 @@ export interface components {
         KnowledgeBaseInfo: {
             /** Chunks */
             chunks: number;
+            composer?: components["schemas"]["BundleComposerName"] | null;
             /** Description */
             description: string | null;
             /** Documents */
@@ -2734,17 +2781,32 @@ export interface components {
             /** Name */
             name: string | null;
             origin: components["schemas"]["KnowledgeBaseOrigin"];
+            /**
+             * Source Files
+             * @default []
+             */
+            source_files: components["schemas"]["KnowledgeBaseSourceFile"][];
+            tabular_strategy?: components["schemas"]["TabularStrategy"] | null;
         };
         /**
          * KnowledgeBaseOrigin
          * @enum {string}
          */
         KnowledgeBaseOrigin: "built_in" | "uploaded" | "imported";
+        /** KnowledgeBaseSourceFile */
+        KnowledgeBaseSourceFile: {
+            /** File Name */
+            file_name: string;
+            format: components["schemas"]["DocumentFormat"];
+            /** Size Bytes */
+            size_bytes: number;
+        };
         /** KnowledgeBaseStatus */
         KnowledgeBaseStatus: {
             chunker: components["schemas"]["ChunkerName"] | null;
             /** Chunks */
             chunks: number;
+            composer?: components["schemas"]["BundleComposerName"] | null;
             /** Description */
             description: string | null;
             /** Documents */
@@ -2763,6 +2825,12 @@ export interface components {
             /** Name */
             name: string | null;
             origin: components["schemas"]["KnowledgeBaseOrigin"];
+            /**
+             * Source Files
+             * @default []
+             */
+            source_files: components["schemas"]["KnowledgeBaseSourceFile"][];
+            tabular_strategy?: components["schemas"]["TabularStrategy"] | null;
         };
         /** KnowledgeGraphParameters */
         KnowledgeGraphParameters: {
@@ -4897,6 +4965,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_file_handling_knowledge_bases_file_handling_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileHandling"];
                 };
             };
         };

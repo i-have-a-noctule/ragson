@@ -7,19 +7,27 @@ import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { StatusPill } from "@/shared/ui/StatusPill";
 import { indexesQueryOptions } from "../api/knowledge-base-queries";
+import type { TabularStrategy } from "../model/knowledge-base-draft-types";
+import { TABULAR_STRATEGY_COPY } from "../model/tabular-strategy";
 import { IndexBuildProgress } from "./IndexBuildProgress";
 
 interface IndexBuildStatusProps {
 	knowledgeBaseId: string;
 	indexId: string;
 	embedding: ProviderSelection | null;
+	/** How its tables were handled, when the caller knows. */
+	tableHandling?: TabularStrategy | null;
 }
 
 export function IndexBuildStatus({
 	knowledgeBaseId,
 	indexId,
 	embedding,
+	tableHandling = null,
 }: IndexBuildStatusProps) {
+	const tablesNote = tableHandling
+		? TABULAR_STRATEGY_COPY[tableHandling].readyNote
+		: null;
 	const indexes = useQuery(indexesQueryOptions(knowledgeBaseId, embedding));
 	const index = indexes.data?.find((each) => each.index_id === indexId);
 	if (indexes.isError)
@@ -49,6 +57,11 @@ export function IndexBuildStatus({
 				</span>
 				<StatusPill status="done" label="Ready" />
 			</div>
+			{tablesNote && (
+				<Alert tone="notice" announces={false}>
+					{tablesNote}
+				</Alert>
+			)}
 			<div className="run-actions">
 				<Button asChild variant="quiet">
 					<Link to="/knowledge-bases">Go to knowledge bases</Link>

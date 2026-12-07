@@ -24,6 +24,7 @@ const baseOf = (
 	embedding_model: null,
 	last_ingested_at: null,
 	last_ingestion_error: null,
+	source_files: [],
 	...overrides,
 });
 

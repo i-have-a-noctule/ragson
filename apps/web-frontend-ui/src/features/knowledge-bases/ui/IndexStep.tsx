@@ -7,6 +7,7 @@ import { Button } from "@/shared/ui/button";
 import { StepBar } from "@/shared/ui/StepBar";
 import { useBuildIndex } from "../api/knowledge-base-mutations";
 import { DEFAULT_INDEX_ID, describeChunking } from "../model/chunkers";
+import type { TabularStrategy } from "../model/knowledge-base-draft-types";
 import type { ChunkingConfig } from "../model/knowledge-base-types";
 import { embeddingReadiness } from "../model/step-readiness";
 import { EmbeddingPicker } from "./EmbeddingPicker";
@@ -16,12 +17,15 @@ import { ReadinessHint } from "./ReadinessHint";
 interface IndexStepProps {
 	knowledgeBaseId: string;
 	chunking: ChunkingConfig;
+	/** How its tables were handled, or null when it has none. */
+	tableHandling: TabularStrategy | null;
 	onBack: () => void;
 }
 
 export function IndexStep({
 	knowledgeBaseId,
 	chunking,
+	tableHandling,
 	onBack,
 }: IndexStepProps) {
 	const providers = useProviders();
@@ -112,6 +116,7 @@ export function IndexStep({
 					knowledgeBaseId={knowledgeBaseId}
 					indexId={DEFAULT_INDEX_ID}
 					embedding={builtWith.embedding}
+					tableHandling={tableHandling}
 				/>
 			)}
 		</form>

@@ -25,6 +25,8 @@ from rag_server.application.knowledge_bases.errors import KnowledgeBaseNotIngest
 from rag_server.application.knowledge_bases.registry import available_knowledge_bases
 from rag_server.application.knowledge_bases.schemas import (
     KnowledgeBaseInfo,
+    KnowledgeBaseOrigin,
+    KnowledgeBaseSourceFile,
     KnowledgeBaseStatus,
 )
 from rag_server.config import Settings
@@ -132,17 +134,31 @@ def _knowledge_base_info(
 ) -> KnowledgeBaseInfo:
     manifest = collection.manifest if collection else None
     upload_manifest = read_upload_manifest(upload_paths(knowledge_base_id, settings))
+    origin = origin_of(upload_manifest)
+    uploaded = upload_manifest if origin is KnowledgeBaseOrigin.UPLOADED else None
     return KnowledgeBaseInfo(
         id=knowledge_base_id,
         name=upload_manifest.title if upload_manifest else None,
         description=upload_manifest.description if upload_manifest else None,
-        origin=origin_of(upload_manifest),
+        origin=origin,
         ingested=manifest is not None,
         documents=count_concept_files(settings.knowledge_bases_directory / knowledge_base_id),
         chunks=collection.chunk_count if collection else 0,
         last_ingested_at=manifest.last_ingested_at if manifest else None,
         embedding_model=manifest.embedding_model if manifest else None,
         last_ingestion_error=last_ingestion_error_for(knowledge_base_id),
+        source_files=tuple(
+            KnowledgeBaseSourceFile(
+                file_name=document.file_name,
+                format=document.format,
+                size_bytes=document.size_bytes,
+            )
+            for document in uploaded.documents
+        )
+        if uploaded
+        else (),
+        composer=uploaded.composer if uploaded else None,
+        tabular_strategy=uploaded.tabular_strategy if uploaded else None,
     )
 
 

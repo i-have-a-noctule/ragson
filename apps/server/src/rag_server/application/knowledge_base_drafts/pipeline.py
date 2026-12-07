@@ -12,7 +12,7 @@ from rag_sdk.authoring.schemas import (
     ComposedBundle,
     ComposedLogEntry,
     CompositionRequest,
-    CompositionResult,
+    FormatRoutedComposition,
     TabularStrategy,
     ValidationFinding,
     ValidationSeverity,
@@ -187,7 +187,7 @@ def compose_bundle(
     settings: Settings,
     tracing: TracingRuntime,
     progress: ProgressListener,
-) -> tuple[CompositionResult, list[DraftTreeEntry], tuple[str, ...]]:
+) -> tuple[FormatRoutedComposition, list[DraftTreeEntry]]:
     authoring = FormatRoutedAuthoring(
         composer=build_bundle_composer(
             composer_name, models=models, settings=settings, tracing=tracing
@@ -219,7 +219,7 @@ def compose_bundle(
         _tree_entry(relative_path, composition.bundle, paths.draft_bundle)
         for relative_path in written_paths
     ]
-    return composition, tree, routed.tables_kept_as_text
+    return routed, tree
 
 
 def _finding_sort_key(finding: ValidationFinding) -> tuple[str, str, str, str, str]:
