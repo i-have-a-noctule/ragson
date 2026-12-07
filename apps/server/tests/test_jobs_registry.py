@@ -23,9 +23,11 @@ from rag_server.application.jobs.schemas import (
     ExperimentExecution,
     ExperimentRequest,
     JobStatus,
+    JudgeProvenance,
     RunStatus,
 )
 from rag_server.application.jobs.service import (
+    build_experiment_comparison,
     list_experiment_summaries,
     load_experiment,
     stored_experiment,
@@ -348,3 +350,21 @@ async def test_cancel_running_stops_every_tracked_task():
     await asyncio.wait_for(registry.cancel_running(), timeout=1)
 
     assert not registry._running_tasks
+
+
+def judged_experiment(prompt_version: str) -> Experiment:
+    return finished_experiment(JobStatus.COMPLETED).model_copy(
+        update={
+            "judge": JudgeProvenance(
+                model="jev", prompt_version=prompt_version, judged_answer_count=0, cost_usd=None
+            )
+        }
+    )
+
+
+def test_a_comparison_flags_a_change_of_judge_prompt():
+    same = build_experiment_comparison(judged_experiment("a1"), judged_experiment("a1"))
+    changed = build_experiment_comparison(judged_experiment("a1"), judged_experiment("b2"))
+
+    assert same.judge_changed is False
+    assert changed.judge_changed is True

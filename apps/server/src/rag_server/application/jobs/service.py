@@ -12,6 +12,7 @@ from pydantic import ValidationError
 
 from rag_sdk.core.errors import RagSdkError
 from rag_sdk.core.latency import LATENCY_DECIMAL_PLACES, elapsed_milliseconds_since
+from rag_sdk.core.schemas import summed_usage
 from rag_sdk.embeddings.base import EmbeddingModel
 from rag_sdk.embeddings.schemas import EmbeddingRequest
 from rag_sdk.evaluation.aggregation import build_calibration, build_scorecards
@@ -48,6 +49,7 @@ from rag_server.application.jobs.schemas import (
     ExperimentExecution,
     ExperimentRequest,
     JobStatus,
+    JudgeProvenance,
     RunStatus,
     ScorecardDifference,
     StrategyRun,
@@ -354,6 +356,9 @@ def _scored_answers(experiment: Experiment) -> list[ScoredAnswer]:
             latency_ms=run.result.latency_ms,
             total_tokens=run.result.token_usage.prompt_tokens
             + run.result.token_usage.completion_tokens,
+            cost_usd=run.result.token_usage.cost_usd,
+            latency_breakdown=run.result.latency_breakdown,
+            category=case_result.category,
         )
         for case_result in experiment.cases
         for run in case_result.runs
@@ -363,6 +368,39 @@ def _scored_answers(experiment: Experiment) -> list[ScoredAnswer]:
 
 def _run_counts(experiment: Experiment) -> Counter[str]:
     return Counter(run.contender_id for case_result in experiment.cases for run in case_result.runs)
+
+
+def _judge_provenance(
+    experiment: Experiment, execution: ExperimentExecution
+) -> JudgeProvenance | None:
+    judge_identity = execution.evaluator.judge_identity
+    if judge_identity is None:
+        return None
+    judge_usages = [
+        run.evaluation.judge_usage
+        for case_result in experiment.cases
+        for run in case_result.runs
+        if run.evaluation is not None and run.evaluation.judge_usage is not None
+    ]
+    return JudgeProvenance(
+        model=judge_identity.model_name,
+        prompt_version=judge_identity.prompt_version,
+        judged_answer_count=len(judge_usages),
+        cost_usd=summed_usage(judge_usages).cost_usd,
+    )
+
+
+def _finished_scoring(experiment: Experiment, execution: ExperimentExecution) -> list[ScoredAnswer]:
+    scored_answers = _scored_answers(experiment)
+    experiment.scorecards = build_scorecards(
+        scored_answers,
+        experiment.baseline_contender_id,
+        run_counts=_run_counts(experiment),
+        random_seed=execution.execution_tuning.random_seed,
+    )
+    experiment.calibration = build_calibration(scored_answers)
+    experiment.judge = _judge_provenance(experiment, execution)
+    return scored_answers
 
 
 async def _run_experiment(
@@ -377,14 +415,7 @@ async def _run_experiment(
             task_group.create_task(
                 _run_case(case_result, experiment, execution, run_slots, checkpoint)
             )
-    scored_answers = _scored_answers(experiment)
-    experiment.scorecards = build_scorecards(
-        scored_answers,
-        experiment.baseline_contender_id,
-        run_counts=_run_counts(experiment),
-        random_seed=execution.execution_tuning.random_seed,
-    )
-    experiment.calibration = build_calibration(scored_answers)
+    scored_answers = _finished_scoring(experiment, execution)
     execution.tracing.flush()
     experiment.status = JobStatus.COMPLETED if scored_answers else JobStatus.FAILED
     experiment.finished_at = datetime.now(UTC)
@@ -569,6 +600,19 @@ def _metric_deltas(
     }
 
 
+def _judge_changed(
+    baseline_judge: JudgeProvenance | None, comparison_judge: JudgeProvenance | None
+) -> bool:
+    if baseline_judge is None and comparison_judge is None:
+        return False
+    if baseline_judge is None or comparison_judge is None:
+        return True
+    return (baseline_judge.model, baseline_judge.prompt_version) != (
+        comparison_judge.model,
+        comparison_judge.prompt_version,
+    )
+
+
 def build_experiment_comparison(
     baseline: Experiment, comparison: Experiment
 ) -> ExperimentComparison:
@@ -600,4 +644,5 @@ def build_experiment_comparison(
         baseline=experiment_summary(baseline),
         comparison=experiment_summary(comparison),
         scorecard_differences=scorecard_differences,
+        judge_changed=_judge_changed(baseline.judge, comparison.judge),
     )

@@ -899,6 +899,13 @@ def test_experiment_scores_every_case_and_builds_scorecards(tmp_path):
     assert "gate_pass_rate" in experiment["scorecards"][1]["difference_from_baseline"]
     assert experiment["calibration"]["labeled_answer_count"] == 4
     assert len(harness.answer_judge.calls) == 4
+    assert experiment["judge"] == {
+        "model": "fake-answer-judge",
+        "prompt_version": "fake-prompt",
+        "judged_answer_count": 4,
+        "cost_usd": None,
+    }
+    assert experiment["scorecards"][0]["metrics"]["latency_ms"]["total_count"] == 2
     (summary,) = summaries
     assert summary["testset_name"] == "Demo questions"
     assert summary["knowledge_base_id"] == "demo_kb"
@@ -1108,6 +1115,7 @@ def test_experiments_compare_matching_contenders_and_read_old_payloads(tmp_path)
 
     assert comparison.status_code == 200, comparison.text
     assert comparison.json()["baseline"]["experiment_id"] == baseline_id
+    assert comparison.json()["judge_changed"] is False
     assert [
         (
             difference["contender_id"],
@@ -1118,6 +1126,7 @@ def test_experiments_compare_matching_contenders_and_read_old_payloads(tmp_path)
         for difference in comparison.json()["scorecard_differences"]
     ] == [("mine", "wide", "simple", "default")]
     assert legacy.status_code == 200, legacy.text
+    assert legacy.json()["judge"] is None
     assert [item["contender_id"] for item in legacy.json()["contenders"]] == [
         "simple-default",
         "hybrid_bm25-default",

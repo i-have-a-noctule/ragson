@@ -140,6 +140,13 @@ class EvaluationCaseResult(BaseModel):
     runs: list[StrategyRun]
 
 
+class JudgeProvenance(BaseModel):
+    model: str
+    prompt_version: str
+    judged_answer_count: int
+    cost_usd: float | None
+
+
 class Experiment(BaseModel):
     experiment_id: str
     name: str = Field(min_length=1)
@@ -156,9 +163,11 @@ class Experiment(BaseModel):
     status: JobStatus = JobStatus.PENDING
     scorecards: list[StrategyScorecard] = Field(default_factory=list)
     calibration: CalibrationReport | None = None
+    judge: JudgeProvenance | None = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     started_at: datetime | None = None
     finished_at: datetime | None = None
+    rescored_at: datetime | None = None
 
 
 class ScorecardDifference(BaseModel):
@@ -173,6 +182,7 @@ class ExperimentComparison(BaseModel):
     baseline: ExperimentSummary
     comparison: ExperimentSummary
     scorecard_differences: list[ScorecardDifference]
+    judge_changed: bool = False
 
 
 @dataclass(frozen=True)
