@@ -32,6 +32,7 @@ from rag_sdk.evaluation.schemas import (
     EvaluationCase,
     EvaluationEvidence,
 )
+from rag_sdk.evaluation.text_analysis import strip_citations
 from rag_sdk.strategies.schemas import RAGResult, StrategyName, TokenUsage, TraceStep
 
 PTO_POLICY_TEXT = (
@@ -255,3 +256,12 @@ def test_hit_rate_and_precision_at_k_measure_the_sources_sent():
     nothing_sent = make_evidence(make_result("answer", []), reference_case(("b.md",)))
     assert measured(HitRateAtK(), nothing_sent) == 0.0
     assert measured(PrecisionAtK(), nothing_sent) is None
+
+
+def test_token_recall_gives_no_credit_for_citation_paths():
+    result = make_result("See [recall/terms.md].", [])
+    evidence = make_evidence(result, reference_case((), expected_answer="recall terms")).model_copy(
+        update={"answer_prose": strip_citations(result.answer)}
+    )
+
+    assert measured(TokenRecall(), evidence) == 0.0

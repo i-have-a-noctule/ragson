@@ -98,7 +98,7 @@ class TokenRecall(Metric):
         expected_tokens = set(content_tokens(_reference_case(evidence).expected_answer))
         if not expected_tokens:
             return MetricReading()
-        answer_tokens = set(content_tokens(evidence.result.answer))
+        answer_tokens = set(content_tokens(evidence.answer_prose))
         matched_tokens = len(expected_tokens & answer_tokens)
         expected_token_count = len(expected_tokens)
         return MetricReading(
