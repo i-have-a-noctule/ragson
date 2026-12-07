@@ -44,6 +44,7 @@ src/
     __root.tsx                    router context type, the session guard (beforeLoad), devtools in development
     index.tsx                     redirects to /experiments
     setup.tsx, sign-in.tsx        the gate screens, outside the console shell
+    account/                      password.tsx (change password, opened from the account menu)
     strategies.tsx
     providers/                    index.tsx, roles/$role.tsx, connections/$connectionId.tsx
     infrastructure/               index.tsx, stores/$kind.tsx, connections/$connectionId.tsx
@@ -175,6 +176,7 @@ features/experiments/
     - **The primary action of a section screen is a link to a level 2 screen**, never a drawer or a dialog (`<Button asChild variant="primary"><Link to="/datasets/new">`). Other ways to the same task link to the same screen and prefill it through its search params (`providerType`, `kind`, `knowledgeBaseId`). Create and edit share one screen per record (`new.tsx` and `$id/edit.tsx`). The screen remembers where it was opened from in its search params (`from`, `role`, `section`, `kind`), and its Back, Cancel and Save all return there (`connection-form-return.ts` in `providers` and `infrastructure`). The primary action of a level 2 screen saves, starts or continues in place.
     - Popovers, menus, select lists and comboboxes are parts of a control, not a level. The command palette is the one overlay that may open over another.
     - **Gate screens** (`/setup`, `/sign-in`) are outside the three levels. They render without the console shell (`AppShell` returns them alone, so the shell's list queries never start before sign-in), have no `BackLink`, and follow the Bowler layout in `DESIGN.md` section 6.
+    - **The account screen** (`/account/password`) is a level 2 screen outside the seven sections. The account menu in the top bar (`AccountMenu`, a popover that is part of its control) opens it with `from` set to the current address; its `BackLink`, Cancel and Save return there (`safeRedirectPath` keeps `from` on this site).
 
 ## Enforcement
 

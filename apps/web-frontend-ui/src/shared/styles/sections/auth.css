@@ -124,3 +124,30 @@
 		padding: var(--spacing-40) var(--spacing-16);
 	}
 }
+
+/* The account popover is a floating layer; its rows are text actions, not boxes. */
+.account-menu {
+	display: grid;
+	justify-items: start;
+	gap: var(--spacing-8);
+	min-width: 220px;
+	padding: var(--spacing-12) var(--spacing-16);
+}
+
+.account-menu-identity {
+	display: grid;
+	gap: var(--spacing-4);
+	width: 100%;
+	padding-bottom: var(--spacing-8);
+	border-bottom: 1px solid var(--border-hairline);
+}
+
+.account-menu-username {
+	font-family: var(--font-code);
+	font-size: var(--text-body-sm);
+	color: var(--text-strong);
+}
+
+.account-password-form {
+	max-width: 480px;
+}

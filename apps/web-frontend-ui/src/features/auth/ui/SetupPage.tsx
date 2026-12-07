@@ -1,5 +1,5 @@
 import { KeyRound, Terminal, UserPlus, UserRound } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type SyntheticEvent, useState } from "react";
 
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
@@ -25,7 +25,7 @@ export function SetupPage() {
 	const setUpAdmin = useSetUpAdmin();
 	const [failure, setFailure] = useState<AuthFailure | null>(null);
 
-	async function submit(event: FormEvent<HTMLFormElement>) {
+	async function submit(event: SyntheticEvent<HTMLFormElement>) {
 		event.preventDefault();
 		const form = new FormData(event.currentTarget);
 		const username = formText(form, "username").trim();

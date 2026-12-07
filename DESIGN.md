@@ -196,7 +196,7 @@ Elevation tokens:
 ### Top bar (`app/shell/WorkspaceBar`)
 - 64px (`--workspace-bar-height`), sticky, hairline bottom border.
 - Left: the sidebar toggle, then a breadcrumb: section icon (violet), group name, chevron, section name.
-- Right: health LEDs with labels (API, Models `ok/total`, Storage `ok/total`), then a command-palette icon button.
+- Right: health LEDs with labels (API, Models `ok/total`, Storage `ok/total`), then a command-palette icon button, then the account `IconButton`. Its popover names the signed-in user and holds two `text` actions: Change password (`KeyRound`, `ArrowRight`) and Sign out (`LogOut`). Sign out ends every session of the admin.
 
 ### Context column
 A secondary column next to the sidebar is allowed only where a section needs persistent settings (Experiments: provider selection). It uses the Obsidian surface and the same panel rules.
@@ -235,6 +235,7 @@ Current map:
 | Architectures | None (the selected architecture is a level 1 selection) | None |
 | Models | Add connection (primary), edit a connection, role default, connection details | Local model download confirm |
 | Storage | Add connection (primary), edit a connection, store chooser, connection details | Database switch confirm |
+| Account (top bar, not a section) | Change password | None (the account menu is a popover, part of its control) |
 
 Self-check before a UI change is done: name the level of every screen, drawer and dialog you added or changed. If a drawer or a dialog opens from another drawer, move one of them to a level 2 screen.
 
