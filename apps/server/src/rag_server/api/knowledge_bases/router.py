@@ -13,6 +13,7 @@ from rag_sdk.knowledge.errors import UnknownKnowledgeBaseError
 from rag_sdk.knowledge.schemas import KnowledgeBundle
 from rag_sdk.vector_stores.base import VectorStore
 from rag_sdk.vector_stores.errors import VectorStoreOperationError
+from rag_server.api.batch_deletion import BatchDeletion
 from rag_server.api.datasets.dependencies import get_dataset_service
 from rag_server.api.dependencies import provider_selection_errors_to_http
 from rag_server.api.knowledge_bases.dependencies import (
@@ -21,15 +22,21 @@ from rag_server.api.knowledge_bases.dependencies import (
     get_organiser_model_resolver,
     get_preview_embedding_model,
     get_requested_ingestion_pipeline,
+    index_deletion_errors_to_http,
     knowledge_base_contents_errors_to_http,
     knowledge_base_draft_errors_to_http,
     requested_embedding_model_name,
+    requested_embedding_selection,
     requested_language_model_selection,
 )
-from rag_server.api.knowledge_bases.schemas import IngestRequestBody
+from rag_server.api.knowledge_bases.schemas import (
+    IndexBatchDeleteRequest,
+    IngestRequestBody,
+    KnowledgeBaseBatchDeleteRequest,
+)
+from rag_server.api.schemas import BatchDeleteResult
 from rag_server.application.datasets.service import DatasetService
 from rag_server.application.indexes.errors import (
-    DefaultIndexDeletionError,
     IndexAlreadyDefaultError,
     IndexBuildInProgressError,
     UnknownIndexError,
@@ -72,11 +79,13 @@ from rag_server.application.knowledge_bases.service import (
     load_knowledge_base_bundle,
     run_ingestion,
 )
+from rag_server.application.providers.resolution import ProviderSelectionResolver
 from rag_server.application.providers.role_schemas import ProviderSelection
 from rag_server.composition import (
     get_graph_store,
     get_index_build_registry,
     get_knowledge_base_loader,
+    get_provider_selection_resolver,
     get_reindex_lock,
     get_settings,
     get_vector_store,
@@ -104,6 +113,36 @@ def list_knowledge_bases(
     vector_store: VectorStore = Depends(get_vector_store),
 ) -> list[KnowledgeBaseInfo]:
     return knowledge_base_infos(settings, vector_store, embedding_model_name)
+
+
+@router.post("/batch-delete", response_model=BatchDeleteResult)
+async def batch_delete_knowledge_bases(
+    request: KnowledgeBaseBatchDeleteRequest,
+    service: KnowledgeBaseDraftService = Depends(get_knowledge_base_draft_service),
+    vector_store: VectorStore = Depends(get_vector_store),
+    graph_store: GraphStore | None = Depends(get_graph_store),
+    index_builds: IndexBuildRegistry = Depends(get_index_build_registry),
+    dataset_service: DatasetService = Depends(get_dataset_service),
+    reindex_lock: asyncio.Lock = Depends(get_reindex_lock),
+) -> BatchDeleteResult:
+    batch = BatchDeletion()
+    for knowledge_base_id in request.knowledge_base_ids:
+        with batch.deleting(knowledge_base_id), knowledge_base_draft_errors_to_http():
+            await service.delete_knowledge_base(
+                knowledge_base_id,
+                vector_store=vector_store,
+                graph_store=graph_store,
+                index_builds=index_builds,
+                dataset_service=dataset_service,
+                reindex_lock=reindex_lock,
+            )
+    result = batch.result()
+    logger.info(
+        "knowledge_bases_batch_deleted",
+        deleted=result.deleted,
+        failed=[failure.id for failure in result.failures],
+    )
+    return result
 
 
 @router.post("/{knowledge_base_id}/ingest", response_model=IngestionReport)
@@ -199,13 +238,38 @@ def delete_knowledge_base_index(
     registry: IndexBuildRegistry = Depends(get_index_build_registry),
 ) -> Response:
     ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
-    try:
+    with index_deletion_errors_to_http():
         delete_index(knowledge_base_id, index_id, vector_store, embedding_model_name, registry)
-    except UnknownIndexError as error:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
-    except (DefaultIndexDeletionError, IndexBuildInProgressError) as error:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/{knowledge_base_id}/indexes/batch-delete", response_model=BatchDeleteResult)
+def batch_delete_knowledge_base_indexes(
+    knowledge_base_id: str,
+    request: IndexBatchDeleteRequest,
+    resolver: ProviderSelectionResolver = Depends(get_provider_selection_resolver),
+    settings: Settings = Depends(get_settings),
+    vector_store: VectorStore = Depends(get_vector_store),
+    registry: IndexBuildRegistry = Depends(get_index_build_registry),
+) -> BatchDeleteResult:
+    embedding_model_name = requested_embedding_model_name(
+        requested_embedding_selection(request.embedding_connection_id, request.embedding_model),
+        resolver,
+        settings,
+    )
+    ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
+    batch = BatchDeletion()
+    for index_id in request.index_ids:
+        with batch.deleting(index_id), index_deletion_errors_to_http():
+            delete_index(knowledge_base_id, index_id, vector_store, embedding_model_name, registry)
+    result = batch.result()
+    logger.info(
+        "knowledge_base_indexes_batch_deleted",
+        knowledge_base_id=knowledge_base_id,
+        deleted=result.deleted,
+        failed=[failure.id for failure in result.failures],
+    )
+    return result
 
 
 @router.post(

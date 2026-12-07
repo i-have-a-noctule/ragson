@@ -566,6 +566,82 @@ def test_switching_the_database_copies_history_when_asked(tmp_path):
     assert deleting_builtin.status_code == 409
 
 
+def create_qdrant_connection(service: InfrastructureConnectionService, name: str) -> str:
+    return service.create_connection(
+        CreateInfrastructureConnectionRequest(
+            infrastructure_type=InfrastructureType.QDRANT,
+            display_name=name,
+            settings={"url": f"http://{name}:6333"},
+        ).draft
+    ).connection_id
+
+
+def test_batch_delete_removes_every_infrastructure_connection(tmp_path):
+    harness = build_harness(tmp_path / "kbs", admin_api_token=ADMIN_TOKEN)
+    with make_infrastructure_client(tmp_path, harness, []) as client:
+        connection_ids = [
+            create_qdrant_connection(harness.infrastructure_connections, "first"),
+            create_qdrant_connection(harness.infrastructure_connections, "second"),
+        ]
+        response = client.post(
+            "/infrastructure/connections/batch-delete",
+            headers=ADMIN_HEADERS,
+            json={"connection_ids": connection_ids},
+        )
+        remaining = client.get("/infrastructure/connections").json()
+
+    assert response.status_code == 200, response.text
+    assert response.json() == {"deleted": connection_ids, "failures": []}
+    assert not {connection["connection_id"] for connection in remaining} & set(connection_ids)
+
+
+def test_batch_delete_refuses_active_built_in_and_unknown_connections(tmp_path):
+    harness = build_harness(tmp_path / "kbs", admin_api_token=ADMIN_TOKEN)
+    with make_infrastructure_client(tmp_path, harness, []) as client:
+        connections = harness.infrastructure_connections
+        active_id = create_qdrant_connection(connections, "active")
+        idle_id = create_qdrant_connection(connections, "idle")
+        connections.update_defaults({InfrastructureKind.VECTOR_STORE: active_id})
+        requested_ids = [active_id, SQLITE_CONNECTION_ID, "usr_missing", idle_id]
+        single_failures = {
+            connection_id: client.delete(
+                f"/infrastructure/connections/{connection_id}", headers=ADMIN_HEADERS
+            )
+            for connection_id in requested_ids[:3]
+        }
+        response = client.post(
+            "/infrastructure/connections/batch-delete",
+            headers=ADMIN_HEADERS,
+            json={"connection_ids": requested_ids},
+        )
+
+    assert response.status_code == 200, response.text
+    assert [single.status_code for single in single_failures.values()] == [409, 409, 404]
+    assert response.json() == {
+        "deleted": [idle_id],
+        "failures": [
+            {"id": connection_id, "detail": single.json()["detail"]}
+            for connection_id, single in single_failures.items()
+        ],
+    }
+
+
+def test_batch_delete_rejects_an_empty_infrastructure_list_and_requires_the_token(tmp_path):
+    harness = build_harness(tmp_path / "kbs", admin_api_token=ADMIN_TOKEN)
+    with make_infrastructure_client(tmp_path, harness, []) as client:
+        empty = client.post(
+            "/infrastructure/connections/batch-delete",
+            headers=ADMIN_HEADERS,
+            json={"connection_ids": []},
+        )
+        anonymous = client.post(
+            "/infrastructure/connections/batch-delete", json={"connection_ids": ["usr_missing"]}
+        )
+
+    assert empty.status_code == 422
+    assert anonymous.status_code == 401
+
+
 def test_activating_a_graph_reindexes_but_disabling_it_does_not():
     activation = ActiveConnectionChange(
         kind=InfrastructureKind.GRAPH_STORE,

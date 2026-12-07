@@ -139,13 +139,17 @@ def _upload_paths(harness: TestHarness, knowledge_base_id: str) -> KnowledgeBase
     )
 
 
-def _create_published_knowledge_base(client: TestClient) -> dict:
+def _create_published_knowledge_base(
+    client: TestClient, knowledge_base_id: str = UPLOADED_ID
+) -> dict:
     assert (
-        _upload(client, UPLOADED_ID, [("handbook.md", HANDBOOK_MARKDOWN.encode())]).status_code
+        _upload(
+            client, knowledge_base_id, [("handbook.md", HANDBOOK_MARKDOWN.encode())]
+        ).status_code
         == 202
     )
-    assert _wait_for_draft(client, UPLOADED_ID)["status"] == "ready"
-    return client.post(f"/knowledge-bases/{UPLOADED_ID}/draft/publish").json()
+    assert _wait_for_draft(client, knowledge_base_id)["status"] == "ready"
+    return client.post(f"/knowledge-bases/{knowledge_base_id}/draft/publish").json()
 
 
 def test_upload_previews_validates_and_publishes_an_okf_bundle(tmp_path):
@@ -318,6 +322,53 @@ def test_deleting_an_uploaded_knowledge_base_removes_every_trace(tmp_path):
     ]
     assert not (harness.settings.knowledge_bases_directory / UPLOADED_ID).exists()
     assert not _upload_paths(harness, UPLOADED_ID).root.exists()
+
+
+def test_batch_delete_removes_every_uploaded_knowledge_base(tmp_path):
+    second_id = "second_handbook"
+    client, _ = _client(tmp_path)
+    with client:
+        _create_published_knowledge_base(client)
+        _create_published_knowledge_base(client, second_id)
+        response = client.post(
+            "/knowledge-bases/batch-delete", json={"knowledge_base_ids": [UPLOADED_ID, second_id]}
+        )
+        listing = [item["id"] for item in client.get("/knowledge-bases").json()]
+
+    assert response.status_code == 200, response.text
+    assert response.json() == {"deleted": [UPLOADED_ID, second_id], "failures": []}
+    assert listing == [DEMO_KNOWLEDGE_BASE_ID]
+
+
+def test_batch_delete_refuses_built_in_and_unknown_knowledge_bases(tmp_path):
+    client, _ = _client(tmp_path)
+    with client:
+        _create_published_knowledge_base(client)
+        single_built_in = client.delete(f"/knowledge-bases/{DEMO_KNOWLEDGE_BASE_ID}")
+        single_unknown = client.delete("/knowledge-bases/unknown_kb")
+        response = client.post(
+            "/knowledge-bases/batch-delete",
+            json={"knowledge_base_ids": [DEMO_KNOWLEDGE_BASE_ID, "unknown_kb", UPLOADED_ID]},
+        )
+        listing = [item["id"] for item in client.get("/knowledge-bases").json()]
+
+    assert response.status_code == 200, response.text
+    assert response.json() == {
+        "deleted": [UPLOADED_ID],
+        "failures": [
+            {"id": DEMO_KNOWLEDGE_BASE_ID, "detail": single_built_in.json()["detail"]},
+            {"id": "unknown_kb", "detail": single_unknown.json()["detail"]},
+        ],
+    }
+    assert listing == [DEMO_KNOWLEDGE_BASE_ID]
+
+
+def test_batch_delete_rejects_an_empty_knowledge_base_list(tmp_path):
+    client, _ = _client(tmp_path)
+    with client:
+        response = client.post("/knowledge-bases/batch-delete", json={"knowledge_base_ids": []})
+
+    assert response.status_code == 422
 
 
 def test_an_unreachable_graph_store_does_not_block_deletion(tmp_path):

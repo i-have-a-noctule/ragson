@@ -14,6 +14,7 @@ from fastapi import (
     status,
 )
 
+from rag_server.api.batch_deletion import BatchDeletion
 from rag_server.api.datasets.dependencies import (
     dataset_errors_to_http,
     dataset_generation_errors_to_http,
@@ -22,8 +23,10 @@ from rag_server.api.datasets.dependencies import (
 )
 from rag_server.api.datasets.schemas import (
     DATASET_GENERATION_STATUS_URL_TEMPLATE,
+    DatasetBatchDeleteRequest,
     DatasetGenerationSubmission,
 )
+from rag_server.api.schemas import BatchDeleteResult
 from rag_server.application.dataset_generation.schemas import (
     DatasetGeneration,
     DatasetGenerationRequest,
@@ -48,8 +51,11 @@ from rag_server.infrastructure.app_database.schemas import (
     DatasetSummaryQuery,
 )
 from rag_server.infrastructure.datasets.schemas import DatasetFile
+from rag_server.logging_config import get_logger
 
 router = APIRouter(prefix="/datasets", tags=["datasets"])
+
+logger = get_logger(__name__)
 
 BYTES_PER_MEGABYTE = 1_000_000
 DEFAULT_UPLOAD_NAME = "dataset"
@@ -139,6 +145,23 @@ def get_dataset_generation(
 ) -> DatasetGeneration:
     with dataset_generation_errors_to_http():
         return generations.get(generation_id)
+
+
+@router.post("/batch-delete", response_model=BatchDeleteResult)
+def batch_delete_datasets(
+    request: DatasetBatchDeleteRequest, datasets: DatasetService = Depends(get_dataset_service)
+) -> BatchDeleteResult:
+    batch = BatchDeletion()
+    for dataset_id in request.dataset_ids:
+        with batch.deleting(dataset_id), dataset_errors_to_http():
+            datasets.delete_dataset(dataset_id)
+    result = batch.result()
+    logger.info(
+        "datasets_batch_deleted",
+        deleted=result.deleted,
+        failed=[failure.id for failure in result.failures],
+    )
+    return result
 
 
 @router.get("/{dataset_id}", response_model=Dataset)

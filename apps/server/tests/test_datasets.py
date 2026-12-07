@@ -317,3 +317,44 @@ def test_assignment_keeps_knowledge_bases_that_left_the_disk(tmp_path):
         service.assign_knowledge_bases(
             "d", KnowledgeBaseAssignment(knowledge_base_ids=("removed_kb",))
         )
+
+
+def _create_dataset(client, name: str) -> str:
+    return client.post("/datasets", json={"name": name}).json()["dataset_id"]
+
+
+def test_batch_delete_removes_every_dataset(tmp_path):
+    with datasets_client(tmp_path) as client:
+        dataset_ids = [_create_dataset(client, "First"), _create_dataset(client, "Second")]
+        response = client.post("/datasets/batch-delete", json={"dataset_ids": dataset_ids})
+        remaining = [summary["dataset_id"] for summary in client.get("/datasets").json()]
+
+    assert response.status_code == 200, response.text
+    assert response.json() == {"deleted": dataset_ids, "failures": []}
+    assert not set(dataset_ids) & set(remaining)
+
+
+def test_batch_delete_reports_a_missing_dataset_and_deletes_the_rest(tmp_path):
+    with datasets_client(tmp_path) as client:
+        dataset_id = _create_dataset(client, "Kept for deletion")
+        single_missing = client.delete("/datasets/absent")
+        response = client.post(
+            "/datasets/batch-delete", json={"dataset_ids": ["absent", dataset_id]}
+        )
+        deleted = client.get(f"/datasets/{dataset_id}")
+
+    assert response.status_code == 200, response.text
+    assert response.json() == {
+        "deleted": [dataset_id],
+        "failures": [{"id": "absent", "detail": single_missing.json()["detail"]}],
+    }
+    assert deleted.status_code == 404
+
+
+def test_batch_delete_rejects_an_empty_or_repeated_dataset_list(tmp_path):
+    with datasets_client(tmp_path) as client:
+        empty = client.post("/datasets/batch-delete", json={"dataset_ids": []})
+        repeated = client.post("/datasets/batch-delete", json={"dataset_ids": ["a", "a"]})
+
+    assert empty.status_code == 422
+    assert repeated.status_code == 422

@@ -22,6 +22,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/datasets/batch-delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Batch Delete Datasets */
+        post: operations["batch_delete_datasets_datasets_batch_delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/datasets/generations": {
         parameters: {
             query?: never;
@@ -299,6 +316,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/infrastructure/connections/batch-delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Batch Delete Infrastructure Connections */
+        post: operations["batch_delete_infrastructure_connections_infrastructure_connections_batch_delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/infrastructure/connections/{connection_id}": {
         parameters: {
             query?: never;
@@ -398,6 +432,23 @@ export interface paths {
         get: operations["list_knowledge_bases_knowledge_bases_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/knowledge-bases/batch-delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Batch Delete Knowledge Bases */
+        post: operations["batch_delete_knowledge_bases_knowledge_bases_batch_delete_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -578,6 +629,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/knowledge-bases/{knowledge_base_id}/indexes/batch-delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Batch Delete Knowledge Base Indexes */
+        post: operations["batch_delete_knowledge_base_indexes_knowledge_bases__knowledge_base_id__indexes_batch_delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/knowledge-bases/{knowledge_base_id}/indexes/{index_id}": {
         parameters: {
             query?: never;
@@ -658,6 +726,23 @@ export interface paths {
         put?: never;
         /** Create Provider Connection */
         post: operations["create_provider_connection_providers_connections_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/providers/connections/batch-delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Batch Delete Provider Connections */
+        post: operations["batch_delete_provider_connections_providers_connections_batch_delete_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -953,6 +1038,20 @@ export interface components {
              */
             unsupported_figures: string[];
         };
+        /** BatchDeleteFailure */
+        BatchDeleteFailure: {
+            /** Detail */
+            detail: string;
+            /** Id */
+            id: string;
+        };
+        /** BatchDeleteResult */
+        BatchDeleteResult: {
+            /** Deleted */
+            deleted: string[];
+            /** Failures */
+            failures: components["schemas"]["BatchDeleteFailure"][];
+        };
         /** BatchJobSnapshot */
         BatchJobSnapshot: {
             /**
@@ -1232,6 +1331,11 @@ export interface components {
          * @enum {string}
          */
         ConceptType: "concept" | "guide" | "reference";
+        /** ConnectionBatchDeleteRequest */
+        ConnectionBatchDeleteRequest: {
+            /** Connection Ids */
+            connection_ids: string[];
+        };
         /** ConnectionCatalogResponse[InfrastructureTypeView] */
         ConnectionCatalogResponse_InfrastructureTypeView_: {
             /** Admin Token Configured */
@@ -1423,6 +1527,11 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /** DatasetBatchDeleteRequest */
+        DatasetBatchDeleteRequest: {
+            /** Dataset Ids */
+            dataset_ids: string[];
         };
         /** DatasetCase */
         DatasetCase: {
@@ -2230,6 +2339,15 @@ export interface components {
              */
             top_k: number;
         };
+        /** IndexBatchDeleteRequest */
+        IndexBatchDeleteRequest: {
+            /** Embedding Connection Id */
+            embedding_connection_id?: string | null;
+            /** Embedding Model */
+            embedding_model?: string | null;
+            /** Index Ids */
+            index_ids: string[];
+        };
         /** IndexBuildRequest */
         IndexBuildRequest: {
             /** Chunking */
@@ -2426,6 +2544,11 @@ export interface components {
         JsonValue: unknown;
         /** KnowledgeBaseAssignment */
         KnowledgeBaseAssignment: {
+            /** Knowledge Base Ids */
+            knowledge_base_ids: string[];
+        };
+        /** KnowledgeBaseBatchDeleteRequest */
+        KnowledgeBaseBatchDeleteRequest: {
             /** Knowledge Base Ids */
             knowledge_base_ids: string[];
         };
@@ -3507,6 +3630,39 @@ export interface operations {
             };
         };
     };
+    batch_delete_datasets_datasets_batch_delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatasetBatchDeleteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchDeleteResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     start_dataset_generation_datasets_generations_post: {
         parameters: {
             query?: never;
@@ -4163,6 +4319,39 @@ export interface operations {
             };
         };
     };
+    batch_delete_infrastructure_connections_infrastructure_connections_batch_delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectionBatchDeleteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchDeleteResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_infrastructure_connection_infrastructure_connections__connection_id__get: {
         parameters: {
             query?: never;
@@ -4401,6 +4590,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["KnowledgeBaseInfo"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    batch_delete_knowledge_bases_knowledge_bases_batch_delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KnowledgeBaseBatchDeleteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchDeleteResult"];
                 };
             };
             /** @description Validation Error */
@@ -4861,6 +5083,41 @@ export interface operations {
             };
         };
     };
+    batch_delete_knowledge_base_indexes_knowledge_bases__knowledge_base_id__indexes_batch_delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                knowledge_base_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IndexBatchDeleteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchDeleteResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     delete_knowledge_base_index_knowledge_bases__knowledge_base_id__indexes__index_id__delete: {
         parameters: {
             query?: {
@@ -5038,6 +5295,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProviderConnectionView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    batch_delete_provider_connections_providers_connections_batch_delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectionBatchDeleteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchDeleteResult"];
                 };
             };
             /** @description Validation Error */

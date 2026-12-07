@@ -1,5 +1,6 @@
 from fastapi import APIRouter, BackgroundTasks, Depends, Response, status
 
+from rag_server.api.batch_deletion import BatchDeletion
 from rag_server.api.providers.dependencies import (
     InputRedactingRoute,
     is_admin_token_configured,
@@ -7,7 +8,11 @@ from rag_server.api.providers.dependencies import (
     require_admin_token,
 )
 from rag_server.api.providers.schemas import LocalModelDownloadRequest, LocalModelInspectRequest
-from rag_server.api.schemas import ConnectionCatalogResponse
+from rag_server.api.schemas import (
+    BatchDeleteResult,
+    ConnectionBatchDeleteRequest,
+    ConnectionCatalogResponse,
+)
 from rag_server.application.providers.catalog_views import provider_type_views
 from rag_server.application.providers.connection_testing import (
     run_and_store_connection_test,
@@ -50,9 +55,12 @@ from rag_server.infrastructure.catalogs.schemas import ProviderCapability
 from rag_server.infrastructure.connections.schemas import ConnectionStatus
 from rag_server.infrastructure.local_models.local_model_manager import LocalModelManager
 from rag_server.infrastructure.local_models.schemas import LocalModelInfo
+from rag_server.logging_config import get_logger
 
 router = APIRouter(prefix="/providers", tags=["providers"], route_class=InputRedactingRoute)
 admin_only = [Depends(require_admin_token)]
+
+logger = get_logger(__name__)
 
 
 @router.get("/types", response_model=ConnectionCatalogResponse[ProviderTypeView])
@@ -73,6 +81,24 @@ def list_provider_connections(
 ) -> list[ProviderConnectionView]:
     with provider_errors_to_http():
         return list(connections.list_connections())
+
+
+@router.post("/connections/batch-delete", response_model=BatchDeleteResult, dependencies=admin_only)
+def batch_delete_provider_connections(
+    request: ConnectionBatchDeleteRequest,
+    connections: ProviderConnectionService = Depends(get_provider_connection_service),
+) -> BatchDeleteResult:
+    batch = BatchDeletion()
+    for connection_id in request.connection_ids:
+        with batch.deleting(connection_id), provider_errors_to_http():
+            connections.delete_connection(connection_id)
+    result = batch.result()
+    logger.info(
+        "provider_connections_batch_deleted",
+        deleted=result.deleted,
+        failed=[failure.id for failure in result.failures],
+    )
+    return result
 
 
 @router.get("/connections/{connection_id}", response_model=ProviderConnectionView)

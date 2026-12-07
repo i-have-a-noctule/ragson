@@ -662,6 +662,82 @@ def test_index_variants_build_alongside_default_and_run_as_experiment_matrix(tmp
         assert [index["index_id"] for index in remaining] == ["default", "recursive-120-20"]
 
 
+SENTENCE_CHUNKING = {"chunker": "sentence", "sentences_per_chunk": 2, "sentence_overlap": 0}
+WHOLE_DOCUMENT_CHUNKING = {"chunker": "whole_doc"}
+
+
+def build_index_variants(client: TestClient, *chunkings: dict) -> list[str]:
+    client.post(f"/knowledge-bases/{DEMO_KNOWLEDGE_BASE_ID}/ingest")
+    index_ids = []
+    for chunking in chunkings:
+        build = client.post(
+            f"/knowledge-bases/{DEMO_KNOWLEDGE_BASE_ID}/indexes", json={"chunking": chunking}
+        )
+        assert build.status_code == 202, build.text
+        index_ids.append(build.json()["index_id"])
+        wait_for_index_builds(client, DEMO_KNOWLEDGE_BASE_ID)
+    return index_ids
+
+
+def test_batch_delete_removes_every_index_variant(tmp_path):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    client, _ = make_client(tmp_path)
+    with client:
+        index_ids = build_index_variants(client, SENTENCE_CHUNKING, WHOLE_DOCUMENT_CHUNKING)
+        response = client.post(
+            f"/knowledge-bases/{DEMO_KNOWLEDGE_BASE_ID}/indexes/batch-delete",
+            json={"index_ids": index_ids},
+        )
+        remaining = client.get(f"/knowledge-bases/{DEMO_KNOWLEDGE_BASE_ID}/indexes").json()
+
+    assert response.status_code == 200, response.text
+    assert response.json() == {"deleted": index_ids, "failures": []}
+    assert [index["index_id"] for index in remaining] == ["default"]
+
+
+def test_batch_delete_refuses_the_default_and_unknown_indexes(tmp_path):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    client, _ = make_client(tmp_path)
+    indexes_path = f"/knowledge-bases/{DEMO_KNOWLEDGE_BASE_ID}/indexes"
+    with client:
+        [sentence_index_id] = build_index_variants(client, SENTENCE_CHUNKING)
+        single_default = client.delete(f"{indexes_path}/default")
+        single_missing = client.delete(f"{indexes_path}/missing")
+        response = client.post(
+            f"{indexes_path}/batch-delete",
+            json={"index_ids": ["default", "missing", sentence_index_id]},
+        )
+        remaining = client.get(indexes_path).json()
+
+    assert response.status_code == 200, response.text
+    assert response.json() == {
+        "deleted": [sentence_index_id],
+        "failures": [
+            {"id": "default", "detail": single_default.json()["detail"]},
+            {"id": "missing", "detail": single_missing.json()["detail"]},
+        ],
+    }
+    assert [index["index_id"] for index in remaining] == ["default"]
+
+
+def test_batch_delete_rejects_an_empty_index_list_or_a_partial_embedding(tmp_path):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    client, _ = make_client(tmp_path)
+    batch_delete_path = f"/knowledge-bases/{DEMO_KNOWLEDGE_BASE_ID}/indexes/batch-delete"
+    with client:
+        empty = client.post(batch_delete_path, json={"index_ids": []})
+        partial_embedding = client.post(
+            batch_delete_path, json={"index_ids": ["default"], "embedding_model": "fake"}
+        )
+        unknown_knowledge_base = client.post(
+            "/knowledge-bases/unknown_kb/indexes/batch-delete", json={"index_ids": ["default"]}
+        )
+
+    assert empty.status_code == 422
+    assert partial_embedding.status_code == 422
+    assert unknown_knowledge_base.status_code == 404
+
+
 def test_replacing_default_index_survives_incremental_reingest(tmp_path):
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
     client, _ = make_client(tmp_path)
