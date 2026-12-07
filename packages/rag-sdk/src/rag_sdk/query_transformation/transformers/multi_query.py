@@ -38,4 +38,5 @@ class MultiQueryTransformer(QueryTransformer):
                 "query_expansion_fallback_applied", requested_count=request.variant_count
             )
             return QueryVariants(queries=(), usage=completion.usage)
-        return QueryVariants(queries=tuple(variants), usage=completion.usage)
+        requested_variants = tuple(variants[: request.variant_count])
+        return QueryVariants(queries=requested_variants, usage=completion.usage)

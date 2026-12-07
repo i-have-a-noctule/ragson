@@ -1,8 +1,9 @@
+import threading
 import time
 
 import pytest
 
-from rag_sdk.core.fan_out import fan_out
+from rag_sdk.core.fan_out import MAXIMUM_FAN_OUT_WORKERS, fan_out
 from rag_sdk.core.latency import record_latency, recording_latency
 
 
@@ -34,3 +35,20 @@ def test_the_first_branch_error_propagates():
 
     with pytest.raises(ValueError, match="branch failed"):
         fan_out([lambda: slow_call("ok", 0.01), failing_call])
+
+
+def test_many_branches_share_a_bounded_pool_and_keep_their_order():
+    branch_count = MAXIMUM_FAN_OUT_WORKERS * 3
+    thread_names: set[str] = set()
+
+    def record_thread(position: int) -> int:
+        thread_names.add(threading.current_thread().name)
+        time.sleep(0.01)
+        return position
+
+    positions = fan_out(
+        [lambda position=position: record_thread(position) for position in range(branch_count)]
+    )
+
+    assert positions == list(range(branch_count))
+    assert len(thread_names) <= MAXIMUM_FAN_OUT_WORKERS

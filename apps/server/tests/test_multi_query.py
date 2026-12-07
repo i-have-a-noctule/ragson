@@ -7,6 +7,7 @@ from rag_sdk.embeddings.schemas import EmbeddingBatch, EmbeddingInputType
 from rag_sdk.fusion.fusers.reciprocal_rank import ReciprocalRankFusion
 from rag_sdk.fusion.schemas import RankFusionConfig
 from rag_sdk.language_models.schemas import CompletionRequest, CompletionResult
+from rag_sdk.query_transformation.schemas import TransformRequest
 from rag_sdk.query_transformation.transformers.multi_query import MultiQueryTransformer
 from rag_sdk.retrieval.retrievers.transformed_query import TransformedQueryRetriever
 from rag_sdk.retrieval.retrievers.vector import VectorRetriever
@@ -92,3 +93,17 @@ def test_query_expansion_falls_back_to_original_query_on_prose(tmp_path):
     assert result.details.variants == ()
     assert [ranked.label for ranked in result.details.fusion.ranked_lists] == ["query original"]
     assert result.chunks
+
+
+class FloodingLanguageModel(FakeLanguageModel):
+    @override
+    def _complete(self, request: CompletionRequest) -> CompletionResult:
+        return CompletionResult(content=json.dumps([f"variant {number}" for number in range(50)]))
+
+
+def test_query_expansion_keeps_only_the_requested_variants():
+    transformer = MultiQueryTransformer(language_model=FloodingLanguageModel())
+
+    variants = transformer.transform(TransformRequest(query="query original", variant_count=3))
+
+    assert variants.queries == ("variant 0", "variant 1", "variant 2")
