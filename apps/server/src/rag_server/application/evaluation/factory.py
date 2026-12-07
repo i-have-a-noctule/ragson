@@ -1,34 +1,12 @@
 from rag_sdk.embeddings.base import EmbeddingModel
-from rag_sdk.evaluation.base import CorrectnessJudge, HallucinationDetector, Metric
+from rag_sdk.evaluation.base import CorrectnessJudge, HallucinationDetector
 from rag_sdk.evaluation.evaluators.answer_evaluator import AnswerEvaluator
-from rag_sdk.evaluation.gates import (
-    HallucinationDetectorGate,
-    RetrievalAnswerMismatchGate,
-    UnsupportedFiguresGate,
-)
-from rag_sdk.evaluation.metrics.agentic import (
-    DuplicateSearchCount,
-    EvidencePathScore,
-    ToolCallCount,
-)
-from rag_sdk.evaluation.metrics.context import (
-    HallucinatedCharacterFraction,
-    OverRefusal,
-    QuestionContextSimilarity,
-)
-from rag_sdk.evaluation.metrics.correctness import CorrectnessProbability
-from rag_sdk.evaluation.metrics.grounding import (
-    CitationsOutsideContextCount,
-    SentenceSupport,
-    UnsupportedFigureCount,
-)
-from rag_sdk.evaluation.metrics.retrieval import (
-    MeanReciprocalRank,
-    NormalizedDiscountedCumulativeGain,
-    SourceRecall,
-    TokenRecall,
-)
 from rag_sdk.tracing.base import TracingRuntime
+from rag_server.application.evaluation.registry import (
+    GATE_BUILDERS,
+    METRIC_BUILDERS,
+    EvaluationBuildContext,
+)
 from rag_server.config import Settings
 
 
@@ -47,38 +25,13 @@ class AnswerEvaluatorFactory:
     def evaluator(
         self, *, embedding_model: EmbeddingModel, correctness_judge: CorrectnessJudge | None
     ) -> AnswerEvaluator:
-        reference_free_metrics: list[Metric] = [
-            UnsupportedFigureCount(),
-            HallucinatedCharacterFraction(),
-            SentenceSupport(),
-            CitationsOutsideContextCount(),
-            QuestionContextSimilarity(),
-            OverRefusal(
-                minimum_context_similarity=self._settings.evaluation_over_refusal_context_similarity
-            ),
-            ToolCallCount(),
-            DuplicateSearchCount(),
-            EvidencePathScore(),
-        ]
-        reference_metrics: list[Metric] = [
-            CorrectnessProbability(judge=correctness_judge),
-            TokenRecall(),
-            SourceRecall(),
-            MeanReciprocalRank(),
-            NormalizedDiscountedCumulativeGain(),
-        ]
+        context = EvaluationBuildContext(
+            settings=self._settings, correctness_judge=correctness_judge
+        )
         return AnswerEvaluator(
             hallucination_detector=self._hallucination_detector,
             embedding_model=embedding_model,
-            metrics=[*reference_free_metrics, *reference_metrics],
-            gates=[
-                UnsupportedFiguresGate(),
-                HallucinationDetectorGate(
-                    maximum_fraction=self._settings.evaluation_maximum_hallucinated_fraction
-                ),
-                RetrievalAnswerMismatchGate(
-                    minimum_similarity=self._settings.evaluation_minimum_context_similarity
-                ),
-            ],
+            metrics=[build_metric(context) for build_metric in METRIC_BUILDERS.values()],
+            gates=[build_gate(context) for build_gate in GATE_BUILDERS.values()],
             tracing=self._tracing,
         )
