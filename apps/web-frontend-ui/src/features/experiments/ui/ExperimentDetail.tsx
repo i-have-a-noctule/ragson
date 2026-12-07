@@ -11,16 +11,22 @@ import {
 	Grid3x3,
 	ListChecks,
 	ListOrdered,
+	RefreshCw,
 	RotateCcw,
 	Swords,
 	Trophy,
 } from "lucide-react";
 import { useState } from "react";
-import { useTestsets } from "@/features/testsets";
 import { displayNameOf, useKnowledgeBases } from "@/features/knowledge-bases";
 import { useStrategyDirectory } from "@/features/strategies";
+import { useTestsets } from "@/features/testsets";
 import { isRetryable, messageOf } from "@/shared/api/api-error";
-import { formatDateTime, formatInt, formatPercent } from "@/shared/lib/format";
+import {
+	formatDate,
+	formatDateTime,
+	formatInt,
+	formatPercent,
+} from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { PageHeader } from "@/shared/ui/PageHeader";
@@ -42,6 +48,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/shared/ui/table";
+import { useRescoreExperiment } from "../api/experiment-mutations";
 import {
 	experimentQueryOptions,
 	useExperiments,
@@ -243,6 +250,7 @@ export function ExperimentDetail({
 	const experiments = useExperiments();
 	const testsets = useTestsets();
 	const knowledgeBases = useKnowledgeBases();
+	const rescore = useRescoreExperiment(experimentId);
 	const tieBreak = search.tie ?? DEFAULT_TIE_BREAK;
 	const updateSearch = (next: Partial<ExperimentDetailSearch>) =>
 		void navigate({
@@ -356,9 +364,36 @@ export function ExperimentDetail({
 								{formatDateTime(experiment.created_at)}
 							</span>
 						)}
+						{experiment.rescored_at && (
+							<span className="tag tag-changed">
+								Re-scored {formatDate(experiment.rescored_at)}
+							</span>
+						)}
 					</span>
 				}
+				actions={
+					<Button
+						type="button"
+						variant="secondary"
+						disabled={isActive || rescore.isPending}
+						onClick={() => rescore.mutate()}
+					>
+						<RefreshCw size={14} aria-hidden="true" />
+						Re-score
+					</Button>
+				}
 			/>
+			{rescore.isError && (
+				<Alert>
+					{messageOf(rescore.error, "Could not start the re-score.")}
+				</Alert>
+			)}
+			{experiment.rescore_error && !isActive && (
+				<Alert>
+					<span>The last re-score failed, so the previous scores stay.</span>
+					<span>{experiment.rescore_error}</span>
+				</Alert>
+			)}
 			{experiment.status === FAILED_STATUS && (
 				<Alert>
 					This experiment failed. Check the backend logs for the failing runs.

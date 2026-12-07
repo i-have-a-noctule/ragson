@@ -17,7 +17,9 @@ export type ScorecardDifference = Schemas["ScorecardDifference"];
 export type StrategyScorecard = Schemas["StrategyScorecard"];
 export type MetricSummary = Schemas["MetricSummary"];
 export type JudgeProvenance = Schemas["JudgeProvenance"];
-export type LatencyStage = keyof NonNullable<StrategyScorecard["stage_latency"]>;
+export type LatencyStage = keyof NonNullable<
+	StrategyScorecard["stage_latency"]
+>;
 export type ScorecardMetric = keyof StrategyScorecard["metrics"];
 export type EvaluationCase = Schemas["EvaluationCase"];
 export type EvaluationCaseResult = Schemas["EvaluationCaseResult"];
