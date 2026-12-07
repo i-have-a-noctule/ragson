@@ -82,12 +82,19 @@ class ExperimentCheckpoint:
         self._last_saved_at = monotonic()
 
     async def save_if_due(self) -> None:
-        if monotonic() - self._last_saved_at < CHECKPOINT_INTERVAL_SECONDS:
-            return
-        await self.save()
+        if self._is_due():
+            await self._save(is_due_only=True)
 
     async def save(self) -> None:
+        await self._save(is_due_only=False)
+
+    def _is_due(self) -> bool:
+        return monotonic() - self._last_saved_at >= CHECKPOINT_INTERVAL_SECONDS
+
+    async def _save(self, *, is_due_only: bool) -> None:
         async with self._lock:
+            if is_due_only and not self._is_due():
+                return
             # Serialize on the event loop: the runs change the experiment there, not in a worker.
             record = stored_experiment(self._experiment)
             await _save_experiment(

@@ -321,3 +321,30 @@ def test_a_stored_unfinished_experiment_with_no_live_job_reads_as_failed(tmp_pat
 
     assert loaded.status is JobStatus.FAILED
     assert summary.status == "failed"
+
+
+async def test_a_finished_job_stays_tracked_until_its_task_ends():
+    registry: JobRegistry[Experiment] = JobRegistry()
+    task_may_end = asyncio.Event()
+    saving = finished_experiment(JobStatus.COMPLETED)
+    registry.track(saving, task_may_end.wait())
+    for _ in range(MAX_COMPLETED_JOBS):
+        registry.track(finished_experiment(JobStatus.COMPLETED), asyncio.sleep(0))
+
+    is_kept_while_saving = saving.experiment_id in registry._jobs
+    task_may_end.set()
+    await asyncio.sleep(0.01)
+    registry.track(finished_experiment(JobStatus.COMPLETED), asyncio.sleep(0))
+
+    assert is_kept_while_saving
+    assert saving.experiment_id not in registry._jobs
+
+
+async def test_cancel_running_stops_every_tracked_task():
+    registry: JobRegistry[Experiment] = JobRegistry()
+    never_set = asyncio.Event()
+    registry.track(finished_experiment(JobStatus.RUNNING), never_set.wait())
+
+    await asyncio.wait_for(registry.cancel_running(), timeout=1)
+
+    assert not registry._running_tasks

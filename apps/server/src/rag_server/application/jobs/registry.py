@@ -20,6 +20,7 @@ class JobRegistry[TrackedJob: (Experiment, DatasetGeneration)]:
     def __init__(self) -> None:
         self._jobs: OrderedDict[str, TrackedJob] = OrderedDict()
         self._running_tasks: set[asyncio.Task[None]] = set()
+        self._running_job_ids: set[str] = set()
 
     def get(self, job_id: str) -> TrackedJob:
         job = self._jobs.get(job_id)
@@ -36,13 +37,24 @@ class JobRegistry[TrackedJob: (Experiment, DatasetGeneration)]:
         self._evict_oldest_finished_jobs()
         task = asyncio.get_running_loop().create_task(work)
         self._running_tasks.add(task)
+        self._running_job_ids.add(job_id)
         task.add_done_callback(self._running_tasks.discard)
+        task.add_done_callback(partial(_forget_running_job, self._running_job_ids, job_id))
         task.add_done_callback(partial(_log_task_failure, job_id))
+
+    async def cancel_running(self) -> None:
+        for task in self._running_tasks:
+            task.cancel()
+        await asyncio.gather(*self._running_tasks, return_exceptions=True)
 
     def _evict_oldest_finished_jobs(self) -> None:
         while len(self._jobs) > MAX_COMPLETED_JOBS:
-            oldest_job = next(iter(self._jobs.values()))
-            is_finished = oldest_job.status in (JobStatus.COMPLETED, JobStatus.FAILED)
+            oldest_job_id, oldest_job = next(iter(self._jobs.items()))
+            # A job is gone from memory only after its task ends, so its final save has landed.
+            is_finished = (
+                oldest_job.status in (JobStatus.COMPLETED, JobStatus.FAILED)
+                and oldest_job_id not in self._running_job_ids
+            )
             if not is_finished:
                 break
             self._jobs.popitem(last=False)
@@ -52,6 +64,10 @@ def _tracked_job_id(job: Experiment | DatasetGeneration) -> str:
     if isinstance(job, Experiment):
         return job.experiment_id
     return job.generation_id
+
+
+def _forget_running_job(running_job_ids: set[str], job_id: str, _task: asyncio.Task[None]) -> None:
+    running_job_ids.discard(job_id)
 
 
 def _log_task_failure(job_id: str, task: asyncio.Task[None]) -> None:

@@ -791,6 +791,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         startup_connection_tests.cancel()
         with suppress(asyncio.CancelledError):
             await startup_connection_tests
+    # Runs still in flight use the stores and the experiment pool, so they stop before both close.
+    await app.state.experiments.cancel_running()
     overridden_provider(app, get_infrastructure_factory)().close_all()
     app.state.experiment_runtime.shutdown()
     app.state.tracing.shutdown()
