@@ -298,6 +298,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/experiments/execution-defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Execution Defaults */
+        get: operations["get_execution_defaults_experiments_execution_defaults_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/experiments/{experiment_id}": {
         parameters: {
             query?: never;
@@ -2143,11 +2160,18 @@ export interface components {
              */
             strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "multi_query" | "agentic";
         };
+        /** ExecutionDefaults */
+        ExecutionDefaults: {
+            /** Max Concurrent Runs */
+            max_concurrent_runs: number;
+            /** Maximum Concurrent Runs */
+            maximum_concurrent_runs: number;
+        };
         /** ExecutionTuning */
         ExecutionTuning: {
             /**
              * Max Concurrent Runs
-             * @default 1
+             * @default 8
              */
             max_concurrent_runs: number;
             /** Provider Max Attempts */
@@ -2215,6 +2239,8 @@ export interface components {
             dataset_id: string;
             /** Knowledge Base Id */
             knowledge_base_id: string;
+            /** Max Concurrent Runs */
+            max_concurrent_runs?: number | null;
             /** Name */
             name: string;
             providers?: components["schemas"]["ProviderSelections"];
@@ -4614,6 +4640,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_execution_defaults_experiments_execution_defaults_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExecutionDefaults"];
                 };
             };
         };

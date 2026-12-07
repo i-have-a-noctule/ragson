@@ -10,3 +10,8 @@ class ExperimentSubmission(BaseModel):
     name: str
     status: JobStatus
     status_url: str
+
+
+class ExecutionDefaults(BaseModel):
+    max_concurrent_runs: int
+    maximum_concurrent_runs: int

@@ -57,12 +57,17 @@ def plan_experiment_execution(
                 components=execution.components,
             )
         )
+    execution_tuning = shared_execution.execution_tuning
+    if request.max_concurrent_runs is not None:
+        execution_tuning = execution_tuning.model_copy(
+            update={"max_concurrent_runs": request.max_concurrent_runs}
+        )
     return ExperimentExecution(
         strategy_factory=shared_execution.strategy_factory,
         evaluator=shared_execution.evaluator,
         tracing=shared_execution.tracing,
         correctness_judge_configured=shared_execution.correctness_judge_configured,
-        execution_tuning=shared_execution.execution_tuning,
+        execution_tuning=execution_tuning,
         provider_selections=request.providers,
         contenders=tuple(contender_executions),
     )

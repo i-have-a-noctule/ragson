@@ -1139,3 +1139,25 @@ def test_breadcrumb_indexes_get_their_own_id():
     with_breadcrumb = plain.model_copy(update={"include_breadcrumb": True})
     assert index_id_for(plain) == "recursive-1000-200"
     assert index_id_for(with_breadcrumb) == "recursive-1000-200-breadcrumb"
+
+
+def test_an_experiment_stores_its_own_parallel_runs(tmp_path):
+    client, _ = make_experiment_client(tmp_path)
+    with client:
+        client.post("/knowledge-bases/demo_kb/ingest")
+        defaults = client.get("/experiments/execution-defaults").json()
+        rejected_counts = [
+            client.post(
+                "/experiments", json=demo_experiment_request(max_concurrent_runs=count)
+            ).status_code
+            for count in (0, defaults["maximum_concurrent_runs"] + 1)
+        ]
+        submission = client.post(
+            "/experiments", json=demo_experiment_request(max_concurrent_runs=3)
+        )
+        experiment = wait_for_experiment(client, submission.json()["experiment_id"])
+
+    assert defaults == {"max_concurrent_runs": 8, "maximum_concurrent_runs": 16}
+    assert rejected_counts == [422, 422]
+    assert experiment["status"] == "completed", experiment
+    assert experiment["execution_tuning"]["max_concurrent_runs"] == 3

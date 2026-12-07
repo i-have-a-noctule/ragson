@@ -26,6 +26,7 @@ from rag_server.application.execution.tuning import ExecutionTuning
 from rag_server.application.providers.role_schemas import ProviderSelections
 from rag_server.application.strategies.factory import StrategyFactory
 from rag_server.application.strategies.schemas import StrategyComponents
+from rag_server.config import MAXIMUM_CONCURRENT_RUNS
 from rag_server.infrastructure.app_database.schemas import ExperimentSummary
 
 EXPERIMENT_NAME_MAXIMUM_LENGTH = 120
@@ -93,6 +94,7 @@ class ExperimentRequest(BaseModel):
     providers: ProviderSelections = Field(default_factory=ProviderSelections)
     baseline_contender_id: str | None = None
     case_ids: list[str] | None = Field(default=None, min_length=1)
+    max_concurrent_runs: int | None = Field(default=None, ge=1, le=MAXIMUM_CONCURRENT_RUNS)
 
     @model_validator(mode="after")
     def contender_ids_are_unique(self) -> Self:

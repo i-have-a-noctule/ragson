@@ -11,6 +11,7 @@ from rag_sdk.chunking.schemas import ChunkerName
 
 ENV_FILE = Path(".env")
 MEBIBYTE = 1024 * 1024
+MAXIMUM_CONCURRENT_RUNS = 16
 
 
 class Settings(BaseSettings):
@@ -86,7 +87,9 @@ class Settings(BaseSettings):
     evaluation_maximum_hallucinated_fraction: float = Field(default=0.1, ge=0.0, le=1.0)
     evaluation_minimum_context_similarity: float = Field(default=0.3, ge=-1.0, le=1.0)
     evaluation_over_refusal_context_similarity: float = Field(default=0.5, ge=-1.0, le=1.0)
-    evaluation_max_concurrent_runs: int = Field(default=1, ge=1, le=8)
+    evaluation_max_concurrent_runs: int = Field(default=8, ge=1, le=MAXIMUM_CONCURRENT_RUNS)
+    experiment_worker_threads: int = Field(default=64, ge=4, le=256)
+    provider_max_concurrent_runs_per_connection: int = Field(default=8, ge=1, le=64)
 
     agent_request_limit: int = Field(default=40, ge=1, le=500)
     agent_output_retries: int = Field(default=2, ge=0, le=5)

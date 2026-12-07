@@ -12,6 +12,7 @@ from rag_server.api.experiments.dependencies import (
 )
 from rag_server.api.experiments.schemas import (
     EXPERIMENT_STATUS_URL_TEMPLATE,
+    ExecutionDefaults,
     ExperimentSubmission,
 )
 from rag_server.application.datasets.service import DatasetService
@@ -36,7 +37,7 @@ from rag_server.composition import (
     get_settings,
     get_vector_store,
 )
-from rag_server.config import Settings
+from rag_server.config import MAXIMUM_CONCURRENT_RUNS, Settings
 from rag_server.infrastructure.app_database.base import ExperimentStore
 from rag_server.infrastructure.app_database.schemas import ExperimentSummary
 
@@ -97,6 +98,14 @@ def list_experiments(
 ) -> list[ExperimentSummary]:
     with experiment_errors_to_http():
         return list_experiment_summaries(experiments_registry, store, limit)
+
+
+@router.get("/execution-defaults", response_model=ExecutionDefaults)
+def get_execution_defaults(settings: Settings = Depends(get_settings)) -> ExecutionDefaults:
+    return ExecutionDefaults(
+        max_concurrent_runs=settings.evaluation_max_concurrent_runs,
+        maximum_concurrent_runs=MAXIMUM_CONCURRENT_RUNS,
+    )
 
 
 @router.get("/{experiment_id}", response_model=Experiment)
