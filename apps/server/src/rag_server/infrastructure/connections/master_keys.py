@@ -16,11 +16,10 @@ logger = get_logger(__name__)
 def _configured_keys(configured: SecretStr | None) -> list[str]:
     if configured is None:
         return []
-    return [
-        key.strip()
-        for key in configured.get_secret_value().split(MASTER_KEY_SEPARATOR)
-        if key.strip()
-    ]
+    stripped_keys = (
+        key.strip() for key in configured.get_secret_value().split(MASTER_KEY_SEPARATOR)
+    )
+    return [key for key in stripped_keys if key]
 
 
 def _file_key(key_file: Path, *, create_when_missing: bool) -> bytes | None:

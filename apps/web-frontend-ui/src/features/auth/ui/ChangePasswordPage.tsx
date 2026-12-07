@@ -12,16 +12,16 @@ import {
 } from "../model/auth-failures";
 import { safeRedirectPath } from "../model/auth-redirect";
 import type { AccountSearch } from "../model/auth-search";
-import {
-	PASSWORD_MAXIMUM_BYTES,
-	PASSWORD_MINIMUM_CHARACTERS,
-	passwordProblem,
-} from "../model/credential-rules";
+import { PASSWORD_HINT, passwordProblem } from "../model/credential-rules";
 import { formText } from "../model/form-values";
 import { AuthFailureAlert } from "./AuthFailureAlert";
 import { PasswordField } from "./PasswordField";
 
-const PASSWORD_HINT = `${PASSWORD_MINIMUM_CHARACTERS} to ${PASSWORD_MAXIMUM_BYTES} characters.`;
+const FIELD = {
+	currentPassword: "current-password",
+	newPassword: "new-password",
+	repeatedPassword: "repeated-password",
+} as const;
 
 /** Level 2, outside the seven sections: opened from the account menu, it returns to the screen in `from`. */
 export function ChangePasswordPage({ search }: { search: AccountSearch }) {
@@ -34,10 +34,10 @@ export function ChangePasswordPage({ search }: { search: AccountSearch }) {
 	async function submit(event: SyntheticEvent<HTMLFormElement>) {
 		event.preventDefault();
 		const form = new FormData(event.currentTarget);
-		const newPassword = formText(form, "new-password");
+		const newPassword = formText(form, FIELD.newPassword);
 		const formProblem = passwordProblem(
 			newPassword,
-			formText(form, "repeated-password"),
+			formText(form, FIELD.repeatedPassword),
 		);
 		if (formProblem) {
 			setFailure({ title: "Check the new password", detail: formProblem });
@@ -46,7 +46,7 @@ export function ChangePasswordPage({ search }: { search: AccountSearch }) {
 		setFailure(null);
 		try {
 			await changePassword.mutateAsync({
-				current_password: formText(form, "current-password"),
+				current_password: formText(form, FIELD.currentPassword),
 				new_password: newPassword,
 			});
 			goBack();
@@ -73,21 +73,21 @@ export function ChangePasswordPage({ search }: { search: AccountSearch }) {
 			>
 				{failure && <AuthFailureAlert failure={failure} />}
 				<PasswordField
-					id="current-password"
-					name="current-password"
+					id={FIELD.currentPassword}
+					name={FIELD.currentPassword}
 					label="Current password"
 					autoComplete="current-password"
 				/>
 				<PasswordField
-					id="new-password"
-					name="new-password"
+					id={FIELD.newPassword}
+					name={FIELD.newPassword}
 					label="New password"
 					autoComplete="new-password"
 					hint={PASSWORD_HINT}
 				/>
 				<PasswordField
-					id="repeated-password"
-					name="repeated-password"
+					id={FIELD.repeatedPassword}
+					name={FIELD.repeatedPassword}
 					label="Repeat the new password"
 					autoComplete="new-password"
 				/>

@@ -1,7 +1,13 @@
 /** Mirrors rag_server/application/auth/credential_policy.py, so the form refuses what the server refuses. */
-export const PASSWORD_MINIMUM_CHARACTERS = 12;
-export const PASSWORD_MAXIMUM_BYTES = 72;
-const USERNAME_PATTERN = /^[A-Za-z0-9._-]{3,64}$/;
+const PASSWORD_MINIMUM_CHARACTERS = 12;
+const PASSWORD_MAXIMUM_BYTES = 72;
+const USERNAME_MINIMUM_CHARACTERS = 3;
+const USERNAME_MAXIMUM_CHARACTERS = 64;
+const USERNAME_PATTERN = new RegExp(
+	`^[A-Za-z0-9._-]{${USERNAME_MINIMUM_CHARACTERS},${USERNAME_MAXIMUM_CHARACTERS}}$`,
+);
+
+export const PASSWORD_HINT = `${PASSWORD_MINIMUM_CHARACTERS} to ${PASSWORD_MAXIMUM_BYTES} characters.`;
 
 const utf8 = new TextEncoder();
 
@@ -20,5 +26,5 @@ export function passwordProblem(
 export function usernameProblem(username: string): string | null {
 	return USERNAME_PATTERN.test(username)
 		? null
-		: "Use 3 to 64 letters, digits, dots, hyphens or underscores.";
+		: `Use ${USERNAME_MINIMUM_CHARACTERS} to ${USERNAME_MAXIMUM_CHARACTERS} letters, digits, dots, hyphens or underscores.`;
 }

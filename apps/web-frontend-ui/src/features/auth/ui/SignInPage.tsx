@@ -12,6 +12,11 @@ import { AuthFailureAlert } from "./AuthFailureAlert";
 import { AuthLayout } from "./AuthLayout";
 import { PasswordField } from "./PasswordField";
 
+const FIELD = {
+	username: "username",
+	password: "password",
+} as const;
+
 /** A gate screen outside the three navigation levels: no shell, no Back. */
 export function SignInPage({ redirect }: { redirect?: string }) {
 	const signIn = useSignIn();
@@ -23,8 +28,8 @@ export function SignInPage({ redirect }: { redirect?: string }) {
 		setFailure(null);
 		try {
 			await signIn.mutateAsync({
-				username: formText(form, "username"),
-				password: formText(form, "password"),
+				username: formText(form, FIELD.username),
+				password: formText(form, FIELD.password),
 			});
 			window.location.assign(safeRedirectPath(redirect));
 		} catch (cause) {
@@ -49,7 +54,7 @@ export function SignInPage({ redirect }: { redirect?: string }) {
 					</Label>
 					<Input
 						id="sign-in-username"
-						name="username"
+						name={FIELD.username}
 						autoComplete="username"
 						spellCheck={false}
 						required
@@ -57,7 +62,7 @@ export function SignInPage({ redirect }: { redirect?: string }) {
 				</div>
 				<PasswordField
 					id="sign-in-password"
-					name="password"
+					name={FIELD.password}
 					label="Password"
 					autoComplete="current-password"
 				/>

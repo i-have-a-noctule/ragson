@@ -114,11 +114,6 @@
 	margin-top: 1px;
 }
 
-.auth-footnote code {
-	font-family: var(--font-code);
-	color: var(--text-body);
-}
-
 @media (max-width: 760px) {
 	.auth-main {
 		padding: var(--spacing-40) var(--spacing-16);

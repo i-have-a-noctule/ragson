@@ -4,6 +4,7 @@ import bcrypt
 
 BCRYPT_COST = 12
 PASSWORD_ENCODING = "utf-8"
+HASH_ENCODING = "ascii"
 DUMMY_PASSWORD = b"ragson-unknown-username"
 
 
@@ -15,11 +16,13 @@ class BcryptPasswordHasher:
         password_hash = bcrypt.hashpw(
             password.encode(PASSWORD_ENCODING), bcrypt.gensalt(rounds=self._cost)
         )
-        return password_hash.decode("ascii")
+        return password_hash.decode(HASH_ENCODING)
 
     def verify(self, password: str, password_hash: str) -> bool:
         try:
-            return bcrypt.checkpw(password.encode(PASSWORD_ENCODING), password_hash.encode("ascii"))
+            return bcrypt.checkpw(
+                password.encode(PASSWORD_ENCODING), password_hash.encode(HASH_ENCODING)
+            )
         except ValueError:
             return False
 
@@ -28,4 +31,6 @@ class BcryptPasswordHasher:
 
     @cached_property
     def _dummy_hash(self) -> str:
-        return bcrypt.hashpw(DUMMY_PASSWORD, bcrypt.gensalt(rounds=self._cost)).decode("ascii")
+        return bcrypt.hashpw(DUMMY_PASSWORD, bcrypt.gensalt(rounds=self._cost)).decode(
+            HASH_ENCODING
+        )

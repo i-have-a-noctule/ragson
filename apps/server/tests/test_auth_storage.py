@@ -6,7 +6,10 @@ import pytest
 from rag_server.infrastructure.auth.errors import AdminAccountExistsError, InvalidSessionTokenError
 from rag_server.infrastructure.auth.password_hasher import BcryptPasswordHasher
 from rag_server.infrastructure.auth.schemas import StoredAdminAccount
-from rag_server.infrastructure.auth.session_tokens import SessionTokenCodec
+from rag_server.infrastructure.auth.session_tokens import (
+    SESSION_SIGNING_KEY_FILE_NAME,
+    SessionTokenCodec,
+)
 from rag_server.infrastructure.auth.sqlite.admin_account_store import SQLiteAdminAccountStore
 from rag_server.infrastructure.errors import EmptyKeyFileError
 from rag_server.infrastructure.key_files import read_or_create_key
@@ -14,9 +17,12 @@ from rag_server.infrastructure.key_files import read_or_create_key
 FAST_BCRYPT_COST = 4
 NOW = datetime(2026, 12, 6, 12, 0, tzinfo=UTC)
 PRIVATE_FILE_MODE = 0o600
+USERNAME = "bryan"
+DATABASE_FILE_NAME = "providers.sqlite3"
+SIGNING_KEY = b"k" * 32
 
 
-def stored_account(username: str = "bryan") -> StoredAdminAccount:
+def stored_account(username: str = USERNAME) -> StoredAdminAccount:
     return StoredAdminAccount(
         username=username,
         password_hash="hash",
@@ -27,7 +33,7 @@ def stored_account(username: str = "bryan") -> StoredAdminAccount:
 
 
 def test_a_key_file_is_created_once_with_private_permissions(tmp_path):
-    key_path = tmp_path / "auth" / "session-signing.key"
+    key_path = tmp_path / "auth" / SESSION_SIGNING_KEY_FILE_NAME
     generated_keys = iter([b"first-key", b"second-key"])
 
     first_read = read_or_create_key(key_path, generate=lambda: next(generated_keys))
@@ -38,7 +44,7 @@ def test_a_key_file_is_created_once_with_private_permissions(tmp_path):
 
 
 def test_the_admin_account_store_keeps_one_account(tmp_path):
-    store = SQLiteAdminAccountStore(database_path=tmp_path / "providers.sqlite3")
+    store = SQLiteAdminAccountStore(database_path=tmp_path / DATABASE_FILE_NAME)
     assert store.get() is None
 
     store.create(stored_account())
@@ -46,11 +52,11 @@ def test_the_admin_account_store_keeps_one_account(tmp_path):
         store.create(stored_account("second"))
 
     assert store.get() == stored_account()
-    assert stat.S_IMODE((tmp_path / "providers.sqlite3").stat().st_mode) == PRIVATE_FILE_MODE
+    assert stat.S_IMODE((tmp_path / DATABASE_FILE_NAME).stat().st_mode) == PRIVATE_FILE_MODE
 
 
 def test_a_password_update_and_a_sign_out_increment_the_session_version(tmp_path):
-    store = SQLiteAdminAccountStore(database_path=tmp_path / "providers.sqlite3")
+    store = SQLiteAdminAccountStore(database_path=tmp_path / DATABASE_FILE_NAME)
     store.create(stored_account())
 
     after_sign_out = store.increment_session_version(updated_at=NOW)
@@ -72,31 +78,31 @@ def test_the_password_hasher_accepts_only_the_hashed_password():
 
 
 def test_a_session_token_round_trips_and_rejects_a_changed_token():
-    codec = SessionTokenCodec(signing_key=b"k" * 32, lifetime=timedelta(days=7))
-    issued = codec.issue(username="bryan", session_version=3, now=datetime.now(UTC))
+    codec = SessionTokenCodec(signing_key=SIGNING_KEY, lifetime=timedelta(days=7))
+    issued = codec.issue(username=USERNAME, session_version=3, now=datetime.now(UTC))
 
     claims = codec.read(issued.token)
     tampered_token = issued.token[:-2] + ("AA" if issued.token[-2:] != "AA" else "BB")
 
-    assert (claims.username, claims.session_version) == ("bryan", 3)
+    assert (claims.username, claims.session_version) == (USERNAME, 3)
     assert claims.expires_at == issued.expires_at.replace(microsecond=0)
     with pytest.raises(InvalidSessionTokenError):
         codec.read(tampered_token)
 
 
 def test_a_session_token_from_another_key_or_an_expired_one_is_rejected():
-    codec = SessionTokenCodec(signing_key=b"k" * 32, lifetime=timedelta(days=7))
+    codec = SessionTokenCodec(signing_key=SIGNING_KEY, lifetime=timedelta(days=7))
     other_codec = SessionTokenCodec(signing_key=b"o" * 32, lifetime=timedelta(days=7))
-    expired = codec.issue(username="bryan", session_version=1, now=NOW - timedelta(days=30))
+    expired = codec.issue(username=USERNAME, session_version=1, now=NOW - timedelta(days=30))
 
     with pytest.raises(InvalidSessionTokenError):
-        codec.read(other_codec.issue(username="bryan", session_version=1, now=NOW).token)
+        codec.read(other_codec.issue(username=USERNAME, session_version=1, now=NOW).token)
     with pytest.raises(InvalidSessionTokenError):
         codec.read(expired.token)
 
 
 def test_an_empty_key_file_is_an_error_not_a_key(tmp_path):
-    key_path = tmp_path / "auth" / "session-signing.key"
+    key_path = tmp_path / "auth" / SESSION_SIGNING_KEY_FILE_NAME
     key_path.parent.mkdir()
     key_path.write_bytes(b"")
 
@@ -105,8 +111,8 @@ def test_an_empty_key_file_is_an_error_not_a_key(tmp_path):
 
 
 def test_a_key_file_leaves_no_temporary_file_behind(tmp_path):
-    key_path = tmp_path / "auth" / "session-signing.key"
+    key_path = tmp_path / "auth" / SESSION_SIGNING_KEY_FILE_NAME
 
     read_or_create_key(key_path, generate=lambda: b"first-key")
 
-    assert [path.name for path in key_path.parent.iterdir()] == ["session-signing.key"]
+    assert [path.name for path in key_path.parent.iterdir()] == [SESSION_SIGNING_KEY_FILE_NAME]

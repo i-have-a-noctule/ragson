@@ -25,6 +25,9 @@ from rag_server.infrastructure.auth.sqlite.admin_account_store import SQLiteAdmi
 FAST_BCRYPT_COST = 4
 PASSWORD = "correct horse battery"
 NEW_PASSWORD = "staple battery horse"
+USERNAME = "bryan"
+DATABASE_FILE_NAME = "providers.sqlite3"
+SIGNING_KEY = b"k" * 32
 
 
 class MovableClock:
@@ -37,14 +40,14 @@ class MovableClock:
 
 def build_service(tmp_path, clock: MovableClock | None = None) -> AdminAuthService:
     return AdminAuthService(
-        store=SQLiteAdminAccountStore(database_path=tmp_path / "providers.sqlite3"),
+        store=SQLiteAdminAccountStore(database_path=tmp_path / DATABASE_FILE_NAME),
         hasher=BcryptPasswordHasher(cost=FAST_BCRYPT_COST),
-        tokens=SessionTokenCodec(signing_key=b"k" * 32, lifetime=timedelta(days=7)),
+        tokens=SessionTokenCodec(signing_key=SIGNING_KEY, lifetime=timedelta(days=7)),
         clock=clock or MovableClock(),
     )
 
 
-def credentials(username: str = "bryan", password: str = PASSWORD) -> AdminCredentials:
+def credentials(username: str = USERNAME, password: str = PASSWORD) -> AdminCredentials:
     return AdminCredentials(username=username, password=SecretStr(password))
 
 
@@ -102,7 +105,7 @@ def test_setup_creates_the_admin_once_and_burns_the_token(tmp_path):
 
     assert not holder.matches(setup_token)
     state = service.state(issued.token)
-    assert (state.setup_required, state.username) == (False, "bryan")
+    assert (state.setup_required, state.username) == (False, USERNAME)
 
 
 def test_setup_refuses_a_weak_password_and_keeps_the_token(tmp_path):
@@ -129,7 +132,7 @@ def test_sign_in_needs_the_right_username_and_password(tmp_path):
 
     issued = service.sign_in(credentials())
 
-    assert service.authenticate(issued.token).username == "bryan"
+    assert service.authenticate(issued.token).username == USERNAME
     with pytest.raises(InvalidCredentialsError):
         service.sign_in(credentials(username="someone"))
     with pytest.raises(InvalidCredentialsError):
@@ -178,7 +181,7 @@ def test_a_password_change_keeps_the_new_session_and_rejects_the_old(tmp_path):
         PasswordChange(current_password=SecretStr(PASSWORD), new_password=SecretStr(NEW_PASSWORD))
     )
 
-    assert service.authenticate(issued.token).username == "bryan"
+    assert service.authenticate(issued.token).username == USERNAME
     with pytest.raises(SessionRejectedError):
         service.authenticate(old_session_token)
     service.sign_in(credentials(password=NEW_PASSWORD))
@@ -192,7 +195,7 @@ def test_a_reset_sets_the_password_and_signs_out_every_browser(tmp_path):
 
     username = service.reset_password(SecretStr(NEW_PASSWORD))
 
-    assert username == "bryan"
+    assert username == USERNAME
     with pytest.raises(SessionRejectedError):
         service.authenticate(session_token)
     service.sign_in(credentials(password=NEW_PASSWORD))
@@ -200,8 +203,8 @@ def test_a_reset_sets_the_password_and_signs_out_every_browser(tmp_path):
 
 def test_a_broken_store_never_reopens_setup(tmp_path):
     service = build_service(tmp_path)
-    (tmp_path / "providers.sqlite3").unlink()
-    (tmp_path / "providers.sqlite3").mkdir()
+    (tmp_path / DATABASE_FILE_NAME).unlink()
+    (tmp_path / DATABASE_FILE_NAME).mkdir()
 
     with pytest.raises(AdminAccountStoreError):
         service.state(None)

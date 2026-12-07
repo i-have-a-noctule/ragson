@@ -20,6 +20,8 @@ NEW_PASSWORD = "staple battery horse"
 CROSS_SITE_HEADERS = {"Sec-Fetch-Site": "cross-site"}
 SAME_ORIGIN_HEADERS = {"Sec-Fetch-Site": "same-origin"}
 ADMIN_TOKEN = "script-admin-token"
+USERNAME = "bryan"
+SIGNING_KEY = b"k" * 32
 
 
 class AuthClient:
@@ -30,7 +32,7 @@ class AuthClient:
         auth = AdminAuthService(
             store=SQLiteAdminAccountStore(database_path=tmp_path / "providers.sqlite3"),
             hasher=BcryptPasswordHasher(cost=FAST_BCRYPT_COST),
-            tokens=SessionTokenCodec(signing_key=b"k" * 32, lifetime=timedelta(days=7)),
+            tokens=SessionTokenCodec(signing_key=SIGNING_KEY, lifetime=timedelta(days=7)),
             clock=clock,
         )
         app = create_app()
@@ -44,7 +46,7 @@ class AuthClient:
     def set_up(self) -> None:
         response = self.client.post(
             "/auth/setup",
-            json={"setup_token": self.setup_token, "username": "bryan", "password": PASSWORD},
+            json={"setup_token": self.setup_token, "username": USERNAME, "password": PASSWORD},
         )
         assert response.status_code == 201, response.text
 
@@ -62,19 +64,19 @@ def test_setup_needs_the_token_and_signs_the_admin_in(tmp_path):
     auth_client = AuthClient(tmp_path)
 
     wrong_token = auth_client.client.post(
-        "/auth/setup", json={"setup_token": "wrong", "username": "bryan", "password": PASSWORD}
+        "/auth/setup", json={"setup_token": "wrong", "username": USERNAME, "password": PASSWORD}
     )
     weak_password = auth_client.client.post(
         "/auth/setup",
-        json={"setup_token": auth_client.setup_token, "username": "bryan", "password": "short"},
+        json={"setup_token": auth_client.setup_token, "username": USERNAME, "password": "short"},
     )
     created = auth_client.client.post(
         "/auth/setup",
-        json={"setup_token": auth_client.setup_token, "username": "bryan", "password": PASSWORD},
+        json={"setup_token": auth_client.setup_token, "username": USERNAME, "password": PASSWORD},
     )
     repeated = auth_client.client.post(
         "/auth/setup",
-        json={"setup_token": auth_client.setup_token, "username": "bryan", "password": PASSWORD},
+        json={"setup_token": auth_client.setup_token, "username": USERNAME, "password": PASSWORD},
     )
 
     assert (wrong_token.status_code, weak_password.status_code) == (403, 422)
@@ -88,23 +90,23 @@ def test_setup_needs_the_token_and_signs_the_admin_in(tmp_path):
     assert auth_client.client.get("/auth/session").json() == {
         "setup_required": False,
         "signed_in": True,
-        "username": "bryan",
+        "username": USERNAME,
     }
 
 
 def test_sign_in_sets_the_cookie_only_for_the_right_password(tmp_path):
     auth_client = AuthClient(tmp_path)
     not_set_up = auth_client.client.post(
-        "/auth/sign-in", json={"username": "bryan", "password": PASSWORD}
+        "/auth/sign-in", json={"username": USERNAME, "password": PASSWORD}
     )
     auth_client.set_up()
     auth_client.client.cookies.clear()
 
     wrong = auth_client.client.post(
-        "/auth/sign-in", json={"username": "bryan", "password": "wrong password here"}
+        "/auth/sign-in", json={"username": USERNAME, "password": "wrong password here"}
     )
     right = auth_client.client.post(
-        "/auth/sign-in", json={"username": "bryan", "password": PASSWORD}
+        "/auth/sign-in", json={"username": USERNAME, "password": PASSWORD}
     )
 
     assert not_set_up.status_code == 409
@@ -129,12 +131,12 @@ def test_auth_writes_refuse_a_cross_site_request(tmp_path):
 
     response = auth_client.client.post(
         "/auth/sign-in",
-        json={"username": "bryan", "password": PASSWORD},
+        json={"username": USERNAME, "password": PASSWORD},
         headers=CROSS_SITE_HEADERS,
     )
     untrusted_origin = auth_client.client.post(
         "/auth/sign-in",
-        json={"username": "bryan", "password": PASSWORD},
+        json={"username": USERNAME, "password": PASSWORD},
         headers={"Origin": "http://evil.example"},
     )
 

@@ -1,6 +1,7 @@
 import os
 import tempfile
 from collections.abc import Callable
+from contextlib import suppress
 from pathlib import Path
 
 from rag_server.infrastructure.errors import EmptyKeyFileError
@@ -35,9 +36,8 @@ def read_or_create_key(path: Path, *, generate: Callable[[], bytes]) -> bytes:
             key_file.write(generate())
             key_file.flush()
             os.fsync(key_file.fileno())
-        os.link(temporary_path, path)
-    except FileExistsError:
-        pass
+        with suppress(FileExistsError):
+            os.link(temporary_path, path)
     finally:
         temporary_path.unlink(missing_ok=True)
     return _read_key(path)

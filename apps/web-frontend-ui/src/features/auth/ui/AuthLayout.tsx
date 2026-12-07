@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 
-import { useBackendHealth } from "@/features/health";
+import { type BackendHealth, useBackendHealth } from "@/features/health";
 
 type SignalLevel = "ok" | "busy" | "alert";
 
-const BACKEND_LEVELS: Record<string, SignalLevel> = {
+const BACKEND_LEVELS: Record<BackendHealth["state"], SignalLevel> = {
 	ok: "ok",
 	syncing: "busy",
 	checking: "busy",
@@ -18,7 +18,6 @@ interface AuthLayoutProps {
 	children: ReactNode;
 }
 
-/** The gate screens (setup, sign-in): the Ragson bowler at the left, the form on the canvas at the right. */
 export function AuthLayout({ title, description, children }: AuthLayoutProps) {
 	const backend = useBackendHealth();
 	return (
@@ -34,7 +33,7 @@ export function AuthLayout({ title, description, children }: AuthLayoutProps) {
 						<span className="auth-status">
 							<span
 								className="signal-led"
-								data-level={BACKEND_LEVELS[backend.state] ?? "busy"}
+								data-level={BACKEND_LEVELS[backend.state]}
 								aria-hidden="true"
 							/>
 							{backend.text}

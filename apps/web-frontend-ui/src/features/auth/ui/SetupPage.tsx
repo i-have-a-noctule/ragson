@@ -8,8 +8,7 @@ import { useSetUpAdmin } from "../api/auth-mutations";
 import { type AuthFailure, setupFailure } from "../model/auth-failures";
 import { SIGNED_IN_HOME } from "../model/auth-redirect";
 import {
-	PASSWORD_MAXIMUM_BYTES,
-	PASSWORD_MINIMUM_CHARACTERS,
+	PASSWORD_HINT,
 	passwordProblem,
 	usernameProblem,
 } from "../model/credential-rules";
@@ -18,7 +17,12 @@ import { AuthFailureAlert } from "./AuthFailureAlert";
 import { AuthLayout } from "./AuthLayout";
 import { PasswordField } from "./PasswordField";
 
-const PASSWORD_HINT = `${PASSWORD_MINIMUM_CHARACTERS} to ${PASSWORD_MAXIMUM_BYTES} characters.`;
+const FIELD = {
+	setupToken: "setup-token",
+	username: "username",
+	password: "password",
+	repeatedPassword: "repeated-password",
+} as const;
 
 /** A gate screen outside the three navigation levels: the first run creates the admin. */
 export function SetupPage() {
@@ -28,11 +32,11 @@ export function SetupPage() {
 	async function submit(event: SyntheticEvent<HTMLFormElement>) {
 		event.preventDefault();
 		const form = new FormData(event.currentTarget);
-		const username = formText(form, "username").trim();
-		const password = formText(form, "password");
+		const username = formText(form, FIELD.username).trim();
+		const password = formText(form, FIELD.password);
 		const formProblem =
 			usernameProblem(username) ??
-			passwordProblem(password, formText(form, "repeated-password"));
+			passwordProblem(password, formText(form, FIELD.repeatedPassword));
 		if (formProblem) {
 			setFailure({ title: "Check the account fields", detail: formProblem });
 			return;
@@ -40,7 +44,7 @@ export function SetupPage() {
 		setFailure(null);
 		try {
 			await setUpAdmin.mutateAsync({
-				setup_token: formText(form, "setup-token").trim(),
+				setup_token: formText(form, FIELD.setupToken).trim(),
 				username,
 				password,
 			});
@@ -62,12 +66,12 @@ export function SetupPage() {
 				onSubmit={(event) => void submit(event)}
 			>
 				<div className="field">
-					<Label htmlFor="setup-token" icon={KeyRound}>
+					<Label htmlFor={FIELD.setupToken} icon={KeyRound}>
 						Setup token
 					</Label>
 					<Input
-						id="setup-token"
-						name="setup-token"
+						id={FIELD.setupToken}
+						name={FIELD.setupToken}
 						className="auth-token-input"
 						autoComplete="off"
 						spellCheck={false}
@@ -81,7 +85,7 @@ export function SetupPage() {
 					</Label>
 					<Input
 						id="setup-username"
-						name="username"
+						name={FIELD.username}
 						autoComplete="username"
 						spellCheck={false}
 						required
@@ -89,14 +93,14 @@ export function SetupPage() {
 				</div>
 				<PasswordField
 					id="setup-password"
-					name="password"
+					name={FIELD.password}
 					label="Password"
 					autoComplete="new-password"
 					hint={PASSWORD_HINT}
 				/>
 				<PasswordField
 					id="setup-repeated-password"
-					name="repeated-password"
+					name={FIELD.repeatedPassword}
 					label="Repeat the password"
 					autoComplete="new-password"
 				/>

@@ -14,6 +14,8 @@ from rag_server.infrastructure.auth.sqlite.admin_account_store import SQLiteAdmi
 FAST_BCRYPT_COST = 4
 PASSWORD = "correct horse battery"
 NEW_PASSWORD = "staple battery horse"
+USERNAME = "bryan"
+SIGNING_KEY = b"k" * 32
 
 
 @pytest.fixture
@@ -21,7 +23,7 @@ def auth_service(tmp_path, monkeypatch) -> AdminAuthService:
     service = AdminAuthService(
         store=SQLiteAdminAccountStore(database_path=tmp_path / "providers.sqlite3"),
         hasher=BcryptPasswordHasher(cost=FAST_BCRYPT_COST),
-        tokens=SessionTokenCodec(signing_key=b"k" * 32, lifetime=timedelta(days=7)),
+        tokens=SessionTokenCodec(signing_key=SIGNING_KEY, lifetime=timedelta(days=7)),
     )
     monkeypatch.setattr(admin_cli, "get_admin_auth_service", lambda: service)
     return service
@@ -38,7 +40,7 @@ def set_up_admin(service: AdminAuthService) -> str:
     return service.set_up(
         setup_token=holder,
         claimed_token=SecretStr(setup_token),
-        credentials=AdminCredentials(username="bryan", password=SecretStr(PASSWORD)),
+        credentials=AdminCredentials(username=USERNAME, password=SecretStr(PASSWORD)),
     ).token
 
 
@@ -49,9 +51,9 @@ def test_the_reset_sets_the_password_and_signs_out_every_browser(auth_service, m
     exit_code = admin_cli.main(["reset-password"])
 
     assert exit_code == 0
-    assert 'Password changed for "bryan"' in capsys.readouterr().out
+    assert f'Password changed for "{USERNAME}"' in capsys.readouterr().out
     assert auth_service.state(old_session_token).username is None
-    auth_service.sign_in(AdminCredentials(username="bryan", password=SecretStr(NEW_PASSWORD)))
+    auth_service.sign_in(AdminCredentials(username=USERNAME, password=SecretStr(NEW_PASSWORD)))
 
 
 @pytest.mark.parametrize(
@@ -71,7 +73,7 @@ def test_a_failed_reset_prints_one_line_and_changes_nothing(
 
     assert exit_code == 1
     assert message in capsys.readouterr().err
-    assert auth_service.state(session_token).username == "bryan"
+    assert auth_service.state(session_token).username == USERNAME
 
 
 def test_the_reset_needs_an_admin(auth_service, monkeypatch, capsys):

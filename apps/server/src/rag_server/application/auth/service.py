@@ -150,10 +150,11 @@ class AdminAuthService:
         )
         if not is_current_session:
             raise SessionRejectedError(reason="session was signed out")
+        session_age = self._clock() - claims.issued_at
         return AdminSession(
             username=claims.username,
             session_version=claims.session_version,
-            needs_renewal=self._clock() - claims.issued_at >= SESSION_RENEWAL_AGE,
+            needs_renewal=session_age >= SESSION_RENEWAL_AGE,
         )
 
     def _session_or_none(

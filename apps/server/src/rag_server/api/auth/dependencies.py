@@ -25,6 +25,7 @@ from rag_server.logging_config import get_logger
 
 logger = get_logger(__name__)
 
+ADMIN_TOKEN_ENCODING = "utf-8"
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 NOT_SIGNED_IN_DETAIL = "sign in to continue"
 INVALID_ADMIN_TOKEN_DETAIL = "invalid admin token"
@@ -92,7 +93,7 @@ def _require_admin_token(provided_token: str, settings: Settings) -> None:
         settings.admin_api_token.get_secret_value() if settings.admin_api_token else ""
     )
     token_matches = bool(configured_token) and hmac.compare_digest(
-        provided_token.encode("utf-8"), configured_token.encode("utf-8")
+        provided_token.encode(ADMIN_TOKEN_ENCODING), configured_token.encode(ADMIN_TOKEN_ENCODING)
     )
     if not token_matches:
         raise HTTPException(

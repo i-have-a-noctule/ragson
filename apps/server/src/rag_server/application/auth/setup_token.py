@@ -4,6 +4,7 @@ import threading
 
 SETUP_PATH = "/setup"
 SETUP_TOKEN_BYTES = 16
+SETUP_TOKEN_ENCODING = "utf-8"
 BANNER_RULE = "═" * 64
 
 
@@ -22,7 +23,9 @@ class SetupTokenHolder:
             expected_token = self._token
         if expected_token is None:
             return False
-        return hmac.compare_digest(claimed_token.encode("utf-8"), expected_token.encode("utf-8"))
+        return hmac.compare_digest(
+            claimed_token.encode(SETUP_TOKEN_ENCODING), expected_token.encode(SETUP_TOKEN_ENCODING)
+        )
 
     def clear(self) -> None:
         with self._lock:

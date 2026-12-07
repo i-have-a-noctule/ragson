@@ -132,6 +132,7 @@ LOCAL_MODEL_MARKERS_DIRECTORY = "local_models"
 OKFLINT_EXECUTABLE = "okflint"
 CACHED_DEPENDENCY_SETS = 32
 BOOTSTRAP_GRACEFUL_STOP_TIMEOUT_SECONDS = 10.0
+SESSION_SIGNING_KEY_ENCODING = "utf-8"
 
 
 @lru_cache
@@ -175,7 +176,7 @@ def _generate_session_signing_key() -> bytes:
 
 def _session_signing_key(settings: Settings) -> bytes:
     if settings.session_signing_key is not None:
-        return settings.session_signing_key.get_secret_value().encode("utf-8")
+        return settings.session_signing_key.get_secret_value().encode(SESSION_SIGNING_KEY_ENCODING)
     return read_or_create_key(
         settings.auth_directory / SESSION_SIGNING_KEY_FILE_NAME,
         generate=_generate_session_signing_key,
