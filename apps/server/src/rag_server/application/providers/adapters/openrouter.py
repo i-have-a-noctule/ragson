@@ -1,16 +1,93 @@
-from typing import override
+from operator import attrgetter
+from typing import ClassVar, override
 
+from rag_sdk.core.schemas import JsonObject
 from rag_sdk.integrations.openrouter.reranker import OpenRouterReranker
 from rag_sdk.reranking.base import Reranker
 from rag_sdk.tracing.base import TracingRuntime
 from rag_server.application.providers.adapters.litellm import LiteLLMProviderAdapter
-from rag_server.application.providers.adapters.schemas import ProviderBuildDependencies
-from rag_server.infrastructure.catalogs.schemas import ProviderCredentials
+from rag_server.application.providers.adapters.schemas import (
+    ModelListingRequest,
+    ProviderBuildDependencies,
+    ProviderCatalogs,
+)
+from rag_server.application.providers.model_options import (
+    API_KEY_ARGUMENT,
+    LIVE_LISTING_TIMEOUT_SECONDS,
+)
+from rag_server.application.providers.schemas import (
+    ModelVerification,
+    OpenRouterCatalog,
+    ProviderModelOption,
+)
+from rag_server.application.providers.verification_outcomes import (
+    CAPABILITY_NOUNS,
+    VERIFIED,
+    not_found,
+    unverified,
+)
+from rag_server.config import Settings
+from rag_server.infrastructure.catalogs.schemas import (
+    ProviderCapability,
+    ProviderCredentials,
+    ProviderTypeSpec,
+)
 from rag_server.infrastructure.connections.credentials import API_KEY_FIELD
 from rag_server.infrastructure.connections.errors import InvalidConnectionConfigurationError
+from rag_server.infrastructure.connections.openrouter_models import fetch_openrouter_model_ids
+from rag_server.infrastructure.connections.schemas import OpenRouterModelInfo
+
+# OpenRouter's /models filter names each kind of model by what it outputs.
+OPENROUTER_LISTED_MODALITY_BY_CAPABILITY: dict[ProviderCapability, str] = {
+    ProviderCapability.EMBEDDING: "embeddings",
+    ProviderCapability.RERANK: "rerank",
+    ProviderCapability.DECISION: "decisions",
+}
+OPENROUTER_OUTPUT_MODALITY_BY_CAPABILITY: dict[ProviderCapability, str] = {
+    ProviderCapability.LLM: "text",
+    **OPENROUTER_LISTED_MODALITY_BY_CAPABILITY,
+}
+# OpenRouter routing suffixes (":nitro", ":floor", ":online") are not catalog entries.
+OPENROUTER_VARIANT_SEPARATOR = ":"
+
+
+def _default_models(settings: Settings) -> dict[ProviderCapability, str]:
+    return {
+        ProviderCapability.DECISION: settings.decision_model,
+        ProviderCapability.EMBEDDING: settings.embedding_model,
+    }
+
+
+def _modality_options(
+    capability: ProviderCapability, output_modality: str, catalog: OpenRouterCatalog
+) -> list[ProviderModelOption]:
+    return [
+        ProviderModelOption(model=model.model_id, capability=capability, source="catalog")
+        for model in sorted(catalog.models.values(), key=attrgetter("model_id"))
+        if output_modality in model.output_modalities
+    ]
+
+
+def _verify(
+    capability: ProviderCapability, model: str, catalog: OpenRouterCatalog
+) -> ModelVerification:
+    if not catalog.models:
+        return unverified("The OpenRouter model catalog could not be loaded.")
+    base_model = model.split(OPENROUTER_VARIANT_SEPARATOR, maxsplit=1)[0]
+    entry = catalog.models.get(model) or catalog.models.get(base_model)
+    if entry is None:
+        return not_found(f"OpenRouter does not list the model {model}.")
+    modality = OPENROUTER_OUTPUT_MODALITY_BY_CAPABILITY[capability]
+    if entry.output_modalities and modality not in entry.output_modalities:
+        return not_found(
+            f"OpenRouter lists {model}, but not for the {CAPABILITY_NOUNS[capability]} role."
+        )
+    return VERIFIED
 
 
 class OpenRouterProviderAdapter(LiteLLMProviderAdapter):
+    names_models_by_creator: ClassVar[bool] = True
+
     @override
     def build_reranker(
         self,
@@ -32,3 +109,73 @@ class OpenRouterProviderAdapter(LiteLLMProviderAdapter):
             random_seed=settings.execution_random_seed,
             tracing=tracing,
         )
+
+    @override
+    def listed_options(self, request: ModelListingRequest) -> list[ProviderModelOption]:
+        output_modality = OPENROUTER_LISTED_MODALITY_BY_CAPABILITY.get(request.capability)
+        if not request.live and output_modality is not None:
+            catalog_options = _modality_options(
+                request.capability, output_modality, request.catalogs.openrouter
+            )
+            if catalog_options:
+                return catalog_options
+        return super().listed_options(request)
+
+    @override
+    def catalog_options(self, request: ModelListingRequest) -> list[ProviderModelOption]:
+        # litellm's cost map lists no OpenRouter decision or embedding models: suggest the default.
+        default_model = _default_models(request.settings).get(request.capability)
+        if default_model:
+            return [
+                ProviderModelOption(
+                    model=default_model, capability=request.capability, source="catalog"
+                )
+            ]
+        return super().catalog_options(request)
+
+    @override
+    def _live_model_ids(
+        self, spec: ProviderTypeSpec, capability: ProviderCapability, listing_arguments: JsonObject
+    ) -> list[str]:
+        api_key = listing_arguments.get(API_KEY_ARGUMENT)
+        output_modality = OPENROUTER_LISTED_MODALITY_BY_CAPABILITY.get(capability)
+        if output_modality is None or not isinstance(api_key, str):
+            return super()._live_model_ids(spec, capability, listing_arguments)
+        return fetch_openrouter_model_ids(
+            api_key=api_key,
+            output_modality=output_modality,
+            timeout_seconds=LIVE_LISTING_TIMEOUT_SECONDS,
+        )
+
+    @override
+    def with_provider_details(
+        self,
+        option: ProviderModelOption,
+        *,
+        openrouter_model: OpenRouterModelInfo | None,
+        request: ModelListingRequest,
+    ) -> ProviderModelOption:
+        has_price = (
+            option.input_cost_per_million_tokens is not None
+            or option.cost_per_thousand_queries is not None
+        )
+        # OpenRouter reports rerank prices as 0, so a rerank model keeps "unknown" over "free".
+        is_priced_by_openrouter = option.capability is not ProviderCapability.RERANK
+        if has_price or not is_priced_by_openrouter or openrouter_model is None:
+            return option
+        return option.model_copy(
+            update={
+                "input_cost_per_million_tokens": openrouter_model.input_cost_per_million_tokens,
+                "output_cost_per_million_tokens": openrouter_model.output_cost_per_million_tokens,
+            }
+        )
+
+    @override
+    def verify_model(
+        self, capability: ProviderCapability, model: str, catalogs: ProviderCatalogs
+    ) -> ModelVerification:
+        return _verify(capability, model, catalogs.openrouter)
+
+    @override
+    def openrouter_model_ids(self, spec: ProviderTypeSpec, model: str) -> tuple[str, ...]:
+        return (model,)

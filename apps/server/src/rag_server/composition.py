@@ -65,6 +65,7 @@ from rag_server.application.knowledge_bases.bootstrap import bootstrap_knowledge
 from rag_server.application.knowledge_bases.errors import KnowledgeBaseBootstrapStoppedError
 from rag_server.application.knowledge_bases.registry import KnowledgeBaseBootstrapTracker
 from rag_server.application.knowledge_bases.service import text_language_of
+from rag_server.application.providers.adapters.registry import provider_adapter_for
 from rag_server.application.providers.connection_testing import (
     probe_read_only_provider_connections,
 )
@@ -100,7 +101,6 @@ from rag_server.infrastructure.catalogs.infrastructure_catalog import INFRASTRUC
 from rag_server.infrastructure.catalogs.schemas import (
     InfrastructureKind,
     InfrastructureType,
-    ProviderType,
 )
 from rag_server.infrastructure.connections.base import ConnectionStore
 from rag_server.infrastructure.connections.builtin_connections import builtin_connection
@@ -624,11 +624,11 @@ def _prepare_providers(app: FastAPI) -> None:
         rotated_event="provider_secrets_rotated",
         not_rotated_event="provider_secrets_not_rotated",
     )
-    has_vercel_ai_gateway_connection = any(
-        connection.provider_type is ProviderType.VERCEL_AI_GATEWAY
+    reads_vercel_ai_gateway_catalog = any(
+        provider_adapter_for(connection.provider_type).reads_vercel_ai_gateway_catalog
         for connection in connections.list_connections()
     )
-    if has_vercel_ai_gateway_connection:
+    if reads_vercel_ai_gateway_catalog:
         app.state.vercel_ai_gateway_catalog.warm_up()
 
 

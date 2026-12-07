@@ -4,6 +4,7 @@ from typing import ClassVar, override
 
 from rag_server.application.connections.schemas import ConnectionDraft
 from rag_server.application.connections.service import ConnectionService, ConnectionWithStatus
+from rag_server.application.providers.adapters.registry import provider_adapter_for
 from rag_server.application.providers.errors import (
     CapabilityNotEnabledError,
     LocalModelInUseError,
@@ -164,10 +165,9 @@ class ProviderConnectionService(
             raise CapabilityNotEnabledError(
                 connection_id=connection.connection_id, capability=required_capability
             )
-        is_missing_local_model = (
-            connection.provider_type is ProviderType.LOCAL
-            and not self._local_models.is_downloaded(selection.model)
-        )
+        is_missing_local_model = provider_adapter_for(
+            connection.provider_type
+        ).requires_downloaded_model and not self._local_models.is_downloaded(selection.model)
         if is_missing_local_model:
             raise LocalModelNotDownloadedError(model_id=selection.model)
         verification = self._verification(role, connection, selection.model)
@@ -232,7 +232,7 @@ class ProviderConnectionService(
 
     @override
     def _validated_draft(self, draft: ConnectionDraft, spec: ProviderTypeSpec) -> tuple[str, ...]:
-        if spec.provider_type is ProviderType.LOCAL:
+        if not provider_adapter_for(spec.provider_type).allows_user_connections:
             raise InvalidConnectionConfigurationError(
                 f"{LOCAL_CONNECTION_ID} is builtin; local connections cannot be created"
             )

@@ -1,15 +1,50 @@
+import re
 from abc import ABC, abstractmethod
+from typing import ClassVar
 
+from rag_sdk.core.redaction import redact_secrets
+from rag_sdk.core.schemas import JsonObject
 from rag_sdk.decisions.base import DecisionModel
 from rag_sdk.embeddings.base import EmbeddingModel
+from rag_sdk.integrations.litellm.runtime import get_litellm
 from rag_sdk.reranking.base import Reranker
 from rag_sdk.tracing.base import TracingRuntime
-from rag_server.application.providers.adapters.schemas import ProviderBuildDependencies
-from rag_server.infrastructure.catalogs.schemas import ProviderCredentials
+from rag_server.application.providers.adapters.schemas import (
+    ModelListingRequest,
+    ProviderBuildDependencies,
+    ProviderCatalogs,
+)
+from rag_server.application.providers.errors import LiveModelListingError
+from rag_server.application.providers.model_options import (
+    EMPTY_LIVE_LISTING_ERROR,
+    bare_model_id,
+    cost_map_catalog_options,
+    deduplicated,
+    live_listing_arguments,
+    live_option,
+    routing_prefixes,
+)
+from rag_server.application.providers.schemas import ModelVerification, ProviderModelOption
+from rag_server.application.providers.verification_outcomes import unverified
+from rag_server.infrastructure.catalogs.provider_catalog import provider_type_spec
+from rag_server.infrastructure.catalogs.schemas import (
+    ProviderCapability,
+    ProviderCredentials,
+    ProviderTypeSpec,
+)
+from rag_server.infrastructure.connections.schemas import OpenRouterModelInfo
+
+# Direct providers name versions with dashes (claude-opus-5-5); OpenRouter uses dots (5.5).
+DASH_BETWEEN_DIGITS = re.compile(r"(?<=\d)-(?=\d)")
 
 
 class ProviderAdapter(ABC):
     """What depends on the provider type. The LiteLLM adapter serves every type with no adapter."""
+
+    names_models_by_creator: ClassVar[bool] = False
+    reads_vercel_ai_gateway_catalog: ClassVar[bool] = False
+    requires_downloaded_model: ClassVar[bool] = False
+    allows_user_connections: ClassVar[bool] = True
 
     @abstractmethod
     def build_embedding_model(
@@ -40,3 +75,71 @@ class ProviderAdapter(ABC):
         dependencies: ProviderBuildDependencies,
         tracing: TracingRuntime | None,
     ) -> DecisionModel: ...
+
+    def listed_options(self, request: ModelListingRequest) -> list[ProviderModelOption]:
+        spec = request.spec
+        lists_live_models = request.live and spec.supports_live_model_listing
+        live_options = (
+            [
+                live_option(spec, request.capability, model_id)
+                for model_id in self.fetch_live_model_ids(request.credentials, request.capability)
+            ]
+            if lists_live_models
+            else []
+        )
+        return deduplicated([*live_options, *self.catalog_options(request)])
+
+    def catalog_options(self, request: ModelListingRequest) -> list[ProviderModelOption]:
+        return cost_map_catalog_options(request.spec, request.capability)
+
+    def fetch_live_model_ids(
+        self, credentials: ProviderCredentials, capability: ProviderCapability
+    ) -> list[str]:
+        spec = provider_type_spec(credentials.connection.provider_type)
+        listing_arguments, secret_values = live_listing_arguments(credentials, capability)
+        try:
+            model_ids = self._live_model_ids(spec, capability, listing_arguments)
+        except (
+            Exception
+        ) as error:  # litellm raises provider errors from many modules without a common base
+            raise LiveModelListingError(
+                f"live model listing failed: {redact_secrets(str(error), secret_values)}"
+            ) from None
+        if not model_ids:
+            raise LiveModelListingError(EMPTY_LIVE_LISTING_ERROR)
+        prefixes = routing_prefixes(spec, capability)
+        return sorted(bare_model_id(model_id, prefixes) for model_id in model_ids)
+
+    def _live_model_ids(
+        self, spec: ProviderTypeSpec, capability: ProviderCapability, listing_arguments: JsonObject
+    ) -> list[str]:
+        return get_litellm().get_valid_models(
+            check_provider_endpoint=True,
+            custom_llm_provider=spec.model_routing_prefix_for(capability),
+            **listing_arguments,
+        )
+
+    def with_provider_details(
+        self,
+        option: ProviderModelOption,
+        *,
+        openrouter_model: OpenRouterModelInfo | None,
+        request: ModelListingRequest,
+    ) -> ProviderModelOption:
+        return option
+
+    def verify_model(
+        self, capability: ProviderCapability, model: str, catalogs: ProviderCatalogs
+    ) -> ModelVerification:
+        return unverified("This provider has no model catalog to check against.")
+
+    def openrouter_model_ids(self, spec: ProviderTypeSpec, model: str) -> tuple[str, ...]:
+        if spec.openrouter_creator is None:
+            return ()
+        bare_model = model.split("/", 1)[-1]
+        dotted_model = DASH_BETWEEN_DIGITS.sub(".", bare_model)
+        candidates = (
+            f"{spec.openrouter_creator}/{bare_model}",
+            f"{spec.openrouter_creator}/{dotted_model}",
+        )
+        return tuple(dict.fromkeys(candidates))

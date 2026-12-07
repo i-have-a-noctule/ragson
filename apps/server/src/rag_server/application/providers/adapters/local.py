@@ -1,18 +1,28 @@
-from typing import override
+from typing import ClassVar, override
 
 from rag_sdk.decisions.base import DecisionModel
 from rag_sdk.embeddings.base import EmbeddingModel
 from rag_sdk.reranking.base import Reranker
 from rag_sdk.tracing.base import TracingRuntime
 from rag_server.application.providers.adapters.base import ProviderAdapter
-from rag_server.application.providers.adapters.schemas import ProviderBuildDependencies
+from rag_server.application.providers.adapters.schemas import (
+    ModelListingRequest,
+    ProviderBuildDependencies,
+    ProviderCatalogs,
+)
+from rag_server.application.providers.schemas import ModelVerification, ProviderModelOption
+from rag_server.application.providers.verification_outcomes import VERIFIED
 from rag_server.infrastructure.catalogs.local_model_catalog import local_model_spec
-from rag_server.infrastructure.catalogs.schemas import ProviderCredentials
+from rag_server.infrastructure.catalogs.schemas import ProviderCapability, ProviderCredentials
 from rag_server.infrastructure.connections.errors import InvalidConnectionConfigurationError
+from rag_server.infrastructure.local_models.schemas import LocalModelState
 
 
 class LocalProviderAdapter(ProviderAdapter):
     """Models that run on this machine through sentence-transformers, imported only when used."""
+
+    requires_downloaded_model: ClassVar[bool] = True
+    allows_user_connections: ClassVar[bool] = False
 
     @override
     def build_embedding_model(
@@ -68,3 +78,23 @@ class LocalProviderAdapter(ProviderAdapter):
         tracing: TracingRuntime | None,
     ) -> DecisionModel:
         raise InvalidConnectionConfigurationError("local models cannot serve decisions")
+
+    @override
+    def listed_options(self, request: ModelListingRequest) -> list[ProviderModelOption]:
+        return [
+            ProviderModelOption(
+                model=local_model.model_id,
+                capability=request.capability,
+                source="local",
+                context_window_tokens=local_model.max_sequence_tokens,
+                downloaded=local_model.state is LocalModelState.READY,
+                hardware=local_model.hardware,
+            )
+            for local_model in request.local_models.list_models(request.capability)
+        ]
+
+    @override
+    def verify_model(
+        self, capability: ProviderCapability, model: str, catalogs: ProviderCatalogs
+    ) -> ModelVerification:
+        return VERIFIED
