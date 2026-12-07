@@ -4,6 +4,7 @@ from typing import override
 
 from lettucedetect.models.inference import HallucinationDetector as LettuceDetectModel
 
+from rag_sdk.core.device_lock import TORCH_DEVICE_LOCK
 from rag_sdk.core.errors import ModelUnavailableError
 from rag_sdk.core.lazy_loading import LazyLoadedModel
 from rag_sdk.evaluation.base import HallucinationDetector
@@ -34,13 +35,15 @@ class LettuceDetectHallucinationDetector(HallucinationDetector):
 
     @override
     def _detect(self, request: HallucinationDetectionRequest) -> Sequence[FlaggedSpan]:
+        model = self._model.get()
         try:
-            raw_spans = self._model.get().predict(
-                context=list(request.context_texts),
-                question=request.question,
-                answer=request.answer,
-                output_format=SPAN_OUTPUT_FORMAT,
-            )
+            with TORCH_DEVICE_LOCK:
+                raw_spans = model.predict(
+                    context=list(request.context_texts),
+                    question=request.question,
+                    answer=request.answer,
+                    output_format=SPAN_OUTPUT_FORMAT,
+                )
         except (RuntimeError, ValueError) as error:
             raise HallucinationDetectorError(
                 f"hallucination detector '{self._model_name}' failed: {error}"

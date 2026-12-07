@@ -5,6 +5,7 @@ from typing import override
 from pydantic import TypeAdapter
 from sentence_transformers import SentenceTransformer
 
+from rag_sdk.core.device_lock import TORCH_DEVICE_LOCK
 from rag_sdk.core.errors import ModelUnavailableError
 from rag_sdk.core.lazy_loading import LazyLoadedModel
 from rag_sdk.core.logging import get_logger
@@ -16,7 +17,6 @@ from rag_sdk.embeddings.schemas import (
     EmbeddingModelName,
     EmbeddingVector,
 )
-from rag_sdk.integrations.sentence_transformers.device_lock import TORCH_DEVICE_LOCK
 from rag_sdk.tracing.base import TracingRuntime
 
 logger = get_logger(__name__)

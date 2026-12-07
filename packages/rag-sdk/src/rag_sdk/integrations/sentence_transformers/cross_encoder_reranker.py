@@ -4,11 +4,11 @@ from typing import override
 from sentence_transformers import CrossEncoder
 from torch.nn import Sigmoid
 
+from rag_sdk.core.device_lock import TORCH_DEVICE_LOCK
 from rag_sdk.core.errors import ModelUnavailableError
 from rag_sdk.core.lazy_loading import LazyLoadedModel
 from rag_sdk.core.logging import get_logger
 from rag_sdk.core.ranking import unit_interval
-from rag_sdk.integrations.sentence_transformers.device_lock import TORCH_DEVICE_LOCK
 from rag_sdk.reranking.base import Reranker
 from rag_sdk.reranking.errors import RerankingFailedError
 from rag_sdk.reranking.schemas import PassageJudgment, PassageScoring, RerankerName, RerankRequest
