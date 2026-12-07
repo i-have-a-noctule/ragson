@@ -54,10 +54,13 @@ HALLUCINATION_DETECTOR_SIGMA = 0.2
 RANDOM_SEED = 7
 POLL_INTERVAL_SECONDS = 0.1
 INGEST_TIMEOUT_SECONDS = 60.0
+INGEST_POLL_INTERVAL_SECONDS = 0.05
 LOOP_PROBE_INTERVAL_SECONDS = 0.02
 MILLISECONDS_PER_SECOND = 1000.0
 BYTES_PER_MEBIBYTE = 1024 * 1024
 BENCH_CONNECTION_ID = "bench:provider"
+BENCH_DATASET_ID = "bench"
+DEMO_KNOWLEDGE_BASE_ID = "demo_kb"
 TERMINAL_STATUSES = frozenset({"completed", "failed"})
 DEFAULT_CONTENDERS = "simple,hybrid_bm25,hybrid_bm25_rerank,multi_query"
 QUESTIONS = (
@@ -228,12 +231,14 @@ def write_dataset(datasets_directory: Path, case_count: int) -> None:
         for index in range(case_count)
     ]
     dataset = {
-        "dataset_id": "bench",
+        "dataset_id": BENCH_DATASET_ID,
         "name": "Bench questions",
-        "knowledge_base_ids": ["demo_kb"],
+        "knowledge_base_ids": [DEMO_KNOWLEDGE_BASE_ID],
         "cases": cases,
     }
-    (datasets_directory / "bench.json").write_text(json.dumps(dataset), encoding="utf-8")
+    (datasets_directory / f"{BENCH_DATASET_ID}.json").write_text(
+        json.dumps(dataset), encoding="utf-8"
+    )
 
 
 def bench_batch_execution(batch: BatchExecution) -> BatchExecution:
@@ -259,7 +264,7 @@ def wait_until_ingested(client: TestClient) -> None:
     while client.get("/health").json().get("knowledge_bases") == "syncing":
         if time.monotonic() > deadline:
             raise TimeoutError("the demo knowledge base did not finish its ingest")
-        time.sleep(0.05)
+        time.sleep(INGEST_POLL_INTERVAL_SECONDS)
 
 
 def submit_experiments(client: TestClient, arguments: argparse.Namespace) -> list[str]:
@@ -267,8 +272,8 @@ def submit_experiments(client: TestClient, arguments: argparse.Namespace) -> lis
         {"contender_id": strategy, "strategy": strategy} for strategy in arguments.contenders
     ]
     request: dict[str, object] = {
-        "dataset_id": "bench",
-        "knowledge_base_id": "demo_kb",
+        "dataset_id": BENCH_DATASET_ID,
+        "knowledge_base_id": DEMO_KNOWLEDGE_BASE_ID,
         "contenders": contenders,
     }
     if arguments.max_concurrent_runs is not None:
@@ -342,7 +347,7 @@ def run_scenario(arguments: argparse.Namespace) -> dict[str, object]:
     PROBE.reset()
     with TemporaryDirectory() as scratch:
         scratch_path = Path(scratch)
-        write_demo_bundle(scratch_path / "demo_kb")
+        write_demo_bundle(scratch_path / DEMO_KNOWLEDGE_BASE_ID)
         write_dataset(scratch_path / "datasets", arguments.cases)
         harness = build_harness(
             scratch_path,
@@ -361,7 +366,7 @@ def run_scenario(arguments: argparse.Namespace) -> dict[str, object]:
             bench_batch
         )
         with client:
-            client.post("/knowledge-bases/demo_kb/ingest")
+            client.post(f"/knowledge-bases/{DEMO_KNOWLEDGE_BASE_ID}/ingest")
             wait_until_ingested(client)
             usage_before = resource.getrusage(resource.RUSAGE_SELF)
             started = time.perf_counter()

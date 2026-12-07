@@ -151,11 +151,15 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 
 	const executionDefaults = useQuery(executionDefaultsQueryOptions());
 	const [parallelRunsText, setParallelRunsText] = useState<string | null>(null);
-	const parallelRuns: ParallelRunsRead | null = executionDefaults.isSuccess
-		? readParallelRuns(
-				parallelRunsText ?? String(executionDefaults.data.max_concurrent_runs),
-				executionDefaults.data,
-			)
+	const loadedExecutionDefaults = executionDefaults.isSuccess
+		? executionDefaults.data
+		: null;
+	const defaultParallelRunsText = loadedExecutionDefaults
+		? String(loadedExecutionDefaults.max_concurrent_runs)
+		: "";
+	const parallelRunsDraft = parallelRunsText ?? defaultParallelRunsText;
+	const parallelRuns: ParallelRunsRead | null = loadedExecutionDefaults
+		? readParallelRuns(parallelRunsDraft, loadedExecutionDefaults)
 		: null;
 
 	const draft: ExperimentDraft = {
@@ -166,8 +170,8 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 		unavailableStrategies,
 		providers: SHARED_ROLE_DEFAULTS,
 		maxConcurrentRuns:
-			executionDefaults.isSuccess && parallelRuns?.ok
-				? parallelRunsOverride(parallelRuns.value, executionDefaults.data)
+			loadedExecutionDefaults && parallelRuns?.ok
+				? parallelRunsOverride(parallelRuns.value, loadedExecutionDefaults)
 				: null,
 	};
 	const runPlan = { caseCount, contenderCount: contenders.length };
@@ -374,30 +378,26 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 								</p>
 							)}
 						</div>
-						{executionDefaults.isSuccess && parallelRuns && (
+						{loadedExecutionDefaults && parallelRuns && (
 							<NumberSetting
 								id="experiment-parallel-runs"
 								title="Parallel runs"
 								hint="Runs that execute at the same time. Lower it if a provider rate-limits your key."
-								recommendation={`From 1 to ${executionDefaults.data.maximum_concurrent_runs}`}
-								defaultText={String(executionDefaults.data.max_concurrent_runs)}
-								draft={
-									parallelRunsText ??
-									String(executionDefaults.data.max_concurrent_runs)
-								}
+								recommendation={`From 1 to ${loadedExecutionDefaults.maximum_concurrent_runs}`}
+								defaultText={defaultParallelRunsText}
+								draft={parallelRunsDraft}
 								value={
 									parallelRuns.ok
 										? parallelRuns.value
-										: executionDefaults.data.max_concurrent_runs
+										: loadedExecutionDefaults.max_concurrent_runs
 								}
-								defaultValue={executionDefaults.data.max_concurrent_runs}
-								range={parallelRunsRange(executionDefaults.data)}
+								defaultValue={loadedExecutionDefaults.max_concurrent_runs}
+								range={parallelRunsRange(loadedExecutionDefaults)}
 								invalid={!parallelRuns.ok}
 								error={parallelRuns.ok ? undefined : parallelRuns.message}
 								isChanged={
 									parallelRunsText !== null &&
-									parallelRunsText !==
-										String(executionDefaults.data.max_concurrent_runs)
+									parallelRunsText !== defaultParallelRunsText
 								}
 								onDraftChange={setParallelRunsText}
 								onRestore={() => setParallelRunsText(null)}

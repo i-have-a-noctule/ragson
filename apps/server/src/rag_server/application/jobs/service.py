@@ -82,25 +82,24 @@ class ExperimentCheckpoint:
         self._last_saved_at = monotonic()
 
     async def save_if_due(self) -> None:
-        if self._is_due():
-            await self._save(is_due_only=True)
+        if not self._is_due():
+            return
+        async with self._lock:
+            if self._is_due():
+                await self._save_holding_lock()
 
     async def save(self) -> None:
-        await self._save(is_due_only=False)
+        async with self._lock:
+            await self._save_holding_lock()
 
     def _is_due(self) -> bool:
         return monotonic() - self._last_saved_at >= CHECKPOINT_INTERVAL_SECONDS
 
-    async def _save(self, *, is_due_only: bool) -> None:
-        async with self._lock:
-            if is_due_only and not self._is_due():
-                return
-            # Serialize on the event loop: the runs change the experiment there, not in a worker.
-            record = stored_experiment(self._experiment)
-            await _save_experiment(
-                partial(self._store.save, record), self._experiment.experiment_id
-            )
-            self._last_saved_at = monotonic()
+    async def _save_holding_lock(self) -> None:
+        # Serialize on the event loop: the runs change the experiment there, not in a worker.
+        record = stored_experiment(self._experiment)
+        await _save_experiment(partial(self._store.save, record), self._experiment.experiment_id)
+        self._last_saved_at = monotonic()
 
 
 def _contender_query(contender: Contender, question: str, knowledge_base_id: str) -> RAGQuery:

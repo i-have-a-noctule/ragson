@@ -20,9 +20,10 @@ export function readParallelRuns(
 	text: string,
 	defaults: ExecutionDefaults,
 ): ParallelRunsRead {
-	const value = Number(text.trim());
+	const trimmedText = text.trim();
+	const value = Number(trimmedText);
 	const isWholeNumberInRange =
-		WHOLE_NUMBER_PATTERN.test(text.trim()) &&
+		WHOLE_NUMBER_PATTERN.test(trimmedText) &&
 		value >= PARALLEL_RUNS_MINIMUM &&
 		value <= defaults.maximum_concurrent_runs;
 	if (!isWholeNumberInRange) {
