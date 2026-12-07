@@ -122,6 +122,15 @@ async def _execute_run(
         )
 
 
+def _record_unexpected_failure(run: StrategyRun, error: Exception) -> None:
+    message = f"unexpected error: {type(error).__name__}"
+    if run.result is None:
+        run.status = RunStatus.FAILED
+        run.error = message
+        return
+    run.evaluation_error = message
+
+
 async def _run_and_evaluate(
     run_slots: asyncio.Semaphore,
     run: StrategyRun,
@@ -136,9 +145,21 @@ async def _run_and_evaluate(
         provenance.connection_id for provenance in contender_execution.components.provenance
     ]
     async with run_slots, execution.runtime.connection_gates.hold(connection_ids):
-        await _execute_run(run, run_query, contender_execution, execution, scope, experiment_id)
-        if run.result is not None:
-            await _evaluate_run(run, run.result, case, execution, experiment_id)
+        try:
+            await _execute_run(
+                run, run_query, contender_execution, execution, scope, experiment_id
+            )
+            if run.result is not None:
+                await _evaluate_run(run, run.result, case, execution, experiment_id)
+        except Exception as error:  # run boundary: one broken run must not cancel the other cases
+            _record_unexpected_failure(run, error)
+            logger.exception(
+                "experiment_run_crashed",
+                experiment_id=experiment_id,
+                contender_id=run.contender_id,
+                strategy=run.strategy,
+                index_id=run.index_id,
+            )
 
 
 def _distinct_embedding_models(execution: ExperimentExecution) -> list[EmbeddingModel]:

@@ -49,6 +49,12 @@ class ExplodingLanguageModel(FakeLanguageModel):
         raise LanguageModelRequestError("llm down")
 
 
+class CrashingLanguageModel(FakeLanguageModel):
+    @override
+    def _complete(self, request: CompletionRequest) -> CompletionResult:
+        raise KeyError("missing field")
+
+
 class ConcurrencyCountingLanguageModel(FakeLanguageModel):
     def __init__(self, *, call_seconds: float) -> None:
         super().__init__()
@@ -236,3 +242,27 @@ async def test_cases_run_in_parallel_up_to_the_run_slots(tmp_path):
     assert experiment.status is JobStatus.COMPLETED
     assert counting_model.peak_in_flight == 3
     assert [case_result.case.case_id for case_result in experiment.cases] == ["first", "second"]
+
+
+async def test_an_unexpected_error_fails_only_its_run(tmp_path):
+    harness = build_harness(tmp_path)
+    request = experiment_request("working", "crashing")
+    execution = experiment_execution(request, harness.batch_execution)
+    working_contender, crashing_contender = execution.contenders
+    crashing_components = replace(
+        crashing_contender.components, language_model=CrashingLanguageModel()
+    )
+    execution = replace(
+        execution,
+        contenders=(working_contender, replace(crashing_contender, components=crashing_components)),
+    )
+
+    experiment = await wait_for_experiment(submit(harness, request, execution))
+
+    assert experiment.status is JobStatus.COMPLETED
+    for case_result in experiment.cases:
+        working_run, crashing_run = case_result.runs
+        assert working_run.status is RunStatus.DONE
+        assert working_run.evaluation is not None
+        assert crashing_run.status is RunStatus.FAILED
+        assert crashing_run.error == "unexpected error: KeyError"
