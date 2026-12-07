@@ -197,15 +197,15 @@ const numberColumn = (
 	id: string,
 	header: string,
 	icon: LucideIcon,
-	valueOf: (staged: StagedKnowledgeBase) => number,
+	countOf: (staged: StagedKnowledgeBase) => number,
 ): DataTableColumn<StagedKnowledgeBase> => ({
 	id,
 	header,
 	icon,
 	align: "end",
-	sortValue: valueOf,
+	sortValue: countOf,
 	cell: (staged) => (
-		<span className="data-table-number">{formatInt(valueOf(staged))}</span>
+		<span className="data-table-number">{formatInt(countOf(staged))}</span>
 	),
 });
 

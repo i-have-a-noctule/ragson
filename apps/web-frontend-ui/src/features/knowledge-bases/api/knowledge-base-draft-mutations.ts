@@ -1,5 +1,5 @@
-import type { ProviderSelection } from "@/features/providers";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import type { ProviderSelection } from "@/features/providers";
 
 import { api, dataOf } from "@/shared/api/client";
 import { bundleFormData, relativePathOf } from "../model/bundle-selection";

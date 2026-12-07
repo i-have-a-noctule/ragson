@@ -49,14 +49,14 @@ export const ORGANISER_ORDER: readonly OfferedComposer[] = [
 	"semantic_topic",
 ];
 
+const ORGANISER_RANKS: ReadonlyMap<string, number> = new Map(
+	ORGANISER_ORDER.map((composer, rank) => [composer, rank]),
+);
+
 export function inOrganiserOrder<Organiser extends { composer: string }>(
 	organiserList: readonly Organiser[],
 ): Organiser[] {
-	const rankOf = (organiser: Organiser) => {
-		const rank = ORGANISER_ORDER.findIndex(
-			(composer) => composer === organiser.composer,
-		);
-		return rank === -1 ? ORGANISER_ORDER.length : rank;
-	};
+	const rankOf = (organiser: Organiser) =>
+		ORGANISER_RANKS.get(organiser.composer) ?? ORGANISER_ORDER.length;
 	return [...organiserList].sort((left, right) => rankOf(left) - rankOf(right));
 }
