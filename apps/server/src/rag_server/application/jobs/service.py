@@ -172,9 +172,7 @@ async def _run_and_evaluate(
     ]
     async with run_slots, execution.runtime.connection_gates.hold(connection_ids):
         try:
-            await _execute_run(
-                run, run_query, contender_execution, execution, scope, experiment_id
-            )
+            await _execute_run(run, run_query, contender_execution, execution, scope, experiment_id)
             if run.result is not None:
                 await _evaluate_run(run, run.result, case, execution, experiment_id)
         except Exception as error:  # run boundary: one broken run must not cancel the other cases

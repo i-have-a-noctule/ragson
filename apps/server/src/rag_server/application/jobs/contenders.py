@@ -1,6 +1,7 @@
 from collections.abc import Iterable
 
 from rag_sdk.strategies.schemas import ProviderProvenance, StrategyName
+from rag_server.application.jobs.runtime import ExperimentRuntime
 from rag_server.application.jobs.schemas import (
     BatchExecution,
     Contender,
@@ -10,7 +11,6 @@ from rag_server.application.jobs.schemas import (
     ExperimentExecution,
     ExperimentRequest,
 )
-from rag_server.application.jobs.runtime import ExperimentRuntime
 from rag_server.application.providers.role_schemas import ProviderSelections
 
 

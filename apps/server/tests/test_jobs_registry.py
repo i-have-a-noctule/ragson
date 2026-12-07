@@ -12,6 +12,7 @@ from rag_sdk.language_models.errors import LanguageModelRequestError
 from rag_sdk.language_models.schemas import CompletionRequest, CompletionResult
 from rag_sdk.testing.language_models import FakeLanguageModel
 from rag_sdk.testing.tracing import RecordingTracingRuntime
+from rag_server.application.jobs import service as jobs_service
 from rag_server.application.jobs.contenders import plan_experiment_execution
 from rag_server.application.jobs.errors import UnknownJobError
 from rag_server.application.jobs.registry import MAX_COMPLETED_JOBS, JobRegistry
@@ -24,7 +25,6 @@ from rag_server.application.jobs.schemas import (
     JobStatus,
     RunStatus,
 )
-from rag_server.application.jobs import service as jobs_service
 from rag_server.application.jobs.service import (
     list_experiment_summaries,
     load_experiment,
