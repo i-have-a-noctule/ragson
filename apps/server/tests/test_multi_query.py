@@ -1,5 +1,9 @@
+import json
+import time
 from typing import override
 
+from rag_sdk.core.latency import recording_latency
+from rag_sdk.embeddings.schemas import EmbeddingBatch, EmbeddingInputType
 from rag_sdk.fusion.fusers.reciprocal_rank import ReciprocalRankFusion
 from rag_sdk.fusion.schemas import RankFusionConfig
 from rag_sdk.language_models.schemas import CompletionRequest, CompletionResult
@@ -11,6 +15,7 @@ from rag_sdk.retrieval.schemas import (
     RetrievalRequest,
     TransformedQueryConfig,
 )
+from rag_sdk.testing.embeddings import FakeEmbeddingModel
 from rag_sdk.testing.language_models import FakeLanguageModel
 from tests.conftest import DEMO_KNOWLEDGE_BASE_ID, build_ingested_harness
 
@@ -19,6 +24,51 @@ class ProseLanguageModel(FakeLanguageModel):
     @override
     def _complete(self, request: CompletionRequest) -> CompletionResult:
         return CompletionResult(content="lo siento, no puedo")
+
+
+EMBEDDING_CALL_SECONDS = 0.06
+VARIANT_COUNT = 4
+
+
+class VariantLanguageModel(FakeLanguageModel):
+    @override
+    def _complete(self, request: CompletionRequest) -> CompletionResult:
+        return CompletionResult(
+            content=json.dumps([f"variant {number}" for number in range(VARIANT_COUNT)])
+        )
+
+
+class SlowEmbeddingModel(FakeEmbeddingModel):
+    @override
+    def _embed_batch(
+        self, texts: tuple[str, ...], input_type: EmbeddingInputType
+    ) -> EmbeddingBatch:
+        time.sleep(EMBEDDING_CALL_SECONDS)
+        return super()._embed_batch(texts, input_type)
+
+
+def test_query_expansion_searches_its_variants_at_the_same_time(tmp_path):
+    harness, _ = build_ingested_harness(tmp_path)
+    retriever = TransformedQueryRetriever(
+        transformer=MultiQueryTransformer(language_model=VariantLanguageModel()),
+        base_retriever=VectorRetriever(
+            embedding_model=SlowEmbeddingModel(), vector_store=harness.vector_store
+        ),
+        rank_fusion=ReciprocalRankFusion(config=RankFusionConfig()),
+        config=TransformedQueryConfig(variant_count=VARIANT_COUNT, candidate_count_per_query=5),
+    )
+
+    with recording_latency() as recorder:
+        result = retriever.retrieve(
+            RetrievalRequest(
+                query="query original", knowledge_base_ids=(DEMO_KNOWLEDGE_BASE_ID,), top_k=3
+            )
+        )
+
+    assert isinstance(result.details, QueryExpansionDetails)
+    assert len(result.details.fusion.ranked_lists) == VARIANT_COUNT + 1
+    serial_embedding_ms = (VARIANT_COUNT + 1) * EMBEDDING_CALL_SECONDS * 1000
+    assert recorder.breakdown()["query_embedding"] < serial_embedding_ms / 2
 
 
 def test_query_expansion_falls_back_to_original_query_on_prose(tmp_path):

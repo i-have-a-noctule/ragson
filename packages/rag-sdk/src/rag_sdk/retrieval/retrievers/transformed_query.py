@@ -1,6 +1,8 @@
 from collections.abc import Sequence
+from functools import partial
 from typing import override
 
+from rag_sdk.core.fan_out import fan_out
 from rag_sdk.core.latency import measure_latency
 from rag_sdk.fusion.base import RankFusion
 from rag_sdk.fusion.schemas import FusionRequest
@@ -56,14 +58,20 @@ class TransformedQueryRetriever(Retriever):
             variants.queries,
             include_original_query=self._config.include_original_query,
         )
-        query_results = [
-            self._base_retriever.retrieve(
-                request.model_copy(
-                    update={"query": query_text, "top_k": self._config.candidate_count_per_query}
+        query_results = fan_out(
+            [
+                partial(
+                    self._base_retriever.retrieve,
+                    request.model_copy(
+                        update={
+                            "query": query_text,
+                            "top_k": self._config.candidate_count_per_query,
+                        }
+                    ),
                 )
-            )
-            for query_text in query_texts
-        ]
+                for query_text in query_texts
+            ]
+        )
         with measure_latency("candidate_ranking"):
             fusion = self._rank_fusion.fuse(
                 FusionRequest(ranked_lists=tuple(result.chunks for result in query_results))
