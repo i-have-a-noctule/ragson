@@ -18,11 +18,13 @@ from rag_sdk.retrieval.retrievers.vector import VectorRetriever
 from rag_sdk.retrieval.schemas import BM25Config, HybridRetrievalConfig
 from rag_sdk.selection.base import ContextSelector
 from rag_sdk.selection.selectors.judged_relevance import JudgedRelevanceContextSelector
+from rag_sdk.selection.selectors.minimum_score import MinimumScoreContextSelector
 from rag_sdk.strategies.catalog import REQUIREMENT_UNAVAILABLE_REASONS
 from rag_sdk.strategies.errors import StrategyUnavailableError
 from rag_sdk.strategies.schemas import (
     HybridRetrievalParameters,
     KnowledgeGraphParameters,
+    RankedRetrievalParameters,
     StrategyRequirement,
 )
 from rag_sdk.tracing.base import TracingRuntime
@@ -98,13 +100,25 @@ class StrategyParts:
             tracing=self.tracing,
         )
 
-    def context_selectors(self, *, drops_judged_irrelevant: bool) -> tuple[ContextSelector, ...]:
+    def context_selectors(
+        self, parameters: RankedRetrievalParameters, *, drops_judged_irrelevant: bool = False
+    ) -> tuple[ContextSelector, ...]:
         judged: tuple[ContextSelector, ...] = (
             (JudgedRelevanceContextSelector(tracing=self.tracing),)
             if drops_judged_irrelevant
             else ()
         )
-        return judged
+        has_minimum_score = parameters.minimum_passage_score > 0
+        minimum_score: tuple[ContextSelector, ...] = (
+            (
+                MinimumScoreContextSelector(
+                    config=parameters.minimum_score_config, tracing=self.tracing
+                ),
+            )
+            if has_minimum_score
+            else ()
+        )
+        return (*judged, *minimum_score)
 
     def concept_lookup(self) -> ConceptLookup:
         return ConceptLookup(

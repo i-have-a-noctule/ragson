@@ -24,5 +24,6 @@ class HybridBM25RerankStrategyBuilder(StrategyBuilder):
             answer_generator=context.parts.answer_generator(parameters.answer_generator),
             candidate_count=parameters.rerank_candidate_count,
             top_k=parameters.top_k,
+            context_selectors=context.parts.context_selectors(parameters),
             tracing=context.parts.tracing,
         )

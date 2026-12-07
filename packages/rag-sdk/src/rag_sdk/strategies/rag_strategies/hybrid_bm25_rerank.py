@@ -3,6 +3,7 @@ from rag_sdk.strategies.pipeline import (
     ANSWER,
     BM25,
     FUSION,
+    SELECT,
     VECTOR,
     ModelCallSpec,
     PipelineStageSpec,
@@ -24,5 +25,5 @@ class HybridBM25RerankRAGStrategy(RerankAndAnswerStrategy):
     label = "Hybrid + rerank"
     short_label = "Rerank"
     description = "Hybrid candidates, reordered by an LLM listwise reranker."
-    pipeline = ((VECTOR, BM25), (FUSION,), (LLM_RERANK,), (ANSWER,))
+    pipeline = ((VECTOR, BM25), (FUSION,), (LLM_RERANK,), (SELECT,), (ANSWER,))
     rerank_step_name = "rerank.llm"

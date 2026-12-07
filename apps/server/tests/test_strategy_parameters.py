@@ -274,3 +274,16 @@ def test_the_fusion_method_names_the_fusion_step(ingested_harness):
     fusion_step = trace_steps_by_name(result)["fuse.relative_score_fusion"]
     assert "smoothing_constant" not in fusion_step.detail
     assert all(0.0 <= chunk.score <= 1.0 for chunk in result.chunks)
+
+
+def test_a_minimum_passage_score_filters_before_the_answer(ingested_harness):
+    default_run = run_strategy(ingested_harness, "simple")
+    strict_run = run_strategy(
+        ingested_harness, "simple", parameters={"simple": {"minimum_passage_score": 0.9}}
+    )
+
+    assert "select.context" not in trace_steps_by_name(default_run)
+    selection_step = trace_steps_by_name(strict_run)["select.context"]
+    assert selection_step.detail["selectors"][0]["selector"] == "minimum_score"
+    assert all(chunk.score >= 0.9 for chunk in strict_run.chunks)
+    assert strict_run.answer

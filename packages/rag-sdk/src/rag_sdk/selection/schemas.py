@@ -1,11 +1,12 @@
 from enum import StrEnum
 
 from rag_sdk.chunks.schemas import RetrievedChunk
-from rag_sdk.core.schemas import FrozenModel
+from rag_sdk.core.schemas import FrozenModel, Score
 
 
 class ContextSelectorName(StrEnum):
     JUDGED_RELEVANCE = "judged_relevance"
+    MINIMUM_SCORE = "minimum_score"
 
 
 class SelectionRequest(FrozenModel):
@@ -16,3 +17,7 @@ class SelectionResult(FrozenModel):
     selector: ContextSelectorName
     kept: tuple[RetrievedChunk, ...]
     dropped: int
+
+
+class MinimumScoreConfig(FrozenModel):
+    minimum_score: Score

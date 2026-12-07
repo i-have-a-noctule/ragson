@@ -35,6 +35,12 @@ FUSION = PipelineStageSpec(
     kind="fusion",
     parameter_names=("rank_fusion", "rank_fusion_smoothing_constant"),
 )
+SELECT = PipelineStageSpec(
+    id="select",
+    label="Select passages",
+    kind="scoring",
+    parameter_names=("minimum_passage_score",),
+)
 ANSWER = PipelineStageSpec(
     id="answer",
     label="Answer",

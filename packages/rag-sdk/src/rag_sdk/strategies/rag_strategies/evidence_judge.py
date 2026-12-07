@@ -8,6 +8,7 @@ from rag_sdk.strategies.pipeline import (
     ANSWER,
     BM25,
     FUSION,
+    SELECT,
     VECTOR,
     ModelCallSpec,
     PipelineStageSpec,
@@ -31,7 +32,7 @@ class EvidenceJudgeRAGStrategy(RerankAndAnswerStrategy):
     label = "Evidence judge"
     short_label = "Judge"
     description = "An LLM judge weighs relevance, trust tier, status and staleness."
-    pipeline = ((VECTOR, BM25), (FUSION,), (EVIDENCE_JUDGE,), (ANSWER,))
+    pipeline = ((VECTOR, BM25), (FUSION,), (EVIDENCE_JUDGE,), (SELECT,), (ANSWER,))
     requirements = frozenset({StrategyRequirement.EVIDENCE_JUDGE})
     rerank_step_name = "rerank.evidence_judge"
 

@@ -1,5 +1,5 @@
 from rag_sdk.strategies.base import RetrieveAndAnswerStrategy
-from rag_sdk.strategies.pipeline import ANSWER, VECTOR
+from rag_sdk.strategies.pipeline import ANSWER, SELECT, VECTOR
 
 
 class SimpleRAGStrategy(RetrieveAndAnswerStrategy):
@@ -7,4 +7,4 @@ class SimpleRAGStrategy(RetrieveAndAnswerStrategy):
     label = "Simple"
     short_label = "Simple"
     description = "Semantic vector search, then one answer call."
-    pipeline = ((VECTOR,), (ANSWER,))
+    pipeline = ((VECTOR,), (SELECT,), (ANSWER,))

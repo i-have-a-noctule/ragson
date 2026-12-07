@@ -20,5 +20,6 @@ class SimpleStrategyBuilder(StrategyBuilder):
             retriever=context.parts.vector_retriever(),
             answer_generator=context.parts.answer_generator(parameters.answer_generator),
             top_k=parameters.top_k,
+            context_selectors=context.parts.context_selectors(parameters),
             tracing=context.parts.tracing,
         )

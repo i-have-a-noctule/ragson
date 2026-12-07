@@ -1,5 +1,5 @@
 from rag_sdk.strategies.base import RetrieveAndAnswerStrategy
-from rag_sdk.strategies.pipeline import ANSWER, FUSION, ModelCallSpec, PipelineStageSpec
+from rag_sdk.strategies.pipeline import ANSWER, FUSION, SELECT, ModelCallSpec, PipelineStageSpec
 
 QUESTION_VARIANTS = PipelineStageSpec(
     id="variants",
@@ -23,4 +23,10 @@ class MultiQueryRAGStrategy(RetrieveAndAnswerStrategy):
     label = "Multi-query"
     short_label = "Multi-Q"
     description = "The LLM rewrites the question several ways and the results are fused."
-    pipeline = ((QUESTION_VARIANTS,), (VECTOR_PER_VARIANT,), (FUSION,), (ANSWER,))
+    pipeline = (
+        (QUESTION_VARIANTS,),
+        (VECTOR_PER_VARIANT,),
+        (FUSION,),
+        (SELECT,),
+        (ANSWER,),
+    )

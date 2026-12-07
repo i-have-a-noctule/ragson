@@ -1430,6 +1430,7 @@ export interface components {
              *         "bm25_term_frequency_saturation": 1.2,
              *         "drop_irrelevant_passages": true,
              *         "judge_candidate_count": 20,
+             *         "minimum_passage_score": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
              *         "top_k": 5
@@ -1438,6 +1439,7 @@ export interface components {
              *         "answer_generator": "single_prompt",
              *         "bm25_length_normalization": 0.75,
              *         "bm25_term_frequency_saturation": 1.2,
+             *         "minimum_passage_score": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
              *         "retriever_candidate_count": 20,
@@ -1447,6 +1449,7 @@ export interface components {
              *         "answer_generator": "single_prompt",
              *         "bm25_length_normalization": 0.75,
              *         "bm25_term_frequency_saturation": 1.2,
+             *         "minimum_passage_score": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
              *         "rerank_candidate_count": 20,
@@ -1455,6 +1458,7 @@ export interface components {
              *       "knowledge_graph": {
              *         "answer_generator": "single_prompt",
              *         "max_hops": 1,
+             *         "minimum_passage_score": 0,
              *         "neighbor_score_decay": 0.5,
              *         "seed_chunk_count": 5,
              *         "top_k": 5
@@ -1462,6 +1466,7 @@ export interface components {
              *       "multi_query": {
              *         "answer_generator": "single_prompt",
              *         "include_original_query": true,
+             *         "minimum_passage_score": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
              *         "retriever_candidate_count": 10,
@@ -1470,6 +1475,7 @@ export interface components {
              *       },
              *       "simple": {
              *         "answer_generator": "single_prompt",
+             *         "minimum_passage_score": 0,
              *         "top_k": 5
              *       }
              *     }
@@ -1989,6 +1995,12 @@ export interface components {
              */
             judge_candidate_count: number;
             /**
+             * Minimum passage score
+             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's; BM25 and rank fusion scores are relative to the top passage. 0 keeps every passage.
+             * @default 0
+             */
+            minimum_passage_score: number;
+            /**
              * Fusion method
              * @description How the ranked lists merge into one. Relative score fusion ignores the rank fusion constant.
              * @default reciprocal_rank_fusion
@@ -2033,6 +2045,7 @@ export interface components {
              *         "bm25_term_frequency_saturation": 1.2,
              *         "drop_irrelevant_passages": true,
              *         "judge_candidate_count": 20,
+             *         "minimum_passage_score": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
              *         "top_k": 5
@@ -2041,6 +2054,7 @@ export interface components {
              *         "answer_generator": "single_prompt",
              *         "bm25_length_normalization": 0.75,
              *         "bm25_term_frequency_saturation": 1.2,
+             *         "minimum_passage_score": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
              *         "retriever_candidate_count": 20,
@@ -2050,6 +2064,7 @@ export interface components {
              *         "answer_generator": "single_prompt",
              *         "bm25_length_normalization": 0.75,
              *         "bm25_term_frequency_saturation": 1.2,
+             *         "minimum_passage_score": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
              *         "rerank_candidate_count": 20,
@@ -2058,6 +2073,7 @@ export interface components {
              *       "knowledge_graph": {
              *         "answer_generator": "single_prompt",
              *         "max_hops": 1,
+             *         "minimum_passage_score": 0,
              *         "neighbor_score_decay": 0.5,
              *         "seed_chunk_count": 5,
              *         "top_k": 5
@@ -2065,6 +2081,7 @@ export interface components {
              *       "multi_query": {
              *         "answer_generator": "single_prompt",
              *         "include_original_query": true,
+             *         "minimum_passage_score": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
              *         "retriever_candidate_count": 10,
@@ -2073,6 +2090,7 @@ export interface components {
              *       },
              *       "simple": {
              *         "answer_generator": "single_prompt",
+             *         "minimum_passage_score": 0,
              *         "top_k": 5
              *       }
              *     }
@@ -2333,6 +2351,12 @@ export interface components {
              */
             bm25_term_frequency_saturation: number;
             /**
+             * Minimum passage score
+             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's; BM25 and rank fusion scores are relative to the top passage. 0 keeps every passage.
+             * @default 0
+             */
+            minimum_passage_score: number;
+            /**
              * Fusion method
              * @description How the ranked lists merge into one. Relative score fusion ignores the rank fusion constant.
              * @default reciprocal_rank_fusion
@@ -2377,6 +2401,12 @@ export interface components {
              * @default 1.2
              */
             bm25_term_frequency_saturation: number;
+            /**
+             * Minimum passage score
+             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's; BM25 and rank fusion scores are relative to the top passage. 0 keeps every passage.
+             * @default 0
+             */
+            minimum_passage_score: number;
             /**
              * Fusion method
              * @description How the ranked lists merge into one. Relative score fusion ignores the rank fusion constant.
@@ -2774,6 +2804,12 @@ export interface components {
              */
             max_hops: number;
             /**
+             * Minimum passage score
+             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's; BM25 and rank fusion scores are relative to the top passage. 0 keeps every passage.
+             * @default 0
+             */
+            minimum_passage_score: number;
+            /**
              * Score decay per hop
              * @description A neighbor n hops away scores the best seed score times decay to the n. 0.5 matches HippoRAG 2's personalized PageRank damping.
              * @default 0.5
@@ -2982,6 +3018,12 @@ export interface components {
              * @default true
              */
             include_original_query: boolean;
+            /**
+             * Minimum passage score
+             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's; BM25 and rank fusion scores are relative to the top passage. 0 keeps every passage.
+             * @default 0
+             */
+            minimum_passage_score: number;
             /**
              * Fusion method
              * @description How the ranked lists merge into one. Relative score fusion ignores the rank fusion constant.
@@ -3490,6 +3532,12 @@ export interface components {
              */
             answer_generator: components["schemas"]["AnswerGeneratorName"];
             /**
+             * Minimum passage score
+             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's; BM25 and rank fusion scores are relative to the top passage. 0 keeps every passage.
+             * @default 0
+             */
+            minimum_passage_score: number;
+            /**
              * Passages per answer
              * @description How many passages reach the answer prompt. Past roughly 10, extra passages cost tokens and bury the useful ones in the middle of the prompt.
              * @default 5
@@ -3541,6 +3589,7 @@ export interface components {
              *       "bm25_term_frequency_saturation": 1.2,
              *       "drop_irrelevant_passages": true,
              *       "judge_candidate_count": 20,
+             *       "minimum_passage_score": 0,
              *       "rank_fusion": "reciprocal_rank_fusion",
              *       "rank_fusion_smoothing_constant": 60,
              *       "top_k": 5
@@ -3552,6 +3601,7 @@ export interface components {
              *       "answer_generator": "single_prompt",
              *       "bm25_length_normalization": 0.75,
              *       "bm25_term_frequency_saturation": 1.2,
+             *       "minimum_passage_score": 0,
              *       "rank_fusion": "reciprocal_rank_fusion",
              *       "rank_fusion_smoothing_constant": 60,
              *       "retriever_candidate_count": 20,
@@ -3564,6 +3614,7 @@ export interface components {
              *       "answer_generator": "single_prompt",
              *       "bm25_length_normalization": 0.75,
              *       "bm25_term_frequency_saturation": 1.2,
+             *       "minimum_passage_score": 0,
              *       "rank_fusion": "reciprocal_rank_fusion",
              *       "rank_fusion_smoothing_constant": 60,
              *       "rerank_candidate_count": 20,
@@ -3575,6 +3626,7 @@ export interface components {
              * @default {
              *       "answer_generator": "single_prompt",
              *       "max_hops": 1,
+             *       "minimum_passage_score": 0,
              *       "neighbor_score_decay": 0.5,
              *       "seed_chunk_count": 5,
              *       "top_k": 5
@@ -3585,6 +3637,7 @@ export interface components {
              * @default {
              *       "answer_generator": "single_prompt",
              *       "include_original_query": true,
+             *       "minimum_passage_score": 0,
              *       "rank_fusion": "reciprocal_rank_fusion",
              *       "rank_fusion_smoothing_constant": 60,
              *       "retriever_candidate_count": 10,
@@ -3596,6 +3649,7 @@ export interface components {
             /**
              * @default {
              *       "answer_generator": "single_prompt",
+             *       "minimum_passage_score": 0,
              *       "top_k": 5
              *     }
              */

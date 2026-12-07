@@ -47,7 +47,7 @@ from rag_sdk.retrieval.schemas import (
     GraphRetrievalConfig,
     QueryExpansionConfig,
 )
-from rag_sdk.selection.schemas import SelectionResult
+from rag_sdk.selection.schemas import MinimumScoreConfig, SelectionResult
 from rag_sdk.strategies.pipeline import PipelineStageSpec
 from rag_sdk.tables.schemas import MAXIMUM_QUERY_ROWS
 
@@ -203,6 +203,25 @@ class RankedRetrievalParameters(StrategyParameters):
             sources=(CITATION_GENERATION_SOURCE,),
         ),
     )
+    minimum_passage_score: float = Field(
+        default=0.0,
+        ge=0,
+        le=1,
+        title="Minimum passage score",
+        description=(
+            "A passage that scores below this never reaches the answer, even when fewer than the "
+            "passages per answer remain. The score is the reranker's after a rerank, else the "
+            "retriever's; BM25 and rank fusion scores are relative to the top passage. 0 keeps "
+            "every passage."
+        ),
+        json_schema_extra=parameter_guidance(
+            recommended_range="0-0.3", sources=(CORRECTIVE_RAG_SOURCE,)
+        ),
+    )
+
+    @property
+    def minimum_score_config(self) -> MinimumScoreConfig:
+        return MinimumScoreConfig(minimum_score=self.minimum_passage_score)
 
 
 class HybridRetrievalParameters(RankedRetrievalParameters):

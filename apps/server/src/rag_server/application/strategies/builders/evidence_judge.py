@@ -25,7 +25,7 @@ class EvidenceJudgeStrategyBuilder(StrategyBuilder):
             candidate_count=parameters.judge_candidate_count,
             top_k=parameters.top_k,
             context_selectors=context.parts.context_selectors(
-                drops_judged_irrelevant=parameters.drop_irrelevant_passages
+                parameters, drops_judged_irrelevant=parameters.drop_irrelevant_passages
             ),
             tracing=context.parts.tracing,
         )

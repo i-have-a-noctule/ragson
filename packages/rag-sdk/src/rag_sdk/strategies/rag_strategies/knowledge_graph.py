@@ -1,5 +1,5 @@
 from rag_sdk.strategies.base import RetrieveAndAnswerStrategy
-from rag_sdk.strategies.pipeline import ANSWER, PipelineStageSpec
+from rag_sdk.strategies.pipeline import ANSWER, SELECT, PipelineStageSpec
 from rag_sdk.strategies.schemas import StrategyRequirement
 
 VECTOR_SEEDS = PipelineStageSpec(
@@ -18,5 +18,5 @@ class KnowledgeGraphRAGStrategy(RetrieveAndAnswerStrategy):
     label = "Knowledge graph"
     short_label = "Graph"
     description = "Vector seeds expanded through the Neo4j concept graph, scores decay per hop."
-    pipeline = ((VECTOR_SEEDS,), (GRAPH_EXPAND,), (ANSWER,))
+    pipeline = ((VECTOR_SEEDS,), (GRAPH_EXPAND,), (SELECT,), (ANSWER,))
     requirements = frozenset({StrategyRequirement.GRAPH_STORE})
