@@ -16,6 +16,8 @@ from rag_sdk.retrieval.retrievers.graph import GraphRetriever
 from rag_sdk.retrieval.retrievers.hybrid import HybridRetriever
 from rag_sdk.retrieval.retrievers.vector import VectorRetriever
 from rag_sdk.retrieval.schemas import BM25Config, HybridRetrievalConfig
+from rag_sdk.selection.base import ContextSelector
+from rag_sdk.selection.selectors.judged_relevance import JudgedRelevanceContextSelector
 from rag_sdk.strategies.catalog import REQUIREMENT_UNAVAILABLE_REASONS
 from rag_sdk.strategies.errors import StrategyUnavailableError
 from rag_sdk.strategies.schemas import (
@@ -95,6 +97,14 @@ class StrategyParts:
             config=parameters.graph_config,
             tracing=self.tracing,
         )
+
+    def context_selectors(self, *, drops_judged_irrelevant: bool) -> tuple[ContextSelector, ...]:
+        judged: tuple[ContextSelector, ...] = (
+            (JudgedRelevanceContextSelector(tracing=self.tracing),)
+            if drops_judged_irrelevant
+            else ()
+        )
+        return judged
 
     def concept_lookup(self) -> ConceptLookup:
         return ConceptLookup(

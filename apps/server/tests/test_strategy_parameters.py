@@ -140,7 +140,17 @@ def test_evidence_judge_keeps_irrelevant_passages_only_when_asked(ingested_harne
     keeping_verdicts = [chunk.signals.evidence_verdict for chunk in keeping.chunks]
     assert dropping_verdicts == ["relevant"] * RELEVANT_VERDICT_COUNT
     assert "irrelevant" in keeping_verdicts
-    assert trace_steps_by_name(dropping)["rerank.evidence_judge"].detail["dropped_irrelevant"] > 0
+    dropping_steps = trace_steps_by_name(dropping)
+    dropped_by_judge = dropping_steps["rerank.evidence_judge"].detail["dropped_irrelevant"]
+    assert dropped_by_judge > 0
+    assert dropping_steps["select.context"].detail["selectors"] == [
+        {
+            "selector": "judged_relevance",
+            "kept": RELEVANT_VERDICT_COUNT,
+            "dropped": dropped_by_judge,
+        }
+    ]
+    assert "select.context" not in trace_steps_by_name(keeping)
 
 
 def test_knowledge_graph_without_hops_returns_only_seeds(ingested_harness):

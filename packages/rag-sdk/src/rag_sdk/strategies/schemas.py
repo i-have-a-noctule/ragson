@@ -47,6 +47,7 @@ from rag_sdk.retrieval.schemas import (
     GraphRetrievalConfig,
     QueryExpansionConfig,
 )
+from rag_sdk.selection.schemas import SelectionResult
 from rag_sdk.strategies.pipeline import PipelineStageSpec
 from rag_sdk.tables.schemas import MAXIMUM_QUERY_ROWS
 
@@ -691,6 +692,11 @@ class RAGResult(FrozenModel):
     providers_used: tuple[ProviderProvenance, ...] = ()
     created_at: datetime
     trace_id: str | None = None
+
+
+class ContextSelection(FrozenModel):
+    passages: tuple[RetrievedChunk, ...]
+    results: tuple[SelectionResult, ...]
 
 
 class StrategyOutcome(FrozenModel):
