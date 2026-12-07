@@ -1,0 +1,70 @@
+from typing import override
+
+from rag_sdk.decisions.base import DecisionModel
+from rag_sdk.embeddings.base import EmbeddingModel
+from rag_sdk.reranking.base import Reranker
+from rag_sdk.tracing.base import TracingRuntime
+from rag_server.application.providers.adapters.base import ProviderAdapter
+from rag_server.application.providers.adapters.schemas import ProviderBuildDependencies
+from rag_server.infrastructure.catalogs.local_model_catalog import local_model_spec
+from rag_server.infrastructure.catalogs.schemas import ProviderCredentials
+from rag_server.infrastructure.connections.errors import InvalidConnectionConfigurationError
+
+
+class LocalProviderAdapter(ProviderAdapter):
+    """Models that run on this machine through sentence-transformers, imported only when used."""
+
+    @override
+    def build_embedding_model(
+        self,
+        credentials: ProviderCredentials,
+        model: str,
+        *,
+        dependencies: ProviderBuildDependencies,
+        tracing: TracingRuntime | None,
+    ) -> EmbeddingModel:
+        from rag_sdk.integrations.sentence_transformers.embedding_model import (  # noqa: PLC0415
+            SentenceTransformersEmbeddingModel,
+        )
+
+        spec = local_model_spec(model)
+        trusts_remote_code = bool(
+            spec
+            and spec.requires_remote_code
+            and dependencies.local_models.remote_code_accepted(model)
+        )
+        return SentenceTransformersEmbeddingModel(
+            model_name=model,
+            batch_size=dependencies.settings.embedding_batch_size,
+            query_prompt_name=spec.query_prompt_name if spec else None,
+            query_prefix=spec.query_prefix if spec else None,
+            document_prefix=spec.document_prefix if spec else None,
+            trust_remote_code=trusts_remote_code,
+            tracing=tracing,
+        )
+
+    @override
+    def build_reranker(
+        self,
+        credentials: ProviderCredentials,
+        model: str,
+        *,
+        dependencies: ProviderBuildDependencies,
+        tracing: TracingRuntime | None,
+    ) -> Reranker:
+        from rag_sdk.integrations.sentence_transformers.cross_encoder_reranker import (  # noqa: PLC0415
+            CrossEncoderReranker,
+        )
+
+        return CrossEncoderReranker(model_name=model, tracing=tracing)
+
+    @override
+    def build_decision_model(
+        self,
+        credentials: ProviderCredentials,
+        model: str,
+        *,
+        dependencies: ProviderBuildDependencies,
+        tracing: TracingRuntime | None,
+    ) -> DecisionModel:
+        raise InvalidConnectionConfigurationError("local models cannot serve decisions")

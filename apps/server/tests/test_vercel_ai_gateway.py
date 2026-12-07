@@ -46,7 +46,7 @@ from rag_server.infrastructure.connections.vercel_ai_gateway_models import (
 
 API_KEY = "vck-test-secret-key"
 HTTPX_GET_TARGET = "rag_server.infrastructure.connections.vercel_ai_gateway_models.httpx.get"
-GATEWAY_RERANKER_TARGET = "rag_server.application.providers.factory.VercelAIGatewayReranker"
+GATEWAY_RERANKER_TARGET = "rag_server.application.providers.adapters.vercel_ai_gateway.VercelAIGatewayReranker"
 LITELLM_COST_DETAILS_TARGET = "rag_server.application.providers.model_listing._model_cost_details"
 ENVIRONMENT_CONNECTION_ID = "env:vercel_ai_gateway"
 SONNET = VercelAIGatewayCatalogEntry(
