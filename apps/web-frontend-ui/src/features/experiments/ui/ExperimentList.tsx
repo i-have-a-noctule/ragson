@@ -179,7 +179,7 @@ export function ExperimentList({
 			onRetry={() => void experimentsQuery.refetch()}
 			initialSort={{ columnId: "created", direction: "descending" }}
 			toolbar={
-				<span className="experiment-list-filter">
+				<span className="table-filters">
 					<Select
 						value={activeKnowledgeBaseId ?? ALL_KNOWLEDGE_BASES}
 						onValueChange={(value) =>
@@ -190,7 +190,7 @@ export function ExperimentList({
 						disabled={options.length === 0}
 					>
 						<SelectTrigger
-							className="experiment-list-filter-trigger"
+							className="table-filter-trigger"
 							aria-label="Knowledge base"
 						>
 							<Layers size={14} aria-hidden="true" />

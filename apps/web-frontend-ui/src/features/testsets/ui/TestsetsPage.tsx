@@ -7,25 +7,22 @@ import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { PageHeader } from "@/shared/ui/PageHeader";
-import { PanelGrid } from "@/shared/ui/Panel";
-import { SideDrawer } from "@/shared/ui/SideDrawer";
-import { StatTile } from "@/shared/ui/StatTile";
+import { StatTile, StatTiles } from "@/shared/ui/StatTile";
 import { useTestsets } from "../api/testset-queries";
+import type { TestsetsSearch } from "../model/testset-filters";
 import { testsetStats } from "../model/testset-stats";
-import type { TestsetsSearch } from "../model/testset-tabs";
 import type { TestsetSummary } from "../model/testset-types";
-import { TestsetKnowledgeBaseChooser } from "./TestsetKnowledgeBaseChooser";
-import { TestsetSourceTabs } from "./TestsetSourceTabs";
+import { TestsetList } from "./TestsetList";
 
 function TestsetStatTiles({ testsets }: { testsets: TestsetSummary[] }) {
 	if (testsets.length === 0) return null;
 	const stats = testsetStats(testsets);
 	return (
-		<PanelGrid>
+		<StatTiles label="Testset totals">
 			<StatTile icon={Database} label="Testsets" value={stats.total} />
 			<StatTile icon={List} label="Cases" value={formatInt(stats.cases)} />
 			<StatTile icon={Sparkles} label="Generated" value={stats.generated} />
-		</PanelGrid>
+		</StatTiles>
 	);
 }
 
@@ -42,19 +39,11 @@ export function TestsetsPage({ search }: { search: TestsetsSearch }) {
 	const navigate = useNavigate();
 	const knowledgeBases = useKnowledgeBases();
 	const testsets = useTestsets();
-	const show = (next: TestsetsSearch) =>
-		void navigate({
-			to: "/testsets",
-			search: { source: search.source, ...next },
-		});
 	const failed = knowledgeBases.isError
 		? knowledgeBases
 		: testsets.isError
 			? testsets
 			: null;
-	const choosingFor = testsets.data?.find(
-		(testset) => testset.testset_id === search.knowledgeBaseFor,
-	);
 
 	return (
 		<div className="workspace-section">
@@ -114,34 +103,17 @@ export function TestsetsPage({ search }: { search: TestsetsSearch }) {
 							Create one first, then generate its questions here.
 						</EmptyState>
 					) : (
-						<TestsetSourceTabs
+						<TestsetList
 							testsets={testsets.data}
 							knowledgeBases={knowledgeBases.data}
-							tab={search.source ?? "all"}
-							onTabChange={(source) => show({ source })}
-							onChooseKnowledgeBase={(testsetId) =>
-								show({ knowledgeBaseFor: testsetId })
+							search={search}
+							onSearchChange={(next) =>
+								void navigate({ to: "/testsets", search: next })
 							}
 						/>
 					)}
 				</>
 			)}
-
-			<SideDrawer
-				isOpen={choosingFor !== undefined}
-				title="Choose knowledge base"
-				description={choosingFor?.name}
-				onClose={() => show({})}
-			>
-				{choosingFor && (
-					<TestsetKnowledgeBaseChooser
-						key={choosingFor.testset_id}
-						testset={choosingFor}
-						onCancel={() => show({})}
-						onSaved={() => show({})}
-					/>
-				)}
-			</SideDrawer>
 		</div>
 	);
 }

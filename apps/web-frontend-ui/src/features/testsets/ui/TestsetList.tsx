@@ -1,0 +1,370 @@
+import { Link } from "@tanstack/react-router";
+import {
+	Clock,
+	Database,
+	Filter,
+	Hash,
+	Layers,
+	Play,
+	Trash2,
+	X,
+} from "lucide-react";
+import { useState } from "react";
+import {
+	displayNameOf,
+	type KnowledgeBaseInfo,
+} from "@/features/knowledge-bases";
+import { messageOf } from "@/shared/api/api-error";
+import { batchFailureMessage } from "@/shared/lib/batch-delete";
+import { formatDate, formatDateTime, formatInt } from "@/shared/lib/format";
+import { Alert } from "@/shared/ui/Alert";
+import { Button } from "@/shared/ui/button";
+import { ConfirmButton } from "@/shared/ui/ConfirmButton";
+import {
+	DataTable,
+	type DataTableColumn,
+	DataTableRowLink,
+} from "@/shared/ui/DataTable";
+import { EmptyState } from "@/shared/ui/EmptyState";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/shared/ui/select";
+import { useDeleteTestsets } from "../api/testset-mutations";
+import {
+	countOfSource,
+	filteredTestsets,
+	isTestsetSource,
+	knowledgeBaseFilterOptions,
+	knowledgeBaseLinkOf,
+	TESTSET_SOURCE_TITLES,
+	TESTSET_SOURCES,
+	type TestsetsSearch,
+} from "../model/testset-filters";
+import { NO_KNOWLEDGE_BASE_LABEL } from "../model/testset-knowledge-bases";
+import type { TestsetSummary } from "../model/testset-types";
+import { TestsetSourceTag } from "./TestsetSourceTag";
+
+const TESTSET_DELETE_CONFIRMATION = "Delete for good";
+const ALL_KNOWLEDGE_BASES = "all-knowledge-bases";
+const ALL_SOURCES = "all-sources";
+
+const countLabel = (count: number) =>
+	`${formatInt(count)} ${count === 1 ? "testset" : "testsets"}`;
+
+function knowledgeBaseOf(
+	testset: TestsetSummary,
+	knowledgeBases: KnowledgeBaseInfo[],
+) {
+	const link = knowledgeBaseLinkOf(
+		testset,
+		knowledgeBases.map((knowledgeBase) => knowledgeBase.id),
+	);
+	const knowledgeBase = knowledgeBases.find(
+		(candidate) => candidate.id === link.knowledgeBaseId,
+	);
+	const label = knowledgeBase
+		? displayNameOf(knowledgeBase)
+		: link.knowledgeBaseId
+			? `${link.knowledgeBaseId}, not on this server`
+			: NO_KNOWLEDGE_BASE_LABEL;
+	return { knowledgeBase, label };
+}
+
+function columnsFor(
+	knowledgeBases: KnowledgeBaseInfo[],
+): DataTableColumn<TestsetSummary>[] {
+	return [
+		{
+			id: "name",
+			header: "Testset",
+			icon: Database,
+			fill: true,
+			sortValue: (testset) => testset.name,
+			cell: (testset) => (
+				<>
+					<span className="data-table-name" title={testset.name}>
+						<DataTableRowLink
+							to="/testsets/$testsetId"
+							params={{ testsetId: testset.testset_id }}
+						>
+							{testset.name}
+						</DataTableRowLink>
+					</span>
+					<p className="data-table-meta testset-row-meta">
+						<TestsetSourceTag source={testset.source} />
+						{testset.description && (
+							<span title={testset.description}>{testset.description}</span>
+						)}
+					</p>
+				</>
+			),
+		},
+		{
+			id: "knowledge-base",
+			header: "Knowledge base",
+			icon: Layers,
+			sortValue: (testset) => knowledgeBaseOf(testset, knowledgeBases).label,
+			cell: (testset) => {
+				const { knowledgeBase, label } = knowledgeBaseOf(
+					testset,
+					knowledgeBases,
+				);
+				return (
+					<span className="testset-knowledge-base">
+						<span className={knowledgeBase ? undefined : "data-table-muted"}>
+							{label}
+						</span>
+						{knowledgeBase && !knowledgeBase.ingested && (
+							<span className="tag tag-warn">No index</span>
+						)}
+					</span>
+				);
+			},
+		},
+		{
+			id: "cases",
+			header: "Cases",
+			icon: Hash,
+			align: "end",
+			sortValue: (testset) => testset.case_count,
+			cell: (testset) => (
+				<span className="data-table-number">
+					{formatInt(testset.case_count)}
+				</span>
+			),
+		},
+		{
+			id: "updated",
+			header: "Updated",
+			icon: Clock,
+			align: "end",
+			sortValue: (testset) => testset.updated_at,
+			cell: (testset) => (
+				<span
+					className="data-table-muted"
+					title={formatDateTime(testset.updated_at)}
+				>
+					{formatDate(testset.updated_at)}
+				</span>
+			),
+		},
+	];
+}
+
+interface TestsetListProps {
+	testsets: TestsetSummary[];
+	knowledgeBases: KnowledgeBaseInfo[];
+	search: TestsetsSearch;
+	onSearchChange: (search: TestsetsSearch) => void;
+}
+
+/** Every testset in the official data table, filtered by the knowledge base it asks about and by who wrote it. */
+export function TestsetList({
+	testsets,
+	knowledgeBases,
+	search,
+	onSearchChange,
+}: TestsetListProps) {
+	const deleteTestsets = useDeleteTestsets();
+	const [failureMessage, setFailureMessage] = useState<string | null>(null);
+	const knowledgeBaseName = (knowledgeBaseId: string) => {
+		const knowledgeBase = knowledgeBases.find(
+			(candidate) => candidate.id === knowledgeBaseId,
+		);
+		return knowledgeBase && displayNameOf(knowledgeBase);
+	};
+	const knowledgeBaseOptions = knowledgeBaseFilterOptions(
+		testsets,
+		knowledgeBaseName,
+	);
+	const knowledgeBaseId = knowledgeBaseOptions.some(
+		(option) => option.knowledgeBaseId === search.knowledgeBase,
+	)
+		? search.knowledgeBase
+		: undefined;
+	const source = search.source;
+	const isFiltered = knowledgeBaseId !== undefined || source !== undefined;
+	const shown = filteredTestsets(testsets, { source, knowledgeBaseId });
+
+	const remove = async (testsetIds: string[]) => {
+		setFailureMessage(null);
+		try {
+			const result = await deleteTestsets.mutateAsync(testsetIds);
+			setFailureMessage(
+				batchFailureMessage(
+					result,
+					(testsetId) =>
+						testsets.find((testset) => testset.testset_id === testsetId)
+							?.name ?? testsetId,
+				),
+			);
+		} catch (error) {
+			setFailureMessage(messageOf(error, "The testsets could not be deleted."));
+		}
+	};
+
+	return (
+		<>
+			{failureMessage && <Alert>{failureMessage}</Alert>}
+			<DataTable
+				label="Testsets"
+				columns={columnsFor(knowledgeBases)}
+				rows={shown}
+				rowKey={(testset) => testset.testset_id}
+				rowLabel={(testset) => testset.name}
+				status="success"
+				initialSort={{ columnId: "updated", direction: "descending" }}
+				toolbar={
+					<span className="table-filters">
+						<Select
+							value={knowledgeBaseId ?? ALL_KNOWLEDGE_BASES}
+							onValueChange={(value) =>
+								onSearchChange({
+									source,
+									knowledgeBase:
+										value === ALL_KNOWLEDGE_BASES ? undefined : value,
+								})
+							}
+						>
+							<SelectTrigger
+								className="table-filter-trigger"
+								aria-label="Knowledge base"
+							>
+								<Layers size={14} aria-hidden="true" />
+								<SelectValue />
+							</SelectTrigger>
+							<SelectContent>
+								<SelectItem value={ALL_KNOWLEDGE_BASES}>
+									All knowledge bases
+								</SelectItem>
+								{knowledgeBaseOptions.map((option) => (
+									<SelectItem
+										key={option.knowledgeBaseId}
+										value={option.knowledgeBaseId}
+									>
+										{option.label} ({formatInt(option.testsetCount)})
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+						<Select
+							value={source ?? ALL_SOURCES}
+							onValueChange={(value) =>
+								onSearchChange({
+									knowledgeBase: knowledgeBaseId,
+									source: isTestsetSource(value) ? value : undefined,
+								})
+							}
+						>
+							<SelectTrigger
+								className="table-filter-trigger"
+								aria-label="Source"
+							>
+								<Filter size={14} aria-hidden="true" />
+								<SelectValue />
+							</SelectTrigger>
+							<SelectContent>
+								<SelectItem value={ALL_SOURCES}>All sources</SelectItem>
+								{TESTSET_SOURCES.map((option) => (
+									<SelectItem key={option} value={option}>
+										{TESTSET_SOURCE_TITLES[option]} (
+										{formatInt(countOfSource(testsets, option))})
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+						{isFiltered && (
+							<Button
+								type="button"
+								variant="quiet"
+								onClick={() => onSearchChange({})}
+							>
+								<X size={14} aria-hidden="true" />
+								Clear filters
+							</Button>
+						)}
+					</span>
+				}
+				summary={
+					isFiltered
+						? `${formatInt(shown.length)} of ${countLabel(testsets.length)}`
+						: countLabel(testsets.length)
+				}
+				empty={
+					isFiltered ? (
+						<EmptyState
+							icon={Filter}
+							title="No testset matches these filters"
+							action={
+								<Button
+									type="button"
+									variant="secondary"
+									onClick={() => onSearchChange({})}
+								>
+									<X size={14} aria-hidden="true" />
+									Clear filters
+								</Button>
+							}
+						>
+							Choose another knowledge base or source, or clear the filters to
+							see every testset.
+						</EmptyState>
+					) : (
+						<EmptyState icon={Database} title="No testset yet">
+							Make a testset with New testset: generate it with an agent, import
+							a CSV, or write the cases by hand.
+						</EmptyState>
+					)
+				}
+				rowActions={(testset) => {
+					const { knowledgeBase } = knowledgeBaseOf(testset, knowledgeBases);
+					return (
+						<span className="data-table-row-actions">
+							{knowledgeBase?.ingested && (
+								<Button asChild variant="text">
+									<Link
+										to="/experiments/new"
+										search={{
+											knowledgeBaseId: knowledgeBase.id,
+											testsetId: testset.testset_id,
+										}}
+									>
+										<Play size={14} aria-hidden="true" />
+										Run experiment
+									</Link>
+								</Button>
+							)}
+							<ConfirmButton
+								icon={Trash2}
+								variant="text"
+								tone="danger"
+								label={`Delete ${testset.name}`}
+								confirmLabel={TESTSET_DELETE_CONFIRMATION}
+								onConfirm={() => remove([testset.testset_id])}
+							/>
+						</span>
+					);
+				}}
+				selection={{
+					actions: (selected, clear) => (
+						<ConfirmButton
+							variant="quiet"
+							tone="danger"
+							labelIcon={Trash2}
+							label={`Delete ${formatInt(selected.length)}`}
+							confirmLabel={`Delete ${formatInt(selected.length)} for good`}
+							onConfirm={async () => {
+								await remove(selected.map((testset) => testset.testset_id));
+								clear();
+							}}
+						/>
+					),
+				}}
+			/>
+		</>
+	);
+}

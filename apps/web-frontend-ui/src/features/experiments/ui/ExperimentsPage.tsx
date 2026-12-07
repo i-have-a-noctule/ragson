@@ -66,8 +66,8 @@ export function ExperimentsPage({ search }: { search: ExperimentsSearch }) {
 					</>
 				}
 			/>
+			<ExperimentStatTiles />
 			<PanelGrid>
-				<ExperimentStatTiles />
 				<ExperimentOverviewPanels />
 				<ExperimentList
 					knowledgeBaseId={search.knowledgeBase}

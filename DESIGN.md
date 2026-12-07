@@ -11,7 +11,7 @@ The token values below are the ones in `apps/web-frontend-ui/src/shared/styles/t
 ## 1. Principles
 
 1. **State first.** The user must see what is running, what failed, and what needs attention from any screen. The sidebar status lines, the health LEDs in the top bar, and the status pills carry this information.
-2. **Summary before detail.** A screen starts with an icon header, then a row of stat tiles, then panels and tables.
+2. **Summary before detail.** A screen starts with an icon header, then a figure strip of real totals, then panels and tables.
 3. **Icons label everything.** Every section, page header, panel title, stat label, status pill and primary action has an icon. An icon never stands alone without a visible label or an accessible name.
 4. **Rank every action by weight.** One Live Wire button per screen is the main action. Every other action takes the lightest rung of the button weight ladder (section 7, Buttons) that still reads, so the eye finds what matters before it reads a label.
 5. **Depth from tone, not shadow.** Surfaces stack from Void to Obsidian to Carbon to Graphite. Hairline insets separate them. There are no drop shadows, except for floating layers (popover, dialog, toast).
@@ -28,7 +28,7 @@ The token values below are the ones in `apps/web-frontend-ui/src/shared/styles/t
 | Name | Value | Token | Use in the console |
 |---|---|---|---|
 | Void Black | `#000000` | `--color-void-black` | Page canvas behind the workspace |
-| Obsidian | `#0e0f11` | `--color-obsidian` | Sidebar, dashboard panels, stat tiles, diagram canvases, drawers |
+| Obsidian | `#0e0f11` | `--color-obsidian` | Sidebar, dashboard panels, diagram canvases, drawers |
 | Carbon | `#141617` | `--color-carbon` | Inputs, pickers, row hover, rows on a diagram canvas |
 | Graphite | `#1d2023` | `--color-graphite` | Neutral buttons, selected rows, current sidebar item, chips, meter tracks |
 | Slate | `#21223a` | `--color-slate` | The one spotlight surface on a screen (for example the active pipeline stage) |
@@ -93,7 +93,7 @@ Inter is the documented substitute for TT Hoves. JetBrains Mono is the code face
 | `--text-label` | 13px | 1.4 | 500 | Buttons, field labels |
 | `--text-label-sm` | 12px | 1.2 | 400 / 500 | Sidebar status lines, stat labels, captions, pills |
 | `--text-caption` | 11px | 1.31 | 500, uppercase, tracking 0.023em | Eyebrows, group labels, table headers |
-| `--text-stat` | 28px | 1.1 | 500, tabular, tracking -0.02em | The number in a stat tile |
+| `--text-stat` | 28px | 1.1 | 500, tabular, tracking -0.02em | A large standalone number (the figure strip uses 20px mono) |
 
 Rules:
 - Use weight 300 only at 48px and larger. The console does not use these sizes.
@@ -108,7 +108,7 @@ Rules:
 
 | Element | Radius |
 |---|---|
-| Dashboard panels, stat tiles, diagram canvases, drawers | 12px (`--radius-cards`) |
+| Dashboard panels, diagram canvases, drawers | 12px (`--radius-cards`) |
 | Buttons, icon buttons, segmented controls, inputs, pickers, selected rows, sidebar items | 8px (`--radius-buttons`, `--radius-inputs`) |
 | Status pills, badges, chips, tags, keys | 6px (`--radius-badges`) |
 | Dots, LEDs, bars, tracks, number circles | Fully round (`--radius-round`) |
@@ -126,7 +126,7 @@ A frame is a fill with a radius, a stroke, or both. An element gets a frame only
 1. **Floating layer:** drawer, dialog, popover, menu, toast.
 2. **Control or status signal:** button, input, picker, chip, tag, status pill, segmented control, inline alert, a tunable setting card (`SettingCard`).
 3. **The current selection:** the one selected row or option in a list. A fill, no stroke.
-4. **Data canvas:** a diagram, a chart, a code block, a table scroller, a dashboard instrument panel, a stat tile.
+4. **Data canvas:** a diagram, a chart, a code block, a table scroller, a dashboard instrument panel.
 
 Everything else has no frame: page sections, groups of fields, facts, list items, explanations, empty states, the vendor logo next to a name. It sits on its parent surface and is grouped by a heading (14px medium with a 16px icon), 20-24px of space, and at most one hairline between two groups.
 
@@ -137,7 +137,7 @@ Self-check before a UI change is done: name the role of every frame you added. I
 Elevation tokens:
 - `--elevation-hairline`: inset 0.5px white at 10%. Buttons, inputs, pickers, chips. Never a static block.
 - `--elevation-bevel`: top inset highlight. The primary button.
-- `--elevation-card`: bevel plus hairline. Dashboard panels and stat tiles (data canvases).
+- `--elevation-card`: bevel plus hairline. Dashboard panels (data canvases).
 - `--elevation-decorative`: stronger bevel and hairline. Floating layers.
 - `--elevation-selected`: 1px violet inset. A selected option card in a picker (a control). A selected row uses the Graphite fill instead.
 
@@ -172,7 +172,7 @@ Elevation tokens:
 │ ◉ Ragson      │ ⚗ Run › Experiments          ◎ API ● ◎ Models 5/6 ● ⌘ │  top bar
 │ [⌕ Search ⌘K] ├──────────────────────────────────────────────────────────┤
 │ RUN           │ [⚗] Experiments                      (Compare) (+ New)   │  page header
-│ ⚗ Experiments●│ ┌stat┐ ┌stat┐ ┌stat┐ ┌stat┐                              │  stat tiles
+│ ⚗ Experiments●│ Total 6 │ Cases 90 │ Done 3                                │  figure strip
 │   1 running   │ ┌panel──────────────────────┐ ┌panel──────────┐        │  panel grid
 │               │ │ ...                       │ │ ...           │        │
 │ DATA ...      │ └───────────────────────────┘ └───────────────┘        │
@@ -228,8 +228,8 @@ Current map:
 | Section | Level 2 screens | Level 3 overlays |
 |---|---|---|
 | Experiments | New experiment (primary), experiment detail | The cases of one pairing (from a win-rate cell) |
-| Knowledge bases | New knowledge base (primary), build an index, knowledge base details | Default index chooser, browse files, file handling explainer, chunking explainer, chunking preview |
-| Testsets | New testset (primary), generate a testset, testset editor | Knowledge base chooser |
+| Knowledge bases | New knowledge base (primary), build an index (a Build index action on each ready row), knowledge base details | Default index chooser, browse files, file handling explainer, chunking explainer, chunking preview |
+| Testsets | New testset (primary), generate a testset, testset editor | None (a testset keeps the knowledge base it was written for) |
 | Architectures | None (the selected architecture is a level 1 selection) | None |
 | Models | Add connection (primary), edit a connection, role default, connection details | Local model download confirm |
 | Storage | Add connection (primary), edit a connection, store chooser, connection details | Database switch confirm |
@@ -252,8 +252,8 @@ The two screens before sign-in are outside the three levels: no sidebar, no top 
 ### Page header (`shared/ui/PageHeader`)
 40px icon tile (Graphite, `--elevation-card`, violet icon), the `h1` at 24px, one line of subhead in Cloud, and the actions on the right. Actions are a neutral button and at most one Live Wire button. Every level 1 and level 2 screen starts with it. On a level 2 screen the `BackLink` sits above it.
 
-### Stat tile (`shared/ui/StatTile`)
-Obsidian, 12px radius, `--elevation-card`, 18px padding. A 12px label with a 14px icon, a 28px value, and a 12px note under it. A failure count uses Coral for the value. Tiles sit in a row of 2-4 under the page header and show only real numbers from the API. Never invent a number.
+### Figure strip (`shared/ui/StatTile`: `StatTiles` holding `StatTile`s)
+The totals under the page header, with no frame, so the table below stays the strongest object on the screen. Each figure is a 12px label with a 14px icon, a 20px mono value, and an optional 12px note under it. Figures sit in one row on the canvas, 28px apart, split by a 1px hairline; the first has no hairline. A failure count uses Coral for the value, a completed count may use violet. Show 2-4 figures, only real numbers from the API. Never invent a number. While loading, each figure is a skeleton.
 
 ### Panel
 A data canvas (role 4 in "Earned containers"): dashboard instruments and stat groups. Obsidian, 12px radius, `--elevation-card`, 18-20px padding. The title is 14px medium with a 16px icon in Smoke. Actions in the title row are small buttons or icon buttons. Panels sit on a 12-column grid with 12px gaps. A panel holds rows, charts, tables and controls, never another panel, card or well.
@@ -262,7 +262,7 @@ A data canvas (role 4 in "Earned containers"): dashboard instruments and stat gr
 The unframed group for configure and detail screens (Architectures, Models, Storage, drawers). A heading row (14px medium Paper title, 16px icon, optional meta or actions on the right), then the content on the parent surface. Two sections that follow each other are split by one hairline and 24px of space. A section never gets a fill or a stroke.
 
 ### Tabs
-Tabs that switch the whole body of a screen (Models: Default models and Connections; Architectures: Settings and How it works) are underline tabs: a hairline under the row, a 2px violet line under the current tab. The segmented control is for a view switch inside one component.
+Tabs that switch the whole body of a screen (Models: Default models and Connections; Architectures: Settings and How it works) are underline tabs: a hairline under the row, a 2px violet line under the current tab. The segmented control is for a view switch inside one component. A tab count is a 6px-radius mono badge on Graphite; on the current tab it turns violet on `--tint-brand`. The focus ring sits inside the tab (`outline-offset: -2px`), because the tab row scrolls and clips anything outside it. Use tabs for stages that change the columns (Knowledge bases); to narrow one list by a value (Testsets by knowledge base and source, Experiments by knowledge base), use filter selects in the data table toolbar instead.
 
 ### Status pill (`shared/ui/StatusPill`)
 22px high, 6px radius, Graphite fill, 12px medium text, a 13px icon from the status table. Failed pills use `--tint-error` and Coral text.
@@ -307,7 +307,8 @@ Every list of records people open or act on (testsets, knowledge bases, experime
     - Numbers and dates are right-aligned in mono.
     - The first column names the row. When the row opens a level 2 screen, the name is a `DataTableRowLink`: strong text with a trailing chevron.
     - A picker in a cell (a control) may open a level 3 drawer.
-- **Row actions.** The last column holds only `text` buttons and `IconButton`s, with a delete as an icon `ConfirmButton`. Never a `primary` or `secondary` button on a row.
+- **Row actions.** The last column holds only `text` buttons and `IconButton`s, with a delete as an icon `ConfirmButton`. Never a `primary` or `secondary` button on a row. The actions column sticks to the right edge, so the actions stay on screen when the table scrolls sideways; a hairline marks its left edge while more columns sit under it.
+- **Keep the actions in view.** One column (usually the name) is the `fill` column: it takes the width the others leave and cuts long text with an ellipsis, so the table fits without a side scroll. Put secondary facts of a row on the quiet line under its name (a testset's source, then its description) instead of in their own columns, keep count columns narrow, and show dates without the time (the full time is the tooltip).
 - **States inside the canvas.**
     - Loading shows skeleton rows.
     - An error shows the inline alert with Try again.
@@ -347,7 +348,7 @@ Pipeline stages are 8px-radius nodes on Carbon with a teal 1px inset, joined by 
 ## 9. Do and do not
 
 ### Do
-- Open every screen with the page header, then real stat tiles, then panels.
+- Open every screen with the page header, then a figure strip of real totals, then panels.
 - Show live state in the sidebar and top bar, from the API.
 - Put an icon on every label that names a field, a metric or a section.
 - Use one Live Wire button per screen, with a leading icon. On a section screen it opens its own screen with a Back arrow.
@@ -367,7 +368,7 @@ Pipeline stages are 8px-radius nodes on Carbon with a teal 1px inset, joined by 
 - Ship an icon-only button without `IconButton` (tooltip and accessible name).
 - Use teal for text or buttons, or coral for anything that is not an error.
 - Show an icon without a label or an accessible name.
-- Invent numbers. A stat tile with no data shows a skeleton while loading and is hidden when the API has no value.
+- Invent numbers. A figure with no data shows a skeleton while loading and is hidden when the API has no value.
 - Put body text below 14px, or use em-dashes in UI copy.
 - Add a frame without one of the four roles in "Earned containers", or put a frame inside a frame (controls and the current selection are the only exceptions).
 - Put a vendor logo, a fact or a list item in its own tile or well.

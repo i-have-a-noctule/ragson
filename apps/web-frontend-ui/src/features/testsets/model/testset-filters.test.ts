@@ -1,0 +1,103 @@
+import { expect, test } from "vitest";
+
+import {
+	countOfSource,
+	filteredTestsets,
+	knowledgeBaseFilterOptions,
+	knowledgeBaseLinkOf,
+	testsetsSearchSchema,
+} from "./testset-filters";
+import type { TestsetSummary } from "./testset-types";
+
+const summary = (
+	testsetId: string,
+	source: TestsetSummary["source"],
+	knowledgeBaseIds: string[],
+): TestsetSummary => ({
+	testset_id: testsetId,
+	name: testsetId,
+	description: "",
+	knowledge_base_ids: knowledgeBaseIds,
+	case_count: 3,
+	source,
+	created_at: "2026-10-23T00:00:00Z",
+	updated_at: "2026-10-23T00:00:00Z",
+});
+
+const testsets = [
+	summary("seed", "seed", ["noctule"]),
+	summary("smoke", "generated", ["general"]),
+	summary("by-hand", "user", ["noctule", "general"]),
+	summary("orphan", "user", []),
+];
+
+const idsOf = (shown: TestsetSummary[]) =>
+	shown.map((testset) => testset.testset_id);
+
+test("without filters every testset shows", () => {
+	expect(
+		filteredTestsets(testsets, {
+			source: undefined,
+			knowledgeBaseId: undefined,
+		}),
+	).toHaveLength(4);
+	expect(countOfSource(testsets, "user")).toBe(2);
+});
+
+test("filters by source, by knowledge base, and by both", () => {
+	expect(
+		idsOf(
+			filteredTestsets(testsets, {
+				source: "user",
+				knowledgeBaseId: undefined,
+			}),
+		),
+	).toEqual(["by-hand", "orphan"]);
+	expect(
+		idsOf(
+			filteredTestsets(testsets, {
+				source: undefined,
+				knowledgeBaseId: "noctule",
+			}),
+		),
+	).toEqual(["seed", "by-hand"]);
+	expect(
+		idsOf(
+			filteredTestsets(testsets, {
+				source: "seed",
+				knowledgeBaseId: "general",
+			}),
+		),
+	).toEqual([]);
+});
+
+test("lists each asked knowledge base once, by name, with its testset count", () => {
+	expect(
+		knowledgeBaseFilterOptions(testsets, (knowledgeBaseId) =>
+			knowledgeBaseId === "noctule" ? "Noctule corp" : undefined,
+		),
+	).toEqual([
+		{ knowledgeBaseId: "general", label: "general", testsetCount: 1 },
+		{ knowledgeBaseId: "noctule", label: "Noctule corp", testsetCount: 2 },
+	]);
+});
+
+test("flags a knowledge base that is gone from this server, or none at all", () => {
+	expect(knowledgeBaseLinkOf(testsets[2], ["noctule", "general"])).toEqual({
+		knowledgeBaseId: "noctule",
+		isListed: true,
+	});
+	expect(
+		knowledgeBaseLinkOf({ knowledge_base_ids: ["deleted"] }, ["noctule"]),
+	).toEqual({ knowledgeBaseId: "deleted", isListed: false });
+	expect(knowledgeBaseLinkOf({ knowledge_base_ids: [] }, ["noctule"])).toEqual({
+		knowledgeBaseId: null,
+		isListed: false,
+	});
+});
+
+test("drops an unknown source or an empty knowledge base from the link", () => {
+	expect(
+		testsetsSearchSchema.parse({ source: "imported", knowledgeBase: "" }),
+	).toEqual({ source: undefined, knowledgeBase: undefined });
+});

@@ -65,7 +65,7 @@
 
 /* Underline tabs switch the whole body of a screen; the pill well above switches a view inside one. */
 .view-tabs-line {
-	gap: var(--spacing-24);
+	gap: var(--spacing-8);
 	width: 100%;
 	margin-top: 0;
 	padding: 0;
@@ -75,9 +75,9 @@
 }
 
 .view-tabs-line .view-tab {
-	min-height: 40px;
-	padding: var(--spacing-8) 0;
-	border-radius: 0;
+	min-height: 44px;
+	padding: var(--spacing-8);
+	border-radius: var(--radius-buttons) var(--radius-buttons) 0 0;
 	box-shadow: inset 0 -2px 0 transparent;
 	transition:
 		color 150ms ease,
@@ -95,16 +95,34 @@
 	box-shadow: inset 0 -2px 0 var(--accent-brand);
 }
 
-.view-tabs-line .view-tab:focus-visible {
+/* The tab list scrolls, which clips an outer ring: the focus ring sits inside the tab instead. */
+.view-tab:focus-visible {
 	outline: var(--focus-ring);
-	outline-offset: 2px;
-	border-radius: var(--radius-inputs);
+	outline-offset: -2px;
+}
+
+.view-tabs-line .view-tab:focus-visible {
+	color: var(--text-strong);
 }
 
 .view-tab-count {
+	min-width: 20px;
+	padding: 1px 6px;
+	border-radius: var(--radius-badges);
+	background: var(--surface-raised);
 	font-family: var(--font-code);
 	font-size: var(--text-label-sm);
+	line-height: var(--leading-label-sm);
+	text-align: center;
 	color: var(--text-subtle);
+	transition:
+		color 150ms ease,
+		background-color 150ms ease;
+}
+
+.view-tab[aria-selected="true"] .view-tab-count {
+	background: var(--tint-brand);
+	color: var(--accent-brand);
 }
 
 .highlight {

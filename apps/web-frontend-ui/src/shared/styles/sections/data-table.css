@@ -316,3 +316,75 @@
 	gap: var(--spacing-8);
 	min-width: 260px;
 }
+
+/* Filters in a data table toolbar (Experiments, Testsets): selects that narrow the rows. */
+.table-filters {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-8) var(--spacing-12);
+}
+
+.table-filter-trigger {
+	width: auto;
+	min-width: 220px;
+	min-height: 36px;
+	padding: var(--spacing-4) var(--spacing-12);
+}
+
+.table-filter-trigger .select-trigger-value {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-8);
+}
+
+.table-filter-trigger .lucide {
+	flex: none;
+	color: var(--text-subtle);
+}
+
+/* A fill column takes the width the others leave; its text cuts with an ellipsis instead of widening the table. */
+.data-table :is(th, td)[data-fill] {
+	width: 100%;
+	min-width: 220px;
+	max-width: 0;
+}
+
+.data-table td[data-fill] .data-table-name {
+	min-width: 0;
+	flex-wrap: nowrap;
+}
+
+.data-table td[data-fill] .data-table-link {
+	min-width: 0;
+	max-width: 100%;
+}
+
+.data-table td[data-fill] .data-table-link-text,
+.data-table td[data-fill] .data-table-meta {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+/* The row actions stay at the right edge when the table scrolls sideways, so they never hide off screen. */
+.data-table-scroll {
+	container-type: scroll-state;
+}
+
+.data-table :is(th, td).data-table-actions {
+	position: sticky;
+	right: 0;
+	z-index: 1;
+	background: var(--surface-card);
+}
+
+.data-table thead th.data-table-actions {
+	z-index: 3;
+}
+
+@container scroll-state(scrollable: right) {
+	.data-table :is(th, td).data-table-actions {
+		box-shadow: inset 1px 0 0 var(--border-hairline);
+	}
+}

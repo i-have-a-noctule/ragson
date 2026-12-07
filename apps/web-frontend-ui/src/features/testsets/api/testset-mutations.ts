@@ -119,26 +119,6 @@ export function useDeleteTestsets() {
 	});
 }
 
-export function useAssignTestsetKnowledgeBases() {
-	const invalidateTestsets = useInvalidateTestsets();
-	return useMutation({
-		mutationFn: async ({
-			testsetId,
-			knowledgeBaseIds,
-		}: {
-			testsetId: string;
-			knowledgeBaseIds: string[];
-		}) =>
-			dataOf(
-				await api.PUT("/testsets/{testset_id}/knowledge-bases", {
-					...testsetPath(testsetId),
-					body: { knowledge_base_ids: knowledgeBaseIds },
-				}),
-			),
-		onSuccess: invalidateTestsets,
-	});
-}
-
 export function useAddTestsetCase(testsetId: string) {
 	const invalidateTestsets = useInvalidateTestsets();
 	return useMutation({

@@ -1,9 +1,7 @@
-import { Link } from "@tanstack/react-router";
-import { CircleAlert, LayoutGrid, Plus } from "lucide-react";
+import { CircleAlert, LayoutGrid } from "lucide-react";
 import { useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
-import { Button } from "@/shared/ui/button";
 import { describeIndex } from "../model/chunkers";
 import { displayNameOf } from "../model/knowledge-base-details";
 import type { StagedKnowledgeBase } from "../model/knowledge-base-stages";
@@ -80,17 +78,6 @@ export function DefaultIndexChooser({
 					<p>{failureMessage}</p>
 				</div>
 			)}
-			<div className="drawer-actions">
-				<Button asChild variant="secondary">
-					<Link
-						to="/knowledge-bases/new-index"
-						search={{ knowledgeBaseId: knowledgeBase.id }}
-					>
-						<Plus size={14} aria-hidden="true" />
-						Build another index
-					</Link>
-				</Button>
-			</div>
 		</div>
 	);
 }

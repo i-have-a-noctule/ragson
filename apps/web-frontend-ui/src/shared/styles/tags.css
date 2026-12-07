@@ -81,7 +81,22 @@
 	overflow-wrap: anywhere;
 }
 
-.tag[data-source="generated"] {
-	background: var(--tint-brand);
-	color: var(--text-strong);
+.testset-source {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-size: var(--text-label);
+	color: var(--text-muted);
+	white-space: nowrap;
+}
+
+.testset-source svg {
+	width: 14px;
+	height: 14px;
+	flex: none;
+	color: var(--text-subtle);
+}
+
+.testset-source[data-source="generated"] svg {
+	color: var(--accent-brand);
 }

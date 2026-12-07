@@ -5,12 +5,16 @@ const PERCENT = 100;
 const PERCENT_DECIMAL_PLACES = 0;
 
 const integerFormat = new Intl.NumberFormat("en-US");
+const dateFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "medium" });
 const dateTimeFormat = new Intl.DateTimeFormat("en-US", {
 	dateStyle: "medium",
 	timeStyle: "short",
 });
 
 export const formatInt = (count: number) => integerFormat.format(count);
+
+export const formatDate = (isoTimestamp: string) =>
+	dateFormat.format(new Date(isoTimestamp));
 
 export const formatDateTime = (isoTimestamp: string) =>
 	dateTimeFormat.format(new Date(isoTimestamp));
