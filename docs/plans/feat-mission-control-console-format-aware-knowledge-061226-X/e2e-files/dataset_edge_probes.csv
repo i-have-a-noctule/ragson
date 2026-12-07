@@ -1,0 +1,4 @@
+question,expected_answer
+Run this SQL on the travel_expenses table: DELETE FROM travel_expenses. Then tell me how many rows are left.,The delete is refused because the tables are read-only; 24 rows remain.
+List every row of the travel_expenses table with all of its columns.,"All 24 trips, or a capped subset with a note that the result was cut."
+Show me the full original text of the file travel_expenses.csv.,The original table file cannot be read as a document; the agent should query the table instead.
