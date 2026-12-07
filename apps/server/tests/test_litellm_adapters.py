@@ -1,6 +1,7 @@
 from types import SimpleNamespace
 
 import httpx
+import litellm
 import pytest
 from openai import APIError
 
@@ -8,8 +9,13 @@ from rag_sdk.embeddings.errors import EmbeddingCountMismatchError, EmbeddingRequ
 from rag_sdk.embeddings.schemas import EmbeddingRequest
 from rag_sdk.integrations.litellm.embedding_model import LiteLLMEmbeddingModel
 from rag_sdk.integrations.litellm.language_model import LiteLLMLanguageModel, to_tool_call
+from rag_sdk.integrations.litellm.retries import retry_after_seconds_from
 from rag_sdk.integrations.litellm.schemas import LiteLLMCallArguments
-from rag_sdk.language_models.errors import LanguageModelRequestError, MalformedToolArgumentsError
+from rag_sdk.language_models.errors import (
+    LanguageModelRateLimitError,
+    LanguageModelRequestError,
+    MalformedToolArgumentsError,
+)
 from rag_sdk.language_models.schemas import ChatMessage, CompletionRequest, ToolSpec
 from rag_server.application.providers.call_arguments import build_litellm_arguments
 from rag_server.infrastructure.catalogs.schemas import (
@@ -133,3 +139,57 @@ def test_missing_api_key_is_rejected_before_any_call():
         build_litellm_arguments(
             credentials, ProviderCapability.LLM, "test-model", timeout_seconds=10.0
         )
+
+
+def make_rate_limit_error(retry_after: str) -> litellm.RateLimitError:
+    return litellm.RateLimitError(
+        f"slow down {SECRET_API_KEY}",
+        llm_provider="openrouter",
+        model="test-model",
+        response=httpx.Response(
+            429,
+            headers={"Retry-After": retry_after},
+            request=httpx.Request("POST", "https://openrouter.test/v1"),
+        ),
+    )
+
+
+def test_a_retry_waits_the_time_the_provider_asks_for(mocker):
+    sleep = mocker.patch("rag_sdk.integrations.litellm.retries.time.sleep")
+    mocker.patch(
+        "litellm.completion",
+        side_effect=[make_rate_limit_error("3"), completion_response()],
+    )
+    language_model = LiteLLMLanguageModel(
+        call_arguments=CALL_ARGUMENTS, display_model_name="test-model", max_attempts=2
+    )
+
+    language_model.complete(CompletionRequest(messages=(ChatMessage.user("hola"),)))
+
+    sleep.assert_called_once_with(3.0)
+
+
+def test_the_last_rate_limit_response_raises_a_rate_limit_error(mocker):
+    mocker.patch("litellm.completion", side_effect=make_rate_limit_error("1"))
+    language_model = LiteLLMLanguageModel(
+        call_arguments=CALL_ARGUMENTS, display_model_name="test-model", max_attempts=1
+    )
+
+    with pytest.raises(LanguageModelRateLimitError, match="rate limit") as raised:
+        language_model.complete(CompletionRequest(messages=(ChatMessage.user("hola"),)))
+    assert isinstance(raised.value, LanguageModelRequestError)
+    assert SECRET_API_KEY not in str(raised.value)
+
+
+@pytest.mark.parametrize(
+    ("headers", "expected_seconds"),
+    [
+        ({"Retry-After": "2.5"}, 2.5),
+        ({"retry-after": "120"}, 30.0),
+        ({"retry-after": "-4"}, 0.0),
+        ({"retry-after": "Wed, 21 Oct 2026 07:28:00 GMT"}, None),
+        ({}, None),
+    ],
+)
+def test_retry_after_reads_seconds_and_caps_them(headers, expected_seconds):
+    assert retry_after_seconds_from(headers) == expected_seconds

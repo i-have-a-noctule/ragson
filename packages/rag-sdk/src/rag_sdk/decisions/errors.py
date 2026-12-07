@@ -1,4 +1,4 @@
-from rag_sdk.core.errors import ProviderAuthenticationError, RagSdkError
+from rag_sdk.core.errors import ProviderAuthenticationError, ProviderRateLimitError, RagSdkError
 
 
 class DecisionError(RagSdkError):
@@ -10,6 +10,10 @@ class DecisionFailedError(DecisionError):
 
 
 class DecisionRequestError(DecisionFailedError):
+    pass
+
+
+class DecisionRateLimitError(DecisionRequestError, ProviderRateLimitError):
     pass
 
 

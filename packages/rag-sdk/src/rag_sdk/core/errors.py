@@ -6,6 +6,10 @@ class ProviderAuthenticationError(RagSdkError):
     pass
 
 
+class ProviderRateLimitError(RagSdkError):
+    pass
+
+
 class ModelUnavailableError(RagSdkError):
     def __init__(self, *, model_name: str) -> None:
         self.model_name = model_name

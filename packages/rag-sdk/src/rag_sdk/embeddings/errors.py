@@ -1,4 +1,4 @@
-from rag_sdk.core.errors import ProviderAuthenticationError, RagSdkError
+from rag_sdk.core.errors import ProviderAuthenticationError, ProviderRateLimitError, RagSdkError
 
 
 class EmbeddingError(RagSdkError):
@@ -10,6 +10,10 @@ class EmbeddingFailedError(EmbeddingError):
 
 
 class EmbeddingRequestError(EmbeddingFailedError):
+    pass
+
+
+class EmbeddingRateLimitError(EmbeddingRequestError, ProviderRateLimitError):
     pass
 
 

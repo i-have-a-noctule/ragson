@@ -6,7 +6,11 @@ from pydantic import TypeAdapter
 
 from rag_sdk.core.schemas import ModelUsage
 from rag_sdk.embeddings.base import EmbeddingModel
-from rag_sdk.embeddings.errors import EmbeddingAuthenticationError, EmbeddingRequestError
+from rag_sdk.embeddings.errors import (
+    EmbeddingAuthenticationError,
+    EmbeddingRateLimitError,
+    EmbeddingRequestError,
+)
 from rag_sdk.embeddings.schemas import (
     EmbeddingBatch,
     EmbeddingInputType,
@@ -59,6 +63,7 @@ class LiteLLMEmbeddingModel(EmbeddingModel):
             operation="embedding request",
             secret_values=self._call_arguments.secret_values,
             request_error_type=EmbeddingRequestError,
+            rate_limit_error_type=EmbeddingRateLimitError,
             authentication_error_type=EmbeddingAuthenticationError,
         ):
             response = call_with_retries(

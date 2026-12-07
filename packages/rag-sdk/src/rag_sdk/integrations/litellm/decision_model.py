@@ -3,7 +3,11 @@ from typing import override
 
 from rag_sdk.core.schemas import JsonObject, ModelUsage
 from rag_sdk.decisions.base import DecisionModel
-from rag_sdk.decisions.errors import DecisionAuthenticationError, DecisionRequestError
+from rag_sdk.decisions.errors import (
+    DecisionAuthenticationError,
+    DecisionRateLimitError,
+    DecisionRequestError,
+)
 from rag_sdk.decisions.schemas import (
     DecisionModelName,
     DecisionQuestion,
@@ -68,6 +72,7 @@ class LiteLLMDecisionModel(DecisionModel):
             operation="decision request",
             secret_values=self._call_arguments.secret_values,
             request_error_type=DecisionRequestError,
+            rate_limit_error_type=DecisionRateLimitError,
             authentication_error_type=DecisionAuthenticationError,
         ):
             response = call_with_retries(

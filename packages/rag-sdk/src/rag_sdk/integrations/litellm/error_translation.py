@@ -18,6 +18,7 @@ def translated_litellm_errors(
     operation: str,
     secret_values: tuple[str, ...],
     request_error_type: type[RagSdkError],
+    rate_limit_error_type: type[RagSdkError],
     authentication_error_type: type[ProviderAuthenticationError],
 ) -> Generator[None, None, None]:
     litellm = get_litellm()
@@ -26,6 +27,10 @@ def translated_litellm_errors(
     except litellm.AuthenticationError as error:
         raise authentication_error_type(
             f"{operation} authentication failed: {redact_secrets(str(error), secret_values)}"
+        ) from None
+    except litellm.RateLimitError as error:
+        raise rate_limit_error_type(
+            f"{operation} hit the provider rate limit: {redact_secrets(str(error), secret_values)}"
         ) from None
     except (
         Exception

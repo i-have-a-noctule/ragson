@@ -17,6 +17,7 @@ from rag_sdk.integrations.litellm.schemas import (
 from rag_sdk.language_models.base import LanguageModel
 from rag_sdk.language_models.errors import (
     LanguageModelAuthenticationError,
+    LanguageModelRateLimitError,
     LanguageModelRequestError,
     MalformedToolArgumentsError,
 )
@@ -115,6 +116,7 @@ class LiteLLMLanguageModel(LanguageModel):
             operation="chat request",
             secret_values=self._call_arguments.secret_values,
             request_error_type=LanguageModelRequestError,
+            rate_limit_error_type=LanguageModelRateLimitError,
             authentication_error_type=LanguageModelAuthenticationError,
         ):
             completion = call_with_retries(

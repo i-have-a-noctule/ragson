@@ -1,4 +1,4 @@
-from rag_sdk.core.errors import ProviderAuthenticationError, RagSdkError
+from rag_sdk.core.errors import ProviderAuthenticationError, ProviderRateLimitError, RagSdkError
 from rag_sdk.core.schemas import ModelUsage
 
 
@@ -7,6 +7,10 @@ class RerankingError(RagSdkError):
 
 
 class RerankingFailedError(RerankingError):
+    pass
+
+
+class RerankingRateLimitError(RerankingFailedError, ProviderRateLimitError):
     pass
 
 

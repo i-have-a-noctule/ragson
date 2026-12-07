@@ -17,6 +17,7 @@ from rag_sdk.reranking.base import Reranker
 from rag_sdk.reranking.errors import (
     RerankingAuthenticationError,
     RerankingFailedError,
+    RerankingRateLimitError,
     RerankResponseParseError,
 )
 from rag_sdk.reranking.schemas import PassageJudgment, PassageScoring, RerankerName, RerankRequest
@@ -55,6 +56,7 @@ class LiteLLMReranker(Reranker):
             operation="rerank request",
             secret_values=self._call_arguments.secret_values,
             request_error_type=RerankingFailedError,
+            rate_limit_error_type=RerankingRateLimitError,
             authentication_error_type=RerankingAuthenticationError,
         ):
             response = call_with_retries(

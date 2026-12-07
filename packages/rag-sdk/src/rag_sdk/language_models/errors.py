@@ -1,4 +1,4 @@
-from rag_sdk.core.errors import ProviderAuthenticationError, RagSdkError
+from rag_sdk.core.errors import ProviderAuthenticationError, ProviderRateLimitError, RagSdkError
 
 
 class LanguageModelError(RagSdkError):
@@ -6,6 +6,10 @@ class LanguageModelError(RagSdkError):
 
 
 class LanguageModelRequestError(LanguageModelError):
+    pass
+
+
+class LanguageModelRateLimitError(LanguageModelRequestError, ProviderRateLimitError):
     pass
 
 
