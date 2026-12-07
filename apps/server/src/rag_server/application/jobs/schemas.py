@@ -168,6 +168,7 @@ class Experiment(BaseModel):
     started_at: datetime | None = None
     finished_at: datetime | None = None
     rescored_at: datetime | None = None
+    rescore_error: str | None = None
 
 
 class ScorecardDifference(BaseModel):

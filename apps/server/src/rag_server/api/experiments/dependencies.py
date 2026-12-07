@@ -5,7 +5,10 @@ from fastapi import Depends, HTTPException, status
 
 from rag_server.api.dependencies import provider_selection_errors_to_http, resolve_providers_or_http
 from rag_server.application.jobs.contenders import plan_experiment_execution
-from rag_server.application.jobs.errors import UnreadableExperimentError
+from rag_server.application.jobs.errors import (
+    ExperimentNotRescorableError,
+    UnreadableExperimentError,
+)
 from rag_server.application.jobs.runtime import ExperimentRuntime
 from rag_server.application.jobs.schemas import (
     BatchExecution,
@@ -34,7 +37,11 @@ from rag_server.logging_config import get_logger
 
 BAD_REQUEST_ERRORS = (UnknownExperimentCasesError,)
 NOT_FOUND_ERRORS = (UnknownTestsetError, UnknownExperimentError)
-CONFLICT_ERRORS = (TestsetNotAssignedError, EmptyTestsetSelectionError)
+CONFLICT_ERRORS = (
+    TestsetNotAssignedError,
+    EmptyTestsetSelectionError,
+    ExperimentNotRescorableError,
+)
 GONE_ERRORS = (UnreadableExperimentError,)
 UNAVAILABLE_ERRORS = (AppDatabaseOperationError,)
 

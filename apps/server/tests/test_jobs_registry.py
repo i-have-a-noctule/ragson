@@ -14,7 +14,7 @@ from rag_sdk.testing.language_models import FakeLanguageModel
 from rag_sdk.testing.tracing import RecordingTracingRuntime
 from rag_server.application.jobs import service as jobs_service
 from rag_server.application.jobs.contenders import plan_experiment_execution
-from rag_server.application.jobs.errors import UnknownJobError
+from rag_server.application.jobs.errors import ExperimentNotRescorableError, UnknownJobError
 from rag_server.application.jobs.registry import MAX_COMPLETED_JOBS, JobRegistry
 from rag_server.application.jobs.runtime import ExperimentRuntime
 from rag_server.application.jobs.schemas import (
@@ -32,6 +32,7 @@ from rag_server.application.jobs.service import (
     load_experiment,
     stored_experiment,
     submit_experiment_job,
+    submit_rescore_job,
 )
 from rag_server.infrastructure.app_database.base import ExperimentStore
 from rag_server.infrastructure.app_database.errors import UnknownExperimentError
@@ -368,3 +369,20 @@ def test_a_comparison_flags_a_change_of_judge_prompt():
 
     assert same.judge_changed is False
     assert changed.judge_changed is True
+
+
+def test_a_running_or_unanswered_experiment_cannot_be_rescored(tmp_path):
+    harness = build_harness(tmp_path)
+
+    for experiment, reason in (
+        (finished_experiment(JobStatus.RUNNING), "still running"),
+        (finished_experiment(JobStatus.COMPLETED), "no stored answers"),
+    ):
+        with pytest.raises(ExperimentNotRescorableError, match=reason):
+            submit_rescore_job(
+                experiment,
+                execution_for=harness.execution_for_selections,
+                runtime=ExperimentRuntime.build(worker_threads=1, runs_per_connection=1),
+                experiments_registry=JobRegistry(),
+                store=harness.app_database.experiments,
+            )

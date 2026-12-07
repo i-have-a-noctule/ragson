@@ -30,20 +30,26 @@ from rag_sdk.tracing.schemas import ExecutionScope, RootObservationRequest
 from rag_server.application.execution.service import execute_query
 from rag_server.application.jobs.contenders import (
     matching_baseline_contender,
+    plan_rescore_execution,
     providers_used_by,
     unique_strategies,
 )
-from rag_server.application.jobs.errors import UnknownJobError, UnreadableExperimentError
+from rag_server.application.jobs.errors import (
+    ExperimentNotRescorableError,
+    UnknownJobError,
+    UnreadableExperimentError,
+)
 from rag_server.application.jobs.legacy_experiments import (
     LegacyExperiment,
     experiment_from_legacy,
 )
 from rag_server.application.jobs.registry import JobRegistry
-from rag_server.application.jobs.runtime import run_in_worker
+from rag_server.application.jobs.runtime import ExperimentRuntime, run_in_worker
 from rag_server.application.jobs.schemas import (
     Contender,
     ContenderExecution,
     EvaluationCaseResult,
+    ExecutionForSelections,
     Experiment,
     ExperimentComparison,
     ExperimentExecution,
@@ -73,6 +79,7 @@ CROSS_STRATEGY_AGREEMENT_METRIC = "cross_strategy_agreement"
 METRIC_DELTA_DECIMAL_PLACES = 4
 CHECKPOINT_INTERVAL_SECONDS = 5.0
 UNFINISHED_STATUSES = frozenset({JobStatus.PENDING, JobStatus.RUNNING})
+RESCORABLE_STATUSES = frozenset({JobStatus.COMPLETED, JobStatus.FAILED})
 
 
 class ExperimentCheckpoint:
@@ -539,6 +546,133 @@ def submit_experiment_job(
     )
     experiments_registry.track(experiment, _run_and_record_experiment(experiment, execution, store))
     return experiment
+
+
+def _ensure_rescorable(experiment: Experiment) -> None:
+    if experiment.status not in RESCORABLE_STATUSES:
+        raise ExperimentNotRescorableError(
+            experiment_id=experiment.experiment_id, reason="it is still running"
+        )
+    has_stored_answers = any(
+        run.result is not None for case_result in experiment.cases for run in case_result.runs
+    )
+    if not has_stored_answers:
+        raise ExperimentNotRescorableError(
+            experiment_id=experiment.experiment_id, reason="it has no stored answers"
+        )
+
+
+async def _reevaluate_run(
+    run_slots: asyncio.Semaphore,
+    run: StrategyRun,
+    result: RAGResult,
+    case: EvaluationCase,
+    execution: ExperimentExecution,
+    experiment_id: str,
+) -> None:
+    async with run_slots:
+        run.evaluation = None
+        run.evaluation_error = None
+        await _evaluate_run(run, result, case, execution, experiment_id)
+
+
+async def _reevaluate_stored_answers(
+    experiment: Experiment, execution: ExperimentExecution
+) -> None:
+    run_slots = asyncio.Semaphore(execution.execution_tuning.max_concurrent_runs)
+    async with asyncio.TaskGroup() as task_group:
+        for case_result in experiment.cases:
+            for run in case_result.runs:
+                if run.result is not None:
+                    task_group.create_task(
+                        _reevaluate_run(
+                            run_slots,
+                            run,
+                            run.result,
+                            case_result.case,
+                            execution,
+                            experiment.experiment_id,
+                        )
+                    )
+    for case_result in experiment.cases:
+        _record_agreement(case_result.runs, execution)
+
+
+def _rescore_failure(experiment: Experiment, execution: ExperimentExecution) -> str | None:
+    answered_runs = [
+        run for case_result in experiment.cases for run in case_result.runs if run.result
+    ]
+    unevaluated_count = sum(run.evaluation is None for run in answered_runs)
+    if unevaluated_count:
+        return f"{unevaluated_count} stored answers could not be evaluated"
+    if execution.evaluator.judge_identity is None:
+        return None
+    unjudged_count = sum(
+        run.evaluation is not None and run.evaluation.judge_usage is None for run in answered_runs
+    )
+    if unjudged_count:
+        return f"the judge failed on {unjudged_count} stored answers"
+    return None
+
+
+def _apply_rescore(
+    experiment: Experiment, rescored: Experiment, execution: ExperimentExecution
+) -> None:
+    experiment.cases = rescored.cases
+    experiment.scorecards = rescored.scorecards
+    experiment.calibration = rescored.calibration
+    experiment.judge = rescored.judge
+    experiment.correctness_judge_configured = execution.correctness_judge_configured
+    experiment.rescored_at = datetime.now(UTC)
+
+
+async def _rescore_experiment(
+    experiment: Experiment,
+    finished_status: JobStatus,
+    execution: ExperimentExecution,
+    store: ExperimentStore,
+) -> None:
+    rescored = experiment.model_copy(deep=True)
+    try:
+        await _reevaluate_stored_answers(rescored, execution)
+        failure = _rescore_failure(rescored, execution)
+        if failure is None:
+            _finished_scoring(rescored, execution)
+            _apply_rescore(experiment, rescored, execution)
+            logger.info("experiment_rescored", experiment_id=experiment.experiment_id)
+        else:
+            experiment.rescore_error = failure
+            logger.error(
+                "experiment_rescore_failed",
+                experiment_id=experiment.experiment_id,
+                reason=failure,
+            )
+    finally:
+        experiment.status = finished_status
+        execution.tracing.flush()
+        await _save_experiment(
+            partial(store.save, stored_experiment(experiment)), experiment.experiment_id
+        )
+
+
+def submit_rescore_job(
+    experiment: Experiment,
+    *,
+    execution_for: ExecutionForSelections,
+    runtime: ExperimentRuntime,
+    experiments_registry: JobRegistry[Experiment],
+    store: ExperimentStore,
+) -> Experiment:
+    _ensure_rescorable(experiment)
+    execution = plan_rescore_execution(
+        experiment, execution_for(experiment.provider_selections), runtime
+    )
+    rescoring = experiment.model_copy(update={"status": JobStatus.RUNNING, "rescore_error": None})
+    logger.info("experiment_rescore_submitted", experiment_id=rescoring.experiment_id)
+    experiments_registry.track(
+        rescoring, _rescore_experiment(rescoring, experiment.status, execution, store)
+    )
+    return rescoring
 
 
 def _parsed_experiment(payload_json: str) -> Experiment:

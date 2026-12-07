@@ -8,6 +8,7 @@ from rag_server.application.jobs.schemas import (
     ContenderExecution,
     ContenderRequest,
     ExecutionForSelections,
+    Experiment,
     ExperimentExecution,
     ExperimentRequest,
 )
@@ -71,6 +72,21 @@ def plan_experiment_execution(
         execution_tuning=execution_tuning,
         provider_selections=request.providers,
         contenders=tuple(contender_executions),
+        runtime=runtime,
+    )
+
+
+def plan_rescore_execution(
+    experiment: Experiment, shared_execution: BatchExecution, runtime: ExperimentRuntime
+) -> ExperimentExecution:
+    return ExperimentExecution(
+        strategy_factory=shared_execution.strategy_factory,
+        evaluator=shared_execution.evaluator,
+        tracing=shared_execution.tracing,
+        correctness_judge_configured=shared_execution.correctness_judge_configured,
+        execution_tuning=experiment.execution_tuning,
+        provider_selections=experiment.provider_selections,
+        contenders=(),
         runtime=runtime,
     )
 
