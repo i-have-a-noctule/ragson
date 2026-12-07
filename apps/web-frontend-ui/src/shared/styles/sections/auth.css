@@ -125,18 +125,61 @@
 	}
 }
 
+/*
+ * The account row sits at the foot of the section rail. It is a rail item (a control), so it
+ * takes the hover fill of the other items. The avatar is a round mark, like a LED, not a frame.
+ */
+.account-trigger {
+	margin-top: auto;
+	padding: 0 calc(var(--rail-icon-inset) - 5px);
+	color: var(--text-strong);
+}
+
+.account-avatar {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 28px;
+	height: 28px;
+	border-radius: var(--radius-round);
+	background: var(--surface-raised);
+	box-shadow: var(--elevation-hairline);
+	color: var(--text-body);
+	font-size: var(--text-label);
+	font-weight: var(--font-weight-medium);
+}
+
+.account-trigger-name {
+	font-family: var(--font-code);
+	font-size: var(--text-label);
+}
+
+.account-trigger-more {
+	flex: none;
+	width: 16px;
+	height: 16px;
+	color: var(--text-subtle);
+}
+
+@media (max-width: 767px) {
+	.account-trigger {
+		margin: 0 0 0 auto;
+	}
+}
+
 /* The account popover is a floating layer; its rows are text actions, not boxes. */
 .account-menu {
 	display: grid;
 	justify-items: start;
-	gap: var(--spacing-8);
+	gap: var(--spacing-4);
 	min-width: 220px;
-	padding: var(--spacing-12) var(--spacing-16);
+	padding: var(--spacing-8) var(--spacing-12);
 }
 
 .account-menu-identity {
-	display: grid;
-	gap: var(--spacing-4);
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-12);
 	width: 100%;
 	padding-bottom: var(--spacing-8);
 	border-bottom: 1px solid var(--border-hairline);
@@ -145,7 +188,13 @@
 .account-menu-username {
 	font-family: var(--font-code);
 	font-size: var(--text-body-sm);
-	color: var(--text-strong);
+	color: var(--text-muted);
+}
+
+.account-menu-sign-out {
+	width: 100%;
+	padding-top: var(--spacing-4);
+	border-top: 1px solid var(--border-hairline);
 }
 
 .account-password-form {

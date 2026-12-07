@@ -1,4 +1,4 @@
-import { LogIn, Terminal, UserRound } from "lucide-react";
+import { LogIn, UserRound } from "lucide-react";
 import { type SyntheticEvent, useState } from "react";
 
 import { Button } from "@/shared/ui/button";
@@ -72,13 +72,6 @@ export function SignInPage({ redirect }: { redirect?: string }) {
 					{signIn.isPending ? "Signing in" : "Sign in"}
 				</Button>
 			</form>
-			<p className="auth-footnote">
-				<Terminal size={14} aria-hidden="true" />
-				<span>
-					Forgot the password? Run <code>make admin-reset-password</code> on the
-					server.
-				</span>
-			</p>
 		</AuthLayout>
 	);
 }

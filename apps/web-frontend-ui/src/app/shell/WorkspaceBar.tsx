@@ -9,7 +9,6 @@ import {
 	Server,
 } from "lucide-react";
 
-import { AccountMenu } from "@/features/auth";
 import { useBackendHealth } from "@/features/health";
 import { primaryModifierLabel } from "@/shared/lib/platform";
 import { useSidebar } from "@/shared/ui/sidebar";
@@ -143,7 +142,6 @@ export function WorkspaceBar({
 			>
 				<Command aria-hidden="true" />
 			</button>
-			<AccountMenu />
 		</div>
 	);
 }

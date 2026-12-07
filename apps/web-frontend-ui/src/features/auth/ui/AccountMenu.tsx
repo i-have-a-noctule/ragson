@@ -1,21 +1,53 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "@tanstack/react-router";
-import { ArrowRight, CircleUserRound, KeyRound, LogOut } from "lucide-react";
-import { useState } from "react";
+import { ArrowRight, EllipsisVertical, KeyRound, LogOut } from "lucide-react";
+import { type ReactNode, useState } from "react";
 
 import { Button } from "@/shared/ui/button";
-import { IconButton } from "@/shared/ui/IconButton";
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
+import { useSidebar } from "@/shared/ui/sidebar";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 import { useSignOut } from "../api/auth-mutations";
 import { authQueries } from "../api/auth-queries";
+import { accountInitial } from "../model/account-initial";
 import { SIGN_IN_PATH } from "../model/auth-redirect";
 
-/** The account control in the top bar. Its popover is part of the control, not a navigation level. */
-export function AccountMenu() {
+const ACCOUNT_LABEL = "Account";
+
+function AccountAvatar({ username }: { username: string }) {
+	return (
+		<span className="account-avatar" aria-hidden="true">
+			{accountInitial(username)}
+		</span>
+	);
+}
+
+function NamedWhenCompact({
+	isCompact,
+	side,
+	children,
+}: {
+	isCompact: boolean;
+	side: "right" | "bottom";
+	children: ReactNode;
+}) {
+	if (!isCompact) return children;
+	return (
+		<Tooltip>
+			<TooltipTrigger asChild>{children}</TooltipTrigger>
+			<TooltipContent side={side}>{ACCOUNT_LABEL}</TooltipContent>
+		</Tooltip>
+	);
+}
+
+/** The account row at the foot of the section rail. Its popover is part of the control, not a navigation level. */
+export function AccountMenu({ isLabelVisible }: { isLabelVisible: boolean }) {
 	const session = useQuery(authQueries.session());
 	const signOut = useSignOut();
 	const { href } = useLocation();
+	const { isMobile } = useSidebar();
 	const [isOpen, setIsOpen] = useState(false);
+	const username = session.data?.username ?? "";
 
 	async function signOutEverywhere() {
 		await signOut.mutateAsync();
@@ -24,15 +56,33 @@ export function AccountMenu() {
 
 	return (
 		<Popover open={isOpen} onOpenChange={setIsOpen}>
-			<PopoverTrigger asChild>
-				<IconButton icon={CircleUserRound} label="Account" />
-			</PopoverTrigger>
-			<PopoverContent align="end" className="account-menu">
+			<NamedWhenCompact
+				isCompact={!isLabelVisible || isMobile}
+				side={isMobile ? "bottom" : "right"}
+			>
+				<PopoverTrigger asChild>
+					<button
+						type="button"
+						className="rail-item account-trigger"
+						aria-label={`${ACCOUNT_LABEL}: ${username}`}
+					>
+						<AccountAvatar username={username} />
+						<span className="rail-label account-trigger-name">{username}</span>
+						<EllipsisVertical
+							className="rail-label account-trigger-more"
+							aria-hidden="true"
+						/>
+					</button>
+				</PopoverTrigger>
+			</NamedWhenCompact>
+			<PopoverContent
+				side={isMobile ? "bottom" : "right"}
+				align="end"
+				className="account-menu"
+			>
 				<p className="account-menu-identity">
-					<span className="hint">Signed in as</span>
-					<span className="account-menu-username">
-						{session.data?.username ?? ""}
-					</span>
+					<AccountAvatar username={username} />
+					<span className="account-menu-username">{username}</span>
 				</p>
 				<Button asChild variant="text">
 					<Link
@@ -48,6 +98,8 @@ export function AccountMenu() {
 				<Button
 					type="button"
 					variant="text"
+					tone="danger"
+					className="account-menu-sign-out"
 					disabled={signOut.isPending}
 					onClick={() => void signOutEverywhere()}
 				>
