@@ -21,7 +21,7 @@ test("a whole number inside the bounds reads as its value", () => {
 	expect(readParallelRuns("12", defaults)).toEqual({ ok: true, value: 12 });
 });
 
-test.each(["", "0", "17", "2.5", "many"])(
+test.each(["", "0", "17", "2.5", "many", "1e1", "0x8"])(
 	"%j is refused with the bounds",
 	(text) => {
 		expect(readParallelRuns(text, defaults)).toEqual({

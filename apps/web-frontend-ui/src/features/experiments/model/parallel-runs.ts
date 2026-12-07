@@ -2,6 +2,7 @@ import type { NumberRange } from "@/shared/lib/number-range";
 import type { ExecutionDefaults } from "./experiment-types";
 
 const PARALLEL_RUNS_MINIMUM = 1;
+const WHOLE_NUMBER_PATTERN = /^\d+$/;
 
 export type ParallelRunsRead =
 	| { ok: true; value: number }
@@ -19,10 +20,9 @@ export function readParallelRuns(
 	text: string,
 	defaults: ExecutionDefaults,
 ): ParallelRunsRead {
-	const value = Number(text);
+	const value = Number(text.trim());
 	const isWholeNumberInRange =
-		text.trim() !== "" &&
-		Number.isInteger(value) &&
+		WHOLE_NUMBER_PATTERN.test(text.trim()) &&
 		value >= PARALLEL_RUNS_MINIMUM &&
 		value <= defaults.maximum_concurrent_runs;
 	if (!isWholeNumberInRange) {

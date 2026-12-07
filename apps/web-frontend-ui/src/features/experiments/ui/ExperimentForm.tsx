@@ -394,7 +394,11 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 								range={parallelRunsRange(executionDefaults.data)}
 								invalid={!parallelRuns.ok}
 								error={parallelRuns.ok ? undefined : parallelRuns.message}
-								isChanged={draft.maxConcurrentRuns !== null}
+								isChanged={
+									parallelRunsText !== null &&
+									parallelRunsText !==
+										String(executionDefaults.data.max_concurrent_runs)
+								}
 								onDraftChange={setParallelRunsText}
 								onRestore={() => setParallelRunsText(null)}
 							/>
