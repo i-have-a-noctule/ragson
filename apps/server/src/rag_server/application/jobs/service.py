@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from functools import partial
 from operator import attrgetter
 from pathlib import Path
-from time import perf_counter
+from time import monotonic, perf_counter
 from uuid import uuid4
 
 from pydantic import ValidationError
@@ -68,6 +68,32 @@ RUN_FAILURES = (RagSdkError, ConnectionManagementError, AppDatabaseError)
 WARM_UP_TAGS = ("batch", "warm_up")
 CROSS_STRATEGY_AGREEMENT_METRIC = "cross_strategy_agreement"
 METRIC_DELTA_DECIMAL_PLACES = 4
+CHECKPOINT_INTERVAL_SECONDS = 5.0
+UNFINISHED_STATUSES = frozenset({JobStatus.PENDING, JobStatus.RUNNING})
+
+
+class ExperimentCheckpoint:
+    """Saves a running experiment at most once per interval, so a restart keeps finished cases."""
+
+    def __init__(self, experiment: Experiment, store: ExperimentStore) -> None:
+        self._experiment = experiment
+        self._store = store
+        self._lock = asyncio.Lock()
+        self._last_saved_at = monotonic()
+
+    async def save_if_due(self) -> None:
+        if monotonic() - self._last_saved_at < CHECKPOINT_INTERVAL_SECONDS:
+            return
+        await self.save()
+
+    async def save(self) -> None:
+        async with self._lock:
+            # Serialize on the event loop: the runs change the experiment there, not in a worker.
+            record = stored_experiment(self._experiment)
+            await _save_experiment(
+                partial(self._store.save, record), self._experiment.experiment_id
+            )
+            self._last_saved_at = monotonic()
 
 
 def _contender_query(contender: Contender, question: str, knowledge_base_id: str) -> RAGQuery:
@@ -277,6 +303,7 @@ async def _run_case(
     experiment: Experiment,
     execution: ExperimentExecution,
     run_slots: asyncio.Semaphore,
+    checkpoint: ExperimentCheckpoint,
 ) -> None:
     case = case_result.case
     scope = ExecutionScope(
@@ -300,6 +327,7 @@ async def _run_case(
                 )
             )
     _record_agreement(case_result.runs, execution)
+    await checkpoint.save_if_due()
     succeeded_runs = [run for run in case_result.runs if run.status is RunStatus.DONE]
     logger.info(
         "experiment_case_completed",
@@ -329,7 +357,7 @@ def _scored_answers(experiment: Experiment) -> list[ScoredAnswer]:
 
 
 async def _run_experiment(
-    experiment: Experiment, execution: ExperimentExecution
+    experiment: Experiment, execution: ExperimentExecution, checkpoint: ExperimentCheckpoint
 ) -> list[ScoredAnswer]:
     experiment.status = JobStatus.RUNNING
     experiment.started_at = datetime.now(UTC)
@@ -337,7 +365,9 @@ async def _run_experiment(
     run_slots = asyncio.Semaphore(execution.execution_tuning.max_concurrent_runs)
     async with asyncio.TaskGroup() as task_group:
         for case_result in experiment.cases:
-            task_group.create_task(_run_case(case_result, experiment, execution, run_slots))
+            task_group.create_task(
+                _run_case(case_result, experiment, execution, run_slots, checkpoint)
+            )
     scored_answers = _scored_answers(experiment)
     experiment.scorecards = build_scorecards(
         scored_answers,
@@ -388,8 +418,9 @@ def _fail_if_unfinished(experiment: Experiment) -> None:
 async def _run_and_record_experiment(
     experiment: Experiment, execution: ExperimentExecution, store: ExperimentStore
 ) -> None:
+    checkpoint = ExperimentCheckpoint(experiment, store)
     try:
-        scored_answers = await _run_experiment(experiment, execution)
+        scored_answers = await _run_experiment(experiment, execution, checkpoint)
         if experiment.status is JobStatus.COMPLETED:
             logger.info(
                 "experiment_completed",
@@ -405,9 +436,7 @@ async def _run_and_record_experiment(
             )
     finally:
         _fail_if_unfinished(experiment)
-        await _save_experiment(
-            partial(store.save, stored_experiment(experiment)), experiment.experiment_id
-        )
+        await checkpoint.save()
 
 
 def _planned_runs(execution: ExperimentExecution) -> list[StrategyRun]:
@@ -478,6 +507,18 @@ def _parsed_experiment(payload_json: str) -> Experiment:
         return experiment_from_legacy(LegacyExperiment.model_validate_json(payload_json))
 
 
+def _settled_experiment(experiment: Experiment) -> Experiment:
+    if experiment.status not in UNFINISHED_STATUSES:
+        return experiment
+    return experiment.model_copy(update={"status": JobStatus.FAILED})
+
+
+def _settled_summary(summary: ExperimentSummary) -> ExperimentSummary:
+    if summary.status not in UNFINISHED_STATUSES:
+        return summary
+    return summary.model_copy(update={"status": JobStatus.FAILED.value})
+
+
 def load_experiment(
     experiments_registry: JobRegistry[Experiment], store: ExperimentStore, experiment_id: str
 ) -> Experiment:
@@ -486,15 +527,19 @@ def load_experiment(
     except UnknownJobError:
         stored_experiment_record = store.get(experiment_id)
     try:
-        return _parsed_experiment(stored_experiment_record.payload_json)
+        parsed_experiment = _parsed_experiment(stored_experiment_record.payload_json)
     except ValidationError as error:
         raise UnreadableExperimentError(experiment_id=experiment_id) from error
+    # An unfinished checkpoint with no live job belongs to a process that stopped mid-run.
+    return _settled_experiment(parsed_experiment)
 
 
 def list_experiment_summaries(
     experiments_registry: JobRegistry[Experiment], store: ExperimentStore, limit: int
 ) -> list[ExperimentSummary]:
-    summaries_by_id = {summary.experiment_id: summary for summary in store.list_summaries(limit)}
+    summaries_by_id = {
+        summary.experiment_id: _settled_summary(summary) for summary in store.list_summaries(limit)
+    }
     for tracked_experiment in experiments_registry.tracked_jobs():
         summaries_by_id[tracked_experiment.experiment_id] = experiment_summary(tracked_experiment)
     newest_first = sorted(summaries_by_id.values(), key=attrgetter("created_at"), reverse=True)

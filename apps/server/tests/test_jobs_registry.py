@@ -24,7 +24,14 @@ from rag_server.application.jobs.schemas import (
     JobStatus,
     RunStatus,
 )
-from rag_server.application.jobs.service import submit_experiment_job
+from rag_server.application.jobs import service as jobs_service
+from rag_server.application.jobs.service import (
+    list_experiment_summaries,
+    load_experiment,
+    stored_experiment,
+    submit_experiment_job,
+)
+from rag_server.infrastructure.app_database.base import ExperimentStore
 from rag_server.infrastructure.app_database.errors import UnknownExperimentError
 from rag_server.infrastructure.app_database.schemas import Dataset, DatasetCase, StoredExperiment
 from tests.conftest import DEMO_KNOWLEDGE_BASE_ID, TestHarness, build_harness
@@ -266,3 +273,51 @@ async def test_an_unexpected_error_fails_only_its_run(tmp_path):
         assert working_run.evaluation is not None
         assert crashing_run.status is RunStatus.FAILED
         assert crashing_run.error == "unexpected error: KeyError"
+
+
+class CountingExperimentStore:
+    def __init__(self, store: ExperimentStore) -> None:
+        self._store = store
+        self.saved_statuses: list[str] = []
+
+    def save(self, experiment: StoredExperiment) -> None:
+        self.saved_statuses.append(experiment.summary.status)
+        self._store.save(experiment)
+
+
+async def wait_for_saves(store: CountingExperimentStore, count: int) -> None:
+    while len(store.saved_statuses) < count:
+        await asyncio.sleep(0.01)
+
+
+async def test_the_experiment_is_saved_after_each_finished_case(tmp_path, monkeypatch):
+    monkeypatch.setattr(jobs_service, "CHECKPOINT_INTERVAL_SECONDS", 0.0)
+    harness = build_harness(tmp_path)
+    counting_store = CountingExperimentStore(harness.app_database.experiments)
+    request = experiment_request("only", max_concurrent_runs=1)
+
+    experiment = submit_experiment_job(
+        JobRegistry(),
+        request,
+        dataset=DATASET,
+        knowledge_bases_directory=harness.settings.knowledge_bases_directory,
+        execution=experiment_execution(request, harness.batch_execution),
+        store=counting_store,
+    )
+    await wait_for_experiment(experiment)
+    await asyncio.wait_for(wait_for_saves(counting_store, len(DATASET.cases) + 1), timeout=5)
+
+    assert counting_store.saved_statuses == ["running", "running", "completed"]
+
+
+def test_a_stored_unfinished_experiment_with_no_live_job_reads_as_failed(tmp_path):
+    harness = build_harness(tmp_path)
+    store = harness.app_database.experiments
+    interrupted = finished_experiment(JobStatus.RUNNING)
+    store.save(stored_experiment(interrupted))
+
+    loaded = load_experiment(JobRegistry(), store, interrupted.experiment_id)
+    (summary,) = list_experiment_summaries(JobRegistry(), store, limit=10)
+
+    assert loaded.status is JobStatus.FAILED
+    assert summary.status == "failed"
