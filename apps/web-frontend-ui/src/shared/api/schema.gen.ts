@@ -506,6 +506,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/knowledge-bases/chunkers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Chunker Catalog */
+        get: operations["get_chunker_catalog_knowledge_bases_chunkers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/knowledge-bases/file-handling": {
         parameters: {
             query?: never;
@@ -1207,6 +1224,12 @@ export interface components {
             size_buckets: components["schemas"]["ChunkSizeBucket"][];
             /** Smallest Characters */
             smallest_characters: number;
+        };
+        /** ChunkerCatalog */
+        ChunkerCatalog: {
+            chunker: components["schemas"]["ChunkerName"];
+            /** Parameters */
+            parameters: components["schemas"]["ParameterSpec"][];
         };
         /**
          * ChunkerName
@@ -2255,12 +2278,14 @@ export interface components {
         /** FixedSizeChunking */
         FixedSizeChunking: {
             /**
-             * Chunk Overlap
+             * Overlap
+             * @description Characters repeated between neighbouring chunks. Must be smaller than the chunk size.
              * @default 200
              */
             chunk_overlap: number;
             /**
-             * Chunk Size
+             * Chunk size
+             * @description Maximum characters per chunk.
              * @default 1000
              */
             chunk_size: number;
@@ -2963,7 +2988,8 @@ export interface components {
              */
             include_breadcrumb: boolean;
             /**
-             * Min Section Characters
+             * Minimum section size
+             * @description Sections shorter than this merge into the previous one.
              * @default 200
              */
             min_section_characters: number;
@@ -3385,12 +3411,14 @@ export interface components {
         /** RecursiveChunking */
         RecursiveChunking: {
             /**
-             * Chunk Overlap
+             * Overlap
+             * @description Characters repeated between neighbouring chunks. Must be smaller than the chunk size.
              * @default 200
              */
             chunk_overlap: number;
             /**
-             * Chunk Size
+             * Chunk size
+             * @description Maximum characters per chunk.
              * @default 1000
              */
             chunk_size: number;
@@ -3483,7 +3511,8 @@ export interface components {
         /** SemanticChunking */
         SemanticChunking: {
             /**
-             * Breakpoint Percentile
+             * Breakpoint percentile
+             * @description Cut where the distance between sentences is above this percentile. Higher means fewer, larger chunks.
              * @default 95
              */
             breakpoint_percentile: number;
@@ -3498,12 +3527,14 @@ export interface components {
              */
             include_breadcrumb: boolean;
             /**
-             * Max Chunk Characters
+             * Maximum chunk size
+             * @description Long topics are split again to stay under this many characters.
              * @default 2000
              */
             max_chunk_characters: number;
             /**
-             * Sentence Buffer Size
+             * Sentence buffer
+             * @description Neighbouring sentences embedded with each one to smooth the signal.
              * @default 1
              */
             sentence_buffer_size: number;
@@ -3521,12 +3552,14 @@ export interface components {
              */
             include_breadcrumb: boolean;
             /**
-             * Sentence Overlap
+             * Sentence overlap
+             * @description Sentences repeated between neighbouring chunks.
              * @default 1
              */
             sentence_overlap: number;
             /**
-             * Sentences Per Chunk
+             * Sentences per chunk
+             * @description How many sentences each chunk holds.
              * @default 5
              */
             sentences_per_chunk: number;
@@ -5035,6 +5068,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_chunker_catalog_knowledge_bases_chunkers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChunkerCatalog"][];
                 };
             };
         };

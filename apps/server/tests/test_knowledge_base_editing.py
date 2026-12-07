@@ -144,3 +144,18 @@ def test_making_an_index_default_refuses_the_default_and_missing_indexes(tmp_pat
         assert client.post(f"{base_path}/default/default").status_code == 409
         assert client.post(f"{base_path}/missing/default").status_code == 404
         assert client.post("/knowledge-bases/unknown_kb/indexes/missing/default").status_code == 404
+
+
+def test_the_chunker_catalog_lists_every_chunker_with_its_parameters(tmp_path):
+    client, _ = _client(tmp_path)
+    with client:
+        response = client.get("/knowledge-bases/chunkers")
+
+    assert response.status_code == 200, response.text
+    catalogs = {catalog["chunker"]: catalog["parameters"] for catalog in response.json()}
+    assert [spec["name"] for spec in catalogs["semantic"]] == [
+        "breakpoint_percentile",
+        "sentence_buffer_size",
+        "max_chunk_characters",
+    ]
+    assert catalogs["whole_doc"] == []

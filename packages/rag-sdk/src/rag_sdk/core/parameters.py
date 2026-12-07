@@ -82,11 +82,14 @@ def _describe_parameter(
     return ParameterSpec.model_validate({**spec_fields, "name": name})
 
 
-def describe_parameters(model_class: type[BaseModel]) -> list[ParameterSpec]:
+def describe_parameters(
+    model_class: type[BaseModel], *, excluded_fields: frozenset[str] = frozenset()
+) -> list[ParameterSpec]:
     property_schemas: dict[str, dict[str, JsonValue]] = model_class.model_json_schema()[
         "properties"
     ]
     return [
         _describe_parameter(name, property_schema, model_class.model_fields[name].title)
         for name, property_schema in property_schemas.items()
+        if name not in excluded_fields
     ]
