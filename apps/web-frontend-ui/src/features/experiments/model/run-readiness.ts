@@ -5,6 +5,7 @@ interface RunReadiness {
 	contenderCount: number;
 	missingModel: string | null;
 	contenderProblems: readonly string[];
+	parallelRunsProblem: string | null;
 }
 
 /** What still blocks Start experiment, in the order the screen asks for it. */
@@ -19,5 +20,8 @@ export function missingRunReasons(readiness: RunReadiness): string[] {
 	if (readiness.contenderCount === 0) reasons.push("Add a contender");
 	if (readiness.missingModel) reasons.push(readiness.missingModel);
 	reasons.push(...readiness.contenderProblems);
+	if (readiness.parallelRunsProblem) {
+		reasons.push(readiness.parallelRunsProblem);
+	}
 	return reasons;
 }

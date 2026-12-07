@@ -1,4 +1,5 @@
 export {
+	executionDefaultsQueryOptions,
 	experimentComparisonQueryOptions,
 	experimentKeys,
 	experimentQueryOptions,

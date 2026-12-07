@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
 	ArrowRight,
@@ -31,6 +32,7 @@ import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { Section } from "@/shared/ui/Section";
+import { NumberSetting } from "@/shared/ui/SettingCard";
 import { StepBar } from "@/shared/ui/StepBar";
 import {
 	Select,
@@ -40,6 +42,7 @@ import {
 	SelectValue,
 } from "@/shared/ui/select";
 import { useSubmitExperiment } from "../api/experiment-mutations";
+import { executionDefaultsQueryOptions } from "../api/experiment-queries";
 import {
 	type ContenderDraft,
 	duplicatedContender,
@@ -53,6 +56,12 @@ import {
 } from "../model/experiment-requests";
 import type { ExperimentDraft } from "../model/experiment-types";
 import type { NewExperimentSearch } from "../model/new-experiment-search";
+import {
+	type ParallelRunsRead,
+	parallelRunsOverride,
+	parallelRunsRange,
+	readParallelRuns,
+} from "../model/parallel-runs";
 import { describeRunPlan, runCountOf } from "../model/run-plan";
 import { missingRunReasons } from "../model/run-readiness";
 import { ContenderRow } from "./ContenderRow";
@@ -140,6 +149,15 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 			current.map((item, index) => (index === position ? contender : item)),
 		);
 
+	const executionDefaults = useQuery(executionDefaultsQueryOptions());
+	const [parallelRunsText, setParallelRunsText] = useState<string | null>(null);
+	const parallelRuns: ParallelRunsRead | null = executionDefaults.isSuccess
+		? readParallelRuns(
+				parallelRunsText ?? String(executionDefaults.data.max_concurrent_runs),
+				executionDefaults.data,
+			)
+		: null;
+
 	const draft: ExperimentDraft = {
 		name,
 		knowledgeBaseId,
@@ -147,6 +165,10 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 		contenders,
 		unavailableStrategies,
 		providers: SHARED_ROLE_DEFAULTS,
+		maxConcurrentRuns:
+			executionDefaults.isSuccess && parallelRuns?.ok
+				? parallelRunsOverride(parallelRuns.value, executionDefaults.data)
+				: null,
 	};
 	const runPlan = { caseCount, contenderCount: contenders.length };
 	const missingReasons = missingRunReasons({
@@ -156,6 +178,8 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 		contenderCount: contenders.length,
 		missingModel: null,
 		contenderProblems: contenderProblems(draft, catalogs),
+		parallelRunsProblem:
+			parallelRuns && !parallelRuns.ok ? parallelRuns.message : null,
 	});
 	const [failureMessage, setFailureMessage] = useState<string | null>(null);
 
@@ -350,6 +374,31 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 								</p>
 							)}
 						</div>
+						{executionDefaults.isSuccess && parallelRuns && (
+							<NumberSetting
+								id="experiment-parallel-runs"
+								title="Parallel runs"
+								hint="Runs that execute at the same time. Lower it if a provider rate-limits your key."
+								recommendation={`From 1 to ${executionDefaults.data.maximum_concurrent_runs}`}
+								defaultText={String(executionDefaults.data.max_concurrent_runs)}
+								draft={
+									parallelRunsText ??
+									String(executionDefaults.data.max_concurrent_runs)
+								}
+								value={
+									parallelRuns.ok
+										? parallelRuns.value
+										: executionDefaults.data.max_concurrent_runs
+								}
+								defaultValue={executionDefaults.data.max_concurrent_runs}
+								range={parallelRunsRange(executionDefaults.data)}
+								invalid={!parallelRuns.ok}
+								error={parallelRuns.ok ? undefined : parallelRuns.message}
+								isChanged={draft.maxConcurrentRuns !== null}
+								onDraftChange={setParallelRunsText}
+								onRestore={() => setParallelRunsText(null)}
+							/>
+						)}
 					</div>
 				</Section>
 				<Section

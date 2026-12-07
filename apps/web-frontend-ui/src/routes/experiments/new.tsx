@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import {
+	executionDefaultsQueryOptions,
 	NewExperimentPage,
 	newExperimentSearchSchema,
 } from "@/features/experiments";
@@ -10,6 +11,7 @@ export const Route = createFileRoute("/experiments/new")({
 	validateSearch: newExperimentSearchSchema,
 	loader: ({ context: { queryClient } }) => {
 		void queryClient.prefetchQuery(knowledgeBasesQueryOptions());
+		void queryClient.prefetchQuery(executionDefaultsQueryOptions());
 	},
 	component: NewExperimentRoute,
 });

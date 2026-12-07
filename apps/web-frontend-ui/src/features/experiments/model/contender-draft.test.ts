@@ -148,6 +148,7 @@ const draft = (overrides: Partial<ExperimentDraft> = {}): ExperimentDraft => ({
 	],
 	unavailableStrategies: new Map(),
 	providers: {},
+	maxConcurrentRuns: null,
 	...overrides,
 });
 
@@ -180,6 +181,18 @@ test("the request sends each contender with only its changes", () => {
 			baseline_contender_id: "contender-1",
 		},
 	});
+});
+
+test("the request sends parallel runs only when they differ from the default", () => {
+	const withOverride = readExperimentRequest(draft({ maxConcurrentRuns: 3 }), [
+		hybrid,
+	]);
+	const withDefault = readExperimentRequest(draft(), [hybrid]);
+
+	expect(withOverride.ok && withOverride.request.max_concurrent_runs).toBe(3);
+	expect(withDefault.ok && "max_concurrent_runs" in withDefault.request).toBe(
+		false,
+	);
 });
 
 test("the request names the first blocking problem", () => {

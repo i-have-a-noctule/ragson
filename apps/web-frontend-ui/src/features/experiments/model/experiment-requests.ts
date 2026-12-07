@@ -95,6 +95,9 @@ export function readExperimentRequest(
 			),
 			providers: chosenProviders(draft.providers),
 			baseline_contender_id: draft.contenders[0].contenderId,
+			...(draft.maxConcurrentRuns !== null && {
+				max_concurrent_runs: draft.maxConcurrentRuns,
+			}),
 		},
 	};
 }

@@ -6,6 +6,8 @@ import { pollUntilTerminal } from "@/shared/api/polling";
 export const experimentKeys = {
 	all: ["experiments"] as const,
 	list: () => [...experimentKeys.all, "list"] as const,
+	executionDefaults: () =>
+		[...experimentKeys.all, "execution-defaults"] as const,
 	detail: (experimentId: string) =>
 		[...experimentKeys.all, "detail", experimentId] as const,
 	comparison: (experimentId: string, baselineExperimentId: string) =>
@@ -21,6 +23,14 @@ export const experimentsQueryOptions = () =>
 	queryOptions({
 		queryKey: experimentKeys.list(),
 		queryFn: async () => dataOf(await api.GET("/experiments")),
+	});
+
+export const executionDefaultsQueryOptions = () =>
+	queryOptions({
+		queryKey: experimentKeys.executionDefaults(),
+		queryFn: async () =>
+			dataOf(await api.GET("/experiments/execution-defaults")),
+		staleTime: Number.POSITIVE_INFINITY,
 	});
 
 export const experimentQueryOptions = (experimentId: string) =>

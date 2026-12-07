@@ -12,6 +12,7 @@ export type Experiment = Schemas["Experiment"];
 export type ExperimentSummary = Schemas["ExperimentSummary"];
 export type ExperimentComparison = Schemas["ExperimentComparison"];
 export type ExperimentSubmission = Schemas["ExperimentSubmission"];
+export type ExecutionDefaults = Schemas["ExecutionDefaults"];
 export type ScorecardDifference = Schemas["ScorecardDifference"];
 export type StrategyScorecard = Schemas["StrategyScorecard"];
 export type MetricSummary = Schemas["MetricSummary"];
@@ -34,8 +35,9 @@ export type ContenderRequest = Omit<
 
 export type ExperimentRequest = Omit<
 	Schemas["ExperimentRequest"],
-	"contenders" | "case_ids"
+	"contenders" | "case_ids" | "max_concurrent_runs"
 > & {
+	max_concurrent_runs?: number;
 	contenders: ContenderRequest[];
 };
 
@@ -46,6 +48,8 @@ export interface ExperimentDraft {
 	contenders: ContenderDraft[];
 	unavailableStrategies: UnavailableStrategies;
 	providers: ProviderSelections;
+	/** Runs at the same time; null keeps the server default. */
+	maxConcurrentRuns: number | null;
 }
 
 export type ExperimentRequestRead =

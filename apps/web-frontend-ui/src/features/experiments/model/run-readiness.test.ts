@@ -9,6 +9,7 @@ const ready = {
 	contenderCount: 2,
 	missingModel: null,
 	contenderProblems: [],
+	parallelRunsProblem: null,
 };
 
 test("a complete screen has no reasons", () => {
@@ -24,6 +25,7 @@ test("each missing choice gives one reason in screen order", () => {
 			contenderCount: 0,
 			missingModel: "Pick a model for LLM or set it back to Default.",
 			contenderProblems: ["Contender 2: Must be at least top k (5)."],
+			parallelRunsProblem: "Parallel runs must be a whole number from 1 to 16.",
 		}),
 	).toEqual([
 		"Enter a name",
@@ -31,6 +33,7 @@ test("each missing choice gives one reason in screen order", () => {
 		"Add a contender",
 		"Pick a model for LLM or set it back to Default.",
 		"Contender 2: Must be at least top k (5).",
+		"Parallel runs must be a whole number from 1 to 16.",
 	]);
 });
 
