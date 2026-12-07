@@ -1,0 +1,168 @@
+import { type LucideIcon, Minus, Plus } from "lucide-react";
+import { type ReactNode, useEffect, useState } from "react";
+
+import {
+	clampToRange,
+	type NumberRange,
+	steppedValue,
+} from "@/shared/lib/number-range";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+
+interface CompactFrameProps {
+	id: string;
+	label: string;
+	icon: LucideIcon;
+	/** The tooltip: the default, the recommended band and the bounds. */
+	guidance: string;
+	isChanged: boolean;
+	error?: string;
+}
+
+function CompactFrame({
+	id,
+	label,
+	icon,
+	guidance,
+	isChanged,
+	error,
+	labelFor,
+	children,
+}: CompactFrameProps & { labelFor?: string; children: ReactNode }) {
+	return (
+		<div
+			className="compact-setting"
+			data-changed={isChanged || undefined}
+			data-invalid={error ? true : undefined}
+			title={guidance}
+		>
+			<Label htmlFor={labelFor} id={`${id}-label`} icon={icon}>
+				{label}
+			</Label>
+			{children}
+			{error && (
+				<p className="compact-setting-error" id={`${id}-error`} role="alert">
+					{error}
+				</p>
+			)}
+		</div>
+	);
+}
+
+interface CompactNumberSettingProps extends CompactFrameProps {
+	value: number;
+	range: NumberRange;
+	onValueChange: (value: number) => void;
+}
+
+/**
+ * A tunable number in a dense row (a contender pipeline): minus, the exact value, plus. The
+ * SettingCard is the full version, with the rail and Restore, for a screen that tunes one item.
+ */
+export function CompactNumberSetting({
+	value,
+	range,
+	onValueChange,
+	...frame
+}: CompactNumberSettingProps) {
+	const [draft, setDraft] = useState(String(value));
+	useEffect(() => setDraft(String(value)), [value]);
+	const commit = () => {
+		const typed = Number(draft);
+		if (draft.trim() === "" || !Number.isFinite(typed)) {
+			setDraft(String(value));
+			return;
+		}
+		const next = clampToRange(range, typed);
+		setDraft(String(next));
+		if (next !== value) onValueChange(next);
+	};
+	const { id, label } = frame;
+	return (
+		<CompactFrame {...frame} labelFor={id}>
+			<span className="compact-stepper">
+				<Button
+					type="button"
+					variant="quiet"
+					className="compact-step"
+					aria-label={`Decrease ${label}`}
+					disabled={value <= range.minimum}
+					onClick={() => onValueChange(steppedValue(range, value, -1))}
+				>
+					<Minus aria-hidden="true" />
+				</Button>
+				<Input
+					className="compact-setting-input"
+					id={id}
+					type="number"
+					inputMode={Number.isInteger(range.step) ? "numeric" : "decimal"}
+					step={range.step}
+					min={range.minimum}
+					max={range.maximum}
+					value={draft}
+					aria-invalid={frame.error ? true : undefined}
+					aria-describedby={frame.error ? `${id}-error` : undefined}
+					onChange={(event) => setDraft(event.target.value)}
+					onBlur={commit}
+					onKeyDown={(event) => {
+						if (event.key === "Enter") {
+							event.preventDefault();
+							commit();
+						}
+					}}
+				/>
+				<Button
+					type="button"
+					variant="quiet"
+					className="compact-step"
+					aria-label={`Increase ${label}`}
+					disabled={value >= range.maximum}
+					onClick={() => onValueChange(steppedValue(range, value, 1))}
+				>
+					<Plus aria-hidden="true" />
+				</Button>
+			</span>
+		</CompactFrame>
+	);
+}
+
+interface CompactBooleanSettingProps extends CompactFrameProps {
+	checked: boolean;
+	onCheckedChange: (checked: boolean) => void;
+}
+
+export function CompactBooleanSetting({
+	checked,
+	onCheckedChange,
+	...frame
+}: CompactBooleanSettingProps) {
+	const { id } = frame;
+	return (
+		<CompactFrame {...frame}>
+			<Button
+				type="button"
+				variant="quiet"
+				role="switch"
+				className="compact-switch"
+				aria-checked={checked}
+				aria-labelledby={`${id}-label`}
+				onClick={() => onCheckedChange(!checked)}
+			>
+				{checked ? "On" : "Off"}
+			</Button>
+		</CompactFrame>
+	);
+}
+
+/** Any other control in a dense row (an index or model picker) with the same label and changed mark. */
+export function CompactField({
+	children,
+	...frame
+}: CompactFrameProps & { children: ReactNode }) {
+	return (
+		<CompactFrame {...frame} labelFor={frame.id}>
+			{children}
+		</CompactFrame>
+	);
+}

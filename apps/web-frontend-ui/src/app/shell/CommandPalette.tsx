@@ -1,7 +1,7 @@
-import { CornerDownLeft, History, Search } from "lucide-react";
+import { CornerDownLeft, FlaskConical, Search } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
-import { recentOpenableRuns, useExecutions } from "@/features/history";
+import { useExperiments } from "@/features/experiments";
 import { messageOf } from "@/shared/api/api-error";
 import { formatDateTime } from "@/shared/lib/format";
 import { matchesQuery } from "./command-palette-search";
@@ -13,7 +13,7 @@ interface CommandPaletteProps {
 	isOpen: boolean;
 	onOpenChange: (isOpen: boolean) => void;
 	onSectionChange: (section: SectionInfo) => void;
-	onOpenExecution: (executionId: string) => void;
+	onOpenExperiment: (experimentId: string) => void;
 }
 
 function moveFocus(list: HTMLElement | null, offset: number): void {
@@ -36,12 +36,11 @@ export function CommandPalette({
 	isOpen,
 	onOpenChange,
 	onSectionChange,
-	onOpenExecution,
+	onOpenExperiment,
 }: CommandPaletteProps) {
 	const [query, setQuery] = useState("");
 	const list = useRef<HTMLDivElement>(null);
-	const executions = useExecutions(isOpen);
-	const recentRuns = executions.data ? recentOpenableRuns(executions.data) : [];
+	const experiments = useExperiments();
 
 	useEffect(() => {
 		if (isOpen) setQuery("");
@@ -51,19 +50,19 @@ export function CommandPalette({
 		onSectionChange(section);
 		onOpenChange(false);
 	};
-	const openRun = (executionId: string) => {
-		onOpenExecution(executionId);
+	const openExperiment = (experimentId: string) => {
+		onOpenExperiment(experimentId);
 		onOpenChange(false);
 	};
 
 	const sections = SECTIONS.filter((sectionInfo) =>
 		matchesQuery(sectionInfo.label, query),
 	);
-	const runs = recentRuns.filter((summary) =>
-		matchesQuery(summary.question, query),
+	const savedExperiments = (experiments.data ?? []).filter((summary) =>
+		matchesQuery(summary.name, query),
 	);
 	const hasNoMatches =
-		sections.length + runs.length === 0 && !executions.isPending;
+		sections.length + savedExperiments.length === 0 && !experiments.isPending;
 
 	const handleInputKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
 		if (event.key === "ArrowDown") {
@@ -94,15 +93,15 @@ export function CommandPalette({
 					onKeyDown={handleListKeyDown}
 				>
 					<DialogPrimitive.Title className="sr-only">
-						Search runs and settings
+						Search experiments and sections
 					</DialogPrimitive.Title>
 					<div className="palette-search">
 						<Search aria-hidden="true" />
 						<input
 							className="palette-input"
 							type="text"
-							aria-label="Search sections and saved runs"
-							placeholder="Search sections and saved runs"
+							aria-label="Search sections and experiments"
+							placeholder="Search sections and experiments"
 							value={query}
 							onChange={(event) => setQuery(event.target.value)}
 							onKeyDown={handleInputKeyDown}
@@ -130,26 +129,27 @@ export function CommandPalette({
 								))}
 							</section>
 						)}
-						{executions.isError && (
+						{experiments.isError && (
 							<p className="palette-note">
-								{messageOf(executions.error, "Could not load the saved runs.")}
+								{messageOf(
+									experiments.error,
+									"Could not load the experiments.",
+								)}
 							</p>
 						)}
-						{runs.length > 0 && (
-							<section className="palette-group" aria-label="Saved runs">
-								<p className="palette-group-label">Saved runs</p>
-								{runs.map((summary) => (
+						{savedExperiments.length > 0 && (
+							<section className="palette-group" aria-label="Experiments">
+								<p className="palette-group-label">Experiments</p>
+								{savedExperiments.map((summary) => (
 									<button
-										key={summary.execution_id}
+										key={summary.experiment_id}
 										type="button"
 										className="palette-item"
 										data-palette-item
-										onClick={() => openRun(summary.execution_id)}
+										onClick={() => openExperiment(summary.experiment_id)}
 									>
-										<History aria-hidden="true" />
-										<span className="palette-item-label">
-											{summary.question}
-										</span>
+										<FlaskConical aria-hidden="true" />
+										<span className="palette-item-label">{summary.name}</span>
 										<span className="palette-item-meta">
 											{formatDateTime(summary.created_at)}
 										</span>
@@ -157,13 +157,13 @@ export function CommandPalette({
 								))}
 							</section>
 						)}
-						{executions.isPending && (
+						{experiments.isPending && (
 							<span className="skeleton palette-skeleton" aria-hidden="true" />
 						)}
 						{hasNoMatches && (
 							<p className="palette-note">
 								Nothing matches “{query.trim()}”. Try a section name or a word
-								from a saved question.
+								from an experiment name.
 							</p>
 						)}
 					</div>

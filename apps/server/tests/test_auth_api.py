@@ -7,7 +7,13 @@ from rag_server.api.auth.cookies import SESSION_COOKIE_NAME
 from rag_server.api.auth.dependencies import require_admin
 from rag_server.application.auth.service import AdminAuthService, utc_now
 from rag_server.application.auth.setup_token import SetupTokenHolder
-from rag_server.composition import get_admin_auth_service, get_admin_setup, get_settings
+from rag_server.application.jobs.registry import JobRegistry
+from rag_server.composition import (
+    get_admin_auth_service,
+    get_admin_setup,
+    get_experiments_registry,
+    get_settings,
+)
 from rag_server.infrastructure.auth.password_hasher import BcryptPasswordHasher
 from rag_server.infrastructure.auth.session_tokens import SessionTokenCodec
 from rag_server.infrastructure.auth.sqlite.admin_account_store import SQLiteAdminAccountStore
@@ -41,6 +47,8 @@ class AuthClient:
         del app.dependency_overrides[require_admin]
         app.dependency_overrides[get_admin_auth_service] = lambda: auth
         app.dependency_overrides[get_admin_setup] = lambda: self.setup_token_holder
+        experiments_registry = JobRegistry()
+        app.dependency_overrides[get_experiments_registry] = lambda: experiments_registry
         self.client = TestClient(app)
 
     def set_up(self) -> None:
@@ -187,9 +195,9 @@ def test_sign_out_clears_the_cookie_and_needs_a_session(tmp_path):
 def test_console_routes_need_a_session_but_health_and_auth_stay_public(tmp_path):
     auth_client = AuthClient(tmp_path)
 
-    anonymous = auth_client.client.get("/history")
+    anonymous = auth_client.client.get("/experiments")
     auth_client.set_up()
-    signed_in = auth_client.client.get("/history")
+    signed_in = auth_client.client.get("/experiments")
 
     assert anonymous.status_code == 401
     assert signed_in.status_code == 200
@@ -203,10 +211,10 @@ def test_the_admin_token_still_works_for_scripts(tmp_path):
     auth_client = AuthClient(tmp_path)
 
     with_token = auth_client.client.get(
-        "/history", headers={"Authorization": f"Bearer {ADMIN_TOKEN}"}
+        "/experiments", headers={"Authorization": f"Bearer {ADMIN_TOKEN}"}
     )
     wrong_token = auth_client.client.get(
-        "/history", headers={"Authorization": "Bearer not-the-token"}
+        "/experiments", headers={"Authorization": "Bearer not-the-token"}
     )
 
     assert with_token.status_code == 200
@@ -228,7 +236,7 @@ def test_a_cookie_session_cannot_write_from_another_site(tmp_path):
         json={"connection_ids": ["usr_missing"]},
         headers=SAME_ORIGIN_HEADERS,
     )
-    cross_site_read = auth_client.client.get("/history", headers=CROSS_SITE_HEADERS)
+    cross_site_read = auth_client.client.get("/experiments", headers=CROSS_SITE_HEADERS)
 
     assert cross_site.status_code == 403
     assert same_origin.status_code == 200
@@ -241,8 +249,8 @@ def test_a_day_old_session_gets_a_renewed_cookie(tmp_path):
     auth_client.set_up()
     clock_time["now"] = datetime.now(UTC)
 
-    renewed = auth_client.client.get("/history")
-    fresh = auth_client.client.get("/history")
+    renewed = auth_client.client.get("/experiments")
+    fresh = auth_client.client.get("/experiments")
 
     assert renewed.status_code == 200
     assert f"{SESSION_COOKIE_NAME}=" in renewed.headers["set-cookie"]

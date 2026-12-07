@@ -7,7 +7,6 @@ import {
 	datasetsSignal,
 	experimentsSignal,
 	knowledgeBasesSignal,
-	runsSignal,
 } from "./console-signals";
 
 test("experiments show running work before queued work and totals", () => {
@@ -25,18 +24,6 @@ test("experiments show running work before queued work and totals", () => {
 		attention: false,
 	});
 	expect(experimentsSignal([]).level).toBe("idle");
-});
-
-test("runs raise an alert for failures and count completed runs", () => {
-	expect(runsSignal(["failed", "completed", "failed"])).toEqual({
-		line: "2 failed",
-		level: "alert",
-		count: "1",
-		attention: true,
-	});
-	expect(runsSignal(["failed"]).attention).toBe(true);
-	expect(runsSignal(["completed", "running"]).line).toBe("1 completed");
-	expect(runsSignal(["running"]).level).toBe("idle");
 });
 
 test("knowledge bases rank ingestion errors above pending indexes", () => {
@@ -99,7 +86,6 @@ test("connections alert on failing or degraded states", () => {
 test("empty sections keep their description", () => {
 	const emptySignals = [
 		experimentsSignal([]),
-		runsSignal([]),
 		knowledgeBasesSignal([]),
 		datasetsSignal([]),
 		connectionsSignal([]),

@@ -18,9 +18,9 @@ from rag_server.application.datasets.service import DatasetService
 from rag_server.application.infrastructure.resolution import InfrastructureResolver
 from rag_server.application.jobs.registry import JobRegistry
 from rag_server.application.jobs.schemas import (
-    BatchExecution,
     Experiment,
     ExperimentComparison,
+    ExperimentExecution,
     ExperimentRequest,
 )
 from rag_server.application.jobs.service import (
@@ -51,20 +51,27 @@ async def submit_experiment(
     request: ExperimentRequest,
     settings: Settings = Depends(get_settings),
     vector_store: VectorStore = Depends(get_vector_store),
-    execution: BatchExecution = Depends(get_experiment_execution),
+    execution: ExperimentExecution = Depends(get_experiment_execution),
     experiments_registry: JobRegistry[Experiment] = Depends(get_experiments_registry),
     datasets: DatasetService = Depends(get_dataset_service),
     store: ExperimentStore = Depends(get_experiment_store),
     resolver: InfrastructureResolver = Depends(get_infrastructure_resolver),
 ) -> ExperimentSubmission:
-    ensure_strategies_available_or_http(request.strategies, resolver)
-    ensure_knowledge_bases_ready_or_http(
-        [request.knowledge_base_id],
-        settings,
-        vector_store,
-        execution.components.embedding_model.model_name,
-        request.index_ids,
+    ensure_strategies_available_or_http(
+        [contender_execution.contender.strategy for contender_execution in execution.contenders],
+        resolver,
     )
+    required_indexes = {
+        (
+            contender_execution.components.embedding_model.model_name,
+            contender_execution.contender.index_id,
+        )
+        for contender_execution in execution.contenders
+    }
+    for embedding_model_name, index_id in sorted(required_indexes):
+        ensure_knowledge_bases_ready_or_http(
+            [request.knowledge_base_id], settings, vector_store, embedding_model_name, [index_id]
+        )
     with experiment_errors_to_http():
         experiment = submit_experiment_job(
             experiments_registry,

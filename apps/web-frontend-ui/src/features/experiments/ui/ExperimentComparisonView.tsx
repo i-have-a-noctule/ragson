@@ -110,7 +110,7 @@ export function ExperimentComparisonView({
 					</TableHeader>
 					<TableBody>
 						{comparison.scorecard_differences.map((difference) => (
-							<TableRow key={`${difference.strategy}|${difference.index_id}`}>
+							<TableRow key={difference.contender_id}>
 								<TableHead scope="row" className="sticky-col">
 									{strategyInfo(difference.strategy).label}
 									<span className="index-chip">{difference.index_id}</span>

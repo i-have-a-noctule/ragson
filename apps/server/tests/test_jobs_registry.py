@@ -1,20 +1,43 @@
 import asyncio
 from dataclasses import replace
+from datetime import UTC, datetime
 from typing import override
 from uuid import uuid4
 
 import pytest
 
-from rag_sdk.embeddings.schemas import EmbeddingBatch, EmbeddingInputType
 from rag_sdk.language_models.errors import LanguageModelRequestError
 from rag_sdk.language_models.schemas import CompletionRequest, CompletionResult
-from rag_sdk.testing.embeddings import FakeEmbeddingModel
 from rag_sdk.testing.language_models import FakeLanguageModel
+from rag_sdk.testing.tracing import RecordingTracingRuntime
+from rag_server.application.jobs.contenders import plan_experiment_execution
 from rag_server.application.jobs.errors import UnknownJobError
 from rag_server.application.jobs.registry import MAX_COMPLETED_JOBS, JobRegistry
-from rag_server.application.jobs.schemas import BatchJob, BatchRequest, JobStatus, RunStatus
-from rag_server.application.jobs.service import submit_batch_job
-from tests.conftest import build_harness
+from rag_server.application.jobs.schemas import (
+    BatchExecution,
+    Experiment,
+    ExperimentExecution,
+    ExperimentRequest,
+    JobStatus,
+    RunStatus,
+)
+from rag_server.application.jobs.service import submit_experiment_job
+from rag_server.infrastructure.app_database.errors import UnknownExperimentError
+from rag_server.infrastructure.app_database.schemas import Dataset, DatasetCase, StoredExperiment
+from tests.conftest import DEMO_KNOWLEDGE_BASE_ID, TestHarness, build_harness
+
+DATASET = Dataset(
+    dataset_id="demo",
+    name="Demo questions",
+    source="user",
+    knowledge_base_ids=(DEMO_KNOWLEDGE_BASE_ID,),
+    cases=(
+        DatasetCase(case_id="first", question="q", expected_answer="a"),
+        DatasetCase(case_id="second", question="another q", expected_answer="b"),
+    ),
+    created_at=datetime.now(UTC),
+    updated_at=datetime.now(UTC),
+)
 
 
 class ExplodingLanguageModel(FakeLanguageModel):
@@ -23,16 +46,81 @@ class ExplodingLanguageModel(FakeLanguageModel):
         raise LanguageModelRequestError("llm down")
 
 
-def make_request() -> BatchRequest:
-    return BatchRequest(query="q", knowledge_base_ids=["demo_kb"], strategies=["simple"])
+def experiment_request(*contender_ids: str) -> ExperimentRequest:
+    return ExperimentRequest.model_validate(
+        {
+            "name": "Registry",
+            "dataset_id": DATASET.dataset_id,
+            "knowledge_base_id": DEMO_KNOWLEDGE_BASE_ID,
+            "contenders": [
+                {"contender_id": contender_id, "strategy": "simple"}
+                for contender_id in contender_ids
+            ],
+        }
+    )
 
 
-async def wait_for_job(job: BatchJob, timeout_seconds: float = 5.0) -> BatchJob:
+def experiment_execution(
+    request: ExperimentRequest, execution: BatchExecution
+) -> ExperimentExecution:
+    return plan_experiment_execution(request, lambda _selections: execution)
+
+
+def submit(
+    harness: TestHarness, request: ExperimentRequest, execution: ExperimentExecution
+) -> Experiment:
+    return submit_experiment_job(
+        JobRegistry(),
+        request,
+        dataset=DATASET,
+        knowledge_bases_directory=harness.settings.knowledge_bases_directory,
+        execution=execution,
+        store=harness.app_database.experiments,
+    )
+
+
+async def wait_for_experiment(experiment: Experiment, timeout_seconds: float = 5.0) -> Experiment:
     deadline = asyncio.get_running_loop().time() + timeout_seconds
-    while job.finished_at is None:
-        assert asyncio.get_running_loop().time() < deadline, "job did not finish"
+    while experiment.finished_at is None:
+        assert asyncio.get_running_loop().time() < deadline, "experiment did not finish"
         await asyncio.sleep(0.01)
-    return job
+    return experiment
+
+
+async def wait_for_saved_experiment(
+    harness: TestHarness, experiment_id: str, timeout_seconds: float = 5.0
+) -> StoredExperiment:
+    # The job marks the experiment finished before it saves it, so the store can lag behind.
+    deadline = asyncio.get_running_loop().time() + timeout_seconds
+    while True:
+        try:
+            return harness.app_database.experiments.get(experiment_id)
+        except UnknownExperimentError:
+            assert asyncio.get_running_loop().time() < deadline, "experiment was not saved"
+            await asyncio.sleep(0.01)
+
+
+def finished_experiment(status: JobStatus) -> Experiment:
+    return Experiment.model_validate(
+        {
+            "experiment_id": uuid4().hex,
+            "name": "Tracked",
+            "dataset_id": DATASET.dataset_id,
+            "dataset_name": DATASET.name,
+            "knowledge_base_id": DEMO_KNOWLEDGE_BASE_ID,
+            "contenders": [],
+            "provider_selections": {},
+            "execution_tuning": {
+                "request_timeout_seconds": 1.0,
+                "provider_max_attempts": 1,
+                "random_seed": 1,
+            },
+            "baseline_contender_id": "simple",
+            "correctness_judge_configured": False,
+            "cases": [],
+            "status": status,
+        }
+    )
 
 
 def test_get_unknown_job_raises():
@@ -42,87 +130,67 @@ def test_get_unknown_job_raises():
         registry.get("missing")
 
 
-async def test_submit_completes_successes_and_records_strategy_failures(tmp_path):
+async def test_a_failing_contender_fails_its_runs_and_the_others_complete(tmp_path):
     harness = build_harness(tmp_path)
-    execution = harness.batch_execution
+    working_execution = harness.batch_execution
     broken_execution = replace(
-        execution,
-        components=replace(execution.components, language_model=ExplodingLanguageModel()),
+        working_execution,
+        components=replace(working_execution.components, language_model=ExplodingLanguageModel()),
     )
-    registry = JobRegistry()
+    request = experiment_request("working", "broken")
+    execution = experiment_execution(request, working_execution)
+    working_contender, broken_contender = execution.contenders
+    execution = replace(
+        execution,
+        contenders=(
+            working_contender,
+            replace(broken_contender, components=broken_execution.components),
+        ),
+    )
 
-    success = submit_batch_job(registry, make_request(), execution)
-    failure = submit_batch_job(registry, make_request(), broken_execution)
-    await wait_for_job(success)
-    await wait_for_job(failure)
+    experiment = await wait_for_experiment(submit(harness, request, execution))
 
-    assert success.status is JobStatus.COMPLETED
-    assert [(run.strategy, run.index_id, run.status) for run in success.runs] == [
-        ("simple", "default", RunStatus.DONE)
-    ]
-    assert success.runs[0].result is not None
-    assert success.started_at is not None
-    assert success.finished_at is not None
-    assert failure.status is JobStatus.FAILED
-    assert failure.runs[0].status is RunStatus.FAILED
-    assert failure.runs[0].result is None
-    assert "llm down" in failure.runs[0].error
+    assert experiment.status is JobStatus.COMPLETED
+    assert experiment.started_at is not None
+    for case_result in experiment.cases:
+        working_run, broken_run = case_result.runs
+        assert (working_run.contender_id, working_run.status) == ("working", RunStatus.DONE)
+        assert working_run.result is not None
+        assert (broken_run.contender_id, broken_run.status) == ("broken", RunStatus.FAILED)
+        assert broken_run.result is None
+        assert "llm down" in broken_run.error
+    assert [scorecard.contender_id for scorecard in experiment.scorecards] == ["working"]
+    saved = await wait_for_saved_experiment(harness, experiment.experiment_id)
+    assert saved.summary.status == "completed"
 
 
 def test_eviction_keeps_in_flight_jobs():
     registry = JobRegistry()
     for _ in range(MAX_COMPLETED_JOBS):
-        finished_job = BatchJob(
-            job_id=uuid4().hex,
-            query="q",
-            knowledge_base_ids=["demo_kb"],
-            strategies=["simple"],
-            index_ids=["default"],
-            runs=[],
-            status=JobStatus.COMPLETED,
-        )
-        registry._jobs[finished_job.job_id] = finished_job
-    running_job = BatchJob(
-        job_id=uuid4().hex,
-        query="q",
-        knowledge_base_ids=["demo_kb"],
-        strategies=["simple"],
-        index_ids=["default"],
-        runs=[],
-        status=JobStatus.RUNNING,
-    )
-    registry._jobs[running_job.job_id] = running_job
+        finished = finished_experiment(JobStatus.COMPLETED)
+        registry._jobs[finished.experiment_id] = finished
+    running = finished_experiment(JobStatus.RUNNING)
+    registry._jobs[running.experiment_id] = running
 
     registry._evict_oldest_finished_jobs()
 
-    assert running_job.job_id in registry._jobs
+    assert running.experiment_id in registry._jobs
     assert len(registry._jobs) == MAX_COMPLETED_JOBS
     assert registry._jobs[next(iter(registry._jobs))].status is not JobStatus.RUNNING
 
 
-class CountingEmbeddingModel(FakeEmbeddingModel):
-    def __init__(self) -> None:
-        super().__init__()
-        self.query_calls: list[str] = []
+async def test_embeddings_warm_up_once_per_model_before_the_first_case(tmp_path):
+    runtime = RecordingTracingRuntime()
+    harness = build_harness(tmp_path, tracing=runtime)
+    request = experiment_request("first-contender", "second-contender")
 
-    @override
-    def _embed_batch(
-        self, texts: tuple[str, ...], input_type: EmbeddingInputType
-    ) -> EmbeddingBatch:
-        if input_type == "query":
-            self.query_calls.extend(texts)
-        return super()._embed_batch(texts, input_type)
+    experiment = await wait_for_experiment(
+        submit(harness, request, experiment_execution(request, harness.batch_execution))
+    )
 
-
-async def test_batch_warms_up_embeddings_once_before_the_first_run(tmp_path):
-    counting_embedding_model = CountingEmbeddingModel()
-    harness = build_harness(tmp_path, embedding_model=counting_embedding_model)
-    registry = JobRegistry()
-
-    job = submit_batch_job(registry, make_request(), harness.batch_execution)
-    await wait_for_job(job)
-
-    assert job.embedding_warm_up_ms is not None
-    assert job.embedding_warm_up_ms >= 0
-    # One warm-up embedding before the runs, then the single run embeds its own query.
-    assert counting_embedding_model.query_calls == ["q", "q"]
+    roots = [observation for observation in runtime.observations if observation.kind == "root"]
+    (warm_up,) = [root for root in roots if root.name == "embedding.warm_up"]
+    assert roots[0] is warm_up
+    assert warm_up.input == "q"
+    assert warm_up.session_id == experiment.experiment_id
+    assert warm_up.tags == ("batch", "warm_up")

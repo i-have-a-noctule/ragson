@@ -5,7 +5,7 @@ import type { components } from "@/shared/api/schema.gen";
 import type { ExperimentRequest } from "../model/experiment-types";
 import { experimentKeys } from "./experiment-queries";
 
-type ExperimentRequestBody = components["schemas"]["ExperimentRequest"];
+type ContenderRequestBody = components["schemas"]["ContenderRequest"];
 
 export function useSubmitExperiment() {
 	const queryClient = useQueryClient();
@@ -15,10 +15,13 @@ export function useSubmitExperiment() {
 				await api.POST("/experiments", {
 					body: {
 						...request,
-						// The generated type marks every defaulted parameter as required; the backend fills in
-						// the ones a request leaves out, so only the changed ones are sent.
-						parameters:
-							request.parameters as ExperimentRequestBody["parameters"],
+						contenders: request.contenders.map((contender) => ({
+							...contender,
+							// The generated type marks every defaulted parameter as required; the backend fills
+							// in the ones a contender leaves out, so only its changed ones are sent.
+							parameters:
+								contender.parameters as ContenderRequestBody["parameters"],
+						})),
 					},
 				}),
 			),

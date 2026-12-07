@@ -45,7 +45,7 @@ export const EMPTY_KIND_NOTES: Record<InfrastructureKind, string> = {
 	vector_store:
 		"Knowledge bases cannot be indexed until a vector store is active.",
 	database:
-		"Runs, datasets and experiments cannot be saved until an app database is active.",
+		"Datasets and experiments cannot be saved until an app database is active.",
 	graph_store:
 		"The knowledge graph strategy and agentic link following stay off until a graph store is active.",
 };

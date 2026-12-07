@@ -1,19 +1,73 @@
-import { chosenProviders, missingModelMessage } from "@/features/providers";
 import {
-	comparedStrategies,
-	type StrategyName,
-	type StrategyParameterOverrides,
+	chosenProviders,
+	missingModelMessage,
+	type ProviderSelections,
+} from "@/features/providers";
+import {
+	type StrategyParameterCatalog,
+	strategyInfo,
 } from "@/features/strategies";
+import {
+	type ContenderDraft,
+	contenderName,
+	contenderParameterErrors,
+} from "./contender-draft";
 import type {
+	ContenderRequest,
 	ExperimentDraft,
 	ExperimentRequestRead,
 } from "./experiment-types";
 
+const catalogOf = (
+	catalogs: readonly StrategyParameterCatalog[],
+	contender: ContenderDraft,
+) => catalogs.find((catalog) => catalog.strategy === contender.strategy);
+
+function contenderOverrides(contender: ContenderDraft): ProviderSelections {
+	const overrides: ProviderSelections = {};
+	if (contender.languageModel) overrides.llm = contender.languageModel;
+	if (contender.embeddingModel) overrides.embedding = contender.embeddingModel;
+	return chosenProviders(overrides);
+}
+
+const contenderRequest = (
+	contender: ContenderDraft,
+	catalog: StrategyParameterCatalog | undefined,
+): ContenderRequest => ({
+	contender_id: contender.contenderId,
+	name: contenderName(contender, catalog),
+	strategy: contender.strategy,
+	index_id: contender.indexId,
+	parameters: Object.keys(contender.parameters).length
+		? { [contender.strategy]: contender.parameters }
+		: {},
+	providers: contenderOverrides(contender),
+});
+
+/** The first problem of each contender, named by its row number. */
+export function contenderProblems(
+	draft: ExperimentDraft,
+	catalogs: readonly StrategyParameterCatalog[],
+): string[] {
+	return draft.contenders.flatMap((contender, position) => {
+		const row = `Contender ${position + 1}`;
+		const unavailable = draft.unavailableStrategies.get(contender.strategy);
+		if (unavailable)
+			return [
+				`${row}: ${strategyInfo(contender.strategy).label} is unavailable. ${unavailable}`,
+			];
+		const missingModel = missingModelMessage(contenderOverrides(contender));
+		if (missingModel) return [`${row}: ${missingModel}`];
+		const firstError = Object.values(
+			contenderParameterErrors(contender, catalogOf(catalogs, contender)),
+		)[0];
+		return firstError ? [`${row}: ${firstError}`] : [];
+	});
+}
+
 export function readExperimentRequest(
 	draft: ExperimentDraft,
-	parameterOverridesFor: (
-		strategies: StrategyName[],
-	) => StrategyParameterOverrides,
+	catalogs: readonly StrategyParameterCatalog[],
 ): ExperimentRequestRead {
 	const name = draft.name.trim();
 	if (!name) return { ok: false, message: "Name the experiment first." };
@@ -26,32 +80,24 @@ export function readExperimentRequest(
 			message: "Pick a dataset assigned to that knowledge base.",
 		};
 	}
-	const strategies = comparedStrategies(
-		draft.strategies,
-		draft.unavailableStrategies,
-	);
-	if (strategies.length === 0) {
-		return { ok: false, message: "Pick at least one architecture to compare." };
-	}
-	if (draft.indexIds.length === 0) {
-		return { ok: false, message: "Pick at least one index to run against." };
+	if (draft.contenders.length === 0) {
+		return { ok: false, message: "Add at least one contender." };
 	}
 	const missingModel = missingModelMessage(draft.providers);
 	if (missingModel) return { ok: false, message: missingModel };
-	const isBaselineCompared =
-		draft.baselineStrategy !== null &&
-		strategies.includes(draft.baselineStrategy);
+	const [firstProblem] = contenderProblems(draft, catalogs);
+	if (firstProblem) return { ok: false, message: firstProblem };
 	return {
 		ok: true,
 		request: {
 			name,
 			dataset_id: draft.datasetId,
 			knowledge_base_id: draft.knowledgeBaseId,
-			strategies,
-			index_ids: draft.indexIds,
+			contenders: draft.contenders.map((contender) =>
+				contenderRequest(contender, catalogOf(catalogs, contender)),
+			),
 			providers: chosenProviders(draft.providers),
-			parameters: parameterOverridesFor(strategies),
-			baseline_strategy: isBaselineCompared ? draft.baselineStrategy : null,
+			baseline_contender_id: draft.contenders[0].contenderId,
 		},
 	};
 }

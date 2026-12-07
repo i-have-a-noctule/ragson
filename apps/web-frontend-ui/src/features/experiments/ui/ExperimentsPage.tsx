@@ -1,10 +1,11 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowRight, FlaskConical, Plus, RefreshCw } from "lucide-react";
 import { useKnowledgeBases } from "@/features/knowledge-bases";
 import { Button } from "@/shared/ui/button";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { PanelGrid } from "@/shared/ui/Panel";
 import { useExperiments } from "../api/experiment-queries";
+import type { ExperimentsSearch } from "../model/experiment-filters";
 import { ExperimentList } from "./ExperimentList";
 import { ExperimentOverviewPanels } from "./ExperimentOverviewPanels";
 import { ExperimentStatTiles } from "./ExperimentStatTiles";
@@ -41,8 +42,9 @@ function NewExperimentAction() {
 	);
 }
 
-export function ExperimentsPage() {
+export function ExperimentsPage({ search }: { search: ExperimentsSearch }) {
 	const experiments = useExperiments();
+	const navigate = useNavigate();
 	return (
 		<div className="workspace-section">
 			<PageHeader
@@ -67,7 +69,12 @@ export function ExperimentsPage() {
 			<PanelGrid>
 				<ExperimentStatTiles />
 				<ExperimentOverviewPanels />
-				<ExperimentList />
+				<ExperimentList
+					knowledgeBaseId={search.knowledgeBase}
+					onKnowledgeBaseChange={(knowledgeBase) =>
+						void navigate({ to: "/experiments", search: { knowledgeBase } })
+					}
+				/>
 			</PanelGrid>
 		</div>
 	);

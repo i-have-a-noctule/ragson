@@ -30,7 +30,7 @@ from rag_server.application.execution.tuning import ExecutionTuning
 from rag_server.application.infrastructure.factory import InfrastructureFactory
 from rag_server.application.infrastructure.schemas import ResolvedInfrastructureKey
 from rag_server.application.infrastructure.service import InfrastructureConnectionService
-from rag_server.application.jobs.schemas import BatchExecution
+from rag_server.application.jobs.schemas import BatchExecution, ExecutionForSelections
 from rag_server.application.knowledge_bases import service
 from rag_server.application.providers.role_schemas import ProviderSelection, ProviderSelections
 from rag_server.application.providers.schemas import (
@@ -50,7 +50,6 @@ from rag_server.composition import (
     get_active_infrastructure_key,
     get_admin_auth_service,
     get_app_database,
-    get_execution_history,
     get_experiment_store,
     get_infrastructure_connection_service,
     get_infrastructure_factory,
@@ -62,7 +61,6 @@ from rag_server.composition import (
     get_tracing,
 )
 from rag_server.config import Settings
-from rag_server.infrastructure.app_database.base import ExecutionHistoryStore
 from rag_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
 from rag_server.infrastructure.connections.sqlite.connection_store import SQLiteConnectionStore
 
@@ -146,10 +144,6 @@ class TestHarness:
     knowledge_base_loader: OKFKnowledgeBaseLoader = field(default_factory=OKFKnowledgeBaseLoader)
 
     @property
-    def history(self) -> ExecutionHistoryStore:
-        return self.app_database.history
-
-    @property
     def components(self) -> StrategyComponents:
         return StrategyComponents(
             language_model=self.language_model,
@@ -188,10 +182,14 @@ class TestHarness:
             components=self.components,
             evaluator=self.evaluator,
             tracing=self.tracing,
-            history=self.history,
             correctness_judge_configured=True,
             execution_tuning=execution_tuning_from_settings(self.settings),
         )
+
+    @property
+    def execution_for_selections(self) -> ExecutionForSelections:
+        batch_execution = self.batch_execution
+        return lambda _selections: batch_execution
 
     def execute(self, query: RAGQuery) -> RAGResult:
         return execute_query(
@@ -369,7 +367,6 @@ def install_app_overrides(
     app.dependency_overrides[get_admin_auth_service] = lambda: admin_auth_service
     app.dependency_overrides[require_admin] = lambda: None
     app.dependency_overrides[get_app_database] = lambda: harness.app_database
-    app.dependency_overrides[get_execution_history] = lambda: harness.history
     app.dependency_overrides[get_experiment_store] = lambda: harness.app_database.experiments
     app.dependency_overrides[get_active_infrastructure_key] = lambda: FAKE_INFRASTRUCTURE_KEY
     app.dependency_overrides[get_provider_selection_resolver] = FakeProviderSelectionResolver

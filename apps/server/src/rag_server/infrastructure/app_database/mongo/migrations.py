@@ -11,7 +11,7 @@ from rag_server.infrastructure.app_database.mongo.datasets import (
     dataset_document,
     fields_without_document_id,
 )
-from rag_server.infrastructure.app_database.mongo.history import MongoDocument
+from rag_server.infrastructure.app_database.mongo.documents import MongoDocument
 from rag_server.infrastructure.app_database.schemas import LegacyEvaluationDataset
 from rag_server.logging_config import get_logger
 

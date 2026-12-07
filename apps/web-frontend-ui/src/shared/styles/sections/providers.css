@@ -420,33 +420,6 @@
 	padding: 0;
 }
 
-.provider-pickers {
-	display: grid;
-	gap: var(--spacing-12);
-	padding: 0 var(--spacing-8) var(--spacing-8);
-}
-
-.provider-picker {
-	display: grid;
-	gap: var(--spacing-4);
-}
-
-.provider-picker .field-label {
-	display: flex;
-	align-items: center;
-	gap: var(--spacing-8);
-	font-size: var(--text-label-sm);
-	color: var(--text-muted);
-}
-
-.provider-picker .tag {
-	font-size: var(--text-label-sm);
-}
-
-.provider-picker .field {
-	gap: var(--spacing-4);
-}
-
 .provenance-list {
 	display: flex;
 	flex-wrap: wrap;

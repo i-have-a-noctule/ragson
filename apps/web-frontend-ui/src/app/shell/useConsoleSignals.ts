@@ -13,7 +13,6 @@ import {
 	datasetsSignal,
 	experimentsSignal,
 	knowledgeBasesSignal,
-	runsSignal,
 	type SectionSignal,
 } from "./console-signals";
 import type { SectionPath } from "./sections";
@@ -43,7 +42,6 @@ export function useConsoleSignals() {
 	};
 	if (experimentStatuses) {
 		signals["/experiments"] = experimentsSignal(experimentStatuses);
-		signals["/history"] = runsSignal(experimentStatuses);
 	}
 	if (knowledgeBases.data)
 		signals["/knowledge-bases"] = knowledgeBasesSignal(knowledgeBases.data);

@@ -1,0 +1,108 @@
+from collections.abc import Iterable
+
+from rag_sdk.strategies.catalog import parameters_for
+from rag_sdk.strategies.schemas import ProviderProvenance, StrategyName
+from rag_server.application.jobs.schemas import (
+    BatchExecution,
+    Contender,
+    ContenderExecution,
+    ContenderRequest,
+    ExecutionForSelections,
+    ExperimentExecution,
+    ExperimentRequest,
+)
+from rag_server.application.providers.role_schemas import ProviderSelections
+
+
+def merged_selections(
+    shared: ProviderSelections, overrides: ProviderSelections
+) -> ProviderSelections:
+    return ProviderSelections(
+        llm=overrides.llm or shared.llm,
+        judge_llm=overrides.judge_llm or shared.judge_llm,
+        embedding=overrides.embedding or shared.embedding,
+        decision=overrides.decision or shared.decision,
+        rerank=overrides.rerank or shared.rerank,
+    )
+
+
+def _contender(
+    request: ContenderRequest, selections: ProviderSelections, execution: BatchExecution
+) -> Contender:
+    return Contender(
+        contender_id=request.contender_id,
+        name=request.name,
+        strategy=request.strategy,
+        index_id=request.index_id,
+        parameters=request.parameters,
+        provider_selections=selections,
+        providers_used=list(execution.components.provenance),
+    )
+
+
+def plan_experiment_execution(
+    request: ExperimentRequest, execution_for: ExecutionForSelections
+) -> ExperimentExecution:
+    shared_execution = execution_for(request.providers)
+    executions_by_selections = {request.providers.model_dump_json(): shared_execution}
+    contender_executions: list[ContenderExecution] = []
+    for contender_request in request.contenders:
+        selections = merged_selections(request.providers, contender_request.providers)
+        selections_key = selections.model_dump_json()
+        if selections_key not in executions_by_selections:
+            executions_by_selections[selections_key] = execution_for(selections)
+        execution = executions_by_selections[selections_key]
+        contender_executions.append(
+            ContenderExecution(
+                contender=_contender(contender_request, selections, execution),
+                components=execution.components,
+            )
+        )
+    return ExperimentExecution(
+        strategy_factory=shared_execution.strategy_factory,
+        evaluator=shared_execution.evaluator,
+        tracing=shared_execution.tracing,
+        correctness_judge_configured=shared_execution.correctness_judge_configured,
+        execution_tuning=shared_execution.execution_tuning,
+        provider_selections=request.providers,
+        contenders=tuple(contender_executions),
+    )
+
+
+def providers_used_by(contenders: Iterable[Contender]) -> list[ProviderProvenance]:
+    return list(
+        dict.fromkeys(
+            provenance for contender in contenders for provenance in contender.providers_used
+        )
+    )
+
+
+def unique_strategies(contenders: Iterable[Contender]) -> tuple[StrategyName, ...]:
+    return tuple(dict.fromkeys(contender.strategy for contender in contenders))
+
+
+def _runs_the_same_configuration(contender: Contender, candidate: Contender) -> bool:
+    return (
+        parameters_for(candidate.parameters, candidate.strategy)
+        == parameters_for(contender.parameters, contender.strategy)
+        and candidate.provider_selections == contender.provider_selections
+    )
+
+
+def matching_baseline_contender(
+    contender: Contender, baseline_contenders: Iterable[Contender]
+) -> Contender | None:
+    same_strategy_and_index = [
+        candidate
+        for candidate in baseline_contenders
+        if candidate.strategy == contender.strategy and candidate.index_id == contender.index_id
+    ]
+    exact_match = next(
+        (
+            candidate
+            for candidate in same_strategy_and_index
+            if _runs_the_same_configuration(contender, candidate)
+        ),
+        None,
+    )
+    return exact_match or next(iter(same_strategy_and_index), None)

@@ -498,39 +498,6 @@
 	color: var(--text-muted);
 }
 
-/* Run history tables reuse the .stage-head class name for their stage column groups. */
-.stage-head {
-	position: relative;
-	display: grid;
-	gap: 6px;
-	padding: var(--spacing-12) var(--spacing-16);
-	border: 0;
-	border-radius: var(--radius-cards);
-	background: var(--surface-nested);
-	box-shadow: inset 0 0 0 1px var(--border-hairline);
-	font: inherit;
-	text-align: left;
-	color: var(--text-strong);
-	cursor: pointer;
-	transition:
-		background-color 150ms ease,
-		box-shadow 150ms ease,
-		opacity 200ms ease;
-}
-
-.stage-head:hover {
-	background: var(--surface-raised);
-}
-
-.stage-head:focus-visible {
-	outline: var(--focus-ring);
-	outline-offset: 2px;
-}
-
-.stage-head:hover:not([aria-pressed="true"]) {
-	box-shadow: inset 0 0 0 1px var(--border-emphasis);
-}
-
 .source-list {
 	display: grid;
 	gap: var(--spacing-4);

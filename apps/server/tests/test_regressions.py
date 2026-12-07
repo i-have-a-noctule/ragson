@@ -13,14 +13,9 @@ from rag_sdk.testing.embeddings import FakeEmbeddingModel
 from rag_sdk.testing.vector_stores import FakeVectorStore
 from rag_sdk.vector_stores.schemas import VectorMatch, VectorQueryRequest
 from rag_server.application.connections.client_cache import ClientCache
-from rag_server.application.execution.errors import UnreadableExecutionRecordError
-from rag_server.application.execution.execution_history import load_execution
-from rag_server.application.jobs.registry import JobRegistry
-from rag_server.application.jobs.schemas import BatchRequest, JobStatus
-from rag_server.application.jobs.service import submit_batch_job
-from rag_server.infrastructure.app_database.schemas import ExecutionSummary, StoredExecution
+from rag_server.application.jobs.schemas import JobStatus
 from tests.conftest import build_harness
-from tests.test_history import STARTED_AT
+from tests.test_jobs_registry import experiment_execution, experiment_request, submit
 
 CHUNK = Chunk(
     chunk_id="concepts/a.md::0",
@@ -61,47 +56,24 @@ class ExplodingEmbeddingModel(FakeEmbeddingModel):
         raise ValueError("unexpected bug")
 
 
-async def test_unexpected_error_still_settles_the_batch_job(tmp_path):
+async def test_unexpected_error_still_settles_and_saves_the_experiment(tmp_path):
     harness = build_harness(tmp_path, embedding_model=ExplodingEmbeddingModel())
-    registry = JobRegistry()
+    request = experiment_request("simple")
 
-    job = submit_batch_job(
-        registry,
-        BatchRequest(query="q", knowledge_base_ids=["demo_kb"], strategies=["simple"]),
-        harness.batch_execution,
-    )
+    experiment = submit(harness, request, experiment_execution(request, harness.batch_execution))
     for _ in range(200):
-        if job.finished_at is not None:
+        if experiment.finished_at is not None:
+            break
+        await asyncio.sleep(0.01)
+    for _ in range(200):
+        if harness.app_database.experiments.list_summaries(1):
             break
         await asyncio.sleep(0.01)
 
-    assert job.status is JobStatus.FAILED
-    assert job.finished_at is not None
-
-
-def test_history_saved_by_an_older_version_is_reported_unreadable(tmp_path):
-    history = build_harness(tmp_path).history
-    summary = ExecutionSummary(
-        execution_id="legacy",
-        kind="single",
-        status="completed",
-        question="q",
-        knowledge_base_ids=("demo_kb",),
-        strategies=("simple",),
-        index_ids=("default",),
-        run_count=1,
-        scored_count=0,
-        passed_count=0,
-        created_at=STARTED_AT,
-    )
-    history.save(StoredExecution(summary=summary, payload_json='{"result": {"llm_calls": 1}}'))
-
-    try:
-        load_execution(history, "legacy")
-    except UnreadableExecutionRecordError as error:
-        assert error.execution_id == "legacy"
-    else:
-        raise AssertionError("legacy payload should be unreadable")
+    assert experiment.status is JobStatus.FAILED
+    assert experiment.finished_at is not None
+    (saved,) = harness.app_database.experiments.list_summaries(1)
+    assert saved.status == "failed"
 
 
 def test_evicted_clients_are_closed_after_the_grace_period():

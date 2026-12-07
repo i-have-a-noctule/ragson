@@ -260,21 +260,6 @@
 	border-radius: var(--radius-cards);
 }
 
-/* A label, a meter and a value on one row. */
-.mc-bar-row {
-	display: grid;
-	grid-template-columns: minmax(90px, 160px) minmax(0, 1fr) 64px;
-	gap: var(--spacing-12);
-	align-items: center;
-	font-size: var(--text-label-sm);
-}
-
-.mc-bar-row > :last-child {
-	text-align: right;
-	font-variant-numeric: tabular-nums;
-	color: var(--text-muted);
-}
-
 .meter {
 	display: block;
 	width: 100%;
@@ -310,13 +295,6 @@
 	.mc-grid > .stat-tile {
 		grid-column: 1 / -1;
 	}
-}
-
-.eyebrow {
-	display: block;
-	font-size: var(--text-label);
-	line-height: var(--leading-label);
-	color: var(--text-muted);
 }
 
 .field-label {
@@ -368,8 +346,7 @@
 /* Titles lead with a section icon (DESIGN.md, section 5). */
 .panel-title,
 .block-title,
-.inspector-card-title,
-.side-card-title {
+.inspector-card-title {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
@@ -383,8 +360,7 @@
 	color: var(--text-subtle);
 }
 
-.inspector-card-title .title-icon,
-.side-card-title .title-icon {
+.inspector-card-title .title-icon {
 	width: 14px;
 	height: 14px;
 }
@@ -550,10 +526,6 @@ kbd {
 .btn[data-tone="danger"]:hover:not(:disabled) {
 	background: var(--tint-error);
 	color: var(--status-error);
-}
-
-.link-arrow {
-	flex: none;
 }
 
 .text-btn {
@@ -1116,4 +1088,110 @@ legend.field-label + * {
 
 .setting-card-details[data-state="open"] .disclosure-trigger {
 	margin-bottom: var(--spacing-4);
+}
+
+/*
+ * CompactSetting (shared/ui/CompactSetting): a tunable value in a dense row, such as a contender
+ * pipeline. A control (role 2), so the stepper, the switch and the pickers carry the frame; a
+ * value changed from its default turns the frame violet, like the selected option card.
+ */
+.compact-setting {
+	display: grid;
+	gap: var(--spacing-4);
+	justify-items: start;
+	min-width: 0;
+}
+
+.compact-setting .field-label {
+	font-size: var(--text-label-sm);
+	color: var(--text-subtle);
+	white-space: nowrap;
+}
+
+.compact-stepper {
+	display: inline-flex;
+	align-items: center;
+	height: 32px;
+	border-radius: var(--radius-inputs);
+	background: var(--surface-nested);
+	box-shadow: var(--elevation-hairline);
+	transition: box-shadow 150ms ease;
+}
+
+.compact-setting .compact-step {
+	width: 28px;
+	min-height: 32px;
+	height: 32px;
+	padding: 0;
+	border-radius: var(--radius-badges);
+	color: var(--text-subtle);
+}
+
+.compact-setting .compact-step svg {
+	width: 12px;
+	height: 12px;
+}
+
+.compact-setting .compact-setting-input {
+	width: 52px;
+	min-height: 32px;
+	height: 32px;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	box-shadow: none;
+	text-align: center;
+	font-family: var(--font-code);
+	font-size: var(--text-label);
+	font-variant-numeric: tabular-nums;
+	color: var(--text-strong);
+	appearance: textfield;
+}
+
+.compact-setting .compact-setting-input::-webkit-inner-spin-button,
+.compact-setting .compact-setting-input::-webkit-outer-spin-button {
+	appearance: none;
+	margin: 0;
+}
+
+.compact-setting .compact-setting-input:focus-visible {
+	outline: none;
+}
+
+.compact-stepper:focus-within {
+	box-shadow: var(--elevation-selected);
+}
+
+.compact-setting .compact-switch {
+	min-height: 32px;
+	height: 32px;
+	padding: 0 var(--spacing-16);
+	background: var(--surface-nested);
+	box-shadow: var(--elevation-hairline);
+	font-family: var(--font-code);
+	font-size: var(--text-label-sm);
+}
+
+.compact-setting[data-changed] .compact-stepper,
+.compact-setting[data-changed] .compact-switch,
+.compact-setting[data-changed] .select-trigger,
+.compact-setting[data-changed] .contender-model-trigger {
+	box-shadow: var(--elevation-selected);
+}
+
+.compact-setting[data-changed] .compact-setting-input,
+.compact-setting[data-changed] .compact-switch {
+	color: var(--accent-brand);
+}
+
+.compact-setting[data-invalid] .compact-stepper {
+	box-shadow: inset 0 0 0 1px var(--status-error);
+}
+
+.compact-setting-error {
+	max-width: 26ch;
+	margin: 0;
+	font-size: var(--text-label-sm);
+	line-height: var(--leading-label);
+	color: var(--status-error);
 }

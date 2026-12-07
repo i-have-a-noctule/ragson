@@ -11,26 +11,6 @@ from sqlalchemy import (
 
 METADATA = MetaData()
 
-EXECUTIONS = Table(
-    "executions",
-    METADATA,
-    Column("execution_id", Text, primary_key=True),
-    Column("kind", Text, nullable=False),
-    Column("status", Text, nullable=False),
-    Column("question", Text, nullable=False),
-    Column("knowledge_base_ids", Text, nullable=False),
-    Column("strategies", Text, nullable=False),
-    Column("index_ids", Text, nullable=False),
-    Column("run_count", Integer, nullable=False),
-    Column("scored_count", Integer, nullable=False),
-    Column("passed_count", Integer, nullable=False),
-    Column("created_at", Text, nullable=False),
-    Column("finished_at", Text),
-    Column("payload", Text, nullable=False),
-    CheckConstraint("kind IN ('batch', 'evaluation', 'single')", name="executions_kind_check"),
-)
-Index("executions_by_created_at", EXECUTIONS.c.created_at.desc())
-
 DATASETS = Table(
     "datasets",
     METADATA,

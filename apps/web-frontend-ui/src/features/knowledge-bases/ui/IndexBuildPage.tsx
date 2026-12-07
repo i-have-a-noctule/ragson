@@ -2,7 +2,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Hammer, Layers } from "lucide-react";
 import { useState } from "react";
-import { useSettledEmbeddingSelection } from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { BackLink } from "@/shared/ui/BackLink";
@@ -14,6 +13,7 @@ import {
 	indexesQueryOptions,
 	useKnowledgeBases,
 } from "../api/knowledge-base-queries";
+import { DEFAULT_EMBEDDING } from "../model/default-embedding";
 import { displayNameOf } from "../model/knowledge-base-details";
 import { IndexBuildForm, type IndexBuildStart } from "./IndexBuildForm";
 import { IndexBuildStatus } from "./IndexBuildStatus";
@@ -24,7 +24,7 @@ interface IndexBuildPageProps {
 
 export function IndexBuildPage({ knowledgeBaseId }: IndexBuildPageProps) {
 	const knowledgeBases = useKnowledgeBases();
-	const embedding = useSettledEmbeddingSelection();
+	const embedding = DEFAULT_EMBEDDING;
 	const indexes = useQuery(indexesQueryOptions(knowledgeBaseId, embedding));
 	const [started, setStarted] = useState<IndexBuildStart | null>(null);
 	const knowledgeBase = knowledgeBases.data?.find(

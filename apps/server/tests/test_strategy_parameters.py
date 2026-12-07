@@ -17,9 +17,14 @@ from rag_sdk.strategies.schemas import (
 )
 from rag_sdk.testing.language_models import FAKE_VARIANT_TEXTS, RELEVANT_VERDICT_COUNT
 from rag_server.application.execution.service import describe_strategy_parameters
-from tests.conftest import build_ingested_harness, write_demo_bundle
-from tests.test_api_e2e import make_client, wait_for_job_completion
-from tests.test_rag_strategies_integration import DEMO_QUERY, run_strategy, trace_steps_by_name
+from tests.conftest import build_ingested_harness
+from tests.test_api_e2e import (
+    contender,
+    demo_experiment_request,
+    make_experiment_client,
+    wait_for_experiment,
+)
+from tests.test_rag_strategies_integration import run_strategy, trace_steps_by_name
 
 LATENCY_TOLERANCE_MS = 1.0
 
@@ -141,35 +146,27 @@ def test_multi_query_can_search_only_the_variants(ingested_harness):
 
 
 def test_api_exposes_catalog_and_rejects_removed_top_level_options(tmp_path):
-    write_demo_bundle(tmp_path / "demo_kb")
-    client, _ = make_client(tmp_path)
+    client, _ = make_experiment_client(tmp_path)
     with client:
         catalog_response = client.get("/rag/strategies/parameters")
         client.post("/knowledge-bases/demo_kb/ingest")
-        stale_response = client.post(
-            "/rag/batch",
-            json={
-                "query": DEMO_QUERY,
-                "knowledge_base_ids": ["demo_kb"],
-                "strategies": ["simple"],
-                "top_k": 3,
-            },
+        stale_response = client.post("/experiments", json=demo_experiment_request(top_k=3))
+        stale_contender_response = client.post(
+            "/experiments", json=demo_experiment_request(contenders=[contender("simple", top_k=3)])
         )
         submit_response = client.post(
-            "/rag/batch",
-            json={
-                "query": DEMO_QUERY,
-                "knowledge_base_ids": ["demo_kb"],
-                "strategies": ["simple"],
-                "parameters": {"simple": {"top_k": 1}},
-            },
+            "/experiments",
+            json=demo_experiment_request(
+                contenders=[contender("simple", parameters={"simple": {"top_k": 1}})]
+            ),
         )
-        job = wait_for_job_completion(client, submit_response.json()["job_id"])
+        experiment = wait_for_experiment(client, submit_response.json()["experiment_id"])
 
     assert catalog_response.status_code == 200
     assert len(catalog_response.json()) == len(available_strategies())
     assert stale_response.status_code == 422
-    [run] = job["runs"]
+    assert stale_contender_response.status_code == 422
+    [run] = experiment["cases"][0]["runs"]
     assert len(run["result"]["chunks"]) == 1
     assert "answer_generation" in run["result"]["latency_breakdown"]
 

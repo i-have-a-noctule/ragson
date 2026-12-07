@@ -2,12 +2,12 @@ interface RunReadiness {
 	name: string;
 	knowledgeBaseId: string | null;
 	datasetId: string | null;
-	strategyCount: number;
-	indexCount: number;
+	contenderCount: number;
 	missingModel: string | null;
+	contenderProblems: readonly string[];
 }
 
-/** What still blocks Run experiment, in the order the form asks for it. */
+/** What still blocks Start experiment, in the order the screen asks for it. */
 export function missingRunReasons(readiness: RunReadiness): string[] {
 	const reasons: string[] = [];
 	if (!readiness.name.trim()) reasons.push("Enter a name");
@@ -16,23 +16,8 @@ export function missingRunReasons(readiness: RunReadiness): string[] {
 	} else if (!readiness.datasetId) {
 		reasons.push("Choose a dataset with at least one case");
 	}
-	if (readiness.strategyCount === 0) {
-		reasons.push("Choose at least one architecture");
-	}
-	if (readiness.knowledgeBaseId && readiness.indexCount === 0) {
-		reasons.push("Choose at least one ready index");
-	}
+	if (readiness.contenderCount === 0) reasons.push("Add a contender");
 	if (readiness.missingModel) reasons.push(readiness.missingModel);
+	reasons.push(...readiness.contenderProblems);
 	return reasons;
-}
-
-/** The baseline is always one of the chosen architectures; Simple leads when it is chosen. */
-export function effectiveBaseline<Strategy extends string>(
-	chosen: readonly Strategy[],
-	picked: Strategy | null,
-	preferred: Strategy,
-): Strategy | null {
-	if (picked !== null && chosen.includes(picked)) return picked;
-	if (chosen.includes(preferred)) return preferred;
-	return chosen[0] ?? null;
 }

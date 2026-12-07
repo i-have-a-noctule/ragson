@@ -70,7 +70,6 @@ class InfrastructureDefaultsView(FrozenModel):
 
 
 class AppDataCopyCounts(FrozenModel):
-    executions_copied: int = 0
     datasets_copied: int = 0
     experiments_copied: int = 0
 
@@ -79,7 +78,6 @@ class DatabaseCopyStatus(FrozenModel):
     source_connection_id: str
     target_connection_id: str
     state: DatabaseCopyState
-    executions_copied: int = 0
     datasets_copied: int = 0
     experiments_copied: int = 0
     error: str | None = None

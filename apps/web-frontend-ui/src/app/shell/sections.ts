@@ -1,7 +1,6 @@
 import {
 	Database,
 	FlaskConical,
-	History,
 	Layers,
 	type LucideIcon,
 	Plug,
@@ -11,7 +10,6 @@ import {
 
 export type SectionPath =
 	| "/experiments"
-	| "/history"
 	| "/knowledge-bases"
 	| "/datasets"
 	| "/strategies"
@@ -39,19 +37,11 @@ export const SECTIONS: SectionInfo[] = [
 		Icon: FlaskConical,
 	},
 	{
-		path: "/history",
-		label: "Runs",
-		description: "Questions and traces",
-		group: "Run",
-		shortcutKey: "2",
-		Icon: History,
-	},
-	{
 		path: "/knowledge-bases",
 		label: "Knowledge bases",
 		description: "Indexed documents",
 		group: "Data",
-		shortcutKey: "3",
+		shortcutKey: "2",
 		Icon: Layers,
 	},
 	{
@@ -59,7 +49,7 @@ export const SECTIONS: SectionInfo[] = [
 		label: "Datasets",
 		description: "Test cases to score",
 		group: "Data",
-		shortcutKey: "4",
+		shortcutKey: "3",
 		Icon: Database,
 	},
 	{
@@ -67,7 +57,7 @@ export const SECTIONS: SectionInfo[] = [
 		label: "Architectures",
 		description: "RAG pipelines to tune",
 		group: "Configure",
-		shortcutKey: "5",
+		shortcutKey: "4",
 		Icon: SlidersHorizontal,
 	},
 	{
@@ -75,7 +65,7 @@ export const SECTIONS: SectionInfo[] = [
 		label: "Models",
 		description: "LLMs & embeddings",
 		group: "Configure",
-		shortcutKey: "6",
+		shortcutKey: "5",
 		Icon: Plug,
 	},
 	{
@@ -83,7 +73,7 @@ export const SECTIONS: SectionInfo[] = [
 		label: "Storage",
 		description: "Vector & graph stores",
 		group: "Configure",
-		shortcutKey: "7",
+		shortcutKey: "6",
 		Icon: Server,
 	},
 ];

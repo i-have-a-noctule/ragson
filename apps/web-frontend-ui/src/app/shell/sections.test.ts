@@ -16,7 +16,8 @@ test("finds the section of a nested path", () => {
 
 test("maps number keys to sections", () => {
 	expect(sectionForShortcut("1")?.path).toBe("/experiments");
-	expect(sectionForShortcut("5")?.path).toBe("/strategies");
+	expect(sectionForShortcut("4")?.path).toBe("/strategies");
+	expect(sectionForShortcut("7")).toBeUndefined();
 	expect(sectionForShortcut("9")).toBeUndefined();
 });
 
@@ -29,7 +30,6 @@ test("groups sections in menu order", () => {
 	]);
 	expect(groups[0]?.sections.map((section) => section.label)).toEqual([
 		"Experiments",
-		"Runs",
 	]);
 	expect(groups[2]?.sections.map((section) => section.label)).toEqual([
 		"Architectures",

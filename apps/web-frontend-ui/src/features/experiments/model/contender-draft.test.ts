@@ -1,0 +1,241 @@
+import { expect, test } from "vitest";
+
+import type {
+	ParameterSpec,
+	StrategyName,
+	StrategyParameterCatalog,
+} from "@/features/strategies";
+import {
+	type ContenderDraft as ContenderDraftForTest,
+	changedSettingCount,
+	contenderName,
+	contenderParameterErrors,
+	duplicatedContender,
+	newContender,
+	nextContenderId,
+	startingContenders,
+	withDefaults,
+	withParameter,
+	withStrategy,
+} from "./contender-draft";
+import { readExperimentRequest } from "./experiment-requests";
+import type { ExperimentDraft } from "./experiment-types";
+
+const spec = (overrides: Partial<ParameterSpec>): ParameterSpec => ({
+	name: "top_k",
+	title: "Top k",
+	description: "",
+	type: "integer",
+	default: 5,
+	minimum: 1,
+	maximum: 50,
+	exclusive_minimum: null,
+	at_least_parameter: null,
+	recommended_range: "3-8",
+	sources: [],
+	...overrides,
+});
+
+const topK = spec({});
+const candidates = spec({
+	name: "retriever_candidate_count",
+	title: "Candidate count",
+	default: 20,
+	at_least_parameter: "top_k",
+});
+const hybrid: StrategyParameterCatalog = {
+	strategy: "hybrid_bm25",
+	parameters: [topK, candidates],
+	available: true,
+	unavailable_reason: null,
+};
+const simple: StrategyParameterCatalog = {
+	strategy: "simple",
+	parameters: [topK],
+	available: true,
+	unavailable_reason: null,
+};
+
+test("new contenders take the next free id and the saved values that differ", () => {
+	const first = newContender([], "hybrid_bm25", hybrid, {
+		top_k: 5,
+		retriever_candidate_count: 30,
+	});
+	expect(first).toEqual({
+		contenderId: "contender-1",
+		strategy: "hybrid_bm25",
+		indexId: "default",
+		parameters: { retriever_candidate_count: 30 },
+		languageModel: null,
+		embeddingModel: null,
+	});
+	const copy = duplicatedContender([first], first);
+	expect(copy.contenderId).toBe("contender-2");
+	expect(nextContenderId([copy])).toBe("contender-3");
+});
+
+test("a value back at its default leaves the changed list", () => {
+	const contender = newContender([], "hybrid_bm25", hybrid);
+	const changed = withParameter(contender, topK, 8);
+	expect(changed.parameters).toEqual({ top_k: 8 });
+	expect(changedSettingCount(changed)).toBe(1);
+	expect(withParameter(changed, topK, 5).parameters).toEqual({});
+	expect(
+		changedSettingCount({
+			...changed,
+			indexId: "semantic",
+			languageModel: null,
+		}),
+	).toBe(2);
+	expect(withDefaults({ ...changed, indexId: "semantic" })).toEqual(contender);
+});
+
+test("a new architecture keeps the index and drops the old parameters", () => {
+	const contender = {
+		...withParameter(newContender([], "hybrid_bm25", hybrid), topK, 8),
+		indexId: "semantic",
+	};
+	const switched = withStrategy(contender, "simple", simple);
+	expect(switched).toMatchObject({
+		strategy: "simple",
+		indexId: "semantic",
+		parameters: {},
+	});
+	expect(withStrategy(contender, "hybrid_bm25", hybrid)).toBe(contender);
+});
+
+test("the name lists each changed value after the architecture", () => {
+	const contender = {
+		...withParameter(newContender([], "hybrid_bm25", hybrid), topK, 8),
+		languageModel: { connection_id: "openai", model: "gpt-4.1" },
+	};
+	expect(contenderName(contender, hybrid)).toBe(
+		"Hybrid BM25 · Top k 8 · gpt-4.1",
+	);
+});
+
+test("a candidate pool smaller than the answer passages is an error", () => {
+	const contender = withParameter(
+		newContender([], "hybrid_bm25", hybrid),
+		candidates,
+		4,
+	);
+	expect(contenderParameterErrors(contender, hybrid)).toEqual({
+		retriever_candidate_count: "Must be at least top k (5).",
+	});
+});
+
+const draft = (overrides: Partial<ExperimentDraft> = {}): ExperimentDraft => ({
+	name: " Hybrid sweep ",
+	knowledgeBaseId: "docs",
+	datasetId: "support",
+	contenders: [
+		newContender([], "hybrid_bm25", hybrid),
+		{
+			...withParameter(newContender([], "hybrid_bm25", hybrid), topK, 8),
+			contenderId: "contender-2",
+			embeddingModel: { connection_id: "local", model: " bge-m3 " },
+		},
+	],
+	unavailableStrategies: new Map(),
+	providers: {},
+	...overrides,
+});
+
+test("the request sends each contender with only its changes", () => {
+	expect(readExperimentRequest(draft(), [hybrid])).toEqual({
+		ok: true,
+		request: {
+			name: "Hybrid sweep",
+			dataset_id: "support",
+			knowledge_base_id: "docs",
+			contenders: [
+				{
+					contender_id: "contender-1",
+					name: "Hybrid BM25",
+					strategy: "hybrid_bm25",
+					index_id: "default",
+					parameters: {},
+					providers: {},
+				},
+				{
+					contender_id: "contender-2",
+					name: "Hybrid BM25 · Top k 8 · bge-m3",
+					strategy: "hybrid_bm25",
+					index_id: "default",
+					parameters: { hybrid_bm25: { top_k: 8 } },
+					providers: { embedding: { connection_id: "local", model: "bge-m3" } },
+				},
+			],
+			providers: {},
+			baseline_contender_id: "contender-1",
+		},
+	});
+});
+
+test("the request names the first blocking problem", () => {
+	expect(readExperimentRequest(draft({ name: " " }), [hybrid])).toEqual({
+		ok: false,
+		message: "Name the experiment first.",
+	});
+	expect(readExperimentRequest(draft({ contenders: [] }), [hybrid])).toEqual({
+		ok: false,
+		message: "Add at least one contender.",
+	});
+	expect(
+		readExperimentRequest(
+			draft({ unavailableStrategies: new Map([["hybrid_bm25", "No BM25."]]) }),
+			[hybrid],
+		),
+	).toEqual({
+		ok: false,
+		message: "Contender 1: Hybrid BM25 is unavailable. No BM25.",
+	});
+	const unfinishedModel = draft();
+	unfinishedModel.contenders[0] = {
+		...unfinishedModel.contenders[0],
+		languageModel: { connection_id: "openai", model: "" },
+	};
+	expect(readExperimentRequest(unfinishedModel, [hybrid])).toMatchObject({
+		ok: false,
+		message: expect.stringMatching(/^Contender 1: Pick a model/),
+	});
+});
+
+test("a new experiment opens with the asked or the common available architectures", () => {
+	const all = [
+		"simple",
+		"hybrid_bm25",
+		"hybrid_bm25_rerank",
+		"agentic",
+	] as const;
+	const make = (
+		contenders: readonly ContenderDraftForTest[],
+		strategy: StrategyName,
+	) => newContender(contenders, strategy, undefined);
+	const strategiesOf = (contenders: readonly ContenderDraftForTest[]) =>
+		contenders.map((contender) => contender.strategy);
+	expect(
+		strategiesOf(startingContenders("agentic", () => true, all, make)),
+	).toEqual(["agentic"]);
+	expect(
+		strategiesOf(
+			startingContenders(
+				null,
+				(strategy) => strategy !== "hybrid_bm25",
+				all,
+				make,
+			),
+		),
+	).toEqual(["simple", "hybrid_bm25_rerank"]);
+	const onlyAgentic = startingContenders(
+		"simple",
+		(strategy) => strategy === "agentic",
+		all,
+		make,
+	);
+	expect(onlyAgentic.map((contender) => contender.contenderId)).toEqual([
+		"contender-1",
+	]);
+	expect(strategiesOf(onlyAgentic)).toEqual(["agentic"]);
+});

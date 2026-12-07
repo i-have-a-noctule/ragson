@@ -46,23 +46,3 @@
 	font-size: var(--text-body-sm);
 	color: var(--text-muted);
 }
-
-/* Runs overview panels. */
-.history-usage-list {
-	display: grid;
-	gap: var(--spacing-12);
-	margin: 0;
-	padding: 0;
-	list-style: none;
-}
-
-.history-run-ratio[data-tone="alert"] {
-	color: var(--status-error);
-}
-
-.history-unreadable {
-	display: grid;
-	gap: var(--spacing-16);
-	justify-items: start;
-	max-width: 64ch;
-}

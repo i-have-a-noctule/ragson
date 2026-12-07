@@ -2,6 +2,25 @@
 
 Monorepo para ejecutar y **comparar arquitecturas RAG** sobre bases de conocimiento OKF.
 
+## Propósito
+
+El propósito central del proyecto es que el usuario compare, de la forma más fácil posible,
+distintas configuraciones de pipelines RAG sobre el mismo dataset de prueba. Comparar incluye:
+
+- **Arquitecturas distintas** entre sí: simple, híbrida BM25, híbrida con rerank, evidence judge,
+  grafo de conocimiento, multi-query y agéntica.
+- **La misma arquitectura con otra configuración**: otra forma de trocear el conocimiento
+  (chunking e índice), otro número de candidatos, otro número de pasajes que llegan al agente,
+  otro umbral mínimo de similitud para que un pasaje se envíe al modelo, otros modelos.
+- **Un solo cambio por vez**: el usuario fija una configuración base y varía un único parámetro
+  (por ejemplo `top_k` de 3 a 10) para ver su efecto aislado.
+
+Cada comparación debe responder, sin trabajo manual: qué configuración es mejor y en qué métricas
+(recall, precisión del contexto, groundedness, corrección, alucinación), cuánto tarda cada etapa
+del pipeline (embedding, búsqueda, ranking, pasos LLM, respuesta), cuánto cuesta, y por qué un
+caso falló o tardó. La primera sección de la consola, **Experiments**, es el
+núcleo del producto: toda decisión de UI se mide contra lo fácil que hace esta comparación.
+
 | Ruta | Paquete | Qué es |
 |---|---|---|
 | `packages/rag-sdk` | `rag-sdk` (`rag_sdk`) | SDK open source: primitivas RAG intercambiables (retrievers, rerankers, chunkers, stores, modelos, estrategias, evaluación) y fakes para tests en `rag_sdk.testing` |

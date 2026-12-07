@@ -1,5 +1,15 @@
 # rag-architectures
 
+## Purpose
+
+The core purpose of this project is to let the user compare RAG pipeline configurations on the same test dataset, as easily as possible. Every feature, API and screen serves this goal. A comparison can be:
+
+- Different architectures (simple, hybrid BM25, hybrid with rerank, evidence judge, knowledge graph, multi-query, agentic).
+- The same architecture with a different configuration: chunking and index, candidate count, passages sent to the agent (`top_k`), a minimum similarity score for a passage to reach the model, models.
+- A single-variable sweep: one baseline configuration with exactly one parameter changed across runs, so the effect of that parameter is isolated.
+
+Every comparison must show, without manual work: which configuration wins on which metric, the latency of each pipeline stage, the cost, and the cause of a failed or slow case. **Experiments**, the first sidebar section, is the core of the product: a tournament of contenders on one dataset, with the win rate of each pairing, the standings and the latency of each stage. Judge every UI and API change by how much easier it makes this comparison.
+
 ## Layout
 
 Monorepo: a uv workspace (root `pyproject.toml`) for Python and a pnpm workspace (`pnpm-workspace.yaml`) for JavaScript. Run every command from the repo root; `.env`, `data/` and `evaluation_datasets/` live there.
@@ -87,10 +97,11 @@ class Retriever(Component):
 - Every result that consumed a model carries `usage: ModelUsage`. Strategies sum it into `TokenUsage.model_calls`.
 - Chunk data is typed: concept attributes go in `Chunk.concept`; retrieval/rerank/agent annotations go in `RetrievedChunk.signals`. No free-form metadata dicts.
 - `ConceptFilter` (on `RAGQuery`, `RetrievalRequest`, `VectorQueryRequest`) restricts retrieval by concept type, tags, status and trust tier (any-of within a field, all fields combined), and can exclude chunks whose `stale_after` has passed at query time. Vector stores filter natively before `top_k`; the `Retriever` base drops anything outside the filter, so every retriever honours it. Stores keep these attributes as flat record fields (`vector_stores/records.py`); Chroma stores each tag as a `tag:<name>` boolean key because servers before 1.5 reject list metadata. The agentic strategy's `read_concept`, `follow_links`, `read_document` and `query_table` tools are not filtered.
-- Trace step names (`retrieve.vector`, `fuse.reciprocal_rank_fusion`, `rerank.llm`, …) are a wire contract with `apps/web-frontend-ui` (`features/history/model/trace-steps.ts`). Span names are `<family>.<operation>`.
+- Trace step names (`retrieve.vector`, `fuse.reciprocal_rank_fusion`, `rerank.llm`, …) and span names (`<family>.<operation>`) name the stages in traces. The latency component names in `RAGResult.latency_breakdown` (`query_embedding`, `vector_search`, `answer_generation`, …) are a wire contract with `apps/web-frontend-ui` (`features/experiments/model/stage-latency.ts`), which groups them into the stages of the Latency by stage chart.
 - RAG strategies declare the components they need as `requirements: ClassVar[frozenset[StrategyRequirement]]`. The server derives availability from those declarations everywhere: the factory refuses to build a strategy whose requirements are unmet (`StrategyUnavailableError`), and the strategy catalog endpoint marks it unavailable with the matching `REQUIREMENT_UNAVAILABLE_REASONS` entry.
 - `MetricValue` carries a `reason` (deterministic template from the metric's evidence); `AnswerEvaluation.metric_reasons` surfaces them per answer.
-- An `Experiment` (named evaluation) persists dataset, strategies, `parameters`, `provider_selections`, `execution_tuning` and full results via the `ExperimentStore`, and is addressable/comparable by `experiment_id`. The word "experiment" never refers to a single run — a run is a `StrategyRun`.
+- An `Experiment` (named evaluation) is a list of **contenders** run over the same dataset cases. Each `Contender` has its own `contender_id`, strategy, `index_id`, `parameters` and effective `provider_selections` (the experiment's shared `provider_selections` merged role by role with the contender's overrides), so one strategy can appear twice with one value changed. The `decision` role (the correctness judge) is chosen only in the shared selections, so every contender is judged by the same model. The experiment persists its contenders, shared selections, `execution_tuning`, `baseline_contender_id` and full results via the `ExperimentStore`, and is addressable/comparable by `experiment_id`. Scorecards are one per contender (`StrategyScorecard.contender_id`). Experiments saved before contenders are converted on read (`application/jobs/legacy_experiments.py`). The word "experiment" never refers to a single run — a run is a `StrategyRun`, and it names its contender.
+- There is no execution history: `/rag/execute` answers one question and scores its trace in the background, and experiments are the only saved runs. The old `executions` table/collection is no longer read or written, and nothing drops it.
 
 ## Adding a new implementation
 
@@ -135,7 +146,7 @@ make check              # lint + test + build-web
 ## Data migrations (automatic, on boot)
 
 - **Vector collections**: on first boot after the SDK refactor, bootstrap rebuilds each knowledge base's **default** index when its collection has no `CollectionManifest`. That covers the legacy metadata format, including old Chroma L2 collections, which are recreated with cosine distance. This re-embeds whole knowledge bases once, so expect provider cost and time. Later boots are incremental. Legacy non-default index variants are not rebuilt and no longer appear in `GET /indexes`; rebuild them from the UI. A rebuild deletes the old collection before embedding, so a provider outage during that first boot leaves the knowledge base un-ingested until the next successful ingest.
-- **Filterable chunk records**: `CollectionManifest.record_format_version` 2 marks collections whose records carry the flat concept fields. The next ingest of an older collection re-upserts (and re-embeds) every chunk without deleting the collection; bootstrap does this for each default index on boot. Until then, a filtered query against it raises `ConceptFilterUnsupportedError` (HTTP 409 on `/rag/execute`, a failed run in `/rag/batch`). Ingestion also re-upserts chunks whose concept attributes changed, not only their text.
+- **Filterable chunk records**: `CollectionManifest.record_format_version` 2 marks collections whose records carry the flat concept fields. The next ingest of an older collection re-upserts (and re-embeds) every chunk without deleting the collection; bootstrap does this for each default index on boot. Until then, a filtered query against it raises `ConceptFilterUnsupportedError` (HTTP 409 on `/rag/execute`). Ingestion also re-upserts chunks whose concept attributes changed, not only their text.
 - **Connections**: the six legacy tables (`provider_connections`, `provider_connection_status`, `provider_role_defaults`, `infrastructure_connections`, `infrastructure_connection_status`, `infrastructure_kind_defaults`) are migrated once, in one transaction, into `connections` / `connection_statuses` / `connection_defaults` in `data/providers.sqlite3`. Back that file up before upgrading an existing install.
 
 ## Conventions

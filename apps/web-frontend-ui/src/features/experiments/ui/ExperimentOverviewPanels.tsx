@@ -7,7 +7,6 @@ import {
 	SlidersHorizontal,
 	Target,
 } from "lucide-react";
-import { strategyInfo } from "@/features/strategies";
 import { isRetryable, messageOf } from "@/shared/api/api-error";
 import { formatDateTime, formatInt, formatScore } from "@/shared/lib/format";
 import { PERCENT_MAX } from "@/shared/lib/progress";
@@ -42,6 +41,7 @@ import {
 	experimentProgress,
 } from "../model/experiment-status";
 import type { Experiment, ExperimentSummary } from "../model/experiment-types";
+import { contenderLabelOf } from "../model/tournament";
 
 function OpenExperimentLink({
 	experimentId,
@@ -128,12 +128,12 @@ function ScorecardPanel({
 			) : (
 				<Table className="experiment-overview-table">
 					<caption className="sr-only">
-						Scores per architecture of the latest completed experiment
+						Scores per contender of the latest completed experiment
 					</caption>
 					<TableHeader>
 						<TableRow>
 							<TableHead scope="col" icon={SlidersHorizontal}>
-								Architecture
+								Contender
 							</TableHead>
 							{OVERVIEW_METRICS.map(({ key, label }) => (
 								<TableHead key={key} scope="col">
@@ -144,10 +144,9 @@ function ScorecardPanel({
 					</TableHeader>
 					<TableBody>
 						{rows.map(({ scorecard, metrics }) => (
-							<TableRow key={`${scorecard.strategy}|${scorecard.index_id}`}>
+							<TableRow key={scorecard.contender_id}>
 								<TableHead scope="row">
-									{strategyInfo(scorecard.strategy).label}
-									<span className="index-chip">{scorecard.index_id}</span>
+									{contenderLabelOf(query.data, scorecard)}
 								</TableHead>
 								{OVERVIEW_METRICS.map(({ key, label }) => {
 									const cell = metrics[key];

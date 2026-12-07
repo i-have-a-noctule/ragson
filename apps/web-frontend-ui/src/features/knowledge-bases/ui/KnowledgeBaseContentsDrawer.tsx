@@ -1,6 +1,5 @@
 import { Eye } from "lucide-react";
 import { Fragment, useState } from "react";
-import { useSettledEmbeddingSelection } from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
@@ -10,6 +9,7 @@ import {
 	useKnowledgeBaseFiles,
 	useKnowledgeBaseStatus,
 } from "../api/knowledge-base-queries";
+import { DEFAULT_EMBEDDING } from "../model/default-embedding";
 import { ROOT_INDEX_PATH, shownBundlePath } from "../model/draft-tree";
 import { describeIngestionReport } from "../model/ingestion-summary";
 import { displayNameOf } from "../model/knowledge-base-details";
@@ -17,10 +17,7 @@ import type { KnowledgeBaseInfo } from "../model/knowledge-base-types";
 import { BundleBrowser } from "./BundleBrowser";
 
 function IngestionFacts({ knowledgeBaseId }: { knowledgeBaseId: string }) {
-	const status = useKnowledgeBaseStatus(
-		knowledgeBaseId,
-		useSettledEmbeddingSelection(),
-	);
+	const status = useKnowledgeBaseStatus(knowledgeBaseId, DEFAULT_EMBEDDING);
 	if (status.isPending) return <span className="skeleton skeleton-node" />;
 	if (status.isError)
 		return (

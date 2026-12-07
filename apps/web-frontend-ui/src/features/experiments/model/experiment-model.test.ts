@@ -5,20 +5,12 @@ import {
 	orderByCategory,
 	startsCategory,
 } from "./case-verdicts";
-import {
-	comparesArchitectures,
-	formatDelta,
-	trendOf,
-} from "./experiment-comparison";
-import { readExperimentRequest } from "./experiment-requests";
+import { formatDelta, trendOf } from "./experiment-comparison";
 import { comparableExperiments, experimentProgress } from "./experiment-status";
-import type {
-	CaseVerdictRow,
-	ExperimentDraft,
-	StrategyRun,
-} from "./experiment-types";
+import type { CaseVerdictRow, StrategyRun } from "./experiment-types";
 
 const run = (status: StrategyRun["status"], passed?: boolean): StrategyRun => ({
+	contender_id: "contender-1",
 	strategy: "simple",
 	index_id: "default",
 	status,
@@ -101,45 +93,4 @@ test("counts finished runs and finds comparable experiments", () => {
 			experiment,
 		).map((candidate) => candidate.experiment_id),
 	).toEqual(["b"]);
-});
-
-test("validates a draft before building the request", () => {
-	const draft: ExperimentDraft = {
-		name: " Hybrid vs simple ",
-		knowledgeBaseId: "docs",
-		datasetId: "support",
-		strategies: new Set(["hybrid_bm25", "simple", "agentic"]),
-		unavailableStrategies: new Map([["agentic", "No graph"]]),
-		baselineStrategy: "agentic",
-		indexIds: ["default"],
-		providers: {},
-	};
-	const noOverrides = () => ({});
-	expect(readExperimentRequest({ ...draft, name: " " }, noOverrides)).toEqual({
-		ok: false,
-		message: "Name the experiment first.",
-	});
-	expect(readExperimentRequest(draft, noOverrides)).toEqual({
-		ok: true,
-		request: {
-			name: "Hybrid vs simple",
-			dataset_id: "support",
-			knowledge_base_id: "docs",
-			strategies: ["simple", "hybrid_bm25"],
-			index_ids: ["default"],
-			providers: {},
-			parameters: {},
-			baseline_strategy: null,
-		},
-	});
-});
-
-test("a difference column needs two or more architectures", () => {
-	expect(comparesArchitectures([])).toBe(false);
-	expect(
-		comparesArchitectures([{ strategy: "simple" }, { strategy: "simple" }]),
-	).toBe(false);
-	expect(
-		comparesArchitectures([{ strategy: "simple" }, { strategy: "agentic" }]),
-	).toBe(true);
 });

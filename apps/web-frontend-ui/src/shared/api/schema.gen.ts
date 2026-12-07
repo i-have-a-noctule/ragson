@@ -349,40 +349,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/history": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List Executions */
-        get: operations["list_executions_history_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/history/{execution_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Execution */
-        get: operations["get_execution_history__execution_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/infrastructure/connections": {
         parameters: {
             query?: never;
@@ -991,40 +957,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/rag/batch": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Submit Batch */
-        post: operations["submit_batch_rag_batch_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/rag/batch/{job_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Batch Job */
-        get: operations["get_batch_job_rag_batch__job_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/rag/execute": {
         parameters: {
             query?: never;
@@ -1162,60 +1094,6 @@ export interface components {
             deleted: string[];
             /** Failures */
             failures: components["schemas"]["BatchDeleteFailure"][];
-        };
-        /** BatchJobSnapshot */
-        BatchJobSnapshot: {
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /** Embedding Warm Up Ms */
-            embedding_warm_up_ms?: number | null;
-            /** Finished At */
-            finished_at?: string | null;
-            /** Index Ids */
-            index_ids: string[];
-            /** Job Id */
-            job_id: string;
-            /** Providers Used */
-            providers_used?: components["schemas"]["ProviderProvenance"][];
-            /** Runs */
-            runs: components["schemas"]["StrategyRun"][];
-            /** Started At */
-            started_at?: string | null;
-            status: components["schemas"]["JobStatus"];
-            /** Strategies */
-            strategies: ("simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "multi_query" | "agentic")[];
-        };
-        /** BatchRequest */
-        BatchRequest: {
-            concept_filter?: components["schemas"]["ConceptFilter"] | null;
-            /**
-             * Index Ids
-             * @default [
-             *       "default"
-             *     ]
-             */
-            index_ids: string[];
-            /** Knowledge Base Ids */
-            knowledge_base_ids: string[];
-            parameters?: components["schemas"]["StrategyParameterSet"];
-            providers?: components["schemas"]["ProviderSelections"];
-            /** Query */
-            query: string;
-            /** Strategies */
-            strategies: ("simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "multi_query" | "agentic")[];
-        };
-        /** BatchSubmission */
-        BatchSubmission: {
-            /** Job Id */
-            job_id: string;
-            status: components["schemas"]["JobStatus"];
-            /** Status Url */
-            status_url: string;
-            /** Total */
-            total: number;
         };
         /** Body_create_knowledge_base_draft_knowledge_bases__knowledge_base_id__draft_post */
         Body_create_knowledge_base_draft_knowledge_bases__knowledge_base_id__draft_post: {
@@ -1502,6 +1380,94 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /** Contender */
+        Contender: {
+            /** Contender Id */
+            contender_id: string;
+            /** Index Id */
+            index_id: string;
+            /** Name */
+            name?: string | null;
+            parameters: components["schemas"]["StrategyParameterSet"];
+            provider_selections: components["schemas"]["ProviderSelections"];
+            /** Providers Used */
+            providers_used?: components["schemas"]["ProviderProvenance"][];
+            /**
+             * Strategy
+             * @enum {string}
+             */
+            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "multi_query" | "agentic";
+        };
+        /** ContenderRequest */
+        ContenderRequest: {
+            /** Contender Id */
+            contender_id: string;
+            /**
+             * Index Id
+             * @default default
+             */
+            index_id: string;
+            /** Name */
+            name?: string | null;
+            /**
+             * @default {
+             *       "agentic": {
+             *         "max_iterations": 5,
+             *         "max_query_rows": 50,
+             *         "max_tool_result_characters": 4000,
+             *         "query_table_tool": true,
+             *         "read_document_tool": true,
+             *         "search_result_count": 5
+             *       },
+             *       "evidence_judge": {
+             *         "bm25_length_normalization": 0.75,
+             *         "bm25_term_frequency_saturation": 1.2,
+             *         "drop_irrelevant_passages": true,
+             *         "judge_candidate_count": 20,
+             *         "rank_fusion_smoothing_constant": 60,
+             *         "top_k": 5
+             *       },
+             *       "hybrid_bm25": {
+             *         "bm25_length_normalization": 0.75,
+             *         "bm25_term_frequency_saturation": 1.2,
+             *         "rank_fusion_smoothing_constant": 60,
+             *         "retriever_candidate_count": 20,
+             *         "top_k": 5
+             *       },
+             *       "hybrid_bm25_rerank": {
+             *         "bm25_length_normalization": 0.75,
+             *         "bm25_term_frequency_saturation": 1.2,
+             *         "rank_fusion_smoothing_constant": 60,
+             *         "rerank_candidate_count": 20,
+             *         "top_k": 5
+             *       },
+             *       "knowledge_graph": {
+             *         "max_hops": 1,
+             *         "neighbor_score_decay": 0.5,
+             *         "seed_chunk_count": 5,
+             *         "top_k": 5
+             *       },
+             *       "multi_query": {
+             *         "include_original_query": true,
+             *         "rank_fusion_smoothing_constant": 60,
+             *         "retriever_candidate_count": 10,
+             *         "top_k": 5,
+             *         "variant_count": 4
+             *       },
+             *       "simple": {
+             *         "top_k": 5
+             *       }
+             *     }
+             */
+            parameters: components["schemas"]["StrategyParameterSet"];
+            /** @default {} */
+            providers: components["schemas"]["ProviderSelections"];
+            /**
+             * Strategy
+             * @enum {string}
+             */
+            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "multi_query" | "agentic";
+        };
         /**
          * ConversionLimitation
          * @enum {string}
@@ -1570,11 +1536,6 @@ export interface components {
             datasets_copied: number;
             /** Error */
             error?: string | null;
-            /**
-             * Executions Copied
-             * @default 0
-             */
-            executions_copied: number;
             /**
              * Experiments Copied
              * @default 0
@@ -1980,44 +1941,6 @@ export interface components {
             /** Runs */
             runs: components["schemas"]["StrategyRun"][];
         };
-        /** EvaluationJob */
-        EvaluationJob: {
-            /**
-             * Baseline Strategy
-             * @enum {string}
-             */
-            baseline_strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "multi_query" | "agentic";
-            calibration?: components["schemas"]["CalibrationReport"] | null;
-            /** Cases */
-            cases: components["schemas"]["EvaluationCaseResult"][];
-            /** Correctness Judge Configured */
-            correctness_judge_configured: boolean;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at?: string;
-            /** Dataset Id */
-            dataset_id: string;
-            /** Finished At */
-            finished_at?: string | null;
-            /** Index Ids */
-            index_ids: string[];
-            /** Job Id */
-            job_id: string;
-            /** Knowledge Base Ids */
-            knowledge_base_ids: string[];
-            /** Providers Used */
-            providers_used?: components["schemas"]["ProviderProvenance"][];
-            /** Scorecards */
-            scorecards?: components["schemas"]["StrategyScorecard"][];
-            /** Started At */
-            started_at?: string | null;
-            /** @default pending */
-            status: components["schemas"]["JobStatus"];
-            /** Strategies */
-            strategies: ("simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "multi_query" | "agentic")[];
-        };
         /** EvidenceJudgeParameters */
         EvidenceJudgeParameters: {
             /**
@@ -2128,49 +2051,6 @@ export interface components {
              */
             strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "multi_query" | "agentic";
         };
-        /** ExecutionRecord */
-        ExecutionRecord: {
-            batch?: components["schemas"]["BatchJobSnapshot"] | null;
-            evaluation?: components["schemas"]["EvaluationJob"] | null;
-            single?: components["schemas"]["SingleExecution"] | null;
-            summary: components["schemas"]["ExecutionSummary"];
-        };
-        /** ExecutionSummary */
-        ExecutionSummary: {
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /** Execution Id */
-            execution_id: string;
-            /** Finished At */
-            finished_at?: string | null;
-            /** Index Ids */
-            index_ids: string[];
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "batch" | "evaluation" | "single";
-            /** Knowledge Base Ids */
-            knowledge_base_ids: string[];
-            /** Passed Count */
-            passed_count: number;
-            /** Question */
-            question: string;
-            /** Run Count */
-            run_count: number;
-            /** Scored Count */
-            scored_count: number;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "pending" | "running" | "completed" | "failed";
-            /** Strategies */
-            strategies: ("simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "multi_query" | "agentic")[];
-        };
         /** ExecutionTuning */
         ExecutionTuning: {
             /**
@@ -2187,14 +2067,13 @@ export interface components {
         };
         /** Experiment */
         Experiment: {
-            /**
-             * Baseline Strategy
-             * @enum {string}
-             */
-            baseline_strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "multi_query" | "agentic";
+            /** Baseline Contender Id */
+            baseline_contender_id: string;
             calibration?: components["schemas"]["CalibrationReport"] | null;
             /** Cases */
             cases: components["schemas"]["EvaluationCaseResult"][];
+            /** Contenders */
+            contenders: components["schemas"]["Contender"][];
             /** Correctness Judge Configured */
             correctness_judge_configured: boolean;
             /**
@@ -2211,13 +2090,10 @@ export interface components {
             experiment_id: string;
             /** Finished At */
             finished_at?: string | null;
-            /** Index Ids */
-            index_ids: string[];
             /** Knowledge Base Id */
             knowledge_base_id: string;
             /** Name */
             name: string;
-            parameters: components["schemas"]["StrategyParameterSet"];
             provider_selections: components["schemas"]["ProviderSelections"];
             /** Providers Used */
             providers_used?: components["schemas"]["ProviderProvenance"][];
@@ -2227,8 +2103,6 @@ export interface components {
             started_at?: string | null;
             /** @default pending */
             status: components["schemas"]["JobStatus"];
-            /** Strategies */
-            strategies: ("simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "multi_query" | "agentic")[];
         };
         /** ExperimentComparison */
         ExperimentComparison: {
@@ -2239,27 +2113,19 @@ export interface components {
         };
         /** ExperimentRequest */
         ExperimentRequest: {
-            /** Baseline Strategy */
-            baseline_strategy?: ("simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "multi_query" | "agentic") | null;
+            /** Baseline Contender Id */
+            baseline_contender_id?: string | null;
             /** Case Ids */
             case_ids?: string[] | null;
+            /** Contenders */
+            contenders: components["schemas"]["ContenderRequest"][];
             /** Dataset Id */
             dataset_id: string;
-            /**
-             * Index Ids
-             * @default [
-             *       "default"
-             *     ]
-             */
-            index_ids: string[];
             /** Knowledge Base Id */
             knowledge_base_id: string;
             /** Name */
             name: string;
-            parameters?: components["schemas"]["StrategyParameterSet"];
             providers?: components["schemas"]["ProviderSelections"];
-            /** Strategies */
-            strategies: ("simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "multi_query" | "agentic")[];
         };
         /** ExperimentSubmission */
         ExperimentSubmission: {
@@ -3381,6 +3247,10 @@ export interface components {
         RunStatus: "pending" | "running" | "done" | "failed";
         /** ScorecardDifference */
         ScorecardDifference: {
+            /** Baseline Contender Id */
+            baseline_contender_id: string;
+            /** Contender Id */
+            contender_id: string;
             /** Index Id */
             index_id: string;
             /** Metric Deltas */
@@ -3492,11 +3362,6 @@ export interface components {
              */
             top_k: number;
         };
-        /** SingleExecution */
-        SingleExecution: {
-            evaluation?: components["schemas"]["AnswerEvaluation"] | null;
-            result: components["schemas"]["RAGResult"];
-        };
         /** StrategyParameterCatalog */
         StrategyParameterCatalog: {
             /**
@@ -3586,6 +3451,8 @@ export interface components {
         };
         /** StrategyRun */
         StrategyRun: {
+            /** Contender Id */
+            contender_id: string;
             /** Error */
             error?: string | null;
             evaluation?: components["schemas"]["AnswerEvaluation"] | null;
@@ -3604,6 +3471,8 @@ export interface components {
         };
         /** StrategyScorecard */
         StrategyScorecard: {
+            /** Contender Id */
+            contender_id: string;
             /** Difference From Baseline */
             difference_from_baseline?: {
                 [key: string]: components["schemas"]["MetricSummary"];
@@ -4532,69 +4401,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthStatus"];
-                };
-            };
-        };
-    };
-    list_executions_history_get: {
-        parameters: {
-            query?: {
-                limit?: number;
-                kind?: ("batch" | "evaluation" | "single") | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ExecutionSummary"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_execution_history__execution_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                execution_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ExecutionRecord"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -6053,70 +5859,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConnectionCatalogResponse_ProviderTypeView_"];
-                };
-            };
-        };
-    };
-    submit_batch_rag_batch_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BatchRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BatchSubmission"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_batch_job_rag_batch__job_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                job_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BatchJobSnapshot"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

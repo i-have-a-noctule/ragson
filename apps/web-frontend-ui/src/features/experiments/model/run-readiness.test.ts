@@ -1,57 +1,41 @@
 import { expect, test } from "vitest";
 
-import { effectiveBaseline, missingRunReasons } from "./run-readiness";
+import { missingRunReasons } from "./run-readiness";
 
 const ready = {
 	name: "Policies",
 	knowledgeBaseId: "policies",
 	datasetId: "policies_cases",
-	strategyCount: 2,
-	indexCount: 1,
+	contenderCount: 2,
 	missingModel: null,
+	contenderProblems: [],
 };
 
-test("a complete form has no reasons", () => {
+test("a complete screen has no reasons", () => {
 	expect(missingRunReasons(ready)).toEqual([]);
 });
 
-test("each missing choice gives one reason in form order", () => {
+test("each missing choice gives one reason in screen order", () => {
 	expect(
 		missingRunReasons({
 			...ready,
 			name: " ",
 			datasetId: null,
-			strategyCount: 0,
-			indexCount: 0,
+			contenderCount: 0,
 			missingModel: "Pick a model for LLM or set it back to Default.",
+			contenderProblems: ["Contender 2: Must be at least top k (5)."],
 		}),
 	).toEqual([
 		"Enter a name",
 		"Choose a dataset with at least one case",
-		"Choose at least one architecture",
-		"Choose at least one ready index",
+		"Add a contender",
 		"Pick a model for LLM or set it back to Default.",
+		"Contender 2: Must be at least top k (5).",
 	]);
 });
 
-test("without a knowledge base the dataset and index reasons stay hidden", () => {
+test("without a knowledge base the dataset reason stays hidden", () => {
 	expect(
-		missingRunReasons({
-			...ready,
-			knowledgeBaseId: null,
-			datasetId: null,
-			indexCount: 0,
-		}),
+		missingRunReasons({ ...ready, knowledgeBaseId: null, datasetId: null }),
 	).toEqual(["Choose a knowledge base with an index"]);
-});
-
-test("the baseline is a chosen architecture, preferring Simple", () => {
-	expect(effectiveBaseline(["hybrid", "simple"], null, "simple")).toBe(
-		"simple",
-	);
-	expect(effectiveBaseline(["hybrid", "simple"], "hybrid", "simple")).toBe(
-		"hybrid",
-	);
-	expect(effectiveBaseline(["hybrid"], "simple", "simple")).toBe("hybrid");
-	expect(effectiveBaseline([], null, "simple")).toBeNull();
 });

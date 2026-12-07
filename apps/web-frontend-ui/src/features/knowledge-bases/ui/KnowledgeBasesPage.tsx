@@ -8,7 +8,6 @@ import {
 	Upload,
 } from "lucide-react";
 import { useState } from "react";
-import { useSettledEmbeddingSelection } from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
 import { batchFailureMessage } from "@/shared/lib/batch-delete";
 import { formatInt } from "@/shared/lib/format";
@@ -25,6 +24,7 @@ import {
 	useIndexCatalog,
 	useKnowledgeBases,
 } from "../api/knowledge-base-queries";
+import { DEFAULT_EMBEDDING } from "../model/default-embedding";
 import { displayNameOf } from "../model/knowledge-base-details";
 import {
 	KNOWLEDGE_BASE_STAGES,
@@ -85,7 +85,7 @@ export function KnowledgeBasesPage({
 }) {
 	const navigate = useNavigate();
 	const knowledgeBases = useKnowledgeBases();
-	const catalogEmbedding = useSettledEmbeddingSelection();
+	const catalogEmbedding = DEFAULT_EMBEDDING;
 	const knowledgeBaseList = knowledgeBases.data ?? [];
 	const { catalog, isLoaded: isCatalogLoaded } = useIndexCatalog(
 		knowledgeBases.data?.map((knowledgeBase) => knowledgeBase.id),

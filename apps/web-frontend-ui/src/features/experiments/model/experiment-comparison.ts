@@ -36,6 +36,3 @@ export function trendOf(metric: string, delta: number): Trend {
 }
 
 /** A difference from the baseline exists only when two or more architectures ran. */
-export const comparesArchitectures = (
-	scorecards: readonly { strategy: string }[],
-) => new Set(scorecards.map((scorecard) => scorecard.strategy)).size > 1;

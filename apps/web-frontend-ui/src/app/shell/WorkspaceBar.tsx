@@ -24,7 +24,6 @@ interface ConnectionsHealth {
 
 interface WorkspaceBarProps {
 	section: SectionInfo | undefined;
-	contextLabel: string | null;
 	modelsHealth: ConnectionsHealth | null;
 	storageHealth: ConnectionsHealth | null;
 	onOpenSearch: () => void;
@@ -37,19 +36,6 @@ const BACKEND_LEVELS: Record<string, SignalLevel> = {
 	degraded: "alert",
 	down: "alert",
 };
-
-// On desktop the toggle collapses the section rail; on mobile the rail is a top row, so it opens the context column instead.
-function toggleLabelOf(
-	isMobile: boolean,
-	isExpanded: boolean,
-	contextLabel: string | null,
-) {
-	if (isMobile) {
-		const panel = contextLabel?.toLowerCase() ?? "";
-		return isExpanded ? `Hide ${panel}` : `Show ${panel}`;
-	}
-	return isExpanded ? "Collapse sidebar" : "Expand sidebar";
-}
 
 function HealthLed({
 	Icon,
@@ -74,17 +60,17 @@ function HealthLed({
 
 export function WorkspaceBar({
 	section,
-	contextLabel,
 	modelsHealth,
 	storageHealth,
 	onOpenSearch,
 }: WorkspaceBarProps) {
-	const { toggleSidebar, isMobile, state, openMobile } = useSidebar();
+	const { toggleSidebar, isMobile, state } = useSidebar();
 	const backend = useBackendHealth();
-	const isExpanded = isMobile ? openMobile : state === "expanded";
+	const isExpanded = state === "expanded";
 	const shortcutKey = primaryModifierLabel(navigator.userAgent);
-	const hasToggle = !isMobile || contextLabel !== null;
-	const toggleLabel = toggleLabelOf(isMobile, isExpanded, contextLabel);
+	// On mobile the section rail is a top row, so there is nothing to collapse.
+	const hasToggle = !isMobile;
+	const toggleLabel = isExpanded ? "Collapse sidebar" : "Expand sidebar";
 	const ToggleIcon = isExpanded ? PanelLeftClose : PanelLeftOpen;
 	return (
 		<div className="workspace-bar">
@@ -93,7 +79,7 @@ export function WorkspaceBar({
 					type="button"
 					className="sidebar-toggle"
 					onClick={toggleSidebar}
-					aria-controls={isMobile ? undefined : SECTION_RAIL_ID}
+					aria-controls={SECTION_RAIL_ID}
 					aria-expanded={isExpanded}
 					aria-label={toggleLabel}
 					title={`${toggleLabel} (${shortcutKey} + B)`}

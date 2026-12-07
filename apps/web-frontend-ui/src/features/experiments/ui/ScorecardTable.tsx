@@ -7,7 +7,6 @@ import {
 	Target,
 	Timer,
 } from "lucide-react";
-import { type StrategyName, strategyInfo } from "@/features/strategies";
 import { formatInt, formatPercent, formatSeconds } from "@/shared/lib/format";
 import {
 	Table,
@@ -17,15 +16,17 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/shared/ui/table";
-import { comparesArchitectures } from "../model/experiment-comparison";
 import type {
+	Contender,
 	MetricSummary,
 	StrategyScorecard,
 } from "../model/experiment-types";
+import { contenderLabelOf } from "../model/tournament";
 
 interface ScorecardTableProps {
 	scorecards: StrategyScorecard[];
-	baselineStrategy: StrategyName;
+	contenders: Contender[];
+	baselineContenderId: string;
 }
 
 function MetricText({
@@ -54,7 +55,7 @@ function DifferenceText({
 	scorecard: StrategyScorecard;
 	baseline: string;
 }) {
-	if (scorecard.strategy === baseline)
+	if (scorecard.contender_id === baseline)
 		return <span className="muted">baseline</span>;
 	const difference =
 		scorecard.difference_from_baseline?.correctness_probability;
@@ -70,12 +71,16 @@ function DifferenceText({
 
 export function ScorecardTable({
 	scorecards,
-	baselineStrategy,
+	contenders,
+	baselineContenderId,
 }: ScorecardTableProps) {
-	const showsDifference = comparesArchitectures(scorecards);
+	const showsDifference = scorecards.length > 1;
+	const baseline = scorecards.find(
+		(scorecard) => scorecard.contender_id === baselineContenderId,
+	);
 	return (
 		<Table>
-			<caption className="sr-only">Scorecard per architecture</caption>
+			<caption className="sr-only">Scorecard per contender</caption>
 			<TableHeader>
 				<TableRow>
 					<TableHead
@@ -83,7 +88,7 @@ export function ScorecardTable({
 						className="sticky-col"
 						icon={SlidersHorizontal}
 					>
-						Architecture
+						Contender
 					</TableHead>
 					<TableHead scope="col" icon={MessageSquare}>
 						Answers
@@ -102,17 +107,19 @@ export function ScorecardTable({
 					</TableHead>
 					{showsDifference && (
 						<TableHead scope="col" icon={GitCompareArrows}>
-							Correct vs {strategyInfo(baselineStrategy).shortLabel}
+							Correct vs{" "}
+							{baseline
+								? contenderLabelOf({ contenders }, baseline)
+								: "baseline"}
 						</TableHead>
 					)}
 				</TableRow>
 			</TableHeader>
 			<TableBody>
 				{scorecards.map((scorecard) => (
-					<TableRow key={`${scorecard.strategy}|${scorecard.index_id}`}>
+					<TableRow key={scorecard.contender_id}>
 						<TableHead scope="row" className="sticky-col">
-							{strategyInfo(scorecard.strategy).label}
-							<span className="index-chip">{scorecard.index_id}</span>
+							{contenderLabelOf({ contenders }, scorecard)}
 						</TableHead>
 						<TableCell>
 							{formatInt(scorecard.metrics.gate_pass_rate?.sample_count ?? 0)}
@@ -145,7 +152,7 @@ export function ScorecardTable({
 							<TableCell>
 								<DifferenceText
 									scorecard={scorecard}
-									baseline={baselineStrategy}
+									baseline={baselineContenderId}
 								/>
 							</TableCell>
 						)}

@@ -14,7 +14,6 @@ from rag_sdk.evaluation.schemas import (
     SignalCalibration,
     StrategyScorecard,
 )
-from rag_sdk.strategies.schemas import StrategyName
 
 BOOTSTRAP_RESAMPLE_COUNT = 1000
 CONFIDENCE_LEVEL = 0.95
@@ -27,8 +26,6 @@ HIGHER_VALUE_SIGNALS_INCORRECT: dict[ReferenceFreeMetric, bool] = {
     "question_context_similarity": False,
     "cross_strategy_agreement": False,
 }
-
-StrategyRunKey = tuple[StrategyName, str]
 
 
 def summarize(values: list[float], *, random_seed: int) -> MetricSummary:
@@ -89,25 +86,31 @@ def _paired_differences(
     return _summaries(differences, random_seed=random_seed)
 
 
+def _metric_values(answers: list[ScoredAnswer]) -> dict[ScorecardMetric, list[float]]:
+    values_by_metric: dict[ScorecardMetric, list[float]] = defaultdict(list)
+    for answer in answers:
+        for metric, value in scorecard_values(answer).items():
+            values_by_metric[metric].append(value)
+    return values_by_metric
+
+
 def build_scorecards(
-    scored_answers: list[ScoredAnswer], baseline_strategy: StrategyName, *, random_seed: int
+    scored_answers: list[ScoredAnswer], baseline_contender_id: str, *, random_seed: int
 ) -> list[StrategyScorecard]:
-    answers_by_run: dict[StrategyRunKey, list[ScoredAnswer]] = defaultdict(list)
+    answers_by_contender: dict[str, list[ScoredAnswer]] = defaultdict(list)
     for answer in scored_answers:
-        answers_by_run[(answer.strategy, answer.index_id)].append(answer)
+        answers_by_contender[answer.contender_id].append(answer)
+    baseline_answers = answers_by_contender.get(baseline_contender_id, [])
     scorecards: list[StrategyScorecard] = []
-    for (strategy, index_id), answers in answers_by_run.items():
-        values_by_metric: dict[ScorecardMetric, list[float]] = defaultdict(list)
-        for answer in answers:
-            for metric, value in scorecard_values(answer).items():
-                values_by_metric[metric].append(value)
-        is_baseline = strategy == baseline_strategy
-        baseline_answers = answers_by_run.get((baseline_strategy, index_id), [])
+    for contender_id, answers in answers_by_contender.items():
+        first_answer = answers[0]
+        is_baseline = contender_id == baseline_contender_id
         scorecards.append(
             StrategyScorecard(
-                strategy=strategy,
-                index_id=index_id,
-                metrics=_summaries(values_by_metric, random_seed=random_seed),
+                contender_id=contender_id,
+                strategy=first_answer.strategy,
+                index_id=first_answer.index_id,
+                metrics=_summaries(_metric_values(answers), random_seed=random_seed),
                 difference_from_baseline=(
                     {}
                     if is_baseline

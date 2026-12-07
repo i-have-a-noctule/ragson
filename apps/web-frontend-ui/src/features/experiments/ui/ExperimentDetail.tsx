@@ -1,18 +1,30 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
+	Activity,
+	CheckCheck,
+	Clock,
+	Coins,
+	Cpu,
 	FlaskConical,
 	GitCompareArrows,
+	Grid3x3,
 	ListChecks,
-	Target,
+	ListOrdered,
+	RotateCcw,
+	Swords,
+	Trophy,
 } from "lucide-react";
 import { useState } from "react";
 import { useDatasets } from "@/features/datasets";
+import { displayNameOf, useKnowledgeBases } from "@/features/knowledge-bases";
 import { isRetryable, messageOf } from "@/shared/api/api-error";
-import { formatDateTime, formatInt } from "@/shared/lib/format";
+import { formatDateTime, formatInt, formatPercent } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { PageHeader } from "@/shared/ui/PageHeader";
+import { Panel, PanelGrid } from "@/shared/ui/Panel";
+import { StatTile, StatTiles } from "@/shared/ui/StatTile";
 import { StatusPill } from "@/shared/ui/StatusPill";
 import {
 	Select,
@@ -33,20 +45,43 @@ import {
 	experimentQueryOptions,
 	useExperiments,
 } from "../api/experiment-queries";
-import { comparesArchitectures } from "../model/experiment-comparison";
+import {
+	duelKey,
+	duelPair,
+	type ExperimentDetailSearch,
+} from "../model/experiment-detail-search";
 import {
 	comparableExperiments,
 	EXPERIMENT_STATUS_PILLS,
 	experimentProgress,
 	isExperimentActive,
 } from "../model/experiment-status";
-import type { Experiment, ExperimentSummary } from "../model/experiment-types";
+import type {
+	Contender,
+	Experiment,
+	ExperimentSummary,
+	RAGResult,
+} from "../model/experiment-types";
 import { modelsUsedRows } from "../model/models-used";
+import { meanStageLatency } from "../model/stage-latency";
+import {
+	closestRivalry,
+	contenderLabel,
+	rivalries,
+	shareDecidedByAnswer,
+	standings,
+	TIE_BREAKS,
+	type TieBreak,
+} from "../model/tournament";
 import { CaseVerdictTable } from "./CaseVerdictTable";
+import { DuelDrawer } from "./DuelDrawer";
 import { ScorecardTable } from "./ScorecardTable";
+import { StageLatencyChart } from "./StageLatencyChart";
+import { StandingsList, WinRateMatrix } from "./TournamentPanels";
 
 const COMPLETED_STATUS = "completed";
 const FAILED_STATUS = "failed";
+const DEFAULT_TIE_BREAK: TieBreak = "latency";
 
 const counted = (count: number, singular: string, plural: string) =>
 	`${formatInt(count)} ${count === 1 ? singular : plural}`;
@@ -55,12 +90,7 @@ function ModelsUsedTable({ experiment }: { experiment: Experiment }) {
 	const rows = modelsUsedRows(experiment.providers_used ?? []);
 	if (rows.length === 0) return null;
 	return (
-		<section className="block" aria-labelledby="experiment-models-title">
-			<div className="block-head">
-				<h3 className="block-title" id="experiment-models-title">
-					Models used
-				</h3>
-			</div>
+		<Panel icon={Cpu} title="Models used" titleId="experiment-models-title">
 			<Table>
 				<caption className="sr-only">Models this experiment used</caption>
 				<TableHeader>
@@ -73,7 +103,7 @@ function ModelsUsedTable({ experiment }: { experiment: Experiment }) {
 				</TableHeader>
 				<TableBody>
 					{rows.map((row) => (
-						<TableRow key={row.role}>
+						<TableRow key={`${row.role}|${row.model}|${row.connection}`}>
 							<TableHead scope="row">{row.label}</TableHead>
 							<TableCell>
 								<code>{row.model}</code>
@@ -84,12 +114,8 @@ function ModelsUsedTable({ experiment }: { experiment: Experiment }) {
 					))}
 				</TableBody>
 			</Table>
-		</section>
+		</Panel>
 	);
-}
-
-interface ExperimentDetailProps {
-	experimentId: string;
 }
 
 function CompareBlock({
@@ -106,19 +132,16 @@ function CompareBlock({
 	const baselineExperimentId =
 		chosenBaselineId ?? comparable[0]?.experiment_id ?? null;
 	return (
-		<section className="block" aria-labelledby="experiment-compare-title">
-			<div className="block-head">
-				<h3 className="block-title" id="experiment-compare-title">
-					<GitCompareArrows className="title-icon" aria-hidden="true" />
-					Compare
-				</h3>
-				{comparable.length === 0 && (
-					<p className="hint">
-						Run another experiment on this knowledge base to compare.
-					</p>
-				)}
-			</div>
-			{comparable.length > 0 && (
+		<Panel
+			icon={GitCompareArrows}
+			title="Compare with another experiment"
+			titleId="experiment-compare-title"
+		>
+			{comparable.length === 0 ? (
+				<p className="hint">
+					Run another experiment on this knowledge base to compare.
+				</p>
+			) : (
 				<div className="run-actions">
 					<label className="sr-only" htmlFor="experiment-compare-baseline">
 						Experiment to compare against
@@ -149,19 +172,83 @@ function CompareBlock({
 							baselineExperimentId && onCompare(baselineExperimentId)
 						}
 					>
+						<GitCompareArrows size={14} aria-hidden="true" />
 						Compare
 					</Button>
 				</div>
 			)}
-		</section>
+		</Panel>
 	);
 }
 
-export function ExperimentDetail({ experimentId }: ExperimentDetailProps) {
+function TieBreakSwitch({
+	tieBreak,
+	onChange,
+}: {
+	tieBreak: TieBreak;
+	onChange: (tieBreak: TieBreak) => void;
+}) {
+	return (
+		<div
+			className="segmented segmented-compact"
+			role="radiogroup"
+			aria-label="Tie-break"
+		>
+			{TIE_BREAKS.map((option) => (
+				<label key={option.id}>
+					<input
+						type="radio"
+						name="experiment_tie_break"
+						checked={tieBreak === option.id}
+						onChange={() => onChange(option.id)}
+					/>
+					{option.id === "latency" ? (
+						<Clock size={14} aria-hidden="true" />
+					) : (
+						<Coins size={14} aria-hidden="true" />
+					)}
+					{option.label}
+				</label>
+			))}
+		</div>
+	);
+}
+
+const resultsOf = (experiment: Experiment, contender: Contender) =>
+	experiment.cases.flatMap((caseResult) =>
+		caseResult.runs
+			.filter(
+				(run) =>
+					run.contender_id === contender.contender_id &&
+					run.status === "done" &&
+					run.result,
+			)
+			.map((run) => run.result)
+			.filter((result): result is RAGResult => Boolean(result)),
+	);
+
+interface ExperimentDetailProps {
+	experimentId: string;
+	search: ExperimentDetailSearch;
+}
+
+export function ExperimentDetail({
+	experimentId,
+	search,
+}: ExperimentDetailProps) {
 	const navigate = useNavigate();
 	const experimentQuery = useQuery(experimentQueryOptions(experimentId));
 	const experiments = useExperiments();
 	const datasets = useDatasets();
+	const knowledgeBases = useKnowledgeBases();
+	const tieBreak = search.tie ?? DEFAULT_TIE_BREAK;
+	const updateSearch = (next: Partial<ExperimentDetailSearch>) =>
+		void navigate({
+			to: "/experiments/$experimentId",
+			params: { experimentId },
+			search: { ...search, ...next },
+			replace: true,
+		});
 	const compareWith = (baselineExperimentId: string) =>
 		void navigate({
 			to: "/experiments/$experimentId",
@@ -183,6 +270,7 @@ export function ExperimentDetail({ experimentId }: ExperimentDetailProps) {
 						variant="quiet"
 						onClick={() => void experimentQuery.refetch()}
 					>
+						<RotateCcw size={14} aria-hidden="true" />
 						Try again
 					</Button>
 				)}
@@ -190,21 +278,51 @@ export function ExperimentDetail({ experimentId }: ExperimentDetailProps) {
 		);
 	}
 	const experiment = experimentQuery.data;
+	const { contenders, cases } = experiment;
 	const isDatasetDeleted =
 		datasets.isSuccess &&
 		!datasets.data.some(
 			(dataset) => dataset.dataset_id === experiment.dataset_id,
 		);
+	const knowledgeBase = knowledgeBases.data?.find(
+		(candidate) => candidate.id === experiment.knowledge_base_id,
+	);
 	const isActive = isExperimentActive(experiment.status);
 	const progress = experimentProgress(experiment);
 	const statusPill = EXPERIMENT_STATUS_PILLS[experiment.status];
-	const hasCategories = experiment.cases.some(
-		(caseResult) => caseResult.category != null,
-	);
+	const hasCategories = cases.some((caseResult) => caseResult.category != null);
 	const judgeNote = experiment.correctness_judge_configured
 		? "Correctness comes from Jev comparing each answer with its expected answer."
 		: "Correctness is empty because no correctness judge was configured.";
-	const candidates = experiments.data ?? [];
+	const isTournament = contenders.length > 1;
+	const ranking = standings(contenders, cases, tieBreak);
+	const pairs = rivalries(contenders, cases, tieBreak);
+	const champion = ranking[0]?.played ? ranking[0] : null;
+	const closest = closestRivalry(pairs);
+	const decidedByAnswer = shareDecidedByAnswer(pairs);
+	const numbers = new Map(
+		contenders.map((contender, position) => [
+			contender.contender_id,
+			position + 1,
+		]),
+	);
+	const openPair = duelPair(
+		search.duel,
+		contenders.map((contender) => contender.contender_id),
+	);
+	const duelContenders = openPair
+		? openPair.map((contenderId) =>
+				contenders.find((contender) => contender.contender_id === contenderId),
+			)
+		: [];
+	const [duelFirst, duelSecond] = duelContenders;
+	const latencyRows = contenders.map((contender, position) => ({
+		contenderId: contender.contender_id,
+		number: position + 1,
+		label: contenderLabel(contender),
+		stages: meanStageLatency(resultsOf(experiment, contender)),
+	}));
+	const hasLatency = latencyRows.some((row) => row.stages.length > 0);
 
 	return (
 		<>
@@ -216,21 +334,20 @@ export function ExperimentDetail({ experimentId }: ExperimentDetailProps) {
 					<span className="experiment-summary-chips">
 						<StatusPill status={statusPill.status} label={statusPill.label} />
 						<span className="tag">
-							Knowledge base: {experiment.knowledge_base_id}
+							Knowledge base:{" "}
+							{knowledgeBase
+								? displayNameOf(knowledgeBase)
+								: experiment.knowledge_base_id}
 						</span>
 						<span className="tag">
 							Dataset: {experiment.dataset_name}
 							{isDatasetDeleted ? " (deleted)" : ""}
 						</span>
 						<span className="tag">
-							{counted(experiment.cases.length, "question", "questions")}
+							{counted(cases.length, "question", "questions")}
 						</span>
 						<span className="tag">
-							{counted(
-								experiment.strategies.length,
-								"architecture",
-								"architectures",
-							)}
+							{counted(contenders.length, "contender", "contenders")}
 						</span>
 						{experiment.created_at && (
 							<span className="tag">
@@ -240,12 +357,58 @@ export function ExperimentDetail({ experimentId }: ExperimentDetailProps) {
 					</span>
 				}
 			/>
+			{experiment.status === FAILED_STATUS && (
+				<Alert>
+					This experiment failed. Check the backend logs for the failing runs.
+				</Alert>
+			)}
+			<StatTiles label="Tournament summary">
+				{isTournament && (
+					<StatTile
+						icon={Trophy}
+						label="Champion"
+						tone={champion ? "brand" : undefined}
+						value={
+							champion
+								? `${champion.beaten} W · ${champion.lost} L`
+								: "None yet"
+						}
+						note={
+							champion
+								? `${champion.number}. ${contenderLabel(champion.contender)}`
+								: "Waiting for shared cases"
+						}
+					/>
+				)}
+				{isTournament && closest?.duel.winRate != null && (
+					<StatTile
+						icon={Swords}
+						label="Closest rivalry"
+						value={formatPercent(closest.duel.winRate)}
+						note={`${numbers.get(closest.first.contender_id)} against ${numbers.get(closest.second.contender_id)}`}
+					/>
+				)}
+				{isTournament && decidedByAnswer !== null && (
+					<StatTile
+						icon={CheckCheck}
+						label="Cases won by a right answer"
+						value={formatPercent(decidedByAnswer)}
+						note={`The tie-break decided the rest (${tieBreak})`}
+					/>
+				)}
+				<StatTile
+					icon={Activity}
+					label="Answers scored"
+					value={`${formatInt(progress.finishedRuns)} / ${formatInt(progress.totalRuns)}`}
+					note={
+						isActive
+							? "The tables update as cases finish"
+							: `${formatInt(progress.failedRuns)} failed`
+					}
+				/>
+			</StatTiles>
 			{isActive && (
 				<div className="field" aria-live="polite">
-					<p className="hint">
-						{formatInt(progress.finishedRuns)} of{" "}
-						{formatInt(progress.totalRuns)} runs finished
-					</p>
 					<progress
 						value={progress.finishedRuns}
 						max={progress.totalRuns}
@@ -253,60 +416,109 @@ export function ExperimentDetail({ experimentId }: ExperimentDetailProps) {
 					/>
 				</div>
 			)}
-			{experiment.status === FAILED_STATUS && (
-				<Alert>
-					This experiment failed. Check the backend logs for the failing runs.
-				</Alert>
-			)}
-			<ModelsUsedTable experiment={experiment} />
-			{experiment.status === COMPLETED_STATUS && (
-				<section
-					className="block"
-					aria-labelledby="experiment-scorecards-title"
-				>
-					<div className="block-head">
-						<h3 className="block-title" id="experiment-scorecards-title">
-							<Target className="title-icon" aria-hidden="true" />
-							Scorecards
-						</h3>
+			<PanelGrid label="Results">
+				{isTournament && (
+					<Panel
+						icon={Grid3x3}
+						title="Win rate, row against column"
+						titleId="experiment-win-rate-title"
+						span={7}
+						aside={
+							<TieBreakSwitch
+								tieBreak={tieBreak}
+								onChange={(tie) => updateSearch({ tie })}
+							/>
+						}
+					>
+						<WinRateMatrix
+							contenders={contenders}
+							cases={cases}
+							tieBreak={tieBreak}
+							onOpenDuel={(firstId, secondId) =>
+								updateSearch({ duel: duelKey(firstId, secondId) })
+							}
+						/>
 						<p className="hint">
-							{judgeNote} Hover a value for its 95% confidence interval.
+							A case goes to the contender with the right answer. When both are
+							right or both wrong, the{" "}
+							{tieBreak === "cost" ? "cheaper" : "faster"} one takes it. Violet:
+							the row wins most cases. Select a cell for its cases.
 						</p>
-					</div>
-					<ScorecardTable
-						scorecards={experiment.scorecards ?? []}
-						baselineStrategy={experiment.baseline_strategy}
-					/>
-					{!comparesArchitectures(experiment.scorecards ?? []) && (
+					</Panel>
+				)}
+				{isTournament && (
+					<Panel
+						icon={Trophy}
+						title="Standings"
+						titleId="experiment-standings-title"
+						span={5}
+					>
+						<StandingsList
+							standings={ranking}
+							scorecards={experiment.scorecards ?? []}
+						/>
 						<p className="hint">
-							Add a second architecture to see differences.
+							W and L count the opponents beaten and lost to. The meter is the
+							average win rate.
 						</p>
-					)}
-				</section>
-			)}
-			{!isActive && (
-				<section className="block" aria-labelledby="experiment-cases-title">
-					<div className="block-head">
-						<h3 className="block-title" id="experiment-cases-title">
-							<ListChecks className="title-icon" aria-hidden="true" />
-							Every question
-						</h3>
-					</div>
-					<CaseVerdictTable
-						strategies={experiment.strategies}
-						indexIds={experiment.index_ids}
-						rows={experiment.cases}
-						groupByCategory={hasCategories}
+					</Panel>
+				)}
+				{hasLatency && (
+					<Panel
+						icon={Clock}
+						title="Latency by stage"
+						titleId="experiment-latency-title"
+					>
+						<StageLatencyChart rows={latencyRows} />
+					</Panel>
+				)}
+				{experiment.status === COMPLETED_STATUS && (
+					<Panel
+						icon={ListOrdered}
+						title="Scoreboard"
+						titleId="experiment-scorecards-title"
+						aside={
+							<span className="mc-sub">
+								{judgeNote} Hover a value for its 95% confidence interval.
+							</span>
+						}
+					>
+						<ScorecardTable
+							scorecards={experiment.scorecards ?? []}
+							contenders={contenders}
+							baselineContenderId={experiment.baseline_contender_id}
+						/>
+					</Panel>
+				)}
+				{!isActive && (
+					<Panel
+						icon={ListChecks}
+						title="Every question"
+						titleId="experiment-cases-title"
+					>
+						<CaseVerdictTable
+							contenders={contenders}
+							rows={cases}
+							groupByCategory={hasCategories}
+						/>
+					</Panel>
+				)}
+				<ModelsUsedTable experiment={experiment} />
+				{experiment.status === COMPLETED_STATUS && (
+					<CompareBlock
+						experiment={experiment}
+						candidates={experiments.data ?? []}
+						onCompare={compareWith}
 					/>
-				</section>
-			)}
-			{experiment.status === COMPLETED_STATUS && (
-				<CompareBlock
-					experiment={experiment}
-					candidates={candidates}
-					onCompare={compareWith}
-				/>
-			)}
+				)}
+			</PanelGrid>
+			<DuelDrawer
+				pair={duelFirst && duelSecond ? [duelFirst, duelSecond] : null}
+				numbers={numbers}
+				cases={cases}
+				tieBreak={tieBreak}
+				onClose={() => updateSearch({ duel: undefined })}
+			/>
 		</>
 	);
 }

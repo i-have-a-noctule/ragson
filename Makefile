@@ -2,7 +2,7 @@ export PYTHONPATH := packages/rag-sdk/src:apps/server/src
 
 WEB := pnpm --filter web-frontend-ui
 
-.PHONY: install infra-up infra-down dev dev-server dev-web dev-ready build-web admin-reset-password test test-sdk test-server lint format check-prompt check-api-contract refresh-model-benchmarks check
+.PHONY: install infra-up infra-down dev dev-server dev-web dev-ready build-web admin-reset-password test test-sdk test-server lint format check-api-contract refresh-model-benchmarks check
 
 install:
 	uv sync
@@ -53,9 +53,6 @@ lint:
 format:
 	uv run ruff check --fix packages apps/server
 	uv run ruff format packages apps/server
-
-check-prompt:
-	$(WEB) check:prompt
 
 check-api-contract:
 	$(WEB) generate:api

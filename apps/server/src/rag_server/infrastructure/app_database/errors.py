@@ -11,16 +11,6 @@ class AppDatabaseOperationError(AppDatabaseError, ManagedClientOperationError):
     pass
 
 
-class UnknownExecutionError(AppDatabaseError, KeyError):
-    def __init__(self, *, execution_id: str) -> None:
-        self.execution_id = execution_id
-        super().__init__(execution_id)
-
-    @override
-    def __str__(self) -> str:
-        return f"execution not found: {self.execution_id}"
-
-
 class UnknownDatasetError(AppDatabaseError, KeyError):
     def __init__(self, *, dataset_id: str) -> None:
         self.dataset_id = dataset_id

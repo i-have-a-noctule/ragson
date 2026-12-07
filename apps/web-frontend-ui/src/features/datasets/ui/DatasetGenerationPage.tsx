@@ -4,7 +4,6 @@ import { type SyntheticEvent, useState } from "react";
 import {
 	LanguageModelPicker,
 	type ProviderSelection,
-	useProviderSelections,
 	useProviders,
 } from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
@@ -24,8 +23,6 @@ import { DATASET_NAME_MAXIMUM_LENGTH } from "../model/new-dataset";
 import { GenerationProgress } from "./GenerationProgress";
 import { KnowledgeBaseSelect } from "./KnowledgeBaseSelect";
 
-const SAVED_DEFAULT = undefined;
-
 interface DatasetGenerationPageProps {
 	generationId?: string;
 	knowledgeBaseId?: string;
@@ -38,21 +35,16 @@ function GenerationForm({
 }) {
 	const navigate = useNavigate();
 	const providers = useProviders();
-	const { selections } = useProviderSelections();
 	const startGeneration = useStartDatasetGeneration();
 	const [knowledgeBaseId, setKnowledgeBaseId] = useState(
 		initialKnowledgeBaseId,
 	);
-	const [chosenLanguageModel, setChosenLanguageModel] = useState<
-		ProviderSelection | null | undefined
-	>(SAVED_DEFAULT);
+	// No pick means the server default: the llm role default on the Models screen.
+	const [languageModel, setChosenLanguageModel] =
+		useState<ProviderSelection | null>(null);
 	const [caseCount, setCaseCount] = useState<number>(DEFAULT_GENERATION_SIZE);
 	const [name, setName] = useState("");
 	const [failureMessage, setFailureMessage] = useState<string | null>(null);
-	const languageModel =
-		chosenLanguageModel === SAVED_DEFAULT
-			? (selections.llm ?? null)
-			: chosenLanguageModel;
 	const isStarting = startGeneration.isPending;
 
 	const submit = async (event: SyntheticEvent<HTMLFormElement>) => {

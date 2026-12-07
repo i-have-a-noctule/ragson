@@ -153,7 +153,6 @@ Elevation tokens:
 | Section | Icon |
 |---|---|
 | Experiments | `FlaskConical` |
-| Runs | `History` |
 | Knowledge bases | `Layers` |
 | Datasets | `Database` |
 | Architectures | `SlidersHorizontal` |
@@ -175,7 +174,7 @@ Elevation tokens:
 │ RUN           │ [⚗] Experiments                      (Compare) (+ New)   │  page header
 │ ⚗ Experiments●│ ┌stat┐ ┌stat┐ ┌stat┐ ┌stat┐                              │  stat tiles
 │   1 running   │ ┌panel──────────────────────┐ ┌panel──────────┐        │  panel grid
-│ ⟲ Runs       ●│ │ ...                       │ │ ...           │        │
+│               │ │ ...                       │ │ ...           │        │
 │ DATA ...      │ └───────────────────────────┘ └───────────────┘        │
 │ RUNNING NOW   │                                                          │
 │ ⚗ Agentic ▬▬  │                                                          │
@@ -198,8 +197,8 @@ Elevation tokens:
 - Left: the sidebar toggle, then a breadcrumb: section icon (violet), group name, chevron, section name.
 - Right: health LEDs with labels (API, Models `ok/total`, Storage `ok/total`), then a command-palette icon button.
 
-### Context column
-A secondary column next to the sidebar is allowed only where a section needs persistent settings (Experiments: provider selection). It uses the Obsidian surface and the same panel rules.
+### No context column
+Nothing sits between the sidebar and the workspace. Settings that a screen needs live on that screen (the models of an experiment sit under the stage of each contender), and the shared defaults live on Models.
 
 ### Navigation levels
 
@@ -207,13 +206,13 @@ The console has three levels of navigation. Every screen, drawer and dialog belo
 
 | Level | What it is | How the user opens it | How the user goes back |
 |---|---|---|---|
-| 1. Section | The one main screen of a sidebar item: Experiments, Runs, Knowledge bases, Datasets, Architectures, Models, Storage | The sidebar, the command palette, or its shortcut | Not applicable: it is the top |
+| 1. Section | The one main screen of a sidebar item: Experiments, Knowledge bases, Datasets, Architectures, Models, Storage | The sidebar, the command palette, or its shortcut | Not applicable: it is the top |
 | 2. Child screen | A screen inside the same section: a detail, an editor, a create flow or a chooser with its own actions. It has its own route under the section path (`/datasets/$datasetId`, `/providers/connections/$connectionId`) | A link or a row action on a level 1 or level 2 screen | The `BackLink` (`ArrowLeft` and the name of the screen it returns to) above its `PageHeader` |
 | 3. Overlay | A `SideDrawer` or a dialog for one short task: a form, a confirm step, a picker, an explainer, a preview, a file browser | A button on a level 1 or level 2 screen | Close, Escape, Cancel or the backdrop. It closes back to the screen under it |
 
 Rules:
 
-1. **Level 1 is the sidebar.** Only the seven sections are level 1. Tabs, filters and the selected item of a list on a section screen stay on level 1, in its search params.
+1. **Level 1 is the sidebar.** Only the six sections are level 1. Tabs, filters and the selected item of a list on a section screen stay on level 1, in its search params.
 2. **Level 2 opens in place, never in a drawer or a dialog.** It replaces the section screen in the workspace. The sidebar item and the breadcrumb of its section stay current, because its route starts with the section path.
 3. **Every level 2 screen has a Back arrow, and nothing moves.** `shared/ui/BackLink` sits above the `PageHeader`, as a compact 24px `quiet` link with the `ArrowLeft` icon. It is out of the page flow, in the workspace's top padding, so the icon tile and the title of a level 2 screen are at the same position as on its section screen. Do not put anything else above the `PageHeader` (no eyebrow that repeats the section name, no wrapper padding), and keep the title top-aligned with the icon tile. Back goes to the screen that opened it: the section screen, or the level 2 screen that linked to it (the link sends that origin in a search param). Back keeps the tab and the filters of the screen it returns to.
 4. **Level 3 opens only from a level 1 or level 2 screen.** A drawer or a dialog never opens another drawer or dialog, and a drawer has no Back button. When a task in a drawer needs a next step with its own overlay, that content is a level 2 screen instead: the drawer closes and the app goes to the level 2 screen, or the content moves to one.
@@ -228,8 +227,7 @@ Current map:
 
 | Section | Level 2 screens | Level 3 overlays |
 |---|---|---|
-| Experiments | New experiment (primary), experiment detail | None |
-| Runs | Saved run | None |
+| Experiments | New experiment (primary), experiment detail | The cases of one pairing (from a win-rate cell) |
 | Knowledge bases | New knowledge base (primary), build an index, knowledge base details | Default index chooser, browse files, file handling explainer, chunking explainer, chunking preview |
 | Datasets | New dataset (primary), generate a dataset, dataset editor | Knowledge base chooser |
 | Architectures | None (the selected architecture is a level 1 selection) | None |

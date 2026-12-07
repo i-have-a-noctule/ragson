@@ -228,9 +228,3 @@
 	color: var(--text-muted);
 	white-space: nowrap;
 }
-
-.progress-index {
-	font-size: var(--text-label);
-	color: var(--text-muted);
-	opacity: 0.8;
-}

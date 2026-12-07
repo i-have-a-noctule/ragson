@@ -2,6 +2,7 @@ import { FlaskConical } from "lucide-react";
 import type { ReactNode } from "react";
 import { BackLink } from "@/shared/ui/BackLink";
 import { PageHeader } from "@/shared/ui/PageHeader";
+import type { ExperimentDetailSearch } from "../model/experiment-detail-search";
 import type { NewExperimentSearch } from "../model/new-experiment-search";
 import { ExperimentComparisonView } from "./ExperimentComparisonView";
 import { ExperimentDetail } from "./ExperimentDetail";
@@ -34,13 +35,14 @@ export function NewExperimentPage({ search }: { search: NewExperimentSearch }) {
 
 interface ExperimentDetailPageProps {
 	experimentId: string;
-	baselineExperimentId?: string;
+	search: ExperimentDetailSearch;
 }
 
 export function ExperimentDetailPage({
 	experimentId,
-	baselineExperimentId,
+	search,
 }: ExperimentDetailPageProps) {
+	const baselineExperimentId = search.baseline;
 	return (
 		<ExperimentPage>
 			{baselineExperimentId ? (
@@ -49,7 +51,11 @@ export function ExperimentDetailPage({
 					baselineExperimentId={baselineExperimentId}
 				/>
 			) : (
-				<ExperimentDetail key={experimentId} experimentId={experimentId} />
+				<ExperimentDetail
+					key={experimentId}
+					experimentId={experimentId}
+					search={search}
+				/>
 			)}
 		</ExperimentPage>
 	);

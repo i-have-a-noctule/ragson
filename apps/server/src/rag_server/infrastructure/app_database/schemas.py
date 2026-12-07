@@ -7,7 +7,6 @@ from pydantic import Field, field_validator, model_validator
 from rag_sdk.core.schemas import FrozenModel, ModelUsage
 from rag_sdk.strategies.schemas import StrategyName
 
-MAXIMUM_HISTORY_PAGE_SIZE = 200
 MAXIMUM_DATASET_CASES = 1000
 MAXIMUM_DATASET_NAME_LENGTH = 120
 MAXIMUM_DATASET_DESCRIPTION_LENGTH = 2000
@@ -17,8 +16,6 @@ MAXIMUM_DATASET_PAGE_SIZE = 200
 MAXIMUM_PLAN_SUMMARY_LENGTH = 800
 MAXIMUM_QUOTA_RATIONALE_LENGTH = 400
 
-ExecutionKind = Literal["batch", "evaluation", "single"]
-ExecutionStatus = Literal["pending", "running", "completed", "failed"]
 DatasetSource = Literal["user", "seed", "generated"]
 
 
@@ -26,31 +23,6 @@ class AppDatabaseName(StrEnum):
     SQLITE = "sqlite"
     POSTGRES = "postgres"
     MONGODB = "mongodb"
-
-
-class ExecutionSummary(FrozenModel):
-    execution_id: str
-    kind: ExecutionKind
-    status: ExecutionStatus
-    question: str
-    knowledge_base_ids: tuple[str, ...]
-    strategies: tuple[StrategyName, ...]
-    index_ids: tuple[str, ...]
-    run_count: int
-    scored_count: int
-    passed_count: int
-    created_at: datetime
-    finished_at: datetime | None = None
-
-
-class ExecutionSummaryQuery(FrozenModel):
-    limit: int = Field(gt=0, le=MAXIMUM_HISTORY_PAGE_SIZE)
-    kind: ExecutionKind | None = None
-
-
-class StoredExecution(FrozenModel):
-    summary: ExecutionSummary
-    payload_json: str
 
 
 ExperimentStatus = Literal["pending", "running", "completed", "failed"]

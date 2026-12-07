@@ -72,9 +72,7 @@ from rag_server.composition import (
 )
 from rag_server.infrastructure.app_database.schemas import (
     DatasetSummaryQuery,
-    ExecutionSummary,
     ExperimentSummary,
-    StoredExecution,
     StoredExperiment,
 )
 from rag_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
@@ -158,23 +156,6 @@ def sqlite_environment_connection(tmp_path: Path, name: str) -> DiscoveredConnec
         source=ConnectionSource.ENVIRONMENT,
         settings={"path": str(tmp_path / f"{name}.sqlite3")},
     )
-
-
-def stored_execution(execution_id: str) -> StoredExecution:
-    summary = ExecutionSummary(
-        execution_id=execution_id,
-        kind="single",
-        status="completed",
-        question="q",
-        knowledge_base_ids=(DEMO_KNOWLEDGE_BASE_ID,),
-        strategies=("simple",),
-        index_ids=("default",),
-        run_count=1,
-        scored_count=1,
-        passed_count=1,
-        created_at=datetime.now(UTC),
-    )
-    return StoredExecution(summary=summary, payload_json="{}")
 
 
 class VersionedVectorStore(FakeVectorStore):
@@ -400,7 +381,6 @@ def test_seed_imports_missing_datasets_and_copy_is_idempotent(tmp_path):
     source = SqlAppDatabase.for_sqlite(database_path=tmp_path / "source.sqlite3")
     target = SqlAppDatabase.for_sqlite(database_path=tmp_path / "target.sqlite3")
     shipped_directory = build_harness(tmp_path / "kbs").settings.evaluation_datasets_directory
-    source.history.save(stored_execution("kept"))
     source.experiments.save(stored_experiment("compared"))
 
     assert seed_datasets(source.datasets, shipped_directory) == len(
@@ -411,11 +391,9 @@ def test_seed_imports_missing_datasets_and_copy_is_idempotent(tmp_path):
 
     assert first_copy == copy_app_data(source, target)
     assert first_copy == AppDataCopyCounts(
-        executions_copied=1,
         datasets_copied=len(read_dataset_files(shipped_directory)),
         experiments_copied=1,
     )
-    assert target.history.get("kept").summary == source.history.get("kept").summary
     assert target.experiments.get("compared") == source.experiments.get("compared")
     assert target.datasets.list_summaries(DatasetSummaryQuery()) == source.datasets.list_summaries(
         DatasetSummaryQuery()
@@ -428,12 +406,12 @@ def test_copy_tracker_rejects_a_second_copy_while_running():
 
     with pytest.raises(DatabaseCopyInProgressError):
         tracker.start("builtin:sqlite", "env:mongodb")
-    tracker.finish(AppDataCopyCounts(executions_copied=3, datasets_copied=1, experiments_copied=2))
+    tracker.finish(AppDataCopyCounts(datasets_copied=1, experiments_copied=2))
     latest = tracker.latest()
 
     assert latest is not None
     assert latest.state == "succeeded"
-    assert latest.executions_copied == 3
+    assert latest.datasets_copied == 1
     assert latest.experiments_copied == 2
 
 
@@ -538,12 +516,12 @@ def test_health_treats_a_missing_graph_as_disabled(tmp_path):
     assert knowledge_graph["available"] is False
 
 
-def test_switching_the_database_copies_history_when_asked(tmp_path):
+def test_switching_the_database_copies_its_data_when_asked(tmp_path):
     harness = build_harness(
         tmp_path / "kbs", admin_api_token=ADMIN_TOKEN, database_connection_id=SQLITE_CONNECTION_ID
     )
     target = sqlite_environment_connection(tmp_path, "target")
-    harness.app_database.history.save(stored_execution("copied"))
+    harness.app_database.experiments.save(stored_experiment("copied"))
     with make_infrastructure_client(tmp_path, harness, [target]) as client:
         change = client.put(
             "/infrastructure/defaults",
@@ -559,9 +537,9 @@ def test_switching_the_database_copies_history_when_asked(tmp_path):
     assert change.json()["database_copy_started"] is True
     assert change.json()["defaults"]["active"]["database"] == "env:target"
     assert copy_status["state"] == "succeeded", copy_status
-    assert copy_status["executions_copied"] == 1
+    assert copy_status["experiments_copied"] == 1
     copied_database = SqlAppDatabase.for_sqlite(database_path=tmp_path / "target.sqlite3")
-    assert copied_database.history.get("copied").summary.question == "q"
+    assert copied_database.experiments.get("copied").summary.name == "Baseline"
     assert copied_database.datasets.list_summaries(DatasetSummaryQuery())
     assert deleting_builtin.status_code == 409
 

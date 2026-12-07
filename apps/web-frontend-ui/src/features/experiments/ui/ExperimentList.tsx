@@ -8,6 +8,7 @@ import {
 	Layers,
 	SlidersHorizontal,
 } from "lucide-react";
+import { displayNameOf, useKnowledgeBases } from "@/features/knowledge-bases";
 import { strategyInfo } from "@/features/strategies";
 import { messageOf } from "@/shared/api/api-error";
 import { formatDateTime, formatInt } from "@/shared/lib/format";
@@ -19,8 +20,19 @@ import {
 } from "@/shared/ui/DataTable";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { StatusPill } from "@/shared/ui/StatusPill";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/shared/ui/select";
 import { useExperiments } from "../api/experiment-queries";
 import { comparisonPair } from "../model/experiment-comparison-pair";
+import {
+	experimentsOnKnowledgeBase,
+	knowledgeBaseFilterOptions,
+} from "../model/experiment-filters";
 import { EXPERIMENT_STATUS_PILLS } from "../model/experiment-status";
 import type { ExperimentSummary } from "../model/experiment-types";
 
@@ -29,7 +41,11 @@ const architecturesOf = (experiment: ExperimentSummary) =>
 		.map((strategy) => strategyInfo(strategy).shortLabel)
 		.join(", ");
 
-const COLUMNS: DataTableColumn<ExperimentSummary>[] = [
+const ALL_KNOWLEDGE_BASES = "all-knowledge-bases";
+
+const columnsFor = (
+	knowledgeBaseName: (knowledgeBaseId: string) => string | undefined,
+): DataTableColumn<ExperimentSummary>[] => [
 	{
 		id: "name",
 		header: "Experiment",
@@ -50,9 +66,16 @@ const COLUMNS: DataTableColumn<ExperimentSummary>[] = [
 		id: "knowledge-base",
 		header: "Knowledge base",
 		icon: Layers,
-		sortValue: (experiment) => experiment.knowledge_base_id ?? null,
+		sortValue: (experiment) =>
+			experiment.knowledge_base_id
+				? (knowledgeBaseName(experiment.knowledge_base_id) ??
+					experiment.knowledge_base_id)
+				: null,
 		cell: (experiment) =>
-			experiment.knowledge_base_id ?? (
+			experiment.knowledge_base_id ? (
+				(knowledgeBaseName(experiment.knowledge_base_id) ??
+				experiment.knowledge_base_id)
+			) : (
 				<span className="data-table-muted">Not recorded</span>
 			),
 	},
@@ -96,15 +119,44 @@ const COLUMNS: DataTableColumn<ExperimentSummary>[] = [
 	},
 ];
 
-/** The saved experiments: the official data table, where two selected experiments open their comparison. */
-export function ExperimentList() {
+interface ExperimentListProps {
+	knowledgeBaseId: string | undefined;
+	onKnowledgeBaseChange: (knowledgeBaseId: string | undefined) => void;
+}
+
+/**
+ * The saved experiments: the official data table, filtered by the knowledge base they ran on,
+ * where two selected experiments open their comparison.
+ */
+export function ExperimentList({
+	knowledgeBaseId,
+	onKnowledgeBaseChange,
+}: ExperimentListProps) {
 	const experimentsQuery = useExperiments();
+	const knowledgeBases = useKnowledgeBases();
 	const navigate = useNavigate();
-	const experiments = experimentsQuery.data;
+	const knowledgeBaseName = (id: string) => {
+		const knowledgeBase = knowledgeBases.data?.find((item) => item.id === id);
+		return knowledgeBase && displayNameOf(knowledgeBase);
+	};
+	const allExperiments = experimentsQuery.data;
+	const options = knowledgeBaseFilterOptions(
+		allExperiments ?? [],
+		knowledgeBaseName,
+	);
+	const isFilterKnown = options.some(
+		(option) => option.knowledgeBaseId === knowledgeBaseId,
+	);
+	const activeKnowledgeBaseId = isFilterKnown ? knowledgeBaseId : undefined;
+	const experiments =
+		allExperiments &&
+		experimentsOnKnowledgeBase(allExperiments, activeKnowledgeBaseId);
+	const countLabel = (count: number) =>
+		`${formatInt(count)} ${count === 1 ? "experiment" : "experiments"}`;
 	return (
 		<DataTable
 			label="Saved experiments"
-			columns={COLUMNS}
+			columns={columnsFor(knowledgeBaseName)}
 			rows={experiments}
 			rowKey={(experiment) => experiment.experiment_id}
 			rowLabel={(experiment) => experiment.name}
@@ -115,10 +167,47 @@ export function ExperimentList() {
 			)}
 			onRetry={() => void experimentsQuery.refetch()}
 			initialSort={{ columnId: "created", direction: "descending" }}
-			toolbar={<span>Select two experiments to compare their scores.</span>}
+			toolbar={
+				<span className="experiment-list-filter">
+					<Select
+						value={activeKnowledgeBaseId ?? ALL_KNOWLEDGE_BASES}
+						onValueChange={(value) =>
+							onKnowledgeBaseChange(
+								value === ALL_KNOWLEDGE_BASES ? undefined : value,
+							)
+						}
+						disabled={options.length === 0}
+					>
+						<SelectTrigger
+							className="experiment-list-filter-trigger"
+							aria-label="Knowledge base"
+						>
+							<Layers size={14} aria-hidden="true" />
+							<SelectValue />
+						</SelectTrigger>
+						<SelectContent>
+							<SelectItem value={ALL_KNOWLEDGE_BASES}>
+								All knowledge bases
+							</SelectItem>
+							{options.map((option) => (
+								<SelectItem
+									key={option.knowledgeBaseId}
+									value={option.knowledgeBaseId}
+								>
+									{option.label} ({formatInt(option.experimentCount)})
+								</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
+					<span>Select two experiments to compare their scores.</span>
+				</span>
+			}
 			summary={
 				experiments &&
-				`${formatInt(experiments.length)} ${experiments.length === 1 ? "experiment" : "experiments"}`
+				allExperiments &&
+				(activeKnowledgeBaseId
+					? `${formatInt(experiments.length)} of ${countLabel(allExperiments.length)}`
+					: countLabel(experiments.length))
 			}
 			empty={
 				<EmptyState icon={FlaskConical} title="No experiments yet">

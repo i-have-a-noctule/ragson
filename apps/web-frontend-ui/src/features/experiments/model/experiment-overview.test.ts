@@ -21,6 +21,7 @@ const scorecard = (
 	correctness: number,
 	sourceRecall?: number,
 ): StrategyScorecard => ({
+	contender_id: strategy,
 	strategy,
 	index_id: "default",
 	metrics: {
@@ -32,6 +33,7 @@ const scorecard = (
 });
 
 const run = (error: string | null): StrategyRun => ({
+	contender_id: "contender-1",
 	strategy: "simple",
 	index_id: "default",
 	status: error ? "failed" : "done",

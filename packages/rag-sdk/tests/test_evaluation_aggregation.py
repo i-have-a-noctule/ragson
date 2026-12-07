@@ -19,6 +19,7 @@ def make_scored_answer(
     correctness: float | None,
     hallucinated_fraction: float,
     detector_failed: bool,
+    contender_id: str | None = None,
 ) -> ScoredAnswer:
     gate = GateResult(
         name="hallucination_detector", status="failed" if detector_failed else "passed"
@@ -31,6 +32,7 @@ def make_scored_answer(
     )
     return ScoredAnswer(
         case_id=case_id,
+        contender_id=contender_id or strategy,
         strategy=strategy,
         index_id="default",
         evaluation=evaluation,
@@ -75,9 +77,10 @@ def test_scorecards_report_paired_difference_against_baseline():
     ]
 
     simple_card, agentic_card = build_scorecards(
-        scored_answers, baseline_strategy="simple", random_seed=RANDOM_SEED
+        scored_answers, baseline_contender_id="simple", random_seed=RANDOM_SEED
     )
 
+    assert simple_card.contender_id == "simple"
     assert simple_card.strategy == "simple"
     assert simple_card.difference_from_baseline == {}
     assert simple_card.metrics["gate_pass_rate"].mean == 0.5
@@ -86,6 +89,52 @@ def test_scorecards_report_paired_difference_against_baseline():
     assert agentic_card.difference_from_baseline[
         "hallucinated_character_fraction"
     ].mean == pytest.approx(-0.2)
+
+
+def test_scorecards_separate_contenders_that_share_a_strategy():
+    scored_answers = [
+        make_scored_answer(
+            "c1",
+            "simple",
+            correctness=0.0,
+            hallucinated_fraction=0.0,
+            detector_failed=False,
+            contender_id="top-k-3",
+        ),
+        make_scored_answer(
+            "c2",
+            "simple",
+            correctness=0.0,
+            hallucinated_fraction=0.0,
+            detector_failed=False,
+            contender_id="top-k-3",
+        ),
+        make_scored_answer(
+            "c1",
+            "simple",
+            correctness=1.0,
+            hallucinated_fraction=0.0,
+            detector_failed=False,
+            contender_id="top-k-8",
+        ),
+        make_scored_answer(
+            "c2",
+            "simple",
+            correctness=1.0,
+            hallucinated_fraction=0.0,
+            detector_failed=False,
+            contender_id="top-k-8",
+        ),
+    ]
+
+    baseline_card, swept_card = build_scorecards(
+        scored_answers, baseline_contender_id="top-k-3", random_seed=RANDOM_SEED
+    )
+
+    assert (baseline_card.contender_id, swept_card.contender_id) == ("top-k-3", "top-k-8")
+    assert baseline_card.strategy == swept_card.strategy == "simple"
+    assert baseline_card.difference_from_baseline == {}
+    assert swept_card.difference_from_baseline["correctness_probability"].mean == 1.0
 
 
 def test_calibration_counts_gate_outcomes_and_scores_signals_against_correctness():

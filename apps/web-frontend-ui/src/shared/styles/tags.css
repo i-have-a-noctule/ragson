@@ -62,26 +62,8 @@
 	background: var(--surface-card);
 }
 
-.prompt-disclosure .disclosure-trigger,
-.raw-trace .disclosure-trigger {
-	font-size: var(--text-body-sm);
-}
-
 .disclosure[data-state="open"] .disclosure-trigger {
 	margin-bottom: var(--spacing-8);
-}
-
-.code-block {
-	margin: 0;
-	padding: var(--spacing-16) var(--spacing-20);
-	border-radius: var(--radius-cards);
-	background: var(--surface-card);
-	font-size: var(--text-label);
-	line-height: var(--leading-body-sm);
-	white-space: pre-wrap;
-	overflow-wrap: anywhere;
-	max-height: 420px;
-	overflow-y: auto;
 }
 
 .kv {

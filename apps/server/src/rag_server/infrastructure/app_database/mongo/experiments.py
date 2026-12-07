@@ -6,7 +6,7 @@ from pymongo.collection import Collection
 from pymongo.errors import PyMongoError
 
 from rag_server.infrastructure.app_database.base import ExperimentStore
-from rag_server.infrastructure.app_database.mongo.history import MongoDocument
+from rag_server.infrastructure.app_database.mongo.documents import MongoDocument
 from rag_server.infrastructure.app_database.schemas import (
     ExperimentSummary,
     StoredExperiment,

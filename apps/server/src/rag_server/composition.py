@@ -58,7 +58,7 @@ from rag_server.application.infrastructure.switching import (
     reindex_knowledge_bases,
 )
 from rag_server.application.jobs.registry import JobRegistry
-from rag_server.application.jobs.schemas import BatchExecution, BatchJob, Experiment
+from rag_server.application.jobs.schemas import BatchExecution, Experiment
 from rag_server.application.knowledge_base_drafts.registry import KnowledgeBaseDraftRegistry
 from rag_server.application.knowledge_base_drafts.service import discard_stale_drafts
 from rag_server.application.knowledge_bases.bootstrap import bootstrap_knowledge_bases
@@ -85,11 +85,7 @@ from rag_server.application.strategies.factory import StrategyFactory
 from rag_server.application.strategies.optional_agent_tools import build_optional_agent_tools
 from rag_server.application.strategies.schemas import StrategyComponents
 from rag_server.config import Settings, read_provider_environment
-from rag_server.infrastructure.app_database.base import (
-    AppDatabase,
-    ExecutionHistoryStore,
-    ExperimentStore,
-)
+from rag_server.infrastructure.app_database.base import AppDatabase, ExperimentStore
 from rag_server.infrastructure.auth.errors import AdminAccountStoreError
 from rag_server.infrastructure.auth.password_hasher import BcryptPasswordHasher
 from rag_server.infrastructure.auth.session_tokens import (
@@ -324,10 +320,6 @@ def get_app_database() -> AppDatabase:
     return get_infrastructure_factory().app_database(database_key)
 
 
-def get_execution_history() -> ExecutionHistoryStore:
-    return get_app_database().history
-
-
 def get_experiment_store() -> ExperimentStore:
     return get_app_database().experiments
 
@@ -481,7 +473,6 @@ def get_batch_execution(resolved: ResolvedProviders) -> BatchExecution:
         components=get_strategy_components(resolved),
         evaluator=get_answer_evaluator(resolved),
         tracing=get_tracing(),
-        history=get_execution_history(),
         correctness_judge_configured=resolved.key.decision is not None,
         execution_tuning=get_execution_tuning(),
     )
@@ -516,10 +507,6 @@ def get_ingestion_pipeline(
 
 def get_active_ingestion_pipeline(embedding_key: ResolvedRoleKey) -> IngestionPipeline:
     return get_ingestion_pipeline(embedding_key, get_active_infrastructure_key())
-
-
-def get_job_registry(request: Request) -> JobRegistry[BatchJob]:
-    return request.app.state.jobs
 
 
 def get_experiments_registry(request: Request) -> JobRegistry[Experiment]:
@@ -744,7 +731,6 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = overridden_provider(app, get_settings)()
     configure_logging(settings.environment)
     app.state.tracing = overridden_provider(app, get_tracing)()
-    app.state.jobs = JobRegistry()
     app.state.experiments = JobRegistry()
     app.state.dataset_generations = JobRegistry()
     app.state.index_builds = IndexBuildRegistry()

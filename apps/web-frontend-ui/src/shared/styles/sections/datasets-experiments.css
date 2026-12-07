@@ -472,3 +472,469 @@
 .case-draft .field-textarea {
 	min-height: 64px;
 }
+
+/* The knowledge base filter in the experiments table toolbar. */
+.experiment-list-filter {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-8) var(--spacing-16);
+}
+
+.experiment-list-filter-trigger {
+	width: auto;
+	min-width: 240px;
+	min-height: 36px;
+	padding: var(--spacing-4) var(--spacing-12);
+}
+
+.experiment-list-filter-trigger .select-trigger-value {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-8);
+}
+
+.experiment-list-filter-trigger .lucide {
+	flex: none;
+	color: var(--text-subtle);
+}
+
+/* New experiment: the setup fields, then one row per contender with its pipeline drawn. */
+.experiment-setup {
+	display: grid;
+	gap: var(--spacing-16) var(--spacing-20);
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+	align-items: start;
+}
+
+.contender-legend {
+	margin: 0;
+}
+
+.contender-skeleton {
+	display: block;
+	height: 168px;
+	border-radius: var(--radius-cards);
+}
+
+.contender-list {
+	display: grid;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.contender-row {
+	display: grid;
+	gap: var(--spacing-12);
+	padding: var(--spacing-16) 0 var(--spacing-20);
+	border-bottom: 1px solid var(--border-hairline);
+}
+
+.contender-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-8) var(--spacing-12);
+	min-height: 36px;
+}
+
+.contender-number {
+	min-width: 20px;
+	font-family: var(--font-code);
+	font-size: var(--text-label);
+	color: var(--text-subtle);
+	font-variant-numeric: tabular-nums;
+}
+
+/* The architecture choice: a segmented control (role 2), every option visible at once. */
+.contender-architectures {
+	display: inline-flex;
+	flex-wrap: wrap;
+	gap: 2px;
+	max-width: 100%;
+	margin: 0;
+	padding: 2px;
+	border: 0;
+	border-radius: var(--radius-buttons);
+	background: var(--surface-nested);
+	box-shadow: var(--elevation-hairline);
+}
+
+.contender-architecture {
+	height: 28px;
+	padding: 0 var(--spacing-8);
+	border: 0;
+	border-radius: var(--radius-badges);
+	background: transparent;
+	color: var(--text-muted);
+	font: inherit;
+	font-size: var(--text-label-sm);
+	font-weight: var(--font-weight-medium);
+	white-space: nowrap;
+	cursor: pointer;
+	transition:
+		background-color 150ms ease,
+		color 150ms ease;
+}
+
+.contender-architecture:hover:not(:disabled) {
+	background: var(--surface-raised);
+	color: var(--text-strong);
+}
+
+.contender-architecture[aria-pressed="true"] {
+	background: var(--surface-raised);
+	box-shadow: var(--elevation-hairline);
+	color: var(--accent-brand);
+}
+
+.contender-architecture:disabled {
+	opacity: 0.4;
+	cursor: not-allowed;
+}
+
+.contender-name {
+	min-width: 0;
+	font-size: var(--text-body-sm);
+	font-weight: var(--font-weight-medium);
+	color: var(--text-strong);
+	overflow-wrap: anywhere;
+}
+
+.contender-actions {
+	display: flex;
+	gap: 2px;
+	margin-left: auto;
+}
+
+/* The pipeline is the row's data canvas (role 4): stages on one Obsidian tone, no stroke. */
+.contender-pipeline {
+	display: grid;
+	min-width: 0;
+	margin: 0;
+	border: 0;
+	grid-auto-flow: column;
+	grid-auto-columns: minmax(196px, 1fr);
+	padding: var(--spacing-16) var(--spacing-8);
+	border-radius: var(--radius-cards);
+	background: var(--surface-card);
+	overflow-x: auto;
+}
+
+.contender-stage {
+	display: grid;
+	grid-template-rows: auto 1fr;
+	gap: var(--spacing-16);
+	min-width: 0;
+	padding: 0 var(--spacing-12);
+}
+
+.contender-stage-nodes {
+	position: relative;
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--spacing-4);
+}
+
+/* The teal connector from the previous column runs through the gap between the two. */
+.contender-stage + .contender-stage .contender-stage-nodes::before {
+	content: "";
+	position: absolute;
+	top: 13px;
+	right: 100%;
+	width: var(--spacing-24);
+	height: 1.5px;
+	background: var(--accent-diagram);
+}
+
+.contender-stage-settings {
+	display: grid;
+	gap: var(--spacing-12);
+	align-content: start;
+}
+
+.contender-stage-empty {
+	font-size: var(--text-label-sm);
+	color: var(--text-subtle);
+}
+
+.contender-select.select-trigger {
+	width: auto;
+	max-width: 100%;
+	min-height: 32px;
+	padding: var(--spacing-4) var(--spacing-12);
+	font-family: var(--font-code);
+	font-size: var(--text-label-sm);
+}
+
+.compact-setting .contender-model-trigger {
+	justify-content: space-between;
+	max-width: 100%;
+	min-height: 32px;
+	height: 32px;
+	padding: 0 var(--spacing-12);
+	background: var(--surface-nested);
+	box-shadow: var(--elevation-hairline);
+	font-family: var(--font-code);
+	font-size: var(--text-label-sm);
+}
+
+.contender-model-name {
+	max-width: 22ch;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.contender-model-popover {
+	width: min(360px, calc(100vw - 32px));
+	padding: var(--spacing-16);
+}
+
+.contender-add {
+	display: grid;
+	gap: var(--spacing-8);
+	padding-top: var(--spacing-8);
+}
+
+.contender-add-list {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--spacing-4) var(--spacing-16);
+}
+
+/* Experiment results: the tie-break switch in a panel head. */
+.segmented-compact label {
+	min-height: 32px;
+	padding: var(--spacing-4) var(--spacing-12);
+	font-size: var(--text-label);
+}
+
+/* Win rate, row against column: each cell is a control tinted by how far the row is from even. */
+.win-rate-matrix .matrix {
+	min-width: 0;
+}
+
+.win-rate-matrix .matrix th,
+.win-rate-matrix .matrix td {
+	padding: var(--spacing-4);
+}
+
+.win-rate-row-label {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	max-width: 240px;
+	font-size: var(--text-label);
+	font-weight: var(--font-weight-regular);
+	color: var(--text-body);
+}
+
+.win-rate-row-name {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.win-rate-cell {
+	width: 100%;
+	min-width: 48px;
+	height: 40px;
+	border: 0;
+	border-radius: var(--radius-badges);
+	background: var(--cell-tint);
+	color: var(--text-strong);
+	font: inherit;
+	font-family: var(--font-code);
+	font-size: var(--text-label);
+	font-variant-numeric: tabular-nums;
+	cursor: pointer;
+	transition: filter 150ms ease;
+}
+
+.win-rate-cell:hover {
+	filter: brightness(1.2);
+}
+
+.win-rate-diagonal {
+	display: block;
+	height: 40px;
+	border-radius: var(--radius-badges);
+	background: var(--surface-nested);
+}
+
+.win-rate-empty {
+	font-size: var(--text-label-sm);
+	color: var(--text-subtle);
+}
+
+/* Standings: rows on the panel, the champion's rank in violet. */
+.standings {
+	display: grid;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.standing {
+	display: grid;
+	grid-template-columns: 24px minmax(0, 1fr) auto;
+	gap: var(--spacing-4) var(--spacing-12);
+	align-items: center;
+	padding: var(--spacing-8) 0;
+	border-bottom: 1px solid var(--border-hairline);
+	font-size: var(--text-label);
+}
+
+.standing:last-child {
+	border-bottom: 0;
+}
+
+.standing-rank {
+	display: inline-flex;
+	justify-content: flex-end;
+	font-family: var(--font-code);
+	color: var(--text-subtle);
+}
+
+.standing[data-champion] .standing-rank {
+	color: var(--accent-brand);
+}
+
+.standing-name {
+	display: grid;
+	gap: 2px;
+	min-width: 0;
+	color: var(--text-strong);
+	overflow-wrap: anywhere;
+}
+
+.standing-record {
+	white-space: nowrap;
+	color: var(--text-body);
+}
+
+/* The meter runs under the name and the record, so a narrow panel keeps each name on one line. */
+.standing .meter {
+	grid-column: 2 / -1;
+}
+
+/* Latency by stage: one stacked bar per contender on a shared scale, each segment with its time. */
+.stage-latency {
+	display: grid;
+	gap: var(--spacing-16);
+}
+
+.stage-latency-rows,
+.stage-latency-legend {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.stage-latency-rows {
+	display: grid;
+	gap: var(--spacing-8);
+}
+
+.stage-latency-row {
+	display: grid;
+	grid-template-columns: minmax(140px, 240px) minmax(0, 1fr) 72px;
+	gap: var(--spacing-12);
+	align-items: center;
+}
+
+.stage-latency-label {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	min-width: 0;
+	overflow: hidden;
+	font-family: var(--font-code);
+	font-size: var(--text-label);
+	color: var(--text-body);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.stage-latency-number {
+	flex: none;
+	color: var(--text-subtle);
+}
+
+.stage-latency-track {
+	display: flex;
+	gap: 2px;
+	min-width: 0;
+	height: 24px;
+}
+
+.stage-latency-segment {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 2px;
+	height: 100%;
+	overflow: hidden;
+	border-radius: 3px;
+	background: var(--latency-color);
+	box-shadow: var(--latency-outline);
+	font-family: var(--font-code);
+	font-size: var(--text-caption);
+	font-variant-numeric: tabular-nums;
+	color: var(--latency-ink);
+	text-overflow: clip;
+	white-space: nowrap;
+}
+
+.stage-latency-total {
+	font-family: var(--font-code);
+	font-size: var(--text-label);
+	font-variant-numeric: tabular-nums;
+	text-align: right;
+	color: var(--text-strong);
+}
+
+.stage-latency-legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--spacing-8) var(--spacing-16);
+	font-size: var(--text-label-sm);
+	color: var(--text-muted);
+}
+
+.stage-latency-legend li {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-8);
+}
+
+.stage-latency-swatch {
+	width: 12px;
+	height: 12px;
+	flex: none;
+	border-radius: var(--radius-round);
+	background: var(--latency-color);
+	box-shadow: var(--latency-outline);
+}
+
+/* The duel drawer: the question column wraps, the rest stays on one line. */
+.duel-question {
+	min-width: 24ch;
+	max-width: 48ch;
+	font-weight: var(--font-weight-regular);
+	text-align: left;
+	overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+	.stage-latency-row {
+		grid-template-columns: minmax(0, 1fr) 64px;
+	}
+
+	.stage-latency-track {
+		grid-column: 1 / -1;
+		grid-row: 2;
+	}
+}

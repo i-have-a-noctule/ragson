@@ -12,7 +12,6 @@ from rag_server.infrastructure.app_database.errors import AppDatabaseOperationEr
 from rag_server.infrastructure.app_database.schemas import AppDatabaseName
 from rag_server.infrastructure.app_database.sql.datasets import SqlDatasetStore
 from rag_server.infrastructure.app_database.sql.experiments import SqlExperimentStore
-from rag_server.infrastructure.app_database.sql.history import SqlExecutionHistoryStore
 from rag_server.infrastructure.app_database.sql.migrations import migrate_sql_app_database
 from rag_server.infrastructure.app_database.sql.tables import METADATA
 
@@ -44,7 +43,6 @@ class SqlAppDatabase(AppDatabase):
                 client=type(self).__name__, operation=CONNECT_OPERATION, cause=str(error)
             ) from error
         self._engine = engine
-        self._history = SqlExecutionHistoryStore(engine=engine)
         self._datasets = SqlDatasetStore(engine=engine)
         self._experiments = SqlExperimentStore(engine=engine)
 
@@ -76,11 +74,6 @@ class SqlAppDatabase(AppDatabase):
                 client=cls.__name__, operation=CONNECT_OPERATION, cause=str(error)
             ) from error
         return PostgresAppDatabase(engine=engine, tracing=tracing)
-
-    @property
-    @override
-    def history(self) -> SqlExecutionHistoryStore:
-        return self._history
 
     @property
     @override

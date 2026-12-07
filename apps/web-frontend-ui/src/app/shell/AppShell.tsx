@@ -2,33 +2,14 @@ import { useLocation, useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useCallback, useState } from "react";
 
 import { isStandaloneAuthPath } from "@/features/auth";
-import { ExperimentSettings } from "@/features/experiments";
 import { useKeyboardShortcuts } from "@/shared/hooks/useKeyboardShortcuts";
 import { SidebarInset, SidebarProvider } from "@/shared/ui/sidebar";
 import { CommandPalette } from "./CommandPalette";
-import { ContextColumn } from "./ContextColumn";
 import { useRailExpanded } from "./rail-state";
 import { SectionRail } from "./SectionRail";
-import {
-	type SectionInfo,
-	type SectionPath,
-	sectionForShortcut,
-	sectionOf,
-} from "./sections";
+import { type SectionInfo, sectionForShortcut, sectionOf } from "./sections";
 import { useConsoleSignals } from "./useConsoleSignals";
 import { WorkspaceBar } from "./WorkspaceBar";
-
-interface ContextPanel {
-	label: string;
-	content: ReactNode;
-}
-
-const CONTEXT_PANELS: Partial<Record<SectionPath, ContextPanel>> = {
-	"/experiments": {
-		label: "Experiment providers",
-		content: <ExperimentSettings />,
-	},
-};
 
 /** The gate screens (setup, sign-in) render alone, so the shell's list queries never start before sign-in. */
 export function AppShell({ children }: { children: ReactNode }) {
@@ -41,7 +22,6 @@ function ConsoleShell({ children }: { children: ReactNode }) {
 	const navigate = useNavigate();
 	const { pathname } = useLocation();
 	const section = sectionOf(pathname);
-	const contextPanel = section ? CONTEXT_PANELS[section.path] : undefined;
 	const [isSearchOpen, setIsSearchOpen] = useState(false);
 	const { isExpanded: isRailExpanded, setExpanded: setRailExpanded } =
 		useRailExpanded();
@@ -82,15 +62,9 @@ function ConsoleShell({ children }: { children: ReactNode }) {
 				onSectionChange={showSection}
 				onOpenSearch={openSearch}
 			/>
-			{contextPanel && (
-				<ContextColumn label={contextPanel.label}>
-					{contextPanel.content}
-				</ContextColumn>
-			)}
 			<SidebarInset className="min-w-0">
 				<WorkspaceBar
 					section={section}
-					contextLabel={contextPanel?.label ?? null}
 					modelsHealth={modelsHealth}
 					storageHealth={storageHealth}
 					onOpenSearch={openSearch}
@@ -101,10 +75,10 @@ function ConsoleShell({ children }: { children: ReactNode }) {
 				isOpen={isSearchOpen}
 				onOpenChange={setIsSearchOpen}
 				onSectionChange={showSection}
-				onOpenExecution={(executionId) =>
+				onOpenExperiment={(experimentId) =>
 					void navigate({
-						to: "/history/$executionId",
-						params: { executionId },
+						to: "/experiments/$experimentId",
+						params: { experimentId },
 					})
 				}
 			/>

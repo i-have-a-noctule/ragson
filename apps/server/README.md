@@ -14,16 +14,14 @@ clientes externos). `composition.py` es la raíz de composición única.
 
 ```
 api/                    # Capa HTTP: slices verticales por recurso
-├── rag/                #   router + dependencies (execution/batch)
-├── evaluations/        #   router + dependencies
+├── rag/                #   router + dependencies (una ejecución y catálogo de parámetros)
+├── experiments/        #   router + dependencies
 ├── knowledge_bases/    #   router + schemas + dependencies
-├── history/            #   router
 ├── health.py           #   router fino (recurso delgado)
 ├── dependencies.py     #   guardas compartidas (readiness, errores upstream)
 └── schemas.py          #   DTOs HTTP compartidos (HealthStatus)
 application/            # Capa de servicio: orquestación y casos de uso
-├── jobs/               #   trabajos de lote/evaluación (asyncio) + post_execution
-├── executions.py       #   registro/carga de ejecuciones en el historial
+├── jobs/               #   experimentos por contendientes (asyncio) + post_execution
 ├── execution.py        #   execute_query + catálogo de parámetros
 ├── ingestion/          #   pipeline incremental a Chroma/Neo4j + preview de chunking
 ├── indexes/            #   ciclo de vida de índices de chunking
@@ -38,7 +36,6 @@ domain/                 # Lógica de negocio pura (sin clientes I/O)
 └── knowledge/          #   OKF v0.2: schemas + loader permisivo
 infrastructure/         # Persistencia y clientes externos (named por rol)
 ├── stores/             #   VectorStore/GraphStore (Protocol) + Chroma/Neo4j + metadata
-├── history/            #   historial de ejecuciones en SQLite (./data/rag.sqlite3)
 ├── llm/                #   EmbeddingProvider/LLMProvider (Protocol) + OpenRouter + locales
 ├── tracing/            #   TracingRuntime (Protocol) + no-op
 ├── model_clients/      #   LettuceDetect + juez Jev (Decisions API)
@@ -66,7 +63,7 @@ dependencias es siempre hacia dentro: `api → application → domain ← infras
 ## Embeddings
 
 Tres opciones seleccionables **por petición** (parámetro `embedding` en `/rag/execute`,
-`/rag/batch`, `POST /knowledge-bases/{id}/ingest` y query param en `GET /knowledge-bases`
+`POST /experiments` (por contendiente), `POST /knowledge-bases/{id}/ingest` y query param en `GET /knowledge-bases`
 y `GET /knowledge-bases/{id}/status`); `DEFAULT_EMBEDDING` fija la opción por defecto
 cuando la petición no lo indica:
 
@@ -113,9 +110,10 @@ Cada respuesta se puntúa, tenga o no respuesta esperada:
 
 - `POST /rag/execute`: se evalúa **en segundo plano** tras responder (sin latencia
   extra).
-- `POST /rag/batch`: cada `run` incluye `evaluation` (más el acuerdo entre estrategias).
-- `POST /evaluations`: ejecuta un dataset con respuestas esperadas contra varias
-  estrategias y devuelve un scorecard por estrategia.
+- `POST /experiments`: ejecuta un dataset con respuestas esperadas contra una lista de
+  **contendientes** (cada uno con su estrategia, índice, parámetros y modelos) y devuelve un
+  scorecard por contendiente. Cada `run` incluye `evaluation` (más el acuerdo entre los
+  contendientes del mismo caso).
 
 **Gates** (si uno falla, la respuesta falla):
 
@@ -131,22 +129,35 @@ Cada respuesta se puntúa, tenga o no respuesta esperada:
 ejecuciones) y, solo en `agentic`, `tool_call_count`, `duplicate_search_count` y
 `evidence_path_score` (citas que el agente leyó con `read_concept`).
 
-**Métricas con respuesta esperada** (solo `/evaluations`): `correctness_probability`
+**Métricas con respuesta esperada** (solo `/experiments`): `correctness_probability`
 (Jev de TypeSafe vía la Decisions API de OpenRouter con `OPENROUTER_API_KEY`;
 modelo en `JEV_MODEL`), `token_recall`,
 `source_recall`, `mean_reciprocal_rank` y `normalized_discounted_cumulative_gain` contra
 `expected_source_paths`.
 
 ```bash
-curl -X POST localhost:8000/evaluations -H 'content-type: application/json' -d '{
+curl -X POST localhost:8000/experiments -H 'content-type: application/json' -d '{
+  "name": "top_k sweep",
   "dataset_id": "noctule_corp",
-  "strategies": ["simple", "hybrid_bm25_rerank", "agentic"],
-  "baseline_strategy": "simple"
+  "knowledge_base_id": "noctule_corp",
+  "contenders": [
+    {"contender_id": "simple-top-k-3", "strategy": "simple", "parameters": {"simple": {"top_k": 3}}},
+    {"contender_id": "simple-top-k-8", "strategy": "simple", "parameters": {"simple": {"top_k": 8}}},
+    {"contender_id": "agentic", "strategy": "agentic", "index_id": "recursive-1000-200",
+     "providers": {"llm": {"connection_id": "env:openrouter", "model": "openai/gpt-4.1"}}}
+  ],
+  "providers": {},
+  "baseline_contender_id": "simple-top-k-3"
 }'
-# → 202 {"job_id": "..."}; GET /evaluations/{job_id} devuelve cases[].runs[].evaluation,
-#   scorecards[] (media + IC 95 % bootstrap por métrica, y diferencia pareada contra el
-#   baseline) y calibration (gates y señales sin referencia contrastados con Jev)
+# → 202 {"experiment_id": "..."}; GET /experiments/{experiment_id} devuelve contenders[]
+#   (con sus provider_selections efectivas), cases[].runs[] (cada run nombra su
+#   contender_id), scorecards[] (uno por contendiente: media + IC 95 % bootstrap por
+#   métrica, y diferencia pareada contra el contendiente baseline) y calibration
 ```
+
+Un contendiente hereda las `providers` compartidas rol a rol: solo cambia los roles que
+indica. `decision` (el juez de correctness) solo se elige en las compartidas, nunca por
+contendiente, así que todos los contendientes se juzgan con el mismo modelo.
 
 Los datasets viven en `evaluation_datasets/{dataset_id}.json` (`EVALUATION_DATASETS_DIRECTORY`).
 `calibration` sirve para fijar los umbrales: muestra cuántas veces cada gate coincide con
@@ -177,19 +188,22 @@ Cada conexión de Infrastructure comprueba la versión del servidor al conectars
 | Chroma | 1.0 | API v2 del cliente chromadb 1.x |
 | Pinecone | — | servicio gestionado, sin versión de servidor |
 
-## Historial de ejecuciones
+## Experimentos guardados
 
-Cada ejecución terminada se guarda en la base de datos de la app (SQLite por defecto;
-PostgreSQL o MongoDB desde Infrastructure): comparaciones (`POST /rag/batch`),
-evaluaciones de dataset (`POST /evaluations`) y ejecuciones sueltas (`POST /rag/execute`),
-con sus respuestas, pasajes, traza, latencia, tokens y evaluación.
+Cada experimento terminado se guarda en la base de datos de la app (SQLite por defecto;
+PostgreSQL o MongoDB desde Infrastructure) con sus contendientes, respuestas, pasajes, traza,
+latencia, tokens, evaluación y scorecards. `POST /rag/execute` no guarda nada: responde y
+puntúa su traza en segundo plano.
 
 - Con `builtin:sqlite` el fichero es `./data/rag.sqlite3` (`HISTORY_DATABASE_PATH`); el backend
   lo crea. Los datasets de `evaluation_datasets/` se importan a la base de datos activa al arrancar.
-- `GET /history?limit=50&kind=batch|evaluation|single` lista los resúmenes, del más nuevo al
-  más antiguo; `GET /history/{execution_id}` devuelve la ejecución completa.
-- En la UI, "Execution history" lista lo guardado y abre cualquier comparación en las vistas
-  habituales (Overview, Pipelines, Evaluation).
+- `GET /experiments?limit=50` lista los resúmenes, del más nuevo al más antiguo;
+  `GET /experiments/{experiment_id}` devuelve el experimento completo y
+  `GET /experiments/{experiment_id}/comparison?baseline_experiment_id=...` compara cada
+  contendiente con el contendiente equivalente del otro experimento.
+- Los experimentos guardados antes de los contendientes se leen como un contendiente por
+  estrategia e índice (`<estrategia>-<índice>`). La tabla o colección `executions` del antiguo
+  historial ya no se lee ni se escribe, y no se borra.
 
 ## Tests
 

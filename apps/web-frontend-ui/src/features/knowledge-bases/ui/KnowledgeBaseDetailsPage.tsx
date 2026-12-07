@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Layers } from "lucide-react";
-import { useSettledEmbeddingSelection } from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
 import { batchFailureMessage } from "@/shared/lib/batch-delete";
 import { Alert } from "@/shared/ui/Alert";
@@ -17,6 +16,7 @@ import {
 	indexesQueryOptions,
 	useKnowledgeBases,
 } from "../api/knowledge-base-queries";
+import { DEFAULT_EMBEDDING } from "../model/default-embedding";
 import { displayNameOf } from "../model/knowledge-base-details";
 import type { KnowledgeBaseDetailsSearch } from "../model/knowledge-base-stages";
 import type { IndexInfo } from "../model/knowledge-base-types";
@@ -34,7 +34,7 @@ export function KnowledgeBaseDetailsPage({
 }: KnowledgeBaseDetailsPageProps) {
 	const navigate = useNavigate();
 	const knowledgeBases = useKnowledgeBases();
-	const embedding = useSettledEmbeddingSelection();
+	const embedding = DEFAULT_EMBEDDING;
 	const indexes = useQuery(indexesQueryOptions(knowledgeBaseId, embedding));
 	const deleteIndexes = useDeleteIndexes();
 	const makeDefaultIndex = useMakeDefaultIndex();

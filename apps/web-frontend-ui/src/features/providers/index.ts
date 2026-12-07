@@ -37,11 +37,6 @@ export { ProvenanceList } from "./ui/ProvenanceList";
 export { ProviderConnectionFormPage } from "./ui/ProviderConnectionFormPage";
 export { ProviderConnectionPage } from "./ui/ProviderConnectionPage";
 export { ProviderRolePage } from "./ui/ProviderRolePage";
-export { ProviderRolePickers } from "./ui/ProviderRolePickers";
 export { ProvidersPage } from "./ui/ProvidersPage";
 export { StatusBadge, StatusLight } from "./ui/StatusBadge";
-export {
-	useDefaultSelection,
-	useProviderSelections,
-	useSettledEmbeddingSelection,
-} from "./ui/useProviderSelections";
+export { useRoleDefault } from "./ui/useRoleDefault";

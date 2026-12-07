@@ -9,7 +9,10 @@ import {
 	SelectValue,
 } from "@/shared/ui/select";
 import type { ProvidersState } from "../api/provider-queries";
-import type { ProviderSelection } from "../model/provider-types";
+import type {
+	ProviderCapability,
+	ProviderSelection,
+} from "../model/provider-types";
 import { ModelCombobox } from "./ModelCombobox";
 
 const SERVER_DEFAULT_VALUE = "server-default";
@@ -18,18 +21,26 @@ interface LanguageModelPickerProps {
 	providers: ProvidersState;
 	selection: ProviderSelection | null;
 	onSelectionChange: (selection: ProviderSelection | null) => void;
+	/** The kind of model to pick; an embedding picker lists the embedding connections. */
+	capability?: Extract<ProviderCapability, "llm" | "embedding">;
+	label?: string;
+	/** What the first option is called: the model used when nothing is picked here. */
+	defaultLabel?: string;
 }
 
-/** A language model for one job: a connection with an LLM, then one of its models, or the server default. */
+/** A model for one job: a connection with the capability, then one of its models, or the default. */
 export function LanguageModelPicker({
 	providers,
 	selection,
 	onSelectionChange,
+	capability = "llm",
+	label = "Language model",
+	defaultLabel = "Server default",
 }: LanguageModelPickerProps) {
 	const connectionFieldId = useId();
 	if (providers.status !== "ready") return null;
 	const languageModelConnections = providers.connections.filter((connection) =>
-		connection.enabled_capabilities.includes("llm"),
+		connection.enabled_capabilities.includes(capability),
 	);
 	const selectedConnection = languageModelConnections.find(
 		(connection) => connection.connection_id === selection?.connection_id,
@@ -45,7 +56,7 @@ export function LanguageModelPicker({
 		<div className="parameter-grid">
 			<div className="field">
 				<Label htmlFor={connectionFieldId} icon={Cpu}>
-					Language model
+					{label}
 				</Label>
 				<Select
 					value={selection?.connection_id ?? SERVER_DEFAULT_VALUE}
@@ -61,7 +72,7 @@ export function LanguageModelPicker({
 						<SelectValue />
 					</SelectTrigger>
 					<SelectContent>
-						<SelectItem value={SERVER_DEFAULT_VALUE}>Server default</SelectItem>
+						<SelectItem value={SERVER_DEFAULT_VALUE}>{defaultLabel}</SelectItem>
 						{languageModelConnections.map((connection) => (
 							<SelectItem
 								key={connection.connection_id}
@@ -78,7 +89,7 @@ export function LanguageModelPicker({
 					key={selection.connection_id}
 					label="Model"
 					connectionId={selection.connection_id}
-					capability="llm"
+					capability={capability}
 					value={selection.model}
 					supportsLiveListing={supportsLiveListing}
 					onChange={(model) => onSelectionChange({ ...selection, model })}

@@ -7,17 +7,13 @@ from rag_sdk.tracing.base import TracingRuntime
 from rag_server.infrastructure.app_database.base import AppDatabase
 from rag_server.infrastructure.app_database.errors import AppDatabaseOperationError
 from rag_server.infrastructure.app_database.mongo.datasets import MongoDatasetStore
+from rag_server.infrastructure.app_database.mongo.documents import MongoDocument
 from rag_server.infrastructure.app_database.mongo.experiments import MongoExperimentStore
-from rag_server.infrastructure.app_database.mongo.history import (
-    MongoDocument,
-    MongoExecutionHistoryStore,
-)
 from rag_server.infrastructure.app_database.mongo.migrations import migrate_mongo_app_database
 from rag_server.infrastructure.app_database.schemas import AppDatabaseName
 
 DEFAULT_MONGODB_DATABASE_NAME = "rag"
 SERVER_SELECTION_TIMEOUT_MS = 5000
-EXECUTIONS_COLLECTION = "executions"
 DATASETS_COLLECTION = "datasets"
 EXPERIMENTS_COLLECTION = "experiments"
 PING_COMMAND = "ping"
@@ -47,7 +43,6 @@ class MongoAppDatabase(AppDatabase):
             ) from error
         database = self._client[database_name]
         try:
-            self._history = MongoExecutionHistoryStore(collection=database[EXECUTIONS_COLLECTION])
             self._datasets = MongoDatasetStore(collection=database[DATASETS_COLLECTION])
             self._experiments = MongoExperimentStore(collection=database[EXPERIMENTS_COLLECTION])
             migrate_mongo_app_database(database, datasets_collection=database[DATASETS_COLLECTION])
@@ -56,11 +51,6 @@ class MongoAppDatabase(AppDatabase):
             raise AppDatabaseOperationError(
                 client=type(self).__name__, operation=CONNECT_OPERATION, cause=str(error)
             ) from error
-
-    @property
-    @override
-    def history(self) -> MongoExecutionHistoryStore:
-        return self._history
 
     @property
     @override

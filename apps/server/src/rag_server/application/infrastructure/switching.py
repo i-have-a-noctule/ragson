@@ -136,7 +136,6 @@ def _copy_previous_database(
     tracker.finish(copy_counts)
     logger.info(
         "database_copy_finished",
-        executions=copy_counts.executions_copied,
         datasets=copy_counts.datasets_copied,
         experiments=copy_counts.experiments_copied,
     )

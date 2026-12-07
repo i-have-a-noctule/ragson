@@ -9,10 +9,16 @@ from rag_server.application.datasets.errors import (
     EmptyDatasetSelectionError,
     UnknownExperimentCasesError,
 )
+from rag_server.application.jobs.contenders import plan_experiment_execution
 from rag_server.application.jobs.errors import UnreadableExperimentError
-from rag_server.application.jobs.schemas import BatchExecution, ExperimentRequest
+from rag_server.application.jobs.schemas import (
+    BatchExecution,
+    ExecutionForSelections,
+    ExperimentExecution,
+    ExperimentRequest,
+)
 from rag_server.application.providers.resolution import ProviderSelectionResolver
-from rag_server.application.providers.schemas import ResolvedProviders
+from rag_server.application.providers.role_schemas import ProviderSelections
 from rag_server.composition import get_batch_execution, get_provider_selection_resolver
 from rag_server.infrastructure.app_database.errors import (
     AppDatabaseOperationError,
@@ -30,18 +36,22 @@ UNAVAILABLE_ERRORS = (AppDatabaseOperationError,)
 logger = get_logger(__name__)
 
 
-def get_experiment_providers(
-    request: ExperimentRequest,
+def get_execution_for_selections(
     resolver: ProviderSelectionResolver = Depends(get_provider_selection_resolver),
-) -> ResolvedProviders:
-    return resolve_providers_or_http(request.providers, resolver)
+) -> ExecutionForSelections:
+    def execution_for(selections: ProviderSelections) -> BatchExecution:
+        providers = resolve_providers_or_http(selections, resolver)
+        with provider_selection_errors_to_http():
+            return get_batch_execution(providers)
+
+    return execution_for
 
 
 def get_experiment_execution(
-    providers: ResolvedProviders = Depends(get_experiment_providers),
-) -> BatchExecution:
-    with provider_selection_errors_to_http():
-        return get_batch_execution(providers)
+    request: ExperimentRequest,
+    execution_for: ExecutionForSelections = Depends(get_execution_for_selections),
+) -> ExperimentExecution:
+    return plan_experiment_execution(request, execution_for)
 
 
 @contextmanager

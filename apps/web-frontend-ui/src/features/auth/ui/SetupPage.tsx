@@ -1,4 +1,4 @@
-import { KeyRound, Terminal, UserPlus, UserRound } from "lucide-react";
+import { Terminal, UserPlus, UserRound } from "lucide-react";
 import { type SyntheticEvent, useState } from "react";
 
 import { Button } from "@/shared/ui/button";
@@ -16,6 +16,7 @@ import { formText } from "../model/form-values";
 import { AuthFailureAlert } from "./AuthFailureAlert";
 import { AuthLayout } from "./AuthLayout";
 import { PasswordField } from "./PasswordField";
+import { SetupTokenField } from "./SetupTokenField";
 
 const FIELD = {
 	setupToken: "setup-token",
@@ -28,6 +29,7 @@ const FIELD = {
 export function SetupPage() {
 	const setUpAdmin = useSetUpAdmin();
 	const [failure, setFailure] = useState<AuthFailure | null>(null);
+	const [setupToken, setSetupToken] = useState("");
 
 	async function submit(event: SyntheticEvent<HTMLFormElement>) {
 		event.preventDefault();
@@ -44,7 +46,7 @@ export function SetupPage() {
 		setFailure(null);
 		try {
 			await setUpAdmin.mutateAsync({
-				setup_token: formText(form, FIELD.setupToken).trim(),
+				setup_token: setupToken.trim(),
 				username,
 				password,
 			});
@@ -65,20 +67,11 @@ export function SetupPage() {
 				noValidate
 				onSubmit={(event) => void submit(event)}
 			>
-				<div className="field">
-					<Label htmlFor={FIELD.setupToken} icon={KeyRound}>
-						Setup token
-					</Label>
-					<Input
-						id={FIELD.setupToken}
-						name={FIELD.setupToken}
-						className="auth-token-input"
-						autoComplete="off"
-						spellCheck={false}
-						placeholder="Paste the token"
-						required
-					/>
-				</div>
+				<SetupTokenField
+					id={FIELD.setupToken}
+					token={setupToken}
+					onTokenChange={setSetupToken}
+				/>
 				<div className="field">
 					<Label htmlFor="setup-username" icon={UserRound}>
 						Username

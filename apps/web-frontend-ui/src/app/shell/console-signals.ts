@@ -49,22 +49,6 @@ export function experimentsSignal(
 	};
 }
 
-export function runsSignal(statuses: readonly RunState[]): SectionSignal {
-	const completed = countOf(statuses, (status) => status === "completed");
-	const count = String(completed);
-	const failed = countOf(statuses, (status) => status === "failed");
-	if (failed > 0)
-		return { line: `${failed} failed`, level: "alert", count, attention: true };
-	if (completed === 0)
-		return { line: "No runs yet", level: "idle", count, attention: false };
-	return {
-		line: `${completed} completed`,
-		level: "ok",
-		count,
-		attention: false,
-	};
-}
-
 export function knowledgeBasesSignal(
 	knowledgeBases: readonly {
 		ingested: boolean;

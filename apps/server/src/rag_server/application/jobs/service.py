@@ -11,6 +11,7 @@ from pydantic import ValidationError
 
 from rag_sdk.core.errors import RagSdkError
 from rag_sdk.core.latency import LATENCY_DECIMAL_PLACES, elapsed_milliseconds_since
+from rag_sdk.embeddings.base import EmbeddingModel
 from rag_sdk.embeddings.schemas import EmbeddingRequest
 from rag_sdk.evaluation.aggregation import build_calibration, build_scorecards
 from rag_sdk.evaluation.agreement import cross_strategy_agreement
@@ -20,22 +21,30 @@ from rag_sdk.evaluation.schemas import (
     EvaluationCase,
     ScorecardMetric,
     ScoredAnswer,
+    StrategyScorecard,
 )
 from rag_sdk.strategies.schemas import RAGQuery, RAGResult
 from rag_sdk.tracing.schemas import ExecutionScope, RootObservationRequest
 from rag_server.application.datasets.service import evaluation_case, select_experiment_cases
-from rag_server.application.execution.execution_history import record_batch
 from rag_server.application.execution.service import execute_query
+from rag_server.application.jobs.contenders import (
+    matching_baseline_contender,
+    providers_used_by,
+    unique_strategies,
+)
 from rag_server.application.jobs.errors import UnknownJobError, UnreadableExperimentError
+from rag_server.application.jobs.legacy_experiments import (
+    LegacyExperiment,
+    experiment_from_legacy,
+)
 from rag_server.application.jobs.registry import JobRegistry
 from rag_server.application.jobs.schemas import (
-    BatchExecution,
-    BatchJob,
-    BatchRequest,
-    CaseBatch,
+    Contender,
+    ContenderExecution,
     EvaluationCaseResult,
     Experiment,
     ExperimentComparison,
+    ExperimentExecution,
     ExperimentRequest,
     JobStatus,
     RunStatus,
@@ -46,7 +55,6 @@ from rag_server.infrastructure.app_database.base import ExperimentStore
 from rag_server.infrastructure.app_database.errors import AppDatabaseError
 from rag_server.infrastructure.app_database.schemas import (
     Dataset,
-    DatasetCase,
     ExperimentSummary,
     StoredExperiment,
 )
@@ -61,32 +69,27 @@ CROSS_STRATEGY_AGREEMENT_METRIC = "cross_strategy_agreement"
 METRIC_DELTA_DECIMAL_PLACES = 4
 
 
-def plan_strategy_runs(request: BatchRequest) -> list[StrategyRun]:
-    return [
-        StrategyRun(strategy=strategy, index_id=index_id)
-        for strategy in request.strategies
-        for index_id in request.index_ids
-    ]
-
-
-def create_batch_job(request: BatchRequest) -> BatchJob:
-    return BatchJob(
-        job_id=uuid4().hex,
-        query=request.query,
-        knowledge_base_ids=request.knowledge_base_ids,
-        strategies=list(request.strategies),
-        index_ids=list(request.index_ids),
-        runs=plan_strategy_runs(request),
+def _contender_query(contender: Contender, question: str, knowledge_base_id: str) -> RAGQuery:
+    return RAGQuery(
+        query=question,
+        strategy=contender.strategy,
+        knowledge_base_ids=(knowledge_base_id,),
+        index_id=contender.index_id,
+        parameters=contender.parameters,
     )
 
 
 def _execute_query(
-    run_query: RAGQuery, execution: BatchExecution, scope: ExecutionScope
+    run_query: RAGQuery,
+    contender_execution: ContenderExecution,
+    execution: ExperimentExecution,
+    scope: ExecutionScope,
 ) -> RAGResult:
+    components = contender_execution.components
     return execute_query(
         run_query,
-        strategy=execution.strategy_factory.build(run_query, execution.components),
-        provenance=execution.components.provenance,
+        strategy=execution.strategy_factory.build(run_query, components),
+        provenance=components.provenance,
         tracing=execution.tracing,
         scope=scope,
     )
@@ -94,45 +97,56 @@ def _execute_query(
 
 async def _execute_run(
     run: StrategyRun,
-    request: BatchRequest,
-    execution: BatchExecution,
+    run_query: RAGQuery,
+    contender_execution: ContenderExecution,
+    execution: ExperimentExecution,
     scope: ExecutionScope,
-    job_id: str,
+    experiment_id: str,
 ) -> None:
     run.status = RunStatus.RUNNING
-    run_query = RAGQuery(
-        query=request.query,
-        strategy=run.strategy,
-        knowledge_base_ids=tuple(request.knowledge_base_ids),
-        index_id=run.index_id,
-        parameters=request.parameters,
-        concept_filter=request.concept_filter,
-    )
     try:
-        run.result = await asyncio.to_thread(_execute_query, run_query, execution, scope)
+        run.result = await asyncio.to_thread(
+            _execute_query, run_query, contender_execution, execution, scope
+        )
         run.status = RunStatus.DONE
     except RUN_FAILURES as error:
         run.error = str(error)
         run.status = RunStatus.FAILED
         logger.exception(
-            "batch_run_failed", job_id=job_id, strategy=run.strategy, index_id=run.index_id
+            "experiment_run_failed",
+            experiment_id=experiment_id,
+            contender_id=run.contender_id,
+            strategy=run.strategy,
+            index_id=run.index_id,
         )
 
 
 async def _guarded_run(
-    run: StrategyRun,
-    request: BatchRequest,
-    execution: BatchExecution,
-    scope: ExecutionScope,
-    job_id: str,
     run_gate: asyncio.Semaphore,
+    run: StrategyRun,
+    run_query: RAGQuery,
+    contender_execution: ContenderExecution,
+    execution: ExperimentExecution,
+    scope: ExecutionScope,
+    experiment_id: str,
 ) -> None:
     async with run_gate:
-        await _execute_run(run, request, execution, scope, job_id)
+        await _execute_run(run, run_query, contender_execution, execution, scope, experiment_id)
 
 
-def _warm_up_embeddings(execution: BatchExecution, query: str, session_id: str) -> float:
-    embedding_model = execution.components.embedding_model
+def _distinct_embedding_models(execution: ExperimentExecution) -> list[EmbeddingModel]:
+    embedding_models_by_name = {
+        contender_execution.components.embedding_model.model_name: (
+            contender_execution.components.embedding_model
+        )
+        for contender_execution in execution.contenders
+    }
+    return list(embedding_models_by_name.values())
+
+
+def _warm_up_embeddings(
+    embedding_model: EmbeddingModel, execution: ExperimentExecution, query: str, session_id: str
+) -> float:
     root_request = RootObservationRequest(
         name="embedding.warm_up",
         input=query,
@@ -146,23 +160,38 @@ def _warm_up_embeddings(execution: BatchExecution, query: str, session_id: str) 
         return round(elapsed_milliseconds_since(started), LATENCY_DECIMAL_PLACES)
 
 
-async def _record_embedding_warm_up(
-    job: BatchJob, request: BatchRequest, execution: BatchExecution
+async def _warm_up_every_embedding_model(
+    experiment: Experiment, execution: ExperimentExecution
 ) -> None:
-    try:
-        job.embedding_warm_up_ms = await asyncio.to_thread(
-            _warm_up_embeddings, execution, request.query, job.job_id
+    if not experiment.cases:
+        return
+    query = experiment.cases[0].case.question
+    for embedding_model in _distinct_embedding_models(execution):
+        try:
+            warm_up_ms = await asyncio.to_thread(
+                _warm_up_embeddings, embedding_model, execution, query, experiment.experiment_id
+            )
+        except RagSdkError:
+            logger.exception(
+                "embedding_warm_up_failed",
+                experiment_id=experiment.experiment_id,
+                embedding_model=embedding_model.model_name,
+            )
+            continue
+        logger.info(
+            "embedding_warm_up_finished",
+            experiment_id=experiment.experiment_id,
+            embedding_model=embedding_model.model_name,
+            warm_up_ms=warm_up_ms,
         )
-    except RagSdkError:
-        logger.exception("embedding_warm_up_failed", job_id=job.job_id)
 
 
 async def _evaluate_run(
     run: StrategyRun,
     result: RAGResult,
-    case: EvaluationCase | None,
-    execution: BatchExecution,
-    job_id: str,
+    case: EvaluationCase,
+    execution: ExperimentExecution,
+    experiment_id: str,
 ) -> None:
     try:
         run.evaluation = await asyncio.to_thread(
@@ -171,7 +200,11 @@ async def _evaluate_run(
     except RagSdkError as error:
         run.evaluation_error = str(error)
         logger.exception(
-            "run_evaluation_failed", job_id=job_id, strategy=run.strategy, index_id=run.index_id
+            "run_evaluation_failed",
+            experiment_id=experiment_id,
+            contender_id=run.contender_id,
+            strategy=run.strategy,
+            index_id=run.index_id,
         )
 
 
@@ -190,13 +223,13 @@ def _with_cross_strategy_agreement(
 
 async def _evaluate_runs(
     runs: Sequence[StrategyRun],
-    execution: BatchExecution,
-    job_id: str,
-    case: EvaluationCase | None,
+    execution: ExperimentExecution,
+    experiment_id: str,
+    case: EvaluationCase,
 ) -> None:
     for run in runs:
         if run.result is not None:
-            await _evaluate_run(run, run.result, case, execution, job_id)
+            await _evaluate_run(run, run.result, case, execution, experiment_id)
     evaluated_runs = [
         (run, run.result, run.evaluation)
         for run in runs
@@ -208,94 +241,50 @@ async def _evaluate_runs(
         execution.evaluator.record_scores(run.evaluation, trace_id=result.trace_id)
 
 
-async def run_batch_job(
-    job: BatchJob,
-    request: BatchRequest,
-    execution: BatchExecution,
-    case: EvaluationCase | None = None,
+def _case_session_id(experiment_id: str, case_id: str) -> str:
+    return f"{experiment_id}:{case_id}"
+
+
+async def _run_case(
+    case_result: EvaluationCaseResult, experiment: Experiment, execution: ExperimentExecution
 ) -> None:
-    job.status = JobStatus.RUNNING
-    job.started_at = datetime.now(UTC)
-    scope = ExecutionScope(mode="batch", session_id=job.job_id)
-    await _record_embedding_warm_up(job, request, execution)
+    case = case_result.case
+    scope = ExecutionScope(
+        mode="batch", session_id=_case_session_id(experiment.experiment_id, case.case_id)
+    )
     run_gate = asyncio.Semaphore(execution.execution_tuning.max_concurrent_runs)
     async with asyncio.TaskGroup() as task_group:
-        for run in job.runs:
-            task_group.create_task(
-                _guarded_run(run, request, execution, scope, job.job_id, run_gate)
+        for run, contender_execution in zip(case_result.runs, execution.contenders, strict=True):
+            run_query = _contender_query(
+                contender_execution.contender, case.question, experiment.knowledge_base_id
             )
-    await _evaluate_runs(job.runs, execution, job.job_id, case)
-    succeeded_runs = [run for run in job.runs if run.status is RunStatus.DONE]
-    job.status = JobStatus.COMPLETED if succeeded_runs else JobStatus.FAILED
-    job.finished_at = datetime.now(UTC)
+            task_group.create_task(
+                _guarded_run(
+                    run_gate,
+                    run,
+                    run_query,
+                    contender_execution,
+                    execution,
+                    scope,
+                    experiment.experiment_id,
+                )
+            )
+    await _evaluate_runs(case_result.runs, execution, experiment.experiment_id, case)
+    succeeded_runs = [run for run in case_result.runs if run.status is RunStatus.DONE]
     logger.info(
-        "batch_job_completed",
-        job_id=job.job_id,
-        status=job.status.value,
+        "experiment_case_completed",
+        experiment_id=experiment.experiment_id,
+        case_id=case.case_id,
         runs_succeeded=len(succeeded_runs),
-        runs_failed=len(job.runs) - len(succeeded_runs),
+        runs_failed=len(case_result.runs) - len(succeeded_runs),
     )
 
 
-async def _record_execution(record: Callable[[], None], job_id: str) -> None:
-    try:
-        await asyncio.to_thread(record)
-    except AppDatabaseError:
-        logger.exception("execution_not_recorded", job_id=job_id)
-
-
-def _fail_if_unfinished(job: BatchJob | Experiment) -> None:
-    # An unexpected error must still settle the job, or it stays RUNNING and blocks eviction.
-    if job.finished_at is None:
-        job.status = JobStatus.FAILED
-        job.finished_at = datetime.now(UTC)
-
-
-async def _run_and_record_batch_job(
-    job: BatchJob, request: BatchRequest, execution: BatchExecution
-) -> None:
-    try:
-        await run_batch_job(job, request, execution)
-    finally:
-        _fail_if_unfinished(job)
-    await _record_execution(partial(record_batch, execution.history, job), job.job_id)
-
-
-def submit_batch_job(
-    registry: JobRegistry[BatchJob], request: BatchRequest, execution: BatchExecution
-) -> BatchJob:
-    job = create_batch_job(request)
-    job.providers_used = list(execution.components.provenance)
-    registry.track(job, _run_and_record_batch_job(job, request, execution))
-    return job
-
-
-def plan_case_batches(request: ExperimentRequest, cases: Sequence[DatasetCase]) -> list[CaseBatch]:
-    case_batches: list[CaseBatch] = []
-    for dataset_case in cases:
-        batch_request = BatchRequest(
-            query=dataset_case.question,
-            knowledge_base_ids=[request.knowledge_base_id],
-            strategies=request.strategies,
-            index_ids=request.index_ids,
-            providers=request.providers,
-            parameters=request.parameters,
-        )
-        case_batches.append(
-            CaseBatch(
-                case=evaluation_case(dataset_case),
-                category=dataset_case.category,
-                batch_job=create_batch_job(batch_request),
-                batch_request=batch_request,
-            )
-        )
-    return case_batches
-
-
-def _scored_answers(case_batches: Sequence[CaseBatch]) -> list[ScoredAnswer]:
+def _scored_answers(experiment: Experiment) -> list[ScoredAnswer]:
     return [
         ScoredAnswer(
-            case_id=case_batch.case.case_id,
+            case_id=case_result.case.case_id,
+            contender_id=run.contender_id,
             strategy=run.strategy,
             index_id=run.index_id,
             evaluation=run.evaluation,
@@ -303,31 +292,30 @@ def _scored_answers(case_batches: Sequence[CaseBatch]) -> list[ScoredAnswer]:
             total_tokens=run.result.token_usage.prompt_tokens
             + run.result.token_usage.completion_tokens,
         )
-        for case_batch in case_batches
-        for run in case_batch.batch_job.runs
+        for case_result in experiment.cases
+        for run in case_result.runs
         if run.evaluation is not None and run.result is not None
     ]
 
 
-async def _run_scored_job(
-    record: Experiment, case_batches: Sequence[CaseBatch], execution: BatchExecution
+async def _run_experiment(
+    experiment: Experiment, execution: ExperimentExecution
 ) -> list[ScoredAnswer]:
-    record.status = JobStatus.RUNNING
-    record.started_at = datetime.now(UTC)
-    for case_batch in case_batches:
-        await run_batch_job(
-            case_batch.batch_job, case_batch.batch_request, execution, case=case_batch.case
-        )
-    scored_answers = _scored_answers(case_batches)
-    record.scorecards = build_scorecards(
+    experiment.status = JobStatus.RUNNING
+    experiment.started_at = datetime.now(UTC)
+    await _warm_up_every_embedding_model(experiment, execution)
+    for case_result in experiment.cases:
+        await _run_case(case_result, experiment, execution)
+    scored_answers = _scored_answers(experiment)
+    experiment.scorecards = build_scorecards(
         scored_answers,
-        record.baseline_strategy,
+        experiment.baseline_contender_id,
         random_seed=execution.execution_tuning.random_seed,
     )
-    record.calibration = build_calibration(scored_answers)
+    experiment.calibration = build_calibration(scored_answers)
     execution.tracing.flush()
-    record.status = JobStatus.COMPLETED if scored_answers else JobStatus.FAILED
-    record.finished_at = datetime.now(UTC)
+    experiment.status = JobStatus.COMPLETED if scored_answers else JobStatus.FAILED
+    experiment.finished_at = datetime.now(UTC)
     return scored_answers
 
 
@@ -338,7 +326,7 @@ def experiment_summary(experiment: Experiment) -> ExperimentSummary:
         dataset_id=experiment.dataset_id,
         dataset_name=experiment.dataset_name,
         knowledge_base_id=experiment.knowledge_base_id,
-        strategies=tuple(experiment.strategies),
+        strategies=unique_strategies(experiment.contenders),
         status=experiment.status.value,
         created_at=experiment.created_at,
         finished_at=experiment.finished_at,
@@ -351,14 +339,25 @@ def stored_experiment(experiment: Experiment) -> StoredExperiment:
     )
 
 
+async def _save_experiment(save: Callable[[], None], experiment_id: str) -> None:
+    try:
+        await asyncio.to_thread(save)
+    except AppDatabaseError:
+        logger.exception("experiment_not_saved", experiment_id=experiment_id)
+
+
+def _fail_if_unfinished(experiment: Experiment) -> None:
+    # An unexpected error must still settle the experiment, or it stays RUNNING and blocks eviction.
+    if experiment.finished_at is None:
+        experiment.status = JobStatus.FAILED
+        experiment.finished_at = datetime.now(UTC)
+
+
 async def _run_and_record_experiment(
-    experiment: Experiment,
-    case_batches: Sequence[CaseBatch],
-    execution: BatchExecution,
-    store: ExperimentStore,
+    experiment: Experiment, execution: ExperimentExecution, store: ExperimentStore
 ) -> None:
     try:
-        scored_answers = await _run_scored_job(experiment, case_batches, execution)
+        scored_answers = await _run_experiment(experiment, execution)
         if experiment.status is JobStatus.COMPLETED:
             logger.info(
                 "experiment_completed",
@@ -374,9 +373,20 @@ async def _run_and_record_experiment(
             )
     finally:
         _fail_if_unfinished(experiment)
-        await _record_execution(
+        await _save_experiment(
             partial(store.save, stored_experiment(experiment)), experiment.experiment_id
         )
+
+
+def _planned_runs(execution: ExperimentExecution) -> list[StrategyRun]:
+    return [
+        StrategyRun(
+            contender_id=contender_execution.contender.contender_id,
+            strategy=contender_execution.contender.strategy,
+            index_id=contender_execution.contender.index_id,
+        )
+        for contender_execution in execution.contenders
+    ]
 
 
 def submit_experiment_job(
@@ -385,7 +395,7 @@ def submit_experiment_job(
     *,
     dataset: Dataset,
     knowledge_bases_directory: Path,
-    execution: BatchExecution,
+    execution: ExperimentExecution,
     store: ExperimentStore,
 ) -> Experiment:
     cases = select_experiment_cases(
@@ -394,26 +404,26 @@ def submit_experiment_job(
         case_ids=request.case_ids,
         knowledge_base_root=knowledge_bases_directory / request.knowledge_base_id,
     )
-    case_batches = plan_case_batches(request, cases)
+    contenders = [contender_execution.contender for contender_execution in execution.contenders]
     experiment = Experiment(
         experiment_id=uuid4().hex,
         name=request.name,
         dataset_id=dataset.dataset_id,
         dataset_name=dataset.name,
         knowledge_base_id=request.knowledge_base_id,
-        strategies=list(request.strategies),
-        index_ids=list(request.index_ids),
-        parameters=request.parameters,
-        provider_selections=request.providers,
+        contenders=contenders,
+        provider_selections=execution.provider_selections,
         execution_tuning=execution.execution_tuning,
-        baseline_strategy=request.baseline_strategy or request.strategies[0],
+        baseline_contender_id=request.effective_baseline_contender_id,
         correctness_judge_configured=execution.correctness_judge_configured,
-        providers_used=list(execution.components.provenance),
+        providers_used=providers_used_by(contenders),
         cases=[
             EvaluationCaseResult(
-                case=case_batch.case, category=case_batch.category, runs=case_batch.batch_job.runs
+                case=evaluation_case(dataset_case),
+                category=dataset_case.category,
+                runs=_planned_runs(execution),
             )
-            for case_batch in case_batches
+            for dataset_case in cases
         ],
     )
     logger.info(
@@ -422,12 +432,18 @@ def submit_experiment_job(
         name=experiment.name,
         dataset_id=experiment.dataset_id,
         knowledge_base_id=experiment.knowledge_base_id,
-        case_count=len(case_batches),
+        case_count=len(experiment.cases),
+        contender_count=len(contenders),
     )
-    experiments_registry.track(
-        experiment, _run_and_record_experiment(experiment, case_batches, execution, store)
-    )
+    experiments_registry.track(experiment, _run_and_record_experiment(experiment, execution, store))
     return experiment
+
+
+def _parsed_experiment(payload_json: str) -> Experiment:
+    try:
+        return Experiment.model_validate_json(payload_json)
+    except ValidationError:
+        return experiment_from_legacy(LegacyExperiment.model_validate_json(payload_json))
 
 
 def load_experiment(
@@ -438,7 +454,7 @@ def load_experiment(
     except UnknownJobError:
         stored_experiment_record = store.get(experiment_id)
     try:
-        return Experiment.model_validate_json(stored_experiment_record.payload_json)
+        return _parsed_experiment(stored_experiment_record.payload_json)
     except ValidationError as error:
         raise UnreadableExperimentError(experiment_id=experiment_id) from error
 
@@ -453,33 +469,44 @@ def list_experiment_summaries(
     return newest_first[:limit]
 
 
+def _metric_deltas(
+    comparison_scorecard: StrategyScorecard, baseline_scorecard: StrategyScorecard
+) -> dict[ScorecardMetric, float]:
+    baseline_metrics = baseline_scorecard.metrics
+    return {
+        metric: round(
+            metric_summary.mean - baseline_metrics[metric].mean, METRIC_DELTA_DECIMAL_PLACES
+        )
+        for metric, metric_summary in comparison_scorecard.metrics.items()
+        if metric in baseline_metrics
+    }
+
+
 def build_experiment_comparison(
     baseline: Experiment, comparison: Experiment
 ) -> ExperimentComparison:
-    baseline_metrics = {
-        (scorecard.strategy, scorecard.index_id): scorecard.metrics
-        for scorecard in baseline.scorecards
+    baseline_scorecards = {scorecard.contender_id: scorecard for scorecard in baseline.scorecards}
+    comparison_contenders = {
+        contender.contender_id: contender for contender in comparison.contenders
     }
     scorecard_differences: list[ScorecardDifference] = []
     for comparison_scorecard in comparison.scorecards:
-        baseline_scorecard_metrics = baseline_metrics.get(
-            (comparison_scorecard.strategy, comparison_scorecard.index_id)
-        )
-        if baseline_scorecard_metrics is None:
+        comparison_contender = comparison_contenders.get(comparison_scorecard.contender_id)
+        if comparison_contender is None:
             continue
-        metric_deltas: dict[ScorecardMetric, float] = {
-            metric: round(
-                metric_summary.mean - baseline_scorecard_metrics[metric].mean,
-                METRIC_DELTA_DECIMAL_PLACES,
-            )
-            for metric, metric_summary in comparison_scorecard.metrics.items()
-            if metric in baseline_scorecard_metrics
-        }
+        baseline_contender = matching_baseline_contender(comparison_contender, baseline.contenders)
+        if baseline_contender is None:
+            continue
+        baseline_scorecard = baseline_scorecards.get(baseline_contender.contender_id)
+        if baseline_scorecard is None:
+            continue
         scorecard_differences.append(
             ScorecardDifference(
+                contender_id=comparison_scorecard.contender_id,
+                baseline_contender_id=baseline_contender.contender_id,
                 strategy=comparison_scorecard.strategy,
                 index_id=comparison_scorecard.index_id,
-                metric_deltas=metric_deltas,
+                metric_deltas=_metric_deltas(comparison_scorecard, baseline_scorecard),
             )
         )
     return ExperimentComparison(

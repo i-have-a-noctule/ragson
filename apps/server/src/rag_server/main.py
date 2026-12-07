@@ -8,7 +8,6 @@ from rag_server.api.auth.router import router as auth_router
 from rag_server.api.datasets.router import router as datasets_router
 from rag_server.api.experiments.router import router as experiments_router
 from rag_server.api.health import health_router
-from rag_server.api.history.router import router as history_router
 from rag_server.api.infrastructure.router import router as infrastructure_router
 from rag_server.api.knowledge_bases.router import router as knowledge_base_router
 from rag_server.api.knowledge_bases.upload_limits import DraftUploadSizeLimitMiddleware
@@ -28,7 +27,6 @@ CONSOLE_ROUTERS = (
     datasets_router,
     rag_router,
     experiments_router,
-    history_router,
     providers_router,
     infrastructure_router,
 )

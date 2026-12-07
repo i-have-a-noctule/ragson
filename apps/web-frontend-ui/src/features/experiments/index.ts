@@ -5,6 +5,14 @@ export {
 	experimentsQueryOptions,
 	useExperiments,
 } from "./api/experiment-queries";
+export {
+	type ExperimentDetailSearch,
+	experimentDetailSearchSchema,
+} from "./model/experiment-detail-search";
+export {
+	type ExperimentsSearch,
+	experimentsSearchSchema,
+} from "./model/experiment-filters";
 export type { CaseVerdictRow } from "./model/experiment-types";
 export {
 	type NewExperimentSearch,
@@ -16,6 +24,5 @@ export {
 	NewExperimentPage,
 } from "./ui/ExperimentDetailPage";
 export { ExperimentList } from "./ui/ExperimentList";
-export { ExperimentSettings } from "./ui/ExperimentSettings";
 export { ExperimentsPage } from "./ui/ExperimentsPage";
 export { ScorecardTable } from "./ui/ScorecardTable";

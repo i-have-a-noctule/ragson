@@ -1,7 +1,7 @@
 import { MessageSquare } from "lucide-react";
 import { Fragment } from "react";
 import { categoryLabel } from "@/features/datasets";
-import { type StrategyName, strategyInfo } from "@/features/strategies";
+import { strategyInfo } from "@/features/strategies";
 import {
 	Table,
 	TableBody,
@@ -16,14 +16,18 @@ import {
 	orderByCategory,
 	startsCategory,
 } from "../model/case-verdicts";
-import type { CaseVerdictRow, StrategyRun } from "../model/experiment-types";
+import type {
+	CaseVerdictRow,
+	Contender,
+	StrategyRun,
+} from "../model/experiment-types";
+import { contenderLabel } from "../model/tournament";
 
 const UNCATEGORIZED_LABEL = "Uncategorized";
 const QUESTION_COLUMN_COUNT = 1;
 
 interface CaseVerdictTableProps {
-	strategies: StrategyName[];
-	indexIds: string[];
+	contenders: Contender[];
 	rows: CaseVerdictRow[];
 	groupByCategory?: boolean;
 }
@@ -42,36 +46,30 @@ function CaseVerdict({ run }: { run: StrategyRun | undefined }) {
 	);
 }
 
-interface VerdictColumn {
-	strategy: StrategyName;
-	indexId: string;
-}
-
 export function CaseVerdictTable({
-	strategies,
-	indexIds,
+	contenders,
 	rows,
 	groupByCategory = false,
 }: CaseVerdictTableProps) {
 	const orderedRows = groupByCategory ? orderByCategory(rows) : rows;
-	const columns: VerdictColumn[] = strategies.flatMap((strategy) =>
-		indexIds.map((indexId) => ({ strategy, indexId })),
-	);
-	const comparesIndexes = indexIds.length > 1;
 	return (
 		<Table containerClassName="table-scroll-capped">
 			<caption className="sr-only">
-				Check verdict and correctness per question and architecture
+				Check verdict and correctness per question and contender
 			</caption>
 			<TableHeader>
 				<TableRow>
 					<TableHead scope="col" className="sticky-col" icon={MessageSquare}>
 						Question
 					</TableHead>
-					{columns.map(({ strategy, indexId }) => (
-						<TableHead key={`${strategy}|${indexId}`} scope="col">
-							{strategyInfo(strategy).shortLabel}
-							{comparesIndexes && <span className="index-chip">{indexId}</span>}
+					{contenders.map((contender, position) => (
+						<TableHead
+							key={contender.contender_id}
+							scope="col"
+							title={contenderLabel(contender)}
+						>
+							<span className="mc-mono">{position + 1}</span>{" "}
+							{strategyInfo(contender.strategy).shortLabel}
 						</TableHead>
 					))}
 				</TableRow>
@@ -82,7 +80,7 @@ export function CaseVerdictTable({
 						{groupByCategory && startsCategory(orderedRows, rowIndex) && (
 							<TableRow className="category-row">
 								<TableHead
-									colSpan={columns.length + QUESTION_COLUMN_COUNT}
+									colSpan={contenders.length + QUESTION_COLUMN_COUNT}
 									scope="rowgroup"
 								>
 									{categoryLabel(categoryOf(row) ?? UNCATEGORIZED_LABEL)}
@@ -93,12 +91,11 @@ export function CaseVerdictTable({
 							<TableHead scope="row" className="sticky-col history-question">
 								{row.case.question}
 							</TableHead>
-							{columns.map(({ strategy, indexId }) => (
-								<TableCell key={`${strategy}|${indexId}`}>
+							{contenders.map((contender) => (
+								<TableCell key={contender.contender_id}>
 									<CaseVerdict
 										run={row.runs.find(
-											(run) =>
-												run.strategy === strategy && run.index_id === indexId,
+											(run) => run.contender_id === contender.contender_id,
 										)}
 									/>
 								</TableCell>

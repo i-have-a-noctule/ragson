@@ -35,7 +35,6 @@ class DatabaseCopyTracker:
             self._latest = self._latest.model_copy(
                 update={
                     "state": "succeeded",
-                    "executions_copied": counts.executions_copied,
                     "datasets_copied": counts.datasets_copied,
                     "experiments_copied": counts.experiments_copied,
                     "finished_at": datetime.now(UTC),

@@ -9,7 +9,6 @@ from rag_server.infrastructure.app_database.errors import (
     AppDatabaseOperationError,
     UnknownDatasetCaseError,
     UnknownDatasetError,
-    UnknownExecutionError,
     UnknownExperimentError,
 )
 from rag_server.infrastructure.app_database.schemas import (
@@ -18,10 +17,7 @@ from rag_server.infrastructure.app_database.schemas import (
     DatasetCase,
     DatasetSummary,
     DatasetSummaryQuery,
-    ExecutionSummary,
-    ExecutionSummaryQuery,
     ExperimentSummary,
-    StoredExecution,
     StoredExperiment,
 )
 
@@ -37,48 +33,6 @@ class AppDatabaseRepository:
             raise AppDatabaseOperationError(
                 client=type(self).__name__, operation=operation, cause=str(error)
             ) from error
-
-
-class ExecutionHistoryStore(AppDatabaseRepository, ABC):
-    @final
-    def save(self, execution: StoredExecution) -> None:
-        with self._operation_errors_wrapped("save_execution"):
-            self._save(execution)
-
-    @final
-    def get(self, execution_id: str) -> StoredExecution:
-        with self._operation_errors_wrapped("get_execution"):
-            execution = self._get(execution_id)
-        if execution is None:
-            raise UnknownExecutionError(execution_id=execution_id)
-        return execution
-
-    @final
-    def list_summaries(self, query: ExecutionSummaryQuery) -> tuple[ExecutionSummary, ...]:
-        with self._operation_errors_wrapped("list_executions"):
-            return tuple(self._list_summaries(query))
-
-    @final
-    def iter_all(self) -> Iterator[StoredExecution]:
-        executions = self._iter_all()
-        while True:
-            with self._operation_errors_wrapped("iter_executions"):
-                execution = next(executions, None)
-            if execution is None:
-                return
-            yield execution
-
-    @abstractmethod
-    def _save(self, execution: StoredExecution) -> None: ...
-
-    @abstractmethod
-    def _get(self, execution_id: str) -> StoredExecution | None: ...
-
-    @abstractmethod
-    def _list_summaries(self, query: ExecutionSummaryQuery) -> Sequence[ExecutionSummary]: ...
-
-    @abstractmethod
-    def _iter_all(self) -> Iterator[StoredExecution]: ...
 
 
 class DatasetStore(AppDatabaseRepository, ABC):
@@ -241,10 +195,6 @@ class ExperimentStore(AppDatabaseRepository, ABC):
 class AppDatabase(ManagedClient):
     family: ClassVar[str] = "app_database"
     name: ClassVar[AppDatabaseName]
-
-    @property
-    @abstractmethod
-    def history(self) -> ExecutionHistoryStore: ...
 
     @property
     @abstractmethod

@@ -145,6 +145,7 @@ class MetricSummary(FrozenModel):
 
 
 class StrategyScorecard(FrozenModel):
+    contender_id: str
     strategy: StrategyName
     index_id: str
     metrics: dict[ScorecardMetric, MetricSummary]
@@ -177,6 +178,7 @@ class CalibrationReport(FrozenModel):
 
 class ScoredAnswer(FrozenModel):
     case_id: str
+    contender_id: str
     strategy: StrategyName
     index_id: str
     evaluation: AnswerEvaluation

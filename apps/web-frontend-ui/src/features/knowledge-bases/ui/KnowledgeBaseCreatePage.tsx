@@ -1,7 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { Layers } from "lucide-react";
 import { useState } from "react";
-import { useDefaultSelection } from "@/features/providers";
+import { useRoleDefault } from "@/features/providers";
 import { isNotFound, messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { BackLink } from "@/shared/ui/BackLink";
@@ -55,7 +55,7 @@ export function KnowledgeBaseCreatePage({
 	const isPublished = step === "chunking";
 	const knowledgeBases = useKnowledgeBases();
 	const fileHandling = useFileHandling();
-	const defaultLanguageModel = useDefaultSelection("llm");
+	const defaultLanguageModel = useRoleDefault("llm");
 	const draft = useKnowledgeBaseDraft(knowledgeBaseId ?? null, {
 		isLive: !isPublished,
 	});
