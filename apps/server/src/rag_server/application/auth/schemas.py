@@ -1,0 +1,24 @@
+from pydantic import SecretStr
+
+from rag_sdk.core.schemas import FrozenModel
+
+
+class AdminCredentials(FrozenModel):
+    username: str
+    password: SecretStr
+
+
+class PasswordChange(FrozenModel):
+    current_password: SecretStr
+    new_password: SecretStr
+
+
+class AuthState(FrozenModel):
+    setup_required: bool
+    username: str | None
+
+
+class AdminSession(FrozenModel):
+    username: str
+    session_version: int
+    needs_renewal: bool

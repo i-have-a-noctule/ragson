@@ -1,5 +1,7 @@
 import asyncio
+import secrets
 import shutil
+import sys
 import threading
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager, suppress
@@ -34,6 +36,8 @@ from rag_sdk.retrieval.lexical_index import LexicalIndexCache
 from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.tracing.noop import NoopTracingRuntime
 from rag_sdk.vector_stores.base import VectorStore
+from rag_server.application.auth.service import AdminAuthService
+from rag_server.application.auth.setup_token import SETUP_PATH, SetupTokenHolder, setup_banner
 from rag_server.application.connections.schemas import SecretRotationReport
 from rag_server.application.dataset_generation.schemas import DatasetGeneration
 from rag_server.application.datasets.service import seed_datasets
@@ -86,6 +90,14 @@ from rag_server.infrastructure.app_database.base import (
     ExecutionHistoryStore,
     ExperimentStore,
 )
+from rag_server.infrastructure.auth.errors import AdminAccountStoreError
+from rag_server.infrastructure.auth.password_hasher import BcryptPasswordHasher
+from rag_server.infrastructure.auth.session_tokens import (
+    SESSION_SIGNING_KEY_BYTES,
+    SESSION_SIGNING_KEY_FILE_NAME,
+    SessionTokenCodec,
+)
+from rag_server.infrastructure.auth.sqlite.admin_account_store import SQLiteAdminAccountStore
 from rag_server.infrastructure.catalogs.infrastructure_catalog import INFRASTRUCTURE_CATALOG
 from rag_server.infrastructure.catalogs.schemas import (
     InfrastructureKind,
@@ -107,6 +119,7 @@ from rag_server.infrastructure.connections.master_keys import (
 from rag_server.infrastructure.connections.schemas import DiscoveredConnection
 from rag_server.infrastructure.connections.secret_cipher import SecretCipher, build_secret_cipher
 from rag_server.infrastructure.connections.sqlite.connection_store import SQLiteConnectionStore
+from rag_server.infrastructure.key_files import read_or_create_key
 from rag_server.infrastructure.local_models.local_model_manager import LocalModelManager
 from rag_server.logging_config import configure_logging, get_logger
 
@@ -154,6 +167,39 @@ def get_secret_cipher() -> SecretCipher | None:
             key_file=settings.auth_directory / MASTER_KEY_FILE_NAME,
         )
     )
+
+
+def _generate_session_signing_key() -> bytes:
+    return secrets.token_bytes(SESSION_SIGNING_KEY_BYTES)
+
+
+def _session_signing_key(settings: Settings) -> bytes:
+    if settings.session_signing_key is not None:
+        return settings.session_signing_key.get_secret_value().encode("utf-8")
+    return read_or_create_key(
+        settings.auth_directory / SESSION_SIGNING_KEY_FILE_NAME,
+        generate=_generate_session_signing_key,
+    )
+
+
+def build_admin_auth_service(settings: Settings) -> AdminAuthService:
+    return AdminAuthService(
+        store=SQLiteAdminAccountStore(database_path=settings.provider_connections_database_path),
+        hasher=BcryptPasswordHasher(),
+        tokens=SessionTokenCodec(
+            signing_key=_session_signing_key(settings),
+            lifetime=timedelta(days=settings.session_lifetime_days),
+        ),
+    )
+
+
+@lru_cache
+def get_admin_auth_service() -> AdminAuthService:
+    return build_admin_auth_service(get_settings())
+
+
+def get_admin_setup(request: Request) -> SetupTokenHolder:
+    return request.app.state.admin_setup
 
 
 @lru_cache
@@ -611,6 +657,29 @@ def _prepare_infrastructure(app: FastAPI, settings: Settings) -> None:
     logger.info("datasets_seeded", count=seeded_datasets)
 
 
+def _setup_url(settings: Settings) -> str:
+    console_origin = settings.trusted_origins[0] if settings.trusted_origins else ""
+    return f"{console_origin}{SETUP_PATH}"
+
+
+def _announce_admin_setup(app: FastAPI, settings: Settings) -> None:
+    auth = overridden_provider(app, get_admin_auth_service)()
+    if not auth.state(None).setup_required:
+        return
+    setup_token = app.state.admin_setup.issue()
+    sys.stderr.write(setup_banner(setup_token, setup_url=_setup_url(settings)))
+    sys.stderr.flush()
+    logger.warning("admin_setup_required", setup_path=SETUP_PATH)
+
+
+def _prepare_admin_setup(app: FastAPI, settings: Settings) -> None:
+    app.state.admin_setup = SetupTokenHolder()
+    try:
+        _announce_admin_setup(app, settings)
+    except (AdminAccountStoreError, OSError):
+        logger.exception("admin_setup_check_failed")
+
+
 def _stop_when_requested(stop_requested: threading.Event, update: ProgressUpdate) -> None:
     if stop_requested.is_set():
         raise KnowledgeBaseBootstrapStoppedError
@@ -698,6 +767,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         _prepare_infrastructure(app, settings)
     except Exception:
         logger.exception("infrastructure_preparation_failed")
+    _prepare_admin_setup(app, settings)
     bootstrap_stop_requested = threading.Event()
     bootstrap_task = None
     if settings.bootstrap_on_startup:
