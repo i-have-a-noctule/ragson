@@ -29,8 +29,11 @@ from rag_sdk.evaluation.metrics.judged import (
     JudgedRelevance,
 )
 from rag_sdk.evaluation.metrics.retrieval import (
+    HitRateAtK,
     MeanReciprocalRank,
     NormalizedDiscountedCumulativeGain,
+    PrecisionAtK,
+    RougeL,
     SourceRecall,
     TokenRecall,
 )
@@ -80,6 +83,9 @@ METRIC_BUILDERS: Mapping[MetricName, Callable[[EvaluationBuildContext], Metric]]
     "source_recall": lambda _context: SourceRecall(),
     "mean_reciprocal_rank": lambda _context: MeanReciprocalRank(),
     "normalized_discounted_cumulative_gain": lambda _context: NormalizedDiscountedCumulativeGain(),
+    "rouge_l_f1": lambda _context: RougeL(),
+    "hit_rate_at_k": lambda _context: HitRateAtK(),
+    "precision_at_k": lambda _context: PrecisionAtK(),
 }
 
 GATE_BUILDERS: Mapping[GateName, Callable[[EvaluationBuildContext], Gate]] = {

@@ -212,6 +212,9 @@ def test_reference_metrics_use_the_judge_and_gold_sources(tmp_path):
         "source_recall": 1.0,
         "mean_reciprocal_rank": 1.0,
         "normalized_discounted_cumulative_gain": 1.0,
+        "rouge_l_f1": pytest.approx(0.75),
+        "hit_rate_at_k": 1.0,
+        "precision_at_k": 1.0,
     }
     assert with_judge.reference_free_metrics["context_faithfulness"] == 1.0
     assert with_judge.reference_free_metrics["question_relevance"] == 1.0

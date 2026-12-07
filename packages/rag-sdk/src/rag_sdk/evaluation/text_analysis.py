@@ -61,6 +61,10 @@ def extract_cited_paths(text: str) -> list[str]:
     return list(dict.fromkeys(path.strip() for path in CITATION_PATTERN.findall(text)))
 
 
+def word_tokens(text: str) -> list[str]:
+    return TOKEN_PATTERN.findall(text.lower())
+
+
 def content_tokens(text: str) -> list[str]:
     return [token for token in TOKEN_PATTERN.findall(text.lower()) if token not in STOPWORDS]
 

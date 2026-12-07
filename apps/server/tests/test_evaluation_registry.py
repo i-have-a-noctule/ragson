@@ -23,6 +23,9 @@ SCORECARD_METRIC_ORDER = [
     "source_recall",
     "mean_reciprocal_rank",
     "normalized_discounted_cumulative_gain",
+    "rouge_l_f1",
+    "hit_rate_at_k",
+    "precision_at_k",
 ]
 
 

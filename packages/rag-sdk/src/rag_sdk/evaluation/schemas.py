@@ -30,6 +30,9 @@ ReferenceMetric = Literal[
     "source_recall",
     "mean_reciprocal_rank",
     "normalized_discounted_cumulative_gain",
+    "rouge_l_f1",
+    "hit_rate_at_k",
+    "precision_at_k",
 ]
 CostMetric = Literal["latency_ms", "total_tokens"]
 ScorecardMetric = ReferenceFreeMetric | ReferenceMetric | CostMetric | Literal["gate_pass_rate"]
