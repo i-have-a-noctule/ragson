@@ -112,8 +112,6 @@ function CheckStatus({
 interface ActiveStoreProps {
 	connection: InfrastructureConnectionView;
 	slotTitleId: string;
-	canWrite: boolean;
-	writeDisabledReason: string;
 	onChange: () => void;
 	onDetails: () => void;
 	onEdit: (connection: InfrastructureConnectionView) => void;
@@ -122,8 +120,6 @@ interface ActiveStoreProps {
 function ActiveStore({
 	connection,
 	slotTitleId,
-	canWrite,
-	writeDisabledReason,
 	onChange,
 	onDetails,
 	onEdit,
@@ -158,14 +154,8 @@ function ActiveStore({
 				</Button>
 				<IconButton
 					icon={Activity}
-					label={
-						actions.isTesting
-							? "Testing connection"
-							: canWrite
-								? "Test connection"
-								: writeDisabledReason
-					}
-					disabled={!canWrite || actions.isTesting || isLocked}
+					label={actions.isTesting ? "Testing connection" : "Test connection"}
+					disabled={actions.isTesting || isLocked}
 					aria-busy={actions.isTesting || undefined}
 					aria-describedby={slotTitleId}
 					onClick={() => void actions.test()}
@@ -191,8 +181,6 @@ function ActiveStore({
 interface StorageSlotProps {
 	bay: StorageBay;
 	infrastructureTypes: InfrastructureTypeView[];
-	canWrite: boolean;
-	writeDisabledReason: string;
 	onChoose: (kind: InfrastructureKind) => void;
 	onAdd: (kind: InfrastructureKind) => void;
 	onDetails: (connectionId: string) => void;
@@ -202,8 +190,6 @@ interface StorageSlotProps {
 export function StorageSlot({
 	bay,
 	infrastructureTypes,
-	canWrite,
-	writeDisabledReason,
 	onChoose,
 	onAdd,
 	onDetails,
@@ -233,8 +219,6 @@ export function StorageSlot({
 				<ActiveStore
 					connection={active}
 					slotTitleId={titleId}
-					canWrite={canWrite}
-					writeDisabledReason={writeDisabledReason}
 					onChange={() => onChoose(kind)}
 					onDetails={() => onDetails(active.connection_id)}
 					onEdit={onEdit}
@@ -257,8 +241,6 @@ export function StorageSlot({
 							<Button
 								type="button"
 								variant="secondary"
-								disabled={!canWrite}
-								title={canWrite ? undefined : writeDisabledReason}
 								onClick={() => onAdd(kind)}
 							>
 								<Plus size={14} aria-hidden="true" />

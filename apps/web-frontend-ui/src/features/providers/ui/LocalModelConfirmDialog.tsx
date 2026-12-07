@@ -25,7 +25,6 @@ import { BenchmarkLink } from "./BenchmarkLink";
 
 interface LocalModelConfirmDialogProps {
 	request: LocalModelRequest | null;
-	canWrite: boolean;
 	onClose: () => void;
 	onStarted: () => void;
 }
@@ -86,7 +85,6 @@ function ModelFacts({ model }: { model: LocalModelInfo }) {
 
 function DialogBody({
 	request,
-	canWrite,
 	onStarted,
 }: Omit<LocalModelConfirmDialogProps, "onClose"> & {
 	request: LocalModelRequest;
@@ -183,7 +181,6 @@ function DialogBody({
 					type="button"
 					variant="primary"
 					disabled={
-						!canWrite ||
 						isStarting ||
 						isAlreadyReady ||
 						(needsRemoteCodeConsent && !acceptsRemoteCode)

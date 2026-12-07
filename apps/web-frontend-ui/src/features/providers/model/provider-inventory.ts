@@ -30,9 +30,6 @@ export type ProviderConnectionSearch = z.infer<
 	typeof providerConnectionSearchSchema
 >;
 
-export const READ_ONLY_REASON =
-	"Set ADMIN_API_TOKEN in rag-backend and RAG_ADMIN_API_TOKEN in web-frontend-ui to make changes.";
-
 export const SOURCE_LABELS: Record<ConnectionSource, string> = {
 	environment: "From environment",
 	user: "Added here",

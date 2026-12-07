@@ -74,7 +74,6 @@ export function useConnectionActions(connectionId: string) {
 interface MakeActiveButtonProps {
 	connection: InfrastructureConnectionView;
 	disabled: boolean;
-	title: string | undefined;
 	onApply: (connectionId: string) => Promise<void>;
 	onDatabaseSwitch: (target: InfrastructureConnectionView) => void;
 	variant: "secondary" | "text";
@@ -84,7 +83,6 @@ interface MakeActiveButtonProps {
 export function MakeActiveButton({
 	connection,
 	disabled,
-	title,
 	onApply,
 	onDatabaseSwitch,
 	variant,
@@ -100,7 +98,6 @@ export function MakeActiveButton({
 				confirmNote={REINDEX_NOTE}
 				variant={variant}
 				disabled={isDisabled}
-				title={title}
 				onConfirm={() => onApply(connection.connection_id)}
 			/>
 		) : (
@@ -108,7 +105,6 @@ export function MakeActiveButton({
 				type="button"
 				variant={variant}
 				disabled={isDisabled}
-				title={title}
 				onClick={() =>
 					connection.kind === "database"
 						? onDatabaseSwitch(connection)
@@ -130,15 +126,11 @@ export function MakeActiveButton({
 
 interface DeleteConnectionButtonProps {
 	connection: InfrastructureConnectionView;
-	canWrite: boolean;
-	writeTitle: string | undefined;
 	onConfirm: () => Promise<void>;
 }
 
 export function DeleteConnectionButton({
 	connection,
-	canWrite,
-	writeTitle,
 	onConfirm,
 }: DeleteConnectionButtonProps) {
 	return (
@@ -148,8 +140,8 @@ export function DeleteConnectionButton({
 			confirmLabel="Delete for good"
 			variant="quiet"
 			tone="danger"
-			disabled={!canWrite || connection.active}
-			title={connection.active ? ACTIVE_DELETE_REASON : writeTitle}
+			disabled={connection.active}
+			title={connection.active ? ACTIVE_DELETE_REASON : undefined}
 			onConfirm={onConfirm}
 		/>
 	);

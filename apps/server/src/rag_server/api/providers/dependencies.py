@@ -1,12 +1,10 @@
-import hmac
 from collections.abc import Callable, Coroutine, Generator
 from contextlib import contextmanager
 from typing import override
 
-from fastapi import Depends, HTTPException, Request, Response, status
+from fastapi import HTTPException, Request, Response, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from rag_sdk.core.errors import ModelUnavailableError
 from rag_server.api.dependencies import SECRET_DECRYPTION_DETAIL
@@ -17,8 +15,6 @@ from rag_server.application.providers.errors import (
     LocalModelInUseError,
     ModelNotFoundError,
 )
-from rag_server.composition import get_settings
-from rag_server.config import Settings
 from rag_server.infrastructure.connections.errors import (
     ConnectionStoreError,
     InvalidConnectionConfigurationError,
@@ -36,8 +32,6 @@ from rag_server.logging_config import get_logger
 
 logger = get_logger(__name__)
 
-ADMIN_TOKEN_NOT_CONFIGURED_DETAIL = "admin token not configured (set ADMIN_API_TOKEN)"
-INVALID_ADMIN_TOKEN_DETAIL = "invalid admin token"
 VALIDATION_ERROR_FIELDS_WITHOUT_INPUT = ("input", "ctx")
 CONFLICT_ERRORS = (
     ReadOnlyConnectionError,
@@ -53,38 +47,6 @@ UNPROCESSABLE_ERRORS = (
     CapabilityNotEnabledError,
     ModelNotFoundError,
 )
-
-bearer_scheme = HTTPBearer(auto_error=False)
-
-
-def configured_admin_token(settings: Settings) -> str | None:
-    if settings.admin_api_token is None:
-        return None
-    return settings.admin_api_token.get_secret_value() or None
-
-
-def is_admin_token_configured(settings: Settings) -> bool:
-    return configured_admin_token(settings) is not None
-
-
-def require_admin_token(
-    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
-    settings: Settings = Depends(get_settings),
-) -> None:
-    admin_token = configured_admin_token(settings)
-    if admin_token is None:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=ADMIN_TOKEN_NOT_CONFIGURED_DETAIL,
-        )
-    expected_token = admin_token.encode("utf-8")
-    provided_token = (credentials.credentials if credentials else "").encode("utf-8")
-    if not hmac.compare_digest(provided_token, expected_token):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=INVALID_ADMIN_TOKEN_DETAIL,
-            headers={"WWW-Authenticate": "Bearer"},
-        )
 
 
 @contextmanager

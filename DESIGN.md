@@ -190,7 +190,7 @@ Elevation tokens:
 - **Groups:** Run, Data, Configure, with 11px uppercase labels.
 - **Item:** 18px icon, label, a 12px status line under the label, and an LED on the right. The status line is live data from that section (for example "1 running", "2 failed", "1 not indexed"). Hide the status line when there is no data. The current item has a Graphite fill, a hairline, a violet icon and a 3px violet marker on the left edge.
 - **Running now:** a block that lists running experiments with a progress line. Hide it when nothing runs.
-- **Foot:** backend status with its LED.
+- **Foot:** the account row, pinned to the bottom of the sidebar: a round avatar with the initial of the admin, the username in mono, and a `EllipsisVertical` mark. Collapsed, only the avatar shows, with an Account tooltip. The row opens a popover that names the admin and holds two `text` actions: Change password (`KeyRound`, `ArrowRight`) and, under a hairline, Sign out (`LogOut`, `tone="danger"`). Sign out ends every session of the admin, so it is Coral; it needs no confirm, because no data is lost.
 - Collapsed: icons only, with a tooltip that names the section and its status.
 
 ### Top bar (`app/shell/WorkspaceBar`)
@@ -235,8 +235,17 @@ Current map:
 | Architectures | None (the selected architecture is a level 1 selection) | None |
 | Models | Add connection (primary), edit a connection, role default, connection details | Local model download confirm |
 | Storage | Add connection (primary), edit a connection, store chooser, connection details | Database switch confirm |
+| Account (sidebar foot, not a section) | Change password | None (the account menu is a popover, part of its control) |
 
 Self-check before a UI change is done: name the level of every screen, drawer and dialog you added or changed. If a drawer or a dialog opens from another drawer, move one of them to a level 2 screen.
+
+### Gate screens (`/setup`, `/sign-in`)
+
+The two screens before sign-in are outside the three levels: no sidebar, no top bar, no `BackLink`. They use the Bowler layout:
+
+- The left half is the bowler image (`public/sign-in-bowler.jpg`), cropped to fill its half. On a phone it becomes a band above the form.
+- The right half is the form on the Void canvas, in one column of at most 380px: the Ragson mark with the backend status LED, the 24px title and one line of subhead, the inline alert, the fields, one full-width `primary` button, and, on `/setup` only, a 12px footnote with a `Terminal` icon that says where the setup token comes from.
+- Nothing is framed except the controls and the alert. The password field has a Show password `IconButton` inside it.
 
 ---
 

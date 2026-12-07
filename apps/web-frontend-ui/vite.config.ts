@@ -6,9 +6,12 @@ import viteReact from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
 
 // rag_server has no CORS middleware, so the browser talks to /api and the dev server forwards it.
-// RAG_ADMIN_API_TOKEN stays server-side: the proxy adds it, so it never reaches the bundle.
-const { RAG_API_URL = "http://localhost:8000", RAG_ADMIN_API_TOKEN = "" } =
-	loadEnv("development", import.meta.dirname, "");
+// Same-origin calls also keep the session cookie first-party.
+const { RAG_API_URL = "http://localhost:8000" } = loadEnv(
+	"development",
+	import.meta.dirname,
+	"",
+);
 
 export default defineConfig({
 	resolve: { tsconfigPaths: true },
@@ -26,9 +29,6 @@ export default defineConfig({
 				target: RAG_API_URL,
 				changeOrigin: true,
 				rewrite: (path) => path.replace(/^\/api/, ""),
-				headers: RAG_ADMIN_API_TOKEN
-					? { Authorization: `Bearer ${RAG_ADMIN_API_TOKEN}` }
-					: {},
 			},
 		},
 	},

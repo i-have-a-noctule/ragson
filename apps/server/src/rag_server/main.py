@@ -1,8 +1,10 @@
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 from starlette.status import HTTP_503_SERVICE_UNAVAILABLE
 
 from rag_sdk.core.errors import ManagedClientOperationError
+from rag_server.api.auth.dependencies import require_admin
+from rag_server.api.auth.router import router as auth_router
 from rag_server.api.datasets.router import router as datasets_router
 from rag_server.api.experiments.router import router as experiments_router
 from rag_server.api.health import health_router
@@ -13,22 +15,39 @@ from rag_server.api.knowledge_bases.upload_limits import DraftUploadSizeLimitMid
 from rag_server.api.providers.router import router as providers_router
 from rag_server.api.rag.router import router as rag_router
 from rag_server.application.infrastructure.errors import InfrastructureUnavailableError
-from rag_server.composition import lifespan
+from rag_server.composition import get_settings, lifespan
 from rag_server.logging_config import get_logger
 
 logger = get_logger(__name__)
 
+API_DOCS_PATH = "/docs"
+API_REDOC_PATH = "/redoc"
+OPENAPI_SCHEMA_PATH = "/openapi.json"
+CONSOLE_ROUTERS = (
+    knowledge_base_router,
+    datasets_router,
+    rag_router,
+    experiments_router,
+    history_router,
+    providers_router,
+    infrastructure_router,
+)
+
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="rag-backend", lifespan=lifespan)
+    serves_api_docs = get_settings().environment == "development"
+    app = FastAPI(
+        title="rag-backend",
+        lifespan=lifespan,
+        docs_url=API_DOCS_PATH if serves_api_docs else None,
+        redoc_url=API_REDOC_PATH if serves_api_docs else None,
+        openapi_url=OPENAPI_SCHEMA_PATH if serves_api_docs else None,
+    )
     app.add_middleware(DraftUploadSizeLimitMiddleware)
-    app.include_router(knowledge_base_router)
-    app.include_router(datasets_router)
-    app.include_router(rag_router)
-    app.include_router(experiments_router)
-    app.include_router(history_router)
-    app.include_router(providers_router)
-    app.include_router(infrastructure_router)
+    signed_in_only = [Depends(require_admin)]
+    for console_router in CONSOLE_ROUTERS:
+        app.include_router(console_router, dependencies=signed_in_only)
+    app.include_router(auth_router)
     app.include_router(health_router)
     # Store clients connect while FastAPI resolves dependencies, before any route body can map
     # the failure, and a connected store can go away under any route, so both map globally.

@@ -1,7 +1,12 @@
 import type { Middleware } from "openapi-fetch";
 
 import { isRecord } from "@/shared/lib/records";
-import { ApiError, BackendUnreachableError, HTTP_NOT_FOUND } from "./errors";
+import {
+	ApiError,
+	BackendUnreachableError,
+	HTTP_NOT_FOUND,
+	HTTP_UNAUTHORIZED,
+} from "./errors";
 
 const FIRST_SERVER_ERROR_STATUS = 500;
 const UNKNOWN_ROUTE_DETAIL = "Not Found";
@@ -59,6 +64,9 @@ export const messageOf = (error: unknown, fallback: string) =>
 
 export const isNotFound = (error: unknown) =>
 	error instanceof ApiError && error.status === HTTP_NOT_FOUND;
+
+export const isUnauthorized = (error: unknown) =>
+	error instanceof ApiError && error.status === HTTP_UNAUTHORIZED;
 
 const HTTP_CLIENT_ERROR_MINIMUM = 400;
 const HTTP_SERVER_ERROR_MINIMUM = 500;

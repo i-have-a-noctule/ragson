@@ -1,4 +1,5 @@
 export const NETWORK_FAILURE_STATUS = 0;
+export const HTTP_UNAUTHORIZED = 401;
 export const HTTP_NOT_FOUND = 404;
 
 export class ApiError extends Error {

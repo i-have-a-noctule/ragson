@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { Activity, FlaskConical, Search } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { AccountMenu } from "@/features/auth";
 import { useBackendHealth } from "@/features/health";
 import { searchShortcutLabel } from "@/shared/lib/platform";
 import { useSidebar } from "@/shared/ui/sidebar";
@@ -204,6 +205,7 @@ export function SectionRail({
 					))}
 				</section>
 			)}
+			<AccountMenu isLabelVisible={isExpanded} />
 		</nav>
 	);
 }

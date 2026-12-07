@@ -46,6 +46,10 @@ class Settings(BaseSettings):
     provider_connections_database_path: Path = Path("./data/providers.sqlite3")
     provider_secrets_master_keys: SecretStr | None = None
     admin_api_token: SecretStr | None = None
+    auth_directory: Path = Path("./data/auth")
+    session_signing_key: SecretStr | None = None
+    session_lifetime_days: int = Field(default=7, ge=1, le=90)
+    trusted_origins: tuple[str, ...] = ("http://localhost:5174", "http://127.0.0.1:5174")
     provider_request_timeout_seconds: float = Field(default=120.0, gt=0)
     provider_max_attempts: int = Field(default=3, ge=1, le=10)
     execution_random_seed: int = 20261016

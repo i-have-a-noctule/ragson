@@ -10,7 +10,6 @@ import { useInfrastructure } from "../api/infrastructure-queries";
 import {
 	chooserTitleOf,
 	isInfrastructureKind,
-	READ_ONLY_REASON,
 	storageBays,
 } from "../model/infrastructure-inventory";
 import type { InfrastructureConnectionView } from "../model/infrastructure-types";
@@ -72,8 +71,6 @@ export function StoreChooserPage({ kind }: { kind: string }) {
 				<>
 					<StoreChooser
 						bay={bay}
-						canWrite={state.catalog.admin_token_configured}
-						writeDisabledReason={READ_ONLY_REASON}
 						onAdd={() =>
 							void navigate({
 								to: "/infrastructure/connections/new",

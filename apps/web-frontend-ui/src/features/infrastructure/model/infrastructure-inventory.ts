@@ -31,9 +31,6 @@ export type InfrastructureConnectionSearch = z.infer<
 	typeof infrastructureConnectionSearchSchema
 >;
 
-export const READ_ONLY_REASON =
-	"Set ADMIN_API_TOKEN in rag-backend and RAG_ADMIN_API_TOKEN in web-frontend-ui to make changes.";
-
 export const chooserTitleOf = (kind: InfrastructureKind) =>
 	`Choose the ${KIND_LABELS[kind].toLowerCase()}`;
 

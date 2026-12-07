@@ -10,7 +10,10 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as SetupRouteImport } from './routes/setup'
+import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as StrategiesRouteImport } from './routes/strategies'
+import { Route as AccountPasswordRouteImport } from './routes/account/password'
 import { Route as DatasetsIndexRouteImport } from './routes/datasets/index'
 import { Route as DatasetsDatasetIdRouteImport } from './routes/datasets/$datasetId'
 import { Route as DatasetsGenerateRouteImport } from './routes/datasets/generate'
@@ -40,9 +43,24 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SetupRoute = SetupRouteImport.update({
+  id: '/setup',
+  path: '/setup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignInRoute = SignInRouteImport.update({
+  id: '/sign-in',
+  path: '/sign-in',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const StrategiesRoute = StrategiesRouteImport.update({
   id: '/strategies',
   path: '/strategies',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountPasswordRoute = AccountPasswordRouteImport.update({
+  id: '/account/password',
+  path: '/account/password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DatasetsIndexRoute = DatasetsIndexRouteImport.update({
@@ -170,7 +188,10 @@ const ProvidersConnectionsConnectionIdEditRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/setup': typeof SetupRoute
+  '/sign-in': typeof SignInRoute
   '/strategies': typeof StrategiesRoute
+  '/account/password': typeof AccountPasswordRoute
   '/datasets/$datasetId': typeof DatasetsDatasetIdRoute
   '/datasets/generate': typeof DatasetsGenerateRoute
   '/datasets/new': typeof DatasetsNewRoute
@@ -197,7 +218,10 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/setup': typeof SetupRoute
+  '/sign-in': typeof SignInRoute
   '/strategies': typeof StrategiesRoute
+  '/account/password': typeof AccountPasswordRoute
   '/datasets/$datasetId': typeof DatasetsDatasetIdRoute
   '/datasets/generate': typeof DatasetsGenerateRoute
   '/datasets/new': typeof DatasetsNewRoute
@@ -225,7 +249,10 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/setup': typeof SetupRoute
+  '/sign-in': typeof SignInRoute
   '/strategies': typeof StrategiesRoute
+  '/account/password': typeof AccountPasswordRoute
   '/datasets/$datasetId': typeof DatasetsDatasetIdRoute
   '/datasets/generate': typeof DatasetsGenerateRoute
   '/datasets/new': typeof DatasetsNewRoute
@@ -254,7 +281,10 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/setup'
+    | '/sign-in'
     | '/strategies'
+    | '/account/password'
     | '/datasets/$datasetId'
     | '/datasets/generate'
     | '/datasets/new'
@@ -281,7 +311,10 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/setup'
+    | '/sign-in'
     | '/strategies'
+    | '/account/password'
     | '/datasets/$datasetId'
     | '/datasets/generate'
     | '/datasets/new'
@@ -308,7 +341,10 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/setup'
+    | '/sign-in'
     | '/strategies'
+    | '/account/password'
     | '/datasets/$datasetId'
     | '/datasets/generate'
     | '/datasets/new'
@@ -336,7 +372,10 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  SetupRoute: typeof SetupRoute
+  SignInRoute: typeof SignInRoute
   StrategiesRoute: typeof StrategiesRoute
+  AccountPasswordRoute: typeof AccountPasswordRoute
   DatasetsDatasetIdRoute: typeof DatasetsDatasetIdRoute
   DatasetsGenerateRoute: typeof DatasetsGenerateRoute
   DatasetsNewRoute: typeof DatasetsNewRoute
@@ -371,11 +410,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/setup': {
+      id: '/setup'
+      path: '/setup'
+      fullPath: '/setup'
+      preLoaderRoute: typeof SetupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sign-in': {
+      id: '/sign-in'
+      path: '/sign-in'
+      fullPath: '/sign-in'
+      preLoaderRoute: typeof SignInRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/strategies': {
       id: '/strategies'
       path: '/strategies'
       fullPath: '/strategies'
       preLoaderRoute: typeof StrategiesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account/password': {
+      id: '/account/password'
+      path: '/account/password'
+      fullPath: '/account/password'
+      preLoaderRoute: typeof AccountPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/datasets/': {
@@ -544,7 +604,10 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  SetupRoute: SetupRoute,
+  SignInRoute: SignInRoute,
   StrategiesRoute: StrategiesRoute,
+  AccountPasswordRoute: AccountPasswordRoute,
   DatasetsDatasetIdRoute: DatasetsDatasetIdRoute,
   DatasetsGenerateRoute: DatasetsGenerateRoute,
   DatasetsNewRoute: DatasetsNewRoute,

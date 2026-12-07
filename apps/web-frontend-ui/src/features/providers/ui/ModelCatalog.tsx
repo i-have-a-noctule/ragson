@@ -114,8 +114,6 @@ const SOURCE_LABELS: Record<RoleDefaultSource, string> = {
 interface ModelCatalogProps {
 	connections: ProviderConnectionView[];
 	defaults: RoleDefaultsView;
-	canWrite: boolean;
-	writeDisabledReason: string;
 	connectionId?: string;
 }
 
@@ -236,8 +234,6 @@ interface RoleAssignmentsProps {
 	model: CatalogModel;
 	defaults: RoleDefaultsView;
 	connections: ProviderConnectionView[];
-	canWrite: boolean;
-	writeDisabledReason: string;
 	isSaving: boolean;
 	onAssign: (role: ProviderRole, selection: ProviderSelection | null) => void;
 }
@@ -246,8 +242,6 @@ function RoleAssignments({
 	model,
 	defaults,
 	connections,
-	canWrite,
-	writeDisabledReason,
 	isSaving,
 	onAssign,
 }: RoleAssignmentsProps) {
@@ -286,8 +280,7 @@ function RoleAssignments({
 									<Button
 										type="button"
 										variant="text"
-										disabled={!canWrite || isSaving}
-										title={canWrite ? undefined : writeDisabledReason}
+										disabled={isSaving}
 										onClick={() => onAssign(role, null)}
 									>
 										<RotateCcw size={14} aria-hidden="true" />
@@ -298,8 +291,7 @@ function RoleAssignments({
 									<Button
 										type="button"
 										variant="text"
-										disabled={!canWrite || isSaving || mustDownloadFirst}
-										title={canWrite ? undefined : writeDisabledReason}
+										disabled={isSaving || mustDownloadFirst}
 										onClick={() => onAssign(role, selection)}
 									>
 										<Check size={14} aria-hidden="true" />
@@ -321,8 +313,6 @@ function RoleAssignments({
 interface CatalogRowProps {
 	model: CatalogModel;
 	isAssigning: boolean;
-	canWrite: boolean;
-	writeDisabledReason: string;
 	onToggleAssign: () => void;
 	onDownload: (localModel: LocalModelInfo) => void;
 	onDelete: (localModel: LocalModelInfo) => Promise<void>;
@@ -331,8 +321,6 @@ interface CatalogRowProps {
 function CatalogRow({
 	model,
 	isAssigning,
-	canWrite,
-	writeDisabledReason,
 	onToggleAssign,
 	onDownload,
 	onDelete,
@@ -342,7 +330,6 @@ function CatalogRow({
 		localModel !== null &&
 		(localModel.state === "not_downloaded" || localModel.state === "failed");
 	const isDownloaded = localModel?.state === "ready";
-	const writeTitle = canWrite ? undefined : writeDisabledReason;
 	return (
 		<TableRow className={isAssigning ? "is-assigning" : undefined}>
 			<TableHead scope="row" className="sticky-col">
@@ -372,8 +359,6 @@ function CatalogRow({
 						<Button
 							type="button"
 							variant="text"
-							disabled={!canWrite}
-							title={writeTitle}
 							onClick={() => onDownload(localModel)}
 						>
 							<Download size={14} aria-hidden="true" />
@@ -400,8 +385,6 @@ function CatalogRow({
 							icon={Trash2}
 							variant="text"
 							tone="danger"
-							disabled={!canWrite}
-							title={writeTitle}
 							onConfirm={() => onDelete(localModel)}
 						/>
 					)}
@@ -445,8 +428,6 @@ function CustomModelForm({
 export function ModelCatalog({
 	connections,
 	defaults,
-	canWrite,
-	writeDisabledReason,
 	connectionId,
 }: ModelCatalogProps) {
 	const localModels = useQuery(localModelsQueryOptions());
@@ -587,8 +568,6 @@ export function ModelCatalog({
 									key={model.key}
 									model={model}
 									isAssigning={isAssigning}
-									canWrite={canWrite}
-									writeDisabledReason={writeDisabledReason}
 									onToggleAssign={() =>
 										setAssigningKey(isAssigning ? null : model.key)
 									}
@@ -614,8 +593,6 @@ export function ModelCatalog({
 											model={model}
 											defaults={defaults}
 											connections={connections}
-											canWrite={canWrite}
-											writeDisabledReason={writeDisabledReason}
 											isSaving={updateRoleDefault.isPending}
 											onAssign={(role, selection) =>
 												void assign(role, selection)
@@ -670,7 +647,6 @@ export function ModelCatalog({
 
 			<LocalModelConfirmDialog
 				request={confirmRequest}
-				canWrite={canWrite}
 				onClose={() => setConfirmRequest(null)}
 				onStarted={() => setConfirmRequest(null)}
 			/>

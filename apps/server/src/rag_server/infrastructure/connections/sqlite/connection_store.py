@@ -22,6 +22,10 @@ from rag_server.infrastructure.connections.schemas import (
     ConnectionStatus,
     StoredConnection,
 )
+from rag_server.infrastructure.sqlite_files import (
+    prepare_private_database_file,
+    restrict_database_permissions,
+)
 from rag_server.logging_config import get_logger
 
 SCHEMA_SQL = (
@@ -30,9 +34,6 @@ SCHEMA_SQL = (
     .read_text(encoding="utf-8")
 )
 CONNECT_TIMEOUT_SECONDS = 10.0
-DATABASE_DIRECTORY_MODE = 0o700
-DATABASE_FILE_MODE = 0o600
-SQLITE_SIDECAR_SUFFIXES = ("-wal", "-shm")
 ENABLE_WRITE_AHEAD_LOGGING = "PRAGMA journal_mode=WAL"
 CONNECTION_COLUMNS = (
     "connection_id",
@@ -105,25 +106,11 @@ def _status_from_row(row: sqlite3.Row) -> ConnectionStatus:
     )
 
 
-def _restrict_file_permissions(database_path: Path) -> None:
-    candidate_paths = [
-        database_path,
-        *(
-            database_path.with_name(database_path.name + suffix)
-            for suffix in SQLITE_SIDECAR_SUFFIXES
-        ),
-    ]
-    for candidate_path in candidate_paths:
-        if candidate_path.exists():
-            candidate_path.chmod(DATABASE_FILE_MODE)
-
-
 class SQLiteConnectionStore(ConnectionStore):
     def __init__(self, *, database_path: Path) -> None:
         self._database_path = database_path
         try:
-            database_path.parent.mkdir(parents=True, exist_ok=True, mode=DATABASE_DIRECTORY_MODE)
-            database_path.touch(mode=DATABASE_FILE_MODE, exist_ok=True)
+            prepare_private_database_file(database_path)
             with closing(self._connect()) as connection, connection:
                 connection.execute(ENABLE_WRITE_AHEAD_LOGGING)
                 connection.executescript(SCHEMA_SQL)
@@ -131,7 +118,7 @@ class SQLiteConnectionStore(ConnectionStore):
                 migration_report = migrate_legacy_connection_tables(connection)
             if migration_report is not None:
                 logger.info("legacy_connection_tables_migrated", **migration_report.model_dump())
-            _restrict_file_permissions(database_path)
+            restrict_database_permissions(database_path)
         except (OSError, sqlite3.Error) as error:
             raise ConnectionStoreError(operation="open", cause=str(error)) from error
 

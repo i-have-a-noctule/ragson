@@ -22,6 +22,7 @@ from rag_sdk.testing.language_models import FakeLanguageModel
 from rag_sdk.testing.vector_stores import FakeVectorStore
 from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.tracing.noop import NoopTracingRuntime
+from rag_server.api.auth.dependencies import require_admin
 from rag_server.application.connections.schemas import ConnectionKey
 from rag_server.application.evaluation.factory import AnswerEvaluatorFactory
 from rag_server.application.execution.service import execute_query
@@ -44,8 +45,10 @@ from rag_server.application.strategies.schemas import (
     StrategyComponents,
 )
 from rag_server.composition import (
+    build_admin_auth_service,
     builtin_infrastructure_connections,
     get_active_infrastructure_key,
+    get_admin_auth_service,
     get_app_database,
     get_execution_history,
     get_experiment_store,
@@ -245,6 +248,12 @@ def build_harness(
         "knowledge_base_uploads_directory": knowledge_bases_directory.with_name(
             f"{knowledge_bases_directory.name}-uploads"
         ),
+        "provider_connections_database_path": knowledge_bases_directory.with_name(
+            f"{knowledge_bases_directory.name}-providers.sqlite3"
+        ),
+        "auth_directory": knowledge_bases_directory.with_name(
+            f"{knowledge_bases_directory.name}-auth"
+        ),
         "bootstrap_on_startup": False,
         "test_connections_on_startup": False,
         "fetch_live_model_benchmarks": False,
@@ -356,6 +365,9 @@ def install_app_overrides(
     infrastructure_factory = InfrastructureFactory(
         connections=harness.infrastructure_connections, tracing=harness.tracing
     )
+    admin_auth_service = build_admin_auth_service(harness.settings)
+    app.dependency_overrides[get_admin_auth_service] = lambda: admin_auth_service
+    app.dependency_overrides[require_admin] = lambda: None
     app.dependency_overrides[get_app_database] = lambda: harness.app_database
     app.dependency_overrides[get_execution_history] = lambda: harness.history
     app.dependency_overrides[get_experiment_store] = lambda: harness.app_database.experiments

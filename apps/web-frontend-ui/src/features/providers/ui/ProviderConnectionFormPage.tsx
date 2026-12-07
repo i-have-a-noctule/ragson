@@ -11,7 +11,7 @@ import {
 	type ConnectionFormSearch,
 	connectionFormReturn,
 } from "../model/connection-form-return";
-import { findConnection, READ_ONLY_REASON } from "../model/provider-inventory";
+import { findConnection } from "../model/provider-inventory";
 import { ROLE_TITLES } from "../model/role-tabs";
 import { ConnectionForm } from "./ConnectionForm";
 
@@ -76,8 +76,6 @@ export function ProviderConnectionFormPage({
 			: null;
 	const isMissing =
 		providers.status === "ready" && connectionId !== null && !connection;
-	const canWrite =
-		providers.status === "ready" && providers.catalog.admin_token_configured;
 
 	return (
 		<div className="workspace-section">
@@ -105,9 +103,6 @@ export function ProviderConnectionFormPage({
 					</Button>
 				</Alert>
 			)}
-			{providers.status === "ready" && !canWrite && (
-				<Alert announces={false}>Read-only. {READ_ONLY_REASON}</Alert>
-			)}
 			{isMissing && (
 				<EmptyState
 					icon={Plug}
@@ -123,7 +118,7 @@ export function ProviderConnectionFormPage({
 					No connection has the id {connectionId}. It may have been deleted.
 				</EmptyState>
 			)}
-			{providers.status === "ready" && canWrite && !isMissing && (
+			{providers.status === "ready" && !isMissing && (
 				<ConnectionForm
 					providerTypes={providers.catalog.types}
 					connection={connection}

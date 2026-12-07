@@ -41,8 +41,10 @@ src/
     query-client.ts               the single QueryClient
     shell/                        AppShell, SectionRail (+ rail-state.ts), ContextColumn, CommandPalette, WorkspaceBar, sections.ts, useConsoleSignals (+ console-signals.ts: the sidebar status lines and top bar health LEDs)
   routes/
-    __root.tsx                    router context type, devtools in development
+    __root.tsx                    router context type, the session guard (beforeLoad), devtools in development
     index.tsx                     redirects to /experiments
+    setup.tsx, sign-in.tsx        the gate screens, outside the console shell
+    account/                      password.tsx (change password, opened from the account menu)
     strategies.tsx
     providers/                    index.tsx, roles/$role.tsx, connections/$connectionId.tsx
     infrastructure/               index.tsx, stores/$kind.tsx, connections/$connectionId.tsx
@@ -52,6 +54,7 @@ src/
     experiments/                  index.tsx, new.tsx, $experimentId.tsx
   features/
     health/                       /health (the rail's backend status)
+    auth/                         /auth/* (session, setup, sign-in, sign-out, password)
     strategies/                   /rag/strategies/parameters
     knowledge-bases/              /knowledge-bases/*
     history/                      /history: question runs only (experiments are listed on /experiments), plus the run viewer for saved runs and experiments
@@ -74,6 +77,7 @@ A route file is a level 1 section screen (`index.tsx`) or a level 2 child screen
 | Feature | Backend router |
 |---|---|
 | `health` | `rag_server/api/health` |
+| `auth` | `rag_server/api/auth` |
 | `strategies` | `rag_server/api/rag` (strategies/parameters) |
 | `knowledge-bases` | `rag_server/api/knowledge_bases` |
 | `history` | `rag_server/api/history` |
@@ -113,10 +117,11 @@ features/experiments/
 
 ## Backend connection
 
-- **Transport.** The browser calls `/api/...`. In development the Vite proxy forwards to `RAG_API_URL` and adds `Authorization: Bearer $RAG_ADMIN_API_TOKEN` server-side, so the token never reaches the bundle. `rag_server` has no CORS middleware, so the app never calls the backend origin directly.
+- **Transport.** The browser calls `/api/...`. In development the Vite proxy forwards to `RAG_API_URL` and adds no credential. `rag_server` has no CORS middleware, so the app never calls the backend origin directly, and the session cookie stays first-party.
+- **Session.** Every route except `/health` and `/auth/*` needs the `ragson_session` cookie (an HttpOnly signed JWT that `POST /auth/sign-in` and `POST /auth/setup` set) or the `ADMIN_API_TOKEN` bearer header, which is for scripts only. The root route's `beforeLoad` reads `GET /auth/session` and redirects to `/setup` or `/sign-in` (`authRedirectFor` in `features/auth`). A `401` from any query or mutation reloads the page at `/sign-in?redirect=…` through the cache handlers in `app/query-client.ts`, which also empties the query cache; a mutation that shows its own `401` (sign-in) sets `meta: OWNS_UNAUTHORIZED`.
 - **Types.** `shared/api/schema.gen.ts` is generated from `create_app().openapi()` by `pnpm generate:api`. It is the only source of wire types. Never edit it by hand.
 - **Client.** `shared/api/client.ts` creates the single `openapi-fetch` client. `shared/api/api-error.ts` registers a middleware that turns failed responses into `ApiError` with a readable message (backend unreachable, backend outdated, FastAPI `detail`, validation issues). The error classes (`ApiError`, `BackendUnreachableError`, `EmptyResponseError`) live in `shared/api/errors.ts`; a feature that needs its own errors declares them in `model/<feature>-errors.ts`, never next to behavior.
-- **Loading.** Each query is defined once with `queryOptions()`. Route loaders start it with `void queryClient.prefetchQuery(...)`, which never throws and does not block navigation; with `defaultPreload: "intent"` it also runs when a link is hovered. Components read the same definition with `useQuery(...)` and render their own skeleton and error states, so a backend outage shows the screen's alert with a retry button instead of a route error. Do not await loaders or use `ensureQueryData` for these screens: either one replaces the screen's own error state with the route error boundary.
+- **Loading.** Each query is defined once with `queryOptions()`. Route loaders start it with `void queryClient.prefetchQuery(...)`, which never throws and does not block navigation; with `defaultPreload: "intent"` it also runs when a link is hovered. Components read the same definition with `useQuery(...)` and render their own skeleton and error states, so a backend outage shows the screen's alert with a retry button instead of a route error. Do not await loaders or use `ensureQueryData` for these screens: either one replaces the screen's own error state with the route error boundary. The one exception is the session guard in `routes/__root.tsx`: it awaits `queryClient.query(authQueries.session())`, because no screen may render before the session is known, and it lets the navigation continue when that check fails.
 - **Request bodies with server defaults.** `openapi-typescript` marks every field that has a server default as required. Requests that send only the changed strategy parameters (`/experiments`) type the body as `StrategyParameterOverrides` in `model/` and convert it once in the mutation, with a comment. Do not generate with `--default-non-nullable false`: it makes every defaulted response field optional too.
 - **Multipart uploads.** `openapi-typescript` types `UploadFile` as `string` (and `list[UploadFile]` as `string[]`). The draft upload mutation (`useStartDraft`), the OKF bundle import mutation (`useStartImport`) and the dataset file import mutation (`useImportDatasetFile`) each cast their files once, with a comment. Their `bodySerializer` builds the `FormData` with `uploadFormData` from `knowledge-bases/model/upload-limits.ts`, `bundleFormData` from `knowledge-bases/model/bundle-selection.ts` (which sends each file's relative path next to it) and `datasetUploadFormData` from `datasets/model/dataset-upload.ts`.
 - **Background jobs.** Batch runs, experiments, dataset generations, index builds, connection tests, model downloads and database copies are polled with `refetchInterval: (query) => isTerminal(query.state.data?.status) ? false : INTERVAL_MS`. The `isTerminal` helper lives in `shared/api/polling.ts`. Drafts, index builds and dataset generations carry a `progress: ProgressUpdate` (step, done, total) and poll at `FAST_POLL_INTERVAL_MS` while active; `shared/ui/ProgressBar` renders it with a caption from `shared/lib/progress.ts` and a rotating message from `useRotatingMessage`. Progress step names are wire contracts, kept as label maps in `knowledge-bases/model/progress-steps.ts` and `datasets/model/generation-steps.ts`.
@@ -126,7 +131,7 @@ features/experiments/
 1. **Scope Rule.** Code used by one feature lives inside that feature. It moves to `shared/` on its second use by another feature, not before. Code that is shared but domain-specific (a provider picker, a scorecard table) stays in its owning feature and is exported from that feature's `index.ts`.
 2. **Screaming names.** Feature folders use the backend's domain nouns, spelled out (`knowledge-bases`, never `kb`). File names state their business purpose (`experiment-status.ts`, not `utils.ts`). No `helpers/`, `common/`, `misc/` or `types/` folders.
 3. **One-way dependencies.** `app → routes → features → shared`. `shared/` never imports `features/`, `routes/` or `app/`. `features/` never imports `routes/` or `app/`. A feature names a route only by its path string (`<Link to="/datasets">`, `useSearch({ from: "/playground" })`); the registered router types those strings.
-4. **Public API only.** Code outside a feature imports `@/features/<name>`, never `@/features/<name>/<folder>/...`. Each feature has exactly one `index.ts`, with named exports and no `export *`. Feature-to-feature imports must not form a cycle. The current order is `strategies, health, providers → infrastructure, knowledge-bases → datasets → experiments → history`. When a screen must show a component of a feature that already depends on it, the route passes that component in as a slot prop (`<OwnerPage slot={<DependentPanel />} />`).
+4. **Public API only.** Code outside a feature imports `@/features/<name>`, never `@/features/<name>/<folder>/...`. Each feature has exactly one `index.ts`, with named exports and no `export *`. Feature-to-feature imports must not form a cycle. The current order is `strategies, health, providers → auth, infrastructure, knowledge-bases → datasets → experiments → history`. When a screen must show a component of a feature that already depends on it, the route passes that component in as a slot prop (`<OwnerPage slot={<DependentPanel />} />`).
 5. **Thin routes.** A route file contains `validateSearch` (zod), a `loader` that prefetches with `prefetchQuery`, and the feature page component, with its params, search values and slots. No fetching, no business logic, no other markup.
 6. **One network door.** Only `shared/api/client.ts` creates the client. Only `features/*/api/` calls it. Components consume query and mutation hooks, never the client.
 7. **Generated wire types.** Wire types are aliases in `model/*-types.ts`, e.g. `type Experiment = components["schemas"]["Experiment"]`. Never hand-write an interface that mirrors a backend model. After a backend API change, run `pnpm generate:api` and fix the type errors it produces.
@@ -170,6 +175,8 @@ features/experiments/
     - **Level 3** is one `SideDrawer` or dialog, opened from a level 1 or level 2 screen. It never opens another drawer or dialog, and `SideDrawer` has no Back button. When a drawer needs a next step with its own overlay, move that content to a level 2 screen. A feature that opens the same drawer from several screens shares one drawer component (`DatabaseSwitchDrawer`), and each screen renders it as its own sibling.
     - **The primary action of a section screen is a link to a level 2 screen**, never a drawer or a dialog (`<Button asChild variant="primary"><Link to="/datasets/new">`). Other ways to the same task link to the same screen and prefill it through its search params (`providerType`, `kind`, `knowledgeBaseId`). Create and edit share one screen per record (`new.tsx` and `$id/edit.tsx`). The screen remembers where it was opened from in its search params (`from`, `role`, `section`, `kind`), and its Back, Cancel and Save all return there (`connection-form-return.ts` in `providers` and `infrastructure`). The primary action of a level 2 screen saves, starts or continues in place.
     - Popovers, menus, select lists and comboboxes are parts of a control, not a level. The command palette is the one overlay that may open over another.
+    - **Gate screens** (`/setup`, `/sign-in`) are outside the three levels. They render without the console shell (`AppShell` returns them alone, so the shell's list queries never start before sign-in), have no `BackLink`, and follow the Bowler layout in `DESIGN.md` section 6.
+    - **The account screen** (`/account/password`) is a level 2 screen outside the seven sections. The account row at the foot of the section rail (`AccountMenu`, a popover that is part of its control) opens it with `from` set to the current address; its `BackLink`, Cancel and Save return there (`safeRedirectPath` keeps `from` on this site).
 
 ## Enforcement
 

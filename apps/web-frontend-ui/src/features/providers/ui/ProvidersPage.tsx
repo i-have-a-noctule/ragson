@@ -10,7 +10,6 @@ import { problemConnectionCount } from "../model/provider-board";
 import {
 	isProviderSection,
 	type ProvidersSearch,
-	READ_ONLY_REASON,
 } from "../model/provider-inventory";
 import type {
 	ProviderConnectionView,
@@ -57,7 +56,6 @@ function ReadyProviders({
 	onAdd,
 }: ReadyProvidersProps) {
 	const { catalog, connections } = state;
-	const canWrite = catalog.admin_token_configured;
 	const section = search.section ?? "defaults";
 	const problemCount = problemConnectionCount(connections);
 	const fixConnection = (connection: ProviderConnectionView) =>
@@ -73,9 +71,6 @@ function ReadyProviders({
 					</span>
 					<code>{KEY_GENERATION_COMMAND}</code>
 				</Alert>
-			)}
-			{!canWrite && (
-				<Alert announces={false}>Read-only. {READ_ONLY_REASON}</Alert>
 			)}
 
 			<TabsPrimitive.Root
@@ -112,8 +107,6 @@ function ReadyProviders({
 				<TabsPrimitive.Content value="defaults" className="models-tab">
 					<DefaultModelsPanel
 						state={state}
-						canWrite={canWrite}
-						writeDisabledReason={READ_ONLY_REASON}
 						onOpenRole={onOpenRole}
 						onFixConnection={fixConnection}
 						onAddConnection={() => onAdd(null)}
@@ -122,8 +115,6 @@ function ReadyProviders({
 				<TabsPrimitive.Content value="connections" className="models-tab">
 					<ConnectionsPanel
 						connections={connections}
-						canWrite={canWrite}
-						writeDisabledReason={READ_ONLY_REASON}
 						onFixConnection={fixConnection}
 						onAddConnection={() => onAdd(null)}
 					/>
@@ -143,8 +134,6 @@ export function ProvidersPage({ search }: ProvidersPageProps) {
 	const section = search.section ?? "defaults";
 	const showSearch = (nextSearch: ProvidersSearch) =>
 		void navigate({ to: "/providers", search: nextSearch });
-	const canWrite =
-		providers.status === "ready" && providers.catalog.admin_token_configured;
 
 	return (
 		<div className="workspace-section">
@@ -153,24 +142,12 @@ export function ProvidersPage({ search }: ProvidersPageProps) {
 				title="Models"
 				description="Choose the default model for each role, and manage the provider connections behind them. An experiment can still choose its own."
 				actions={
-					canWrite ? (
-						<Button asChild variant="primary">
-							<Link to="/providers/connections/new" search={{ section }}>
-								<Plus size={14} aria-hidden="true" />
-								Add connection
-							</Link>
-						</Button>
-					) : (
-						<Button
-							type="button"
-							variant="primary"
-							disabled
-							title={READ_ONLY_REASON}
-						>
+					<Button asChild variant="primary">
+						<Link to="/providers/connections/new" search={{ section }}>
 							<Plus size={14} aria-hidden="true" />
 							Add connection
-						</Button>
-					)
+						</Link>
+					</Button>
 				}
 			/>
 			{providers.status === "loading" && <ProvidersSkeleton />}

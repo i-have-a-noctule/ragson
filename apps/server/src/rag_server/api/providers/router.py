@@ -3,9 +3,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Response, status
 from rag_server.api.batch_deletion import BatchDeletion
 from rag_server.api.providers.dependencies import (
     InputRedactingRoute,
-    is_admin_token_configured,
     provider_errors_to_http,
-    require_admin_token,
 )
 from rag_server.api.providers.schemas import LocalModelDownloadRequest, LocalModelInspectRequest
 from rag_server.api.schemas import (
@@ -58,20 +56,17 @@ from rag_server.infrastructure.local_models.schemas import LocalModelInfo
 from rag_server.logging_config import get_logger
 
 router = APIRouter(prefix="/providers", tags=["providers"], route_class=InputRedactingRoute)
-admin_only = [Depends(require_admin_token)]
 
 logger = get_logger(__name__)
 
 
 @router.get("/types", response_model=ConnectionCatalogResponse[ProviderTypeView])
 def get_provider_catalog(
-    settings: Settings = Depends(get_settings),
     connections: ProviderConnectionService = Depends(get_provider_connection_service),
 ) -> ConnectionCatalogResponse[ProviderTypeView]:
     return ConnectionCatalogResponse[ProviderTypeView](
         types=provider_type_views(),
         secrets_storage_available=connections.secrets_storage_available,
-        admin_token_configured=is_admin_token_configured(settings),
     )
 
 
@@ -83,7 +78,7 @@ def list_provider_connections(
         return list(connections.list_connections())
 
 
-@router.post("/connections/batch-delete", response_model=BatchDeleteResult, dependencies=admin_only)
+@router.post("/connections/batch-delete", response_model=BatchDeleteResult)
 def batch_delete_provider_connections(
     request: ConnectionBatchDeleteRequest,
     connections: ProviderConnectionService = Depends(get_provider_connection_service),
@@ -114,7 +109,6 @@ def get_provider_connection(
     "/connections",
     status_code=status.HTTP_201_CREATED,
     response_model=ProviderConnectionView,
-    dependencies=admin_only,
 )
 def create_provider_connection(
     request: CreateProviderConnectionRequest,
@@ -136,7 +130,6 @@ def create_provider_connection(
 @router.patch(
     "/connections/{connection_id}",
     response_model=ProviderConnectionView,
-    dependencies=admin_only,
 )
 def update_provider_connection(
     connection_id: str,
@@ -157,7 +150,6 @@ def update_provider_connection(
 @router.delete(
     "/connections/{connection_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=admin_only,
 )
 def delete_provider_connection(
     connection_id: str,
@@ -171,7 +163,6 @@ def delete_provider_connection(
 @router.post(
     "/connections/{connection_id}/test",
     response_model=ConnectionStatus,
-    dependencies=admin_only,
 )
 def run_provider_connection_test(
     connection_id: str,
@@ -220,7 +211,7 @@ def get_role_defaults(
         return connections.role_defaults_view()
 
 
-@router.put("/defaults", response_model=RoleDefaultsView, dependencies=admin_only)
+@router.put("/defaults", response_model=RoleDefaultsView)
 def update_role_defaults(
     request: UpdateRoleDefaultsRequest,
     connections: ProviderConnectionService = Depends(get_provider_connection_service),
@@ -253,7 +244,6 @@ def inspect_local_model(
     "/local-models/download",
     status_code=status.HTTP_202_ACCEPTED,
     response_model=LocalModelInfo,
-    dependencies=admin_only,
 )
 async def download_local_model(
     request: LocalModelDownloadRequest,
@@ -270,7 +260,7 @@ async def download_local_model(
         )
 
 
-@router.delete("/local-models", status_code=status.HTTP_204_NO_CONTENT, dependencies=admin_only)
+@router.delete("/local-models", status_code=status.HTTP_204_NO_CONTENT)
 def remove_local_model(
     model_id: str,
     connections: ProviderConnectionService = Depends(get_provider_connection_service),

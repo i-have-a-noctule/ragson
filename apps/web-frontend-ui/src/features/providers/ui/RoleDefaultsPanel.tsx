@@ -149,8 +149,6 @@ function ChosenModelFacts({
 interface RoleDefaultsPanelProps {
 	role: RoleTab;
 	state: ReadyProvidersState;
-	canWrite: boolean;
-	writeDisabledReason: string;
 	onAddConnection: (providerType: ProviderType) => void;
 	onManageConnection: (connectionId: string) => void;
 }
@@ -158,8 +156,6 @@ interface RoleDefaultsPanelProps {
 export function RoleDefaultsPanel({
 	role,
 	state,
-	canWrite,
-	writeDisabledReason,
 	onAddConnection,
 	onManageConnection,
 }: RoleDefaultsPanelProps) {
@@ -198,13 +194,11 @@ export function RoleDefaultsPanel({
 		currentDefault?.connection_id === chosenConnectionId &&
 		currentDefault.model === chosenModel;
 	const canSave =
-		canWrite &&
 		chosenConnection !== undefined &&
 		chosenModel !== "" &&
 		!isUnchanged &&
 		!updateRoleDefault.isPending;
-	const canClear =
-		canWrite && OPTIONAL_ROLES.has(role) && Boolean(currentDefault);
+	const canClear = OPTIONAL_ROLES.has(role) && Boolean(currentDefault);
 
 	const chooseConnection = (connectionId: string) => {
 		setChosenConnectionId(connectionId);
@@ -326,8 +320,6 @@ export function RoleDefaultsPanel({
 									<Button
 										type="button"
 										variant="text"
-										disabled={!canWrite}
-										title={canWrite ? undefined : writeDisabledReason}
 										onClick={() => onAddConnection(providerType.provider_type)}
 									>
 										<Plus size={14} aria-hidden="true" />
@@ -386,7 +378,6 @@ export function RoleDefaultsPanel({
 						type="button"
 						variant="primary"
 						disabled={!canSave}
-						title={canWrite ? undefined : writeDisabledReason}
 						aria-busy={updateRoleDefault.isPending || undefined}
 						onClick={() => void saveDefault(chosenModel)}
 					>

@@ -11,7 +11,6 @@ import { activeConnectionOf } from "../model/infrastructure-catalog";
 import {
 	chooserTitleOf,
 	type InfrastructureConnectionSearch,
-	READ_ONLY_REASON,
 } from "../model/infrastructure-inventory";
 import type { InfrastructureConnectionView } from "../model/infrastructure-types";
 import { DatabaseSwitchDrawer } from "./DatabaseSwitchDrawer";
@@ -103,8 +102,6 @@ export function InfrastructureConnectionPage({
 						)}
 						defaults={state.defaults}
 						databaseCopy={state.databaseCopy}
-						canWrite={state.catalog.admin_token_configured}
-						writeDisabledReason={READ_ONLY_REASON}
 						onEdit={(edited) =>
 							void navigate({
 								to: "/infrastructure/connections/$connectionId/edit",

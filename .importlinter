@@ -14,7 +14,7 @@ forbidden_modules = rag_server
 name = rag_server layers
 type = layers
 layers =
-    rag_server.main
+    rag_server.main | rag_server.admin_cli
     rag_server.api
     rag_server.composition
     rag_server.application
@@ -83,4 +83,6 @@ forbidden_modules =
     numpy
     okf_schema
     pydantic_ai
+    bcrypt
+    jwt
 allow_indirect_imports = True

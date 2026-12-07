@@ -49,8 +49,6 @@ interface ConnectionInspectorProps {
 	connections: ProviderConnectionView[];
 	defaults: RoleDefaultsView;
 	view: ProviderView;
-	canWrite: boolean;
-	writeDisabledReason: string;
 	onViewChange: (view: ProviderView) => void;
 	onEdit: (connection: ProviderConnectionView) => void;
 	onDeleted: () => void;
@@ -134,8 +132,6 @@ export function ConnectionInspector({
 	connections,
 	defaults,
 	view,
-	canWrite,
-	writeDisabledReason,
 	onViewChange,
 	onEdit,
 	onDeleted,
@@ -145,7 +141,6 @@ export function ConnectionInspector({
 	const [error, setError] = useState<string | null>(null);
 	const isTesting = testConnection.isPending;
 	const isLocked = connection.status.state === "locked";
-	const writeTitle = canWrite ? undefined : writeDisabledReason;
 
 	const runTest = async () => {
 		setError(null);
@@ -195,15 +190,11 @@ export function ConnectionInspector({
 								confirmNote="Role defaults that use it are cleared."
 								variant="quiet"
 								tone="danger"
-								disabled={!canWrite}
-								title={writeTitle}
 								onConfirm={remove}
 							/>
 							<Button
 								type="button"
 								variant="quiet"
-								disabled={!canWrite}
-								title={writeTitle}
 								onClick={() => onEdit(connection)}
 							>
 								Edit
@@ -213,8 +204,7 @@ export function ConnectionInspector({
 					<Button
 						type="button"
 						variant="secondary"
-						disabled={!canWrite || isTesting || isLocked}
-						title={writeTitle}
+						disabled={isTesting || isLocked}
 						aria-busy={isTesting || undefined}
 						onClick={() => void runTest()}
 					>
@@ -309,8 +299,6 @@ export function ConnectionInspector({
 				<ModelCatalog
 					connections={connections}
 					defaults={defaults}
-					canWrite={canWrite}
-					writeDisabledReason={writeDisabledReason}
 					connectionId={connection.connection_id}
 				/>
 			)}

@@ -4,8 +4,6 @@ from rag_server.api.batch_deletion import BatchDeletion
 from rag_server.api.infrastructure.dependencies import infrastructure_errors_to_http
 from rag_server.api.providers.dependencies import (
     InputRedactingRoute,
-    is_admin_token_configured,
-    require_admin_token,
 )
 from rag_server.api.schemas import (
     BatchDeleteResult,
@@ -51,20 +49,17 @@ from rag_server.logging_config import get_logger
 router = APIRouter(
     prefix="/infrastructure", tags=["infrastructure"], route_class=InputRedactingRoute
 )
-admin_only = [Depends(require_admin_token)]
 
 logger = get_logger(__name__)
 
 
 @router.get("/types", response_model=ConnectionCatalogResponse[InfrastructureTypeView])
 def get_infrastructure_catalog(
-    settings: Settings = Depends(get_settings),
     connections: InfrastructureConnectionService = Depends(get_infrastructure_connection_service),
 ) -> ConnectionCatalogResponse[InfrastructureTypeView]:
     return ConnectionCatalogResponse[InfrastructureTypeView](
         types=infrastructure_type_views(),
         secrets_storage_available=connections.secrets_storage_available,
-        admin_token_configured=is_admin_token_configured(settings),
     )
 
 
@@ -76,7 +71,7 @@ def list_infrastructure_connections(
         return list(connections.list_connections())
 
 
-@router.post("/connections/batch-delete", response_model=BatchDeleteResult, dependencies=admin_only)
+@router.post("/connections/batch-delete", response_model=BatchDeleteResult)
 def batch_delete_infrastructure_connections(
     request: ConnectionBatchDeleteRequest,
     connections: InfrastructureConnectionService = Depends(get_infrastructure_connection_service),
@@ -107,7 +102,6 @@ def get_infrastructure_connection(
     "/connections",
     status_code=status.HTTP_201_CREATED,
     response_model=InfrastructureConnectionView,
-    dependencies=admin_only,
 )
 def create_infrastructure_connection(
     request: CreateInfrastructureConnectionRequest,
@@ -133,7 +127,6 @@ def create_infrastructure_connection(
 @router.patch(
     "/connections/{connection_id}",
     response_model=InfrastructureConnectionView,
-    dependencies=admin_only,
 )
 def update_infrastructure_connection(
     connection_id: str,
@@ -157,7 +150,6 @@ def update_infrastructure_connection(
 @router.delete(
     "/connections/{connection_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=admin_only,
 )
 def delete_infrastructure_connection(
     connection_id: str,
@@ -171,7 +163,6 @@ def delete_infrastructure_connection(
 @router.post(
     "/connections/{connection_id}/test",
     response_model=ConnectionStatus,
-    dependencies=admin_only,
 )
 def run_infrastructure_connection_check(
     connection_id: str,
@@ -192,7 +183,7 @@ def get_infrastructure_defaults(
         return connections.defaults_view()
 
 
-@router.put("/defaults", response_model=InfrastructureChange, dependencies=admin_only)
+@router.put("/defaults", response_model=InfrastructureChange)
 def update_infrastructure_defaults(
     request: UpdateInfrastructureDefaultsRequest,
     background_tasks: BackgroundTasks,

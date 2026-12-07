@@ -96,7 +96,10 @@ test("organising waits for a chosen organiser", () => {
 test("the agent needs a model, or the server default", () => {
 	expect(organiseReadiness("agentic", null)).toEqual(READY);
 	expect(
-		organiseReadiness("agentic", { connection_id: "env:openai", model: "gpt-6" }),
+		organiseReadiness("agentic", {
+			connection_id: "env:openai",
+			model: "gpt-6",
+		}),
 	).toEqual(READY);
 	expect(
 		organiseReadiness("agentic", { connection_id: "env:openai", model: " " }),
