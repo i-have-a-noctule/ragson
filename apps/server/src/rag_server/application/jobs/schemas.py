@@ -23,6 +23,7 @@ from rag_sdk.strategies.schemas import (
 )
 from rag_sdk.tracing.base import TracingRuntime
 from rag_server.application.execution.tuning import ExecutionTuning
+from rag_server.application.jobs.runtime import ExperimentRuntime
 from rag_server.application.providers.role_schemas import ProviderSelections
 from rag_server.application.strategies.factory import StrategyFactory
 from rag_server.application.strategies.schemas import StrategyComponents
@@ -198,3 +199,4 @@ class ExperimentExecution:
     execution_tuning: ExecutionTuning
     provider_selections: ProviderSelections
     contenders: tuple[ContenderExecution, ...]
+    runtime: ExperimentRuntime

@@ -58,6 +58,7 @@ from rag_server.application.infrastructure.switching import (
     reindex_knowledge_bases,
 )
 from rag_server.application.jobs.registry import JobRegistry
+from rag_server.application.jobs.runtime import ExperimentRuntime
 from rag_server.application.jobs.schemas import BatchExecution, Experiment
 from rag_server.application.knowledge_base_drafts.registry import KnowledgeBaseDraftRegistry
 from rag_server.application.knowledge_base_drafts.service import discard_stale_drafts
@@ -516,6 +517,10 @@ def get_experiments_registry(request: Request) -> JobRegistry[Experiment]:
     return request.app.state.experiments
 
 
+def get_experiment_runtime(request: Request) -> ExperimentRuntime:
+    return request.app.state.experiment_runtime
+
+
 def get_dataset_generations_registry(request: Request) -> JobRegistry[DatasetGeneration]:
     return request.app.state.dataset_generations
 
@@ -740,6 +745,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.index_builds = IndexBuildRegistry()
     app.state.local_model_downloads = LocalModelDownloadRegistry()
     app.state.reindex_lock = asyncio.Lock()
+    app.state.experiment_runtime = ExperimentRuntime.build(
+        worker_threads=settings.experiment_worker_threads,
+        runs_per_connection=settings.provider_max_concurrent_runs_per_connection,
+    )
     app.state.database_copy = DatabaseCopyTracker()
     app.state.knowledge_base_drafts = KnowledgeBaseDraftRegistry()
     app.state.knowledge_base_bootstrap = KnowledgeBaseBootstrapTracker()
@@ -783,4 +792,5 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         with suppress(asyncio.CancelledError):
             await startup_connection_tests
     overridden_provider(app, get_infrastructure_factory)().close_all()
+    app.state.experiment_runtime.shutdown()
     app.state.tracing.shutdown()

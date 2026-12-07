@@ -13,6 +13,7 @@ from rag_sdk.testing.tracing import RecordingTracingRuntime
 from rag_server.application.jobs.contenders import plan_experiment_execution
 from rag_server.application.jobs.errors import UnknownJobError
 from rag_server.application.jobs.registry import MAX_COMPLETED_JOBS, JobRegistry
+from rag_server.application.jobs.runtime import ExperimentRuntime
 from rag_server.application.jobs.schemas import (
     BatchExecution,
     Experiment,
@@ -63,7 +64,8 @@ def experiment_request(*contender_ids: str) -> ExperimentRequest:
 def experiment_execution(
     request: ExperimentRequest, execution: BatchExecution
 ) -> ExperimentExecution:
-    return plan_experiment_execution(request, lambda _selections: execution)
+    runtime = ExperimentRuntime.build(worker_threads=8, runs_per_connection=8)
+    return plan_experiment_execution(request, lambda _selections: execution, runtime)
 
 
 def submit(

@@ -11,6 +11,7 @@ from rag_server.application.datasets.errors import (
 )
 from rag_server.application.jobs.contenders import plan_experiment_execution
 from rag_server.application.jobs.errors import UnreadableExperimentError
+from rag_server.application.jobs.runtime import ExperimentRuntime
 from rag_server.application.jobs.schemas import (
     BatchExecution,
     ExecutionForSelections,
@@ -19,7 +20,11 @@ from rag_server.application.jobs.schemas import (
 )
 from rag_server.application.providers.resolution import ProviderSelectionResolver
 from rag_server.application.providers.role_schemas import ProviderSelections
-from rag_server.composition import get_batch_execution, get_provider_selection_resolver
+from rag_server.composition import (
+    get_batch_execution,
+    get_experiment_runtime,
+    get_provider_selection_resolver,
+)
 from rag_server.infrastructure.app_database.errors import (
     AppDatabaseOperationError,
     UnknownDatasetError,
@@ -50,8 +55,9 @@ def get_execution_for_selections(
 def get_experiment_execution(
     request: ExperimentRequest,
     execution_for: ExecutionForSelections = Depends(get_execution_for_selections),
+    runtime: ExperimentRuntime = Depends(get_experiment_runtime),
 ) -> ExperimentExecution:
-    return plan_experiment_execution(request, execution_for)
+    return plan_experiment_execution(request, execution_for, runtime)
 
 
 @contextmanager

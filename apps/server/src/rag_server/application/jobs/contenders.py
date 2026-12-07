@@ -10,6 +10,7 @@ from rag_server.application.jobs.schemas import (
     ExperimentExecution,
     ExperimentRequest,
 )
+from rag_server.application.jobs.runtime import ExperimentRuntime
 from rag_server.application.providers.role_schemas import ProviderSelections
 
 
@@ -40,7 +41,7 @@ def _contender(
 
 
 def plan_experiment_execution(
-    request: ExperimentRequest, execution_for: ExecutionForSelections
+    request: ExperimentRequest, execution_for: ExecutionForSelections, runtime: ExperimentRuntime
 ) -> ExperimentExecution:
     shared_execution = execution_for(request.providers)
     executions_by_selections = {request.providers.model_dump_json(): shared_execution}
@@ -70,6 +71,7 @@ def plan_experiment_execution(
         execution_tuning=execution_tuning,
         provider_selections=request.providers,
         contenders=tuple(contender_executions),
+        runtime=runtime,
     )
 
 
