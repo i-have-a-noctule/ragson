@@ -15,6 +15,7 @@ const maxIterations: ParameterSpec = {
 	at_least_parameter: null,
 	recommended_range: "3-6",
 	sources: [],
+	options: [],
 };
 
 const agentic: StrategyParameterCatalog = {

@@ -36,11 +36,16 @@ export function isWithinBounds(
 	);
 }
 
+export const isOfferedOption = (spec: ParameterSpec, candidate: unknown) =>
+	spec.options.some((option) => option.value === candidate);
+
 function isValidValue(
 	spec: ParameterSpec,
 	candidate: unknown,
 ): candidate is ParameterValue {
 	if (spec.type === "boolean") return typeof candidate === "boolean";
+	if (spec.type === "choice")
+		return typeof candidate === "string" && isOfferedOption(spec, candidate);
 	return typeof candidate === "number" && isWithinBounds(spec, candidate);
 }
 

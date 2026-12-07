@@ -33,6 +33,7 @@ const spec = (overrides: Partial<ParameterSpec>): ParameterSpec => ({
 	at_least_parameter: null,
 	recommended_range: "3-8",
 	sources: [],
+	options: [],
 	...overrides,
 });
 

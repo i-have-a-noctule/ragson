@@ -2922,6 +2922,15 @@ export interface components {
              */
             variant_count: number;
         };
+        /** ParameterOption */
+        ParameterOption: {
+            /** Description */
+            description: string;
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
         /** ParameterSource */
         ParameterSource: {
             /** Label */
@@ -2934,7 +2943,7 @@ export interface components {
             /** At Least Parameter */
             at_least_parameter?: string | null;
             /** Default */
-            default: number | boolean;
+            default: number | boolean | string;
             /** Description */
             description: string;
             /** Exclusive Minimum */
@@ -2945,6 +2954,11 @@ export interface components {
             minimum?: number | null;
             /** Name */
             name: string;
+            /**
+             * Options
+             * @default []
+             */
+            options: components["schemas"]["ParameterOption"][];
             /** Recommended Range */
             recommended_range: string;
             /** Sources */
@@ -2955,7 +2969,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "integer" | "number" | "boolean";
+            type: "integer" | "number" | "boolean" | "choice";
         };
         /** PasswordChangeBody */
         PasswordChangeBody: {

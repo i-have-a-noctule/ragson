@@ -21,6 +21,7 @@ const topK: ParameterSpec = {
 	at_least_parameter: null,
 	recommended_range: "3-10",
 	sources: [],
+	options: [],
 };
 
 const rerank: ParameterSpec = {
@@ -30,6 +31,19 @@ const rerank: ParameterSpec = {
 	default: false,
 	minimum: null,
 	maximum: null,
+};
+
+const answerStyle: ParameterSpec = {
+	...topK,
+	name: "answer_generator",
+	type: "choice",
+	default: "single_prompt",
+	minimum: null,
+	maximum: null,
+	options: [
+		{ value: "single_prompt", label: "Single prompt", description: "" },
+		{ value: "cite_first", label: "Cite first", description: "" },
+	],
 };
 
 const simpleCatalog: StrategyParameterCatalog = {
@@ -81,4 +95,22 @@ test("selects overrides for the chosen strategies only", () => {
 test("counts the changed parameters of a strategy", () => {
 	expect(changedCountOf({ simple: { top_k: 8 } }, "simple")).toBe(1);
 	expect(changedCountOf({}, "simple")).toBe(0);
+});
+
+test("keeps a stored choice only when the catalog still offers it", () => {
+	const choiceCatalog: StrategyParameterCatalog = {
+		...simpleCatalog,
+		parameters: [answerStyle],
+	};
+
+	expect(
+		sanitizeOverrides({ simple: { answer_generator: "cite_first" } }, [
+			choiceCatalog,
+		]),
+	).toEqual({ simple: { answer_generator: "cite_first" } });
+	expect(
+		sanitizeOverrides({ simple: { answer_generator: "retired" } }, [
+			choiceCatalog,
+		]),
+	).toEqual({});
 });

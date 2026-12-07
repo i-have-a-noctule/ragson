@@ -18,6 +18,7 @@ const spec = (name: string): ParameterSpec => ({
 	at_least_parameter: null,
 	recommended_range: "3-8",
 	sources: [],
+	options: [],
 });
 
 const catalogOf = (

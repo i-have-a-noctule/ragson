@@ -1,19 +1,16 @@
-from collections.abc import Iterable, Mapping, Sequence
-
-from pydantic import JsonValue, TypeAdapter
+from collections.abc import Iterable, Sequence
 
 from rag_sdk.core.errors import RagSdkError
+from rag_sdk.core.parameters import describe_parameters
 from rag_sdk.strategies.base import RAGStrategy
 from rag_sdk.strategies.catalog import STRATEGY_CLASSES, parameters_for, unavailable_reason
 from rag_sdk.strategies.errors import StrategyUnavailableError
 from rag_sdk.strategies.schemas import (
-    ParameterSpec,
     ProviderProvenance,
     RAGQuery,
     RAGResult,
     StrategyName,
     StrategyParameterCatalog,
-    StrategyParameters,
     StrategyParameterSet,
     StrategyRequirement,
 )
@@ -24,12 +21,6 @@ from rag_server.application.execution.trace_attributes import (
     query_tags,
     result_metadata,
 )
-
-PARAMETER_SCHEMA_FIELDS = {
-    "exclusiveMinimum": "exclusive_minimum",
-}
-
-parameter_spec_adapter = TypeAdapter(ParameterSpec)
 
 
 def execute_query(
@@ -61,26 +52,6 @@ def execute_query(
         return result
 
 
-def _describe_parameter(name: str, property_schema: Mapping[str, JsonValue]) -> ParameterSpec:
-    renamed_schema = {
-        PARAMETER_SCHEMA_FIELDS.get(schema_key, schema_key): schema_value
-        for schema_key, schema_value in property_schema.items()
-    }
-    return parameter_spec_adapter.validate_python({**renamed_schema, "name": name})
-
-
-def _describe_strategy_parameters(
-    parameters_class: type[StrategyParameters],
-) -> list[ParameterSpec]:
-    property_schemas: dict[str, dict[str, JsonValue]] = parameters_class.model_json_schema()[
-        "properties"
-    ]
-    return [
-        _describe_parameter(name, property_schema)
-        for name, property_schema in property_schemas.items()
-    ]
-
-
 def describe_strategy_parameters(
     *, satisfied_requirements: frozenset[StrategyRequirement]
 ) -> list[StrategyParameterCatalog]:
@@ -91,7 +62,7 @@ def describe_strategy_parameters(
         catalogs.append(
             StrategyParameterCatalog(
                 strategy=strategy,
-                parameters=_describe_strategy_parameters(type(parameters_for(defaults, strategy))),
+                parameters=describe_parameters(type(parameters_for(defaults, strategy))),
                 available=reason is None,
                 unavailable_reason=reason,
             )

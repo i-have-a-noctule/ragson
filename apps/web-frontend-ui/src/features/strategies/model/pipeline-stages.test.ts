@@ -19,6 +19,7 @@ const spec = (name: string): ParameterSpec => ({
 	at_least_parameter: null,
 	recommended_range: "1-5",
 	sources: [],
+	options: [],
 });
 
 const hybrid: StrategyParameterCatalog = {

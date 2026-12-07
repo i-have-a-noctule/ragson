@@ -3,9 +3,9 @@ from enum import StrEnum
 from typing import Literal, Self
 
 from pydantic import Field, model_validator
-from pydantic.config import JsonDict
 
 from rag_sdk.chunks.schemas import ConceptFilter, RetrievedChunk
+from rag_sdk.core.parameters import ParameterSource, ParameterSpec, parameter_guidance
 from rag_sdk.core.schemas import (
     DEFAULT_INDEX_ID,
     FrozenModel,
@@ -42,26 +42,6 @@ class StrategyRequirement(StrEnum):
     RERANKER = "reranker"
     EVIDENCE_JUDGE = "evidence_judge"
     GRAPH_STORE = "graph_store"
-
-
-class ParameterSource(FrozenModel):
-    label: str
-    url: str
-
-
-def parameter_guidance(
-    *,
-    recommended_range: str,
-    sources: tuple[ParameterSource, ...],
-    at_least_parameter: str | None = None,
-) -> JsonDict:
-    guidance: JsonDict = {
-        "recommended_range": recommended_range,
-        "sources": [source.model_dump() for source in sources],
-    }
-    if at_least_parameter is not None:
-        guidance["at_least_parameter"] = at_least_parameter
-    return guidance
 
 
 DEFAULT_TOP_K = 5
@@ -474,23 +454,6 @@ class StrategyParameterSet(FrozenModel):
     knowledge_graph: KnowledgeGraphParameters = KnowledgeGraphParameters()
     multi_query: MultiQueryParameters = MultiQueryParameters()
     agentic: AgenticParameters = AgenticParameters()
-
-
-ParameterType = Literal["integer", "number", "boolean"]
-
-
-class ParameterSpec(FrozenModel):
-    name: str
-    title: str
-    description: str
-    type: ParameterType
-    default: int | float | bool
-    minimum: float | None = None
-    maximum: float | None = None
-    exclusive_minimum: float | None = None
-    at_least_parameter: str | None = None
-    recommended_range: str
-    sources: list[ParameterSource]
 
 
 class StrategyParameterCatalog(FrozenModel):
