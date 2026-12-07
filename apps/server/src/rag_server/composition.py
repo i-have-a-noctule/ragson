@@ -100,8 +100,12 @@ from rag_server.infrastructure.connections.credentials import (
 from rag_server.infrastructure.connections.environment_connections import (
     discover_environment_connections,
 )
+from rag_server.infrastructure.connections.master_keys import (
+    MASTER_KEY_FILE_NAME,
+    resolve_master_keys,
+)
 from rag_server.infrastructure.connections.schemas import DiscoveredConnection
-from rag_server.infrastructure.connections.secret_cipher import build_secret_cipher
+from rag_server.infrastructure.connections.secret_cipher import SecretCipher, build_secret_cipher
 from rag_server.infrastructure.connections.sqlite.connection_store import SQLiteConnectionStore
 from rag_server.infrastructure.local_models.local_model_manager import LocalModelManager
 from rag_server.logging_config import configure_logging, get_logger
@@ -142,6 +146,17 @@ def get_connection_store() -> ConnectionStore:
 
 
 @lru_cache
+def get_secret_cipher() -> SecretCipher | None:
+    settings = get_settings()
+    return build_secret_cipher(
+        resolve_master_keys(
+            configured=settings.provider_secrets_master_keys,
+            key_file=settings.auth_directory / MASTER_KEY_FILE_NAME,
+        )
+    )
+
+
+@lru_cache
 def openrouter_catalog_cache() -> OpenRouterCatalogCache:
     settings = get_settings()
     return OpenRouterCatalogCache(
@@ -169,7 +184,7 @@ def get_provider_connection_service() -> ProviderConnectionService:
     return ProviderConnectionService(
         settings=settings,
         store=get_connection_store(),
-        cipher=build_secret_cipher(settings.provider_secrets_master_keys),
+        cipher=get_secret_cipher(),
         environment_connections=discover_provider_environment_connections(
             read_provider_environment()
         ),
@@ -221,7 +236,7 @@ def get_infrastructure_connection_service() -> InfrastructureConnectionService:
     return InfrastructureConnectionService(
         settings=settings,
         store=get_connection_store(),
-        cipher=build_secret_cipher(settings.provider_secrets_master_keys),
+        cipher=get_secret_cipher(),
         environment_connections=discover_environment_connections(
             catalog={
                 infrastructure_type.value: spec
