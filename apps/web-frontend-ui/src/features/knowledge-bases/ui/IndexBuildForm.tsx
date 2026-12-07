@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Database, Hammer, Plus, Replace } from "lucide-react";
 import { type SyntheticEvent, useId, useState } from "react";
@@ -8,13 +9,18 @@ import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { StepBar } from "@/shared/ui/StepBar";
 import { useBuildIndex } from "../api/knowledge-base-mutations";
+import { chunkerCatalogQueryOptions } from "../api/knowledge-base-queries";
 import {
 	CHUNKERS,
 	DEFAULT_INDEX_ID,
 	describeIndex,
 	indexIdFor,
 } from "../model/chunkers";
-import { defaultDrafts, readChunkingDraft } from "../model/chunking-draft";
+import {
+	chunkerParametersOf,
+	type ParameterDrafts,
+	readChunkingDraft,
+} from "../model/chunking-draft";
 import type {
 	ChunkerName,
 	IndexInfo,
@@ -57,9 +63,7 @@ export function IndexBuildForm({
 	const providers = useProviders();
 	const buildIndex = useBuildIndex();
 	const [chunker, setChunker] = useState<ChunkerName>(CHUNKERS[0].id);
-	const [drafts, setDrafts] = useState<Record<string, string>>(() =>
-		defaultDrafts(CHUNKERS[0].id),
-	);
+	const [drafts, setDrafts] = useState<ParameterDrafts>({});
 	const [target, setTarget] = useState<IndexTarget>("new");
 	const [embedding, setEmbedding] = useState<ProviderSelection | null>(null);
 	const [failureMessage, setFailureMessage] = useState<string | null>(null);
@@ -68,7 +72,14 @@ export function IndexBuildForm({
 		: null;
 
 	const [includeBreadcrumb, setIncludeBreadcrumb] = useState(false);
-	const draft = readChunkingDraft(chunker, drafts, includeBreadcrumb);
+	const chunkerCatalog = useQuery(chunkerCatalogQueryOptions());
+	const parameters = chunkerParametersOf(chunkerCatalog.data, chunker);
+	const draft = readChunkingDraft(
+		chunker,
+		parameters,
+		drafts,
+		includeBreadcrumb,
+	);
 	const invalidKey = draft.ok ? null : draft.invalidKey;
 	const isStarting = buildIndex.isPending;
 	const readiness = firstUnready(
@@ -163,13 +174,14 @@ export function IndexBuildForm({
 
 			<ChunkingStrategyFields
 				chunker={chunker}
+				parameters={parameters}
 				drafts={drafts}
 				includeBreadcrumb={includeBreadcrumb}
 				invalidKey={invalidKey}
 				firstStepNumber={1}
 				onChunkerChange={(nextChunker) => {
 					setChunker(nextChunker);
-					setDrafts(defaultDrafts(nextChunker));
+					setDrafts({});
 				}}
 				onDraftChange={(key, value) => setDrafts({ ...drafts, [key]: value })}
 				onIncludeBreadcrumbChange={setIncludeBreadcrumb}

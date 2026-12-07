@@ -129,12 +129,32 @@ test("the agent needs a model, or the server default", () => {
 test("chunking readiness carries the draft's problem", () => {
 	expect(
 		chunkingReadiness(
-			readChunkingDraft("recursive", { chunk_size: "" }, false),
+			readChunkingDraft(
+				"recursive",
+				[
+					{
+						name: "chunk_size",
+						title: "Chunk size",
+						description: "",
+						type: "integer",
+						default: 1000,
+						minimum: 100,
+						maximum: 8000,
+						exclusive_minimum: null,
+						at_least_parameter: null,
+						recommended_range: "",
+						sources: [],
+						options: [],
+					},
+				],
+				{ chunk_size: "" },
+				false,
+			),
 		),
 	).toMatchObject({ ready: false });
-	expect(chunkingReadiness(readChunkingDraft("whole_doc", {}, false))).toEqual(
-		READY,
-	);
+	expect(
+		chunkingReadiness(readChunkingDraft("whole_doc", [], {}, false)),
+	).toEqual(READY);
 });
 
 test("a chosen embedding connection needs a model", () => {

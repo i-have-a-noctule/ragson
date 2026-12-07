@@ -21,6 +21,7 @@ export const knowledgeBaseKeys = {
 	list: () => [...knowledgeBaseKeys.all, "list"] as const,
 	organisers: () => [...knowledgeBaseKeys.all, "organisers"] as const,
 	fileHandling: () => [...knowledgeBaseKeys.all, "file-handling"] as const,
+	chunkers: () => [...knowledgeBaseKeys.all, "chunkers"] as const,
 	draft: (knowledgeBaseId: string) =>
 		[...knowledgeBaseKeys.all, "draft", knowledgeBaseId] as const,
 	draftFile: (knowledgeBaseId: string, filePath: string) =>
@@ -225,3 +226,10 @@ export function useIndexCatalog(
 		},
 	});
 }
+
+export const chunkerCatalogQueryOptions = () =>
+	queryOptions({
+		queryKey: knowledgeBaseKeys.chunkers(),
+		queryFn: async () => dataOf(await api.GET("/knowledge-bases/chunkers")),
+		staleTime: Number.POSITIVE_INFINITY,
+	});

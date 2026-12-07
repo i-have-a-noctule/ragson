@@ -1,48 +1,70 @@
 import { formatInt } from "@/shared/lib/format";
-import { type ChunkingParameter, chunkerInfo } from "./chunkers";
-import type { ChunkerName, ChunkingConfig } from "./knowledge-base-types";
+import type {
+	ChunkerCatalog,
+	ChunkerName,
+	ChunkingConfig,
+	ChunkingParameterSpec,
+} from "./knowledge-base-types";
 
 export type ChunkingDraft =
 	| { ok: true; chunking: ChunkingConfig }
 	| { ok: false; message: string; invalidKey: string | null };
 
 export type ParameterDrafts = Record<string, string>;
+export type ChunkerParameters = readonly ChunkingParameterSpec[];
 
 const OVERLAP_TOO_LARGE_MESSAGE =
 	"The overlap must be smaller than the chunk it overlaps.";
+const PARAMETERS_LOADING_MESSAGE =
+	"The chunking parameters are still loading from the server.";
 
-export const defaultDrafts = (chunker: ChunkerName): ParameterDrafts =>
-	Object.fromEntries(
-		chunkerInfo(chunker).parameters.map((parameter) => [
-			parameter.key,
-			String(parameter.defaultValue),
-		]),
-	);
+export interface ParameterBounds {
+	minimum: number;
+	maximum: number;
+}
+
+export const boundsOf = (spec: ChunkingParameterSpec): ParameterBounds => ({
+	minimum: spec.minimum ?? 0,
+	maximum: spec.maximum ?? Number.MAX_SAFE_INTEGER,
+});
+
+export const defaultValueOf = (spec: ChunkingParameterSpec) =>
+	Number(spec.default);
+
+// A parameter the user has not typed keeps the server default.
+export const draftOf = (spec: ChunkingParameterSpec, drafts: ParameterDrafts) =>
+	drafts[spec.name] ?? String(defaultValueOf(spec));
+
+export const chunkerParametersOf = (
+	catalogs: readonly ChunkerCatalog[] | undefined,
+	chunker: ChunkerName,
+): ChunkerParameters | undefined =>
+	catalogs?.find((catalog) => catalog.chunker === chunker)?.parameters;
 
 // The rail and the stepper need a number while the typed draft is empty or out of bounds.
 export function parameterValueOf(
-	parameter: ChunkingParameter,
+	spec: ChunkingParameterSpec,
 	draft: string | undefined,
 ): number {
 	const typedValue = Number(draft);
 	if (!draft?.trim() || !Number.isFinite(typedValue)) {
-		return parameter.defaultValue;
+		return defaultValueOf(spec);
 	}
-	return Math.min(
-		parameter.max,
-		Math.max(parameter.min, Math.round(typedValue)),
-	);
+	const { minimum, maximum } = boundsOf(spec);
+	return Math.min(maximum, Math.max(minimum, Math.round(typedValue)));
 }
 
 function readParameter(
-	parameter: ChunkingParameter,
-	draft: string | undefined,
+	spec: ChunkingParameterSpec,
+	draft: string,
 ): number | null {
 	const parameterValue = Number(draft);
+	const { minimum, maximum } = boundsOf(spec);
 	const isWithinBounds =
+		draft.trim() !== "" &&
 		Number.isInteger(parameterValue) &&
-		parameterValue >= parameter.min &&
-		parameterValue <= parameter.max;
+		parameterValue >= minimum &&
+		parameterValue <= maximum;
 	return isWithinBounds ? parameterValue : null;
 }
 
@@ -88,17 +110,22 @@ function configFor(
 
 export function readChunkingDraft(
 	chunker: ChunkerName,
+	parameters: ChunkerParameters | undefined,
 	drafts: ParameterDrafts,
 	includeBreadcrumb: boolean,
 ): ChunkingDraft {
+	if (!parameters) {
+		return { ok: false, message: PARAMETERS_LOADING_MESSAGE, invalidKey: null };
+	}
 	const parameterValues: Record<string, number> = {};
-	for (const parameter of chunkerInfo(chunker).parameters) {
-		const parameterValue = readParameter(parameter, drafts[parameter.key]);
+	for (const spec of parameters) {
+		const parameterValue = readParameter(spec, draftOf(spec, drafts));
 		if (parameterValue === null) {
-			const message = `${parameter.label} must be a whole number from ${formatInt(parameter.min)} to ${formatInt(parameter.max)}.`;
-			return { ok: false, message, invalidKey: parameter.key };
+			const { minimum, maximum } = boundsOf(spec);
+			const message = `${spec.title} must be a whole number from ${formatInt(minimum)} to ${formatInt(maximum)}.`;
+			return { ok: false, message, invalidKey: spec.name };
 		}
-		parameterValues[parameter.key] = parameterValue;
+		parameterValues[spec.name] = parameterValue;
 	}
 	const overlapKey =
 		chunker === "sentence" ? "sentence_overlap" : "chunk_overlap";

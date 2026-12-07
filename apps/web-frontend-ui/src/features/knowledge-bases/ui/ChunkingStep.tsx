@@ -1,10 +1,12 @@
+import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, LayoutGrid } from "lucide-react";
 import { type SyntheticEvent, useId, useState } from "react";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { StepBar } from "@/shared/ui/StepBar";
+import { chunkerCatalogQueryOptions } from "../api/knowledge-base-queries";
 import {
-	defaultDrafts,
+	chunkerParametersOf,
 	type ParameterDrafts,
 	readChunkingDraft,
 } from "../model/chunking-draft";
@@ -37,12 +39,17 @@ export function ChunkingStep({
 	onConfirm,
 }: ChunkingStepProps) {
 	const [chunker, setChunker] = useState<ChunkerName>(RECOMMENDED_CHUNKER);
-	const [drafts, setDrafts] = useState<ParameterDrafts>(() =>
-		defaultDrafts(RECOMMENDED_CHUNKER),
-	);
+	const [drafts, setDrafts] = useState<ParameterDrafts>({});
 	const readinessHintId = useId();
 	const [includeBreadcrumb, setIncludeBreadcrumb] = useState(false);
-	const draft = readChunkingDraft(chunker, drafts, includeBreadcrumb);
+	const chunkerCatalog = useQuery(chunkerCatalogQueryOptions());
+	const parameters = chunkerParametersOf(chunkerCatalog.data, chunker);
+	const draft = readChunkingDraft(
+		chunker,
+		parameters,
+		drafts,
+		includeBreadcrumb,
+	);
 	const readiness = chunkingReadiness(draft);
 	const invalidKey = draft.ok ? null : draft.invalidKey;
 
@@ -99,6 +106,7 @@ export function ChunkingStep({
 			)}
 			<ChunkingStrategyFields
 				chunker={chunker}
+				parameters={parameters}
 				drafts={drafts}
 				includeBreadcrumb={includeBreadcrumb}
 				invalidKey={invalidKey}
@@ -106,7 +114,7 @@ export function ChunkingStep({
 				recommendationLabel="Recommended for OKF bundles"
 				onChunkerChange={(nextChunker) => {
 					setChunker(nextChunker);
-					setDrafts(defaultDrafts(nextChunker));
+					setDrafts({});
 				}}
 				onDraftChange={(key, value) => setDrafts({ ...drafts, [key]: value })}
 				onIncludeBreadcrumbChange={setIncludeBreadcrumb}

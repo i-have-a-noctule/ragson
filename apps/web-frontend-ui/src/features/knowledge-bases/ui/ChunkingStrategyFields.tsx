@@ -12,8 +12,12 @@ import { useState } from "react";
 import { formatInt } from "@/shared/lib/format";
 import { Button } from "@/shared/ui/button";
 import { BooleanSetting, NumberSetting } from "@/shared/ui/SettingCard";
-import { CHUNKERS, chunkerInfo } from "../model/chunkers";
+import { CHUNKERS } from "../model/chunkers";
 import {
+	boundsOf,
+	type ChunkerParameters,
+	defaultValueOf,
+	draftOf,
 	type ParameterDrafts,
 	parameterValueOf,
 } from "../model/chunking-draft";
@@ -39,6 +43,7 @@ const BREADCRUMB_HINT =
 
 interface ChunkingStrategyFieldsProps {
 	chunker: ChunkerName;
+	parameters: ChunkerParameters | undefined;
 	drafts: ParameterDrafts;
 	includeBreadcrumb: boolean;
 	invalidKey: string | null;
@@ -52,6 +57,7 @@ interface ChunkingStrategyFieldsProps {
 
 export function ChunkingStrategyFields({
 	chunker,
+	parameters,
 	drafts,
 	includeBreadcrumb,
 	invalidKey,
@@ -65,7 +71,6 @@ export function ChunkingStrategyFields({
 	const [explainedChunker, setExplainedChunker] = useState<ChunkerName | null>(
 		null,
 	);
-	const parameters = chunkerInfo(chunker).parameters;
 	const stepNumber = (offset: number) =>
 		firstStepNumber === undefined ? null : (
 			<span className="side-index">{firstStepNumber + offset}</span>
@@ -123,35 +128,36 @@ export function ChunkingStrategyFields({
 			<fieldset className="form-step">
 				<legend className="form-step-title">{stepNumber(1)}Parameters</legend>
 				<div className="parameter-grid">
-					{parameters.length === 0 && (
+					{parameters === undefined && (
+						<p className="hint">Loading the parameters of this strategy.</p>
+					)}
+					{parameters?.length === 0 && (
 						<p className="hint">This strategy has no size parameters.</p>
 					)}
-					{parameters.map((parameter) => {
-						const draft = drafts[parameter.key] ?? "";
-						const defaultText = String(parameter.defaultValue);
+					{parameters?.map((spec) => {
+						const draft = draftOf(spec, drafts);
+						const defaultValue = defaultValueOf(spec);
+						const defaultText = String(defaultValue);
+						const { minimum, maximum } = boundsOf(spec);
 						return (
 							<NumberSetting
-								key={`${chunker}-${parameter.key}`}
-								id={`parameter-${parameter.key}`}
-								title={parameter.label}
-								name={parameter.key}
-								hint={parameter.hint}
-								recommendation={`${formatInt(parameter.min)} to ${formatInt(parameter.max)}`}
+								key={`${chunker}-${spec.name}`}
+								id={`parameter-${spec.name}`}
+								title={spec.title}
+								name={spec.name}
+								hint={spec.description}
+								recommendation={`${formatInt(minimum)} to ${formatInt(maximum)}`}
 								defaultText={defaultText}
 								isChanged={draft !== defaultText}
 								draft={draft}
-								value={parameterValueOf(parameter, draft)}
-								defaultValue={parameter.defaultValue}
-								range={{
-									minimum: parameter.min,
-									maximum: parameter.max,
-									step: 1,
-								}}
-								invalid={invalidKey === parameter.key}
+								value={parameterValueOf(spec, draft)}
+								defaultValue={defaultValue}
+								range={{ minimum, maximum, step: 1 }}
+								invalid={invalidKey === spec.name}
 								onDraftChange={(nextDraft) =>
-									onDraftChange(parameter.key, nextDraft)
+									onDraftChange(spec.name, nextDraft)
 								}
-								onRestore={() => onDraftChange(parameter.key, defaultText)}
+								onRestore={() => onDraftChange(spec.name, defaultText)}
 							/>
 						);
 					})}
