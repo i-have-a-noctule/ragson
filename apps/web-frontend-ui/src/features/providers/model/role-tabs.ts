@@ -13,6 +13,9 @@ import type {
 export const ROLE_TABS = ["llm", "embedding", "rerank", "decision"] as const;
 export type RoleTab = (typeof ROLE_TABS)[number];
 
+export const isRoleTab = (value: string): value is RoleTab =>
+	ROLE_TABS.some((tab) => tab === value);
+
 export const ROLE_TITLES: Record<RoleTab, string> = {
 	llm: "LLM",
 	embedding: "Embedding",

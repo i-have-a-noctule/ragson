@@ -1,29 +1,21 @@
-import { ArrowLeft, X } from "lucide-react";
+import { X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { type ReactNode, useRef } from "react";
-import { Button } from "@/shared/ui/button";
-
-/** A drawer opened from another drawer goes back to it, one step, instead of closing both. */
-export interface DrawerBack {
-	label: string;
-	onBack: () => void;
-}
 
 interface SideDrawerProps {
 	isOpen: boolean;
 	title: ReactNode;
 	description?: ReactNode;
-	back?: DrawerBack;
 	isWide?: boolean;
 	onClose: () => void;
 	children: ReactNode;
 }
 
+/** Level 3 of the navigation: one short task over a screen. It never opens another drawer or dialog, so it has no Back button. */
 export function SideDrawer({
 	isOpen,
 	title,
 	description,
-	back,
 	isWide = false,
 	onClose,
 	children,
@@ -50,17 +42,6 @@ export function SideDrawer({
 					<div className="drawer-panel">
 						<header className="drawer-head">
 							<div className="drawer-heading">
-								{back && (
-									<Button
-										type="button"
-										variant="quiet"
-										className="back-link"
-										onClick={back.onBack}
-									>
-										<ArrowLeft size={14} aria-hidden="true" />
-										{back.label}
-									</Button>
-								)}
 								<DialogPrimitive.Title className="drawer-title">
 									{title}
 								</DialogPrimitive.Title>

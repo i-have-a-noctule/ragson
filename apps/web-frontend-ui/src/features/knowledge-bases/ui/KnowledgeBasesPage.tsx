@@ -17,10 +17,7 @@ import { PageHeader } from "@/shared/ui/PageHeader";
 import { PanelGrid } from "@/shared/ui/Panel";
 import { SideDrawer } from "@/shared/ui/SideDrawer";
 import { StatTile } from "@/shared/ui/StatTile";
-import {
-	useDeleteIndex,
-	useMakeDefaultIndex,
-} from "../api/knowledge-base-mutations";
+import { useMakeDefaultIndex } from "../api/knowledge-base-mutations";
 import {
 	useIndexCatalog,
 	useKnowledgeBases,
@@ -38,7 +35,6 @@ import {
 } from "../model/knowledge-base-stats";
 import type { IndexInfo } from "../model/knowledge-base-types";
 import { DefaultIndexChooser } from "./DefaultIndexChooser";
-import { KnowledgeBaseInspector } from "./KnowledgeBaseInspector";
 import { KnowledgeBaseStageTabs } from "./KnowledgeBaseStageTabs";
 
 function KnowledgeBaseStatTiles({ stats }: { stats: KnowledgeBaseStats }) {
@@ -92,15 +88,11 @@ export function KnowledgeBasesPage({
 		knowledgeBases.data?.map((knowledgeBase) => knowledgeBase.id),
 		catalogEmbedding,
 	);
-	const deleteIndex = useDeleteIndex();
 	const makeDefaultIndex = useMakeDefaultIndex();
 
 	const groups = knowledgeBasesByStage(knowledgeBaseList, catalog);
 	const stage = search.stage ?? openingStage(groups);
 	const everyStaged = KNOWLEDGE_BASE_STAGES.flatMap((tab) => groups[tab]);
-	const detailed = everyStaged.find(
-		(staged) => staged.knowledgeBase.id === search.details,
-	);
 	const choosingIndexFor = everyStaged.find(
 		(staged) => staged.knowledgeBase.id === search.defaultIndex,
 	);
@@ -108,13 +100,6 @@ export function KnowledgeBasesPage({
 		void navigate({
 			to: "/knowledge-bases",
 			search: { stage: search.stage, ...next },
-		});
-
-	const removeIndex = (index: IndexInfo) =>
-		deleteIndex.mutateAsync({
-			knowledgeBaseId: index.knowledge_base_id,
-			indexId: index.index_id,
-			embedding: catalogEmbedding,
 		});
 
 	const promoteIndex = (index: IndexInfo) =>
@@ -181,7 +166,11 @@ export function KnowledgeBasesPage({
 						isLoadingIndexes={!isCatalogLoaded}
 						onStageChange={(next) => show({ stage: next })}
 						onOpenDetails={(knowledgeBaseId) =>
-							show({ details: knowledgeBaseId })
+							void navigate({
+								to: "/knowledge-bases/$knowledgeBaseId",
+								params: { knowledgeBaseId },
+								search: { stage: search.stage },
+							})
 						}
 						onOpenDefaultIndex={(knowledgeBaseId) =>
 							show({ defaultIndex: knowledgeBaseId })
@@ -203,25 +192,6 @@ export function KnowledgeBasesPage({
 						key={choosingIndexFor.knowledgeBase.id}
 						staged={choosingIndexFor}
 						onMakeDefault={promoteIndex}
-					/>
-				)}
-			</SideDrawer>
-			<SideDrawer
-				isOpen={detailed !== undefined}
-				isWide
-				title={detailed ? displayNameOf(detailed.knowledgeBase) : null}
-				onClose={() => show({})}
-			>
-				{detailed && (
-					<KnowledgeBaseInspector
-						key={detailed.knowledgeBase.id}
-						knowledgeBase={detailed.knowledgeBase}
-						indexes={detailed.indexes}
-						loadError={catalog.loadErrorsByKnowledgeBase.get(
-							detailed.knowledgeBase.id,
-						)}
-						onDeleteIndex={removeIndex}
-						onMakeDefaultIndex={promoteIndex}
 					/>
 				)}
 			</SideDrawer>

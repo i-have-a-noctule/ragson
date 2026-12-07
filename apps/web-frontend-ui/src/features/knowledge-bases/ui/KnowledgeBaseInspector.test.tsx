@@ -64,6 +64,7 @@ function renderInspector(
 		loadError: undefined,
 		onDeleteIndex: vi.fn(async () => {}),
 		onMakeDefaultIndex: vi.fn(async () => {}),
+		onDeleted: vi.fn(),
 		...overrides,
 	};
 	render(

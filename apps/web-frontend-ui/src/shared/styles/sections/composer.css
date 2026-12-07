@@ -1,7 +1,6 @@
 .intro {
 	display: grid;
 	gap: var(--spacing-16);
-	padding-top: var(--spacing-16);
 }
 
 .composer {

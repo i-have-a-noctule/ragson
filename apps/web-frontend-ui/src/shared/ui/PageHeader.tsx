@@ -5,7 +5,6 @@ interface PageHeaderProps {
 	icon: LucideIcon;
 	title: ReactNode;
 	titleId?: string;
-	eyebrow?: string;
 	description?: ReactNode;
 	actions?: ReactNode;
 }
@@ -14,7 +13,6 @@ export function PageHeader({
 	icon: Icon,
 	title,
 	titleId,
-	eyebrow,
 	description,
 	actions,
 }: PageHeaderProps) {
@@ -24,7 +22,6 @@ export function PageHeader({
 				<Icon />
 			</span>
 			<div className="page-head-text">
-				{eyebrow && <span className="inspector-eyebrow">{eyebrow}</span>}
 				<h1 className="display" id={titleId}>
 					{title}
 				</h1>

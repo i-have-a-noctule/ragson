@@ -41,8 +41,10 @@
 	height: 20px;
 }
 
+/* Top-aligned, so the title sits at the same height with or without a subhead. */
 .page-head-text {
 	display: grid;
+	align-self: flex-start;
 	flex: 1 1 320px;
 	gap: var(--spacing-4);
 	min-width: 0;
@@ -492,14 +494,27 @@ kbd {
 }
 
 /*
- * Back from a child screen or a stacked drawer: a quiet button whose arrow lines up with the page
- * header or drawer title under it (the negative margin takes back the quiet padding).
+ * Back from a level 2 screen. It sits out of the flow, in the workspace's top padding, so the page
+ * header under it starts at the same height as on the section screen and nothing moves between
+ * levels. The negative left margin takes back its padding, so the arrow lines up with the icon
+ * tile; ::before stretches the hit area over the whole padding band.
  */
 .back-link {
-	justify-self: start;
-	align-self: start;
-	margin-left: calc(-1 * var(--spacing-16));
+	position: absolute;
+	z-index: 1;
+	min-height: var(--back-link-height);
+	height: var(--back-link-height);
+	margin-top: calc(-1 * (var(--back-link-height) + var(--spacing-8)));
+	margin-left: calc(-1 * var(--spacing-8));
+	padding: 0 var(--spacing-8);
+	font-size: var(--text-label);
 	color: var(--text-muted);
+}
+
+.back-link::before {
+	content: "";
+	position: absolute;
+	inset: calc(-1 * var(--spacing-8)) 0;
 }
 
 .btn-icon {

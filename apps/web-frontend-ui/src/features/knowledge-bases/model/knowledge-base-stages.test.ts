@@ -88,7 +88,7 @@ test("drops an unknown stage from the link instead of failing", () => {
 	expect(
 		knowledgeBasesSearchSchema.parse({
 			stage: "archived",
-			details: "handbook",
+			defaultIndex: "handbook",
 		}),
-	).toEqual({ stage: undefined, details: "handbook" });
+	).toEqual({ stage: undefined, defaultIndex: "handbook" });
 });

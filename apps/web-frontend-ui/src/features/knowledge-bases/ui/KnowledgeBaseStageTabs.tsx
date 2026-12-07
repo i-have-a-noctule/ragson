@@ -5,7 +5,6 @@ import {
 	CircleAlert,
 	LayoutGrid,
 	type LucideIcon,
-	PanelRightOpen,
 	RefreshCw,
 } from "lucide-react";
 import { Tabs as TabsPrimitive } from "radix-ui";
@@ -100,7 +99,7 @@ function DetailsButton({
 }) {
 	return (
 		<IconButton
-			icon={PanelRightOpen}
+			icon={ChevronRight}
 			label={`Details of ${displayNameOf(staged.knowledgeBase)}`}
 			onClick={() => onOpenDetails(staged.knowledgeBase.id)}
 		/>

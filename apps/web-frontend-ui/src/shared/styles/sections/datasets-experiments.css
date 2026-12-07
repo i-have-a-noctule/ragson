@@ -322,7 +322,7 @@
 	text-align: right;
 }
 
-/* New dataset drawer: the fields of a case, unframed rows split by hairlines (DESIGN.md, earned containers). */
+/* New dataset screen: the fields of a case, unframed rows split by hairlines (DESIGN.md, earned containers). */
 .case-fields {
 	display: grid;
 	gap: var(--spacing-8);

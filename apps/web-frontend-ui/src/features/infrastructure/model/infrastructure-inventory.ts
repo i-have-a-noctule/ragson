@@ -6,6 +6,7 @@ import {
 	activeConnectionOf,
 	connectionsForKind,
 	INFRASTRUCTURE_KINDS,
+	KIND_LABELS,
 } from "./infrastructure-catalog";
 import type {
 	ConnectionState,
@@ -18,15 +19,23 @@ export const isInfrastructureKind = (
 ): candidate is InfrastructureKind =>
 	INFRASTRUCTURE_KINDS.some((kind) => kind === candidate);
 
-export const infrastructureSearchSchema = z.object({
-	connection: z.string().optional(),
+/** The connection screen keeps the store chooser it was opened from, so Back returns there. */
+export const infrastructureConnectionSearchSchema = z.object({
 	kind: z
 		.custom<InfrastructureKind>(isInfrastructureKind)
 		.optional()
 		.catch(undefined),
 });
 
-export type InfrastructureSearch = z.infer<typeof infrastructureSearchSchema>;
+export type InfrastructureConnectionSearch = z.infer<
+	typeof infrastructureConnectionSearchSchema
+>;
+
+export const READ_ONLY_REASON =
+	"Set ADMIN_API_TOKEN in rag-backend and RAG_ADMIN_API_TOKEN in web-frontend-ui to make changes.";
+
+export const chooserTitleOf = (kind: InfrastructureKind) =>
+	`Choose the ${KIND_LABELS[kind].toLowerCase()}`;
 
 export const KIND_CONTENTS: Record<InfrastructureKind, string> = {
 	vector_store: "Holds the chunks and indexes of every knowledge base.",

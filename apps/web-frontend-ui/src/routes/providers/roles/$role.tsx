@@ -1,23 +1,22 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import {
-	ProvidersPage,
+	ProviderRolePage,
 	providerCatalogQueryOptions,
 	providerConnectionsQueryOptions,
-	providersSearchSchema,
 	roleDefaultsQueryOptions,
 } from "@/features/providers";
 
-export const Route = createFileRoute("/providers")({
-	validateSearch: providersSearchSchema,
+export const Route = createFileRoute("/providers/roles/$role")({
 	loader: ({ context: { queryClient } }) => {
 		void queryClient.prefetchQuery(providerCatalogQueryOptions());
 		void queryClient.prefetchQuery(providerConnectionsQueryOptions());
 		void queryClient.prefetchQuery(roleDefaultsQueryOptions());
 	},
-	component: ProvidersRoute,
+	component: ProviderRoleRoute,
 });
 
-function ProvidersRoute() {
-	return <ProvidersPage search={Route.useSearch()} />;
+function ProviderRoleRoute() {
+	const { role } = Route.useParams();
+	return <ProviderRolePage key={role} role={role} />;
 }

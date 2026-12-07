@@ -97,7 +97,6 @@ function UnreadableRun({ executionId }: { executionId: string }) {
 		<>
 			<PageHeader
 				icon={ArchiveX}
-				eyebrow="Runs"
 				title="This run uses an old save format"
 				titleId="run-title"
 				description="An earlier version of Ragson saved this run in a format that this version cannot read, so its answers and scores cannot be shown."
@@ -119,9 +118,9 @@ function RunPageHeader({ record }: { record: ExecutionRecord }) {
 	return (
 		<PageHeader
 			icon={History}
-			eyebrow={`Runs / ${formatDateTime(record.summary.created_at)}`}
 			title={record.summary.question}
 			titleId="run-title"
+			description={`Asked ${formatDateTime(record.summary.created_at)}`}
 			actions={
 				verdict && (
 					<StatusPill
@@ -149,12 +148,7 @@ export function ExecutionPage({ executionId }: { executionId: string }) {
 			{execution.data ? (
 				<RunPageHeader record={execution.data} />
 			) : (
-				<PageHeader
-					icon={History}
-					eyebrow="Runs"
-					title="Saved run"
-					titleId="run-title"
-				/>
+				<PageHeader icon={History} title="Saved run" titleId="run-title" />
 			)}
 			<div className="history-detail" aria-busy={execution.isPending}>
 				{execution.isPending && <span className="skeleton skeleton-node" />}

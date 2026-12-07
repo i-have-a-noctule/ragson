@@ -208,7 +208,9 @@
 	}
 }
 
+/* Positioned, so a level 2 screen's back link can sit in the padding above it. */
 .workspace-section {
+	position: relative;
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
 	align-content: start;

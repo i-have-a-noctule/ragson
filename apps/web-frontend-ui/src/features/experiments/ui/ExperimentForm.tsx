@@ -196,7 +196,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 				heading={
 					<h2 className="panel-title" id="experiment-form-title">
 						<FlaskConical className="title-icon" aria-hidden="true" />
-						New experiment
+						What to compare
 					</h2>
 				}
 				actions={

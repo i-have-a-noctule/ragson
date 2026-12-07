@@ -250,7 +250,6 @@ export function DatasetEditorPage({ datasetId }: DatasetEditorPageProps) {
 				{datasetQuery.isSuccess && (
 					<PageHeader
 						icon={List}
-						eyebrow="Datasets"
 						title={datasetQuery.data.name}
 						titleId="dataset-editor-title"
 						description={

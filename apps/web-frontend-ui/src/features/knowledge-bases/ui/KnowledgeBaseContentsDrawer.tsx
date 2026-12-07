@@ -105,10 +105,6 @@ export function KnowledgeBaseContentsDrawer({
 				isOpen={isOpen}
 				title={displayNameOf(knowledgeBase)}
 				description="The published OKF bundle and its last ingestion."
-				back={{
-					label: `${displayNameOf(knowledgeBase)} details`,
-					onBack: () => setIsOpen(false),
-				}}
 				onClose={() => setIsOpen(false)}
 			>
 				<IngestionFacts knowledgeBaseId={knowledgeBase.id} />

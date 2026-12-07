@@ -57,15 +57,17 @@ interface KnowledgeBaseInspectorProps {
 	loadError: string | undefined;
 	onDeleteIndex: (index: IndexInfo) => Promise<void>;
 	onMakeDefaultIndex: (index: IndexInfo) => Promise<void>;
+	onDeleted: () => void;
 }
 
-/** Everything about one knowledge base, shown in the details drawer of the Knowledge bases screen. */
+/** Everything about one knowledge base, shown on its details screen. */
 export function KnowledgeBaseInspector({
 	knowledgeBase,
 	indexes,
 	loadError,
 	onDeleteIndex,
 	onMakeDefaultIndex,
+	onDeleted,
 }: KnowledgeBaseInspectorProps) {
 	const [openStepId, setOpenStepId] = useState<CreationStepId | null>(null);
 	const [isEditingDetails, setIsEditingDetails] = useState(false);
@@ -359,7 +361,10 @@ export function KnowledgeBaseInspector({
 						Built in
 					</span>
 				)}
-				<KnowledgeBaseActions knowledgeBase={knowledgeBase} />
+				<KnowledgeBaseActions
+					knowledgeBase={knowledgeBase}
+					onDeleted={onDeleted}
+				/>
 			</div>
 		</div>
 	);

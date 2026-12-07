@@ -1,6 +1,10 @@
 import { expect, test } from "vitest";
 
-import { findConnection, providersSearchSchema } from "./provider-inventory";
+import {
+	findConnection,
+	providerConnectionSearchSchema,
+	providersSearchSchema,
+} from "./provider-inventory";
 import type { ProviderConnectionView } from "./provider-types";
 
 const openRouter: ProviderConnectionView = {
@@ -35,12 +39,12 @@ test("finds the selected connection, or none", () => {
 	expect(findConnection([openRouter], "deleted")).toBeNull();
 });
 
-test("drops an unknown view or tab from the URL", () => {
+test("drops an unknown view or role from the connection link", () => {
 	expect(
-		providersSearchSchema.parse({ connection: "a", view: "billing" }),
-	).toEqual({ connection: "a", view: undefined });
-	expect(providersSearchSchema.parse({ tab: "connections" })).toEqual({
-		tab: undefined,
+		providerConnectionSearchSchema.parse({ role: "llm", view: "billing" }),
+	).toEqual({ role: "llm", view: undefined });
+	expect(providerConnectionSearchSchema.parse({ role: "judge" })).toEqual({
+		role: undefined,
 	});
 });
 

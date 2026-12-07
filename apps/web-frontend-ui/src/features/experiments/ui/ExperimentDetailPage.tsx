@@ -1,5 +1,7 @@
+import { FlaskConical } from "lucide-react";
 import type { ReactNode } from "react";
 import { BackLink } from "@/shared/ui/BackLink";
+import { PageHeader } from "@/shared/ui/PageHeader";
 import type { NewExperimentSearch } from "../model/new-experiment-search";
 import { ExperimentComparisonView } from "./ExperimentComparisonView";
 import { ExperimentDetail } from "./ExperimentDetail";
@@ -19,6 +21,12 @@ function ExperimentPage({ children }: { children: ReactNode }) {
 export function NewExperimentPage({ search }: { search: NewExperimentSearch }) {
 	return (
 		<ExperimentPage>
+			<PageHeader
+				icon={FlaskConical}
+				title="New experiment"
+				titleId="new-experiment-title"
+				description="Run architectures on the questions of one dataset and compare their scores."
+			/>
 			<ExperimentForm prefill={search} />
 		</ExperimentPage>
 	);

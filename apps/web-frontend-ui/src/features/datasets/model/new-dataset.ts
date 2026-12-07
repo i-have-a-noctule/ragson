@@ -1,13 +1,17 @@
+import { z } from "zod";
+
 export const NEW_DATASET_METHODS = ["generate", "import", "empty"] as const;
 
 export type NewDatasetMethod = (typeof NEW_DATASET_METHODS)[number];
 
 export const DEFAULT_NEW_DATASET_METHOD: NewDatasetMethod = "generate";
 
-export interface NewDatasetRequest {
-	knowledgeBaseId: string | null;
-	method: NewDatasetMethod;
-}
+export const newDatasetSearchSchema = z.object({
+	knowledgeBaseId: z.string().optional().catch(undefined),
+	method: z.enum(NEW_DATASET_METHODS).optional().catch(undefined),
+});
+
+export type NewDatasetSearch = z.infer<typeof newDatasetSearchSchema>;
 
 export const DATASET_NAME_MAXIMUM_LENGTH = 120;
 export const DATASET_DESCRIPTION_MAXIMUM_LENGTH = 2000;

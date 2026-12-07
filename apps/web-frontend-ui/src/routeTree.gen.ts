@@ -10,34 +10,34 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as InfrastructureRouteImport } from './routes/infrastructure'
-import { Route as ProvidersRouteImport } from './routes/providers'
 import { Route as StrategiesRouteImport } from './routes/strategies'
 import { Route as DatasetsIndexRouteImport } from './routes/datasets/index'
 import { Route as DatasetsDatasetIdRouteImport } from './routes/datasets/$datasetId'
 import { Route as DatasetsGenerateRouteImport } from './routes/datasets/generate'
+import { Route as DatasetsNewRouteImport } from './routes/datasets/new'
 import { Route as ExperimentsIndexRouteImport } from './routes/experiments/index'
 import { Route as ExperimentsExperimentIdRouteImport } from './routes/experiments/$experimentId'
 import { Route as ExperimentsNewRouteImport } from './routes/experiments/new'
 import { Route as HistoryIndexRouteImport } from './routes/history/index'
 import { Route as HistoryExecutionIdRouteImport } from './routes/history/$executionId'
+import { Route as InfrastructureIndexRouteImport } from './routes/infrastructure/index'
 import { Route as KnowledgeBasesIndexRouteImport } from './routes/knowledge-bases/index'
+import { Route as KnowledgeBasesKnowledgeBaseIdRouteImport } from './routes/knowledge-bases/$knowledgeBaseId'
 import { Route as KnowledgeBasesNewRouteImport } from './routes/knowledge-bases/new'
 import { Route as KnowledgeBasesNewIndexRouteImport } from './routes/knowledge-bases/new-index'
+import { Route as ProvidersIndexRouteImport } from './routes/providers/index'
+import { Route as InfrastructureConnectionsNewRouteImport } from './routes/infrastructure/connections/new'
+import { Route as InfrastructureStoresKindRouteImport } from './routes/infrastructure/stores/$kind'
+import { Route as ProvidersConnectionsNewRouteImport } from './routes/providers/connections/new'
+import { Route as ProvidersRolesRoleRouteImport } from './routes/providers/roles/$role'
+import { Route as InfrastructureConnectionsConnectionIdIndexRouteImport } from './routes/infrastructure/connections/$connectionId/index'
+import { Route as InfrastructureConnectionsConnectionIdEditRouteImport } from './routes/infrastructure/connections/$connectionId/edit'
+import { Route as ProvidersConnectionsConnectionIdIndexRouteImport } from './routes/providers/connections/$connectionId/index'
+import { Route as ProvidersConnectionsConnectionIdEditRouteImport } from './routes/providers/connections/$connectionId/edit'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const InfrastructureRoute = InfrastructureRouteImport.update({
-  id: '/infrastructure',
-  path: '/infrastructure',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ProvidersRoute = ProvidersRouteImport.update({
-  id: '/providers',
-  path: '/providers',
   getParentRoute: () => rootRouteImport,
 } as any)
 const StrategiesRoute = StrategiesRouteImport.update({
@@ -58,6 +58,11 @@ const DatasetsDatasetIdRoute = DatasetsDatasetIdRouteImport.update({
 const DatasetsGenerateRoute = DatasetsGenerateRouteImport.update({
   id: '/datasets/generate',
   path: '/datasets/generate',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DatasetsNewRoute = DatasetsNewRouteImport.update({
+  id: '/datasets/new',
+  path: '/datasets/new',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ExperimentsIndexRoute = ExperimentsIndexRouteImport.update({
@@ -85,11 +90,22 @@ const HistoryExecutionIdRoute = HistoryExecutionIdRouteImport.update({
   path: '/history/$executionId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const InfrastructureIndexRoute = InfrastructureIndexRouteImport.update({
+  id: '/infrastructure/',
+  path: '/infrastructure/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const KnowledgeBasesIndexRoute = KnowledgeBasesIndexRouteImport.update({
   id: '/knowledge-bases/',
   path: '/knowledge-bases/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const KnowledgeBasesKnowledgeBaseIdRoute =
+  KnowledgeBasesKnowledgeBaseIdRouteImport.update({
+    id: '/knowledge-bases/$knowledgeBaseId',
+    path: '/knowledge-bases/$knowledgeBaseId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const KnowledgeBasesNewRoute = KnowledgeBasesNewRouteImport.update({
   id: '/knowledge-bases/new',
   path: '/knowledge-bases/new',
@@ -100,129 +116,250 @@ const KnowledgeBasesNewIndexRoute = KnowledgeBasesNewIndexRouteImport.update({
   path: '/knowledge-bases/new-index',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProvidersIndexRoute = ProvidersIndexRouteImport.update({
+  id: '/providers/',
+  path: '/providers/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InfrastructureConnectionsNewRoute =
+  InfrastructureConnectionsNewRouteImport.update({
+    id: '/infrastructure/connections/new',
+    path: '/infrastructure/connections/new',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const InfrastructureStoresKindRoute =
+  InfrastructureStoresKindRouteImport.update({
+    id: '/infrastructure/stores/$kind',
+    path: '/infrastructure/stores/$kind',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ProvidersConnectionsNewRoute = ProvidersConnectionsNewRouteImport.update({
+  id: '/providers/connections/new',
+  path: '/providers/connections/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProvidersRolesRoleRoute = ProvidersRolesRoleRouteImport.update({
+  id: '/providers/roles/$role',
+  path: '/providers/roles/$role',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InfrastructureConnectionsConnectionIdIndexRoute =
+  InfrastructureConnectionsConnectionIdIndexRouteImport.update({
+    id: '/infrastructure/connections/$connectionId/',
+    path: '/infrastructure/connections/$connectionId/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const InfrastructureConnectionsConnectionIdEditRoute =
+  InfrastructureConnectionsConnectionIdEditRouteImport.update({
+    id: '/infrastructure/connections/$connectionId/edit',
+    path: '/infrastructure/connections/$connectionId/edit',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ProvidersConnectionsConnectionIdIndexRoute =
+  ProvidersConnectionsConnectionIdIndexRouteImport.update({
+    id: '/providers/connections/$connectionId/',
+    path: '/providers/connections/$connectionId/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ProvidersConnectionsConnectionIdEditRoute =
+  ProvidersConnectionsConnectionIdEditRouteImport.update({
+    id: '/providers/connections/$connectionId/edit',
+    path: '/providers/connections/$connectionId/edit',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/infrastructure': typeof InfrastructureRoute
-  '/providers': typeof ProvidersRoute
   '/strategies': typeof StrategiesRoute
   '/datasets/$datasetId': typeof DatasetsDatasetIdRoute
   '/datasets/generate': typeof DatasetsGenerateRoute
+  '/datasets/new': typeof DatasetsNewRoute
   '/experiments/$experimentId': typeof ExperimentsExperimentIdRoute
   '/experiments/new': typeof ExperimentsNewRoute
   '/history/$executionId': typeof HistoryExecutionIdRoute
+  '/knowledge-bases/$knowledgeBaseId': typeof KnowledgeBasesKnowledgeBaseIdRoute
   '/knowledge-bases/new': typeof KnowledgeBasesNewRoute
   '/knowledge-bases/new-index': typeof KnowledgeBasesNewIndexRoute
   '/datasets/': typeof DatasetsIndexRoute
   '/experiments/': typeof ExperimentsIndexRoute
   '/history/': typeof HistoryIndexRoute
+  '/infrastructure/': typeof InfrastructureIndexRoute
   '/knowledge-bases/': typeof KnowledgeBasesIndexRoute
+  '/providers/': typeof ProvidersIndexRoute
+  '/infrastructure/connections/new': typeof InfrastructureConnectionsNewRoute
+  '/infrastructure/stores/$kind': typeof InfrastructureStoresKindRoute
+  '/providers/connections/new': typeof ProvidersConnectionsNewRoute
+  '/providers/roles/$role': typeof ProvidersRolesRoleRoute
+  '/infrastructure/connections/$connectionId/edit': typeof InfrastructureConnectionsConnectionIdEditRoute
+  '/providers/connections/$connectionId/edit': typeof ProvidersConnectionsConnectionIdEditRoute
+  '/infrastructure/connections/$connectionId/': typeof InfrastructureConnectionsConnectionIdIndexRoute
+  '/providers/connections/$connectionId/': typeof ProvidersConnectionsConnectionIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/infrastructure': typeof InfrastructureRoute
-  '/providers': typeof ProvidersRoute
   '/strategies': typeof StrategiesRoute
   '/datasets/$datasetId': typeof DatasetsDatasetIdRoute
   '/datasets/generate': typeof DatasetsGenerateRoute
+  '/datasets/new': typeof DatasetsNewRoute
   '/experiments/$experimentId': typeof ExperimentsExperimentIdRoute
   '/experiments/new': typeof ExperimentsNewRoute
   '/history/$executionId': typeof HistoryExecutionIdRoute
+  '/knowledge-bases/$knowledgeBaseId': typeof KnowledgeBasesKnowledgeBaseIdRoute
   '/knowledge-bases/new': typeof KnowledgeBasesNewRoute
   '/knowledge-bases/new-index': typeof KnowledgeBasesNewIndexRoute
   '/datasets': typeof DatasetsIndexRoute
   '/experiments': typeof ExperimentsIndexRoute
   '/history': typeof HistoryIndexRoute
+  '/infrastructure': typeof InfrastructureIndexRoute
   '/knowledge-bases': typeof KnowledgeBasesIndexRoute
+  '/providers': typeof ProvidersIndexRoute
+  '/infrastructure/connections/new': typeof InfrastructureConnectionsNewRoute
+  '/infrastructure/stores/$kind': typeof InfrastructureStoresKindRoute
+  '/providers/connections/new': typeof ProvidersConnectionsNewRoute
+  '/providers/roles/$role': typeof ProvidersRolesRoleRoute
+  '/infrastructure/connections/$connectionId/edit': typeof InfrastructureConnectionsConnectionIdEditRoute
+  '/providers/connections/$connectionId/edit': typeof ProvidersConnectionsConnectionIdEditRoute
+  '/infrastructure/connections/$connectionId': typeof InfrastructureConnectionsConnectionIdIndexRoute
+  '/providers/connections/$connectionId': typeof ProvidersConnectionsConnectionIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/infrastructure': typeof InfrastructureRoute
-  '/providers': typeof ProvidersRoute
   '/strategies': typeof StrategiesRoute
   '/datasets/$datasetId': typeof DatasetsDatasetIdRoute
   '/datasets/generate': typeof DatasetsGenerateRoute
+  '/datasets/new': typeof DatasetsNewRoute
   '/experiments/$experimentId': typeof ExperimentsExperimentIdRoute
   '/experiments/new': typeof ExperimentsNewRoute
   '/history/$executionId': typeof HistoryExecutionIdRoute
+  '/knowledge-bases/$knowledgeBaseId': typeof KnowledgeBasesKnowledgeBaseIdRoute
   '/knowledge-bases/new': typeof KnowledgeBasesNewRoute
   '/knowledge-bases/new-index': typeof KnowledgeBasesNewIndexRoute
   '/datasets/': typeof DatasetsIndexRoute
   '/experiments/': typeof ExperimentsIndexRoute
   '/history/': typeof HistoryIndexRoute
+  '/infrastructure/': typeof InfrastructureIndexRoute
   '/knowledge-bases/': typeof KnowledgeBasesIndexRoute
+  '/providers/': typeof ProvidersIndexRoute
+  '/infrastructure/connections/new': typeof InfrastructureConnectionsNewRoute
+  '/infrastructure/stores/$kind': typeof InfrastructureStoresKindRoute
+  '/providers/connections/new': typeof ProvidersConnectionsNewRoute
+  '/providers/roles/$role': typeof ProvidersRolesRoleRoute
+  '/infrastructure/connections/$connectionId/edit': typeof InfrastructureConnectionsConnectionIdEditRoute
+  '/providers/connections/$connectionId/edit': typeof ProvidersConnectionsConnectionIdEditRoute
+  '/infrastructure/connections/$connectionId/': typeof InfrastructureConnectionsConnectionIdIndexRoute
+  '/providers/connections/$connectionId/': typeof ProvidersConnectionsConnectionIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/infrastructure'
-    | '/providers'
     | '/strategies'
     | '/datasets/$datasetId'
     | '/datasets/generate'
+    | '/datasets/new'
     | '/experiments/$experimentId'
     | '/experiments/new'
     | '/history/$executionId'
+    | '/knowledge-bases/$knowledgeBaseId'
     | '/knowledge-bases/new'
     | '/knowledge-bases/new-index'
     | '/datasets/'
     | '/experiments/'
     | '/history/'
+    | '/infrastructure/'
     | '/knowledge-bases/'
+    | '/providers/'
+    | '/infrastructure/connections/new'
+    | '/infrastructure/stores/$kind'
+    | '/providers/connections/new'
+    | '/providers/roles/$role'
+    | '/infrastructure/connections/$connectionId/edit'
+    | '/providers/connections/$connectionId/edit'
+    | '/infrastructure/connections/$connectionId/'
+    | '/providers/connections/$connectionId/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/infrastructure'
-    | '/providers'
     | '/strategies'
     | '/datasets/$datasetId'
     | '/datasets/generate'
+    | '/datasets/new'
     | '/experiments/$experimentId'
     | '/experiments/new'
     | '/history/$executionId'
+    | '/knowledge-bases/$knowledgeBaseId'
     | '/knowledge-bases/new'
     | '/knowledge-bases/new-index'
     | '/datasets'
     | '/experiments'
     | '/history'
+    | '/infrastructure'
     | '/knowledge-bases'
+    | '/providers'
+    | '/infrastructure/connections/new'
+    | '/infrastructure/stores/$kind'
+    | '/providers/connections/new'
+    | '/providers/roles/$role'
+    | '/infrastructure/connections/$connectionId/edit'
+    | '/providers/connections/$connectionId/edit'
+    | '/infrastructure/connections/$connectionId'
+    | '/providers/connections/$connectionId'
   id:
     | '__root__'
     | '/'
-    | '/infrastructure'
-    | '/providers'
     | '/strategies'
     | '/datasets/$datasetId'
     | '/datasets/generate'
+    | '/datasets/new'
     | '/experiments/$experimentId'
     | '/experiments/new'
     | '/history/$executionId'
+    | '/knowledge-bases/$knowledgeBaseId'
     | '/knowledge-bases/new'
     | '/knowledge-bases/new-index'
     | '/datasets/'
     | '/experiments/'
     | '/history/'
+    | '/infrastructure/'
     | '/knowledge-bases/'
+    | '/providers/'
+    | '/infrastructure/connections/new'
+    | '/infrastructure/stores/$kind'
+    | '/providers/connections/new'
+    | '/providers/roles/$role'
+    | '/infrastructure/connections/$connectionId/edit'
+    | '/providers/connections/$connectionId/edit'
+    | '/infrastructure/connections/$connectionId/'
+    | '/providers/connections/$connectionId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  InfrastructureRoute: typeof InfrastructureRoute
-  ProvidersRoute: typeof ProvidersRoute
   StrategiesRoute: typeof StrategiesRoute
   DatasetsDatasetIdRoute: typeof DatasetsDatasetIdRoute
   DatasetsGenerateRoute: typeof DatasetsGenerateRoute
+  DatasetsNewRoute: typeof DatasetsNewRoute
   ExperimentsExperimentIdRoute: typeof ExperimentsExperimentIdRoute
   ExperimentsNewRoute: typeof ExperimentsNewRoute
   HistoryExecutionIdRoute: typeof HistoryExecutionIdRoute
+  KnowledgeBasesKnowledgeBaseIdRoute: typeof KnowledgeBasesKnowledgeBaseIdRoute
   KnowledgeBasesNewRoute: typeof KnowledgeBasesNewRoute
   KnowledgeBasesNewIndexRoute: typeof KnowledgeBasesNewIndexRoute
   DatasetsIndexRoute: typeof DatasetsIndexRoute
   ExperimentsIndexRoute: typeof ExperimentsIndexRoute
   HistoryIndexRoute: typeof HistoryIndexRoute
+  InfrastructureIndexRoute: typeof InfrastructureIndexRoute
   KnowledgeBasesIndexRoute: typeof KnowledgeBasesIndexRoute
+  ProvidersIndexRoute: typeof ProvidersIndexRoute
+  InfrastructureConnectionsNewRoute: typeof InfrastructureConnectionsNewRoute
+  InfrastructureStoresKindRoute: typeof InfrastructureStoresKindRoute
+  ProvidersConnectionsNewRoute: typeof ProvidersConnectionsNewRoute
+  ProvidersRolesRoleRoute: typeof ProvidersRolesRoleRoute
+  InfrastructureConnectionsConnectionIdEditRoute: typeof InfrastructureConnectionsConnectionIdEditRoute
+  ProvidersConnectionsConnectionIdEditRoute: typeof ProvidersConnectionsConnectionIdEditRoute
+  InfrastructureConnectionsConnectionIdIndexRoute: typeof InfrastructureConnectionsConnectionIdIndexRoute
+  ProvidersConnectionsConnectionIdIndexRoute: typeof ProvidersConnectionsConnectionIdIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -232,20 +369,6 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/infrastructure': {
-      id: '/infrastructure'
-      path: '/infrastructure'
-      fullPath: '/infrastructure'
-      preLoaderRoute: typeof InfrastructureRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/providers': {
-      id: '/providers'
-      path: '/providers'
-      fullPath: '/providers'
-      preLoaderRoute: typeof ProvidersRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/strategies': {
@@ -274,6 +397,13 @@ declare module '@tanstack/react-router' {
       path: '/datasets/generate'
       fullPath: '/datasets/generate'
       preLoaderRoute: typeof DatasetsGenerateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/datasets/new': {
+      id: '/datasets/new'
+      path: '/datasets/new'
+      fullPath: '/datasets/new'
+      preLoaderRoute: typeof DatasetsNewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/experiments/': {
@@ -311,11 +441,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HistoryExecutionIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/infrastructure/': {
+      id: '/infrastructure/'
+      path: '/infrastructure'
+      fullPath: '/infrastructure/'
+      preLoaderRoute: typeof InfrastructureIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/knowledge-bases/': {
       id: '/knowledge-bases/'
       path: '/knowledge-bases'
       fullPath: '/knowledge-bases/'
       preLoaderRoute: typeof KnowledgeBasesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/knowledge-bases/$knowledgeBaseId': {
+      id: '/knowledge-bases/$knowledgeBaseId'
+      path: '/knowledge-bases/$knowledgeBaseId'
+      fullPath: '/knowledge-bases/$knowledgeBaseId'
+      preLoaderRoute: typeof KnowledgeBasesKnowledgeBaseIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/knowledge-bases/new': {
@@ -332,25 +476,102 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof KnowledgeBasesNewIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/providers/': {
+      id: '/providers/'
+      path: '/providers'
+      fullPath: '/providers/'
+      preLoaderRoute: typeof ProvidersIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/infrastructure/connections/new': {
+      id: '/infrastructure/connections/new'
+      path: '/infrastructure/connections/new'
+      fullPath: '/infrastructure/connections/new'
+      preLoaderRoute: typeof InfrastructureConnectionsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/infrastructure/stores/$kind': {
+      id: '/infrastructure/stores/$kind'
+      path: '/infrastructure/stores/$kind'
+      fullPath: '/infrastructure/stores/$kind'
+      preLoaderRoute: typeof InfrastructureStoresKindRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/providers/connections/new': {
+      id: '/providers/connections/new'
+      path: '/providers/connections/new'
+      fullPath: '/providers/connections/new'
+      preLoaderRoute: typeof ProvidersConnectionsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/providers/roles/$role': {
+      id: '/providers/roles/$role'
+      path: '/providers/roles/$role'
+      fullPath: '/providers/roles/$role'
+      preLoaderRoute: typeof ProvidersRolesRoleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/infrastructure/connections/$connectionId/': {
+      id: '/infrastructure/connections/$connectionId/'
+      path: '/infrastructure/connections/$connectionId'
+      fullPath: '/infrastructure/connections/$connectionId/'
+      preLoaderRoute: typeof InfrastructureConnectionsConnectionIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/infrastructure/connections/$connectionId/edit': {
+      id: '/infrastructure/connections/$connectionId/edit'
+      path: '/infrastructure/connections/$connectionId/edit'
+      fullPath: '/infrastructure/connections/$connectionId/edit'
+      preLoaderRoute: typeof InfrastructureConnectionsConnectionIdEditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/providers/connections/$connectionId/': {
+      id: '/providers/connections/$connectionId/'
+      path: '/providers/connections/$connectionId'
+      fullPath: '/providers/connections/$connectionId/'
+      preLoaderRoute: typeof ProvidersConnectionsConnectionIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/providers/connections/$connectionId/edit': {
+      id: '/providers/connections/$connectionId/edit'
+      path: '/providers/connections/$connectionId/edit'
+      fullPath: '/providers/connections/$connectionId/edit'
+      preLoaderRoute: typeof ProvidersConnectionsConnectionIdEditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  InfrastructureRoute: InfrastructureRoute,
-  ProvidersRoute: ProvidersRoute,
   StrategiesRoute: StrategiesRoute,
   DatasetsDatasetIdRoute: DatasetsDatasetIdRoute,
   DatasetsGenerateRoute: DatasetsGenerateRoute,
+  DatasetsNewRoute: DatasetsNewRoute,
   ExperimentsExperimentIdRoute: ExperimentsExperimentIdRoute,
   ExperimentsNewRoute: ExperimentsNewRoute,
   HistoryExecutionIdRoute: HistoryExecutionIdRoute,
+  KnowledgeBasesKnowledgeBaseIdRoute: KnowledgeBasesKnowledgeBaseIdRoute,
   KnowledgeBasesNewRoute: KnowledgeBasesNewRoute,
   KnowledgeBasesNewIndexRoute: KnowledgeBasesNewIndexRoute,
   DatasetsIndexRoute: DatasetsIndexRoute,
   ExperimentsIndexRoute: ExperimentsIndexRoute,
   HistoryIndexRoute: HistoryIndexRoute,
+  InfrastructureIndexRoute: InfrastructureIndexRoute,
   KnowledgeBasesIndexRoute: KnowledgeBasesIndexRoute,
+  ProvidersIndexRoute: ProvidersIndexRoute,
+  InfrastructureConnectionsNewRoute: InfrastructureConnectionsNewRoute,
+  InfrastructureStoresKindRoute: InfrastructureStoresKindRoute,
+  ProvidersConnectionsNewRoute: ProvidersConnectionsNewRoute,
+  ProvidersRolesRoleRoute: ProvidersRolesRoleRoute,
+  InfrastructureConnectionsConnectionIdEditRoute:
+    InfrastructureConnectionsConnectionIdEditRoute,
+  ProvidersConnectionsConnectionIdEditRoute:
+    ProvidersConnectionsConnectionIdEditRoute,
+  InfrastructureConnectionsConnectionIdIndexRoute:
+    InfrastructureConnectionsConnectionIdIndexRoute,
+  ProvidersConnectionsConnectionIdIndexRoute:
+    ProvidersConnectionsConnectionIdIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
