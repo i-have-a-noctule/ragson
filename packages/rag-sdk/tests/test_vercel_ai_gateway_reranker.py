@@ -133,3 +133,24 @@ def test_a_rejected_key_propagates_without_leaking_it(monkeypatch):
         reranker().rerank(RerankRequest(query="q", chunks=(make_chunk("a"),), top_k=1))
 
     assert API_KEY not in str(raised.value)
+
+
+def test_a_rate_limited_request_waits_the_time_the_provider_asks_for(monkeypatch):
+    sent_payloads = respond(
+        monkeypatch,
+        httpx.Response(
+            429,
+            text="slow down",
+            headers={"Retry-After": "2"},
+            request=httpx.Request("POST", RERANK_URL),
+        ),
+        response(200, {"results": [{"index": 0, "relevance_score": 0.7}]}),
+    )
+    waits: list[float] = []
+    monkeypatch.setattr(reranker_module.time, "sleep", waits.append)
+
+    result = reranker().rerank(RerankRequest(query="q", chunks=(make_chunk("a"),), top_k=1))
+
+    assert result.status is RerankStatus.RERANKED
+    assert len(sent_payloads) == 2
+    assert waits == [2.0]

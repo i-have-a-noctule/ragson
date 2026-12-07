@@ -8,12 +8,14 @@ from pydantic import SecretStr, ValidationError
 
 from rag_sdk.core.ranking import unit_interval
 from rag_sdk.core.redaction import redact_secrets
+from rag_sdk.core.retry_after import retry_after_seconds_from
 from rag_sdk.core.schemas import JsonObject, ModelUsage
 from rag_sdk.integrations.openrouter.schemas import OpenRouterRerankResponse
 from rag_sdk.reranking.base import Reranker
 from rag_sdk.reranking.errors import (
     RerankingAuthenticationError,
     RerankingFailedError,
+    RerankingRateLimitError,
     RerankResponseParseError,
 )
 from rag_sdk.reranking.schemas import PassageJudgment, PassageScoring, RerankerName, RerankRequest
@@ -98,10 +100,17 @@ class OpenRouterReranker(Reranker):
         for attempt in range(1, self._max_attempts):
             if response.is_success or not _is_transient(response.status_code):
                 break
-            time.sleep(_backoff_seconds(attempt, jitter))
+            requested_wait_seconds = retry_after_seconds_from(response.headers)
+            time.sleep(
+                requested_wait_seconds
+                if requested_wait_seconds is not None
+                else _backoff_seconds(attempt, jitter)
+            )
             response = self._post(payload)
         if response.status_code in AUTHENTICATION_FAILURES:
             raise RerankingAuthenticationError(self._failure_message(response))
+        if response.status_code == HTTPStatus.TOO_MANY_REQUESTS:
+            raise RerankingRateLimitError(self._failure_message(response))
         if not response.is_success:
             raise RerankingFailedError(self._failure_message(response))
         return response

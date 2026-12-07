@@ -9,7 +9,6 @@ from rag_sdk.embeddings.errors import EmbeddingCountMismatchError, EmbeddingRequ
 from rag_sdk.embeddings.schemas import EmbeddingRequest
 from rag_sdk.integrations.litellm.embedding_model import LiteLLMEmbeddingModel
 from rag_sdk.integrations.litellm.language_model import LiteLLMLanguageModel, to_tool_call
-from rag_sdk.integrations.litellm.retries import retry_after_seconds_from
 from rag_sdk.integrations.litellm.schemas import LiteLLMCallArguments
 from rag_sdk.language_models.errors import (
     LanguageModelRateLimitError,
@@ -179,17 +178,3 @@ def test_the_last_rate_limit_response_raises_a_rate_limit_error(mocker):
         language_model.complete(CompletionRequest(messages=(ChatMessage.user("hola"),)))
     assert isinstance(raised.value, LanguageModelRequestError)
     assert SECRET_API_KEY not in str(raised.value)
-
-
-@pytest.mark.parametrize(
-    ("headers", "expected_seconds"),
-    [
-        ({"Retry-After": "2.5"}, 2.5),
-        ({"retry-after": "120"}, 30.0),
-        ({"retry-after": "-4"}, 0.0),
-        ({"retry-after": "Wed, 21 Oct 2026 07:28:00 GMT"}, None),
-        ({}, None),
-    ],
-)
-def test_retry_after_reads_seconds_and_caps_them(headers, expected_seconds):
-    assert retry_after_seconds_from(headers) == expected_seconds
