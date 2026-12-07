@@ -511,13 +511,13 @@ def _parsed_experiment(payload_json: str) -> Experiment:
         return experiment_from_legacy(LegacyExperiment.model_validate_json(payload_json))
 
 
-def _settled_experiment(experiment: Experiment) -> Experiment:
+def _interrupted_experiment_as_failed(experiment: Experiment) -> Experiment:
     if experiment.status not in UNFINISHED_STATUSES:
         return experiment
     return experiment.model_copy(update={"status": JobStatus.FAILED})
 
 
-def _settled_summary(summary: ExperimentSummary) -> ExperimentSummary:
+def _interrupted_summary_as_failed(summary: ExperimentSummary) -> ExperimentSummary:
     if summary.status not in UNFINISHED_STATUSES:
         return summary
     return summary.model_copy(update={"status": JobStatus.FAILED.value})
@@ -534,15 +534,15 @@ def load_experiment(
         parsed_experiment = _parsed_experiment(stored_experiment_record.payload_json)
     except ValidationError as error:
         raise UnreadableExperimentError(experiment_id=experiment_id) from error
-    # An unfinished checkpoint with no live job belongs to a process that stopped mid-run.
-    return _settled_experiment(parsed_experiment)
+    return _interrupted_experiment_as_failed(parsed_experiment)
 
 
 def list_experiment_summaries(
     experiments_registry: JobRegistry[Experiment], store: ExperimentStore, limit: int
 ) -> list[ExperimentSummary]:
     summaries_by_id = {
-        summary.experiment_id: _settled_summary(summary) for summary in store.list_summaries(limit)
+        summary.experiment_id: _interrupted_summary_as_failed(summary)
+        for summary in store.list_summaries(limit)
     }
     for tracked_experiment in experiments_registry.tracked_jobs():
         summaries_by_id[tracked_experiment.experiment_id] = experiment_summary(tracked_experiment)

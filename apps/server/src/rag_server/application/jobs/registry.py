@@ -50,12 +50,11 @@ class JobRegistry[TrackedJob: (Experiment, DatasetGeneration)]:
     def _evict_oldest_finished_jobs(self) -> None:
         while len(self._jobs) > MAX_COMPLETED_JOBS:
             oldest_job_id, oldest_job = next(iter(self._jobs.items()))
-            # A job is gone from memory only after its task ends, so its final save has landed.
-            is_finished = (
+            is_finished_and_saved = (
                 oldest_job.status in (JobStatus.COMPLETED, JobStatus.FAILED)
                 and oldest_job_id not in self._running_job_ids
             )
-            if not is_finished:
+            if not is_finished_and_saved:
                 break
             self._jobs.popitem(last=False)
 

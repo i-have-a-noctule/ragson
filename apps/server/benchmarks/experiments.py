@@ -14,8 +14,9 @@ import statistics
 import sys
 import threading
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
+from functools import partial
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import override
@@ -195,7 +196,6 @@ async def _sampled_run_experiment(*arguments: object) -> object:
 
 
 def install_probe() -> None:
-    # Measurement only: both wrappers call the real scheduler unchanged.
     fake_evaluation.FakeHallucinationDetector = SlowHallucinationDetector
     service._run_case = _timed_run_case
     service._run_experiment = _sampled_run_experiment
@@ -241,8 +241,7 @@ def write_dataset(datasets_directory: Path, case_count: int) -> None:
     )
 
 
-def bench_batch_execution(batch: BatchExecution) -> BatchExecution:
-    # One provider connection for every role, so the connection gate bounds the whole load.
+def with_one_provider_connection(batch: BatchExecution) -> BatchExecution:
     provenance = (
         ProviderProvenance(
             role="llm", connection_id=BENCH_CONNECTION_ID, provider_type="bench", model="chat"
@@ -255,8 +254,10 @@ def bench_batch_execution(batch: BatchExecution) -> BatchExecution:
     )
 
 
-def execution_for_bench(batch: BatchExecution) -> Callable[[ProviderSelections], BatchExecution]:
-    return lambda _selections: batch
+def same_batch_for_every_selection(
+    batch: BatchExecution, _selections: ProviderSelections
+) -> BatchExecution:
+    return batch
 
 
 def wait_until_ingested(client: TestClient) -> None:
@@ -361,9 +362,9 @@ def run_scenario(arguments: argparse.Namespace) -> dict[str, object]:
         )
         harness.correctness_judge = SlowCorrectnessJudge()
         client, _ = make_client(scratch_path, harness=harness)
-        bench_batch = bench_batch_execution(harness.batch_execution)
-        client.app.dependency_overrides[get_execution_for_selections] = lambda: execution_for_bench(
-            bench_batch
+        bench_batch = with_one_provider_connection(harness.batch_execution)
+        client.app.dependency_overrides[get_execution_for_selections] = lambda: partial(
+            same_batch_for_every_selection, bench_batch
         )
         with client:
             client.post(f"/knowledge-bases/{DEMO_KNOWLEDGE_BASE_ID}/ingest")
