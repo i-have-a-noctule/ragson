@@ -12,7 +12,6 @@ import {
 	Users,
 } from "lucide-react";
 import { type SyntheticEvent, useRef, useState } from "react";
-import { useTestsetGenerationModel, useTestsets } from "@/features/testsets";
 import { displayNameOf, useKnowledgeBases } from "@/features/knowledge-bases";
 import {
 	type ProviderSelections,
@@ -26,6 +25,7 @@ import {
 	useStrategyDirectory,
 	useStrategyParameters,
 } from "@/features/strategies";
+import { useTestsetGenerationModel, useTestsets } from "@/features/testsets";
 import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";

@@ -6,7 +6,6 @@ import {
 	Hash,
 	Layers,
 	Play,
-	Sparkles,
 	Trash2,
 	X,
 } from "lucide-react";
@@ -17,7 +16,7 @@ import {
 } from "@/features/knowledge-bases";
 import { messageOf } from "@/shared/api/api-error";
 import { batchFailureMessage } from "@/shared/lib/batch-delete";
-import { formatDateTime, formatInt } from "@/shared/lib/format";
+import { formatDate, formatDateTime, formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
@@ -37,13 +36,13 @@ import {
 import { useDeleteTestsets } from "../api/testset-mutations";
 import {
 	countOfSource,
-	TESTSET_SOURCE_TITLES,
-	TESTSET_SOURCES,
-	type TestsetsSearch,
 	filteredTestsets,
 	isTestsetSource,
 	knowledgeBaseFilterOptions,
 	knowledgeBaseLinkOf,
+	TESTSET_SOURCE_TITLES,
+	TESTSET_SOURCES,
+	type TestsetsSearch,
 } from "../model/testset-filters";
 import { NO_KNOWLEDGE_BASE_LABEL } from "../model/testset-knowledge-bases";
 import type { TestsetSummary } from "../model/testset-types";
@@ -83,10 +82,11 @@ function columnsFor(
 			id: "name",
 			header: "Testset",
 			icon: Database,
+			fill: true,
 			sortValue: (testset) => testset.name,
 			cell: (testset) => (
 				<>
-					<span className="data-table-name">
+					<span className="data-table-name" title={testset.name}>
 						<DataTableRowLink
 							to="/testsets/$testsetId"
 							params={{ testsetId: testset.testset_id }}
@@ -94,20 +94,14 @@ function columnsFor(
 							{testset.name}
 						</DataTableRowLink>
 					</span>
-					{testset.description && (
-						<p className="data-table-meta" title={testset.description}>
-							{testset.description}
-						</p>
-					)}
+					<p className="data-table-meta testset-row-meta">
+						<TestsetSourceTag source={testset.source} />
+						{testset.description && (
+							<span title={testset.description}>{testset.description}</span>
+						)}
+					</p>
 				</>
 			),
-		},
-		{
-			id: "source",
-			header: "Source",
-			icon: Sparkles,
-			sortValue: (testset) => TESTSET_SOURCE_TITLES[testset.source],
-			cell: (testset) => <TestsetSourceTag source={testset.source} />,
 		},
 		{
 			id: "knowledge-base",
@@ -150,8 +144,11 @@ function columnsFor(
 			align: "end",
 			sortValue: (testset) => testset.updated_at,
 			cell: (testset) => (
-				<span className="data-table-muted">
-					{formatDateTime(testset.updated_at)}
+				<span
+					className="data-table-muted"
+					title={formatDateTime(testset.updated_at)}
+				>
+					{formatDate(testset.updated_at)}
 				</span>
 			),
 		},

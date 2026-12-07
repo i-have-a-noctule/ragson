@@ -307,7 +307,8 @@ Every list of records people open or act on (testsets, knowledge bases, experime
     - Numbers and dates are right-aligned in mono.
     - The first column names the row. When the row opens a level 2 screen, the name is a `DataTableRowLink`: strong text with a trailing chevron.
     - A picker in a cell (a control) may open a level 3 drawer.
-- **Row actions.** The last column holds only `text` buttons and `IconButton`s, with a delete as an icon `ConfirmButton`. Never a `primary` or `secondary` button on a row.
+- **Row actions.** The last column holds only `text` buttons and `IconButton`s, with a delete as an icon `ConfirmButton`. Never a `primary` or `secondary` button on a row. The actions column sticks to the right edge, so the actions stay on screen when the table scrolls sideways; a hairline marks its left edge while more columns sit under it.
+- **Keep the actions in view.** One column (usually the name) is the `fill` column: it takes the width the others leave and cuts long text with an ellipsis, so the table fits without a side scroll. Put secondary facts of a row on the quiet line under its name (a testset's source, then its description) instead of in their own columns, keep count columns narrow, and show dates without the time (the full time is the tooltip).
 - **States inside the canvas.**
     - Loading shows skeleton rows.
     - An error shows the inline alert with Try again.

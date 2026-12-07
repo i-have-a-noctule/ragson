@@ -29,6 +29,10 @@ import {
 } from "../api/testset-mutations";
 import { testsetQueryOptions } from "../api/testset-queries";
 import {
+	TESTSET_DESCRIPTION_MAXIMUM_LENGTH,
+	TESTSET_NAME_MAXIMUM_LENGTH,
+} from "../model/new-testset";
+import {
 	NO_KNOWLEDGE_BASE_LABEL,
 	primaryKnowledgeBaseId,
 } from "../model/testset-knowledge-bases";
@@ -37,14 +41,10 @@ import type {
 	TestsetMutationOutcome,
 	TestsetPatch,
 } from "../model/testset-types";
-import {
-	TESTSET_DESCRIPTION_MAXIMUM_LENGTH,
-	TESTSET_NAME_MAXIMUM_LENGTH,
-} from "../model/new-testset";
 import { CaseGrid } from "./CaseGrid";
+import { downloadTestsetFile } from "./download-testset-file";
 import { TestsetGenerationBlock } from "./TestsetGenerationBlock";
 import { TestsetSourceTag } from "./TestsetSourceTag";
-import { downloadTestsetFile } from "./download-testset-file";
 
 const DELETE_CONFIRMATION_LABEL = "Delete for good";
 

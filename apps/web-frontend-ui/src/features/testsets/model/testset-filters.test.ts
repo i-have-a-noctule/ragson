@@ -2,10 +2,10 @@ import { expect, test } from "vitest";
 
 import {
 	countOfSource,
-	testsetsSearchSchema,
 	filteredTestsets,
 	knowledgeBaseFilterOptions,
 	knowledgeBaseLinkOf,
+	testsetsSearchSchema,
 } from "./testset-filters";
 import type { TestsetSummary } from "./testset-types";
 

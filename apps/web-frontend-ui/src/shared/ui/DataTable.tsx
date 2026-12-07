@@ -32,6 +32,8 @@ export interface DataTableColumn<Row> {
 	sortValue?: (row: Row) => SortValue;
 	/** The first click sorts this way: names ascending, counts and dates descending. */
 	firstDirection?: SortDirection;
+	/** This column takes the width the others leave and cuts long text, so the row actions stay on screen. */
+	fill?: boolean;
 	cell: (row: Row) => ReactNode;
 }
 
@@ -137,6 +139,7 @@ function SortHeader<Row>({
 		<th
 			scope="col"
 			data-align={column.align}
+			data-fill={column.fill || undefined}
 			aria-sort={isSorted ? sort.direction : undefined}
 		>
 			{column.sortValue ? (
@@ -336,7 +339,11 @@ export function DataTable<Row>({
 											</td>
 										)}
 										{columns.map((column) => (
-											<td key={column.id} data-align={column.align}>
+											<td
+												key={column.id}
+												data-align={column.align}
+												data-fill={column.fill || undefined}
+											>
 												{column.cell(row)}
 											</td>
 										))}
@@ -360,7 +367,7 @@ export function DataTableRowLink({
 }: Omit<LinkProps, "children"> & { children: ReactNode }) {
 	return (
 		<Link className="data-table-link" {...link}>
-			{children}
+			<span className="data-table-link-text">{children}</span>
 			<ChevronRight aria-hidden="true" />
 		</Link>
 	);

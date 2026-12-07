@@ -186,6 +186,30 @@
 	width: 200px;
 }
 
+/* Testsets list: who wrote the testset, then its description, on the quiet line under the name. */
+.data-table .testset-row-meta {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-12);
+	max-width: none;
+}
+
+.testset-row-meta .testset-source {
+	flex: none;
+	font-size: var(--text-label-sm);
+}
+
+.testset-row-meta > span:last-child:not(.testset-source) {
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.data-table .testset-knowledge-base {
+	max-width: 18ch;
+}
+
 /* Testsets list: the knowledge base a testset asks about, and a No index tag when it cannot run yet. */
 .testset-knowledge-base {
 	display: inline-flex;
