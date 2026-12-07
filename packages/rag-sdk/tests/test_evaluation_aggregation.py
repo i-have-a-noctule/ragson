@@ -1,5 +1,6 @@
 import pytest
 
+from rag_sdk.core.schemas import LatencyComponent
 from rag_sdk.evaluation.aggregation import (
     area_under_roc_curve,
     best_youden_threshold,
@@ -20,6 +21,10 @@ def make_scored_answer(
     hallucinated_fraction: float,
     detector_failed: bool,
     contender_id: str | None = None,
+    latency_ms: float = 100.0,
+    latency_breakdown: dict[LatencyComponent, float] | None = None,
+    cost_usd: float | None = None,
+    category: str | None = None,
 ) -> ScoredAnswer:
     gate = GateResult(
         name="hallucination_detector", status="failed" if detector_failed else "passed"
@@ -36,8 +41,11 @@ def make_scored_answer(
         strategy=strategy,
         index_id="default",
         evaluation=evaluation,
-        latency_ms=100.0,
+        latency_ms=latency_ms,
         total_tokens=50,
+        cost_usd=cost_usd,
+        latency_breakdown=latency_breakdown or {},
+        category=category,
     )
 
 
@@ -77,7 +85,10 @@ def test_scorecards_report_paired_difference_against_baseline():
     ]
 
     simple_card, agentic_card = build_scorecards(
-        scored_answers, baseline_contender_id="simple", random_seed=RANDOM_SEED
+        scored_answers,
+        baseline_contender_id="simple",
+        run_counts={"simple": 2, "agentic": 2},
+        random_seed=RANDOM_SEED,
     )
 
     assert simple_card.contender_id == "simple"
@@ -128,7 +139,10 @@ def test_scorecards_separate_contenders_that_share_a_strategy():
     ]
 
     baseline_card, swept_card = build_scorecards(
-        scored_answers, baseline_contender_id="top-k-3", random_seed=RANDOM_SEED
+        scored_answers,
+        baseline_contender_id="top-k-3",
+        run_counts={"top-k-3": 2, "top-k-8": 2},
+        random_seed=RANDOM_SEED,
     )
 
     assert (baseline_card.contender_id, swept_card.contender_id) == ("top-k-3", "top-k-8")
@@ -179,3 +193,57 @@ def test_calibration_is_absent_without_correctness_labels():
     ]
 
     assert build_calibration(scored_answers) is None
+
+
+def plain_answer(case_id: str, **details: object) -> ScoredAnswer:
+    return make_scored_answer(
+        case_id,
+        "simple",
+        correctness=1.0,
+        hallucinated_fraction=0.0,
+        detector_failed=False,
+        **details,
+    )
+
+
+def test_summarize_reports_interpolated_percentiles():
+    summary = summarize([10.0, 20.0, 30.0, 40.0], random_seed=RANDOM_SEED)
+    single = summarize([7.0], random_seed=RANDOM_SEED)
+
+    assert summary.percentile_50 == pytest.approx(25.0)
+    assert summary.percentile_90 == pytest.approx(37.0)
+    assert summary.percentile_99 == pytest.approx(39.7)
+    assert single.percentile_50 == single.percentile_90 == single.percentile_99 == 7.0
+
+
+def test_scorecards_report_coverage_cost_stages_and_categories():
+    scored_answers = [
+        plain_answer(
+            "c1",
+            latency_ms=100.0,
+            latency_breakdown={"answer_generation": 60.0},
+            cost_usd=0.002,
+            category="policies",
+        ),
+        plain_answer("c2", latency_ms=50.0, category="policies"),
+        plain_answer("c3", category="benefits"),
+        plain_answer("c4"),
+    ]
+
+    (scorecard,) = build_scorecards(
+        scored_answers,
+        baseline_contender_id="simple",
+        run_counts={"simple": 5},
+        random_seed=RANDOM_SEED,
+    )
+
+    assert scorecard.metrics["latency_ms"].sample_count == 4
+    assert scorecard.metrics["latency_ms"].total_count == 5
+    assert scorecard.metrics["cost_usd"].sample_count == 1
+    assert scorecard.metrics["cost_usd"].mean == pytest.approx(0.002)
+    assert scorecard.stage_latency["answer_generation"].mean == 60.0
+    assert scorecard.stage_latency["unattributed"].mean == 40.0
+    assert scorecard.stage_latency["unattributed"].sample_count == 1
+    assert set(scorecard.by_category) == {"policies", "benefits"}
+    assert scorecard.by_category["policies"]["latency_ms"].sample_count == 2
+    assert scorecard.by_category["benefits"]["latency_ms"].sample_count == 1

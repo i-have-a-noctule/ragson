@@ -3,7 +3,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from rag_sdk.core.schemas import FrozenModel, ModelUsage, Score
+from rag_sdk.core.schemas import FrozenModel, LatencyComponent, ModelUsage, Score
 from rag_sdk.strategies.schemas import RAGResult, StrategyName
 
 GateName = Literal["unsupported_figures", "hallucination_detector", "retrieval_answer_mismatch"]
@@ -34,7 +34,7 @@ ReferenceMetric = Literal[
     "hit_rate_at_k",
     "precision_at_k",
 ]
-CostMetric = Literal["latency_ms", "total_tokens"]
+CostMetric = Literal["latency_ms", "total_tokens", "cost_usd"]
 ScorecardMetric = ReferenceFreeMetric | ReferenceMetric | CostMetric | Literal["gate_pass_rate"]
 
 
@@ -171,6 +171,13 @@ class MetricSummary(FrozenModel):
     confidence_interval_low: float
     confidence_interval_high: float
     sample_count: int
+    percentile_50: float | None = None
+    percentile_90: float | None = None
+    percentile_99: float | None = None
+    total_count: int | None = None
+
+
+LatencyStage = LatencyComponent | Literal["unattributed"]
 
 
 class StrategyScorecard(FrozenModel):
@@ -180,6 +187,12 @@ class StrategyScorecard(FrozenModel):
     metrics: dict[ScorecardMetric, MetricSummary]
     difference_from_baseline: dict[ScorecardMetric, MetricSummary] = Field(
         default_factory=dict[ScorecardMetric, MetricSummary]
+    )
+    stage_latency: dict[LatencyStage, MetricSummary] = Field(
+        default_factory=dict[LatencyStage, MetricSummary]
+    )
+    by_category: dict[str, dict[ScorecardMetric, MetricSummary]] = Field(
+        default_factory=dict[str, dict[ScorecardMetric, MetricSummary]]
     )
 
 
@@ -213,3 +226,8 @@ class ScoredAnswer(FrozenModel):
     evaluation: AnswerEvaluation
     latency_ms: float
     total_tokens: int
+    cost_usd: float | None = None
+    latency_breakdown: dict[LatencyComponent, float] = Field(
+        default_factory=dict[LatencyComponent, float]
+    )
+    category: str | None = None

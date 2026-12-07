@@ -1,4 +1,5 @@
 import asyncio
+from collections import Counter
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from functools import partial
@@ -360,6 +361,10 @@ def _scored_answers(experiment: Experiment) -> list[ScoredAnswer]:
     ]
 
 
+def _run_counts(experiment: Experiment) -> Counter[str]:
+    return Counter(run.contender_id for case_result in experiment.cases for run in case_result.runs)
+
+
 async def _run_experiment(
     experiment: Experiment, execution: ExperimentExecution, checkpoint: ExperimentCheckpoint
 ) -> list[ScoredAnswer]:
@@ -376,6 +381,7 @@ async def _run_experiment(
     experiment.scorecards = build_scorecards(
         scored_answers,
         experiment.baseline_contender_id,
+        run_counts=_run_counts(experiment),
         random_seed=execution.execution_tuning.random_seed,
     )
     experiment.calibration = build_calibration(scored_answers)
