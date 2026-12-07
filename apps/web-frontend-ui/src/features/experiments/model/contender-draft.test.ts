@@ -248,3 +248,39 @@ test("a new experiment opens with the asked or the common available architecture
 	]);
 	expect(strategiesOf(onlyAgentic)).toEqual(["agentic"]);
 });
+
+test("a choice saves its option in the contender and in the request", () => {
+	const answerStyle = spec({
+		name: "answer_generator",
+		title: "Answer style",
+		type: "choice",
+		default: "single_prompt",
+		minimum: null,
+		maximum: null,
+		options: [
+			{ value: "single_prompt", label: "Single prompt", description: "" },
+			{ value: "cite_first", label: "Cite first", description: "" },
+		],
+	});
+	const simpleWithStyle = { ...simple, parameters: [topK, answerStyle] };
+	const contender = withParameter(
+		newContender([], "simple", simpleWithStyle),
+		answerStyle,
+		"cite_first",
+	);
+
+	expect(contender.parameters).toEqual({ answer_generator: "cite_first" });
+	expect(contenderName(contender, simpleWithStyle)).toBe(
+		"Simple · Answer style Cite first",
+	);
+	const requestRead = readExperimentRequest(
+		draft({ contenders: [contender] }),
+		[simpleWithStyle],
+	);
+	expect(
+		requestRead.ok && requestRead.request.contenders[0]?.parameters,
+	).toEqual({ simple: { answer_generator: "cite_first" } });
+	expect(
+		withParameter(contender, answerStyle, "single_prompt").parameters,
+	).toEqual({});
+});

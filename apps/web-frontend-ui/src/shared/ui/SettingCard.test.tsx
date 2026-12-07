@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 
-import { BooleanSetting, NumberSetting } from "./SettingCard";
+import { BooleanSetting, ChoiceSetting, NumberSetting } from "./SettingCard";
 
 const range = { minimum: 1, maximum: 50, step: 1 };
 
@@ -72,4 +72,39 @@ test("flips an on/off setting through its switch", async () => {
 	expect(toggle).toHaveAttribute("aria-checked", "true");
 	await userEvent.click(toggle);
 	expect(onCheckedChange).toHaveBeenCalledWith(false);
+});
+
+test("picks a choice from its list and offers a restore once it changed", async () => {
+	const onValueChange = vi.fn();
+	const onRestore = vi.fn();
+	render(
+		<ChoiceSetting
+			id="fusion"
+			title="Fusion method"
+			value="relative_score_fusion"
+			options={[
+				{ value: "reciprocal_rank_fusion", label: "Reciprocal rank" },
+				{ value: "relative_score_fusion", label: "Relative score" },
+			]}
+			defaultText="Reciprocal rank"
+			isChanged
+			onValueChange={onValueChange}
+			onRestore={onRestore}
+		/>,
+	);
+
+	await userEvent.click(
+		screen.getByRole("combobox", { name: "Fusion method" }),
+	);
+	await userEvent.click(
+		screen.getByRole("option", { name: "Reciprocal rank" }),
+	);
+	expect(onValueChange).toHaveBeenCalledWith("reciprocal_rank_fusion");
+
+	await userEvent.click(
+		screen.getByRole("button", {
+			name: "Restore Fusion method to Reciprocal rank",
+		}),
+	);
+	expect(onRestore).toHaveBeenCalledOnce();
 });

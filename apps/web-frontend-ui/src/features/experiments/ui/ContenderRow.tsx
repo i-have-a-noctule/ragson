@@ -5,6 +5,7 @@ import {
 	Cpu,
 	Hash,
 	LayoutGrid,
+	ListChecks,
 	RotateCcw,
 	ToggleLeft,
 	X,
@@ -28,6 +29,7 @@ import {
 import { formatInt } from "@/shared/lib/format";
 import {
 	CompactBooleanSetting,
+	CompactChoiceSetting,
 	CompactField,
 	CompactNumberSetting,
 } from "@/shared/ui/CompactSetting";
@@ -142,6 +144,16 @@ function ParameterControl({
 				onCheckedChange={(checked) =>
 					onChange(withParameter(contender, spec, checked))
 				}
+			/>
+		);
+	if (spec.type === "choice")
+		return (
+			<CompactChoiceSetting
+				{...frame}
+				icon={ListChecks}
+				value={String(value)}
+				options={spec.options}
+				onValueChange={(next) => onChange(withParameter(contender, spec, next))}
 			/>
 		);
 	const range = railBoundsOf(spec) ?? {

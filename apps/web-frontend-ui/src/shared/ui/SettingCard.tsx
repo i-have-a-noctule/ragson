@@ -8,6 +8,7 @@ import {
 	steppedValue,
 } from "@/shared/lib/number-range";
 import { Button } from "@/shared/ui/button";
+import type { ChoiceOption } from "@/shared/ui/CompactSetting";
 import {
 	Collapsible,
 	CollapsibleContent,
@@ -15,6 +16,13 @@ import {
 } from "@/shared/ui/collapsible";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/shared/ui/select";
 import { Slider } from "@/shared/ui/slider";
 
 interface SettingFrameProps {
@@ -43,6 +51,12 @@ interface NumberSettingProps extends SettingFrameProps {
 interface BooleanSettingProps extends SettingFrameProps {
 	checked: boolean;
 	onCheckedChange: (checked: boolean) => void;
+}
+
+interface ChoiceSettingProps extends SettingFrameProps {
+	value: string;
+	options: readonly ChoiceOption[];
+	onValueChange: (value: string) => void;
 }
 
 function SettingFrame({
@@ -209,6 +223,35 @@ export function BooleanSetting({
 			>
 				{checked ? "On" : "Off"}
 			</Button>
+		</SettingFrame>
+	);
+}
+
+export function ChoiceSetting({
+	value,
+	options,
+	onValueChange,
+	...frame
+}: ChoiceSettingProps) {
+	const { id } = frame;
+	return (
+		<SettingFrame {...frame} labelFor={id}>
+			<Select value={value} onValueChange={onValueChange}>
+				<SelectTrigger
+					id={id}
+					className="setting-card-select"
+					aria-describedby={`${id}-recommendation ${id}-error`}
+				>
+					<SelectValue />
+				</SelectTrigger>
+				<SelectContent>
+					{options.map((option) => (
+						<SelectItem key={option.value} value={option.value}>
+							{option.label}
+						</SelectItem>
+					))}
+				</SelectContent>
+			</Select>
 		</SettingFrame>
 	);
 }

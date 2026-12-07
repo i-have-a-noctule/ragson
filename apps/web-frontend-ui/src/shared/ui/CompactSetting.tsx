@@ -9,6 +9,13 @@ import {
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/shared/ui/select";
 
 interface CompactFrameProps {
 	id: string;
@@ -151,6 +158,43 @@ export function CompactBooleanSetting({
 			>
 				{checked ? "On" : "Off"}
 			</Button>
+		</CompactFrame>
+	);
+}
+
+export interface ChoiceOption {
+	value: string;
+	label: string;
+}
+
+interface CompactChoiceSettingProps extends CompactFrameProps {
+	value: string;
+	options: readonly ChoiceOption[];
+	onValueChange: (value: string) => void;
+}
+
+/** One value from a fixed list in a dense row, such as the answer style of a contender. */
+export function CompactChoiceSetting({
+	value,
+	options,
+	onValueChange,
+	...frame
+}: CompactChoiceSettingProps) {
+	const { id } = frame;
+	return (
+		<CompactFrame {...frame} labelFor={id}>
+			<Select value={value} onValueChange={onValueChange}>
+				<SelectTrigger id={id} className="compact-setting-select">
+					<SelectValue />
+				</SelectTrigger>
+				<SelectContent>
+					{options.map((option) => (
+						<SelectItem key={option.value} value={option.value}>
+							{option.label}
+						</SelectItem>
+					))}
+				</SelectContent>
+			</Select>
 		</CompactFrame>
 	);
 }
