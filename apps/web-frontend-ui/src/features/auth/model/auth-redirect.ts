@@ -22,16 +22,26 @@ export function isStandaloneAuthPath(pathname: string): boolean {
 	return STANDALONE_AUTH_PATHS.includes(pathname);
 }
 
-/** The browser's own URL parser decides, so "//host", "/\host" and "/<tab>/host" all count as other sites. */
+/**
+ * The browser's own URL parser decides, so "//host", "/\host" and "/<tab>/host" count as other
+ * sites. The normalized path is checked too: "/.//host" normalizes to "//host", another site.
+ */
 const SAME_SITE_BASE = new URL("http://ragson.invalid");
+
+function staysOnThisSite(path: string): boolean {
+	return new URL(path, SAME_SITE_BASE).origin === SAME_SITE_BASE.origin;
+}
 
 export function safeRedirectPath(value: string | undefined): string {
 	if (value === undefined || !value.startsWith("/")) return SIGNED_IN_HOME;
+	if (!staysOnThisSite(value)) return SIGNED_IN_HOME;
 	const target = new URL(value, SAME_SITE_BASE);
-	const isSameSite = target.origin === SAME_SITE_BASE.origin;
-	if (!isSameSite || isStandaloneAuthPath(target.pathname))
-		return SIGNED_IN_HOME;
-	return `${target.pathname}${target.search}${target.hash}`;
+	const normalizedPath = `${target.pathname}${target.search}${target.hash}`;
+	const isSafe =
+		staysOnThisSite(normalizedPath) &&
+		!target.pathname.startsWith("//") &&
+		!isStandaloneAuthPath(target.pathname);
+	return isSafe ? normalizedPath : SIGNED_IN_HOME;
 }
 
 export function authRedirectFor(
