@@ -11,7 +11,10 @@ import {
 	useStartDraft,
 	useStartImport,
 } from "../api/knowledge-base-draft-mutations";
-import { useKnowledgeBaseDraft } from "../api/knowledge-base-draft-queries";
+import {
+	useFileHandling,
+	useKnowledgeBaseDraft,
+} from "../api/knowledge-base-draft-queries";
 import { useKnowledgeBases } from "../api/knowledge-base-queries";
 import {
 	type CreationSetup,
@@ -21,6 +24,7 @@ import {
 	type SetupStep,
 	stepSummaries,
 } from "../model/creation-steps";
+import { groupByRoute, tableHandlingOf } from "../model/file-routes";
 import { displayNameOf } from "../model/knowledge-base-details";
 import {
 	knowledgeBaseIdFromName,
@@ -28,7 +32,6 @@ import {
 } from "../model/knowledge-base-slug";
 import type { ChunkingConfig } from "../model/knowledge-base-types";
 import { organiseReadiness, sourceReadiness } from "../model/step-readiness";
-import { hasTabularFile } from "../model/tabular-strategy";
 import { ChunkingStep } from "./ChunkingStep";
 import { CreationStepper } from "./CreationStepper";
 import { DraftReview } from "./DraftReview";
@@ -51,6 +54,7 @@ export function KnowledgeBaseCreatePage({
 	const navigate = useNavigate();
 	const isPublished = step === "chunking";
 	const knowledgeBases = useKnowledgeBases();
+	const fileHandling = useFileHandling();
 	const defaultLanguageModel = useDefaultSelection("llm");
 	const draft = useKnowledgeBaseDraft(knowledgeBaseId ?? null, {
 		isLive: !isPublished,
@@ -114,11 +118,30 @@ export function KnowledgeBaseCreatePage({
 					isRepeat: knowledgeBaseIdFromName(trimmedName) === naming.takenById,
 				};
 	const isUploading = startDraft.isPending || startImport.isPending;
+	const routes = fileHandling.data?.routes;
+	const documentNames = setup.documents.map((document) => document.name);
+	const routeGroups = routes
+		? groupByRoute(documentNames, (fileName) => fileName, routes)
+		: [];
+	// Added documents take the strategy the knowledge base was built with.
+	const tabularStrategy =
+		(addingTo ? addingTo.tabular_strategy : setup.tabularStrategy) ??
+		fileHandling.data?.default_tabular_strategy ??
+		null;
 	const sourceStepReadiness = sourceReadiness({
 		setup,
 		isAddingToExisting: addingTo !== null,
 		idProblem,
+		unsupportedFileNames:
+			routeGroups.find((group) => group.route === "unsupported")?.items ?? [],
 	});
+	const publishedTableHandling = routes
+		? tableHandlingOf(
+				knowledgeBase?.source_files.map((file) => file.file_name) ?? [],
+				routes,
+				knowledgeBase?.tabular_strategy,
+			)
+		: null;
 	const languageModel =
 		setup.languageModel === undefined
 			? defaultLanguageModel
@@ -223,6 +246,8 @@ export function KnowledgeBaseCreatePage({
 								idProblem={idProblem}
 								renaming={renaming}
 								readiness={sourceStepReadiness}
+								routes={routes}
+								tabularStrategy={tabularStrategy}
 								isBusy={isUploading}
 								failureMessage={failureMessage}
 								onSetupChange={setSetup}
@@ -233,11 +258,13 @@ export function KnowledgeBaseCreatePage({
 						<OrganiseStep
 							composer={setup.composer}
 							languageModel={languageModel}
-							tabularStrategy={setup.tabularStrategy}
-							hasTabularFiles={hasTabularFile(
-								setup.documents.map((document) => document.name),
-							)}
-							documentCount={setup.documents.length}
+							tabularStrategy={tabularStrategy}
+							tabularStrategies={fileHandling.data?.tabular_strategies ?? []}
+							routeGroups={
+								routeGroups.length > 0
+									? routeGroups
+									: [{ route: "documents", items: documentNames }]
+							}
 							readiness={organiseStepReadiness}
 							isStarting={isUploading}
 							failureMessage={failureMessage}
@@ -287,6 +314,7 @@ export function KnowledgeBaseCreatePage({
 						<ChunkingStep
 							knowledgeBaseId={knowledgeBaseId}
 							documentCount={knowledgeBase?.documents}
+							tableHandling={publishedTableHandling}
 							onConfirm={setChunking}
 						/>
 					)}
@@ -294,6 +322,7 @@ export function KnowledgeBaseCreatePage({
 						<IndexStep
 							knowledgeBaseId={knowledgeBaseId}
 							chunking={chunking}
+							tableHandling={publishedTableHandling}
 							onBack={() => setChunking(null)}
 						/>
 					)}

@@ -12,3 +12,6 @@ export type BundleComposerName = Schemas["BundleComposerName"];
 export type TabularStrategy = Schemas["TabularStrategy"];
 export type DraftOrganiserInfo = Schemas["DraftOrganiserInfo"];
 export type DraftFileContent = Schemas["DraftFileContent"];
+export type FileHandling = Schemas["FileHandling"];
+export type FileRoute = Schemas["FileRoute"];
+export type FileRouteName = Schemas["FileRouteName"];

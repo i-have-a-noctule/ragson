@@ -46,6 +46,17 @@ export const organisersQueryOptions = () =>
 		queryFn: async () => dataOf(await api.GET("/knowledge-bases/organisers")),
 	});
 
+// The routes are server configuration, so they stay fresh for the whole session.
+const fileHandlingQueryOptions = () =>
+	queryOptions({
+		queryKey: knowledgeBaseKeys.fileHandling(),
+		queryFn: async () =>
+			dataOf(await api.GET("/knowledge-bases/file-handling")),
+		staleTime: Number.POSITIVE_INFINITY,
+	});
+
+export const useFileHandling = () => useQuery(fileHandlingQueryOptions());
+
 // A published draft is forgotten by the server, so after publishing the page keeps reading the
 // cached draft instead of refetching a 404.
 export function useKnowledgeBaseDraft(

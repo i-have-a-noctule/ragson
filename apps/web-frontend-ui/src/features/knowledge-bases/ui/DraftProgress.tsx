@@ -3,7 +3,7 @@ import { useRotatingMessage } from "@/shared/hooks/useRotatingMessage";
 import { type ProgressUpdate, progressPercent } from "@/shared/lib/progress";
 import { ProgressBar } from "@/shared/ui/ProgressBar";
 import { StatusPill } from "@/shared/ui/StatusPill";
-import { processingStagesFor, stageStateOf } from "../model/draft-steps";
+import { processingStageViews } from "../model/draft-steps";
 import type {
 	DraftMode,
 	DraftStatus,
@@ -21,10 +21,13 @@ export function DraftProgress({
 	status,
 	mode,
 	progress,
+	profilesTables,
 }: {
 	status: DraftStatus;
 	mode: DraftMode;
 	progress: ProgressUpdate | null | undefined;
+	/** Some upload is a table that gets a profile, which is a stage of its own. */
+	profilesTables: boolean;
 }) {
 	const message = useRotatingMessage(BUNDLE_MESSAGES);
 	return (
@@ -39,15 +42,17 @@ export function DraftProgress({
 				</p>
 			</div>
 			<ol className="draft-stages" aria-live="polite">
-				{processingStagesFor(mode).map((stage) => {
-					const state = stageStateOf(stage.status, status);
-					return (
-						<li key={stage.status} className="draft-stage" data-state={state}>
-							<span>{stage.label}</span>
-							{STAGE_PILLS[state]}
-						</li>
-					);
-				})}
+				{processingStageViews({
+					mode,
+					status,
+					progressStep: progress?.step,
+					profilesTables,
+				}).map((stage) => (
+					<li key={stage.key} className="draft-stage" data-state={stage.state}>
+						<span>{stage.label}</span>
+						{STAGE_PILLS[stage.state]}
+					</li>
+				))}
 			</ol>
 			<ProgressBar
 				percent={progressPercent(progress)}

@@ -32,6 +32,7 @@ const knowledgeBase: KnowledgeBaseInfo = {
 	embedding_model: "text-embedding-3-small",
 	last_ingested_at: null,
 	last_ingestion_error: null,
+	source_files: [],
 };
 
 const indexes: IndexInfo[] = [

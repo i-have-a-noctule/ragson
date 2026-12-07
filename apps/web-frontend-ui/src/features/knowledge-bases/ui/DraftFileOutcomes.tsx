@@ -1,4 +1,11 @@
-import { CircleCheck, FileText, HardDrive, StickyNote } from "lucide-react";
+import {
+	Bot,
+	CircleCheck,
+	FileText,
+	HardDrive,
+	LayoutGrid,
+	Route,
+} from "lucide-react";
 import { StatusPill } from "@/shared/ui/StatusPill";
 import {
 	Table,
@@ -8,9 +15,20 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/shared/ui/table";
-import type { DraftFileOutcome } from "../model/knowledge-base-draft-types";
+import {
+	outcomeAgentAccess,
+	outcomeSummary,
+	routeCopy,
+	routeOfFile,
+} from "../model/file-routes";
+import type {
+	DraftFileOutcome,
+	FileRoute,
+	TabularStrategy,
+} from "../model/knowledge-base-draft-types";
 import { VISIBLE_TABLE_ROWS } from "../model/review-tables";
 import { fileSizeLabel } from "../model/upload-limits";
+import { FileRouteIcon } from "./FileRouteIcon";
 
 function OutcomePill({ outcome }: { outcome: DraftFileOutcome }) {
 	switch (outcome.status) {
@@ -23,22 +41,22 @@ function OutcomePill({ outcome }: { outcome: DraftFileOutcome }) {
 	}
 }
 
-function outcomeNote(outcome: DraftFileOutcome): string | null {
-	if (outcome.duplicate_of)
-		return `Same content as ${outcome.duplicate_of}, so it is left out.`;
-	return (
-		outcome.limitation_message ?? outcome.table_note ?? outcome.error ?? null
-	);
-}
-
 interface DraftFileOutcomesProps {
 	files: readonly DraftFileOutcome[];
 	isAddingDocuments: boolean;
+	/** The server's file routes. Until they load, the route columns stay hidden. */
+	routes: readonly FileRoute[] | undefined;
+	tabularStrategy: TabularStrategy | null;
+	/** Tables and concepts are known only once the bundle is built. */
+	isBundleBuilt: boolean;
 }
 
 export function DraftFileOutcomes({
 	files,
 	isAddingDocuments,
+	routes,
+	tabularStrategy,
+	isBundleBuilt,
 }: DraftFileOutcomesProps) {
 	if (files.length === 0) return null;
 	return (
@@ -57,7 +75,7 @@ export function DraftFileOutcomes({
 			</p>
 			<Table containerClassName="table-scroll-capped">
 				<caption className="sr-only">
-					Conversion result of each document
+					What each document became and how the agent reads it
 				</caption>
 				<TableHeader>
 					<TableRow>
@@ -67,36 +85,69 @@ export function DraftFileOutcomes({
 						<TableHead scope="col" icon={HardDrive}>
 							Size
 						</TableHead>
+						{routes && (
+							<TableHead scope="col" icon={Route}>
+								Route
+							</TableHead>
+						)}
 						<TableHead scope="col" icon={CircleCheck}>
 							Result
 						</TableHead>
-						<TableHead scope="col" icon={StickyNote}>
-							Notes
+						<TableHead scope="col" icon={LayoutGrid}>
+							What it became
 						</TableHead>
+						{routes && (
+							<TableHead scope="col" icon={Bot}>
+								Agent reads it with
+							</TableHead>
+						)}
 					</TableRow>
 				</TableHeader>
 				<TableBody>
-					{files.map((outcome) => (
-						<TableRow key={outcome.file_name}>
-							<TableHead scope="row" className="sticky-col">
-								<span className="strategy-cell">
-									<span>{outcome.file_name}</span>
-									{isAddingDocuments && (
-										<span className="strategy-id">
-											{outcome.is_new ? "new" : "already in the knowledge base"}
+					{files.map((outcome) => {
+						const route = routes
+							? routeOfFile(outcome.file_name, routes)
+							: null;
+						return (
+							<TableRow key={outcome.file_name}>
+								<TableHead scope="row" className="sticky-col">
+									<span className="strategy-cell">
+										<span>{outcome.file_name}</span>
+										{isAddingDocuments && (
+											<span className="strategy-id">
+												{outcome.is_new
+													? "new"
+													: "already in the knowledge base"}
+											</span>
+										)}
+									</span>
+								</TableHead>
+								<TableCell>{fileSizeLabel(outcome.size_bytes)}</TableCell>
+								{route && (
+									<TableCell>
+										<span className="tag file-route-tag">
+											<FileRouteIcon route={route} />
+											{routeCopy(route).label}
 										</span>
-									)}
-								</span>
-							</TableHead>
-							<TableCell>{fileSizeLabel(outcome.size_bytes)}</TableCell>
-							<TableCell>
-								<OutcomePill outcome={outcome} />
-							</TableCell>
-							<TableCell>
-								{outcomeNote(outcome) ?? <span className="hint">None</span>}
-							</TableCell>
-						</TableRow>
-					))}
+									</TableCell>
+								)}
+								<TableCell>
+									<OutcomePill outcome={outcome} />
+								</TableCell>
+								<TableCell>{outcomeSummary(outcome, isBundleBuilt)}</TableCell>
+								{route && (
+									<TableCell>
+										{outcomeAgentAccess(
+											outcome,
+											route,
+											tabularStrategy,
+											isBundleBuilt,
+										)}
+									</TableCell>
+								)}
+							</TableRow>
+						);
+					})}
 				</TableBody>
 			</Table>
 		</section>

@@ -19,6 +19,7 @@ import {
 } from "../model/build-track";
 import { chunkerLabelOf, describeIndex } from "../model/chunkers";
 import type { CreationStepId } from "../model/creation-steps";
+import { handledAs } from "../model/file-routes";
 import {
 	canEditDetails,
 	showsIdBesideName,
@@ -37,6 +38,7 @@ import { KeyRejectedFix } from "./KeyRejectedFix";
 import { KnowledgeBaseActions } from "./KnowledgeBaseActions";
 import { KnowledgeBaseContentsDrawer } from "./KnowledgeBaseContentsDrawer";
 import { KnowledgeBaseDetailsForm } from "./KnowledgeBaseDetailsForm";
+import { KnowledgeBaseFileRoutes } from "./KnowledgeBaseFileRoutes";
 import { KnowledgeBaseIndexes } from "./KnowledgeBaseIndexes";
 import { KnowledgeBaseStatePill } from "./KnowledgeBaseStatePill";
 
@@ -246,6 +248,7 @@ export function KnowledgeBaseInspector({
 					{openStep.stage === "sources" && (
 						<>
 							<p>{SOURCE_NOTES[knowledgeBase.origin]}</p>
+							<KnowledgeBaseFileRoutes knowledgeBase={knowledgeBase} />
 							{knowledgeBase.origin === "uploaded" && (
 								<Button asChild variant="text">
 									<Link
@@ -260,11 +263,33 @@ export function KnowledgeBaseInspector({
 						</>
 					)}
 					{openStep.stage === "okf" && (
-						<p>
-							Every document is stored as OKF markdown with concept front
-							matter. Chunking reads this copy, so changing the chunking never
-							converts the documents again.
-						</p>
+						<>
+							<p>
+								Every document is stored as OKF markdown with concept front
+								matter. Chunking reads this copy, so changing the chunking never
+								converts the documents again.
+							</p>
+							{knowledgeBase.composer && (
+								<dl className="knowledge-base-facts">
+									<dt>Documents</dt>
+									<dd>
+										{handledAs("documents", knowledgeBase.composer, null)}
+									</dd>
+									{knowledgeBase.tabular_strategy && (
+										<>
+											<dt>Tables</dt>
+											<dd>
+												{handledAs(
+													"tables",
+													null,
+													knowledgeBase.tabular_strategy,
+												)}
+											</dd>
+										</>
+									)}
+								</dl>
+							)}
+						</>
 					)}
 					{openStep.stage === "chunks" && (
 						<>

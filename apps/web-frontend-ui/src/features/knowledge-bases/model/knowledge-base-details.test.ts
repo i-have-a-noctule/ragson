@@ -19,6 +19,7 @@ const knowledgeBase: KnowledgeBaseInfo = {
 	embedding_model: null,
 	last_ingested_at: null,
 	last_ingestion_error: null,
+	source_files: [],
 };
 
 test("falls back to the id when the knowledge base has no name", () => {

@@ -10,7 +10,6 @@ import type {
 } from "./knowledge-base-draft-types";
 import type { ChunkingConfig, KnowledgeBaseInfo } from "./knowledge-base-types";
 import { composerLabel, type OfferedComposer } from "./organisers";
-import { DEFAULT_TABULAR_STRATEGY } from "./tabular-strategy";
 
 export type CreationStepId =
 	| "source"
@@ -30,7 +29,8 @@ export interface CreationSetup {
 	composer: OfferedComposer | null;
 	/** The agent model. Left undefined, the agent starts with the default LLM of the user. */
 	languageModel?: ProviderSelection | null;
-	tabularStrategy: TabularStrategy;
+	/** How tables are handled. Null until the user picks one: the server default then applies. */
+	tabularStrategy: TabularStrategy | null;
 }
 
 export const EMPTY_SETUP: CreationSetup = {
@@ -39,7 +39,7 @@ export const EMPTY_SETUP: CreationSetup = {
 	documents: [],
 	bundle: [],
 	composer: null,
-	tabularStrategy: DEFAULT_TABULAR_STRATEGY,
+	tabularStrategy: null,
 };
 
 export const CREATION_STEP_ORDER: readonly CreationStepId[] = [
