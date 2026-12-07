@@ -7,7 +7,7 @@ export {
 	useTestsets,
 } from "./api/testset-queries";
 export { testsetHrefOf } from "./model/previous-testset-paths";
-export { testsetsSearchSchema } from "./model/testset-tabs";
+export { testsetsSearchSchema } from "./model/testset-filters";
 export type { TestsetSummary } from "./model/testset-types";
 export { newTestsetSearchSchema } from "./model/new-testset";
 export { categoryLabel } from "./model/query-types";

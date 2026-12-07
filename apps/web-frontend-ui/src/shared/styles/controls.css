@@ -57,22 +57,26 @@
 	gap: var(--spacing-8);
 }
 
-/* Stat tiles: a row of real numbers under the page header. */
+/* Figure strip: a row of real numbers under the page header, unframed so the table below stays the strongest object. */
 .stat-tiles {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-	gap: var(--spacing-12);
+	display: flex;
+	flex-wrap: wrap;
+	row-gap: var(--spacing-16);
+	min-width: 0;
 }
 
 .stat-tile {
 	display: grid;
 	align-content: start;
-	gap: var(--spacing-4);
-	padding: 18px;
-	border-radius: var(--radius-cards);
-	background: var(--surface-card);
-	box-shadow: var(--elevation-card);
+	gap: 2px;
+	padding: 0 28px;
+	border-left: 1px solid var(--border-hairline);
 	min-width: 0;
+}
+
+.stat-tiles > :first-child {
+	padding-left: 0;
+	border-left: 0;
 }
 
 .stat-tile-label {
@@ -91,9 +95,9 @@
 }
 
 .stat-tile-value {
-	font-size: var(--text-stat);
-	line-height: 1.1;
-	letter-spacing: var(--tracking-subheading);
+	font-family: var(--font-code);
+	font-size: var(--text-subheading);
+	line-height: 1.2;
 	font-weight: var(--font-weight-medium);
 	font-variant-numeric: tabular-nums;
 	color: var(--text-strong);
@@ -108,8 +112,10 @@
 }
 
 .stat-tile-skeleton {
-	height: 92px;
-	border-radius: var(--radius-cards);
+	width: 96px;
+	height: 44px;
+	margin-right: 28px;
+	border-radius: var(--radius-badges);
 }
 
 .stat-tile-note {
@@ -122,10 +128,6 @@
 	display: grid;
 	grid-template-columns: repeat(12, minmax(0, 1fr));
 	gap: var(--spacing-12);
-}
-
-.mc-grid > .stat-tile {
-	grid-column: span 3;
 }
 
 .mc-panel {
@@ -284,15 +286,10 @@
 	.mc-panel {
 		grid-column: span min(var(--span, 12) * 2, 12);
 	}
-
-	.mc-grid > .stat-tile {
-		grid-column: span 6;
-	}
 }
 
 @media (max-width: 720px) {
-	.mc-panel,
-	.mc-grid > .stat-tile {
+	.mc-panel {
 		grid-column: 1 / -1;
 	}
 }

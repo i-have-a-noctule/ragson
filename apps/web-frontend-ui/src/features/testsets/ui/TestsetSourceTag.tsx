@@ -1,15 +1,20 @@
+import { Box, type LucideIcon, PenLine, Sparkles } from "lucide-react";
+import { TESTSET_SOURCE_TITLES } from "../model/testset-filters";
 import type { TestsetSource } from "../model/testset-types";
 
-const SOURCE_LABELS: Record<TestsetSource, string> = {
-	seed: "Built in",
-	generated: "Made by AI agent",
-	user: "Written by you",
+const SOURCE_ICONS: Record<TestsetSource, LucideIcon> = {
+	generated: Sparkles,
+	user: PenLine,
+	seed: Box,
 };
 
+/** Who wrote a testset: a fact, so it is an icon and a label, never a framed pill. */
 export function TestsetSourceTag({ source }: { source: TestsetSource }) {
+	const Icon = SOURCE_ICONS[source];
 	return (
-		<span className="tag" data-source={source}>
-			{SOURCE_LABELS[source]}
+		<span className="testset-source" data-source={source}>
+			<Icon aria-hidden="true" />
+			{TESTSET_SOURCE_TITLES[source]}
 		</span>
 	);
 }

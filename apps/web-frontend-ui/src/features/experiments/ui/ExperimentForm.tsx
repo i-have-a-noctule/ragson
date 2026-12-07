@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
+	ArrowLeft,
 	ArrowRight,
 	Database,
 	FlaskConical,
@@ -10,7 +11,7 @@ import {
 	Tag,
 	Users,
 } from "lucide-react";
-import { type SyntheticEvent, useState } from "react";
+import { type SyntheticEvent, useRef, useState } from "react";
 import { useTestsetGenerationModel, useTestsets } from "@/features/testsets";
 import { displayNameOf, useKnowledgeBases } from "@/features/knowledge-bases";
 import {
@@ -63,13 +64,18 @@ import {
 	readParallelRuns,
 } from "../model/parallel-runs";
 import { describeRunPlan, runCountOf } from "../model/run-plan";
-import { missingRunReasons } from "../model/run-readiness";
+import { missingRunReasons, missingSetupReasons } from "../model/run-readiness";
 import { ContenderRow } from "./ContenderRow";
 
 const EXPERIMENT_NAME_MAXIMUM_LENGTH = 120;
 const MAXIMUM_CONTENDERS = 12;
 // No shared selection: the backend runs every role a contender leaves open with its Models default.
 const SHARED_ROLE_DEFAULTS: ProviderSelections = {};
+
+type FormStep = "setup" | "contenders";
+
+const STEP_NUMBERS: Record<FormStep, number> = { setup: 1, contenders: 2 };
+const STEP_COUNT = 2;
 
 export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 	const navigate = useNavigate();
@@ -87,6 +93,19 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 	const ingestedKnowledgeBases = (knowledgeBases.data ?? []).filter(
 		(knowledgeBase) => knowledgeBase.ingested,
 	);
+	const [step, setStep] = useState<FormStep>("setup");
+	// Moving between steps puts focus on the new step title, so a screen reader announces it.
+	const hasMovedStep = useRef(false);
+	const goToStep = (next: FormStep) => {
+		hasMovedStep.current = true;
+		setStep(next);
+	};
+	const focusStepTitle = (heading: HTMLHeadingElement | null) => {
+		if (heading && hasMovedStep.current) {
+			hasMovedStep.current = false;
+			heading.focus();
+		}
+	};
 	const [name, setName] = useState("");
 	const [chosenKnowledgeBaseId, setChosenKnowledgeBaseId] = useState<
 		string | null
@@ -175,6 +194,13 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 				: null,
 	};
 	const runPlan = { caseCount, contenderCount: contenders.length };
+	const setupReasons = missingSetupReasons({
+		name,
+		knowledgeBaseId,
+		testsetId,
+		parallelRunsProblem:
+			parallelRuns && !parallelRuns.ok ? parallelRuns.message : null,
+	});
 	const missingReasons = missingRunReasons({
 		name,
 		knowledgeBaseId,
@@ -194,6 +220,10 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 
 	const submit = async (event: SyntheticEvent<HTMLFormElement>) => {
 		event.preventDefault();
+		if (step === "setup") {
+			if (setupReasons.length === 0) goToStep("contenders");
+			return;
+		}
 		const requestRead = readExperimentRequest(draft, catalogs);
 		if (!requestRead.ok) {
 			setFailureMessage(requestRead.message);
@@ -224,290 +254,344 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 		>
 			<StepBar
 				heading={
-					<h2 className="panel-title" id="experiment-form-title">
-						<FlaskConical className="title-icon" aria-hidden="true" />
-						<span aria-live="polite">{describeRunPlan(runPlan)}</span>
-					</h2>
+					<div className="form-step-heading">
+						<span className="form-step-number">
+							Step {STEP_NUMBERS[step]} of {STEP_COUNT}
+						</span>
+						<h2
+							className="panel-title"
+							id="experiment-form-title"
+							key={step}
+							ref={focusStepTitle}
+							tabIndex={-1}
+						>
+							<FlaskConical className="title-icon" aria-hidden="true" />
+							{step === "setup" ? (
+								"Name, knowledge base and testset"
+							) : (
+								<span aria-live="polite">{describeRunPlan(runPlan)}</span>
+							)}
+						</h2>
+					</div>
 				}
 				actions={
-					<>
-						{missingReasons.length > 0 && (
-							<ul className="run-blockers" aria-label="Before you can start">
-								{missingReasons.map((reason) => (
-									<li key={reason}>{reason}</li>
-								))}
-							</ul>
-						)}
-						<Button asChild variant="quiet">
-							<Link to="/experiments">Cancel</Link>
-						</Button>
-						<Button
-							type="submit"
-							variant="primary"
-							disabled={
-								isSubmitting ||
-								runCountOf(runPlan) === 0 ||
-								missingReasons.length > 0
-							}
-							aria-busy={isSubmitting || undefined}
-						>
-							<Play size={14} aria-hidden="true" />
-							{isSubmitting ? "Starting experiment" : "Start experiment"}
-						</Button>
-					</>
+					step === "setup" ? (
+						<>
+							{setupReasons.length > 0 && (
+								<ul className="run-blockers" aria-label="Before you continue">
+									{setupReasons.map((reason) => (
+										<li key={reason}>{reason}</li>
+									))}
+								</ul>
+							)}
+							<Button asChild variant="quiet">
+								<Link to="/experiments">Cancel</Link>
+							</Button>
+							{/* A submit button too: React reuses this element as Start experiment, so a
+							    type="button" with onClick would turn into a submit inside the same click. */}
+							<Button
+								type="submit"
+								variant="primary"
+								disabled={setupReasons.length > 0}
+							>
+								Continue to contenders
+								<ArrowRight size={14} aria-hidden="true" />
+							</Button>
+						</>
+					) : (
+						<>
+							{missingReasons.length > 0 && (
+								<ul className="run-blockers" aria-label="Before you can start">
+									{missingReasons.map((reason) => (
+										<li key={reason}>{reason}</li>
+									))}
+								</ul>
+							)}
+							<Button
+								type="button"
+								variant="quiet"
+								onClick={() => goToStep("setup")}
+							>
+								<ArrowLeft size={14} aria-hidden="true" />
+								Back
+							</Button>
+							<Button
+								type="submit"
+								variant="primary"
+								disabled={
+									isSubmitting ||
+									runCountOf(runPlan) === 0 ||
+									missingReasons.length > 0
+								}
+								aria-busy={isSubmitting || undefined}
+							>
+								<Play size={14} aria-hidden="true" />
+								{isSubmitting ? "Starting experiment" : "Start experiment"}
+							</Button>
+						</>
+					)
 				}
 			/>
 			{failureMessage && <Alert>{failureMessage}</Alert>}
 			<div className="section-stack">
-				<Section icon={Tag} title="Setup" titleId="experiment-setup-title">
-					<div className="experiment-setup">
-						<div className="field">
-							<Label htmlFor="experiment-name" icon={Tag}>
-								Name
-							</Label>
-							<Input
-								id="experiment-name"
-								value={name}
-								maxLength={EXPERIMENT_NAME_MAXIMUM_LENGTH}
-								required
-								placeholder="For example, passages per answer on Hybrid BM25"
-								onChange={(event) => setName(event.target.value)}
-							/>
-						</div>
-						<div className="field">
-							<Label htmlFor="experiment-knowledge-base" icon={Layers}>
-								Knowledge base
-							</Label>
-							{knowledgeBases.isSuccess && (
-								<Select
-									value={knowledgeBaseId ?? ""}
-									onValueChange={chooseKnowledgeBase}
-								>
-									<SelectTrigger id="experiment-knowledge-base">
-										<SelectValue placeholder="No knowledge base has an index yet" />
-									</SelectTrigger>
-									<SelectContent>
-										{knowledgeBases.data.map((knowledgeBase) => (
-											<SelectItem
-												key={knowledgeBase.id}
-												value={knowledgeBase.id}
-												disabled={!knowledgeBase.ingested}
-											>
-												{displayNameOf(knowledgeBase)}
-												{!knowledgeBase.ingested && (
-													<span className="tag tag-warn">No index</span>
-												)}
-											</SelectItem>
-										))}
-									</SelectContent>
-								</Select>
-							)}
-							{knowledgeBases.isPending && (
-								<span className="skeleton skeleton-option" />
-							)}
-							{knowledgeBases.isError && (
-								<Alert>
-									{messageOf(
-										knowledgeBases.error,
-										"Could not load knowledge bases.",
+				{step === "setup" && (
+					<Section icon={Tag} title="Setup" titleId="experiment-setup-title">
+						<div className="experiment-setup">
+							<div className="field">
+								<Label htmlFor="experiment-name" icon={Tag}>
+									Name
+								</Label>
+								<Input
+									id="experiment-name"
+									value={name}
+									maxLength={EXPERIMENT_NAME_MAXIMUM_LENGTH}
+									required
+									placeholder="For example, passages per answer on Hybrid BM25"
+									onChange={(event) => setName(event.target.value)}
+								/>
+							</div>
+							<div className="field">
+								<Label htmlFor="experiment-knowledge-base" icon={Layers}>
+									Knowledge base
+								</Label>
+								{knowledgeBases.isSuccess && (
+									<Select
+										value={knowledgeBaseId ?? ""}
+										onValueChange={chooseKnowledgeBase}
+									>
+										<SelectTrigger id="experiment-knowledge-base">
+											<SelectValue placeholder="No knowledge base has an index yet" />
+										</SelectTrigger>
+										<SelectContent>
+											{knowledgeBases.data.map((knowledgeBase) => (
+												<SelectItem
+													key={knowledgeBase.id}
+													value={knowledgeBase.id}
+													disabled={!knowledgeBase.ingested}
+												>
+													{displayNameOf(knowledgeBase)}
+													{!knowledgeBase.ingested && (
+														<span className="tag tag-warn">No index</span>
+													)}
+												</SelectItem>
+											))}
+										</SelectContent>
+									</Select>
+								)}
+								{knowledgeBases.isPending && (
+									<span className="skeleton skeleton-option" />
+								)}
+								{knowledgeBases.isError && (
+									<Alert>
+										{messageOf(
+											knowledgeBases.error,
+											"Could not load knowledge bases.",
+										)}
+									</Alert>
+								)}
+								{knowledgeBases.isSuccess &&
+									ingestedKnowledgeBases.length <
+										knowledgeBases.data.length && (
+										<p className="hint">
+											Knowledge bases marked No index cannot run yet.{" "}
+											<Link to="/knowledge-bases">
+												Build an index
+												<ArrowRight size={12} aria-hidden="true" />
+											</Link>
+										</p>
 									)}
-								</Alert>
-							)}
-							{knowledgeBases.isSuccess &&
-								ingestedKnowledgeBases.length < knowledgeBases.data.length && (
+							</div>
+							<div className="field">
+								<Label htmlFor="experiment-testset" icon={Database}>
+									Testset
+								</Label>
+								{!knowledgeBaseId && (
+									<p className="hint">Choose a knowledge base first.</p>
+								)}
+								{knowledgeBaseId && testsets.isPending && (
+									<span className="skeleton skeleton-option" />
+								)}
+								{testsets.isError && (
+									<Alert>
+										{messageOf(testsets.error, "Could not load testsets.")}
+									</Alert>
+								)}
+								{knowledgeBaseId &&
+									testsets.isSuccess &&
+									assignedTestsets.length === 0 && (
+										<p className="hint">
+											No testset is assigned to this knowledge base.{" "}
+											<Link to="/testsets">
+												Open Testsets
+												<ArrowRight size={12} aria-hidden="true" />
+											</Link>
+										</p>
+									)}
+								{assignedTestsets.length > 0 && (
+									<Select
+										value={testsetId ?? ""}
+										onValueChange={setChosenTestsetId}
+									>
+										<SelectTrigger id="experiment-testset">
+											<SelectValue placeholder="Pick a testset" />
+										</SelectTrigger>
+										<SelectContent>
+											{assignedTestsets.map((testset) => (
+												<SelectItem
+													key={testset.testset_id}
+													value={testset.testset_id}
+													disabled={testset.case_count === 0}
+												>
+													{testset.name} · {formatInt(testset.case_count)} cases
+												</SelectItem>
+											))}
+										</SelectContent>
+									</Select>
+								)}
+								{isJudgedByItsWriter && (
 									<p className="hint">
-										Knowledge bases marked No index cannot run yet.{" "}
-										<Link to="/knowledge-bases">
-											Build an index
-											<ArrowRight size={12} aria-hidden="true" />
-										</Link>
+										This testset was written by the same model that judges
+										answers; scores may favour it.
 									</p>
 								)}
-						</div>
-						<div className="field">
-							<Label htmlFor="experiment-testset" icon={Database}>
-								Testset
-							</Label>
-							{!knowledgeBaseId && (
-								<p className="hint">Choose a knowledge base first.</p>
-							)}
-							{knowledgeBaseId && testsets.isPending && (
-								<span className="skeleton skeleton-option" />
-							)}
-							{testsets.isError && (
-								<Alert>
-									{messageOf(testsets.error, "Could not load testsets.")}
-								</Alert>
-							)}
-							{knowledgeBaseId &&
-								testsets.isSuccess &&
-								assignedTestsets.length === 0 && (
-									<p className="hint">
-										No testset is assigned to this knowledge base.{" "}
-										<Link to="/testsets">
-											Open Testsets
-											<ArrowRight size={12} aria-hidden="true" />
-										</Link>
-									</p>
-								)}
-							{assignedTestsets.length > 0 && (
-								<Select
-									value={testsetId ?? ""}
-									onValueChange={setChosenTestsetId}
-								>
-									<SelectTrigger id="experiment-testset">
-										<SelectValue placeholder="Pick a testset" />
-									</SelectTrigger>
-									<SelectContent>
-										{assignedTestsets.map((testset) => (
-											<SelectItem
-												key={testset.testset_id}
-												value={testset.testset_id}
-												disabled={testset.case_count === 0}
-											>
-												{testset.name} · {formatInt(testset.case_count)} cases
-											</SelectItem>
-										))}
-									</SelectContent>
-								</Select>
-							)}
-							{isJudgedByItsWriter && (
-								<p className="hint">
-									This testset was written by the same model that judges
-									answers; scores may favour it.
-								</p>
+							</div>
+							{loadedExecutionDefaults && parallelRuns && (
+								<NumberSetting
+									id="experiment-parallel-runs"
+									title="Parallel runs"
+									hint="Runs that execute at the same time. Lower it if a provider rate-limits your key."
+									recommendation={`From 1 to ${loadedExecutionDefaults.maximum_concurrent_runs}`}
+									defaultText={defaultParallelRunsText}
+									draft={parallelRunsDraft}
+									value={
+										parallelRuns.ok
+											? parallelRuns.value
+											: loadedExecutionDefaults.max_concurrent_runs
+									}
+									defaultValue={loadedExecutionDefaults.max_concurrent_runs}
+									range={parallelRunsRange(loadedExecutionDefaults)}
+									invalid={!parallelRuns.ok}
+									error={parallelRuns.ok ? undefined : parallelRuns.message}
+									isChanged={
+										parallelRunsText !== null &&
+										parallelRunsText !== defaultParallelRunsText
+									}
+									onDraftChange={setParallelRunsText}
+									onRestore={() => setParallelRunsText(null)}
+								/>
 							)}
 						</div>
-						{loadedExecutionDefaults && parallelRuns && (
-							<NumberSetting
-								id="experiment-parallel-runs"
-								title="Parallel runs"
-								hint="Runs that execute at the same time. Lower it if a provider rate-limits your key."
-								recommendation={`From 1 to ${loadedExecutionDefaults.maximum_concurrent_runs}`}
-								defaultText={defaultParallelRunsText}
-								draft={parallelRunsDraft}
-								value={
-									parallelRuns.ok
-										? parallelRuns.value
-										: loadedExecutionDefaults.max_concurrent_runs
-								}
-								defaultValue={loadedExecutionDefaults.max_concurrent_runs}
-								range={parallelRunsRange(loadedExecutionDefaults)}
-								invalid={!parallelRuns.ok}
-								error={parallelRuns.ok ? undefined : parallelRuns.message}
-								isChanged={
-									parallelRunsText !== null &&
-									parallelRunsText !== defaultParallelRunsText
-								}
-								onDraftChange={setParallelRunsText}
-								onRestore={() => setParallelRunsText(null)}
+					</Section>
+				)}
+				{step === "contenders" && (
+					<Section
+						icon={Users}
+						title="Contenders"
+						titleId="experiment-contenders-title"
+						aside={
+							<span className="mc-sub mc-mono">
+								{formatInt(contenders.length)} of up to {MAXIMUM_CONTENDERS}
+							</span>
+						}
+					>
+						<p className="hint contender-legend">
+							Each row is one configuration. Every setting sits under the stage
+							it tunes; a violet mark shows a value changed from the
+							architecture default. Contender 1 is the baseline the scores
+							compare against.
+						</p>
+						{catalogQuery.isPending && (
+							<span
+								className="skeleton contender-skeleton"
+								aria-hidden="true"
 							/>
 						)}
-					</div>
-				</Section>
-				<Section
-					icon={Users}
-					title="Contenders"
-					titleId="experiment-contenders-title"
-					aside={
-						<span className="mc-sub mc-mono">
-							{formatInt(contenders.length)} of up to {MAXIMUM_CONTENDERS}
-						</span>
-					}
-				>
-					<p className="hint contender-legend">
-						Each row is one configuration. Every setting sits under the stage it
-						tunes; a violet mark shows a value changed from the architecture
-						default. Contender 1 is the baseline the scores compare against.
-					</p>
-					{catalogQuery.isPending && (
-						<span className="skeleton contender-skeleton" aria-hidden="true" />
-					)}
-					{catalogQuery.isError && (
-						<Alert>
-							{messageOf(
-								catalogQuery.error,
-								"Could not load the architecture settings.",
-							)}
-						</Alert>
-					)}
-					{contenders.length > 0 && (
-						<ol className="contender-list" aria-label="Contenders">
-							{contenders.map((contender, position) => (
-								<ContenderRow
-									key={contender.contenderId}
-									position={position}
-									contender={contender}
-									catalog={catalogOf(contender.strategy)}
-									directory={directory}
-									unavailableStrategies={unavailableStrategies}
-									knowledgeBaseId={knowledgeBaseId}
-									sharedEmbedding={sharedEmbedding}
-									sharedLanguageModel={sharedLanguageModel}
-									sharedEmbeddingModel={sharedEmbedding?.model ?? null}
-									providers={providers}
-									canRemove={contenders.length > 1}
-									onChange={(next) => replaceAt(position, next)}
-									onStrategyChange={(strategy) =>
-										replaceAt(
-											position,
-											withStrategy(
-												contender,
-												strategy,
-												catalogOf(strategy),
-												overrides[strategy],
-											),
-										)
-									}
-									onDuplicate={() =>
-										changeContenders((current) => [
-											...current.slice(0, position + 1),
-											duplicatedContender(current, contender),
-											...current.slice(position + 1),
-										])
-									}
-									onRemove={() =>
-										changeContenders((current) =>
-											current.filter((_, index) => index !== position),
-										)
-									}
-								/>
-							))}
-						</ol>
-					)}
-					{catalogQuery.isSuccess && (
-						<div className="contender-add">
-							<span className="hint">
-								{canAddContender
-									? "Add a contender with its architecture defaults:"
-									: `An experiment holds up to ${MAXIMUM_CONTENDERS} contenders.`}
-							</span>
-							<span className="contender-add-list">
-								{catalogs.map((catalog) => (
-									<Button
-										key={catalog.strategy}
-										type="button"
-										variant="text"
-										disabled={
-											!canAddContender ||
-											unavailableStrategies.has(catalog.strategy)
+						{catalogQuery.isError && (
+							<Alert>
+								{messageOf(
+									catalogQuery.error,
+									"Could not load the architecture settings.",
+								)}
+							</Alert>
+						)}
+						{contenders.length > 0 && (
+							<ol className="contender-list" aria-label="Contenders">
+								{contenders.map((contender, position) => (
+									<ContenderRow
+										key={contender.contenderId}
+										position={position}
+										contender={contender}
+										catalog={catalogOf(contender.strategy)}
+										directory={directory}
+										unavailableStrategies={unavailableStrategies}
+										knowledgeBaseId={knowledgeBaseId}
+										sharedEmbedding={sharedEmbedding}
+										sharedLanguageModel={sharedLanguageModel}
+										sharedEmbeddingModel={sharedEmbedding?.model ?? null}
+										providers={providers}
+										canRemove={contenders.length > 1}
+										onChange={(next) => replaceAt(position, next)}
+										onStrategyChange={(strategy) =>
+											replaceAt(
+												position,
+												withStrategy(
+													contender,
+													strategy,
+													catalogOf(strategy),
+													overrides[strategy],
+												),
+											)
 										}
-										title={unavailableStrategies.get(catalog.strategy)}
-										onClick={() =>
+										onDuplicate={() =>
 											changeContenders((current) => [
-												...current,
-												contenderFor(current, catalog.strategy),
+												...current.slice(0, position + 1),
+												duplicatedContender(current, contender),
+												...current.slice(position + 1),
 											])
 										}
-									>
-										<Plus size={14} aria-hidden="true" />
-										{catalog.label}
-									</Button>
+										onRemove={() =>
+											changeContenders((current) =>
+												current.filter((_, index) => index !== position),
+											)
+										}
+									/>
 								))}
-							</span>
-						</div>
-					)}
-				</Section>
+							</ol>
+						)}
+						{catalogQuery.isSuccess && (
+							<div className="contender-add">
+								<span className="hint">
+									{canAddContender
+										? "Add a contender with its architecture defaults:"
+										: `An experiment holds up to ${MAXIMUM_CONTENDERS} contenders.`}
+								</span>
+								<span className="contender-add-list">
+									{catalogs.map((catalog) => (
+										<Button
+											key={catalog.strategy}
+											type="button"
+											variant="text"
+											disabled={
+												!canAddContender ||
+												unavailableStrategies.has(catalog.strategy)
+											}
+											title={unavailableStrategies.get(catalog.strategy)}
+											onClick={() =>
+												changeContenders((current) => [
+													...current,
+													contenderFor(current, catalog.strategy),
+												])
+											}
+										>
+											<Plus size={14} aria-hidden="true" />
+											{catalog.label}
+										</Button>
+									))}
+								</span>
+							</div>
+						)}
+					</Section>
+				)}
 			</div>
 		</form>
 	);

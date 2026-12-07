@@ -11,6 +11,7 @@ import {
 	Trash2,
 } from "lucide-react";
 import { type SyntheticEvent, useState } from "react";
+import { displayNameOf, useKnowledgeBases } from "@/features/knowledge-bases";
 import { isRetryable, messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
@@ -22,13 +23,15 @@ import { Label } from "@/shared/ui/label";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { Textarea } from "@/shared/ui/textarea";
 import {
-	useAssignTestsetKnowledgeBases,
 	useDeleteTestset,
 	useExportTestset,
 	useUpdateTestset,
 } from "../api/testset-mutations";
 import { testsetQueryOptions } from "../api/testset-queries";
-import { primaryKnowledgeBaseId } from "../model/testset-knowledge-bases";
+import {
+	NO_KNOWLEDGE_BASE_LABEL,
+	primaryKnowledgeBaseId,
+} from "../model/testset-knowledge-bases";
 import type {
 	Testset,
 	TestsetMutationOutcome,
@@ -42,7 +45,6 @@ import { CaseGrid } from "./CaseGrid";
 import { TestsetGenerationBlock } from "./TestsetGenerationBlock";
 import { TestsetSourceTag } from "./TestsetSourceTag";
 import { downloadTestsetFile } from "./download-testset-file";
-import { KnowledgeBaseSelect } from "./KnowledgeBaseSelect";
 
 const DELETE_CONFIRMATION_LABEL = "Delete for good";
 
@@ -150,36 +152,17 @@ function DetailsBlock({
 	);
 }
 
-function AssignmentBlock({
-	testset,
-	onAssign,
-}: {
-	testset: Testset;
-	onAssign: (knowledgeBaseIds: string[]) => Promise<TestsetMutationOutcome>;
-}) {
-	const [isAssigning, setIsAssigning] = useState(false);
-	const [failureMessage, setFailureMessage] = useState<string | null>(null);
-	const linkedCount = testset.knowledge_base_ids.length;
-	const isLinkedToSeveral = linkedCount > 1;
-	const primaryKnowledgeBase = primaryKnowledgeBaseId(
-		testset.knowledge_base_ids,
+/** The knowledge base the questions are about. It is fixed: the cases only make sense against its documents. */
+function KnowledgeBaseFact({ testset }: { testset: Testset }) {
+	const knowledgeBases = useKnowledgeBases();
+	const knowledgeBaseId = primaryKnowledgeBaseId(testset.knowledge_base_ids);
+	const knowledgeBase = knowledgeBases.data?.find(
+		(candidate) => candidate.id === knowledgeBaseId,
 	);
-
-	const choose = async (knowledgeBaseId: string) => {
-		setIsAssigning(true);
-		const outcome = await onAssign([knowledgeBaseId]);
-		setIsAssigning(false);
-		setFailureMessage(outcome.ok ? null : outcome.message);
-	};
-
 	return (
-		<section
-			className="block"
-			aria-labelledby="testset-knowledge-bases-title"
-			aria-busy={isAssigning}
-		>
+		<section className="block" aria-labelledby="testset-knowledge-base-title">
 			<div className="block-head">
-				<h2 className="panel-title" id="testset-knowledge-bases-title">
+				<h2 className="panel-title" id="testset-knowledge-base-title">
 					<Layers className="title-icon" aria-hidden="true" />
 					Knowledge base
 				</h2>
@@ -187,29 +170,25 @@ function AssignmentBlock({
 					The questions are about this knowledge base. Experiments run on it.
 				</p>
 			</div>
-			{isLinkedToSeveral && primaryKnowledgeBase && (
-				<div className="choice-note">
-					<p className="hint">
-						This testset is linked to {linkedCount} knowledge bases. Saving
-						keeps only the one you choose.
-					</p>
-					<Button
-						type="button"
-						variant="secondary"
-						disabled={isAssigning}
-						onClick={() => void choose(primaryKnowledgeBase)}
-					>
-						Keep only {primaryKnowledgeBase}
-					</Button>
-				</div>
+			{knowledgeBases.isPending && knowledgeBaseId && (
+				<span className="skeleton skeleton-option" />
 			)}
-			<KnowledgeBaseSelect
-				id="testset-knowledge-base"
-				value={primaryKnowledgeBase}
-				disabled={isAssigning}
-				onChange={(knowledgeBaseId) => void choose(knowledgeBaseId)}
-			/>
-			{failureMessage && <Alert>{failureMessage}</Alert>}
+			{!knowledgeBases.isPending && (
+				<p className="testset-knowledge-base">
+					{knowledgeBase ? (
+						displayNameOf(knowledgeBase)
+					) : (
+						<span className="data-table-muted">
+							{knowledgeBaseId
+								? `${knowledgeBaseId}, not on this server`
+								: NO_KNOWLEDGE_BASE_LABEL}
+						</span>
+					)}
+					{knowledgeBase && !knowledgeBase.ingested && (
+						<span className="tag tag-warn">No index</span>
+					)}
+				</p>
+			)}
 		</section>
 	);
 }
@@ -218,7 +197,6 @@ export function TestsetEditorPage({ testsetId }: TestsetEditorPageProps) {
 	const navigate = useNavigate();
 	const testsetQuery = useQuery(testsetQueryOptions(testsetId));
 	const updateTestset = useUpdateTestset(testsetId);
-	const assignKnowledgeBases = useAssignTestsetKnowledgeBases();
 	const exportTestset = useExportTestset();
 	const deleteTestset = useDeleteTestset();
 	const [failureMessage, setFailureMessage] = useState<string | null>(null);
@@ -316,18 +294,7 @@ export function TestsetEditorPage({ testsetId }: TestsetEditorPageProps) {
 								)
 							}
 						/>
-						<AssignmentBlock
-							testset={testsetQuery.data}
-							onAssign={(nextKnowledgeBaseIds) =>
-								outcomeOf(
-									assignKnowledgeBases.mutateAsync({
-										testsetId,
-										knowledgeBaseIds: nextKnowledgeBaseIds,
-									}),
-									"Could not change the knowledge bases.",
-								)
-							}
-						/>
+						<KnowledgeBaseFact testset={testsetQuery.data} />
 						<CaseGrid testset={testsetQuery.data} />
 						{testsetQuery.data.generation && (
 							<TestsetGenerationBlock

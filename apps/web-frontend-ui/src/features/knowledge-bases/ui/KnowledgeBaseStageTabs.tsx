@@ -10,6 +10,7 @@ import {
 	Layers,
 	LayoutGrid,
 	type LucideIcon,
+	Plus,
 	RefreshCw,
 	Trash2,
 } from "lucide-react";
@@ -248,6 +249,12 @@ function columnsOf(
 				Hash,
 				(staged) => staged.knowledgeBase.chunks,
 			),
+			numberColumn(
+				"indexes",
+				"Indexes",
+				LayoutGrid,
+				(staged) => staged.indexes.length,
+			),
 			{
 				id: "default-index",
 				header: "Default index",
@@ -283,6 +290,20 @@ function columnsOf(
 			cell: (staged) => <ProblemCell staged={staged} />,
 		},
 	];
+}
+
+function BuildIndex({ staged }: { staged: StagedKnowledgeBase }) {
+	return (
+		<Button asChild variant="text">
+			<Link
+				to="/knowledge-bases/new-index"
+				search={{ knowledgeBaseId: staged.knowledgeBase.id }}
+			>
+				<Plus size={14} aria-hidden="true" />
+				Build index
+			</Link>
+		</Button>
+	);
 }
 
 function ContinueSetup({ staged }: { staged: StagedKnowledgeBase }) {
@@ -379,6 +400,7 @@ export function KnowledgeBaseStageTabs({
 								summary={countOf(items.length, "knowledge base")}
 								rowActions={(staged) => (
 									<span className="data-table-row-actions">
+										{tab === "ready" && <BuildIndex staged={staged} />}
 										{tab === "in_progress" && <ContinueSetup staged={staged} />}
 										{isDeletable(staged) && (
 											<ConfirmButton

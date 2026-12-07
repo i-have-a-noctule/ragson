@@ -24,15 +24,18 @@
 	vertical-align: top;
 }
 
+/* A row header cell: it stays a table cell (no grid), or its row loses the hairline under it. */
 .history-question {
-	display: grid;
-	gap: var(--spacing-4);
-	justify-items: start;
 	min-width: 24ch;
 	max-width: 48ch;
 	font-weight: var(--font-weight-regular);
 	color: var(--text-strong);
 	overflow-wrap: anywhere;
+}
+
+.history-question .hint {
+	display: block;
+	margin-top: var(--spacing-4);
 }
 
 .history-empty {

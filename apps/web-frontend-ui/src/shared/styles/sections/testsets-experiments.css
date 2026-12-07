@@ -186,13 +186,15 @@
 	width: 200px;
 }
 
-/* Testsets list: one row per testset under its source tab, as the roles on Models. */
-
-/* Experiments overview panels. */
-.mc-grid > .stat-tile-skeleton {
-	grid-column: span 3;
+/* Testsets list: the knowledge base a testset asks about, and a No index tag when it cannot run yet. */
+.testset-knowledge-base {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-8);
 }
 
+/* Experiments overview panels. */
 .experiment-panel-aside {
 	display: flex;
 	align-items: center;
@@ -471,32 +473,6 @@
 /* Two lines per field keep several cases in view; a field still grows when dragged. */
 .case-draft .field-textarea {
 	min-height: 64px;
-}
-
-/* The knowledge base filter in the experiments table toolbar. */
-.experiment-list-filter {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: var(--spacing-8) var(--spacing-16);
-}
-
-.experiment-list-filter-trigger {
-	width: auto;
-	min-width: 240px;
-	min-height: 36px;
-	padding: var(--spacing-4) var(--spacing-12);
-}
-
-.experiment-list-filter-trigger .select-trigger-value {
-	display: inline-flex;
-	align-items: center;
-	gap: var(--spacing-8);
-}
-
-.experiment-list-filter-trigger .lucide {
-	flex: none;
-	color: var(--text-subtle);
 }
 
 /* New experiment: the setup fields, then one row per contender with its pipeline drawn. */
@@ -937,4 +913,23 @@
 		grid-column: 1 / -1;
 		grid-row: 2;
 	}
+}
+
+/* A form split in steps on one screen (New experiment): the step count above the step title. */
+.form-step-heading {
+	display: grid;
+	gap: var(--spacing-4);
+}
+
+.form-step-number {
+	font-size: var(--text-caption);
+	line-height: var(--leading-caption);
+	font-weight: var(--font-weight-medium);
+	letter-spacing: 0.023em;
+	text-transform: uppercase;
+	color: var(--text-subtle);
+}
+
+.form-step-heading .panel-title:focus-visible {
+	outline: none;
 }

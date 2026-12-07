@@ -316,3 +316,29 @@
 	gap: var(--spacing-8);
 	min-width: 260px;
 }
+
+/* Filters in a data table toolbar (Experiments, Testsets): selects that narrow the rows. */
+.table-filters {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-8) var(--spacing-12);
+}
+
+.table-filter-trigger {
+	width: auto;
+	min-width: 220px;
+	min-height: 36px;
+	padding: var(--spacing-4) var(--spacing-12);
+}
+
+.table-filter-trigger .select-trigger-value {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-8);
+}
+
+.table-filter-trigger .lucide {
+	flex: none;
+	color: var(--text-subtle);
+}

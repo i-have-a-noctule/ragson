@@ -15,9 +15,8 @@ import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { PageHeader } from "@/shared/ui/PageHeader";
-import { PanelGrid } from "@/shared/ui/Panel";
 import { SideDrawer } from "@/shared/ui/SideDrawer";
-import { StatTile } from "@/shared/ui/StatTile";
+import { StatTile, StatTiles } from "@/shared/ui/StatTile";
 import { useDeleteKnowledgeBases } from "../api/knowledge-base-draft-mutations";
 import { useMakeDefaultIndex } from "../api/knowledge-base-mutations";
 import {
@@ -42,7 +41,7 @@ import { KnowledgeBaseStageTabs } from "./KnowledgeBaseStageTabs";
 
 function KnowledgeBaseStatTiles({ stats }: { stats: KnowledgeBaseStats }) {
 	return (
-		<PanelGrid>
+		<StatTiles label="Knowledge base totals">
 			<StatTile
 				icon={Layers}
 				label="Knowledge bases"
@@ -65,7 +64,7 @@ function KnowledgeBaseStatTiles({ stats }: { stats: KnowledgeBaseStats }) {
 				value={stats.failed}
 				tone={stats.failed > 0 ? "alert" : undefined}
 			/>
-		</PanelGrid>
+		</StatTiles>
 	);
 }
 
