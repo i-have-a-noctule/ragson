@@ -1,3 +1,5 @@
+import asyncio
+
 from fastapi import APIRouter, Depends, Query, status
 
 from rag_sdk.vector_stores.base import VectorStore
@@ -70,14 +72,20 @@ async def submit_experiment(
         for contender_execution in execution.contenders
     }
     for embedding_model_name, index_id in sorted(required_indexes):
-        ensure_knowledge_bases_ready_or_http(
-            [request.knowledge_base_id], settings, vector_store, embedding_model_name, [index_id]
+        await asyncio.to_thread(
+            ensure_knowledge_bases_ready_or_http,
+            [request.knowledge_base_id],
+            settings,
+            vector_store,
+            embedding_model_name,
+            [index_id],
         )
     with experiment_errors_to_http():
+        dataset = await asyncio.to_thread(datasets.get_dataset, request.dataset_id)
         experiment = submit_experiment_job(
             experiments_registry,
             request,
-            dataset=datasets.get_dataset(request.dataset_id),
+            dataset=dataset,
             knowledge_bases_directory=settings.knowledge_bases_directory,
             execution=execution,
             store=store,

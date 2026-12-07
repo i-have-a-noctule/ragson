@@ -132,7 +132,10 @@ async def _run_and_evaluate(
     case: EvaluationCase,
     experiment_id: str,
 ) -> None:
-    async with run_slots:
+    connection_ids = [
+        provenance.connection_id for provenance in contender_execution.components.provenance
+    ]
+    async with run_slots, execution.runtime.connection_gates.hold(connection_ids):
         await _execute_run(run, run_query, contender_execution, execution, scope, experiment_id)
         if run.result is not None:
             await _evaluate_run(run, run.result, case, execution, experiment_id)
@@ -249,13 +252,15 @@ def _case_session_id(experiment_id: str, case_id: str) -> str:
 
 
 async def _run_case(
-    case_result: EvaluationCaseResult, experiment: Experiment, execution: ExperimentExecution
+    case_result: EvaluationCaseResult,
+    experiment: Experiment,
+    execution: ExperimentExecution,
+    run_slots: asyncio.Semaphore,
 ) -> None:
     case = case_result.case
     scope = ExecutionScope(
         mode="batch", session_id=_case_session_id(experiment.experiment_id, case.case_id)
     )
-    run_slots = asyncio.Semaphore(execution.execution_tuning.max_concurrent_runs)
     async with asyncio.TaskGroup() as task_group:
         for run, contender_execution in zip(case_result.runs, execution.contenders, strict=True):
             run_query = _contender_query(
@@ -308,8 +313,10 @@ async def _run_experiment(
     experiment.status = JobStatus.RUNNING
     experiment.started_at = datetime.now(UTC)
     await _warm_up_every_embedding_model(experiment, execution)
-    for case_result in experiment.cases:
-        await _run_case(case_result, experiment, execution)
+    run_slots = asyncio.Semaphore(execution.execution_tuning.max_concurrent_runs)
+    async with asyncio.TaskGroup() as task_group:
+        for case_result in experiment.cases:
+            task_group.create_task(_run_case(case_result, experiment, execution, run_slots))
     scored_answers = _scored_answers(experiment)
     experiment.scorecards = build_scorecards(
         scored_answers,

@@ -1,4 +1,6 @@
 import asyncio
+import threading
+import time
 from dataclasses import replace
 from datetime import UTC, datetime
 from typing import override
@@ -47,9 +49,29 @@ class ExplodingLanguageModel(FakeLanguageModel):
         raise LanguageModelRequestError("llm down")
 
 
-def experiment_request(*contender_ids: str) -> ExperimentRequest:
+class ConcurrencyCountingLanguageModel(FakeLanguageModel):
+    def __init__(self, *, call_seconds: float) -> None:
+        super().__init__()
+        self._call_seconds = call_seconds
+        self._lock = threading.Lock()
+        self._in_flight = 0
+        self.peak_in_flight = 0
+
+    @override
+    def _complete(self, request: CompletionRequest) -> CompletionResult:
+        with self._lock:
+            self._in_flight += 1
+            self.peak_in_flight = max(self.peak_in_flight, self._in_flight)
+        time.sleep(self._call_seconds)
+        with self._lock:
+            self._in_flight -= 1
+        return super()._complete(request)
+
+
+def experiment_request(*contender_ids: str, **fields: object) -> ExperimentRequest:
     return ExperimentRequest.model_validate(
         {
+            **fields,
             "name": "Registry",
             "dataset_id": DATASET.dataset_id,
             "knowledge_base_id": DEMO_KNOWLEDGE_BASE_ID,
@@ -196,3 +218,21 @@ async def test_embeddings_warm_up_once_per_model_before_the_first_case(tmp_path)
     assert warm_up.input == "q"
     assert warm_up.session_id == experiment.experiment_id
     assert warm_up.tags == ("batch", "warm_up")
+
+
+async def test_cases_run_in_parallel_up_to_the_run_slots(tmp_path):
+    harness = build_harness(tmp_path)
+    counting_model = ConcurrencyCountingLanguageModel(call_seconds=0.1)
+    counting_execution = replace(
+        harness.batch_execution,
+        components=replace(harness.batch_execution.components, language_model=counting_model),
+    )
+    request = experiment_request("first", "second", max_concurrent_runs=3)
+
+    experiment = await wait_for_experiment(
+        submit(harness, request, experiment_execution(request, counting_execution))
+    )
+
+    assert experiment.status is JobStatus.COMPLETED
+    assert counting_model.peak_in_flight == 3
+    assert [case_result.case.case_id for case_result in experiment.cases] == ["first", "second"]
