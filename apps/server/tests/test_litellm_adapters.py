@@ -1,7 +1,6 @@
 from types import SimpleNamespace
 
 import httpx
-import litellm
 import pytest
 from openai import APIError
 
@@ -9,6 +8,7 @@ from rag_sdk.embeddings.errors import EmbeddingCountMismatchError, EmbeddingRequ
 from rag_sdk.embeddings.schemas import EmbeddingRequest
 from rag_sdk.integrations.litellm.embedding_model import LiteLLMEmbeddingModel
 from rag_sdk.integrations.litellm.language_model import LiteLLMLanguageModel, to_tool_call
+from rag_sdk.integrations.litellm.runtime import get_litellm
 from rag_sdk.integrations.litellm.schemas import LiteLLMCallArguments
 from rag_sdk.language_models.errors import (
     LanguageModelRateLimitError,
@@ -140,8 +140,8 @@ def test_missing_api_key_is_rejected_before_any_call():
         )
 
 
-def make_rate_limit_error(retry_after: str) -> litellm.RateLimitError:
-    return litellm.RateLimitError(
+def make_rate_limit_error(retry_after: str) -> Exception:
+    return get_litellm().RateLimitError(
         f"slow down {SECRET_API_KEY}",
         llm_provider="openrouter",
         model="test-model",
