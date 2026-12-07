@@ -2,7 +2,7 @@ export PYTHONPATH := packages/rag-sdk/src:apps/server/src
 
 WEB := pnpm --filter web-frontend-ui
 
-.PHONY: install infra-up infra-down dev dev-server dev-web dev-ready build-web admin-reset-password test test-sdk test-server lint format check-api-contract refresh-model-benchmarks check
+.PHONY: install infra-up infra-down dev dev-server dev-web dev-ready build-web admin-reset-password test test-sdk test-server bench-experiments lint format check-api-contract refresh-model-benchmarks check
 
 install:
 	uv sync
@@ -43,6 +43,12 @@ test-sdk:
 
 test-server:
 	uv run pytest apps/server/tests
+
+# LITELLM_MODE=PRODUCTION stops litellm from loading the root .env, so no real store is reached.
+bench-experiments:
+	LITELLM_MODE=PRODUCTION BOOTSTRAP_ON_STARTUP=false CHROMA_HOST=127.0.0.1 CHROMA_PORT=1 \
+	EMBEDDING_CONNECTION_ID=env:none PYTHONPATH=$(PYTHONPATH):apps/server \
+	uv run python -m benchmarks.experiments $(ARGS)
 
 lint:
 	uv run ruff check packages apps/server
