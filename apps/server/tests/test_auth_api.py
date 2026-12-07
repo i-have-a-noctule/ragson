@@ -1,35 +1,42 @@
-from datetime import timedelta
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 
 from fastapi.testclient import TestClient
 
 from rag_server.api.auth.cookies import SESSION_COOKIE_NAME
-from rag_server.application.auth.service import AdminAuthService
+from rag_server.api.auth.dependencies import require_admin
+from rag_server.application.auth.service import AdminAuthService, utc_now
 from rag_server.application.auth.setup_token import SetupTokenHolder
 from rag_server.composition import get_admin_auth_service, get_admin_setup, get_settings
 from rag_server.infrastructure.auth.password_hasher import BcryptPasswordHasher
 from rag_server.infrastructure.auth.session_tokens import SessionTokenCodec
 from rag_server.infrastructure.auth.sqlite.admin_account_store import SQLiteAdminAccountStore
 from rag_server.main import create_app
-from tests.conftest import build_harness
+from tests.conftest import build_harness, install_app_overrides
 
 FAST_BCRYPT_COST = 4
 PASSWORD = "correct horse battery"
 NEW_PASSWORD = "staple battery horse"
 CROSS_SITE_HEADERS = {"Sec-Fetch-Site": "cross-site"}
+SAME_ORIGIN_HEADERS = {"Sec-Fetch-Site": "same-origin"}
+ADMIN_TOKEN = "script-admin-token"
 
 
 class AuthClient:
-    def __init__(self, tmp_path) -> None:
-        harness = build_harness(tmp_path / "kbs")
+    def __init__(self, tmp_path, *, clock: Callable[[], datetime] = utc_now) -> None:
+        harness = build_harness(tmp_path / "kbs", admin_api_token=ADMIN_TOKEN)
         self.setup_token_holder = SetupTokenHolder()
         self.setup_token = self.setup_token_holder.issue()
         auth = AdminAuthService(
             store=SQLiteAdminAccountStore(database_path=tmp_path / "providers.sqlite3"),
             hasher=BcryptPasswordHasher(cost=FAST_BCRYPT_COST),
             tokens=SessionTokenCodec(signing_key=b"k" * 32, lifetime=timedelta(days=7)),
+            clock=clock,
         )
         app = create_app()
         app.dependency_overrides[get_settings] = lambda: harness.settings
+        install_app_overrides(app, harness)
+        del app.dependency_overrides[require_admin]
         app.dependency_overrides[get_admin_auth_service] = lambda: auth
         app.dependency_overrides[get_admin_setup] = lambda: self.setup_token_holder
         self.client = TestClient(app)
@@ -173,3 +180,68 @@ def test_sign_out_clears_the_cookie_and_needs_a_session(tmp_path):
     assert f'{SESSION_COOKIE_NAME}=""' in signed_out.headers["set-cookie"]
     assert replayed["signed_in"] is False
     assert without_session.status_code == 401
+
+
+def test_console_routes_need_a_session_but_health_and_auth_stay_public(tmp_path):
+    auth_client = AuthClient(tmp_path)
+
+    anonymous = auth_client.client.get("/history")
+    auth_client.set_up()
+    signed_in = auth_client.client.get("/history")
+
+    assert anonymous.status_code == 401
+    assert signed_in.status_code == 200
+    assert auth_client.client.get("/auth/session").status_code == 200
+    auth_client.client.cookies.clear()
+    unguarded_health = TestClient(auth_client.client.app, raise_server_exceptions=False)
+    assert unguarded_health.get("/health").status_code != 401
+
+
+def test_the_admin_token_still_works_for_scripts(tmp_path):
+    auth_client = AuthClient(tmp_path)
+
+    with_token = auth_client.client.get(
+        "/history", headers={"Authorization": f"Bearer {ADMIN_TOKEN}"}
+    )
+    wrong_token = auth_client.client.get(
+        "/history", headers={"Authorization": "Bearer not-the-token"}
+    )
+
+    assert with_token.status_code == 200
+    assert wrong_token.status_code == 401
+    assert wrong_token.headers["www-authenticate"] == "Bearer"
+
+
+def test_a_cookie_session_cannot_write_from_another_site(tmp_path):
+    auth_client = AuthClient(tmp_path)
+    auth_client.set_up()
+
+    cross_site = auth_client.client.post(
+        "/infrastructure/connections/batch-delete",
+        json={"connection_ids": ["usr_missing"]},
+        headers=CROSS_SITE_HEADERS,
+    )
+    same_origin = auth_client.client.post(
+        "/infrastructure/connections/batch-delete",
+        json={"connection_ids": ["usr_missing"]},
+        headers=SAME_ORIGIN_HEADERS,
+    )
+    cross_site_read = auth_client.client.get("/history", headers=CROSS_SITE_HEADERS)
+
+    assert cross_site.status_code == 403
+    assert same_origin.status_code == 200
+    assert cross_site_read.status_code == 200
+
+
+def test_a_day_old_session_gets_a_renewed_cookie(tmp_path):
+    clock_time = {"now": datetime.now(UTC) - timedelta(hours=25)}
+    auth_client = AuthClient(tmp_path, clock=lambda: clock_time["now"])
+    auth_client.set_up()
+    clock_time["now"] = datetime.now(UTC)
+
+    renewed = auth_client.client.get("/history")
+    fresh = auth_client.client.get("/history")
+
+    assert renewed.status_code == 200
+    assert f"{SESSION_COOKIE_NAME}=" in renewed.headers["set-cookie"]
+    assert "set-cookie" not in fresh.headers

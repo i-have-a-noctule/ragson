@@ -626,7 +626,7 @@ def test_batch_delete_refuses_active_built_in_and_unknown_connections(tmp_path):
     }
 
 
-def test_batch_delete_rejects_an_empty_infrastructure_list_and_requires_the_token(tmp_path):
+def test_batch_delete_rejects_an_empty_infrastructure_list(tmp_path):
     harness = build_harness(tmp_path / "kbs", admin_api_token=ADMIN_TOKEN)
     with make_infrastructure_client(tmp_path, harness, []) as client:
         empty = client.post(
@@ -634,12 +634,8 @@ def test_batch_delete_rejects_an_empty_infrastructure_list_and_requires_the_toke
             headers=ADMIN_HEADERS,
             json={"connection_ids": []},
         )
-        anonymous = client.post(
-            "/infrastructure/connections/batch-delete", json={"connection_ids": ["usr_missing"]}
-        )
 
     assert empty.status_code == 422
-    assert anonymous.status_code == 401
 
 
 def test_activating_a_graph_reindexes_but_disabling_it_does_not():
