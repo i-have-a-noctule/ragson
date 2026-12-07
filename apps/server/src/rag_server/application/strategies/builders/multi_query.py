@@ -1,7 +1,6 @@
 from typing import override
 
 from rag_sdk.query_transformation.factory import build_query_transformer
-from rag_sdk.query_transformation.schemas import QueryTransformerName
 from rag_sdk.retrieval.retrievers.transformed_query import TransformedQueryRetriever
 from rag_sdk.strategies.base import RAGStrategy
 from rag_sdk.strategies.rag_strategies.multi_query import MultiQueryRAGStrategy
@@ -23,7 +22,7 @@ class MultiQueryStrategyBuilder(StrategyBuilder):
         return MultiQueryRAGStrategy(
             retriever=TransformedQueryRetriever(
                 transformer=build_query_transformer(
-                    QueryTransformerName.MULTI_QUERY,
+                    parameters.query_transformer,
                     language_model=parts.components.language_model,
                     tracing=parts.tracing,
                 ),

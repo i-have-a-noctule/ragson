@@ -287,3 +287,17 @@ def test_a_minimum_passage_score_filters_before_the_answer(ingested_harness):
     assert selection_step.detail["selectors"][0]["selector"] == "minimum_score"
     assert all(chunk.score >= 0.9 for chunk in strict_run.chunks)
     assert strict_run.answer
+
+
+def test_hyde_searches_with_one_hypothetical_answer(ingested_harness):
+    result = run_strategy(
+        ingested_harness,
+        "multi_query",
+        parameters={"multi_query": {"query_transformer": "hypothetical_answer"}},
+    )
+
+    variants_step = trace_steps_by_name(result)["llm.variants"]
+    assert variants_step.detail["transformer"] == "hypothetical_answer"
+    assert variants_step.detail["generated"] == 1
+    searched = [step for step in result.trace if step.step.startswith("retrieve.vector:")]
+    assert len(searched) == 2

@@ -26,3 +26,24 @@ class QueryVariantsPrompt(Prompt):
             f"{QUERY_VARIANTS_INSTRUCTION}\n\nQuestion: {prompt_request.query}\n\n"
             f"Generate {prompt_request.variant_count} alternative search queries."
         )
+
+
+HYPOTHETICAL_ANSWER_INSTRUCTION = """You write the passage a document would hold to answer \
+the question.
+Rules:
+- Keep the SAME language as the question.
+- Write 2 to 4 sentences of plain prose, as the document itself would say it.
+- Do not say that you are guessing, and do not add a title or a list."""
+
+
+class HypotheticalAnswerRequest(FrozenModel):
+    query: str
+
+
+class HypotheticalAnswerPrompt(Prompt):
+    name = PromptName.QUERY_HYPOTHETICAL_ANSWER
+
+    @override
+    def _render(self, request: FrozenModel) -> str:
+        prompt_request = HypotheticalAnswerRequest.model_validate(request)
+        return f"{HYPOTHETICAL_ANSWER_INSTRUCTION}\n\nQuestion: {prompt_request.query}"

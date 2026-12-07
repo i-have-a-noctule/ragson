@@ -37,6 +37,7 @@ from rag_sdk.fusion.schemas import (
     RankFusionConfig,
     RankFusionName,
 )
+from rag_sdk.query_transformation.schemas import QueryTransformerName
 from rag_sdk.retrieval.schemas import (
     DEFAULT_BM25_LENGTH_NORMALIZATION,
     DEFAULT_BM25_TERM_FREQUENCY_SATURATION,
@@ -156,6 +157,24 @@ RANK_FUSION_OPTIONS = (
 
 RANK_FUSION_DESCRIPTION = (
     "How the ranked lists merge into one. Relative score fusion ignores the rank fusion constant."
+)
+HYDE_SOURCE = ParameterSource(
+    label="Gao et al. 2022, Precise zero-shot dense retrieval (HyDE)",
+    url="https://arxiv.org/abs/2212.10496",
+)
+
+QUERY_TRANSFORMER_OPTIONS = (
+    ParameterOption(
+        value=QueryTransformerName.MULTI_QUERY,
+        label="Question variants",
+        description="The model rewrites the question several ways and each rewrite is searched.",
+    ),
+    ParameterOption(
+        value=QueryTransformerName.HYPOTHETICAL_ANSWER,
+        label="Hypothetical answer (HyDE)",
+        description="The model writes a short answer and the search uses it, since it reads "
+        "like the documents.",
+    ),
 )
 
 ANSWER_GENERATOR_OPTIONS = (
@@ -424,6 +443,19 @@ class KnowledgeGraphParameters(RankedRetrievalParameters):
 
 
 class MultiQueryParameters(RankedRetrievalParameters):
+    query_transformer: QueryTransformerName = Field(
+        default=QueryTransformerName.MULTI_QUERY,
+        title="Query transformation",
+        description=(
+            "How the model turns the question into search queries. The hypothetical answer "
+            "writes one query, so it ignores the question variants setting."
+        ),
+        json_schema_extra=choice_guidance(
+            options=QUERY_TRANSFORMER_OPTIONS,
+            recommended_range="Question variants",
+            sources=(RAG_FUSION_SOURCE, HYDE_SOURCE),
+        ),
+    )
     variant_count: int = Field(
         default=4,
         ge=1,

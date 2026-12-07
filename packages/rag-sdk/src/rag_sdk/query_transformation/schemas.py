@@ -7,6 +7,7 @@ from rag_sdk.core.schemas import FrozenModel, ModelUsage
 
 class QueryTransformerName(StrEnum):
     MULTI_QUERY = "multi_query"
+    HYPOTHETICAL_ANSWER = "hypothetical_answer"
 
 
 class TransformRequest(FrozenModel):

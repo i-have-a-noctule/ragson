@@ -8,7 +8,7 @@ QUESTION_VARIANTS = PipelineStageSpec(
     model_call=ModelCallSpec(
         role="once", does="Rewrites the question several ways before any search runs."
     ),
-    parameter_names=("variant_count", "include_original_query"),
+    parameter_names=("query_transformer", "variant_count", "include_original_query"),
 )
 VECTOR_PER_VARIANT = PipelineStageSpec(
     id="vector",

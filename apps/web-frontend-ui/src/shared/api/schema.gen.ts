@@ -1467,6 +1467,7 @@ export interface components {
              *         "answer_generator": "single_prompt",
              *         "include_original_query": true,
              *         "minimum_passage_score": 0,
+             *         "query_transformer": "multi_query",
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
              *         "retriever_candidate_count": 10,
@@ -2082,6 +2083,7 @@ export interface components {
              *         "answer_generator": "single_prompt",
              *         "include_original_query": true,
              *         "minimum_passage_score": 0,
+             *         "query_transformer": "multi_query",
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
              *         "retriever_candidate_count": 10,
@@ -3025,6 +3027,12 @@ export interface components {
              */
             minimum_passage_score: number;
             /**
+             * Query transformation
+             * @description How the model turns the question into search queries. The hypothetical answer writes one query, so it ignores the question variants setting.
+             * @default multi_query
+             */
+            query_transformer: components["schemas"]["QueryTransformerName"];
+            /**
              * Fusion method
              * @description How the ranked lists merge into one. Relative score fusion ignores the rank fusion constant.
              * @default reciprocal_rank_fusion
@@ -3265,6 +3273,11 @@ export interface components {
             /** User Selectable Capabilities */
             user_selectable_capabilities: boolean;
         };
+        /**
+         * QueryTransformerName
+         * @enum {string}
+         */
+        QueryTransformerName: "multi_query" | "hypothetical_answer";
         /**
          * QueryType
          * @enum {string}
@@ -3638,6 +3651,7 @@ export interface components {
              *       "answer_generator": "single_prompt",
              *       "include_original_query": true,
              *       "minimum_passage_score": 0,
+             *       "query_transformer": "multi_query",
              *       "rank_fusion": "reciprocal_rank_fusion",
              *       "rank_fusion_smoothing_constant": 60,
              *       "retriever_candidate_count": 10,

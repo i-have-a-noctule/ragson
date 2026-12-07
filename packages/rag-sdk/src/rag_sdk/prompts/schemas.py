@@ -12,6 +12,7 @@ class PromptName(StrEnum):
     AGENTIC_NAVIGATE = "agent.navigate"
     AGENTIC_NAVIGATE_WITHOUT_GRAPH = "agent.navigate_without_graph"
     RETRIEVE_QUERY_VARIANTS = "retrieve.query_variants"
+    QUERY_HYPOTHETICAL_ANSWER = "retrieve.hypothetical_answer"
     AUTHORING_FOLDER_PLAN = "authoring.folder_plan"
     AUTHORING_CONCEPT_PLAN = "authoring.concept_plan"
     AUTHORING_TABLE_SUBJECT = "authoring.table_subject"
