@@ -6,7 +6,7 @@ class HybridBM25RAGStrategy(RetrieveAndAnswerStrategy):
     name = "hybrid_bm25"
     label = "Hybrid BM25"
     short_label = "Hybrid"
-    description = "Vector and BM25 results fused with reciprocal rank fusion."
+    description = "Vector and BM25 results fused into one ranking."
     pipeline = (
         (
             with_parameters(VECTOR, "retriever_candidate_count"),

@@ -143,3 +143,11 @@ def test_relative_score_fusion_averages_over_every_list():
     assert scores["lonely"] == pytest.approx(0.5)
     assert scores["shared"] == pytest.approx(0.5)
     assert RELATIVE_SCORE_FUSION.fuse(FusionRequest(ranked_lists=((),))).chunks == ()
+
+
+def test_relative_score_fusion_ignores_an_empty_list():
+    best_vector_hit = scored_chunk("best", 0.8)
+
+    fused = RELATIVE_SCORE_FUSION.fuse(FusionRequest(ranked_lists=((best_vector_hit,), ())))
+
+    assert fused.chunks[0].score == 1.0

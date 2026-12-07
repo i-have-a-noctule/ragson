@@ -19,7 +19,8 @@ CITED_PASSAGES_PREFIX = "Passages used:"
 
 CITE_FIRST_INSTRUCTION = f"""You answer questions using ONLY the numbered passages provided.
 First write one line that starts with "{CITED_PASSAGES_PREFIX}" and lists the numbers of the \
-passages that support the answer, for example "{CITED_PASSAGES_PREFIX} 1, 3". Write \
+passages that support the answer, for example "{CITED_PASSAGES_PREFIX} 1, 3". Keep that prefix \
+in English, whatever the language of the question. Write \
 "{CITED_PASSAGES_PREFIX} none" when no passage helps. Then write the answer from those \
 passages only.
 Rules:

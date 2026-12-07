@@ -18,7 +18,10 @@ import type {
 import { chunkingReadiness } from "../model/step-readiness";
 import { TABULAR_STRATEGY_COPY } from "../model/tabular-strategy";
 import { ChunkingPreviewDrawer } from "./ChunkingPreviewDrawer";
-import { ChunkingStrategyFields } from "./ChunkingStrategyFields";
+import {
+	ChunkingStrategyFields,
+	parametersFailureOf,
+} from "./ChunkingStrategyFields";
 import { ReadinessHint } from "./ReadinessHint";
 
 // Every OKF concept is already a titled Markdown document, so its headings are the natural cuts.
@@ -107,6 +110,8 @@ export function ChunkingStep({
 			<ChunkingStrategyFields
 				chunker={chunker}
 				parameters={parameters}
+				parametersFailure={parametersFailureOf(chunkerCatalog.error)}
+				onRetryParameters={() => void chunkerCatalog.refetch()}
 				drafts={drafts}
 				includeBreadcrumb={includeBreadcrumb}
 				invalidKey={invalidKey}

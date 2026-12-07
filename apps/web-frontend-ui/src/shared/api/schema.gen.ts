@@ -2029,7 +2029,7 @@ export interface components {
             lexical_scorer: components["schemas"]["LexicalScorerName"];
             /**
              * Minimum passage score
-             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's; BM25 and rank fusion scores are relative to the top passage. 0 keeps every passage.
+             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. 0 keeps every passage.
              * @default 0
              */
             minimum_passage_score: number;
@@ -2397,7 +2397,7 @@ export interface components {
             lexical_scorer: components["schemas"]["LexicalScorerName"];
             /**
              * Minimum passage score
-             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's; BM25 and rank fusion scores are relative to the top passage. 0 keeps every passage.
+             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. 0 keeps every passage.
              * @default 0
              */
             minimum_passage_score: number;
@@ -2454,7 +2454,7 @@ export interface components {
             lexical_scorer: components["schemas"]["LexicalScorerName"];
             /**
              * Minimum passage score
-             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's; BM25 and rank fusion scores are relative to the top passage. 0 keeps every passage.
+             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. 0 keeps every passage.
              * @default 0
              */
             minimum_passage_score: number;
@@ -2861,7 +2861,7 @@ export interface components {
             max_hops: number;
             /**
              * Minimum passage score
-             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's; BM25 and rank fusion scores are relative to the top passage. 0 keeps every passage.
+             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. 0 keeps every passage.
              * @default 0
              */
             minimum_passage_score: number;
@@ -3082,7 +3082,7 @@ export interface components {
             include_original_query: boolean;
             /**
              * Minimum passage score
-             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's; BM25 and rank fusion scores are relative to the top passage. 0 keeps every passage.
+             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. 0 keeps every passage.
              * @default 0
              */
             minimum_passage_score: number;
@@ -3613,7 +3613,7 @@ export interface components {
             answer_generator: components["schemas"]["AnswerGeneratorName"];
             /**
              * Minimum passage score
-             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's; BM25 and rank fusion scores are relative to the top passage. 0 keeps every passage.
+             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. 0 keeps every passage.
              * @default 0
              */
             minimum_passage_score: number;

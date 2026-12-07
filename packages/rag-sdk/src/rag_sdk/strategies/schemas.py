@@ -253,7 +253,8 @@ class RankedRetrievalParameters(StrategyParameters):
         description=(
             "A passage that scores below this never reaches the answer, even when fewer than the "
             "passages per answer remain. The score is the reranker's after a rerank, else the "
-            "retriever's; BM25 and rank fusion scores are relative to the top passage. 0 keeps "
+            "retriever's. BM25 scores are relative to the top passage; a rank fusion score is "
+            "relative to a passage ranked first in every list, so more lists lower it. 0 keeps "
             "every passage."
         ),
         json_schema_extra=parameter_guidance(

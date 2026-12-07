@@ -49,3 +49,12 @@ def test_single_prompt_returns_the_model_text_as_it_is():
 
     assert generator.generate(REQUEST).text == "Passages used: 1\nFive days."
     assert language_model.requests[0].prompt_name == PromptName.ANSWER_GENERATE
+
+
+def test_cite_first_keeps_the_text_when_nothing_follows_the_cited_passages():
+    language_model = ScriptedLanguageModel(["Passages used: none"])
+    generator = build_answer_generator(
+        AnswerGeneratorName.CITE_FIRST, language_model=language_model
+    )
+
+    assert generator.generate(REQUEST).text == "Passages used: none"

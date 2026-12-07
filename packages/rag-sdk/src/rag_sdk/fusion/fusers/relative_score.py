@@ -35,7 +35,7 @@ class RelativeScoreFusion(RankFusion):
                 identity = chunk_identity(chunk)
                 summed_scores[identity] = summed_scores.get(identity, 0.0) + scaled_score
                 chunks_by_identity.setdefault(identity, chunk)
-        list_count = len(request.ranked_lists)
+        list_count = sum(1 for ranked_list in request.ranked_lists if ranked_list)
         return (
             chunk.model_copy(update={"score": unit_interval(summed_scores[identity] / list_count)})
             for identity, chunk in chunks_by_identity.items()

@@ -5,11 +5,14 @@ import {
 	ListTree,
 	type LucideIcon,
 	Play,
+	RefreshCw,
 	Ruler,
 	TextQuote,
 } from "lucide-react";
 import { useState } from "react";
+import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
+import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { BooleanSetting, NumberSetting } from "@/shared/ui/SettingCard";
 import { CHUNKERS } from "../model/chunkers";
@@ -33,6 +36,12 @@ const CHUNKER_ICONS: Record<ChunkerName, LucideIcon> = {
 	whole_doc: FileText,
 };
 
+const PARAMETERS_FAILURE_FALLBACK =
+	"The chunking parameters could not be loaded from the server.";
+
+export const parametersFailureOf = (error: unknown): string | null =>
+	error ? messageOf(error, PARAMETERS_FAILURE_FALLBACK) : null;
+
 function ChunkerIcon({ chunker }: { chunker: ChunkerName }) {
 	const Icon = CHUNKER_ICONS[chunker];
 	return <Icon className="chunker-icon" aria-hidden="true" />;
@@ -44,6 +53,8 @@ const BREADCRUMB_HINT =
 interface ChunkingStrategyFieldsProps {
 	chunker: ChunkerName;
 	parameters: ChunkerParameters | undefined;
+	parametersFailure: string | null;
+	onRetryParameters: () => void;
 	drafts: ParameterDrafts;
 	includeBreadcrumb: boolean;
 	invalidKey: string | null;
@@ -58,6 +69,8 @@ interface ChunkingStrategyFieldsProps {
 export function ChunkingStrategyFields({
 	chunker,
 	parameters,
+	parametersFailure,
+	onRetryParameters,
 	drafts,
 	includeBreadcrumb,
 	invalidKey,
@@ -128,7 +141,16 @@ export function ChunkingStrategyFields({
 			<fieldset className="form-step">
 				<legend className="form-step-title">{stepNumber(1)}Parameters</legend>
 				<div className="parameter-grid">
-					{parameters === undefined && (
+					{parametersFailure !== null && (
+						<Alert>
+							<span>{parametersFailure}</span>
+							<Button type="button" variant="quiet" onClick={onRetryParameters}>
+								<RefreshCw size={14} aria-hidden="true" />
+								Try again
+							</Button>
+						</Alert>
+					)}
+					{parameters === undefined && parametersFailure === null && (
 						<p className="hint">Loading the parameters of this strategy.</p>
 					)}
 					{parameters?.length === 0 && (

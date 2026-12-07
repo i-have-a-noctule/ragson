@@ -32,7 +32,10 @@ import {
 	firstUnready,
 } from "../model/step-readiness";
 import { ChunkingPreviewDrawer } from "./ChunkingPreviewDrawer";
-import { ChunkingStrategyFields } from "./ChunkingStrategyFields";
+import {
+	ChunkingStrategyFields,
+	parametersFailureOf,
+} from "./ChunkingStrategyFields";
 import { EmbeddingPicker } from "./EmbeddingPicker";
 import { ReadinessHint } from "./ReadinessHint";
 
@@ -175,6 +178,8 @@ export function IndexBuildForm({
 			<ChunkingStrategyFields
 				chunker={chunker}
 				parameters={parameters}
+				parametersFailure={parametersFailureOf(chunkerCatalog.error)}
+				onRetryParameters={() => void chunkerCatalog.refetch()}
 				drafts={drafts}
 				includeBreadcrumb={includeBreadcrumb}
 				invalidKey={invalidKey}
