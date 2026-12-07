@@ -200,3 +200,17 @@
 .account-password-form {
 	max-width: 480px;
 }
+
+.account-menu-error {
+	display: flex;
+	gap: var(--spacing-8);
+	max-width: 260px;
+	font-size: var(--text-label-sm);
+	line-height: var(--leading-body-sm);
+	color: var(--status-error);
+}
+
+.account-menu-error svg {
+	flex: none;
+	margin-top: 1px;
+}

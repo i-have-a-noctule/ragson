@@ -8,6 +8,7 @@ from rag_server.infrastructure.auth.password_hasher import BcryptPasswordHasher
 from rag_server.infrastructure.auth.schemas import StoredAdminAccount
 from rag_server.infrastructure.auth.session_tokens import SessionTokenCodec
 from rag_server.infrastructure.auth.sqlite.admin_account_store import SQLiteAdminAccountStore
+from rag_server.infrastructure.errors import EmptyKeyFileError
 from rag_server.infrastructure.key_files import read_or_create_key
 
 FAST_BCRYPT_COST = 4
@@ -92,3 +93,20 @@ def test_a_session_token_from_another_key_or_an_expired_one_is_rejected():
         codec.read(other_codec.issue(username="bryan", session_version=1, now=NOW).token)
     with pytest.raises(InvalidSessionTokenError):
         codec.read(expired.token)
+
+
+def test_an_empty_key_file_is_an_error_not_a_key(tmp_path):
+    key_path = tmp_path / "auth" / "session-signing.key"
+    key_path.parent.mkdir()
+    key_path.write_bytes(b"")
+
+    with pytest.raises(EmptyKeyFileError):
+        read_or_create_key(key_path, generate=lambda: b"new-key")
+
+
+def test_a_key_file_leaves_no_temporary_file_behind(tmp_path):
+    key_path = tmp_path / "auth" / "session-signing.key"
+
+    read_or_create_key(key_path, generate=lambda: b"first-key")
+
+    assert [path.name for path in key_path.parent.iterdir()] == ["session-signing.key"]

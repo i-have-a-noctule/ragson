@@ -22,16 +22,16 @@ export function isStandaloneAuthPath(pathname: string): boolean {
 	return STANDALONE_AUTH_PATHS.includes(pathname);
 }
 
-/** Only a path on this site: "//host" and "/\host" are other sites to a browser. */
+/** The browser's own URL parser decides, so "//host", "/\host" and "/<tab>/host" all count as other sites. */
+const SAME_SITE_BASE = new URL("http://ragson.invalid");
+
 export function safeRedirectPath(value: string | undefined): string {
-	if (value === undefined) return SIGNED_IN_HOME;
-	const isLocalPath =
-		value.startsWith("/") &&
-		!value.startsWith("//") &&
-		!value.startsWith("/\\");
-	if (!isLocalPath) return SIGNED_IN_HOME;
-	const pathname = value.split(/[?#]/, 1)[0] ?? "";
-	return isStandaloneAuthPath(pathname) ? SIGNED_IN_HOME : value;
+	if (value === undefined || !value.startsWith("/")) return SIGNED_IN_HOME;
+	const target = new URL(value, SAME_SITE_BASE);
+	const isSameSite = target.origin === SAME_SITE_BASE.origin;
+	if (!isSameSite || isStandaloneAuthPath(target.pathname))
+		return SIGNED_IN_HOME;
+	return `${target.pathname}${target.search}${target.hash}`;
 }
 
 export function authRedirectFor(

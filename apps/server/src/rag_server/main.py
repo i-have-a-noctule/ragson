@@ -15,11 +15,14 @@ from rag_server.api.knowledge_bases.upload_limits import DraftUploadSizeLimitMid
 from rag_server.api.providers.router import router as providers_router
 from rag_server.api.rag.router import router as rag_router
 from rag_server.application.infrastructure.errors import InfrastructureUnavailableError
-from rag_server.composition import lifespan
+from rag_server.composition import get_settings, lifespan
 from rag_server.logging_config import get_logger
 
 logger = get_logger(__name__)
 
+API_DOCS_PATH = "/docs"
+API_REDOC_PATH = "/redoc"
+OPENAPI_SCHEMA_PATH = "/openapi.json"
 CONSOLE_ROUTERS = (
     knowledge_base_router,
     datasets_router,
@@ -32,7 +35,14 @@ CONSOLE_ROUTERS = (
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="rag-backend", lifespan=lifespan)
+    serves_api_docs = get_settings().environment == "development"
+    app = FastAPI(
+        title="rag-backend",
+        lifespan=lifespan,
+        docs_url=API_DOCS_PATH if serves_api_docs else None,
+        redoc_url=API_REDOC_PATH if serves_api_docs else None,
+        openapi_url=OPENAPI_SCHEMA_PATH if serves_api_docs else None,
+    )
     app.add_middleware(DraftUploadSizeLimitMiddleware)
     signed_in_only = [Depends(require_admin)]
     for console_router in CONSOLE_ROUTERS:

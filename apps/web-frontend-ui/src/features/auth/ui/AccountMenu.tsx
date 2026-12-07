@@ -1,8 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "@tanstack/react-router";
-import { ArrowRight, EllipsisVertical, KeyRound, LogOut } from "lucide-react";
+import {
+	ArrowRight,
+	CircleAlert,
+	EllipsisVertical,
+	KeyRound,
+	LogOut,
+} from "lucide-react";
 import { type ReactNode, useState } from "react";
 
+import { messageOf } from "@/shared/api/api-error";
 import { Button } from "@/shared/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 import { useSidebar } from "@/shared/ui/sidebar";
@@ -13,6 +20,7 @@ import { accountInitial } from "../model/account-initial";
 import { SIGN_IN_PATH } from "../model/auth-redirect";
 
 const ACCOUNT_LABEL = "Account";
+const SIGN_OUT_FAILED_MESSAGE = "The sign-out failed. Try again.";
 
 function AccountAvatar({ username }: { username: string }) {
 	return (
@@ -49,10 +57,10 @@ export function AccountMenu({ isLabelVisible }: { isLabelVisible: boolean }) {
 	const [isOpen, setIsOpen] = useState(false);
 	const username = session.data?.username ?? "";
 
-	async function signOutEverywhere() {
-		await signOut.mutateAsync();
-		window.location.assign(SIGN_IN_PATH);
-	}
+	const signOutEverywhere = () =>
+		signOut.mutate(undefined, {
+			onSuccess: () => window.location.assign(SIGN_IN_PATH),
+		});
 
 	return (
 		<Popover open={isOpen} onOpenChange={setIsOpen}>
@@ -101,11 +109,17 @@ export function AccountMenu({ isLabelVisible }: { isLabelVisible: boolean }) {
 					tone="danger"
 					className="account-menu-sign-out"
 					disabled={signOut.isPending}
-					onClick={() => void signOutEverywhere()}
+					onClick={signOutEverywhere}
 				>
 					<LogOut size={14} aria-hidden="true" />
 					{signOut.isPending ? "Signing out" : "Sign out"}
 				</Button>
+				{signOut.isError && (
+					<p className="account-menu-error" role="alert">
+						<CircleAlert size={14} aria-hidden="true" />
+						{messageOf(signOut.error, SIGN_OUT_FAILED_MESSAGE)}
+					</p>
+				)}
 			</PopoverContent>
 		</Popover>
 	);
