@@ -8,6 +8,7 @@ from rag_sdk.core.schemas import FrozenModel, ModelUsage
 
 class AnswerGeneratorName(StrEnum):
     SINGLE_PROMPT = "single_prompt"
+    CITE_FIRST = "cite_first"
 
 
 class AnswerRequest(FrozenModel):

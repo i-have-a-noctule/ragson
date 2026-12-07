@@ -7,6 +7,7 @@ class PromptName(StrEnum):
     RERANK_LLM_LISTWISE = "rerank.llm_listwise"
     RERANK_EVIDENCE_JUDGE = "rerank.evidence_judge"
     ANSWER_GENERATE = "answer.generate"
+    ANSWER_CITE_FIRST = "answer.cite_first"
     ANSWER_FORCED = "answer.forced"
     AGENTIC_NAVIGATE = "agent.navigate"
     AGENTIC_NAVIGATE_WITHOUT_GRAPH = "agent.navigate_without_graph"

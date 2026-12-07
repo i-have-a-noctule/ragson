@@ -1072,6 +1072,11 @@ export interface components {
              */
             unsupported_figures: string[];
         };
+        /**
+         * AnswerGeneratorName
+         * @enum {string}
+         */
+        AnswerGeneratorName: "single_prompt" | "cite_first";
         /** AuthSessionResponse */
         AuthSessionResponse: {
             /** Setup Required */
@@ -1420,6 +1425,7 @@ export interface components {
              *         "search_result_count": 5
              *       },
              *       "evidence_judge": {
+             *         "answer_generator": "single_prompt",
              *         "bm25_length_normalization": 0.75,
              *         "bm25_term_frequency_saturation": 1.2,
              *         "drop_irrelevant_passages": true,
@@ -1428,6 +1434,7 @@ export interface components {
              *         "top_k": 5
              *       },
              *       "hybrid_bm25": {
+             *         "answer_generator": "single_prompt",
              *         "bm25_length_normalization": 0.75,
              *         "bm25_term_frequency_saturation": 1.2,
              *         "rank_fusion_smoothing_constant": 60,
@@ -1435,6 +1442,7 @@ export interface components {
              *         "top_k": 5
              *       },
              *       "hybrid_bm25_rerank": {
+             *         "answer_generator": "single_prompt",
              *         "bm25_length_normalization": 0.75,
              *         "bm25_term_frequency_saturation": 1.2,
              *         "rank_fusion_smoothing_constant": 60,
@@ -1442,12 +1450,14 @@ export interface components {
              *         "top_k": 5
              *       },
              *       "knowledge_graph": {
+             *         "answer_generator": "single_prompt",
              *         "max_hops": 1,
              *         "neighbor_score_decay": 0.5,
              *         "seed_chunk_count": 5,
              *         "top_k": 5
              *       },
              *       "multi_query": {
+             *         "answer_generator": "single_prompt",
              *         "include_original_query": true,
              *         "rank_fusion_smoothing_constant": 60,
              *         "retriever_candidate_count": 10,
@@ -1455,6 +1465,7 @@ export interface components {
              *         "variant_count": 4
              *       },
              *       "simple": {
+             *         "answer_generator": "single_prompt",
              *         "top_k": 5
              *       }
              *     }
@@ -1944,6 +1955,12 @@ export interface components {
         /** EvidenceJudgeParameters */
         EvidenceJudgeParameters: {
             /**
+             * Answer style
+             * @description How the model turns the selected passages into an answer. Cite first makes the model name its evidence before it writes.
+             * @default single_prompt
+             */
+            answer_generator: components["schemas"]["AnswerGeneratorName"];
+            /**
              * BM25 length normalization (b)
              * @description How much long passages are penalized against short ones. 0 ignores length, 1 normalizes fully.
              * @default 0.75
@@ -2001,6 +2018,7 @@ export interface components {
              *         "search_result_count": 5
              *       },
              *       "evidence_judge": {
+             *         "answer_generator": "single_prompt",
              *         "bm25_length_normalization": 0.75,
              *         "bm25_term_frequency_saturation": 1.2,
              *         "drop_irrelevant_passages": true,
@@ -2009,6 +2027,7 @@ export interface components {
              *         "top_k": 5
              *       },
              *       "hybrid_bm25": {
+             *         "answer_generator": "single_prompt",
              *         "bm25_length_normalization": 0.75,
              *         "bm25_term_frequency_saturation": 1.2,
              *         "rank_fusion_smoothing_constant": 60,
@@ -2016,6 +2035,7 @@ export interface components {
              *         "top_k": 5
              *       },
              *       "hybrid_bm25_rerank": {
+             *         "answer_generator": "single_prompt",
              *         "bm25_length_normalization": 0.75,
              *         "bm25_term_frequency_saturation": 1.2,
              *         "rank_fusion_smoothing_constant": 60,
@@ -2023,12 +2043,14 @@ export interface components {
              *         "top_k": 5
              *       },
              *       "knowledge_graph": {
+             *         "answer_generator": "single_prompt",
              *         "max_hops": 1,
              *         "neighbor_score_decay": 0.5,
              *         "seed_chunk_count": 5,
              *         "top_k": 5
              *       },
              *       "multi_query": {
+             *         "answer_generator": "single_prompt",
              *         "include_original_query": true,
              *         "rank_fusion_smoothing_constant": 60,
              *         "retriever_candidate_count": 10,
@@ -2036,6 +2058,7 @@ export interface components {
              *         "variant_count": 4
              *       },
              *       "simple": {
+             *         "answer_generator": "single_prompt",
              *         "top_k": 5
              *       }
              *     }
@@ -2278,6 +2301,12 @@ export interface components {
         /** HybridBM25Parameters */
         HybridBM25Parameters: {
             /**
+             * Answer style
+             * @description How the model turns the selected passages into an answer. Cite first makes the model name its evidence before it writes.
+             * @default single_prompt
+             */
+            answer_generator: components["schemas"]["AnswerGeneratorName"];
+            /**
              * BM25 length normalization (b)
              * @description How much long passages are penalized against short ones. 0 ignores length, 1 normalizes fully.
              * @default 0.75
@@ -2310,6 +2339,12 @@ export interface components {
         };
         /** HybridBM25RerankParameters */
         HybridBM25RerankParameters: {
+            /**
+             * Answer style
+             * @description How the model turns the selected passages into an answer. Cite first makes the model name its evidence before it writes.
+             * @default single_prompt
+             */
+            answer_generator: components["schemas"]["AnswerGeneratorName"];
             /**
              * BM25 length normalization (b)
              * @description How much long passages are penalized against short ones. 0 ignores length, 1 normalizes fully.
@@ -2701,6 +2736,12 @@ export interface components {
         /** KnowledgeGraphParameters */
         KnowledgeGraphParameters: {
             /**
+             * Answer style
+             * @description How the model turns the selected passages into an answer. Cite first makes the model name its evidence before it writes.
+             * @default single_prompt
+             */
+            answer_generator: components["schemas"]["AnswerGeneratorName"];
+            /**
              * Maximum hops
              * @description How far the walk follows links from a seed. One hop is the common default; every extra hop multiplies the neighborhood and the noise.
              * @default 1
@@ -2903,6 +2944,12 @@ export interface components {
         ModelVerificationStatus: "verified" | "not_found" | "unverified";
         /** MultiQueryParameters */
         MultiQueryParameters: {
+            /**
+             * Answer style
+             * @description How the model turns the selected passages into an answer. Cite first makes the model name its evidence before it writes.
+             * @default single_prompt
+             */
+            answer_generator: components["schemas"]["AnswerGeneratorName"];
             /**
              * Search the original question too
              * @description Run the user's own wording as one more list in the fusion, as RAG-Fusion does.
@@ -3400,6 +3447,12 @@ export interface components {
         /** SimpleParameters */
         SimpleParameters: {
             /**
+             * Answer style
+             * @description How the model turns the selected passages into an answer. Cite first makes the model name its evidence before it writes.
+             * @default single_prompt
+             */
+            answer_generator: components["schemas"]["AnswerGeneratorName"];
+            /**
              * Passages per answer
              * @description How many passages reach the answer prompt. Past roughly 10, extra passages cost tokens and bury the useful ones in the middle of the prompt.
              * @default 5
@@ -3446,6 +3499,7 @@ export interface components {
             agentic: components["schemas"]["AgenticParameters"];
             /**
              * @default {
+             *       "answer_generator": "single_prompt",
              *       "bm25_length_normalization": 0.75,
              *       "bm25_term_frequency_saturation": 1.2,
              *       "drop_irrelevant_passages": true,
@@ -3457,6 +3511,7 @@ export interface components {
             evidence_judge: components["schemas"]["EvidenceJudgeParameters"];
             /**
              * @default {
+             *       "answer_generator": "single_prompt",
              *       "bm25_length_normalization": 0.75,
              *       "bm25_term_frequency_saturation": 1.2,
              *       "rank_fusion_smoothing_constant": 60,
@@ -3467,6 +3522,7 @@ export interface components {
             hybrid_bm25: components["schemas"]["HybridBM25Parameters"];
             /**
              * @default {
+             *       "answer_generator": "single_prompt",
              *       "bm25_length_normalization": 0.75,
              *       "bm25_term_frequency_saturation": 1.2,
              *       "rank_fusion_smoothing_constant": 60,
@@ -3477,6 +3533,7 @@ export interface components {
             hybrid_bm25_rerank: components["schemas"]["HybridBM25RerankParameters"];
             /**
              * @default {
+             *       "answer_generator": "single_prompt",
              *       "max_hops": 1,
              *       "neighbor_score_decay": 0.5,
              *       "seed_chunk_count": 5,
@@ -3486,6 +3543,7 @@ export interface components {
             knowledge_graph: components["schemas"]["KnowledgeGraphParameters"];
             /**
              * @default {
+             *       "answer_generator": "single_prompt",
              *       "include_original_query": true,
              *       "rank_fusion_smoothing_constant": 60,
              *       "retriever_candidate_count": 10,
@@ -3496,6 +3554,7 @@ export interface components {
             multi_query: components["schemas"]["MultiQueryParameters"];
             /**
              * @default {
+             *       "answer_generator": "single_prompt",
              *       "top_k": 5
              *     }
              */

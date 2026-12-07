@@ -41,9 +41,7 @@ class StrategyParts:
         self.resources = resources
         self.tracing = resources.tracing
 
-    def answer_generator(
-        self, name: AnswerGeneratorName = AnswerGeneratorName.SINGLE_PROMPT
-    ) -> AnswerGenerator:
+    def answer_generator(self, name: AnswerGeneratorName) -> AnswerGenerator:
         return build_answer_generator(
             name, language_model=self.components.language_model, tracing=self.tracing
         )

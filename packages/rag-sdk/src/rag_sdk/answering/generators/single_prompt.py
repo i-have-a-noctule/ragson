@@ -20,4 +20,7 @@ class SinglePromptAnswerGenerator(AnswerGenerator):
                 prompt_name=self.prompt.name.value,
             )
         )
-        return GeneratedAnswer(text=completion.text, usage=completion.usage)
+        return GeneratedAnswer(text=self._answer_text(completion.text), usage=completion.usage)
+
+    def _answer_text(self, completion_text: str) -> str:
+        return completion_text

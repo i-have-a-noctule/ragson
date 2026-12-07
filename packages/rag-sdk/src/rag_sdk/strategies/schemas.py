@@ -16,8 +16,15 @@ from pydantic import (
 from pydantic.json_schema import JsonSchemaValue
 from pydantic_core import CoreSchema, InitErrorDetails, PydanticUndefined, core_schema
 
+from rag_sdk.answering.schemas import AnswerGeneratorName
 from rag_sdk.chunks.schemas import ConceptFilter, RetrievedChunk
-from rag_sdk.core.parameters import ParameterSource, ParameterSpec, parameter_guidance
+from rag_sdk.core.parameters import (
+    ParameterOption,
+    ParameterSource,
+    ParameterSpec,
+    choice_guidance,
+    parameter_guidance,
+)
 from rag_sdk.core.schemas import (
     DEFAULT_INDEX_ID,
     FrozenModel,
@@ -118,6 +125,24 @@ LANGGRAPH_AGENT_LIMITS_SOURCE = ParameterSource(
     url="https://docs.langchain.com/oss/python/run-an-agent",
 )
 
+CITATION_GENERATION_SOURCE = ParameterSource(
+    label="Gao et al. 2023, Enabling LLMs to generate text with citations",
+    url="https://arxiv.org/abs/2305.14627",
+)
+
+ANSWER_GENERATOR_OPTIONS = (
+    ParameterOption(
+        value=AnswerGeneratorName.SINGLE_PROMPT,
+        label="Single prompt",
+        description="One prompt answers from the passages and cites them as it writes.",
+    ),
+    ParameterOption(
+        value=AnswerGeneratorName.CITE_FIRST,
+        label="Cite first",
+        description="The model lists the passages it relies on, then answers from them only.",
+    ),
+)
+
 
 class StrategyParameters(FrozenModel):
     pass
@@ -135,6 +160,19 @@ class RankedRetrievalParameters(StrategyParameters):
         ),
         json_schema_extra=parameter_guidance(
             recommended_range="3-10", sources=(LOST_IN_THE_MIDDLE_SOURCE, TOP_K_TUNING_SOURCE)
+        ),
+    )
+    answer_generator: AnswerGeneratorName = Field(
+        default=AnswerGeneratorName.SINGLE_PROMPT,
+        title="Answer style",
+        description=(
+            "How the model turns the selected passages into an answer. Cite first makes the "
+            "model name its evidence before it writes."
+        ),
+        json_schema_extra=choice_guidance(
+            options=ANSWER_GENERATOR_OPTIONS,
+            recommended_range="Single prompt",
+            sources=(CITATION_GENERATION_SOURCE,),
         ),
     )
 

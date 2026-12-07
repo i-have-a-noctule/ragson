@@ -24,7 +24,7 @@ class MultiQueryStrategyBuilder(StrategyBuilder):
                 config=parameters.query_expansion_config,
                 tracing=context.parts.tracing,
             ),
-            answer_generator=context.parts.answer_generator(),
+            answer_generator=context.parts.answer_generator(parameters.answer_generator),
             top_k=parameters.top_k,
             tracing=context.parts.tracing,
         )

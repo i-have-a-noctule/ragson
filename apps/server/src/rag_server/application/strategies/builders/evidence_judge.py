@@ -21,7 +21,7 @@ class EvidenceJudgeStrategyBuilder(StrategyBuilder):
                 parameters=parameters, candidate_count=parameters.judge_candidate_count
             ),
             reranker=context.parts.components.evidence_judge_reranker,
-            answer_generator=context.parts.answer_generator(),
+            answer_generator=context.parts.answer_generator(parameters.answer_generator),
             candidate_count=parameters.judge_candidate_count,
             top_k=parameters.top_k,
             drop_irrelevant_passages=parameters.drop_irrelevant_passages,

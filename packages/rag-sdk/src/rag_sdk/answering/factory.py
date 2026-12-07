@@ -1,13 +1,15 @@
 from collections.abc import Mapping
 
 from rag_sdk.answering.base import AnswerGenerator
+from rag_sdk.answering.generators.cite_first import CiteFirstAnswerGenerator
 from rag_sdk.answering.generators.single_prompt import SinglePromptAnswerGenerator
 from rag_sdk.answering.schemas import AnswerGeneratorName
 from rag_sdk.language_models.base import LanguageModel
 from rag_sdk.tracing.base import TracingRuntime
 
 ANSWER_GENERATOR_CLASSES: Mapping[AnswerGeneratorName, type[AnswerGenerator]] = {
-    generator_class.name: generator_class for generator_class in (SinglePromptAnswerGenerator,)
+    generator_class.name: generator_class
+    for generator_class in (SinglePromptAnswerGenerator, CiteFirstAnswerGenerator)
 }
 
 

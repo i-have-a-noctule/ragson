@@ -14,6 +14,7 @@ from rag_sdk.strategies.schemas import (
     STRATEGY_PARAMETER_MODELS,
     HybridBM25Parameters,
     RAGResult,
+    SimpleParameters,
     StrategyParameterSet,
     StrategyRequirement,
 )
@@ -63,9 +64,9 @@ def test_a_stored_parameter_set_reads_back_with_every_strategy():
     stored = StrategyParameterSet.model_validate({"simple": {"top_k": 3}}).model_dump(mode="json")
 
     assert list(stored) == list(STRATEGY_PARAMETER_MODELS)
-    assert StrategyParameterSet.model_validate(stored).parameters_of("simple").model_dump() == {
-        "top_k": 3
-    }
+    assert StrategyParameterSet.model_validate(stored).parameters_of("simple") == SimpleParameters(
+        top_k=3
+    )
 
 
 def test_an_unknown_parameter_names_its_strategy():
@@ -241,3 +242,13 @@ def test_a_strategy_without_a_builder_stops_the_server(monkeypatch):
 
     with pytest.raises(StrategyRegistriesDisagreeError, match="strategy builders miss agentic"):
         strategy_registry.ensure_registries_agree()
+
+
+def test_the_answer_style_reaches_the_answer_prompt(ingested_harness):
+    result = run_strategy(
+        ingested_harness, "simple", parameters={"simple": {"answer_generator": "cite_first"}}
+    )
+
+    assert result.answer
+    assert "answer.synthesize" in trace_steps_by_name(result)
+    assert ingested_harness.language_model.requests[-1].prompt_name == "answer.cite_first"
