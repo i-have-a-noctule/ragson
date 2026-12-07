@@ -1,5 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
+	ArrowRight,
 	Database,
 	Flag,
 	FlaskConical,
@@ -277,7 +278,10 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 					ingestedKnowledgeBases.length < knowledgeBases.data.length && (
 						<p className="hint">
 							Knowledge bases marked No index cannot run yet.{" "}
-							<Link to="/knowledge-bases">Build an index</Link>
+							<Link to="/knowledge-bases">
+								Build an index
+								<ArrowRight size={12} aria-hidden="true" />
+							</Link>
 						</p>
 					)}
 			</div>
@@ -298,7 +302,10 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 								No dataset is assigned to this knowledge base.
 							</p>
 							<Button asChild variant="text">
-								<Link to="/datasets">Open Datasets</Link>
+								<Link to="/datasets">
+									Open Datasets
+									<ArrowRight size={14} aria-hidden="true" />
+								</Link>
 							</Button>
 						</div>
 					)}

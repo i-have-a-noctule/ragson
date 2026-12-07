@@ -1,5 +1,6 @@
 import {
 	Activity,
+	Check,
 	Cpu,
 	Database,
 	LayoutGrid,
@@ -10,15 +11,8 @@ import { useState } from "react";
 import { formatInt } from "@/shared/lib/format";
 import { Button } from "@/shared/ui/button";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
+import { DataTable, type DataTableColumn } from "@/shared/ui/DataTable";
 import { StatusPill } from "@/shared/ui/StatusPill";
-import {
-	Table,
-	TableBody,
-	TableCell,
-	TableHead,
-	TableHeader,
-	TableRow,
-} from "@/shared/ui/table";
 import { describeIndex } from "../model/chunkers";
 import type { IndexInfo } from "../model/knowledge-base-types";
 import { IndexBuildProgress } from "./IndexBuildProgress";
@@ -80,6 +74,7 @@ export function MakeDefaultButton({
 			aria-busy={isWorking || undefined}
 			onClick={() => void makeDefault()}
 		>
+			<Check size={14} aria-hidden="true" />
 			{isWorking ? "Making default" : "Make default"}
 		</Button>
 	);
@@ -88,9 +83,13 @@ export function MakeDefaultButton({
 interface KnowledgeBaseIndexesProps {
 	knowledgeBaseId: string;
 	indexes: IndexInfo[];
-	onDelete: (index: IndexInfo) => Promise<void>;
+	onDelete: (indexes: IndexInfo[]) => Promise<void>;
 	onMakeDefault: (index: IndexInfo) => Promise<void>;
 }
+
+/** The default index stays, and a building index cannot be deleted until it finishes. */
+const isDeletable = (index: IndexInfo) =>
+	!index.is_default && index.status !== "building";
 
 export function KnowledgeBaseIndexes({
 	knowledgeBaseId,
@@ -106,108 +105,127 @@ export function KnowledgeBaseIndexes({
 		0,
 		...indexes.map((index) => index.average_chunk_characters ?? 0),
 	);
+	const columns: DataTableColumn<IndexInfo>[] = [
+		{
+			id: "index",
+			header: "Index",
+			icon: Database,
+			sortValue: (index) => index.index_id,
+			cell: (index) => (
+				<>
+					<span className="data-table-name">
+						<span className="mc-mono">{index.index_id}</span>
+						{index.is_default && <span className="index-chip">default</span>}
+					</span>
+					<p className="data-table-meta">{describeIndex(index)}</p>
+					{index.error && <p className="row-error">{index.error}</p>}
+				</>
+			),
+		},
+		{
+			id: "embedding",
+			header: "Embedding",
+			icon: Cpu,
+			sortValue: (index) => index.embedding_model ?? null,
+			cell: (index) => (
+				<code className="index-embedding">
+					{index.embedding_model ?? "Server default"}
+				</code>
+			),
+		},
+		{
+			id: "status",
+			header: "Status",
+			icon: Activity,
+			sortValue: (index) => index.status,
+			cell: (index) => (
+				<span className="data-table-progress">
+					<IndexStatusPill index={index} />
+					{index.status === "building" && (
+						<IndexBuildProgress progress={index.progress} />
+					)}
+				</span>
+			),
+		},
+		{
+			id: "chunks",
+			header: "Chunks",
+			icon: LayoutGrid,
+			align: "end",
+			sortValue: (index) => index.chunks,
+			cell: (index) => (
+				<span className="data-table-meter">
+					<SizeBar measurement={index.chunks} maximum={largestChunkCount} />
+					<span className="data-table-number">{formatInt(index.chunks)}</span>
+				</span>
+			),
+		},
+		{
+			id: "average",
+			header: "Average chunk",
+			icon: Ruler,
+			align: "end",
+			sortValue: (index) => index.average_chunk_characters ?? null,
+			cell: (index) => (
+				<span className="data-table-meter">
+					<SizeBar
+						measurement={index.average_chunk_characters}
+						maximum={largestAverage}
+					/>
+					<span className="data-table-number">
+						{index.average_chunk_characters == null
+							? "n/a"
+							: `${formatInt(Math.round(index.average_chunk_characters))} characters`}
+					</span>
+				</span>
+			),
+		},
+	];
 	return (
-		<Table>
-			<caption className="sr-only">Indexes of {knowledgeBaseId}</caption>
-			<TableHeader>
-				<TableRow>
-					<TableHead scope="col" className="sticky-col" icon={Database}>
-						Index
-					</TableHead>
-					<TableHead scope="col" icon={Cpu}>
-						Embedding
-					</TableHead>
-					<TableHead scope="col" icon={Activity}>
-						Status
-					</TableHead>
-					<TableHead scope="col" icon={LayoutGrid}>
-						Chunks
-					</TableHead>
-					<TableHead scope="col" icon={Ruler}>
-						Average chunk
-					</TableHead>
-					<TableHead scope="col">
-						<span className="sr-only">Actions</span>
-					</TableHead>
-				</TableRow>
-			</TableHeader>
-			<TableBody>
-				{indexes.map((index) => (
-					<TableRow key={index.index_id}>
-						<TableHead scope="row" className="sticky-col">
-							<span className="strategy-cell index-name-cell">
-								<span>
-									{index.index_id}
-									{index.is_default && (
-										<>
-											{" "}
-											<span className="index-chip">default</span>
-										</>
-									)}
-								</span>
-								<span className="strategy-id">{describeIndex(index)}</span>
-								{index.error && <p className="row-error">{index.error}</p>}
-							</span>
-						</TableHead>
-						<TableCell>
-							<code className="index-embedding">
-								{index.embedding_model ?? "Server default"}
-							</code>
-						</TableCell>
-						<TableCell>
-							<div className="index-status-cell">
-								<IndexStatusPill index={index} />
-								{index.status === "building" && (
-									<IndexBuildProgress progress={index.progress} />
-								)}
-							</div>
-						</TableCell>
-						<TableCell>
-							<div className="metric">
-								<span className="metric-value">{formatInt(index.chunks)}</span>
-								<SizeBar
-									measurement={index.chunks}
-									maximum={largestChunkCount}
-								/>
-							</div>
-						</TableCell>
-						<TableCell>
-							<div className="metric">
-								<span className="metric-value">
-									{index.average_chunk_characters == null
-										? "n/a"
-										: `${formatInt(Math.round(index.average_chunk_characters))} characters`}
-								</span>
-								<SizeBar
-									measurement={index.average_chunk_characters}
-									maximum={largestAverage}
-								/>
-							</div>
-						</TableCell>
-						<TableCell className="index-actions-cell">
-							{index.is_default ? (
-								<span className="hint">Replace it with Re-index</span>
-							) : (
-								<div className="run-actions">
-									<MakeDefaultButton
-										index={index}
-										onMakeDefault={onMakeDefault}
-									/>
-									<ConfirmButton
-										label="Delete"
-										icon={Trash2}
-										variant="text"
-										tone="danger"
-										confirmLabel="Delete for good"
-										disabled={index.status === "building"}
-										onConfirm={() => onDelete(index)}
-									/>
-								</div>
-							)}
-						</TableCell>
-					</TableRow>
-				))}
-			</TableBody>
-		</Table>
+		<DataTable
+			label={`Indexes of ${knowledgeBaseId}`}
+			columns={columns}
+			rows={indexes}
+			rowKey={(index) => index.index_id}
+			rowLabel={(index) => index.index_id}
+			status="success"
+			empty={null}
+			rowActions={(index) =>
+				index.is_default ? (
+					<span className="hint">Replace it with Re-index</span>
+				) : (
+					<span className="data-table-row-actions">
+						<MakeDefaultButton index={index} onMakeDefault={onMakeDefault} />
+						<ConfirmButton
+							label={`Delete ${index.index_id}`}
+							icon={Trash2}
+							variant="text"
+							tone="danger"
+							confirmLabel="Delete for good"
+							disabled={index.status === "building"}
+							onConfirm={() => onDelete([index])}
+						/>
+					</span>
+				)
+			}
+			selection={{
+				isSelectable: isDeletable,
+				unselectableReason:
+					"The default index and a building index cannot be deleted.",
+				actions: (selected, clear) => (
+					<ConfirmButton
+						variant="quiet"
+						tone="danger"
+						labelIcon={Trash2}
+						label={`Delete ${formatInt(selected.length)}`}
+						confirmLabel={`Delete ${formatInt(selected.length)} for good`}
+						onConfirm={async () => {
+							await onDelete(selected);
+							clear();
+						}}
+					/>
+				),
+			}}
+		/>
 	);
 }

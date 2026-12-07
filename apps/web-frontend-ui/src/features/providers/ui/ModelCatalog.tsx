@@ -1,5 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
-import { Activity, Cpu, Search, Trash2, Users, Zap } from "lucide-react";
+import {
+	Activity,
+	Check,
+	ChevronDown,
+	Cpu,
+	Download,
+	RotateCcw,
+	Search,
+	Trash2,
+	Users,
+	X,
+	Zap,
+} from "lucide-react";
 import { type SyntheticEvent, useMemo, useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import type { components } from "@/shared/api/schema.gen";
@@ -278,6 +290,7 @@ function RoleAssignments({
 										title={canWrite ? undefined : writeDisabledReason}
 										onClick={() => onAssign(role, null)}
 									>
+										<RotateCcw size={14} aria-hidden="true" />
 										Use environment default
 									</Button>
 								)}
@@ -289,6 +302,7 @@ function RoleAssignments({
 										title={canWrite ? undefined : writeDisabledReason}
 										onClick={() => onAssign(role, selection)}
 									>
+										<Check size={14} aria-hidden="true" />
 										Make default
 									</Button>
 								)}
@@ -362,6 +376,7 @@ function CatalogRow({
 							title={writeTitle}
 							onClick={() => onDownload(localModel)}
 						>
+							<Download size={14} aria-hidden="true" />
 							Download
 						</Button>
 					)}
@@ -374,6 +389,7 @@ function CatalogRow({
 							onClick={onToggleAssign}
 						>
 							Use for
+							<ChevronDown size={14} aria-hidden="true" />
 						</Button>
 					)}
 					{isDownloaded && localModel && (
@@ -620,6 +636,7 @@ export function ModelCatalog({
 							or minilm.
 						</p>
 						<Button type="button" variant="text" onClick={() => setQuery("")}>
+							<X size={14} aria-hidden="true" />
 							Clear search
 						</Button>
 					</div>

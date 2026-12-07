@@ -2,21 +2,37 @@ import { Link } from "@tanstack/react-router";
 import {
 	Box,
 	ChevronRight,
+	Clock,
 	Database,
+	FileText,
+	Hash,
 	Layers,
 	type LucideIcon,
 	PenLine,
+	Play,
 	Sparkles,
+	Trash2,
 } from "lucide-react";
 import { Tabs as TabsPrimitive } from "radix-ui";
+import { useState } from "react";
 import {
 	displayNameOf,
 	type KnowledgeBaseInfo,
 } from "@/features/knowledge-bases";
+import { messageOf } from "@/shared/api/api-error";
+import { batchFailureMessage } from "@/shared/lib/batch-delete";
 import { formatDateTime, formatInt } from "@/shared/lib/format";
+import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { ConfirmButton } from "@/shared/ui/ConfirmButton";
+import {
+	DataTable,
+	type DataTableColumn,
+	DataTableRowLink,
+} from "@/shared/ui/DataTable";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { Section } from "@/shared/ui/Section";
+import { useDeleteDatasets } from "../api/dataset-mutations";
 import { NO_KNOWLEDGE_BASE_LABEL } from "../model/dataset-knowledge-bases";
 import {
 	countOfSource,
@@ -38,22 +54,17 @@ const TAB_ICONS: Record<DatasetTab, LucideIcon> = {
 	seed: Box,
 };
 
-const caseCountLabel = (count: number) =>
-	`${formatInt(count)} ${count === 1 ? "case" : "cases"}`;
+const DATASET_DELETE_CONFIRMATION = "Delete for good";
 
-interface DatasetRowProps {
-	dataset: DatasetSummary;
-	knowledgeBases: KnowledgeBaseInfo[];
-	showsSource: boolean;
-	onChooseKnowledgeBase: (datasetId: string) => void;
-}
-
-function DatasetRow({
+function KnowledgeBasePicker({
 	dataset,
 	knowledgeBases,
-	showsSource,
 	onChooseKnowledgeBase,
-}: DatasetRowProps) {
+}: {
+	dataset: DatasetSummary;
+	knowledgeBases: KnowledgeBaseInfo[];
+	onChooseKnowledgeBase: (datasetId: string) => void;
+}) {
 	const link = knowledgeBaseLinkOf(
 		dataset,
 		knowledgeBases.map((knowledgeBase) => knowledgeBase.id),
@@ -61,66 +72,222 @@ function DatasetRow({
 	const knowledgeBase = knowledgeBases.find(
 		(candidate) => candidate.id === link.knowledgeBaseId,
 	);
-	const knowledgeBaseLabel = knowledgeBase
-		? displayNameOf(knowledgeBase)
-		: link.knowledgeBaseId
-			? `${link.knowledgeBaseId}, not on this server`
-			: NO_KNOWLEDGE_BASE_LABEL;
-	const canRun = knowledgeBase?.ingested === true;
 	return (
-		<li className="role-row">
-			<div className="role-row-name">
-				<span className="role-row-title">
-					<Link
-						className="mc-name dataset-row-link"
-						to="/datasets/$datasetId"
-						params={{ datasetId: dataset.dataset_id }}
-					>
-						{dataset.name}
-					</Link>
-					{showsSource && <DatasetSourceTag source={dataset.source} />}
-				</span>
-				<span className="mc-sub dataset-row-summary">
-					{caseCountLabel(dataset.case_count)} ·{" "}
-					{dataset.description ||
-						`Updated ${formatDateTime(dataset.updated_at)}`}
-				</span>
-			</div>
-			<div className="role-row-controls">
-				{canRun && knowledgeBase && (
-					<Button asChild variant="text">
-						<Link
-							to="/experiments/new"
-							search={{
-								knowledgeBaseId: knowledgeBase.id,
-								datasetId: dataset.dataset_id,
-							}}
+		<button
+			type="button"
+			className="role-picker"
+			data-empty={!link.isListed || undefined}
+			onClick={() => onChooseKnowledgeBase(dataset.dataset_id)}
+		>
+			<span className="sr-only">
+				Change the knowledge base of {dataset.name}. Now:{" "}
+			</span>
+			<Layers className="role-picker-icon" aria-hidden="true" />
+			<span className="role-picker-model">
+				{knowledgeBaseLabelOf(dataset, knowledgeBases)}
+			</span>
+			{knowledgeBase && !knowledgeBase.ingested && (
+				<span className="role-picker-problem">No index</span>
+			)}
+			{link.otherCount > 0 && (
+				<span className="mc-sub">+{link.otherCount}</span>
+			)}
+			<ChevronRight className="role-picker-chevron" aria-hidden="true" />
+		</button>
+	);
+}
+
+function knowledgeBaseLabelOf(
+	dataset: DatasetSummary,
+	knowledgeBases: KnowledgeBaseInfo[],
+) {
+	const link = knowledgeBaseLinkOf(
+		dataset,
+		knowledgeBases.map((knowledgeBase) => knowledgeBase.id),
+	);
+	const knowledgeBase = knowledgeBases.find(
+		(candidate) => candidate.id === link.knowledgeBaseId,
+	);
+	if (knowledgeBase) return displayNameOf(knowledgeBase);
+	return link.knowledgeBaseId
+		? `${link.knowledgeBaseId}, not on this server`
+		: NO_KNOWLEDGE_BASE_LABEL;
+}
+
+function runnableKnowledgeBaseOf(
+	dataset: DatasetSummary,
+	knowledgeBases: KnowledgeBaseInfo[],
+) {
+	const { knowledgeBaseId } = knowledgeBaseLinkOf(
+		dataset,
+		knowledgeBases.map((knowledgeBase) => knowledgeBase.id),
+	);
+	return knowledgeBases.find(
+		(candidate) => candidate.id === knowledgeBaseId && candidate.ingested,
+	);
+}
+
+interface DatasetTableProps {
+	datasets: DatasetSummary[];
+	knowledgeBases: KnowledgeBaseInfo[];
+	showsSource: boolean;
+	onChooseKnowledgeBase: (datasetId: string) => void;
+}
+
+function DatasetTable({
+	datasets,
+	knowledgeBases,
+	showsSource,
+	onChooseKnowledgeBase,
+}: DatasetTableProps) {
+	const deleteDatasets = useDeleteDatasets();
+	const [failureMessage, setFailureMessage] = useState<string | null>(null);
+	const remove = async (datasetIds: string[]) => {
+		setFailureMessage(null);
+		try {
+			const result = await deleteDatasets.mutateAsync(datasetIds);
+			setFailureMessage(
+				batchFailureMessage(
+					result,
+					(datasetId) =>
+						datasets.find((dataset) => dataset.dataset_id === datasetId)
+							?.name ?? datasetId,
+				),
+			);
+		} catch (error) {
+			setFailureMessage(messageOf(error, "The datasets could not be deleted."));
+		}
+	};
+	const columns: DataTableColumn<DatasetSummary>[] = [
+		{
+			id: "name",
+			header: "Dataset",
+			icon: Database,
+			sortValue: (dataset) => dataset.name,
+			cell: (dataset) => (
+				<>
+					<span className="data-table-name">
+						<DataTableRowLink
+							to="/datasets/$datasetId"
+							params={{ datasetId: dataset.dataset_id }}
 						>
-							Run experiment
-						</Link>
-					</Button>
-				)}
-				<button
-					type="button"
-					className="role-picker"
-					data-empty={!link.isListed || undefined}
-					onClick={() => onChooseKnowledgeBase(dataset.dataset_id)}
-				>
-					<span className="sr-only">
-						Change the knowledge base of {dataset.name}. Now:{" "}
+							{dataset.name}
+						</DataTableRowLink>
+						{showsSource && <DatasetSourceTag source={dataset.source} />}
 					</span>
-					<Layers className="role-picker-icon" aria-hidden="true" />
-					<span className="role-picker-model">{knowledgeBaseLabel}</span>
-					{knowledgeBase && !canRun && (
-						<span className="role-picker-problem">No index</span>
+					{dataset.description && (
+						<p className="data-table-meta" title={dataset.description}>
+							{dataset.description}
+						</p>
 					)}
-					{link.otherCount > 0 && (
-						<span className="mc-sub">+{link.otherCount}</span>
-					)}
-					<ChevronRight className="role-picker-chevron" aria-hidden="true" />
-				</button>
-			</div>
-		</li>
+				</>
+			),
+		},
+		{
+			id: "cases",
+			header: "Cases",
+			icon: Hash,
+			align: "end",
+			sortValue: (dataset) => dataset.case_count,
+			cell: (dataset) => (
+				<span className="data-table-number">
+					{formatInt(dataset.case_count)}
+				</span>
+			),
+		},
+		{
+			id: "knowledge-base",
+			header: "Knowledge base",
+			icon: Layers,
+			sortValue: (dataset) => knowledgeBaseLabelOf(dataset, knowledgeBases),
+			cell: (dataset) => (
+				<KnowledgeBasePicker
+					dataset={dataset}
+					knowledgeBases={knowledgeBases}
+					onChooseKnowledgeBase={onChooseKnowledgeBase}
+				/>
+			),
+		},
+		{
+			id: "updated",
+			header: "Updated",
+			icon: Clock,
+			align: "end",
+			sortValue: (dataset) => dataset.updated_at,
+			cell: (dataset) => (
+				<span className="data-table-muted">
+					{formatDateTime(dataset.updated_at)}
+				</span>
+			),
+		},
+	];
+	return (
+		<>
+			{failureMessage && <Alert>{failureMessage}</Alert>}
+			<DataTable
+				label="Datasets"
+				columns={columns}
+				rows={datasets}
+				rowKey={(dataset) => dataset.dataset_id}
+				rowLabel={(dataset) => dataset.name}
+				status="success"
+				empty={null}
+				initialSort={{ columnId: "updated", direction: "descending" }}
+				toolbar={
+					<span>
+						Select rows to delete several datasets. Shift-click selects a range.
+					</span>
+				}
+				summary={`${formatInt(datasets.length)} ${datasets.length === 1 ? "dataset" : "datasets"}`}
+				rowActions={(dataset) => {
+					const knowledgeBase = runnableKnowledgeBaseOf(
+						dataset,
+						knowledgeBases,
+					);
+					return (
+						<span className="data-table-row-actions">
+							{knowledgeBase && (
+								<Button asChild variant="text">
+									<Link
+										to="/experiments/new"
+										search={{
+											knowledgeBaseId: knowledgeBase.id,
+											datasetId: dataset.dataset_id,
+										}}
+									>
+										<Play size={14} aria-hidden="true" />
+										Run experiment
+									</Link>
+								</Button>
+							)}
+							<ConfirmButton
+								icon={Trash2}
+								variant="text"
+								tone="danger"
+								label={`Delete ${dataset.name}`}
+								confirmLabel={DATASET_DELETE_CONFIRMATION}
+								onConfirm={() => remove([dataset.dataset_id])}
+							/>
+						</span>
+					);
+				}}
+				selection={{
+					actions: (selected, clear) => (
+						<ConfirmButton
+							variant="quiet"
+							tone="danger"
+							labelIcon={Trash2}
+							label={`Delete ${formatInt(selected.length)}`}
+							confirmLabel={`Delete ${formatInt(selected.length)} for good`}
+							onConfirm={async () => {
+								await remove(selected.map((dataset) => dataset.dataset_id));
+								clear();
+							}}
+						/>
+					),
+				}}
+			/>
+		</>
 	);
 }
 
@@ -139,28 +306,50 @@ function KnowledgeBasesWithoutDataset({
 			<p className="panel-intro">
 				Experiments need a dataset for these knowledge bases.
 			</p>
-			<ul className="role-rows">
-				{knowledgeBases.map((knowledgeBase) => (
-					<li key={knowledgeBase.id} className="role-row">
-						<div className="role-row-name">
-							<span className="mc-name">{displayNameOf(knowledgeBase)}</span>
-							<span className="mc-sub">
-								{formatInt(knowledgeBase.documents)} documents
+			<DataTable
+				label="Knowledge bases without a dataset"
+				columns={[
+					{
+						id: "name",
+						header: "Knowledge base",
+						icon: Layers,
+						sortValue: (knowledgeBase) => displayNameOf(knowledgeBase),
+						cell: (knowledgeBase) => (
+							<span className="data-table-name">
+								{displayNameOf(knowledgeBase)}
 							</span>
-						</div>
-						<div className="role-row-controls">
-							<Button asChild variant="text">
-								<Link
-									to="/datasets/generate"
-									search={{ knowledgeBaseId: knowledgeBase.id }}
-								>
-									Generate dataset
-								</Link>
-							</Button>
-						</div>
-					</li>
-				))}
-			</ul>
+						),
+					},
+					{
+						id: "documents",
+						header: "Documents",
+						icon: FileText,
+						align: "end",
+						sortValue: (knowledgeBase) => knowledgeBase.documents,
+						cell: (knowledgeBase) => (
+							<span className="data-table-number">
+								{formatInt(knowledgeBase.documents)}
+							</span>
+						),
+					},
+				]}
+				rows={knowledgeBases}
+				rowKey={(knowledgeBase) => knowledgeBase.id}
+				rowLabel={displayNameOf}
+				status="success"
+				empty={null}
+				rowActions={(knowledgeBase) => (
+					<Button asChild variant="text">
+						<Link
+							to="/datasets/generate"
+							search={{ knowledgeBaseId: knowledgeBase.id }}
+						>
+							<Sparkles size={14} aria-hidden="true" />
+							Generate dataset
+						</Link>
+					</Button>
+				)}
+			/>
 		</Section>
 	);
 }
@@ -233,23 +422,12 @@ export function DatasetSourceTabs({
 								import a CSV, or write the cases by hand.
 							</EmptyState>
 						) : (
-							<>
-								<div className="dataset-rows-head" aria-hidden="true">
-									<span>Dataset</span>
-									<span>Knowledge base</span>
-								</div>
-								<ul className="role-rows">
-									{shown.map((dataset) => (
-										<DatasetRow
-											key={dataset.dataset_id}
-											dataset={dataset}
-											knowledgeBases={knowledgeBases}
-											showsSource={source === "all"}
-											onChooseKnowledgeBase={onChooseKnowledgeBase}
-										/>
-									))}
-								</ul>
-							</>
+							<DatasetTable
+								datasets={shown}
+								knowledgeBases={knowledgeBases}
+								showsSource={source === "all"}
+								onChooseKnowledgeBase={onChooseKnowledgeBase}
+							/>
 						)}
 						{source === "all" && (
 							<KnowledgeBasesWithoutDataset

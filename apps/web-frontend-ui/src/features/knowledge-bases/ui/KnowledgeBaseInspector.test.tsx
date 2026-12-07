@@ -62,7 +62,7 @@ function renderInspector(
 		knowledgeBase,
 		indexes,
 		loadError: undefined,
-		onDeleteIndex: vi.fn(async () => {}),
+		onDeleteIndexes: vi.fn(async () => {}),
 		onMakeDefaultIndex: vi.fn(async () => {}),
 		onDeleted: vi.fn(),
 		...overrides,
@@ -141,13 +141,15 @@ test("deletes an index after a second click and reports it", async () => {
 	const table = screen.getByRole("table", {
 		name: "Indexes of support-tickets",
 	});
-	await userEvent.click(within(table).getByRole("button", { name: "Delete" }));
-	expect(props.onDeleteIndex).not.toHaveBeenCalled();
+	await userEvent.click(
+		within(table).getByRole("button", { name: "Delete semantic-p95" }),
+	);
+	expect(props.onDeleteIndexes).not.toHaveBeenCalled();
 	await userEvent.click(
 		within(table).getByRole("button", { name: "Delete for good" }),
 	);
 
-	expect(props.onDeleteIndex).toHaveBeenCalledWith(indexes[1]);
+	expect(props.onDeleteIndexes).toHaveBeenCalledWith([indexes[1]]);
 	expect(
 		await screen.findByText("Deleted index semantic-p95."),
 	).toBeInTheDocument();
@@ -155,7 +157,7 @@ test("deletes an index after a second click and reports it", async () => {
 
 test("shows the backend message when deleting an index fails", async () => {
 	renderInspector({
-		onDeleteIndex: vi.fn(async () => {
+		onDeleteIndexes: vi.fn(async () => {
 			throw new ApiError("The vector store is unreachable.", 503);
 		}),
 	});
@@ -164,7 +166,9 @@ test("shows the backend message when deleting an index fails", async () => {
 	const table = screen.getByRole("table", {
 		name: "Indexes of support-tickets",
 	});
-	await userEvent.click(within(table).getByRole("button", { name: "Delete" }));
+	await userEvent.click(
+		within(table).getByRole("button", { name: "Delete semantic-p95" }),
+	);
 	await userEvent.click(
 		within(table).getByRole("button", { name: "Delete for good" }),
 	);
@@ -255,7 +259,9 @@ test("makes a ready index the default and leaves failed ones alone", async () =>
 	const table = await openIndexesTable();
 	const [failedRow, readyRow] = within(table)
 		.getAllByRole("row")
-		.filter((row) => within(row).queryByRole("button", { name: "Delete" }));
+		.filter((row) =>
+			within(row).queryByRole("button", { name: /^Delete [a-z]/ }),
+		);
 	expect(
 		within(failedRow).getByRole("button", { name: "Make default" }),
 	).toBeDisabled();

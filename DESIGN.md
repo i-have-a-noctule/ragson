@@ -271,17 +271,44 @@ Keep the actions; rank them by weight. Every action takes the lightest rung that
 | 1 | `primary` | Live Wire button, black text, bevel | The main action of the screen, or of a drawer or dialog footer. On a section screen it goes to its own level 2 screen, never to a drawer or dialog | One per screen (one per footer) |
 | 2 | `secondary` | Graphite button with a hairline | The main action of one region: a banner, an empty state, an inspector header, a lane | One per region |
 | 3 | `quiet` | No fill until hover (then Graphite) | Cancel, Back, Close, Try again, Refresh, and supporting actions next to a primary or secondary | No limit, never alone as the main action |
-| 4 | `text` | Violet text, underline on hover | The usual action on a row, card or table row (View, Manage, Change, Make default), or an action inside a sentence | One per item |
+| 4 | `text` | Violet text, underline on hover, always with an icon | The usual action on a row, card or table row (View, Manage, Change, Make default), or an action inside a sentence | One per item |
 | 5 | `icon` (`IconButton`) | 36px square icon button, tooltip and `aria-label` | Routine actions repeated on items (Test, Details, Edit, Delete, Remove) | Any, always with a tooltip |
 
 - A row, card or table row never holds a `primary` or `secondary` button. Items use `text` and `icon` only.
 - Danger: `tone="danger"` turns any rung Coral. Destructive actions always go through `ConfirmButton`. On an item it rests as a trash icon (`icon={Trash2}`) and opens into its Coral confirm label on the first click; in a header it is a `quiet` danger button.
-- Every button that starts work has a leading icon (`Plus`, `Play`, `Check`, `RefreshCw`, `Upload`, `Download`). Buttons have an 8px radius; `primary` is 44px high, `secondary` and `quiet` 40px, `icon` 36px.
+- Every button that starts work has a leading icon (`Plus`, `Play`, `Check`, `RefreshCw`, `Upload`, `Download`).
+- **A text link that does something always shows an icon**, so it reads as an action and not as plain text. This covers `text` buttons and links inside sentences:
+    - An action puts the icon of its verb first: `Play` Run experiment, `Pencil` Edit, `Check` Make default, `RotateCcw` Restore, `X` Clear, `Download`, `Sparkles` Generate.
+    - A link that goes to another screen ends with `ArrowRight` (Manage, Open Models, Continue setup).
+    - A link to another site ends with `ExternalLink`.
+    - Use 14px in buttons and 12px inside a sentence.
+- The name of a table row that opens its screen ends with a `ChevronRight` (`DataTableRowLink`). Buttons have an 8px radius; `primary` is 44px high, `secondary` and `quiet` 40px, `icon` 36px.
 - Order inside a group: the heavier action last (on the right), the usual `text` action before the icons.
 - Self-check before a UI change is done: name the rung of every button you added and check the limits above. Two buttons with the same weight in one region means one of them is the wrong rung.
 
-### Tables (`shared/ui/Table`)
-13px cells, 11px uppercase headers in Smoke, hairline rows, a light hover. The selected row has a Graphite fill. Scores show a 6px meter and a mono value. The best value in a column is violet. Tables with data-sized rows are capped and scroll (`table-scroll-capped`).
+### Data table (`shared/ui/DataTable`): the official table
+Every list of records people open or act on (datasets, knowledge bases, experiments, runs, connections, indexes, stores) is a `DataTable`. It is the "Bulk selection" pattern, and nothing else draws a list of records:
+
+- **One data canvas.** Obsidian, 12px radius, `--elevation-card`. Nothing inside it gets a second frame, and on a dashboard grid it spans all 12 columns instead of sitting in a `Panel`.
+- **Toolbar.** The top band holds a one-line hint (or a search and filters) on the left and the real count on the right ("6 datasets").
+- **Selection bar.** When rows are selected, the toolbar turns Graphite and shows "N selected", a quiet Clear and the bulk actions. Heavier actions go last, the region action is `secondary`, and a delete is a quiet danger `ConfirmButton` with a `Trash2` label icon.
+- **Checkboxes only where a real bulk action exists.** Examples: delete, test, or compare two. A row that cannot take the action (built in, active, default) shows a disabled box with a tooltip that says why. Shift-click selects a range. The header box selects every selectable row and shows a dash when only some are selected.
+- **Real column headers.** 11px uppercase Smoke labels, each with its 13px icon, sticky while the body scrolls. Every column that holds data people compare sorts. The sorted column shows a violet arrow and sets `aria-sort`. Names sort ascending first; counts and dates descending first.
+- **Rows.**
+    - Cells are 13px with hairlines between rows.
+    - The hover is Carbon, and a selected row is Graphite.
+    - Numbers and dates are right-aligned in mono.
+    - The first column names the row. When the row opens a level 2 screen, the name is a `DataTableRowLink`: strong text with a trailing chevron.
+    - A picker in a cell (a control) may open a level 3 drawer.
+- **Row actions.** The last column holds only `text` buttons and `IconButton`s, with a delete as an icon `ConfirmButton`. Never a `primary` or `secondary` button on a row.
+- **States inside the canvas.**
+    - Loading shows skeleton rows.
+    - An error shows the inline alert with Try again.
+    - An empty list shows the `EmptyState`, with the action that fills it.
+- **Height.** The body caps at 560px and scrolls in place.
+- **Bulk deletes use one request.** Each record has a `POST /<records>/batch-delete` endpoint that returns `{ deleted, failures }`. The table names every item that stayed, with its reason.
+
+Comparison and visualization tables (scorecards, funnels, matrices, the editable case grid) are not lists of records. They keep `shared/ui/Table`: 13px cells, 11px uppercase headers in Smoke, hairline rows, a light hover. Scores show a 6px meter and a mono value, the best value in a column is violet, and data-sized tables are capped (`table-scroll-capped`).
 
 ### Inputs and pickers
 Carbon fill, 8px radius, hairline, a violet 1px inset on focus. Labels are 12-13px medium in Cloud. Model and store pickers show the vendor logo before the mono model name.
@@ -321,7 +348,8 @@ Pipeline stages are 8px-radius nodes on Carbon with a teal 1px inset, joined by 
 - Use mono text for ids, models, paths, numbers and step names.
 - Separate surfaces with tone and hairlines.
 - Group content with a heading, space and one hairline before you reach for a box.
-- Show a list of similar things as rows split by hairlines; mark the selected row with the Graphite fill.
+- Show a list of records as a `DataTable`: real column headers, sortable columns, checkboxes only where a bulk action exists, and the selected row in Graphite.
+- Give every text action and link an icon: the verb icon first, `ArrowRight` last for another screen, `ExternalLink` last for another site.
 - Open a detail, an editor or a chooser with its own actions as a level 2 screen, with a Back arrow above its page header.
 
 ### Do not
@@ -336,6 +364,8 @@ Pipeline stages are 8px-radius nodes on Carbon with a teal 1px inset, joined by 
 - Put body text below 14px, or use em-dashes in UI copy.
 - Add a frame without one of the four roles in "Earned containers", or put a frame inside a frame (controls and the current selection are the only exceptions).
 - Put a vendor logo, a fact or a list item in its own tile or well.
+- Draw a list of records as plain rows with a fake header, or put a table canvas inside a `Panel`.
+- Leave a text action or a link without an icon.
 - Open a drawer or a dialog from another drawer or dialog, give a drawer a Back button, or show a level 2 screen in a drawer.
 - Open a drawer or a dialog from the primary action of a screen.
 
@@ -349,6 +379,7 @@ Pipeline stages are 8px-radius nodes on Carbon with a teal 1px inset, joined by 
 - Signals: `#b6abff` healthy and brand, `#ffffff` running, `#ff8a7a` failed, `#61626b` ring for idle.
 - Primary action: `#eef35f` button with black text, one per screen.
 - Button ladder: `primary` once per screen, `secondary` once per region, `quiet` for Cancel/Back/Retry, `text` and `icon` on items, `tone="danger"` plus `ConfirmButton` for destructive actions.
+- Lists of records: `DataTable` only. Text actions and links always carry an icon.
 - Diagrams: `#00cbaa`.
 - Radii: 12px panels, 8px buttons and inputs, 6px pills and chips, fully round only for dots and bars.
 - Frames: only floating layers, controls, the current selection and data canvases. No frame inside a frame.

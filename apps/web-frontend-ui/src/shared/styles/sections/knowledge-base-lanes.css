@@ -201,8 +201,20 @@
 }
 
 .knowledge-base-stage-panel > .table-scroll,
+.knowledge-base-stage-panel > .data-table,
 .knowledge-base-stage-panel > .alert {
 	justify-self: stretch;
+}
+
+/* The stage panel is already the frame, so the table inside it drops its own (DESIGN.md, earned containers). */
+.knowledge-base-stage-panel > .data-table {
+	border-radius: 0;
+	background: transparent;
+	box-shadow: none;
+}
+
+.knowledge-base-stage-panel > .data-table thead th {
+	background: var(--surface-nested);
 }
 
 .knowledge-base-facts {

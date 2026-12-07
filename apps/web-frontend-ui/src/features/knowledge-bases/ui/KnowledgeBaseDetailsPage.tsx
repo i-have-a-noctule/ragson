@@ -3,13 +3,14 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { Layers } from "lucide-react";
 import { useSettledEmbeddingSelection } from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
+import { batchFailureMessage } from "@/shared/lib/batch-delete";
 import { Alert } from "@/shared/ui/Alert";
 import { BackLink } from "@/shared/ui/BackLink";
 import { Button } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import {
-	useDeleteIndex,
+	useDeleteIndexes,
 	useMakeDefaultIndex,
 } from "../api/knowledge-base-mutations";
 import {
@@ -35,19 +36,23 @@ export function KnowledgeBaseDetailsPage({
 	const knowledgeBases = useKnowledgeBases();
 	const embedding = useSettledEmbeddingSelection();
 	const indexes = useQuery(indexesQueryOptions(knowledgeBaseId, embedding));
-	const deleteIndex = useDeleteIndex();
+	const deleteIndexes = useDeleteIndexes();
 	const makeDefaultIndex = useMakeDefaultIndex();
 	const knowledgeBase = knowledgeBases.data?.find(
 		(each) => each.id === knowledgeBaseId,
 	);
 	const sectionSearch = { stage: search.stage };
 
-	const removeIndex = (index: IndexInfo) =>
-		deleteIndex.mutateAsync({
-			knowledgeBaseId: index.knowledge_base_id,
-			indexId: index.index_id,
+	// A partial failure reaches the inspector as an error, which shows it in its notice.
+	const removeIndexes = async (removed: IndexInfo[]) => {
+		const outcome = await deleteIndexes.mutateAsync({
+			knowledgeBaseId,
+			indexIds: removed.map((index) => index.index_id),
 			embedding,
 		});
+		const failure = batchFailureMessage(outcome, (indexId) => indexId);
+		if (failure) throw new Error(failure);
+	};
 
 	const promoteIndex = (index: IndexInfo) =>
 		makeDefaultIndex.mutateAsync({
@@ -115,7 +120,7 @@ export function KnowledgeBaseDetailsPage({
 							? messageOf(indexes.error, "Could not load indexes.")
 							: undefined
 					}
-					onDeleteIndex={removeIndex}
+					onDeleteIndexes={removeIndexes}
 					onMakeDefaultIndex={promoteIndex}
 					onDeleted={() =>
 						void navigate({ to: "/knowledge-bases", search: sectionSearch })

@@ -1,4 +1,11 @@
-import { Boxes, LayoutDashboard, Link, ShieldCheck, Users } from "lucide-react";
+import {
+	Boxes,
+	LayoutDashboard,
+	Link,
+	ShieldCheck,
+	Trash2,
+	Users,
+} from "lucide-react";
 import { Tabs as TabsPrimitive } from "radix-ui";
 import { Fragment, useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
@@ -182,6 +189,7 @@ export function ConnectionInspector({
 					{connection.editable && (
 						<>
 							<ConfirmButton
+								labelIcon={Trash2}
 								label="Delete"
 								confirmLabel="Delete for good"
 								confirmNote="Role defaults that use it are cleared."

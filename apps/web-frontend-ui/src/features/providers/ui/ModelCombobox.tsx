@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, Download, RefreshCw } from "lucide-react";
+import { ChevronDown, Download, ExternalLink, RefreshCw } from "lucide-react";
 import { Fragment, useRef, useState } from "react";
 
 import { messageOf } from "@/shared/api/api-error";
@@ -282,6 +282,7 @@ export function ModelCombobox({
 												rel="noreferrer"
 											>
 												{source.label}
+												<ExternalLink size={12} aria-hidden="true" />
 											</a>
 										</Fragment>
 									))}

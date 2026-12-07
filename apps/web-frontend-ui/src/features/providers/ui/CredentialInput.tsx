@@ -1,4 +1,5 @@
 import {
+	Eraser,
 	Globe,
 	KeyRound,
 	type LucideIcon,
@@ -120,6 +121,7 @@ export function CredentialInput({
 					variant="text"
 					onClick={() => onSecretClear(field.name)}
 				>
+					<Eraser size={14} aria-hidden="true" />
 					Clear saved value
 				</Button>
 			)}

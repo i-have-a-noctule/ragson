@@ -1,4 +1,4 @@
-import { Link, Server } from "lucide-react";
+import { Link, RotateCcw, Server } from "lucide-react";
 import { Fragment } from "react";
 import { StatusBadge } from "@/features/providers";
 import { formatDateTime, formatMs } from "@/shared/lib/format";
@@ -136,6 +136,7 @@ function SlotControls({
 					defaults.sources[kind] === "user" &&
 					(resetNote ? (
 						<ConfirmButton
+							labelIcon={RotateCcw}
 							label="Use environment default"
 							confirmLabel="Switch back"
 							confirmNote={resetNote}
@@ -152,6 +153,7 @@ function SlotControls({
 							title={writeTitle}
 							onClick={() => void applyDefault(null)}
 						>
+							<RotateCcw size={14} aria-hidden="true" />
 							Use environment default
 						</Button>
 					))}

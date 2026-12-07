@@ -89,28 +89,27 @@ export function useMakeDefaultIndex() {
 	});
 }
 
-export function useDeleteIndex() {
+export function useDeleteIndexes() {
 	const invalidateKnowledgeBases = useInvalidateKnowledgeBases();
 	return useMutation({
 		mutationFn: async ({
 			knowledgeBaseId,
-			indexId,
+			indexIds,
 			embedding,
 		}: {
 			knowledgeBaseId: string;
-			indexId: string;
+			indexIds: string[];
 			embedding: ProviderSelection | null;
-		}) => {
-			await api.DELETE(
-				"/knowledge-bases/{knowledge_base_id}/indexes/{index_id}",
-				{
-					params: {
-						path: { knowledge_base_id: knowledgeBaseId, index_id: indexId },
-						query: embeddingQuery(embedding),
+		}) =>
+			dataOf(
+				await api.POST(
+					"/knowledge-bases/{knowledge_base_id}/indexes/batch-delete",
+					{
+						params: { path: { knowledge_base_id: knowledgeBaseId } },
+						body: { index_ids: indexIds, ...embeddingQuery(embedding) },
 					},
-				},
-			);
-		},
+				),
+			),
 		onSettled: invalidateKnowledgeBases,
 	});
 }

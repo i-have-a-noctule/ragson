@@ -187,53 +187,6 @@
 }
 
 /* Datasets list: one row per dataset under its source tab, as the roles on Models. */
-/* Column labels over the rows, as table headers: they name the picker on the right. */
-.dataset-rows-head {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) minmax(220px, 360px);
-	gap: var(--spacing-24);
-	padding-bottom: var(--spacing-8);
-	border-bottom: 1px solid var(--border-hairline);
-	font-size: var(--text-caption);
-	line-height: var(--leading-caption);
-	letter-spacing: var(--tracking-eyebrow);
-	text-transform: uppercase;
-	color: var(--text-subtle);
-}
-
-.dataset-rows-head + .role-rows > .role-row:first-child {
-	padding-top: var(--spacing-12);
-}
-
-@media (max-width: 720px) {
-	.dataset-rows-head {
-		display: none;
-	}
-}
-
-.dataset-row-link {
-	overflow-wrap: anywhere;
-	color: var(--text-strong);
-	text-decoration: none;
-}
-
-.dataset-row-link:hover {
-	text-decoration: underline;
-	text-underline-offset: 3px;
-}
-
-.dataset-row-link:focus-visible {
-	outline: var(--focus-ring);
-	outline-offset: 2px;
-	border-radius: var(--radius-inputs);
-}
-
-/* A generated description runs to several sentences; the row shows its first line. */
-.dataset-row-summary {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
 
 /* Experiments overview panels. */
 .mc-grid > .stat-tile-skeleton {
@@ -323,63 +276,81 @@
 }
 
 /* New dataset screen: the fields of a case, unframed rows split by hairlines (DESIGN.md, earned containers). */
+/* The columns of an imported file: one line of essentials, the reference folded under it. */
 .case-fields {
 	display: grid;
-	gap: var(--spacing-8);
+	gap: var(--spacing-4);
 }
 
+.case-fields .hint code,
+.case-field-list code {
+	font-family: var(--font-code);
+	font-size: var(--text-label-sm);
+	color: var(--text-body);
+}
+
+/* Both groups share one name column through subgrid, so every description starts on the same line. */
+.case-field-reference {
+	display: grid;
+	grid-template-columns: max-content minmax(0, 1fr);
+	column-gap: var(--spacing-20);
+	row-gap: var(--spacing-16);
+	padding: var(--spacing-8) 0 var(--spacing-4);
+}
+
+.case-field-group {
+	display: grid;
+	grid-column: 1 / -1;
+	grid-template-columns: subgrid;
+	row-gap: var(--spacing-8);
+}
+
+.case-field-group-title {
+	grid-column: 1 / -1;
+}
+
+.case-field-group-title {
+	margin: 0;
+	font-size: var(--text-caption);
+	font-weight: var(--font-weight-medium);
+	letter-spacing: 0.023em;
+	text-transform: uppercase;
+	color: var(--text-subtle);
+}
+
+/* A two-column reference: the column name, then what it holds. No icons, tags or rules between rows. */
 .case-field-list {
 	display: grid;
+	grid-column: 1 / -1;
+	grid-template-columns: subgrid;
+	row-gap: var(--spacing-8);
 	margin: 0;
-	padding: 0;
-	list-style: none;
-}
-
-.case-field {
-	display: grid;
-	grid-template-columns: 16px minmax(0, 1fr);
-	column-gap: var(--spacing-12);
-	row-gap: var(--spacing-4);
-	padding: var(--spacing-12) 0;
-}
-
-.case-field + .case-field {
-	border-top: 1px solid var(--border-hairline);
-}
-
-.case-field-icon {
-	width: 16px;
-	height: 16px;
-	margin-top: 2px;
-	color: var(--text-subtle);
-}
-
-.case-field-name {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: var(--spacing-8);
-	font-size: var(--text-body-sm);
-	font-weight: var(--font-weight-medium);
-	color: var(--text-strong);
-}
-
-.case-field-name code {
-	font-family: var(--font-code);
-	font-size: var(--text-label);
-}
-
-.case-field-optional {
-	font-size: var(--text-label-sm);
-	font-weight: var(--font-weight-regular);
-	color: var(--text-subtle);
-}
-
-.case-field-description {
-	grid-column: 2;
 	font-size: var(--text-label);
 	line-height: var(--leading-label);
+}
+
+.case-field-list dt {
+	padding-top: 1px;
+}
+
+.case-field-list dd {
+	margin: 0;
+	max-width: 72ch;
 	color: var(--text-muted);
+}
+
+@media (max-width: 599px) {
+	.case-field-reference {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.case-field-list {
+		row-gap: var(--spacing-4);
+	}
+
+	.case-field-list dd + dt {
+		margin-top: var(--spacing-8);
+	}
 }
 
 .file-template {

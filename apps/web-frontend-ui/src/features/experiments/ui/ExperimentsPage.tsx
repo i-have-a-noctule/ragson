@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { FlaskConical, Plus, RefreshCw } from "lucide-react";
+import { ArrowRight, FlaskConical, Plus, RefreshCw } from "lucide-react";
 import { useKnowledgeBases } from "@/features/knowledge-bases";
 import { Button } from "@/shared/ui/button";
 import { PageHeader } from "@/shared/ui/PageHeader";
@@ -23,7 +23,10 @@ function NewExperimentAction() {
 				</Button>
 				<span className="hint">
 					Needs a knowledge base with an index.{" "}
-					<Link to="/knowledge-bases">Open Knowledge bases</Link>
+					<Link to="/knowledge-bases">
+						Open Knowledge bases
+						<ArrowRight size={12} aria-hidden="true" />
+					</Link>
 				</span>
 			</span>
 		);

@@ -106,6 +106,19 @@ export function useDeleteDataset() {
 	});
 }
 
+export function useDeleteDatasets() {
+	const invalidateDatasets = useInvalidateDatasets();
+	return useMutation({
+		mutationFn: async (datasetIds: string[]) =>
+			dataOf(
+				await api.POST("/datasets/batch-delete", {
+					body: { dataset_ids: datasetIds },
+				}),
+			),
+		onSettled: invalidateDatasets,
+	});
+}
+
 export function useAssignDatasetKnowledgeBases() {
 	const invalidateDatasets = useInvalidateDatasets();
 	return useMutation({

@@ -1,3 +1,4 @@
+import { ExternalLink } from "lucide-react";
 import { BooleanSetting, NumberSetting } from "@/shared/ui/SettingCard";
 import {
 	type FieldDraft,
@@ -41,6 +42,7 @@ function ParameterGuidance({ spec }: { spec: ParameterSpec }) {
 								rel="noopener noreferrer"
 							>
 								{source.label}
+								<ExternalLink size={12} aria-hidden="true" />
 							</a>
 						</li>
 					))}

@@ -124,7 +124,6 @@ function ReadyProviders({
 						connections={connections}
 						canWrite={canWrite}
 						writeDisabledReason={READ_ONLY_REASON}
-						onManage={manage}
 						onFixConnection={fixConnection}
 						onAddConnection={() => onAdd(null)}
 					/>

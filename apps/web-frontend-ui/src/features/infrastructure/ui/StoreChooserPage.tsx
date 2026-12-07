@@ -80,13 +80,6 @@ export function StoreChooserPage({ kind }: { kind: string }) {
 								search: { kind, from: "chooser" },
 							})
 						}
-						onDetails={(connectionId) =>
-							void navigate({
-								to: "/infrastructure/connections/$connectionId",
-								params: { connectionId },
-								search: { kind },
-							})
-						}
 						onEdit={(connection) =>
 							void navigate({
 								to: "/infrastructure/connections/$connectionId/edit",

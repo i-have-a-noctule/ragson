@@ -1,4 +1,4 @@
-import { Minus, Plus } from "lucide-react";
+import { Minus, Plus, RotateCcw } from "lucide-react";
 import type { ReactNode } from "react";
 
 import {
@@ -90,6 +90,7 @@ function SettingFrame({
 						aria-label={`Restore ${title} to ${defaultText}`}
 						onClick={onRestore}
 					>
+						<RotateCcw size={14} aria-hidden="true" />
 						Restore {defaultText}
 					</Button>
 				)}

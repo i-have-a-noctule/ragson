@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Check } from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
 
 import { displayNameOf, useKnowledgeBases } from "@/features/knowledge-bases";
 import { messageOf } from "@/shared/api/api-error";
@@ -59,7 +59,11 @@ export function KnowledgeBaseSelect({
 		return (
 			<p className="hint">
 				No knowledge bases yet.{" "}
-				<Link to="/knowledge-bases/new">Create one</Link> first.
+				<Link to="/knowledge-bases/new">
+					Create one
+					<ArrowRight size={12} aria-hidden="true" />
+				</Link>{" "}
+				first.
 			</p>
 		);
 	if (choices.length > MAXIMUM_RADIO_OPTIONS)

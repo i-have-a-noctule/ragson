@@ -1,5 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { Check, CircleCheck, Plug, PlugZap, Plus } from "lucide-react";
+import {
+	ArrowRight,
+	Check,
+	CircleCheck,
+	Plug,
+	PlugZap,
+	Plus,
+} from "lucide-react";
 import { useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
@@ -108,6 +115,7 @@ function ConnectionChoice({
 					onClick={() => onManage(connection.connection_id)}
 				>
 					Manage
+					<ArrowRight size={14} aria-hidden="true" />
 				</Button>
 			</div>
 		</div>

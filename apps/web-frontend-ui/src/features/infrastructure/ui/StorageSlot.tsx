@@ -7,6 +7,7 @@ import {
 	Database,
 	type LucideIcon,
 	Network,
+	Pencil,
 	Plus,
 } from "lucide-react";
 
@@ -74,6 +75,7 @@ export function StoreProblem({
 							variant="text"
 							onClick={() => onEdit(connection)}
 						>
+							<Pencil size={14} aria-hidden="true" />
 							Edit connection
 						</Button>
 					)}
@@ -151,6 +153,7 @@ function ActiveStore({
 					aria-describedby={slotTitleId}
 					onClick={onChange}
 				>
+					<ArrowLeftRight size={14} aria-hidden="true" />
 					Change
 				</Button>
 				<IconButton

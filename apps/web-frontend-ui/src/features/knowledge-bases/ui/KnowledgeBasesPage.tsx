@@ -7,8 +7,10 @@ import {
 	Plus,
 	Upload,
 } from "lucide-react";
+import { useState } from "react";
 import { useSettledEmbeddingSelection } from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
+import { batchFailureMessage } from "@/shared/lib/batch-delete";
 import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
@@ -17,6 +19,7 @@ import { PageHeader } from "@/shared/ui/PageHeader";
 import { PanelGrid } from "@/shared/ui/Panel";
 import { SideDrawer } from "@/shared/ui/SideDrawer";
 import { StatTile } from "@/shared/ui/StatTile";
+import { useDeleteKnowledgeBases } from "../api/knowledge-base-draft-mutations";
 import { useMakeDefaultIndex } from "../api/knowledge-base-mutations";
 import {
 	useIndexCatalog,
@@ -89,6 +92,8 @@ export function KnowledgeBasesPage({
 		catalogEmbedding,
 	);
 	const makeDefaultIndex = useMakeDefaultIndex();
+	const deleteKnowledgeBases = useDeleteKnowledgeBases();
+	const [deleteFailure, setDeleteFailure] = useState<string | null>(null);
 
 	const groups = knowledgeBasesByStage(knowledgeBaseList, catalog);
 	const stage = search.stage ?? openingStage(groups);
@@ -101,6 +106,25 @@ export function KnowledgeBasesPage({
 			to: "/knowledge-bases",
 			search: { stage: search.stage, ...next },
 		});
+
+	const removeKnowledgeBases = async (knowledgeBaseIds: string[]) => {
+		setDeleteFailure(null);
+		try {
+			const outcome = await deleteKnowledgeBases.mutateAsync(knowledgeBaseIds);
+			setDeleteFailure(
+				batchFailureMessage(outcome, (knowledgeBaseId) => {
+					const knowledgeBase = knowledgeBaseList.find(
+						(candidate) => candidate.id === knowledgeBaseId,
+					);
+					return knowledgeBase ? displayNameOf(knowledgeBase) : knowledgeBaseId;
+				}),
+			);
+		} catch (error) {
+			setDeleteFailure(
+				messageOf(error, "The knowledge bases could not be deleted."),
+			);
+		}
+	};
 
 	const promoteIndex = (index: IndexInfo) =>
 		makeDefaultIndex.mutateAsync({
@@ -160,21 +184,16 @@ export function KnowledgeBasesPage({
 					<KnowledgeBaseStatTiles
 						stats={knowledgeBaseStats(knowledgeBaseList)}
 					/>
+					{deleteFailure && <Alert>{deleteFailure}</Alert>}
 					<KnowledgeBaseStageTabs
 						groups={groups}
 						stage={stage}
 						isLoadingIndexes={!isCatalogLoaded}
 						onStageChange={(next) => show({ stage: next })}
-						onOpenDetails={(knowledgeBaseId) =>
-							void navigate({
-								to: "/knowledge-bases/$knowledgeBaseId",
-								params: { knowledgeBaseId },
-								search: { stage: search.stage },
-							})
-						}
 						onOpenDefaultIndex={(knowledgeBaseId) =>
 							show({ defaultIndex: knowledgeBaseId })
 						}
+						onDelete={removeKnowledgeBases}
 					/>
 				</>
 			)}

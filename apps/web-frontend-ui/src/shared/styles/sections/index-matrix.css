@@ -65,20 +65,6 @@
 	color: var(--text-strong);
 }
 
-.index-status-cell {
-	display: grid;
-	gap: var(--spacing-8);
-	min-width: 180px;
-}
-
-.index-name-cell {
-	min-width: 176px;
-}
-
-.index-actions-cell {
-	white-space: nowrap;
-}
-
 /* Model ids break at their hyphens and slashes, so the indexes table fits its card. */
 .scoreboard .index-embedding {
 	white-space: normal;

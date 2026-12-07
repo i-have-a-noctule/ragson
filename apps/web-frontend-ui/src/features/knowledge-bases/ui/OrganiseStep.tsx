@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import {
+	ArrowRight,
 	Cpu,
 	FolderTree,
 	Package,
@@ -77,7 +78,10 @@ function OrganiserNote({
 		<div className="choice-note">
 			<p className="hint">{organiser.unavailable_reason}</p>
 			<Button asChild variant="text">
-				<Link to="/providers">Open Providers</Link>
+				<Link to="/providers">
+					Open Providers
+					<ArrowRight size={14} aria-hidden="true" />
+				</Link>
 			</Button>
 		</div>
 	);

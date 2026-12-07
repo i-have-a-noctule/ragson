@@ -56,6 +56,35 @@ export function useDeleteProviderConnection() {
 	});
 }
 
+export function useDeleteProviderConnections() {
+	const invalidateProviders = useInvalidateProviders();
+	return useMutation({
+		mutationFn: async (connectionIds: string[]) =>
+			dataOf(
+				await api.POST("/providers/connections/batch-delete", {
+					body: { connection_ids: connectionIds },
+				}),
+			),
+		onSettled: invalidateProviders,
+	});
+}
+
+/** Tests several connections one after another; the API has one test per connection. */
+export function useTestProviderConnections() {
+	const invalidateProviders = useInvalidateProviders();
+	return useMutation({
+		mutationFn: async (connectionIds: string[]) => {
+			for (const connectionId of connectionIds) {
+				await api.POST("/providers/connections/{connection_id}/test", {
+					params: { path: { connection_id: connectionId } },
+					body: { models: {} },
+				});
+			}
+		},
+		onSettled: invalidateProviders,
+	});
+}
+
 export function useTestProviderConnection() {
 	const invalidateProviders = useInvalidateProviders();
 	return useMutation({

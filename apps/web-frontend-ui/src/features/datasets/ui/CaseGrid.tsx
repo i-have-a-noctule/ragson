@@ -7,6 +7,7 @@ import {
 	Plus,
 	Tag,
 	Tags,
+	Trash2,
 	X,
 } from "lucide-react";
 import {
@@ -403,6 +404,7 @@ export function CaseGrid({ dataset }: { dataset: Dataset }) {
 						onChange={(value) => void categorizeChosen(value)}
 					/>
 					<ConfirmButton
+						labelIcon={Trash2}
 						tone="danger"
 						variant="quiet"
 						label={`Delete ${formatInt(chosenIds.length)}`}

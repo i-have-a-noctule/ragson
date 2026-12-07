@@ -1,7 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import {
+	ArrowRight,
 	CircleAlert,
+	Clock,
 	History,
+	Layers,
 	ListChecks,
 	MessageSquare,
 	RefreshCw,
@@ -14,6 +17,12 @@ import { formatDateTime, formatInt, formatPercent } from "@/shared/lib/format";
 import { placeholderKeys } from "@/shared/lib/placeholder-keys";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import {
+	DataTable,
+	type DataTableColumn,
+	DataTableRowLink,
+} from "@/shared/ui/DataTable";
+import { EmptyState } from "@/shared/ui/EmptyState";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { Meter, Panel, PanelGrid } from "@/shared/ui/Panel";
 import { StatTile } from "@/shared/ui/StatTile";
@@ -61,38 +70,11 @@ function RunStatTiles({ summaries }: { summaries: ExecutionSummary[] }) {
 	);
 }
 
-function RunContext({ summary }: { summary: ExecutionSummary }) {
-	const knowledgeBases = useKnowledgeBases();
-	const names = summary.knowledge_base_ids.map((knowledgeBaseId) => {
-		const knowledgeBase = knowledgeBases.data?.find(
-			(candidate) => candidate.id === knowledgeBaseId,
-		);
-		return knowledgeBase ? displayNameOf(knowledgeBase) : knowledgeBaseId;
-	});
-	const architectures =
-		summary.strategies.length === 1
-			? strategyInfo(summary.strategies[0]).label
-			: countLabel(summary.strategies.length, "architecture");
-	return (
-		<span className="mc-sub">
-			{[...names, architectures, formatDateTime(summary.created_at)].join(
-				" · ",
-			)}
-		</span>
-	);
-}
-
 function RunRatio({ summary }: { summary: ExecutionSummary }) {
 	const verdict = runVerdict(summary);
-	if (!verdict)
-		return (
-			<>
-				<span />
-				<span>Not scored</span>
-			</>
-		);
+	if (!verdict) return <span className="data-table-muted">Not scored</span>;
 	return (
-		<>
+		<span className="data-table-meter">
 			<Meter
 				fraction={summary.passed_count / summary.scored_count}
 				label="Passed checks"
@@ -103,40 +85,106 @@ function RunRatio({ summary }: { summary: ExecutionSummary }) {
 			>
 				{verdict.label}
 			</span>
-		</>
+		</span>
 	);
 }
 
-function RecentRunsPanel({ summaries }: { summaries: ExecutionSummary[] }) {
+const architecturesLabelOf = (summary: ExecutionSummary) =>
+	summary.strategies.length === 1
+		? strategyInfo(summary.strategies[0]).label
+		: countLabel(summary.strategies.length, "architecture");
+
+function RunsTable({ summaries }: { summaries: ExecutionSummary[] }) {
+	const knowledgeBases = useKnowledgeBases();
+	const knowledgeBaseNamesOf = (summary: ExecutionSummary) =>
+		summary.knowledge_base_ids
+			.map((knowledgeBaseId) => {
+				const knowledgeBase = knowledgeBases.data?.find(
+					(candidate) => candidate.id === knowledgeBaseId,
+				);
+				return knowledgeBase ? displayNameOf(knowledgeBase) : knowledgeBaseId;
+			})
+			.join(", ");
+	const columns: DataTableColumn<ExecutionSummary>[] = [
+		{
+			id: "question",
+			header: "Question",
+			icon: MessageSquare,
+			sortValue: (summary) => summary.question,
+			cell: (summary) => (
+				<span className="data-table-name">
+					<DataTableRowLink
+						to="/history/$executionId"
+						params={{ executionId: summary.execution_id }}
+					>
+						{summary.question}
+					</DataTableRowLink>
+				</span>
+			),
+		},
+		{
+			id: "knowledge-base",
+			header: "Knowledge base",
+			icon: Layers,
+			sortValue: knowledgeBaseNamesOf,
+			cell: (summary) => (
+				<span className="data-table-muted">
+					{knowledgeBaseNamesOf(summary)}
+				</span>
+			),
+		},
+		{
+			id: "architectures",
+			header: "Architectures",
+			icon: SlidersHorizontal,
+			sortValue: architecturesLabelOf,
+			cell: (summary) => (
+				<span className="data-table-muted">
+					{architecturesLabelOf(summary)}
+				</span>
+			),
+		},
+		{
+			id: "passed",
+			header: "Passed checks",
+			icon: ListChecks,
+			align: "end",
+			sortValue: (summary) =>
+				summary.scored_count > 0
+					? summary.passed_count / summary.scored_count
+					: null,
+			cell: (summary) => <RunRatio summary={summary} />,
+		},
+		{
+			id: "asked",
+			header: "Asked",
+			icon: Clock,
+			align: "end",
+			sortValue: (summary) => summary.created_at,
+			cell: (summary) => (
+				<span className="data-table-muted">
+					{formatDateTime(summary.created_at)}
+				</span>
+			),
+		},
+	];
 	return (
-		<Panel
-			icon={History}
-			title="Question runs"
-			titleId="history-recent-title"
-			span={7}
-		>
-			{summaries.length === 0 ? (
-				<p className="hint">No saved question runs yet.</p>
-			) : (
-				<ul className="history-run-list history-run-list-capped scroll-visible">
-					{summaries.map((summary) => (
-						<li key={summary.execution_id} className="history-run-row">
-							<div className="history-run-question">
-								<Link
-									className="history-run-link"
-									to="/history/$executionId"
-									params={{ executionId: summary.execution_id }}
-								>
-									{summary.question}
-								</Link>
-								<RunContext summary={summary} />
-							</div>
-							<RunRatio summary={summary} />
-						</li>
-					))}
-				</ul>
-			)}
-		</Panel>
+		<DataTable
+			label="Question runs"
+			columns={columns}
+			rows={summaries}
+			rowKey={(summary) => summary.execution_id}
+			rowLabel={(summary) => summary.question}
+			status="success"
+			initialSort={{ columnId: "asked", direction: "descending" }}
+			summary={`${formatInt(summaries.length)} ${summaries.length === 1 ? "run" : "runs"}`}
+			toolbar={<span>Open a run to read its answers and scores again.</span>}
+			empty={
+				<EmptyState icon={History} title="No question runs yet">
+					Runs show here after a question is asked on an architecture.
+				</EmptyState>
+			}
+		/>
 	);
 }
 
@@ -151,7 +199,6 @@ function ArchitectureUsagePanel({
 			icon={SlidersHorizontal}
 			title="Architectures in recent runs"
 			titleId="history-architectures-title"
-			span={5}
 		>
 			{usage.length === 0 ? (
 				<p className="hint">No architecture has run yet.</p>
@@ -200,7 +247,7 @@ function RunPanels() {
 	return (
 		<>
 			<RunStatTiles summaries={runs} />
-			<RecentRunsPanel summaries={runs} />
+			<RunsTable summaries={runs} />
 			<ArchitectureUsagePanel summaries={runs} />
 		</>
 	);
@@ -220,6 +267,7 @@ export function HistoryPage() {
 						active app database. Open one to read its answers and scores again.{" "}
 						<Link to="/experiments">
 							Experiments are on the Experiments screen
+							<ArrowRight size={12} aria-hidden="true" />
 						</Link>
 						.
 					</>

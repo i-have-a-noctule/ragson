@@ -55,14 +55,16 @@ const groups: KnowledgeBasesByStage = {
 test("shows the default index on the ready row and opens its picker", async () => {
 	const onOpenDefaultIndex = vi.fn();
 	render(
-		<KnowledgeBaseStageTabs
-			groups={groups}
-			stage="ready"
-			isLoadingIndexes={false}
-			onStageChange={vi.fn()}
-			onOpenDetails={vi.fn()}
-			onOpenDefaultIndex={onOpenDefaultIndex}
-		/>,
+		<WithRouter>
+			<KnowledgeBaseStageTabs
+				groups={groups}
+				stage="ready"
+				isLoadingIndexes={false}
+				onStageChange={vi.fn()}
+				onDelete={vi.fn(async () => {})}
+				onOpenDefaultIndex={onOpenDefaultIndex}
+			/>
+		</WithRouter>,
 	);
 
 	const picker = screen.getByRole("button", {
@@ -80,14 +82,16 @@ test("shows the default index on the ready row and opens its picker", async () =
 
 test("says what will show on a tab with no knowledge base", () => {
 	render(
-		<KnowledgeBaseStageTabs
-			groups={groups}
-			stage="attention"
-			isLoadingIndexes={false}
-			onStageChange={vi.fn()}
-			onOpenDetails={vi.fn()}
-			onOpenDefaultIndex={vi.fn()}
-		/>,
+		<WithRouter>
+			<KnowledgeBaseStageTabs
+				groups={groups}
+				stage="attention"
+				isLoadingIndexes={false}
+				onStageChange={vi.fn()}
+				onDelete={vi.fn(async () => {})}
+				onOpenDefaultIndex={vi.fn()}
+			/>
+		</WithRouter>,
 	);
 
 	expect(screen.getByText("Nothing needs attention")).toBeInTheDocument();

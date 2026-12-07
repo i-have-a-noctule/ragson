@@ -1,59 +1,79 @@
+import { Fragment, useId } from "react";
 import {
-	CircleCheck,
-	FileText,
-	Hash,
-	type LucideIcon,
-	MessageSquare,
-	Tag,
-} from "lucide-react";
-import { useId } from "react";
+	Collapsible,
+	CollapsibleContent,
+	CollapsibleTrigger,
+} from "@/shared/ui/collapsible";
 import {
 	CASE_COLUMNS,
 	CASE_FIELDS,
 	type CaseColumn,
+	REQUIRED_CASE_COLUMNS,
 } from "../model/case-fields";
 
-// The same icons as the case grid's column headers.
-const FIELD_ICONS: Record<CaseColumn, LucideIcon> = {
-	question: MessageSquare,
-	expected_answer: CircleCheck,
-	category: Tag,
-	expected_source_paths: FileText,
-	case_id: Hash,
-};
+const OPTIONAL_CASE_COLUMNS = CASE_COLUMNS.filter(
+	(column) => !CASE_FIELDS[column].isRequired,
+);
 
-/** The CSV columns of an imported file: what each one holds, and which ones are required. */
-export function CaseFieldsGuide() {
+function ColumnList({
+	title,
+	columns,
+}: {
+	title: string;
+	columns: readonly CaseColumn[];
+}) {
 	const titleId = useId();
 	return (
-		<section className="case-fields" aria-labelledby={titleId}>
-			<h3 className="field-label" id={titleId}>
-				<CircleCheck className="field-label-icon" aria-hidden="true" />
-				Columns of the file
-			</h3>
-			<ul className="case-field-list">
-				{CASE_COLUMNS.map((column) => {
+		<div className="case-field-group">
+			<p className="case-field-group-title" id={titleId}>
+				{title}
+			</p>
+			<dl className="case-field-list" aria-labelledby={titleId}>
+				{columns.map((column) => {
 					const field = CASE_FIELDS[column];
-					const Icon = FIELD_ICONS[column];
 					return (
-						<li key={column} className="case-field">
-							<Icon className="case-field-icon" aria-hidden="true" />
-							<span className="case-field-name">
+						<Fragment key={column}>
+							<dt>
 								<code>{column}</code>
-								{field.isRequired ? (
-									<span className="tag tag-active">Required</span>
-								) : (
-									<span className="case-field-optional">Optional</span>
-								)}
-							</span>
-							<span className="case-field-description">
+							</dt>
+							<dd>
 								{field.description}
 								{field.csvHint && ` ${field.csvHint}`}
-							</span>
-						</li>
+							</dd>
+						</Fragment>
 					);
 				})}
-			</ul>
-		</section>
+			</dl>
+		</div>
+	);
+}
+
+const codeList = (columns: readonly CaseColumn[]) =>
+	columns.map((column, position) => (
+		<Fragment key={column}>
+			{position > 0 && (position === columns.length - 1 ? " and " : ", ")}
+			<code>{column}</code>
+		</Fragment>
+	));
+
+/**
+ * The CSV columns of an imported file. One line says what the file must have; what each column
+ * holds is reference, so it stays folded until someone opens it.
+ */
+export function CaseFieldsGuide() {
+	return (
+		<div className="case-fields">
+			<p className="hint">
+				The file needs the {codeList(REQUIRED_CASE_COLUMNS)} columns.{" "}
+				{codeList(OPTIONAL_CASE_COLUMNS)} are optional.
+			</p>
+			<Collapsible>
+				<CollapsibleTrigger>What each column holds</CollapsibleTrigger>
+				<CollapsibleContent className="case-field-reference">
+					<ColumnList title="Required" columns={REQUIRED_CASE_COLUMNS} />
+					<ColumnList title="Optional" columns={OPTIONAL_CASE_COLUMNS} />
+				</CollapsibleContent>
+			</Collapsible>
+		</div>
 	);
 }

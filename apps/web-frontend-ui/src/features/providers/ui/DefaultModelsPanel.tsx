@@ -1,4 +1,12 @@
-import { ChevronRight, CircleAlert, Plug, Plus, Users } from "lucide-react";
+import {
+	ArrowRight,
+	ChevronRight,
+	CircleAlert,
+	Pencil,
+	Plug,
+	Plus,
+	Users,
+} from "lucide-react";
 
 import { BrandLogo } from "@/shared/ui/BrandLogo";
 import { Button } from "@/shared/ui/button";
@@ -49,7 +57,17 @@ function RoleProblemNotice({
 					variant="text"
 					onClick={() => onFixConnection(connection)}
 				>
-					{connection.editable ? "Edit connection" : "View connection"}
+					{connection.editable ? (
+						<>
+							<Pencil size={14} aria-hidden="true" />
+							Edit connection
+						</>
+					) : (
+						<>
+							View connection
+							<ArrowRight size={14} aria-hidden="true" />
+						</>
+					)}
 				</Button>
 			</p>
 		</div>

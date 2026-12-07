@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Check, Download } from "lucide-react";
+import { Check, Download, ExternalLink } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { type ReactNode, useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
@@ -139,6 +139,7 @@ function DialogBody({
 			<p className="subhead">
 				<a href={model.huggingface_url} target="_blank" rel="noreferrer">
 					{model.model_id}
+					<ExternalLink size={12} aria-hidden="true" />
 				</a>
 			</p>
 			{model.description && <p className="hint">{model.description}</p>}

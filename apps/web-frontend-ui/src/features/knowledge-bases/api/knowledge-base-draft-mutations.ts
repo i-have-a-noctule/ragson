@@ -136,3 +136,19 @@ export function useDeleteKnowledgeBase() {
 		},
 	});
 }
+
+export function useDeleteKnowledgeBases() {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: async (knowledgeBaseIds: string[]) =>
+			dataOf(
+				await api.POST("/knowledge-bases/batch-delete", {
+					body: { knowledge_base_ids: knowledgeBaseIds },
+				}),
+			),
+		onSettled: async () => {
+			await queryClient.invalidateQueries({ queryKey: knowledgeBaseKeys.all });
+			await queryClient.invalidateQueries({ queryKey: DATASETS_ROOT_KEY });
+		},
+	});
+}
