@@ -38,6 +38,7 @@ from rag_server.application.jobs.legacy_experiments import (
     experiment_from_legacy,
 )
 from rag_server.application.jobs.registry import JobRegistry
+from rag_server.application.jobs.runtime import run_in_worker
 from rag_server.application.jobs.schemas import (
     Contender,
     ContenderExecution,
@@ -105,8 +106,8 @@ async def _execute_run(
 ) -> None:
     run.status = RunStatus.RUNNING
     try:
-        run.result = await asyncio.to_thread(
-            _execute_query, run_query, contender_execution, execution, scope
+        run.result = await run_in_worker(
+            execution.runtime, _execute_query, run_query, contender_execution, execution, scope
         )
         run.status = RunStatus.DONE
     except RUN_FAILURES as error:
@@ -121,17 +122,20 @@ async def _execute_run(
         )
 
 
-async def _guarded_run(
-    run_gate: asyncio.Semaphore,
+async def _run_and_evaluate(
+    run_slots: asyncio.Semaphore,
     run: StrategyRun,
     run_query: RAGQuery,
     contender_execution: ContenderExecution,
     execution: ExperimentExecution,
     scope: ExecutionScope,
+    case: EvaluationCase,
     experiment_id: str,
 ) -> None:
-    async with run_gate:
+    async with run_slots:
         await _execute_run(run, run_query, contender_execution, execution, scope, experiment_id)
+        if run.result is not None:
+            await _evaluate_run(run, run.result, case, execution, experiment_id)
 
 
 def _distinct_embedding_models(execution: ExperimentExecution) -> list[EmbeddingModel]:
@@ -168,8 +172,13 @@ async def _warm_up_every_embedding_model(
     query = experiment.cases[0].case.question
     for embedding_model in _distinct_embedding_models(execution):
         try:
-            warm_up_ms = await asyncio.to_thread(
-                _warm_up_embeddings, embedding_model, execution, query, experiment.experiment_id
+            warm_up_ms = await run_in_worker(
+                execution.runtime,
+                _warm_up_embeddings,
+                embedding_model,
+                execution,
+                query,
+                experiment.experiment_id,
             )
         except RagSdkError:
             logger.exception(
@@ -194,8 +203,10 @@ async def _evaluate_run(
     experiment_id: str,
 ) -> None:
     try:
-        run.evaluation = await asyncio.to_thread(
-            execution.evaluator.evaluate, AnswerEvaluationRequest(result=result, case=case)
+        run.evaluation = await run_in_worker(
+            execution.runtime,
+            execution.evaluator.evaluate,
+            AnswerEvaluationRequest(result=result, case=case),
         )
     except RagSdkError as error:
         run.evaluation_error = str(error)
@@ -221,15 +232,7 @@ def _with_cross_strategy_agreement(
     )
 
 
-async def _evaluate_runs(
-    runs: Sequence[StrategyRun],
-    execution: ExperimentExecution,
-    experiment_id: str,
-    case: EvaluationCase,
-) -> None:
-    for run in runs:
-        if run.result is not None:
-            await _evaluate_run(run, run.result, case, execution, experiment_id)
+def _record_agreement(runs: Sequence[StrategyRun], execution: ExperimentExecution) -> None:
     evaluated_runs = [
         (run, run.result, run.evaluation)
         for run in runs
@@ -252,24 +255,25 @@ async def _run_case(
     scope = ExecutionScope(
         mode="batch", session_id=_case_session_id(experiment.experiment_id, case.case_id)
     )
-    run_gate = asyncio.Semaphore(execution.execution_tuning.max_concurrent_runs)
+    run_slots = asyncio.Semaphore(execution.execution_tuning.max_concurrent_runs)
     async with asyncio.TaskGroup() as task_group:
         for run, contender_execution in zip(case_result.runs, execution.contenders, strict=True):
             run_query = _contender_query(
                 contender_execution.contender, case.question, experiment.knowledge_base_id
             )
             task_group.create_task(
-                _guarded_run(
-                    run_gate,
+                _run_and_evaluate(
+                    run_slots,
                     run,
                     run_query,
                     contender_execution,
                     execution,
                     scope,
+                    case,
                     experiment.experiment_id,
                 )
             )
-    await _evaluate_runs(case_result.runs, execution, experiment.experiment_id, case)
+    _record_agreement(case_result.runs, execution)
     succeeded_runs = [run for run in case_result.runs if run.status is RunStatus.DONE]
     logger.info(
         "experiment_case_completed",
