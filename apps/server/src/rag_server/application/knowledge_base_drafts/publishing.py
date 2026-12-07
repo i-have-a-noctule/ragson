@@ -5,7 +5,6 @@ from pathlib import Path
 from rag_sdk.authoring.schemas import TabularStrategy
 from rag_sdk.conversion.schemas import ConversionStatus
 from rag_server.application.knowledge_base_drafts.schemas import (
-    DEFAULT_TABULAR_STRATEGY,
     DraftFileOutcome,
     DraftMode,
     KnowledgeBaseDraft,
@@ -66,13 +65,15 @@ def _publish_tables_database(paths: KnowledgeBaseUploadPaths) -> None:
 
 
 def resolved_tabular_strategy(
-    requested: TabularStrategy | None, manifest: UploadManifest | None
+    requested: TabularStrategy | None,
+    manifest: UploadManifest | None,
+    default: TabularStrategy,
 ) -> TabularStrategy:
     if requested is not None:
         return requested
     if manifest is not None:
         return manifest.tabular_strategy
-    return DEFAULT_TABULAR_STRATEGY
+    return default
 
 
 def publish_draft_files(draft: KnowledgeBaseDraft, settings: Settings) -> None:
@@ -95,7 +96,9 @@ def publish_draft_files(draft: KnowledgeBaseDraft, settings: Settings) -> None:
             description=previous_manifest.description if previous_manifest else None,
             source="okf_bundle" if draft.mode is DraftMode.IMPORT_BUNDLE else "documents",
             composer=draft.composer,
-            tabular_strategy=resolved_tabular_strategy(draft.tabular_strategy, previous_manifest),
+            tabular_strategy=resolved_tabular_strategy(
+                draft.tabular_strategy, previous_manifest, settings.default_tabular_strategy
+            ),
             embedding_model=draft.embedding_model,
             language_model=draft.language_model,
             created_at=previous_manifest.created_at if previous_manifest else datetime.now(UTC),

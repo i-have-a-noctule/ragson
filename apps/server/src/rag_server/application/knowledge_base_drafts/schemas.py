@@ -110,7 +110,26 @@ class DraftFileOutcome(BaseModel):
     error: str | None = None
     duplicate_of: str | None = None
     table_note: str | None = None
+    tables: list[str] = []
+    concepts: int = 0
     is_new: bool
+
+
+class FileRouteName(StrEnum):
+    DOCUMENTS = "documents"
+    TABLES = "tables"
+    IMAGES = "images"
+
+
+class FileRoute(FrozenModel):
+    name: FileRouteName
+    extensions: tuple[str, ...]
+
+
+class FileHandling(FrozenModel):
+    routes: tuple[FileRoute, ...]
+    tabular_strategies: tuple[TabularStrategy, ...]
+    default_tabular_strategy: TabularStrategy
 
 
 class DraftTreeEntry(BaseModel):

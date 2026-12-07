@@ -4,7 +4,9 @@ from typing import Annotated, Literal
 
 from pydantic import StringConstraints, field_validator
 
+from rag_sdk.authoring.schemas import BundleComposerName, TabularStrategy
 from rag_sdk.chunking.schemas import ChunkerName
+from rag_sdk.conversion.schemas import DocumentFormat
 from rag_sdk.core.schemas import FrozenModel
 from rag_sdk.ingestion.schemas import IngestionReport
 
@@ -20,6 +22,12 @@ class KnowledgeBaseOrigin(StrEnum):
     IMPORTED = "imported"
 
 
+class KnowledgeBaseSourceFile(FrozenModel):
+    file_name: str
+    format: DocumentFormat
+    size_bytes: int
+
+
 class KnowledgeBaseInfo(FrozenModel):
     id: str
     name: str | None
@@ -31,6 +39,10 @@ class KnowledgeBaseInfo(FrozenModel):
     last_ingested_at: datetime | None
     embedding_model: str | None
     last_ingestion_error: str | None
+    # Uploaded knowledge bases only: the files and how each kind of file was turned into concepts.
+    source_files: tuple[KnowledgeBaseSourceFile, ...] = ()
+    composer: BundleComposerName | None = None
+    tabular_strategy: TabularStrategy | None = None
 
 
 class KnowledgeBaseStatus(KnowledgeBaseInfo):

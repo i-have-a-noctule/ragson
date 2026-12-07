@@ -6,7 +6,7 @@ from dotenv import dotenv_values
 from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from rag_sdk.authoring.schemas import BundleComposerName
+from rag_sdk.authoring.schemas import BundleComposerName, TabularStrategy
 from rag_sdk.chunking.schemas import ChunkerName
 
 ENV_FILE = Path(".env")
@@ -62,6 +62,7 @@ class Settings(BaseSettings):
     upload_max_files: int = Field(default=50, ge=1)
     upload_max_total_bytes: int = Field(default=200 * MEBIBYTE, gt=0)
     default_bundle_composer: BundleComposerName = BundleComposerName.HYBRID_TOPIC
+    default_tabular_strategy: TabularStrategy = TabularStrategy.TABLE_PROFILES
     # Small CPU-friendly model, so local clustering runs on a small server instance.
     authoring_embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
     okf_import_max_files: int = Field(default=5000, ge=1)
