@@ -44,12 +44,12 @@ export interface DataTableSelection<Row> {
 }
 
 interface DataTableProps<Row> {
-	/** Names the table for screen readers, for example "Datasets". */
+	/** Names the table for screen readers, for example "Testsets". */
 	label: string;
 	columns: DataTableColumn<Row>[];
 	rows: Row[] | undefined;
 	rowKey: (row: Row) => string;
-	/** Names a row in its checkbox and actions, for example the dataset name. */
+	/** Names a row in its checkbox and actions, for example the testset name. */
 	rowLabel: (row: Row) => string;
 	status: "pending" | "error" | "success";
 	errorMessage?: string;
@@ -58,7 +58,7 @@ interface DataTableProps<Row> {
 	empty: ReactNode;
 	/** The left of the toolbar when nothing is selected: a hint, a search or filters. */
 	toolbar?: ReactNode;
-	/** The count on the right of the toolbar, for example "6 datasets". */
+	/** The count on the right of the toolbar, for example "6 testsets". */
 	summary?: ReactNode;
 	/** The actions of one row, as text buttons and icon buttons only. */
 	rowActions?: (row: Row) => ReactNode;

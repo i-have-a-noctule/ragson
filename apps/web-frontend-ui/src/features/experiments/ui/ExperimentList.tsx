@@ -88,11 +88,11 @@ const columnsFor = (
 			),
 	},
 	{
-		id: "dataset",
-		header: "Dataset",
+		id: "testset",
+		header: "Testset",
 		icon: Database,
-		sortValue: (experiment) => experiment.dataset_name ?? experiment.dataset_id,
-		cell: (experiment) => experiment.dataset_name ?? experiment.dataset_id,
+		sortValue: (experiment) => experiment.testset_name ?? experiment.testset_id,
+		cell: (experiment) => experiment.testset_name ?? experiment.testset_id,
 	},
 	{
 		id: "architectures",
@@ -222,7 +222,7 @@ export function ExperimentList({
 			}
 			empty={
 				<EmptyState icon={FlaskConical} title="No experiments yet">
-					Create one to compare architectures on a dataset. New experiment is at
+					Create one to compare architectures on a testset. New experiment is at
 					the top of this screen.
 				</EmptyState>
 			}

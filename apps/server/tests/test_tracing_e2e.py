@@ -25,16 +25,16 @@ from tests.test_api_e2e import (
     contender,
     demo_experiment_request,
     wait_for_experiment,
-    write_demo_dataset,
+    write_demo_testset,
 )
 
 SPANISH_QUERY = "¿Qué es la búsqueda híbrida en RAG?"
 
 
 def make_client(tmp_path: Path, runtime: RecordingTracingRuntime) -> TestClient:
-    write_demo_dataset(tmp_path / "datasets")
+    write_demo_testset(tmp_path / "testsets")
     harness = build_harness(
-        tmp_path, tracing=runtime, evaluation_datasets_directory=tmp_path / "datasets"
+        tmp_path, tracing=runtime, evaluation_testsets_directory=tmp_path / "testsets"
     )
     pipeline = harness.pipeline()
     app = create_app()

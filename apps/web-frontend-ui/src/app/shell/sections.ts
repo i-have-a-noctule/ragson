@@ -11,7 +11,7 @@ import {
 export type SectionPath =
 	| "/experiments"
 	| "/knowledge-bases"
-	| "/datasets"
+	| "/testsets"
 	| "/strategies"
 	| "/providers"
 	| "/infrastructure";
@@ -45,8 +45,8 @@ export const SECTIONS: SectionInfo[] = [
 		Icon: Layers,
 	},
 	{
-		path: "/datasets",
-		label: "Datasets",
+		path: "/testsets",
+		label: "Testsets",
 		description: "Test cases to score",
 		group: "Data",
 		shortcutKey: "3",

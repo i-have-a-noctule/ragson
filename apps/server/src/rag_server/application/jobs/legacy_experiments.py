@@ -28,6 +28,7 @@ from rag_server.application.jobs.schemas import (
     StrategyRun,
 )
 from rag_server.application.providers.role_schemas import ProviderSelections
+from rag_server.infrastructure.app_database.schemas import TESTSET_ID_KEYS, TESTSET_NAME_KEYS
 
 CONTENDER_ID_FORBIDDEN_CHARACTERS = re.compile(r"[^A-Za-z0-9_-]")
 
@@ -60,8 +61,8 @@ class LegacyEvaluationCaseResult(BaseModel):
 class LegacyExperiment(BaseModel):
     experiment_id: str
     name: str
-    dataset_id: str
-    dataset_name: str
+    testset_id: str = Field(validation_alias=TESTSET_ID_KEYS)
+    testset_name: str = Field(validation_alias=TESTSET_NAME_KEYS)
     knowledge_base_id: str
     strategies: list[StrategyName] = Field(min_length=1)
     index_ids: list[str] = Field(min_length=1)
@@ -127,8 +128,8 @@ def experiment_from_legacy(legacy: LegacyExperiment) -> Experiment:
     return Experiment(
         experiment_id=legacy.experiment_id,
         name=legacy.name,
-        dataset_id=legacy.dataset_id,
-        dataset_name=legacy.dataset_name,
+        testset_id=legacy.testset_id,
+        testset_name=legacy.testset_name,
         knowledge_base_id=legacy.knowledge_base_id,
         contenders=_contenders(legacy),
         provider_selections=legacy.provider_selections,

@@ -33,17 +33,17 @@ from rag_server.application.jobs.service import (
 )
 from rag_server.infrastructure.app_database.base import ExperimentStore
 from rag_server.infrastructure.app_database.errors import UnknownExperimentError
-from rag_server.infrastructure.app_database.schemas import Dataset, DatasetCase, StoredExperiment
+from rag_server.infrastructure.app_database.schemas import StoredExperiment, Testset, TestsetCase
 from tests.conftest import DEMO_KNOWLEDGE_BASE_ID, TestHarness, build_harness
 
-DATASET = Dataset(
-    dataset_id="demo",
+TESTSET = Testset(
+    testset_id="demo",
     name="Demo questions",
     source="user",
     knowledge_base_ids=(DEMO_KNOWLEDGE_BASE_ID,),
     cases=(
-        DatasetCase(case_id="first", question="q", expected_answer="a"),
-        DatasetCase(case_id="second", question="another q", expected_answer="b"),
+        TestsetCase(case_id="first", question="q", expected_answer="a"),
+        TestsetCase(case_id="second", question="another q", expected_answer="b"),
     ),
     created_at=datetime.now(UTC),
     updated_at=datetime.now(UTC),
@@ -86,7 +86,7 @@ def experiment_request(*contender_ids: str, **fields: object) -> ExperimentReque
         {
             **fields,
             "name": "Registry",
-            "dataset_id": DATASET.dataset_id,
+            "testset_id": TESTSET.testset_id,
             "knowledge_base_id": DEMO_KNOWLEDGE_BASE_ID,
             "contenders": [
                 {"contender_id": contender_id, "strategy": "simple"}
@@ -109,7 +109,7 @@ def submit(
     return submit_experiment_job(
         JobRegistry(),
         request,
-        dataset=DATASET,
+        testset=TESTSET,
         knowledge_bases_directory=harness.settings.knowledge_bases_directory,
         execution=execution,
         store=harness.app_database.experiments,
@@ -142,8 +142,8 @@ def finished_experiment(status: JobStatus) -> Experiment:
         {
             "experiment_id": uuid4().hex,
             "name": "Tracked",
-            "dataset_id": DATASET.dataset_id,
-            "dataset_name": DATASET.name,
+            "testset_id": TESTSET.testset_id,
+            "testset_name": TESTSET.name,
             "knowledge_base_id": DEMO_KNOWLEDGE_BASE_ID,
             "contenders": [],
             "provider_selections": {},
@@ -299,13 +299,13 @@ async def test_the_experiment_is_saved_after_each_finished_case(tmp_path, monkey
     experiment = submit_experiment_job(
         JobRegistry(),
         request,
-        dataset=DATASET,
+        testset=TESTSET,
         knowledge_bases_directory=harness.settings.knowledge_bases_directory,
         execution=experiment_execution(request, harness.batch_execution),
         store=counting_store,
     )
     await wait_for_experiment(experiment)
-    await asyncio.wait_for(wait_for_saves(counting_store, len(DATASET.cases) + 1), timeout=5)
+    await asyncio.wait_for(wait_for_saves(counting_store, len(TESTSET.cases) + 1), timeout=5)
 
     assert counting_store.saved_statuses == ["running", "running", "completed"]
 

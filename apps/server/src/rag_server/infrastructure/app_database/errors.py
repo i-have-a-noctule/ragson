@@ -11,25 +11,25 @@ class AppDatabaseOperationError(AppDatabaseError, ManagedClientOperationError):
     pass
 
 
-class UnknownDatasetError(AppDatabaseError, KeyError):
-    def __init__(self, *, dataset_id: str) -> None:
-        self.dataset_id = dataset_id
-        super().__init__(dataset_id)
+class UnknownTestsetError(AppDatabaseError, KeyError):
+    def __init__(self, *, testset_id: str) -> None:
+        self.testset_id = testset_id
+        super().__init__(testset_id)
 
     @override
     def __str__(self) -> str:
-        return f"dataset not found: {self.dataset_id}"
+        return f"testset not found: {self.testset_id}"
 
 
-class UnknownDatasetCaseError(AppDatabaseError, KeyError):
-    def __init__(self, *, dataset_id: str, case_id: str) -> None:
-        self.dataset_id = dataset_id
+class UnknownTestsetCaseError(AppDatabaseError, KeyError):
+    def __init__(self, *, testset_id: str, case_id: str) -> None:
+        self.testset_id = testset_id
         self.case_id = case_id
         super().__init__(case_id)
 
     @override
     def __str__(self) -> str:
-        return f"case {self.case_id} not found in dataset {self.dataset_id}"
+        return f"case {self.case_id} not found in testset {self.testset_id}"
 
 
 class UnknownExperimentError(AppDatabaseError, KeyError):

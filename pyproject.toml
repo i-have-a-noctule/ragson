@@ -26,6 +26,9 @@ dev = [
 [tool.pytest.ini_options]
 testpaths = ["packages/rag-sdk/tests", "apps/server/tests"]
 addopts = "--import-mode=importlib"
+# "Testset" starts like a test name: only test_ functions are tests, and classes never are.
+python_functions = ["test_*"]
+python_classes = []
 asyncio_mode = "auto"
 
 [tool.ruff]

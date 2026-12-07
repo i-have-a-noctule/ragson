@@ -39,8 +39,6 @@ from rag_sdk.vector_stores.base import VectorStore
 from rag_server.application.auth.service import AdminAuthService
 from rag_server.application.auth.setup_token import SETUP_PATH, SetupTokenHolder, setup_banner
 from rag_server.application.connections.schemas import SecretRotationReport
-from rag_server.application.dataset_generation.schemas import DatasetGeneration
-from rag_server.application.datasets.service import seed_datasets
 from rag_server.application.evaluation.factory import AnswerEvaluatorFactory
 from rag_server.application.execution.tuning import ExecutionTuning
 from rag_server.application.indexes.registry import IndexBuildRegistry
@@ -88,6 +86,8 @@ from rag_server.application.strategies.builders.registry import ensure_registrie
 from rag_server.application.strategies.factory import StrategyFactory
 from rag_server.application.strategies.optional_agent_tools import build_optional_agent_tools
 from rag_server.application.strategies.schemas import StrategyComponents
+from rag_server.application.testset_generation.schemas import TestsetGeneration
+from rag_server.application.testsets.service import seed_testsets
 from rag_server.config import Settings, read_provider_environment
 from rag_server.infrastructure.app_database.base import AppDatabase, ExperimentStore
 from rag_server.infrastructure.auth.errors import AdminAccountStoreError
@@ -521,8 +521,8 @@ def get_experiment_runtime(request: Request) -> ExperimentRuntime:
     return request.app.state.experiment_runtime
 
 
-def get_dataset_generations_registry(request: Request) -> JobRegistry[DatasetGeneration]:
-    return request.app.state.dataset_generations
+def get_testset_generations_registry(request: Request) -> JobRegistry[TestsetGeneration]:
+    return request.app.state.testset_generations
 
 
 def get_index_build_registry(request: Request) -> IndexBuildRegistry:
@@ -646,11 +646,11 @@ def _prepare_infrastructure(app: FastAPI, settings: Settings) -> None:
     )
     if connections.active_connection_id(InfrastructureKind.GRAPH_STORE) is None:
         logger.info("graph_store_disabled")
-    seeded_datasets = seed_datasets(
-        overridden_provider(app, get_app_database)().datasets,
-        settings.evaluation_datasets_directory,
+    seeded_testsets = seed_testsets(
+        overridden_provider(app, get_app_database)().testsets,
+        settings.evaluation_testsets_directory,
     )
-    logger.info("datasets_seeded", count=seeded_datasets)
+    logger.info("testsets_seeded", count=seeded_testsets)
 
 
 def _setup_url(settings: Settings) -> str:
@@ -741,7 +741,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     ensure_registries_agree()
     app.state.tracing = overridden_provider(app, get_tracing)()
     app.state.experiments = JobRegistry()
-    app.state.dataset_generations = JobRegistry()
+    app.state.testset_generations = JobRegistry()
     app.state.index_builds = IndexBuildRegistry()
     app.state.local_model_downloads = LocalModelDownloadRegistry()
     app.state.reindex_lock = asyncio.Lock()

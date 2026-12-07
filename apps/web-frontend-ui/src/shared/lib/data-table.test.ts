@@ -10,14 +10,14 @@ import {
 const rows = [
 	{ name: "noctule_corp", cases: 27 },
 	{ name: "E2E import", cases: null },
-	{ name: "dataset 10", cases: 2 },
-	{ name: "dataset 9", cases: 15 },
+	{ name: "testset 10", cases: 2 },
+	{ name: "testset 9", cases: 15 },
 ];
 
 test("sorts text by its natural order and numbers by value", () => {
 	expect(
 		sortRows(rows, (row) => row.name, "ascending").map((row) => row.name),
-	).toEqual(["dataset 9", "dataset 10", "E2E import", "noctule_corp"]);
+	).toEqual(["E2E import", "noctule_corp", "testset 9", "testset 10"]);
 	expect(
 		sortRows(rows, (row) => row.cases, "descending").map((row) => row.cases),
 	).toEqual([27, 15, 2, null]);

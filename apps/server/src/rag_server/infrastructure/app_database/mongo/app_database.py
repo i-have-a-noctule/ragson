@@ -6,15 +6,18 @@ from pymongo.errors import ConfigurationError, PyMongoError
 from rag_sdk.tracing.base import TracingRuntime
 from rag_server.infrastructure.app_database.base import AppDatabase
 from rag_server.infrastructure.app_database.errors import AppDatabaseOperationError
-from rag_server.infrastructure.app_database.mongo.datasets import MongoDatasetStore
 from rag_server.infrastructure.app_database.mongo.documents import MongoDocument
 from rag_server.infrastructure.app_database.mongo.experiments import MongoExperimentStore
 from rag_server.infrastructure.app_database.mongo.migrations import migrate_mongo_app_database
+from rag_server.infrastructure.app_database.mongo.testset_rename import (
+    rename_previous_testset_storage,
+)
+from rag_server.infrastructure.app_database.mongo.testsets import MongoTestsetStore
 from rag_server.infrastructure.app_database.schemas import AppDatabaseName
 
 DEFAULT_MONGODB_DATABASE_NAME = "rag"
 SERVER_SELECTION_TIMEOUT_MS = 5000
-DATASETS_COLLECTION = "datasets"
+TESTSETS_COLLECTION = "testsets"
 EXPERIMENTS_COLLECTION = "experiments"
 PING_COMMAND = "ping"
 VERSION_FIELD = "version"
@@ -43,9 +46,14 @@ class MongoAppDatabase(AppDatabase):
             ) from error
         database = self._client[database_name]
         try:
-            self._datasets = MongoDatasetStore(collection=database[DATASETS_COLLECTION])
+            rename_previous_testset_storage(
+                database,
+                testsets_collection_name=TESTSETS_COLLECTION,
+                experiments_collection_name=EXPERIMENTS_COLLECTION,
+            )
+            self._testsets = MongoTestsetStore(collection=database[TESTSETS_COLLECTION])
             self._experiments = MongoExperimentStore(collection=database[EXPERIMENTS_COLLECTION])
-            migrate_mongo_app_database(database, datasets_collection=database[DATASETS_COLLECTION])
+            migrate_mongo_app_database(database, testsets_collection=database[TESTSETS_COLLECTION])
         except PyMongoError as error:
             self._client.close()
             raise AppDatabaseOperationError(
@@ -54,8 +62,8 @@ class MongoAppDatabase(AppDatabase):
 
     @property
     @override
-    def datasets(self) -> MongoDatasetStore:
-        return self._datasets
+    def testsets(self) -> MongoTestsetStore:
+        return self._testsets
 
     @property
     @override

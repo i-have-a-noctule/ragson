@@ -28,7 +28,11 @@ from rag_server.application.providers.role_schemas import ProviderSelections
 from rag_server.application.strategies.factory import StrategyFactory
 from rag_server.application.strategies.schemas import StrategyComponents
 from rag_server.config import MAXIMUM_CONCURRENT_RUNS
-from rag_server.infrastructure.app_database.schemas import ExperimentSummary
+from rag_server.infrastructure.app_database.schemas import (
+    TESTSET_ID_KEYS,
+    TESTSET_NAME_KEYS,
+    ExperimentSummary,
+)
 
 EXPERIMENT_NAME_MAXIMUM_LENGTH = 120
 CONTENDER_ID_MAXIMUM_LENGTH = 64
@@ -89,7 +93,7 @@ class ExperimentRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: str = Field(min_length=1, max_length=EXPERIMENT_NAME_MAXIMUM_LENGTH)
-    dataset_id: str = Field(min_length=1)
+    testset_id: str = Field(min_length=1)
     knowledge_base_id: str = Field(min_length=1)
     contenders: list[ContenderRequest] = Field(min_length=1, max_length=MAXIMUM_CONTENDERS)
     providers: ProviderSelections = Field(default_factory=ProviderSelections)
@@ -139,8 +143,8 @@ class EvaluationCaseResult(BaseModel):
 class Experiment(BaseModel):
     experiment_id: str
     name: str = Field(min_length=1)
-    dataset_id: str
-    dataset_name: str
+    testset_id: str = Field(validation_alias=TESTSET_ID_KEYS)
+    testset_name: str = Field(validation_alias=TESTSET_NAME_KEYS)
     knowledge_base_id: str
     contenders: list[Contender]
     provider_selections: ProviderSelections

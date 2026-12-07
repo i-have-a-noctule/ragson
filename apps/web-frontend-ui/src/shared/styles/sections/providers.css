@@ -769,7 +769,7 @@
 	color: var(--text-subtle);
 }
 
-/* A tab whose body is an intro line, then role rows (Knowledge bases, Datasets). */
+/* A tab whose body is an intro line, then role rows (Knowledge bases, Testsets). */
 .role-tab-body {
 	display: grid;
 	gap: var(--spacing-16);

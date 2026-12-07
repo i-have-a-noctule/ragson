@@ -4,11 +4,6 @@ from contextlib import contextmanager
 from fastapi import Depends, HTTPException, status
 
 from rag_server.api.dependencies import provider_selection_errors_to_http, resolve_providers_or_http
-from rag_server.application.datasets.errors import (
-    DatasetNotAssignedError,
-    EmptyDatasetSelectionError,
-    UnknownExperimentCasesError,
-)
 from rag_server.application.jobs.contenders import plan_experiment_execution
 from rag_server.application.jobs.errors import UnreadableExperimentError
 from rag_server.application.jobs.runtime import ExperimentRuntime
@@ -20,6 +15,11 @@ from rag_server.application.jobs.schemas import (
 )
 from rag_server.application.providers.resolution import ProviderSelectionResolver
 from rag_server.application.providers.role_schemas import ProviderSelections
+from rag_server.application.testsets.errors import (
+    EmptyTestsetSelectionError,
+    TestsetNotAssignedError,
+    UnknownExperimentCasesError,
+)
 from rag_server.composition import (
     get_batch_execution,
     get_experiment_runtime,
@@ -27,14 +27,14 @@ from rag_server.composition import (
 )
 from rag_server.infrastructure.app_database.errors import (
     AppDatabaseOperationError,
-    UnknownDatasetError,
     UnknownExperimentError,
+    UnknownTestsetError,
 )
 from rag_server.logging_config import get_logger
 
 BAD_REQUEST_ERRORS = (UnknownExperimentCasesError,)
-NOT_FOUND_ERRORS = (UnknownDatasetError, UnknownExperimentError)
-CONFLICT_ERRORS = (DatasetNotAssignedError, EmptyDatasetSelectionError)
+NOT_FOUND_ERRORS = (UnknownTestsetError, UnknownExperimentError)
+CONFLICT_ERRORS = (TestsetNotAssignedError, EmptyTestsetSelectionError)
 GONE_ERRORS = (UnreadableExperimentError,)
 UNAVAILABLE_ERRORS = (AppDatabaseOperationError,)
 

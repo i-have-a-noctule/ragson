@@ -154,7 +154,7 @@ Elevation tokens:
 |---|---|
 | Experiments | `FlaskConical` |
 | Knowledge bases | `Layers` |
-| Datasets | `Database` |
+| Testsets | `Database` |
 | Architectures | `SlidersHorizontal` |
 | Models | `Plug` |
 | Storage | `Server` |
@@ -206,8 +206,8 @@ The console has three levels of navigation. Every screen, drawer and dialog belo
 
 | Level | What it is | How the user opens it | How the user goes back |
 |---|---|---|---|
-| 1. Section | The one main screen of a sidebar item: Experiments, Knowledge bases, Datasets, Architectures, Models, Storage | The sidebar, the command palette, or its shortcut | Not applicable: it is the top |
-| 2. Child screen | A screen inside the same section: a detail, an editor, a create flow or a chooser with its own actions. It has its own route under the section path (`/datasets/$datasetId`, `/providers/connections/$connectionId`) | A link or a row action on a level 1 or level 2 screen | The `BackLink` (`ArrowLeft` and the name of the screen it returns to) above its `PageHeader` |
+| 1. Section | The one main screen of a sidebar item: Experiments, Knowledge bases, Testsets, Architectures, Models, Storage | The sidebar, the command palette, or its shortcut | Not applicable: it is the top |
+| 2. Child screen | A screen inside the same section: a detail, an editor, a create flow or a chooser with its own actions. It has its own route under the section path (`/testsets/$testsetId`, `/providers/connections/$connectionId`) | A link or a row action on a level 1 or level 2 screen | The `BackLink` (`ArrowLeft` and the name of the screen it returns to) above its `PageHeader` |
 | 3. Overlay | A `SideDrawer` or a dialog for one short task: a form, a confirm step, a picker, an explainer, a preview, a file browser | A button on a level 1 or level 2 screen | Close, Escape, Cancel or the backdrop. It closes back to the screen under it |
 
 Rules:
@@ -220,8 +220,8 @@ Rules:
 6. **Parts of a control are not a level.** Popovers, menus, select lists, comboboxes and tooltips belong to the control that opens them, so they can open inside a drawer.
 7. **The command palette is the one exception.** `⌘K` can open from any level, because it only goes to a level 1 section and closes on the way.
 8. **A link to another section moves the sidebar.** Use one only when the target belongs to that section (open Models to fix a key). It opens the target section screen or its level 2 screen, never its drawer.
-9. **The primary action of a section opens a whole screen.** The Live Wire button on a level 1 screen (New experiment, New knowledge base, New dataset, Add connection) goes to a level 2 screen with a Back arrow, never to a drawer or a dialog. Knowledge bases is the model: New knowledge base opens `/knowledge-bases/new`. Every other way to the same task (an empty state, an Add button on a row group, a Connect link on a provider card) goes to the same screen, with the fields it already knows filled in. Creating and editing a record share that screen (`/new` and `/$id/edit`), so one form has one shape.
-10. **The primary action of a level 2 screen does its task in place.** It saves, starts or continues (Save default, Generate dataset, Add connection). It never opens a drawer or a dialog. A level 3 drawer or dialog has its own primary action in its footer, and that action closes it.
+9. **The primary action of a section opens a whole screen.** The Live Wire button on a level 1 screen (New experiment, New knowledge base, New testset, Add connection) goes to a level 2 screen with a Back arrow, never to a drawer or a dialog. Knowledge bases is the model: New knowledge base opens `/knowledge-bases/new`. Every other way to the same task (an empty state, an Add button on a row group, a Connect link on a provider card) goes to the same screen, with the fields it already knows filled in. Creating and editing a record share that screen (`/new` and `/$id/edit`), so one form has one shape.
+10. **The primary action of a level 2 screen does its task in place.** It saves, starts or continues (Save default, Generate testset, Add connection). It never opens a drawer or a dialog. A level 3 drawer or dialog has its own primary action in its footer, and that action closes it.
 
 Current map:
 
@@ -229,7 +229,7 @@ Current map:
 |---|---|---|
 | Experiments | New experiment (primary), experiment detail | The cases of one pairing (from a win-rate cell) |
 | Knowledge bases | New knowledge base (primary), build an index, knowledge base details | Default index chooser, browse files, file handling explainer, chunking explainer, chunking preview |
-| Datasets | New dataset (primary), generate a dataset, dataset editor | Knowledge base chooser |
+| Testsets | New testset (primary), generate a testset, testset editor | Knowledge base chooser |
 | Architectures | None (the selected architecture is a level 1 selection) | None |
 | Models | Add connection (primary), edit a connection, role default, connection details | Local model download confirm |
 | Storage | Add connection (primary), edit a connection, store chooser, connection details | Database switch confirm |
@@ -294,10 +294,10 @@ Keep the actions; rank them by weight. Every action takes the lightest rung that
 - Self-check before a UI change is done: name the rung of every button you added and check the limits above. Two buttons with the same weight in one region means one of them is the wrong rung.
 
 ### Data table (`shared/ui/DataTable`): the official table
-Every list of records people open or act on (datasets, knowledge bases, experiments, runs, connections, indexes, stores) is a `DataTable`. It is the "Bulk selection" pattern, and nothing else draws a list of records:
+Every list of records people open or act on (testsets, knowledge bases, experiments, runs, connections, indexes, stores) is a `DataTable`. It is the "Bulk selection" pattern, and nothing else draws a list of records:
 
 - **One data canvas.** Obsidian, 12px radius, `--elevation-card`. Nothing inside it gets a second frame, and on a dashboard grid it spans all 12 columns instead of sitting in a `Panel`.
-- **Toolbar.** The top band holds a one-line hint (or a search and filters) on the left and the real count on the right ("6 datasets").
+- **Toolbar.** The top band holds a one-line hint (or a search and filters) on the left and the real count on the right ("6 testsets").
 - **Selection bar.** When rows are selected, the toolbar turns Graphite and shows "N selected", a quiet Clear and the bulk actions. Heavier actions go last, the region action is `secondary`, and a delete is a quiet danger `ConfirmButton` with a `Trash2` label icon.
 - **Checkboxes only where a real bulk action exists.** Examples: delete, test, or compare two. A row that cannot take the action (built in, active, default) shows a disabled box with a tooltip that says why. Shift-click selects a range. The header box selects every selectable row and shows a dash when only some are selected.
 - **Real column headers.** 11px uppercase Smoke labels, each with its 13px icon, sticky while the body scrolls. Every column that holds data people compare sorts. The sorted column shows a violet arrow and sets `aria-sort`. Names sort ascending first; counts and dates descending first.

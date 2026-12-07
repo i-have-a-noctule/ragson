@@ -298,8 +298,8 @@ def test_deleting_an_uploaded_knowledge_base_removes_every_trace(tmp_path):
         _create_published_knowledge_base(client)
         ingest = client.post(f"/knowledge-bases/{UPLOADED_ID}/ingest")
         assert ingest.status_code == 200
-        dataset = client.post(
-            "/datasets",
+        testset = client.post(
+            "/testsets",
             json={
                 "name": "Handbook questions",
                 "knowledge_base_ids": [UPLOADED_ID, DEMO_KNOWLEDGE_BASE_ID],
@@ -313,7 +313,7 @@ def test_deleting_an_uploaded_knowledge_base_removes_every_trace(tmp_path):
 
         listing = [item["id"] for item in client.get("/knowledge-bases").json()]
         assert listing == [DEMO_KNOWLEDGE_BASE_ID]
-        remaining = client.get(f"/datasets/{dataset['dataset_id']}").json()
+        remaining = client.get(f"/testsets/{testset['testset_id']}").json()
         assert remaining["knowledge_base_ids"] == [DEMO_KNOWLEDGE_BASE_ID]
 
     collection_prefix = f"{collection_name_prefix_for(UPLOADED_ID)}_"

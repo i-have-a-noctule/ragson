@@ -15,9 +15,7 @@ import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as StrategiesRouteImport } from './routes/strategies'
 import { Route as AccountPasswordRouteImport } from './routes/account/password'
 import { Route as DatasetsIndexRouteImport } from './routes/datasets/index'
-import { Route as DatasetsDatasetIdRouteImport } from './routes/datasets/$datasetId'
-import { Route as DatasetsGenerateRouteImport } from './routes/datasets/generate'
-import { Route as DatasetsNewRouteImport } from './routes/datasets/new'
+import { Route as DatasetsSplatRouteImport } from './routes/datasets/$'
 import { Route as ExperimentsIndexRouteImport } from './routes/experiments/index'
 import { Route as ExperimentsExperimentIdRouteImport } from './routes/experiments/$experimentId'
 import { Route as ExperimentsNewRouteImport } from './routes/experiments/new'
@@ -27,6 +25,10 @@ import { Route as KnowledgeBasesKnowledgeBaseIdRouteImport } from './routes/know
 import { Route as KnowledgeBasesNewRouteImport } from './routes/knowledge-bases/new'
 import { Route as KnowledgeBasesNewIndexRouteImport } from './routes/knowledge-bases/new-index'
 import { Route as ProvidersIndexRouteImport } from './routes/providers/index'
+import { Route as TestsetsIndexRouteImport } from './routes/testsets/index'
+import { Route as TestsetsTestsetIdRouteImport } from './routes/testsets/$testsetId'
+import { Route as TestsetsGenerateRouteImport } from './routes/testsets/generate'
+import { Route as TestsetsNewRouteImport } from './routes/testsets/new'
 import { Route as InfrastructureConnectionsNewRouteImport } from './routes/infrastructure/connections/new'
 import { Route as InfrastructureStoresKindRouteImport } from './routes/infrastructure/stores/$kind'
 import { Route as ProvidersConnectionsNewRouteImport } from './routes/providers/connections/new'
@@ -66,19 +68,9 @@ const DatasetsIndexRoute = DatasetsIndexRouteImport.update({
   path: '/datasets/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const DatasetsDatasetIdRoute = DatasetsDatasetIdRouteImport.update({
-  id: '/datasets/$datasetId',
-  path: '/datasets/$datasetId',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DatasetsGenerateRoute = DatasetsGenerateRouteImport.update({
-  id: '/datasets/generate',
-  path: '/datasets/generate',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DatasetsNewRoute = DatasetsNewRouteImport.update({
-  id: '/datasets/new',
-  path: '/datasets/new',
+const DatasetsSplatRoute = DatasetsSplatRouteImport.update({
+  id: '/datasets/$',
+  path: '/datasets/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ExperimentsIndexRoute = ExperimentsIndexRouteImport.update({
@@ -125,6 +117,26 @@ const KnowledgeBasesNewIndexRoute = KnowledgeBasesNewIndexRouteImport.update({
 const ProvidersIndexRoute = ProvidersIndexRouteImport.update({
   id: '/providers/',
   path: '/providers/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TestsetsIndexRoute = TestsetsIndexRouteImport.update({
+  id: '/testsets/',
+  path: '/testsets/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TestsetsTestsetIdRoute = TestsetsTestsetIdRouteImport.update({
+  id: '/testsets/$testsetId',
+  path: '/testsets/$testsetId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TestsetsGenerateRoute = TestsetsGenerateRouteImport.update({
+  id: '/testsets/generate',
+  path: '/testsets/generate',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TestsetsNewRoute = TestsetsNewRouteImport.update({
+  id: '/testsets/new',
+  path: '/testsets/new',
   getParentRoute: () => rootRouteImport,
 } as any)
 const InfrastructureConnectionsNewRoute =
@@ -180,19 +192,21 @@ export interface FileRoutesByFullPath {
   '/sign-in': typeof SignInRoute
   '/strategies': typeof StrategiesRoute
   '/account/password': typeof AccountPasswordRoute
-  '/datasets/$datasetId': typeof DatasetsDatasetIdRoute
-  '/datasets/generate': typeof DatasetsGenerateRoute
-  '/datasets/new': typeof DatasetsNewRoute
+  '/datasets/$': typeof DatasetsSplatRoute
   '/experiments/$experimentId': typeof ExperimentsExperimentIdRoute
   '/experiments/new': typeof ExperimentsNewRoute
   '/knowledge-bases/$knowledgeBaseId': typeof KnowledgeBasesKnowledgeBaseIdRoute
   '/knowledge-bases/new': typeof KnowledgeBasesNewRoute
   '/knowledge-bases/new-index': typeof KnowledgeBasesNewIndexRoute
+  '/testsets/$testsetId': typeof TestsetsTestsetIdRoute
+  '/testsets/generate': typeof TestsetsGenerateRoute
+  '/testsets/new': typeof TestsetsNewRoute
   '/datasets/': typeof DatasetsIndexRoute
   '/experiments/': typeof ExperimentsIndexRoute
   '/infrastructure/': typeof InfrastructureIndexRoute
   '/knowledge-bases/': typeof KnowledgeBasesIndexRoute
   '/providers/': typeof ProvidersIndexRoute
+  '/testsets/': typeof TestsetsIndexRoute
   '/infrastructure/connections/new': typeof InfrastructureConnectionsNewRoute
   '/infrastructure/stores/$kind': typeof InfrastructureStoresKindRoute
   '/providers/connections/new': typeof ProvidersConnectionsNewRoute
@@ -208,19 +222,21 @@ export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/strategies': typeof StrategiesRoute
   '/account/password': typeof AccountPasswordRoute
-  '/datasets/$datasetId': typeof DatasetsDatasetIdRoute
-  '/datasets/generate': typeof DatasetsGenerateRoute
-  '/datasets/new': typeof DatasetsNewRoute
+  '/datasets/$': typeof DatasetsSplatRoute
   '/experiments/$experimentId': typeof ExperimentsExperimentIdRoute
   '/experiments/new': typeof ExperimentsNewRoute
   '/knowledge-bases/$knowledgeBaseId': typeof KnowledgeBasesKnowledgeBaseIdRoute
   '/knowledge-bases/new': typeof KnowledgeBasesNewRoute
   '/knowledge-bases/new-index': typeof KnowledgeBasesNewIndexRoute
+  '/testsets/$testsetId': typeof TestsetsTestsetIdRoute
+  '/testsets/generate': typeof TestsetsGenerateRoute
+  '/testsets/new': typeof TestsetsNewRoute
   '/datasets': typeof DatasetsIndexRoute
   '/experiments': typeof ExperimentsIndexRoute
   '/infrastructure': typeof InfrastructureIndexRoute
   '/knowledge-bases': typeof KnowledgeBasesIndexRoute
   '/providers': typeof ProvidersIndexRoute
+  '/testsets': typeof TestsetsIndexRoute
   '/infrastructure/connections/new': typeof InfrastructureConnectionsNewRoute
   '/infrastructure/stores/$kind': typeof InfrastructureStoresKindRoute
   '/providers/connections/new': typeof ProvidersConnectionsNewRoute
@@ -237,19 +253,21 @@ export interface FileRoutesById {
   '/sign-in': typeof SignInRoute
   '/strategies': typeof StrategiesRoute
   '/account/password': typeof AccountPasswordRoute
-  '/datasets/$datasetId': typeof DatasetsDatasetIdRoute
-  '/datasets/generate': typeof DatasetsGenerateRoute
-  '/datasets/new': typeof DatasetsNewRoute
+  '/datasets/$': typeof DatasetsSplatRoute
   '/experiments/$experimentId': typeof ExperimentsExperimentIdRoute
   '/experiments/new': typeof ExperimentsNewRoute
   '/knowledge-bases/$knowledgeBaseId': typeof KnowledgeBasesKnowledgeBaseIdRoute
   '/knowledge-bases/new': typeof KnowledgeBasesNewRoute
   '/knowledge-bases/new-index': typeof KnowledgeBasesNewIndexRoute
+  '/testsets/$testsetId': typeof TestsetsTestsetIdRoute
+  '/testsets/generate': typeof TestsetsGenerateRoute
+  '/testsets/new': typeof TestsetsNewRoute
   '/datasets/': typeof DatasetsIndexRoute
   '/experiments/': typeof ExperimentsIndexRoute
   '/infrastructure/': typeof InfrastructureIndexRoute
   '/knowledge-bases/': typeof KnowledgeBasesIndexRoute
   '/providers/': typeof ProvidersIndexRoute
+  '/testsets/': typeof TestsetsIndexRoute
   '/infrastructure/connections/new': typeof InfrastructureConnectionsNewRoute
   '/infrastructure/stores/$kind': typeof InfrastructureStoresKindRoute
   '/providers/connections/new': typeof ProvidersConnectionsNewRoute
@@ -267,19 +285,21 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/strategies'
     | '/account/password'
-    | '/datasets/$datasetId'
-    | '/datasets/generate'
-    | '/datasets/new'
+    | '/datasets/$'
     | '/experiments/$experimentId'
     | '/experiments/new'
     | '/knowledge-bases/$knowledgeBaseId'
     | '/knowledge-bases/new'
     | '/knowledge-bases/new-index'
+    | '/testsets/$testsetId'
+    | '/testsets/generate'
+    | '/testsets/new'
     | '/datasets/'
     | '/experiments/'
     | '/infrastructure/'
     | '/knowledge-bases/'
     | '/providers/'
+    | '/testsets/'
     | '/infrastructure/connections/new'
     | '/infrastructure/stores/$kind'
     | '/providers/connections/new'
@@ -295,19 +315,21 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/strategies'
     | '/account/password'
-    | '/datasets/$datasetId'
-    | '/datasets/generate'
-    | '/datasets/new'
+    | '/datasets/$'
     | '/experiments/$experimentId'
     | '/experiments/new'
     | '/knowledge-bases/$knowledgeBaseId'
     | '/knowledge-bases/new'
     | '/knowledge-bases/new-index'
+    | '/testsets/$testsetId'
+    | '/testsets/generate'
+    | '/testsets/new'
     | '/datasets'
     | '/experiments'
     | '/infrastructure'
     | '/knowledge-bases'
     | '/providers'
+    | '/testsets'
     | '/infrastructure/connections/new'
     | '/infrastructure/stores/$kind'
     | '/providers/connections/new'
@@ -323,19 +345,21 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/strategies'
     | '/account/password'
-    | '/datasets/$datasetId'
-    | '/datasets/generate'
-    | '/datasets/new'
+    | '/datasets/$'
     | '/experiments/$experimentId'
     | '/experiments/new'
     | '/knowledge-bases/$knowledgeBaseId'
     | '/knowledge-bases/new'
     | '/knowledge-bases/new-index'
+    | '/testsets/$testsetId'
+    | '/testsets/generate'
+    | '/testsets/new'
     | '/datasets/'
     | '/experiments/'
     | '/infrastructure/'
     | '/knowledge-bases/'
     | '/providers/'
+    | '/testsets/'
     | '/infrastructure/connections/new'
     | '/infrastructure/stores/$kind'
     | '/providers/connections/new'
@@ -352,19 +376,21 @@ export interface RootRouteChildren {
   SignInRoute: typeof SignInRoute
   StrategiesRoute: typeof StrategiesRoute
   AccountPasswordRoute: typeof AccountPasswordRoute
-  DatasetsDatasetIdRoute: typeof DatasetsDatasetIdRoute
-  DatasetsGenerateRoute: typeof DatasetsGenerateRoute
-  DatasetsNewRoute: typeof DatasetsNewRoute
+  DatasetsSplatRoute: typeof DatasetsSplatRoute
   ExperimentsExperimentIdRoute: typeof ExperimentsExperimentIdRoute
   ExperimentsNewRoute: typeof ExperimentsNewRoute
   KnowledgeBasesKnowledgeBaseIdRoute: typeof KnowledgeBasesKnowledgeBaseIdRoute
   KnowledgeBasesNewRoute: typeof KnowledgeBasesNewRoute
   KnowledgeBasesNewIndexRoute: typeof KnowledgeBasesNewIndexRoute
+  TestsetsTestsetIdRoute: typeof TestsetsTestsetIdRoute
+  TestsetsGenerateRoute: typeof TestsetsGenerateRoute
+  TestsetsNewRoute: typeof TestsetsNewRoute
   DatasetsIndexRoute: typeof DatasetsIndexRoute
   ExperimentsIndexRoute: typeof ExperimentsIndexRoute
   InfrastructureIndexRoute: typeof InfrastructureIndexRoute
   KnowledgeBasesIndexRoute: typeof KnowledgeBasesIndexRoute
   ProvidersIndexRoute: typeof ProvidersIndexRoute
+  TestsetsIndexRoute: typeof TestsetsIndexRoute
   InfrastructureConnectionsNewRoute: typeof InfrastructureConnectionsNewRoute
   InfrastructureStoresKindRoute: typeof InfrastructureStoresKindRoute
   ProvidersConnectionsNewRoute: typeof ProvidersConnectionsNewRoute
@@ -419,25 +445,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DatasetsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/datasets/$datasetId': {
-      id: '/datasets/$datasetId'
-      path: '/datasets/$datasetId'
-      fullPath: '/datasets/$datasetId'
-      preLoaderRoute: typeof DatasetsDatasetIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/datasets/generate': {
-      id: '/datasets/generate'
-      path: '/datasets/generate'
-      fullPath: '/datasets/generate'
-      preLoaderRoute: typeof DatasetsGenerateRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/datasets/new': {
-      id: '/datasets/new'
-      path: '/datasets/new'
-      fullPath: '/datasets/new'
-      preLoaderRoute: typeof DatasetsNewRouteImport
+    '/datasets/$': {
+      id: '/datasets/$'
+      path: '/datasets/$'
+      fullPath: '/datasets/$'
+      preLoaderRoute: typeof DatasetsSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/experiments/': {
@@ -501,6 +513,34 @@ declare module '@tanstack/react-router' {
       path: '/providers'
       fullPath: '/providers/'
       preLoaderRoute: typeof ProvidersIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/testsets/': {
+      id: '/testsets/'
+      path: '/testsets'
+      fullPath: '/testsets/'
+      preLoaderRoute: typeof TestsetsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/testsets/$testsetId': {
+      id: '/testsets/$testsetId'
+      path: '/testsets/$testsetId'
+      fullPath: '/testsets/$testsetId'
+      preLoaderRoute: typeof TestsetsTestsetIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/testsets/generate': {
+      id: '/testsets/generate'
+      path: '/testsets/generate'
+      fullPath: '/testsets/generate'
+      preLoaderRoute: typeof TestsetsGenerateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/testsets/new': {
+      id: '/testsets/new'
+      path: '/testsets/new'
+      fullPath: '/testsets/new'
+      preLoaderRoute: typeof TestsetsNewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/infrastructure/connections/new': {
@@ -568,19 +608,21 @@ const rootRouteChildren: RootRouteChildren = {
   SignInRoute: SignInRoute,
   StrategiesRoute: StrategiesRoute,
   AccountPasswordRoute: AccountPasswordRoute,
-  DatasetsDatasetIdRoute: DatasetsDatasetIdRoute,
-  DatasetsGenerateRoute: DatasetsGenerateRoute,
-  DatasetsNewRoute: DatasetsNewRoute,
+  DatasetsSplatRoute: DatasetsSplatRoute,
   ExperimentsExperimentIdRoute: ExperimentsExperimentIdRoute,
   ExperimentsNewRoute: ExperimentsNewRoute,
   KnowledgeBasesKnowledgeBaseIdRoute: KnowledgeBasesKnowledgeBaseIdRoute,
   KnowledgeBasesNewRoute: KnowledgeBasesNewRoute,
   KnowledgeBasesNewIndexRoute: KnowledgeBasesNewIndexRoute,
+  TestsetsTestsetIdRoute: TestsetsTestsetIdRoute,
+  TestsetsGenerateRoute: TestsetsGenerateRoute,
+  TestsetsNewRoute: TestsetsNewRoute,
   DatasetsIndexRoute: DatasetsIndexRoute,
   ExperimentsIndexRoute: ExperimentsIndexRoute,
   InfrastructureIndexRoute: InfrastructureIndexRoute,
   KnowledgeBasesIndexRoute: KnowledgeBasesIndexRoute,
   ProvidersIndexRoute: ProvidersIndexRoute,
+  TestsetsIndexRoute: TestsetsIndexRoute,
   InfrastructureConnectionsNewRoute: InfrastructureConnectionsNewRoute,
   InfrastructureStoresKindRoute: InfrastructureStoresKindRoute,
   ProvidersConnectionsNewRoute: ProvidersConnectionsNewRoute,

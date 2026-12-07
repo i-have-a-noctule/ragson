@@ -36,7 +36,7 @@ export const chooserTitleOf = (kind: InfrastructureKind) =>
 
 export const KIND_CONTENTS: Record<InfrastructureKind, string> = {
 	vector_store: "Holds the chunks and indexes of every knowledge base.",
-	database: "Holds run history, datasets and experiments.",
+	database: "Holds run history, testsets and experiments.",
 	graph_store:
 		"Holds the concept graph used by the knowledge graph strategy and agentic link following.",
 };
@@ -45,7 +45,7 @@ export const EMPTY_KIND_NOTES: Record<InfrastructureKind, string> = {
 	vector_store:
 		"Knowledge bases cannot be indexed until a vector store is active.",
 	database:
-		"Datasets and experiments cannot be saved until an app database is active.",
+		"Testsets and experiments cannot be saved until an app database is active.",
 	graph_store:
 		"The knowledge graph strategy and agentic link following stay off until a graph store is active.",
 };

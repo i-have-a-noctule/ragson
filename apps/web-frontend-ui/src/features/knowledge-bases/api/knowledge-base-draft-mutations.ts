@@ -10,9 +10,9 @@ import type {
 import { uploadFormData } from "../model/upload-limits";
 import { knowledgeBaseKeys } from "./knowledge-base-queries";
 
-// Root key of the datasets feature (features/datasets/api/dataset-queries.ts). Datasets come after
+// Root key of the testsets feature (features/testsets/api/testset-queries.ts). Testsets come after
 // knowledge bases in the feature order, so this feature cannot import its key factory.
-const DATASETS_ROOT_KEY = ["datasets"] as const;
+const TESTSETS_ROOT_KEY = ["testsets"] as const;
 
 interface StartDraftInput {
 	knowledgeBaseId: string;
@@ -136,7 +136,7 @@ export function useDeleteKnowledgeBase() {
 		},
 		onSettled: async () => {
 			await queryClient.invalidateQueries({ queryKey: knowledgeBaseKeys.all });
-			await queryClient.invalidateQueries({ queryKey: DATASETS_ROOT_KEY });
+			await queryClient.invalidateQueries({ queryKey: TESTSETS_ROOT_KEY });
 		},
 	});
 }
@@ -152,7 +152,7 @@ export function useDeleteKnowledgeBases() {
 			),
 		onSettled: async () => {
 			await queryClient.invalidateQueries({ queryKey: knowledgeBaseKeys.all });
-			await queryClient.invalidateQueries({ queryKey: DATASETS_ROOT_KEY });
+			await queryClient.invalidateQueries({ queryKey: TESTSETS_ROOT_KEY });
 		},
 	});
 }

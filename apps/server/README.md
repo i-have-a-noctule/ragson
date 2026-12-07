@@ -39,7 +39,7 @@ infrastructure/         # Persistencia y clientes externos (named por rol)
 ├── llm/                #   EmbeddingProvider/LLMProvider (Protocol) + OpenRouter + locales
 ├── tracing/            #   TracingRuntime (Protocol) + no-op
 ├── model_clients/      #   LettuceDetect + juez Jev (Decisions API)
-└── datasets.py         #   carga de datasets de evaluación (JSON)
+└── testsets.py         #   carga de testsets de evaluación (JSON)
 composition.py          # Raíz de composición única (providers + lifespan)
 ```
 
@@ -90,7 +90,7 @@ Notas:
 ## Puesta en marcha
 
 Requisitos: Python 3.12+, uv, Docker. Todos los comandos se ejecutan desde la raíz del
-monorepo (allí viven `.env`, `data/` y `evaluation_datasets/`).
+monorepo (allí viven `.env`, `data/` y `evaluation_testsets/`).
 
 ```bash
 make infra-up                        # Neo4j (7474/7687) + Chroma (8010)
@@ -110,7 +110,7 @@ Cada respuesta se puntúa, tenga o no respuesta esperada:
 
 - `POST /rag/execute`: se evalúa **en segundo plano** tras responder (sin latencia
   extra).
-- `POST /experiments`: ejecuta un dataset con respuestas esperadas contra una lista de
+- `POST /experiments`: ejecuta un testset con respuestas esperadas contra una lista de
   **contendientes** (cada uno con su estrategia, índice, parámetros y modelos) y devuelve un
   scorecard por contendiente. Cada `run` incluye `evaluation` (más el acuerdo entre los
   contendientes del mismo caso).
@@ -138,7 +138,7 @@ modelo en `JEV_MODEL`), `token_recall`,
 ```bash
 curl -X POST localhost:8000/experiments -H 'content-type: application/json' -d '{
   "name": "top_k sweep",
-  "dataset_id": "noctule_corp",
+  "testset_id": "noctule_corp",
   "knowledge_base_id": "noctule_corp",
   "contenders": [
     {"contender_id": "simple-top-k-3", "strategy": "simple", "parameters": {"simple": {"top_k": 3}}},
@@ -159,7 +159,7 @@ Un contendiente hereda las `providers` compartidas rol a rol: solo cambia los ro
 indica. `decision` (el juez de correctness) solo se elige en las compartidas, nunca por
 contendiente, así que todos los contendientes se juzgan con el mismo modelo.
 
-Los datasets viven en `evaluation_datasets/{dataset_id}.json` (`EVALUATION_DATASETS_DIRECTORY`).
+Los testsets viven en `evaluation_testsets/{testset_id}.json` (`EVALUATION_TESTSETS_DIRECTORY`).
 `calibration` sirve para fijar los umbrales: muestra cuántas veces cada gate coincide con
 Jev y, por señal, el AUROC y el umbral que mejor separa respuestas correctas de incorrectas.
 
@@ -196,7 +196,7 @@ latencia, tokens, evaluación y scorecards. `POST /rag/execute` no guarda nada: 
 puntúa su traza en segundo plano.
 
 - Con `builtin:sqlite` el fichero es `./data/rag.sqlite3` (`HISTORY_DATABASE_PATH`); el backend
-  lo crea. Los datasets de `evaluation_datasets/` se importan a la base de datos activa al arrancar.
+  lo crea. Los testsets de `evaluation_testsets/` se importan a la base de datos activa al arrancar.
 - `GET /experiments?limit=50` lista los resúmenes, del más nuevo al más antiguo;
   `GET /experiments/{experiment_id}` devuelve el experimento completo y
   `GET /experiments/{experiment_id}/comparison?baseline_experiment_id=...` compara cada

@@ -38,7 +38,7 @@ export function KnowledgeBaseActions({
 				variant="text"
 				tone="danger"
 				confirmLabel="Delete for good"
-				confirmNote="Removes its documents, every index, the graph and its dataset links."
+				confirmNote="Removes its documents, every index, the graph and its testset links."
 				onConfirm={remove}
 			/>
 			{failureMessage && <Alert>{failureMessage}</Alert>}

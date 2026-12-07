@@ -2,21 +2,26 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Literal, Self
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import AliasChoices, Field, field_validator, model_validator
 
 from rag_sdk.core.schemas import FrozenModel, ModelUsage
 from rag_sdk.strategies.schemas import StrategyName
 
-MAXIMUM_DATASET_CASES = 1000
-MAXIMUM_DATASET_NAME_LENGTH = 120
-MAXIMUM_DATASET_DESCRIPTION_LENGTH = 2000
+MAXIMUM_TESTSET_CASES = 1000
+MAXIMUM_TESTSET_NAME_LENGTH = 120
+MAXIMUM_TESTSET_DESCRIPTION_LENGTH = 2000
 MAXIMUM_CATEGORY_LENGTH = 80
 MAXIMUM_CASE_ID_LENGTH = 64
-MAXIMUM_DATASET_PAGE_SIZE = 200
+MAXIMUM_TESTSET_PAGE_SIZE = 200
 MAXIMUM_PLAN_SUMMARY_LENGTH = 800
 MAXIMUM_QUOTA_RATIONALE_LENGTH = 400
 
-DatasetSource = Literal["user", "seed", "generated"]
+TestsetSource = Literal["user", "seed", "generated"]
+
+
+# Testsets were called datasets: saved experiments, legacy rows and old files keep the old keys.
+TESTSET_ID_KEYS = AliasChoices("testset_id", "dataset_id")
+TESTSET_NAME_KEYS = AliasChoices("testset_name", "dataset_name")
 
 
 class AppDatabaseName(StrEnum):
@@ -31,8 +36,8 @@ ExperimentStatus = Literal["pending", "running", "completed", "failed"]
 class ExperimentSummary(FrozenModel):
     experiment_id: str
     name: str
-    dataset_id: str
-    dataset_name: str | None = None
+    testset_id: str
+    testset_name: str | None = None
     knowledge_base_id: str | None = None
     strategies: tuple[StrategyName, ...]
     status: ExperimentStatus
@@ -70,7 +75,7 @@ class TestPlan(FrozenModel):
     quotas: tuple[QueryTypeQuota, ...]
 
 
-class DatasetGenerationSummary(FrozenModel):
+class TestsetGenerationSummary(FrozenModel):
     connection_id: str
     model: str
     plan: TestPlan
@@ -80,7 +85,7 @@ class DatasetGenerationSummary(FrozenModel):
     generated_at: datetime
 
 
-class DatasetCase(FrozenModel):
+class TestsetCase(FrozenModel):
     case_id: str = Field(min_length=1, max_length=MAXIMUM_CASE_ID_LENGTH)
     question: str = Field(min_length=1)
     expected_answer: str = Field(min_length=1)
@@ -88,14 +93,14 @@ class DatasetCase(FrozenModel):
     expected_source_paths: tuple[str, ...] = ()
 
 
-class Dataset(FrozenModel):
-    dataset_id: str = Field(min_length=1)
-    name: str = Field(min_length=1, max_length=MAXIMUM_DATASET_NAME_LENGTH)
-    description: str = Field(default="", max_length=MAXIMUM_DATASET_DESCRIPTION_LENGTH)
-    source: DatasetSource
+class Testset(FrozenModel):
+    testset_id: str = Field(min_length=1)
+    name: str = Field(min_length=1, max_length=MAXIMUM_TESTSET_NAME_LENGTH)
+    description: str = Field(default="", max_length=MAXIMUM_TESTSET_DESCRIPTION_LENGTH)
+    source: TestsetSource
     knowledge_base_ids: tuple[str, ...] = ()
-    cases: tuple[DatasetCase, ...] = Field(default=(), max_length=MAXIMUM_DATASET_CASES)
-    generation: DatasetGenerationSummary | None = None
+    cases: tuple[TestsetCase, ...] = Field(default=(), max_length=MAXIMUM_TESTSET_CASES)
+    generation: TestsetGenerationSummary | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -111,27 +116,27 @@ class Dataset(FrozenModel):
         case_ids = [case.case_id for case in self.cases]
         has_duplicate_case_ids = len(case_ids) != len(set(case_ids))
         if has_duplicate_case_ids:
-            raise ValueError("case ids must be unique within a dataset")
+            raise ValueError("case ids must be unique within a testset")
         return self
 
 
-class DatasetSummary(FrozenModel):
-    dataset_id: str
+class TestsetSummary(FrozenModel):
+    testset_id: str
     name: str
     description: str
-    source: DatasetSource
+    source: TestsetSource
     knowledge_base_ids: tuple[str, ...]
     case_count: int = Field(ge=0)
     created_at: datetime
     updated_at: datetime
 
 
-class DatasetSummaryQuery(FrozenModel):
+class TestsetSummaryQuery(FrozenModel):
     knowledge_base_id: str | None = None
-    limit: int = Field(default=MAXIMUM_DATASET_PAGE_SIZE, gt=0, le=MAXIMUM_DATASET_PAGE_SIZE)
+    limit: int = Field(default=MAXIMUM_TESTSET_PAGE_SIZE, gt=0, le=MAXIMUM_TESTSET_PAGE_SIZE)
 
 
 class LegacyEvaluationDataset(FrozenModel):
-    dataset_id: str = Field(min_length=1)
+    testset_id: str = Field(min_length=1, validation_alias=TESTSET_ID_KEYS)
     knowledge_base_id: str = Field(min_length=1)
-    cases: tuple[DatasetCase, ...]
+    cases: tuple[TestsetCase, ...]

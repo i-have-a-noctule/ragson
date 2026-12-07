@@ -7,18 +7,18 @@ from typing import ClassVar, final
 from rag_sdk.core.managed_client import ManagedClient
 from rag_server.infrastructure.app_database.errors import (
     AppDatabaseOperationError,
-    UnknownDatasetCaseError,
-    UnknownDatasetError,
     UnknownExperimentError,
+    UnknownTestsetCaseError,
+    UnknownTestsetError,
 )
 from rag_server.infrastructure.app_database.schemas import (
     AppDatabaseName,
-    Dataset,
-    DatasetCase,
-    DatasetSummary,
-    DatasetSummaryQuery,
     ExperimentSummary,
     StoredExperiment,
+    Testset,
+    TestsetCase,
+    TestsetSummary,
+    TestsetSummaryQuery,
 )
 
 
@@ -35,119 +35,119 @@ class AppDatabaseRepository:
             ) from error
 
 
-class DatasetStore(AppDatabaseRepository, ABC):
+class TestsetStore(AppDatabaseRepository, ABC):
     @final
-    def save(self, dataset: Dataset) -> None:
-        with self._operation_errors_wrapped("save_dataset"):
-            self._save(dataset)
+    def save(self, testset: Testset) -> None:
+        with self._operation_errors_wrapped("save_testset"):
+            self._save(testset)
 
     @final
-    def get(self, dataset_id: str) -> Dataset:
-        with self._operation_errors_wrapped("get_dataset"):
-            dataset = self._get(dataset_id)
-        if dataset is None:
-            raise UnknownDatasetError(dataset_id=dataset_id)
-        return dataset
+    def get(self, testset_id: str) -> Testset:
+        with self._operation_errors_wrapped("get_testset"):
+            testset = self._get(testset_id)
+        if testset is None:
+            raise UnknownTestsetError(testset_id=testset_id)
+        return testset
 
     @final
-    def contains(self, dataset_id: str) -> bool:
-        with self._operation_errors_wrapped("contains_dataset"):
-            return self._contains(dataset_id)
+    def contains(self, testset_id: str) -> bool:
+        with self._operation_errors_wrapped("contains_testset"):
+            return self._contains(testset_id)
 
     @final
-    def list_summaries(self, query: DatasetSummaryQuery) -> tuple[DatasetSummary, ...]:
-        with self._operation_errors_wrapped("list_datasets"):
+    def list_summaries(self, query: TestsetSummaryQuery) -> tuple[TestsetSummary, ...]:
+        with self._operation_errors_wrapped("list_testsets"):
             return tuple(self._list_summaries(query))
 
     @final
-    def delete(self, dataset_id: str) -> None:
-        with self._operation_errors_wrapped("delete_dataset"):
-            was_deleted = self._delete(dataset_id)
+    def delete(self, testset_id: str) -> None:
+        with self._operation_errors_wrapped("delete_testset"):
+            was_deleted = self._delete(testset_id)
         if not was_deleted:
-            raise UnknownDatasetError(dataset_id=dataset_id)
+            raise UnknownTestsetError(testset_id=testset_id)
 
     @final
     def update_details(
-        self, dataset_id: str, *, name: str, description: str, updated_at: datetime
+        self, testset_id: str, *, name: str, description: str, updated_at: datetime
     ) -> None:
-        with self._operation_errors_wrapped("update_dataset_details"):
+        with self._operation_errors_wrapped("update_testset_details"):
             was_updated = self._update_details(
-                dataset_id, name=name, description=description, updated_at=updated_at
+                testset_id, name=name, description=description, updated_at=updated_at
             )
         if not was_updated:
-            raise UnknownDatasetError(dataset_id=dataset_id)
+            raise UnknownTestsetError(testset_id=testset_id)
 
     @final
     def assign_knowledge_bases(
-        self, dataset_id: str, knowledge_base_ids: Sequence[str], *, updated_at: datetime
+        self, testset_id: str, knowledge_base_ids: Sequence[str], *, updated_at: datetime
     ) -> None:
-        with self._operation_errors_wrapped("assign_dataset_knowledge_bases"):
+        with self._operation_errors_wrapped("assign_testset_knowledge_bases"):
             was_assigned = self._assign_knowledge_bases(
-                dataset_id, tuple(sorted(set(knowledge_base_ids))), updated_at=updated_at
+                testset_id, tuple(sorted(set(knowledge_base_ids))), updated_at=updated_at
             )
         if not was_assigned:
-            raise UnknownDatasetError(dataset_id=dataset_id)
+            raise UnknownTestsetError(testset_id=testset_id)
 
     @final
-    def save_case(self, dataset_id: str, case: DatasetCase, *, updated_at: datetime) -> None:
-        with self._operation_errors_wrapped("save_dataset_case"):
-            was_saved = self._save_case(dataset_id, case, updated_at=updated_at)
+    def save_case(self, testset_id: str, case: TestsetCase, *, updated_at: datetime) -> None:
+        with self._operation_errors_wrapped("save_testset_case"):
+            was_saved = self._save_case(testset_id, case, updated_at=updated_at)
         if not was_saved:
-            raise UnknownDatasetError(dataset_id=dataset_id)
+            raise UnknownTestsetError(testset_id=testset_id)
 
     @final
-    def delete_case(self, dataset_id: str, case_id: str, *, updated_at: datetime) -> None:
-        with self._operation_errors_wrapped("delete_dataset_case"):
-            was_deleted = self._delete_case(dataset_id, case_id, updated_at=updated_at)
-            dataset_exists = was_deleted or self._contains(dataset_id)
-        if not dataset_exists:
-            raise UnknownDatasetError(dataset_id=dataset_id)
+    def delete_case(self, testset_id: str, case_id: str, *, updated_at: datetime) -> None:
+        with self._operation_errors_wrapped("delete_testset_case"):
+            was_deleted = self._delete_case(testset_id, case_id, updated_at=updated_at)
+            testset_exists = was_deleted or self._contains(testset_id)
+        if not testset_exists:
+            raise UnknownTestsetError(testset_id=testset_id)
         if not was_deleted:
-            raise UnknownDatasetCaseError(dataset_id=dataset_id, case_id=case_id)
+            raise UnknownTestsetCaseError(testset_id=testset_id, case_id=case_id)
 
     @final
-    def iter_all(self) -> Iterator[Dataset]:
-        datasets = self._iter_all()
+    def iter_all(self) -> Iterator[Testset]:
+        testsets = self._iter_all()
         while True:
-            with self._operation_errors_wrapped("iter_datasets"):
-                dataset = next(datasets, None)
-            if dataset is None:
+            with self._operation_errors_wrapped("iter_testsets"):
+                testset = next(testsets, None)
+            if testset is None:
                 return
-            yield dataset
+            yield testset
 
     @abstractmethod
-    def _save(self, dataset: Dataset) -> None: ...
+    def _save(self, testset: Testset) -> None: ...
 
     @abstractmethod
-    def _get(self, dataset_id: str) -> Dataset | None: ...
+    def _get(self, testset_id: str) -> Testset | None: ...
 
     @abstractmethod
-    def _contains(self, dataset_id: str) -> bool: ...
+    def _contains(self, testset_id: str) -> bool: ...
 
     @abstractmethod
-    def _list_summaries(self, query: DatasetSummaryQuery) -> Sequence[DatasetSummary]: ...
+    def _list_summaries(self, query: TestsetSummaryQuery) -> Sequence[TestsetSummary]: ...
 
     @abstractmethod
-    def _delete(self, dataset_id: str) -> bool: ...
+    def _delete(self, testset_id: str) -> bool: ...
 
     @abstractmethod
     def _update_details(
-        self, dataset_id: str, *, name: str, description: str, updated_at: datetime
+        self, testset_id: str, *, name: str, description: str, updated_at: datetime
     ) -> bool: ...
 
     @abstractmethod
     def _assign_knowledge_bases(
-        self, dataset_id: str, knowledge_base_ids: tuple[str, ...], *, updated_at: datetime
+        self, testset_id: str, knowledge_base_ids: tuple[str, ...], *, updated_at: datetime
     ) -> bool: ...
 
     @abstractmethod
-    def _save_case(self, dataset_id: str, case: DatasetCase, *, updated_at: datetime) -> bool: ...
+    def _save_case(self, testset_id: str, case: TestsetCase, *, updated_at: datetime) -> bool: ...
 
     @abstractmethod
-    def _delete_case(self, dataset_id: str, case_id: str, *, updated_at: datetime) -> bool: ...
+    def _delete_case(self, testset_id: str, case_id: str, *, updated_at: datetime) -> bool: ...
 
     @abstractmethod
-    def _iter_all(self) -> Iterator[Dataset]: ...
+    def _iter_all(self) -> Iterator[Testset]: ...
 
 
 class ExperimentStore(AppDatabaseRepository, ABC):
@@ -198,7 +198,7 @@ class AppDatabase(ManagedClient):
 
     @property
     @abstractmethod
-    def datasets(self) -> DatasetStore: ...
+    def testsets(self) -> TestsetStore: ...
 
     @property
     @abstractmethod

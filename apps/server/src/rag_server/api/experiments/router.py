@@ -3,7 +3,6 @@ import asyncio
 from fastapi import APIRouter, Depends, Query, status
 
 from rag_sdk.vector_stores.base import VectorStore
-from rag_server.api.datasets.dependencies import get_dataset_service
 from rag_server.api.dependencies import (
     ensure_knowledge_bases_ready_or_http,
     ensure_strategies_available_or_http,
@@ -17,7 +16,7 @@ from rag_server.api.experiments.schemas import (
     ExecutionDefaults,
     ExperimentSubmission,
 )
-from rag_server.application.datasets.service import DatasetService
+from rag_server.api.testsets.dependencies import get_testset_service
 from rag_server.application.infrastructure.resolution import InfrastructureResolver
 from rag_server.application.jobs.registry import JobRegistry
 from rag_server.application.jobs.schemas import (
@@ -32,6 +31,7 @@ from rag_server.application.jobs.service import (
     load_experiment,
     submit_experiment_job,
 )
+from rag_server.application.testsets.service import TestsetService
 from rag_server.composition import (
     get_experiment_store,
     get_experiments_registry,
@@ -56,7 +56,7 @@ async def submit_experiment(
     vector_store: VectorStore = Depends(get_vector_store),
     execution: ExperimentExecution = Depends(get_experiment_execution),
     experiments_registry: JobRegistry[Experiment] = Depends(get_experiments_registry),
-    datasets: DatasetService = Depends(get_dataset_service),
+    testsets: TestsetService = Depends(get_testset_service),
     store: ExperimentStore = Depends(get_experiment_store),
     resolver: InfrastructureResolver = Depends(get_infrastructure_resolver),
 ) -> ExperimentSubmission:
@@ -81,11 +81,11 @@ async def submit_experiment(
             [index_id],
         )
     with experiment_errors_to_http():
-        dataset = await asyncio.to_thread(datasets.get_dataset, request.dataset_id)
+        testset = await asyncio.to_thread(testsets.get_testset, request.testset_id)
         experiment = submit_experiment_job(
             experiments_registry,
             request,
-            dataset=dataset,
+            testset=testset,
             knowledge_bases_directory=settings.knowledge_bases_directory,
             execution=execution,
             store=store,

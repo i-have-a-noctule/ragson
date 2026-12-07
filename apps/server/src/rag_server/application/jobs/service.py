@@ -25,7 +25,6 @@ from rag_sdk.evaluation.schemas import (
 )
 from rag_sdk.strategies.schemas import RAGQuery, RAGResult
 from rag_sdk.tracing.schemas import ExecutionScope, RootObservationRequest
-from rag_server.application.datasets.service import evaluation_case, select_experiment_cases
 from rag_server.application.execution.service import execute_query
 from rag_server.application.jobs.contenders import (
     matching_baseline_contender,
@@ -52,12 +51,13 @@ from rag_server.application.jobs.schemas import (
     ScorecardDifference,
     StrategyRun,
 )
+from rag_server.application.testsets.service import evaluation_case, select_experiment_cases
 from rag_server.infrastructure.app_database.base import ExperimentStore
 from rag_server.infrastructure.app_database.errors import AppDatabaseError
 from rag_server.infrastructure.app_database.schemas import (
-    Dataset,
     ExperimentSummary,
     StoredExperiment,
+    Testset,
 )
 from rag_server.infrastructure.connections.errors import ConnectionManagementError
 from rag_server.logging_config import get_logger
@@ -389,8 +389,8 @@ def experiment_summary(experiment: Experiment) -> ExperimentSummary:
     return ExperimentSummary(
         experiment_id=experiment.experiment_id,
         name=experiment.name,
-        dataset_id=experiment.dataset_id,
-        dataset_name=experiment.dataset_name,
+        testset_id=experiment.testset_id,
+        testset_name=experiment.testset_name,
         knowledge_base_id=experiment.knowledge_base_id,
         strategies=unique_strategies(experiment.contenders),
         status=experiment.status.value,
@@ -458,13 +458,13 @@ def submit_experiment_job(
     experiments_registry: JobRegistry[Experiment],
     request: ExperimentRequest,
     *,
-    dataset: Dataset,
+    testset: Testset,
     knowledge_bases_directory: Path,
     execution: ExperimentExecution,
     store: ExperimentStore,
 ) -> Experiment:
     cases = select_experiment_cases(
-        dataset,
+        testset,
         knowledge_base_id=request.knowledge_base_id,
         case_ids=request.case_ids,
         knowledge_base_root=knowledge_bases_directory / request.knowledge_base_id,
@@ -473,8 +473,8 @@ def submit_experiment_job(
     experiment = Experiment(
         experiment_id=uuid4().hex,
         name=request.name,
-        dataset_id=dataset.dataset_id,
-        dataset_name=dataset.name,
+        testset_id=testset.testset_id,
+        testset_name=testset.name,
         knowledge_base_id=request.knowledge_base_id,
         contenders=contenders,
         provider_selections=execution.provider_selections,
@@ -484,18 +484,18 @@ def submit_experiment_job(
         providers_used=providers_used_by(contenders),
         cases=[
             EvaluationCaseResult(
-                case=evaluation_case(dataset_case),
-                category=dataset_case.category,
+                case=evaluation_case(testset_case),
+                category=testset_case.category,
                 runs=_planned_runs(execution),
             )
-            for dataset_case in cases
+            for testset_case in cases
         ],
     )
     logger.info(
         "experiment_submitted",
         experiment_id=experiment.experiment_id,
         name=experiment.name,
-        dataset_id=experiment.dataset_id,
+        testset_id=experiment.testset_id,
         knowledge_base_id=experiment.knowledge_base_id,
         case_count=len(experiment.cases),
         contender_count=len(contenders),
