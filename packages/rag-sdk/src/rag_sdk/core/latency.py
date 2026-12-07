@@ -1,4 +1,4 @@
-from collections.abc import Generator
+from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from time import perf_counter
@@ -18,6 +18,17 @@ class LatencyRecorder:
             self._milliseconds_by_component.get(component, 0.0) + milliseconds
         )
 
+    def keep_longest(self, branches: Sequence["LatencyRecorder"]) -> None:
+        """Adds, per component, the slowest of branches that ran at the same time."""
+        components: set[LatencyComponent] = {
+            component for branch in branches for component in branch._milliseconds_by_component
+        }
+        for component in components:
+            self.add(
+                component,
+                max(branch._milliseconds_by_component.get(component, 0.0) for branch in branches),
+            )
+
     def breakdown(self) -> dict[LatencyComponent, float]:
         return {
             component: round(milliseconds, LATENCY_DECIMAL_PLACES)
@@ -28,6 +39,10 @@ class LatencyRecorder:
 _active_recorder: ContextVar[LatencyRecorder | None] = ContextVar(
     "active_latency_recorder", default=None
 )
+
+
+def active_recorder() -> LatencyRecorder | None:
+    return _active_recorder.get()
 
 
 @contextmanager
