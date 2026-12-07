@@ -16,13 +16,19 @@ from rag_sdk.evaluation.metrics.agentic import (
     EvidencePathScore,
     ToolCallCount,
 )
+from rag_sdk.evaluation.metrics.judged import JudgedCompleteness, JudgedCorrectness
 from rag_sdk.evaluation.metrics.retrieval import (
     MeanReciprocalRank,
     NormalizedDiscountedCumulativeGain,
     SourceRecall,
     TokenRecall,
 )
-from rag_sdk.evaluation.schemas import EvaluationCase, EvaluationEvidence
+from rag_sdk.evaluation.schemas import (
+    AnswerJudgeName,
+    AnswerJudgment,
+    EvaluationCase,
+    EvaluationEvidence,
+)
 from rag_sdk.strategies.schemas import RAGResult, StrategyName, TokenUsage, TraceStep
 
 PTO_POLICY_TEXT = (
@@ -200,3 +206,23 @@ def test_cross_strategy_agreement_averages_figure_overlap_with_other_runs():
 
     assert agreements == [0.5, 0.5, 0.0]
     assert cross_strategy_agreement(answers[:2]) == [None, None]
+
+
+def test_judged_metrics_read_the_judgment_and_turn_a_failed_judgment_into_an_error():
+    case = reference_case(())
+    result = make_result("26 days", [])
+    judged = make_evidence(result, case).model_copy(
+        update={
+            "judgment": AnswerJudgment(
+                judge=AnswerJudgeName.DECISION,
+                prompt_version="v1",
+                probabilities={"correctness_probability": 0.9, "answer_completeness": 0.4},
+            )
+        }
+    )
+    failed = make_evidence(result, case).model_copy(update={"judgment_error": "HTTP 429"})
+
+    assert measured(JudgedCorrectness(), judged) == 0.9
+    assert measured(JudgedCompleteness(), judged) == 0.4
+    assert measured(JudgedCorrectness(), make_evidence(result, case)) is None
+    assert JudgedCorrectness().measure(failed).error == "HTTP 429"

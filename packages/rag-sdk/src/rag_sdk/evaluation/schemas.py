@@ -20,9 +20,12 @@ ReferenceFreeMetric = Literal[
     "tool_call_count",
     "duplicate_search_count",
     "evidence_path_score",
+    "context_faithfulness",
+    "question_relevance",
 ]
 ReferenceMetric = Literal[
     "correctness_probability",
+    "answer_completeness",
     "token_recall",
     "source_recall",
     "mean_reciprocal_rank",
@@ -39,8 +42,16 @@ class HallucinationDetectorName(StrEnum):
     LETTUCEDETECT = "lettucedetect"
 
 
-class CorrectnessJudgeName(StrEnum):
+class AnswerJudgeName(StrEnum):
     DECISION = "decision"
+
+
+JudgeCriterion = Literal[
+    "correctness_probability",
+    "answer_completeness",
+    "context_faithfulness",
+    "question_relevance",
+]
 
 
 class EvaluationCase(FrozenModel):
@@ -75,16 +86,28 @@ class HallucinationDetectionResult(FrozenModel):
     hallucinated_character_fraction: Score
 
 
-class CorrectnessJudgmentRequest(FrozenModel):
+class AnswerJudgmentRequest(FrozenModel):
     question: str
-    expected_answer: str
     answer: str
+    context_texts: tuple[str, ...]
+    expected_answer: str | None = None
 
 
-class CorrectnessJudgment(FrozenModel):
-    judge: CorrectnessJudgeName
-    probability_correct: Score
+class AnswerJudgment(FrozenModel):
+    judge: AnswerJudgeName
+    prompt_version: str
+    probabilities: dict[JudgeCriterion, Score]
     usage: ModelUsage = ModelUsage()
+
+
+class JudgeIdentity(FrozenModel):
+    model_name: str
+    prompt_version: str
+
+
+class JudgeOutcome(FrozenModel):
+    judgment: AnswerJudgment | None = None
+    error: str | None = None
 
 
 class EvaluationEvidence(FrozenModel):
@@ -95,6 +118,8 @@ class EvaluationEvidence(FrozenModel):
     unsupported_figures: tuple[str, ...]
     hallucination: HallucinationDetectionResult | None = None
     context_similarity: float | None = None
+    judgment: AnswerJudgment | None = None
+    judgment_error: str | None = None
 
 
 class MetricReading(FrozenModel):
@@ -135,6 +160,7 @@ class AnswerEvaluation(FrozenModel):
     evaluation_errors: tuple[str, ...] = ()
     metric_errors: dict[MetricName, str] = Field(default_factory=dict[MetricName, str])
     metric_reasons: dict[MetricName, str] = Field(default_factory=dict[MetricName, str])
+    judge_usage: ModelUsage | None = None
 
 
 class MetricSummary(FrozenModel):

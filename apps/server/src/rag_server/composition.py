@@ -22,9 +22,9 @@ from rag_sdk.conversion.converters.passthrough import PassthroughConverter
 from rag_sdk.conversion.converters.routing import RoutingDocumentConverter
 from rag_sdk.conversion.schemas import DocumentFormat
 from rag_sdk.core.progress import ProgressUpdate
-from rag_sdk.evaluation.base import CorrectnessJudge, HallucinationDetector
+from rag_sdk.evaluation.base import AnswerJudge, HallucinationDetector
 from rag_sdk.evaluation.evaluators.answer_evaluator import AnswerEvaluator
-from rag_sdk.evaluation.evaluators.decision_correctness_judge import DecisionCorrectnessJudge
+from rag_sdk.evaluation.evaluators.decision_answer_judge import DecisionAnswerJudge
 from rag_sdk.graph_stores.base import GraphStore
 from rag_sdk.ingestion.pipeline import IngestionPipeline
 from rag_sdk.ingestion.schemas import IngestionConfig
@@ -440,10 +440,10 @@ def get_hallucination_detector() -> HallucinationDetector:
     )
 
 
-def get_correctness_judge(decision_key: ResolvedRoleKey | None) -> CorrectnessJudge | None:
+def get_answer_judge(decision_key: ResolvedRoleKey | None) -> AnswerJudge | None:
     if decision_key is None:
         return None
-    return DecisionCorrectnessJudge(
+    return DecisionAnswerJudge(
         decision_model=get_provider_factory().decision_model(decision_key), tracing=get_tracing()
     )
 
@@ -463,7 +463,7 @@ def _answer_evaluator_for_keys(
 ) -> AnswerEvaluator:
     return get_answer_evaluator_factory().evaluator(
         embedding_model=get_provider_factory().embedding_model(embedding_key),
-        correctness_judge=get_correctness_judge(decision_key),
+        judge=get_answer_judge(decision_key),
     )
 
 

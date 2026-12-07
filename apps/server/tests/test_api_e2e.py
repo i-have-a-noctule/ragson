@@ -898,7 +898,7 @@ def test_experiment_scores_every_case_and_builds_scorecards(tmp_path):
     assert experiment["scorecards"][0]["difference_from_baseline"] == {}
     assert "gate_pass_rate" in experiment["scorecards"][1]["difference_from_baseline"]
     assert experiment["calibration"]["labeled_answer_count"] == 4
-    assert len(harness.correctness_judge.calls) == 4
+    assert len(harness.answer_judge.calls) == 4
     (summary,) = summaries
     assert summary["testset_name"] == "Demo questions"
     assert summary["knowledge_base_id"] == "demo_kb"

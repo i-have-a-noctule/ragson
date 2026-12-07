@@ -1,10 +1,13 @@
 from functools import partial
 from typing import override
 
+from pydantic import ValidationError
+
 from rag_sdk.core.schemas import JsonObject, ModelUsage
 from rag_sdk.decisions.base import DecisionModel
 from rag_sdk.decisions.errors import (
     DecisionAuthenticationError,
+    DecisionInvalidAnswerError,
     DecisionRateLimitError,
     DecisionRequestError,
 )
@@ -99,11 +102,14 @@ class LiteLLMDecisionModel(DecisionModel):
             if answer.type == NOUL_ANSWER_TYPE
         }
         usage = response.usage
-        return DecisionResult(
-            probabilities=probabilities,
-            usage=ModelUsage(
-                prompt_tokens=usage.input_tokens if usage else 0,
-                completion_tokens=usage.output_tokens if usage else 0,
-                cost_usd=reported_cost_usd(response.hidden_params, self._call_arguments.model),
-            ),
+        model_usage = ModelUsage(
+            prompt_tokens=usage.input_tokens if usage else 0,
+            completion_tokens=usage.output_tokens if usage else 0,
+            cost_usd=reported_cost_usd(response.hidden_params, self._call_arguments.model),
         )
+        try:
+            return DecisionResult(probabilities=probabilities, usage=model_usage)
+        except ValidationError as error:
+            raise DecisionInvalidAnswerError(
+                f"decision model returned an invalid probability: {error.error_count()} errors"
+            ) from error

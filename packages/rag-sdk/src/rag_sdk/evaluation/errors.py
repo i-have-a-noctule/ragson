@@ -13,5 +13,5 @@ class HallucinationDetectorError(EvaluationFailedError):
     pass
 
 
-class CorrectnessJudgeError(EvaluationFailedError):
+class AnswerJudgeError(EvaluationFailedError):
     pass
