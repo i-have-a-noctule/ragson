@@ -1,0 +1,98 @@
+from dataclasses import dataclass
+from pathlib import Path
+
+from rag_sdk.knowledge.base import KnowledgeBaseLoader
+from rag_sdk.knowledge.concept_lookup import ConceptLookup
+from rag_sdk.retrieval.base import Retriever
+from rag_sdk.retrieval.lexical_index import LexicalIndexCache
+from rag_sdk.retrieval.retrievers.bm25 import BM25Retriever
+from rag_sdk.retrieval.retrievers.graph import GraphRetriever
+from rag_sdk.retrieval.retrievers.hybrid import HybridRetriever
+from rag_sdk.retrieval.retrievers.vector import VectorRetriever
+from rag_sdk.retrieval.schemas import BM25Config, HybridRetrievalConfig
+from rag_sdk.strategies.answer_generator import AnswerGenerator
+from rag_sdk.strategies.catalog import REQUIREMENT_UNAVAILABLE_REASONS
+from rag_sdk.strategies.errors import StrategyUnavailableError
+from rag_sdk.strategies.schemas import (
+    HybridRetrievalParameters,
+    KnowledgeGraphParameters,
+    StrategyRequirement,
+)
+from rag_sdk.tracing.base import TracingRuntime
+from rag_sdk.vector_stores.naming import CollectionNamer
+from rag_server.application.strategies.optional_agent_tools import OptionalAgentTools
+from rag_server.application.strategies.schemas import StrategyComponents
+
+
+@dataclass(frozen=True, slots=True)
+class StrategyResources:
+    lexical_index_cache: LexicalIndexCache
+    knowledge_base_loader: KnowledgeBaseLoader
+    knowledge_bases_directory: Path
+    optional_agent_tools: OptionalAgentTools
+    tracing: TracingRuntime
+
+
+class StrategyParts:
+    def __init__(self, *, components: StrategyComponents, resources: StrategyResources) -> None:
+        self.components = components
+        self.resources = resources
+        self.tracing = resources.tracing
+
+    def answer_generator(self) -> AnswerGenerator:
+        return AnswerGenerator(language_model=self.components.language_model)
+
+    def vector_retriever(self) -> VectorRetriever:
+        return VectorRetriever(
+            embedding_model=self.components.embedding_model,
+            vector_store=self.components.vector_store,
+            tracing=self.tracing,
+        )
+
+    def hybrid_retriever(
+        self,
+        *,
+        parameters: HybridRetrievalParameters | None = None,
+        candidate_count: int | None = None,
+    ) -> HybridRetriever:
+        lexical_retriever = BM25Retriever(
+            vector_store=self.components.vector_store,
+            collection_namer=self._collection_namer(),
+            lexical_index_cache=self.resources.lexical_index_cache,
+            config=parameters.bm25_config if parameters else BM25Config(),
+            tracing=self.tracing,
+        )
+        component_retrievers: tuple[Retriever, ...] = (self.vector_retriever(), lexical_retriever)
+        config = (
+            HybridRetrievalConfig(
+                rank_fusion_smoothing_constant=parameters.rank_fusion_smoothing_constant,
+                candidate_count_per_retriever=candidate_count,
+            )
+            if parameters
+            else HybridRetrievalConfig()
+        )
+        return HybridRetriever(retrievers=component_retrievers, config=config, tracing=self.tracing)
+
+    def graph_retriever(self, parameters: KnowledgeGraphParameters) -> GraphRetriever:
+        if self.components.graph_store is None:
+            raise StrategyUnavailableError(
+                strategy="knowledge_graph",
+                reason=REQUIREMENT_UNAVAILABLE_REASONS[StrategyRequirement.GRAPH_STORE],
+            )
+        return GraphRetriever(
+            seed_retriever=self.vector_retriever(),
+            vector_store=self.components.vector_store,
+            graph_store=self.components.graph_store,
+            collection_namer=self._collection_namer(),
+            config=parameters.graph_config,
+            tracing=self.tracing,
+        )
+
+    def concept_lookup(self) -> ConceptLookup:
+        return ConceptLookup(
+            loader=self.resources.knowledge_base_loader,
+            knowledge_bases_directory=self.resources.knowledge_bases_directory,
+        )
+
+    def _collection_namer(self) -> CollectionNamer:
+        return CollectionNamer(embedding_model_name=self.components.embedding_model.model_name)

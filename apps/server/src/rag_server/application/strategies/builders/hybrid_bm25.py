@@ -1,0 +1,26 @@
+from typing import override
+
+from rag_sdk.strategies.base import RAGStrategy
+from rag_sdk.strategies.rag_strategies.hybrid_bm25 import HybridBM25RAGStrategy
+from rag_sdk.strategies.schemas import HybridBM25Parameters
+from rag_server.application.strategies.builders.base import (
+    StrategyBuildContext,
+    StrategyBuilder,
+    strategy_parameters,
+)
+
+
+class HybridBM25StrategyBuilder(StrategyBuilder):
+    strategy = "hybrid_bm25"
+
+    @override
+    def build(self, context: StrategyBuildContext) -> RAGStrategy:
+        parameters = strategy_parameters(context.query, HybridBM25Parameters)
+        return HybridBM25RAGStrategy(
+            retriever=context.parts.hybrid_retriever(
+                parameters=parameters, candidate_count=parameters.retriever_candidate_count
+            ),
+            answer_generator=context.parts.answer_generator(),
+            top_k=parameters.top_k,
+            tracing=context.parts.tracing,
+        )

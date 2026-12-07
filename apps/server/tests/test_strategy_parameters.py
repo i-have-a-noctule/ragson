@@ -18,6 +18,12 @@ from rag_sdk.strategies.schemas import (
     StrategyRequirement,
 )
 from rag_sdk.testing.language_models import FAKE_VARIANT_TEXTS, RELEVANT_VERDICT_COUNT
+from rag_server.application.strategies.builders import registry as strategy_registry
+from rag_server.application.strategies.builders.registry import (
+    STRATEGY_BUILDERS,
+    ensure_registries_agree,
+)
+from rag_server.application.strategies.errors import StrategyRegistriesDisagreeError
 from tests.conftest import build_ingested_harness
 from tests.test_api_e2e import (
     contender,
@@ -217,3 +223,21 @@ def test_every_staged_parameter_belongs_to_its_strategy():
         }
         assert staged_names <= parameter_names, catalog.strategy
         assert catalog.label and catalog.short_label and catalog.description
+
+
+def test_the_strategy_registries_name_the_same_strategies():
+    ensure_registries_agree()
+
+    assert list(STRATEGY_BUILDERS) == list(STRATEGY_CLASSES)
+
+
+def test_a_strategy_without_a_builder_stops_the_server(monkeypatch):
+    partial_builders = {
+        strategy: builder
+        for strategy, builder in STRATEGY_BUILDERS.items()
+        if strategy != "agentic"
+    }
+    monkeypatch.setattr(strategy_registry, "STRATEGY_BUILDERS", partial_builders)
+
+    with pytest.raises(StrategyRegistriesDisagreeError, match="strategy builders miss agentic"):
+        strategy_registry.ensure_registries_agree()

@@ -81,6 +81,7 @@ from rag_server.application.providers.service import ProviderConnectionService
 from rag_server.application.providers.vercel_ai_gateway_catalog import (
     VercelAIGatewayCatalogCache,
 )
+from rag_server.application.strategies.builders.registry import ensure_registries_agree
 from rag_server.application.strategies.factory import StrategyFactory
 from rag_server.application.strategies.optional_agent_tools import build_optional_agent_tools
 from rag_server.application.strategies.schemas import StrategyComponents
@@ -730,6 +731,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     configure_litellm_runtime(LiteLLMRuntimeConfig())
     settings = overridden_provider(app, get_settings)()
     configure_logging(settings.environment)
+    ensure_registries_agree()
     app.state.tracing = overridden_provider(app, get_tracing)()
     app.state.experiments = JobRegistry()
     app.state.dataset_generations = JobRegistry()
