@@ -238,6 +238,14 @@ Current map:
 
 Self-check before a UI change is done: name the level of every screen, drawer and dialog you added or changed. If a drawer or a dialog opens from another drawer, move one of them to a level 2 screen.
 
+### Gate screens (`/setup`, `/sign-in`)
+
+The two screens before sign-in are outside the three levels: no sidebar, no top bar, no `BackLink`. They use the Bowler layout:
+
+- The left half is the bowler image (`public/sign-in-bowler.jpg`), cropped to fill its half. On a phone it becomes a band above the form.
+- The right half is the form on the Void canvas, in one column of at most 380px: the Ragson mark with the backend status LED, the 24px title and one line of subhead, the inline alert, the fields, one full-width `primary` button, and a 12px footnote with a `Terminal` icon that says where the setup token or the password reset comes from.
+- Nothing is framed except the controls and the alert. The password field has a Show password `IconButton` inside it.
+
 ---
 
 ## 7. Components
