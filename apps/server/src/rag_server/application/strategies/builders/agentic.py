@@ -1,0 +1,48 @@
+from typing import override
+
+from rag_sdk.strategies.agent_tools.base import AgentTool
+from rag_sdk.strategies.agent_tools.follow_links import FollowLinksTool
+from rag_sdk.strategies.agent_tools.read_concept import ReadConceptTool
+from rag_sdk.strategies.agent_tools.search import SearchTool
+from rag_sdk.strategies.base import RAGStrategy
+from rag_sdk.strategies.rag_strategies.agentic import AgenticRAGStrategy
+from rag_sdk.strategies.schemas import AgenticParameters
+from rag_server.application.strategies.builders.base import (
+    StrategyBuildContext,
+    StrategyBuilder,
+    strategy_parameters,
+)
+
+
+class AgenticStrategyBuilder(StrategyBuilder):
+    strategy = "agentic"
+
+    @override
+    def build(self, context: StrategyBuildContext) -> RAGStrategy:
+        parameters = strategy_parameters(context.query, AgenticParameters)
+        parts = context.parts
+        concept_lookup = parts.concept_lookup()
+        tools: list[AgentTool] = [
+            SearchTool(
+                search_retriever=parts.hybrid_retriever(),
+                search_result_count=parameters.search_result_count,
+            ),
+            ReadConceptTool(concept_lookup=concept_lookup),
+        ]
+        if parts.components.graph_store is not None:
+            tools.append(
+                FollowLinksTool(
+                    concept_lookup=concept_lookup, graph_store=parts.components.graph_store
+                )
+            )
+        tools.extend(
+            parts.resources.optional_agent_tools.for_query(
+                context.query, parts.components, parameters
+            )
+        )
+        return AgenticRAGStrategy(
+            language_model=parts.components.language_model,
+            tools=tools,
+            parameters=parameters,
+            tracing=parts.tracing,
+        )

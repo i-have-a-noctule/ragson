@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { GitCompareArrows, SlidersHorizontal } from "lucide-react";
-import { strategyInfo } from "@/features/strategies";
+import { strategyLabelOf, useStrategyDirectory } from "@/features/strategies";
 import { isRetryable, messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
@@ -43,6 +43,7 @@ export function ExperimentComparisonView({
 	experimentId,
 	baselineExperimentId,
 }: ExperimentComparisonViewProps) {
+	const directory = useStrategyDirectory();
 	const comparisonQuery = useQuery(
 		experimentComparisonQueryOptions(experimentId, baselineExperimentId),
 	);
@@ -112,7 +113,7 @@ export function ExperimentComparisonView({
 						{comparison.scorecard_differences.map((difference) => (
 							<TableRow key={difference.contender_id}>
 								<TableHead scope="row" className="sticky-col">
-									{strategyInfo(difference.strategy).label}
+									{strategyLabelOf(directory, difference.strategy)}
 									<span className="index-chip">{difference.index_id}</span>
 								</TableHead>
 								{COMPARED_METRICS.map(({ metric }) => (

@@ -6,7 +6,6 @@ import {
 	type ParameterValue,
 	type StrategyName,
 	type StrategyParameterCatalog,
-	strategyInfo,
 } from "@/features/strategies";
 
 /**
@@ -136,7 +135,7 @@ export function contenderName(
 		const modelName = model?.model.trim();
 		if (modelName) changes.push(modelName);
 	}
-	return [strategyInfo(contender.strategy).label, ...changes].join(" · ");
+	return [catalog?.label ?? contender.strategy, ...changes].join(" · ");
 }
 
 /** The values that break a cross-field rule, keyed by parameter name. */

@@ -1,7 +1,10 @@
 import { MessageSquare } from "lucide-react";
 import { Fragment } from "react";
 import { categoryLabel } from "@/features/datasets";
-import { strategyInfo } from "@/features/strategies";
+import {
+	strategyShortLabelOf,
+	useStrategyDirectory,
+} from "@/features/strategies";
 import {
 	Table,
 	TableBody,
@@ -51,6 +54,7 @@ export function CaseVerdictTable({
 	rows,
 	groupByCategory = false,
 }: CaseVerdictTableProps) {
+	const directory = useStrategyDirectory();
 	const orderedRows = groupByCategory ? orderByCategory(rows) : rows;
 	return (
 		<Table containerClassName="table-scroll-capped">
@@ -66,10 +70,10 @@ export function CaseVerdictTable({
 						<TableHead
 							key={contender.contender_id}
 							scope="col"
-							title={contenderLabel(contender)}
+							title={contenderLabel(contender, directory)}
 						>
 							<span className="mc-mono">{position + 1}</span>{" "}
-							{strategyInfo(contender.strategy).shortLabel}
+							{strategyShortLabelOf(directory, contender.strategy)}
 						</TableHead>
 					))}
 				</TableRow>

@@ -24,7 +24,8 @@ from rag_sdk.authoring.schemas import (
     TableAuthoringResult,
 )
 from rag_sdk.authoring.slugs import unique_slugs
-from rag_sdk.authoring.table_profiles import TABLES_FOLDER, TableProfileAuthor
+from rag_sdk.authoring.table_authors.base import TableAuthor
+from rag_sdk.authoring.table_profiles import TABLES_FOLDER
 from rag_sdk.conversion.formats import format_family_of
 from rag_sdk.conversion.schemas import ConversionResult, ConversionStatus, FormatFamily
 from rag_sdk.core.progress import ProgressListener, ProgressUpdate, ignore_progress
@@ -175,9 +176,7 @@ def _empty_composition(
 
 
 class FormatRoutedAuthoring:
-    def __init__(
-        self, *, composer: BundleComposer, table_author: TableProfileAuthor | None
-    ) -> None:
+    def __init__(self, *, composer: BundleComposer, table_author: TableAuthor) -> None:
         self._composer = composer
         self._table_author = table_author
 
@@ -187,7 +186,7 @@ class FormatRoutedAuthoring:
         tabular_documents = tuple(
             conversion for conversion in request.documents if _is_tabular(conversion)
         )
-        if self._table_author is None or not tabular_documents:
+        if not self._table_author.extracts_tables or not tabular_documents:
             return FormatRoutedComposition(
                 composition=self._composer.compose(request, progress=progress)
             )
@@ -226,7 +225,7 @@ class FormatRoutedAuthoring:
 
     def _author_tables(
         self,
-        table_author: TableProfileAuthor,
+        table_author: TableAuthor,
         request: CompositionRequest,
         tabular_documents: tuple[ConversionResult, ...],
         progress: ProgressListener,

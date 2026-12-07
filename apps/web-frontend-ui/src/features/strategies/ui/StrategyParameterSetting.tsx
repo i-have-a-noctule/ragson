@@ -1,5 +1,9 @@
 import { ExternalLink } from "lucide-react";
-import { BooleanSetting, NumberSetting } from "@/shared/ui/SettingCard";
+import {
+	BooleanSetting,
+	ChoiceSetting,
+	NumberSetting,
+} from "@/shared/ui/SettingCard";
 import {
 	type FieldDraft,
 	formatParameterValue,
@@ -79,6 +83,16 @@ export function StrategyParameterSetting({
 				{...frame}
 				checked={Boolean(draft)}
 				onCheckedChange={onDraftChange}
+			/>
+		);
+	}
+	if (spec.type === "choice") {
+		return (
+			<ChoiceSetting
+				{...frame}
+				value={String(draft)}
+				options={spec.options}
+				onValueChange={onDraftChange}
 			/>
 		);
 	}

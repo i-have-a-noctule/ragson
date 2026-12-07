@@ -1,0 +1,25 @@
+from typing import override
+
+from rag_sdk.strategies.base import RAGStrategy
+from rag_sdk.strategies.rag_strategies.simple import SimpleRAGStrategy
+from rag_sdk.strategies.schemas import SimpleParameters
+from rag_server.application.strategies.builders.base import (
+    StrategyBuildContext,
+    StrategyBuilder,
+    strategy_parameters,
+)
+
+
+class SimpleStrategyBuilder(StrategyBuilder):
+    strategy = "simple"
+
+    @override
+    def build(self, context: StrategyBuildContext) -> RAGStrategy:
+        parameters = strategy_parameters(context.query, SimpleParameters)
+        return SimpleRAGStrategy(
+            retriever=context.parts.vector_retriever(),
+            answer_generator=context.parts.answer_generator(parameters.answer_generator),
+            top_k=parameters.top_k,
+            context_selectors=context.parts.context_selectors(parameters),
+            tracing=context.parts.tracing,
+        )

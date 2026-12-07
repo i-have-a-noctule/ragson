@@ -1,4 +1,4 @@
-import { isWithinBounds } from "./parameter-overrides";
+import { isOfferedOption, isWithinBounds } from "./parameter-overrides";
 import type {
 	ParameterSpec,
 	ParameterValue,
@@ -15,11 +15,17 @@ export type FieldReading =
 	| { ok: false; message: string };
 export type FieldReadings = Map<string, FieldReading>;
 
+export const optionLabelOf = (spec: ParameterSpec, optionValue: string) =>
+	spec.options.find((option) => option.value === optionValue)?.label ??
+	optionValue;
+
 export function formatParameterValue(
 	spec: ParameterSpec,
 	parameterValue: ParameterValue,
 ): string {
 	if (typeof parameterValue === "boolean") return parameterValue ? "on" : "off";
+	if (typeof parameterValue === "string")
+		return optionLabelOf(spec, parameterValue);
 	return spec.type === "integer"
 		? String(parameterValue)
 		: String(Number(parameterValue.toFixed(PARAMETER_DECIMAL_PLACES)));
@@ -35,11 +41,17 @@ export function describeBounds(spec: ParameterSpec): string {
 	return `${lowerBoundWord} ${lowerBound} to ${spec.maximum}`;
 }
 
+function readChoice(spec: ParameterSpec, draft: string): FieldReading {
+	if (isOfferedOption(spec, draft)) return { ok: true, value: draft };
+	return { ok: false, message: "Pick one of the listed options." };
+}
+
 export function readField(
 	spec: ParameterSpec,
 	draft: FieldDraft,
 ): FieldReading {
 	if (spec.type === "boolean") return { ok: true, value: Boolean(draft) };
+	if (spec.type === "choice") return readChoice(spec, String(draft));
 	const typedValue = String(draft).trim() === "" ? Number.NaN : Number(draft);
 	if (isWithinBounds(spec, typedValue)) return { ok: true, value: typedValue };
 	const wholeNumberNote =

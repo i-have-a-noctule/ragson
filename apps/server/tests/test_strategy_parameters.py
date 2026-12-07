@@ -4,19 +4,27 @@ from pydantic import ValidationError
 from rag_sdk.strategies.catalog import (
     ALL_STRATEGY_REQUIREMENTS,
     REQUIREMENT_UNAVAILABLE_REASONS,
+    STRATEGY_CLASSES,
     available_strategies,
-    parameters_for,
+    strategy_catalog,
     unavailable_reason,
     unmet_requirements,
 )
 from rag_sdk.strategies.schemas import (
+    STRATEGY_PARAMETER_MODELS,
     HybridBM25Parameters,
     RAGResult,
+    SimpleParameters,
     StrategyParameterSet,
     StrategyRequirement,
 )
 from rag_sdk.testing.language_models import FAKE_VARIANT_TEXTS, RELEVANT_VERDICT_COUNT
-from rag_server.application.execution.service import describe_strategy_parameters
+from rag_server.application.strategies.builders import registry as strategy_registry
+from rag_server.application.strategies.builders.registry import (
+    STRATEGY_BUILDERS,
+    ensure_registries_agree,
+)
+from rag_server.application.strategies.errors import StrategyRegistriesDisagreeError
 from tests.conftest import build_ingested_harness
 from tests.test_api_e2e import (
     contender,
@@ -48,23 +56,37 @@ def test_candidate_pool_smaller_than_answer_is_rejected():
 def test_partial_overrides_keep_research_defaults_for_the_rest():
     parameter_set = StrategyParameterSet.model_validate({"hybrid_bm25": {"top_k": 8}})
 
-    assert parameter_set.hybrid_bm25.top_k == 8
-    assert parameter_set.hybrid_bm25.rank_fusion_smoothing_constant == 60
-    assert parameter_set.simple == StrategyParameterSet().simple
+    assert parameter_set.parameters_of("hybrid_bm25") == HybridBM25Parameters(top_k=8)
+    assert parameter_set.parameters_of("simple") == StrategyParameterSet().parameters_of("simple")
+
+
+def test_a_stored_parameter_set_reads_back_with_every_strategy():
+    stored = StrategyParameterSet.model_validate({"simple": {"top_k": 3}}).model_dump(mode="json")
+
+    assert list(stored) == list(STRATEGY_PARAMETER_MODELS)
+    assert StrategyParameterSet.model_validate(stored).parameters_of("simple") == SimpleParameters(
+        top_k=3
+    )
+
+
+def test_an_unknown_parameter_names_its_strategy():
+    with pytest.raises(ValidationError) as raised:
+        StrategyParameterSet.model_validate({"simple": {"unknown_setting": 1}})
+
+    assert raised.value.errors()[0]["loc"] == ("simple", "unknown_setting")
 
 
 def test_catalog_describes_every_strategy_with_defaults_and_sources():
     catalogs = {
         catalog.strategy: catalog
-        for catalog in describe_strategy_parameters(
-            satisfied_requirements=ALL_STRATEGY_REQUIREMENTS
-        )
+        for catalog in strategy_catalog(satisfied_requirements=ALL_STRATEGY_REQUIREMENTS)
     }
 
+    assert list(catalogs) == list(STRATEGY_CLASSES)
     assert sorted(catalogs) == available_strategies()
     defaults = StrategyParameterSet()
     for strategy, catalog in catalogs.items():
-        strategy_defaults = parameters_for(defaults, strategy).model_dump()
+        strategy_defaults = defaults.parameters_of(strategy).model_dump()
         assert {spec.name: spec.default for spec in catalog.parameters} == strategy_defaults
         assert all(spec.sources and spec.recommended_range for spec in catalog.parameters)
 
@@ -118,7 +140,17 @@ def test_evidence_judge_keeps_irrelevant_passages_only_when_asked(ingested_harne
     keeping_verdicts = [chunk.signals.evidence_verdict for chunk in keeping.chunks]
     assert dropping_verdicts == ["relevant"] * RELEVANT_VERDICT_COUNT
     assert "irrelevant" in keeping_verdicts
-    assert trace_steps_by_name(dropping)["rerank.evidence_judge"].detail["dropped_irrelevant"] > 0
+    dropping_steps = trace_steps_by_name(dropping)
+    dropped_by_judge = dropping_steps["rerank.evidence_judge"].detail["dropped_irrelevant"]
+    assert dropped_by_judge > 0
+    assert dropping_steps["select.context"].detail["selectors"] == [
+        {
+            "selector": "judged_relevance",
+            "kept": RELEVANT_VERDICT_COUNT,
+            "dropped": dropped_by_judge,
+        }
+    ]
+    assert "select.context" not in trace_steps_by_name(keeping)
 
 
 def test_knowledge_graph_without_hops_returns_only_seeds(ingested_harness):
@@ -189,3 +221,93 @@ def test_strategy_requirements_drive_availability():
         == (REQUIREMENT_UNAVAILABLE_REASONS[StrategyRequirement.EVIDENCE_JUDGE])
     )
     assert unavailable_reason("simple", satisfied_requirements=frozenset()) is None
+
+
+def test_every_staged_parameter_belongs_to_its_strategy():
+    for catalog in strategy_catalog(satisfied_requirements=ALL_STRATEGY_REQUIREMENTS):
+        parameter_names = {spec.name for spec in catalog.parameters}
+        staged_names = {
+            name
+            for column in catalog.pipeline
+            for stage in column
+            for name in stage.parameter_names
+        }
+        assert staged_names <= parameter_names, catalog.strategy
+        assert catalog.label and catalog.short_label and catalog.description
+
+
+def test_the_strategy_registries_name_the_same_strategies():
+    ensure_registries_agree()
+
+    assert list(STRATEGY_BUILDERS) == list(STRATEGY_CLASSES)
+
+
+def test_a_strategy_without_a_builder_stops_the_server(monkeypatch):
+    partial_builders = {
+        strategy: builder
+        for strategy, builder in STRATEGY_BUILDERS.items()
+        if strategy != "agentic"
+    }
+    monkeypatch.setattr(strategy_registry, "STRATEGY_BUILDERS", partial_builders)
+
+    with pytest.raises(StrategyRegistriesDisagreeError, match="strategy builders miss agentic"):
+        strategy_registry.ensure_registries_agree()
+
+
+def test_the_answer_style_reaches_the_answer_prompt(ingested_harness):
+    result = run_strategy(
+        ingested_harness, "simple", parameters={"simple": {"answer_generator": "cite_first"}}
+    )
+
+    assert result.answer
+    assert "answer.synthesize" in trace_steps_by_name(result)
+    assert ingested_harness.language_model.requests[-1].prompt_name == "answer.cite_first"
+
+
+def test_the_fusion_method_names_the_fusion_step(ingested_harness):
+    result = run_strategy(
+        ingested_harness,
+        "hybrid_bm25",
+        parameters={"hybrid_bm25": {"rank_fusion": "relative_score_fusion"}},
+    )
+
+    fusion_step = trace_steps_by_name(result)["fuse.relative_score_fusion"]
+    assert "smoothing_constant" not in fusion_step.detail
+    assert all(0.0 <= chunk.score <= 1.0 for chunk in result.chunks)
+
+
+def test_a_minimum_passage_score_filters_before_the_answer(ingested_harness):
+    default_run = run_strategy(ingested_harness, "simple")
+    strict_run = run_strategy(
+        ingested_harness, "simple", parameters={"simple": {"minimum_passage_score": 0.9}}
+    )
+
+    assert "select.context" not in trace_steps_by_name(default_run)
+    selection_step = trace_steps_by_name(strict_run)["select.context"]
+    assert selection_step.detail["selectors"][0]["selector"] == "minimum_score"
+    assert all(chunk.score >= 0.9 for chunk in strict_run.chunks)
+    assert strict_run.answer
+
+
+def test_hyde_searches_with_one_hypothetical_answer(ingested_harness):
+    result = run_strategy(
+        ingested_harness,
+        "multi_query",
+        parameters={"multi_query": {"query_transformer": "hypothetical_answer"}},
+    )
+
+    variants_step = trace_steps_by_name(result)["llm.variants"]
+    assert variants_step.detail["transformer"] == "hypothetical_answer"
+    assert variants_step.detail["generated"] == 1
+    searched = [step for step in result.trace if step.step.startswith("retrieve.vector:")]
+    assert len(searched) == 2
+
+
+def test_bm25_plus_scores_the_keyword_list(ingested_harness):
+    result = run_strategy(
+        ingested_harness,
+        "hybrid_bm25",
+        parameters={"hybrid_bm25": {"lexical_scorer": "bm25_plus"}},
+    )
+
+    assert trace_steps_by_name(result)["retrieve.bm25"].detail["retrieved"] > 0

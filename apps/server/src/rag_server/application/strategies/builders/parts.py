@@ -1,0 +1,149 @@
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from pathlib import Path
+
+from rag_sdk.answering.base import AnswerGenerator
+from rag_sdk.answering.factory import build_answer_generator
+from rag_sdk.answering.schemas import AnswerGeneratorName
+from rag_sdk.fusion.base import RankFusion
+from rag_sdk.fusion.factory import build_rank_fusion
+from rag_sdk.fusion.schemas import RankFusionConfig
+from rag_sdk.integrations.rank_bm25.scorers import RANK_BM25_SCORERS
+from rag_sdk.knowledge.base import KnowledgeBaseLoader
+from rag_sdk.knowledge.concept_lookup import ConceptLookup
+from rag_sdk.lexical.base import LexicalScorer
+from rag_sdk.lexical.schemas import BM25Config, LexicalScorerName, TextLanguage
+from rag_sdk.retrieval.base import Retriever
+from rag_sdk.retrieval.lexical_index import LexicalIndexCache
+from rag_sdk.retrieval.retrievers.bm25 import BM25Retriever
+from rag_sdk.retrieval.retrievers.graph import GraphRetriever
+from rag_sdk.retrieval.retrievers.hybrid import HybridRetriever
+from rag_sdk.retrieval.retrievers.vector import VectorRetriever
+from rag_sdk.retrieval.schemas import HybridRetrievalConfig
+from rag_sdk.selection.base import ContextSelector
+from rag_sdk.selection.selectors.judged_relevance import JudgedRelevanceContextSelector
+from rag_sdk.selection.selectors.minimum_score import MinimumScoreContextSelector
+from rag_sdk.strategies.catalog import REQUIREMENT_UNAVAILABLE_REASONS
+from rag_sdk.strategies.errors import StrategyUnavailableError
+from rag_sdk.strategies.schemas import (
+    HybridRetrievalParameters,
+    KnowledgeGraphParameters,
+    RankedRetrievalParameters,
+    StrategyRequirement,
+)
+from rag_sdk.tracing.base import TracingRuntime
+from rag_sdk.vector_stores.naming import CollectionNamer
+from rag_server.application.strategies.optional_agent_tools import OptionalAgentTools
+from rag_server.application.strategies.schemas import StrategyComponents
+
+
+@dataclass(frozen=True, slots=True)
+class StrategyResources:
+    lexical_index_cache: LexicalIndexCache
+    knowledge_base_loader: KnowledgeBaseLoader
+    knowledge_bases_directory: Path
+    optional_agent_tools: OptionalAgentTools
+    text_language_of: Callable[[str], TextLanguage]
+    tracing: TracingRuntime
+
+
+class StrategyParts:
+    def __init__(
+        self,
+        *,
+        components: StrategyComponents,
+        resources: StrategyResources,
+        text_languages: Mapping[str, TextLanguage],
+    ) -> None:
+        self.components = components
+        self.resources = resources
+        self.text_languages = text_languages
+        self.tracing = resources.tracing
+
+    def answer_generator(self, name: AnswerGeneratorName) -> AnswerGenerator:
+        return build_answer_generator(
+            name, language_model=self.components.language_model, tracing=self.tracing
+        )
+
+    def vector_retriever(self) -> VectorRetriever:
+        return VectorRetriever(
+            embedding_model=self.components.embedding_model,
+            vector_store=self.components.vector_store,
+            tracing=self.tracing,
+        )
+
+    def hybrid_retriever(
+        self,
+        *,
+        parameters: HybridRetrievalParameters | None = None,
+        candidate_count: int | None = None,
+    ) -> HybridRetriever:
+        lexical_retriever = BM25Retriever(
+            vector_store=self.components.vector_store,
+            collection_namer=self._collection_namer(),
+            lexical_index_cache=self.resources.lexical_index_cache,
+            scorer=self.lexical_scorer(
+                parameters.lexical_scorer if parameters else LexicalScorerName.BM25_OKAPI,
+                parameters.bm25_config if parameters else BM25Config(),
+            ),
+            text_languages=self.text_languages,
+            tracing=self.tracing,
+        )
+        component_retrievers: tuple[Retriever, ...] = (self.vector_retriever(), lexical_retriever)
+        rank_fusion_config = parameters.rank_fusion_config if parameters else RankFusionConfig()
+        return HybridRetriever(
+            retrievers=component_retrievers,
+            rank_fusion=self.rank_fusion(rank_fusion_config),
+            config=HybridRetrievalConfig(candidate_count_per_retriever=candidate_count),
+            tracing=self.tracing,
+        )
+
+    def lexical_scorer(self, name: LexicalScorerName, config: BM25Config) -> LexicalScorer:
+        return RANK_BM25_SCORERS[name](config=config, tracing=self.tracing)
+
+    def rank_fusion(self, config: RankFusionConfig) -> RankFusion:
+        return build_rank_fusion(config, tracing=self.tracing)
+
+    def graph_retriever(self, parameters: KnowledgeGraphParameters) -> GraphRetriever:
+        if self.components.graph_store is None:
+            raise StrategyUnavailableError(
+                strategy="knowledge_graph",
+                reason=REQUIREMENT_UNAVAILABLE_REASONS[StrategyRequirement.GRAPH_STORE],
+            )
+        return GraphRetriever(
+            seed_retriever=self.vector_retriever(),
+            vector_store=self.components.vector_store,
+            graph_store=self.components.graph_store,
+            collection_namer=self._collection_namer(),
+            config=parameters.graph_config,
+            tracing=self.tracing,
+        )
+
+    def context_selectors(
+        self, parameters: RankedRetrievalParameters, *, drops_judged_irrelevant: bool = False
+    ) -> tuple[ContextSelector, ...]:
+        judged_relevance_selectors: tuple[ContextSelector, ...] = (
+            (JudgedRelevanceContextSelector(tracing=self.tracing),)
+            if drops_judged_irrelevant
+            else ()
+        )
+        has_minimum_score = parameters.minimum_passage_score > 0
+        minimum_score_selectors: tuple[ContextSelector, ...] = (
+            (
+                MinimumScoreContextSelector(
+                    config=parameters.minimum_score_config, tracing=self.tracing
+                ),
+            )
+            if has_minimum_score
+            else ()
+        )
+        return (*judged_relevance_selectors, *minimum_score_selectors)
+
+    def concept_lookup(self) -> ConceptLookup:
+        return ConceptLookup(
+            loader=self.resources.knowledge_base_loader,
+            knowledge_bases_directory=self.resources.knowledge_bases_directory,
+        )
+
+    def _collection_namer(self) -> CollectionNamer:
+        return CollectionNamer(embedding_model_name=self.components.embedding_model.model_name)

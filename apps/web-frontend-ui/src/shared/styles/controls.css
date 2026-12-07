@@ -987,6 +987,15 @@ legend.field-label + * {
 	padding: 0 var(--spacing-16);
 }
 
+.setting-card .setting-card-select.select-trigger {
+	width: 100%;
+	min-height: 40px;
+}
+
+.setting-card[data-changed="true"] .setting-card-select.select-trigger {
+	box-shadow: var(--elevation-selected);
+}
+
 .setting-card .setting-card-switch[aria-checked="true"] {
 	background: var(--tint-brand);
 	box-shadow: inset 0 0 0 0.5px var(--accent-brand);
@@ -1173,6 +1182,16 @@ legend.field-label + * {
 }
 
 .compact-setting[data-changed] .compact-stepper,
+.compact-setting .compact-setting-select.select-trigger {
+	width: auto;
+	max-width: 100%;
+	min-height: 32px;
+	height: 32px;
+	padding: 0 var(--spacing-12);
+	font-family: var(--font-code);
+	font-size: var(--text-label-sm);
+}
+
 .compact-setting[data-changed] .compact-switch,
 .compact-setting[data-changed] .select-trigger,
 .compact-setting[data-changed] .contender-model-trigger {
@@ -1180,7 +1199,8 @@ legend.field-label + * {
 }
 
 .compact-setting[data-changed] .compact-setting-input,
-.compact-setting[data-changed] .compact-switch {
+.compact-setting[data-changed] .compact-switch,
+.compact-setting[data-changed] .compact-setting-select {
 	color: var(--accent-brand);
 }
 

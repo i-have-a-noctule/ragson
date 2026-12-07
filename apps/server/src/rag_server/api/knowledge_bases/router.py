@@ -3,6 +3,8 @@ import asyncio
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile, status
 
 from rag_sdk.authoring.schemas import BundleComposerName, TabularStrategy
+from rag_sdk.chunking.catalog import chunker_catalog
+from rag_sdk.chunking.schemas import ChunkerCatalog
 from rag_sdk.embeddings.base import EmbeddingModel
 from rag_sdk.graph_stores.base import GraphStore
 from rag_sdk.ingestion.errors import IngestionError
@@ -363,6 +365,11 @@ def list_draft_organisers(
 @router.get("/file-handling", response_model=FileHandling)
 def get_file_handling(settings: Settings = Depends(get_settings)) -> FileHandling:
     return file_handling(settings.default_tabular_strategy)
+
+
+@router.get("/chunkers", response_model=list[ChunkerCatalog])
+def get_chunker_catalog() -> list[ChunkerCatalog]:
+    return chunker_catalog()
 
 
 @router.post(

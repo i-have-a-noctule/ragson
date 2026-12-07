@@ -7,7 +7,6 @@ import { Button } from "@/shared/ui/button";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { effectiveValuesOf, modelCallsOf } from "../model/model-calls";
 import type { StrategiesSearch } from "../model/strategies-search";
-import { orderedCatalogs } from "../model/strategy-catalog";
 import { ArchitectureDetail } from "./ArchitectureDetail";
 import { ArchitectureList } from "./ArchitectureList";
 import { useStrategyParameters } from "./useStrategyParameters";
@@ -43,7 +42,7 @@ function ArchitectureMap({ search }: { search: StrategiesSearch }) {
 			</Alert>
 		);
 	}
-	const catalogs = orderedCatalogs(catalogQuery.data);
+	const catalogs = catalogQuery.data;
 	const selected =
 		catalogs.find((catalog) => catalog.strategy === search.architecture) ??
 		catalogs[0];
@@ -61,7 +60,7 @@ function ArchitectureMap({ search }: { search: StrategiesSearch }) {
 				catalog={selected}
 				overrides={overrides}
 				callPlan={modelCallsOf(
-					selected.strategy,
+					selected,
 					effectiveValuesOf(selected, overrides),
 				)}
 				view={search.view ?? "settings"}

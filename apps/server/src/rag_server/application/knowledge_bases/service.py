@@ -13,6 +13,7 @@ from rag_sdk.knowledge.base import KnowledgeBaseLoader
 from rag_sdk.knowledge.errors import UnknownKnowledgeBaseError
 from rag_sdk.knowledge.okf_loader import count_concept_files
 from rag_sdk.knowledge.schemas import KnowledgeBaseSource, KnowledgeBundle
+from rag_sdk.lexical.schemas import TextLanguage
 from rag_sdk.vector_stores.base import VectorStore
 from rag_sdk.vector_stores.naming import CollectionNamer
 from rag_sdk.vector_stores.schemas import VectorCollection
@@ -159,7 +160,13 @@ def _knowledge_base_info(
         else (),
         composer=uploaded.composer if uploaded else None,
         tabular_strategy=uploaded.tabular_strategy if uploaded else None,
+        text_language=upload_manifest.text_language if upload_manifest else TextLanguage.ENGLISH,
     )
+
+
+def text_language_of(knowledge_base_id: str, *, settings: Settings) -> TextLanguage:
+    upload_manifest = read_upload_manifest(upload_paths(knowledge_base_id, settings))
+    return upload_manifest.text_language if upload_manifest else TextLanguage.ENGLISH
 
 
 def knowledge_base_infos(

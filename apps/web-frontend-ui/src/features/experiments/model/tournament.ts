@@ -1,4 +1,4 @@
-import { strategyInfo } from "@/features/strategies";
+import { type StrategyDirectory, strategyLabelOf } from "@/features/strategies";
 import type {
 	Contender,
 	EvaluationCaseResult,
@@ -213,17 +213,21 @@ export function shareDecidedByAnswer(pairs: readonly Rivalry[]): number | null {
 export function contenderLabelOf(
 	experiment: { contenders: readonly Contender[] },
 	scorecard: StrategyScorecard,
+	directory: StrategyDirectory,
 ): string {
 	const contender = experiment.contenders.find(
 		(candidate) => candidate.contender_id === scorecard.contender_id,
 	);
 	return contender
-		? contenderLabel(contender)
-		: `${strategyInfo(scorecard.strategy).label} · ${scorecard.index_id}`;
+		? contenderLabel(contender, directory)
+		: `${strategyLabelOf(directory, scorecard.strategy)} · ${scorecard.index_id}`;
 }
 
 /** The name a contender was saved with; an older experiment gets its architecture and index. */
-export function contenderLabel(contender: Contender): string {
+export function contenderLabel(
+	contender: Contender,
+	directory: StrategyDirectory,
+): string {
 	if (contender.name) return contender.name;
-	return `${strategyInfo(contender.strategy).label} · ${contender.index_id}`;
+	return `${strategyLabelOf(directory, contender.strategy)} · ${contender.index_id}`;
 }

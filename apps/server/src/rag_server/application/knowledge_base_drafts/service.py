@@ -326,6 +326,7 @@ class KnowledgeBaseDraftService:
                 update={
                     "title": details.name,
                     "description": details.description,
+                    "text_language": details.text_language or manifest.text_language,
                     "updated_at": datetime.now(UTC),
                 }
             ),

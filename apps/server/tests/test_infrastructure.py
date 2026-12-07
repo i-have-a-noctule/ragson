@@ -18,6 +18,7 @@ from rag_sdk.integrations.pgvector.database_url import psycopg_url
 from rag_sdk.strategies.agent_tools.follow_links import FOLLOW_LINKS_TOOL_NAME
 from rag_sdk.strategies.agent_tools.read_concept import READ_CONCEPT_TOOL_NAME
 from rag_sdk.strategies.agent_tools.search import SEARCH_TOOL_NAME
+from rag_sdk.strategies.catalog import strategy_catalog
 from rag_sdk.strategies.errors import StrategyUnavailableError
 from rag_sdk.strategies.schemas import RAGQuery
 from rag_sdk.testing.vector_stores import FakeVectorStore
@@ -25,10 +26,7 @@ from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.tracing.noop import NoopTracingRuntime
 from rag_server.application.connections.schemas import ConnectionKey
 from rag_server.application.datasets.service import seed_datasets
-from rag_server.application.execution.service import (
-    describe_strategy_parameters,
-    ensure_strategies_available,
-)
+from rag_server.application.execution.service import ensure_strategies_available
 from rag_server.application.infrastructure import connection_testing as connection_testing_module
 from rag_server.application.infrastructure import factory as factory_module
 from rag_server.application.infrastructure.app_data import copy_app_data
@@ -424,9 +422,7 @@ def test_graph_strategies_are_unavailable_without_a_graph(tmp_path):
     harness = build_harness(tmp_path)
     catalogs = {
         catalog.strategy: catalog
-        for catalog in describe_strategy_parameters(
-            satisfied_requirements=REQUIREMENTS_GUARANTEED_BY_PROVIDERS
-        )
+        for catalog in strategy_catalog(satisfied_requirements=REQUIREMENTS_GUARANTEED_BY_PROVIDERS)
     }
     graphless_components = replace(harness.components, graph_store=None)
     agentic_query = RAGQuery(

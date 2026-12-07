@@ -9,7 +9,11 @@ import {
 	SlidersHorizontal,
 } from "lucide-react";
 import { displayNameOf, useKnowledgeBases } from "@/features/knowledge-bases";
-import { strategyInfo } from "@/features/strategies";
+import {
+	type StrategyDirectory,
+	strategyShortLabelOf,
+	useStrategyDirectory,
+} from "@/features/strategies";
 import { messageOf } from "@/shared/api/api-error";
 import { formatDateTime, formatInt } from "@/shared/lib/format";
 import { Button } from "@/shared/ui/button";
@@ -36,15 +40,19 @@ import {
 import { EXPERIMENT_STATUS_PILLS } from "../model/experiment-status";
 import type { ExperimentSummary } from "../model/experiment-types";
 
-const architecturesOf = (experiment: ExperimentSummary) =>
+const architecturesOf = (
+	experiment: ExperimentSummary,
+	directory: StrategyDirectory,
+) =>
 	experiment.strategies
-		.map((strategy) => strategyInfo(strategy).shortLabel)
+		.map((strategy) => strategyShortLabelOf(directory, strategy))
 		.join(", ");
 
 const ALL_KNOWLEDGE_BASES = "all-knowledge-bases";
 
 const columnsFor = (
 	knowledgeBaseName: (knowledgeBaseId: string) => string | undefined,
+	directory: StrategyDirectory,
 ): DataTableColumn<ExperimentSummary>[] => [
 	{
 		id: "name",
@@ -90,9 +98,11 @@ const columnsFor = (
 		id: "architectures",
 		header: "Architectures",
 		icon: SlidersHorizontal,
-		sortValue: architecturesOf,
+		sortValue: (experiment) => architecturesOf(experiment, directory),
 		cell: (experiment) => (
-			<span className="data-table-muted">{architecturesOf(experiment)}</span>
+			<span className="data-table-muted">
+				{architecturesOf(experiment, directory)}
+			</span>
 		),
 	},
 	{
@@ -134,6 +144,7 @@ export function ExperimentList({
 }: ExperimentListProps) {
 	const experimentsQuery = useExperiments();
 	const knowledgeBases = useKnowledgeBases();
+	const directory = useStrategyDirectory();
 	const navigate = useNavigate();
 	const knowledgeBaseName = (id: string) => {
 		const knowledgeBase = knowledgeBases.data?.find((item) => item.id === id);
@@ -156,7 +167,7 @@ export function ExperimentList({
 	return (
 		<DataTable
 			label="Saved experiments"
-			columns={columnsFor(knowledgeBaseName)}
+			columns={columnsFor(knowledgeBaseName, directory)}
 			rows={experiments}
 			rowKey={(experiment) => experiment.experiment_id}
 			rowLabel={(experiment) => experiment.name}

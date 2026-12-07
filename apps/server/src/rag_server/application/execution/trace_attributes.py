@@ -1,7 +1,6 @@
 from collections.abc import Sequence
 
 from rag_sdk.core.schemas import JsonObject
-from rag_sdk.strategies.catalog import parameters_for
 from rag_sdk.strategies.schemas import ProviderProvenance, RAGQuery, RAGResult
 from rag_sdk.tracing.schemas import ExecutionScope
 from rag_server.application.providers.role_schemas import ProviderRole
@@ -33,7 +32,7 @@ def query_metadata(
     embedding = _role_provenance(providers_used, ProviderRole.EMBEDDING)
     return {
         "knowledge_base_ids": list(query.knowledge_base_ids),
-        "parameters": parameters_for(query.parameters, query.strategy).model_dump(mode="json"),
+        "parameters": query.parameters.parameters_of(query.strategy).model_dump(mode="json"),
         "chat_model": chat_model,
         "index_id": query.index_id,
         "embedding_model": embedding.model if embedding else None,

@@ -12,10 +12,12 @@ import {
 	stepFillsAt,
 	stepIndexAt,
 } from "../model/explainer-tweens";
-import { strategyInfo } from "../model/strategy-catalog";
-import type { StrategyName } from "../model/strategy-types";
+import type { StrategyParameterCatalog } from "../model/strategy-types";
 import { ExplainerTimeline } from "./explainer-drawing";
-import { EXPLAINER_SCENES } from "./explainer-scenes";
+import { pipelineScene } from "./explainer-scene-pipeline";
+import { EXPLAINER_SCENES, type ExplainerSceneEntry } from "./explainer-scenes";
+
+const PIPELINE_APPROACH = "Pipeline";
 
 // Going back within this long after a step starts jumps to the step before it.
 const RESTART_STEP_WINDOW_MS = 900;
@@ -28,6 +30,12 @@ const LEGEND = [
 ];
 
 const fillOf = (fill: number) => `${(fill * 100).toFixed(1)}%`;
+
+const sceneEntryOf = (catalog: StrategyParameterCatalog): ExplainerSceneEntry =>
+	EXPLAINER_SCENES[catalog.strategy] ?? {
+		scene: pipelineScene(catalog),
+		approach: PIPELINE_APPROACH,
+	};
 
 function paintFrame(
 	timeline: ExplainerTimeline,
@@ -45,9 +53,9 @@ function paintFrame(
 }
 
 export function ArchitectureExplainer({
-	strategy,
+	catalog,
 }: {
-	strategy: StrategyName;
+	catalog: StrategyParameterCatalog;
 }) {
 	const svgRef = useRef<SVGSVGElement>(null);
 	const timelineRef = useRef<ExplainerTimeline | null>(null);
@@ -57,7 +65,7 @@ export function ArchitectureExplainer({
 	const [stepIndex, setStepIndex] = useState(0);
 	const [isPlaying, setIsPlaying] = useState(false);
 	const [isAtEnd, setIsAtEnd] = useState(false);
-	const { approach } = EXPLAINER_SCENES[strategy];
+	const { approach } = sceneEntryOf(catalog);
 	const step = steps[stepIndex];
 
 	useEffect(() => {
@@ -65,7 +73,7 @@ export function ArchitectureExplainer({
 		if (!root) return;
 		root.replaceChildren();
 		const timeline = new ExplainerTimeline();
-		EXPLAINER_SCENES[strategy].scene(root, timeline);
+		sceneEntryOf(catalog).scene(root, timeline);
 		timeline.seal();
 		timelineRef.current = timeline;
 		const startsPlaying = !prefersReducedMotion();
@@ -76,7 +84,7 @@ export function ArchitectureExplainer({
 		setStepIndex(frame.stepIndex);
 		setIsAtEnd(frame.isAtEnd);
 		setIsPlaying(startsPlaying);
-	}, [strategy]);
+	}, [catalog]);
 
 	useEffect(() => {
 		if (!isPlaying) return;
@@ -149,7 +157,7 @@ export function ArchitectureExplainer({
 	};
 
 	const playbackState = playbackStateOf(isPlaying, isAtEnd);
-	const strategyLabel = strategyInfo(strategy).label;
+	const strategyLabel = catalog.label;
 	return (
 		<div className="explainer-stage-card architecture-explainer">
 			<p className="architecture-explainer-meta">
@@ -206,7 +214,7 @@ export function ArchitectureExplainer({
 				<div className="step-dots">
 					{steps.map((dotStep, dotIndex) => (
 						<button
-							key={`${strategy}-${dotStep.at}`}
+							key={`${catalog.strategy}-${dotStep.at}`}
 							type="button"
 							className="step-dot"
 							aria-label={`Step ${dotIndex + 1}: ${dotStep.title}`}

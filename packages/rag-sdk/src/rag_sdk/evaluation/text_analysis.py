@@ -3,8 +3,8 @@ from collections.abc import Sequence
 from typing import Literal
 
 from rag_sdk.evaluation.schemas import FlaggedSpan
-from rag_sdk.retrieval.lexical_index import TOKEN_PATTERN
-from rag_sdk.retrieval.stopwords import ENGLISH_STOPWORDS, SPANISH_STOPWORDS
+from rag_sdk.lexical.stopwords import ENGLISH_STOPWORDS, SPANISH_STOPWORDS
+from rag_sdk.lexical.tokenization import TOKEN_PATTERN
 
 Language = Literal["en", "es"]
 

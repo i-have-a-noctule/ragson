@@ -23,6 +23,7 @@ const candidateCount: ParameterSpec = {
 	at_least_parameter: "top_k",
 	recommended_range: "20-50",
 	sources: [],
+	options: [],
 };
 
 const topK: ParameterSpec = {
@@ -44,11 +45,29 @@ const decay: ParameterSpec = {
 	maximum: 1,
 };
 
+const answerStyle: ParameterSpec = {
+	...topK,
+	name: "answer_generator",
+	title: "Answer style",
+	type: "choice",
+	default: "single_prompt",
+	minimum: null,
+	maximum: null,
+	options: [
+		{ value: "single_prompt", label: "Single prompt", description: "" },
+		{ value: "cite_first", label: "Cite first", description: "" },
+	],
+};
+
 const catalog: StrategyParameterCatalog = {
 	strategy: "hybrid_bm25",
 	parameters: [topK, candidateCount, decay],
 	available: true,
 	unavailable_reason: null,
+	label: "",
+	short_label: "",
+	description: "",
+	pipeline: [],
 };
 
 test("describes inclusive and exclusive bounds", () => {
@@ -92,4 +111,17 @@ test("collects only values that differ from the default", () => {
 	expect(changedValues(catalog, readFields(catalog, drafts))).toEqual({
 		top_k: 8,
 	});
+});
+
+test("formats a choice with the label of its option", () => {
+	expect(formatParameterValue(answerStyle, "cite_first")).toBe("Cite first");
+	expect(formatParameterValue(answerStyle, "retired")).toBe("retired");
+});
+
+test("reads a choice only when the option is offered", () => {
+	expect(readField(answerStyle, "cite_first")).toEqual({
+		ok: true,
+		value: "cite_first",
+	});
+	expect(readField(answerStyle, "retired").ok).toBe(false);
 });

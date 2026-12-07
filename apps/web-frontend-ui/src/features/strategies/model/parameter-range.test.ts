@@ -15,6 +15,7 @@ const candidates: ParameterSpec = {
 	at_least_parameter: null,
 	recommended_range: "20-50",
 	sources: [],
+	options: [],
 };
 
 const decay: ParameterSpec = {

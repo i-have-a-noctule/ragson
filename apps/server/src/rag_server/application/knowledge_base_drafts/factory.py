@@ -1,12 +1,16 @@
+from collections.abc import Callable, Mapping
+
 from rag_sdk.authoring.base import BundleComposer
 from rag_sdk.authoring.composers.agentic import AgenticComposer
 from rag_sdk.authoring.composers.hybrid_topic import HybridTopicComposer
 from rag_sdk.authoring.composers.semantic_topic import SemanticTopicComposer
 from rag_sdk.authoring.schemas import BundleComposerName, TabularStrategy
+from rag_sdk.authoring.table_authors.base import TableAuthor
+from rag_sdk.authoring.table_authors.rows_as_text import RowsAsTextAuthor
+from rag_sdk.authoring.table_authors.table_profiles import TableProfileAuthor
 from rag_sdk.authoring.table_describers.base import TableDescriber
 from rag_sdk.authoring.table_describers.language_model import LanguageModelTableDescriber
 from rag_sdk.authoring.table_describers.template import TemplateTableDescriber
-from rag_sdk.authoring.table_profiles import TableProfileAuthor
 from rag_sdk.tracing.base import TracingRuntime
 from rag_server.agents.bundle_authoring.planner import AgentConceptPlanner
 from rag_server.application.knowledge_base_drafts.errors import OrganiserUnavailableError
@@ -62,9 +66,23 @@ def _table_describer(models: ComposerModels, tracing: TracingRuntime) -> TableDe
     return LanguageModelTableDescriber(language_model=models.language_model, tracing=tracing)
 
 
-def build_table_profile_author(
+def _table_profile_author(models: ComposerModels, tracing: TracingRuntime) -> TableAuthor:
+    return TableProfileAuthor(describer=_table_describer(models, tracing), tracing=tracing)
+
+
+def _rows_as_text_author(_models: ComposerModels, tracing: TracingRuntime) -> TableAuthor:
+    return RowsAsTextAuthor(tracing=tracing)
+
+
+TABLE_AUTHOR_BUILDERS: Mapping[
+    TabularStrategy, Callable[[ComposerModels, TracingRuntime], TableAuthor]
+] = {
+    TabularStrategy.TABLE_PROFILES: _table_profile_author,
+    TabularStrategy.ROWS_AS_TEXT: _rows_as_text_author,
+}
+
+
+def build_table_author(
     strategy: TabularStrategy, *, models: ComposerModels, tracing: TracingRuntime
-) -> TableProfileAuthor | None:
-    if strategy is TabularStrategy.ROWS_AS_TEXT:
-        return None
-    return TableProfileAuthor(describer=_table_describer(models, tracing))
+) -> TableAuthor:
+    return TABLE_AUTHOR_BUILDERS[strategy](models, tracing)

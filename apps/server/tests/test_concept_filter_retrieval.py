@@ -3,6 +3,8 @@ from collections.abc import Iterable
 import pytest
 
 from rag_sdk.chunks.schemas import ConceptFilter, RetrievedChunk
+from rag_sdk.integrations.rank_bm25.scorers import BM25OkapiScorer
+from rag_sdk.lexical.schemas import BM25Config
 from rag_sdk.retrieval.errors import ConceptFilterUnsupportedError
 from rag_sdk.retrieval.lexical_index import LexicalIndexCache
 from rag_sdk.retrieval.retrievers.bm25 import BM25Retriever
@@ -59,6 +61,7 @@ def test_bm25_retrieval_keeps_only_filtered_concepts(tmp_path):
         vector_store=harness.vector_store,
         collection_namer=collection_namer(harness),
         lexical_index_cache=LexicalIndexCache(),
+        scorer=BM25OkapiScorer(config=BM25Config()),
     )
 
     unfiltered = retriever.retrieve(FILTERED_REQUEST.model_copy(update={"concept_filter": None}))

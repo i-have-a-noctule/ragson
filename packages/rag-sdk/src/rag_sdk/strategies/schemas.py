@@ -1,30 +1,58 @@
+from collections.abc import Mapping
 from datetime import datetime
 from enum import StrEnum
-from typing import Literal, Self
+from typing import Literal, Self, override
 
-from pydantic import Field, model_validator
-from pydantic.config import JsonDict
+from pydantic import (
+    ConfigDict,
+    Field,
+    GetJsonSchemaHandler,
+    RootModel,
+    SerializeAsAny,
+    TypeAdapter,
+    ValidationError,
+    model_validator,
+)
+from pydantic.json_schema import JsonSchemaValue
+from pydantic_core import CoreSchema, InitErrorDetails, PydanticUndefined, core_schema
 
+from rag_sdk.answering.schemas import AnswerGeneratorName
 from rag_sdk.chunks.schemas import ConceptFilter, RetrievedChunk
+from rag_sdk.core.parameters import (
+    ParameterOption,
+    ParameterSource,
+    ParameterSpec,
+    choice_guidance,
+    parameter_guidance,
+)
 from rag_sdk.core.schemas import (
     DEFAULT_INDEX_ID,
     FrozenModel,
     JsonObject,
     LatencyComponent,
-    ModelUsage,
     TokenUsage,
 )
-from rag_sdk.retrieval.schemas import (
+from rag_sdk.fusion.schemas import (
+    DEFAULT_RANK_FUSION_SMOOTHING_CONSTANT,
+    RankFusionConfig,
+    RankFusionName,
+)
+from rag_sdk.lexical.schemas import (
     DEFAULT_BM25_LENGTH_NORMALIZATION,
     DEFAULT_BM25_TERM_FREQUENCY_SATURATION,
+    BM25Config,
+    LexicalScorerName,
+)
+from rag_sdk.query_transformation.schemas import QueryTransformerName
+from rag_sdk.retrieval.schemas import (
     DEFAULT_GRAPH_MAX_HOPS,
     DEFAULT_GRAPH_NEIGHBOR_SCORE_DECAY,
     DEFAULT_GRAPH_SEED_CHUNK_COUNT,
-    DEFAULT_RANK_FUSION_SMOOTHING_CONSTANT,
-    BM25Config,
     GraphRetrievalConfig,
-    QueryExpansionConfig,
+    TransformedQueryConfig,
 )
+from rag_sdk.selection.schemas import MinimumScoreConfig, SelectionResult
+from rag_sdk.strategies.pipeline import PipelineStageSpec
 from rag_sdk.tables.schemas import MAXIMUM_QUERY_ROWS
 
 StrategyName = Literal[
@@ -42,26 +70,6 @@ class StrategyRequirement(StrEnum):
     RERANKER = "reranker"
     EVIDENCE_JUDGE = "evidence_judge"
     GRAPH_STORE = "graph_store"
-
-
-class ParameterSource(FrozenModel):
-    label: str
-    url: str
-
-
-def parameter_guidance(
-    *,
-    recommended_range: str,
-    sources: tuple[ParameterSource, ...],
-    at_least_parameter: str | None = None,
-) -> JsonDict:
-    guidance: JsonDict = {
-        "recommended_range": recommended_range,
-        "sources": [source.model_dump() for source in sources],
-    }
-    if at_least_parameter is not None:
-        guidance["at_least_parameter"] = at_least_parameter
-    return guidance
 
 
 DEFAULT_TOP_K = 5
@@ -126,6 +134,85 @@ LANGGRAPH_AGENT_LIMITS_SOURCE = ParameterSource(
     url="https://docs.langchain.com/oss/python/run-an-agent",
 )
 
+CITATION_GENERATION_SOURCE = ParameterSource(
+    label="Gao et al. 2023, Enabling LLMs to generate text with citations",
+    url="https://arxiv.org/abs/2305.14627",
+)
+WEAVIATE_FUSION_SOURCE = ParameterSource(
+    label="Weaviate, hybrid search fusion algorithms",
+    url="https://weaviate.io/blog/hybrid-search-fusion-algorithms",
+)
+
+RANK_FUSION_OPTIONS = (
+    ParameterOption(
+        value=RankFusionName.RECIPROCAL_RANK,
+        label="Reciprocal rank",
+        description="Adds 1 / (k + rank) from each list, so only the order of a list counts.",
+    ),
+    ParameterOption(
+        value=RankFusionName.RELATIVE_SCORE,
+        label="Relative score",
+        description=(
+            "Scales each list's scores to 0-1 and averages them, so the size of a lead counts."
+        ),
+    ),
+)
+
+RANK_FUSION_DESCRIPTION = (
+    "How the ranked lists merge into one. Relative score fusion ignores the rank fusion constant."
+)
+HYDE_SOURCE = ParameterSource(
+    label="Gao et al. 2022, Precise zero-shot dense retrieval (HyDE)",
+    url="https://arxiv.org/abs/2212.10496",
+)
+
+QUERY_TRANSFORMER_OPTIONS = (
+    ParameterOption(
+        value=QueryTransformerName.MULTI_QUERY,
+        label="Question variants",
+        description="The model rewrites the question several ways and each rewrite is searched.",
+    ),
+    ParameterOption(
+        value=QueryTransformerName.HYPOTHETICAL_ANSWER,
+        label="Hypothetical answer (HyDE)",
+        description="The model writes a short answer and the search uses it, since it reads "
+        "like the documents.",
+    ),
+)
+BM25_PLUS_SOURCE = ParameterSource(
+    label="Lv and Zhai 2011, Lower-bounding term frequency normalization (BM25+)",
+    url="https://doi.org/10.1145/2063576.2063584",
+)
+
+LEXICAL_SCORER_OPTIONS = (
+    ParameterOption(
+        value=LexicalScorerName.BM25_OKAPI,
+        label="BM25 Okapi",
+        description="The classic BM25 that Lucene and Elasticsearch use.",
+    ),
+    ParameterOption(
+        value=LexicalScorerName.BM25_PLUS,
+        label="BM25+",
+        description=(
+            "Gives every matched term a minimum score, so a long passage never scores below "
+            "a passage that misses the term."
+        ),
+    ),
+)
+
+ANSWER_GENERATOR_OPTIONS = (
+    ParameterOption(
+        value=AnswerGeneratorName.SINGLE_PROMPT,
+        label="Single prompt",
+        description="One prompt answers from the passages and cites them as it writes.",
+    ),
+    ParameterOption(
+        value=AnswerGeneratorName.CITE_FIRST,
+        label="Cite first",
+        description="The model lists the passages it relies on, then answers from them only.",
+    ),
+)
+
 
 class StrategyParameters(FrozenModel):
     pass
@@ -145,9 +232,52 @@ class RankedRetrievalParameters(StrategyParameters):
             recommended_range="3-10", sources=(LOST_IN_THE_MIDDLE_SOURCE, TOP_K_TUNING_SOURCE)
         ),
     )
+    answer_generator: AnswerGeneratorName = Field(
+        default=AnswerGeneratorName.SINGLE_PROMPT,
+        title="Answer style",
+        description=(
+            "How the model turns the selected passages into an answer. Cite first makes the "
+            "model name its evidence before it writes."
+        ),
+        json_schema_extra=choice_guidance(
+            options=ANSWER_GENERATOR_OPTIONS,
+            recommended_range="Single prompt",
+            sources=(CITATION_GENERATION_SOURCE,),
+        ),
+    )
+    minimum_passage_score: float = Field(
+        default=0.0,
+        ge=0,
+        le=1,
+        title="Minimum passage score",
+        description=(
+            "A passage that scores below this never reaches the answer, even when fewer than the "
+            "passages per answer remain. The score is the reranker's after a rerank, else the "
+            "retriever's. BM25 scores are relative to the top passage; a rank fusion score is "
+            "relative to a passage ranked first in every list, so more lists lower it. 0 keeps "
+            "every passage."
+        ),
+        json_schema_extra=parameter_guidance(
+            recommended_range="0-0.3", sources=(CORRECTIVE_RAG_SOURCE,)
+        ),
+    )
+
+    @property
+    def minimum_score_config(self) -> MinimumScoreConfig:
+        return MinimumScoreConfig(minimum_score=self.minimum_passage_score)
 
 
 class HybridRetrievalParameters(RankedRetrievalParameters):
+    rank_fusion: RankFusionName = Field(
+        default=RankFusionName.RECIPROCAL_RANK,
+        title="Fusion method",
+        description=RANK_FUSION_DESCRIPTION,
+        json_schema_extra=choice_guidance(
+            options=RANK_FUSION_OPTIONS,
+            recommended_range="Reciprocal rank",
+            sources=(RECIPROCAL_RANK_FUSION_PAPER_SOURCE, WEAVIATE_FUSION_SOURCE),
+        ),
+    )
     rank_fusion_smoothing_constant: int = Field(
         default=DEFAULT_RANK_FUSION_SMOOTHING_CONSTANT,
         ge=1,
@@ -160,6 +290,16 @@ class HybridRetrievalParameters(RankedRetrievalParameters):
         json_schema_extra=parameter_guidance(
             recommended_range="60",
             sources=(RECIPROCAL_RANK_FUSION_PAPER_SOURCE, ELASTICSEARCH_RANK_FUSION_SOURCE),
+        ),
+    )
+    lexical_scorer: LexicalScorerName = Field(
+        default=LexicalScorerName.BM25_OKAPI,
+        title="Lexical scorer",
+        description="The BM25 variant that scores the keyword matches.",
+        json_schema_extra=choice_guidance(
+            options=LEXICAL_SCORER_OPTIONS,
+            recommended_range="BM25 Okapi",
+            sources=(ELASTICSEARCH_BM25_SOURCE, BM25_PLUS_SOURCE),
         ),
     )
     bm25_term_frequency_saturation: float = Field(
@@ -188,6 +328,12 @@ class HybridRetrievalParameters(RankedRetrievalParameters):
             recommended_range="0.3-0.9", sources=(ELASTICSEARCH_BM25_SOURCE,)
         ),
     )
+
+    @property
+    def rank_fusion_config(self) -> RankFusionConfig:
+        return RankFusionConfig(
+            method=self.rank_fusion, smoothing_constant=self.rank_fusion_smoothing_constant
+        )
 
     @property
     def bm25_config(self) -> BM25Config:
@@ -331,6 +477,19 @@ class KnowledgeGraphParameters(RankedRetrievalParameters):
 
 
 class MultiQueryParameters(RankedRetrievalParameters):
+    query_transformer: QueryTransformerName = Field(
+        default=QueryTransformerName.MULTI_QUERY,
+        title="Query transformation",
+        description=(
+            "How the model turns the question into search queries. The hypothetical answer "
+            "writes one query, so it ignores the question variants setting."
+        ),
+        json_schema_extra=choice_guidance(
+            options=QUERY_TRANSFORMER_OPTIONS,
+            recommended_range="Question variants",
+            sources=(RAG_FUSION_SOURCE, HYDE_SOURCE),
+        ),
+    )
     variant_count: int = Field(
         default=4,
         ge=1,
@@ -367,6 +526,16 @@ class MultiQueryParameters(RankedRetrievalParameters):
             sources=(ELASTICSEARCH_RANK_FUSION_SOURCE,),
         ),
     )
+    rank_fusion: RankFusionName = Field(
+        default=RankFusionName.RECIPROCAL_RANK,
+        title="Fusion method",
+        description=RANK_FUSION_DESCRIPTION,
+        json_schema_extra=choice_guidance(
+            options=RANK_FUSION_OPTIONS,
+            recommended_range="Reciprocal rank",
+            sources=(RECIPROCAL_RANK_FUSION_PAPER_SOURCE, WEAVIATE_FUSION_SOURCE),
+        ),
+    )
     rank_fusion_smoothing_constant: int = Field(
         default=DEFAULT_RANK_FUSION_SMOOTHING_CONSTANT,
         ge=1,
@@ -385,12 +554,17 @@ class MultiQueryParameters(RankedRetrievalParameters):
         return self
 
     @property
-    def query_expansion_config(self) -> QueryExpansionConfig:
-        return QueryExpansionConfig(
+    def transformed_query_config(self) -> TransformedQueryConfig:
+        return TransformedQueryConfig(
             variant_count=self.variant_count,
             include_original_query=self.include_original_query,
             candidate_count_per_query=self.retriever_candidate_count,
-            rank_fusion_smoothing_constant=self.rank_fusion_smoothing_constant,
+        )
+
+    @property
+    def rank_fusion_config(self) -> RankFusionConfig:
+        return RankFusionConfig(
+            method=self.rank_fusion, smoothing_constant=self.rank_fusion_smoothing_constant
         )
 
 
@@ -466,35 +640,100 @@ class AgenticParameters(StrategyParameters):
     )
 
 
-class StrategyParameterSet(FrozenModel):
-    simple: SimpleParameters = SimpleParameters()
-    hybrid_bm25: HybridBM25Parameters = HybridBM25Parameters()
-    hybrid_bm25_rerank: HybridBM25RerankParameters = HybridBM25RerankParameters()
-    evidence_judge: EvidenceJudgeParameters = EvidenceJudgeParameters()
-    knowledge_graph: KnowledgeGraphParameters = KnowledgeGraphParameters()
-    multi_query: MultiQueryParameters = MultiQueryParameters()
-    agentic: AgenticParameters = AgenticParameters()
+STRATEGY_PARAMETER_MODELS: Mapping[StrategyName, type[StrategyParameters]] = {
+    "simple": SimpleParameters,
+    "hybrid_bm25": HybridBM25Parameters,
+    "hybrid_bm25_rerank": HybridBM25RerankParameters,
+    "evidence_judge": EvidenceJudgeParameters,
+    "knowledge_graph": KnowledgeGraphParameters,
+    "multi_query": MultiQueryParameters,
+    "agentic": AgenticParameters,
+}
+
+_raw_parameter_set_adapter = TypeAdapter(dict[str, object])
+
+# Only describes the wire shape: one typed property per strategy.
+_STRATEGY_PARAMETER_SET_SHAPE = core_schema.typed_dict_schema(
+    {
+        strategy: core_schema.typed_dict_field(
+            core_schema.with_default_schema(
+                parameters_model.__pydantic_core_schema__, default=parameters_model()
+            )
+        )
+        for strategy, parameters_model in STRATEGY_PARAMETER_MODELS.items()
+    },
+    extra_behavior="forbid",
+)
 
 
-ParameterType = Literal["integer", "number", "boolean"]
+def _validated_parameters(strategy: StrategyName, raw_parameters: object) -> StrategyParameters:
+    try:
+        return STRATEGY_PARAMETER_MODELS[strategy].model_validate(raw_parameters)
+    except ValidationError as error:
+        raise ValidationError.from_exception_data(
+            error.title,
+            [
+                InitErrorDetails(
+                    type=line_error["type"],
+                    loc=(strategy, *line_error["loc"]),
+                    input=line_error["input"],
+                    ctx=line_error.get("ctx", {}),
+                )
+                for line_error in error.errors()
+            ],
+        ) from error
 
 
-class ParameterSpec(FrozenModel):
-    name: str
-    title: str
-    description: str
-    type: ParameterType
-    default: int | float | bool
-    minimum: float | None = None
-    maximum: float | None = None
-    exclusive_minimum: float | None = None
-    at_least_parameter: str | None = None
-    recommended_range: str
-    sources: list[ParameterSource]
+class StrategyParameterSet(RootModel[dict[StrategyName, SerializeAsAny[StrategyParameters]]]):
+    model_config = ConfigDict(frozen=True)
+    root: dict[StrategyName, SerializeAsAny[StrategyParameters]] = Field(
+        default_factory=dict[StrategyName, SerializeAsAny[StrategyParameters]]
+    )
+
+    @model_validator(mode="before")
+    @classmethod
+    def parse_each_strategy(cls, raw_parameter_set: object) -> dict[str, object]:
+        raw_parameters_by_strategy = (
+            {}
+            if raw_parameter_set is PydanticUndefined
+            else _raw_parameter_set_adapter.validate_python(raw_parameter_set)
+        )
+        unknown_strategies = {
+            strategy: parameters
+            for strategy, parameters in raw_parameters_by_strategy.items()
+            if strategy not in STRATEGY_PARAMETER_MODELS
+        }
+        return {
+            **{
+                strategy: _validated_parameters(
+                    strategy, raw_parameters_by_strategy.get(strategy, {})
+                )
+                for strategy in STRATEGY_PARAMETER_MODELS
+            },
+            **unknown_strategies,
+        }
+
+    def parameters_of(self, strategy: StrategyName) -> StrategyParameters:
+        return self.root[strategy]
+
+    @override
+    def __hash__(self) -> int:
+        return hash(tuple(self.root.items()))
+
+    @classmethod
+    @override
+    def __get_pydantic_json_schema__(
+        cls, core_schema: CoreSchema, handler: GetJsonSchemaHandler
+    ) -> JsonSchemaValue:
+        return {**handler(_STRATEGY_PARAMETER_SET_SHAPE), "title": cls.__name__}
 
 
 class StrategyParameterCatalog(FrozenModel):
     strategy: StrategyName
+    label: str
+    short_label: str
+    description: str
+    pipeline: list[list[PipelineStageSpec]]
     parameters: list[ParameterSpec]
     available: bool = True
     unavailable_reason: str | None = None
@@ -542,16 +781,11 @@ class RAGResult(FrozenModel):
     trace_id: str | None = None
 
 
+class ContextSelection(FrozenModel):
+    passages: tuple[RetrievedChunk, ...]
+    results: tuple[SelectionResult, ...]
+
+
 class StrategyOutcome(FrozenModel):
     answer: str
     chunks: tuple[RetrievedChunk, ...]
-
-
-class AnswerRequest(FrozenModel):
-    question: str = Field(min_length=1)
-    chunks: tuple[RetrievedChunk, ...]
-
-
-class GeneratedAnswer(FrozenModel):
-    text: str
-    usage: ModelUsage = ModelUsage()

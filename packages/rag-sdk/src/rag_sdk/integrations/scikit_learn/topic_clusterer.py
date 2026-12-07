@@ -18,7 +18,7 @@ from rag_sdk.authoring.schemas import (
 )
 from rag_sdk.embeddings.base import EmbeddingModel
 from rag_sdk.embeddings.schemas import EmbeddingRequest, EmbeddingVector
-from rag_sdk.retrieval.stopwords import ENGLISH_STOPWORDS, SPANISH_STOPWORDS
+from rag_sdk.lexical.stopwords import ENGLISH_STOPWORDS, SPANISH_STOPWORDS
 from rag_sdk.tracing.base import TracingRuntime
 
 SIMILARITY_DECIMALS = 6

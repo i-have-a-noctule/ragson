@@ -1,6 +1,7 @@
 import type {
 	KnowledgeBaseDetails,
 	KnowledgeBaseInfo,
+	TextLanguage,
 } from "./knowledge-base-types";
 
 // Mirrors MAX_KNOWLEDGE_BASE_*_CHARACTERS in rag_server/application/knowledge_bases/schemas.py.
@@ -22,8 +23,13 @@ export function canEditDetails(knowledgeBase: KnowledgeBaseInfo): boolean {
 export function detailsFromDraft(
 	name: string,
 	description: string,
+	textLanguage: TextLanguage,
 ): KnowledgeBaseDetails | null {
 	const trimmedName = name.trim();
 	if (!trimmedName) return null;
-	return { name: trimmedName, description: description.trim() || null };
+	return {
+		name: trimmedName,
+		description: description.trim() || null,
+		text_language: textLanguage,
+	};
 }

@@ -4,6 +4,7 @@ from typing import Annotated, Literal, Self
 from pydantic import ConfigDict, Field, TypeAdapter, model_validator
 
 from rag_sdk.chunks.schemas import Chunk
+from rag_sdk.core.parameters import ParameterSource, ParameterSpec, parameter_guidance
 from rag_sdk.core.schemas import FrozenModel, ModelUsage
 from rag_sdk.knowledge.schemas import ConceptDoc
 
@@ -23,6 +24,19 @@ DEFAULT_SENTENCE_BUFFER_SIZE = 1
 MAXIMUM_SENTENCE_BUFFER_SIZE = 5
 DEFAULT_MAXIMUM_SEMANTIC_CHUNK_CHARACTERS = 2000
 CHUNKING_ALGORITHM_VERSION = 2
+
+PINECONE_CHUNKING_SOURCE = ParameterSource(
+    label="Pinecone, Chunking strategies for LLM applications",
+    url="https://www.pinecone.io/learn/chunking-strategies/",
+)
+LANGCHAIN_TEXT_SPLITTERS_SOURCE = ParameterSource(
+    label="LangChain, Text splitters",
+    url="https://python.langchain.com/docs/concepts/text_splitters/",
+)
+SEMANTIC_CHUNKING_SOURCE = ParameterSource(
+    label="Kamradt, 5 levels of text splitting (semantic chunking)",
+    url="https://github.com/FullStackRetrieval-com/RetrievalTutorials/blob/main/tutorials/LevelsOfTextSplitting/5_Levels_Of_Text_Splitting.ipynb",
+)
 
 
 class ChunkerName(StrEnum):
@@ -54,8 +68,26 @@ class CharacterWindowChunking(ChunkingParameters):
         default=DEFAULT_CHUNK_SIZE_CHARACTERS,
         ge=MINIMUM_CHUNK_SIZE_CHARACTERS,
         le=MAXIMUM_CHUNK_SIZE_CHARACTERS,
+        title="Chunk size",
+        description="Maximum characters per chunk.",
+        json_schema_extra=parameter_guidance(
+            recommended_range="500-1500",
+            sources=(PINECONE_CHUNKING_SOURCE, LANGCHAIN_TEXT_SPLITTERS_SOURCE),
+        ),
     )
-    chunk_overlap: int = Field(default=DEFAULT_CHUNK_OVERLAP_CHARACTERS, ge=0)
+    chunk_overlap: int = Field(
+        default=DEFAULT_CHUNK_OVERLAP_CHARACTERS,
+        ge=0,
+        le=MAXIMUM_CHUNK_SIZE_CHARACTERS - 1,
+        title="Overlap",
+        description=(
+            "Characters repeated between neighbouring chunks. Must be smaller than the chunk size."
+        ),
+        json_schema_extra=parameter_guidance(
+            recommended_range="10-20% of the chunk size",
+            sources=(PINECONE_CHUNKING_SOURCE, LANGCHAIN_TEXT_SPLITTERS_SOURCE),
+        ),
+    )
 
     @model_validator(mode="after")
     def overlap_must_be_smaller_than_chunk(self) -> Self:
@@ -75,9 +107,25 @@ class RecursiveChunking(CharacterWindowChunking):
 class SentenceChunking(ChunkingParameters):
     chunker: Literal[ChunkerName.SENTENCE] = ChunkerName.SENTENCE
     sentences_per_chunk: int = Field(
-        default=DEFAULT_SENTENCES_PER_CHUNK, ge=1, le=MAXIMUM_SENTENCES_PER_CHUNK
+        default=DEFAULT_SENTENCES_PER_CHUNK,
+        ge=1,
+        le=MAXIMUM_SENTENCES_PER_CHUNK,
+        title="Sentences per chunk",
+        description="How many sentences each chunk holds.",
+        json_schema_extra=parameter_guidance(
+            recommended_range="3-10", sources=(PINECONE_CHUNKING_SOURCE,)
+        ),
     )
-    sentence_overlap: int = Field(default=DEFAULT_SENTENCE_OVERLAP, ge=0)
+    sentence_overlap: int = Field(
+        default=DEFAULT_SENTENCE_OVERLAP,
+        ge=0,
+        le=MAXIMUM_SENTENCES_PER_CHUNK - 1,
+        title="Sentence overlap",
+        description="Sentences repeated between neighbouring chunks.",
+        json_schema_extra=parameter_guidance(
+            recommended_range="0-2", sources=(PINECONE_CHUNKING_SOURCE,)
+        ),
+    )
 
     @model_validator(mode="after")
     def overlap_must_be_smaller_than_window(self) -> Self:
@@ -89,7 +137,14 @@ class SentenceChunking(ChunkingParameters):
 class MarkdownHeadingsChunking(ChunkingParameters):
     chunker: Literal[ChunkerName.MARKDOWN_HEADINGS] = ChunkerName.MARKDOWN_HEADINGS
     min_section_characters: int = Field(
-        default=DEFAULT_MINIMUM_SECTION_CHARACTERS, ge=0, le=MAXIMUM_MINIMUM_SECTION_CHARACTERS
+        default=DEFAULT_MINIMUM_SECTION_CHARACTERS,
+        ge=0,
+        le=MAXIMUM_MINIMUM_SECTION_CHARACTERS,
+        title="Minimum section size",
+        description="Sections shorter than this merge into the previous one.",
+        json_schema_extra=parameter_guidance(
+            recommended_range="100-500", sources=(LANGCHAIN_TEXT_SPLITTERS_SOURCE,)
+        ),
     )
 
 
@@ -99,14 +154,34 @@ class SemanticChunking(ChunkingParameters):
         default=DEFAULT_BREAKPOINT_PERCENTILE,
         ge=MINIMUM_BREAKPOINT_PERCENTILE,
         le=MAXIMUM_BREAKPOINT_PERCENTILE,
+        title="Breakpoint percentile",
+        description=(
+            "Cut where the distance between sentences is above this percentile. Higher means "
+            "fewer, larger chunks."
+        ),
+        json_schema_extra=parameter_guidance(
+            recommended_range="90-95", sources=(SEMANTIC_CHUNKING_SOURCE,)
+        ),
     )
     sentence_buffer_size: int = Field(
-        default=DEFAULT_SENTENCE_BUFFER_SIZE, ge=0, le=MAXIMUM_SENTENCE_BUFFER_SIZE
+        default=DEFAULT_SENTENCE_BUFFER_SIZE,
+        ge=0,
+        le=MAXIMUM_SENTENCE_BUFFER_SIZE,
+        title="Sentence buffer",
+        description="Neighbouring sentences embedded with each one to smooth the signal.",
+        json_schema_extra=parameter_guidance(
+            recommended_range="1", sources=(SEMANTIC_CHUNKING_SOURCE,)
+        ),
     )
     max_chunk_characters: int = Field(
         default=DEFAULT_MAXIMUM_SEMANTIC_CHUNK_CHARACTERS,
         ge=MINIMUM_CHUNK_SIZE_CHARACTERS,
         le=MAXIMUM_CHUNK_SIZE_CHARACTERS,
+        title="Maximum chunk size",
+        description="Long topics are split again to stay under this many characters.",
+        json_schema_extra=parameter_guidance(
+            recommended_range="1000-3000", sources=(PINECONE_CHUNKING_SOURCE,)
+        ),
     )
 
 
@@ -143,3 +218,8 @@ class ChunkingResult(FrozenModel):
     chunker: ChunkerName
     chunks: tuple[Chunk, ...]
     usage: ModelUsage = ModelUsage()
+
+
+class ChunkerCatalog(FrozenModel):
+    chunker: ChunkerName
+    parameters: list[ParameterSpec]

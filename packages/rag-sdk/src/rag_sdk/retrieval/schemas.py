@@ -6,10 +6,10 @@ from pydantic import Field
 
 from rag_sdk.chunks.schemas import ConceptFilter, RetrievedChunk
 from rag_sdk.core.schemas import DEFAULT_INDEX_ID, FrozenModel, ModelUsage
+from rag_sdk.fusion.schemas import RankFusionName
+from rag_sdk.lexical.schemas import BM25Config, LexicalScorerName, TextLanguage
+from rag_sdk.query_transformation.schemas import QueryTransformerName
 
-DEFAULT_RANK_FUSION_SMOOTHING_CONSTANT = 60
-DEFAULT_BM25_TERM_FREQUENCY_SATURATION = 1.2
-DEFAULT_BM25_LENGTH_NORMALIZATION = 0.75
 DEFAULT_GRAPH_SEED_CHUNK_COUNT = 5
 DEFAULT_GRAPH_MAX_HOPS = 1
 DEFAULT_GRAPH_NEIGHBOR_SCORE_DECAY = 0.5
@@ -40,12 +40,14 @@ class RankedList(FrozenModel):
 
 class FusionDetails(FrozenModel):
     kind: Literal["fusion"] = "fusion"
-    smoothing_constant: int
+    method: RankFusionName = RankFusionName.RECIPROCAL_RANK
+    smoothing_constant: int | None = None
     ranked_lists: tuple[RankedList, ...]
 
 
 class QueryExpansionDetails(FrozenModel):
     kind: Literal["query_expansion"] = "query_expansion"
+    transformer: QueryTransformerName = QueryTransformerName.MULTI_QUERY
     requested_variants: int
     variants: tuple[str, ...]
     fusion: FusionDetails
@@ -86,15 +88,7 @@ class RetrievalResult(FrozenModel):
     usage: ModelUsage = ModelUsage()
 
 
-class BM25Config(FrozenModel):
-    term_frequency_saturation: float = Field(default=DEFAULT_BM25_TERM_FREQUENCY_SATURATION, ge=0)
-    length_normalization: float = Field(default=DEFAULT_BM25_LENGTH_NORMALIZATION, ge=0, le=1)
-
-
 class HybridRetrievalConfig(FrozenModel):
-    rank_fusion_smoothing_constant: int = Field(
-        default=DEFAULT_RANK_FUSION_SMOOTHING_CONSTANT, gt=0
-    )
     candidate_count_per_retriever: int | None = Field(default=None, gt=0)
 
 
@@ -104,16 +98,15 @@ class GraphRetrievalConfig(FrozenModel):
     neighbor_score_decay: float = Field(default=DEFAULT_GRAPH_NEIGHBOR_SCORE_DECAY, gt=0, le=1)
 
 
-class QueryExpansionConfig(FrozenModel):
+class TransformedQueryConfig(FrozenModel):
     variant_count: int = Field(gt=0)
     include_original_query: bool = True
     candidate_count_per_query: int = Field(gt=0)
-    rank_fusion_smoothing_constant: int = Field(
-        default=DEFAULT_RANK_FUSION_SMOOTHING_CONSTANT, gt=0
-    )
 
 
 class LexicalIndexKey(FrozenModel):
     collection: str
     ingested_at: datetime
     config: BM25Config
+    scorer: LexicalScorerName = LexicalScorerName.BM25_OKAPI
+    language: TextLanguage = TextLanguage.ENGLISH

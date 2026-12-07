@@ -1,6 +1,7 @@
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 
 from rag_sdk.evaluation.evaluators.answer_evaluator import AnswerEvaluator
+from rag_sdk.strategies.catalog import strategy_catalog
 from rag_sdk.strategies.errors import StrategyUnavailableError, UnknownStrategyError
 from rag_sdk.strategies.schemas import RAGResult, StrategyParameterCatalog
 from rag_sdk.tracing.base import TracingRuntime
@@ -13,7 +14,7 @@ from rag_server.api.dependencies import (
 )
 from rag_server.api.rag.dependencies import get_execution_components, get_execution_evaluator
 from rag_server.api.rag.schemas import ExecuteQueryRequest
-from rag_server.application.execution.service import describe_strategy_parameters, execute_query
+from rag_server.application.execution.service import execute_query
 from rag_server.application.infrastructure.resolution import InfrastructureResolver
 from rag_server.application.jobs.post_execution import score_single_execution
 from rag_server.application.strategies.factory import StrategyFactory
@@ -34,9 +35,7 @@ router = APIRouter(prefix="/rag", tags=["rag"])
 def get_strategy_parameters(
     resolver: InfrastructureResolver = Depends(get_infrastructure_resolver),
 ) -> list[StrategyParameterCatalog]:
-    return describe_strategy_parameters(
-        satisfied_requirements=resolver.satisfied_strategy_requirements()
-    )
+    return strategy_catalog(satisfied_requirements=resolver.satisfied_strategy_requirements())
 
 
 @router.post("/execute", response_model=RAGResult)

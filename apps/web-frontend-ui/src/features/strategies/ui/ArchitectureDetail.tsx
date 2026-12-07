@@ -18,14 +18,11 @@ import {
 	columnParameters,
 	pipelineSummaryOf,
 	STAGE_KIND_LABELS,
-	STRATEGY_PIPELINES,
 	unstagedParameters,
 } from "../model/pipeline-stages";
 import type { ArchitectureView } from "../model/strategies-search";
-import { strategyInfo } from "../model/strategy-catalog";
 import type {
 	ParameterSpec,
-	StrategyName,
 	StrategyParameterCatalog,
 	StrategyParameterOverrides,
 } from "../model/strategy-types";
@@ -48,20 +45,19 @@ const defaultDraftOf = (spec: ParameterSpec): FieldDraft =>
 	typeof spec.default === "boolean" ? spec.default : String(spec.default);
 
 function PipelineFlow({
-	strategy,
+	catalog,
 	callsByStage,
 }: {
-	strategy: StrategyName;
+	catalog: StrategyParameterCatalog;
 	callsByStage: ReadonlyMap<string, ModelCall>;
 }) {
-	const label = strategyInfo(strategy).label;
 	return (
 		<div
 			className="pipeline-flow"
 			role="img"
-			aria-label={`${label} pipeline: ${pipelineSummaryOf(strategy)}`}
+			aria-label={`${catalog.label} pipeline: ${pipelineSummaryOf(catalog)}`}
 		>
-			{STRATEGY_PIPELINES[strategy].map((column) => (
+			{catalog.pipeline.map((column) => (
 				<span
 					key={column.map((stage) => stage.id).join("+")}
 					className="pipeline-flow-column"
@@ -94,12 +90,11 @@ export function ArchitectureDetail({
 	onViewChange,
 	onOverridesChange,
 }: ArchitectureDetailProps) {
-	const strategy = strategyInfo(catalog.strategy);
 	const [drafts, setDrafts] = useState(() => draftsFor(catalog, overrides));
 	const [errors, setErrors] = useState<Record<string, string>>({});
 	const strategyOverrides = overrides[catalog.strategy] ?? {};
 	const changedCount = changedCountOf(overrides, catalog.strategy);
-	const columns = STRATEGY_PIPELINES[catalog.strategy];
+	const columns = catalog.pipeline;
 	const settingsByColumn = columnParameters(catalog);
 	const unstaged = unstagedParameters(catalog);
 	const callsByStage = new Map(
@@ -146,7 +141,7 @@ export function ArchitectureDetail({
 	return (
 		<Section
 			icon={SlidersHorizontal}
-			title={strategy.label}
+			title={catalog.label}
 			titleId="architecture-detail-title"
 			className="architecture-detail"
 			aside={
@@ -161,7 +156,7 @@ export function ArchitectureDetail({
 				)
 			}
 		>
-			<p className="architecture-detail-description">{strategy.description}</p>
+			<p className="architecture-detail-description">{catalog.description}</p>
 			<div className="architecture-facts">
 				<div className="architecture-calls">
 					<span className="mc-sub">Model calls per question</span>
@@ -179,10 +174,7 @@ export function ArchitectureDetail({
 				</div>
 				<div className="architecture-pipeline">
 					<span className="mc-sub">Pipeline</span>
-					<PipelineFlow
-						strategy={catalog.strategy}
-						callsByStage={callsByStage}
-					/>
+					<PipelineFlow catalog={catalog} callsByStage={callsByStage} />
 				</div>
 			</div>
 			{!catalog.available && (
@@ -206,7 +198,7 @@ export function ArchitectureDetail({
 			>
 				<TabsPrimitive.List
 					className="view-tabs view-tabs-line"
-					aria-label={`${strategy.label} views`}
+					aria-label={`${catalog.label} views`}
 				>
 					<TabsPrimitive.Trigger value="settings" className="view-tab">
 						<SlidersHorizontal size={14} aria-hidden="true" />
@@ -290,7 +282,7 @@ export function ArchitectureDetail({
 					</p>
 				</TabsPrimitive.Content>
 				<TabsPrimitive.Content value="explain" className="architecture-tab">
-					<ArchitectureExplainer strategy={catalog.strategy} />
+					<ArchitectureExplainer catalog={catalog} />
 				</TabsPrimitive.Content>
 			</TabsPrimitive.Root>
 		</Section>

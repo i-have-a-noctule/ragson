@@ -3,6 +3,7 @@ export {
 	organisersQueryOptions,
 } from "./api/knowledge-base-draft-queries";
 export {
+	chunkerCatalogQueryOptions,
 	indexesQueryOptions,
 	knowledgeBaseKeys,
 	knowledgeBasesQueryOptions,

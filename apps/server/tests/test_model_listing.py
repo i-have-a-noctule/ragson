@@ -65,7 +65,7 @@ def test_openrouter_embedding_listing_asks_for_embedding_models_only(mocker):
         return_value=embedding_models_response("qwen/qwen3-embedding-8b", EMBEDDING_MODEL),
     )
     chat_listing = mocker.patch(
-        "rag_server.application.providers.model_listing.get_litellm"
+        "rag_server.application.providers.adapters.base.get_litellm"
     ).return_value.get_valid_models
 
     model_ids = fetch_live_model_ids(openrouter_credentials(), ProviderCapability.EMBEDDING)

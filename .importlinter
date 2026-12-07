@@ -40,6 +40,11 @@ source_modules =
     rag_sdk.retrieval
     rag_sdk.reranking
     rag_sdk.strategies
+    rag_sdk.answering
+    rag_sdk.fusion
+    rag_sdk.selection
+    rag_sdk.query_transformation
+    rag_sdk.lexical
     rag_sdk.evaluation
     rag_sdk.ingestion
     rag_sdk.conversion
@@ -60,6 +65,11 @@ source_modules =
     rag_sdk.retrieval
     rag_sdk.reranking
     rag_sdk.strategies
+    rag_sdk.answering
+    rag_sdk.fusion
+    rag_sdk.selection
+    rag_sdk.query_transformation
+    rag_sdk.lexical
     rag_sdk.evaluation
     rag_sdk.ingestion
     rag_sdk.conversion
@@ -82,6 +92,7 @@ forbidden_modules =
     scipy
     numpy
     okf_schema
+    rank_bm25
     pydantic_ai
     bcrypt
     jwt

@@ -506,6 +506,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/knowledge-bases/chunkers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Chunker Catalog */
+        get: operations["get_chunker_catalog_knowledge_bases_chunkers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/knowledge-bases/file-handling": {
         parameters: {
             query?: never;
@@ -1072,6 +1089,11 @@ export interface components {
              */
             unsupported_figures: string[];
         };
+        /**
+         * AnswerGeneratorName
+         * @enum {string}
+         */
+        AnswerGeneratorName: "single_prompt" | "cite_first";
         /** AuthSessionResponse */
         AuthSessionResponse: {
             /** Setup Required */
@@ -1202,6 +1224,12 @@ export interface components {
             size_buckets: components["schemas"]["ChunkSizeBucket"][];
             /** Smallest Characters */
             smallest_characters: number;
+        };
+        /** ChunkerCatalog */
+        ChunkerCatalog: {
+            chunker: components["schemas"]["ChunkerName"];
+            /** Parameters */
+            parameters: components["schemas"]["ParameterSpec"][];
         };
         /**
          * ChunkerName
@@ -1420,41 +1448,61 @@ export interface components {
              *         "search_result_count": 5
              *       },
              *       "evidence_judge": {
+             *         "answer_generator": "single_prompt",
              *         "bm25_length_normalization": 0.75,
              *         "bm25_term_frequency_saturation": 1.2,
              *         "drop_irrelevant_passages": true,
              *         "judge_candidate_count": 20,
+             *         "lexical_scorer": "bm25_okapi",
+             *         "minimum_passage_score": 0,
+             *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
              *         "top_k": 5
              *       },
              *       "hybrid_bm25": {
+             *         "answer_generator": "single_prompt",
              *         "bm25_length_normalization": 0.75,
              *         "bm25_term_frequency_saturation": 1.2,
+             *         "lexical_scorer": "bm25_okapi",
+             *         "minimum_passage_score": 0,
+             *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
              *         "retriever_candidate_count": 20,
              *         "top_k": 5
              *       },
              *       "hybrid_bm25_rerank": {
+             *         "answer_generator": "single_prompt",
              *         "bm25_length_normalization": 0.75,
              *         "bm25_term_frequency_saturation": 1.2,
+             *         "lexical_scorer": "bm25_okapi",
+             *         "minimum_passage_score": 0,
+             *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
              *         "rerank_candidate_count": 20,
              *         "top_k": 5
              *       },
              *       "knowledge_graph": {
+             *         "answer_generator": "single_prompt",
              *         "max_hops": 1,
+             *         "minimum_passage_score": 0,
              *         "neighbor_score_decay": 0.5,
              *         "seed_chunk_count": 5,
              *         "top_k": 5
              *       },
              *       "multi_query": {
+             *         "answer_generator": "single_prompt",
              *         "include_original_query": true,
+             *         "minimum_passage_score": 0,
+             *         "query_transformer": "multi_query",
+             *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
              *         "retriever_candidate_count": 10,
              *         "top_k": 5,
              *         "variant_count": 4
              *       },
              *       "simple": {
+             *         "answer_generator": "single_prompt",
+             *         "minimum_passage_score": 0,
              *         "top_k": 5
              *       }
              *     }
@@ -1944,6 +1992,12 @@ export interface components {
         /** EvidenceJudgeParameters */
         EvidenceJudgeParameters: {
             /**
+             * Answer style
+             * @description How the model turns the selected passages into an answer. Cite first makes the model name its evidence before it writes.
+             * @default single_prompt
+             */
+            answer_generator: components["schemas"]["AnswerGeneratorName"];
+            /**
              * BM25 length normalization (b)
              * @description How much long passages are penalized against short ones. 0 ignores length, 1 normalizes fully.
              * @default 0.75
@@ -1967,6 +2021,24 @@ export interface components {
              * @default 20
              */
             judge_candidate_count: number;
+            /**
+             * Lexical scorer
+             * @description The BM25 variant that scores the keyword matches.
+             * @default bm25_okapi
+             */
+            lexical_scorer: components["schemas"]["LexicalScorerName"];
+            /**
+             * Minimum passage score
+             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. 0 keeps every passage.
+             * @default 0
+             */
+            minimum_passage_score: number;
+            /**
+             * Fusion method
+             * @description How the ranked lists merge into one. Relative score fusion ignores the rank fusion constant.
+             * @default reciprocal_rank_fusion
+             */
+            rank_fusion: components["schemas"]["RankFusionName"];
             /**
              * Rank fusion constant (k)
              * @description Each list adds 1 / (k + rank) to a passage. A higher k flattens the gap between neighboring ranks, so passages both searches agree on win over a single top hit.
@@ -2001,41 +2073,61 @@ export interface components {
              *         "search_result_count": 5
              *       },
              *       "evidence_judge": {
+             *         "answer_generator": "single_prompt",
              *         "bm25_length_normalization": 0.75,
              *         "bm25_term_frequency_saturation": 1.2,
              *         "drop_irrelevant_passages": true,
              *         "judge_candidate_count": 20,
+             *         "lexical_scorer": "bm25_okapi",
+             *         "minimum_passage_score": 0,
+             *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
              *         "top_k": 5
              *       },
              *       "hybrid_bm25": {
+             *         "answer_generator": "single_prompt",
              *         "bm25_length_normalization": 0.75,
              *         "bm25_term_frequency_saturation": 1.2,
+             *         "lexical_scorer": "bm25_okapi",
+             *         "minimum_passage_score": 0,
+             *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
              *         "retriever_candidate_count": 20,
              *         "top_k": 5
              *       },
              *       "hybrid_bm25_rerank": {
+             *         "answer_generator": "single_prompt",
              *         "bm25_length_normalization": 0.75,
              *         "bm25_term_frequency_saturation": 1.2,
+             *         "lexical_scorer": "bm25_okapi",
+             *         "minimum_passage_score": 0,
+             *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
              *         "rerank_candidate_count": 20,
              *         "top_k": 5
              *       },
              *       "knowledge_graph": {
+             *         "answer_generator": "single_prompt",
              *         "max_hops": 1,
+             *         "minimum_passage_score": 0,
              *         "neighbor_score_decay": 0.5,
              *         "seed_chunk_count": 5,
              *         "top_k": 5
              *       },
              *       "multi_query": {
+             *         "answer_generator": "single_prompt",
              *         "include_original_query": true,
+             *         "minimum_passage_score": 0,
+             *         "query_transformer": "multi_query",
+             *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
              *         "retriever_candidate_count": 10,
              *         "top_k": 5,
              *         "variant_count": 4
              *       },
              *       "simple": {
+             *         "answer_generator": "single_prompt",
+             *         "minimum_passage_score": 0,
              *         "top_k": 5
              *       }
              *     }
@@ -2186,12 +2278,14 @@ export interface components {
         /** FixedSizeChunking */
         FixedSizeChunking: {
             /**
-             * Chunk Overlap
+             * Overlap
+             * @description Characters repeated between neighbouring chunks. Must be smaller than the chunk size.
              * @default 200
              */
             chunk_overlap: number;
             /**
-             * Chunk Size
+             * Chunk size
+             * @description Maximum characters per chunk.
              * @default 1000
              */
             chunk_size: number;
@@ -2278,6 +2372,12 @@ export interface components {
         /** HybridBM25Parameters */
         HybridBM25Parameters: {
             /**
+             * Answer style
+             * @description How the model turns the selected passages into an answer. Cite first makes the model name its evidence before it writes.
+             * @default single_prompt
+             */
+            answer_generator: components["schemas"]["AnswerGeneratorName"];
+            /**
              * BM25 length normalization (b)
              * @description How much long passages are penalized against short ones. 0 ignores length, 1 normalizes fully.
              * @default 0.75
@@ -2289,6 +2389,24 @@ export interface components {
              * @default 1.2
              */
             bm25_term_frequency_saturation: number;
+            /**
+             * Lexical scorer
+             * @description The BM25 variant that scores the keyword matches.
+             * @default bm25_okapi
+             */
+            lexical_scorer: components["schemas"]["LexicalScorerName"];
+            /**
+             * Minimum passage score
+             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. 0 keeps every passage.
+             * @default 0
+             */
+            minimum_passage_score: number;
+            /**
+             * Fusion method
+             * @description How the ranked lists merge into one. Relative score fusion ignores the rank fusion constant.
+             * @default reciprocal_rank_fusion
+             */
+            rank_fusion: components["schemas"]["RankFusionName"];
             /**
              * Rank fusion constant (k)
              * @description Each list adds 1 / (k + rank) to a passage. A higher k flattens the gap between neighboring ranks, so passages both searches agree on win over a single top hit.
@@ -2311,6 +2429,12 @@ export interface components {
         /** HybridBM25RerankParameters */
         HybridBM25RerankParameters: {
             /**
+             * Answer style
+             * @description How the model turns the selected passages into an answer. Cite first makes the model name its evidence before it writes.
+             * @default single_prompt
+             */
+            answer_generator: components["schemas"]["AnswerGeneratorName"];
+            /**
              * BM25 length normalization (b)
              * @description How much long passages are penalized against short ones. 0 ignores length, 1 normalizes fully.
              * @default 0.75
@@ -2322,6 +2446,24 @@ export interface components {
              * @default 1.2
              */
             bm25_term_frequency_saturation: number;
+            /**
+             * Lexical scorer
+             * @description The BM25 variant that scores the keyword matches.
+             * @default bm25_okapi
+             */
+            lexical_scorer: components["schemas"]["LexicalScorerName"];
+            /**
+             * Minimum passage score
+             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. 0 keeps every passage.
+             * @default 0
+             */
+            minimum_passage_score: number;
+            /**
+             * Fusion method
+             * @description How the ranked lists merge into one. Relative score fusion ignores the rank fusion constant.
+             * @default reciprocal_rank_fusion
+             */
+            rank_fusion: components["schemas"]["RankFusionName"];
             /**
              * Rank fusion constant (k)
              * @description Each list adds 1 / (k + rank) to a passage. A higher k flattens the gap between neighboring ranks, so passages both searches agree on win over a single top hit.
@@ -2560,6 +2702,7 @@ export interface components {
             description?: string | null;
             /** Name */
             name: string;
+            text_language?: components["schemas"]["TextLanguage"] | null;
         };
         /** KnowledgeBaseDraft */
         KnowledgeBaseDraft: {
@@ -2653,6 +2796,8 @@ export interface components {
              */
             source_files: components["schemas"]["KnowledgeBaseSourceFile"][];
             tabular_strategy?: components["schemas"]["TabularStrategy"] | null;
+            /** @default english */
+            text_language: components["schemas"]["TextLanguage"];
         };
         /**
          * KnowledgeBaseOrigin
@@ -2697,15 +2842,29 @@ export interface components {
              */
             source_files: components["schemas"]["KnowledgeBaseSourceFile"][];
             tabular_strategy?: components["schemas"]["TabularStrategy"] | null;
+            /** @default english */
+            text_language: components["schemas"]["TextLanguage"];
         };
         /** KnowledgeGraphParameters */
         KnowledgeGraphParameters: {
+            /**
+             * Answer style
+             * @description How the model turns the selected passages into an answer. Cite first makes the model name its evidence before it writes.
+             * @default single_prompt
+             */
+            answer_generator: components["schemas"]["AnswerGeneratorName"];
             /**
              * Maximum hops
              * @description How far the walk follows links from a seed. One hop is the common default; every extra hop multiplies the neighborhood and the noise.
              * @default 1
              */
             max_hops: number;
+            /**
+             * Minimum passage score
+             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. 0 keeps every passage.
+             * @default 0
+             */
+            minimum_passage_score: number;
             /**
              * Score decay per hop
              * @description A neighbor n hops away scores the best seed score times decay to the n. 0.5 matches HippoRAG 2's personalized PageRank damping.
@@ -2725,6 +2884,11 @@ export interface components {
              */
             top_k: number;
         };
+        /**
+         * LexicalScorerName
+         * @enum {string}
+         */
+        LexicalScorerName: "bm25_okapi" | "bm25_plus";
         /** LocalModelDownloadRequest */
         LocalModelDownloadRequest: {
             /**
@@ -2824,7 +2988,8 @@ export interface components {
              */
             include_breadcrumb: boolean;
             /**
-             * Min Section Characters
+             * Minimum section size
+             * @description Sections shorter than this merge into the previous one.
              * @default 200
              */
             min_section_characters: number;
@@ -2863,6 +3028,18 @@ export interface components {
             /** Value */
             value: number;
         };
+        /** ModelCallSpec */
+        ModelCallSpec: {
+            /** Does */
+            does: string;
+            /** Repeats Parameter */
+            repeats_parameter?: string | null;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "once" | "per_turn" | "at_turn_cap";
+        };
         /** ModelUsage */
         ModelUsage: {
             /**
@@ -2892,11 +3069,35 @@ export interface components {
         /** MultiQueryParameters */
         MultiQueryParameters: {
             /**
+             * Answer style
+             * @description How the model turns the selected passages into an answer. Cite first makes the model name its evidence before it writes.
+             * @default single_prompt
+             */
+            answer_generator: components["schemas"]["AnswerGeneratorName"];
+            /**
              * Search the original question too
              * @description Run the user's own wording as one more list in the fusion, as RAG-Fusion does.
              * @default true
              */
             include_original_query: boolean;
+            /**
+             * Minimum passage score
+             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. 0 keeps every passage.
+             * @default 0
+             */
+            minimum_passage_score: number;
+            /**
+             * Query transformation
+             * @description How the model turns the question into search queries. The hypothetical answer writes one query, so it ignores the question variants setting.
+             * @default multi_query
+             */
+            query_transformer: components["schemas"]["QueryTransformerName"];
+            /**
+             * Fusion method
+             * @description How the ranked lists merge into one. Relative score fusion ignores the rank fusion constant.
+             * @default reciprocal_rank_fusion
+             */
+            rank_fusion: components["schemas"]["RankFusionName"];
             /**
              * Rank fusion constant (k)
              * @description Each variant list adds 1 / (k + rank) to a passage.
@@ -2922,6 +3123,15 @@ export interface components {
              */
             variant_count: number;
         };
+        /** ParameterOption */
+        ParameterOption: {
+            /** Description */
+            description: string;
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
         /** ParameterSource */
         ParameterSource: {
             /** Label */
@@ -2934,7 +3144,7 @@ export interface components {
             /** At Least Parameter */
             at_least_parameter?: string | null;
             /** Default */
-            default: number | boolean;
+            default: number | boolean | string;
             /** Description */
             description: string;
             /** Exclusive Minimum */
@@ -2945,6 +3155,11 @@ export interface components {
             minimum?: number | null;
             /** Name */
             name: string;
+            /**
+             * Options
+             * @default []
+             */
+            options: components["schemas"]["ParameterOption"][];
             /** Recommended Range */
             recommended_range: string;
             /** Sources */
@@ -2955,7 +3170,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "integer" | "number" | "boolean";
+            type: "integer" | "number" | "boolean" | "choice";
         };
         /** PasswordChangeBody */
         PasswordChangeBody: {
@@ -2969,6 +3184,24 @@ export interface components {
              * Format: password
              */
             new_password: string;
+        };
+        /** PipelineStageSpec */
+        PipelineStageSpec: {
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "retrieval" | "fusion" | "scoring" | "model";
+            /** Label */
+            label: string;
+            model_call?: components["schemas"]["ModelCallSpec"] | null;
+            /**
+             * Parameter Names
+             * @default []
+             */
+            parameter_names: string[];
         };
         /** ProgressUpdate */
         ProgressUpdate: {
@@ -3101,6 +3334,11 @@ export interface components {
             user_selectable_capabilities: boolean;
         };
         /**
+         * QueryTransformerName
+         * @enum {string}
+         */
+        QueryTransformerName: "multi_query" | "hypothetical_answer";
+        /**
          * QueryType
          * @enum {string}
          */
@@ -3165,15 +3403,22 @@ export interface components {
             /** Trace Id */
             trace_id?: string | null;
         };
+        /**
+         * RankFusionName
+         * @enum {string}
+         */
+        RankFusionName: "reciprocal_rank_fusion" | "relative_score_fusion";
         /** RecursiveChunking */
         RecursiveChunking: {
             /**
-             * Chunk Overlap
+             * Overlap
+             * @description Characters repeated between neighbouring chunks. Must be smaller than the chunk size.
              * @default 200
              */
             chunk_overlap: number;
             /**
-             * Chunk Size
+             * Chunk size
+             * @description Maximum characters per chunk.
              * @default 1000
              */
             chunk_size: number;
@@ -3266,7 +3511,8 @@ export interface components {
         /** SemanticChunking */
         SemanticChunking: {
             /**
-             * Breakpoint Percentile
+             * Breakpoint percentile
+             * @description Cut where the distance between sentences is above this percentile. Higher means fewer, larger chunks.
              * @default 95
              */
             breakpoint_percentile: number;
@@ -3281,12 +3527,14 @@ export interface components {
              */
             include_breadcrumb: boolean;
             /**
-             * Max Chunk Characters
+             * Maximum chunk size
+             * @description Long topics are split again to stay under this many characters.
              * @default 2000
              */
             max_chunk_characters: number;
             /**
-             * Sentence Buffer Size
+             * Sentence buffer
+             * @description Neighbouring sentences embedded with each one to smooth the signal.
              * @default 1
              */
             sentence_buffer_size: number;
@@ -3304,12 +3552,14 @@ export interface components {
              */
             include_breadcrumb: boolean;
             /**
-             * Sentence Overlap
+             * Sentence overlap
+             * @description Sentences repeated between neighbouring chunks.
              * @default 1
              */
             sentence_overlap: number;
             /**
-             * Sentences Per Chunk
+             * Sentences per chunk
+             * @description How many sentences each chunk holds.
              * @default 5
              */
             sentences_per_chunk: number;
@@ -3356,6 +3606,18 @@ export interface components {
         /** SimpleParameters */
         SimpleParameters: {
             /**
+             * Answer style
+             * @description How the model turns the selected passages into an answer. Cite first makes the model name its evidence before it writes.
+             * @default single_prompt
+             */
+            answer_generator: components["schemas"]["AnswerGeneratorName"];
+            /**
+             * Minimum passage score
+             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. 0 keeps every passage.
+             * @default 0
+             */
+            minimum_passage_score: number;
+            /**
              * Passages per answer
              * @description How many passages reach the answer prompt. Past roughly 10, extra passages cost tokens and bury the useful ones in the middle of the prompt.
              * @default 5
@@ -3369,8 +3631,16 @@ export interface components {
              * @default true
              */
             available: boolean;
+            /** Description */
+            description: string;
+            /** Label */
+            label: string;
             /** Parameters */
             parameters: components["schemas"]["ParameterSpec"][];
+            /** Pipeline */
+            pipeline: components["schemas"]["PipelineStageSpec"][][];
+            /** Short Label */
+            short_label: string;
             /**
              * Strategy
              * @enum {string}
@@ -3394,10 +3664,14 @@ export interface components {
             agentic: components["schemas"]["AgenticParameters"];
             /**
              * @default {
+             *       "answer_generator": "single_prompt",
              *       "bm25_length_normalization": 0.75,
              *       "bm25_term_frequency_saturation": 1.2,
              *       "drop_irrelevant_passages": true,
              *       "judge_candidate_count": 20,
+             *       "lexical_scorer": "bm25_okapi",
+             *       "minimum_passage_score": 0,
+             *       "rank_fusion": "reciprocal_rank_fusion",
              *       "rank_fusion_smoothing_constant": 60,
              *       "top_k": 5
              *     }
@@ -3405,8 +3679,12 @@ export interface components {
             evidence_judge: components["schemas"]["EvidenceJudgeParameters"];
             /**
              * @default {
+             *       "answer_generator": "single_prompt",
              *       "bm25_length_normalization": 0.75,
              *       "bm25_term_frequency_saturation": 1.2,
+             *       "lexical_scorer": "bm25_okapi",
+             *       "minimum_passage_score": 0,
+             *       "rank_fusion": "reciprocal_rank_fusion",
              *       "rank_fusion_smoothing_constant": 60,
              *       "retriever_candidate_count": 20,
              *       "top_k": 5
@@ -3415,8 +3693,12 @@ export interface components {
             hybrid_bm25: components["schemas"]["HybridBM25Parameters"];
             /**
              * @default {
+             *       "answer_generator": "single_prompt",
              *       "bm25_length_normalization": 0.75,
              *       "bm25_term_frequency_saturation": 1.2,
+             *       "lexical_scorer": "bm25_okapi",
+             *       "minimum_passage_score": 0,
+             *       "rank_fusion": "reciprocal_rank_fusion",
              *       "rank_fusion_smoothing_constant": 60,
              *       "rerank_candidate_count": 20,
              *       "top_k": 5
@@ -3425,7 +3707,9 @@ export interface components {
             hybrid_bm25_rerank: components["schemas"]["HybridBM25RerankParameters"];
             /**
              * @default {
+             *       "answer_generator": "single_prompt",
              *       "max_hops": 1,
+             *       "minimum_passage_score": 0,
              *       "neighbor_score_decay": 0.5,
              *       "seed_chunk_count": 5,
              *       "top_k": 5
@@ -3434,7 +3718,11 @@ export interface components {
             knowledge_graph: components["schemas"]["KnowledgeGraphParameters"];
             /**
              * @default {
+             *       "answer_generator": "single_prompt",
              *       "include_original_query": true,
+             *       "minimum_passage_score": 0,
+             *       "query_transformer": "multi_query",
+             *       "rank_fusion": "reciprocal_rank_fusion",
              *       "rank_fusion_smoothing_constant": 60,
              *       "retriever_candidate_count": 10,
              *       "top_k": 5,
@@ -3444,11 +3732,15 @@ export interface components {
             multi_query: components["schemas"]["MultiQueryParameters"];
             /**
              * @default {
+             *       "answer_generator": "single_prompt",
+             *       "minimum_passage_score": 0,
              *       "top_k": 5
              *     }
              */
             simple: components["schemas"]["SimpleParameters"];
         };
+        /** StrategyParameters */
+        StrategyParameters: Record<string, never>;
         /** StrategyRun */
         StrategyRun: {
             /** Contender Id */
@@ -3501,6 +3793,11 @@ export interface components {
             /** Summary */
             summary: string;
         };
+        /**
+         * TextLanguage
+         * @enum {string}
+         */
+        TextLanguage: "english" | "spanish" | "none";
         /** TokenUsage */
         TokenUsage: {
             /**
@@ -4771,6 +5068,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_chunker_catalog_knowledge_bases_chunkers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChunkerCatalog"][];
                 };
             };
         };

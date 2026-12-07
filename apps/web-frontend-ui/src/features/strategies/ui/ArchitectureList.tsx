@@ -7,7 +7,7 @@ import {
 	modelCallsOf,
 } from "../model/model-calls";
 import { changedCountOf } from "../model/parameter-overrides";
-import { strategyInfo } from "../model/strategy-catalog";
+import { pipelineFlowOf } from "../model/pipeline-stages";
 import type {
 	StrategyName,
 	StrategyParameterCatalog,
@@ -38,9 +38,8 @@ export function ArchitectureList({
 			<fieldset className="architecture-options">
 				<legend className="sr-only">Architecture to open</legend>
 				{catalogs.map((catalog) => {
-					const info = strategyInfo(catalog.strategy);
 					const plan = modelCallsOf(
-						catalog.strategy,
+						catalog,
 						effectiveValuesOf(catalog, overrides),
 					);
 					const changedCount = changedCountOf(overrides, catalog.strategy);
@@ -56,7 +55,9 @@ export function ArchitectureList({
 							<span className="architecture-option-radio" aria-hidden="true" />
 							<span className="architecture-option-text">
 								<span className="architecture-option-title">
-									<span className="architecture-option-name">{info.label}</span>
+									<span className="architecture-option-name">
+										{catalog.label}
+									</span>
 									{changedCount > 0 && (
 										<span className="tag tag-changed">
 											{changedCount} changed
@@ -67,7 +68,7 @@ export function ArchitectureList({
 									)}
 								</span>
 								<span className="architecture-option-pipeline">
-									{info.pipeline}
+									{pipelineFlowOf(catalog)}
 								</span>
 							</span>
 							<span className="architecture-option-calls">

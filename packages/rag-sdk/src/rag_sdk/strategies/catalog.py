@@ -1,6 +1,6 @@
 from collections.abc import Mapping
-from typing import assert_never
 
+from rag_sdk.core.parameters import describe_parameters
 from rag_sdk.strategies.base import RAGStrategy
 from rag_sdk.strategies.rag_strategies.agentic import AgenticRAGStrategy
 from rag_sdk.strategies.rag_strategies.evidence_judge import EvidenceJudgeRAGStrategy
@@ -10,9 +10,9 @@ from rag_sdk.strategies.rag_strategies.knowledge_graph import KnowledgeGraphRAGS
 from rag_sdk.strategies.rag_strategies.multi_query import MultiQueryRAGStrategy
 from rag_sdk.strategies.rag_strategies.simple import SimpleRAGStrategy
 from rag_sdk.strategies.schemas import (
+    STRATEGY_PARAMETER_MODELS,
     StrategyName,
-    StrategyParameters,
-    StrategyParameterSet,
+    StrategyParameterCatalog,
     StrategyRequirement,
 )
 
@@ -61,23 +61,26 @@ def unavailable_reason(
     return REQUIREMENT_UNAVAILABLE_REASONS[unmet[0]]
 
 
-def parameters_for(
-    parameter_set: StrategyParameterSet, strategy: StrategyName
-) -> StrategyParameters:
-    match strategy:
-        case "simple":
-            return parameter_set.simple
-        case "hybrid_bm25":
-            return parameter_set.hybrid_bm25
-        case "hybrid_bm25_rerank":
-            return parameter_set.hybrid_bm25_rerank
-        case "evidence_judge":
-            return parameter_set.evidence_judge
-        case "knowledge_graph":
-            return parameter_set.knowledge_graph
-        case "multi_query":
-            return parameter_set.multi_query
-        case "agentic":
-            return parameter_set.agentic
-        case _:
-            assert_never(strategy)
+def _catalog_entry(
+    strategy_class: type[RAGStrategy], *, satisfied_requirements: frozenset[StrategyRequirement]
+) -> StrategyParameterCatalog:
+    reason = unavailable_reason(strategy_class.name, satisfied_requirements=satisfied_requirements)
+    return StrategyParameterCatalog(
+        strategy=strategy_class.name,
+        label=strategy_class.label,
+        short_label=strategy_class.short_label,
+        description=strategy_class.description,
+        pipeline=[list(column) for column in strategy_class.pipeline],
+        parameters=describe_parameters(STRATEGY_PARAMETER_MODELS[strategy_class.name]),
+        available=reason is None,
+        unavailable_reason=reason,
+    )
+
+
+def strategy_catalog(
+    *, satisfied_requirements: frozenset[StrategyRequirement]
+) -> list[StrategyParameterCatalog]:
+    return [
+        _catalog_entry(strategy_class, satisfied_requirements=satisfied_requirements)
+        for strategy_class in STRATEGY_CLASSES.values()
+    ]

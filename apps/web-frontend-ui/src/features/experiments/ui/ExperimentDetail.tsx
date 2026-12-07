@@ -18,6 +18,7 @@ import {
 import { useState } from "react";
 import { useDatasets } from "@/features/datasets";
 import { displayNameOf, useKnowledgeBases } from "@/features/knowledge-bases";
+import { useStrategyDirectory } from "@/features/strategies";
 import { isRetryable, messageOf } from "@/shared/api/api-error";
 import { formatDateTime, formatInt, formatPercent } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
@@ -236,6 +237,7 @@ export function ExperimentDetail({
 	experimentId,
 	search,
 }: ExperimentDetailProps) {
+	const directory = useStrategyDirectory();
 	const navigate = useNavigate();
 	const experimentQuery = useQuery(experimentQueryOptions(experimentId));
 	const experiments = useExperiments();
@@ -319,7 +321,7 @@ export function ExperimentDetail({
 	const latencyRows = contenders.map((contender, position) => ({
 		contenderId: contender.contender_id,
 		number: position + 1,
-		label: contenderLabel(contender),
+		label: contenderLabel(contender, directory),
 		stages: meanStageLatency(resultsOf(experiment, contender)),
 	}));
 	const hasLatency = latencyRows.some((row) => row.stages.length > 0);
@@ -375,7 +377,7 @@ export function ExperimentDetail({
 						}
 						note={
 							champion
-								? `${champion.number}. ${contenderLabel(champion.contender)}`
+								? `${champion.number}. ${contenderLabel(champion.contender, directory)}`
 								: "Waiting for shared cases"
 						}
 					/>

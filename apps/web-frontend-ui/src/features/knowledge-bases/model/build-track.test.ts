@@ -15,6 +15,7 @@ const knowledgeBase: KnowledgeBaseInfo = {
 	last_ingested_at: null,
 	last_ingestion_error: null,
 	source_files: [],
+	text_language: "english",
 };
 
 const index = (

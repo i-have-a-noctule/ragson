@@ -1,5 +1,5 @@
 from collections.abc import Sequence
-from typing import override
+from typing import ClassVar, override
 
 from rag_sdk.chunks.schemas import RetrievedChunk
 from rag_sdk.core.schemas import FrozenModel
@@ -10,6 +10,19 @@ MAX_ANSWER_PASSAGE_CHARACTERS = 1500
 PASSAGE_SEPARATOR = "\n\n"
 
 ANSWER_INSTRUCTION = """You answer questions using ONLY the numbered passages provided.
+Rules:
+- Cite the passage's concept path in brackets, like [concepts/hybrid.md], for every claim you use.
+- Reply in the same language as the question.
+- If the passages are insufficient to answer, say so explicitly."""
+
+CITED_PASSAGES_PREFIX = "Passages used:"
+
+CITE_FIRST_INSTRUCTION = f"""You answer questions using ONLY the numbered passages provided.
+First write one line that starts with "{CITED_PASSAGES_PREFIX}" and lists the numbers of the \
+passages that support the answer, for example "{CITED_PASSAGES_PREFIX} 1, 3". Keep that prefix \
+in English, whatever the language of the question. Write \
+"{CITED_PASSAGES_PREFIX} none" when no passage helps. Then write the answer from those \
+passages only.
 Rules:
 - Cite the passage's concept path in brackets, like [concepts/hybrid.md], for every claim you use.
 - Reply in the same language as the question.
@@ -47,6 +60,7 @@ def answer_prompt_request(question: str, chunks: Sequence[RetrievedChunk]) -> An
 
 class AnswerPrompt(Prompt):
     name = PromptName.ANSWER_GENERATE
+    instruction: ClassVar[str] = ANSWER_INSTRUCTION
 
     @override
     def _render(self, request: FrozenModel) -> str:
@@ -58,6 +72,11 @@ class AnswerPrompt(Prompt):
             for passage in prompt_request.passages
         )
         return (
-            f"{ANSWER_INSTRUCTION}\n\nQuestion: {prompt_request.question}"
+            f"{self.instruction}\n\nQuestion: {prompt_request.question}"
             f"\n\nPassages:\n{passages_block}"
         )
+
+
+class CiteFirstAnswerPrompt(AnswerPrompt):
+    name = PromptName.ANSWER_CITE_FIRST
+    instruction: ClassVar[str] = CITE_FIRST_INSTRUCTION

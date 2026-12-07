@@ -17,6 +17,7 @@ from rag_sdk.authoring.schemas import (
 from rag_sdk.conversion.schemas import ConversionLimitation, ConversionStatus, DocumentFormat
 from rag_sdk.core.progress import ProgressUpdate
 from rag_sdk.core.schemas import FrozenModel, ModelUsage
+from rag_sdk.lexical.schemas import TextLanguage
 from rag_server.application.providers.role_schemas import ProviderSelection
 
 UPLOAD_MANIFEST_FILE_NAME = "upload.json"
@@ -170,6 +171,7 @@ class UploadManifest(FrozenModel):
     source: UploadSource = "documents"
     composer: BundleComposerName | None
     tabular_strategy: TabularStrategy = DEFAULT_TABULAR_STRATEGY
+    text_language: TextLanguage = TextLanguage.ENGLISH
     embedding_model: str | None = None
     language_model: ProviderSelection | None = None
     created_at: datetime

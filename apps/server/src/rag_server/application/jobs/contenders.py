@@ -1,6 +1,5 @@
 from collections.abc import Iterable
 
-from rag_sdk.strategies.catalog import parameters_for
 from rag_sdk.strategies.schemas import ProviderProvenance, StrategyName
 from rag_server.application.jobs.schemas import (
     BatchExecution,
@@ -83,8 +82,8 @@ def unique_strategies(contenders: Iterable[Contender]) -> tuple[StrategyName, ..
 
 def _runs_the_same_configuration(contender: Contender, candidate: Contender) -> bool:
     return (
-        parameters_for(candidate.parameters, candidate.strategy)
-        == parameters_for(contender.parameters, contender.strategy)
+        candidate.parameters.parameters_of(candidate.strategy)
+        == contender.parameters.parameters_of(contender.strategy)
         and candidate.provider_selections == contender.provider_selections
     )
 
