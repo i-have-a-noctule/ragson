@@ -1,0 +1,372 @@
+import asyncio
+import random
+from datetime import UTC, datetime
+
+import pytest
+
+from rag_sdk.core.progress import ProgressUpdate, ignore_progress
+from rag_sdk.core.schemas import JsonObject
+from rag_sdk.knowledge.schemas import ConceptDoc, ConceptLink, KnowledgeBundle, TrustTier
+from rag_sdk.language_models.schemas import CompletionResult, ToolCall
+from rag_sdk.testing.language_models import FAKE_USAGE, FakeLanguageModel
+from rag_server.agents.testset_generation.errors import NoUsableCasesError
+from rag_server.agents.testset_generation.evidence import (
+    evidence_failure,
+    with_fixed_unanswerable_answer,
+)
+from rag_server.agents.testset_generation.pipeline import generate_testset
+from rag_server.agents.testset_generation.profiling import knowledge_base_profile
+from rag_server.agents.testset_generation.quotas import normalised_quotas, supported_query_types
+from rag_server.agents.testset_generation.sampling import seed_sets
+from rag_server.agents.testset_generation.schemas import (
+    GENERATION_STEP_WRITING,
+    UNANSWERABLE_EXPECTED_ANSWER,
+    EvidenceQuote,
+    GeneratedCase,
+    GenerationInput,
+)
+from rag_server.infrastructure.app_database.schemas import QueryType, QueryTypeQuota, TestPlan
+from tests.conftest import build_harness
+
+NOW = datetime(2026, 10, 22, tzinfo=UTC)
+LEAVE_PATH = "policies/leave.md"
+TRAVEL_PATH = "policies/travel.md"
+OLD_LEAVE_PATH = "policies/old-leave.md"
+LAPTOPS_PATH = "it/laptops.md"
+OUTPUT_TOOL = "final_result"
+
+
+def concept(
+    path: str,
+    title: str,
+    body: str,
+    *,
+    status: str = "stable",
+    trust_tier: TrustTier = "human-reviewed",
+    tags: tuple[str, ...] = (),
+) -> ConceptDoc:
+    return ConceptDoc(
+        path=path,
+        concept_type="concept",
+        title=title,
+        body=body,
+        status=status,
+        trust_tier=trust_tier,
+        tags=tags,
+        content_hash=path,
+    )
+
+
+def handbook_bundle(*, links: tuple[ConceptLink, ...] | None = None) -> KnowledgeBundle:
+    return KnowledgeBundle(
+        knowledge_base_id="handbook",
+        concepts=(
+            concept(
+                LEAVE_PATH,
+                "Leave",
+                "Employees get **25 days** of paid leave per year.\n"
+                "Request leave in the HR portal.",
+                tags=("hr",),
+            ),
+            concept(
+                TRAVEL_PATH,
+                "Travel",
+                "Book trips through the travel desk at least 14 days ahead.",
+                tags=("hr",),
+            ),
+            concept(
+                OLD_LEAVE_PATH,
+                "Old leave",
+                "Employees get 20 days of paid leave per year.",
+                status="deprecated",
+                tags=("hr",),
+            ),
+            concept(
+                LAPTOPS_PATH,
+                "Laptops",
+                "Laptops are replaced every three years under asset code LAP-300.",
+            ),
+        ),
+        links=(ConceptLink(source=LEAVE_PATH, target=TRAVEL_PATH),) if links is None else links,
+    )
+
+
+def case(
+    query_type: QueryType,
+    quotes: tuple[tuple[str, str], ...],
+    *,
+    paths: tuple[str, ...] | None = None,
+) -> GeneratedCase:
+    return GeneratedCase(
+        query_type=query_type,
+        question="How many days of paid leave do employees get?",
+        expected_answer="25 days per year.",
+        expected_source_paths=paths if paths is not None else tuple(path for path, _ in quotes),
+        evidence=tuple(EvidenceQuote(concept_path=path, quote=quote) for path, quote in quotes),
+    )
+
+
+def test_profile_counts_folders_statuses_links_and_trust_traps():
+    profile = knowledge_base_profile(handbook_bundle(), now=NOW)
+
+    assert profile.concept_count == 4
+    assert [(folder.path, folder.concept_count) for folder in profile.folders] == [
+        ("it", 1),
+        ("policies", 3),
+    ]
+    assert profile.statuses == {"stable": 3, "deprecated": 1}
+    assert profile.link_count == 1
+    assert profile.trust_trap_candidates == 1
+    assert profile.largest_folder_size == 3
+    assert profile.top_tags == ("hr",)
+
+
+def test_unsupported_query_types_get_no_quota_and_unanswerable_keeps_ten_percent():
+    profile = knowledge_base_profile(handbook_bundle(links=()), now=NOW)
+    plan = TestPlan(
+        summary="Mostly multi-hop.",
+        quotas=(
+            QueryTypeQuota(query_type=QueryType.MULTI_HOP, count=20),
+            QueryTypeQuota(query_type=QueryType.SINGLE_HOP_FACT, count=6),
+            QueryTypeQuota(query_type=QueryType.EXACT_TERM, count=3),
+        ),
+    )
+
+    quotas = normalised_quotas(plan, profile, 30)
+
+    counts = {quota.query_type: quota.count for quota in quotas}
+    assert QueryType.MULTI_HOP not in supported_query_types(profile)
+    assert QueryType.MULTI_HOP not in counts
+    assert sum(counts.values()) == 30
+    assert counts[QueryType.UNANSWERABLE] == 3
+    assert counts == {
+        QueryType.SINGLE_HOP_FACT: 18,
+        QueryType.EXACT_TERM: 9,
+        QueryType.UNANSWERABLE: 3,
+    }
+
+
+def test_an_empty_plan_is_split_evenly_over_the_supported_types():
+    profile = knowledge_base_profile(handbook_bundle(), now=NOW)
+
+    quotas = normalised_quotas(TestPlan(summary="", quotas=()), profile, 15)
+
+    counts = {quota.query_type: quota.count for quota in quotas}
+    assert sum(counts.values()) == 15
+    assert counts[QueryType.UNANSWERABLE] == 2
+    assert set(counts) == set(QueryType)
+    assert max(counts.values()) - min(counts.values()) <= 1
+
+
+def test_seed_sets_are_deterministic_and_multi_hop_seeds_are_linked():
+    bundle = handbook_bundle()
+
+    first = seed_sets(QueryType.SINGLE_HOP_FACT, 6, bundle, rng=random.Random(7), now=NOW)
+    second = seed_sets(QueryType.SINGLE_HOP_FACT, 6, bundle, rng=random.Random(7), now=NOW)
+    multi_hop = seed_sets(QueryType.MULTI_HOP, 2, bundle, rng=random.Random(7), now=NOW)
+    trust_trap = seed_sets(QueryType.TRUST_TRAP, 1, bundle, rng=random.Random(7), now=NOW)
+    unanswerable = seed_sets(QueryType.UNANSWERABLE, 1, bundle, rng=random.Random(7), now=NOW)
+
+    assert first == second
+    assert len(first) == 6
+    assert {seed.concepts[0].path for seed in first[:4]} == {
+        LEAVE_PATH,
+        TRAVEL_PATH,
+        OLD_LEAVE_PATH,
+        LAPTOPS_PATH,
+    }
+    assert all(
+        [concept.path for concept in seed.concepts] == [LEAVE_PATH, TRAVEL_PATH]
+        for seed in multi_hop
+    )
+    assert trust_trap[0].concepts[0].path == OLD_LEAVE_PATH
+    assert len(unanswerable[0].near_topics) == 3
+    assert unanswerable[0].concepts == ()
+
+
+def test_seed_sets_put_the_planned_focus_concepts_first():
+    seeds = seed_sets(
+        QueryType.SINGLE_HOP_FACT,
+        2,
+        handbook_bundle(),
+        rng=random.Random(7),
+        now=NOW,
+        focus_paths=(LAPTOPS_PATH,),
+    )
+
+    assert seeds[0].concepts[0].path == LAPTOPS_PATH
+
+
+def test_trust_traps_pair_each_outdated_concept_with_a_few_current_siblings():
+    siblings = tuple(
+        concept(f"policies/current-{position}.md", f"Current {position}", "Current text.")
+        for position in range(20)
+    )
+    bundle = handbook_bundle().model_copy(
+        update={"concepts": (*handbook_bundle().concepts, *siblings)}
+    )
+
+    traps = seed_sets(QueryType.TRUST_TRAP, 50, bundle, rng=random.Random(1), now=NOW)
+
+    assert {seed.concepts[0].path for seed in traps} == {OLD_LEAVE_PATH}
+    assert len({seed.concepts[1].path for seed in traps}) == 3
+
+
+def ignore_plan(plan: TestPlan) -> None:
+    return None
+
+
+def failure_of(generated_case: GeneratedCase) -> str | None:
+    return evidence_failure(
+        generated_case,
+        {concept.path: concept for concept in handbook_bundle().concepts},
+        current_paths=frozenset({LEAVE_PATH, TRAVEL_PATH, LAPTOPS_PATH}),
+    )
+
+
+def test_evidence_check_matches_quotes_ignoring_case_whitespace_and_emphasis():
+    quote = "employees get 25 DAYS of paid   leave per year. request leave"
+    assert failure_of(case(QueryType.SINGLE_HOP_FACT, ((LEAVE_PATH, quote),))) is None
+    assert "not found" in (
+        failure_of(case(QueryType.SINGLE_HOP_FACT, ((LEAVE_PATH, "thirty days of paid leave"),)))
+        or ""
+    )
+    assert "no evidence quote" in (
+        failure_of(
+            case(
+                QueryType.SINGLE_HOP_FACT,
+                ((LEAVE_PATH, quote),),
+                paths=(LEAVE_PATH, TRAVEL_PATH),
+            )
+        )
+        or ""
+    )
+    assert "unknown concept path" in (
+        failure_of(case(QueryType.SINGLE_HOP_FACT, (("missing.md", quote),))) or ""
+    )
+    assert "two sources" in (failure_of(case(QueryType.MULTI_HOP, ((LEAVE_PATH, quote),))) or "")
+    assert "current concept" in (
+        failure_of(
+            case(QueryType.TRUST_TRAP, ((OLD_LEAVE_PATH, "Employees get 20 days of paid leave"),))
+        )
+        or ""
+    )
+    cited_unanswerable = case(QueryType.UNANSWERABLE, ((LEAVE_PATH, quote),))
+    assert failure_of(cited_unanswerable) == "an unanswerable case cites sources"
+    clean_unanswerable = with_fixed_unanswerable_answer(case(QueryType.UNANSWERABLE, ()))
+    assert failure_of(clean_unanswerable) is None
+    assert clean_unanswerable.expected_answer == UNANSWERABLE_EXPECTED_ANSWER
+
+
+def output_call(arguments: JsonObject) -> CompletionResult:
+    return CompletionResult(
+        content=None,
+        tool_calls=(ToolCall(call_id="out", name=OUTPUT_TOOL, arguments=arguments),),
+        usage=FAKE_USAGE,
+    )
+
+
+def written(*generated_cases: GeneratedCase) -> CompletionResult:
+    return output_call(
+        {"cases": [generated_case.model_dump(mode="json") for generated_case in generated_cases]}
+    )
+
+
+LEAVE_QUOTE = ((LEAVE_PATH, "Employees get 25 days of paid leave per year"),)
+LAPTOP_QUOTE = ((LAPTOPS_PATH, "replaced every three years under asset code LAP-300"),)
+TRAVEL_QUOTES = (
+    *LEAVE_QUOTE,
+    (TRAVEL_PATH, "Book trips through the travel desk"),
+)
+
+
+def scripted_generation_model() -> FakeLanguageModel:
+    language_model = FakeLanguageModel()
+    plan = TestPlan(
+        summary="Facts, one multi-hop question and one refusal.",
+        quotas=(
+            QueryTypeQuota(query_type=QueryType.SINGLE_HOP_FACT, count=2, rationale="Baseline."),
+            QueryTypeQuota(query_type=QueryType.MULTI_HOP, count=1, rationale="Graph."),
+            QueryTypeQuota(query_type=QueryType.UNANSWERABLE, count=1, rationale="Refusal."),
+        ),
+    )
+    language_model.tool_script = [
+        output_call({"plan": plan.model_dump(mode="json")}),
+        written(
+            case(QueryType.SINGLE_HOP_FACT, LEAVE_QUOTE),
+            case(QueryType.SINGLE_HOP_FACT, ((LEAVE_PATH, "Employees get 99 days off"),)),
+        ),
+        written(case(QueryType.MULTI_HOP, TRAVEL_QUOTES)),
+        written(case(QueryType.UNANSWERABLE, ())),
+        written(case(QueryType.SINGLE_HOP_FACT, LAPTOP_QUOTE)),
+    ]
+    return language_model
+
+
+def test_pipeline_plans_writes_drops_bad_evidence_and_tops_up(tmp_path):
+    language_model = scripted_generation_model()
+    settings = build_harness(tmp_path / "knowledge_bases").settings
+    updates: list[ProgressUpdate] = []
+    plans: list[TestPlan] = []
+
+    output = asyncio.run(
+        generate_testset(
+            GenerationInput(bundle=handbook_bundle(), case_count=4, random_seed=1),
+            language_model=language_model,
+            settings=settings,
+            progress=updates.append,
+            plan_listener=plans.append,
+        )
+    )
+
+    assert [generated_case.query_type for generated_case in output.cases] == [
+        QueryType.SINGLE_HOP_FACT,
+        QueryType.MULTI_HOP,
+        QueryType.UNANSWERABLE,
+        QueryType.SINGLE_HOP_FACT,
+    ]
+    assert output.cases_dropped == 1
+    assert output.cases[2].expected_answer == UNANSWERABLE_EXPECTED_ANSWER
+    assert [(quota.query_type, quota.count) for quota in output.plan.quotas] == [
+        (QueryType.SINGLE_HOP_FACT, 2),
+        (QueryType.MULTI_HOP, 1),
+        (QueryType.UNANSWERABLE, 1),
+    ]
+    assert output.usage.prompt_tokens == FAKE_USAGE.prompt_tokens * 5
+    assert updates[-1] == ProgressUpdate(step=GENERATION_STEP_WRITING, done=4, total=4)
+    assert plans == [output.plan]
+    assert [request.prompt_name for request in language_model.requests] == [
+        "testset.test_plan",
+        *["testset.case_writing"] * 4,
+    ]
+    planner_tools = [tool.name for tool in language_model.requests[0].tools]
+    assert planner_tools == ["list_concepts", "read_concept", "linked_concepts", OUTPUT_TOOL]
+
+
+def test_pipeline_fails_when_no_case_survives(tmp_path):
+    language_model = FakeLanguageModel()
+    language_model.tool_script = [
+        output_call({"plan": {"summary": "", "quotas": []}}),
+        *[
+            written(case(QueryType.SINGLE_HOP_FACT, ((LEAVE_PATH, "nothing like the text"),)))
+            for _ in range(20)
+        ],
+    ]
+    settings = build_harness(tmp_path / "knowledge_bases").settings
+
+    with pytest.raises(NoUsableCasesError):
+        asyncio.run(
+            generate_testset(
+                GenerationInput(
+                    bundle=handbook_bundle().model_copy(
+                        update={"concepts": handbook_bundle().concepts[:1], "links": ()}
+                    ),
+                    case_count=1,
+                    random_seed=1,
+                ),
+                language_model=language_model,
+                settings=settings,
+                progress=ignore_progress,
+                plan_listener=ignore_plan,
+            )
+        )

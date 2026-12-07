@@ -60,12 +60,12 @@ function DialogBody({
 				</span>
 				<span className="check-row-text">
 					<span className="check-row-title is-large">
-						Copy run history, datasets and experiments from {currentName}
+						Copy run history, testsets and experiments from {currentName}
 					</span>
 				</span>
 			</label>
 			<p className="hint">
-				Without copying, the new database starts empty. Seed datasets that are
+				Without copying, the new database starts empty. Seed testsets that are
 				missing are added from files either way.
 			</p>
 			{error && <Alert>{error}</Alert>}

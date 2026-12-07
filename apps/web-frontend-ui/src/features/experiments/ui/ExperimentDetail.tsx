@@ -16,7 +16,7 @@ import {
 	Trophy,
 } from "lucide-react";
 import { useState } from "react";
-import { useDatasets } from "@/features/datasets";
+import { useTestsets } from "@/features/testsets";
 import { displayNameOf, useKnowledgeBases } from "@/features/knowledge-bases";
 import { useStrategyDirectory } from "@/features/strategies";
 import { isRetryable, messageOf } from "@/shared/api/api-error";
@@ -241,7 +241,7 @@ export function ExperimentDetail({
 	const navigate = useNavigate();
 	const experimentQuery = useQuery(experimentQueryOptions(experimentId));
 	const experiments = useExperiments();
-	const datasets = useDatasets();
+	const testsets = useTestsets();
 	const knowledgeBases = useKnowledgeBases();
 	const tieBreak = search.tie ?? DEFAULT_TIE_BREAK;
 	const updateSearch = (next: Partial<ExperimentDetailSearch>) =>
@@ -281,10 +281,10 @@ export function ExperimentDetail({
 	}
 	const experiment = experimentQuery.data;
 	const { contenders, cases } = experiment;
-	const isDatasetDeleted =
-		datasets.isSuccess &&
-		!datasets.data.some(
-			(dataset) => dataset.dataset_id === experiment.dataset_id,
+	const isTestsetDeleted =
+		testsets.isSuccess &&
+		!testsets.data.some(
+			(testset) => testset.testset_id === experiment.testset_id,
 		);
 	const knowledgeBase = knowledgeBases.data?.find(
 		(candidate) => candidate.id === experiment.knowledge_base_id,
@@ -342,8 +342,8 @@ export function ExperimentDetail({
 								: experiment.knowledge_base_id}
 						</span>
 						<span className="tag">
-							Dataset: {experiment.dataset_name}
-							{isDatasetDeleted ? " (deleted)" : ""}
+							Testset: {experiment.testset_name}
+							{isTestsetDeleted ? " (deleted)" : ""}
 						</span>
 						<span className="tag">
 							{counted(cases.length, "question", "questions")}

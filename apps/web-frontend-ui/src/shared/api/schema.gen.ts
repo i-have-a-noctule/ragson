@@ -89,197 +89,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/datasets": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List Datasets */
-        get: operations["list_datasets_datasets_get"];
-        put?: never;
-        /** Create Dataset */
-        post: operations["create_dataset_datasets_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/datasets/batch-delete": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Batch Delete Datasets */
-        post: operations["batch_delete_datasets_datasets_batch_delete_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/datasets/generations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Start Dataset Generation */
-        post: operations["start_dataset_generation_datasets_generations_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/datasets/generations/{generation_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Dataset Generation */
-        get: operations["get_dataset_generation_datasets_generations__generation_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/datasets/import": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Import Dataset */
-        post: operations["import_dataset_datasets_import_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/datasets/import-file": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Import Dataset File */
-        post: operations["import_dataset_file_datasets_import_file_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/datasets/{dataset_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Dataset */
-        get: operations["get_dataset_datasets__dataset_id__get"];
-        put?: never;
-        post?: never;
-        /** Delete Dataset */
-        delete: operations["delete_dataset_datasets__dataset_id__delete"];
-        options?: never;
-        head?: never;
-        /** Update Dataset */
-        patch: operations["update_dataset_datasets__dataset_id__patch"];
-        trace?: never;
-    };
-    "/datasets/{dataset_id}/cases": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Add Case */
-        post: operations["add_case_datasets__dataset_id__cases_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/datasets/{dataset_id}/cases/{case_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Delete Case */
-        delete: operations["delete_case_datasets__dataset_id__cases__case_id__delete"];
-        options?: never;
-        head?: never;
-        /** Update Case */
-        patch: operations["update_case_datasets__dataset_id__cases__case_id__patch"];
-        trace?: never;
-    };
-    "/datasets/{dataset_id}/export": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Export Dataset */
-        get: operations["export_dataset_datasets__dataset_id__export_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/datasets/{dataset_id}/knowledge-bases": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Assign Knowledge Bases */
-        put: operations["assign_knowledge_bases_datasets__dataset_id__knowledge_bases_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/experiments": {
         parameters: {
             query?: never;
@@ -1025,6 +834,197 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/testsets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Testsets */
+        get: operations["list_testsets_testsets_get"];
+        put?: never;
+        /** Create Testset */
+        post: operations["create_testset_testsets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/testsets/batch-delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Batch Delete Testsets */
+        post: operations["batch_delete_testsets_testsets_batch_delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/testsets/generations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start Testset Generation */
+        post: operations["start_testset_generation_testsets_generations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/testsets/generations/{generation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Testset Generation */
+        get: operations["get_testset_generation_testsets_generations__generation_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/testsets/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import Testset */
+        post: operations["import_testset_testsets_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/testsets/import-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import Testset File */
+        post: operations["import_testset_file_testsets_import_file_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/testsets/{testset_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Testset */
+        get: operations["get_testset_testsets__testset_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Testset */
+        delete: operations["delete_testset_testsets__testset_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Testset */
+        patch: operations["update_testset_testsets__testset_id__patch"];
+        trace?: never;
+    };
+    "/testsets/{testset_id}/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Case */
+        post: operations["add_case_testsets__testset_id__cases_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/testsets/{testset_id}/cases/{case_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Case */
+        delete: operations["delete_case_testsets__testset_id__cases__case_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Case */
+        patch: operations["update_case_testsets__testset_id__cases__case_id__patch"];
+        trace?: never;
+    };
+    "/testsets/{testset_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export Testset */
+        get: operations["export_testset_testsets__testset_id__export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/testsets/{testset_id}/knowledge-bases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Assign Knowledge Bases */
+        put: operations["assign_knowledge_bases_testsets__testset_id__knowledge_bases_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1147,15 +1147,6 @@ export interface components {
             /** Title */
             title?: string | null;
         };
-        /** Body_import_dataset_file_datasets_import_file_post */
-        Body_import_dataset_file_datasets_import_file_post: {
-            /** File */
-            file: string;
-            /** Knowledge Base Id */
-            knowledge_base_id: string;
-            /** Name */
-            name?: string | null;
-        };
         /** Body_import_knowledge_base_bundle_knowledge_bases__knowledge_base_id__draft_import_post */
         Body_import_knowledge_base_bundle_knowledge_bases__knowledge_base_id__draft_import_post: {
             /** Files */
@@ -1167,6 +1158,15 @@ export interface components {
             relative_paths: string[];
             /** Title */
             title?: string | null;
+        };
+        /** Body_import_testset_file_testsets_import_file_post */
+        Body_import_testset_file_testsets_import_file_post: {
+            /** File */
+            file: string;
+            /** Knowledge Base Id */
+            knowledge_base_id: string;
+            /** Name */
+            name?: string | null;
         };
         /**
          * BundleComposerName
@@ -1594,11 +1594,6 @@ export interface components {
         };
         /** DatabaseCopyStatus */
         DatabaseCopyStatus: {
-            /**
-             * Datasets Copied
-             * @default 0
-             */
-            datasets_copied: number;
             /** Error */
             error?: string | null;
             /**
@@ -1622,270 +1617,11 @@ export interface components {
             state: "running" | "succeeded" | "failed";
             /** Target Connection Id */
             target_connection_id: string;
-        };
-        /** Dataset */
-        Dataset: {
             /**
-             * Cases
-             * @default []
-             */
-            cases: components["schemas"]["DatasetCase"][];
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /** Dataset Id */
-            dataset_id: string;
-            /**
-             * Description
-             * @default
-             */
-            description: string;
-            generation?: components["schemas"]["DatasetGenerationSummary"] | null;
-            /**
-             * Knowledge Base Ids
-             * @default []
-             */
-            knowledge_base_ids: string[];
-            /** Name */
-            name: string;
-            /**
-             * Source
-             * @enum {string}
-             */
-            source: "user" | "seed" | "generated";
-            /**
-             * Updated At
-             * Format: date-time
-             */
-            updated_at: string;
-        };
-        /** DatasetBatchDeleteRequest */
-        DatasetBatchDeleteRequest: {
-            /** Dataset Ids */
-            dataset_ids: string[];
-        };
-        /** DatasetCase */
-        DatasetCase: {
-            /** Case Id */
-            case_id: string;
-            /** Category */
-            category?: string | null;
-            /** Expected Answer */
-            expected_answer: string;
-            /**
-             * Expected Source Paths
-             * @default []
-             */
-            expected_source_paths: string[];
-            /** Question */
-            question: string;
-        };
-        /** DatasetCaseDraft */
-        DatasetCaseDraft: {
-            /** Category */
-            category?: string | null;
-            /** Expected Answer */
-            expected_answer: string;
-            /**
-             * Expected Source Paths
-             * @default []
-             */
-            expected_source_paths: string[];
-            /** Question */
-            question: string;
-        };
-        /** DatasetCasePatch */
-        DatasetCasePatch: {
-            /** Category */
-            category?: string | null;
-            /** Expected Answer */
-            expected_answer?: string | null;
-            /** Expected Source Paths */
-            expected_source_paths?: string[] | null;
-            /** Question */
-            question?: string | null;
-        };
-        /** DatasetDraft */
-        DatasetDraft: {
-            /**
-             * Cases
-             * @default []
-             */
-            cases: components["schemas"]["DatasetCaseDraft"][];
-            /**
-             * Description
-             * @default
-             */
-            description: string;
-            /**
-             * Knowledge Base Ids
-             * @default []
-             */
-            knowledge_base_ids: string[];
-            /** Name */
-            name: string;
-        };
-        /** DatasetFile */
-        DatasetFile: {
-            /**
-             * Cases
-             * @default []
-             */
-            cases: components["schemas"]["DatasetFileCase"][];
-            /** Dataset Id */
-            dataset_id?: string | null;
-            /**
-             * Description
-             * @default
-             */
-            description: string;
-            /**
-             * Knowledge Base Ids
-             * @default []
-             */
-            knowledge_base_ids: string[];
-            /** Name */
-            name: string;
-        };
-        /** DatasetFileCase */
-        DatasetFileCase: {
-            /** Case Id */
-            case_id?: string | null;
-            /** Category */
-            category?: string | null;
-            /** Expected Answer */
-            expected_answer: string;
-            /**
-             * Expected Source Paths
-             * @default []
-             */
-            expected_source_paths: string[];
-            /** Question */
-            question: string;
-        };
-        /** DatasetGeneration */
-        DatasetGeneration: {
-            /** Case Count */
-            case_count: number;
-            /**
-             * Cases Dropped
+             * Testsets Copied
              * @default 0
              */
-            cases_dropped: number;
-            /**
-             * Cases Kept
-             * @default 0
-             */
-            cases_kept: number;
-            /** Dataset Id */
-            dataset_id?: string | null;
-            /** Error */
-            error?: string | null;
-            /** Finished At */
-            finished_at?: string | null;
-            /** Generation Id */
-            generation_id: string;
-            /** Knowledge Base Id */
-            knowledge_base_id: string;
-            language_model: components["schemas"]["ProviderSelection"];
-            plan?: components["schemas"]["TestPlan"] | null;
-            progress?: components["schemas"]["ProgressUpdate"] | null;
-            /**
-             * Started At
-             * Format: date-time
-             */
-            started_at: string;
-            /** @default pending */
-            status: components["schemas"]["JobStatus"];
-            /**
-             * @default {
-             *       "completion_tokens": 0,
-             *       "prompt_tokens": 0
-             *     }
-             */
-            usage: components["schemas"]["ModelUsage"];
-        };
-        /** DatasetGenerationRequest */
-        DatasetGenerationRequest: {
-            /**
-             * Case Count
-             * @default 30
-             */
-            case_count: number;
-            /** Knowledge Base Id */
-            knowledge_base_id: string;
-            language_model?: components["schemas"]["ProviderSelection"] | null;
-            /** Name */
-            name?: string | null;
-        };
-        /** DatasetGenerationSubmission */
-        DatasetGenerationSubmission: {
-            /** Generation Id */
-            generation_id: string;
-            status: components["schemas"]["JobStatus"];
-            /** Status Url */
-            status_url: string;
-        };
-        /** DatasetGenerationSummary */
-        DatasetGenerationSummary: {
-            /** Cases Dropped */
-            cases_dropped: number;
-            /** Cases Kept */
-            cases_kept: number;
-            /** Connection Id */
-            connection_id: string;
-            /**
-             * Generated At
-             * Format: date-time
-             */
-            generated_at: string;
-            /** Model */
-            model: string;
-            plan: components["schemas"]["TestPlan"];
-            /**
-             * @default {
-             *       "completion_tokens": 0,
-             *       "prompt_tokens": 0
-             *     }
-             */
-            usage: components["schemas"]["ModelUsage"];
-        };
-        /** DatasetPatch */
-        DatasetPatch: {
-            /** Description */
-            description?: string | null;
-            /** Name */
-            name?: string | null;
-        };
-        /** DatasetSummary */
-        DatasetSummary: {
-            /** Case Count */
-            case_count: number;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /** Dataset Id */
-            dataset_id: string;
-            /** Description */
-            description: string;
-            /** Knowledge Base Ids */
-            knowledge_base_ids: string[];
-            /** Name */
-            name: string;
-            /**
-             * Source
-             * @enum {string}
-             */
-            source: "user" | "seed" | "generated";
-            /**
-             * Updated At
-             * Format: date-time
-             */
-            updated_at: string;
+            testsets_copied: number;
         };
         /** DocumentChunkingPreview */
         DocumentChunkingPreview: {
@@ -2197,10 +1933,6 @@ export interface components {
              * Format: date-time
              */
             created_at?: string;
-            /** Dataset Id */
-            dataset_id: string;
-            /** Dataset Name */
-            dataset_name: string;
             execution_tuning: components["schemas"]["ExecutionTuning"];
             /** Experiment Id */
             experiment_id: string;
@@ -2219,6 +1951,10 @@ export interface components {
             started_at?: string | null;
             /** @default pending */
             status: components["schemas"]["JobStatus"];
+            /** Testset Id */
+            testset_id: string;
+            /** Testset Name */
+            testset_name: string;
         };
         /** ExperimentComparison */
         ExperimentComparison: {
@@ -2235,8 +1971,6 @@ export interface components {
             case_ids?: string[] | null;
             /** Contenders */
             contenders: components["schemas"]["ContenderRequest"][];
-            /** Dataset Id */
-            dataset_id: string;
             /** Knowledge Base Id */
             knowledge_base_id: string;
             /** Max Concurrent Runs */
@@ -2244,6 +1978,8 @@ export interface components {
             /** Name */
             name: string;
             providers?: components["schemas"]["ProviderSelections"];
+            /** Testset Id */
+            testset_id: string;
         };
         /** ExperimentSubmission */
         ExperimentSubmission: {
@@ -2262,10 +1998,6 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
-            /** Dataset Id */
-            dataset_id: string;
-            /** Dataset Name */
-            dataset_name?: string | null;
             /** Experiment Id */
             experiment_id: string;
             /** Finished At */
@@ -2281,6 +2013,10 @@ export interface components {
             status: "pending" | "running" | "completed" | "failed";
             /** Strategies */
             strategies: ("simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "multi_query" | "agentic")[];
+            /** Testset Id */
+            testset_id: string;
+            /** Testset Name */
+            testset_name?: string | null;
         };
         /** FileHandling */
         FileHandling: {
@@ -3819,6 +3555,270 @@ export interface components {
             /** Summary */
             summary: string;
         };
+        /** Testset */
+        Testset: {
+            /**
+             * Cases
+             * @default []
+             */
+            cases: components["schemas"]["TestsetCase"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            generation?: components["schemas"]["TestsetGenerationSummary"] | null;
+            /**
+             * Knowledge Base Ids
+             * @default []
+             */
+            knowledge_base_ids: string[];
+            /** Name */
+            name: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "user" | "seed" | "generated";
+            /** Testset Id */
+            testset_id: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** TestsetBatchDeleteRequest */
+        TestsetBatchDeleteRequest: {
+            /** Testset Ids */
+            testset_ids: string[];
+        };
+        /** TestsetCase */
+        TestsetCase: {
+            /** Case Id */
+            case_id: string;
+            /** Category */
+            category?: string | null;
+            /** Expected Answer */
+            expected_answer: string;
+            /**
+             * Expected Source Paths
+             * @default []
+             */
+            expected_source_paths: string[];
+            /** Question */
+            question: string;
+        };
+        /** TestsetCaseDraft */
+        TestsetCaseDraft: {
+            /** Category */
+            category?: string | null;
+            /** Expected Answer */
+            expected_answer: string;
+            /**
+             * Expected Source Paths
+             * @default []
+             */
+            expected_source_paths: string[];
+            /** Question */
+            question: string;
+        };
+        /** TestsetCasePatch */
+        TestsetCasePatch: {
+            /** Category */
+            category?: string | null;
+            /** Expected Answer */
+            expected_answer?: string | null;
+            /** Expected Source Paths */
+            expected_source_paths?: string[] | null;
+            /** Question */
+            question?: string | null;
+        };
+        /** TestsetDraft */
+        TestsetDraft: {
+            /**
+             * Cases
+             * @default []
+             */
+            cases: components["schemas"]["TestsetCaseDraft"][];
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Knowledge Base Ids
+             * @default []
+             */
+            knowledge_base_ids: string[];
+            /** Name */
+            name: string;
+        };
+        /** TestsetFile */
+        TestsetFile: {
+            /**
+             * Cases
+             * @default []
+             */
+            cases: components["schemas"]["TestsetFileCase"][];
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Knowledge Base Ids
+             * @default []
+             */
+            knowledge_base_ids: string[];
+            /** Name */
+            name: string;
+            /** Testset Id */
+            testset_id?: string | null;
+        };
+        /** TestsetFileCase */
+        TestsetFileCase: {
+            /** Case Id */
+            case_id?: string | null;
+            /** Category */
+            category?: string | null;
+            /** Expected Answer */
+            expected_answer: string;
+            /**
+             * Expected Source Paths
+             * @default []
+             */
+            expected_source_paths: string[];
+            /** Question */
+            question: string;
+        };
+        /** TestsetGeneration */
+        TestsetGeneration: {
+            /** Case Count */
+            case_count: number;
+            /**
+             * Cases Dropped
+             * @default 0
+             */
+            cases_dropped: number;
+            /**
+             * Cases Kept
+             * @default 0
+             */
+            cases_kept: number;
+            /** Error */
+            error?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Generation Id */
+            generation_id: string;
+            /** Knowledge Base Id */
+            knowledge_base_id: string;
+            language_model: components["schemas"]["ProviderSelection"];
+            plan?: components["schemas"]["TestPlan"] | null;
+            progress?: components["schemas"]["ProgressUpdate"] | null;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** @default pending */
+            status: components["schemas"]["JobStatus"];
+            /** Testset Id */
+            testset_id?: string | null;
+            /**
+             * @default {
+             *       "completion_tokens": 0,
+             *       "prompt_tokens": 0
+             *     }
+             */
+            usage: components["schemas"]["ModelUsage"];
+        };
+        /** TestsetGenerationRequest */
+        TestsetGenerationRequest: {
+            /**
+             * Case Count
+             * @default 30
+             */
+            case_count: number;
+            /** Knowledge Base Id */
+            knowledge_base_id: string;
+            language_model?: components["schemas"]["ProviderSelection"] | null;
+            /** Name */
+            name?: string | null;
+        };
+        /** TestsetGenerationSubmission */
+        TestsetGenerationSubmission: {
+            /** Generation Id */
+            generation_id: string;
+            status: components["schemas"]["JobStatus"];
+            /** Status Url */
+            status_url: string;
+        };
+        /** TestsetGenerationSummary */
+        TestsetGenerationSummary: {
+            /** Cases Dropped */
+            cases_dropped: number;
+            /** Cases Kept */
+            cases_kept: number;
+            /** Connection Id */
+            connection_id: string;
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /** Model */
+            model: string;
+            plan: components["schemas"]["TestPlan"];
+            /**
+             * @default {
+             *       "completion_tokens": 0,
+             *       "prompt_tokens": 0
+             *     }
+             */
+            usage: components["schemas"]["ModelUsage"];
+        };
+        /** TestsetPatch */
+        TestsetPatch: {
+            /** Description */
+            description?: string | null;
+            /** Name */
+            name?: string | null;
+        };
+        /** TestsetSummary */
+        TestsetSummary: {
+            /** Case Count */
+            case_count: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Description */
+            description: string;
+            /** Knowledge Base Ids */
+            knowledge_base_ids: string[];
+            /** Name */
+            name: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "user" | "seed" | "generated";
+            /** Testset Id */
+            testset_id: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /**
          * TextLanguage
          * @enum {string}
@@ -4087,496 +4087,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-        };
-    };
-    list_datasets_datasets_get: {
-        parameters: {
-            query?: {
-                knowledge_base_id?: string | null;
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DatasetSummary"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    create_dataset_datasets_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DatasetDraft"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Dataset"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    batch_delete_datasets_datasets_batch_delete_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DatasetBatchDeleteRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BatchDeleteResult"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    start_dataset_generation_datasets_generations_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DatasetGenerationRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DatasetGenerationSubmission"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_dataset_generation_datasets_generations__generation_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                generation_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DatasetGeneration"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    import_dataset_datasets_import_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DatasetFile"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Dataset"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    import_dataset_file_datasets_import_file_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "multipart/form-data": components["schemas"]["Body_import_dataset_file_datasets_import_file_post"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Dataset"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_dataset_datasets__dataset_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                dataset_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Dataset"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_dataset_datasets__dataset_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                dataset_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_dataset_datasets__dataset_id__patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                dataset_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DatasetPatch"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Dataset"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    add_case_datasets__dataset_id__cases_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                dataset_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DatasetCaseDraft"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DatasetCase"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_case_datasets__dataset_id__cases__case_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                dataset_id: string;
-                case_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_case_datasets__dataset_id__cases__case_id__patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                dataset_id: string;
-                case_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DatasetCasePatch"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DatasetCase"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    export_dataset_datasets__dataset_id__export_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                dataset_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DatasetFile"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    assign_knowledge_bases_datasets__dataset_id__knowledge_bases_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                dataset_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["KnowledgeBaseAssignment"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Dataset"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
             };
         };
     };
@@ -6275,6 +5785,496 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StrategyParameterCatalog"][];
+                };
+            };
+        };
+    };
+    list_testsets_testsets_get: {
+        parameters: {
+            query?: {
+                knowledge_base_id?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestsetSummary"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_testset_testsets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestsetDraft"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Testset"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    batch_delete_testsets_testsets_batch_delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestsetBatchDeleteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchDeleteResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_testset_generation_testsets_generations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestsetGenerationRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestsetGenerationSubmission"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_testset_generation_testsets_generations__generation_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                generation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestsetGeneration"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_testset_testsets_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestsetFile"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Testset"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_testset_file_testsets_import_file_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_import_testset_file_testsets_import_file_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Testset"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_testset_testsets__testset_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Testset"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_testset_testsets__testset_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_testset_testsets__testset_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestsetPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Testset"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_case_testsets__testset_id__cases_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestsetCaseDraft"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestsetCase"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_case_testsets__testset_id__cases__case_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testset_id: string;
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_case_testsets__testset_id__cases__case_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testset_id: string;
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestsetCasePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestsetCase"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_testset_testsets__testset_id__export_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestsetFile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assign_knowledge_bases_testsets__testset_id__knowledge_bases_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KnowledgeBaseAssignment"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Testset"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

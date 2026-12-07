@@ -84,12 +84,12 @@ export function knowledgeBasesSignal(
 	};
 }
 
-export function datasetsSignal(
-	datasets: readonly { case_count: number }[],
+export function testsetsSignal(
+	testsets: readonly { case_count: number }[],
 ): SectionSignal {
-	const cases = datasets.reduce((total, set) => total + set.case_count, 0);
+	const cases = testsets.reduce((total, set) => total + set.case_count, 0);
 	const count = String(cases);
-	if (datasets.length === 0)
+	if (testsets.length === 0)
 		return { line: "None yet", level: "idle", count, attention: false };
 	return { line: counted(cases, "case"), level: "ok", count, attention: false };
 }

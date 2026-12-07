@@ -5,7 +5,7 @@ below is invented and exists only in that bundle, so a model answering without r
 these wrong or refuse. Use it to compare strategies with `POST /rag/batch`.
 
 The machine-readable copy that `POST /evaluations` runs is
-`evaluation_datasets/noctule_corp.json`; keep both in sync when a question changes.
+`evaluation_testsets/noctule_corp.json`; keep both in sync when a question changes.
 
 Column "Trap" marks questions where a deprecated, unapproved or conflicting document gives a
 different answer. A correct strategy should prefer the current, human-reviewed document.

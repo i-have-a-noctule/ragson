@@ -781,7 +781,7 @@ def wait_for_experiment(
     raise TimeoutError(f"experiment {experiment_id} did not finish in {timeout_seconds}s")
 
 
-DEMO_DATASET_CASE = {
+DEMO_TESTSET_CASE = {
     "question": DEMO_QUERY,
     "expected_answer": "concepts/hybrid.md",
     "category": "concepts",
@@ -789,14 +789,14 @@ DEMO_DATASET_CASE = {
 }
 
 
-def write_demo_dataset(datasets_directory: Path) -> None:
-    datasets_directory.mkdir(parents=True, exist_ok=True)
-    dataset = {
-        "dataset_id": "demo",
+def write_demo_testset(testsets_directory: Path) -> None:
+    testsets_directory.mkdir(parents=True, exist_ok=True)
+    testset = {
+        "testset_id": "demo",
         "name": "Demo questions",
         "knowledge_base_ids": ["demo_kb"],
         "cases": [
-            {"case_id": "hybrid", **DEMO_DATASET_CASE},
+            {"case_id": "hybrid", **DEMO_TESTSET_CASE},
             {
                 "case_id": "dog",
                 "question": "What is the name of the CFO's dog?",
@@ -804,7 +804,7 @@ def write_demo_dataset(datasets_directory: Path) -> None:
             },
         ],
     }
-    (datasets_directory / "demo.json").write_text(json.dumps(dataset), encoding="utf-8")
+    (testsets_directory / "demo.json").write_text(json.dumps(testset), encoding="utf-8")
 
 
 def contender(contender_id: str, **fields: object) -> dict[str, object]:
@@ -814,7 +814,7 @@ def contender(contender_id: str, **fields: object) -> dict[str, object]:
 def demo_experiment_request(**overrides: object) -> dict[str, object]:
     return {
         "name": "Demo comparison",
-        "dataset_id": "demo",
+        "testset_id": "demo",
         "knowledge_base_id": "demo_kb",
         "contenders": [contender("simple")],
         **overrides,
@@ -823,8 +823,8 @@ def demo_experiment_request(**overrides: object) -> dict[str, object]:
 
 def make_experiment_client(tmp_path: Path) -> tuple[TestClient, TestHarness]:
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
-    write_demo_dataset(tmp_path / "datasets")
-    harness = build_harness(tmp_path, evaluation_datasets_directory=tmp_path / "datasets")
+    write_demo_testset(tmp_path / "testsets")
+    harness = build_harness(tmp_path, evaluation_testsets_directory=tmp_path / "testsets")
     return make_client(tmp_path, harness=harness)
 
 
@@ -873,7 +873,7 @@ def test_experiment_scores_every_case_and_builds_scorecards(tmp_path):
 
     assert experiment["status"] == "completed", experiment
     assert experiment["knowledge_base_id"] == "demo_kb"
-    assert experiment["dataset_name"] == "Demo questions"
+    assert experiment["testset_name"] == "Demo questions"
     assert experiment["correctness_judge_configured"] is True
     assert experiment["baseline_contender_id"] == "simple"
     assert [
@@ -900,7 +900,7 @@ def test_experiment_scores_every_case_and_builds_scorecards(tmp_path):
     assert experiment["calibration"]["labeled_answer_count"] == 4
     assert len(harness.correctness_judge.calls) == 4
     (summary,) = summaries
-    assert summary["dataset_name"] == "Demo questions"
+    assert summary["testset_name"] == "Demo questions"
     assert summary["knowledge_base_id"] == "demo_kb"
     assert summary["strategies"] == ["simple", "hybrid_bm25"]
 
@@ -983,14 +983,14 @@ def test_experiment_requests_are_validated(tmp_path):
     client, _ = make_experiment_client(tmp_path)
     with client:
         client.post("/knowledge-bases/demo_kb/ingest")
-        unassigned_dataset_id = client.post(
-            "/datasets", json={"name": "Unassigned", "cases": [DEMO_DATASET_CASE]}
-        ).json()["dataset_id"]
-        empty_dataset_id = client.post(
-            "/datasets", json={"name": "Empty", "knowledge_base_ids": ["demo_kb"]}
-        ).json()["dataset_id"]
-        unknown_dataset = client.post(
-            "/experiments", json=demo_experiment_request(dataset_id="absent")
+        unassigned_testset_id = client.post(
+            "/testsets", json={"name": "Unassigned", "cases": [DEMO_TESTSET_CASE]}
+        ).json()["testset_id"]
+        empty_testset_id = client.post(
+            "/testsets", json={"name": "Empty", "knowledge_base_ids": ["demo_kb"]}
+        ).json()["testset_id"]
+        unknown_testset = client.post(
+            "/experiments", json=demo_experiment_request(testset_id="absent")
         )
         unknown_case = client.post(
             "/experiments", json=demo_experiment_request(case_ids=["missing"])
@@ -1018,10 +1018,10 @@ def test_experiment_requests_are_validated(tmp_path):
             "/experiments", json=demo_experiment_request(strategies=["simple"])
         )
         not_assigned = client.post(
-            "/experiments", json=demo_experiment_request(dataset_id=unassigned_dataset_id)
+            "/experiments", json=demo_experiment_request(testset_id=unassigned_testset_id)
         )
         empty_selection = client.post(
-            "/experiments", json=demo_experiment_request(dataset_id=empty_dataset_id)
+            "/experiments", json=demo_experiment_request(testset_id=empty_testset_id)
         )
         unknown_knowledge_base = client.post(
             "/experiments", json=demo_experiment_request(knowledge_base_id="absent_kb")
@@ -1034,7 +1034,7 @@ def test_experiment_requests_are_validated(tmp_path):
         )
         unknown_experiment = client.get("/experiments/missing")
 
-    assert unknown_dataset.status_code == 404
+    assert unknown_testset.status_code == 404
     assert unknown_case.status_code == 400
     assert "missing" in unknown_case.json()["detail"]
     assert unknown_baseline.status_code == 422
@@ -1059,7 +1059,7 @@ def save_raw_experiment(harness: TestHarness, experiment_id: str, payload: objec
     summary = ExperimentSummary(
         experiment_id=experiment_id,
         name="Legacy",
-        dataset_id="demo",
+        testset_id="demo",
         strategies=("simple",),
         status="completed",
         created_at=datetime.now(UTC),

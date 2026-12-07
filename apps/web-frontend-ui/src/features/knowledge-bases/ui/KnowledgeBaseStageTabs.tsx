@@ -387,7 +387,7 @@ export function KnowledgeBaseStageTabs({
 												tone="danger"
 												label={`Delete ${displayNameOf(staged.knowledgeBase)}`}
 												confirmLabel="Delete for good"
-												confirmNote="Removes its documents, every index, the graph and its dataset links."
+												confirmNote="Removes its documents, every index, the graph and its testset links."
 												onConfirm={() => onDelete([staged.knowledgeBase.id])}
 											/>
 										)}
@@ -404,7 +404,7 @@ export function KnowledgeBaseStageTabs({
 											labelIcon={Trash2}
 											label={`Delete ${formatInt(selected.length)}`}
 											confirmLabel={`Delete ${formatInt(selected.length)} for good`}
-											confirmNote="Removes their documents, every index, the graph and their dataset links."
+											confirmNote="Removes their documents, every index, the graph and their testset links."
 											onConfirm={async () => {
 												await onDelete(
 													selected.map((staged) => staged.knowledgeBase.id),

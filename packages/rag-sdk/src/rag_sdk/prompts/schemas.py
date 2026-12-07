@@ -16,8 +16,8 @@ class PromptName(StrEnum):
     AUTHORING_FOLDER_PLAN = "authoring.folder_plan"
     AUTHORING_CONCEPT_PLAN = "authoring.concept_plan"
     AUTHORING_TABLE_SUBJECT = "authoring.table_subject"
-    DATASET_TEST_PLAN = "dataset.test_plan"
-    DATASET_CASE_WRITING = "dataset.case_writing"
+    TESTSET_TEST_PLAN = "testset.test_plan"
+    TESTSET_CASE_WRITING = "testset.case_writing"
 
 
 class ExamplePair(FrozenModel):

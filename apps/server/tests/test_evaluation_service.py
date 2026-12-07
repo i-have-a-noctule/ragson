@@ -27,10 +27,10 @@ from rag_sdk.evaluation.schemas import (
 from rag_sdk.strategies.schemas import RAGResult, TokenUsage
 from rag_sdk.testing.evaluation import INVENTED_CLAIM_MARKER, FakeHallucinationDetector
 from rag_server.application.evaluation.factory import AnswerEvaluatorFactory
-from rag_server.infrastructure.datasets.dataset_files import read_dataset_files
+from rag_server.infrastructure.testsets.testset_files import read_testset_files
 from tests.conftest import TestHarness, build_harness
 
-SHIPPED_DATASETS_DIRECTORY = Path(__file__).resolve().parents[3] / "evaluation_datasets"
+SHIPPED_TESTSETS_DIRECTORY = Path(__file__).resolve().parents[3] / "evaluation_testsets"
 PTO_POLICY_TEXT = "Full-time employees receive 26 vacation days per year plus 2 personal days."
 PTO_CASE = EvaluationCase(
     case_id="pto",
@@ -246,11 +246,11 @@ def test_decision_judge_failures_become_metric_errors_not_crashes(tmp_path):
     assert "HTTP 429" in evaluation.metric_errors["correctness_probability"]
 
 
-def test_shipped_noctule_dataset_is_valid():
-    datasets_by_id = {
-        dataset.dataset_id: dataset for dataset in read_dataset_files(SHIPPED_DATASETS_DIRECTORY)
+def test_shipped_noctule_testset_is_valid():
+    testsets_by_id = {
+        testset.testset_id: testset for testset in read_testset_files(SHIPPED_TESTSETS_DIRECTORY)
     }
-    dataset = datasets_by_id["noctule_corp"]
+    testset = testsets_by_id["noctule_corp"]
 
-    assert len(dataset.cases) == 27
-    assert dataset.knowledge_base_ids == ("noctule_corp",)
+    assert len(testset.cases) == 27
+    assert testset.knowledge_base_ids == ("noctule_corp",)

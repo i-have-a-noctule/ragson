@@ -13,8 +13,8 @@ const experiment = (
 ): ExperimentSummary => ({
 	experiment_id: experimentId,
 	name: experimentId,
-	dataset_id: "dataset",
-	dataset_name: "Dataset",
+	testset_id: "testset",
+	testset_name: "Testset",
 	knowledge_base_id: knowledgeBaseId,
 	strategies: ["simple"],
 	status: "completed",

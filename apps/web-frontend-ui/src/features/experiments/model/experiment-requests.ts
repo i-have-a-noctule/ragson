@@ -71,10 +71,10 @@ export function readExperimentRequest(
 	if (!draft.knowledgeBaseId) {
 		return { ok: false, message: "Pick a knowledge base." };
 	}
-	if (!draft.datasetId) {
+	if (!draft.testsetId) {
 		return {
 			ok: false,
-			message: "Pick a dataset assigned to that knowledge base.",
+			message: "Pick a testset assigned to that knowledge base.",
 		};
 	}
 	if (draft.contenders.length === 0) {
@@ -88,7 +88,7 @@ export function readExperimentRequest(
 		ok: true,
 		request: {
 			name,
-			dataset_id: draft.datasetId,
+			testset_id: draft.testsetId,
 			knowledge_base_id: draft.knowledgeBaseId,
 			contenders: draft.contenders.map((contender) =>
 				contenderRequest(contender, catalogOf(catalogs, contender)),

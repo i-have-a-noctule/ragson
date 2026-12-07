@@ -1,21 +1,9 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
-import {
-	DatasetsPage,
-	datasetsQueryOptions,
-	datasetsSearchSchema,
-} from "@/features/datasets";
-import { knowledgeBasesQueryOptions } from "@/features/knowledge-bases";
+import { testsetHrefOf } from "@/features/testsets";
 
 export const Route = createFileRoute("/datasets/")({
-	validateSearch: datasetsSearchSchema,
-	loader: ({ context: { queryClient } }) => {
-		void queryClient.prefetchQuery(datasetsQueryOptions());
-		void queryClient.prefetchQuery(knowledgeBasesQueryOptions());
+	beforeLoad: ({ location }) => {
+		throw redirect({ href: testsetHrefOf(location.href), replace: true });
 	},
-	component: DatasetsRoute,
 });
-
-function DatasetsRoute() {
-	return <DatasetsPage search={Route.useSearch()} />;
-}

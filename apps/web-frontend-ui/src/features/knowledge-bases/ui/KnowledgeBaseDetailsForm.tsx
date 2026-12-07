@@ -89,7 +89,7 @@ export function KnowledgeBaseDetailsForm({
 				/>
 				<p className="hint" id={`${fieldId}-id-hint`}>
 					The id <code className="index-chip">{knowledgeBase.id}</code> stays
-					the same, so datasets and experiments keep pointing here.
+					the same, so testsets and experiments keep pointing here.
 				</p>
 			</div>
 			<div className="field">

@@ -4,19 +4,19 @@ from collections.abc import Coroutine
 from functools import partial
 from typing import TypeVar
 
-from rag_server.application.dataset_generation.schemas import DatasetGeneration
 from rag_server.application.jobs.errors import UnknownJobError
 from rag_server.application.jobs.schemas import Experiment, JobStatus
+from rag_server.application.testset_generation.schemas import TestsetGeneration
 from rag_server.logging_config import get_logger
 
 MAX_COMPLETED_JOBS = 50
 
-TrackedJob = TypeVar("TrackedJob", Experiment, DatasetGeneration)
+TrackedJob = TypeVar("TrackedJob", Experiment, TestsetGeneration)
 
 logger = get_logger(__name__)
 
 
-class JobRegistry[TrackedJob: (Experiment, DatasetGeneration)]:
+class JobRegistry[TrackedJob: (Experiment, TestsetGeneration)]:
     def __init__(self) -> None:
         self._jobs: OrderedDict[str, TrackedJob] = OrderedDict()
         self._running_tasks: set[asyncio.Task[None]] = set()
@@ -59,7 +59,7 @@ class JobRegistry[TrackedJob: (Experiment, DatasetGeneration)]:
             self._jobs.popitem(last=False)
 
 
-def _tracked_job_id(job: Experiment | DatasetGeneration) -> str:
+def _tracked_job_id(job: Experiment | TestsetGeneration) -> str:
     if isinstance(job, Experiment):
         return job.experiment_id
     return job.generation_id

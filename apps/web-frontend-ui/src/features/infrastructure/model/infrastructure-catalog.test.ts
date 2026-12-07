@@ -31,11 +31,11 @@ test("describes a database copy", () => {
 		source_connection_id: "a",
 		target_connection_id: "b",
 		state: "succeeded" as const,
-		datasets_copied: 1,
+		testsets_copied: 1,
 		experiments_copied: 0,
 		started_at: "2026-01-01T00:00:00Z",
 	};
-	expect(describeCopy(copy)).toBe("Copy finished · 1 datasets, 0 experiments");
+	expect(describeCopy(copy)).toBe("Copy finished · 1 testsets, 0 experiments");
 	expect(describeCopy({ ...copy, state: "failed" })).toBe(
 		"Copy failed: unknown error",
 	);

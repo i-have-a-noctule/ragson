@@ -26,8 +26,6 @@ from rag_sdk.knowledge.errors import UnknownKnowledgeBaseError
 from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.vector_stores.base import VectorStore
 from rag_sdk.vector_stores.naming import collection_name_prefix_for
-from rag_server.application.datasets.schemas import KnowledgeBaseAssignment
-from rag_server.application.datasets.service import DatasetService
 from rag_server.application.indexes.registry import IndexBuildRegistry
 from rag_server.application.knowledge_base_drafts.bundle_import import (
     imported_bundle_tree,
@@ -95,8 +93,10 @@ from rag_server.application.knowledge_bases.service import (
     ingest_lock_for,
 )
 from rag_server.application.providers.role_schemas import ProviderSelection
+from rag_server.application.testsets.schemas import KnowledgeBaseAssignment
+from rag_server.application.testsets.service import TestsetService
 from rag_server.config import Settings
-from rag_server.infrastructure.app_database.schemas import DatasetSummaryQuery
+from rag_server.infrastructure.app_database.schemas import TestsetSummaryQuery
 from rag_server.logging_config import get_logger
 
 logger = get_logger(__name__)
@@ -340,7 +340,7 @@ class KnowledgeBaseDraftService:
         vector_store: VectorStore,
         graph_store: GraphStore | None,
         index_builds: IndexBuildRegistry,
-        dataset_service: DatasetService,
+        testset_service: TestsetService,
         reindex_lock: asyncio.Lock,
     ) -> None:
         self._uploaded_manifest(knowledge_base_id)
@@ -352,7 +352,7 @@ class KnowledgeBaseDraftService:
                 knowledge_base_id,
                 vector_store,
                 graph_store,
-                dataset_service,
+                testset_service,
             )
         index_builds.forget_knowledge_base(knowledge_base_id)
         self._registry.forget(knowledge_base_id)
@@ -584,7 +584,7 @@ class KnowledgeBaseDraftService:
         knowledge_base_id: str,
         vector_store: VectorStore,
         graph_store: GraphStore | None,
-        dataset_service: DatasetService,
+        testset_service: TestsetService,
     ) -> None:
         collection_prefix = f"{collection_name_prefix_for(knowledge_base_id)}_"
         for collection in vector_store.list_collections():
@@ -592,7 +592,7 @@ class KnowledgeBaseDraftService:
                 vector_store.delete_collection(collection)
         if graph_store is not None:
             self._delete_graph(knowledge_base_id, graph_store)
-        self._unassign_datasets(knowledge_base_id, dataset_service)
+        self._unassign_testsets(knowledge_base_id, testset_service)
         remove_directory(self._settings.knowledge_bases_directory / knowledge_base_id)
         remove_directory(upload_paths(knowledge_base_id, self._settings).root)
 
@@ -607,17 +607,17 @@ class KnowledgeBaseDraftService:
                 error=str(error),
             )
 
-    def _unassign_datasets(self, knowledge_base_id: str, dataset_service: DatasetService) -> None:
-        query = DatasetSummaryQuery(knowledge_base_id=knowledge_base_id)
-        while assigned_datasets := dataset_service.list_datasets(query):
-            for dataset in assigned_datasets:
+    def _unassign_testsets(self, knowledge_base_id: str, testset_service: TestsetService) -> None:
+        query = TestsetSummaryQuery(knowledge_base_id=knowledge_base_id)
+        while assigned_testsets := testset_service.list_testsets(query):
+            for testset in assigned_testsets:
                 remaining_ids = tuple(
                     assigned_id
-                    for assigned_id in dataset.knowledge_base_ids
+                    for assigned_id in testset.knowledge_base_ids
                     if assigned_id != knowledge_base_id
                 )
-                dataset_service.assign_knowledge_bases(
-                    dataset.dataset_id, KnowledgeBaseAssignment(knowledge_base_ids=remaining_ids)
+                testset_service.assign_knowledge_bases(
+                    testset.testset_id, KnowledgeBaseAssignment(knowledge_base_ids=remaining_ids)
                 )
 
 

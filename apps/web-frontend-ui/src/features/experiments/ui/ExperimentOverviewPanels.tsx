@@ -118,8 +118,8 @@ function ScorecardPanel({
 		>
 			{query.data && (
 				<p className="mc-sub">
-					Knowledge base: {query.data.knowledge_base_id} · Dataset:{" "}
-					{query.data.dataset_name} · {formatInt(query.data.cases.length)}{" "}
+					Knowledge base: {query.data.knowledge_base_id} · Testset:{" "}
+					{query.data.testset_name} · {formatInt(query.data.cases.length)}{" "}
 					{query.data.cases.length === 1 ? "question" : "questions"}
 				</p>
 			)}
@@ -201,7 +201,7 @@ function RunningNowPanel({
 			<div>
 				<strong className="experiment-panel-name">{summary.name}</strong>
 				<p className="mc-sub">
-					{summary.dataset_name ?? summary.dataset_id} ·{" "}
+					{summary.testset_name ?? summary.testset_id} ·{" "}
 					{formatInt(summary.strategies.length)} architectures
 				</p>
 			</div>

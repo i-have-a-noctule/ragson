@@ -9,7 +9,6 @@ from rag_sdk.ingestion.pipeline import IngestionPipeline
 from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.vector_stores.base import VectorStore
 from rag_server.application.connections.schemas import ConnectionKey
-from rag_server.application.datasets.service import seed_datasets
 from rag_server.application.infrastructure.app_data import copy_app_data
 from rag_server.application.infrastructure.errors import InfrastructureUnavailableError
 from rag_server.application.infrastructure.factory import InfrastructureFactory
@@ -26,6 +25,7 @@ from rag_server.application.infrastructure.service import InfrastructureConnecti
 from rag_server.application.knowledge_bases.bootstrap import bootstrap_knowledge_bases
 from rag_server.application.providers.errors import MissingProviderRoleError
 from rag_server.application.providers.schemas import ResolvedRoleKey
+from rag_server.application.testsets.service import seed_testsets
 from rag_server.config import Settings
 from rag_server.infrastructure.app_database.errors import AppDatabaseError
 from rag_server.infrastructure.catalogs.schemas import InfrastructureKind
@@ -136,7 +136,7 @@ def _copy_previous_database(
     tracker.finish(copy_counts)
     logger.info(
         "database_copy_finished",
-        datasets=copy_counts.datasets_copied,
+        testsets=copy_counts.testsets_copied,
         experiments=copy_counts.experiments_copied,
     )
 
@@ -148,18 +148,18 @@ def activate_database(
     copies_data: bool,
     factory: InfrastructureFactory,
     tracker: DatabaseCopyTracker,
-    datasets_directory: Path,
+    testsets_directory: Path,
 ) -> None:
     if copies_data:
         _copy_previous_database(previous_key, current_key, factory=factory, tracker=tracker)
     try:
-        seeded_datasets = seed_datasets(
-            factory.app_database(current_key).datasets, datasets_directory
+        seeded_testsets = seed_testsets(
+            factory.app_database(current_key).testsets, testsets_directory
         )
     except DATABASE_COPY_FAILURES:
-        logger.exception("datasets_seed_failed", target=current_key.connection_id)
+        logger.exception("testsets_seed_failed", target=current_key.connection_id)
         return
-    logger.info("datasets_seeded", count=seeded_datasets, target=current_key.connection_id)
+    logger.info("testsets_seeded", count=seeded_testsets, target=current_key.connection_id)
 
 
 def apply_infrastructure_defaults(
@@ -169,7 +169,7 @@ def apply_infrastructure_defaults(
     resolver: InfrastructureResolver,
     factory: InfrastructureFactory,
     tracker: DatabaseCopyTracker,
-    datasets_directory: Path,
+    testsets_directory: Path,
     reindex: KnowledgeBaseReindex,
     schedule: BackgroundTaskScheduler,
 ) -> InfrastructureChange:
@@ -180,7 +180,7 @@ def apply_infrastructure_defaults(
             resolver=resolver,
             factory=factory,
             tracker=tracker,
-            datasets_directory=datasets_directory,
+            testsets_directory=testsets_directory,
             reindex=reindex,
             schedule=schedule,
         )
@@ -193,7 +193,7 @@ def _apply_infrastructure_defaults(
     resolver: InfrastructureResolver,
     factory: InfrastructureFactory,
     tracker: DatabaseCopyTracker,
-    datasets_directory: Path,
+    testsets_directory: Path,
     reindex: KnowledgeBaseReindex,
     schedule: BackgroundTaskScheduler,
 ) -> InfrastructureChange:
@@ -215,7 +215,7 @@ def _apply_infrastructure_defaults(
             copies_data=copies_database_data,
             factory=factory,
             tracker=tracker,
-            datasets_directory=datasets_directory,
+            testsets_directory=testsets_directory,
         )
     return InfrastructureChange(
         defaults=connections.defaults_view(),

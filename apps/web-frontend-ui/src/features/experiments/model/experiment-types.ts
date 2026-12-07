@@ -44,7 +44,7 @@ export type ExperimentRequest = Omit<
 export interface ExperimentDraft {
 	name: string;
 	knowledgeBaseId: string | null;
-	datasetId: string | null;
+	testsetId: string | null;
 	contenders: ContenderDraft[];
 	unavailableStrategies: UnavailableStrategies;
 	providers: ProviderSelections;

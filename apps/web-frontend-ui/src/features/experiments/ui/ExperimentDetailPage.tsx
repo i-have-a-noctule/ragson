@@ -26,7 +26,7 @@ export function NewExperimentPage({ search }: { search: NewExperimentSearch }) {
 				icon={FlaskConical}
 				title="New experiment"
 				titleId="new-experiment-title"
-				description="Run architectures on the questions of one dataset and compare their scores."
+				description="Run architectures on the questions of one testset and compare their scores."
 			/>
 			<ExperimentForm prefill={search} />
 		</ExperimentPage>

@@ -137,7 +137,7 @@ test("a candidate pool smaller than the answer passages is an error", () => {
 const draft = (overrides: Partial<ExperimentDraft> = {}): ExperimentDraft => ({
 	name: " Hybrid sweep ",
 	knowledgeBaseId: "docs",
-	datasetId: "support",
+	testsetId: "support",
 	contenders: [
 		newContender([], "hybrid_bm25", hybrid),
 		{
@@ -157,7 +157,7 @@ test("the request sends each contender with only its changes", () => {
 		ok: true,
 		request: {
 			name: "Hybrid sweep",
-			dataset_id: "support",
+			testset_id: "support",
 			knowledge_base_id: "docs",
 			contenders: [
 				{

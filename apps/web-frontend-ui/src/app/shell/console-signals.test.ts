@@ -4,7 +4,7 @@ import {
 	architecturesSignal,
 	connectionsHealth,
 	connectionsSignal,
-	datasetsSignal,
+	testsetsSignal,
 	experimentsSignal,
 	knowledgeBasesSignal,
 } from "./console-signals";
@@ -41,15 +41,15 @@ test("knowledge bases rank ingestion errors above pending indexes", () => {
 	expect(knowledgeBasesSignal([]).level).toBe("idle");
 });
 
-test("datasets count their cases", () => {
-	expect(datasetsSignal([{ case_count: 1 }]).line).toBe("1 case");
-	expect(datasetsSignal([{ case_count: 4 }, { case_count: 6 }])).toEqual({
+test("testsets count their cases", () => {
+	expect(testsetsSignal([{ case_count: 1 }]).line).toBe("1 case");
+	expect(testsetsSignal([{ case_count: 4 }, { case_count: 6 }])).toEqual({
 		line: "10 cases",
 		level: "ok",
 		count: "10",
 		attention: false,
 	});
-	expect(datasetsSignal([]).level).toBe("idle");
+	expect(testsetsSignal([]).level).toBe("idle");
 });
 
 test("architectures count the catalog", () => {
@@ -87,7 +87,7 @@ test("empty sections keep their description", () => {
 	const emptySignals = [
 		experimentsSignal([]),
 		knowledgeBasesSignal([]),
-		datasetsSignal([]),
+		testsetsSignal([]),
 		connectionsSignal([]),
 	];
 	for (const signal of emptySignals) {

@@ -201,7 +201,7 @@ def update_infrastructure_defaults(
             resolver=resolver,
             factory=factory,
             tracker=tracker,
-            datasets_directory=settings.evaluation_datasets_directory,
+            testsets_directory=settings.evaluation_testsets_directory,
             reindex=reindex,
             schedule=background_tasks.add_task,
         )

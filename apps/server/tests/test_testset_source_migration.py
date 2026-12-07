@@ -1,0 +1,169 @@
+import sqlite3
+from datetime import UTC, datetime
+
+from rag_server.infrastructure.app_database.schemas import (
+    QueryType,
+    QueryTypeQuota,
+    TestPlan,
+    Testset,
+    TestsetCase,
+    TestsetGenerationSummary,
+    TestsetSummaryQuery,
+)
+from rag_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
+
+RECORDED_AT = "2026-10-01T09:00:00+00:00"
+LEGACY_SCHEMA = """
+CREATE TABLE datasets (
+    dataset_id TEXT NOT NULL PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL,
+    source TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    CONSTRAINT datasets_source_check CHECK (source IN ('user', 'seed'))
+);
+CREATE INDEX datasets_by_name ON datasets (name);
+CREATE TABLE dataset_cases (
+    dataset_id TEXT NOT NULL REFERENCES datasets (dataset_id),
+    case_id TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    question TEXT NOT NULL,
+    expected_answer TEXT NOT NULL,
+    category TEXT,
+    expected_source_paths TEXT NOT NULL,
+    PRIMARY KEY (dataset_id, case_id)
+);
+CREATE TABLE dataset_knowledge_bases (
+    dataset_id TEXT NOT NULL REFERENCES datasets (dataset_id),
+    knowledge_base_id TEXT NOT NULL,
+    PRIMARY KEY (dataset_id, knowledge_base_id)
+);
+CREATE TABLE experiments (
+    experiment_id TEXT NOT NULL PRIMARY KEY,
+    name TEXT NOT NULL,
+    dataset_id TEXT NOT NULL,
+    dataset_name TEXT,
+    knowledge_base_id TEXT,
+    status TEXT NOT NULL,
+    strategies TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    finished_at TEXT,
+    payload TEXT NOT NULL
+);
+"""
+
+
+def write_legacy_database(database_path) -> None:
+    with sqlite3.connect(database_path) as connection:
+        connection.executescript(LEGACY_SCHEMA)
+        connection.execute(
+            "INSERT INTO datasets VALUES (?, ?, ?, ?, ?, ?)",
+            ("legacy", "Legacy set", "", "user", RECORDED_AT, RECORDED_AT),
+        )
+        connection.execute(
+            "INSERT INTO dataset_cases VALUES (?, ?, ?, ?, ?, ?, ?)",
+            ("legacy", "c1", 0, "What is BM25?", "A ranking function.", None, '["bm25.md"]'),
+        )
+        connection.execute(
+            "INSERT INTO dataset_knowledge_bases VALUES (?, ?)", ("legacy", "demo_kb")
+        )
+        connection.execute(
+            "INSERT INTO experiments VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                "run-1",
+                "Old run",
+                "legacy",
+                "Legacy set",
+                "demo_kb",
+                "completed",
+                '["simple"]',
+                RECORDED_AT,
+                RECORDED_AT,
+                "{}",
+            ),
+        )
+
+
+def generated_testset() -> Testset:
+    recorded_at = datetime(2026, 10, 22, tzinfo=UTC)
+    return Testset(
+        testset_id="generated",
+        name="Generated set",
+        source="generated",
+        knowledge_base_ids=("demo_kb",),
+        cases=(
+            TestsetCase(
+                case_id="demo_kb-001",
+                question="What does BM25 rank?",
+                expected_answer="Documents by term relevance.",
+                category=QueryType.SINGLE_HOP_FACT.value,
+            ),
+        ),
+        generation=TestsetGenerationSummary(
+            connection_id="openrouter",
+            model="vendor/model",
+            plan=TestPlan(
+                summary="Mostly single-hop facts.",
+                quotas=(QueryTypeQuota(query_type=QueryType.SINGLE_HOP_FACT, count=1),),
+            ),
+            cases_kept=1,
+            cases_dropped=0,
+            generated_at=recorded_at,
+        ),
+        created_at=recorded_at,
+        updated_at=recorded_at,
+    )
+
+
+def index_names(database_path) -> set[str]:
+    with sqlite3.connect(database_path) as connection:
+        rows = connection.execute("SELECT name FROM sqlite_master WHERE type = 'index'")
+        return {row[0] for row in rows}
+
+
+def table_names(database_path) -> set[str]:
+    with sqlite3.connect(database_path) as connection:
+        rows = connection.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
+        return {row[0] for row in rows}
+
+
+def testsets_table_sql(database_path) -> str:
+    with sqlite3.connect(database_path) as connection:
+        return connection.execute(
+            "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'testsets'"
+        ).fetchone()[0]
+
+
+def test_old_sqlite_datasets_become_testsets_that_keep_their_rows(tmp_path):
+    database_path = tmp_path / "rag.sqlite3"
+    write_legacy_database(database_path)
+
+    app_database = SqlAppDatabase.for_sqlite(database_path=database_path)
+    legacy = app_database.testsets.get("legacy")
+    app_database.testsets.save(generated_testset())
+    app_database.close()
+
+    assert legacy.knowledge_base_ids == ("demo_kb",)
+    assert [case.case_id for case in legacy.cases] == ["c1"]
+    assert legacy.generation is None
+    assert "'generated'" in testsets_table_sql(database_path)
+
+    reopened = SqlAppDatabase.for_sqlite(database_path=database_path)
+    stored = reopened.testsets.get("generated")
+    assert stored == generated_testset()
+    assert reopened.testsets.get("legacy").cases == legacy.cases
+    sources = {
+        summary.testset_id: summary.source
+        for summary in reopened.testsets.list_summaries(TestsetSummaryQuery())
+    }
+    assert sources == {"generated": "generated", "legacy": "user"}
+    [experiment] = reopened.experiments.list_summaries(10)
+    assert (experiment.testset_id, experiment.testset_name) == ("legacy", "Legacy set")
+    reopened.close()
+    assert {"testsets", "testset_cases", "testset_knowledge_bases"} <= table_names(database_path)
+    assert not {"datasets", "dataset_cases", "dataset_knowledge_bases"} & table_names(database_path)
+    assert {"testsets_by_name", "testset_knowledge_bases_by_knowledge_base"} <= index_names(
+        database_path
+    )
+    assert "datasets_by_name" not in index_names(database_path)

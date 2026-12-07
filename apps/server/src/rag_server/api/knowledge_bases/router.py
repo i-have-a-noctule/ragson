@@ -16,7 +16,6 @@ from rag_sdk.knowledge.schemas import KnowledgeBundle
 from rag_sdk.vector_stores.base import VectorStore
 from rag_sdk.vector_stores.errors import VectorStoreOperationError
 from rag_server.api.batch_deletion import BatchDeletion
-from rag_server.api.datasets.dependencies import get_dataset_service
 from rag_server.api.dependencies import provider_selection_errors_to_http
 from rag_server.api.knowledge_bases.dependencies import (
     get_index_build_pipeline,
@@ -37,7 +36,7 @@ from rag_server.api.knowledge_bases.schemas import (
     KnowledgeBaseBatchDeleteRequest,
 )
 from rag_server.api.schemas import BatchDeleteResult
-from rag_server.application.datasets.service import DatasetService
+from rag_server.api.testsets.dependencies import get_testset_service
 from rag_server.application.indexes.errors import (
     IndexAlreadyDefaultError,
     IndexBuildInProgressError,
@@ -85,6 +84,7 @@ from rag_server.application.knowledge_bases.service import (
 )
 from rag_server.application.providers.resolution import ProviderSelectionResolver
 from rag_server.application.providers.role_schemas import ProviderSelection
+from rag_server.application.testsets.service import TestsetService
 from rag_server.composition import (
     get_graph_store,
     get_index_build_registry,
@@ -126,7 +126,7 @@ async def batch_delete_knowledge_bases(
     vector_store: VectorStore = Depends(get_vector_store),
     graph_store: GraphStore | None = Depends(get_graph_store),
     index_builds: IndexBuildRegistry = Depends(get_index_build_registry),
-    dataset_service: DatasetService = Depends(get_dataset_service),
+    testset_service: TestsetService = Depends(get_testset_service),
     reindex_lock: asyncio.Lock = Depends(get_reindex_lock),
 ) -> BatchDeleteResult:
     batch = BatchDeletion()
@@ -137,7 +137,7 @@ async def batch_delete_knowledge_bases(
                 vector_store=vector_store,
                 graph_store=graph_store,
                 index_builds=index_builds,
-                dataset_service=dataset_service,
+                testset_service=testset_service,
                 reindex_lock=reindex_lock,
             )
     result = batch.result()
@@ -450,7 +450,7 @@ async def delete_knowledge_base(
     vector_store: VectorStore = Depends(get_vector_store),
     graph_store: GraphStore | None = Depends(get_graph_store),
     index_builds: IndexBuildRegistry = Depends(get_index_build_registry),
-    dataset_service: DatasetService = Depends(get_dataset_service),
+    testset_service: TestsetService = Depends(get_testset_service),
     reindex_lock: asyncio.Lock = Depends(get_reindex_lock),
 ) -> Response:
     with knowledge_base_draft_errors_to_http():
@@ -459,7 +459,7 @@ async def delete_knowledge_base(
             vector_store=vector_store,
             graph_store=graph_store,
             index_builds=index_builds,
-            dataset_service=dataset_service,
+            testset_service=testset_service,
             reindex_lock=reindex_lock,
         )
     return Response(status_code=status.HTTP_204_NO_CONTENT)

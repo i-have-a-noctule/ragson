@@ -1,9 +1,9 @@
 import { z } from "zod";
 
-/** Values another screen fills in when it opens New experiment (dataset card, architecture). */
+/** Values another screen fills in when it opens New experiment (testset card, architecture). */
 export const newExperimentSearchSchema = z.object({
 	knowledgeBaseId: z.string().optional(),
-	datasetId: z.string().optional(),
+	testsetId: z.string().optional(),
 	strategy: z.string().optional(),
 });
 

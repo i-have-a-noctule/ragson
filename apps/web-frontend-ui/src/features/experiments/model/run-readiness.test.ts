@@ -5,7 +5,7 @@ import { missingRunReasons } from "./run-readiness";
 const ready = {
 	name: "Policies",
 	knowledgeBaseId: "policies",
-	datasetId: "policies_cases",
+	testsetId: "policies_cases",
 	contenderCount: 2,
 	missingModel: null,
 	contenderProblems: [],
@@ -21,7 +21,7 @@ test("each missing choice gives one reason in screen order", () => {
 		missingRunReasons({
 			...ready,
 			name: " ",
-			datasetId: null,
+			testsetId: null,
 			contenderCount: 0,
 			missingModel: "Pick a model for LLM or set it back to Default.",
 			contenderProblems: ["Contender 2: Must be at least top k (5)."],
@@ -29,7 +29,7 @@ test("each missing choice gives one reason in screen order", () => {
 		}),
 	).toEqual([
 		"Enter a name",
-		"Choose a dataset with at least one case",
+		"Choose a testset with at least one case",
 		"Add a contender",
 		"Pick a model for LLM or set it back to Default.",
 		"Contender 2: Must be at least top k (5).",
@@ -37,8 +37,8 @@ test("each missing choice gives one reason in screen order", () => {
 	]);
 });
 
-test("without a knowledge base the dataset reason stays hidden", () => {
+test("without a knowledge base the testset reason stays hidden", () => {
 	expect(
-		missingRunReasons({ ...ready, knowledgeBaseId: null, datasetId: null }),
+		missingRunReasons({ ...ready, knowledgeBaseId: null, testsetId: null }),
 	).toEqual(["Choose a knowledge base with an index"]);
 });

@@ -5,7 +5,7 @@ Monorepo para ejecutar y **comparar arquitecturas RAG** sobre bases de conocimie
 ## Propósito
 
 El propósito central del proyecto es que el usuario compare, de la forma más fácil posible,
-distintas configuraciones de pipelines RAG sobre el mismo dataset de prueba. Comparar incluye:
+distintas configuraciones de pipelines RAG sobre el mismo testset. Comparar incluye:
 
 - **Arquitecturas distintas** entre sí: simple, híbrida BM25, híbrida con rerank, evidence judge,
   grafo de conocimiento, multi-query y agéntica.
@@ -29,7 +29,7 @@ núcleo del producto: toda decisión de UI se mide contra lo fácil que hace est
 
 Python se gestiona con un workspace de **uv** (`pyproject.toml` raíz) y JavaScript con un
 workspace de **pnpm** (`pnpm-workspace.yaml`). La infraestructura local (stores)
-está en `docker-compose.yml`; `.env`, `data/` y `evaluation_datasets/` viven en la raíz
+está en `docker-compose.yml`; `.env`, `data/` y `evaluation_testsets/` viven en la raíz
 porque el servidor se ejecuta desde aquí.
 
 ## Puesta en marcha

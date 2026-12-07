@@ -1,6 +1,6 @@
 import { MessageSquare } from "lucide-react";
 import { Fragment } from "react";
-import { categoryLabel } from "@/features/datasets";
+import { categoryLabel } from "@/features/testsets";
 import {
 	strategyShortLabelOf,
 	useStrategyDirectory,

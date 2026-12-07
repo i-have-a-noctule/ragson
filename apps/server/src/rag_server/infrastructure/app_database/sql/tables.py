@@ -11,24 +11,24 @@ from sqlalchemy import (
 
 METADATA = MetaData()
 
-DATASETS = Table(
-    "datasets",
+TESTSETS = Table(
+    "testsets",
     METADATA,
-    Column("dataset_id", Text, primary_key=True),
+    Column("testset_id", Text, primary_key=True),
     Column("name", Text, nullable=False),
     Column("description", Text, nullable=False),
     Column("source", Text, nullable=False),
     Column("created_at", Text, nullable=False),
     Column("updated_at", Text, nullable=False),
     Column("generation", Text, nullable=True),
-    CheckConstraint("source IN ('user', 'seed', 'generated')", name="datasets_source_check"),
+    CheckConstraint("source IN ('user', 'seed', 'generated')", name="testsets_source_check"),
 )
-Index("datasets_by_name", DATASETS.c.name)
+Index("testsets_by_name", TESTSETS.c.name)
 
-DATASET_CASES = Table(
-    "dataset_cases",
+TESTSET_CASES = Table(
+    "testset_cases",
     METADATA,
-    Column("dataset_id", Text, ForeignKey("datasets.dataset_id"), primary_key=True),
+    Column("testset_id", Text, ForeignKey("testsets.testset_id"), primary_key=True),
     Column("case_id", Text, primary_key=True),
     Column("position", Integer, nullable=False),
     Column("question", Text, nullable=False),
@@ -37,21 +37,21 @@ DATASET_CASES = Table(
     Column("expected_source_paths", Text, nullable=False),
 )
 
-DATASET_KNOWLEDGE_BASES = Table(
-    "dataset_knowledge_bases",
+TESTSET_KNOWLEDGE_BASES = Table(
+    "testset_knowledge_bases",
     METADATA,
-    Column("dataset_id", Text, ForeignKey("datasets.dataset_id"), primary_key=True),
+    Column("testset_id", Text, ForeignKey("testsets.testset_id"), primary_key=True),
     Column("knowledge_base_id", Text, primary_key=True),
 )
-Index("dataset_knowledge_bases_by_knowledge_base", DATASET_KNOWLEDGE_BASES.c.knowledge_base_id)
+Index("testset_knowledge_bases_by_knowledge_base", TESTSET_KNOWLEDGE_BASES.c.knowledge_base_id)
 
 EXPERIMENTS = Table(
     "experiments",
     METADATA,
     Column("experiment_id", Text, primary_key=True),
     Column("name", Text, nullable=False),
-    Column("dataset_id", Text, nullable=False),
-    Column("dataset_name", Text),
+    Column("testset_id", Text, nullable=False),
+    Column("testset_name", Text),
     Column("knowledge_base_id", Text),
     Column("status", Text, nullable=False),
     Column("strategies", Text, nullable=False),

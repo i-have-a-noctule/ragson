@@ -10,10 +10,13 @@ from rag_sdk.tracing.base import TracingRuntime
 from rag_server.infrastructure.app_database.base import AppDatabase
 from rag_server.infrastructure.app_database.errors import AppDatabaseOperationError
 from rag_server.infrastructure.app_database.schemas import AppDatabaseName
-from rag_server.infrastructure.app_database.sql.datasets import SqlDatasetStore
 from rag_server.infrastructure.app_database.sql.experiments import SqlExperimentStore
 from rag_server.infrastructure.app_database.sql.migrations import migrate_sql_app_database
 from rag_server.infrastructure.app_database.sql.tables import METADATA
+from rag_server.infrastructure.app_database.sql.testset_rename import (
+    rename_previous_testset_storage,
+)
+from rag_server.infrastructure.app_database.sql.testsets import SqlTestsetStore
 
 SQLITE_CONNECT_TIMEOUT_SECONDS = 10.0
 REACHABILITY_QUERY = text("SELECT 1")
@@ -35,6 +38,7 @@ class SqlAppDatabase(AppDatabase):
     def __init__(self, *, engine: Engine, tracing: TracingRuntime | None = None) -> None:
         super().__init__(tracing=tracing)
         try:
+            rename_previous_testset_storage(engine)
             METADATA.create_all(engine)
             migrate_sql_app_database(engine)
         except self.vendor_errors as error:
@@ -43,7 +47,7 @@ class SqlAppDatabase(AppDatabase):
                 client=type(self).__name__, operation=CONNECT_OPERATION, cause=str(error)
             ) from error
         self._engine = engine
-        self._datasets = SqlDatasetStore(engine=engine)
+        self._testsets = SqlTestsetStore(engine=engine)
         self._experiments = SqlExperimentStore(engine=engine)
 
     @classmethod
@@ -77,8 +81,8 @@ class SqlAppDatabase(AppDatabase):
 
     @property
     @override
-    def datasets(self) -> SqlDatasetStore:
-        return self._datasets
+    def testsets(self) -> SqlTestsetStore:
+        return self._testsets
 
     @property
     @override

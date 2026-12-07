@@ -5,7 +5,6 @@ from starlette.status import HTTP_503_SERVICE_UNAVAILABLE
 from rag_sdk.core.errors import ManagedClientOperationError
 from rag_server.api.auth.dependencies import require_admin
 from rag_server.api.auth.router import router as auth_router
-from rag_server.api.datasets.router import router as datasets_router
 from rag_server.api.experiments.router import router as experiments_router
 from rag_server.api.health import health_router
 from rag_server.api.infrastructure.router import router as infrastructure_router
@@ -13,6 +12,7 @@ from rag_server.api.knowledge_bases.router import router as knowledge_base_route
 from rag_server.api.knowledge_bases.upload_limits import DraftUploadSizeLimitMiddleware
 from rag_server.api.providers.router import router as providers_router
 from rag_server.api.rag.router import router as rag_router
+from rag_server.api.testsets.router import router as testsets_router
 from rag_server.application.infrastructure.errors import InfrastructureUnavailableError
 from rag_server.composition import get_settings, lifespan
 from rag_server.logging_config import get_logger
@@ -24,7 +24,7 @@ API_REDOC_PATH = "/redoc"
 OPENAPI_SCHEMA_PATH = "/openapi.json"
 CONSOLE_ROUTERS = (
     knowledge_base_router,
-    datasets_router,
+    testsets_router,
     rag_router,
     experiments_router,
     providers_router,

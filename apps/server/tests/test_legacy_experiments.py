@@ -112,7 +112,16 @@ def test_a_legacy_experiment_becomes_one_contender_per_strategy_and_index():
     (scorecard,) = experiment.scorecards
     assert scorecard.contender_id == "hybrid_bm25-recursive-120-20"
     assert scorecard.metrics["gate_pass_rate"].mean == 0.5
+    assert (experiment.testset_id, experiment.testset_name) == ("demo", "Demo questions")
     assert Experiment.model_validate_json(experiment.model_dump_json()) == experiment
+    saved_before_the_testset_rename = json.loads(experiment.model_dump_json())
+    saved_before_the_testset_rename["dataset_id"] = saved_before_the_testset_rename.pop(
+        "testset_id"
+    )
+    saved_before_the_testset_rename["dataset_name"] = saved_before_the_testset_rename.pop(
+        "testset_name"
+    )
+    assert Experiment.model_validate(saved_before_the_testset_rename) == experiment
 
 
 def test_legacy_contender_ids_keep_only_the_allowed_characters():

@@ -60,7 +60,7 @@ LOOP_PROBE_INTERVAL_SECONDS = 0.02
 MILLISECONDS_PER_SECOND = 1000.0
 BYTES_PER_MEBIBYTE = 1024 * 1024
 BENCH_CONNECTION_ID = "bench:provider"
-BENCH_DATASET_ID = "bench"
+BENCH_TESTSET_ID = "bench"
 DEMO_KNOWLEDGE_BASE_ID = "demo_kb"
 TERMINAL_STATUSES = frozenset({"completed", "failed"})
 DEFAULT_CONTENDERS = "simple,hybrid_bm25,hybrid_bm25_rerank,multi_query"
@@ -219,8 +219,8 @@ def distribution(values: Sequence[float]) -> dict[str, float]:
     }
 
 
-def write_dataset(datasets_directory: Path, case_count: int) -> None:
-    datasets_directory.mkdir(parents=True, exist_ok=True)
+def write_testset(testsets_directory: Path, case_count: int) -> None:
+    testsets_directory.mkdir(parents=True, exist_ok=True)
     cases = [
         {
             "case_id": f"case_{index}",
@@ -230,14 +230,14 @@ def write_dataset(datasets_directory: Path, case_count: int) -> None:
         }
         for index in range(case_count)
     ]
-    dataset = {
-        "dataset_id": BENCH_DATASET_ID,
+    testset = {
+        "testset_id": BENCH_TESTSET_ID,
         "name": "Bench questions",
         "knowledge_base_ids": [DEMO_KNOWLEDGE_BASE_ID],
         "cases": cases,
     }
-    (datasets_directory / f"{BENCH_DATASET_ID}.json").write_text(
-        json.dumps(dataset), encoding="utf-8"
+    (testsets_directory / f"{BENCH_TESTSET_ID}.json").write_text(
+        json.dumps(testset), encoding="utf-8"
     )
 
 
@@ -273,7 +273,7 @@ def submit_experiments(client: TestClient, arguments: argparse.Namespace) -> lis
         {"contender_id": strategy, "strategy": strategy} for strategy in arguments.contenders
     ]
     request: dict[str, object] = {
-        "dataset_id": BENCH_DATASET_ID,
+        "testset_id": BENCH_TESTSET_ID,
         "knowledge_base_id": DEMO_KNOWLEDGE_BASE_ID,
         "contenders": contenders,
     }
@@ -349,10 +349,10 @@ def run_scenario(arguments: argparse.Namespace) -> dict[str, object]:
     with TemporaryDirectory() as scratch:
         scratch_path = Path(scratch)
         write_demo_bundle(scratch_path / DEMO_KNOWLEDGE_BASE_ID)
-        write_dataset(scratch_path / "datasets", arguments.cases)
+        write_testset(scratch_path / "testsets", arguments.cases)
         harness = build_harness(
             scratch_path,
-            evaluation_datasets_directory=scratch_path / "datasets",
+            evaluation_testsets_directory=scratch_path / "testsets",
             embedding_model=SlowEmbeddingModel(),
             vector_store=SlowVectorStore(),
             language_model=SlowLanguageModel(),

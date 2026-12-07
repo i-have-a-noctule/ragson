@@ -11,7 +11,7 @@ import {
 	Users,
 } from "lucide-react";
 import { type SyntheticEvent, useState } from "react";
-import { useDatasetGenerationModel, useDatasets } from "@/features/datasets";
+import { useTestsetGenerationModel, useTestsets } from "@/features/testsets";
 import { displayNameOf, useKnowledgeBases } from "@/features/knowledge-bases";
 import {
 	type ProviderSelections,
@@ -97,24 +97,24 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 		)?.id ??
 		ingestedKnowledgeBases[0]?.id ??
 		null;
-	const datasets = useDatasets(knowledgeBaseId);
-	const assignedDatasets = (knowledgeBaseId && datasets.data) || [];
-	const [chosenDatasetId, setChosenDatasetId] = useState<string | null>(
-		prefill.datasetId ?? null,
+	const testsets = useTestsets(knowledgeBaseId);
+	const assignedTestsets = (knowledgeBaseId && testsets.data) || [];
+	const [chosenTestsetId, setChosenTestsetId] = useState<string | null>(
+		prefill.testsetId ?? null,
 	);
-	const runnableDatasets = assignedDatasets.filter(
-		(dataset) => dataset.case_count > 0,
+	const runnableTestsets = assignedTestsets.filter(
+		(testset) => testset.case_count > 0,
 	);
-	const isChosenDatasetRunnable = runnableDatasets.some(
-		(dataset) => dataset.dataset_id === chosenDatasetId,
+	const isChosenTestsetRunnable = runnableTestsets.some(
+		(testset) => testset.testset_id === chosenTestsetId,
 	);
-	const datasetId = isChosenDatasetRunnable
-		? chosenDatasetId
-		: (runnableDatasets[0]?.dataset_id ?? null);
+	const testsetId = isChosenTestsetRunnable
+		? chosenTestsetId
+		: (runnableTestsets[0]?.testset_id ?? null);
 	const caseCount =
-		assignedDatasets.find((dataset) => dataset.dataset_id === datasetId)
+		assignedTestsets.find((testset) => testset.testset_id === testsetId)
 			?.case_count ?? 0;
-	const generationModel = useDatasetGenerationModel(datasetId);
+	const generationModel = useTestsetGenerationModel(testsetId);
 	const isJudgedByItsWriter =
 		generationModel !== null && generationModel === correctnessJudge?.model;
 
@@ -165,7 +165,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 	const draft: ExperimentDraft = {
 		name,
 		knowledgeBaseId,
-		datasetId,
+		testsetId,
 		contenders,
 		unavailableStrategies,
 		providers: SHARED_ROLE_DEFAULTS,
@@ -178,7 +178,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 	const missingReasons = missingRunReasons({
 		name,
 		knowledgeBaseId,
-		datasetId,
+		testsetId,
 		contenderCount: contenders.length,
 		missingModel: null,
 		contenderProblems: contenderProblems(draft, catalogs),
@@ -189,7 +189,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 
 	const chooseKnowledgeBase = (nextKnowledgeBaseId: string) => {
 		setChosenKnowledgeBaseId(nextKnowledgeBaseId);
-		setChosenDatasetId(null);
+		setChosenTestsetId(null);
 	};
 
 	const submit = async (event: SyntheticEvent<HTMLFormElement>) => {
@@ -325,47 +325,47 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 								)}
 						</div>
 						<div className="field">
-							<Label htmlFor="experiment-dataset" icon={Database}>
-								Dataset
+							<Label htmlFor="experiment-testset" icon={Database}>
+								Testset
 							</Label>
 							{!knowledgeBaseId && (
 								<p className="hint">Choose a knowledge base first.</p>
 							)}
-							{knowledgeBaseId && datasets.isPending && (
+							{knowledgeBaseId && testsets.isPending && (
 								<span className="skeleton skeleton-option" />
 							)}
-							{datasets.isError && (
+							{testsets.isError && (
 								<Alert>
-									{messageOf(datasets.error, "Could not load datasets.")}
+									{messageOf(testsets.error, "Could not load testsets.")}
 								</Alert>
 							)}
 							{knowledgeBaseId &&
-								datasets.isSuccess &&
-								assignedDatasets.length === 0 && (
+								testsets.isSuccess &&
+								assignedTestsets.length === 0 && (
 									<p className="hint">
-										No dataset is assigned to this knowledge base.{" "}
-										<Link to="/datasets">
-											Open Datasets
+										No testset is assigned to this knowledge base.{" "}
+										<Link to="/testsets">
+											Open Testsets
 											<ArrowRight size={12} aria-hidden="true" />
 										</Link>
 									</p>
 								)}
-							{assignedDatasets.length > 0 && (
+							{assignedTestsets.length > 0 && (
 								<Select
-									value={datasetId ?? ""}
-									onValueChange={setChosenDatasetId}
+									value={testsetId ?? ""}
+									onValueChange={setChosenTestsetId}
 								>
-									<SelectTrigger id="experiment-dataset">
-										<SelectValue placeholder="Pick a dataset" />
+									<SelectTrigger id="experiment-testset">
+										<SelectValue placeholder="Pick a testset" />
 									</SelectTrigger>
 									<SelectContent>
-										{assignedDatasets.map((dataset) => (
+										{assignedTestsets.map((testset) => (
 											<SelectItem
-												key={dataset.dataset_id}
-												value={dataset.dataset_id}
-												disabled={dataset.case_count === 0}
+												key={testset.testset_id}
+												value={testset.testset_id}
+												disabled={testset.case_count === 0}
 											>
-												{dataset.name} · {formatInt(dataset.case_count)} cases
+												{testset.name} · {formatInt(testset.case_count)} cases
 											</SelectItem>
 										))}
 									</SelectContent>
@@ -373,7 +373,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 							)}
 							{isJudgedByItsWriter && (
 								<p className="hint">
-									This dataset was written by the same model that judges
+									This testset was written by the same model that judges
 									answers; scores may favour it.
 								</p>
 							)}
