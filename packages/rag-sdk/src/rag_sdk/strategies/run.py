@@ -141,6 +141,7 @@ class StrategyRun:
         self.step(
             "llm.variants",
             {
+                "transformer": details.transformer.value,
                 "requested": details.requested_variants,
                 "generated": len(details.variants),
                 "variants": list(details.variants),

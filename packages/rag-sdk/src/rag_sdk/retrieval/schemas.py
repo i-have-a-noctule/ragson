@@ -7,6 +7,7 @@ from pydantic import Field
 from rag_sdk.chunks.schemas import ConceptFilter, RetrievedChunk
 from rag_sdk.core.schemas import DEFAULT_INDEX_ID, FrozenModel, ModelUsage
 from rag_sdk.fusion.schemas import RankFusionName
+from rag_sdk.query_transformation.schemas import QueryTransformerName
 
 DEFAULT_BM25_TERM_FREQUENCY_SATURATION = 1.2
 DEFAULT_BM25_LENGTH_NORMALIZATION = 0.75
@@ -47,6 +48,7 @@ class FusionDetails(FrozenModel):
 
 class QueryExpansionDetails(FrozenModel):
     kind: Literal["query_expansion"] = "query_expansion"
+    transformer: QueryTransformerName = QueryTransformerName.MULTI_QUERY
     requested_variants: int
     variants: tuple[str, ...]
     fusion: FusionDetails
@@ -102,7 +104,7 @@ class GraphRetrievalConfig(FrozenModel):
     neighbor_score_decay: float = Field(default=DEFAULT_GRAPH_NEIGHBOR_SCORE_DECAY, gt=0, le=1)
 
 
-class QueryExpansionConfig(FrozenModel):
+class TransformedQueryConfig(FrozenModel):
     variant_count: int = Field(gt=0)
     include_original_query: bool = True
     candidate_count_per_query: int = Field(gt=0)

@@ -45,7 +45,7 @@ from rag_sdk.retrieval.schemas import (
     DEFAULT_GRAPH_SEED_CHUNK_COUNT,
     BM25Config,
     GraphRetrievalConfig,
-    QueryExpansionConfig,
+    TransformedQueryConfig,
 )
 from rag_sdk.selection.schemas import MinimumScoreConfig, SelectionResult
 from rag_sdk.strategies.pipeline import PipelineStageSpec
@@ -488,8 +488,8 @@ class MultiQueryParameters(RankedRetrievalParameters):
         return self
 
     @property
-    def query_expansion_config(self) -> QueryExpansionConfig:
-        return QueryExpansionConfig(
+    def transformed_query_config(self) -> TransformedQueryConfig:
+        return TransformedQueryConfig(
             variant_count=self.variant_count,
             include_original_query=self.include_original_query,
             candidate_count_per_query=self.retriever_candidate_count,
