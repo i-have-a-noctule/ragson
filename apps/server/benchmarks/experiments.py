@@ -15,7 +15,7 @@ import sys
 import threading
 import time
 from collections.abc import Callable, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import override
@@ -300,17 +300,40 @@ def poll_until_finished(
     return finished, poll_ms
 
 
-def finished_runs(experiments: Sequence[Experiment]) -> list[tuple[str, float | None, bool]]:
+@dataclass(frozen=True)
+class FinishedRun:
+    strategy: str
+    status: str
+    latency_ms: float | None
+    is_scored: bool
+
+
+def finished_runs(experiments: Sequence[Experiment]) -> list[FinishedRun]:
     return [
-        (
-            run.status.value,
-            run.result.latency_ms if run.result is not None else None,
-            run.evaluation is not None,
+        FinishedRun(
+            strategy=run.strategy,
+            status=run.status.value,
+            latency_ms=run.result.latency_ms if run.result is not None else None,
+            is_scored=run.evaluation is not None,
         )
         for experiment in experiments
         for case_result in experiment.cases
         for run in case_result.runs
     ]
+
+
+def latency_by_strategy(runs: Sequence[FinishedRun]) -> dict[str, dict[str, float]]:
+    strategies = dict.fromkeys(run.strategy for run in runs)
+    return {
+        strategy: distribution(
+            [
+                run.latency_ms
+                for run in runs
+                if run.strategy == strategy and run.latency_ms is not None
+            ]
+        )
+        for strategy in strategies
+    }
 
 
 def run_scenario(arguments: argparse.Namespace) -> dict[str, object]:
@@ -349,10 +372,8 @@ def run_scenario(arguments: argparse.Namespace) -> dict[str, object]:
 
     experiments = [Experiment.model_validate(body) for body in finished.values()]
     runs = finished_runs(experiments)
-    run_latency_ms = [latency for _, latency, _ in runs if latency is not None]
-    failed_or_unscored = sum(
-        1 for status, _, is_scored in runs if status != "done" or not is_scored
-    )
+    run_latency_ms = [run.latency_ms for run in runs if run.latency_ms is not None]
+    failed_or_unscored = sum(1 for run in runs if run.status != "done" or not run.is_scored)
     return {
         "cases": arguments.cases,
         "contenders": len(arguments.contenders),
@@ -367,6 +388,7 @@ def run_scenario(arguments: argparse.Namespace) -> dict[str, object]:
         "failed_or_unscored_runs": failed_or_unscored,
         "throughput_runs_per_s": round(len(runs) / wall_seconds, 2),
         "run_latency_ms": distribution(run_latency_ms),
+        "run_latency_ms_by_strategy": latency_by_strategy(runs),
         "case_wall_ms": distribution(PROBE.case_wall_ms),
         "poll_ms": distribution(poll_ms),
         "loop_lag_ms": distribution(PROBE.loop_lag_ms),
