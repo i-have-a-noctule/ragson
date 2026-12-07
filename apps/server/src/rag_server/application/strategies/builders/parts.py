@@ -1,3 +1,4 @@
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -11,7 +12,7 @@ from rag_sdk.integrations.rank_bm25.scorers import RANK_BM25_SCORERS
 from rag_sdk.knowledge.base import KnowledgeBaseLoader
 from rag_sdk.knowledge.concept_lookup import ConceptLookup
 from rag_sdk.lexical.base import LexicalScorer
-from rag_sdk.lexical.schemas import BM25Config, LexicalScorerName
+from rag_sdk.lexical.schemas import BM25Config, LexicalScorerName, TextLanguage
 from rag_sdk.retrieval.base import Retriever
 from rag_sdk.retrieval.lexical_index import LexicalIndexCache
 from rag_sdk.retrieval.retrievers.bm25 import BM25Retriever
@@ -42,13 +43,21 @@ class StrategyResources:
     knowledge_base_loader: KnowledgeBaseLoader
     knowledge_bases_directory: Path
     optional_agent_tools: OptionalAgentTools
+    text_language_of: Callable[[str], TextLanguage]
     tracing: TracingRuntime
 
 
 class StrategyParts:
-    def __init__(self, *, components: StrategyComponents, resources: StrategyResources) -> None:
+    def __init__(
+        self,
+        *,
+        components: StrategyComponents,
+        resources: StrategyResources,
+        text_languages: Mapping[str, TextLanguage],
+    ) -> None:
         self.components = components
         self.resources = resources
+        self.text_languages = text_languages
         self.tracing = resources.tracing
 
     def answer_generator(self, name: AnswerGeneratorName) -> AnswerGenerator:
@@ -77,6 +86,7 @@ class StrategyParts:
                 parameters.lexical_scorer if parameters else LexicalScorerName.BM25_OKAPI,
                 parameters.bm25_config if parameters else BM25Config(),
             ),
+            text_languages=self.text_languages,
             tracing=self.tracing,
         )
         component_retrievers: tuple[Retriever, ...] = (self.vector_retriever(), lexical_retriever)

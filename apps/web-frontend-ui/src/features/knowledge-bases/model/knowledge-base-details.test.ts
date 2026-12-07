@@ -20,6 +20,7 @@ const knowledgeBase: KnowledgeBaseInfo = {
 	last_ingested_at: null,
 	last_ingestion_error: null,
 	source_files: [],
+	text_language: "english",
 };
 
 test("falls back to the id when the knowledge base has no name", () => {
@@ -46,13 +47,15 @@ test("only uploaded and imported knowledge bases are editable", () => {
 });
 
 test("trims the draft and refuses a blank name", () => {
-	expect(detailsFromDraft("  Support  ", "  ")).toEqual({
+	expect(detailsFromDraft("  Support  ", "  ", "english")).toEqual({
 		name: "Support",
 		description: null,
+		text_language: "english",
 	});
-	expect(detailsFromDraft("Support", " Tickets ")).toEqual({
+	expect(detailsFromDraft("Support", " Tickets ", "spanish")).toEqual({
 		name: "Support",
 		description: "Tickets",
+		text_language: "spanish",
 	});
-	expect(detailsFromDraft("   ", "Tickets")).toBeNull();
+	expect(detailsFromDraft("   ", "Tickets", "english")).toBeNull();
 });

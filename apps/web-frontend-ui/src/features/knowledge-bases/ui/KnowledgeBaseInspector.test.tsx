@@ -33,6 +33,7 @@ const knowledgeBase: KnowledgeBaseInfo = {
 	last_ingested_at: null,
 	last_ingestion_error: null,
 	source_files: [],
+	text_language: "english",
 };
 
 const indexes: IndexInfo[] = [
@@ -208,11 +209,19 @@ test("saves edited details and reports it", async () => {
 	await userEvent.clear(name);
 	await userEvent.type(name, "  Help desk  ");
 	await userEvent.clear(screen.getByRole("textbox", { name: "Description" }));
+	await userEvent.click(
+		screen.getByRole("combobox", { name: "Text language" }),
+	);
+	await userEvent.click(screen.getByRole("option", { name: "Spanish" }));
 	await userEvent.click(screen.getByRole("button", { name: "Save details" }));
 
 	expect(updateDetails.mutateAsync).toHaveBeenCalledWith({
 		knowledgeBaseId: "support-tickets",
-		details: { name: "Help desk", description: null },
+		details: {
+			name: "Help desk",
+			description: null,
+			text_language: "spanish",
+		},
 	});
 	expect(
 		await screen.findByText("Saved the details of Help desk."),

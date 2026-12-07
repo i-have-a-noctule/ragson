@@ -9,6 +9,7 @@ from rag_sdk.chunking.schemas import ChunkerName
 from rag_sdk.conversion.schemas import DocumentFormat
 from rag_sdk.core.schemas import FrozenModel
 from rag_sdk.ingestion.schemas import IngestionReport
+from rag_sdk.lexical.schemas import TextLanguage
 
 BootstrapOutcome = Literal["ingested", "rebuilt", "failed"]
 KnowledgeBaseSyncState = Literal["syncing", "ready", "failed", "skipped"]
@@ -43,6 +44,7 @@ class KnowledgeBaseInfo(FrozenModel):
     source_files: tuple[KnowledgeBaseSourceFile, ...] = ()
     composer: BundleComposerName | None = None
     tabular_strategy: TabularStrategy | None = None
+    text_language: TextLanguage = TextLanguage.ENGLISH
 
 
 class KnowledgeBaseStatus(KnowledgeBaseInfo):
@@ -66,6 +68,7 @@ class KnowledgeBaseDetails(FrozenModel):
         ]
         | None
     ) = None
+    text_language: TextLanguage | None = None
 
     @field_validator("description")
     @classmethod

@@ -57,6 +57,25 @@ def test_uploaded_knowledge_bases_take_a_name_and_description_without_changing_t
         assert _listed(client, UPLOADED_ID)["name"] == "Handbook v2"
 
 
+def test_the_text_language_is_saved_and_kept_when_a_rename_leaves_it_out(tmp_path):
+    client, _ = _client(tmp_path)
+    with client:
+        _create_published_knowledge_base(client)
+        assert _listed(client, UPLOADED_ID)["text_language"] == "english"
+
+        spanish = client.patch(
+            f"/knowledge-bases/{UPLOADED_ID}",
+            json={"name": "Manual", "text_language": "spanish"},
+        )
+        renamed = client.patch(f"/knowledge-bases/{UPLOADED_ID}", json={"name": "Manual v2"})
+
+        assert spanish.status_code == 200, spanish.text
+        assert spanish.json()["text_language"] == "spanish"
+        assert renamed.json()["text_language"] == "spanish"
+        assert _listed(client, UPLOADED_ID)["text_language"] == "spanish"
+        assert _listed(client, DEMO_KNOWLEDGE_BASE_ID)["text_language"] == "english"
+
+
 def test_built_in_and_unknown_knowledge_bases_cannot_be_renamed(tmp_path):
     client, _ = _client(tmp_path)
     with client:

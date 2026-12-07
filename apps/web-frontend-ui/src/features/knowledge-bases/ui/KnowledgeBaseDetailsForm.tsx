@@ -1,10 +1,17 @@
-import { AlignLeft, Check, Pencil, Tag } from "lucide-react";
+import { AlignLeft, Check, Languages, Pencil, Tag } from "lucide-react";
 import { type SyntheticEvent, useId, useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/shared/ui/select";
 import { Textarea } from "@/shared/ui/textarea";
 import { useUpdateKnowledgeBaseDetails } from "../api/knowledge-base-mutations";
 import {
@@ -14,6 +21,7 @@ import {
 } from "../model/knowledge-base-details";
 import type { KnowledgeBaseInfo } from "../model/knowledge-base-types";
 import { detailsReadiness } from "../model/step-readiness";
+import { TEXT_LANGUAGE_OPTIONS, textLanguageOf } from "../model/text-language";
 import { ReadinessHint } from "./ReadinessHint";
 
 interface KnowledgeBaseDetailsFormProps {
@@ -32,6 +40,7 @@ export function KnowledgeBaseDetailsForm({
 	const [description, setDescription] = useState(
 		knowledgeBase.description ?? "",
 	);
+	const [textLanguage, setTextLanguage] = useState(knowledgeBase.text_language);
 	const [failureMessage, setFailureMessage] = useState<string | null>(null);
 	const fieldId = `knowledge-base-details-${knowledgeBase.id}`;
 	const isSaving = updateDetails.isPending;
@@ -41,7 +50,7 @@ export function KnowledgeBaseDetailsForm({
 
 	const submit = async (event: SyntheticEvent<HTMLFormElement>) => {
 		event.preventDefault();
-		const details = detailsFromDraft(name, description);
+		const details = detailsFromDraft(name, description, textLanguage);
 		if (!details) return;
 		setFailureMessage(null);
 		try {
@@ -93,6 +102,36 @@ export function KnowledgeBaseDetailsForm({
 					maxLength={KNOWLEDGE_BASE_DESCRIPTION_MAXIMUM_LENGTH}
 					onChange={(event) => setDescription(event.target.value)}
 				/>
+			</div>
+			<div className="field">
+				<Label htmlFor={`${fieldId}-language`} icon={Languages}>
+					Text language
+				</Label>
+				<Select
+					value={textLanguage}
+					onValueChange={(value) => {
+						const chosenLanguage = textLanguageOf(value);
+						if (chosenLanguage) setTextLanguage(chosenLanguage);
+					}}
+				>
+					<SelectTrigger
+						id={`${fieldId}-language`}
+						aria-describedby={`${fieldId}-language-hint`}
+					>
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						{TEXT_LANGUAGE_OPTIONS.map((option) => (
+							<SelectItem key={option.value} value={option.value}>
+								{option.label}
+							</SelectItem>
+						))}
+					</SelectContent>
+				</Select>
+				<p className="hint" id={`${fieldId}-language-hint`}>
+					BM25 drops the common words of this language, so keyword search
+					matches on the words that carry meaning.
+				</p>
 			</div>
 			{failureMessage && <Alert>{failureMessage}</Alert>}
 			<div className="run-actions">

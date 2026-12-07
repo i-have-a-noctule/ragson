@@ -4,6 +4,7 @@ type Schemas = components["schemas"];
 
 export type KnowledgeBaseInfo = Schemas["KnowledgeBaseInfo"];
 export type KnowledgeBaseDetails = Schemas["KnowledgeBaseDetails"];
+export type TextLanguage = Schemas["TextLanguage"];
 export type KnowledgeBaseStatus = Schemas["KnowledgeBaseStatus"];
 export type IngestionReport = Schemas["IngestionReport"];
 export type IndexInfo = Schemas["IndexInfo"];

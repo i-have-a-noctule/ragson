@@ -5,6 +5,7 @@ from threading import Lock
 
 from rag_sdk.chunks.schemas import Chunk
 from rag_sdk.lexical.base import LexicalScorer, ScoredCorpus
+from rag_sdk.lexical.schemas import TextLanguage
 from rag_sdk.lexical.tokenization import tokenize
 from rag_sdk.retrieval.schemas import DEFAULT_LEXICAL_INDEX_CACHE_ENTRIES, LexicalIndexKey
 
@@ -15,8 +16,11 @@ class LexicalIndex:
     chunks: tuple[Chunk, ...]
 
     @classmethod
-    def for_chunks(cls, chunks: tuple[Chunk, ...], *, scorer: LexicalScorer) -> "LexicalIndex":
-        return cls(corpus=scorer.index([tokenize(chunk.text) for chunk in chunks]), chunks=chunks)
+    def for_chunks(
+        cls, chunks: tuple[Chunk, ...], *, scorer: LexicalScorer, language: TextLanguage
+    ) -> "LexicalIndex":
+        tokenized_corpus = [tokenize(chunk.text, language) for chunk in chunks]
+        return cls(corpus=scorer.index(tokenized_corpus), chunks=chunks)
 
     def scores(self, tokenized_query: list[str]) -> list[float]:
         return self.corpus.scores(tokenized_query)

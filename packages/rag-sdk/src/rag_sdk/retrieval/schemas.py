@@ -7,7 +7,7 @@ from pydantic import Field
 from rag_sdk.chunks.schemas import ConceptFilter, RetrievedChunk
 from rag_sdk.core.schemas import DEFAULT_INDEX_ID, FrozenModel, ModelUsage
 from rag_sdk.fusion.schemas import RankFusionName
-from rag_sdk.lexical.schemas import BM25Config, LexicalScorerName
+from rag_sdk.lexical.schemas import BM25Config, LexicalScorerName, TextLanguage
 from rag_sdk.query_transformation.schemas import QueryTransformerName
 
 DEFAULT_GRAPH_SEED_CHUNK_COUNT = 5
@@ -109,3 +109,4 @@ class LexicalIndexKey(FrozenModel):
     ingested_at: datetime
     config: BM25Config
     scorer: LexicalScorerName = LexicalScorerName.BM25_OKAPI
+    language: TextLanguage = TextLanguage.ENGLISH

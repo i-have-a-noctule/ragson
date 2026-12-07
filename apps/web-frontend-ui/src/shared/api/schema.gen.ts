@@ -2677,6 +2677,7 @@ export interface components {
             description?: string | null;
             /** Name */
             name: string;
+            text_language?: components["schemas"]["TextLanguage"] | null;
         };
         /** KnowledgeBaseDraft */
         KnowledgeBaseDraft: {
@@ -2770,6 +2771,8 @@ export interface components {
              */
             source_files: components["schemas"]["KnowledgeBaseSourceFile"][];
             tabular_strategy?: components["schemas"]["TabularStrategy"] | null;
+            /** @default english */
+            text_language: components["schemas"]["TextLanguage"];
         };
         /**
          * KnowledgeBaseOrigin
@@ -2814,6 +2817,8 @@ export interface components {
              */
             source_files: components["schemas"]["KnowledgeBaseSourceFile"][];
             tabular_strategy?: components["schemas"]["TabularStrategy"] | null;
+            /** @default english */
+            text_language: components["schemas"]["TextLanguage"];
         };
         /** KnowledgeGraphParameters */
         KnowledgeGraphParameters: {
@@ -3755,6 +3760,11 @@ export interface components {
             /** Summary */
             summary: string;
         };
+        /**
+         * TextLanguage
+         * @enum {string}
+         */
+        TextLanguage: "english" | "spanish" | "none";
         /** TokenUsage */
         TokenUsage: {
             /**

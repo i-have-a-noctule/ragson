@@ -1,4 +1,5 @@
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -32,6 +33,7 @@ from rag_server.application.infrastructure.schemas import ResolvedInfrastructure
 from rag_server.application.infrastructure.service import InfrastructureConnectionService
 from rag_server.application.jobs.schemas import BatchExecution, ExecutionForSelections
 from rag_server.application.knowledge_bases import service
+from rag_server.application.knowledge_bases.service import text_language_of
 from rag_server.application.providers.role_schemas import ProviderSelection, ProviderSelections
 from rag_server.application.providers.schemas import (
     ResolvedProviders,
@@ -164,6 +166,7 @@ class TestHarness:
             knowledge_base_loader=self.knowledge_base_loader,
             knowledge_bases_directory=self.settings.knowledge_bases_directory,
             optional_agent_tools=build_optional_agent_tools(self.settings, self.tracing),
+            text_language_of=partial(text_language_of, settings=self.settings),
             tracing=self.tracing,
         )
 

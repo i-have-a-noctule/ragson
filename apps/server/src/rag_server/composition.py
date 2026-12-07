@@ -64,6 +64,7 @@ from rag_server.application.knowledge_base_drafts.service import discard_stale_d
 from rag_server.application.knowledge_bases.bootstrap import bootstrap_knowledge_bases
 from rag_server.application.knowledge_bases.errors import KnowledgeBaseBootstrapStoppedError
 from rag_server.application.knowledge_bases.registry import KnowledgeBaseBootstrapTracker
+from rag_server.application.knowledge_bases.service import text_language_of
 from rag_server.application.providers.connection_testing import (
     probe_read_only_provider_connections,
 )
@@ -400,6 +401,7 @@ def get_strategy_factory() -> StrategyFactory:
         knowledge_base_loader=get_knowledge_base_loader(),
         knowledge_bases_directory=get_settings().knowledge_bases_directory,
         optional_agent_tools=build_optional_agent_tools(get_settings(), get_tracing()),
+        text_language_of=partial(text_language_of, settings=get_settings()),
         tracing=get_tracing(),
     )
 
