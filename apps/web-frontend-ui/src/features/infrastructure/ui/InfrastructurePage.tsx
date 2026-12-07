@@ -8,10 +8,7 @@ import {
 	useInfrastructure,
 } from "../api/infrastructure-queries";
 import { INFRASTRUCTURE_KINDS } from "../model/infrastructure-catalog";
-import {
-	READ_ONLY_REASON,
-	storageBays,
-} from "../model/infrastructure-inventory";
+import { storageBays } from "../model/infrastructure-inventory";
 import type {
 	InfrastructureConnectionView,
 	InfrastructureKind,
@@ -49,7 +46,6 @@ function ReadyInfrastructure({
 }: ReadyInfrastructureProps) {
 	const navigate = useNavigate();
 	const { catalog, connections } = state;
-	const canWrite = catalog.admin_token_configured;
 	const bays = storageBays(connections);
 
 	return (
@@ -63,9 +59,6 @@ function ReadyInfrastructure({
 					<code>{KEY_GENERATION_COMMAND}</code>
 				</Alert>
 			)}
-			{!canWrite && (
-				<Alert announces={false}>Read-only. {READ_ONLY_REASON}</Alert>
-			)}
 
 			<div className="storage-slots section-stack">
 				{bays.map((bay) => (
@@ -73,8 +66,6 @@ function ReadyInfrastructure({
 						key={bay.kind}
 						bay={bay}
 						infrastructureTypes={catalog.types}
-						canWrite={canWrite}
-						writeDisabledReason={READ_ONLY_REASON}
 						onChoose={(kind) =>
 							void navigate({
 								to: "/infrastructure/stores/$kind",
@@ -99,8 +90,6 @@ function ReadyInfrastructure({
 export function InfrastructurePage() {
 	const state = useInfrastructure();
 	const navigate = useNavigate();
-	const canWrite =
-		state.status === "ready" && state.catalog.admin_token_configured;
 
 	return (
 		<div className="workspace-section">
@@ -109,24 +98,12 @@ export function InfrastructurePage() {
 				title="Storage"
 				description="The app uses one active store of each kind: a vector store, an app database and a graph store. Change which one, or add a connection."
 				actions={
-					canWrite ? (
-						<Button asChild variant="primary">
-							<Link to="/infrastructure/connections/new">
-								<Plus size={14} aria-hidden="true" />
-								Add connection
-							</Link>
-						</Button>
-					) : (
-						<Button
-							type="button"
-							variant="primary"
-							disabled
-							title={READ_ONLY_REASON}
-						>
+					<Button asChild variant="primary">
+						<Link to="/infrastructure/connections/new">
 							<Plus size={14} aria-hidden="true" />
 							Add connection
-						</Button>
-					)
+						</Link>
+					</Button>
 				}
 			/>
 			{state.status === "loading" && <InfrastructureSkeleton />}

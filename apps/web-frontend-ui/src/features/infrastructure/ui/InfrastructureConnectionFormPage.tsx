@@ -11,10 +11,7 @@ import {
 	type StoreConnectionFormSearch,
 	storeConnectionFormReturn,
 } from "../model/connection-form-return";
-import {
-	chooserTitleOf,
-	READ_ONLY_REASON,
-} from "../model/infrastructure-inventory";
+import { chooserTitleOf } from "../model/infrastructure-inventory";
 import { InfrastructureConnectionForm } from "./InfrastructureConnectionForm";
 
 function ReturnLink({ target }: { target: StoreConnectionFormReturn }) {
@@ -78,8 +75,6 @@ export function InfrastructureConnectionFormPage({
 			: undefined;
 	const isMissing =
 		state.status === "ready" && connectionId !== null && !connection;
-	const canWrite =
-		state.status === "ready" && state.catalog.admin_token_configured;
 
 	return (
 		<div className="workspace-section">
@@ -110,9 +105,6 @@ export function InfrastructureConnectionFormPage({
 					</Button>
 				</Alert>
 			)}
-			{state.status === "ready" && !canWrite && (
-				<Alert announces={false}>Read-only. {READ_ONLY_REASON}</Alert>
-			)}
 			{isMissing && (
 				<EmptyState
 					icon={Server}
@@ -126,7 +118,7 @@ export function InfrastructureConnectionFormPage({
 					No connection has the id {connectionId}. It may have been deleted.
 				</EmptyState>
 			)}
-			{state.status === "ready" && canWrite && !isMissing && (
+			{state.status === "ready" && !isMissing && (
 				<InfrastructureConnectionForm
 					infrastructureTypes={state.catalog.types}
 					connection={connection ?? null}

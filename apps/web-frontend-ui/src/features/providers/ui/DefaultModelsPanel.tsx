@@ -137,8 +137,6 @@ function RoleRow({ role, state, hasProblem, onOpenRole }: RoleRowProps) {
 
 interface DefaultModelsPanelProps {
 	state: ReadyProvidersState;
-	canWrite: boolean;
-	writeDisabledReason: string;
 	onOpenRole: (role: RoleTab) => void;
 	onFixConnection: (connection: ProviderConnectionView) => void;
 	onAddConnection: () => void;
@@ -146,8 +144,6 @@ interface DefaultModelsPanelProps {
 
 export function DefaultModelsPanel({
 	state,
-	canWrite,
-	writeDisabledReason,
 	onOpenRole,
 	onFixConnection,
 	onAddConnection,
@@ -163,13 +159,7 @@ export function DefaultModelsPanel({
 					icon={Plug}
 					title="No model provider is connected"
 					action={
-						<Button
-							type="button"
-							variant="secondary"
-							disabled={!canWrite}
-							title={canWrite ? undefined : writeDisabledReason}
-							onClick={onAddConnection}
-						>
+						<Button type="button" variant="secondary" onClick={onAddConnection}>
 							<Plus size={14} aria-hidden="true" />
 							Add connection
 						</Button>

@@ -3,7 +3,6 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Response, status
 from rag_server.api.batch_deletion import BatchDeletion
 from rag_server.api.providers.dependencies import (
     InputRedactingRoute,
-    is_admin_token_configured,
     provider_errors_to_http,
 )
 from rag_server.api.providers.schemas import LocalModelDownloadRequest, LocalModelInspectRequest
@@ -63,13 +62,11 @@ logger = get_logger(__name__)
 
 @router.get("/types", response_model=ConnectionCatalogResponse[ProviderTypeView])
 def get_provider_catalog(
-    settings: Settings = Depends(get_settings),
     connections: ProviderConnectionService = Depends(get_provider_connection_service),
 ) -> ConnectionCatalogResponse[ProviderTypeView]:
     return ConnectionCatalogResponse[ProviderTypeView](
         types=provider_type_views(),
         secrets_storage_available=connections.secrets_storage_available,
-        admin_token_configured=is_admin_token_configured(settings),
     )
 
 

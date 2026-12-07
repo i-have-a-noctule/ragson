@@ -4,7 +4,6 @@ from rag_server.api.batch_deletion import BatchDeletion
 from rag_server.api.infrastructure.dependencies import infrastructure_errors_to_http
 from rag_server.api.providers.dependencies import (
     InputRedactingRoute,
-    is_admin_token_configured,
 )
 from rag_server.api.schemas import (
     BatchDeleteResult,
@@ -56,13 +55,11 @@ logger = get_logger(__name__)
 
 @router.get("/types", response_model=ConnectionCatalogResponse[InfrastructureTypeView])
 def get_infrastructure_catalog(
-    settings: Settings = Depends(get_settings),
     connections: InfrastructureConnectionService = Depends(get_infrastructure_connection_service),
 ) -> ConnectionCatalogResponse[InfrastructureTypeView]:
     return ConnectionCatalogResponse[InfrastructureTypeView](
         types=infrastructure_type_views(),
         secrets_storage_available=connections.secrets_storage_available,
-        admin_token_configured=is_admin_token_configured(settings),
     )
 
 

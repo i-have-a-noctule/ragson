@@ -9,7 +9,6 @@ import { useProviders } from "../api/provider-queries";
 import {
 	findConnection,
 	type ProviderConnectionSearch,
-	READ_ONLY_REASON,
 } from "../model/provider-inventory";
 import { ROLE_TITLES } from "../model/role-tabs";
 import { ConnectionInspector } from "./ConnectionInspector";
@@ -93,8 +92,6 @@ export function ProviderConnectionPage({
 					connections={providers.connections}
 					defaults={providers.defaults}
 					view={search.view ?? "overview"}
-					canWrite={providers.catalog.admin_token_configured}
-					writeDisabledReason={READ_ONLY_REASON}
 					onViewChange={(view) =>
 						void navigate({
 							to: "/providers/connections/$connectionId",

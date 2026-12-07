@@ -46,8 +46,6 @@ interface InfrastructureInspectorProps {
 	activeConnection: InfrastructureConnectionView | null;
 	defaults: InfrastructureDefaultsView;
 	databaseCopy: DatabaseCopyStatus | null;
-	canWrite: boolean;
-	writeDisabledReason: string;
 	onEdit: (connection: InfrastructureConnectionView) => void;
 	onDatabaseSwitch: (target: InfrastructureConnectionView) => void;
 	onDeleted: () => void;
@@ -72,8 +70,6 @@ interface SlotControlsProps {
 	activeConnection: InfrastructureConnectionView | null;
 	defaults: InfrastructureDefaultsView;
 	databaseCopy: DatabaseCopyStatus | null;
-	canWrite: boolean;
-	writeDisabledReason: string;
 	onDatabaseSwitch: (target: InfrastructureConnectionView) => void;
 }
 
@@ -82,8 +78,6 @@ function SlotControls({
 	activeConnection,
 	defaults,
 	databaseCopy,
-	canWrite,
-	writeDisabledReason,
 	onDatabaseSwitch,
 }: SlotControlsProps) {
 	const { kind } = connection;
@@ -94,11 +88,10 @@ function SlotControls({
 		hint,
 	} = useActiveConnectionChange(kind);
 	const kindLabel = KIND_LABELS[kind].toLowerCase();
-	const writeTitle = canWrite ? undefined : writeDisabledReason;
 	const isLocked = connection.status.state === "locked";
 	const resetNote = RESET_CONFIRMATIONS[kind];
 
-	const makeActiveDisabled = !canWrite || isSaving || isLocked;
+	const makeActiveDisabled = isSaving || isLocked;
 
 	return (
 		<>
@@ -126,7 +119,6 @@ function SlotControls({
 					<MakeActiveButton
 						connection={connection}
 						disabled={makeActiveDisabled}
-						title={writeTitle}
 						onApply={applyDefault}
 						onDatabaseSwitch={onDatabaseSwitch}
 						variant="secondary"
@@ -141,16 +133,14 @@ function SlotControls({
 							confirmLabel="Switch back"
 							confirmNote={resetNote}
 							variant="text"
-							disabled={!canWrite || isSaving}
-							title={writeTitle}
+							disabled={isSaving}
 							onConfirm={() => applyDefault(null)}
 						/>
 					) : (
 						<Button
 							type="button"
 							variant="text"
-							disabled={!canWrite || isSaving}
-							title={writeTitle}
+							disabled={isSaving}
 							onClick={() => void applyDefault(null)}
 						>
 							<RotateCcw size={14} aria-hidden="true" />
@@ -217,8 +207,6 @@ export function InfrastructureInspector({
 	activeConnection,
 	defaults,
 	databaseCopy,
-	canWrite,
-	writeDisabledReason,
 	onEdit,
 	onDatabaseSwitch,
 	onDeleted,
@@ -230,7 +218,6 @@ export function InfrastructureInspector({
 		error,
 	} = useConnectionActions(connection.connection_id);
 	const isLocked = connection.status.state === "locked";
-	const writeTitle = canWrite ? undefined : writeDisabledReason;
 
 	return (
 		<section className="resource-inspector" aria-labelledby="inspector-title">
@@ -257,15 +244,11 @@ export function InfrastructureInspector({
 						<>
 							<DeleteConnectionButton
 								connection={connection}
-								canWrite={canWrite}
-								writeTitle={writeTitle}
 								onConfirm={() => remove(onDeleted)}
 							/>
 							<Button
 								type="button"
 								variant="quiet"
-								disabled={!canWrite}
-								title={writeTitle}
 								onClick={() => onEdit(connection)}
 							>
 								Edit
@@ -275,8 +258,7 @@ export function InfrastructureInspector({
 					<Button
 						type="button"
 						variant="secondary"
-						disabled={!canWrite || isTesting || isLocked}
-						title={writeTitle}
+						disabled={isTesting || isLocked}
 						aria-busy={isTesting || undefined}
 						onClick={() => void runTest()}
 					>
@@ -304,8 +286,6 @@ export function InfrastructureInspector({
 						activeConnection={activeConnection}
 						defaults={defaults}
 						databaseCopy={databaseCopy}
-						canWrite={canWrite}
-						writeDisabledReason={writeDisabledReason}
 						onDatabaseSwitch={onDatabaseSwitch}
 					/>
 				</section>

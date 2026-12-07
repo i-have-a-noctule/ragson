@@ -32,7 +32,6 @@ class HealthStatus(FrozenModel):
 class ConnectionCatalogResponse[TypeViewT](FrozenModel):
     types: list[TypeViewT]
     secrets_storage_available: bool
-    admin_token_configured: bool
 
 
 class BatchDeleteFailure(FrozenModel):

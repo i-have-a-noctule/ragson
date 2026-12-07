@@ -24,7 +24,6 @@ import {
 import {
 	connectionModelsQueryOptions,
 	localModelsQueryOptions,
-	providerCatalogQueryOptions,
 } from "../api/provider-queries";
 import {
 	arrangeModelOptions,
@@ -90,10 +89,6 @@ export function ModelCombobox({
 	const hasLocalOptions = options.some((option) => option.source === "local");
 	const localModels = useQuery({
 		...localModelsQueryOptions(),
-		enabled: hasLocalOptions,
-	});
-	const providerCatalog = useQuery({
-		...providerCatalogQueryOptions(),
 		enabled: hasLocalOptions,
 	});
 	const { selectable, downloadable } = arrangeModelOptions(
@@ -314,7 +309,6 @@ export function ModelCombobox({
 			)}
 			<LocalModelConfirmDialog
 				request={downloadRequest}
-				canWrite={providerCatalog.data?.admin_token_configured ?? false}
 				onClose={() => setDownloadRequest(null)}
 				onStarted={() => setDownloadRequest(null)}
 			/>

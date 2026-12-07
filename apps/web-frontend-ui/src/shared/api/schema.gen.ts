@@ -1432,8 +1432,6 @@ export interface components {
         };
         /** ConnectionCatalogResponse[InfrastructureTypeView] */
         ConnectionCatalogResponse_InfrastructureTypeView_: {
-            /** Admin Token Configured */
-            admin_token_configured: boolean;
             /** Secrets Storage Available */
             secrets_storage_available: boolean;
             /** Types */
@@ -1441,8 +1439,6 @@ export interface components {
         };
         /** ConnectionCatalogResponse[ProviderTypeView] */
         ConnectionCatalogResponse_ProviderTypeView_: {
-            /** Admin Token Configured */
-            admin_token_configured: boolean;
             /** Secrets Storage Available */
             secrets_storage_available: boolean;
             /** Types */

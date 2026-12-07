@@ -15,7 +15,6 @@ from rag_server.application.providers.errors import (
     LocalModelInUseError,
     ModelNotFoundError,
 )
-from rag_server.config import Settings
 from rag_server.infrastructure.connections.errors import (
     ConnectionStoreError,
     InvalidConnectionConfigurationError,
@@ -48,16 +47,6 @@ UNPROCESSABLE_ERRORS = (
     CapabilityNotEnabledError,
     ModelNotFoundError,
 )
-
-
-def configured_admin_token(settings: Settings) -> str | None:
-    if settings.admin_api_token is None:
-        return None
-    return settings.admin_api_token.get_secret_value() or None
-
-
-def is_admin_token_configured(settings: Settings) -> bool:
-    return configured_admin_token(settings) is not None
 
 
 @contextmanager

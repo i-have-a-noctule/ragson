@@ -6,7 +6,6 @@ import { Button } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { useProviders } from "../api/provider-queries";
-import { READ_ONLY_REASON } from "../model/provider-inventory";
 import { isRoleTab, ROLE_TITLES } from "../model/role-tabs";
 import { RoleDefaultsPanel } from "./RoleDefaultsPanel";
 
@@ -62,8 +61,6 @@ export function ProviderRolePage({ role }: { role: string }) {
 				<RoleDefaultsPanel
 					role={role}
 					state={providers}
-					canWrite={providers.catalog.admin_token_configured}
-					writeDisabledReason={READ_ONLY_REASON}
 					onAddConnection={(providerType) =>
 						void navigate({
 							to: "/providers/connections/new",

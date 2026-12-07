@@ -43,15 +43,7 @@ import { PROVIDER_LOGOS } from "../model/provider-logos";
 import type { ProviderConnectionView } from "../model/provider-types";
 import { StatusBadge } from "./StatusBadge";
 
-function TestButton({
-	connection,
-	canWrite,
-	writeDisabledReason,
-}: {
-	connection: ProviderConnectionView;
-	canWrite: boolean;
-	writeDisabledReason: string;
-}) {
+function TestButton({ connection }: { connection: ProviderConnectionView }) {
 	const testConnection = useTestProviderConnection();
 	const isTesting = testConnection.isPending;
 	return (
@@ -60,11 +52,9 @@ function TestButton({
 			label={
 				isTesting
 					? `Testing ${connection.display_name}`
-					: canWrite
-						? `Test ${connection.display_name}`
-						: writeDisabledReason
+					: `Test ${connection.display_name}`
 			}
-			disabled={!canWrite || isTesting}
+			disabled={isTesting}
 			aria-busy={isTesting || undefined}
 			onClick={() => testConnection.mutate(connection.connection_id)}
 		/>
@@ -115,16 +105,12 @@ function StatusCell({
 
 interface ConnectionsPanelProps {
 	connections: ProviderConnectionView[];
-	canWrite: boolean;
-	writeDisabledReason: string;
 	onFixConnection: (connection: ProviderConnectionView) => void;
 	onAddConnection: () => void;
 }
 
 export function ConnectionsPanel({
 	connections,
-	canWrite,
-	writeDisabledReason,
 	onFixConnection,
 	onAddConnection,
 }: ConnectionsPanelProps) {
@@ -244,8 +230,6 @@ export function ConnectionsPanel({
 							<Button
 								type="button"
 								variant="secondary"
-								disabled={!canWrite}
-								title={canWrite ? undefined : writeDisabledReason}
 								onClick={onAddConnection}
 							>
 								<Plus size={14} aria-hidden="true" />
@@ -259,11 +243,7 @@ export function ConnectionsPanel({
 				}
 				rowActions={(connection) => (
 					<span className="data-table-row-actions">
-						<TestButton
-							connection={connection}
-							canWrite={canWrite}
-							writeDisabledReason={writeDisabledReason}
-						/>
+						<TestButton connection={connection} />
 						{connection.editable && (
 							<ConfirmButton
 								icon={Trash2}
@@ -272,54 +252,49 @@ export function ConnectionsPanel({
 								label={`Delete ${connection.display_name}`}
 								confirmLabel="Delete for good"
 								confirmNote="Role defaults that use it are cleared."
-								disabled={!canWrite}
 								onConfirm={() => remove([connection.connection_id])}
 							/>
 						)}
 					</span>
 				)}
-				selection={
-					canWrite
-						? {
-								isSelectable: (connection) => connection.editable,
-								unselectableReason:
-									"Connections from the environment or built in cannot be deleted here.",
-								actions: (selected, clear) => {
-									const connectionIds = selected.map(
-										(connection) => connection.connection_id,
-									);
-									return (
-										<>
-											<ConfirmButton
-												variant="quiet"
-												tone="danger"
-												labelIcon={Trash2}
-												label={`Delete ${formatInt(selected.length)}`}
-												confirmLabel={`Delete ${formatInt(selected.length)} for good`}
-												confirmNote="Role defaults that use them are cleared."
-												onConfirm={async () => {
-													await remove(connectionIds);
-													clear();
-												}}
-											/>
-											<Button
-												type="button"
-												variant="secondary"
-												disabled={testConnections.isPending}
-												aria-busy={testConnections.isPending || undefined}
-												onClick={() => void test(connectionIds)}
-											>
-												<Activity size={14} aria-hidden="true" />
-												{testConnections.isPending
-													? "Testing"
-													: `Test ${formatInt(selected.length)}`}
-											</Button>
-										</>
-									);
-								},
-							}
-						: undefined
-				}
+				selection={{
+					isSelectable: (connection) => connection.editable,
+					unselectableReason:
+						"Connections from the environment or built in cannot be deleted here.",
+					actions: (selected, clear) => {
+						const connectionIds = selected.map(
+							(connection) => connection.connection_id,
+						);
+						return (
+							<>
+								<ConfirmButton
+									variant="quiet"
+									tone="danger"
+									labelIcon={Trash2}
+									label={`Delete ${formatInt(selected.length)}`}
+									confirmLabel={`Delete ${formatInt(selected.length)} for good`}
+									confirmNote="Role defaults that use them are cleared."
+									onConfirm={async () => {
+										await remove(connectionIds);
+										clear();
+									}}
+								/>
+								<Button
+									type="button"
+									variant="secondary"
+									disabled={testConnections.isPending}
+									aria-busy={testConnections.isPending || undefined}
+									onClick={() => void test(connectionIds)}
+								>
+									<Activity size={14} aria-hidden="true" />
+									{testConnections.isPending
+										? "Testing"
+										: `Test ${formatInt(selected.length)}`}
+								</Button>
+							</>
+						);
+					},
+				}}
 			/>
 		</Section>
 	);

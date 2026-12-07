@@ -33,8 +33,6 @@ import { kindWithArticle, StoreProblem } from "./StorageSlot";
 
 interface StoreChooserProps {
 	bay: StorageBay;
-	canWrite: boolean;
-	writeDisabledReason: string;
 	onAdd: () => void;
 	onEdit: (connection: InfrastructureConnectionView) => void;
 	onDatabaseSwitch: (target: InfrastructureConnectionView) => void;
@@ -47,8 +45,6 @@ const isDeletable = (connection: InfrastructureConnectionView) =>
 // The active store first, then the standby ones; a vector store switch asks for a second click.
 export function StoreChooser({
 	bay,
-	canWrite,
-	writeDisabledReason,
 	onAdd,
 	onEdit,
 	onDatabaseSwitch,
@@ -56,7 +52,6 @@ export function StoreChooser({
 	const activeChange = useActiveConnectionChange(bay.kind);
 	const deleteConnections = useDeleteInfrastructureConnections();
 	const [failureMessage, setFailureMessage] = useState<string | null>(null);
-	const writeTitle = canWrite ? undefined : writeDisabledReason;
 	const connections = [...(bay.active ? [bay.active] : []), ...bay.standby];
 	const kindLabel = KIND_LABELS[bay.kind].toLowerCase();
 	const remove = async (connectionIds: string[]) => {
@@ -148,13 +143,7 @@ export function StoreChooser({
 						icon={Server}
 						title={`No ${kindLabel} connection yet`}
 						action={
-							<Button
-								type="button"
-								variant="secondary"
-								disabled={!canWrite}
-								title={writeTitle}
-								onClick={onAdd}
-							>
+							<Button type="button" variant="secondary" onClick={onAdd}>
 								<Plus size={14} aria-hidden="true" />
 								Add {kindWithArticle(bay.kind)} connection
 							</Button>
@@ -170,11 +159,8 @@ export function StoreChooser({
 							<MakeActiveButton
 								connection={connection}
 								disabled={
-									!canWrite ||
-									activeChange.isSaving ||
-									connection.status.state === "locked"
+									activeChange.isSaving || connection.status.state === "locked"
 								}
-								title={writeTitle}
 								onApply={activeChange.apply}
 								onDatabaseSwitch={onDatabaseSwitch}
 								variant="text"
@@ -187,36 +173,31 @@ export function StoreChooser({
 								tone="danger"
 								label={`Delete ${connection.display_name}`}
 								confirmLabel="Delete for good"
-								disabled={!canWrite}
 								onConfirm={() => remove([connection.connection_id])}
 							/>
 						)}
 					</span>
 				)}
-				selection={
-					canWrite
-						? {
-								isSelectable: isDeletable,
-								unselectableReason:
-									"The active connection and connections from the environment or built in cannot be deleted.",
-								actions: (selected, clear) => (
-									<ConfirmButton
-										variant="quiet"
-										tone="danger"
-										labelIcon={Trash2}
-										label={`Delete ${formatInt(selected.length)}`}
-										confirmLabel={`Delete ${formatInt(selected.length)} for good`}
-										onConfirm={async () => {
-											await remove(
-												selected.map((connection) => connection.connection_id),
-											);
-											clear();
-										}}
-									/>
-								),
-							}
-						: undefined
-				}
+				selection={{
+					isSelectable: isDeletable,
+					unselectableReason:
+						"The active connection and connections from the environment or built in cannot be deleted.",
+					actions: (selected, clear) => (
+						<ConfirmButton
+							variant="quiet"
+							tone="danger"
+							labelIcon={Trash2}
+							label={`Delete ${formatInt(selected.length)}`}
+							confirmLabel={`Delete ${formatInt(selected.length)} for good`}
+							onConfirm={async () => {
+								await remove(
+									selected.map((connection) => connection.connection_id),
+								);
+								clear();
+							}}
+						/>
+					),
+				}}
 			/>
 			{activeChange.hint && (
 				<p className="hint" role="status">
@@ -231,13 +212,7 @@ export function StoreChooser({
 			)}
 			{connections.length > 0 && (
 				<div className="run-actions">
-					<Button
-						type="button"
-						variant="secondary"
-						disabled={!canWrite}
-						title={writeTitle}
-						onClick={onAdd}
-					>
+					<Button type="button" variant="secondary" onClick={onAdd}>
 						<Plus size={14} aria-hidden="true" />
 						Add {kindWithArticle(bay.kind)} connection
 					</Button>
