@@ -83,4 +83,6 @@ forbidden_modules =
     numpy
     okf_schema
     pydantic_ai
+    bcrypt
+    jwt
 allow_indirect_imports = True
