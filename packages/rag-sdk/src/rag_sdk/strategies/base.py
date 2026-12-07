@@ -2,6 +2,7 @@ from abc import abstractmethod
 from datetime import UTC, datetime
 from typing import ClassVar, final, override
 
+from rag_sdk.answering.base import AnswerGenerator
 from rag_sdk.chunks.schemas import RetrievedChunk
 from rag_sdk.core.component import ModelBackedComponent
 from rag_sdk.core.latency import recording_latency
@@ -10,7 +11,7 @@ from rag_sdk.reranking.base import Reranker
 from rag_sdk.reranking.schemas import RerankRequest, RerankResult
 from rag_sdk.retrieval.base import Retriever
 from rag_sdk.retrieval.schemas import RetrievalRequest
-from rag_sdk.strategies.answer_generator import AnswerGenerator, answer_with
+from rag_sdk.strategies.answering_step import answer_with
 from rag_sdk.strategies.errors import StrategyMismatchError
 from rag_sdk.strategies.pipeline import PipelineColumns
 from rag_sdk.strategies.run import StrategyRun

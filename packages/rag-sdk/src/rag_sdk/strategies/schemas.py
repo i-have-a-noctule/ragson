@@ -23,7 +23,6 @@ from rag_sdk.core.schemas import (
     FrozenModel,
     JsonObject,
     LatencyComponent,
-    ModelUsage,
     TokenUsage,
 )
 from rag_sdk.retrieval.schemas import (
@@ -601,13 +600,3 @@ class RAGResult(FrozenModel):
 class StrategyOutcome(FrozenModel):
     answer: str
     chunks: tuple[RetrievedChunk, ...]
-
-
-class AnswerRequest(FrozenModel):
-    question: str = Field(min_length=1)
-    chunks: tuple[RetrievedChunk, ...]
-
-
-class GeneratedAnswer(FrozenModel):
-    text: str
-    usage: ModelUsage = ModelUsage()

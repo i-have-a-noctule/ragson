@@ -1,6 +1,9 @@
 from dataclasses import dataclass
 from pathlib import Path
 
+from rag_sdk.answering.base import AnswerGenerator
+from rag_sdk.answering.factory import build_answer_generator
+from rag_sdk.answering.schemas import AnswerGeneratorName
 from rag_sdk.knowledge.base import KnowledgeBaseLoader
 from rag_sdk.knowledge.concept_lookup import ConceptLookup
 from rag_sdk.retrieval.base import Retriever
@@ -10,7 +13,6 @@ from rag_sdk.retrieval.retrievers.graph import GraphRetriever
 from rag_sdk.retrieval.retrievers.hybrid import HybridRetriever
 from rag_sdk.retrieval.retrievers.vector import VectorRetriever
 from rag_sdk.retrieval.schemas import BM25Config, HybridRetrievalConfig
-from rag_sdk.strategies.answer_generator import AnswerGenerator
 from rag_sdk.strategies.catalog import REQUIREMENT_UNAVAILABLE_REASONS
 from rag_sdk.strategies.errors import StrategyUnavailableError
 from rag_sdk.strategies.schemas import (
@@ -39,8 +41,12 @@ class StrategyParts:
         self.resources = resources
         self.tracing = resources.tracing
 
-    def answer_generator(self) -> AnswerGenerator:
-        return AnswerGenerator(language_model=self.components.language_model)
+    def answer_generator(
+        self, name: AnswerGeneratorName = AnswerGeneratorName.SINGLE_PROMPT
+    ) -> AnswerGenerator:
+        return build_answer_generator(
+            name, language_model=self.components.language_model, tracing=self.tracing
+        )
 
     def vector_retriever(self) -> VectorRetriever:
         return VectorRetriever(

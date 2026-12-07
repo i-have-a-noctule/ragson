@@ -1,0 +1,36 @@
+from abc import abstractmethod
+from typing import ClassVar, final, override
+
+from rag_sdk.answering.schemas import AnswerGeneratorName, AnswerRequest, GeneratedAnswer
+from rag_sdk.core.component import ModelBackedComponent
+from rag_sdk.core.latency import measure_latency
+from rag_sdk.language_models.base import LanguageModel
+from rag_sdk.tracing.base import TracingRuntime
+from rag_sdk.tracing.schemas import SpanRequest
+
+
+class AnswerGenerator(ModelBackedComponent):
+    family: ClassVar[str] = "answering"
+    name: ClassVar[AnswerGeneratorName]
+
+    def __init__(
+        self, *, language_model: LanguageModel, tracing: TracingRuntime | None = None
+    ) -> None:
+        super().__init__(tracing=tracing)
+        self._language_model = language_model
+
+    @property
+    @override
+    def model_name(self) -> str:
+        return self._language_model.model_name
+
+    @final
+    def generate(self, request: AnswerRequest) -> GeneratedAnswer:
+        with (
+            self._tracing.span(SpanRequest(name=self.span_name(self.name), input=request.question)),
+            measure_latency("answer_generation"),
+        ):
+            return self._generate(request)
+
+    @abstractmethod
+    def _generate(self, request: AnswerRequest) -> GeneratedAnswer: ...
