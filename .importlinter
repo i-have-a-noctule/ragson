@@ -41,6 +41,7 @@ source_modules =
     rag_sdk.reranking
     rag_sdk.strategies
     rag_sdk.answering
+    rag_sdk.fusion
     rag_sdk.evaluation
     rag_sdk.ingestion
     rag_sdk.conversion
@@ -62,6 +63,7 @@ source_modules =
     rag_sdk.reranking
     rag_sdk.strategies
     rag_sdk.answering
+    rag_sdk.fusion
     rag_sdk.evaluation
     rag_sdk.ingestion
     rag_sdk.conversion

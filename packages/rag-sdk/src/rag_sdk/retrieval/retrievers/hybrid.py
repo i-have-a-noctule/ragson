@@ -3,8 +3,9 @@ from typing import override
 
 from rag_sdk.core.latency import measure_latency
 from rag_sdk.core.schemas import ModelUsage, summed_usage
+from rag_sdk.fusion.base import RankFusion
+from rag_sdk.fusion.schemas import FusionRequest
 from rag_sdk.retrieval.base import Retriever
-from rag_sdk.retrieval.rank_fusion import fuse_by_reciprocal_rank
 from rag_sdk.retrieval.schemas import (
     FusionDetails,
     HybridRetrievalConfig,
@@ -37,11 +38,13 @@ class HybridRetriever(Retriever):
         self,
         *,
         retrievers: Sequence[Retriever],
+        rank_fusion: RankFusion,
         config: HybridRetrievalConfig,
         tracing: TracingRuntime | None = None,
     ) -> None:
         super().__init__(tracing=tracing)
         self._retrievers = tuple(retrievers)
+        self._rank_fusion = rank_fusion
         self._config = config
 
     @override
@@ -50,15 +53,15 @@ class HybridRetriever(Retriever):
             update={"top_k": self._config.candidate_count_per_retriever or request.top_k}
         )
         results = [retriever.retrieve(component_request) for retriever in self._retrievers]
-        smoothing_constant = self._config.rank_fusion_smoothing_constant
         with measure_latency("candidate_ranking"):
-            fused = fuse_by_reciprocal_rank(
-                [result.chunks for result in results], smoothing_constant
+            fused = self._rank_fusion.fuse(
+                FusionRequest(ranked_lists=tuple(result.chunks for result in results))
             )
         return Ranking(
-            candidates=fused,
+            candidates=fused.chunks,
             details=FusionDetails(
-                smoothing_constant=smoothing_constant,
+                method=self._rank_fusion.name,
+                smoothing_constant=self._rank_fusion.smoothing_constant,
                 ranked_lists=ranked_lists_of(results, [result.retriever for result in results]),
             ),
             usage=total_usage(results),

@@ -19,8 +19,6 @@ from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.tracing.payloads import candidates_payload, chunk_score_stats, chunks_payload
 from rag_sdk.tracing.schemas import ObservationUpdate, SpanRequest
 
-FUSION_STEP_NAME = "fuse.reciprocal_rank_fusion"
-
 
 def _rounded_milliseconds(seconds: float) -> float:
     return round(seconds * MILLISECONDS_PER_SECOND, LATENCY_DECIMAL_PLACES)
@@ -160,10 +158,15 @@ class StrategyRun:
     def _record_fusion_step(
         self, details: FusionDetails, fused: Sequence[RetrievedChunk], **extra: JsonValue
     ) -> None:
+        smoothing_details: JsonObject = (
+            {}
+            if details.smoothing_constant is None
+            else {"smoothing_constant": details.smoothing_constant}
+        )
         self.step(
-            FUSION_STEP_NAME,
+            f"fuse.{details.method}",
             {
-                "smoothing_constant": details.smoothing_constant,
+                **smoothing_details,
                 **extra,
                 "fused": len(fused),
                 "chunks": chunks_payload(fused),

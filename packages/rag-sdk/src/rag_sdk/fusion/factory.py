@@ -1,0 +1,16 @@
+from collections.abc import Mapping
+
+from rag_sdk.fusion.base import RankFusion
+from rag_sdk.fusion.fusers.reciprocal_rank import ReciprocalRankFusion
+from rag_sdk.fusion.schemas import RankFusionConfig, RankFusionName
+from rag_sdk.tracing.base import TracingRuntime
+
+RANK_FUSION_CLASSES: Mapping[RankFusionName, type[RankFusion]] = {
+    fusion_class.name: fusion_class for fusion_class in (ReciprocalRankFusion,)
+}
+
+
+def build_rank_fusion(
+    config: RankFusionConfig, *, tracing: TracingRuntime | None = None
+) -> RankFusion:
+    return RANK_FUSION_CLASSES[config.method](config=config, tracing=tracing)

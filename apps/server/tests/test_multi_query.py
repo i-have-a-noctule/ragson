@@ -1,5 +1,7 @@
 from typing import override
 
+from rag_sdk.fusion.fusers.reciprocal_rank import ReciprocalRankFusion
+from rag_sdk.fusion.schemas import RankFusionConfig
 from rag_sdk.language_models.schemas import CompletionRequest, CompletionResult
 from rag_sdk.retrieval.retrievers.query_expansion import QueryExpansionRetriever
 from rag_sdk.retrieval.retrievers.vector import VectorRetriever
@@ -21,6 +23,7 @@ def test_query_expansion_falls_back_to_original_query_on_prose(tmp_path):
         base_retriever=VectorRetriever(
             embedding_model=harness.embedding_model, vector_store=harness.vector_store
         ),
+        rank_fusion=ReciprocalRankFusion(config=RankFusionConfig()),
         config=QueryExpansionConfig(variant_count=3, candidate_count_per_query=5),
     )
 

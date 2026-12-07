@@ -6,8 +6,8 @@ from pydantic import Field
 
 from rag_sdk.chunks.schemas import ConceptFilter, RetrievedChunk
 from rag_sdk.core.schemas import DEFAULT_INDEX_ID, FrozenModel, ModelUsage
+from rag_sdk.fusion.schemas import RankFusionName
 
-DEFAULT_RANK_FUSION_SMOOTHING_CONSTANT = 60
 DEFAULT_BM25_TERM_FREQUENCY_SATURATION = 1.2
 DEFAULT_BM25_LENGTH_NORMALIZATION = 0.75
 DEFAULT_GRAPH_SEED_CHUNK_COUNT = 5
@@ -40,7 +40,8 @@ class RankedList(FrozenModel):
 
 class FusionDetails(FrozenModel):
     kind: Literal["fusion"] = "fusion"
-    smoothing_constant: int
+    method: RankFusionName = RankFusionName.RECIPROCAL_RANK
+    smoothing_constant: int | None = None
     ranked_lists: tuple[RankedList, ...]
 
 
@@ -92,9 +93,6 @@ class BM25Config(FrozenModel):
 
 
 class HybridRetrievalConfig(FrozenModel):
-    rank_fusion_smoothing_constant: int = Field(
-        default=DEFAULT_RANK_FUSION_SMOOTHING_CONSTANT, gt=0
-    )
     candidate_count_per_retriever: int | None = Field(default=None, gt=0)
 
 
@@ -108,9 +106,6 @@ class QueryExpansionConfig(FrozenModel):
     variant_count: int = Field(gt=0)
     include_original_query: bool = True
     candidate_count_per_query: int = Field(gt=0)
-    rank_fusion_smoothing_constant: int = Field(
-        default=DEFAULT_RANK_FUSION_SMOOTHING_CONSTANT, gt=0
-    )
 
 
 class LexicalIndexKey(FrozenModel):

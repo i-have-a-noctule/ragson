@@ -4,6 +4,9 @@ from pathlib import Path
 from rag_sdk.answering.base import AnswerGenerator
 from rag_sdk.answering.factory import build_answer_generator
 from rag_sdk.answering.schemas import AnswerGeneratorName
+from rag_sdk.fusion.base import RankFusion
+from rag_sdk.fusion.factory import build_rank_fusion
+from rag_sdk.fusion.schemas import RankFusionConfig
 from rag_sdk.knowledge.base import KnowledgeBaseLoader
 from rag_sdk.knowledge.concept_lookup import ConceptLookup
 from rag_sdk.retrieval.base import Retriever
@@ -67,15 +70,16 @@ class StrategyParts:
             tracing=self.tracing,
         )
         component_retrievers: tuple[Retriever, ...] = (self.vector_retriever(), lexical_retriever)
-        config = (
-            HybridRetrievalConfig(
-                rank_fusion_smoothing_constant=parameters.rank_fusion_smoothing_constant,
-                candidate_count_per_retriever=candidate_count,
-            )
-            if parameters
-            else HybridRetrievalConfig()
+        rank_fusion_config = parameters.rank_fusion_config if parameters else RankFusionConfig()
+        return HybridRetriever(
+            retrievers=component_retrievers,
+            rank_fusion=self.rank_fusion(rank_fusion_config),
+            config=HybridRetrievalConfig(candidate_count_per_retriever=candidate_count),
+            tracing=self.tracing,
         )
-        return HybridRetriever(retrievers=component_retrievers, config=config, tracing=self.tracing)
+
+    def rank_fusion(self, config: RankFusionConfig) -> RankFusion:
+        return build_rank_fusion(config, tracing=self.tracing)
 
     def graph_retriever(self, parameters: KnowledgeGraphParameters) -> GraphRetriever:
         if self.components.graph_store is None:

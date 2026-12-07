@@ -32,13 +32,13 @@ from rag_sdk.core.schemas import (
     LatencyComponent,
     TokenUsage,
 )
+from rag_sdk.fusion.schemas import DEFAULT_RANK_FUSION_SMOOTHING_CONSTANT, RankFusionConfig
 from rag_sdk.retrieval.schemas import (
     DEFAULT_BM25_LENGTH_NORMALIZATION,
     DEFAULT_BM25_TERM_FREQUENCY_SATURATION,
     DEFAULT_GRAPH_MAX_HOPS,
     DEFAULT_GRAPH_NEIGHBOR_SCORE_DECAY,
     DEFAULT_GRAPH_SEED_CHUNK_COUNT,
-    DEFAULT_RANK_FUSION_SMOOTHING_CONSTANT,
     BM25Config,
     GraphRetrievalConfig,
     QueryExpansionConfig,
@@ -218,6 +218,10 @@ class HybridRetrievalParameters(RankedRetrievalParameters):
             recommended_range="0.3-0.9", sources=(ELASTICSEARCH_BM25_SOURCE,)
         ),
     )
+
+    @property
+    def rank_fusion_config(self) -> RankFusionConfig:
+        return RankFusionConfig(smoothing_constant=self.rank_fusion_smoothing_constant)
 
     @property
     def bm25_config(self) -> BM25Config:
@@ -420,8 +424,11 @@ class MultiQueryParameters(RankedRetrievalParameters):
             variant_count=self.variant_count,
             include_original_query=self.include_original_query,
             candidate_count_per_query=self.retriever_candidate_count,
-            rank_fusion_smoothing_constant=self.rank_fusion_smoothing_constant,
         )
+
+    @property
+    def rank_fusion_config(self) -> RankFusionConfig:
+        return RankFusionConfig(smoothing_constant=self.rank_fusion_smoothing_constant)
 
 
 class AgenticParameters(StrategyParameters):

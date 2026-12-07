@@ -21,6 +21,7 @@ class MultiQueryStrategyBuilder(StrategyBuilder):
             retriever=QueryExpansionRetriever(
                 language_model=context.parts.components.language_model,
                 base_retriever=context.parts.vector_retriever(),
+                rank_fusion=context.parts.rank_fusion(parameters.rank_fusion_config),
                 config=parameters.query_expansion_config,
                 tracing=context.parts.tracing,
             ),
