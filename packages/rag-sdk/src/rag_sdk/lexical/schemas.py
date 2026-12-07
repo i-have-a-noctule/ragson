@@ -10,6 +10,7 @@ DEFAULT_BM25_LENGTH_NORMALIZATION = 0.75
 
 class LexicalScorerName(StrEnum):
     BM25_OKAPI = "bm25_okapi"
+    BM25_PLUS = "bm25_plus"
 
 
 class BM25Config(FrozenModel):

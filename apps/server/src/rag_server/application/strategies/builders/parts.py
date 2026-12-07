@@ -74,7 +74,7 @@ class StrategyParts:
             collection_namer=self._collection_namer(),
             lexical_index_cache=self.resources.lexical_index_cache,
             scorer=self.lexical_scorer(
-                LexicalScorerName.BM25_OKAPI,
+                parameters.lexical_scorer if parameters else LexicalScorerName.BM25_OKAPI,
                 parameters.bm25_config if parameters else BM25Config(),
             ),
             tracing=self.tracing,

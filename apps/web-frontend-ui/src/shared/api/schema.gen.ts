@@ -1430,6 +1430,7 @@ export interface components {
              *         "bm25_term_frequency_saturation": 1.2,
              *         "drop_irrelevant_passages": true,
              *         "judge_candidate_count": 20,
+             *         "lexical_scorer": "bm25_okapi",
              *         "minimum_passage_score": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
@@ -1439,6 +1440,7 @@ export interface components {
              *         "answer_generator": "single_prompt",
              *         "bm25_length_normalization": 0.75,
              *         "bm25_term_frequency_saturation": 1.2,
+             *         "lexical_scorer": "bm25_okapi",
              *         "minimum_passage_score": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
@@ -1449,6 +1451,7 @@ export interface components {
              *         "answer_generator": "single_prompt",
              *         "bm25_length_normalization": 0.75,
              *         "bm25_term_frequency_saturation": 1.2,
+             *         "lexical_scorer": "bm25_okapi",
              *         "minimum_passage_score": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
@@ -1996,6 +1999,12 @@ export interface components {
              */
             judge_candidate_count: number;
             /**
+             * Lexical scorer
+             * @description The BM25 variant that scores the keyword matches.
+             * @default bm25_okapi
+             */
+            lexical_scorer: components["schemas"]["LexicalScorerName"];
+            /**
              * Minimum passage score
              * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's; BM25 and rank fusion scores are relative to the top passage. 0 keeps every passage.
              * @default 0
@@ -2046,6 +2055,7 @@ export interface components {
              *         "bm25_term_frequency_saturation": 1.2,
              *         "drop_irrelevant_passages": true,
              *         "judge_candidate_count": 20,
+             *         "lexical_scorer": "bm25_okapi",
              *         "minimum_passage_score": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
@@ -2055,6 +2065,7 @@ export interface components {
              *         "answer_generator": "single_prompt",
              *         "bm25_length_normalization": 0.75,
              *         "bm25_term_frequency_saturation": 1.2,
+             *         "lexical_scorer": "bm25_okapi",
              *         "minimum_passage_score": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
@@ -2065,6 +2076,7 @@ export interface components {
              *         "answer_generator": "single_prompt",
              *         "bm25_length_normalization": 0.75,
              *         "bm25_term_frequency_saturation": 1.2,
+             *         "lexical_scorer": "bm25_okapi",
              *         "minimum_passage_score": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
@@ -2353,6 +2365,12 @@ export interface components {
              */
             bm25_term_frequency_saturation: number;
             /**
+             * Lexical scorer
+             * @description The BM25 variant that scores the keyword matches.
+             * @default bm25_okapi
+             */
+            lexical_scorer: components["schemas"]["LexicalScorerName"];
+            /**
              * Minimum passage score
              * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's; BM25 and rank fusion scores are relative to the top passage. 0 keeps every passage.
              * @default 0
@@ -2403,6 +2421,12 @@ export interface components {
              * @default 1.2
              */
             bm25_term_frequency_saturation: number;
+            /**
+             * Lexical scorer
+             * @description The BM25 variant that scores the keyword matches.
+             * @default bm25_okapi
+             */
+            lexical_scorer: components["schemas"]["LexicalScorerName"];
             /**
              * Minimum passage score
              * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's; BM25 and rank fusion scores are relative to the top passage. 0 keeps every passage.
@@ -2830,6 +2854,11 @@ export interface components {
              */
             top_k: number;
         };
+        /**
+         * LexicalScorerName
+         * @enum {string}
+         */
+        LexicalScorerName: "bm25_okapi" | "bm25_plus";
         /** LocalModelDownloadRequest */
         LocalModelDownloadRequest: {
             /**
@@ -3602,6 +3631,7 @@ export interface components {
              *       "bm25_term_frequency_saturation": 1.2,
              *       "drop_irrelevant_passages": true,
              *       "judge_candidate_count": 20,
+             *       "lexical_scorer": "bm25_okapi",
              *       "minimum_passage_score": 0,
              *       "rank_fusion": "reciprocal_rank_fusion",
              *       "rank_fusion_smoothing_constant": 60,
@@ -3614,6 +3644,7 @@ export interface components {
              *       "answer_generator": "single_prompt",
              *       "bm25_length_normalization": 0.75,
              *       "bm25_term_frequency_saturation": 1.2,
+             *       "lexical_scorer": "bm25_okapi",
              *       "minimum_passage_score": 0,
              *       "rank_fusion": "reciprocal_rank_fusion",
              *       "rank_fusion_smoothing_constant": 60,
@@ -3627,6 +3658,7 @@ export interface components {
              *       "answer_generator": "single_prompt",
              *       "bm25_length_normalization": 0.75,
              *       "bm25_term_frequency_saturation": 1.2,
+             *       "lexical_scorer": "bm25_okapi",
              *       "minimum_passage_score": 0,
              *       "rank_fusion": "reciprocal_rank_fusion",
              *       "rank_fusion_smoothing_constant": 60,

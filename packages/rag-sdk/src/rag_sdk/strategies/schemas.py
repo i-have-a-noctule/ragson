@@ -41,6 +41,7 @@ from rag_sdk.lexical.schemas import (
     DEFAULT_BM25_LENGTH_NORMALIZATION,
     DEFAULT_BM25_TERM_FREQUENCY_SATURATION,
     BM25Config,
+    LexicalScorerName,
 )
 from rag_sdk.query_transformation.schemas import QueryTransformerName
 from rag_sdk.retrieval.schemas import (
@@ -178,6 +179,26 @@ QUERY_TRANSFORMER_OPTIONS = (
         "like the documents.",
     ),
 )
+BM25_PLUS_SOURCE = ParameterSource(
+    label="Lv and Zhai 2011, Lower-bounding term frequency normalization (BM25+)",
+    url="https://doi.org/10.1145/2063576.2063584",
+)
+
+LEXICAL_SCORER_OPTIONS = (
+    ParameterOption(
+        value=LexicalScorerName.BM25_OKAPI,
+        label="BM25 Okapi",
+        description="The classic BM25 that Lucene and Elasticsearch use.",
+    ),
+    ParameterOption(
+        value=LexicalScorerName.BM25_PLUS,
+        label="BM25+",
+        description=(
+            "Gives every matched term a minimum score, so a long passage never scores below "
+            "a passage that misses the term."
+        ),
+    ),
+)
 
 ANSWER_GENERATOR_OPTIONS = (
     ParameterOption(
@@ -268,6 +289,16 @@ class HybridRetrievalParameters(RankedRetrievalParameters):
         json_schema_extra=parameter_guidance(
             recommended_range="60",
             sources=(RECIPROCAL_RANK_FUSION_PAPER_SOURCE, ELASTICSEARCH_RANK_FUSION_SOURCE),
+        ),
+    )
+    lexical_scorer: LexicalScorerName = Field(
+        default=LexicalScorerName.BM25_OKAPI,
+        title="Lexical scorer",
+        description="The BM25 variant that scores the keyword matches.",
+        json_schema_extra=choice_guidance(
+            options=LEXICAL_SCORER_OPTIONS,
+            recommended_range="BM25 Okapi",
+            sources=(ELASTICSEARCH_BM25_SOURCE, BM25_PLUS_SOURCE),
         ),
     )
     bm25_term_frequency_saturation: float = Field(

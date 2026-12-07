@@ -301,3 +301,13 @@ def test_hyde_searches_with_one_hypothetical_answer(ingested_harness):
     assert variants_step.detail["generated"] == 1
     searched = [step for step in result.trace if step.step.startswith("retrieve.vector:")]
     assert len(searched) == 2
+
+
+def test_bm25_plus_scores_the_keyword_list(ingested_harness):
+    result = run_strategy(
+        ingested_harness,
+        "hybrid_bm25",
+        parameters={"hybrid_bm25": {"lexical_scorer": "bm25_plus"}},
+    )
+
+    assert trace_steps_by_name(result)["retrieve.bm25"].detail["retrieved"] > 0

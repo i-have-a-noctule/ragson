@@ -27,7 +27,11 @@ BM25 = PipelineStageSpec(
     id="bm25",
     label="BM25",
     kind="retrieval",
-    parameter_names=("bm25_term_frequency_saturation", "bm25_length_normalization"),
+    parameter_names=(
+        "lexical_scorer",
+        "bm25_term_frequency_saturation",
+        "bm25_length_normalization",
+    ),
 )
 FUSION = PipelineStageSpec(
     id="fusion",
