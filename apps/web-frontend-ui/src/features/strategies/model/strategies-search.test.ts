@@ -2,11 +2,11 @@ import { expect, test } from "vitest";
 
 import { strategiesSearchSchema } from "./strategies-search";
 
-test("keeps a known architecture and drops anything else", () => {
+test("keeps an architecture name for the catalog to check", () => {
 	expect(strategiesSearchSchema.parse({ architecture: "agentic" })).toEqual({
 		architecture: "agentic",
 	});
-	expect(strategiesSearchSchema.parse({ architecture: "unknown" })).toEqual({
+	expect(strategiesSearchSchema.parse({ architecture: 7 })).toEqual({
 		architecture: undefined,
 	});
 	expect(strategiesSearchSchema.parse({})).toEqual({});

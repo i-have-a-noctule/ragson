@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import { CircleAlert, Equal, Trophy } from "lucide-react";
+import { useStrategyDirectory } from "@/features/strategies";
 import { formatCost } from "@/shared/lib/format";
 import { Section } from "@/shared/ui/Section";
 import { SideDrawer } from "@/shared/ui/SideDrawer";
@@ -130,6 +131,7 @@ export function DuelDrawer({
 	tieBreak,
 	onClose,
 }: DuelDrawerProps) {
+	const directory = useStrategyDirectory();
 	const [first, second] = pair ?? [];
 	const result =
 		first && second
@@ -148,7 +150,7 @@ export function DuelDrawer({
 				first &&
 				second &&
 				result &&
-				`${contenderLabel(first)} against ${contenderLabel(second)}: ${result.firstWins.length} won, ${result.secondWins.length} lost and ${result.even.length} even on ${result.shared} shared cases.`
+				`${contenderLabel(first, directory)} against ${contenderLabel(second, directory)}: ${result.firstWins.length} won, ${result.secondWins.length} lost and ${result.even.length} even on ${result.shared} shared cases.`
 			}
 			onClose={onClose}
 		>

@@ -5,7 +5,7 @@ import { experimentsQueryOptions } from "@/features/experiments";
 import { infrastructureConnectionsQueryOptions } from "@/features/infrastructure";
 import { knowledgeBasesQueryOptions } from "@/features/knowledge-bases";
 import { providerConnectionsQueryOptions } from "@/features/providers";
-import { STRATEGIES } from "@/features/strategies";
+import { parameterCatalogQueryOptions } from "@/features/strategies";
 import {
 	architecturesSignal,
 	connectionsHealth,
@@ -32,14 +32,15 @@ export function useConsoleSignals() {
 	const datasets = useQuery(datasetsQueryOptions());
 	const providers = useQuery(providerConnectionsQueryOptions());
 	const stores = useQuery(infrastructureConnectionsQueryOptions());
+	const architectures = useQuery(parameterCatalogQueryOptions());
 
 	const experimentStatuses = experiments.data?.map((item) => item.status);
 	const providerStates = providers.data?.map((item) => item.status.state);
 	const storeStates = stores.data?.map((item) => item.status.state);
 
-	const signals: Partial<Record<SectionPath, SectionSignal>> = {
-		"/strategies": architecturesSignal(STRATEGIES.length),
-	};
+	const signals: Partial<Record<SectionPath, SectionSignal>> = {};
+	if (architectures.data)
+		signals["/strategies"] = architecturesSignal(architectures.data.length);
 	if (experimentStatuses) {
 		signals["/experiments"] = experimentsSignal(experimentStatuses);
 	}

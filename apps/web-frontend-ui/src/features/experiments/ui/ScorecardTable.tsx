@@ -7,6 +7,7 @@ import {
 	Target,
 	Timer,
 } from "lucide-react";
+import { useStrategyDirectory } from "@/features/strategies";
 import { formatInt, formatPercent, formatSeconds } from "@/shared/lib/format";
 import {
 	Table,
@@ -74,6 +75,7 @@ export function ScorecardTable({
 	contenders,
 	baselineContenderId,
 }: ScorecardTableProps) {
+	const directory = useStrategyDirectory();
 	const showsDifference = scorecards.length > 1;
 	const baseline = scorecards.find(
 		(scorecard) => scorecard.contender_id === baselineContenderId,
@@ -109,7 +111,7 @@ export function ScorecardTable({
 						<TableHead scope="col" icon={GitCompareArrows}>
 							Correct vs{" "}
 							{baseline
-								? contenderLabelOf({ contenders }, baseline)
+								? contenderLabelOf({ contenders }, baseline, directory)
 								: "baseline"}
 						</TableHead>
 					)}
@@ -119,7 +121,7 @@ export function ScorecardTable({
 				{scorecards.map((scorecard) => (
 					<TableRow key={scorecard.contender_id}>
 						<TableHead scope="row" className="sticky-col">
-							{contenderLabelOf({ contenders }, scorecard)}
+							{contenderLabelOf({ contenders }, scorecard, directory)}
 						</TableHead>
 						<TableCell>
 							{formatInt(scorecard.metrics.gate_pass_rate?.sample_count ?? 0)}

@@ -8,10 +8,15 @@ import { multiQueryScene } from "./explainer-scene-multi-query";
 import { rerankScene } from "./explainer-scene-rerank";
 import { simpleScene } from "./explainer-scene-simple";
 
-// Each architecture is explained with its own visual approach, so no two read the same.
-export const EXPLAINER_SCENES: Record<
-	StrategyName,
-	{ scene: ExplainerScene; approach: string }
+export interface ExplainerSceneEntry {
+	scene: ExplainerScene;
+	approach: string;
+}
+
+// Each architecture is explained with its own visual approach, so no two read the same. A strategy
+// with no entry gets the generic pipeline scene.
+export const EXPLAINER_SCENES: Partial<
+	Record<StrategyName, ExplainerSceneEntry>
 > = {
 	simple: { scene: simpleScene, approach: "Vector space" },
 	hybrid_bm25: { scene: hybridScene, approach: "Leaderboard" },

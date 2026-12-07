@@ -1,15 +1,8 @@
 import { z } from "zod";
 
-import { isStrategyName } from "./strategy-catalog";
-import type { StrategyName } from "./strategy-types";
-
+// The catalog decides which architectures exist, so an unknown one falls back to the first.
 export const strategiesSearchSchema = z.object({
-	architecture: z
-		.custom<StrategyName>(
-			(candidate) => typeof candidate === "string" && isStrategyName(candidate),
-		)
-		.optional()
-		.catch(undefined),
+	architecture: z.string().optional().catch(undefined),
 	view: z.enum(["settings", "explain"]).optional().catch(undefined),
 });
 

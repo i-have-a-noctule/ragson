@@ -1,12 +1,10 @@
-import { STRATEGY_PIPELINES } from "./pipeline-stages";
 import type {
 	ParameterValue,
-	StrategyName,
 	StrategyParameterCatalog,
 	StrategyParameterOverrides,
 } from "./strategy-types";
 
-const AGENT_TURNS_PARAMETER = "max_iterations";
+const SINGLE_REPEAT = 1;
 
 export interface ModelCall {
 	stageId: string;
@@ -39,23 +37,30 @@ export function effectiveValuesOf(
 const badgeFor = (first: number, count: number) =>
 	count === 1 ? `call ${first}` : `calls ${first}-${first + count - 1}`;
 
+const repeatCountOf = (
+	repeatsParameter: string | null | undefined,
+	values: ParameterValues,
+) =>
+	repeatsParameter
+		? Number(values[repeatsParameter] ?? SINGLE_REPEAT)
+		: SINGLE_REPEAT;
+
 export function modelCallsOf(
-	strategy: StrategyName,
+	catalog: StrategyParameterCatalog,
 	values: ParameterValues,
 ): ModelCallPlan {
-	const agentTurns = Number(values[AGENT_TURNS_PARAMETER] ?? 1);
 	const calls: ModelCall[] = [];
 	let total = 0;
 	let isUpperBound = false;
-	for (const stage of STRATEGY_PIPELINES[strategy].flat()) {
-		if (!stage.modelCall) continue;
-		const count = stage.modelCall.role === "per-turn" ? agentTurns : 1;
-		if (stage.modelCall.role !== "once") isUpperBound = true;
+	for (const stage of catalog.pipeline.flat()) {
+		if (!stage.model_call) continue;
+		const count = repeatCountOf(stage.model_call.repeats_parameter, values);
+		if (stage.model_call.role !== "once") isUpperBound = true;
 		calls.push({
 			stageId: stage.id,
 			stageLabel: stage.label,
 			badge: badgeFor(total + 1, count),
-			does: stage.modelCall.does,
+			does: stage.model_call.does,
 		});
 		total += count;
 	}

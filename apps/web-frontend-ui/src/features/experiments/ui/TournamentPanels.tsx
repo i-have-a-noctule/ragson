@@ -1,4 +1,5 @@
 import { Trophy } from "lucide-react";
+import { useStrategyDirectory } from "@/features/strategies";
 import { formatPercent, formatSeconds } from "@/shared/lib/format";
 import { Meter } from "@/shared/ui/Panel";
 import {
@@ -45,6 +46,7 @@ export function WinRateMatrix({
 	tieBreak: TieBreak;
 	onOpenDuel: (firstId: string, secondId: string) => void;
 }) {
+	const directory = useStrategyDirectory();
 	return (
 		<Table variant="matrix" containerClassName="win-rate-matrix">
 			<caption className="sr-only">
@@ -57,7 +59,7 @@ export function WinRateMatrix({
 						<TableHead
 							key={contender.contender_id}
 							scope="col"
-							title={contenderLabel(contender)}
+							title={contenderLabel(contender, directory)}
 						>
 							<span className="mc-mono">{position + 1}</span>
 						</TableHead>
@@ -69,7 +71,9 @@ export function WinRateMatrix({
 					<TableRow key={row.contender_id}>
 						<TableHead scope="row" className="win-rate-row-label">
 							<span className="mc-mono">{rowPosition + 1}</span>
-							<span className="win-rate-row-name">{contenderLabel(row)}</span>
+							<span className="win-rate-row-name">
+								{contenderLabel(row, directory)}
+							</span>
 						</TableHead>
 						{contenders.map((column, columnPosition) => {
 							if (row.contender_id === column.contender_id)
@@ -118,6 +122,7 @@ export function StandingsList({
 	standings: readonly Standing[];
 	scorecards: readonly StrategyScorecard[];
 }) {
+	const directory = useStrategyDirectory();
 	return (
 		<ol className="standings">
 			{standings.map((standing, rank) => {
@@ -150,7 +155,7 @@ export function StandingsList({
 						<span className="standing-name">
 							<span>
 								<span className="mc-mono">{standing.number}</span>{" "}
-								{contenderLabel(standing.contender)}
+								{contenderLabel(standing.contender, directory)}
 							</span>
 							{facts.length > 0 && (
 								<span className="mc-sub">{facts.join(" · ")}</span>

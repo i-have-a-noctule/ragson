@@ -3,10 +3,7 @@ import {
 	missingModelMessage,
 	type ProviderSelections,
 } from "@/features/providers";
-import {
-	type StrategyParameterCatalog,
-	strategyInfo,
-} from "@/features/strategies";
+import type { StrategyParameterCatalog } from "@/features/strategies";
 import {
 	type ContenderDraft,
 	contenderName,
@@ -54,7 +51,7 @@ export function contenderProblems(
 		const unavailable = draft.unavailableStrategies.get(contender.strategy);
 		if (unavailable)
 			return [
-				`${row}: ${strategyInfo(contender.strategy).label} is unavailable. ${unavailable}`,
+				`${row}: ${catalogOf(catalogs, contender)?.label ?? contender.strategy} is unavailable. ${unavailable}`,
 			];
 		const missingModel = missingModelMessage(contenderOverrides(contender));
 		if (missingModel) return [`${row}: ${missingModel}`];

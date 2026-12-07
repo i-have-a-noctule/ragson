@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 
 import type {
 	ParameterSpec,
+	PipelineStage,
 	StrategyParameterCatalog,
 } from "@/features/strategies";
 import { contenderColumns } from "./contender-pipeline";
@@ -21,35 +22,65 @@ const spec = (name: string): ParameterSpec => ({
 	options: [],
 });
 
+const stage = (
+	id: string,
+	kind: PipelineStage["kind"],
+	parameterNames: string[] = [],
+	modelCall: PipelineStage["model_call"] = null,
+): PipelineStage => ({
+	id,
+	label: id,
+	kind,
+	model_call: modelCall,
+	parameter_names: parameterNames,
+});
+
 const catalogOf = (
 	strategy: StrategyParameterCatalog["strategy"],
 	names: string[],
+	pipeline: PipelineStage[][],
 ): StrategyParameterCatalog => ({
 	strategy,
 	parameters: names.map(spec),
 	available: true,
 	unavailable_reason: null,
-	label: "",
-	short_label: "",
+	label: strategy,
+	short_label: strategy,
 	description: "",
-	pipeline: [],
+	pipeline,
 });
 
 const shape = (columns: ReturnType<typeof contenderColumns>) =>
 	columns.map((column) => ({
-		stages: column.stages.map((stage) => stage.id),
+		stages: column.stages.map((each) => each.id),
 		parameters: column.parameters.map((parameter) => parameter.name),
 		settings: column.settings,
 	}));
 
 test("settings sit under the stage they tune", () => {
-	const catalog = catalogOf("hybrid_bm25", [
-		"top_k",
-		"retriever_candidate_count",
-		"rank_fusion_smoothing_constant",
-		"added_by_backend",
-	]);
-	expect(shape(contenderColumns("hybrid_bm25", catalog))).toEqual([
+	const catalog = catalogOf(
+		"hybrid_bm25",
+		[
+			"top_k",
+			"retriever_candidate_count",
+			"rank_fusion_smoothing_constant",
+			"added_by_backend",
+		],
+		[
+			[
+				stage("vector", "retrieval", ["retriever_candidate_count"]),
+				stage("bm25", "retrieval", ["retriever_candidate_count"]),
+			],
+			[stage("fusion", "fusion", ["rank_fusion_smoothing_constant"])],
+			[
+				stage("answer", "model", ["top_k"], {
+					role: "once",
+					does: "Answers.",
+				}),
+			],
+		],
+	);
+	expect(shape(contenderColumns(catalog))).toEqual([
 		{
 			stages: ["vector", "bm25"],
 			parameters: ["retriever_candidate_count"],
@@ -69,23 +100,26 @@ test("settings sit under the stage they tune", () => {
 });
 
 test("the agent's model sits under its turn, the index under its tools", () => {
-	const columns = shape(
-		contenderColumns("agentic", catalogOf("agentic", ["max_iterations"])),
+	const catalog = catalogOf(
+		"agentic",
+		["max_iterations"],
+		[
+			[
+				stage("agent", "model", ["max_iterations"], {
+					role: "per_turn",
+					does: "Calls a tool.",
+				}),
+			],
+			[stage("tools", "retrieval")],
+			[
+				stage("answer", "model", [], {
+					role: "at_turn_cap",
+					does: "Answers at the cap.",
+				}),
+			],
+		],
 	);
-	expect(columns.map((column) => column.settings)).toEqual([
-		["languageModel"],
-		["index", "embeddingModel"],
-		[],
-	]);
-});
-
-test("the stages draw before the catalog loads", () => {
-	expect(shape(contenderColumns("simple", undefined))).toEqual([
-		{
-			stages: ["vector"],
-			parameters: [],
-			settings: ["index", "embeddingModel"],
-		},
-		{ stages: ["answer"], parameters: [], settings: ["languageModel"] },
-	]);
+	expect(
+		shape(contenderColumns(catalog)).map((column) => column.settings),
+	).toEqual([["languageModel"], ["index", "embeddingModel"], []]);
 });

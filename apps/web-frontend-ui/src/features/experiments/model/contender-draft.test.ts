@@ -49,8 +49,8 @@ const hybrid: StrategyParameterCatalog = {
 	parameters: [topK, candidates],
 	available: true,
 	unavailable_reason: null,
-	label: "",
-	short_label: "",
+	label: "Hybrid BM25",
+	short_label: "Hybrid",
 	description: "",
 	pipeline: [],
 };
@@ -59,8 +59,8 @@ const simple: StrategyParameterCatalog = {
 	parameters: [topK],
 	available: true,
 	unavailable_reason: null,
-	label: "",
-	short_label: "",
+	label: "Simple",
+	short_label: "Simple",
 	description: "",
 	pipeline: [],
 };

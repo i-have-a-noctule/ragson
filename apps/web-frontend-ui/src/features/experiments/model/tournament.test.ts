@@ -1,5 +1,9 @@
 import { expect, test } from "vitest";
 
+import {
+	EMPTY_STRATEGY_DIRECTORY,
+	type StrategyParameterCatalog,
+} from "@/features/strategies";
 import type {
 	Contender,
 	EvaluationCaseResult,
@@ -148,9 +152,26 @@ test("standings rank by opponents beaten, then the average win rate", () => {
 	expect(shareDecidedByAnswer(pairs)).toBeGreaterThan(0);
 });
 
+const hybridCatalog: StrategyParameterCatalog = {
+	strategy: "hybrid_bm25",
+	label: "Hybrid BM25",
+	short_label: "Hybrid",
+	description: "",
+	pipeline: [],
+	parameters: [],
+	available: true,
+	unavailable_reason: null,
+};
+const directory = new Map([["hybrid_bm25" as const, hybridCatalog]]);
+
 test("a contender without a saved name shows its architecture and index", () => {
-	expect(contenderLabel(contender("a", "Hybrid BM25 · Top k 8"))).toBe(
-		"Hybrid BM25 · Top k 8",
+	expect(
+		contenderLabel(contender("a", "Hybrid BM25 · Top k 8"), directory),
+	).toBe("Hybrid BM25 · Top k 8");
+	expect(contenderLabel(contender("a", null), directory)).toBe(
+		"Hybrid BM25 · semantic",
 	);
-	expect(contenderLabel(contender("a", null))).toBe("Hybrid BM25 · semantic");
+	expect(contenderLabel(contender("a", null), EMPTY_STRATEGY_DIRECTORY)).toBe(
+		"hybrid_bm25 · semantic",
+	);
 });

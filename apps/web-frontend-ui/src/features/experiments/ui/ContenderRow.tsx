@@ -18,11 +18,11 @@ import {
 	formatParameterValue,
 	type ParameterSpec,
 	railBoundsOf,
-	STRATEGIES,
+	type StrategyDirectory,
 	type StrategyName,
 	type StrategyParameterCatalog,
 	stepOf,
-	strategyInfo,
+	strategyLabelOf,
 	type UnavailableStrategies,
 } from "@/features/strategies";
 import { formatInt } from "@/shared/lib/format";
@@ -56,6 +56,7 @@ interface ContenderRowProps {
 	position: number;
 	contender: ContenderDraft;
 	catalog: StrategyParameterCatalog | undefined;
+	directory: StrategyDirectory;
 	unavailableStrategies: UnavailableStrategies;
 	knowledgeBaseId: string | null;
 	sharedEmbedding: ProviderSelection | null;
@@ -79,30 +80,32 @@ function guidanceOf(spec: ParameterSpec): string {
 function ArchitectureSwitch({
 	position,
 	strategy,
+	directory,
 	unavailableStrategies,
 	onStrategyChange,
 }: {
 	position: number;
 	strategy: StrategyName;
+	directory: StrategyDirectory;
 	unavailableStrategies: UnavailableStrategies;
 	onStrategyChange: (strategy: StrategyName) => void;
 }) {
 	return (
 		<fieldset className="contender-architectures">
 			<legend className="sr-only">Architecture of contender {position}</legend>
-			{STRATEGIES.map((option) => {
-				const unavailable = unavailableStrategies.get(option.id);
+			{[...directory.values()].map((option) => {
+				const unavailable = unavailableStrategies.get(option.strategy);
 				return (
 					<button
-						key={option.id}
+						key={option.strategy}
 						type="button"
 						className="contender-architecture"
-						aria-pressed={option.id === strategy}
+						aria-pressed={option.strategy === strategy}
 						disabled={Boolean(unavailable)}
 						title={unavailable ?? option.label}
-						onClick={() => onStrategyChange(option.id)}
+						onClick={() => onStrategyChange(option.strategy)}
 					>
-						{option.shortLabel}
+						{option.short_label}
 					</button>
 				);
 			})}
@@ -224,6 +227,7 @@ export function ContenderRow({
 	position,
 	contender,
 	catalog,
+	directory,
 	unavailableStrategies,
 	knowledgeBaseId,
 	sharedEmbedding,
@@ -298,6 +302,7 @@ export function ContenderRow({
 				<ArchitectureSwitch
 					position={number}
 					strategy={contender.strategy}
+					directory={directory}
 					unavailableStrategies={unavailableStrategies}
 					onStrategyChange={onStrategyChange}
 				/>
@@ -326,9 +331,9 @@ export function ContenderRow({
 			</div>
 			<fieldset className="contender-pipeline scroll-visible">
 				<legend className="sr-only">
-					{strategyInfo(contender.strategy).label} pipeline and settings
+					{strategyLabelOf(directory, contender.strategy)} pipeline and settings
 				</legend>
-				{contenderColumns(contender.strategy, catalog).map((column) => (
+				{(catalog ? contenderColumns(catalog) : []).map((column) => (
 					<div
 						key={column.stages.map((stage) => stage.id).join("+")}
 						className="contender-stage"

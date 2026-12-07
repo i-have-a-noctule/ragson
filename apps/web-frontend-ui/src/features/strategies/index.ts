@@ -10,28 +10,28 @@ export {
 } from "./model/parameter-range";
 export {
 	columnParameters,
-	type PipelineStage,
-	STRATEGY_PIPELINES,
 	type StageKind,
 	unstagedParameters,
 } from "./model/pipeline-stages";
 export { strategiesSearchSchema } from "./model/strategies-search";
+export { NO_UNAVAILABLE_STRATEGIES } from "./model/strategy-catalog";
 export {
-	comparedStrategies,
-	isStrategyName,
-	NO_UNAVAILABLE_STRATEGIES,
-	STRATEGIES,
-	STRATEGY_NAMES,
-	strategyInfo,
-} from "./model/strategy-catalog";
+	EMPTY_STRATEGY_DIRECTORY,
+	listedStrategyOf,
+	type StrategyDirectory,
+	strategyLabelOf,
+	strategyNamesOf,
+	strategyShortLabelOf,
+} from "./model/strategy-directory";
 export type {
 	ParameterSpec,
 	ParameterValue,
-	StrategyInfo,
+	PipelineStage,
 	StrategyName,
 	StrategyParameterCatalog,
 	StrategyParameterOverrides,
 	UnavailableStrategies,
 } from "./model/strategy-types";
 export { StrategiesPage } from "./ui/StrategiesPage";
+export { useStrategyDirectory } from "./ui/useStrategyDirectory";
 export { useStrategyParameters } from "./ui/useStrategyParameters";

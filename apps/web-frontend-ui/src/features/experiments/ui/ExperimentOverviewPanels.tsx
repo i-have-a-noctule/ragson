@@ -7,6 +7,7 @@ import {
 	SlidersHorizontal,
 	Target,
 } from "lucide-react";
+import { useStrategyDirectory } from "@/features/strategies";
 import { isRetryable, messageOf } from "@/shared/api/api-error";
 import { formatDateTime, formatInt, formatScore } from "@/shared/lib/format";
 import { PERCENT_MAX } from "@/shared/lib/progress";
@@ -93,6 +94,7 @@ function ScorecardPanel({
 	summary: ExperimentSummary;
 	span: PanelSpan;
 }) {
+	const directory = useStrategyDirectory();
 	const query = useExperimentDetail(summary.experiment_id);
 	const statusPill = EXPERIMENT_STATUS_PILLS[summary.status];
 	const rows = query.data
@@ -146,7 +148,7 @@ function ScorecardPanel({
 						{rows.map(({ scorecard, metrics }) => (
 							<TableRow key={scorecard.contender_id}>
 								<TableHead scope="row">
-									{contenderLabelOf(query.data, scorecard)}
+									{contenderLabelOf(query.data, scorecard, directory)}
 								</TableHead>
 								{OVERVIEW_METRICS.map(({ key, label }) => {
 									const cell = metrics[key];

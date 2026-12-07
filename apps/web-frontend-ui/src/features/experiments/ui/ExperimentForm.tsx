@@ -18,10 +18,10 @@ import {
 	useRoleDefault,
 } from "@/features/providers";
 import {
-	isStrategyName,
-	STRATEGIES,
-	STRATEGY_NAMES,
+	listedStrategyOf,
 	type StrategyName,
+	strategyNamesOf,
+	useStrategyDirectory,
 	useStrategyParameters,
 } from "@/features/strategies";
 import { messageOf } from "@/shared/api/api-error";
@@ -68,6 +68,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 	const { catalogQuery, unavailableStrategies, overrides } =
 		useStrategyParameters();
 	const catalogs = catalogQuery.data ?? [];
+	const directory = useStrategyDirectory();
 	const providers = useProviders();
 	// The shared models are the role defaults of the Models screen; a contender may pick its own.
 	const sharedEmbedding = useRoleDefault("embedding");
@@ -123,11 +124,11 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 		editedContenders ??
 		(catalogQuery.isSuccess
 			? startingContenders(
-					prefill.strategy && isStrategyName(prefill.strategy)
-						? prefill.strategy
+					prefill.strategy
+						? (listedStrategyOf(directory, prefill.strategy) ?? null)
 						: null,
 					(strategy) => !unavailableStrategies.has(strategy),
-					STRATEGY_NAMES,
+					strategyNamesOf(directory),
 					contenderFor,
 				)
 			: []);
@@ -385,6 +386,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 									position={position}
 									contender={contender}
 									catalog={catalogOf(contender.strategy)}
+									directory={directory}
 									unavailableStrategies={unavailableStrategies}
 									knowledgeBaseId={knowledgeBaseId}
 									sharedEmbedding={sharedEmbedding}
@@ -428,24 +430,25 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 									: `An experiment holds up to ${MAXIMUM_CONTENDERS} contenders.`}
 							</span>
 							<span className="contender-add-list">
-								{STRATEGIES.map((strategy) => (
+								{catalogs.map((catalog) => (
 									<Button
-										key={strategy.id}
+										key={catalog.strategy}
 										type="button"
 										variant="text"
 										disabled={
-											!canAddContender || unavailableStrategies.has(strategy.id)
+											!canAddContender ||
+											unavailableStrategies.has(catalog.strategy)
 										}
-										title={unavailableStrategies.get(strategy.id)}
+										title={unavailableStrategies.get(catalog.strategy)}
 										onClick={() =>
 											changeContenders((current) => [
 												...current,
-												contenderFor(current, strategy.id),
+												contenderFor(current, catalog.strategy),
 											])
 										}
 									>
 										<Plus size={14} aria-hidden="true" />
-										{strategy.label}
+										{catalog.label}
 									</Button>
 								))}
 							</span>
