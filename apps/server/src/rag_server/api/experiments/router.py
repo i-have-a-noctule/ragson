@@ -9,6 +9,7 @@ from rag_server.api.dependencies import (
 )
 from rag_server.api.experiments.dependencies import (
     experiment_errors_to_http,
+    get_execution_for_selections,
     get_experiment_execution,
 )
 from rag_server.api.experiments.schemas import (
@@ -19,7 +20,9 @@ from rag_server.api.experiments.schemas import (
 from rag_server.api.testsets.dependencies import get_testset_service
 from rag_server.application.infrastructure.resolution import InfrastructureResolver
 from rag_server.application.jobs.registry import JobRegistry
+from rag_server.application.jobs.runtime import ExperimentRuntime
 from rag_server.application.jobs.schemas import (
+    ExecutionForSelections,
     Experiment,
     ExperimentComparison,
     ExperimentExecution,
@@ -30,9 +33,11 @@ from rag_server.application.jobs.service import (
     list_experiment_summaries,
     load_experiment,
     submit_experiment_job,
+    submit_rescore_job,
 )
 from rag_server.application.testsets.service import TestsetService
 from rag_server.composition import (
+    get_experiment_runtime,
     get_experiment_store,
     get_experiments_registry,
     get_infrastructure_resolver,
@@ -90,6 +95,10 @@ async def submit_experiment(
             execution=execution,
             store=store,
         )
+    return _submission(experiment)
+
+
+def _submission(experiment: Experiment) -> ExperimentSubmission:
     return ExperimentSubmission(
         experiment_id=experiment.experiment_id,
         name=experiment.name,
@@ -137,3 +146,29 @@ def compare_experiment(
         comparison = load_experiment(experiments_registry, store, experiment_id)
         baseline = load_experiment(experiments_registry, store, baseline_experiment_id)
     return build_experiment_comparison(baseline, comparison)
+
+
+@router.post(
+    "/{experiment_id}/rescore",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=ExperimentSubmission,
+)
+async def rescore_experiment(
+    experiment_id: str,
+    experiments_registry: JobRegistry[Experiment] = Depends(get_experiments_registry),
+    store: ExperimentStore = Depends(get_experiment_store),
+    execution_for: ExecutionForSelections = Depends(get_execution_for_selections),
+    runtime: ExperimentRuntime = Depends(get_experiment_runtime),
+) -> ExperimentSubmission:
+    with experiment_errors_to_http():
+        experiment = await asyncio.to_thread(
+            load_experiment, experiments_registry, store, experiment_id
+        )
+        rescoring = submit_rescore_job(
+            experiment,
+            execution_for=execution_for,
+            runtime=runtime,
+            experiments_registry=experiments_registry,
+            store=store,
+        )
+    return _submission(rescoring)

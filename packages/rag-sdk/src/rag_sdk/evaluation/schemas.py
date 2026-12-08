@@ -3,7 +3,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from rag_sdk.core.schemas import FrozenModel, ModelUsage, Score
+from rag_sdk.core.schemas import FrozenModel, LatencyComponent, ModelUsage, Score
 from rag_sdk.strategies.schemas import RAGResult, StrategyName
 
 GateName = Literal["unsupported_figures", "hallucination_detector", "retrieval_answer_mismatch"]
@@ -20,15 +20,21 @@ ReferenceFreeMetric = Literal[
     "tool_call_count",
     "duplicate_search_count",
     "evidence_path_score",
+    "context_faithfulness",
+    "question_relevance",
 ]
 ReferenceMetric = Literal[
     "correctness_probability",
+    "answer_completeness",
     "token_recall",
     "source_recall",
     "mean_reciprocal_rank",
     "normalized_discounted_cumulative_gain",
+    "rouge_l_f1",
+    "hit_rate_at_k",
+    "precision_at_k",
 ]
-CostMetric = Literal["latency_ms", "total_tokens"]
+CostMetric = Literal["latency_ms", "total_tokens", "cost_usd"]
 ScorecardMetric = ReferenceFreeMetric | ReferenceMetric | CostMetric | Literal["gate_pass_rate"]
 
 
@@ -39,8 +45,16 @@ class HallucinationDetectorName(StrEnum):
     LETTUCEDETECT = "lettucedetect"
 
 
-class CorrectnessJudgeName(StrEnum):
+class AnswerJudgeName(StrEnum):
     DECISION = "decision"
+
+
+JudgeCriterion = Literal[
+    "correctness_probability",
+    "answer_completeness",
+    "context_faithfulness",
+    "question_relevance",
+]
 
 
 class EvaluationCase(FrozenModel):
@@ -75,16 +89,28 @@ class HallucinationDetectionResult(FrozenModel):
     hallucinated_character_fraction: Score
 
 
-class CorrectnessJudgmentRequest(FrozenModel):
+class AnswerJudgmentRequest(FrozenModel):
     question: str
-    expected_answer: str
     answer: str
+    context_texts: tuple[str, ...]
+    expected_answer: str | None = None
 
 
-class CorrectnessJudgment(FrozenModel):
-    judge: CorrectnessJudgeName
-    probability_correct: Score
+class AnswerJudgment(FrozenModel):
+    judge: AnswerJudgeName
+    prompt_version: str
+    probabilities: dict[JudgeCriterion, Score]
     usage: ModelUsage = ModelUsage()
+
+
+class JudgeIdentity(FrozenModel):
+    model_name: str
+    prompt_version: str
+
+
+class JudgeOutcome(FrozenModel):
+    judgment: AnswerJudgment | None = None
+    error: str | None = None
 
 
 class EvaluationEvidence(FrozenModel):
@@ -95,6 +121,8 @@ class EvaluationEvidence(FrozenModel):
     unsupported_figures: tuple[str, ...]
     hallucination: HallucinationDetectionResult | None = None
     context_similarity: float | None = None
+    judgment: AnswerJudgment | None = None
+    judgment_error: str | None = None
 
 
 class MetricReading(FrozenModel):
@@ -135,6 +163,7 @@ class AnswerEvaluation(FrozenModel):
     evaluation_errors: tuple[str, ...] = ()
     metric_errors: dict[MetricName, str] = Field(default_factory=dict[MetricName, str])
     metric_reasons: dict[MetricName, str] = Field(default_factory=dict[MetricName, str])
+    judge_usage: ModelUsage | None = None
 
 
 class MetricSummary(FrozenModel):
@@ -142,6 +171,13 @@ class MetricSummary(FrozenModel):
     confidence_interval_low: float
     confidence_interval_high: float
     sample_count: int
+    percentile_50: float | None = None
+    percentile_90: float | None = None
+    percentile_99: float | None = None
+    total_count: int | None = None
+
+
+LatencyStage = LatencyComponent | Literal["unattributed"]
 
 
 class StrategyScorecard(FrozenModel):
@@ -151,6 +187,12 @@ class StrategyScorecard(FrozenModel):
     metrics: dict[ScorecardMetric, MetricSummary]
     difference_from_baseline: dict[ScorecardMetric, MetricSummary] = Field(
         default_factory=dict[ScorecardMetric, MetricSummary]
+    )
+    stage_latency: dict[LatencyStage, MetricSummary] = Field(
+        default_factory=dict[LatencyStage, MetricSummary]
+    )
+    by_category: dict[str, dict[ScorecardMetric, MetricSummary]] = Field(
+        default_factory=dict[str, dict[ScorecardMetric, MetricSummary]]
     )
 
 
@@ -184,3 +226,8 @@ class ScoredAnswer(FrozenModel):
     evaluation: AnswerEvaluation
     latency_ms: float
     total_tokens: int
+    cost_usd: float | None = None
+    latency_breakdown: dict[LatencyComponent, float] = Field(
+        default_factory=dict[LatencyComponent, float]
+    )
+    category: str | None = None

@@ -5,9 +5,9 @@ from typing import ClassVar, final
 from rag_sdk.core.component import Component, ModelBackedComponent
 from rag_sdk.evaluation.errors import EvaluationFailedError
 from rag_sdk.evaluation.schemas import (
-    CorrectnessJudgeName,
-    CorrectnessJudgment,
-    CorrectnessJudgmentRequest,
+    AnswerJudgeName,
+    AnswerJudgment,
+    AnswerJudgmentRequest,
     EvaluationEvidence,
     FlaggedSpan,
     GateName,
@@ -65,28 +65,39 @@ class HallucinationDetector(ModelBackedComponent):
     def _detect(self, request: HallucinationDetectionRequest) -> Sequence[FlaggedSpan]: ...
 
 
-class CorrectnessJudge(ModelBackedComponent):
+class AnswerJudge(ModelBackedComponent):
     family: ClassVar[str] = "evaluation"
-    name: ClassVar[CorrectnessJudgeName]
+    name: ClassVar[AnswerJudgeName]
 
     @final
-    def judge(self, request: CorrectnessJudgmentRequest) -> CorrectnessJudgment:
+    def judge(self, request: AnswerJudgmentRequest) -> AnswerJudgment:
         span = SpanRequest(
-            name=self.span_name("correctness_judgment"),
-            metadata={"component": self.name, "model": self.model_name},
+            name=self.span_name("answer_judgment"),
+            metadata={
+                "component": self.name,
+                "model": self.model_name,
+                "prompt_version": self.prompt_version,
+            },
         )
         with self._tracing.span(span) as observation:
             judgment = self._judge(request)
             observation.update(
                 ObservationUpdate(
-                    metadata={"probability_correct": judgment.probability_correct},
+                    metadata={
+                        str(criterion): probability
+                        for criterion, probability in judgment.probabilities.items()
+                    },
                     usage=observation_usage(judgment.usage),
                 )
             )
             return judgment
 
+    @property
     @abstractmethod
-    def _judge(self, request: CorrectnessJudgmentRequest) -> CorrectnessJudgment: ...
+    def prompt_version(self) -> str: ...
+
+    @abstractmethod
+    def _judge(self, request: AnswerJudgmentRequest) -> AnswerJudgment: ...
 
 
 class Metric(Component):

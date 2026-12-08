@@ -1,0 +1,213 @@
+import { Grid3x3, LayoutGrid, Target } from "lucide-react";
+import { useStrategyDirectory } from "@/features/strategies";
+import { categoryLabel } from "@/features/testsets";
+import { formatPercent } from "@/shared/lib/format";
+import { EmptyState } from "@/shared/ui/EmptyState";
+import { Label } from "@/shared/ui/label";
+import { Meter, Panel, PanelGrid } from "@/shared/ui/Panel";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/shared/ui/select";
+import {
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "@/shared/ui/table";
+import {
+	bestInRow,
+	CATEGORY_METRIC_COLUMNS,
+	type CategoryRow,
+	categoryMatrix,
+	categoryMetricColumn,
+	categoryWinRates,
+} from "../model/category-comparison";
+import type { ExperimentDetailSearch } from "../model/experiment-detail-search";
+import type { Experiment } from "../model/experiment-types";
+import {
+	formatColumnValue,
+	isUnitInterval,
+	type ScoreboardColumn,
+} from "../model/scoreboard-columns";
+import {
+	contenderLabel,
+	type ScoringRule,
+	type TieBreak,
+} from "../model/tournament";
+
+function CategoryMatrix({
+	experiment,
+	rows,
+	label,
+	direction,
+	format,
+	hasMeter,
+}: {
+	experiment: Experiment;
+	rows: readonly CategoryRow[];
+	label: string;
+	direction: ScoreboardColumn["direction"];
+	format: (value: number) => string;
+	hasMeter: boolean;
+}) {
+	const directory = useStrategyDirectory();
+	return (
+		<Table variant="matrix" containerClassName="table-scroll-capped">
+			<caption className="sr-only">{label}</caption>
+			<TableHeader>
+				<TableRow>
+					<TableHead scope="col" icon={LayoutGrid}>
+						Category
+					</TableHead>
+					{experiment.contenders.map((contender, position) => (
+						<TableHead
+							key={contender.contender_id}
+							scope="col"
+							title={contenderLabel(contender, directory)}
+						>
+							<span className="mc-mono">{position + 1}</span>
+						</TableHead>
+					))}
+				</TableRow>
+			</TableHeader>
+			<TableBody>
+				{rows.map((row) => {
+					const best = bestInRow(row, direction);
+					return (
+						<TableRow key={row.category}>
+							<TableHead scope="row">{categoryLabel(row.category)}</TableHead>
+							{experiment.contenders.map((contender) => {
+								const value = row.cells[contender.contender_id] ?? null;
+								const isBest = best === contender.contender_id;
+								if (value === null)
+									return (
+										<TableCell key={contender.contender_id}>
+											<span className="muted">n/a</span>
+										</TableCell>
+									);
+								return (
+									<TableCell key={contender.contender_id}>
+										<span
+											className={
+												hasMeter ? "experiment-meter-cell" : "metric-value"
+											}
+											data-best={isBest || undefined}
+										>
+											{hasMeter && (
+												<Meter
+													fraction={value}
+													label={format(value)}
+													isBest={isBest}
+												/>
+											)}
+											<span className="mc-mono">{format(value)}</span>
+										</span>
+									</TableCell>
+								);
+							})}
+						</TableRow>
+					);
+				})}
+			</TableBody>
+		</Table>
+	);
+}
+
+interface CategoriesViewProps {
+	experiment: Experiment;
+	tieBreak: TieBreak;
+	rule: ScoringRule;
+	metric: string | undefined;
+	onSearch: (next: Partial<ExperimentDetailSearch>) => void;
+}
+
+export function CategoriesView({
+	experiment,
+	tieBreak,
+	rule,
+	metric,
+	onSearch,
+}: CategoriesViewProps) {
+	const metricColumn = categoryMetricColumn(metric);
+	const metricRows = categoryMatrix(experiment, metricColumn.metric);
+	if (metricRows.length === 0)
+		return (
+			<EmptyState icon={LayoutGrid} title="This testset has no categories">
+				Give the testset cases a category to compare the contenders per
+				category.
+			</EmptyState>
+		);
+	const winRateRows = categoryWinRates(experiment, tieBreak, rule);
+	const isTournament = experiment.contenders.length > 1;
+	return (
+		<PanelGrid label="Categories">
+			<Panel
+				icon={Target}
+				title={`${metricColumn.label} per category`}
+				titleId="experiment-category-metric-title"
+				span={isTournament ? 7 : 12}
+				aside={
+					<span className="category-metric-picker">
+						<Label htmlFor="experiment-category-metric" icon={Target}>
+							Metric
+						</Label>
+						<Select
+							value={metricColumn.metric}
+							onValueChange={(nextMetric) => onSearch({ metric: nextMetric })}
+						>
+							<SelectTrigger id="experiment-category-metric">
+								<SelectValue />
+							</SelectTrigger>
+							<SelectContent>
+								{CATEGORY_METRIC_COLUMNS.map((scoreColumn) => (
+									<SelectItem key={scoreColumn.id} value={scoreColumn.metric}>
+										{scoreColumn.label}
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+					</span>
+				}
+			>
+				<CategoryMatrix
+					experiment={experiment}
+					rows={metricRows}
+					label={`${metricColumn.label} per category and contender`}
+					direction={metricColumn.direction}
+					format={(value) => formatColumnValue(metricColumn, value)}
+					hasMeter={isUnitInterval(metricColumn)}
+				/>
+				<p className="hint">
+					{metricColumn.description} Violet is the best contender of a category.
+				</p>
+			</Panel>
+			{isTournament && (
+				<Panel
+					icon={Grid3x3}
+					title="Win rate per category"
+					titleId="experiment-category-win-rate-title"
+					span={5}
+				>
+					<CategoryMatrix
+						experiment={experiment}
+						rows={winRateRows}
+						label="Average win rate per category and contender"
+						direction="higher"
+						format={formatPercent}
+						hasMeter
+					/>
+					<p className="hint">
+						The average win rate against every other contender, on the cases of
+						that category only.
+					</p>
+				</Panel>
+			)}
+		</PanelGrid>
+	);
+}

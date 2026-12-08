@@ -25,3 +25,7 @@ class DecisionIncompleteError(DecisionFailedError):
     def __init__(self, *, missing_question_ids: tuple[str, ...]) -> None:
         self.missing_question_ids = missing_question_ids
         super().__init__(f"decision model did not answer: {', '.join(missing_question_ids)}")
+
+
+class DecisionInvalidAnswerError(DecisionFailedError):
+    pass

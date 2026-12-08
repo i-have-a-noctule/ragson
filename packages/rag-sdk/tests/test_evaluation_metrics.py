@@ -16,13 +16,23 @@ from rag_sdk.evaluation.metrics.agentic import (
     EvidencePathScore,
     ToolCallCount,
 )
+from rag_sdk.evaluation.metrics.judged import JudgedCompleteness, JudgedCorrectness
 from rag_sdk.evaluation.metrics.retrieval import (
+    HitRateAtK,
     MeanReciprocalRank,
     NormalizedDiscountedCumulativeGain,
+    PrecisionAtK,
+    RougeL,
     SourceRecall,
     TokenRecall,
 )
-from rag_sdk.evaluation.schemas import EvaluationCase, EvaluationEvidence
+from rag_sdk.evaluation.schemas import (
+    AnswerJudgeName,
+    AnswerJudgment,
+    EvaluationCase,
+    EvaluationEvidence,
+)
+from rag_sdk.evaluation.text_analysis import strip_citations
 from rag_sdk.strategies.schemas import RAGResult, StrategyName, TokenUsage, TraceStep
 
 PTO_POLICY_TEXT = (
@@ -200,3 +210,58 @@ def test_cross_strategy_agreement_averages_figure_overlap_with_other_runs():
 
     assert agreements == [0.5, 0.5, 0.0]
     assert cross_strategy_agreement(answers[:2]) == [None, None]
+
+
+def test_judged_metrics_read_the_judgment_and_turn_a_failed_judgment_into_an_error():
+    case = reference_case(())
+    result = make_result("26 days", [])
+    judged = make_evidence(result, case).model_copy(
+        update={
+            "judgment": AnswerJudgment(
+                judge=AnswerJudgeName.DECISION,
+                prompt_version="v1",
+                probabilities={"correctness_probability": 0.9, "answer_completeness": 0.4},
+            )
+        }
+    )
+    failed = make_evidence(result, case).model_copy(update={"judgment_error": "HTTP 429"})
+
+    assert measured(JudgedCorrectness(), judged) == 0.9
+    assert measured(JudgedCompleteness(), judged) == 0.4
+    assert measured(JudgedCorrectness(), make_evidence(result, case)) is None
+    assert JudgedCorrectness().measure(failed).error == "HTTP 429"
+
+
+def rouge_l_of(answer: str) -> float | None:
+    case = reference_case((), expected_answer="Employees receive 26 vacation days")
+    return measured(RougeL(), make_evidence(make_result(answer, []), case))
+
+
+def test_rouge_l_is_the_f1_of_the_longest_common_word_sequence():
+    assert rouge_l_of("employees receive 26 vacation days") == 1.0
+    assert rouge_l_of("nothing alike here") == 0.0
+    assert rouge_l_of("") == 0.0
+    assert rouge_l_of("Employees get 26 days") == pytest.approx(
+        2 * (3 / 4) * (3 / 5) / (3 / 4 + 3 / 5)
+    )
+
+
+def test_hit_rate_and_precision_at_k_measure_the_sources_sent():
+    result = make_result("answer", [make_chunk(path) for path in ("a.md", "b.md", "c.md", "d.md")])
+    evidence = make_evidence(result, reference_case(("b.md", "z.md")))
+
+    assert measured(HitRateAtK(), evidence) == 1.0
+    assert measured(PrecisionAtK(), evidence) == 0.25
+    assert "k=4" in (PrecisionAtK().measure(evidence).reason or "")
+    nothing_sent = make_evidence(make_result("answer", []), reference_case(("b.md",)))
+    assert measured(HitRateAtK(), nothing_sent) == 0.0
+    assert measured(PrecisionAtK(), nothing_sent) is None
+
+
+def test_token_recall_gives_no_credit_for_citation_paths():
+    result = make_result("See [recall/terms.md].", [])
+    evidence = make_evidence(result, reference_case((), expected_answer="recall terms")).model_copy(
+        update={"answer_prose": strip_citations(result.answer)}
+    )
+
+    assert measured(TokenRecall(), evidence) == 0.0

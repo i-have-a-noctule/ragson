@@ -1,10 +1,10 @@
+import { QUERY_TYPES } from "./query-types";
 import { formatSourcePaths, parseSourcePaths } from "./testset-cases";
 import type {
 	TestsetCase,
 	TestsetCaseDraft,
 	TestsetCasePatch,
 } from "./testset-types";
-import { QUERY_TYPES } from "./query-types";
 
 export type CaseTextField =
 	| "question"

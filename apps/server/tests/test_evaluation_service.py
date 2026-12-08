@@ -9,21 +9,22 @@ from rag_sdk.chunks.schemas import RetrievedChunk
 from rag_sdk.decisions.base import DecisionModel
 from rag_sdk.decisions.errors import DecisionRequestError
 from rag_sdk.decisions.schemas import DecisionModelName, DecisionRequest, DecisionResult
-from rag_sdk.evaluation.base import CorrectnessJudge, HallucinationDetector
-from rag_sdk.evaluation.errors import CorrectnessJudgeError, HallucinationDetectorError
+from rag_sdk.evaluation.base import AnswerJudge, HallucinationDetector
+from rag_sdk.evaluation.errors import AnswerJudgeError, HallucinationDetectorError
 from rag_sdk.evaluation.evaluators.answer_evaluator import AnswerEvaluator
-from rag_sdk.evaluation.evaluators.decision_correctness_judge import (
-    CORRECTNESS_QUESTION_ID,
-    DecisionCorrectnessJudge,
+from rag_sdk.evaluation.evaluators.decision_answer_judge import (
+    PROMPT_VERSION,
+    DecisionAnswerJudge,
 )
 from rag_sdk.evaluation.schemas import (
     AnswerEvaluation,
     AnswerEvaluationRequest,
-    CorrectnessJudgmentRequest,
+    AnswerJudgmentRequest,
     EvaluationCase,
     FlaggedSpan,
     HallucinationDetectionRequest,
 )
+from rag_sdk.evaluation.text_analysis import strip_citations
 from rag_sdk.strategies.schemas import RAGResult, TokenUsage
 from rag_sdk.testing.evaluation import INVENTED_CLAIM_MARKER, FakeHallucinationDetector
 from rag_server.application.evaluation.factory import AnswerEvaluatorFactory
@@ -75,7 +76,11 @@ class ScriptedDecisionModel(DecisionModel):
         self.requests.append(request)
         if self._probability is None:
             raise DecisionRequestError("decision request failed: HTTP 429")
-        return DecisionResult(probabilities={CORRECTNESS_QUESTION_ID: self._probability})
+        return DecisionResult(
+            probabilities={
+                question.question_id: self._probability for question in request.questions
+            }
+        )
 
 
 def make_result(answer: str) -> RAGResult:
@@ -107,13 +112,13 @@ def evaluator_for(
     harness: TestHarness,
     *,
     hallucination_detector: HallucinationDetector | None = None,
-    correctness_judge: CorrectnessJudge | None = None,
+    judge: AnswerJudge | None = None,
 ) -> AnswerEvaluator:
     return AnswerEvaluatorFactory(
         settings=harness.settings,
         hallucination_detector=hallucination_detector or FakeHallucinationDetector(),
         tracing=harness.tracing,
-    ).evaluator(embedding_model=harness.embedding_model, correctness_judge=correctness_judge)
+    ).evaluator(embedding_model=harness.embedding_model, judge=judge)
 
 
 def evaluate(
@@ -202,48 +207,107 @@ def test_reference_metrics_use_the_judge_and_gold_sources(tmp_path):
 
     assert with_judge.reference_metrics == {
         "correctness_probability": 1.0,
+        "answer_completeness": 1.0,
         "token_recall": 1.0,
         "source_recall": 1.0,
         "mean_reciprocal_rank": 1.0,
         "normalized_discounted_cumulative_gain": 1.0,
+        "rouge_l_f1": pytest.approx(0.75),
+        "hit_rate_at_k": 1.0,
+        "precision_at_k": 1.0,
     }
-    assert harness.correctness_judge.calls == [
-        CorrectnessJudgmentRequest(
-            question=PTO_CASE.question, expected_answer=PTO_CASE.expected_answer, answer=answer
+    assert with_judge.reference_free_metrics["context_faithfulness"] == 1.0
+    assert with_judge.reference_free_metrics["question_relevance"] == 1.0
+    assert harness.answer_judge.calls == [
+        AnswerJudgmentRequest(
+            question=PTO_CASE.question,
+            answer=strip_citations(answer),
+            context_texts=(PTO_POLICY_TEXT,),
+            expected_answer=PTO_CASE.expected_answer,
         )
     ]
     assert without_judge.reference_metrics["correctness_probability"] is None
+    assert without_judge.judge_usage is None
 
 
-def test_decision_judge_asks_one_question_and_reads_its_probability():
+def test_one_evaluation_makes_one_judge_call(tmp_path):
+    harness = build_harness(tmp_path)
+    decision_model = ScriptedDecisionModel(probability=0.8)
+
+    evaluation = evaluate(
+        evaluator_for(harness, judge=DecisionAnswerJudge(decision_model=decision_model)),
+        "Employees receive 26 vacation days.",
+        PTO_CASE,
+    )
+
+    assert len(decision_model.requests) == 1
+    assert evaluation.judge_usage is not None
+
+
+def test_decision_judge_asks_four_questions_with_a_case_and_reads_each_probability():
     decision_model = ScriptedDecisionModel(probability=0.87)
-    judge = DecisionCorrectnessJudge(decision_model=decision_model)
+    judge = DecisionAnswerJudge(decision_model=decision_model)
 
     judgment = judge.judge(
-        CorrectnessJudgmentRequest(question="Q?", expected_answer="26 days", answer="26 days")
+        AnswerJudgmentRequest(
+            question="Q?",
+            answer="26 days",
+            context_texts=("First passage.", "Second passage."),
+            expected_answer="26 days",
+        )
     )
 
     (request,) = decision_model.requests
-    assert judgment.probability_correct == 0.87
-    assert request.context == {"question": "Q?", "expected_answer": "26 days", "answer": "26 days"}
-    assert [question.question_id for question in request.questions] == [CORRECTNESS_QUESTION_ID]
+    assert judgment.prompt_version == PROMPT_VERSION
+    assert judgment.probabilities == {
+        "correctness_probability": 0.87,
+        "answer_completeness": 0.87,
+        "context_faithfulness": 0.87,
+        "question_relevance": 0.87,
+    }
+    assert request.context == {
+        "question": "Q?",
+        "answer": "26 days",
+        "context": "[1] First passage.\n\n[2] Second passage.",
+        "expected_answer": "26 days",
+    }
+
+
+def test_decision_judge_asks_only_reference_free_questions_without_a_case():
+    decision_model = ScriptedDecisionModel(probability=0.6)
+    judge = DecisionAnswerJudge(decision_model=decision_model)
+
+    judgment = judge.judge(AnswerJudgmentRequest(question="Q?", answer="A", context_texts=()))
+
+    (request,) = decision_model.requests
+    assert [question.question_id for question in request.questions] == [
+        "context_faithfulness",
+        "question_relevance",
+    ]
+    assert "expected_answer" not in request.context
+    assert request.context["context"] == "(no passages were retrieved)"
+    assert set(judgment.probabilities) == {"context_faithfulness", "question_relevance"}
 
 
 def test_decision_judge_failures_become_metric_errors_not_crashes(tmp_path):
     harness = build_harness(tmp_path)
-    failing_judge = DecisionCorrectnessJudge(decision_model=ScriptedDecisionModel(probability=None))
+    failing_judge = DecisionAnswerJudge(decision_model=ScriptedDecisionModel(probability=None))
 
-    with pytest.raises(CorrectnessJudgeError, match="HTTP 429"):
+    with pytest.raises(AnswerJudgeError, match="HTTP 429"):
         failing_judge.judge(
-            CorrectnessJudgmentRequest(question="Q?", expected_answer="26", answer="26")
+            AnswerJudgmentRequest(
+                question="Q?", answer="26", context_texts=(), expected_answer="26"
+            )
         )
     evaluation = evaluate(
-        evaluator_for(harness, correctness_judge=failing_judge),
+        evaluator_for(harness, judge=failing_judge),
         "Employees receive 26 vacation days.",
         PTO_CASE,
     )
     assert evaluation.reference_metrics["correctness_probability"] is None
     assert "HTTP 429" in evaluation.metric_errors["correctness_probability"]
+    assert "HTTP 429" in evaluation.metric_errors["context_faithfulness"]
+    assert evaluation.judge_usage is None
 
 
 def test_shipped_noctule_testset_is_valid():

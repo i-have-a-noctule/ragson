@@ -158,6 +158,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/experiments/{experiment_id}/rescore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rescore Experiment */
+        post: operations["rescore_experiment_experiments__experiment_id__rescore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -1082,6 +1099,7 @@ export interface components {
             flagged_spans: components["schemas"]["FlaggedSpan"][];
             /** Gates */
             gates: components["schemas"]["GateResult"][];
+            judge_usage?: components["schemas"]["ModelUsage"] | null;
             /** Metric Errors */
             metric_errors?: {
                 [key: string]: string;
@@ -1938,6 +1956,7 @@ export interface components {
             experiment_id: string;
             /** Finished At */
             finished_at?: string | null;
+            judge?: components["schemas"]["JudgeProvenance"] | null;
             /** Knowledge Base Id */
             knowledge_base_id: string;
             /** Name */
@@ -1945,6 +1964,10 @@ export interface components {
             provider_selections: components["schemas"]["ProviderSelections"];
             /** Providers Used */
             providers_used?: components["schemas"]["ProviderProvenance"][];
+            /** Rescore Error */
+            rescore_error?: string | null;
+            /** Rescored At */
+            rescored_at?: string | null;
             /** Scorecards */
             scorecards?: components["schemas"]["StrategyScorecard"][];
             /** Started At */
@@ -1960,6 +1983,11 @@ export interface components {
         ExperimentComparison: {
             baseline: components["schemas"]["ExperimentSummary"];
             comparison: components["schemas"]["ExperimentSummary"];
+            /**
+             * Judge Changed
+             * @default false
+             */
+            judge_changed: boolean;
             /** Scorecard Differences */
             scorecard_differences: components["schemas"]["ScorecardDifference"][];
         };
@@ -2448,6 +2476,17 @@ export interface components {
          */
         JobStatus: "pending" | "running" | "completed" | "failed";
         JsonValue: unknown;
+        /** JudgeProvenance */
+        JudgeProvenance: {
+            /** Cost Usd */
+            cost_usd: number | null;
+            /** Judged Answer Count */
+            judged_answer_count: number;
+            /** Model */
+            model: string;
+            /** Prompt Version */
+            prompt_version: string;
+        };
         /** KnowledgeBaseAssignment */
         KnowledgeBaseAssignment: {
             /** Knowledge Base Ids */
@@ -2764,8 +2803,16 @@ export interface components {
             confidence_interval_low: number;
             /** Mean */
             mean: number;
+            /** Percentile 50 */
+            percentile_50?: number | null;
+            /** Percentile 90 */
+            percentile_90?: number | null;
+            /** Percentile 99 */
+            percentile_99?: number | null;
             /** Sample Count */
             sample_count: number;
+            /** Total Count */
+            total_count?: number | null;
         };
         /** ModelBenchmark */
         ModelBenchmark: {
@@ -3361,7 +3408,7 @@ export interface components {
              * Metric
              * @enum {string}
              */
-            metric: "unsupported_figure_count" | "hallucinated_character_fraction" | "sentence_support" | "citations_outside_context_count" | "question_context_similarity" | "over_refusal" | "cross_strategy_agreement" | "tool_call_count" | "duplicate_search_count" | "evidence_path_score";
+            metric: "unsupported_figure_count" | "hallucinated_character_fraction" | "sentence_support" | "citations_outside_context_count" | "question_context_similarity" | "over_refusal" | "cross_strategy_agreement" | "tool_call_count" | "duplicate_search_count" | "evidence_path_score" | "context_faithfulness" | "question_relevance";
             /** Sample Count */
             sample_count: number;
         };
@@ -3525,6 +3572,12 @@ export interface components {
         };
         /** StrategyScorecard */
         StrategyScorecard: {
+            /** By Category */
+            by_category?: {
+                [key: string]: {
+                    [key: string]: components["schemas"]["MetricSummary"];
+                };
+            };
             /** Contender Id */
             contender_id: string;
             /** Difference From Baseline */
@@ -3535,6 +3588,10 @@ export interface components {
             index_id: string;
             /** Metrics */
             metrics: {
+                [key: string]: components["schemas"]["MetricSummary"];
+            };
+            /** Stage Latency */
+            stage_latency?: {
                 [key: string]: components["schemas"]["MetricSummary"];
             };
             /**
@@ -4225,6 +4282,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExperimentComparison"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rescore_experiment_experiments__experiment_id__rescore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                experiment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExperimentSubmission"];
                 };
             };
             /** @description Validation Error */

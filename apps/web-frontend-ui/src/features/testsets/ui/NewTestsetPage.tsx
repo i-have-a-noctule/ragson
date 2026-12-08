@@ -37,6 +37,15 @@ import {
 	caseTemplateHref,
 } from "../model/case-template";
 import {
+	DEFAULT_NEW_TESTSET_METHOD,
+	NEW_TESTSET_METHODS,
+	type NewTestsetMethod,
+	type NewTestsetSearch,
+	newTestsetProblem,
+	TESTSET_DESCRIPTION_MAXIMUM_LENGTH,
+	TESTSET_NAME_MAXIMUM_LENGTH,
+} from "../model/new-testset";
+import {
 	checkTestsetFile,
 	type TestsetFileCheck,
 } from "../model/testset-file-check";
@@ -44,19 +53,10 @@ import {
 	TESTSET_FILE_ACCEPT,
 	testsetNameFromFile,
 } from "../model/testset-upload";
-import {
-	TESTSET_DESCRIPTION_MAXIMUM_LENGTH,
-	TESTSET_NAME_MAXIMUM_LENGTH,
-	DEFAULT_NEW_TESTSET_METHOD,
-	NEW_TESTSET_METHODS,
-	type NewTestsetMethod,
-	type NewTestsetSearch,
-	newTestsetProblem,
-} from "../model/new-testset";
 import { CaseDraftRows } from "./CaseDraftRows";
 import { CaseFieldsGuide } from "./CaseFieldsGuide";
-import { TestsetFileCheckSummary } from "./TestsetFileCheckSummary";
 import { KnowledgeBaseSelect } from "./KnowledgeBaseSelect";
+import { TestsetFileCheckSummary } from "./TestsetFileCheckSummary";
 
 const METHOD_CHOICES: Record<
 	NewTestsetMethod,

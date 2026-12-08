@@ -17,7 +17,7 @@ from rag_sdk.reranking.rerankers.llm_listwise import LLMListwiseReranker
 from rag_sdk.retrieval.lexical_index import LexicalIndexCache
 from rag_sdk.strategies.schemas import RAGQuery, RAGResult, StrategyRequirement
 from rag_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME, FakeEmbeddingModel
-from rag_sdk.testing.evaluation import FakeCorrectnessJudge, FakeHallucinationDetector
+from rag_sdk.testing.evaluation import FakeAnswerJudge, FakeHallucinationDetector
 from rag_sdk.testing.graph_stores import FakeGraphStore
 from rag_sdk.testing.language_models import FakeLanguageModel
 from rag_sdk.testing.vector_stores import FakeVectorStore
@@ -139,7 +139,7 @@ class TestHarness:
     embedding_model: EmbeddingModel
     vector_store: FakeVectorStore
     graph_store: FakeGraphStore
-    correctness_judge: FakeCorrectnessJudge
+    answer_judge: FakeAnswerJudge
     app_database: SqlAppDatabase
     infrastructure_connections: InfrastructureConnectionService
     lexical_index_cache: LexicalIndexCache = field(default_factory=LexicalIndexCache)
@@ -176,7 +176,7 @@ class TestHarness:
             settings=self.settings,
             hallucination_detector=FakeHallucinationDetector(),
             tracing=self.tracing,
-        ).evaluator(embedding_model=self.embedding_model, correctness_judge=self.correctness_judge)
+        ).evaluator(embedding_model=self.embedding_model, judge=self.answer_judge)
 
     @property
     def batch_execution(self) -> BatchExecution:
@@ -288,7 +288,7 @@ def build_harness(
         embedding_model=embedding_model or FakeEmbeddingModel(tracing=runtime),
         vector_store=vector_store or FakeVectorStore(tracing=runtime),
         graph_store=graph_store or FakeGraphStore(tracing=runtime),
-        correctness_judge=FakeCorrectnessJudge(),
+        answer_judge=FakeAnswerJudge(),
         app_database=SqlAppDatabase.for_sqlite(database_path=settings.history_database_path),
         infrastructure_connections=infrastructure_connections,
         knowledge_base_loader=OKFKnowledgeBaseLoader(tracing=runtime),

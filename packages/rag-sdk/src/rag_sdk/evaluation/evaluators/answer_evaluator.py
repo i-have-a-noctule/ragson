@@ -8,15 +8,18 @@ from rag_sdk.chunks.schemas import RetrievedChunk
 from rag_sdk.embeddings.base import EmbeddingModel
 from rag_sdk.embeddings.errors import EmbeddingFailedError
 from rag_sdk.embeddings.schemas import EmbeddingRequest, EmbeddingVector
-from rag_sdk.evaluation.base import Gate, HallucinationDetector, Metric
-from rag_sdk.evaluation.errors import HallucinationDetectorError
+from rag_sdk.evaluation.base import AnswerJudge, Gate, HallucinationDetector, Metric
+from rag_sdk.evaluation.errors import AnswerJudgeError, HallucinationDetectorError
 from rag_sdk.evaluation.grounding import unsupported_figures
 from rag_sdk.evaluation.schemas import (
     AnswerEvaluation,
     AnswerEvaluationRequest,
+    AnswerJudgmentRequest,
     EvaluationEvidence,
     HallucinationDetectionRequest,
     HallucinationDetectionResult,
+    JudgeIdentity,
+    JudgeOutcome,
     MetricName,
     MetricValue,
     ReferenceFreeMetric,
@@ -77,12 +80,14 @@ class AnswerEvaluator:
         *,
         hallucination_detector: HallucinationDetector,
         embedding_model: EmbeddingModel,
+        judge: AnswerJudge | None,
         metrics: Sequence[Metric],
         gates: Sequence[Gate],
         tracing: TracingRuntime | None = None,
     ) -> None:
         self._hallucination_detector = hallucination_detector
         self._embedding_model = embedding_model
+        self._judge = judge
         self._metrics = tuple(metrics)
         self._gates = tuple(gates)
         self._tracing = tracing if tracing is not None else NoopTracingRuntime()
@@ -91,6 +96,7 @@ class AnswerEvaluator:
         result = request.result
         collection_errors: list[str] = []
         answer_prose = strip_citations(result.answer)
+        judge_outcome = self._judge_outcome(request, answer_prose)
         evidence = EvaluationEvidence(
             result=result,
             case=request.case,
@@ -101,6 +107,8 @@ class AnswerEvaluator:
             ),
             hallucination=self._detected_hallucinations(result, answer_prose, collection_errors),
             context_similarity=self._context_similarity(result, collection_errors),
+            judgment=judge_outcome.judgment,
+            judgment_error=judge_outcome.error,
         )
         metric_values = [
             metric_value
@@ -128,6 +136,15 @@ class AnswerEvaluator:
             evaluation_errors=(*collection_errors, *metric_errors.values()),
             metric_errors=metric_errors,
             metric_reasons=metric_reasons,
+            judge_usage=judge_outcome.judgment.usage if judge_outcome.judgment else None,
+        )
+
+    @property
+    def judge_identity(self) -> JudgeIdentity | None:
+        if self._judge is None:
+            return None
+        return JudgeIdentity(
+            model_name=self._judge.model_name, prompt_version=self._judge.prompt_version
         )
 
     def record_scores(self, evaluation: AnswerEvaluation, *, trace_id: str | None) -> None:
@@ -161,6 +178,20 @@ class AnswerEvaluator:
                     TraceScore(trace_id=trace_id, name=f"{SCORE_NAME_PREFIX}.{metric}", value=value)
                 )
         self._tracing.flush()
+
+    def _judge_outcome(self, request: AnswerEvaluationRequest, answer_prose: str) -> JudgeOutcome:
+        if self._judge is None:
+            return JudgeOutcome()
+        judgment_request = AnswerJudgmentRequest(
+            question=request.result.query,
+            answer=answer_prose,
+            context_texts=tuple(chunk.text for chunk in request.result.chunks),
+            expected_answer=request.case.expected_answer if request.case else None,
+        )
+        try:
+            return JudgeOutcome(judgment=self._judge.judge(judgment_request))
+        except AnswerJudgeError as error:
+            return JudgeOutcome(error=str(error))
 
     def _detected_hallucinations(
         self, result: RAGResult, answer_prose: str, collection_errors: list[str]

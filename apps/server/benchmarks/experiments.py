@@ -27,8 +27,8 @@ from tests.test_api_e2e import make_client
 
 from rag_sdk.embeddings.schemas import EmbeddingBatch, EmbeddingInputType
 from rag_sdk.evaluation.schemas import (
-    CorrectnessJudgment,
-    CorrectnessJudgmentRequest,
+    AnswerJudgment,
+    AnswerJudgmentRequest,
     FlaggedSpan,
     HallucinationDetectionRequest,
 )
@@ -137,9 +137,9 @@ class SlowVectorStore(FakeVectorStore):
         return super()._query(request)
 
 
-class SlowCorrectnessJudge(fake_evaluation.FakeCorrectnessJudge):
+class SlowAnswerJudge(fake_evaluation.FakeAnswerJudge):
     @override
-    def _judge(self, request: CorrectnessJudgmentRequest) -> CorrectnessJudgment:
+    def _judge(self, request: AnswerJudgmentRequest) -> AnswerJudgment:
         PROVIDER_LOAD.call(LANGUAGE_MODEL_MEDIAN_MS, LANGUAGE_MODEL_SIGMA)
         return super()._judge(request)
 
@@ -360,7 +360,7 @@ def run_scenario(arguments: argparse.Namespace) -> dict[str, object]:
             experiment_worker_threads=arguments.worker_threads,
             provider_max_concurrent_runs_per_connection=arguments.connection_limit,
         )
-        harness.correctness_judge = SlowCorrectnessJudge()
+        harness.answer_judge = SlowAnswerJudge()
         client, _ = make_client(scratch_path, harness=harness)
         bench_batch = with_one_provider_connection(harness.batch_execution)
         client.app.dependency_overrides[get_execution_for_selections] = lambda: partial(

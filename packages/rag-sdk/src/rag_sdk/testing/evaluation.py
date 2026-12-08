@@ -2,18 +2,20 @@ import re
 from collections.abc import Sequence
 from typing import ClassVar, override
 
-from rag_sdk.evaluation.base import CorrectnessJudge, HallucinationDetector
+from rag_sdk.evaluation.base import AnswerJudge, HallucinationDetector
 from rag_sdk.evaluation.schemas import (
-    CorrectnessJudgeName,
-    CorrectnessJudgment,
-    CorrectnessJudgmentRequest,
+    AnswerJudgeName,
+    AnswerJudgment,
+    AnswerJudgmentRequest,
     FlaggedSpan,
     HallucinationDetectionRequest,
     HallucinationDetectorName,
+    JudgeCriterion,
 )
 
 INVENTED_CLAIM_MARKER = "INVENTED"
 FAKE_FLAGGED_SPAN_CONFIDENCE = 0.9
+FAKE_JUDGE_PROMPT_VERSION = "fake-prompt"
 
 
 class FakeHallucinationDetector(HallucinationDetector):
@@ -37,20 +39,39 @@ class FakeHallucinationDetector(HallucinationDetector):
         ]
 
 
-class FakeCorrectnessJudge(CorrectnessJudge):
-    name: ClassVar[CorrectnessJudgeName] = CorrectnessJudgeName.DECISION
+def _holds(*, is_true: bool) -> float:
+    return 1.0 if is_true else 0.0
+
+
+class FakeAnswerJudge(AnswerJudge):
+    name: ClassVar[AnswerJudgeName] = AnswerJudgeName.DECISION
 
     def __init__(self) -> None:
         super().__init__()
-        self.calls: list[CorrectnessJudgmentRequest] = []
+        self.calls: list[AnswerJudgmentRequest] = []
 
     @property
     @override
     def model_name(self) -> str:
-        return "fake-correctness-judge"
+        return "fake-answer-judge"
+
+    @property
+    @override
+    def prompt_version(self) -> str:
+        return FAKE_JUDGE_PROMPT_VERSION
 
     @override
-    def _judge(self, request: CorrectnessJudgmentRequest) -> CorrectnessJudgment:
+    def _judge(self, request: AnswerJudgmentRequest) -> AnswerJudgment:
         self.calls.append(request)
-        is_correct = request.expected_answer.lower() in request.answer.lower()
-        return CorrectnessJudgment(judge=self.name, probability_correct=1.0 if is_correct else 0.0)
+        answer = request.answer.lower()
+        probabilities: dict[JudgeCriterion, float] = {
+            "context_faithfulness": _holds(is_true=INVENTED_CLAIM_MARKER.lower() not in answer),
+            "question_relevance": _holds(is_true=bool(answer.strip())),
+        }
+        if request.expected_answer is not None:
+            has_expected_answer = request.expected_answer.lower() in answer
+            probabilities["correctness_probability"] = _holds(is_true=has_expected_answer)
+            probabilities["answer_completeness"] = _holds(is_true=has_expected_answer)
+        return AnswerJudgment(
+            judge=self.name, prompt_version=FAKE_JUDGE_PROMPT_VERSION, probabilities=probabilities
+        )

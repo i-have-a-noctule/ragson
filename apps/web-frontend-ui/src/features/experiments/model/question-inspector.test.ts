@@ -1,0 +1,206 @@
+import { expect, test } from "vitest";
+import type {
+	Contender,
+	EvaluationCaseResult,
+	RAGResult,
+	StrategyRun,
+} from "./experiment-types";
+import { inspectedRun, questionRows } from "./question-inspector";
+
+const JUDGE_ERROR = "decision request failed: HTTP 429";
+
+const result: RAGResult = {
+	answer: "Annual plans can be refunded within 30 days.",
+	chunks: [
+		{
+			chunk_id: "refunds::0",
+			knowledge_base_id: "docs",
+			concept_path: "billing/refunds.md",
+			ordinal: 0,
+			text: "Refunds within 30 days.",
+			content_hash: "refunds",
+			score: 0.82,
+			concept: {
+				is_stale: false,
+				source_ids: [],
+				status: "active",
+				tags: [],
+				trust_tier: "unverified",
+			},
+			signals: { ranking_fallback: false },
+		},
+	],
+	created_at: "2026-12-01T10:00:00Z",
+	index_id: "default",
+	knowledge_base_ids: ["docs"],
+	latency_breakdown: { vector_search: 120, answer_generation: 900 },
+	latency_ms: 1200,
+	model: "gpt",
+	providers_used: [],
+	query: "What is the refund window?",
+	strategy: "simple",
+	token_usage: {
+		completion_tokens: 0,
+		prompt_tokens: 0,
+		model_calls: 1,
+		cost_usd: 0.002,
+	},
+	trace: [],
+};
+
+const judgedRun = (contenderId: string): StrategyRun => ({
+	contender_id: contenderId,
+	strategy: "simple",
+	index_id: "default",
+	status: "done",
+	result,
+	error: null,
+	evaluation_error: null,
+	evaluation: {
+		passed: true,
+		gates: [],
+		flagged_spans: [],
+		unsupported_figures: [],
+		evaluation_errors: [],
+		reference_metrics: {
+			correctness_probability: 0.91,
+			answer_completeness: 0.64,
+			rouge_l_f1: 0.52,
+		},
+		reference_free_metrics: { context_faithfulness: 0.88 },
+		metric_reasons: {
+			rouge_l_f1: "longest common sequence of 6 words",
+		},
+	},
+});
+
+const unjudgedRun = (contenderId: string): StrategyRun => ({
+	...judgedRun(contenderId),
+	evaluation: {
+		passed: true,
+		gates: [],
+		flagged_spans: [],
+		unsupported_figures: [],
+		evaluation_errors: [JUDGE_ERROR],
+		reference_metrics: { correctness_probability: null },
+		metric_errors: { correctness_probability: JUDGE_ERROR },
+	},
+});
+
+const failedRun = (contenderId: string): StrategyRun => ({
+	contender_id: contenderId,
+	strategy: "simple",
+	index_id: "default",
+	status: "failed",
+	result: null,
+	error: "chat request failed",
+	evaluation_error: null,
+	evaluation: null,
+});
+
+const contender = (contenderId: string): Contender => ({
+	contender_id: contenderId,
+	name: contenderId,
+	strategy: "simple",
+	index_id: "default",
+	parameters: {} as Contender["parameters"],
+	provider_selections: {},
+	providers_used: [],
+});
+
+const caseResult: EvaluationCaseResult = {
+	case: {
+		case_id: "refunds",
+		question: "What is the refund window?",
+		expected_answer: "30 days.",
+		expected_source_paths: ["billing/refunds.md"],
+	},
+	category: "factual",
+	runs: [judgedRun("a"), unjudgedRun("b"), failedRun("c")],
+};
+
+test("each question gets one verdict per contender", () => {
+	const rows = questionRows(
+		{
+			cases: [caseResult],
+			contenders: [contender("a"), contender("b"), contender("c")],
+		},
+		"judge",
+	);
+	expect(rows).toEqual([
+		{
+			caseId: "refunds",
+			question: "What is the refund window?",
+			category: "factual",
+			verdicts: { a: "correct", b: "not_judged", c: "failed" },
+		},
+	]);
+});
+
+test("a run with a judge error is not judged and shows the error", () => {
+	const inspected = inspectedRun(caseResult, "b", "judge");
+	expect(inspected?.verdict).toBe("not_judged");
+	expect(inspected?.judgeRows).toEqual([
+		{
+			metric: "correctness_probability",
+			label: "Correct",
+			text: null,
+			reason: null,
+			error: JUDGE_ERROR,
+		},
+	]);
+});
+
+test("the inspected run splits judge scores from metrics and lists passages and stages", () => {
+	const inspected = inspectedRun(caseResult, "a", "judge");
+	expect(inspected?.judgeRows.map((row) => [row.metric, row.text])).toEqual([
+		["correctness_probability", "91%"],
+		["answer_completeness", "64%"],
+		["context_faithfulness", "88%"],
+	]);
+	expect(inspected?.metricRows).toEqual([
+		{
+			metric: "rouge_l_f1",
+			label: "ROUGE-L",
+			text: "0.520",
+			reason: "longest common sequence of 6 words",
+			error: null,
+		},
+	]);
+	expect(inspected?.passages.map((passage) => passage.sourcePath)).toEqual([
+		"billing/refunds.md",
+	]);
+	expect(inspected?.stageTimes.map((stage) => stage.component)).toEqual([
+		"answer_generation",
+		"vector_search",
+	]);
+	expect(inspectedRun(caseResult, "missing", "judge")).toBeNull();
+});
+
+test("a metric outside the scoreboard gets a readable label and its own format", () => {
+	const withCount: EvaluationCaseResult = {
+		...caseResult,
+		runs: [
+			{
+				...judgedRun("a"),
+				evaluation: {
+					passed: true,
+					gates: [],
+					flagged_spans: [],
+					unsupported_figures: [],
+					evaluation_errors: [],
+					reference_free_metrics: { citations_outside_context_count: 2 },
+				},
+			},
+		],
+	};
+	expect(inspectedRun(withCount, "a", "judge")?.metricRows).toEqual([
+		{
+			metric: "citations_outside_context_count",
+			label: "Citations outside context",
+			text: "2",
+			reason: null,
+			error: null,
+		},
+	]);
+});

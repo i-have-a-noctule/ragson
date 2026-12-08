@@ -1,11 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
-
+import { knowledgeBasesQueryOptions } from "@/features/knowledge-bases";
 import {
 	TestsetGenerationPage,
 	testsetGenerationQueryOptions,
 } from "@/features/testsets";
-import { knowledgeBasesQueryOptions } from "@/features/knowledge-bases";
 
 const generateSearchSchema = z.object({
 	generationId: z.string().optional(),

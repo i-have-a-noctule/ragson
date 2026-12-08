@@ -18,6 +18,7 @@ import type {
 import {
 	contenderLabel,
 	duel,
+	type ScoringRule,
 	type Standing,
 	type TieBreak,
 } from "../model/tournament";
@@ -39,11 +40,13 @@ export function WinRateMatrix({
 	contenders,
 	cases,
 	tieBreak,
+	rule,
 	onOpenDuel,
 }: {
 	contenders: readonly Contender[];
 	cases: readonly EvaluationCaseResult[];
 	tieBreak: TieBreak;
+	rule: ScoringRule;
 	onOpenDuel: (firstId: string, secondId: string) => void;
 }) {
 	const directory = useStrategyDirectory();
@@ -87,7 +90,11 @@ export function WinRateMatrix({
 								row.contender_id,
 								column.contender_id,
 								tieBreak,
+								rule,
 							);
+							const notJudgedNote = result.notJudged.length
+								? ` ${result.notJudged.length} not judged.`
+								: "";
 							return (
 								<TableCell key={column.contender_id}>
 									{result.winRate === null ? (
@@ -97,7 +104,8 @@ export function WinRateMatrix({
 											type="button"
 											className="win-rate-cell"
 											style={{ "--cell-tint": cellTint(result.winRate) }}
-											aria-label={`${rowPosition + 1} against ${columnPosition + 1}: wins ${formatPercent(result.winRate)} of ${result.shared} cases. Open the cases.`}
+											title={notJudgedNote.trim() || undefined}
+											aria-label={`${rowPosition + 1} against ${columnPosition + 1}: wins ${formatPercent(result.winRate)} of ${result.shared} cases.${notJudgedNote} Open the cases.`}
 											onClick={() =>
 												onOpenDuel(row.contender_id, column.contender_id)
 											}

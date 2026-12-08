@@ -8,6 +8,7 @@ from rag_sdk.evaluation.text_analysis import (
     extract_proper_names,
     is_refusal,
     normalize_number,
+    word_tokens,
 )
 
 CURLY_APOSTROPHE = "\u2019"
@@ -76,3 +77,7 @@ def test_detect_language_and_content_tokens_drop_both_stopword_sets():
     assert detect_language("El empleado tiene los días de vacaciones y los festivos") == "es"
     assert detect_language("26 days") is None
     assert content_tokens("Los días de vacaciones for the team") == ["días", "vacaciones", "team"]
+
+
+def test_word_tokens_lowercase_and_keep_stopwords():
+    assert word_tokens("The API, v2!") == ["the", "api", "v2"]

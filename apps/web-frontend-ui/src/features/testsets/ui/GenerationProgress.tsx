@@ -11,9 +11,9 @@ import { Button } from "@/shared/ui/button";
 import { ProgressBar } from "@/shared/ui/ProgressBar";
 import { StatusPill } from "@/shared/ui/StatusPill";
 import { testsetGenerationQueryOptions } from "../api/testset-generation-queries";
-import type { TestsetGeneration } from "../model/testset-types";
 import { GENERATION_MESSAGES } from "../model/generation-messages";
 import { generationCaption, targetCaseCount } from "../model/generation-steps";
+import type { TestsetGeneration } from "../model/testset-types";
 import { TestPlanTable } from "./TestPlanTable";
 
 const isForgotten = (error: Error) =>

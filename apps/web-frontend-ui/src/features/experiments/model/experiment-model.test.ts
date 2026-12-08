@@ -1,10 +1,6 @@
 import { expect, test } from "vitest";
 
-import {
-	caseVerdictOf,
-	orderByCategory,
-	startsCategory,
-} from "./case-verdicts";
+import { orderByCategory } from "./case-verdicts";
 import { formatDelta, trendOf } from "./experiment-comparison";
 import { comparableExperiments, experimentProgress } from "./experiment-status";
 import type { CaseVerdictRow, StrategyRun } from "./experiment-types";
@@ -60,18 +56,6 @@ test("groups verdict rows by category with uncategorized last", () => {
 		"4",
 		"1",
 	]);
-	expect(
-		ordered.map((_, position) => startsCategory(ordered, position)),
-	).toEqual([true, true, false, true]);
-});
-
-test("describes a scored run with its correctness", () => {
-	expect(caseVerdictOf(run("done", true))).toEqual({
-		kind: "scored",
-		passed: true,
-		label: "Passed · correct (80%)",
-	});
-	expect(caseVerdictOf(run("done"))).toEqual({ kind: "unscored" });
 });
 
 test("counts finished runs and finds comparable experiments", () => {

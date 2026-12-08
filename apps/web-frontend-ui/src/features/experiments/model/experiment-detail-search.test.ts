@@ -24,3 +24,10 @@ test("an unknown tie-break falls back to the default", () => {
 		tie: "cost",
 	});
 });
+
+test("an unknown result view falls back to the overview", () => {
+	expect(experimentDetailSearchSchema.parse({ view: "nonsense" })).toEqual({});
+	expect(experimentDetailSearchSchema.parse({ view: "latency" })).toEqual({
+		view: "latency",
+	});
+});

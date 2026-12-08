@@ -1,5 +1,5 @@
 from rag_sdk.embeddings.base import EmbeddingModel
-from rag_sdk.evaluation.base import CorrectnessJudge, HallucinationDetector
+from rag_sdk.evaluation.base import AnswerJudge, HallucinationDetector
 from rag_sdk.evaluation.evaluators.answer_evaluator import AnswerEvaluator
 from rag_sdk.tracing.base import TracingRuntime
 from rag_server.application.evaluation.registry import (
@@ -23,14 +23,13 @@ class AnswerEvaluatorFactory:
         self._tracing = tracing
 
     def evaluator(
-        self, *, embedding_model: EmbeddingModel, correctness_judge: CorrectnessJudge | None
+        self, *, embedding_model: EmbeddingModel, judge: AnswerJudge | None
     ) -> AnswerEvaluator:
-        context = EvaluationBuildContext(
-            settings=self._settings, correctness_judge=correctness_judge
-        )
+        context = EvaluationBuildContext(settings=self._settings)
         return AnswerEvaluator(
             hallucination_detector=self._hallucination_detector,
             embedding_model=embedding_model,
+            judge=judge,
             metrics=[build_metric(context) for build_metric in METRIC_BUILDERS.values()],
             gates=[build_gate(context) for build_gate in GATE_BUILDERS.values()],
             tracing=self._tracing,

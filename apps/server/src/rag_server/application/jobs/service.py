@@ -1,4 +1,5 @@
 import asyncio
+from collections import Counter
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from functools import partial
@@ -11,6 +12,7 @@ from pydantic import ValidationError
 
 from rag_sdk.core.errors import RagSdkError
 from rag_sdk.core.latency import LATENCY_DECIMAL_PLACES, elapsed_milliseconds_since
+from rag_sdk.core.schemas import summed_usage
 from rag_sdk.embeddings.base import EmbeddingModel
 from rag_sdk.embeddings.schemas import EmbeddingRequest
 from rag_sdk.evaluation.aggregation import build_calibration, build_scorecards
@@ -28,25 +30,32 @@ from rag_sdk.tracing.schemas import ExecutionScope, RootObservationRequest
 from rag_server.application.execution.service import execute_query
 from rag_server.application.jobs.contenders import (
     matching_baseline_contender,
+    plan_rescore_execution,
     providers_used_by,
     unique_strategies,
 )
-from rag_server.application.jobs.errors import UnknownJobError, UnreadableExperimentError
+from rag_server.application.jobs.errors import (
+    ExperimentNotRescorableError,
+    UnknownJobError,
+    UnreadableExperimentError,
+)
 from rag_server.application.jobs.legacy_experiments import (
     LegacyExperiment,
     experiment_from_legacy,
 )
 from rag_server.application.jobs.registry import JobRegistry
-from rag_server.application.jobs.runtime import run_in_worker
+from rag_server.application.jobs.runtime import ExperimentRuntime, run_in_worker
 from rag_server.application.jobs.schemas import (
     Contender,
     ContenderExecution,
     EvaluationCaseResult,
+    ExecutionForSelections,
     Experiment,
     ExperimentComparison,
     ExperimentExecution,
     ExperimentRequest,
     JobStatus,
+    JudgeProvenance,
     RunStatus,
     ScorecardDifference,
     StrategyRun,
@@ -70,6 +79,7 @@ CROSS_STRATEGY_AGREEMENT_METRIC = "cross_strategy_agreement"
 METRIC_DELTA_DECIMAL_PLACES = 4
 CHECKPOINT_INTERVAL_SECONDS = 5.0
 UNFINISHED_STATUSES = frozenset({JobStatus.PENDING, JobStatus.RUNNING})
+RESCORABLE_STATUSES = frozenset({JobStatus.COMPLETED, JobStatus.FAILED})
 
 
 class ExperimentCheckpoint:
@@ -286,16 +296,22 @@ def _with_cross_strategy_agreement(
     )
 
 
-def _record_agreement(runs: Sequence[StrategyRun], execution: ExperimentExecution) -> None:
+def _add_agreement(runs: Sequence[StrategyRun]) -> None:
     evaluated_runs = [
         (run, run.result, run.evaluation)
         for run in runs
         if run.result is not None and run.evaluation is not None
     ]
     agreements = cross_strategy_agreement([result.answer for _, result, _ in evaluated_runs])
-    for (run, result, evaluation), agreement in zip(evaluated_runs, agreements, strict=True):
+    for (run, _, evaluation), agreement in zip(evaluated_runs, agreements, strict=True):
         run.evaluation = _with_cross_strategy_agreement(evaluation, agreement)
-        execution.evaluator.record_scores(run.evaluation, trace_id=result.trace_id)
+
+
+def _record_agreement(runs: Sequence[StrategyRun], execution: ExperimentExecution) -> None:
+    _add_agreement(runs)
+    for run in runs:
+        if run.result is not None and run.evaluation is not None:
+            execution.evaluator.record_scores(run.evaluation, trace_id=run.result.trace_id)
 
 
 def _case_session_id(experiment_id: str, case_id: str) -> str:
@@ -353,11 +369,51 @@ def _scored_answers(experiment: Experiment) -> list[ScoredAnswer]:
             latency_ms=run.result.latency_ms,
             total_tokens=run.result.token_usage.prompt_tokens
             + run.result.token_usage.completion_tokens,
+            cost_usd=run.result.token_usage.cost_usd,
+            latency_breakdown=run.result.latency_breakdown,
+            category=case_result.category,
         )
         for case_result in experiment.cases
         for run in case_result.runs
         if run.evaluation is not None and run.result is not None
     ]
+
+
+def _run_counts(experiment: Experiment) -> Counter[str]:
+    return Counter(run.contender_id for case_result in experiment.cases for run in case_result.runs)
+
+
+def _judge_provenance(
+    experiment: Experiment, execution: ExperimentExecution
+) -> JudgeProvenance | None:
+    judge_identity = execution.evaluator.judge_identity
+    if judge_identity is None:
+        return None
+    judge_usages = [
+        run.evaluation.judge_usage
+        for case_result in experiment.cases
+        for run in case_result.runs
+        if run.evaluation is not None and run.evaluation.judge_usage is not None
+    ]
+    return JudgeProvenance(
+        model=judge_identity.model_name,
+        prompt_version=judge_identity.prompt_version,
+        judged_answer_count=len(judge_usages),
+        cost_usd=summed_usage(judge_usages).cost_usd,
+    )
+
+
+def _finished_scoring(experiment: Experiment, execution: ExperimentExecution) -> list[ScoredAnswer]:
+    scored_answers = _scored_answers(experiment)
+    experiment.scorecards = build_scorecards(
+        scored_answers,
+        experiment.baseline_contender_id,
+        run_counts=_run_counts(experiment),
+        random_seed=execution.execution_tuning.random_seed,
+    )
+    experiment.calibration = build_calibration(scored_answers)
+    experiment.judge = _judge_provenance(experiment, execution)
+    return scored_answers
 
 
 async def _run_experiment(
@@ -372,13 +428,7 @@ async def _run_experiment(
             task_group.create_task(
                 _run_case(case_result, experiment, execution, run_slots, checkpoint)
             )
-    scored_answers = _scored_answers(experiment)
-    experiment.scorecards = build_scorecards(
-        scored_answers,
-        experiment.baseline_contender_id,
-        random_seed=execution.execution_tuning.random_seed,
-    )
-    experiment.calibration = build_calibration(scored_answers)
+    scored_answers = _finished_scoring(experiment, execution)
     execution.tracing.flush()
     experiment.status = JobStatus.COMPLETED if scored_answers else JobStatus.FAILED
     experiment.finished_at = datetime.now(UTC)
@@ -504,6 +554,148 @@ def submit_experiment_job(
     return experiment
 
 
+def _answered_runs(experiment: Experiment) -> list[StrategyRun]:
+    return [
+        run
+        for case_result in experiment.cases
+        for run in case_result.runs
+        if run.result is not None
+    ]
+
+
+def _ensure_rescorable(
+    experiment: Experiment, experiments_registry: JobRegistry[Experiment]
+) -> None:
+    is_running = experiments_registry.is_running(experiment.experiment_id)
+    if is_running or experiment.status not in RESCORABLE_STATUSES:
+        raise ExperimentNotRescorableError(
+            experiment_id=experiment.experiment_id, reason="it is still running"
+        )
+    if not _answered_runs(experiment):
+        raise ExperimentNotRescorableError(
+            experiment_id=experiment.experiment_id, reason="it has no stored answers"
+        )
+
+
+async def _reevaluate_run(
+    run_slots: asyncio.Semaphore,
+    run: StrategyRun,
+    result: RAGResult,
+    case: EvaluationCase,
+    execution: ExperimentExecution,
+    experiment_id: str,
+) -> None:
+    async with run_slots:
+        run.evaluation = None
+        run.evaluation_error = None
+        try:
+            await _evaluate_run(run, result, case, execution, experiment_id)
+        except Exception as error:  # re-score boundary: the failure becomes the rescore reason
+            run.evaluation_error = str(error) or type(error).__name__
+            logger.exception(
+                "run_reevaluation_failed",
+                experiment_id=experiment_id,
+                contender_id=run.contender_id,
+            )
+
+
+async def _reevaluate_stored_answers(
+    experiment: Experiment, execution: ExperimentExecution
+) -> None:
+    run_slots = asyncio.Semaphore(execution.execution_tuning.max_concurrent_runs)
+    async with asyncio.TaskGroup() as task_group:
+        for case_result in experiment.cases:
+            for run in case_result.runs:
+                if run.result is not None:
+                    task_group.create_task(
+                        _reevaluate_run(
+                            run_slots,
+                            run,
+                            run.result,
+                            case_result.case,
+                            execution,
+                            experiment.experiment_id,
+                        )
+                    )
+    for case_result in experiment.cases:
+        _add_agreement(case_result.runs)
+
+
+def _rescore_failure(experiment: Experiment, execution: ExperimentExecution) -> str | None:
+    answered_runs = _answered_runs(experiment)
+    unevaluated_count = sum(run.evaluation is None for run in answered_runs)
+    if unevaluated_count:
+        return f"{unevaluated_count} stored answers could not be evaluated"
+    if execution.evaluator.judge_identity is None:
+        return None
+    unjudged_count = sum(
+        run.evaluation is not None and run.evaluation.judge_usage is None for run in answered_runs
+    )
+    if unjudged_count:
+        return f"the judge failed on {unjudged_count} stored answers"
+    return None
+
+
+def _apply_rescore(
+    experiment: Experiment, rescored: Experiment, execution: ExperimentExecution
+) -> None:
+    experiment.cases = rescored.cases
+    experiment.scorecards = rescored.scorecards
+    experiment.calibration = rescored.calibration
+    experiment.judge = rescored.judge
+    experiment.correctness_judge_configured = execution.correctness_judge_configured
+    experiment.rescored_at = datetime.now(UTC)
+
+
+async def _rescore_experiment(
+    experiment: Experiment,
+    finished_status: JobStatus,
+    execution: ExperimentExecution,
+    store: ExperimentStore,
+) -> None:
+    rescored = experiment.model_copy(deep=True)
+    try:
+        await _reevaluate_stored_answers(rescored, execution)
+        failure = _rescore_failure(rescored, execution)
+        if failure is None:
+            _finished_scoring(rescored, execution)
+            _apply_rescore(experiment, rescored, execution)
+            logger.info("experiment_rescored", experiment_id=experiment.experiment_id)
+        else:
+            experiment.rescore_error = failure
+            logger.error(
+                "experiment_rescore_failed",
+                experiment_id=experiment.experiment_id,
+                reason=failure,
+            )
+    finally:
+        experiment.status = finished_status
+        execution.tracing.flush()
+        await _save_experiment(
+            partial(store.save, stored_experiment(experiment)), experiment.experiment_id
+        )
+
+
+def submit_rescore_job(
+    experiment: Experiment,
+    *,
+    execution_for: ExecutionForSelections,
+    runtime: ExperimentRuntime,
+    experiments_registry: JobRegistry[Experiment],
+    store: ExperimentStore,
+) -> Experiment:
+    _ensure_rescorable(experiment, experiments_registry)
+    execution = plan_rescore_execution(
+        experiment, execution_for(experiment.provider_selections), runtime
+    )
+    rescoring = experiment.model_copy(update={"status": JobStatus.RUNNING, "rescore_error": None})
+    logger.info("experiment_rescore_submitted", experiment_id=rescoring.experiment_id)
+    experiments_registry.track(
+        rescoring, _rescore_experiment(rescoring, experiment.status, execution, store)
+    )
+    return rescoring
+
+
 def _parsed_experiment(payload_json: str) -> Experiment:
     try:
         return Experiment.model_validate_json(payload_json)
@@ -563,6 +755,19 @@ def _metric_deltas(
     }
 
 
+def _judge_changed(
+    baseline_judge: JudgeProvenance | None, comparison_judge: JudgeProvenance | None
+) -> bool:
+    if baseline_judge is None and comparison_judge is None:
+        return False
+    if baseline_judge is None or comparison_judge is None:
+        return True
+    return (baseline_judge.model, baseline_judge.prompt_version) != (
+        comparison_judge.model,
+        comparison_judge.prompt_version,
+    )
+
+
 def build_experiment_comparison(
     baseline: Experiment, comparison: Experiment
 ) -> ExperimentComparison:
@@ -594,4 +799,5 @@ def build_experiment_comparison(
         baseline=experiment_summary(baseline),
         comparison=experiment_summary(comparison),
         scorecard_differences=scorecard_differences,
+        judge_changed=_judge_changed(baseline.judge, comparison.judge),
     )

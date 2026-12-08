@@ -8,8 +8,8 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/shared/ui/table";
-import type { TestPlan } from "../model/testset-types";
 import { QUERY_TYPES } from "../model/query-types";
+import type { TestPlan } from "../model/testset-types";
 
 export function TestPlanTable({ plan }: { plan: TestPlan }) {
 	return (

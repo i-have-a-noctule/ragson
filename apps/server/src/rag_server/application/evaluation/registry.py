@@ -1,7 +1,7 @@
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
-from rag_sdk.evaluation.base import CorrectnessJudge, Gate, Metric
+from rag_sdk.evaluation.base import Gate, Metric
 from rag_sdk.evaluation.gates import (
     HallucinationDetectorGate,
     RetrievalAnswerMismatchGate,
@@ -17,15 +17,23 @@ from rag_sdk.evaluation.metrics.context import (
     OverRefusal,
     QuestionContextSimilarity,
 )
-from rag_sdk.evaluation.metrics.correctness import CorrectnessProbability
 from rag_sdk.evaluation.metrics.grounding import (
     CitationsOutsideContextCount,
     SentenceSupport,
     UnsupportedFigureCount,
 )
+from rag_sdk.evaluation.metrics.judged import (
+    JudgedCompleteness,
+    JudgedCorrectness,
+    JudgedFaithfulness,
+    JudgedRelevance,
+)
 from rag_sdk.evaluation.metrics.retrieval import (
+    HitRateAtK,
     MeanReciprocalRank,
     NormalizedDiscountedCumulativeGain,
+    PrecisionAtK,
+    RougeL,
     SourceRecall,
     TokenRecall,
 )
@@ -36,17 +44,12 @@ from rag_server.config import Settings
 @dataclass(frozen=True, slots=True)
 class EvaluationBuildContext:
     settings: Settings
-    correctness_judge: CorrectnessJudge | None
 
 
 def _over_refusal(context: EvaluationBuildContext) -> Metric:
     return OverRefusal(
         minimum_context_similarity=context.settings.evaluation_over_refusal_context_similarity
     )
-
-
-def _correctness_probability(context: EvaluationBuildContext) -> Metric:
-    return CorrectnessProbability(judge=context.correctness_judge)
 
 
 def _hallucination_detector_gate(context: EvaluationBuildContext) -> Gate:
@@ -72,11 +75,17 @@ METRIC_BUILDERS: Mapping[MetricName, Callable[[EvaluationBuildContext], Metric]]
     "tool_call_count": lambda _context: ToolCallCount(),
     "duplicate_search_count": lambda _context: DuplicateSearchCount(),
     "evidence_path_score": lambda _context: EvidencePathScore(),
-    "correctness_probability": _correctness_probability,
+    "correctness_probability": lambda _context: JudgedCorrectness(),
+    "answer_completeness": lambda _context: JudgedCompleteness(),
+    "context_faithfulness": lambda _context: JudgedFaithfulness(),
+    "question_relevance": lambda _context: JudgedRelevance(),
     "token_recall": lambda _context: TokenRecall(),
     "source_recall": lambda _context: SourceRecall(),
     "mean_reciprocal_rank": lambda _context: MeanReciprocalRank(),
     "normalized_discounted_cumulative_gain": lambda _context: NormalizedDiscountedCumulativeGain(),
+    "rouge_l_f1": lambda _context: RougeL(),
+    "hit_rate_at_k": lambda _context: HitRateAtK(),
+    "precision_at_k": lambda _context: PrecisionAtK(),
 }
 
 GATE_BUILDERS: Mapping[GateName, Callable[[EvaluationBuildContext], Gate]] = {

@@ -1,12 +1,15 @@
+import math
 import random
 from collections import defaultdict
+from collections.abc import Mapping, Sequence
 from statistics import fmean
-from typing import get_args
+from typing import Final, Literal, get_args
 
 from rag_sdk.evaluation.schemas import (
     CalibrationReport,
     GateCalibration,
     GateName,
+    LatencyStage,
     MetricSummary,
     ReferenceFreeMetric,
     ScorecardMetric,
@@ -18,6 +21,10 @@ from rag_sdk.evaluation.schemas import (
 BOOTSTRAP_RESAMPLE_COUNT = 1000
 CONFIDENCE_LEVEL = 0.95
 CORRECTNESS_THRESHOLD = 0.5
+MEDIAN_FRACTION = 0.50
+TAIL_FRACTION = 0.90
+EXTREME_TAIL_FRACTION = 0.99
+UNATTRIBUTED_STAGE: Final[Literal["unattributed"]] = "unattributed"
 HIGHER_VALUE_SIGNALS_INCORRECT: dict[ReferenceFreeMetric, bool] = {
     "unsupported_figure_count": True,
     "hallucinated_character_fraction": True,
@@ -28,7 +35,18 @@ HIGHER_VALUE_SIGNALS_INCORRECT: dict[ReferenceFreeMetric, bool] = {
 }
 
 
-def summarize(values: list[float], *, random_seed: int) -> MetricSummary:
+def _percentile(sorted_values: Sequence[float], fraction: float) -> float:
+    position = fraction * (len(sorted_values) - 1)
+    lower_position = math.floor(position)
+    upper_position = min(lower_position + 1, len(sorted_values) - 1)
+    lower_value = sorted_values[lower_position]
+    upper_value = sorted_values[upper_position]
+    return lower_value + (upper_value - lower_value) * (position - lower_position)
+
+
+def summarize(
+    values: list[float], *, random_seed: int, total_count: int | None = None
+) -> MetricSummary:
     generator = random.Random(random_seed)
     resampled_means = sorted(
         fmean(generator.choices(values, k=len(values))) for _ in range(BOOTSTRAP_RESAMPLE_COUNT)
@@ -36,11 +54,16 @@ def summarize(values: list[float], *, random_seed: int) -> MetricSummary:
     tail_fraction = (1 - CONFIDENCE_LEVEL) / 2
     low_position = int(tail_fraction * BOOTSTRAP_RESAMPLE_COUNT)
     high_position = int((1 - tail_fraction) * BOOTSTRAP_RESAMPLE_COUNT) - 1
+    sorted_values = sorted(values)
     return MetricSummary(
         mean=fmean(values),
         confidence_interval_low=resampled_means[low_position],
         confidence_interval_high=resampled_means[high_position],
         sample_count=len(values),
+        percentile_50=_percentile(sorted_values, MEDIAN_FRACTION),
+        percentile_90=_percentile(sorted_values, TAIL_FRACTION),
+        percentile_99=_percentile(sorted_values, EXTREME_TAIL_FRACTION),
+        total_count=total_count,
     )
 
 
@@ -55,16 +78,53 @@ def scorecard_values(scored_answer: ScoredAnswer) -> dict[ScorecardMetric, float
         "gate_pass_rate": 1.0 if evaluation.passed else 0.0,
         "latency_ms": scored_answer.latency_ms,
         "total_tokens": float(scored_answer.total_tokens),
+        **({"cost_usd": scored_answer.cost_usd} if scored_answer.cost_usd is not None else {}),
     }
 
 
-def _summaries(
-    values_by_metric: dict[ScorecardMetric, list[float]], *, random_seed: int
-) -> dict[ScorecardMetric, MetricSummary]:
+def stage_values(scored_answer: ScoredAnswer) -> dict[LatencyStage, float]:
+    breakdown = scored_answer.latency_breakdown
+    unattributed_ms = max(scored_answer.latency_ms - sum(breakdown.values()), 0.0)
+    return {**breakdown, UNATTRIBUTED_STAGE: unattributed_ms}
+
+
+def _summaries[Metric: str](
+    values_by_metric: Mapping[Metric, list[float]],
+    *,
+    random_seed: int,
+    total_count: int | None = None,
+) -> dict[Metric, MetricSummary]:
     return {
-        metric: summarize(values, random_seed=random_seed)
+        metric: summarize(values, random_seed=random_seed, total_count=total_count)
         for metric, values in values_by_metric.items()
         if values
+    }
+
+
+def _stage_summaries(
+    answers: list[ScoredAnswer], *, random_seed: int
+) -> dict[LatencyStage, MetricSummary]:
+    values_per_answer = [stage_values(answer) for answer in answers]
+    stages: list[LatencyStage] = list(
+        dict.fromkeys(stage for values in values_per_answer for stage in values)
+    )
+    # A stage an answer did not run took 0 ms there, so the stage means add up to the mean latency.
+    values_by_stage: dict[LatencyStage, list[float]] = {
+        stage: [values.get(stage, 0.0) for values in values_per_answer] for stage in stages
+    }
+    return _summaries(values_by_stage, random_seed=random_seed)
+
+
+def _category_summaries(
+    answers: list[ScoredAnswer], *, random_seed: int
+) -> dict[str, dict[ScorecardMetric, MetricSummary]]:
+    answers_by_category: dict[str, list[ScoredAnswer]] = defaultdict(list)
+    for answer in answers:
+        if answer.category is not None:
+            answers_by_category[answer.category].append(answer)
+    return {
+        category: _summaries(_metric_values(category_answers), random_seed=random_seed)
+        for category, category_answers in answers_by_category.items()
     }
 
 
@@ -95,7 +155,11 @@ def _metric_values(answers: list[ScoredAnswer]) -> dict[ScorecardMetric, list[fl
 
 
 def build_scorecards(
-    scored_answers: list[ScoredAnswer], baseline_contender_id: str, *, random_seed: int
+    scored_answers: list[ScoredAnswer],
+    baseline_contender_id: str,
+    *,
+    run_counts: Mapping[str, int],
+    random_seed: int,
 ) -> list[StrategyScorecard]:
     answers_by_contender: dict[str, list[ScoredAnswer]] = defaultdict(list)
     for answer in scored_answers:
@@ -110,7 +174,13 @@ def build_scorecards(
                 contender_id=contender_id,
                 strategy=first_answer.strategy,
                 index_id=first_answer.index_id,
-                metrics=_summaries(_metric_values(answers), random_seed=random_seed),
+                metrics=_summaries(
+                    _metric_values(answers),
+                    random_seed=random_seed,
+                    total_count=run_counts.get(contender_id),
+                ),
+                stage_latency=_stage_summaries(answers, random_seed=random_seed),
+                by_category=_category_summaries(answers, random_seed=random_seed),
                 difference_from_baseline=(
                     {}
                     if is_baseline

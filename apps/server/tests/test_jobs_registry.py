@@ -14,7 +14,7 @@ from rag_sdk.testing.language_models import FakeLanguageModel
 from rag_sdk.testing.tracing import RecordingTracingRuntime
 from rag_server.application.jobs import service as jobs_service
 from rag_server.application.jobs.contenders import plan_experiment_execution
-from rag_server.application.jobs.errors import UnknownJobError
+from rag_server.application.jobs.errors import ExperimentNotRescorableError, UnknownJobError
 from rag_server.application.jobs.registry import MAX_COMPLETED_JOBS, JobRegistry
 from rag_server.application.jobs.runtime import ExperimentRuntime
 from rag_server.application.jobs.schemas import (
@@ -23,13 +23,16 @@ from rag_server.application.jobs.schemas import (
     ExperimentExecution,
     ExperimentRequest,
     JobStatus,
+    JudgeProvenance,
     RunStatus,
 )
 from rag_server.application.jobs.service import (
+    build_experiment_comparison,
     list_experiment_summaries,
     load_experiment,
     stored_experiment,
     submit_experiment_job,
+    submit_rescore_job,
 )
 from rag_server.infrastructure.app_database.base import ExperimentStore
 from rag_server.infrastructure.app_database.errors import UnknownExperimentError
@@ -348,3 +351,56 @@ async def test_cancel_running_stops_every_tracked_task():
     await asyncio.wait_for(registry.cancel_running(), timeout=1)
 
     assert not registry._running_tasks
+
+
+def judged_experiment(prompt_version: str) -> Experiment:
+    return finished_experiment(JobStatus.COMPLETED).model_copy(
+        update={
+            "judge": JudgeProvenance(
+                model="jev", prompt_version=prompt_version, judged_answer_count=0, cost_usd=None
+            )
+        }
+    )
+
+
+def test_a_comparison_flags_a_change_of_judge_prompt():
+    same = build_experiment_comparison(judged_experiment("a1"), judged_experiment("a1"))
+    changed = build_experiment_comparison(judged_experiment("a1"), judged_experiment("b2"))
+
+    assert same.judge_changed is False
+    assert changed.judge_changed is True
+
+
+def test_a_running_or_unanswered_experiment_cannot_be_rescored(tmp_path):
+    harness = build_harness(tmp_path)
+
+    for experiment, reason in (
+        (finished_experiment(JobStatus.RUNNING), "still running"),
+        (finished_experiment(JobStatus.COMPLETED), "no stored answers"),
+    ):
+        with pytest.raises(ExperimentNotRescorableError, match=reason):
+            submit_rescore_job(
+                experiment,
+                execution_for=harness.execution_for_selections,
+                runtime=ExperimentRuntime.build(worker_threads=1, runs_per_connection=1),
+                experiments_registry=JobRegistry(),
+                store=harness.app_database.experiments,
+            )
+
+
+async def test_a_second_rescore_of_the_same_experiment_is_refused(tmp_path):
+    harness = build_harness(tmp_path)
+    registry: JobRegistry[Experiment] = JobRegistry()
+    experiment = finished_experiment(JobStatus.COMPLETED)
+    release = asyncio.Event()
+    registry.track(experiment, release.wait())
+
+    with pytest.raises(ExperimentNotRescorableError, match="still running"):
+        submit_rescore_job(
+            experiment,
+            execution_for=harness.execution_for_selections,
+            runtime=ExperimentRuntime.build(worker_threads=1, runs_per_connection=1),
+            experiments_registry=registry,
+            store=harness.app_database.experiments,
+        )
+    release.set()

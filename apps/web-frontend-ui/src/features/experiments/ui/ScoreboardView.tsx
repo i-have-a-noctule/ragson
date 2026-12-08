@@ -1,0 +1,167 @@
+import { ListOrdered, SlidersHorizontal } from "lucide-react";
+import { Fragment } from "react";
+import { useStrategyDirectory } from "@/features/strategies";
+import { formatInt } from "@/shared/lib/format";
+import { EmptyState } from "@/shared/ui/EmptyState";
+import { Meter, Panel, PanelGrid } from "@/shared/ui/Panel";
+import {
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "@/shared/ui/table";
+import type { Experiment, MetricSummary } from "../model/experiment-types";
+import {
+	bestContenderOf,
+	columnValue,
+	formatColumnValue,
+	isUnitInterval,
+	type ScoreboardColumn,
+	summaryOf,
+	visibleGroups,
+} from "../model/scoreboard-columns";
+import { contenderLabelOf } from "../model/tournament";
+
+function coverageText(summary: MetricSummary) {
+	return summary.total_count == null
+		? `${formatInt(summary.sample_count)} scored`
+		: `${formatInt(summary.sample_count)} / ${formatInt(summary.total_count)} scored`;
+}
+
+function scoreTooltip(scoreColumn: ScoreboardColumn, summary: MetricSummary) {
+	if (scoreColumn.statistic !== "mean") return coverageText(summary);
+	const low = formatColumnValue(scoreColumn, summary.confidence_interval_low);
+	const high = formatColumnValue(scoreColumn, summary.confidence_interval_high);
+	return `95% confidence interval: ${low} to ${high}. ${coverageText(summary)}.`;
+}
+
+function ScoreCell({
+	scoreColumn,
+	summary,
+	isBest,
+}: {
+	scoreColumn: ScoreboardColumn;
+	summary: MetricSummary | undefined;
+	isBest: boolean;
+}) {
+	const value = columnValue(scoreColumn, summary);
+	if (value === null || !summary) return <span className="muted">n/a</span>;
+	const formatted = formatColumnValue(scoreColumn, value);
+	const tooltip = scoreTooltip(scoreColumn, summary);
+	if (!isUnitInterval(scoreColumn))
+		return (
+			<span
+				className="metric-value mc-mono"
+				data-best={isBest || undefined}
+				title={tooltip}
+			>
+				{formatted}
+			</span>
+		);
+	return (
+		<span
+			className="experiment-meter-cell"
+			data-best={isBest || undefined}
+			title={tooltip}
+		>
+			<Meter fraction={value} label={tooltip} isBest={isBest} />
+			<span className="mc-mono">{formatted}</span>
+		</span>
+	);
+}
+
+export function ScoreboardView({ experiment }: { experiment: Experiment }) {
+	const directory = useStrategyDirectory();
+	const scorecards = experiment.scorecards ?? [];
+	const groups = visibleGroups(scorecards);
+	if (groups.length === 0)
+		return (
+			<EmptyState icon={ListOrdered} title="No scores yet">
+				The scoreboard fills in when the first answers are scored.
+			</EmptyState>
+		);
+	const columns = groups.flatMap((group) => group.columns);
+	const bestContenders = new Map(
+		columns.map((scoreColumn) => [
+			scoreColumn.id,
+			bestContenderOf(scoreColumn, scorecards),
+		]),
+	);
+	return (
+		<PanelGrid label="Scoreboard">
+			<Panel
+				icon={ListOrdered}
+				title="Scoreboard"
+				titleId="experiment-scorecards-title"
+				aside={
+					<span className="mc-sub">
+						Violet is the best value of a column. Hover a value for its 95%
+						confidence interval and how many answers it covers.
+					</span>
+				}
+			>
+				<Table containerClassName="table-scroll-capped">
+					<caption className="sr-only">Scores per contender</caption>
+					<TableHeader>
+						<TableRow>
+							<TableHead scope="col" rowSpan={2} className="sticky-col">
+								<span className="th-label">
+									<SlidersHorizontal aria-hidden="true" />
+									Contender
+								</span>
+							</TableHead>
+							{groups.map((group) => (
+								<TableHead
+									key={group.id}
+									scope="colgroup"
+									colSpan={group.columns.length}
+									icon={group.icon}
+								>
+									{group.label}
+								</TableHead>
+							))}
+						</TableRow>
+						<TableRow>
+							{groups.map((group) => (
+								<Fragment key={group.id}>
+									{group.columns.map((scoreColumn) => (
+										<TableHead
+											key={scoreColumn.id}
+											scope="col"
+											title={`${scoreColumn.description} ${scoreColumn.direction === "higher" ? "Higher" : "Lower"} is better.`}
+										>
+											{scoreColumn.label}
+										</TableHead>
+									))}
+								</Fragment>
+							))}
+						</TableRow>
+					</TableHeader>
+					<TableBody>
+						{scorecards.map((scorecard) => (
+							<TableRow key={scorecard.contender_id}>
+								<TableHead scope="row" className="sticky-col">
+									{contenderLabelOf(experiment, scorecard, directory)}
+								</TableHead>
+								{columns.map((scoreColumn) => (
+									<TableCell key={scoreColumn.id}>
+										<ScoreCell
+											scoreColumn={scoreColumn}
+											summary={summaryOf(scoreColumn, scorecard)}
+											isBest={
+												bestContenders.get(scoreColumn.id) ===
+												scorecard.contender_id
+											}
+										/>
+									</TableCell>
+								))}
+							</TableRow>
+						))}
+					</TableBody>
+				</Table>
+			</Panel>
+		</PanelGrid>
+	);
+}

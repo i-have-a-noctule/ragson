@@ -10,3 +10,10 @@ class UnreadableExperimentError(Exception):
         super().__init__(
             f"experiment {experiment_id} was saved in a format this version cannot read"
         )
+
+
+class ExperimentNotRescorableError(Exception):
+    def __init__(self, *, experiment_id: str, reason: str) -> None:
+        self.experiment_id = experiment_id
+        self.reason = reason
+        super().__init__(f"experiment {experiment_id} cannot be re-scored: {reason}")

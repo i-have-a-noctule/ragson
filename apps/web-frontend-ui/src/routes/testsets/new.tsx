@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-
-import { NewTestsetPage, newTestsetSearchSchema } from "@/features/testsets";
 import { knowledgeBasesQueryOptions } from "@/features/knowledge-bases";
+import { NewTestsetPage, newTestsetSearchSchema } from "@/features/testsets";
 
 export const Route = createFileRoute("/testsets/new")({
 	validateSearch: newTestsetSearchSchema,

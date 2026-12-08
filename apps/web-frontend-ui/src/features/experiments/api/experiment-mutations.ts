@@ -29,3 +29,17 @@ export function useSubmitExperiment() {
 			queryClient.invalidateQueries({ queryKey: experimentKeys.all }),
 	});
 }
+
+export function useRescoreExperiment(experimentId: string) {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: async () =>
+			dataOf(
+				await api.POST("/experiments/{experiment_id}/rescore", {
+					params: { path: { experiment_id: experimentId } },
+				}),
+			),
+		onSuccess: () =>
+			queryClient.invalidateQueries({ queryKey: experimentKeys.all }),
+	});
+}

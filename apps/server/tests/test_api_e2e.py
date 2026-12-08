@@ -11,12 +11,15 @@ from fastapi.testclient import TestClient
 
 from rag_sdk.chunking.schemas import RecursiveChunking
 from rag_sdk.core.progress import ProgressListener, ProgressUpdate, ignore_progress
+from rag_sdk.evaluation.errors import AnswerJudgeError
+from rag_sdk.evaluation.schemas import AnswerJudgment, AnswerJudgmentRequest
 from rag_sdk.ingestion.errors import IngestionError
 from rag_sdk.ingestion.pipeline import IngestionPipeline
 from rag_sdk.ingestion.schemas import IngestionReport, IngestionRequest
 from rag_sdk.language_models.errors import LanguageModelRequestError
 from rag_sdk.language_models.schemas import CompletionRequest, CompletionResult
 from rag_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME, FakeEmbeddingModel
+from rag_sdk.testing.evaluation import FakeAnswerJudge
 from rag_sdk.testing.language_models import FakeLanguageModel
 from rag_sdk.testing.vector_stores import FakeVectorStore
 from rag_sdk.tracing.noop import NoopTracingRuntime
@@ -898,7 +901,14 @@ def test_experiment_scores_every_case_and_builds_scorecards(tmp_path):
     assert experiment["scorecards"][0]["difference_from_baseline"] == {}
     assert "gate_pass_rate" in experiment["scorecards"][1]["difference_from_baseline"]
     assert experiment["calibration"]["labeled_answer_count"] == 4
-    assert len(harness.correctness_judge.calls) == 4
+    assert len(harness.answer_judge.calls) == 4
+    assert experiment["judge"] == {
+        "model": "fake-answer-judge",
+        "prompt_version": "fake-prompt",
+        "judged_answer_count": 4,
+        "cost_usd": None,
+    }
+    assert experiment["scorecards"][0]["metrics"]["latency_ms"]["total_count"] == 2
     (summary,) = summaries
     assert summary["testset_name"] == "Demo questions"
     assert summary["knowledge_base_id"] == "demo_kb"
@@ -1108,6 +1118,7 @@ def test_experiments_compare_matching_contenders_and_read_old_payloads(tmp_path)
 
     assert comparison.status_code == 200, comparison.text
     assert comparison.json()["baseline"]["experiment_id"] == baseline_id
+    assert comparison.json()["judge_changed"] is False
     assert [
         (
             difference["contender_id"],
@@ -1118,6 +1129,7 @@ def test_experiments_compare_matching_contenders_and_read_old_payloads(tmp_path)
         for difference in comparison.json()["scorecard_differences"]
     ] == [("mine", "wide", "simple", "default")]
     assert legacy.status_code == 200, legacy.text
+    assert legacy.json()["judge"] is None
     assert [item["contender_id"] for item in legacy.json()["contenders"]] == [
         "simple-default",
         "hybrid_bm25-default",
@@ -1161,3 +1173,62 @@ def test_an_experiment_stores_its_own_parallel_runs(tmp_path):
     assert rejected_counts == [422, 422]
     assert experiment["status"] == "completed", experiment
     assert experiment["execution_tuning"]["max_concurrent_runs"] == 3
+
+
+class FailingAnswerJudge(FakeAnswerJudge):
+    @override
+    def _judge(self, request: AnswerJudgmentRequest) -> AnswerJudgment:
+        raise AnswerJudgeError("judge unavailable")
+
+
+def run_demo_experiment(client: TestClient) -> dict:
+    client.post("/knowledge-bases/demo_kb/ingest")
+    experiment_id = client.post("/experiments", json=demo_experiment_request()).json()[
+        "experiment_id"
+    ]
+    return wait_for_experiment(client, experiment_id)
+
+
+def test_a_rescore_evaluates_the_stored_answers_again(tmp_path):
+    client, harness = make_experiment_client(tmp_path)
+    with client:
+        experiment = run_demo_experiment(client)
+        judge_calls_after_run = len(harness.answer_judge.calls)
+        rescore = client.post(f"/experiments/{experiment['experiment_id']}/rescore")
+        rescored = wait_for_experiment(client, experiment["experiment_id"])
+        stored = harness.app_database.experiments.get(experiment["experiment_id"])
+
+    assert rescore.status_code == 202, rescore.text
+    assert rescore.json()["status"] == "running"
+    assert rescored["status"] == "completed"
+    assert rescored["rescored_at"] is not None
+    assert rescored["rescore_error"] is None
+    assert rescored["judge"]["judged_answer_count"] == 2
+    assert len(harness.answer_judge.calls) == 2 * judge_calls_after_run
+    assert "rescored_at" in stored.payload_json
+    assert [case_result["runs"][0]["result"]["answer"] for case_result in rescored["cases"]] == [
+        case_result["runs"][0]["result"]["answer"] for case_result in experiment["cases"]
+    ]
+
+
+def test_a_failed_rescore_keeps_the_stored_scores(tmp_path):
+    client, harness = make_experiment_client(tmp_path)
+    with client:
+        experiment = run_demo_experiment(client)
+        harness.answer_judge = FailingAnswerJudge()
+        client.post(f"/experiments/{experiment['experiment_id']}/rescore")
+        after_failure = wait_for_experiment(client, experiment["experiment_id"])
+
+    assert after_failure["status"] == "completed"
+    assert after_failure["rescored_at"] is None
+    assert "judge failed on 2" in after_failure["rescore_error"]
+    assert after_failure["cases"] == experiment["cases"]
+    assert after_failure["scorecards"] == experiment["scorecards"]
+
+
+def test_an_unknown_experiment_cannot_be_rescored(tmp_path):
+    client, _ = make_experiment_client(tmp_path)
+    with client:
+        unknown = client.post("/experiments/missing/rescore")
+
+    assert unknown.status_code == 404

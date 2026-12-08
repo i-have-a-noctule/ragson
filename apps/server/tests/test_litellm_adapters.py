@@ -6,6 +6,10 @@ from openai import APIError
 
 from rag_sdk.embeddings.errors import EmbeddingCountMismatchError, EmbeddingRequestError
 from rag_sdk.embeddings.schemas import EmbeddingRequest
+from rag_sdk.evaluation.errors import AnswerJudgeError
+from rag_sdk.evaluation.evaluators.decision_answer_judge import DecisionAnswerJudge
+from rag_sdk.evaluation.schemas import AnswerJudgmentRequest
+from rag_sdk.integrations.litellm.decision_model import LiteLLMDecisionModel
 from rag_sdk.integrations.litellm.embedding_model import LiteLLMEmbeddingModel
 from rag_sdk.integrations.litellm.language_model import LiteLLMLanguageModel, to_tool_call
 from rag_sdk.integrations.litellm.runtime import get_litellm
@@ -178,3 +182,25 @@ def test_the_last_rate_limit_response_raises_a_rate_limit_error(mocker):
         language_model.complete(CompletionRequest(messages=(ChatMessage.user("hola"),)))
     assert isinstance(raised.value, LanguageModelRequestError)
     assert SECRET_API_KEY not in str(raised.value)
+
+
+def test_an_out_of_range_decision_probability_fails_the_judgment_not_the_case(mocker):
+    mocker.patch(
+        "litellm.systemone",
+        return_value=SimpleNamespace(
+            answers={
+                "context_faithfulness": SimpleNamespace(type="noul", noul=1.4),
+                "question_relevance": SimpleNamespace(type="noul", noul=0.9),
+            },
+            usage=None,
+            hidden_params={},
+        ),
+    )
+    judge = DecisionAnswerJudge(
+        decision_model=LiteLLMDecisionModel(
+            call_arguments=CALL_ARGUMENTS, display_model_name="test-model", max_attempts=1
+        )
+    )
+
+    with pytest.raises(AnswerJudgeError, match="invalid probability"):
+        judge.judge(AnswerJudgmentRequest(question="Q?", answer="A", context_texts=("C",)))
