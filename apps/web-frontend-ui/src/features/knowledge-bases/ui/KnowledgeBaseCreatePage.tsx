@@ -217,7 +217,15 @@ export function KnowledgeBaseCreatePage({
 
 	return (
 		<div className="workspace-section">
-			<BackLink to="/knowledge-bases" label="Knowledge bases" />
+			{isAddingDocuments && knowledgeBase ? (
+				<BackLink
+					to="/knowledge-bases/$knowledgeBaseId"
+					params={{ knowledgeBaseId: knowledgeBase.id }}
+					label={displayNameOf(knowledgeBase)}
+				/>
+			) : (
+				<BackLink to="/knowledge-bases" label="Knowledge bases" />
+			)}
 			<PageHeader
 				icon={Layers}
 				title={title}

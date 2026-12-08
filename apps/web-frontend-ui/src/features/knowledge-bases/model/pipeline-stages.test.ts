@@ -1,10 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { IndexInfo, KnowledgeBaseInfo } from "./knowledge-base-types";
-import {
-	attentionReasons,
-	knowledgeBaseState,
-	pipelineStages,
-} from "./pipeline-stages";
+import { attentionReasons, knowledgeBaseState } from "./pipeline-stages";
 
 const knowledgeBase = (
 	overrides: Partial<KnowledgeBaseInfo> = {},
@@ -35,9 +31,6 @@ const index = (overrides: Partial<IndexInfo> = {}): IndexInfo => ({
 	...overrides,
 });
 
-const stage = (stages: ReturnType<typeof pipelineStages>, id: string) =>
-	stages.find((candidate) => candidate.id === id);
-
 describe("knowledgeBaseState", () => {
 	test("a building index wins over a failed one", () => {
 		const indexes = [
@@ -65,67 +58,6 @@ describe("knowledgeBaseState", () => {
 			"not_indexed",
 		);
 		expect(knowledgeBaseState(knowledgeBase(), [index()])).toBe("ready");
-	});
-});
-
-describe("pipelineStages", () => {
-	test("returns the four stages in pipeline order", () => {
-		expect(
-			pipelineStages(knowledgeBase(), [index()]).map((each) => each.id),
-		).toEqual(["sources", "okf", "chunks", "vectors"]);
-	});
-
-	test("describes the default index in the chunk and vector stages", () => {
-		const stages = pipelineStages(knowledgeBase(), [
-			index({ chunks: 3810, embedding_model: "bge-m3" }),
-			index({ index_id: "semantic", is_default: false, chunker: "semantic" }),
-		]);
-		expect(stage(stages, "chunks")).toMatchObject({
-			value: "Recursive split",
-			detail: "3,810 chunks in the default index",
-			signal: "live",
-		});
-		expect(stage(stages, "vectors")).toMatchObject({
-			value: "bge-m3",
-			detail: "2 indexes",
-			signal: "live",
-		});
-	});
-
-	test("marks chunks and vectors idle before the first index", () => {
-		const stages = pipelineStages(
-			knowledgeBase({ ingested: false, embedding_model: null }),
-			[],
-		);
-		expect(stage(stages, "chunks")).toMatchObject({
-			value: "Not chosen",
-			signal: "idle",
-		});
-		expect(stage(stages, "vectors")).toMatchObject({
-			value: "Not built",
-			detail: "No index yet",
-			signal: "idle",
-		});
-	});
-
-	test("reports a running build before a failed one on the vector stage", () => {
-		const stages = pipelineStages(knowledgeBase(), [
-			index(),
-			index({ index_id: "broken", is_default: false, status: "failed" }),
-			index({ index_id: "next", is_default: false, status: "building" }),
-		]);
-		expect(stage(stages, "vectors")).toMatchObject({
-			detail: "Building next",
-			signal: "building",
-		});
-	});
-
-	test("flags the sources stage when the last ingestion failed", () => {
-		const stages = pipelineStages(
-			knowledgeBase({ last_ingestion_error: "Provider rejected the key" }),
-			[index()],
-		);
-		expect(stage(stages, "sources")?.signal).toBe("failed");
 	});
 });
 

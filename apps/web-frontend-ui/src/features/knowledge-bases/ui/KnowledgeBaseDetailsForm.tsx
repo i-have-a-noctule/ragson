@@ -1,4 +1,4 @@
-import { AlignLeft, Check, Languages, Pencil, Tag } from "lucide-react";
+import { AlignLeft, Check, Languages, Tag } from "lucide-react";
 import { type SyntheticEvent, useId, useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
@@ -26,14 +26,11 @@ import { ReadinessHint } from "./ReadinessHint";
 
 interface KnowledgeBaseDetailsFormProps {
 	knowledgeBase: KnowledgeBaseInfo;
-	onCancel: () => void;
-	onSaved: (message: string) => void;
 }
 
+/** The Details tab form: always open, Save turns on once a field changes. */
 export function KnowledgeBaseDetailsForm({
 	knowledgeBase,
-	onCancel,
-	onSaved,
 }: KnowledgeBaseDetailsFormProps) {
 	const updateDetails = useUpdateKnowledgeBaseDetails();
 	const [name, setName] = useState(knowledgeBase.name ?? knowledgeBase.id);
@@ -42,23 +39,29 @@ export function KnowledgeBaseDetailsForm({
 	);
 	const [textLanguage, setTextLanguage] = useState(knowledgeBase.text_language);
 	const [failureMessage, setFailureMessage] = useState<string | null>(null);
+	const [savedMessage, setSavedMessage] = useState<string | null>(null);
 	const fieldId = `knowledge-base-details-${knowledgeBase.id}`;
 	const isSaving = updateDetails.isPending;
 	const readiness = detailsReadiness(name);
 	const readinessHintId = useId();
 	const isBlocked = !isSaving && !readiness.ready;
+	const hasChanges =
+		name.trim() !== (knowledgeBase.name ?? knowledgeBase.id) ||
+		description.trim() !== (knowledgeBase.description ?? "") ||
+		textLanguage !== knowledgeBase.text_language;
 
 	const submit = async (event: SyntheticEvent<HTMLFormElement>) => {
 		event.preventDefault();
 		const details = detailsFromDraft(name, description, textLanguage);
 		if (!details) return;
 		setFailureMessage(null);
+		setSavedMessage(null);
 		try {
 			await updateDetails.mutateAsync({
 				knowledgeBaseId: knowledgeBase.id,
 				details,
 			});
-			onSaved(`Saved the details of ${details.name}.`);
+			setSavedMessage(`Saved the details of ${details.name}.`);
 		} catch (error) {
 			setFailureMessage(messageOf(error, "The details could not be saved."));
 		}
@@ -71,9 +74,8 @@ export function KnowledgeBaseDetailsForm({
 			aria-labelledby={`${fieldId}-title`}
 			onSubmit={(event) => void submit(event)}
 		>
-			<h3 className="block-title" id={`${fieldId}-title`}>
-				<Pencil className="title-icon" aria-hidden="true" />
-				Edit details
+			<h3 className="sr-only" id={`${fieldId}-title`}>
+				Details of {knowledgeBase.id}
 			</h3>
 			<div className="field">
 				<Label htmlFor={`${fieldId}-name`} icon={Tag}>
@@ -135,16 +137,16 @@ export function KnowledgeBaseDetailsForm({
 			</div>
 			{failureMessage && <Alert>{failureMessage}</Alert>}
 			<div className="run-actions">
-				<Button type="button" variant="quiet" onClick={onCancel}>
-					Cancel
-				</Button>
+				<p className="form-note" role="status">
+					{savedMessage}
+				</p>
 				{isBlocked && (
 					<ReadinessHint id={readinessHintId} readiness={readiness} />
 				)}
 				<Button
 					type="submit"
 					variant="primary"
-					disabled={isSaving || !readiness.ready}
+					disabled={isSaving || !readiness.ready || !hasChanges}
 					aria-busy={isSaving || undefined}
 					aria-describedby={isBlocked ? readinessHintId : undefined}
 				>

@@ -192,7 +192,9 @@ export function KnowledgeBaseIndexes({
 			empty={null}
 			rowActions={(index) =>
 				index.is_default ? (
-					<span className="hint">Replace it with Re-index</span>
+					<span className="hint">
+						Make another index the default to remove it
+					</span>
 				) : (
 					<span className="data-table-row-actions">
 						<MakeDefaultButton index={index} onMakeDefault={onMakeDefault} />

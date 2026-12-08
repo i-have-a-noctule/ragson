@@ -1,0 +1,142 @@
+import { Link } from "@tanstack/react-router";
+import { Database, Hammer } from "lucide-react";
+import { useState } from "react";
+import { messageOf } from "@/shared/api/api-error";
+import { formatInt } from "@/shared/lib/format";
+import { Alert } from "@/shared/ui/Alert";
+import { Button } from "@/shared/ui/button";
+import { EmptyState } from "@/shared/ui/EmptyState";
+import { Section } from "@/shared/ui/Section";
+import type {
+	IndexInfo,
+	KnowledgeBaseInfo,
+} from "../model/knowledge-base-types";
+import { KnowledgeBaseIndexes } from "./KnowledgeBaseIndexes";
+
+type Notice = { message: string; isError: boolean } | null;
+
+interface KnowledgeBaseIndexesTabProps {
+	knowledgeBase: KnowledgeBaseInfo;
+	indexes: IndexInfo[];
+	loadError: string | undefined;
+	onDeleteIndexes: (indexes: IndexInfo[]) => Promise<void>;
+	onMakeDefaultIndex: (index: IndexInfo) => Promise<void>;
+}
+
+function BuildIndexLink({
+	knowledgeBaseId,
+	label,
+}: {
+	knowledgeBaseId: string;
+	label: string;
+}) {
+	return (
+		<Button asChild variant="secondary">
+			<Link
+				to="/knowledge-bases/new-index"
+				search={{ knowledgeBaseId, from: "details" }}
+			>
+				<Hammer size={14} aria-hidden="true" />
+				{label}
+			</Link>
+		</Button>
+	);
+}
+
+/** Every index of one knowledge base: compare, promote, delete, or build another one. */
+export function KnowledgeBaseIndexesTab({
+	knowledgeBase,
+	indexes,
+	loadError,
+	onDeleteIndexes,
+	onMakeDefaultIndex,
+}: KnowledgeBaseIndexesTabProps) {
+	const [notice, setNotice] = useState<Notice>(null);
+	const isBuiltIn = knowledgeBase.origin === "built_in";
+
+	const deleteIndexes = async (deleted: IndexInfo[]) => {
+		try {
+			await onDeleteIndexes(deleted);
+			setNotice({
+				message:
+					deleted.length === 1
+						? `Deleted index ${deleted[0].index_id}.`
+						: `Deleted ${formatInt(deleted.length)} indexes.`,
+				isError: false,
+			});
+		} catch (error) {
+			setNotice({
+				message: messageOf(error, "The indexes could not be deleted."),
+				isError: true,
+			});
+		}
+	};
+
+	const makeDefaultIndex = async (index: IndexInfo) => {
+		try {
+			await onMakeDefaultIndex(index);
+			setNotice({
+				message: `${index.index_id} is now the default index. The previous default is kept as its own index.`,
+				isError: false,
+			});
+		} catch (error) {
+			setNotice({
+				message: messageOf(error, "The index could not be made the default."),
+				isError: true,
+			});
+		}
+	};
+
+	if (loadError) return <Alert>{loadError}</Alert>;
+	if (indexes.length === 0)
+		return (
+			<EmptyState
+				icon={Database}
+				title="No index yet"
+				action={
+					!isBuiltIn && (
+						<BuildIndexLink
+							knowledgeBaseId={knowledgeBase.id}
+							label="Build first index"
+						/>
+					)
+				}
+			>
+				{isBuiltIn
+					? "The backend builds the default index on startup."
+					: "An index splits the documents into chunks and embeds them, so experiments can search them."}
+			</EmptyState>
+		);
+	return (
+		<Section
+			icon={Database}
+			title="Indexes"
+			titleId="knowledge-base-indexes-title"
+			aside={
+				<BuildIndexLink
+					knowledgeBaseId={knowledgeBase.id}
+					label="Build index"
+				/>
+			}
+		>
+			<p className="hint">
+				Each index chunks and embeds the same documents in its own way, so
+				experiments can compare them.
+			</p>
+			<div role="status">
+				{notice &&
+					(notice.isError ? (
+						<Alert announces={false}>{notice.message}</Alert>
+					) : (
+						<p className="form-note">{notice.message}</p>
+					))}
+			</div>
+			<KnowledgeBaseIndexes
+				knowledgeBaseId={knowledgeBase.id}
+				indexes={indexes}
+				onDelete={deleteIndexes}
+				onMakeDefault={makeDefaultIndex}
+			/>
+		</Section>
+	);
+}

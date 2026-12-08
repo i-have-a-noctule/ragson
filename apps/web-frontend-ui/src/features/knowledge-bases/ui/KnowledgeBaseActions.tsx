@@ -2,11 +2,12 @@ import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
-
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
+import { Section } from "@/shared/ui/Section";
 import { useDeleteKnowledgeBase } from "../api/knowledge-base-draft-mutations";
 import type { KnowledgeBaseInfo } from "../model/knowledge-base-types";
 
+/** The last section of the Details tab. A built-in knowledge base cannot be deleted, so it has none. */
 export function KnowledgeBaseActions({
 	knowledgeBase,
 	onDeleted,
@@ -31,17 +32,25 @@ export function KnowledgeBaseActions({
 	};
 
 	return (
-		<div className="knowledge-base-actions">
-			<ConfirmButton
-				label="Delete"
-				icon={Trash2}
-				variant="text"
-				tone="danger"
-				confirmLabel="Delete for good"
-				confirmNote="Removes its documents, every index, the graph and its testset links."
-				onConfirm={remove}
-			/>
+		<Section
+			icon={Trash2}
+			title="Delete knowledge base"
+			titleId="knowledge-base-delete-title"
+		>
+			<p className="hint">
+				Removes its documents, every index, the graph and its testset links.
+			</p>
+			<span className="knowledge-base-actions">
+				<ConfirmButton
+					label="Delete knowledge base"
+					labelIcon={Trash2}
+					variant="quiet"
+					tone="danger"
+					confirmLabel="Delete for good"
+					onConfirm={remove}
+				/>
+			</span>
 			{failureMessage && <Alert>{failureMessage}</Alert>}
-		</div>
+		</Section>
 	);
 }
