@@ -1,4 +1,3 @@
-from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -8,13 +7,10 @@ from rag_sdk.answering.schemas import AnswerGeneratorName
 from rag_sdk.fusion.base import RankFusion
 from rag_sdk.fusion.factory import build_rank_fusion
 from rag_sdk.fusion.schemas import RankFusionConfig
-from rag_sdk.integrations.rank_bm25.scorers import RANK_BM25_SCORERS
 from rag_sdk.knowledge.base import KnowledgeBaseLoader
 from rag_sdk.knowledge.concept_lookup import ConceptLookup
-from rag_sdk.lexical.base import LexicalScorer
-from rag_sdk.lexical.schemas import BM25Config, LexicalScorerName, TextLanguage
+from rag_sdk.lexical_stores.schemas import LexicalColumnWeights
 from rag_sdk.retrieval.base import Retriever
-from rag_sdk.retrieval.lexical_index import LexicalIndexCache
 from rag_sdk.retrieval.retrievers.bm25 import BM25Retriever
 from rag_sdk.retrieval.retrievers.graph import GraphRetriever
 from rag_sdk.retrieval.retrievers.hybrid import HybridRetriever
@@ -39,11 +35,9 @@ from rag_server.application.strategies.schemas import StrategyComponents
 
 @dataclass(frozen=True, slots=True)
 class StrategyResources:
-    lexical_index_cache: LexicalIndexCache
     knowledge_base_loader: KnowledgeBaseLoader
     knowledge_bases_directory: Path
     optional_agent_tools: OptionalAgentTools
-    text_language_of: Callable[[str], TextLanguage]
     tracing: TracingRuntime
 
 
@@ -53,11 +47,9 @@ class StrategyParts:
         *,
         components: StrategyComponents,
         resources: StrategyResources,
-        text_languages: Mapping[str, TextLanguage],
     ) -> None:
         self.components = components
         self.resources = resources
-        self.text_languages = text_languages
         self.tracing = resources.tracing
 
     def answer_generator(self, name: AnswerGeneratorName) -> AnswerGenerator:
@@ -79,14 +71,11 @@ class StrategyParts:
         candidate_count: int | None = None,
     ) -> HybridRetriever:
         lexical_retriever = BM25Retriever(
-            vector_store=self.components.vector_store,
+            lexical_store=self.components.lexical_store,
             collection_namer=self._collection_namer(),
-            lexical_index_cache=self.resources.lexical_index_cache,
-            scorer=self.lexical_scorer(
-                parameters.lexical_scorer if parameters else LexicalScorerName.BM25_OKAPI,
-                parameters.bm25_config if parameters else BM25Config(),
+            column_weights=(
+                parameters.lexical_column_weights if parameters else LexicalColumnWeights()
             ),
-            text_languages=self.text_languages,
             tracing=self.tracing,
         )
         component_retrievers: tuple[Retriever, ...] = (self.vector_retriever(), lexical_retriever)
@@ -97,9 +86,6 @@ class StrategyParts:
             config=HybridRetrievalConfig(candidate_count_per_retriever=candidate_count),
             tracing=self.tracing,
         )
-
-    def lexical_scorer(self, name: LexicalScorerName, config: BM25Config) -> LexicalScorer:
-        return RANK_BM25_SCORERS[name](config=config, tracing=self.tracing)
 
     def rank_fusion(self, config: RankFusionConfig) -> RankFusion:
         return build_rank_fusion(config, tracing=self.tracing)

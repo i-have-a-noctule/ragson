@@ -33,7 +33,6 @@ from rag_sdk.integrations.litellm.schemas import LiteLLMRuntimeConfig
 from rag_sdk.knowledge.base import KnowledgeBaseLoader
 from rag_sdk.knowledge.okf_loader import OKFKnowledgeBaseLoader
 from rag_sdk.lexical_stores.base import LexicalStore
-from rag_sdk.retrieval.lexical_index import LexicalIndexCache
 from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.tracing.noop import NoopTracingRuntime
 from rag_sdk.vector_stores.base import VectorStore
@@ -406,18 +405,11 @@ def get_bundle_validators() -> tuple[BundleValidator, ...]:
 
 
 @lru_cache
-def get_lexical_index_cache() -> LexicalIndexCache:
-    return LexicalIndexCache()
-
-
-@lru_cache
 def get_strategy_factory() -> StrategyFactory:
     return StrategyFactory(
-        lexical_index_cache=get_lexical_index_cache(),
         knowledge_base_loader=get_knowledge_base_loader(),
         knowledge_bases_directory=get_settings().knowledge_bases_directory,
         optional_agent_tools=build_optional_agent_tools(get_settings(), get_tracing()),
-        text_language_of=partial(text_language_of, settings=get_settings()),
         tracing=get_tracing(),
     )
 
@@ -436,6 +428,7 @@ def _strategy_components_for_key(
         evidence_judge_reranker=provider_factory.evidence_judge_reranker(providers_key.judge_llm),
         vector_store=infrastructure_factory.vector_store(infrastructure_key.vector_store),
         graph_store=infrastructure_factory.graph_store(infrastructure_key.graph_store),
+        lexical_store=infrastructure_factory.lexical_store(infrastructure_key.lexical_store),
     )
 
 

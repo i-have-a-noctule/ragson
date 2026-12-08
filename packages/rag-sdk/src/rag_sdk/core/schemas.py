@@ -13,6 +13,7 @@ LatencyComponent = Literal[
     "vector_search",
     "document_fetch",
     "lexical_scoring",
+    "lexical_search",
     "graph_traversal",
     "candidate_ranking",
     "query_rewriting",

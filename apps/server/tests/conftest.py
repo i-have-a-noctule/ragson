@@ -14,7 +14,6 @@ from rag_sdk.ingestion.schemas import IngestionConfig, IngestionRequest
 from rag_sdk.knowledge.okf_loader import OKFKnowledgeBaseLoader
 from rag_sdk.reranking.rerankers.evidence_judge import EvidenceJudgeReranker
 from rag_sdk.reranking.rerankers.llm_listwise import LLMListwiseReranker
-from rag_sdk.retrieval.lexical_index import LexicalIndexCache
 from rag_sdk.strategies.schemas import RAGQuery, RAGResult, StrategyRequirement
 from rag_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME, FakeEmbeddingModel
 from rag_sdk.testing.evaluation import FakeAnswerJudge, FakeHallucinationDetector
@@ -146,7 +145,6 @@ class TestHarness:
     answer_judge: FakeAnswerJudge
     app_database: SqlAppDatabase
     infrastructure_connections: InfrastructureConnectionService
-    lexical_index_cache: LexicalIndexCache = field(default_factory=LexicalIndexCache)
     knowledge_base_loader: OKFKnowledgeBaseLoader = field(default_factory=OKFKnowledgeBaseLoader)
 
     @property
@@ -161,16 +159,15 @@ class TestHarness:
             ),
             vector_store=self.vector_store,
             graph_store=self.graph_store,
+            lexical_store=self.lexical_store,
         )
 
     @property
     def strategy_factory(self) -> StrategyFactory:
         return StrategyFactory(
-            lexical_index_cache=self.lexical_index_cache,
             knowledge_base_loader=self.knowledge_base_loader,
             knowledge_bases_directory=self.settings.knowledge_bases_directory,
             optional_agent_tools=build_optional_agent_tools(self.settings, self.tracing),
-            text_language_of=partial(text_language_of, settings=self.settings),
             tracing=self.tracing,
         )
 

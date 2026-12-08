@@ -37,11 +37,10 @@ from rag_sdk.fusion.schemas import (
     RankFusionConfig,
     RankFusionName,
 )
-from rag_sdk.lexical.schemas import (
-    DEFAULT_BM25_LENGTH_NORMALIZATION,
-    DEFAULT_BM25_TERM_FREQUENCY_SATURATION,
-    BM25Config,
-    LexicalScorerName,
+from rag_sdk.lexical_stores.schemas import (
+    DEFAULT_LEXICAL_COLUMN_WEIGHT,
+    MAXIMUM_LEXICAL_COLUMN_WEIGHT,
+    LexicalColumnWeights,
 )
 from rag_sdk.query_transformation.schemas import QueryTransformerName
 from rag_sdk.retrieval.schemas import (
@@ -93,9 +92,9 @@ ELASTICSEARCH_RANK_FUSION_SOURCE = ParameterSource(
     label="Elasticsearch reciprocal rank fusion reference",
     url="https://www.elastic.co/docs/reference/elasticsearch/rest-apis/reciprocal-rank-fusion",
 )
-ELASTICSEARCH_BM25_SOURCE = ParameterSource(
-    label="Elastic, Practical BM25: picking b and k1",
-    url="https://www.elastic.co/blog/practical-bm25-part-3-considerations-for-picking-b-and-k1-in-elasticsearch",
+SQLITE_FTS5_BM25_SOURCE = ParameterSource(
+    label="SQLite FTS5, the bm25() function",
+    url="https://www.sqlite.org/fts5.html#the_bm25_function",
 )
 RANKLLM_SOURCE = ParameterSource(
     label="RankLLM: listwise reranking with a 20-passage window",
@@ -179,25 +178,10 @@ QUERY_TRANSFORMER_OPTIONS = (
         "like the documents.",
     ),
 )
-BM25_PLUS_SOURCE = ParameterSource(
-    label="Lv and Zhai 2011, Lower-bounding term frequency normalization (BM25+)",
-    url="https://doi.org/10.1145/2063576.2063584",
-)
-
-LEXICAL_SCORER_OPTIONS = (
-    ParameterOption(
-        value=LexicalScorerName.BM25_OKAPI,
-        label="BM25 Okapi",
-        description="The classic BM25 that Lucene and Elasticsearch use.",
-    ),
-    ParameterOption(
-        value=LexicalScorerName.BM25_PLUS,
-        label="BM25+",
-        description=(
-            "Gives every matched term a minimum score, so a long passage never scores below "
-            "a passage that misses the term."
-        ),
-    ),
+# The FTS5 lexical store replaced rank_bm25, but saved experiments and browser overrides still
+# send these names.
+RETIRED_PARAMETER_NAMES = frozenset(
+    {"lexical_scorer", "bm25_term_frequency_saturation", "bm25_length_normalization"}
 )
 
 ANSWER_GENERATOR_OPTIONS = (
@@ -292,40 +276,39 @@ class HybridRetrievalParameters(RankedRetrievalParameters):
             sources=(RECIPROCAL_RANK_FUSION_PAPER_SOURCE, ELASTICSEARCH_RANK_FUSION_SOURCE),
         ),
     )
-    lexical_scorer: LexicalScorerName = Field(
-        default=LexicalScorerName.BM25_OKAPI,
-        title="Lexical scorer",
-        description="The BM25 variant that scores the keyword matches.",
-        json_schema_extra=choice_guidance(
-            options=LEXICAL_SCORER_OPTIONS,
-            recommended_range="BM25 Okapi",
-            sources=(ELASTICSEARCH_BM25_SOURCE, BM25_PLUS_SOURCE),
+    lexical_text_weight: float = Field(
+        default=DEFAULT_LEXICAL_COLUMN_WEIGHT,
+        ge=0,
+        le=MAXIMUM_LEXICAL_COLUMN_WEIGHT,
+        title="Text weight",
+        description="How much a keyword match in the passage text counts. 0 ignores the text.",
+        json_schema_extra=parameter_guidance(
+            recommended_range="1", sources=(SQLITE_FTS5_BM25_SOURCE,)
         ),
     )
-    bm25_term_frequency_saturation: float = Field(
-        default=DEFAULT_BM25_TERM_FREQUENCY_SATURATION,
+    lexical_heading_weight: float = Field(
+        default=DEFAULT_LEXICAL_COLUMN_WEIGHT,
         ge=0,
-        le=3,
-        title="BM25 term saturation (k1)",
+        le=MAXIMUM_LEXICAL_COLUMN_WEIGHT,
+        title="Heading weight",
         description=(
-            "How quickly repeating a query term stops raising the keyword score. "
-            "Lucene and Elasticsearch ship 1.2."
+            "How much a keyword match in the headings above the passage counts. "
+            "0 ignores the headings."
         ),
         json_schema_extra=parameter_guidance(
-            recommended_range="1.2-2.0", sources=(ELASTICSEARCH_BM25_SOURCE,)
+            recommended_range="1-3", sources=(SQLITE_FTS5_BM25_SOURCE,)
         ),
     )
-    bm25_length_normalization: float = Field(
-        default=DEFAULT_BM25_LENGTH_NORMALIZATION,
+    lexical_title_weight: float = Field(
+        default=DEFAULT_LEXICAL_COLUMN_WEIGHT,
         ge=0,
-        le=1,
-        title="BM25 length normalization (b)",
+        le=MAXIMUM_LEXICAL_COLUMN_WEIGHT,
+        title="Title weight",
         description=(
-            "How much long passages are penalized against short ones. 0 ignores length, "
-            "1 normalizes fully."
+            "How much a keyword match in the title of the document counts. 0 ignores the title."
         ),
         json_schema_extra=parameter_guidance(
-            recommended_range="0.3-0.9", sources=(ELASTICSEARCH_BM25_SOURCE,)
+            recommended_range="1-3", sources=(SQLITE_FTS5_BM25_SOURCE,)
         ),
     )
 
@@ -336,10 +319,11 @@ class HybridRetrievalParameters(RankedRetrievalParameters):
         )
 
     @property
-    def bm25_config(self) -> BM25Config:
-        return BM25Config(
-            term_frequency_saturation=self.bm25_term_frequency_saturation,
-            length_normalization=self.bm25_length_normalization,
+    def lexical_column_weights(self) -> LexicalColumnWeights:
+        return LexicalColumnWeights(
+            text=self.lexical_text_weight,
+            heading=self.lexical_heading_weight,
+            title=self.lexical_title_weight,
         )
 
 
@@ -666,9 +650,22 @@ _STRATEGY_PARAMETER_SET_SHAPE = core_schema.typed_dict_schema(
 )
 
 
+def _without_retired_parameters(raw_parameters: object) -> object:
+    if not isinstance(raw_parameters, dict):
+        return raw_parameters
+    named_parameters = _raw_parameter_set_adapter.validate_python(raw_parameters)
+    return {
+        name: parameter_value
+        for name, parameter_value in named_parameters.items()
+        if name not in RETIRED_PARAMETER_NAMES
+    }
+
+
 def _validated_parameters(strategy: StrategyName, raw_parameters: object) -> StrategyParameters:
     try:
-        return STRATEGY_PARAMETER_MODELS[strategy].model_validate(raw_parameters)
+        return STRATEGY_PARAMETER_MODELS[strategy].model_validate(
+            _without_retired_parameters(raw_parameters)
+        )
     except ValidationError as error:
         raise ValidationError.from_exception_data(
             error.title,
