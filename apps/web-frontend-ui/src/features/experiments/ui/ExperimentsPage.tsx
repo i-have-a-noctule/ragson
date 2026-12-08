@@ -51,7 +51,7 @@ export function ExperimentsPage({ search }: { search: ExperimentsSearch }) {
 				icon={FlaskConical}
 				title="Experiments"
 				titleId="experiments-title"
-				description="Run a testset over one knowledge base with several architectures and compare the scores. Architecture parameters come from the Architectures screen."
+				description="Run a test set over one knowledge base with several architectures and compare the scores. Architecture parameters come from the Architectures screen."
 				actions={
 					<>
 						<Button

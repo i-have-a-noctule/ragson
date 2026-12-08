@@ -53,6 +53,7 @@ from rag_server.application.indexes.schemas import (
 from rag_server.application.indexes.service import (
     delete_index,
     list_indexes,
+    list_indexes_of_every_embedding_model,
     make_default_index,
     start_index_build,
 )
@@ -206,12 +207,16 @@ def get_knowledge_base_file(
 @router.get("/{knowledge_base_id}/indexes", response_model=list[IndexInfo])
 def list_knowledge_base_indexes(
     knowledge_base_id: str,
+    *,
+    every_embedding_model: bool = False,
     embedding_model_name: str = Depends(requested_embedding_model_name),
     settings: Settings = Depends(get_settings),
     vector_store: VectorStore = Depends(get_vector_store),
     registry: IndexBuildRegistry = Depends(get_index_build_registry),
 ) -> list[IndexInfo]:
     ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
+    if every_embedding_model:
+        return list_indexes_of_every_embedding_model(knowledge_base_id, vector_store, registry)
     return list_indexes(knowledge_base_id, vector_store, embedding_model_name, registry)
 
 

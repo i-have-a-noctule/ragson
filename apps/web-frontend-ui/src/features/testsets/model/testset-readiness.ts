@@ -18,7 +18,7 @@ export const TESTSET_ATTENTION_MESSAGES: Record<TestsetAttention, string> = {
 	"knowledge-base-missing":
 		"Its knowledge base is not on this server, so experiments can not run on it.",
 	"no-index":
-		"Its knowledge base has no index yet. Build one to run experiments on this testset.",
+		"Its knowledge base has no index yet. Build one to run experiments on this test set.",
 	"no-cases": "It has no case yet. Add cases to run experiments on it.",
 };
 

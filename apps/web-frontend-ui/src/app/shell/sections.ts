@@ -46,7 +46,7 @@ export const SECTIONS: SectionInfo[] = [
 	},
 	{
 		path: "/testsets",
-		label: "Testsets",
+		label: "Test sets",
 		description: "Test cases to score",
 		group: "Data",
 		shortcutKey: "3",

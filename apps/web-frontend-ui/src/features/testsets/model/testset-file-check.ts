@@ -156,7 +156,7 @@ function checkCases(
 	if (cases.length > MAXIMUM_TESTSET_CASES)
 		errors.push({
 			row: null,
-			message: `The file has ${cases.length} cases. A testset holds at most ${MAXIMUM_TESTSET_CASES}.`,
+			message: `The file has ${cases.length} cases. A test set holds at most ${MAXIMUM_TESTSET_CASES}.`,
 		});
 	return { caseCount: cases.length, errors, warnings };
 }

@@ -90,6 +90,14 @@
 	min-width: 960px;
 }
 
+/* The case grid is the screen's work surface: once scrolled to, it fills the viewport under the top bar. */
+.table-scroll-capped.case-grid-scroll {
+	max-height: max(
+		440px,
+		calc(100dvh - var(--workspace-bar-height) - var(--spacing-24))
+	);
+}
+
 .case-grid td,
 .case-grid th {
 	vertical-align: top;
@@ -232,12 +240,6 @@
 }
 
 /* Experiments overview panels. */
-.experiment-panel-aside {
-	display: flex;
-	align-items: center;
-	gap: var(--spacing-12);
-}
-
 .experiment-panel-name {
 	font-weight: var(--font-weight-medium);
 	color: var(--text-strong);
@@ -262,10 +264,6 @@
 
 .experiment-meter-cell[data-best] {
 	color: var(--accent-brand);
-}
-
-.scoreboard.experiment-overview-table {
-	min-width: 560px;
 }
 
 .run-blockers {

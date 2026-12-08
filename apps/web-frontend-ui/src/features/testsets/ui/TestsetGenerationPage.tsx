@@ -98,7 +98,7 @@ function GenerationForm({
 						aria-busy={isStarting || undefined}
 					>
 						<Sparkles size={14} aria-hidden="true" />
-						{isStarting ? "Starting" : "Generate testset"}
+						{isStarting ? "Starting" : "Generate test set"}
 					</Button>
 				}
 			/>
@@ -170,10 +170,10 @@ export function TestsetGenerationPage({
 	return (
 		<div className="workspace-section">
 			<section className="intro" aria-labelledby="generate-testset-title">
-				<BackLink to="/testsets" label="Testsets" />
+				<BackLink to="/testsets" label="Test sets" />
 				<PageHeader
 					icon={Sparkles}
-					title="Generate a testset"
+					title="Generate a test set"
 					titleId="generate-testset-title"
 					description="An agent writes test cases from one knowledge base, using the language model you pick."
 				/>

@@ -22,6 +22,7 @@ from rag_sdk.vector_stores.base import VectorStore
 from rag_sdk.vector_stores.naming import (
     INDEX_DIGEST_LENGTH,
     collection_name_for,
+    collection_name_prefix_for,
     index_collections_prefix_for,
 )
 from rag_sdk.vector_stores.schemas import CollectionCopyRequest, VectorCollection
@@ -116,6 +117,7 @@ def _stored_index_info(
             else None
         ),
         embedding_model=manifest.embedding_model if manifest else None,
+        embedding_provider_type=manifest.embedding_provider_type if manifest else None,
         last_ingested_at=manifest.last_ingested_at if manifest else None,
     )
 
@@ -178,6 +180,35 @@ def list_indexes(
             stored_by_index_id.get(build.index_id), build
         )
     return sorted(indexes_by_id.values(), key=_index_order)
+
+
+def _stored_embedding_models(knowledge_base_id: str, vector_store: VectorStore) -> set[str]:
+    knowledge_base_prefix = f"{collection_name_prefix_for(knowledge_base_id)}_"
+    embedding_models: set[str] = set()
+    for collection in vector_store.list_collections():
+        if not collection.startswith(knowledge_base_prefix):
+            continue
+        described_collection = vector_store.describe_collection(collection)
+        manifest = described_collection.manifest if described_collection else None
+        # The prefix is cut to fit the name length, so only the exact name proves the owner.
+        if manifest and collection == collection_name_for(
+            knowledge_base_id, manifest.embedding_model, manifest.index_id
+        ):
+            embedding_models.add(manifest.embedding_model)
+    return embedding_models
+
+
+def list_indexes_of_every_embedding_model(
+    knowledge_base_id: str, vector_store: VectorStore, registry: IndexBuildRegistry
+) -> list[IndexInfo]:
+    embedding_models = _stored_embedding_models(
+        knowledge_base_id, vector_store
+    ) | registry.embedding_models_for(knowledge_base_id)
+    return [
+        index
+        for embedding_model in sorted(embedding_models)
+        for index in list_indexes(knowledge_base_id, vector_store, embedding_model, registry)
+    ]
 
 
 async def _run_build(build: IndexBuild, pipeline: IngestionPipeline) -> None:

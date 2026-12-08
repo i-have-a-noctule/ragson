@@ -55,7 +55,7 @@ const ALL_KNOWLEDGE_BASES = "all-knowledge-bases";
 const ALL_SOURCES = "all-sources";
 
 const countLabel = (count: number) =>
-	`${formatInt(count)} ${count === 1 ? "testset" : "testsets"}`;
+	`${formatInt(count)} ${count === 1 ? "test set" : "test sets"}`;
 
 function knowledgeBaseOf(
 	testset: TestsetSummary,
@@ -82,7 +82,7 @@ function columnsFor(
 	return [
 		{
 			id: "name",
-			header: "Testset",
+			header: "Test set",
 			icon: Database,
 			fill: true,
 			sortValue: (testset) => testset.name,
@@ -206,7 +206,9 @@ export function TestsetList({
 				),
 			);
 		} catch (error) {
-			setFailureMessage(messageOf(error, "The testsets could not be deleted."));
+			setFailureMessage(
+				messageOf(error, "The test sets could not be deleted."),
+			);
 		}
 	};
 
@@ -214,7 +216,7 @@ export function TestsetList({
 		<>
 			{failureMessage && <Alert>{failureMessage}</Alert>}
 			<DataTable
-				label="Testsets"
+				label="Test sets"
 				columns={columnsFor(knowledgeBases)}
 				rows={shown}
 				rowKey={(testset) => testset.testset_id}
@@ -301,7 +303,7 @@ export function TestsetList({
 					isFiltered ? (
 						<EmptyState
 							icon={Filter}
-							title="No testset matches these filters"
+							title="No test set matches these filters"
 							action={
 								<Button
 									type="button"
@@ -314,12 +316,12 @@ export function TestsetList({
 							}
 						>
 							Choose another knowledge base or source, or clear the filters to
-							see every testset.
+							see every test set.
 						</EmptyState>
 					) : (
-						<EmptyState icon={Database} title="No testset yet">
-							Make a testset with New testset: generate it with an agent, import
-							a CSV, or write the cases by hand.
+						<EmptyState icon={Database} title="No test set yet">
+							Make a test set with New test set: generate it with an agent,
+							import a CSV, or write the cases by hand.
 						</EmptyState>
 					)
 				}

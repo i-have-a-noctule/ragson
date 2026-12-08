@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import {
-	Binary,
 	Copy,
 	Cpu,
 	Hash,
+	Info,
 	LayoutGrid,
 	ListChecks,
 	RotateCcw,
@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import {
 	DEFAULT_INDEX_ID,
-	indexesQueryOptions,
+	indexesOfEveryEmbeddingModelQueryOptions,
 } from "@/features/knowledge-bases";
 import type { ProviderSelection, ProvidersState } from "@/features/providers";
 import {
@@ -51,6 +51,12 @@ import {
 	withDefaults,
 	withParameter,
 } from "../model/contender-draft";
+import {
+	contenderEmbeddingModel,
+	contenderIndexChoices,
+	indexChoiceValue,
+	withIndexChoice,
+} from "../model/contender-index";
 import { contenderColumns } from "../model/contender-pipeline";
 import { ContenderModelPicker } from "./ContenderModelPicker";
 
@@ -63,7 +69,6 @@ interface ContenderRowProps {
 	knowledgeBaseId: string | null;
 	sharedEmbedding: ProviderSelection | null;
 	sharedLanguageModel: string | null;
-	sharedEmbeddingModel: string | null;
 	providers: ProvidersState;
 	canRemove: boolean;
 	onChange: (contender: ContenderDraft) => void;
@@ -176,30 +181,39 @@ function ParameterControl({
 function IndexControl({
 	contender,
 	knowledgeBaseId,
-	embedding,
+	sharedEmbedding,
+	providers,
 	onChange,
 }: {
 	contender: ContenderDraft;
 	knowledgeBaseId: string | null;
-	embedding: ProviderSelection | null;
+	sharedEmbedding: ProviderSelection | null;
+	providers: ProvidersState;
 	onChange: (contender: ContenderDraft) => void;
 }) {
 	const indexes = useQuery({
-		...indexesQueryOptions(knowledgeBaseId ?? "", embedding),
+		...indexesOfEveryEmbeddingModelQueryOptions(knowledgeBaseId ?? ""),
 		enabled: Boolean(knowledgeBaseId),
 	});
-	const ready = (indexes.data ?? []).filter(
-		(index) => index.status === "ready",
+	const choices = contenderIndexChoices(
+		indexes.data ?? [],
+		sharedEmbedding,
+		providers.status === "ready" ? providers.connections : [],
 	);
-	const isKnown = ready.some((index) => index.index_id === contender.indexId);
+	const embeddingModel = contenderEmbeddingModel(contender, sharedEmbedding);
+	const value = indexChoiceValue(contender.indexId, embeddingModel ?? "");
+	const isKnown = choices.some((choice) => choice.value === value);
 	const id = `${contender.contenderId}-index`;
 	return (
 		<CompactField
 			id={id}
 			label="Index"
 			icon={LayoutGrid}
-			guidance="The chunking and index this contender searches, built with its embedding model."
-			isChanged={contender.indexId !== DEFAULT_INDEX_ID}
+			guidance="The chunking and index this contender searches. Each index belongs to the embedding model it was built with, so the contender searches with that model."
+			isChanged={
+				contender.indexId !== DEFAULT_INDEX_ID ||
+				contender.embeddingModel !== null
+			}
 			error={
 				indexes.isSuccess && !isKnown
 					? "No ready index with this name for this embedding model."
@@ -207,22 +221,39 @@ function IndexControl({
 			}
 		>
 			<Select
-				value={contender.indexId}
-				onValueChange={(indexId) => onChange({ ...contender, indexId })}
-				disabled={!knowledgeBaseId || ready.length === 0}
+				value={value}
+				onValueChange={(next) => {
+					const choice = choices.find((candidate) => candidate.value === next);
+					if (choice) onChange(withIndexChoice(contender, choice));
+				}}
+				disabled={!knowledgeBaseId || choices.length === 0}
 			>
 				<SelectTrigger id={id} className="contender-select">
 					<SelectValue placeholder="No ready index" />
 				</SelectTrigger>
 				<SelectContent>
 					{!isKnown && (
-						<SelectItem value={contender.indexId} disabled>
-							{contender.indexId}
+						<SelectItem value={value} disabled>
+							{contender.indexId} · {embeddingModel ?? "Server default"}
 						</SelectItem>
 					)}
-					{ready.map((index) => (
-						<SelectItem key={index.index_id} value={index.index_id}>
-							{index.index_id} · {formatInt(index.chunks)} chunks
+					{choices.map((choice) => (
+						<SelectItem
+							key={choice.value}
+							value={choice.value}
+							disabled={choice.embedding === undefined}
+							description={
+								choice.embedding === undefined ? (
+									<span className="menu-item-reason">
+										<Info aria-hidden="true" />
+										No connection serves this embedding model
+									</span>
+								) : (
+									`${formatInt(choice.chunks)} chunks`
+								)
+							}
+						>
+							{choice.indexId} · {choice.embeddingModel}
 						</SelectItem>
 					))}
 				</SelectContent>
@@ -244,7 +275,6 @@ export function ContenderRow({
 	knowledgeBaseId,
 	sharedEmbedding,
 	sharedLanguageModel,
-	sharedEmbeddingModel,
 	providers,
 	canRemove,
 	onChange,
@@ -255,55 +285,37 @@ export function ContenderRow({
 	const number = position + 1;
 	const changedCount = changedSettingCount(contender);
 	const errors = contenderParameterErrors(contender, catalog);
-	const embedding = contender.embeddingModel ?? sharedEmbedding;
-	const setting = (kind: ContenderSetting) => {
-		if (kind === "index")
-			return (
-				<IndexControl
-					key={kind}
-					contender={contender}
-					knowledgeBaseId={knowledgeBaseId}
-					embedding={embedding}
-					onChange={onChange}
-				/>
-			);
-		const isLanguageModel = kind === "languageModel";
-		const id = `${contender.contenderId}-${kind}`;
-		const selection = isLanguageModel
-			? contender.languageModel
-			: contender.embeddingModel;
-		return (
+	const setting = (kind: ContenderSetting) =>
+		kind === "index" ? (
+			<IndexControl
+				key={kind}
+				contender={contender}
+				knowledgeBaseId={knowledgeBaseId}
+				sharedEmbedding={sharedEmbedding}
+				providers={providers}
+				onChange={onChange}
+			/>
+		) : (
 			<CompactField
 				key={kind}
-				id={id}
-				label={isLanguageModel ? "Language model" : "Embedding model"}
-				icon={isLanguageModel ? Cpu : Binary}
-				guidance={
-					isLanguageModel
-						? "The LLM for this contender's model calls. Shared uses the model chosen for the experiment."
-						: "The embedding model for this contender's searches. Its index must be built with this model."
-				}
-				isChanged={selection !== null}
+				id={`${contender.contenderId}-${kind}`}
+				label="Language model"
+				icon={Cpu}
+				guidance="The LLM for this contender's model calls. Shared uses the model chosen for the experiment."
+				isChanged={contender.languageModel !== null}
 			>
 				<ContenderModelPicker
-					id={id}
-					capability={isLanguageModel ? "llm" : "embedding"}
+					id={`${contender.contenderId}-${kind}`}
+					capability="llm"
 					providers={providers}
-					selection={selection}
-					sharedModel={
-						isLanguageModel ? sharedLanguageModel : sharedEmbeddingModel
-					}
-					onSelectionChange={(next) =>
-						onChange(
-							isLanguageModel
-								? { ...contender, languageModel: next }
-								: { ...contender, embeddingModel: next },
-						)
+					selection={contender.languageModel}
+					sharedModel={sharedLanguageModel}
+					onSelectionChange={(languageModel) =>
+						onChange({ ...contender, languageModel })
 					}
 				/>
 			</CompactField>
 		);
-	};
 	return (
 		<li
 			className="contender-row"

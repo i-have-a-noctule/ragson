@@ -84,7 +84,7 @@ test("settings sit under the stage they tune", () => {
 		{
 			stages: ["vector", "bm25"],
 			parameters: ["retriever_candidate_count"],
-			settings: ["index", "embeddingModel"],
+			settings: ["index"],
 		},
 		{
 			stages: ["fusion"],
@@ -121,5 +121,5 @@ test("the agent's model sits under its turn, the index under its tools", () => {
 	);
 	expect(
 		shape(contenderColumns(catalog)).map((column) => column.settings),
-	).toEqual([["languageModel"], ["index", "embeddingModel"], []]);
+	).toEqual([["languageModel"], ["index"], []]);
 });

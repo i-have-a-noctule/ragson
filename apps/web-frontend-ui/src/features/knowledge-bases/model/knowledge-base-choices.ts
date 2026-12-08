@@ -21,12 +21,26 @@ export function orderKnowledgeBaseChoices(
 	});
 }
 
+const counted = (count: number, singular: string, plural: string) =>
+	`${formatInt(count)} ${count === 1 ? singular : plural}`;
+
+/** The counts a chooser knows for one knowledge base; a count still loading is left out. */
+export interface KnowledgeBaseChoiceCounts {
+	indexes?: number;
+	testsets?: number;
+}
+
 export function describeKnowledgeBaseChoice(
 	knowledgeBase: KnowledgeBaseInfo,
+	counts: KnowledgeBaseChoiceCounts = {},
 ): string {
-	const documents = `${formatInt(knowledgeBase.documents)} ${knowledgeBase.documents === 1 ? "document" : "documents"}`;
+	const parts = [counted(knowledgeBase.documents, "document", "documents")];
+	if (counts.indexes !== undefined)
+		parts.push(counted(counts.indexes, "index", "indexes"));
+	if (counts.testsets !== undefined)
+		parts.push(counted(counts.testsets, "test set", "test sets"));
 	if (knowledgeBase.created_at)
-		return `${documents} · Created ${formatDate(knowledgeBase.created_at)}`;
-	if (knowledgeBase.origin === "built_in") return `${documents} · Built in`;
-	return documents;
+		parts.push(`Created ${formatDate(knowledgeBase.created_at)}`);
+	else if (knowledgeBase.origin === "built_in") parts.push("Built in");
+	return parts.join(" · ");
 }

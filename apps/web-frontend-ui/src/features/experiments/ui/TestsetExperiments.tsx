@@ -85,7 +85,7 @@ export function TestsetExperiments({ testsetId }: { testsetId: string }) {
 	);
 	return (
 		<DataTable
-			label="Experiments on this testset"
+			label="Experiments on this test set"
 			columns={columnsFor(directory)}
 			rows={experiments}
 			rowKey={(experiment) => experiment.experiment_id}
@@ -107,7 +107,7 @@ export function TestsetExperiments({ testsetId }: { testsetId: string }) {
 			empty={
 				<EmptyState
 					icon={FlaskConical}
-					title="No experiment on this testset yet"
+					title="No experiment on this test set yet"
 				>
 					An experiment compares architectures on these cases. Start one with
 					Run experiment above.

@@ -61,4 +61,10 @@ test("describes the documents and the creation date", () => {
 	expect(describeKnowledgeBaseChoice(knowledgeBaseOf("undated"))).toBe(
 		"3 documents",
 	);
+	expect(
+		describeKnowledgeBaseChoice(knowledgeBaseOf("undated"), {
+			indexes: 1,
+			testsets: 2,
+		}),
+	).toBe("3 documents · 1 index · 2 test sets");
 });

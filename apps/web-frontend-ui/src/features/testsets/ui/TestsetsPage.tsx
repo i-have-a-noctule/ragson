@@ -27,10 +27,10 @@ function TestsetStatTiles({
 	const withoutTestset = stats.knowledgeBases - stats.coveredKnowledgeBases;
 	const needAttention = stats.total - stats.readyToRun;
 	return (
-		<StatTiles label="Testset totals">
+		<StatTiles label="Test set totals">
 			<StatTile
 				icon={Database}
-				label="Testsets"
+				label="Test sets"
 				value={stats.total}
 				note={`${formatInt(stats.bySource.generated)} by agent · ${formatInt(stats.bySource.user)} by you · ${formatInt(stats.bySource.seed)} built in`}
 			/>
@@ -41,8 +41,8 @@ function TestsetStatTiles({
 				value={`${formatInt(stats.coveredKnowledgeBases)} / ${formatInt(stats.knowledgeBases)}`}
 				note={
 					withoutTestset > 0
-						? `${formatInt(withoutTestset)} without a testset`
-						: "Each one has a testset"
+						? `${formatInt(withoutTestset)} without a test set`
+						: "Each one has a test set"
 				}
 			/>
 			<StatTile
@@ -52,7 +52,7 @@ function TestsetStatTiles({
 				note={
 					needAttention > 0
 						? `${formatInt(needAttention)} ${needAttention === 1 ? "needs" : "need"} attention`
-						: "Every testset can run"
+						: "Every test set can run"
 				}
 			/>
 		</StatTiles>
@@ -82,14 +82,14 @@ export function TestsetsPage({ search }: { search: TestsetsSearch }) {
 		<div className="workspace-section">
 			<PageHeader
 				icon={Database}
-				title="Testsets"
+				title="Test sets"
 				titleId="testsets-title"
 				description="Test questions with expected answers. Experiments use them to score each architecture."
 				actions={
 					<Button asChild variant="primary">
 						<Link to="/testsets/new">
 							<Plus size={14} aria-hidden="true" />
-							New testset
+							New test set
 						</Link>
 					</Button>
 				}
@@ -101,7 +101,7 @@ export function TestsetsPage({ search }: { search: TestsetsSearch }) {
 							failed.error,
 							knowledgeBases.isError
 								? "Could not load knowledge bases."
-								: "Could not load testsets.",
+								: "Could not load test sets.",
 						)}
 					</span>
 					<Button
@@ -135,7 +135,7 @@ export function TestsetsPage({ search }: { search: TestsetsSearch }) {
 								</Button>
 							}
 						>
-							Testsets are written for a knowledge base, and there is none yet.
+							Test sets are written for a knowledge base, and there is none yet.
 							Create one first, then generate its questions here.
 						</EmptyState>
 					) : (

@@ -37,6 +37,7 @@ class IndexInfo(FrozenModel):
     chunks: int = 0
     average_chunk_characters: float | None = None
     embedding_model: str | None = None
+    embedding_provider_type: str | None = None
     last_ingested_at: datetime | None = None
     progress: ProgressUpdate | None = None
     error: str | None = None
