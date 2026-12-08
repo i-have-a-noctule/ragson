@@ -977,3 +977,145 @@
 	align-items: center;
 	gap: var(--spacing-8);
 }
+
+/* Questions tab: the question list (one verdict dot per contender) beside the inspector. */
+.question-list .verdict-dots {
+	display: flex;
+	gap: var(--spacing-4);
+	align-items: center;
+	white-space: nowrap;
+}
+
+.verdict-dot {
+	display: inline-block;
+	width: 8px;
+	height: 8px;
+	border-radius: var(--radius-round);
+	background: var(--text-disabled);
+}
+
+.verdict-dot[data-verdict="correct"] {
+	background: var(--accent-brand);
+}
+
+.verdict-dot[data-verdict="wrong"],
+.verdict-dot[data-verdict="failed"] {
+	background: var(--status-error);
+}
+
+.verdict-dot[data-verdict="not_judged"] {
+	background: transparent;
+	box-shadow: inset 0 0 0 1.5px var(--text-subtle);
+}
+
+.question-list tr[data-selected] {
+	background: var(--surface-raised);
+}
+
+.question-list .category-row th {
+	font-size: var(--text-caption);
+	text-transform: uppercase;
+	color: var(--text-subtle);
+}
+
+.question-row-button {
+	all: unset;
+	cursor: pointer;
+	display: block;
+	width: 100%;
+	color: var(--text-body);
+}
+
+.question-row-button:hover {
+	color: var(--text-strong);
+}
+
+.question-row-button:focus-visible {
+	outline: var(--focus-ring);
+	outline-offset: 2px;
+	border-radius: var(--radius-buttons);
+}
+
+.question-inspector {
+	display: grid;
+	gap: var(--spacing-16);
+	min-width: 0;
+}
+
+.question-inspector .inspector-part + .inspector-part {
+	padding-top: var(--spacing-16);
+	border-top: 1px solid var(--border-hairline);
+}
+
+.inspector-question {
+	margin: 0;
+	font-size: var(--text-body-md);
+	color: var(--text-strong);
+}
+
+.inspector-expected {
+	color: var(--text-body);
+}
+
+.inspector-heading {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	margin: 0 0 var(--spacing-8);
+	font-size: var(--text-body-sm);
+	font-weight: 500;
+	color: var(--text-strong);
+}
+
+.inspector-answer,
+.inspector-passage-text {
+	margin: 0;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	color: var(--text-body);
+}
+
+.inspector-scores {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+	gap: var(--spacing-8) var(--spacing-16);
+	margin: 0;
+}
+
+.inspector-scores > div {
+	display: flex;
+	justify-content: space-between;
+	gap: var(--spacing-8);
+	min-width: 0;
+}
+
+.inspector-scores dt {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-4);
+	font-size: var(--text-label-sm);
+	color: var(--text-muted);
+}
+
+.inspector-scores dd {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-4);
+	margin: 0;
+	color: var(--text-strong);
+}
+
+.inspector-scores dd[data-error] {
+	color: var(--status-error);
+	font-family: inherit;
+	font-size: var(--text-label-sm);
+}
+
+.inspector-passages {
+	display: grid;
+	gap: var(--spacing-12);
+	margin: var(--spacing-8) 0 0;
+	padding-left: var(--spacing-16);
+	max-height: 420px;
+	overflow-y: auto;
+}

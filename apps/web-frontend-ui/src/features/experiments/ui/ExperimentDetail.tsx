@@ -4,7 +4,6 @@ import {
 	Activity,
 	CheckCheck,
 	FlaskConical,
-	ListChecks,
 	RefreshCw,
 	RotateCcw,
 	Swords,
@@ -23,7 +22,6 @@ import {
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { PageHeader } from "@/shared/ui/PageHeader";
-import { Panel, PanelGrid } from "@/shared/ui/Panel";
 import { StatTile, StatTiles } from "@/shared/ui/StatTile";
 import { StatusPill } from "@/shared/ui/StatusPill";
 import { useRescoreExperiment } from "../api/experiment-mutations";
@@ -49,10 +47,10 @@ import {
 	standings,
 	type TieBreak,
 } from "../model/tournament";
-import { CaseVerdictTable } from "./CaseVerdictTable";
 import { CategoriesView } from "./CategoriesView";
 import { LatencyView } from "./LatencyView";
 import { OverviewView } from "./OverviewView";
+import { QuestionsView } from "./QuestionsView";
 import { ResultTabs } from "./ResultTabs";
 import { ScoreboardView } from "./ScoreboardView";
 
@@ -194,7 +192,6 @@ export function ExperimentDetail({
 	const isActive = isExperimentActive(experiment.status);
 	const progress = experimentProgress(experiment);
 	const statusPill = EXPERIMENT_STATUS_PILLS[experiment.status];
-	const hasCategories = cases.some((caseResult) => caseResult.category != null);
 	const rule = scoringRuleOf(experiment);
 	const numbers = new Map(
 		contenders.map((contender, position) => [
@@ -312,20 +309,14 @@ export function ExperimentDetail({
 						onSearch={updateSearch}
 					/>
 				)}
-				{view === "questions" && !isActive && (
-					<PanelGrid label="Questions">
-						<Panel
-							icon={ListChecks}
-							title="Every question"
-							titleId="experiment-cases-title"
-						>
-							<CaseVerdictTable
-								contenders={contenders}
-								rows={cases}
-								groupByCategory={hasCategories}
-							/>
-						</Panel>
-					</PanelGrid>
+				{view === "questions" && (
+					<QuestionsView
+						experiment={experiment}
+						rule={rule}
+						questionId={search.question}
+						contenderId={search.contender}
+						onSearch={updateSearch}
+					/>
 				)}
 			</ResultTabs>
 		</>
