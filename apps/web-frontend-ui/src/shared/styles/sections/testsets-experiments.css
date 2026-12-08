@@ -957,3 +957,11 @@
 .form-step-heading .panel-title:focus-visible {
 	outline: none;
 }
+
+/* The judge that scored an experiment, one line under the standings. */
+.judge-record {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-4);
+}

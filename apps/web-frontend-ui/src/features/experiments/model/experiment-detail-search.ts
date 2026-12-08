@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { RESULT_VIEW_IDS } from "./result-views";
 
 // The pair a duel drawer shows: the row contender, then the column contender.
 const DUEL_SEPARATOR = "~";
@@ -7,6 +8,10 @@ export const experimentDetailSearchSchema = z.object({
 	baseline: z.string().optional(),
 	tie: z.enum(["latency", "cost"]).optional().catch(undefined),
 	duel: z.string().min(1).optional().catch(undefined),
+	view: z.enum(RESULT_VIEW_IDS).optional().catch(undefined),
+	metric: z.string().min(1).optional().catch(undefined),
+	question: z.string().min(1).optional().catch(undefined),
+	contender: z.string().min(1).optional().catch(undefined),
 });
 
 export type ExperimentDetailSearch = z.infer<

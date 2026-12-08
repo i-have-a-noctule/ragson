@@ -84,6 +84,12 @@ export function ExperimentComparisonView({
 					{comparison.baseline.name}, per architecture and index.
 				</p>
 			</div>
+			{comparison.judge_changed && (
+				<Alert tone="notice">
+					These experiments used a different judge. Their judge scores are not
+					comparable.
+				</Alert>
+			)}
 			{comparison.scorecard_differences.length === 0 ? (
 				<p className="hint">
 					These experiments share no architecture and index pair.
