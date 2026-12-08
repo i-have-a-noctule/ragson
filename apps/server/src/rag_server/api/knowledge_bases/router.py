@@ -1,6 +1,7 @@
 import asyncio
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile, status
+from fastapi.responses import FileResponse
 
 from rag_sdk.authoring.schemas import BundleComposerName, TabularStrategy
 from rag_sdk.chunking.catalog import chunker_catalog
@@ -70,6 +71,7 @@ from rag_server.application.knowledge_base_drafts.schemas import (
 )
 from rag_server.application.knowledge_base_drafts.service import KnowledgeBaseDraftService
 from rag_server.application.knowledge_bases.contents import (
+    knowledge_base_original,
     knowledge_base_tree,
     read_knowledge_base_file,
 )
@@ -194,6 +196,19 @@ def list_knowledge_base_files(
 ) -> list[DraftTreeEntry]:
     with knowledge_base_contents_errors_to_http():
         return knowledge_base_tree(knowledge_base_id, settings)
+
+
+@router.get(
+    "/{knowledge_base_id}/files/{file_path:path}/original",
+    response_class=FileResponse,
+    responses={status.HTTP_200_OK: {"content": {"application/octet-stream": {}}}},
+)
+def download_knowledge_base_original(
+    knowledge_base_id: str, file_path: str, settings: Settings = Depends(get_settings)
+) -> FileResponse:
+    with knowledge_base_contents_errors_to_http():
+        original = knowledge_base_original(knowledge_base_id, file_path, settings)
+    return FileResponse(original, filename=original.name)
 
 
 @router.get("/{knowledge_base_id}/files/{file_path:path}", response_model=DraftFileContent)
@@ -429,6 +444,21 @@ def get_knowledge_base_draft(
 ) -> KnowledgeBaseDraft:
     with knowledge_base_draft_errors_to_http():
         return service.get_draft(knowledge_base_id)
+
+
+@router.get(
+    "/{knowledge_base_id}/draft/files/{file_path:path}/original",
+    response_class=FileResponse,
+    responses={status.HTTP_200_OK: {"content": {"application/octet-stream": {}}}},
+)
+def download_knowledge_base_draft_original(
+    knowledge_base_id: str,
+    file_path: str,
+    service: KnowledgeBaseDraftService = Depends(get_knowledge_base_draft_service),
+) -> FileResponse:
+    with knowledge_base_draft_errors_to_http():
+        original = service.draft_original(knowledge_base_id, file_path)
+    return FileResponse(original, filename=original.name)
 
 
 @router.get("/{knowledge_base_id}/draft/files/{file_path:path}", response_model=DraftFileContent)

@@ -2,6 +2,7 @@ import asyncio
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from functools import partial
+from pathlib import Path
 
 from rag_sdk.authoring.schemas import (
     BundleComposerName,
@@ -25,6 +26,10 @@ from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.vector_stores.base import VectorStore
 from rag_sdk.vector_stores.naming import collection_name_prefix_for
 from rag_server.application.indexes.registry import IndexBuildRegistry
+from rag_server.application.knowledge_base_drafts.bundle_files import (
+    original_file,
+    read_bundle_file,
+)
 from rag_server.application.knowledge_base_drafts.bundle_import import (
     prepare_imported_bundle,
     store_bundle_uploads,
@@ -103,8 +108,6 @@ UNEXPECTED_DRAFT_FAILURE = "draft processing stopped by an unexpected error; see
 UNEXPECTED_PUBLISH_FAILURE = "publishing stopped by an unexpected error; see server logs"
 DRAFT_PROCESSING_ERRORS = (RagSdkError, KnowledgeBaseDraftError, OSError)
 FILE_COUNT_LIMIT = "file count"
-PREVIEWABLE_SUFFIX = ".md"
-TEXT_ENCODING = "utf-8"
 
 
 def _asset_count(draft: KnowledgeBaseDraft) -> int:
@@ -242,18 +245,16 @@ class KnowledgeBaseDraftService:
 
     def read_draft_file(self, knowledge_base_id: str, file_path: str) -> DraftFileContent:
         self.get_draft(knowledge_base_id)
-        bundle_root = upload_paths(knowledge_base_id, self._settings).draft_bundle.resolve()
-        candidate = (bundle_root / file_path).resolve()
-        is_previewable = (
-            candidate.is_relative_to(bundle_root)
-            and candidate.suffix == PREVIEWABLE_SUFFIX
-            and candidate.is_file()
-        )
-        if not is_previewable:
+        bundle_root = upload_paths(knowledge_base_id, self._settings).draft_bundle
+        file_content = read_bundle_file(bundle_root, file_path)
+        if file_content is None:
             raise UnknownDraftFileError(knowledge_base_id=knowledge_base_id, file_path=file_path)
-        return DraftFileContent(
-            path=candidate.relative_to(bundle_root).as_posix(),
-            content=candidate.read_text(encoding=TEXT_ENCODING),
+        return file_content
+
+    def draft_original(self, knowledge_base_id: str, file_path: str) -> Path:
+        self.get_draft(knowledge_base_id)
+        return original_file(
+            upload_paths(knowledge_base_id, self._settings).draft_bundle, file_path
         )
 
     async def publish_draft(

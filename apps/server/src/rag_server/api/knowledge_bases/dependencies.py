@@ -7,7 +7,11 @@ from rag_sdk.authoring.validation import BundleValidator
 from rag_sdk.conversion.base import DocumentConverter
 from rag_sdk.embeddings.base import EmbeddingModel
 from rag_sdk.ingestion.pipeline import IngestionPipeline
-from rag_sdk.knowledge.errors import KnowledgeBaseError, UnknownKnowledgeBaseError
+from rag_sdk.knowledge.errors import (
+    KnowledgeBaseError,
+    MissingAssetError,
+    UnknownKnowledgeBaseError,
+)
 from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.vector_stores.errors import VectorStoreOperationError
 from rag_server.api.dependencies import (
@@ -73,8 +77,17 @@ INCOMPLETE_EMBEDDING_SELECTION_DETAIL = (
 INCOMPLETE_LANGUAGE_MODEL_SELECTION_DETAIL = (
     "llm_connection_id and llm_model must be provided together"
 )
-DRAFT_NOT_FOUND_ERRORS = (UnknownDraftError, UnknownDraftFileError, UnknownKnowledgeBaseError)
-CONTENTS_NOT_FOUND_ERRORS = (UnknownKnowledgeBaseError, UnknownKnowledgeBaseFileError)
+DRAFT_NOT_FOUND_ERRORS = (
+    UnknownDraftError,
+    UnknownDraftFileError,
+    UnknownKnowledgeBaseError,
+    MissingAssetError,
+)
+CONTENTS_NOT_FOUND_ERRORS = (
+    UnknownKnowledgeBaseError,
+    UnknownKnowledgeBaseFileError,
+    MissingAssetError,
+)
 DRAFT_CONFLICT_ERRORS = (
     BuiltInKnowledgeBaseError,
     DraftInProgressError,
