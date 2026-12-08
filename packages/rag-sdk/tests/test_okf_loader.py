@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 
+from rag_sdk.knowledge.assets import asset_path_of, metadata_path_of, parse_path_of
 from rag_sdk.knowledge.errors import InvalidSourceReferenceError
 from rag_sdk.knowledge.okf_loader import OKFKnowledgeBaseLoader, count_concept_files
 from rag_sdk.knowledge.schemas import KnowledgeBaseSource, KnowledgeBundle
@@ -162,3 +163,86 @@ def test_date_only_stale_after_compares_aware_datetime(tmp_path):
 
     assert by_path["old.md"].is_stale(now=NOW) is True
     assert by_path["fresh.md"].is_stale(now=NOW) is False
+
+
+ASSET_METADATA = (
+    "---\n"
+    "type: reference\n"
+    "title: Handbook\n"
+    'resource: "handbook.pdf"\n'
+    "sources: [{id: src-1, resource: handbook.pdf}]\n"
+    "---\n\n"
+    "The handbook of the company.\n\n"
+    "## Related\n\n"
+    "- [Policy](../policies/policy.pdf.md)\n"
+)
+
+
+def write_asset_bundle_files(bundle_root: Path, *, parse: str | None) -> None:
+    (bundle_root / "hr").mkdir(parents=True)
+    (bundle_root / "hr/handbook.pdf").write_bytes(b"%PDF-1.7 original bytes")
+    (bundle_root / "hr/handbook.pdf.md").write_text(ASSET_METADATA, encoding="utf-8")
+    if parse is not None:
+        (bundle_root / ".parsed/hr").mkdir(parents=True)
+        (bundle_root / ".parsed/hr/handbook.pdf.md").write_text(parse, encoding="utf-8")
+
+
+def test_asset_paths_name_the_metadata_file_and_the_parse() -> None:
+    assert metadata_path_of("finance/budget.xlsx") == "finance/budget.xlsx.md"
+    assert parse_path_of("finance/budget.xlsx") == ".parsed/finance/budget.xlsx.md"
+
+
+def test_asset_path_of_ignores_urls_concepts_and_paths_outside_the_bundle(tmp_path: Path) -> None:
+    assert asset_path_of("hr/a.pdf.md", "a.pdf", None) == "hr/a.pdf"
+    assert asset_path_of("hr/a.pdf.md", "https://example.com/a.pdf", None) is None
+    assert asset_path_of("hr/a.pdf.md", "../../a.pdf", None) is None
+    assert asset_path_of("hr/a.pdf.md", None, None) is None
+    assert asset_path_of("hr/a.pdf.md", "a.pdf", tmp_path) is None
+
+
+def test_metadata_file_joins_its_original_and_its_parse(tmp_path: Path) -> None:
+    write_asset_bundle_files(tmp_path, parse="# Handbook\n\nLeave is 20 days.\n")
+
+    (concept,) = load_bundle(tmp_path).concepts
+
+    assert concept.path == "hr/handbook.pdf.md"
+    assert concept.asset_path == "hr/handbook.pdf"
+    assert concept.body == "# Handbook\n\nLeave is 20 days."
+    assert concept.summary is not None
+    assert concept.summary.startswith("The handbook of the company.")
+    assert concept.links == ("policies/policy.pdf.md",)
+
+
+def test_a_new_parse_changes_the_content_hash(tmp_path: Path) -> None:
+    first_root = tmp_path / "first"
+    second_root = tmp_path / "second"
+    write_asset_bundle_files(first_root, parse="Leave is 20 days.")
+    write_asset_bundle_files(second_root, parse="Leave is 25 days.")
+
+    (first,) = load_bundle(first_root).concepts
+    (second,) = load_bundle(second_root).concepts
+
+    assert first.content_hash != second.content_hash
+
+
+def test_an_asset_without_a_parse_has_an_empty_body(tmp_path: Path) -> None:
+    write_asset_bundle_files(tmp_path, parse=None)
+
+    (concept,) = load_bundle(tmp_path).concepts
+
+    assert concept.asset_path == "hr/handbook.pdf"
+    assert concept.body == ""
+
+
+def test_an_uploaded_markdown_original_is_an_asset_not_a_concept(tmp_path: Path) -> None:
+    (tmp_path / "notes.md").write_text("# Notes\n\nOriginal text.\n", encoding="utf-8")
+    (tmp_path / "notes.md.md").write_text(
+        '---\ntype: guide\ntitle: Notes\nresource: "notes.md"\n---\n', encoding="utf-8"
+    )
+    (tmp_path / ".parsed").mkdir()
+    (tmp_path / ".parsed/notes.md.md").write_text("# Notes\n\nOriginal text.\n", encoding="utf-8")
+
+    (concept,) = load_bundle(tmp_path).concepts
+
+    assert concept.path == "notes.md.md"
+    assert concept.asset_path == "notes.md"

@@ -8,6 +8,7 @@ from typing import Annotated, override
 import frontmatter
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, TypeAdapter, ValidationError
 
+from rag_sdk.knowledge.assets import asset_path_of, read_parse
 from rag_sdk.knowledge.base import KnowledgeBaseLoader
 from rag_sdk.knowledge.errors import InvalidSourceReferenceError
 from rag_sdk.knowledge.schemas import (
@@ -119,6 +120,7 @@ class ConceptFrontmatter(BaseModel):
     )
     stale_after: Annotated[datetime | None, BeforeValidator(coerce_stale_after)] = None
     sources: Annotated[tuple[SourceRef, ...], BeforeValidator(_source_entries)] = ()
+    resource: Annotated[str | None, BeforeValidator(_optional_text)] = None
 
 
 def concept_content_hash(raw_bytes: bytes) -> str:
@@ -159,27 +161,57 @@ def title_from(frontmatter_title: str | None, body: str, concept_path: str) -> s
     return Path(concept_path).stem
 
 
-def parse_concept(raw_bytes: bytes, concept_path: str) -> ConceptDoc:
+def parse_concept(
+    raw_bytes: bytes, concept_path: str, *, bundle_root: Path | None = None
+) -> ConceptDoc:
     decoded = raw_bytes.decode("utf-8", errors="replace")
     parsed = frontmatter.loads(decoded)
-    body = parsed.content.strip()
+    metadata_body = parsed.content.strip()
     try:
         concept_frontmatter = ConceptFrontmatter.model_validate(parsed.metadata)
     except ValidationError as error:
         raise InvalidSourceReferenceError(concept_path=concept_path) from error
+    asset_path = asset_path_of(concept_path, concept_frontmatter.resource, bundle_root)
+    if asset_path is None:
+        return _concept_doc(
+            concept_frontmatter, concept_path, raw_bytes, metadata_body, body=metadata_body
+        )
+    parse_bytes = read_parse(bundle_root, asset_path)
+    return _concept_doc(
+        concept_frontmatter,
+        concept_path,
+        raw_bytes + parse_bytes,
+        metadata_body,
+        body=parse_bytes.decode("utf-8", errors="replace").strip(),
+        asset_path=asset_path,
+    )
+
+
+def _concept_doc(
+    concept_frontmatter: ConceptFrontmatter,
+    concept_path: str,
+    hashed_bytes: bytes,
+    metadata_body: str,
+    *,
+    body: str,
+    asset_path: str | None = None,
+) -> ConceptDoc:
     return ConceptDoc(
         path=concept_path,
         concept_type=concept_frontmatter.concept_type,
-        title=title_from(concept_frontmatter.title, body, concept_path),
+        title=title_from(concept_frontmatter.title, metadata_body, concept_path),
         description=concept_frontmatter.description,
         tags=concept_frontmatter.tags,
         status=concept_frontmatter.status,
         trust_tier=concept_frontmatter.trust_tier,
         stale_after=concept_frontmatter.stale_after,
         sources=concept_frontmatter.sources,
-        links=tuple(resolve_concept_links(body, concept_path)),
+        # Links come from the metadata body: a parsed user document can link outside the bundle.
+        links=tuple(resolve_concept_links(metadata_body, concept_path)),
+        asset_path=asset_path,
+        summary=metadata_body if asset_path is not None else None,
         body=body,
-        content_hash=concept_content_hash(raw_bytes),
+        content_hash=concept_content_hash(hashed_bytes),
     )
 
 
@@ -199,8 +231,15 @@ class OKFKnowledgeBaseLoader(KnowledgeBaseLoader):
             if file_path.name in RESERVED_FILENAMES:
                 continue
             concepts.append(
-                parse_concept(file_path.read_bytes(), file_path.relative_to(source.root).as_posix())
+                parse_concept(
+                    file_path.read_bytes(),
+                    file_path.relative_to(source.root).as_posix(),
+                    bundle_root=source.root,
+                )
             )
+        # An uploaded Markdown original is an asset of its metadata file, not a concept.
+        asset_paths = {concept.asset_path for concept in concepts}
+        concepts = [concept for concept in concepts if concept.path not in asset_paths]
         return KnowledgeBundle(
             knowledge_base_id=source.knowledge_base_id,
             okf_version=okf_version,
