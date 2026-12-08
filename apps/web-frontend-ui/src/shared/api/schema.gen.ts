@@ -2153,6 +2153,8 @@ export interface components {
              * @enum {string}
              */
             knowledge_bases: "syncing" | "ready" | "failed" | "skipped";
+            /** Lexical Store */
+            lexical_store: boolean;
             /**
              * Status
              * @enum {string}
@@ -2340,8 +2342,8 @@ export interface components {
             /** Database Copy Started */
             database_copy_started: boolean;
             defaults: components["schemas"]["InfrastructureDefaultsView"];
-            /** Vector Store Reindex Started */
-            vector_store_reindex_started: boolean;
+            /** Reindex Started */
+            reindex_started: boolean;
         };
         /** InfrastructureConnectionView */
         InfrastructureConnectionView: {
@@ -2387,12 +2389,12 @@ export interface components {
          * InfrastructureKind
          * @enum {string}
          */
-        InfrastructureKind: "vector_store" | "database" | "graph_store";
+        InfrastructureKind: "vector_store" | "database" | "graph_store" | "lexical_store";
         /**
          * InfrastructureType
          * @enum {string}
          */
-        InfrastructureType: "chroma" | "qdrant" | "pgvector" | "weaviate" | "pinecone" | "sqlite" | "postgres" | "mongodb" | "neo4j";
+        InfrastructureType: "chroma" | "qdrant" | "pgvector" | "weaviate" | "pinecone" | "sqlite" | "postgres" | "mongodb" | "neo4j" | "sqlite_fts5";
         /** InfrastructureTypeView */
         InfrastructureTypeView: {
             /** Credential Fields */

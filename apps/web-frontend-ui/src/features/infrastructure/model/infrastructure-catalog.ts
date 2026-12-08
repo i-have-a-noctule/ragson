@@ -10,12 +10,14 @@ export const INFRASTRUCTURE_KINDS: InfrastructureKind[] = [
 	"vector_store",
 	"database",
 	"graph_store",
+	"lexical_store",
 ];
 
 export const KIND_LABELS: Record<InfrastructureKind, string> = {
 	vector_store: "Vector store",
 	database: "App database",
 	graph_store: "Graph store",
+	lexical_store: "Lexical store",
 };
 
 export const DEFAULT_SOURCE_LABELS: Record<
