@@ -1,17 +1,26 @@
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import {
 	AlignLeft,
 	Check,
 	Database,
 	Download,
+	FlaskConical,
 	Layers,
 	List,
+	type LucideIcon,
+	Play,
+	Sparkles,
 	Tag,
 	Trash2,
 } from "lucide-react";
-import { type SyntheticEvent, useState } from "react";
-import { displayNameOf, useKnowledgeBases } from "@/features/knowledge-bases";
+import { Tabs as TabsPrimitive } from "radix-ui";
+import { type ReactNode, type SyntheticEvent, useState } from "react";
+import {
+	displayNameOf,
+	type KnowledgeBaseInfo,
+	useKnowledgeBases,
+} from "@/features/knowledge-bases";
 import { isRetryable, messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
@@ -33,9 +42,18 @@ import {
 	TESTSET_NAME_MAXIMUM_LENGTH,
 } from "../model/new-testset";
 import {
+	activeTestsetDetailTab,
+	isTestsetDetailTab,
+	TESTSET_DETAIL_TAB_TITLES,
+	type TestsetDetailSearch,
+	type TestsetDetailTab,
+	visibleTestsetDetailTabs,
+} from "../model/testset-detail-tabs";
+import {
 	NO_KNOWLEDGE_BASE_LABEL,
 	primaryKnowledgeBaseId,
 } from "../model/testset-knowledge-bases";
+import { testsetAttentionOf } from "../model/testset-readiness";
 import type {
 	Testset,
 	TestsetMutationOutcome,
@@ -43,13 +61,24 @@ import type {
 } from "../model/testset-types";
 import { CaseGrid } from "./CaseGrid";
 import { downloadTestsetFile } from "./download-testset-file";
+import { TestsetAttentionMark } from "./TestsetAttentionMark";
 import { TestsetGenerationBlock } from "./TestsetGenerationBlock";
 import { TestsetSourceTag } from "./TestsetSourceTag";
 
 const DELETE_CONFIRMATION_LABEL = "Delete for good";
 
+const TAB_ICONS: Record<TestsetDetailTab, LucideIcon> = {
+	cases: List,
+	generation: Sparkles,
+	experiments: FlaskConical,
+	details: Tag,
+};
+
 interface TestsetEditorPageProps {
 	testsetId: string;
+	search: TestsetDetailSearch;
+	/** The experiments that ran on this testset, from the experiments feature (it depends on this one). */
+	experiments: ReactNode;
 }
 
 async function outcomeOf(
@@ -153,8 +182,13 @@ function DetailsBlock({
 }
 
 /** The knowledge base the questions are about. It is fixed: the cases only make sense against its documents. */
-function KnowledgeBaseFact({ testset }: { testset: Testset }) {
-	const knowledgeBases = useKnowledgeBases();
+function KnowledgeBaseFact({
+	testset,
+	knowledgeBases,
+}: {
+	testset: Testset;
+	knowledgeBases: ReturnType<typeof useKnowledgeBases>;
+}) {
 	const knowledgeBaseId = primaryKnowledgeBaseId(testset.knowledge_base_ids);
 	const knowledgeBase = knowledgeBases.data?.find(
 		(candidate) => candidate.id === knowledgeBaseId,
@@ -193,9 +227,79 @@ function KnowledgeBaseFact({ testset }: { testset: Testset }) {
 	);
 }
 
-export function TestsetEditorPage({ testsetId }: TestsetEditorPageProps) {
+function RunExperimentAction({
+	testset,
+	knowledgeBases,
+}: {
+	testset: Testset;
+	knowledgeBases: KnowledgeBaseInfo[];
+}) {
+	const knowledgeBaseId = primaryKnowledgeBaseId(testset.knowledge_base_ids);
+	if (
+		!knowledgeBaseId ||
+		testsetAttentionOf(
+			{
+				case_count: testset.cases.length,
+				knowledge_base_ids: testset.knowledge_base_ids,
+			},
+			knowledgeBases,
+		)
+	)
+		return null;
+	return (
+		<Button asChild variant="secondary">
+			<Link
+				to="/experiments/new"
+				search={{ knowledgeBaseId, testsetId: testset.testset_id }}
+			>
+				<Play size={14} aria-hidden="true" />
+				Run experiment
+			</Link>
+		</Button>
+	);
+}
+
+function DeleteBlock({
+	testset,
+	onDelete,
+}: {
+	testset: Testset;
+	onDelete: () => Promise<void>;
+}) {
+	return (
+		<section className="block" aria-labelledby="testset-delete-title">
+			<div className="block-head">
+				<h2 className="panel-title" id="testset-delete-title">
+					<Trash2 className="title-icon" aria-hidden="true" />
+					Delete testset
+				</h2>
+				<p className="hint">
+					Removes this testset and its {formatInt(testset.cases.length)}{" "}
+					{testset.cases.length === 1 ? "case" : "cases"}.
+				</p>
+			</div>
+			<span className="testset-editor-danger">
+				<ConfirmButton
+					labelIcon={Trash2}
+					label="Delete testset"
+					confirmLabel={DELETE_CONFIRMATION_LABEL}
+					tone="danger"
+					variant="quiet"
+					onConfirm={onDelete}
+				/>
+			</span>
+		</section>
+	);
+}
+
+export function TestsetEditorPage({
+	testsetId,
+	search,
+	experiments,
+}: TestsetEditorPageProps) {
 	const navigate = useNavigate();
 	const testsetQuery = useQuery(testsetQueryOptions(testsetId));
+	const knowledgeBases = useKnowledgeBases();
 	const updateTestset = useUpdateTestset(testsetId);
 	const exportTestset = useExportTestset();
 	const deleteTestset = useDeleteTestset();
@@ -222,20 +326,41 @@ export function TestsetEditorPage({ testsetId }: TestsetEditorPageProps) {
 		}
 	};
 
+	const showTab = (tab: TestsetDetailTab) =>
+		void navigate({
+			to: "/testsets/$testsetId",
+			params: { testsetId },
+			search: tab === "cases" ? {} : { tab },
+		});
+
+	const testset = testsetQuery.data;
+	const isGenerated = Boolean(testset?.generation);
+	const attention =
+		testset && knowledgeBases.data
+			? testsetAttentionOf(
+					{
+						case_count: testset.cases.length,
+						knowledge_base_ids: testset.knowledge_base_ids,
+					},
+					knowledgeBases.data,
+				)
+			: null;
+
 	return (
 		<div className="workspace-section">
 			<div className="history-detail" aria-busy={testsetQuery.isPending}>
 				<BackLink to="/testsets" label="Testsets" />
-				{testsetQuery.isSuccess && (
+				{testset && (
 					<PageHeader
 						icon={List}
-						title={testsetQuery.data.name}
+						title={testset.name}
 						titleId="testset-editor-title"
 						description={
 							<span className="testset-editor-facts">
-								<TestsetSourceTag source={testsetQuery.data.source} />
-								{formatInt(testsetQuery.data.cases.length)}{" "}
-								{testsetQuery.data.cases.length === 1 ? "case" : "cases"}
+								<TestsetSourceTag source={testset.source} />
+								{formatInt(testset.cases.length)}{" "}
+								{testset.cases.length === 1 ? "case" : "cases"}
+								{attention && <TestsetAttentionMark attention={attention} />}
 							</span>
 						}
 						actions={
@@ -250,16 +375,12 @@ export function TestsetEditorPage({ testsetId }: TestsetEditorPageProps) {
 									<Download size={14} aria-hidden="true" />
 									Export JSON
 								</Button>
-								<span className="testset-editor-danger">
-									<ConfirmButton
-										labelIcon={Trash2}
-										label="Delete testset"
-										confirmLabel={DELETE_CONFIRMATION_LABEL}
-										tone="danger"
-										variant="quiet"
-										onConfirm={removeTestset}
+								{knowledgeBases.data && (
+									<RunExperimentAction
+										testset={testset}
+										knowledgeBases={knowledgeBases.data}
 									/>
-								</span>
+								)}
 							</>
 						}
 					/>
@@ -282,26 +403,78 @@ export function TestsetEditorPage({ testsetId }: TestsetEditorPageProps) {
 						)}
 					</Alert>
 				)}
-				{testsetQuery.isSuccess && (
-					<>
-						<DetailsBlock
-							key={testsetQuery.data.testset_id}
-							testset={testsetQuery.data}
-							onSave={(patch) =>
-								outcomeOf(
-									updateTestset.mutateAsync(patch),
-									"Could not save the testset.",
-								)
-							}
-						/>
-						<KnowledgeBaseFact testset={testsetQuery.data} />
-						<CaseGrid testset={testsetQuery.data} />
-						{testsetQuery.data.generation && (
-							<TestsetGenerationBlock
-								generation={testsetQuery.data.generation}
-							/>
+				{testset && (
+					<TabsPrimitive.Root
+						value={activeTestsetDetailTab(search.tab, isGenerated)}
+						onValueChange={(value) => {
+							if (isTestsetDetailTab(value)) showTab(value);
+						}}
+						className="models-tabs"
+					>
+						<TabsPrimitive.List
+							className="view-tabs view-tabs-line"
+							aria-label="Testset views"
+						>
+							{visibleTestsetDetailTabs(isGenerated).map((tab) => {
+								const Icon = TAB_ICONS[tab];
+								return (
+									<TabsPrimitive.Trigger
+										key={tab}
+										value={tab}
+										className="view-tab"
+									>
+										<Icon size={14} aria-hidden="true" />
+										{TESTSET_DETAIL_TAB_TITLES[tab]}
+										{tab === "cases" && (
+											<span className="view-tab-count">
+												{formatInt(testset.cases.length)}
+											</span>
+										)}
+									</TabsPrimitive.Trigger>
+								);
+							})}
+						</TabsPrimitive.List>
+						<TabsPrimitive.Content
+							value="cases"
+							className="models-tab role-tab-body"
+						>
+							<CaseGrid testset={testset} />
+						</TabsPrimitive.Content>
+						{testset.generation && (
+							<TabsPrimitive.Content
+								value="generation"
+								className="models-tab role-tab-body"
+							>
+								<TestsetGenerationBlock generation={testset.generation} />
+							</TabsPrimitive.Content>
 						)}
-					</>
+						<TabsPrimitive.Content
+							value="experiments"
+							className="models-tab role-tab-body"
+						>
+							{experiments}
+						</TabsPrimitive.Content>
+						<TabsPrimitive.Content
+							value="details"
+							className="models-tab role-tab-body"
+						>
+							<DetailsBlock
+								key={testset.testset_id}
+								testset={testset}
+								onSave={(patch) =>
+									outcomeOf(
+										updateTestset.mutateAsync(patch),
+										"Could not save the testset.",
+									)
+								}
+							/>
+							<KnowledgeBaseFact
+								testset={testset}
+								knowledgeBases={knowledgeBases}
+							/>
+							<DeleteBlock testset={testset} onDelete={removeTestset} />
+						</TabsPrimitive.Content>
+					</TabsPrimitive.Root>
 				)}
 			</div>
 		</div>

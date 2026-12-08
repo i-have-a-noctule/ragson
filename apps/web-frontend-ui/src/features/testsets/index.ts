@@ -9,6 +9,7 @@ export {
 export { newTestsetSearchSchema } from "./model/new-testset";
 export { testsetHrefOf } from "./model/previous-testset-paths";
 export { categoryLabel } from "./model/query-types";
+export { testsetDetailSearchSchema } from "./model/testset-detail-tabs";
 export { testsetsSearchSchema } from "./model/testset-filters";
 export type { TestsetSummary } from "./model/testset-types";
 export { NewTestsetPage } from "./ui/NewTestsetPage";

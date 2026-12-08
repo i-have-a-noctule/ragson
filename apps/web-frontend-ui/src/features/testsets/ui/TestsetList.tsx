@@ -45,7 +45,9 @@ import {
 	type TestsetsSearch,
 } from "../model/testset-filters";
 import { NO_KNOWLEDGE_BASE_LABEL } from "../model/testset-knowledge-bases";
+import { testsetAttentionOf } from "../model/testset-readiness";
 import type { TestsetSummary } from "../model/testset-types";
+import { TestsetAttentionMark } from "./TestsetAttentionMark";
 import { TestsetSourceTag } from "./TestsetSourceTag";
 
 const TESTSET_DELETE_CONFIRMATION = "Delete for good";
@@ -84,24 +86,28 @@ function columnsFor(
 			icon: Database,
 			fill: true,
 			sortValue: (testset) => testset.name,
-			cell: (testset) => (
-				<>
-					<span className="data-table-name" title={testset.name}>
-						<DataTableRowLink
-							to="/testsets/$testsetId"
-							params={{ testsetId: testset.testset_id }}
-						>
-							{testset.name}
-						</DataTableRowLink>
-					</span>
-					<p className="data-table-meta testset-row-meta">
-						<TestsetSourceTag source={testset.source} />
-						{testset.description && (
-							<span title={testset.description}>{testset.description}</span>
-						)}
-					</p>
-				</>
-			),
+			cell: (testset) => {
+				const attention = testsetAttentionOf(testset, knowledgeBases);
+				return (
+					<>
+						<span className="data-table-name" title={testset.name}>
+							<DataTableRowLink
+								to="/testsets/$testsetId"
+								params={{ testsetId: testset.testset_id }}
+							>
+								{testset.name}
+							</DataTableRowLink>
+							{attention && <TestsetAttentionMark attention={attention} />}
+						</span>
+						<p className="data-table-meta testset-row-meta">
+							<TestsetSourceTag source={testset.source} />
+							{testset.description && (
+								<span title={testset.description}>{testset.description}</span>
+							)}
+						</p>
+					</>
+				);
+			},
 		},
 		{
 			id: "knowledge-base",
@@ -118,9 +124,6 @@ function columnsFor(
 						<span className={knowledgeBase ? undefined : "data-table-muted"}>
 							{label}
 						</span>
-						{knowledgeBase && !knowledgeBase.ingested && (
-							<span className="tag tag-warn">No index</span>
-						)}
 					</span>
 				);
 			},
@@ -322,9 +325,10 @@ export function TestsetList({
 				}
 				rowActions={(testset) => {
 					const { knowledgeBase } = knowledgeBaseOf(testset, knowledgeBases);
+					const canRun = testsetAttentionOf(testset, knowledgeBases) === null;
 					return (
 						<span className="data-table-row-actions">
-							{knowledgeBase?.ingested && (
+							{knowledgeBase && canRun && (
 								<Button asChild variant="text">
 									<Link
 										to="/experiments/new"
