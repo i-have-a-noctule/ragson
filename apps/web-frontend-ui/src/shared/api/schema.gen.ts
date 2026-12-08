@@ -2321,6 +2321,8 @@ export interface components {
             chunks: number;
             /** Embedding Model */
             embedding_model?: string | null;
+            /** Embedding Provider Type */
+            embedding_provider_type?: string | null;
             /** Error */
             error?: string | null;
             /** Index Id */
@@ -5163,6 +5165,7 @@ export interface operations {
     list_knowledge_base_indexes_knowledge_bases__knowledge_base_id__indexes_get: {
         parameters: {
             query?: {
+                every_embedding_model?: boolean;
                 embedding_connection_id?: string | null;
                 embedding_model?: string | null;
             };

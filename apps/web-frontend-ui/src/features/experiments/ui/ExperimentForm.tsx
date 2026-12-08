@@ -19,6 +19,7 @@ import {
 	NO_INDEX_REASON,
 	orderKnowledgeBaseChoices,
 	useKnowledgeBases,
+	useReadyIndexCounts,
 } from "@/features/knowledge-bases";
 import {
 	type ProviderSelections,
@@ -32,7 +33,11 @@ import {
 	useStrategyDirectory,
 	useStrategyParameters,
 } from "@/features/strategies";
-import { useTestsetGenerationModel, useTestsets } from "@/features/testsets";
+import {
+	testsetCountsByKnowledgeBase,
+	useTestsetGenerationModel,
+	useTestsets,
+} from "@/features/testsets";
 import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
@@ -70,6 +75,7 @@ import {
 	parallelRunsRange,
 	readParallelRuns,
 } from "../model/parallel-runs";
+import { NEW_EXPERIMENT_RESULT_VIEW } from "../model/result-views";
 import { describeRunPlan, runCountOf } from "../model/run-plan";
 import { missingRunReasons, missingSetupReasons } from "../model/run-readiness";
 import { ContenderRow } from "./ContenderRow";
@@ -103,6 +109,13 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 	const ingestedKnowledgeBases = knowledgeBaseChoices.filter(
 		(knowledgeBase) => knowledgeBase.ingested,
 	);
+	const readyIndexCounts = useReadyIndexCounts(
+		ingestedKnowledgeBases.map((knowledgeBase) => knowledgeBase.id),
+	);
+	const allTestsets = useTestsets();
+	const testsetCounts = allTestsets.data
+		? testsetCountsByKnowledgeBase(allTestsets.data)
+		: null;
 	const [step, setStep] = useState<FormStep>("setup");
 	// Moving between steps puts focus on the new step title, so a screen reader announces it.
 	const hasMovedStep = useRef(false);
@@ -247,6 +260,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 			await navigate({
 				to: "/experiments/$experimentId",
 				params: { experimentId: experimentSubmission.experiment_id },
+				search: { view: NEW_EXPERIMENT_RESULT_VIEW },
 			});
 		} catch (error) {
 			setFailureMessage(messageOf(error, "Could not start the experiment."));
@@ -277,7 +291,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 						>
 							<FlaskConical className="title-icon" aria-hidden="true" />
 							{step === "setup" ? (
-								"Name, knowledge base and testset"
+								"Name, knowledge base and test set"
 							) : (
 								<span aria-live="polite">{describeRunPlan(runPlan)}</span>
 							)}
@@ -381,7 +395,14 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 													description={
 														<>
 															<span>
-																{describeKnowledgeBaseChoice(knowledgeBase)}
+																{describeKnowledgeBaseChoice(knowledgeBase, {
+																	indexes: readyIndexCounts.get(
+																		knowledgeBase.id,
+																	),
+																	testsets: testsetCounts
+																		? (testsetCounts.get(knowledgeBase.id) ?? 0)
+																		: undefined,
+																})}
 															</span>
 															{!knowledgeBase.ingested && (
 																<span className="menu-item-reason">
@@ -423,7 +444,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 							</div>
 							<div className="field">
 								<Label htmlFor="experiment-testset" icon={Database}>
-									Testset
+									Test set
 								</Label>
 								{!knowledgeBaseId && (
 									<p className="hint">Choose a knowledge base first.</p>
@@ -433,16 +454,16 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 								)}
 								{testsets.isError && (
 									<Alert>
-										{messageOf(testsets.error, "Could not load testsets.")}
+										{messageOf(testsets.error, "Could not load test sets.")}
 									</Alert>
 								)}
 								{knowledgeBaseId &&
 									testsets.isSuccess &&
 									assignedTestsets.length === 0 && (
 										<p className="hint">
-											No testset is assigned to this knowledge base.{" "}
-											<Link to="/testsets">
-												Open Testsets
+											No test set is assigned to this knowledge base.{" "}
+											<Link to="/testsets/new" search={{ knowledgeBaseId }}>
+												Create a test set for it
 												<ArrowRight size={12} aria-hidden="true" />
 											</Link>
 										</p>
@@ -453,7 +474,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 										onValueChange={setChosenTestsetId}
 									>
 										<SelectTrigger id="experiment-testset">
-											<SelectValue placeholder="Pick a testset" />
+											<SelectValue placeholder="Pick a test set" />
 										</SelectTrigger>
 										<SelectContent>
 											{assignedTestsets.map((testset) => (
@@ -470,7 +491,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 								)}
 								{isJudgedByItsWriter && (
 									<p className="hint">
-										This testset was written by the same model that judges
+										This test set was written by the same model that judges
 										answers; scores may favour it.
 									</p>
 								)}
@@ -547,7 +568,6 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 										knowledgeBaseId={knowledgeBaseId}
 										sharedEmbedding={sharedEmbedding}
 										sharedLanguageModel={sharedLanguageModel}
-										sharedEmbeddingModel={sharedEmbedding?.model ?? null}
 										providers={providers}
 										canRemove={contenders.length > 1}
 										onChange={(next) => replaceAt(position, next)}

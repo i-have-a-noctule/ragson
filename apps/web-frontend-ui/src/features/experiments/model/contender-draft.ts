@@ -22,7 +22,8 @@ export interface ContenderDraft {
 	embeddingModel: ProviderSelection | null;
 }
 
-export type ContenderSetting = "index" | "languageModel" | "embeddingModel";
+/** The index setting also holds the embedding model, because an index is searched only with its own model. */
+export type ContenderSetting = "index" | "languageModel";
 
 const CONTENDER_ID_PREFIX = "contender-";
 
@@ -111,9 +112,8 @@ export const withDefaults = (contender: ContenderDraft): ContenderDraft => ({
 
 export function changedSettingCount(contender: ContenderDraft): number {
 	const changedOthers = [
-		contender.indexId !== DEFAULT_INDEX_ID,
+		contender.indexId !== DEFAULT_INDEX_ID || contender.embeddingModel !== null,
 		contender.languageModel !== null,
-		contender.embeddingModel !== null,
 	].filter(Boolean).length;
 	return Object.keys(contender.parameters).length + changedOthers;
 }

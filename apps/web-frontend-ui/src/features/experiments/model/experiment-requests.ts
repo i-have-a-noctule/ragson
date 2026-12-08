@@ -74,7 +74,7 @@ export function readExperimentRequest(
 	if (!draft.testsetId) {
 		return {
 			ok: false,
-			message: "Pick a testset assigned to that knowledge base.",
+			message: "Pick a test set assigned to that knowledge base.",
 		};
 	}
 	if (draft.contenders.length === 0) {

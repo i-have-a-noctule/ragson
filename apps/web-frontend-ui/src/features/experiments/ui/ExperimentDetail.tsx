@@ -216,7 +216,7 @@ export function ExperimentDetail({
 								: experiment.knowledge_base_id}
 						</span>
 						<span className="tag">
-							Testset: {experiment.testset_name}
+							Test set: {experiment.testset_name}
 							{isTestsetDeleted ? " (deleted)" : ""}
 						</span>
 						<span className="tag">

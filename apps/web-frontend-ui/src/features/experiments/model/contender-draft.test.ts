@@ -96,6 +96,13 @@ test("a value back at its default leaves the changed list", () => {
 			languageModel: null,
 		}),
 	).toBe(2);
+	expect(
+		changedSettingCount({
+			...changed,
+			indexId: "semantic",
+			embeddingModel: { connection_id: "local", model: "bge-m3" },
+		}),
+	).toBe(2);
 	expect(withDefaults({ ...changed, indexId: "semantic" })).toEqual(contender);
 });
 

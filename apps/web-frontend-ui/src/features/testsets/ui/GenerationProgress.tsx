@@ -24,7 +24,7 @@ function RunningGeneration({ generation }: { generation: TestsetGeneration }) {
 	return (
 		<ProgressBar
 			percent={progressPercent(generation.progress)}
-			label="Testset generation progress"
+			label="Test set generation progress"
 			caption={generationCaption(generation.progress)}
 			message={message}
 		/>
@@ -63,7 +63,7 @@ function FinishedGeneration({ generation }: { generation: TestsetGeneration }) {
 							to="/testsets/$testsetId"
 							params={{ testsetId: generation.testset_id }}
 						>
-							Open testset
+							Open test set
 						</Link>
 					</Button>
 				</div>
@@ -100,7 +100,7 @@ export function GenerationProgress({ generationId }: { generationId: string }) {
 			<div className="block-head">
 				<h2 className="panel-title" id="generation-progress-title">
 					<Sparkles className="title-icon" aria-hidden="true" />
-					{isRunning ? "Writing a testset for" : "Testset for"}{" "}
+					{isRunning ? "Writing a test set for" : "Test set for"}{" "}
 					{generation.knowledge_base_id}
 				</h2>
 				<p className="hint">

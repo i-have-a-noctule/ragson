@@ -138,8 +138,8 @@ export function CategoriesView({
 	const metricRows = categoryMatrix(experiment, metricColumn.metric);
 	if (metricRows.length === 0)
 		return (
-			<EmptyState icon={LayoutGrid} title="This testset has no categories">
-				Give the testset cases a category to compare the contenders per
+			<EmptyState icon={LayoutGrid} title="This test set has no categories">
+				Give the test set cases a category to compare the contenders per
 				category.
 			</EmptyState>
 		);

@@ -166,7 +166,7 @@ function NewTestsetForm({ search }: { search: NewTestsetSearch }) {
 					error,
 					method === "import"
 						? "Could not import the file."
-						: "Could not create the testset.",
+						: "Could not create the test set.",
 				),
 			);
 		}
@@ -215,7 +215,7 @@ function NewTestsetForm({ search }: { search: NewTestsetSearch }) {
 							{method === "empty" && (
 								<>
 									<Plus size={14} aria-hidden="true" />
-									{isWorking ? "Creating testset" : "Create testset"}
+									{isWorking ? "Creating test set" : "Create test set"}
 								</>
 							)}
 						</Button>
@@ -373,10 +373,10 @@ export function NewTestsetPage({ search }: { search: NewTestsetSearch }) {
 	return (
 		<div className="workspace-section">
 			<section className="intro" aria-labelledby="new-testset-title">
-				<BackLink to="/testsets" label="Testsets" />
+				<BackLink to="/testsets" label="Test sets" />
 				<PageHeader
 					icon={Database}
-					title="New testset"
+					title="New test set"
 					titleId="new-testset-title"
 					description="Questions with expected answers about one knowledge base."
 				/>

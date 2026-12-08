@@ -21,7 +21,7 @@ const indexOfColumn = (
 
 /**
  * The pipeline of one contender, column by column, with every setting under the stage it tunes:
- * the index and the embedding model under the first retrieval, the language model under the
+ * the index (with its embedding model) under the first retrieval, the language model under the
  * answer call (or the first model call when the answer runs only at the agent's turn cap), and
  * a parameter no stage names under the last column, so it is never hidden.
  */
@@ -50,7 +50,7 @@ export function contenderColumns(
 	const lastColumn = columns.length - 1;
 	return columns.map((stages, position) => {
 		const settings: ContenderSetting[] = [];
-		if (position === retrievalColumn) settings.push("index", "embeddingModel");
+		if (position === retrievalColumn) settings.push("index");
 		if (position === languageModelColumn) settings.push("languageModel");
 		return {
 			stages,

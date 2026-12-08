@@ -18,7 +18,7 @@ export function missingSetupReasons(readiness: SetupReadiness): string[] {
 	if (!readiness.knowledgeBaseId) {
 		reasons.push("Choose a knowledge base with an index");
 	} else if (!readiness.testsetId) {
-		reasons.push("Choose a testset with at least one case");
+		reasons.push("Choose a test set with at least one case");
 	}
 	if (readiness.parallelRunsProblem) {
 		reasons.push(readiness.parallelRunsProblem);

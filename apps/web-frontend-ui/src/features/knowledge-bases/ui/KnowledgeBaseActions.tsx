@@ -38,7 +38,7 @@ export function KnowledgeBaseActions({
 			titleId="knowledge-base-delete-title"
 		>
 			<p className="hint">
-				Removes its documents, every index, the graph and its testset links.
+				Removes its documents, every index, the graph and its test set links.
 			</p>
 			<span className="knowledge-base-actions">
 				<ConfirmButton

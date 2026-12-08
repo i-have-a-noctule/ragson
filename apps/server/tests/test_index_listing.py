@@ -1,0 +1,57 @@
+from datetime import UTC, datetime
+
+from rag_sdk.chunking.schemas import RecursiveChunking, WholeDocumentChunking
+from rag_sdk.core.schemas import DEFAULT_INDEX_ID
+from rag_sdk.testing.vector_stores import FakeVectorStore
+from rag_sdk.vector_stores.naming import collection_name_for
+from rag_sdk.vector_stores.schemas import CollectionManifest, VectorUpsertRequest
+from rag_server.application.indexes import service as index_service
+from rag_server.application.indexes.registry import IndexBuildRegistry
+
+KNOWLEDGE_BASE_ID = "handbook"
+SMALL_MODEL = "text-embedding-3-small"
+LARGE_MODEL = "text-embedding-3-large"
+
+
+def store_index(
+    vector_store: FakeVectorStore, knowledge_base_id: str, embedding_model: str, index_id: str
+) -> None:
+    chunking = (
+        WholeDocumentChunking()
+        if index_id == DEFAULT_INDEX_ID
+        else RecursiveChunking(chunk_size=120, chunk_overlap=20)
+    )
+    vector_store.upsert(
+        VectorUpsertRequest(
+            collection=collection_name_for(knowledge_base_id, embedding_model, index_id),
+            chunks=(),
+            vectors=(),
+            manifest=CollectionManifest(
+                embedding_model=embedding_model,
+                embedding_provider_type="openai",
+                embedding_dimensions=8,
+                index_id=index_id,
+                chunking=chunking,
+                last_ingested_at=datetime.now(UTC),
+            ),
+        )
+    )
+
+
+def test_the_listing_of_every_embedding_model_names_each_index_with_its_model():
+    vector_store = FakeVectorStore()
+    store_index(vector_store, KNOWLEDGE_BASE_ID, SMALL_MODEL, DEFAULT_INDEX_ID)
+    store_index(vector_store, KNOWLEDGE_BASE_ID, SMALL_MODEL, "recursive-120-20")
+    store_index(vector_store, KNOWLEDGE_BASE_ID, LARGE_MODEL, DEFAULT_INDEX_ID)
+    store_index(vector_store, "handbook_archive", LARGE_MODEL, DEFAULT_INDEX_ID)
+
+    indexes = index_service.list_indexes_of_every_embedding_model(
+        KNOWLEDGE_BASE_ID, vector_store, IndexBuildRegistry()
+    )
+
+    assert [(index.embedding_model, index.index_id) for index in indexes] == [
+        (LARGE_MODEL, DEFAULT_INDEX_ID),
+        (SMALL_MODEL, DEFAULT_INDEX_ID),
+        (SMALL_MODEL, "recursive-120-20"),
+    ]
+    assert {index.embedding_provider_type for index in indexes} == {"openai"}

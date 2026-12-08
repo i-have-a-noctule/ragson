@@ -6,7 +6,7 @@ export const GENERATION_STEPS = {
 	reading: "Reading the knowledge base",
 	planning: "Planning the test mix",
 	writing: "Writing cases",
-	saving: "Saving the testset",
+	saving: "Saving the test set",
 } as const satisfies Record<string, string>;
 
 export const generationCaption = (

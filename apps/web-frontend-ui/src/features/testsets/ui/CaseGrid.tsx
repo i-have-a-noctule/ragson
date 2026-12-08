@@ -420,7 +420,10 @@ export function CaseGrid({ testset }: { testset: Testset }) {
 				</div>
 			)}
 			{failureMessage && <Alert>{failureMessage}</Alert>}
-			<Table className="case-grid" containerClassName="table-scroll-capped">
+			<Table
+				className="case-grid"
+				containerClassName="table-scroll-capped case-grid-scroll"
+			>
 				<caption className="sr-only">
 					Questions with their expected answers. Each cell can be edited.
 				</caption>

@@ -65,7 +65,7 @@ function DialogBody({
 				</span>
 			</label>
 			<p className="hint">
-				Without copying, the new database starts empty. Seed testsets that are
+				Without copying, the new database starts empty. Seed test sets that are
 				missing are added from files either way.
 			</p>
 			{error && <Alert>{error}</Alert>}

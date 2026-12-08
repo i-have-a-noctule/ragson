@@ -19,6 +19,9 @@ export type ResultView = (typeof RESULT_VIEW_IDS)[number];
 
 export const DEFAULT_RESULT_VIEW: ResultView = "overview";
 
+/** A new experiment opens here: each question shows its verdicts as its cases finish. */
+export const NEW_EXPERIMENT_RESULT_VIEW: ResultView = "questions";
+
 export const RESULT_VIEWS: readonly {
 	id: ResultView;
 	label: string;

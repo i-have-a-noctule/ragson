@@ -63,3 +63,6 @@ export function indexDescriptionsFor(
 		indexes.map((index) => [index.indexId, index.description]),
 	);
 }
+
+export const readyIndexCount = (indexes: readonly IndexInfo[]) =>
+	indexes.filter((index) => index.status === "ready").length;

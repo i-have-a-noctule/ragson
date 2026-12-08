@@ -30,6 +30,13 @@ class IndexBuildRegistry:
             and build_embedding_model == embedding_model
         ]
 
+    def embedding_models_for(self, knowledge_base_id: str) -> set[str]:
+        return {
+            build_embedding_model
+            for (build_knowledge_base_id, build_embedding_model, _) in self._builds
+            if build_knowledge_base_id == knowledge_base_id
+        }
+
     def is_building(self, knowledge_base_id: str, embedding_model: str, index_id: str) -> bool:
         build = self.get(knowledge_base_id, embedding_model, index_id)
         return build is not None and build.status is IndexStatus.BUILDING

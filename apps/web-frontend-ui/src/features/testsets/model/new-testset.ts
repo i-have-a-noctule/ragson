@@ -37,6 +37,6 @@ export function newTestsetProblem({
 		return "Choose a CSV or JSON file first.";
 	if (method === "import" && fileErrorCount > 0)
 		return "Fix the problems listed under the file, then choose it again.";
-	if (method === "empty" && !name.trim()) return "Name the testset first.";
+	if (method === "empty" && !name.trim()) return "Name the test set first.";
 	return null;
 }

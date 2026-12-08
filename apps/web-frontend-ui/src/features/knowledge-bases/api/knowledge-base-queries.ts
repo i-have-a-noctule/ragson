@@ -10,6 +10,7 @@ import { messageOf } from "@/shared/api/api-error";
 import { api, dataOf } from "@/shared/api/client";
 import { FAST_POLL_INTERVAL_MS } from "@/shared/api/polling";
 import { PREVIEW_DOCUMENTS_PER_PAGE } from "../model/chunking-preview";
+import { readyIndexCount } from "../model/index-catalog";
 import type {
 	ChunkingConfig,
 	IndexCatalog,
@@ -34,6 +35,13 @@ export const knowledgeBaseKeys = {
 		[...knowledgeBaseKeys.all, "status", knowledgeBaseId, embedding] as const,
 	indexes: (knowledgeBaseId: string, embedding: ProviderSelection | null) =>
 		[...knowledgeBaseKeys.all, "indexes", knowledgeBaseId, embedding] as const,
+	indexesOfEveryEmbeddingModel: (knowledgeBaseId: string) =>
+		[
+			...knowledgeBaseKeys.all,
+			"indexes",
+			knowledgeBaseId,
+			"every-embedding-model",
+		] as const,
 	chunkingPreview: (
 		knowledgeBaseId: string,
 		chunking: ChunkingConfig,
@@ -132,6 +140,46 @@ export const indexesQueryOptions = (
 				? FAST_POLL_INTERVAL_MS
 				: false,
 	});
+
+/** Every index of a knowledge base, with the embedding model each one was built with. */
+export const indexesOfEveryEmbeddingModelQueryOptions = (
+	knowledgeBaseId: string,
+) =>
+	queryOptions({
+		queryKey: knowledgeBaseKeys.indexesOfEveryEmbeddingModel(knowledgeBaseId),
+		queryFn: async () =>
+			dataOf(
+				await api.GET("/knowledge-bases/{knowledge_base_id}/indexes", {
+					params: {
+						path: { knowledge_base_id: knowledgeBaseId },
+						query: { every_embedding_model: true },
+					},
+				}),
+			),
+		refetchInterval: (query) =>
+			query.state.data?.some((index) => index.status === "building")
+				? FAST_POLL_INTERVAL_MS
+				: false,
+	});
+
+/** The ready indexes of each knowledge base, over every embedding model; a failed load has no count. */
+export function useReadyIndexCounts(
+	knowledgeBaseIds: readonly string[],
+): ReadonlyMap<string, number> {
+	return useQueries({
+		queries: knowledgeBaseIds.map((knowledgeBaseId) =>
+			indexesOfEveryEmbeddingModelQueryOptions(knowledgeBaseId),
+		),
+		combine: (results) =>
+			new Map(
+				results.flatMap((result, position) =>
+					result.data
+						? [[knowledgeBaseIds[position], readyIndexCount(result.data)]]
+						: [],
+				),
+			),
+	});
+}
 
 export const chunkingPreviewQueryOptions = (
 	knowledgeBaseId: string,

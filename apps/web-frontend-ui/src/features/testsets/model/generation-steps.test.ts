@@ -13,7 +13,7 @@ test("captions each generation step", () => {
 		"Writing cases · 12 / 30",
 	);
 	expect(generationCaption({ step: "saving", done: 0, total: 1 })).toBe(
-		"Saving the testset",
+		"Saving the test set",
 	);
 	expect(generationCaption(null)).toBe("Starting");
 });

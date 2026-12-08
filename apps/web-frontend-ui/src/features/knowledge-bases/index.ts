@@ -4,11 +4,13 @@ export {
 } from "./api/knowledge-base-draft-queries";
 export {
 	chunkerCatalogQueryOptions,
+	indexesOfEveryEmbeddingModelQueryOptions,
 	indexesQueryOptions,
 	knowledgeBaseKeys,
 	knowledgeBasesQueryOptions,
 	useIndexCatalog,
 	useKnowledgeBases,
+	useReadyIndexCounts,
 } from "./api/knowledge-base-queries";
 export { DEFAULT_INDEX_ID } from "./model/chunkers";
 export {
@@ -28,6 +30,7 @@ export { displayNameOf } from "./model/knowledge-base-details";
 export { knowledgeBasesSearchSchema } from "./model/knowledge-base-stages";
 export type {
 	IndexCatalog,
+	IndexInfo,
 	KnowledgeBaseInfo,
 	SelectableIndex,
 } from "./model/knowledge-base-types";

@@ -111,7 +111,7 @@ function DetailsBlock({
 	const submit = async (event: SyntheticEvent<HTMLFormElement>) => {
 		event.preventDefault();
 		if (!name.trim()) {
-			setFailureMessage("Name the testset first.");
+			setFailureMessage("Name the test set first.");
 			return;
 		}
 		setIsSaving(true);
@@ -137,7 +137,7 @@ function DetailsBlock({
 				</h2>
 				{isSeedTestset && (
 					<p className="hint">
-						Edits are kept; the seed file only adds this testset when it is
+						Edits are kept; the seed file only adds this test set when it is
 						missing.
 					</p>
 				)}
@@ -271,7 +271,7 @@ function DeleteBlock({
 			<div className="block-head">
 				<h2 className="panel-title" id="testset-delete-title">
 					<Trash2 className="title-icon" aria-hidden="true" />
-					Delete testset
+					Delete test set
 				</h2>
 				<p className="hint">
 					Removes this testset and its {formatInt(testset.cases.length)}{" "}
@@ -281,7 +281,7 @@ function DeleteBlock({
 			<span className="testset-editor-danger">
 				<ConfirmButton
 					labelIcon={Trash2}
-					label="Delete testset"
+					label="Delete test set"
 					confirmLabel={DELETE_CONFIRMATION_LABEL}
 					tone="danger"
 					variant="quiet"
@@ -313,7 +313,7 @@ export function TestsetEditorPage({
 			);
 			setFailureMessage(null);
 		} catch (error) {
-			setFailureMessage(messageOf(error, "Could not export the testset."));
+			setFailureMessage(messageOf(error, "Could not export the test set."));
 		}
 	};
 
@@ -322,7 +322,7 @@ export function TestsetEditorPage({
 			await deleteTestset.mutateAsync(testsetId);
 			await navigate({ to: "/testsets" });
 		} catch (error) {
-			setFailureMessage(messageOf(error, "Could not delete the testset."));
+			setFailureMessage(messageOf(error, "Could not delete the test set."));
 		}
 	};
 
@@ -349,7 +349,7 @@ export function TestsetEditorPage({
 	return (
 		<div className="workspace-section">
 			<div className="history-detail" aria-busy={testsetQuery.isPending}>
-				<BackLink to="/testsets" label="Testsets" />
+				<BackLink to="/testsets" label="Test sets" />
 				{testset && (
 					<PageHeader
 						icon={List}
@@ -390,7 +390,7 @@ export function TestsetEditorPage({
 				{testsetQuery.isError && (
 					<Alert>
 						<span>
-							{messageOf(testsetQuery.error, "Could not load this testset.")}
+							{messageOf(testsetQuery.error, "Could not load this test set.")}
 						</span>
 						{isRetryable(testsetQuery.error) && (
 							<Button
@@ -413,7 +413,7 @@ export function TestsetEditorPage({
 					>
 						<TabsPrimitive.List
 							className="view-tabs view-tabs-line"
-							aria-label="Testset views"
+							aria-label="Test set views"
 						>
 							{visibleTestsetDetailTabs(isGenerated).map((tab) => {
 								const Icon = TAB_ICONS[tab];
@@ -464,7 +464,7 @@ export function TestsetEditorPage({
 								onSave={(patch) =>
 									outcomeOf(
 										updateTestset.mutateAsync(patch),
-										"Could not save the testset.",
+										"Could not save the test set.",
 									)
 								}
 							/>

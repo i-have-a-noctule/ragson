@@ -13,7 +13,7 @@ export function TestsetGenerationBlock({
 			<div className="block-head">
 				<h2 className="panel-title" id="testset-generation-title">
 					<Sparkles className="title-icon" aria-hidden="true" />
-					How an agent wrote this testset
+					How an agent wrote this test set
 				</h2>
 				<p className="hint">
 					<code className="index-chip">{generation.model}</code> wrote{" "}

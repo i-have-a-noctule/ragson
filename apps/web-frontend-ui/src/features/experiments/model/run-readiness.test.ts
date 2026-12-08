@@ -29,7 +29,7 @@ test("each missing choice gives one reason in screen order", () => {
 		}),
 	).toEqual([
 		"Enter a name",
-		"Choose a testset with at least one case",
+		"Choose a test set with at least one case",
 		"Parallel runs must be a whole number from 1 to 16.",
 		"Add a contender",
 		"Pick a model for LLM or set it back to Default.",
