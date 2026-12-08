@@ -757,6 +757,34 @@ legend.field-label + * {
 	cursor: not-allowed;
 }
 
+/* A select item with a description: the name, then a quiet line that stays readable when the item is disabled. */
+.menu-item-text {
+	display: flex;
+	flex-direction: column;
+	gap: var(--spacing-4);
+	min-width: 0;
+}
+
+.menu-item-description {
+	display: flex;
+	flex-direction: column;
+	gap: var(--spacing-4);
+	font-size: var(--text-label-sm);
+	line-height: var(--leading-label-sm);
+	color: var(--text-subtle);
+}
+
+.menu-item-reason {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-4);
+}
+
+.menu-item-reason svg {
+	width: 12px;
+	height: 12px;
+}
+
 .menu-item-check {
 	display: inline-flex;
 	flex: none;

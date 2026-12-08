@@ -16,6 +16,11 @@ export {
 	selectableIndexes,
 } from "./model/index-catalog";
 export {
+	describeKnowledgeBaseChoice,
+	NO_INDEX_REASON,
+	orderKnowledgeBaseChoices,
+} from "./model/knowledge-base-choices";
+export {
 	indexBuildSearchSchema,
 	knowledgeBaseDetailsSearchSchema,
 } from "./model/knowledge-base-detail-tabs";

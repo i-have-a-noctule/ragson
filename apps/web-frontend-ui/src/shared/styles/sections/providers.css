@@ -646,6 +646,45 @@
 	transition: transform 150ms ease;
 }
 
+.model-combobox-logo {
+	position: absolute;
+	top: 50%;
+	left: var(--spacing-16);
+	width: 16px;
+	height: 16px;
+	color: var(--text-strong);
+	pointer-events: none;
+	transform: translateY(-50%);
+}
+
+.model-combobox-field[data-has-logo] .field-input {
+	padding-left: var(--spacing-40);
+}
+
+/* A model id with the mark of its maker or provider before it. */
+.model-name {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	min-width: 0;
+}
+
+.model-name .brand-logo {
+	width: 16px;
+	height: 16px;
+	margin-right: 0;
+	color: var(--text-strong);
+}
+
+.model-name-id {
+	min-width: 0;
+}
+
+/* In the model list, an id with no known mark keeps the column of names aligned. */
+.model-combobox-id.model-name:not(:has(.brand-logo)) {
+	padding-left: calc(16px + var(--spacing-8));
+}
+
 .model-combobox-field[data-open] .model-combobox-chevron {
 	transform: translateY(-50%) rotate(180deg);
 }
@@ -671,6 +710,10 @@
 	display: inline-flex;
 	align-items: center;
 	gap: var(--spacing-8);
+}
+
+.logo-option-prefix {
+	flex: none;
 }
 
 .logo-option .brand-logo {

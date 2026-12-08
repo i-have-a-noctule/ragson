@@ -8,6 +8,7 @@ import {
 	Trash2,
 } from "lucide-react";
 import { useState } from "react";
+import { ModelName } from "@/features/providers";
 import { formatInt } from "@/shared/lib/format";
 import { Button } from "@/shared/ui/button";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
@@ -129,7 +130,11 @@ export function KnowledgeBaseIndexes({
 			sortValue: (index) => index.embedding_model ?? null,
 			cell: (index) => (
 				<code className="index-embedding">
-					{index.embedding_model ?? "Server default"}
+					{index.embedding_model ? (
+						<ModelName model={index.embedding_model} />
+					) : (
+						"Server default"
+					)}
 				</code>
 			),
 		},

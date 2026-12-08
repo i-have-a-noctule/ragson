@@ -699,6 +699,12 @@
 	text-overflow: ellipsis;
 }
 
+.contender-model-name .model-name-id {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
 .contender-model-popover {
 	width: min(360px, calc(100vw - 32px));
 	padding: var(--spacing-16);

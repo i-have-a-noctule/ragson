@@ -1,8 +1,11 @@
 import { Cpu } from "lucide-react";
 import {
+	ConnectionName,
 	ModelCombobox,
+	ModelName,
 	type ProviderSelection,
 	type ProvidersState,
+	useRoleDefault,
 } from "@/features/providers";
 import { Label } from "@/shared/ui/label";
 import {
@@ -26,7 +29,12 @@ export function EmbeddingPicker({
 	selection,
 	onSelectionChange,
 }: EmbeddingPickerProps) {
+	const roleDefault = useRoleDefault("embedding");
 	if (providers.status !== "ready") return null;
+	const roleDefaultProviderType =
+		providers.connections.find(
+			(connection) => connection.connection_id === roleDefault?.connection_id,
+		)?.provider_type ?? null;
 	const embeddingConnections = providers.connections.filter((connection) =>
 		connection.enabled_capabilities.includes("embedding"),
 	);
@@ -60,13 +68,25 @@ export function EmbeddingPicker({
 						<SelectValue />
 					</SelectTrigger>
 					<SelectContent>
-						<SelectItem value={SERVER_DEFAULT_VALUE}>Server default</SelectItem>
+						<SelectItem value={SERVER_DEFAULT_VALUE}>
+							{roleDefault?.model ? (
+								<span className="logo-option">
+									<span className="logo-option-prefix">Default:</span>
+									<ModelName
+										model={roleDefault.model}
+										providerType={roleDefaultProviderType}
+									/>
+								</span>
+							) : (
+								"Server default"
+							)}
+						</SelectItem>
 						{embeddingConnections.map((connection) => (
 							<SelectItem
 								key={connection.connection_id}
 								value={connection.connection_id}
 							>
-								{connection.display_name}
+								<ConnectionName connection={connection} />
 							</SelectItem>
 						))}
 					</SelectContent>

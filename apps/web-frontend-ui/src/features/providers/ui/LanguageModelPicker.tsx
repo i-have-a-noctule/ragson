@@ -13,6 +13,7 @@ import type {
 	ProviderCapability,
 	ProviderSelection,
 } from "../model/provider-types";
+import { ConnectionName } from "./ConnectionName";
 import { ModelCombobox } from "./ModelCombobox";
 
 const SERVER_DEFAULT_VALUE = "server-default";
@@ -78,7 +79,7 @@ export function LanguageModelPicker({
 								key={connection.connection_id}
 								value={connection.connection_id}
 							>
-								{connection.display_name}
+								<ConnectionName connection={connection} />
 							</SelectItem>
 						))}
 					</SelectContent>

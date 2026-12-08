@@ -1,6 +1,7 @@
 import { ChevronDown } from "lucide-react";
 import {
 	LanguageModelPicker,
+	ModelName,
 	type ProviderSelection,
 	type ProvidersState,
 } from "@/features/providers";
@@ -26,7 +27,14 @@ export function ContenderModelPicker({
 	sharedModel,
 	onSelectionChange,
 }: ContenderModelPickerProps) {
-	const shown = selection?.model.trim() || sharedModel || "Server default";
+	const ownModel = selection?.model.trim() || null;
+	const shownModel = ownModel ?? sharedModel;
+	const ownProviderType =
+		providers.status === "ready" && ownModel
+			? (providers.connections.find(
+					(connection) => connection.connection_id === selection?.connection_id,
+				)?.provider_type ?? null)
+			: null;
 	return (
 		<Popover>
 			<PopoverTrigger asChild>
@@ -36,7 +44,15 @@ export function ContenderModelPicker({
 					id={id}
 					className="contender-model-trigger"
 				>
-					<span className="contender-model-name">{shown}</span>
+					{shownModel ? (
+						<ModelName
+							model={shownModel}
+							providerType={ownProviderType}
+							className="contender-model-name"
+						/>
+					) : (
+						<span className="contender-model-name">Server default</span>
+					)}
 					<ChevronDown size={14} aria-hidden="true" />
 				</Button>
 			</PopoverTrigger>
