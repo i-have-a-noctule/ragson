@@ -5,36 +5,24 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from rag_sdk.conversion.schemas import ConversionResult, DocumentBlock, SourceDocument
+from rag_sdk.conversion.schemas import SourceDocument
 from rag_sdk.core.schemas import FrozenModel, ModelUsage, Score
-from rag_sdk.tables.schemas import StoredTable, TableProfile
 
-OKF_VERSION = "0.2"
+OKF_VERSION = "0.3"
+LEGACY_OKF_VERSION = "0.2"
+DRAFT_STEP_WRITING = "writing"
 
-COMPOSITION_STEP_SEGMENTING = "segmenting"
 COMPOSITION_STEP_CLUSTERING = "clustering"
 COMPOSITION_STEP_PLANNING_FOLDERS = "planning_folders"
 COMPOSITION_STEP_CATALOGUING = "cataloguing"
-COMPOSITION_STEP_ASSEMBLING = "assembling"
-PROFILING_TABLES_STEP = "profiling_tables"
 
-BundleLayout = Literal["topic_clusters", "heading_tree", "agent_folders", "table_profiles"]
+BundleLayout = Literal["topic_clusters", "flat", "agent_folders"]
 
 
 class BundleComposerName(StrEnum):
     HYBRID_TOPIC = "hybrid_topic"
     SEMANTIC_TOPIC = "semantic_topic"
     AGENTIC = "agentic"
-
-
-class TabularStrategy(StrEnum):
-    TABLE_PROFILES = "table_profiles"
-    ROWS_AS_TEXT = "rows_as_text"
-
-
-class TableDescriberName(StrEnum):
-    TEMPLATE = "template"
-    LANGUAGE_MODEL = "language_model"
 
 
 class ConceptType(StrEnum):
@@ -46,6 +34,7 @@ class ConceptType(StrEnum):
 class BundleValidatorName(StrEnum):
     OKF_SCHEMA = "okf_schema"
     OKFLINT = "okflint"
+    ORGANISER = "organiser"
 
 
 class ConceptPlannerName(StrEnum):
@@ -58,22 +47,21 @@ class TopicClustererName(StrEnum):
 
 
 class HybridTopicComposerConfig(FrozenModel):
-    max_unit_characters: int = Field(default=4000, ge=500)
-    min_unit_characters: int = Field(default=300, ge=0)
-    max_table_rows_per_unit: int = Field(default=40, ge=5)
-    min_units_for_clustering: int = Field(default=6, ge=2)
+    max_files: int = Field(default=2000, ge=1)
+    clustering_text_characters: int = Field(default=20_000, ge=500)
+    min_files_for_clustering: int = Field(default=6, ge=2)
     cluster_distance_threshold: float = Field(default=0.85, gt=0, lt=2)
     min_silhouette: float = 0.05
-    max_concepts_per_folder: int = Field(default=25, ge=5)
+    max_files_per_folder: int = Field(default=25, ge=5)
     max_folder_depth: int = Field(default=2, ge=1, le=3)
     duplicate_similarity: float = Field(default=0.95, gt=0, le=1)
-    related_links_per_concept: int = Field(default=3, ge=0, le=10)
+    related_links_per_file: int = Field(default=3, ge=0, le=10)
     min_related_similarity: float = Field(default=0.2, ge=0, le=1)
     folder_name_terms: int = Field(default=2, ge=1, le=4)
-    tags_per_concept: int = Field(default=5, ge=0, le=10)
+    tags_per_file: int = Field(default=5, ge=0, le=10)
 
 
-# Sentence embeddings put unrelated sections far closer than TF-IDF does, so semantic clustering
+# Sentence embeddings put unrelated documents far closer than TF-IDF does, so semantic clustering
 # needs a tighter cut and a higher bar for Related links.
 SEMANTIC_TOPIC_COMPOSER_CONFIG = HybridTopicComposerConfig(
     cluster_distance_threshold=0.65, min_related_similarity=0.4
@@ -81,64 +69,21 @@ SEMANTIC_TOPIC_COMPOSER_CONFIG = HybridTopicComposerConfig(
 
 
 class AgenticComposerConfig(FrozenModel):
-    segmentation: HybridTopicComposerConfig = HybridTopicComposerConfig()
-    max_units: int = Field(default=400, ge=1)
-    units_per_batch: int = Field(default=20, ge=1, le=100)
+    max_files: int = Field(default=400, ge=1)
+    files_per_batch: int = Field(default=20, ge=1, le=100)
     max_folders: int = Field(default=12, ge=1, le=40)
     planning_excerpt_characters: int = Field(default=160, ge=0)
     batch_excerpt_characters: int = Field(default=700, ge=50)
-    tags_per_concept: int = Field(default=5, ge=0, le=10)
-    related_links_per_concept: int = Field(default=3, ge=0, le=10)
+    tags_per_file: int = Field(default=5, ge=0, le=10)
+    related_links_per_file: int = Field(default=3, ge=0, le=10)
 
 
-class HeadingSection(FrozenModel):
-    title: str
-    heading_path: tuple[str, ...]
-    blocks: tuple[DocumentBlock, ...]
-    children: tuple["HeadingSection", ...] = ()
-
-
-class KnowledgeUnit(FrozenModel):
-    key: str
+class FileForComposition(FrozenModel):
+    file_name: str = Field(min_length=1)
     document: SourceDocument
-    document_title: str
-    heading_path: tuple[str, ...]
-    title: str
-    blocks: tuple[DocumentBlock, ...]
-    characters: int = Field(ge=0)
-
-    @property
-    def parent_path(self) -> tuple[str, ...]:
-        return self.heading_path[:-1]
-
-
-class SourceCitation(FrozenModel):
-    id: str
-    resource: str
-    title: str
-
-
-class ComposedConcept(FrozenModel):
-    path: str
-    concept_type: ConceptType
-    title: str
-    description: str
-    tags: tuple[str, ...]
-    sources: tuple[SourceCitation, ...]
-    body: str
-
-
-class ComposedIndexEntry(FrozenModel):
-    title: str
-    link: str
-    description: str
-
-
-class ComposedIndex(FrozenModel):
-    directory: str
-    title: str
-    body_intro: str
-    entries: tuple[ComposedIndexEntry, ...]
+    title: str | None = None
+    text: str = ""
+    has_text: bool
 
 
 class ComposedLogEntry(FrozenModel):
@@ -146,30 +91,54 @@ class ComposedLogEntry(FrozenModel):
     lines: tuple[str, ...]
 
 
-class ComposedBundle(FrozenModel):
-    knowledge_base_id: str
-    title: str
-    okf_version: Literal["0.2"] = OKF_VERSION
-    concepts: tuple[ComposedConcept, ...]
-    indexes: tuple[ComposedIndex, ...]
+class AssetEntry(FrozenModel):
+    path: str = Field(min_length=1)
+    source_file_name: str = Field(min_length=1)
+    concept_type: ConceptType
+    title: str = Field(min_length=1)
+    description: str
+    tags: tuple[str, ...] = ()
+    summary: str | None = None
+    related: tuple[str, ...] = ()
+    parsed: bool
+
+
+class AssetFolder(FrozenModel):
+    directory: str
+    title: str = Field(min_length=1)
+    intro: str = ""
+
+
+class AssetBundle(FrozenModel):
+    knowledge_base_id: str = Field(min_length=1)
+    title: str = Field(min_length=1)
+    description: str | None = None
+    okf_version: Literal["0.3"] = OKF_VERSION
+    assets: tuple[AssetEntry, ...]
+    folders: tuple[AssetFolder, ...]
     log: tuple[ComposedLogEntry, ...]
+
+
+class DuplicatePair(FrozenModel):
+    kept: str
+    duplicate: str
+    similarity: Score | None = None
 
 
 class CompositionRequest(FrozenModel):
     knowledge_base_id: str = Field(min_length=1)
     title: str = Field(min_length=1)
-    documents: tuple[ConversionResult, ...]
+    files: tuple[FileForComposition, ...]
     generated_at: datetime
     previous_log: tuple[ComposedLogEntry, ...] = ()
 
 
 class CompositionResult(FrozenModel):
-    bundle: ComposedBundle
+    bundle: AssetBundle
     composer: BundleComposerName
     layout: BundleLayout
-    units: int = Field(ge=0)
     folders: int = Field(ge=0)
-    merged_duplicates: int = Field(ge=0)
+    duplicates: tuple[DuplicatePair, ...] = ()
     usage: ModelUsage = ModelUsage()
 
 
@@ -201,7 +170,7 @@ class TopicFolder(FrozenModel):
     path: str
     title: str
     description: str
-    unit_indices: tuple[int, ...]
+    file_indices: tuple[int, ...]
     subfolders: tuple["TopicFolder", ...] = ()
 
 
@@ -232,16 +201,15 @@ class BundleValidationResult(FrozenModel):
         return all(finding.severity is not ValidationSeverity.ERROR for finding in self.findings)
 
 
-class UnitForPrompt(FrozenModel):
-    unit_id: str
+class FileForPrompt(FrozenModel):
+    file_id: str
+    file_name: str
     title: str
-    document_title: str
-    heading_path: tuple[str, ...]
     excerpt: str
 
 
-class UnitReference(FrozenModel):
-    unit_id: str
+class FileReference(FrozenModel):
+    file_id: str
     title: str
 
 
@@ -254,15 +222,15 @@ class FolderForPrompt(FrozenModel):
 class FolderPlanRequest(FrozenModel):
     knowledge_base_title: str
     max_folders: int = Field(ge=1)
-    units: tuple[UnitForPrompt, ...]
+    files: tuple[FileForPrompt, ...]
 
 
-class ConceptCatalogueRequest(FrozenModel):
+class FileCatalogueRequest(FrozenModel):
     folders: tuple[FolderForPrompt, ...]
-    catalogue: tuple[UnitReference, ...]
-    units: tuple[UnitForPrompt, ...]
-    tags_per_concept: int = Field(ge=0)
-    related_links_per_concept: int = Field(ge=0)
+    catalogue: tuple[FileReference, ...]
+    files: tuple[FileForPrompt, ...]
+    tags_per_file: int = Field(ge=0)
+    related_links_per_file: int = Field(ge=0)
 
 
 # Parsed from language model output, so unknown keys are ignored instead of rejected.
@@ -272,9 +240,10 @@ class AgentFolderProposal(BaseModel):
     id: str = Field(min_length=1)
     title: str = Field(min_length=1)
     description: str = ""
+    intro: str = ""
 
 
-class AgentConceptProposal(BaseModel):
+class AgentFileProposal(BaseModel):
     model_config = ConfigDict(frozen=True, extra="ignore", populate_by_name=True)
 
     id: str = Field(min_length=1)
@@ -283,6 +252,7 @@ class AgentConceptProposal(BaseModel):
     description: str = ""
     tags: tuple[str, ...] = ()
     concept_type: str = Field(default="", alias="type")
+    summary: str = ""
     related: tuple[str, ...] = ()
     duplicate_of: str | None = None
 
@@ -292,38 +262,6 @@ class FolderPlan(FrozenModel):
     usage: ModelUsage = ModelUsage()
 
 
-class ConceptCatalogue(FrozenModel):
-    concepts: tuple[AgentConceptProposal, ...]
+class FileCatalogue(FrozenModel):
+    files: tuple[AgentFileProposal, ...]
     usage: ModelUsage = ModelUsage()
-
-
-class TableExtraction(FrozenModel):
-    tables: tuple[StoredTable, ...]
-    prose_remainder: ConversionResult | None
-
-
-class TableDescriptionRequest(FrozenModel):
-    profile: TableProfile
-
-
-class TableDescription(FrozenModel):
-    text: str
-    usage: ModelUsage = ModelUsage()
-
-
-class TableAuthoringRequest(FrozenModel):
-    knowledge_base_id: str = Field(min_length=1)
-    documents: tuple[ConversionResult, ...]
-
-
-class TableAuthoringResult(FrozenModel):
-    tables: tuple[StoredTable, ...]
-    concepts: tuple[ComposedConcept, ...]
-    prose_remainders: tuple[ConversionResult, ...]
-    usage: ModelUsage = ModelUsage()
-
-
-class FormatRoutedComposition(FrozenModel):
-    composition: CompositionResult
-    tables: tuple[StoredTable, ...] = ()
-    tables_kept_as_text: tuple[str, ...] = ()

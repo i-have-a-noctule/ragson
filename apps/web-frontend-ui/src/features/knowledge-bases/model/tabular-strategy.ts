@@ -3,11 +3,7 @@ import type { TabularStrategy } from "./knowledge-base-draft-types";
 export interface TabularStrategyCopy {
 	label: string;
 	summary: string;
-	facts: readonly string[];
-	steps: readonly string[];
-	storedIn: string;
-	agentAccess: string;
-	/** What the chunker does with the tables, said on the Chunking step. */
+	/** What the chunker does with the tables, said where the index is configured. */
 	chunkingNote: string;
 	/** What a ready index means for the tables, if anything beyond the usual. */
 	readyNote: string | null;
@@ -22,33 +18,26 @@ export const TABULAR_STRATEGY_COPY: Record<
 	table_profiles: {
 		label: "Table profiles + SQL",
 		summary:
-			"One searchable summary per table. The agent runs SQL on the stored rows for exact values.",
-		facts: ["One concept per table", "Exact sums and counts"],
-		steps: [
-			"Each sheet is read as a table. A table needs a header row with at least 2 names.",
-			"Its rows are stored in SQLite with typed columns.",
-			"One profile concept per table names its columns, types and row count.",
-		],
-		storedIn: "Rows in SQLite, profiles in the search index",
-		agentAccess: "Search finds the profile. Agentic runs SQL on the rows.",
+			"One searchable profile per table. The agent runs SQL on the rows for exact values.",
 		chunkingNote:
-			"Table profiles are chunked like any concept. Table rows stay in SQLite and are not chunked: Agentic reads them with SQL.",
+			"Each table becomes one profile chunk. Its rows go to SQLite and are not chunked: Agentic reads them with SQL.",
 		readyNote:
 			"Its tables are ready for SQL. Agentic runs query_table on them, and the other architectures read the table profiles.",
 	},
 	rows_as_text: {
 		label: "Rows as text",
 		summary:
-			"Each group of 40 rows becomes text to search, like any other section.",
-		facts: ["No SQL", "Rows split across concepts"],
-		steps: [
-			"Each group of 40 rows becomes a text section.",
-			"The sections are organised into concepts with the documents.",
-		],
-		storedIn: "Concepts in the search index",
-		agentAccess: "Search reads the rows as text. Nothing counts or sums them.",
+			"Each group of 40 rows becomes one chunk of text, with the header row repeated.",
 		chunkingNote:
-			"Your table rows are text concepts, so the chunker splits them like any other concept.",
+			"Each group of 40 table rows becomes one chunk, with the header row repeated. Nothing counts or sums them.",
 		readyNote: null,
 	},
 };
+
+// The server default of ChunkingParameters.tabular_strategy (rag_sdk/chunking/schemas.py).
+export const DEFAULT_TABULAR_STRATEGY: TabularStrategy = "table_profiles";
+
+export const TABULAR_STRATEGY_ORDER: readonly TabularStrategy[] = [
+	"table_profiles",
+	"rows_as_text",
+];

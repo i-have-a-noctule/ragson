@@ -1,7 +1,9 @@
 import re
 from collections.abc import Sequence
+from pathlib import PurePath
 
-from rag_sdk.authoring.schemas import KnowledgeUnit
+from rag_sdk.authoring.schemas import FileForComposition
+from rag_sdk.conversion.markdown_blocks import blocks_from_markdown
 
 MAX_DESCRIPTION_CHARACTERS = 200
 SENTENCE_BOUNDARY = re.compile(r"(?<=[.!?])\s")
@@ -11,7 +13,8 @@ MARKDOWN_EMPHASIS = re.compile(r"(\*{1,3}|_{1,3}|~~)(\S(?:.*?\S)?)\1")
 INLINE_CODE = re.compile(r"`([^`]*)`")
 WHITESPACE = re.compile(r"\s+")
 ELLIPSIS = "…"
-FALLBACK_FOLDER_DESCRIPTION = "Concepts grouped by topic."
+FILE_NAME_WORD_SEPARATORS = re.compile(r"[-_\s]+")
+FALLBACK_FOLDER_DESCRIPTION = "Files grouped by topic."
 
 
 def plain_text(markdown: str) -> str:
@@ -29,13 +32,25 @@ def _truncated_at_word(text: str, max_characters: int) -> str:
     return f"{cut.rstrip(',;:')}{ELLIPSIS}"
 
 
-def describe_unit(unit: KnowledgeUnit) -> str:
+def title_of_file(file: FileForComposition) -> str:
+    if file.title and file.title.strip():
+        return file.title.strip()
+    spoken_stem = FILE_NAME_WORD_SEPARATORS.sub(" ", PurePath(file.file_name).stem).strip()
+    return f"{spoken_stem[:1].upper()}{spoken_stem[1:]}" or file.file_name
+
+
+def describe_file(file: FileForComposition) -> str:
     first_paragraph = next(
-        (plain_text(block.text) for block in unit.blocks if block.kind == "paragraph"), ""
+        (
+            plain_text(block.text)
+            for block in blocks_from_markdown(file.text)
+            if block.kind == "paragraph"
+        ),
+        "",
     )
     first_sentence = SENTENCE_BOUNDARY.split(first_paragraph, maxsplit=1)[0]
     if not first_sentence:
-        return f'Section "{unit.title}" of {unit.document_title}.'
+        return f"The file {file.file_name}."
     return _truncated_at_word(first_sentence, MAX_DESCRIPTION_CHARACTERS)
 
 
@@ -48,4 +63,4 @@ def spoken_list(terms: Sequence[str]) -> str:
 def describe_folder(terms: Sequence[str]) -> str:
     if not terms:
         return FALLBACK_FOLDER_DESCRIPTION
-    return f"Concepts about {spoken_list(terms)}."
+    return f"Files about {spoken_list(terms)}."

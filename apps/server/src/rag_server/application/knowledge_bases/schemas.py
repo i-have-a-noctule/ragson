@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 
 from pydantic import StringConstraints, field_validator
 
-from rag_sdk.authoring.schemas import BundleComposerName, TabularStrategy
+from rag_sdk.authoring.schemas import BundleComposerName
 from rag_sdk.chunking.schemas import ChunkerName
 from rag_sdk.conversion.schemas import DocumentFormat
 from rag_sdk.core.schemas import FrozenModel
@@ -42,10 +42,9 @@ class KnowledgeBaseInfo(FrozenModel):
     last_ingestion_error: str | None
     # Built-in knowledge bases have no upload manifest, so they have no creation date.
     created_at: datetime | None = None
-    # Uploaded knowledge bases only: the files and how each kind of file was turned into concepts.
+    # Uploaded knowledge bases only: the files as uploaded and the organiser that placed them.
     source_files: tuple[KnowledgeBaseSourceFile, ...] = ()
     composer: BundleComposerName | None = None
-    tabular_strategy: TabularStrategy | None = None
     text_language: TextLanguage = TextLanguage.ENGLISH
 
 

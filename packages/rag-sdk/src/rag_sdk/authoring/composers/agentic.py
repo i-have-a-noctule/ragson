@@ -1,66 +1,51 @@
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import override
 
+from rag_sdk.authoring.asset_paths import asset_paths
 from rag_sdk.authoring.base import BundleComposer
-from rag_sdk.authoring.block_rendering import render_blocks
-from rag_sdk.authoring.bundle_assembly import (
-    DOCUMENT_NOUN,
-    bundle_indexes,
-    bundle_log,
-    citations,
-    concept_body,
-    concept_paths,
-    count_phrase,
-)
-from rag_sdk.authoring.concept_typing import concept_type_of
-from rag_sdk.authoring.descriptions import describe_unit, plain_text
-from rag_sdk.authoring.errors import (
-    AgentPlanError,
-    CompositionTooLargeError,
-    NoConvertibleDocumentsError,
-)
-from rag_sdk.authoring.folder_layouts import ROOT_FOLDER_PATH, folder_count
+from rag_sdk.authoring.bundle_log import FILE_NOUN, bundle_log, count_phrase
+from rag_sdk.authoring.concept_typing import concept_type_of_file
+from rag_sdk.authoring.descriptions import describe_file, plain_text, title_of_file
+from rag_sdk.authoring.errors import AgentPlanError, CompositionTooLargeError
 from rag_sdk.authoring.planning import ConceptPlanner
 from rag_sdk.authoring.schemas import (
-    COMPOSITION_STEP_ASSEMBLING,
     COMPOSITION_STEP_CATALOGUING,
     COMPOSITION_STEP_PLANNING_FOLDERS,
-    AgentConceptProposal,
+    AgentFileProposal,
     AgentFolderProposal,
     AgenticComposerConfig,
+    AssetBundle,
+    AssetEntry,
+    AssetFolder,
     BundleComposerName,
     BundleLayout,
-    ComposedBundle,
-    ComposedConcept,
     CompositionRequest,
     CompositionResult,
-    ConceptCatalogueRequest,
     ConceptType,
+    DuplicatePair,
+    FileCatalogueRequest,
+    FileForComposition,
+    FileForPrompt,
+    FileReference,
     FolderForPrompt,
     FolderPlanRequest,
-    KnowledgeUnit,
-    SourceCitation,
-    TopicFolder,
-    UnitForPrompt,
-    UnitReference,
 )
-from rag_sdk.authoring.segmentation import qualify_titles, segment_document
 from rag_sdk.authoring.slugs import unique_slugs
-from rag_sdk.conversion.schemas import ConversionStatus
 from rag_sdk.core.batching import batched
 from rag_sdk.core.progress import ProgressListener, ProgressUpdate
 from rag_sdk.core.schemas import ModelUsage, summed_usage
 from rag_sdk.tracing.base import TracingRuntime
 
 LAYOUT: BundleLayout = "agent_folders"
-UNIT_ID_PREFIX = "u"
+FILE_ID_PREFIX = "d"
 FALLBACK_FOLDER_ID = "other"
 FALLBACK_FOLDER_TITLE = "Other"
-FALLBACK_FOLDER_DESCRIPTION = "Sections the agent did not place in a topic folder."
+FALLBACK_FOLDER_INTRO = "Files the agent did not place in a topic folder."
 MAX_TITLE_CHARACTERS = 120
 MAX_TAG_CHARACTERS = 40
 MAX_DESCRIPTION_CHARACTERS = 300
+MAX_SUMMARY_CHARACTERS = 1200
 CONCEPT_TYPE_VALUES = frozenset(concept_type.value for concept_type in ConceptType)
 WHITESPACE = re.compile(r"\s+")
 FOLDER_PLAN_STEP = "plan the folders"
@@ -71,17 +56,13 @@ def _clean(text: str, max_characters: int) -> str:
     return WHITESPACE.sub(" ", text).strip()[:max_characters].strip()
 
 
-def _excerpt(unit: KnowledgeUnit, max_characters: int) -> str:
-    return plain_text(render_blocks(unit.blocks))[:max_characters]
-
-
-def _unit_for_prompt(unit_id: str, unit: KnowledgeUnit, excerpt_characters: int) -> UnitForPrompt:
-    return UnitForPrompt(
-        unit_id=unit_id,
-        title=unit.title,
-        document_title=unit.document_title,
-        heading_path=unit.heading_path,
-        excerpt=_excerpt(unit, excerpt_characters),
+def _file_for_prompt(
+    file_id: str, file: FileForComposition, excerpt_characters: int
+) -> FileForPrompt:
+    # The excerpt is cut before the prompt: a whole parse can exceed the context window.
+    excerpt = plain_text(file.text)[:excerpt_characters] if file.has_text else ""
+    return FileForPrompt(
+        file_id=file_id, file_name=file.file_name, title=title_of_file(file), excerpt=excerpt
     )
 
 
@@ -91,18 +72,42 @@ def _unique_folders(
     folders: dict[str, AgentFolderProposal] = {}
     for proposal in proposals:
         title = _clean(proposal.title, MAX_TITLE_CHARACTERS)
-        if title and proposal.id not in folders and proposal.id != FALLBACK_FOLDER_ID:
-            description = _clean(proposal.description, MAX_DESCRIPTION_CHARACTERS)
+        is_usable = title and proposal.id not in folders and proposal.id != FALLBACK_FOLDER_ID
+        if is_usable:
             folders[proposal.id] = proposal.model_copy(
-                update={"title": title, "description": description}
+                update={
+                    "title": title,
+                    "description": _clean(proposal.description, MAX_DESCRIPTION_CHARACTERS),
+                    "intro": _clean(proposal.intro, MAX_DESCRIPTION_CHARACTERS),
+                }
             )
     return list(folders.values())[:max_folders]
 
 
-def _concept_type(proposal: AgentConceptProposal | None, unit: KnowledgeUnit) -> ConceptType:
+def _concept_type(
+    proposal: AgentFileProposal | None, file: FileForComposition, title: str
+) -> ConceptType:
     if proposal is not None and proposal.concept_type in CONCEPT_TYPE_VALUES:
         return ConceptType(proposal.concept_type)
-    return concept_type_of(unit)
+    return concept_type_of_file(file, title)
+
+
+def _duplicates(
+    proposals: Mapping[str, AgentFileProposal], path_of_id: Mapping[str, str]
+) -> tuple[DuplicatePair, ...]:
+    reported: set[frozenset[str]] = set()
+    pairs: list[DuplicatePair] = []
+    for file_id, proposal in sorted(proposals.items()):
+        kept_id = proposal.duplicate_of
+        is_known_other_file = kept_id in path_of_id and kept_id != file_id
+        if kept_id is None or not is_known_other_file:
+            continue
+        pair_key = frozenset({file_id, kept_id})
+        if pair_key in reported:
+            continue
+        reported.add(pair_key)
+        pairs.append(DuplicatePair(kept=path_of_id[kept_id], duplicate=path_of_id[file_id]))
+    return tuple(pairs)
 
 
 class AgenticComposer(BundleComposer):
@@ -123,88 +128,66 @@ class AgenticComposer(BundleComposer):
     def _compose(
         self, request: CompositionRequest, progress: ProgressListener
     ) -> CompositionResult:
-        converted = [
-            conversion
-            for conversion in request.documents
-            if conversion.status is ConversionStatus.CONVERTED
-        ]
-        units = qualify_titles(
-            [
-                unit
-                for conversion in converted
-                for unit in segment_document(conversion, self._config.segmentation)
-            ]
-        )
-        if not units:
-            raise NoConvertibleDocumentsError(knowledge_base_id=request.knowledge_base_id)
-        if len(units) > self._config.max_units:
-            raise CompositionTooLargeError(units=len(units), limit=self._config.max_units)
-        unit_ids = [f"{UNIT_ID_PREFIX}{position}" for position in range(1, len(units) + 1)]
+        files = request.files
+        if len(files) > self._config.max_files:
+            raise CompositionTooLargeError(files=len(files), limit=self._config.max_files)
+        file_ids = [f"{FILE_ID_PREFIX}{position}" for position in range(1, len(files) + 1)]
         progress(
             ProgressUpdate(step=COMPOSITION_STEP_PLANNING_FOLDERS, done=0, total=SINGLE_STEP_TOTAL)
         )
-        folders, folder_usage = self._plan_folders(request, units, unit_ids)
-        proposals, concept_usage = self._plan_concepts(units, unit_ids, folders, progress)
-        progress(
-            ProgressUpdate(
-                step=COMPOSITION_STEP_ASSEMBLING, done=SINGLE_STEP_TOTAL, total=SINGLE_STEP_TOTAL
-            )
+        folders, folder_usage = self._plan_folders(request, files, file_ids)
+        proposals, catalogue_usage = self._catalogue_files(files, file_ids, folders, progress)
+        folder_id_of_file = {
+            file_id: self._folder_id(proposals.get(file_id), folders) for file_id in file_ids
+        }
+        asset_folders, directory_of_folder = self._asset_folders(
+            folders, set(folder_id_of_file.values())
         )
-        index_of_id = {unit_id: index for index, unit_id in enumerate(unit_ids)}
-        surviving, kept_index = self._resolve_duplicates(units, proposals, index_of_id)
-        titles = self._titles(units, proposals)
-        root_folder = self._root_folder(request, len(converted), folders, surviving, proposals)
-        paths = concept_paths(root_folder, titles)
-        citations_by_document = citations(request.knowledge_base_id, converted)
-        sources_of = {index: [units[index].document.sha256] for index in surviving}
-        for index, kept in kept_index.items():
-            document = units[index].document.sha256
-            if document not in sources_of[kept]:
-                sources_of[kept].append(document)
-        concepts = tuple(
-            self._concept(
-                index,
-                units=units,
-                titles=titles,
-                paths=paths,
-                proposal=proposals.get(index),
-                sources=[citations_by_document[document] for document in sources_of[index]],
-                related=self._related(index, proposals, index_of_id, kept_index, paths),
-            )
-            for index in sorted(paths, key=paths.__getitem__)
+        paths = asset_paths(
+            {
+                file.file_name: directory_of_folder[folder_id_of_file[file_id]]
+                for file_id, file in zip(file_ids, files, strict=True)
+            }
         )
-        descriptions_by_path = {concept.path: concept.description for concept in concepts}
-        bundle = ComposedBundle(
+        path_of_id = {
+            file_id: paths[file.file_name] for file_id, file in zip(file_ids, files, strict=True)
+        }
+        assets = tuple(
+            self._entry(file, proposals.get(file_id), path_of_id, file_id)
+            for file_id, file in zip(file_ids, files, strict=True)
+        )
+        bundle = AssetBundle(
             knowledge_base_id=request.knowledge_base_id,
             title=request.title,
-            concepts=concepts,
-            indexes=bundle_indexes(
-                root_folder, titles=titles, paths=paths, descriptions_by_path=descriptions_by_path
+            description=(
+                f"Knowledge base organised by an agent from {count_phrase(len(files), FILE_NOUN)}."
             ),
-            log=bundle_log(
-                request, composer=self.name, converted_documents=len(converted), layout=LAYOUT
-            ),
+            assets=tuple(sorted(assets, key=lambda entry: entry.path)),
+            folders=asset_folders,
+            log=bundle_log(request, composer=self.name, layout=LAYOUT),
         )
         return CompositionResult(
             bundle=bundle,
             composer=self.name,
             layout=LAYOUT,
-            units=len(surviving),
-            folders=folder_count(root_folder),
-            merged_duplicates=len(units) - len(surviving),
-            usage=folder_usage.plus(concept_usage),
+            folders=len(asset_folders),
+            duplicates=_duplicates(proposals, path_of_id),
+            usage=folder_usage.plus(catalogue_usage),
         )
 
     def _plan_folders(
-        self, request: CompositionRequest, units: Sequence[KnowledgeUnit], unit_ids: Sequence[str]
+        self,
+        request: CompositionRequest,
+        files: Sequence[FileForComposition],
+        file_ids: Sequence[str],
     ) -> tuple[list[AgentFolderProposal], ModelUsage]:
         plan = self._planner.plan_folders(
             FolderPlanRequest(
                 knowledge_base_title=request.title,
                 max_folders=self._config.max_folders,
-                units=tuple(
-                    _unit_for_prompt(unit_id, unit, self._config.planning_excerpt_characters)
-                    for unit_id, unit in zip(unit_ids, units, strict=True)
+                files=tuple(
+                    _file_for_prompt(file_id, file, self._config.planning_excerpt_characters)
+                    for file_id, file in zip(file_ids, files, strict=True)
                 ),
             )
         )
@@ -213,168 +196,104 @@ class AgenticComposer(BundleComposer):
             raise AgentPlanError(step=FOLDER_PLAN_STEP, reason="it proposed no usable folder")
         return folders, plan.usage
 
-    def _plan_concepts(
+    def _catalogue_files(
         self,
-        units: Sequence[KnowledgeUnit],
-        unit_ids: Sequence[str],
+        files: Sequence[FileForComposition],
+        file_ids: Sequence[str],
         folders: Sequence[AgentFolderProposal],
         progress: ProgressListener,
-    ) -> tuple[dict[int, AgentConceptProposal], ModelUsage]:
+    ) -> tuple[dict[str, AgentFileProposal], ModelUsage]:
         folder_references = tuple(
             FolderForPrompt(folder_id=folder.id, title=folder.title, description=folder.description)
             for folder in folders
         )
         catalogue = tuple(
-            UnitReference(unit_id=unit_id, title=unit.title)
-            for unit_id, unit in zip(unit_ids, units, strict=True)
+            FileReference(file_id=file_id, title=title_of_file(file))
+            for file_id, file in zip(file_ids, files, strict=True)
         )
-        index_of_id = {unit_id: index for index, unit_id in enumerate(unit_ids)}
-        proposals: dict[int, AgentConceptProposal] = {}
+        proposals: dict[str, AgentFileProposal] = {}
         usages: list[ModelUsage] = []
-        batches = list(batched(tuple(range(len(units))), self._config.units_per_batch))
+        batches = list(batched(tuple(range(len(files))), self._config.files_per_batch))
         for position, batch in enumerate(batches, start=1):
-            catalogue_request = ConceptCatalogueRequest(
-                folders=folder_references,
-                catalogue=catalogue,
-                units=tuple(
-                    _unit_for_prompt(
-                        unit_ids[index], units[index], self._config.batch_excerpt_characters
-                    )
-                    for index in batch
-                ),
-                tags_per_concept=self._config.tags_per_concept,
-                related_links_per_concept=self._config.related_links_per_concept,
+            batch_ids = {file_ids[index] for index in batch}
+            batch_catalogue = self._planner.catalogue(
+                FileCatalogueRequest(
+                    folders=folder_references,
+                    catalogue=catalogue,
+                    files=tuple(
+                        _file_for_prompt(
+                            file_ids[index], files[index], self._config.batch_excerpt_characters
+                        )
+                        for index in batch
+                    ),
+                    tags_per_file=self._config.tags_per_file,
+                    related_links_per_file=self._config.related_links_per_file,
+                )
             )
-            batch_catalogue = self._planner.catalogue(catalogue_request)
             usages.append(batch_catalogue.usage)
-            batch_indices = set(batch)
-            for proposal in batch_catalogue.concepts:
-                index = index_of_id.get(proposal.id)
-                if index in batch_indices and index not in proposals:
-                    proposals[index] = proposal
+            for proposal in batch_catalogue.files:
+                if proposal.id in batch_ids and proposal.id not in proposals:
+                    proposals[proposal.id] = proposal
             progress(
                 ProgressUpdate(step=COMPOSITION_STEP_CATALOGUING, done=position, total=len(batches))
             )
         return proposals, summed_usage(usages)
 
-    def _resolve_duplicates(
-        self,
-        units: Sequence[KnowledgeUnit],
-        proposals: dict[int, AgentConceptProposal],
-        index_of_id: dict[str, int],
-    ) -> tuple[list[int], dict[int, int]]:
-        kept_index: dict[int, int] = {}
-        for index in range(len(units)):
-            proposal = proposals.get(index)
-            target = index_of_id.get(proposal.duplicate_of or "") if proposal else None
-            if target is None or target == index:
-                continue
-            kept = kept_index.get(target, target)
-            if kept != index:
-                kept_index[index] = kept
-        surviving = [index for index in range(len(units)) if index not in kept_index]
-        return surviving, kept_index
+    def _folder_id(
+        self, proposal: AgentFileProposal | None, folders: Sequence[AgentFolderProposal]
+    ) -> str:
+        planned_ids = {folder.id for folder in folders}
+        if proposal is not None and proposal.folder in planned_ids:
+            return proposal.folder
+        return FALLBACK_FOLDER_ID
 
-    def _titles(
-        self, units: Sequence[KnowledgeUnit], proposals: dict[int, AgentConceptProposal]
-    ) -> list[str]:
-        titles: list[str] = []
-        for index, unit in enumerate(units):
-            proposal = proposals.get(index)
-            proposed_title = _clean(proposal.title, MAX_TITLE_CHARACTERS) if proposal else ""
-            titles.append(proposed_title or unit.title)
-        return titles
-
-    def _root_folder(
-        self,
-        request: CompositionRequest,
-        converted_documents: int,
-        folders: Sequence[AgentFolderProposal],
-        surviving: Sequence[int],
-        proposals: dict[int, AgentConceptProposal],
-    ) -> TopicFolder:
-        folder_ids = {folder.id for folder in folders}
-        members: dict[str, list[int]] = {folder.id: [] for folder in folders}
-        members[FALLBACK_FOLDER_ID] = []
-        for index in surviving:
-            proposal = proposals.get(index)
-            folder_id = proposal.folder if proposal and proposal.folder in folder_ids else None
-            members[folder_id or FALLBACK_FOLDER_ID].append(index)
+    def _asset_folders(
+        self, folders: Sequence[AgentFolderProposal], used_ids: set[str]
+    ) -> tuple[tuple[AssetFolder, ...], dict[str, str]]:
+        has_unplaced_files = FALLBACK_FOLDER_ID in used_ids
         planned = [
-            (folder.title, folder.description, members[folder.id])
+            (folder.id, folder.title, folder.intro or folder.description)
             for folder in folders
-            if members[folder.id]
+            if folder.id in used_ids
         ]
-        if members[FALLBACK_FOLDER_ID]:
-            planned.append(
-                (FALLBACK_FOLDER_TITLE, FALLBACK_FOLDER_DESCRIPTION, members[FALLBACK_FOLDER_ID])
-            )
-        slugs = unique_slugs([title for title, _, _ in planned])
-        return TopicFolder(
-            path=ROOT_FOLDER_PATH,
-            title=request.title,
-            description=(
-                "Knowledge base organised by an agent from "
-                f"{count_phrase(converted_documents, DOCUMENT_NOUN)}."
-            ),
-            unit_indices=(),
-            subfolders=tuple(
-                TopicFolder(
-                    path=slug,
-                    title=title,
-                    description=description or f"Concepts about {title}.",
-                    unit_indices=tuple(unit_indices),
-                )
-                for slug, (title, description, unit_indices) in zip(slugs, planned, strict=True)
-            ),
+        planned.append((FALLBACK_FOLDER_ID, FALLBACK_FOLDER_TITLE, FALLBACK_FOLDER_INTRO))
+        slugs = unique_slugs([title for _, title, _ in planned])
+        directory_of_folder = {
+            folder_id: slug for (folder_id, _, _), slug in zip(planned, slugs, strict=True)
+        }
+        asset_folders = tuple(
+            AssetFolder(directory=directory_of_folder[folder_id], title=title, intro=intro)
+            for folder_id, title, intro in planned
+            if folder_id != FALLBACK_FOLDER_ID or has_unplaced_files
         )
+        return asset_folders, directory_of_folder
 
-    def _related(
+    def _entry(
         self,
-        index: int,
-        proposals: dict[int, AgentConceptProposal],
-        index_of_id: dict[str, int],
-        kept_index: dict[int, int],
-        paths: dict[int, str],
-    ) -> list[int]:
-        proposal = proposals.get(index)
-        related: list[int] = []
-        for unit_id in proposal.related if proposal else ():
-            target = index_of_id.get(unit_id)
-            if target is None:
-                continue
-            target = kept_index.get(target, target)
-            if target != index and target in paths and target not in related:
-                related.append(target)
-        return related[: self._config.related_links_per_concept]
-
-    def _concept(
-        self,
-        index: int,
-        *,
-        units: Sequence[KnowledgeUnit],
-        titles: Sequence[str],
-        paths: dict[int, str],
-        proposal: AgentConceptProposal | None,
-        sources: Sequence[SourceCitation],
-        related: Sequence[int],
-    ) -> ComposedConcept:
-        unit = units[index]
+        file: FileForComposition,
+        proposal: AgentFileProposal | None,
+        path_of_id: Mapping[str, str],
+        file_id: str,
+    ) -> AssetEntry:
+        proposed_title = _clean(proposal.title, MAX_TITLE_CHARACTERS) if proposal else ""
+        title = proposed_title or title_of_file(file)
         description = _clean(proposal.description, MAX_DESCRIPTION_CHARACTERS) if proposal else ""
         proposed_tags = proposal.tags if proposal else ()
-        tags = list(dict.fromkeys(_clean(tag, MAX_TAG_CHARACTERS).lower() for tag in proposed_tags))
-        return ComposedConcept(
-            path=paths[index],
-            concept_type=_concept_type(proposal, unit),
-            title=titles[index],
-            description=description or describe_unit(unit),
-            tags=tuple(tag for tag in tags if tag)[: self._config.tags_per_concept],
-            sources=tuple(sources),
-            body=concept_body(
-                unit,
-                title=titles[index],
-                own_path=paths[index],
-                sources=sources,
-                related=[(titles[target], paths[target]) for target in related],
-            ),
+        tags = dict.fromkeys(_clean(tag, MAX_TAG_CHARACTERS).lower() for tag in proposed_tags)
+        summary = _clean(proposal.summary, MAX_SUMMARY_CHARACTERS) if proposal else ""
+        related = dict.fromkeys(
+            path_of_id[related_id]
+            for related_id in (proposal.related if proposal else ())
+            if related_id in path_of_id and related_id != file_id
+        )
+        return AssetEntry(
+            path=path_of_id[file_id],
+            source_file_name=file.file_name,
+            concept_type=_concept_type(proposal, file, title),
+            title=title,
+            description=description or describe_file(file),
+            tags=tuple(tag for tag in tags if tag)[: self._config.tags_per_file],
+            summary=summary if summary and file.has_text else None,
+            related=tuple(related)[: self._config.related_links_per_file],
+            parsed=file.has_text,
         )

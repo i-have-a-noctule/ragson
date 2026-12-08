@@ -4,7 +4,8 @@ from hypothesis import strategies as st
 from pydantic import ValidationError
 
 from rag_sdk.chunking.base import Chunker
-from rag_sdk.chunking.breadcrumbs import BREADCRUMB_SEPARATOR
+from rag_sdk.chunking.breadcrumbs import BREADCRUMB_SEPARATOR, breadcrumb_of
+from rag_sdk.chunking.catalog import CHUNKING_CONFIG_CLASSES
 from rag_sdk.chunking.chunkers.fixed_size import FixedSizeChunker
 from rag_sdk.chunking.chunkers.markdown_headings import MarkdownHeadingChunker
 from rag_sdk.chunking.chunkers.recursive import RecursiveChunker
@@ -27,6 +28,8 @@ from rag_sdk.chunking.schemas import (
 from rag_sdk.chunking.text_splitting import percentile
 from rag_sdk.chunks.schemas import Chunk
 from rag_sdk.knowledge.schemas import ConceptDoc, SourceRef
+from rag_sdk.tables.extraction import asset_table_identifier
+from rag_sdk.tables.schemas import TabularStrategy
 from rag_sdk.testing.embeddings import FakeEmbeddingModel
 
 KNOWLEDGE_BASE_ID = "test-knowledge-base"
@@ -196,7 +199,7 @@ def test_build_chunker_and_default_config_follow_requested_parameters():
     assert build_chunker(default_config, embedding_model=embedding_model).name == (
         ChunkerName.RECURSIVE
     )
-    for chunker_name in ChunkerName:
+    for chunker_name in CHUNKING_CONFIG_CLASSES:
         config = chunking_config_adapter.validate_python({"chunker": chunker_name})
         assert build_chunker(config, embedding_model=embedding_model).name == chunker_name
 
@@ -222,7 +225,9 @@ def test_router_keeps_a_table_profile_as_one_chunk():
         ),
     )
     router = build_chunker_router(RecursiveChunking(), embedding_model=FakeEmbeddingModel())
-    assert content_kind_of(table_concept) is ContentKind.TABLE_PROFILE
+    assert content_kind_of(table_concept, TabularStrategy.TABLE_PROFILES) is (
+        ContentKind.PROFILE_CONCEPT
+    )
     table_chunks = router.chunk(
         ChunkingRequest(knowledge_base_id=KNOWLEDGE_BASE_ID, concept=table_concept)
     ).chunks
@@ -282,3 +287,56 @@ def test_breadcrumb_adds_the_heading_path_and_falls_back_to_the_concept_path():
 def test_old_chunking_configs_load_without_a_breadcrumb():
     config = chunking_config_adapter.validate_python({"chunker": "recursive", "chunk_size": 500})
     assert config.include_breadcrumb is False
+
+
+def spreadsheet_concept(rows: int) -> ConceptDoc:
+    data_rows = "\n".join(f"| Team {row} | {row * 10} |" for row in range(rows))
+    return ConceptDoc(
+        path="finance/budget.xlsx.md",
+        concept_type="reference",
+        title="Budget",
+        asset_path="finance/budget.xlsx",
+        summary="The yearly budget of each team.\n\n## Related",
+        body=f"## Budget\n\n| Team | Cost |\n| --- | --- |\n{data_rows}",
+        content_hash="hash",
+    )
+
+
+def test_a_spreadsheet_asset_follows_the_table_strategy_of_the_index():
+    spreadsheet = spreadsheet_concept(rows=100)
+
+    assert content_kind_of(spreadsheet, TabularStrategy.TABLE_PROFILES) is ContentKind.TABLE_PROFILE
+    assert content_kind_of(spreadsheet, TabularStrategy.ROWS_AS_TEXT) is ContentKind.TABLE_ROWS
+    assert content_kind_of(make_concept("Prose."), TabularStrategy.ROWS_AS_TEXT) is (
+        ContentKind.PROSE
+    )
+
+
+def test_a_spreadsheet_gives_one_profile_chunk_per_table_or_a_chunk_per_forty_rows():
+    spreadsheet = spreadsheet_concept(rows=100)
+    profiles = build_chunker_router(RecursiveChunking(), embedding_model=FakeEmbeddingModel())
+    rows = build_chunker_router(
+        RecursiveChunking(tabular_strategy=TabularStrategy.ROWS_AS_TEXT),
+        embedding_model=FakeEmbeddingModel(),
+    )
+    request = ChunkingRequest(knowledge_base_id=KNOWLEDGE_BASE_ID, concept=spreadsheet)
+
+    (profile,) = profiles.chunk(request).chunks
+    row_chunks = rows.chunk(request).chunks
+
+    table_id = f"{asset_table_identifier('finance/budget.xlsx')}__budget"
+    assert f"Table `{table_id}` from budget.xlsx" in profile.text
+    assert "The yearly budget of each team." in profile.text
+    assert "## Related" not in profile.text
+    assert [chunk.text.count("| Team ") - 1 for chunk in row_chunks] == [40, 40, 20]
+    assert all(chunk.text.startswith("| Team | Cost |") for chunk in row_chunks)
+    assert {chunk.heading_path for chunk in row_chunks} == {"Budget"}
+
+
+def test_the_breadcrumb_of_an_asset_starts_with_its_file_name():
+    assert breadcrumb_of(spreadsheet_concept(rows=1), None).startswith("budget.xlsx")
+
+
+def test_old_chunking_configs_load_with_table_profiles():
+    config = chunking_config_adapter.validate_python({"chunker": "recursive"})
+    assert config.tabular_strategy is TabularStrategy.TABLE_PROFILES

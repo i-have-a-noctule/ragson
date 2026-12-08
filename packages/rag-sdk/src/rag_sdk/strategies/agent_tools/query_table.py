@@ -3,7 +3,6 @@ from typing import ClassVar, override
 
 from pydantic import JsonValue
 
-from rag_sdk.authoring.table_profiles import TABLES_FOLDER
 from rag_sdk.chunks.building import text_content_hash
 from rag_sdk.chunks.schemas import AgentToolName, RetrievedChunk
 from rag_sdk.core.schemas import FrozenModel
@@ -12,6 +11,7 @@ from rag_sdk.strategies.agent_tools.base import AgentTool, AgentToolContext, Age
 from rag_sdk.strategies.agent_tools.results import markdown_rows, synthetic_chunk
 from rag_sdk.tables.base import TableStore
 from rag_sdk.tables.errors import TableError
+from rag_sdk.tables.profile_text import TABLES_FOLDER
 from rag_sdk.tables.schemas import TableQueryRequest, table_resource
 
 QUERY_TABLE_TOOL_NAME: AgentToolName = "query_table"

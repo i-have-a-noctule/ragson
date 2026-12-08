@@ -8,6 +8,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from rag_sdk.core.schemas import FrozenModel
 
 DEFAULT_CONCEPT_STATUS = "stable"
+PARSE_CACHE_DIRECTORY = ".parsed"
+UPLOAD_RESOURCE_SCHEME = "upload://"
+METADATA_SUFFIX = ".md"
 
 TrustTier = Literal["unverified", "machine-confirmed", "human-reviewed"]
 
@@ -35,6 +38,8 @@ class ConceptDoc(FrozenModel):
     stale_after: datetime | None = None
     sources: tuple[SourceRef, ...] = ()
     links: tuple[str, ...] = ()
+    asset_path: str | None = None
+    summary: str | None = None
     body: str
     content_hash: str
 

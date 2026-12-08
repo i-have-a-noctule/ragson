@@ -1,10 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, LayoutGrid } from "lucide-react";
 import { type SyntheticEvent, useId, useState } from "react";
-import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { StepBar } from "@/shared/ui/StepBar";
-import { chunkerCatalogQueryOptions } from "../api/knowledge-base-queries";
+import { useFileHandling } from "../api/knowledge-base-draft-queries";
+import {
+	chunkerCatalogQueryOptions,
+	useHoldsSpreadsheet,
+} from "../api/knowledge-base-queries";
 import {
 	chunkerParametersOf,
 	type ParameterDrafts,
@@ -16,13 +19,14 @@ import type {
 	ChunkingConfig,
 } from "../model/knowledge-base-types";
 import { chunkingReadiness } from "../model/step-readiness";
-import { TABULAR_STRATEGY_COPY } from "../model/tabular-strategy";
+import { DEFAULT_TABULAR_STRATEGY } from "../model/tabular-strategy";
 import { ChunkingPreviewDrawer } from "./ChunkingPreviewDrawer";
 import {
 	ChunkingStrategyFields,
 	parametersFailureOf,
 } from "./ChunkingStrategyFields";
 import { ReadinessHint } from "./ReadinessHint";
+import { TabularStrategyField } from "./TabularStrategyField";
 
 // Every OKF concept is already a titled Markdown document, so its headings are the natural cuts.
 const RECOMMENDED_CHUNKER: ChunkerName = "markdown_headings";
@@ -30,21 +34,25 @@ const RECOMMENDED_CHUNKER: ChunkerName = "markdown_headings";
 interface ChunkingStepProps {
 	knowledgeBaseId: string;
 	documentCount: number | undefined;
-	/** How its tables were handled, or null when it has none. */
-	tableHandling: TabularStrategy | null;
 	onConfirm: (chunking: ChunkingConfig) => void;
 }
 
 export function ChunkingStep({
 	knowledgeBaseId,
 	documentCount,
-	tableHandling,
 	onConfirm,
 }: ChunkingStepProps) {
 	const [chunker, setChunker] = useState<ChunkerName>(RECOMMENDED_CHUNKER);
 	const [drafts, setDrafts] = useState<ParameterDrafts>({});
 	const readinessHintId = useId();
 	const [includeBreadcrumb, setIncludeBreadcrumb] = useState(false);
+	const hasSpreadsheet = useHoldsSpreadsheet(knowledgeBaseId);
+	const [chosenTabularStrategy, setChosenTabularStrategy] =
+		useState<TabularStrategy | null>(null);
+	const serverDefaultStrategy =
+		useFileHandling().data?.default_tabular_strategy;
+	const tabularStrategy =
+		chosenTabularStrategy ?? serverDefaultStrategy ?? DEFAULT_TABULAR_STRATEGY;
 	const chunkerCatalog = useQuery(chunkerCatalogQueryOptions());
 	const parameters = chunkerParametersOf(chunkerCatalog.data, chunker);
 	const draft = readChunkingDraft(
@@ -52,6 +60,7 @@ export function ChunkingStep({
 		parameters,
 		drafts,
 		includeBreadcrumb,
+		hasSpreadsheet ? tabularStrategy : DEFAULT_TABULAR_STRATEGY,
 	);
 	const readiness = chunkingReadiness(draft);
 	const invalidKey = draft.ok ? null : draft.invalidKey;
@@ -97,15 +106,15 @@ export function ChunkingStep({
 				}
 			/>
 			<p className="hint">
-				Each OKF concept is one Markdown file. The chunker decides how much of a
-				concept one search result holds. Preview every chunk runs on the
-				published concepts. You can build more indexes with other chunkers
-				later.
+				The chunker splits the parse of each file. It decides how much of a file
+				one search result holds. Preview every chunk runs on the published
+				files. You can build more indexes with other chunkers later.
 			</p>
-			{tableHandling && (
-				<Alert tone="notice" announces={false}>
-					{TABULAR_STRATEGY_COPY[tableHandling].chunkingNote}
-				</Alert>
+			{hasSpreadsheet && (
+				<TabularStrategyField
+					value={tabularStrategy}
+					onChange={setChosenTabularStrategy}
+				/>
 			)}
 			<ChunkingStrategyFields
 				chunker={chunker}

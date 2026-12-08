@@ -4,7 +4,7 @@ from typing import ClassVar, final
 
 from rag_sdk.chunking.breadcrumbs import BREADCRUMB_TEXT_SEPARATOR, breadcrumb_of
 from rag_sdk.chunking.schemas import (
-    ChunkerName,
+    AnyChunkerName,
     ChunkingRequest,
     ChunkingResult,
     TextSection,
@@ -22,7 +22,7 @@ CHUNK_ID_SEPARATOR = "::"
 
 class Chunker(Component):
     family: ClassVar[str] = "chunking"
-    name: ClassVar[ChunkerName]
+    name: ClassVar[AnyChunkerName]
 
     @final
     def chunk(self, request: ChunkingRequest) -> ChunkingResult:

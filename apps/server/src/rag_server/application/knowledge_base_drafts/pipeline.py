@@ -1,19 +1,19 @@
 from collections.abc import Sequence
 from pathlib import Path
 
+from rag_sdk.authoring.asset_writer import write_asset_bundle
 from rag_sdk.authoring.errors import BundleValidatorUnavailableError
-from rag_sdk.authoring.format_routing import FormatRoutedAuthoring
-from rag_sdk.authoring.okf_writer import INDEX_FILE_NAME, LOG_FILE_NAME, LOG_TITLE, write_okf_bundle
+from rag_sdk.authoring.file_preparation import files_for_composition
 from rag_sdk.authoring.okflint_manifest import okflint_manifest_yaml
 from rag_sdk.authoring.schemas import (
+    DRAFT_STEP_WRITING,
     BundleComposerName,
     BundleValidationRequest,
     BundleValidatorName,
-    ComposedBundle,
     ComposedLogEntry,
     CompositionRequest,
-    FormatRoutedComposition,
-    TabularStrategy,
+    CompositionResult,
+    DuplicatePair,
     ValidationFinding,
     ValidationSeverity,
 )
@@ -28,17 +28,15 @@ from rag_sdk.conversion.schemas import (
     SourceDocument,
 )
 from rag_sdk.core.progress import ProgressListener, ProgressUpdate
-from rag_sdk.tables.writing import write_tables
 from rag_sdk.tracing.base import TracingRuntime
-from rag_server.application.knowledge_base_drafts.factory import (
-    build_bundle_composer,
-    build_table_author,
-)
+from rag_server.application.knowledge_base_drafts.bundle_tree import bundle_tree
+from rag_server.application.knowledge_base_drafts.factory import build_bundle_composer
 from rag_server.application.knowledge_base_drafts.organisers import ComposerModels
 from rag_server.application.knowledge_base_drafts.schemas import (
     DRAFT_BUNDLE_DIRECTORY_NAME,
     DRAFT_STEP_CONVERTING,
     DRAFT_STEP_VALIDATING,
+    DUPLICATE_FILE_FINDING_CODE,
     DraftFileOutcome,
     DraftSources,
     DraftTreeEntry,
@@ -51,15 +49,15 @@ from rag_server.logging_config import get_logger
 
 logger = get_logger(__name__)
 
-CONVERTED_MARKDOWN_SUFFIX = ".md"
 TEXT_ENCODING = "utf-8"
+SINGLE_STEP_TOTAL = 1
 VALIDATOR_UNAVAILABLE_CODE = "validator_unavailable"
 
 
-def _source_document(document: UploadedDocument, directory: Path) -> SourceDocument:
+def _source_document(document: UploadedDocument, stored_original: Path) -> SourceDocument:
     return SourceDocument(
         file_name=document.file_name,
-        path=directory / document.file_name,
+        path=stored_original,
         format=document.format,
         sha256=document.sha256,
         size_bytes=document.size_bytes,
@@ -94,12 +92,8 @@ def _file_outcome(
     )
 
 
-def _record_conversion(paths: KnowledgeBaseUploadPaths, conversion: ConversionResult) -> None:
+def _log_unconverted(conversion: ConversionResult) -> None:
     if conversion.status is ConversionStatus.CONVERTED:
-        converted_path = paths.draft_converted / (
-            f"{conversion.document.file_name}{CONVERTED_MARKDOWN_SUFFIX}"
-        )
-        converted_path.write_text(conversion.markdown, encoding=TEXT_ENCODING)
         return
     logger.info(
         "document_conversion_skipped",
@@ -110,20 +104,38 @@ def _record_conversion(paths: KnowledgeBaseUploadPaths, conversion: ConversionRe
     )
 
 
+def stored_original(
+    document: UploadedDocument, paths: KnowledgeBaseUploadPaths, published_bundle: Path
+) -> Path:
+    published_original = (
+        published_bundle / document.asset_path if document.asset_path is not None else None
+    )
+    if published_original is not None and published_original.is_file():
+        return published_original
+    return paths.legacy_originals / document.file_name
+
+
 def convert_documents(
     converter: DocumentConverter,
     paths: KnowledgeBaseUploadPaths,
     sources: DraftSources,
+    published_bundle: Path,
     progress: ProgressListener,
 ) -> tuple[list[ConversionResult], list[DraftFileOutcome]]:
+    """Convert every file; the conversions leave out exact duplicates, the outcomes keep them."""
     documents = [
-        *((_source_document(document, paths.originals), False) for document in sources.existing),
-        *((_source_document(document, paths.draft_originals), True) for document in sources.new),
+        *(
+            (_source_document(document, stored_original(document, paths, published_bundle)), False)
+            for document in sources.existing
+        ),
+        *(
+            (_source_document(document, paths.draft_originals / document.file_name), True)
+            for document in sources.new
+        ),
     ]
     file_name_by_digest: dict[str, str] = {}
     conversions: list[ConversionResult] = []
     outcomes: list[DraftFileOutcome] = []
-    paths.draft_converted.mkdir(parents=True, exist_ok=True)
     progress(ProgressUpdate(step=DRAFT_STEP_CONVERTING, done=0, total=len(documents)))
     for document, is_new in documents:
         original_name = file_name_by_digest.setdefault(document.sha256, document.file_name)
@@ -133,40 +145,18 @@ def convert_documents(
             if is_duplicate
             else converter.convert(ConversionRequest(document=document))
         )
-        conversions.append(conversion)
+        if not is_duplicate:
+            conversions.append(conversion)
         outcomes.append(
             _file_outcome(
                 conversion, is_new=is_new, duplicate_of=original_name if is_duplicate else None
             )
         )
-        _record_conversion(paths, conversion)
+        _log_unconverted(conversion)
         progress(
-            ProgressUpdate(step=DRAFT_STEP_CONVERTING, done=len(conversions), total=len(documents))
+            ProgressUpdate(step=DRAFT_STEP_CONVERTING, done=len(outcomes), total=len(documents))
         )
     return conversions, outcomes
-
-
-def _tree_entry(relative_path: str, bundle: ComposedBundle, bundle_root: Path) -> DraftTreeEntry:
-    characters = len((bundle_root / relative_path).read_text(encoding=TEXT_ENCODING))
-    if relative_path == LOG_FILE_NAME:
-        return DraftTreeEntry(
-            path=relative_path, kind="log", title=LOG_TITLE, characters=characters
-        )
-    concepts_by_path = {concept.path: concept for concept in bundle.concepts}
-    concept = concepts_by_path.get(relative_path)
-    if concept is not None:
-        return DraftTreeEntry(
-            path=relative_path,
-            kind="concept",
-            title=concept.title,
-            concept_type=concept.concept_type,
-            characters=characters,
-        )
-    directory = relative_path.removesuffix(INDEX_FILE_NAME).rstrip("/")
-    index_title = next(index.title for index in bundle.indexes if index.directory == directory)
-    return DraftTreeEntry(
-        path=relative_path, kind="index", title=index_title, characters=characters
-    )
 
 
 def write_okflint_manifest(paths: KnowledgeBaseUploadPaths) -> None:
@@ -182,44 +172,72 @@ def compose_bundle(
     previous_log: tuple[ComposedLogEntry, ...],
     *,
     composer_name: BundleComposerName,
-    tabular_strategy: TabularStrategy,
     models: ComposerModels,
     settings: Settings,
     tracing: TracingRuntime,
     progress: ProgressListener,
-) -> tuple[FormatRoutedComposition, list[DraftTreeEntry]]:
-    authoring = FormatRoutedAuthoring(
-        composer=build_bundle_composer(
-            composer_name, models=models, settings=settings, tracing=tracing
-        ),
-        table_author=build_table_author(tabular_strategy, models=models, tracing=tracing),
+) -> tuple[CompositionResult, list[DraftTreeEntry]]:
+    composer = build_bundle_composer(
+        composer_name, models=models, settings=settings, tracing=tracing
     )
-    routed = authoring.compose(
+    composition = composer.compose(
         CompositionRequest(
             knowledge_base_id=draft.knowledge_base_id,
             title=draft.title,
-            documents=tuple(conversions),
+            files=files_for_composition(conversions),
             generated_at=draft.started_at,
             previous_log=previous_log,
         ),
         progress=progress,
     )
-    composition = routed.composition
-    paths.draft_tables_database.unlink(missing_ok=True)
-    if routed.tables:
-        write_tables(paths.draft_tables_database, routed.tables)
-    written_paths = write_okf_bundle(
+    asset_path_of_file = {entry.source_file_name: entry.path for entry in composition.bundle.assets}
+    progress(ProgressUpdate(step=DRAFT_STEP_WRITING, done=0, total=SINGLE_STEP_TOTAL))
+    write_asset_bundle(
         composition.bundle,
         paths.draft_bundle,
+        originals={
+            asset_path_of_file[conversion.document.file_name]: conversion.document.path
+            for conversion in conversions
+        },
+        parses={
+            asset_path_of_file[conversion.document.file_name]: conversion.markdown
+            for conversion in conversions
+            if conversion.status is ConversionStatus.CONVERTED and conversion.markdown.strip()
+        },
         generated_at=draft.started_at,
         composer=composer_name,
     )
+    progress(
+        ProgressUpdate(step=DRAFT_STEP_WRITING, done=SINGLE_STEP_TOTAL, total=SINGLE_STEP_TOTAL)
+    )
     write_okflint_manifest(paths)
-    tree = [
-        _tree_entry(relative_path, composition.bundle, paths.draft_bundle)
-        for relative_path in written_paths
+    return composition, bundle_tree(draft.knowledge_base_id, paths.draft_bundle)
+
+
+def with_asset_paths(
+    outcomes: list[DraftFileOutcome], composition: CompositionResult
+) -> list[DraftFileOutcome]:
+    asset_path_of_file = {entry.source_file_name: entry.path for entry in composition.bundle.assets}
+    return [
+        outcome.model_copy(update={"asset_path": asset_path_of_file.get(outcome.file_name)})
+        for outcome in outcomes
     ]
-    return routed, tree
+
+
+def duplicate_findings(duplicates: Sequence[DuplicatePair]) -> list[ValidationFinding]:
+    return [
+        ValidationFinding(
+            validator=BundleValidatorName.ORGANISER,
+            code=DUPLICATE_FILE_FINDING_CODE,
+            severity=ValidationSeverity.WARNING,
+            message=(
+                f"{pair.duplicate} looks like a duplicate of {pair.kept}. "
+                "Both files are kept; remove one if it is not needed."
+            ),
+            path=pair.duplicate,
+        )
+        for pair in duplicates
+    ]
 
 
 def _finding_sort_key(finding: ValidationFinding) -> tuple[str, str, str, str, str]:

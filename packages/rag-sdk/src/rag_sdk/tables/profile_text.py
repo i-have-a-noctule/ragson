@@ -1,14 +1,11 @@
 from collections.abc import Sequence
-from typing import override
 
-from rag_sdk.authoring.block_rendering import render_table
-from rag_sdk.authoring.bundle_assembly import count_phrase
-from rag_sdk.authoring.schemas import TableDescriberName, TableDescription, TableDescriptionRequest
-from rag_sdk.authoring.table_describers.base import TableDescriber
+from rag_sdk.conversion.block_rendering import render_table
 from rag_sdk.conversion.schemas import TableData
 from rag_sdk.tables.profiling import TOP_VALUE_COUNT
 from rag_sdk.tables.schemas import ColumnProfile, ColumnType, TableProfile
 
+TABLES_FOLDER = "tables"
 TABLE_CELL_SEPARATOR = "|"
 ESCAPED_TABLE_CELL_SEPARATOR = "\\|"
 LIST_SEPARATOR = ", "
@@ -31,11 +28,15 @@ def _short_cell(cell: str) -> str:
     return f"{cell[:MAXIMUM_CELL_CHARACTERS]}{CUT_CELL_MARKER}"
 
 
+def _count_phrase(count: int, noun: str) -> str:
+    return f"{count} {noun}" if count == 1 else f"{count} {noun}s"
+
+
 def _text_values_phrase(column: ColumnProfile, row_count: int) -> str:
     distinct_values = column.distinct_values
     listed_values = LIST_SEPARATOR.join(_short_cell(value) for value in column.top_values)
     if distinct_values <= TOP_VALUE_COUNT:
-        return f"{count_phrase(distinct_values, VALUE_NOUN)}: {listed_values}"
+        return f"{_count_phrase(distinct_values, VALUE_NOUN)}: {listed_values}"
     is_unique_per_row = distinct_values == row_count - column.empty_values
     if is_unique_per_row:
         return f"{distinct_values} distinct values, for example {_short_cell(column.top_values[0])}"
@@ -89,11 +90,3 @@ def table_profile_text(profile: TableProfile, *, subject_paragraph: str | None =
         f"To get exact numbers, run query_table with table_id `{profile.table_id}`.",
     ]
     return SECTION_SEPARATOR.join(sections)
-
-
-class TemplateTableDescriber(TableDescriber):
-    name = TableDescriberName.TEMPLATE
-
-    @override
-    def _describe(self, request: TableDescriptionRequest) -> TableDescription:
-        return TableDescription(text=table_profile_text(request.profile))

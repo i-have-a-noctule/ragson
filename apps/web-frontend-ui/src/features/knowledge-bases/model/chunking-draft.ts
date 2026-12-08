@@ -1,16 +1,24 @@
 import { formatInt } from "@/shared/lib/format";
+import type { TabularStrategy } from "./knowledge-base-draft-types";
 import type {
 	ChunkerCatalog,
 	ChunkerName,
 	ChunkingConfig,
 	ChunkingParameterSpec,
 } from "./knowledge-base-types";
+import { DEFAULT_TABULAR_STRATEGY } from "./tabular-strategy";
 
 export type ChunkingDraft =
 	| { ok: true; chunking: ChunkingConfig }
 	| { ok: false; message: string; invalidKey: string | null };
 
 export type ParameterDrafts = Record<string, string>;
+
+/** The settings every chunker takes: the breadcrumb and how the tables are read. */
+type SharedChunking = Pick<
+	ChunkingConfig,
+	"include_breadcrumb" | "tabular_strategy"
+>;
 export type ChunkerParameters = readonly ChunkingParameterSpec[];
 
 const OVERLAP_TOO_LARGE_MESSAGE =
@@ -71,31 +79,31 @@ function readParameter(
 function configFor(
 	chunker: ChunkerName,
 	values: Record<string, number>,
-	includeBreadcrumb: boolean,
+	shared: SharedChunking,
 ): ChunkingConfig {
 	switch (chunker) {
 		case "whole_doc":
-			return { chunker, include_breadcrumb: includeBreadcrumb };
+			return { chunker, ...shared };
 		case "fixed_size":
 		case "recursive":
 			return {
 				chunker,
 				chunk_size: values.chunk_size,
 				chunk_overlap: values.chunk_overlap,
-				include_breadcrumb: includeBreadcrumb,
+				...shared,
 			};
 		case "sentence":
 			return {
 				chunker,
 				sentences_per_chunk: values.sentences_per_chunk,
 				sentence_overlap: values.sentence_overlap,
-				include_breadcrumb: includeBreadcrumb,
+				...shared,
 			};
 		case "markdown_headings":
 			return {
 				chunker,
 				min_section_characters: values.min_section_characters,
-				include_breadcrumb: includeBreadcrumb,
+				...shared,
 			};
 		case "semantic":
 			return {
@@ -103,7 +111,7 @@ function configFor(
 				breakpoint_percentile: values.breakpoint_percentile,
 				sentence_buffer_size: values.sentence_buffer_size,
 				max_chunk_characters: values.max_chunk_characters,
-				include_breadcrumb: includeBreadcrumb,
+				...shared,
 			};
 	}
 }
@@ -113,6 +121,7 @@ export function readChunkingDraft(
 	parameters: ChunkerParameters | undefined,
 	drafts: ParameterDrafts,
 	includeBreadcrumb: boolean,
+	tabularStrategy: TabularStrategy = DEFAULT_TABULAR_STRATEGY,
 ): ChunkingDraft {
 	if (!parameters) {
 		return { ok: false, message: PARAMETERS_LOADING_MESSAGE, invalidKey: null };
@@ -142,6 +151,9 @@ export function readChunkingDraft(
 	}
 	return {
 		ok: true,
-		chunking: configFor(chunker, parameterValues, includeBreadcrumb),
+		chunking: configFor(chunker, parameterValues, {
+			include_breadcrumb: includeBreadcrumb,
+			tabular_strategy: tabularStrategy,
+		}),
 	};
 }

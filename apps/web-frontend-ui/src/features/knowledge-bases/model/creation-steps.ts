@@ -6,7 +6,6 @@ import { draftStepOf } from "./draft-steps";
 import type {
 	BundleComposerName,
 	KnowledgeBaseDraft,
-	TabularStrategy,
 } from "./knowledge-base-draft-types";
 import type { ChunkingConfig, KnowledgeBaseInfo } from "./knowledge-base-types";
 import { composerLabel, type OfferedComposer } from "./organisers";
@@ -29,8 +28,6 @@ export interface CreationSetup {
 	composer: OfferedComposer | null;
 	/** The agent model. Left undefined, the agent starts with the default LLM of the user. */
 	languageModel?: ProviderSelection | null;
-	/** How tables are handled. Null until the user picks one: the server default then applies. */
-	tabularStrategy: TabularStrategy | null;
 }
 
 export const EMPTY_SETUP: CreationSetup = {
@@ -39,7 +36,6 @@ export const EMPTY_SETUP: CreationSetup = {
 	documents: [],
 	bundle: [],
 	composer: null,
-	tabularStrategy: null,
 };
 
 export const CREATION_STEP_ORDER: readonly CreationStepId[] = [
@@ -137,15 +133,17 @@ export function reviewSummary(draft: KnowledgeBaseDraft): string {
 		case "failed":
 			return "Failed, see the details";
 		default: {
-			const concepts = draft.tree.filter((entry) => entry.kind === "concept");
+			const files = draft.tree.filter(
+				(entry) => entry.kind === "asset" || entry.kind === "concept",
+			);
 			const folders = new Set(
-				concepts
+				files
 					.map((entry) => entry.path.split("/").slice(0, -1).join("/"))
 					.filter(Boolean),
 			);
 			return folders.size
-				? `${countLabel(folders.size, "folder")}, ${countLabel(concepts.length, "concept")}`
-				: countLabel(concepts.length, "concept");
+				? `${countLabel(folders.size, "folder")}, ${countLabel(files.length, "file")}`
+				: countLabel(files.length, "file");
 		}
 	}
 }

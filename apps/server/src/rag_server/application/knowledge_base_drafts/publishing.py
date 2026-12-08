@@ -1,24 +1,22 @@
+import errno
 import shutil
 from datetime import UTC, datetime
 from pathlib import Path
 
-from rag_sdk.authoring.schemas import TabularStrategy
-from rag_sdk.conversion.schemas import ConversionStatus
+from rag_sdk.lexical.schemas import TextLanguage
 from rag_server.application.knowledge_base_drafts.schemas import (
-    DraftFileOutcome,
     DraftMode,
     KnowledgeBaseDraft,
-    KnowledgeBaseUploadPaths,
     UploadedDocument,
     UploadManifest,
 )
 from rag_server.application.knowledge_base_drafts.storage import (
-    move_directory_contents,
     read_upload_manifest,
     remove_directory,
     upload_paths,
     write_upload_manifest,
 )
+from rag_server.application.knowledge_bases.tables import knowledge_base_tables_path
 from rag_server.config import Settings
 from rag_server.logging_config import get_logger
 
@@ -32,48 +30,28 @@ def _hidden_sibling(target: Path, suffix: str) -> Path:
     return target.with_name(f".{target.name}.{suffix}")
 
 
-def _is_kept_on_publish(outcome: DraftFileOutcome) -> bool:
-    return outcome.status is not ConversionStatus.FAILED and outcome.duplicate_of is None
-
-
-def _move_kept_originals(
-    paths: KnowledgeBaseUploadPaths, draft: KnowledgeBaseDraft
-) -> tuple[UploadedDocument, ...]:
-    paths.originals.mkdir(parents=True, exist_ok=True)
-    kept_documents: list[UploadedDocument] = []
-    for outcome in draft.files:
-        if not (outcome.is_new and _is_kept_on_publish(outcome)):
-            continue
-        stored_original = paths.draft_originals / outcome.file_name
-        stored_original.replace(paths.originals / outcome.file_name)
-        kept_documents.append(
-            UploadedDocument(
-                file_name=outcome.file_name,
-                format=outcome.format,
-                sha256=outcome.sha256,
-                size_bytes=outcome.size_bytes,
-            )
+def _published_documents(draft: KnowledgeBaseDraft) -> tuple[UploadedDocument, ...]:
+    return tuple(
+        UploadedDocument(
+            file_name=outcome.file_name,
+            format=outcome.format,
+            sha256=outcome.sha256,
+            size_bytes=outcome.size_bytes,
+            asset_path=outcome.asset_path,
         )
-    return tuple(kept_documents)
+        for outcome in draft.files
+        if outcome.duplicate_of is None and outcome.asset_path is not None
+    )
 
 
-def _publish_tables_database(paths: KnowledgeBaseUploadPaths) -> None:
-    if paths.draft_tables_database.is_file():
-        paths.draft_tables_database.replace(paths.tables_database)
-        return
-    paths.tables_database.unlink(missing_ok=True)
-
-
-def resolved_tabular_strategy(
-    requested: TabularStrategy | None,
-    manifest: UploadManifest | None,
-    default: TabularStrategy,
-) -> TabularStrategy:
-    if requested is not None:
-        return requested
-    if manifest is not None:
-        return manifest.tabular_strategy
-    return default
+def _move_directory(source: Path, destination: Path) -> None:
+    try:
+        source.replace(destination)
+    except OSError as error:
+        # The uploads and the knowledge bases can sit on two disks, where a rename fails.
+        if error.errno != errno.EXDEV:
+            raise
+        shutil.move(source, destination)
 
 
 def publish_draft_files(draft: KnowledgeBaseDraft, settings: Settings) -> None:
@@ -83,10 +61,8 @@ def publish_draft_files(draft: KnowledgeBaseDraft, settings: Settings) -> None:
     staging = _hidden_sibling(target, PUBLISHING_FOLDER_SUFFIX)
     previous = _hidden_sibling(target, PREVIOUS_FOLDER_SUFFIX)
     remove_directory(staging)
-    shutil.copytree(paths.draft_bundle, staging)
-    kept_new_documents = _move_kept_originals(paths, draft)
-    remove_directory(paths.converted)
-    move_directory_contents(paths.draft_converted, paths.converted)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    _move_directory(paths.draft_bundle, staging)
     # Details edited while the draft was open win over the title the draft started with.
     write_upload_manifest(
         paths,
@@ -96,17 +72,14 @@ def publish_draft_files(draft: KnowledgeBaseDraft, settings: Settings) -> None:
             description=previous_manifest.description if previous_manifest else None,
             source="okf_bundle" if draft.mode is DraftMode.IMPORT_BUNDLE else "documents",
             composer=draft.composer,
-            tabular_strategy=resolved_tabular_strategy(
-                draft.tabular_strategy, previous_manifest, settings.default_tabular_strategy
-            ),
+            text_language=previous_manifest.text_language
+            if previous_manifest
+            else TextLanguage.ENGLISH,
             embedding_model=draft.embedding_model,
             language_model=draft.language_model,
             created_at=previous_manifest.created_at if previous_manifest else datetime.now(UTC),
             updated_at=datetime.now(UTC),
-            documents=(
-                *(previous_manifest.documents if previous_manifest else ()),
-                *kept_new_documents,
-            ),
+            documents=_published_documents(draft),
             log=tuple(draft.log),
         ),
     )
@@ -114,9 +87,12 @@ def publish_draft_files(draft: KnowledgeBaseDraft, settings: Settings) -> None:
     if target.exists():
         target.replace(previous)
     staging.replace(target)
-    _publish_tables_database(paths)
     remove_directory(previous)
+    knowledge_base_tables_path(settings, draft.knowledge_base_id).unlink(missing_ok=True)
     remove_directory(paths.draft)
+    remove_directory(paths.legacy_originals)
+    remove_directory(paths.converted)
+    paths.tables_database.unlink(missing_ok=True)
 
 
 def _restore_interrupted_publishes(settings: Settings) -> None:

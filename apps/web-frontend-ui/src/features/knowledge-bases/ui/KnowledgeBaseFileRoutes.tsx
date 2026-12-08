@@ -56,7 +56,7 @@ export function KnowledgeBaseFileRoutes({
 				</TableHeader>
 				<TableBody>
 					{groups.map((group) => {
-						const copy = routeCopy(group.route, knowledgeBase.tabular_strategy);
+						const copy = routeCopy(group.route);
 						return (
 							<TableRow key={group.route}>
 								<TableHead scope="row">
@@ -69,11 +69,7 @@ export function KnowledgeBaseFileRoutes({
 									{group.items.map((file) => file.file_name).join(", ")}
 								</TableCell>
 								<TableCell>
-									{handledAs(
-										group.route,
-										knowledgeBase.composer,
-										knowledgeBase.tabular_strategy,
-									)}
+									{handledAs(group.route, knowledgeBase.composer)}
 								</TableCell>
 								<TableCell>{copy.storedIn}</TableCell>
 								<TableCell>{copy.agentAccess}</TableCell>
@@ -83,7 +79,8 @@ export function KnowledgeBaseFileRoutes({
 				</TableBody>
 			</Table>
 			<p className="hint">
-				Documents you add later take the same routes and strategies.
+				Files you add later are kept as uploaded too. Each index chooses how it
+				reads the tables.
 			</p>
 		</div>
 	);

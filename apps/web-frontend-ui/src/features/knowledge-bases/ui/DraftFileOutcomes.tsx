@@ -24,7 +24,6 @@ import {
 import type {
 	DraftFileOutcome,
 	FileRoute,
-	TabularStrategy,
 } from "../model/knowledge-base-draft-types";
 import { VISIBLE_TABLE_ROWS } from "../model/review-tables";
 import { fileSizeLabel } from "../model/upload-limits";
@@ -46,8 +45,7 @@ interface DraftFileOutcomesProps {
 	isAddingDocuments: boolean;
 	/** The server's file routes. Until they load, the route columns stay hidden. */
 	routes: readonly FileRoute[] | undefined;
-	tabularStrategy: TabularStrategy | null;
-	/** Tables and concepts are known only once the bundle is built. */
+	/** Where each file is kept is known only once the bundle is built. */
 	isBundleBuilt: boolean;
 }
 
@@ -55,7 +53,6 @@ export function DraftFileOutcomes({
 	files,
 	isAddingDocuments,
 	routes,
-	tabularStrategy,
 	isBundleBuilt,
 }: DraftFileOutcomesProps) {
 	if (files.length === 0) return null;
@@ -136,14 +133,7 @@ export function DraftFileOutcomes({
 								</TableCell>
 								<TableCell>{outcomeSummary(outcome, isBundleBuilt)}</TableCell>
 								{route && (
-									<TableCell>
-										{outcomeAgentAccess(
-											outcome,
-											route,
-											tabularStrategy,
-											isBundleBuilt,
-										)}
-									</TableCell>
+									<TableCell>{outcomeAgentAccess(outcome, route)}</TableCell>
 								)}
 							</TableRow>
 						);

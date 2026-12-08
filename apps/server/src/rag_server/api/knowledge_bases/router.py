@@ -1,8 +1,9 @@
 import asyncio
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile, status
+from fastapi.responses import FileResponse
 
-from rag_sdk.authoring.schemas import BundleComposerName, TabularStrategy
+from rag_sdk.authoring.schemas import BundleComposerName
 from rag_sdk.chunking.catalog import chunker_catalog
 from rag_sdk.chunking.schemas import ChunkerCatalog
 from rag_sdk.embeddings.base import EmbeddingModel
@@ -22,6 +23,7 @@ from rag_server.api.dependencies import provider_selection_errors_to_http
 from rag_server.api.knowledge_bases.dependencies import (
     get_index_build_pipeline,
     get_knowledge_base_draft_service,
+    get_knowledge_base_tables,
     get_organiser_model_resolver,
     get_preview_embedding_model,
     get_requested_ingestion_pipeline,
@@ -70,6 +72,7 @@ from rag_server.application.knowledge_base_drafts.schemas import (
 )
 from rag_server.application.knowledge_base_drafts.service import KnowledgeBaseDraftService
 from rag_server.application.knowledge_bases.contents import (
+    knowledge_base_original,
     knowledge_base_tree,
     read_knowledge_base_file,
 )
@@ -85,6 +88,7 @@ from rag_server.application.knowledge_bases.service import (
     load_knowledge_base_bundle,
     run_ingestion,
 )
+from rag_server.application.knowledge_bases.tables import KnowledgeBaseTables
 from rag_server.application.providers.resolution import ProviderSelectionResolver
 from rag_server.application.providers.role_schemas import ProviderSelection
 from rag_server.application.testsets.service import TestsetService
@@ -163,11 +167,14 @@ async def ingest_knowledge_base(
     rebuild: bool = False,
     pipeline: IngestionPipeline = Depends(get_requested_ingestion_pipeline),
     settings: Settings = Depends(get_settings),
+    tables: KnowledgeBaseTables = Depends(get_knowledge_base_tables),
 ) -> IngestionReport:
     ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
     chunking = body.chunking if body else None
     try:
-        return await run_ingestion(pipeline, knowledge_base_id, chunking=chunking, rebuild=rebuild)
+        return await run_ingestion(
+            pipeline, knowledge_base_id, chunking=chunking, rebuild=rebuild, tables=tables
+        )
     except UnknownKnowledgeBaseError as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
     except IngestionError as error:
@@ -194,6 +201,19 @@ def list_knowledge_base_files(
 ) -> list[DraftTreeEntry]:
     with knowledge_base_contents_errors_to_http():
         return knowledge_base_tree(knowledge_base_id, settings)
+
+
+@router.get(
+    "/{knowledge_base_id}/files/{file_path:path}/original",
+    response_class=FileResponse,
+    responses={status.HTTP_200_OK: {"content": {"application/octet-stream": {}}}},
+)
+def download_knowledge_base_original(
+    knowledge_base_id: str, file_path: str, settings: Settings = Depends(get_settings)
+) -> FileResponse:
+    with knowledge_base_contents_errors_to_http():
+        original = knowledge_base_original(knowledge_base_id, file_path, settings)
+    return FileResponse(original, filename=original.name)
 
 
 @router.get("/{knowledge_base_id}/files/{file_path:path}", response_model=DraftFileContent)
@@ -231,10 +251,11 @@ async def build_knowledge_base_index(
     pipeline: IngestionPipeline = Depends(get_index_build_pipeline),
     registry: IndexBuildRegistry = Depends(get_index_build_registry),
     settings: Settings = Depends(get_settings),
+    tables: KnowledgeBaseTables = Depends(get_knowledge_base_tables),
 ) -> IndexBuildSubmission:
     ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
     try:
-        build = start_index_build(knowledge_base_id, request, pipeline, registry)
+        build = start_index_build(knowledge_base_id, request, pipeline, registry, tables)
     except IndexBuildInProgressError as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
     return IndexBuildSubmission(
@@ -372,7 +393,6 @@ async def create_knowledge_base_draft(
     files: list[UploadFile] = File(...),
     title: str | None = Form(default=None),
     composer: BundleComposerName | None = Form(default=None),
-    tabular_strategy: TabularStrategy | None = Form(default=None),
     language_model: ProviderSelection | None = Depends(requested_language_model_selection),
     service: KnowledgeBaseDraftService = Depends(get_knowledge_base_draft_service),
 ) -> KnowledgeBaseDraft:
@@ -383,7 +403,6 @@ async def create_knowledge_base_draft(
             uploads=files,
             composer=composer,
             language_model=language_model,
-            tabular_strategy=tabular_strategy,
         )
 
 
@@ -429,6 +448,21 @@ def get_knowledge_base_draft(
 ) -> KnowledgeBaseDraft:
     with knowledge_base_draft_errors_to_http():
         return service.get_draft(knowledge_base_id)
+
+
+@router.get(
+    "/{knowledge_base_id}/draft/files/{file_path:path}/original",
+    response_class=FileResponse,
+    responses={status.HTTP_200_OK: {"content": {"application/octet-stream": {}}}},
+)
+def download_knowledge_base_draft_original(
+    knowledge_base_id: str,
+    file_path: str,
+    service: KnowledgeBaseDraftService = Depends(get_knowledge_base_draft_service),
+) -> FileResponse:
+    with knowledge_base_draft_errors_to_http():
+        original = service.draft_original(knowledge_base_id, file_path)
+    return FileResponse(original, filename=original.name)
 
 
 @router.get("/{knowledge_base_id}/draft/files/{file_path:path}", response_model=DraftFileContent)

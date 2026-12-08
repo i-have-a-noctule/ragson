@@ -7,6 +7,7 @@ from rag_sdk.chunks.schemas import Chunk
 from rag_sdk.core.parameters import ParameterSource, ParameterSpec, parameter_guidance
 from rag_sdk.core.schemas import FrozenModel, ModelUsage
 from rag_sdk.knowledge.schemas import ConceptDoc
+from rag_sdk.tables.schemas import TabularStrategy
 
 DEFAULT_CHUNK_SIZE_CHARACTERS = 1000
 DEFAULT_CHUNK_OVERLAP_CHARACTERS = 200
@@ -48,15 +49,28 @@ class ChunkerName(StrEnum):
     SEMANTIC = "semantic"
 
 
+# The router picks these for spreadsheets by the table strategy; an index never chooses them.
+class TableChunkerName(StrEnum):
+    TABLE_PROFILE = "table_profile"
+    TABLE_ROWS = "table_rows"
+
+
+AnyChunkerName = ChunkerName | TableChunkerName
+
+
 class ContentKind(StrEnum):
     PROSE = "prose"
     TABLE_PROFILE = "table_profile"
+    TABLE_ROWS = "table_rows"
+    # A concept that already is a table profile: written by knowledge bases built before CER-88.
+    PROFILE_CONCEPT = "profile_concept"
 
 
 class ChunkingParameters(FrozenModel):
     model_config = ConfigDict(frozen=True, extra="ignore")
 
     include_breadcrumb: bool = False
+    tabular_strategy: TabularStrategy = TabularStrategy.TABLE_PROFILES
 
 
 class WholeDocumentChunking(ChunkingParameters):
@@ -215,7 +229,7 @@ class ChunkingRequest(FrozenModel):
 
 
 class ChunkingResult(FrozenModel):
-    chunker: ChunkerName
+    chunker: AnyChunkerName
     chunks: tuple[Chunk, ...]
     usage: ModelUsage = ModelUsage()
 

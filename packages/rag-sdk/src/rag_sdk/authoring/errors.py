@@ -5,21 +5,17 @@ class AuthoringError(RagSdkError):
     pass
 
 
-class NoConvertibleDocumentsError(AuthoringError):
+class EmptyCompositionError(AuthoringError):
     def __init__(self, *, knowledge_base_id: str) -> None:
         self.knowledge_base_id = knowledge_base_id
-        super().__init__(
-            f"none of the documents for {knowledge_base_id} could be converted to text"
-        )
+        super().__init__(f"there are no files to organise for {knowledge_base_id}")
 
 
 class CompositionTooLargeError(AuthoringError):
-    def __init__(self, *, units: int, limit: int) -> None:
-        self.units = units
+    def __init__(self, *, files: int, limit: int) -> None:
+        self.files = files
         self.limit = limit
-        super().__init__(
-            f"the documents produce {units} sections; the limit is {limit}. Upload fewer files"
-        )
+        super().__init__(f"there are {files} files; the limit is {limit}. Upload fewer files")
 
 
 class TopicClusteringContractError(AuthoringError):

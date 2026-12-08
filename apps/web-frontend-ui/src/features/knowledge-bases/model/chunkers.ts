@@ -93,6 +93,7 @@ export const describeChunking = (config: ChunkingConfig): string =>
 // Mirrors index_id_for and BREADCRUMB_INDEX_SUFFIX in
 // apps/server/src/rag_server/application/indexes/service.py.
 const BREADCRUMB_INDEX_SUFFIX = "-breadcrumb";
+const ROWS_AS_TEXT_INDEX_SUFFIX = "-rows";
 
 function chunkerIndexIdFor(config: ChunkingConfig): string {
 	switch (config.chunker) {
@@ -111,10 +112,14 @@ function chunkerIndexIdFor(config: ChunkingConfig): string {
 	}
 }
 
-export const indexIdFor = (config: ChunkingConfig): string =>
-	config.include_breadcrumb
-		? `${chunkerIndexIdFor(config)}${BREADCRUMB_INDEX_SUFFIX}`
-		: chunkerIndexIdFor(config);
+export function indexIdFor(config: ChunkingConfig): string {
+	const rowsSuffix =
+		config.tabular_strategy === "rows_as_text" ? ROWS_AS_TEXT_INDEX_SUFFIX : "";
+	const breadcrumbSuffix = config.include_breadcrumb
+		? BREADCRUMB_INDEX_SUFFIX
+		: "";
+	return `${chunkerIndexIdFor(config)}${rowsSuffix}${breadcrumbSuffix}`;
+}
 
 export function describeIndex(index: IndexInfo): string {
 	if (index.chunking) return describeChunking(index.chunking);

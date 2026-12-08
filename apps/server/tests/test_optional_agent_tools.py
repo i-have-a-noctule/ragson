@@ -3,12 +3,16 @@ from rag_sdk.ingestion.schemas import IngestionRequest
 from rag_sdk.strategies.agent_tools.base import AgentToolContext
 from rag_sdk.strategies.agent_tools.read_document import ReadDocumentTool, stored_table_answer
 from rag_sdk.strategies.schemas import AgenticParameters, RAGQuery, StrategyParameterSet
+from rag_sdk.tables.extraction import asset_table_identifier
 from rag_sdk.tables.profiling import typed_table
+from rag_sdk.tables.schemas import TabularStrategy
 from rag_sdk.tables.writing import write_tables
-from rag_server.application.knowledge_base_drafts.storage import upload_paths
+from rag_sdk.testing.knowledge import write_asset
+from rag_server.application.knowledge_bases.tables import knowledge_base_tables_path
 from rag_server.application.strategies.optional_agent_tools import build_optional_agent_tools
 from tests.conftest import DEMO_KNOWLEDGE_BASE_ID, TestHarness, build_harness, write_demo_bundle
 
+TRAVEL_TABLE_ID = asset_table_identifier("travel.csv")
 BREADCRUMB_INDEX_ID = "recursive-1000-200-breadcrumb"
 
 
@@ -35,13 +39,21 @@ def _demo_harness(tmp_path) -> TestHarness:
 
 def _store_a_table(harness: TestHarness) -> None:
     table = typed_table(
-        table_id="travel",
+        table_id=TRAVEL_TABLE_ID,
         source_file="travel.csv",
         sheet=None,
         header=("Category", "Amount"),
         rows=(("Hotel", "10"),),
     )
-    write_tables(upload_paths(DEMO_KNOWLEDGE_BASE_ID, harness.settings).tables_database, [table])
+    write_tables(knowledge_base_tables_path(harness.settings, DEMO_KNOWLEDGE_BASE_ID), [table])
+
+
+def _write_travel_asset(harness: TestHarness) -> None:
+    write_asset(
+        harness.settings.knowledge_bases_directory / DEMO_KNOWLEDGE_BASE_ID,
+        "travel.csv",
+        parse="| Category | Amount |",
+    )
 
 
 def test_the_agent_keeps_its_three_tools_without_tables_or_breadcrumbs(tmp_path):
@@ -58,6 +70,20 @@ def test_stored_tables_add_query_table_unless_its_toggle_is_off(tmp_path):
     )
 
 
+def test_a_rows_as_text_index_never_offers_query_table(tmp_path):
+    harness = _demo_harness(tmp_path)
+    rows_index_id = "recursive-1000-200-rows"
+    harness.pipeline().ingest(
+        IngestionRequest(
+            knowledge_base_id=DEMO_KNOWLEDGE_BASE_ID,
+            index_id=rows_index_id,
+            chunking=RecursiveChunking(tabular_strategy=TabularStrategy.ROWS_AS_TEXT),
+        )
+    )
+    _store_a_table(harness)
+    assert "query_table" not in _offered_tool_names(harness, index_id=rows_index_id)
+
+
 def test_a_breadcrumb_index_adds_read_document_unless_its_toggle_is_off(tmp_path):
     harness = _demo_harness(tmp_path)
     harness.pipeline().ingest(
@@ -68,7 +94,7 @@ def test_a_breadcrumb_index_adds_read_document_unless_its_toggle_is_off(tmp_path
         )
     )
     assert "read_document" not in _offered_tool_names(harness, index_id=BREADCRUMB_INDEX_ID)
-    upload_paths(DEMO_KNOWLEDGE_BASE_ID, harness.settings).converted.mkdir(parents=True)
+    _write_travel_asset(harness)
     assert "read_document" not in _offered_tool_names(harness)
     assert "read_document" in _offered_tool_names(harness, index_id=BREADCRUMB_INDEX_ID)
     assert "read_document" not in _offered_tool_names(
@@ -105,11 +131,11 @@ def test_read_document_names_a_stored_table_only_while_query_table_is_offered(tm
             chunking=RecursiveChunking(include_breadcrumb=True),
         )
     )
-    converted = upload_paths(DEMO_KNOWLEDGE_BASE_ID, harness.settings).converted
-    converted.mkdir(parents=True)
-    (converted / "travel.csv.md").write_text("| Category | Amount |")
+    _write_travel_asset(harness)
     _store_a_table(harness)
-    assert _read_travel_file(harness, AgenticParameters()) == stored_table_answer(("travel",))
+    assert _read_travel_file(harness, AgenticParameters()) == stored_table_answer(
+        (TRAVEL_TABLE_ID,)
+    )
     assert _read_travel_file(harness, AgenticParameters(query_table_tool=False)) == (
         "| Category | Amount |"
     )

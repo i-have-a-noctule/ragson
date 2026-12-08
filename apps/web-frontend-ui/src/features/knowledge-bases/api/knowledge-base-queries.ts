@@ -10,12 +10,30 @@ import { messageOf } from "@/shared/api/api-error";
 import { api, dataOf } from "@/shared/api/client";
 import { FAST_POLL_INTERVAL_MS } from "@/shared/api/polling";
 import { PREVIEW_DOCUMENTS_PER_PAGE } from "../model/chunking-preview";
+import { holdsSpreadsheetAsset } from "../model/file-routes";
 import { readyIndexCount } from "../model/index-catalog";
 import type {
 	ChunkingConfig,
 	IndexCatalog,
 	IndexInfo,
 } from "../model/knowledge-base-types";
+import { useFileHandling } from "./knowledge-base-draft-queries";
+
+const API_BASE_PATH = "/api";
+
+const encodedPath = (filePath: string) =>
+	filePath.split("/").map(encodeURIComponent).join("/");
+
+/** The original bytes of a published file, for a plain download link. */
+export const knowledgeBaseOriginalUrl = (
+	knowledgeBaseId: string,
+	filePath: string,
+) =>
+	`${API_BASE_PATH}/knowledge-bases/${encodeURIComponent(knowledgeBaseId)}/files/${encodedPath(filePath)}/original`;
+
+/** The original bytes of a file of a draft, for a plain download link. */
+export const draftOriginalUrl = (knowledgeBaseId: string, filePath: string) =>
+	`${API_BASE_PATH}/knowledge-bases/${encodeURIComponent(knowledgeBaseId)}/draft/files/${encodedPath(filePath)}/original`;
 
 export const knowledgeBaseKeys = {
 	all: ["knowledge-bases"] as const,
@@ -219,6 +237,16 @@ export function useKnowledgeBases() {
 
 export function useKnowledgeBaseFiles(knowledgeBaseId: string) {
 	return useQuery(knowledgeBaseFilesQueryOptions(knowledgeBaseId));
+}
+
+/** Whether the knowledge base holds a spreadsheet, so its indexes choose a table strategy. */
+export function useHoldsSpreadsheet(knowledgeBaseId: string): boolean {
+	const files = useKnowledgeBaseFiles(knowledgeBaseId);
+	const fileHandling = useFileHandling();
+	return holdsSpreadsheetAsset(
+		files.data ?? [],
+		fileHandling.data?.routes ?? [],
+	);
 }
 
 export function useKnowledgeBaseFile(

@@ -1,9 +1,9 @@
+import re
 from collections.abc import Mapping
 from typing import ClassVar, override
 
 from pydantic import JsonValue
 
-from rag_sdk.authoring.table_extraction import SHEET_SEPARATOR, file_table_identifier
 from rag_sdk.chunking.breadcrumbs import BREADCRUMB_SEPARATOR
 from rag_sdk.chunks.schemas import AgentToolName
 from rag_sdk.conversion.formats import format_family_of
@@ -15,6 +15,12 @@ from rag_sdk.source_documents.errors import SourceDocumentNotFoundError
 from rag_sdk.source_documents.schemas import SourceDocumentRequest, SourceDocumentResult
 from rag_sdk.strategies.agent_tools.base import AgentTool, AgentToolContext, AgentToolOutput
 from rag_sdk.strategies.agent_tools.results import synthetic_chunk
+from rag_sdk.tables.extraction import (
+    SHEET_SEPARATOR,
+    asset_table_identifier,
+    file_table_identifier,
+)
+from rag_sdk.tables.identifiers import IDENTIFIER_SEPARATOR
 
 READ_DOCUMENT_TOOL_NAME: AgentToolName = "read_document"
 DOCUMENT_CHUNK_ID_SUFFIX = "::document"
@@ -29,7 +35,14 @@ def stored_table_answer(table_ids: tuple[str, ...]) -> str:
 
 
 def _is_table_of_file(table_id: str, file_identifier: str) -> bool:
-    return table_id == file_identifier or table_id.startswith(f"{file_identifier}{SHEET_SEPARATOR}")
+    numbered_table = re.fullmatch(
+        rf"{re.escape(file_identifier)}{IDENTIFIER_SEPARATOR}\d+", table_id
+    )
+    return (
+        table_id == file_identifier
+        or table_id.startswith(f"{file_identifier}{SHEET_SEPARATOR}")
+        or numbered_table is not None
+    )
 
 
 class ReadDocumentArguments(FrozenModel):
@@ -105,7 +118,11 @@ class ReadDocumentTool(AgentTool):
     def _stored_table_ids(self, document: SourceDocumentResult) -> tuple[str, ...]:
         if format_family_of(document.document_format) is not FormatFamily.TABULAR:
             return ()
-        file_identifier = file_table_identifier(document.file_name)
+        file_identifier = (
+            asset_table_identifier(document.asset_path)
+            if document.asset_path is not None
+            else file_table_identifier(document.file_name)
+        )
         return tuple(
             table_id
             for table_id in self._queryable_table_ids.get(document.knowledge_base_id, ())

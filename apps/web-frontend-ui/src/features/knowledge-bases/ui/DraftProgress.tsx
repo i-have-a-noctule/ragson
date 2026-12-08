@@ -21,13 +21,10 @@ export function DraftProgress({
 	status,
 	mode,
 	progress,
-	profilesTables,
 }: {
 	status: DraftStatus;
 	mode: DraftMode;
 	progress: ProgressUpdate | null | undefined;
-	/** Some upload is a table that gets a profile, which is a stage of its own. */
-	profilesTables: boolean;
 }) {
 	const message = useRotatingMessage(BUNDLE_MESSAGES);
 	return (
@@ -42,12 +39,7 @@ export function DraftProgress({
 				</p>
 			</div>
 			<ol className="draft-stages" aria-live="polite">
-				{processingStageViews({
-					mode,
-					status,
-					progressStep: progress?.step,
-					profilesTables,
-				}).map((stage) => (
+				{processingStageViews({ mode, status }).map((stage) => (
 					<li key={stage.key} className="draft-stage" data-state={stage.state}>
 						<span>{stage.label}</span>
 						{STAGE_PILLS[stage.state]}

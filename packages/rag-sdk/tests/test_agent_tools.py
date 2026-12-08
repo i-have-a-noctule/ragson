@@ -11,9 +11,11 @@ from rag_sdk.strategies.rag_strategies.agentic_prompts import (
     AgentNavigationPrompt,
     ConversationRequest,
 )
+from rag_sdk.tables.extraction import asset_table_identifier
 from rag_sdk.tables.profiling import typed_table
 from rag_sdk.tables.stores.sqlite import SqliteTableStore
 from rag_sdk.tables.writing import write_tables
+from rag_sdk.testing.knowledge import write_asset
 
 CONTEXT = AgentToolContext(knowledge_base_ids=("sales",), index_id="default")
 
@@ -97,14 +99,13 @@ def test_query_table_turns_refusals_into_text(table_toolbox):
 
 @pytest.fixture
 def document_reader(tmp_path):
-    converted = tmp_path / "sales" / "converted"
-    converted.mkdir(parents=True)
-    (converted / "q3-sales-review.pptx.md").write_text("# Q3 sales review\n\nEMEA grew.")
-    (converted / "travel.csv.md").write_text("| trip | usd |")
-    (converted / "Sales 2026.xlsx.md").write_text("## Q3 Orders")
-    (converted / "header-only.csv.md").write_text("| region |")
+    sales = tmp_path / "sales"
+    write_asset(sales, "q3-sales-review.pptx", parse="# Q3 sales review\n\nEMEA grew.")
+    write_asset(sales, "travel.csv", parse="| trip | usd |")
+    write_asset(sales, "Sales 2026.xlsx", parse="## Q3 Orders")
+    write_asset(sales, "header-only.csv", parse="| region |")
     return ConvertedMarkdownReader(
-        converted_directory_of=lambda knowledge_base_id: tmp_path / knowledge_base_id / "converted"
+        knowledge_base_root_of=lambda knowledge_base_id: tmp_path / knowledge_base_id
     )
 
 
@@ -141,11 +142,15 @@ def test_read_document_returns_the_text_when_tables_cannot_be_queried(document_r
 
 
 def test_read_document_names_the_stored_tables_of_a_queryable_file(document_reader):
-    stored_tables = {"sales": ("travel", "sales_2026__q3_orders", "sales_2026__regions")}
+    travel_id = asset_table_identifier("travel.csv")
+    sales_id = asset_table_identifier("Sales 2026.xlsx")
+    stored_tables = {
+        "sales": (travel_id, f"{travel_id}_2", f"{sales_id}__q3_orders", f"{sales_id}__regions")
+    }
     toolbox, read = _document_reading(document_reader, stored_tables)
-    assert read("travel.csv") == stored_table_answer(("travel",))
+    assert read("travel.csv") == stored_table_answer((travel_id, f"{travel_id}_2"))
     assert read("Sales 2026.xlsx") == stored_table_answer(
-        ("sales_2026__q3_orders", "sales_2026__regions")
+        (f"{sales_id}__q3_orders", f"{sales_id}__regions")
     )
     assert read("header-only.csv") == "| region |"
     assert toolbox.touched_chunks[-1].concept_path == "header-only.csv"

@@ -9,11 +9,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from rag_sdk.authoring.schemas import (
-    COMPOSITION_STEP_ASSEMBLING,
     COMPOSITION_STEP_CLUSTERING,
-    COMPOSITION_STEP_SEGMENTING,
+    DRAFT_STEP_WRITING,
     BundleComposerName,
-    TabularStrategy,
 )
 from rag_sdk.conversion.formats import EXTENSION_FORMATS
 from rag_sdk.core.progress import ProgressUpdate
@@ -21,7 +19,7 @@ from rag_sdk.graph_stores.errors import GraphStoreOperationError
 from rag_sdk.integrations.okf_schema.bundle_validator import OKFSchemaBundleValidator
 from rag_sdk.knowledge.okf_loader import OKFKnowledgeBaseLoader
 from rag_sdk.knowledge.schemas import KnowledgeBaseSource
-from rag_sdk.tables.stores.sqlite import SqliteTableStore
+from rag_sdk.tables.schemas import TabularStrategy
 from rag_sdk.testing.embeddings import FakeEmbeddingModel
 from rag_sdk.testing.graph_stores import FakeGraphStore
 from rag_sdk.testing.language_models import FakeLanguageModel
@@ -39,7 +37,6 @@ from rag_server.application.knowledge_base_drafts.organisers import (
 from rag_server.application.knowledge_base_drafts.schemas import (
     DRAFT_STEP_CONVERTING,
     DRAFT_STEP_VALIDATING,
-    TABLE_KEPT_AS_TEXT_NOTE,
     DraftOrganiser,
     DraftOrganiserInfo,
     KnowledgeBaseUploadPaths,
@@ -177,10 +174,11 @@ def test_upload_previews_validates_and_publishes_an_okf_bundle(tmp_path):
         assert "OCR" in outcomes["whiteboard.png"]["limitation_message"]
         assert draft["validators_run"] == ["okf_schema"]
         assert not [finding for finding in draft["findings"] if finding["severity"] == "error"]
-        tree_paths = {entry["path"] for entry in draft["tree"]}
-        assert {"index.md", "log.md"} <= tree_paths
-        guide_entries = [entry for entry in draft["tree"] if entry["concept_type"] == "guide"]
-        assert guide_entries
+        tree = {entry["path"]: entry for entry in draft["tree"]}
+        assert {"index.md", "log.md", "handbook.md", "onboarding_notes.txt"} <= set(tree)
+        assert {entry["kind"] for entry in draft["tree"]} == {"asset", "index", "log"}
+        assert tree["handbook.md"]["concept_type"] == "guide"
+        assert tree["whiteboard.png"]["parsed"] is False
 
         log = client.get(f"/knowledge-bases/{UPLOADED_ID}/draft/files/log.md").json()
         assert "whiteboard.png" in log["content"]
@@ -202,18 +200,23 @@ def test_upload_previews_validates_and_publishes_an_okf_bundle(tmp_path):
             root=harness.settings.knowledge_bases_directory / UPLOADED_ID,
         )
     )
-    assert len(bundle.concepts) >= 1
-    assert all(
-        source.resource.startswith("upload://") for c in bundle.concepts for source in c.sources
-    )
-    paths = _upload_paths(harness, UPLOADED_ID)
-    assert paths.manifest.is_file()
-    assert not paths.draft.exists()
-    assert sorted(path.name for path in paths.originals.iterdir()) == [
+    assert sorted(concept.asset_path or "" for concept in bundle.concepts) == [
         "handbook.md",
         "onboarding_notes.txt",
         "whiteboard.png",
     ]
+    bundle_root = harness.settings.knowledge_bases_directory / UPLOADED_ID
+    assert (bundle_root / "handbook.md").read_bytes() == HANDBOOK_MARKDOWN.encode()
+    assert (bundle_root / ".parsed" / "handbook.md.md").is_file()
+    paths = _upload_paths(harness, UPLOADED_ID)
+    assert sorted(path.name for path in paths.root.iterdir()) == ["upload.json"]
+    manifest = read_upload_manifest(paths)
+    assert manifest is not None
+    assert {document.asset_path for document in manifest.documents} == {
+        "handbook.md",
+        "onboarding_notes.txt",
+        "whiteboard.png",
+    }
 
 
 def test_adding_documents_regenerates_and_reports_duplicates(tmp_path):
@@ -242,10 +245,15 @@ def test_adding_documents_regenerates_and_reports_duplicates(tmp_path):
         assert client.post(f"/knowledge-bases/{UPLOADED_ID}/draft/publish").status_code == 200
         assert client.get(f"/knowledge-bases/{UPLOADED_ID}/draft").status_code == 404
 
-    originals = sorted(
-        path.name for path in _upload_paths(harness, UPLOADED_ID).originals.iterdir()
-    )
-    assert originals == ["handbook.md", "onboarding.txt"]
+    manifest = read_upload_manifest(_upload_paths(harness, UPLOADED_ID))
+    assert manifest is not None
+    assert sorted(document.asset_path or "" for document in manifest.documents) == [
+        "handbook.md",
+        "onboarding.txt",
+    ]
+    bundle_root = harness.settings.knowledge_bases_directory / UPLOADED_ID
+    assert (bundle_root / "onboarding.txt").read_bytes() == ONBOARDING_TEXT.encode()
+    assert (bundle_root / "handbook.md").read_bytes() == HANDBOOK_MARKDOWN.encode()
 
 
 def test_invalid_uploads_are_rejected_with_precise_status_codes(tmp_path):
@@ -277,15 +285,15 @@ def test_upload_over_the_total_limit_is_rejected_before_parsing(tmp_path):
         assert response.status_code == 413
 
 
-def test_draft_with_only_images_fails_and_can_be_discarded(tmp_path):
+def test_a_draft_of_only_images_keeps_them_and_can_be_discarded(tmp_path):
     client, harness = _client(tmp_path)
     with client:
         assert _upload(client, "pictures", [("scan.png", b"png")]).status_code == 202
         draft = _wait_for_draft(client, "pictures")
-        assert draft["status"] == "failed"
-        assert "could be converted" in draft["error"]
+        assert draft["status"] == "ready", draft["error"]
         assert draft["files"][0]["limitation"] == "image_text_extraction_unsupported"
-        assert client.post("/knowledge-bases/pictures/draft/publish").status_code == 409
+        (image,) = [entry for entry in draft["tree"] if entry["kind"] == "asset"]
+        assert (image["path"], image["parsed"]) == ("scan.png", False)
 
         assert client.delete("/knowledge-bases/pictures/draft").status_code == 204
         assert client.get("/knowledge-bases/pictures/draft").status_code == 404
@@ -530,7 +538,7 @@ def test_semantic_and_agentic_organisers_build_reviewable_drafts(tmp_path):
         assert draft["layout"] == "agent_folders"
         assert draft["language_model"] == {"connection_id": "openrouter", "model": "some-model"}
         assert draft["usage"]["prompt_tokens"] > 0
-        assert any(entry["path"].startswith("topics/") for entry in draft["tree"])
+        assert any(entry["path"] == "topics/handbook.md" for entry in draft["tree"])
 
         published = client.post(f"/knowledge-bases/{UPLOADED_ID}/draft/publish").json()
         assert published["status"] == "published"
@@ -562,14 +570,14 @@ def test_an_okf_zip_is_imported_kept_as_uploaded_and_deletable(tmp_path):
         assert draft["status"] == "ready", draft["error"]
         assert draft["mode"] == "import_bundle"
         assert draft["composer"] is None
-        assert set(draft["ignored_files"]) == {"wiki/diagram.png", "../escape.md"}
+        assert set(draft["ignored_files"]) == {"../escape.md"}
         concept_paths = {entry["path"] for entry in draft["tree"] if entry["kind"] == "concept"}
         assert "concepts/reranking.md" in concept_paths
 
         assert client.post(f"/knowledge-bases/{IMPORTED_ID}/draft/publish").status_code == 200
         bundle_root = harness.settings.knowledge_bases_directory / IMPORTED_ID
         assert (bundle_root / "concepts" / "reranking.md").is_file()
-        assert not (bundle_root / "diagram.png").exists()
+        assert (bundle_root / "diagram.png").read_bytes() == b"png"
         origins = {kb["id"]: kb["origin"] for kb in client.get("/knowledge-bases").json()}
         assert origins[IMPORTED_ID] == "imported"
 
@@ -579,6 +587,35 @@ def test_an_okf_zip_is_imported_kept_as_uploaded_and_deletable(tmp_path):
 
         assert client.delete(f"/knowledge-bases/{IMPORTED_ID}").status_code == 204
         assert not bundle_root.exists()
+
+
+NOTES_METADATA = (
+    '---\ntype: reference\ntitle: "Notes"\nresource: "notes.txt"\n---\n\nThe team notes.\n'
+)
+
+
+def test_an_imported_asset_is_kept_and_parsed_for_the_indexes(tmp_path):
+    client, harness, _ = _organised_client(tmp_path)
+    files = _bundle_files(tmp_path)
+    files["notes café.txt"] = ONBOARDING_TEXT.encode()
+    files["notes.txt.md"] = NOTES_METADATA.replace("notes.txt", "notes café.txt").encode()
+    with client:
+        assert _import(client, IMPORTED_ID, [("wiki.zip", _zipped(files))]).status_code == 202
+        draft = _wait_for_draft(client, IMPORTED_ID)
+        assert draft["status"] == "ready", draft["error"]
+        tree = {entry["path"]: entry for entry in draft["tree"]}
+        assert tree["notes café.txt"]["kind"] == "asset"
+        assert tree["notes café.txt"]["parsed"] is True
+        assert client.post(f"/knowledge-bases/{IMPORTED_ID}/draft/publish").status_code == 200
+
+    bundle_root = harness.settings.knowledge_bases_directory / IMPORTED_ID
+    assert (bundle_root / "notes café.txt").read_bytes() == ONBOARDING_TEXT.encode()
+    bundle = OKFKnowledgeBaseLoader().load(
+        KnowledgeBaseSource(knowledge_base_id=IMPORTED_ID, root=bundle_root)
+    )
+    notes = next(concept for concept in bundle.concepts if concept.path == "notes.txt.md")
+    assert notes.asset_path == "notes café.txt"
+    assert "security briefing" in notes.body
 
 
 def test_a_dropped_folder_is_imported_from_relative_paths(tmp_path):
@@ -629,9 +666,8 @@ def test_a_draft_reports_converting_then_composing_then_validating_progress(tmp_
     steps = list(dict.fromkeys(update.step for update in updates))
     assert steps == [
         DRAFT_STEP_CONVERTING,
-        COMPOSITION_STEP_SEGMENTING,
         COMPOSITION_STEP_CLUSTERING,
-        COMPOSITION_STEP_ASSEMBLING,
+        DRAFT_STEP_WRITING,
         DRAFT_STEP_VALIDATING,
     ]
     assert updates[0] == ProgressUpdate(step=DRAFT_STEP_CONVERTING, done=0, total=1)
@@ -672,79 +708,38 @@ EXP-1003,2026-10-31,Hotel,87.90,Approved
 """
 
 
-def test_tabular_files_become_table_profiles_and_a_published_tables_file(tmp_path):
+def test_spreadsheets_are_kept_unchanged_with_a_parse_and_no_tables(tmp_path):
     client, harness = _client(tmp_path)
     paths = _upload_paths(harness, UPLOADED_ID)
     with client:
         _upload(
             client,
             UPLOADED_ID,
-            [
-                ("handbook.md", HANDBOOK_MARKDOWN.encode()),
-                ("travel.csv", TRAVEL_EXPENSES_CSV),
-                ("regions.csv", b"Region,Manager,Budget\n"),
-            ],
+            [("handbook.md", HANDBOOK_MARKDOWN.encode()), ("travel.csv", TRAVEL_EXPENSES_CSV)],
         )
         draft = _wait_for_draft(client, UPLOADED_ID)
         assert draft["status"] == "ready", draft["error"]
-        assert draft["tabular_strategy"] == "table_profiles"
-        table_notes = {outcome["file_name"]: outcome["table_note"] for outcome in draft["files"]}
-        assert table_notes == {
-            "handbook.md": None,
-            "travel.csv": None,
-            "regions.csv": TABLE_KEPT_AS_TEXT_NOTE,
-        }
-        outcomes = {outcome["file_name"]: outcome for outcome in draft["files"]}
-        assert outcomes["travel.csv"]["tables"] == ["travel"]
-        assert outcomes["regions.csv"]["tables"] == []
-        assert outcomes["handbook.md"]["tables"] == []
-        assert outcomes["travel.csv"]["concepts"] == 1
-        assert outcomes["handbook.md"]["concepts"] >= 1
-        assert "tables/travel.md" in {entry["path"] for entry in draft["tree"]}
-        assert paths.draft_tables_database.is_file()
-
+        tree = {entry["path"]: entry for entry in draft["tree"]}
+        assert tree["travel.csv"]["concept_type"] == "reference"
+        assert tree["travel.csv"]["format"] == "csv"
+        assert tree["travel.csv"]["parsed"] is True
         assert client.post(f"/knowledge-bases/{UPLOADED_ID}/draft/publish").status_code == 200
         knowledge_bases = {
             knowledge_base["id"]: knowledge_base
             for knowledge_base in client.get("/knowledge-bases").json()
         }
         published = knowledge_bases[UPLOADED_ID]
-        assert published["tabular_strategy"] == "table_profiles"
         assert published["composer"] == draft["composer"]
         assert {source["file_name"] for source in published["source_files"]} == {
             "handbook.md",
             "travel.csv",
-            "regions.csv",
         }
         assert knowledge_bases[DEMO_KNOWLEDGE_BASE_ID]["source_files"] == []
-        assert knowledge_bases[DEMO_KNOWLEDGE_BASE_ID]["tabular_strategy"] is None
 
-    manifest = read_upload_manifest(paths)
-    assert manifest is not None
-    assert manifest.tabular_strategy == "table_profiles"
-    assert SqliteTableStore(database_path_of=lambda _: paths.tables_database).table_ids(
-        UPLOADED_ID
-    ) == ("travel",)
-
-
-def test_rows_as_text_keeps_tables_in_the_bundle_text(tmp_path):
-    client, harness = _client(tmp_path)
-    paths = _upload_paths(harness, UPLOADED_ID)
-    with client:
-        client.post(
-            f"/knowledge-bases/{UPLOADED_ID}/draft",
-            data={"title": "Travel", "tabular_strategy": "rows_as_text"},
-            files=[("files", ("travel.csv", TRAVEL_EXPENSES_CSV))],
-        )
-        draft = _wait_for_draft(client, UPLOADED_ID)
-        assert draft["status"] == "ready", draft["error"]
-        assert not any(entry["path"].startswith("tables/") for entry in draft["tree"])
-        assert client.post(f"/knowledge-bases/{UPLOADED_ID}/draft/publish").status_code == 200
-
-    manifest = read_upload_manifest(paths)
-    assert manifest is not None
-    assert manifest.tabular_strategy == "rows_as_text"
+    bundle_root = harness.settings.knowledge_bases_directory / UPLOADED_ID
+    assert (bundle_root / "travel.csv").read_bytes() == TRAVEL_EXPENSES_CSV
     assert not paths.tables_database.exists()
+    assert not list(bundle_root.rglob("*.sqlite3"))
 
 
 def test_file_handling_sends_each_supported_extension_to_one_route(tmp_path):
@@ -765,35 +760,42 @@ def test_file_handling_sends_each_supported_extension_to_one_route(tmp_path):
 
 
 def test_the_default_table_strategy_comes_from_the_settings(tmp_path):
-    client, harness = _client(tmp_path, default_tabular_strategy=TabularStrategy.ROWS_AS_TEXT)
-    paths = _upload_paths(harness, UPLOADED_ID)
+    client, _ = _client(tmp_path, default_tabular_strategy=TabularStrategy.ROWS_AS_TEXT)
     with client:
-        assert (
-            client.get("/knowledge-bases/file-handling").json()["default_tabular_strategy"]
-            == "rows_as_text"
-        )
+        handling = client.get("/knowledge-bases/file-handling").json()
+    assert handling["default_tabular_strategy"] == "rows_as_text"
+
+
+def test_a_draft_and_its_manifest_no_longer_carry_a_table_strategy(tmp_path):
+    client, harness = _client(tmp_path)
+    with client:
         _upload(client, UPLOADED_ID, [("travel.csv", TRAVEL_EXPENSES_CSV)])
         draft = _wait_for_draft(client, UPLOADED_ID)
-        assert draft["status"] == "ready", draft["error"]
-        assert draft["tabular_strategy"] == "rows_as_text"
-        assert draft["files"][0]["tables"] == []
+        assert "tabular_strategy" not in draft
         assert client.post(f"/knowledge-bases/{UPLOADED_ID}/draft/publish").status_code == 200
+        published = next(
+            knowledge_base
+            for knowledge_base in client.get("/knowledge-bases").json()
+            if knowledge_base["id"] == UPLOADED_ID
+        )
+        assert "tabular_strategy" not in published
+    manifest_text = _upload_paths(harness, UPLOADED_ID).manifest.read_text(encoding="utf-8")
+    assert "tabular_strategy" not in manifest_text
 
-    manifest = read_upload_manifest(paths)
-    assert manifest is not None
-    assert manifest.tabular_strategy == "rows_as_text"
 
-
-def test_manifests_written_before_tabular_strategies_read_as_table_profiles():
+def test_manifests_written_with_a_table_strategy_still_load():
     manifest = UploadManifest.model_validate(
         {
             "knowledge_base_id": "legacy",
             "title": "Legacy",
             "composer": "hybrid_topic",
+            "tabular_strategy": "rows_as_text",
             "created_at": "2026-01-01T00:00:00Z",
             "updated_at": "2026-01-01T00:00:00Z",
-            "documents": [],
+            "documents": [
+                {"file_name": "a.md", "format": "markdown", "sha256": "x", "size_bytes": 1}
+            ],
             "log": [],
         }
     )
-    assert manifest.tabular_strategy == "table_profiles"
+    assert manifest.documents[0].asset_path is None

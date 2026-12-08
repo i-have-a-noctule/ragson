@@ -1,8 +1,8 @@
-from rag_sdk.authoring.okf_writer import INDEX_FILE_NAME, LOG_FILE_NAME
-from rag_sdk.authoring.schemas import OKF_VERSION, ConceptType
+from rag_sdk.authoring.asset_writer import INDEX_FILE_NAME, LOG_FILE_NAME
+from rag_sdk.authoring.schemas import LEGACY_OKF_VERSION, ConceptType
 
 REQUIRED_FIELDS = "[type, title]"
-OPTIONAL_FIELDS = "[description, tags, status, sources, generated]"
+OPTIONAL_FIELDS = "[description, tags, status, resource, sources, generated]"
 STATUS_VALUES = "[draft, stable, deprecated]"
 
 
@@ -15,10 +15,14 @@ def _type_entry(concept_type: ConceptType) -> str:
     )
 
 
+# okflint 0.5 knows OKF 0.1 and 0.2 only. Its 0.2 rules accept the 0.3 asset bundles we write.
+OKFLINT_MANIFEST_VERSION = LEGACY_OKF_VERSION
+
+
 def okflint_manifest_yaml(bundle_directory_name: str) -> str:
     types = "".join(_type_entry(concept_type) for concept_type in ConceptType)
     return (
-        f'okf_version: "{OKF_VERSION}"\n'
+        f'okf_version: "{OKFLINT_MANIFEST_VERSION}"\n'
         "\n"
         "base:\n"
         "  name: uploaded knowledge base\n"

@@ -11,6 +11,7 @@ from rag_sdk.vector_stores.naming import COLLECTION_NAME_PREFIX, collection_name
 from rag_server.application.knowledge_bases.registry import available_knowledge_bases
 from rag_server.application.knowledge_bases.schemas import BootstrapOutcome, BootstrapSummary
 from rag_server.application.knowledge_bases.service import run_ingestion
+from rag_server.application.knowledge_bases.tables import KnowledgeBaseTables
 from rag_server.config import Settings
 from rag_server.logging_config import get_logger
 
@@ -28,6 +29,8 @@ async def bootstrap_knowledge_bases(
     graph_store: GraphStore | None,
     lexical_store: LexicalStore,
     *,
+    tables: KnowledgeBaseTables,
+    rebuild_knowledge_base_ids: frozenset[str] = frozenset(),
     progress: ProgressListener = ignore_progress,
 ) -> BootstrapSummary:
     disk_knowledge_base_ids = available_knowledge_bases(settings.knowledge_bases_directory)
@@ -42,7 +45,11 @@ async def bootstrap_knowledge_bases(
     )
 
     outcomes: dict[str, BootstrapOutcome] = {
-        knowledge_base_id: await _sync_knowledge_base(pipeline, knowledge_base_id, progress)
+        knowledge_base_id: (
+            await _rebuild_knowledge_base(pipeline, knowledge_base_id, tables, progress)
+            if knowledge_base_id in rebuild_knowledge_base_ids
+            else await _sync_knowledge_base(pipeline, knowledge_base_id, tables, progress)
+        )
         for knowledge_base_id in disk_knowledge_base_ids
     }
     summary = BootstrapSummary(
@@ -76,11 +83,19 @@ def _knowledge_bases_with_outcome(
 
 
 async def _sync_knowledge_base(
-    pipeline: IngestionPipeline, knowledge_base_id: str, progress: ProgressListener
+    pipeline: IngestionPipeline,
+    knowledge_base_id: str,
+    tables: KnowledgeBaseTables,
+    progress: ProgressListener,
 ) -> BootstrapOutcome:
     try:
         report = await run_ingestion(
-            pipeline, knowledge_base_id, chunking=None, rebuild=False, progress=progress
+            pipeline,
+            knowledge_base_id,
+            chunking=None,
+            rebuild=False,
+            tables=tables,
+            progress=progress,
         )
     except EMBEDDING_CHANGE_ERRORS as error:
         logger.warning(
@@ -88,7 +103,7 @@ async def _sync_knowledge_base(
             knowledge_base_id=knowledge_base_id,
             error=str(error),
         )
-        return await _rebuild_knowledge_base(pipeline, knowledge_base_id, progress)
+        return await _rebuild_knowledge_base(pipeline, knowledge_base_id, tables, progress)
     except RagSdkError:
         logger.exception("bootstrap_knowledge_base_failed", knowledge_base_id=knowledge_base_id)
         return "failed"
@@ -108,11 +123,19 @@ async def _sync_knowledge_base(
 
 
 async def _rebuild_knowledge_base(
-    pipeline: IngestionPipeline, knowledge_base_id: str, progress: ProgressListener
+    pipeline: IngestionPipeline,
+    knowledge_base_id: str,
+    tables: KnowledgeBaseTables,
+    progress: ProgressListener,
 ) -> BootstrapOutcome:
     try:
         await run_ingestion(
-            pipeline, knowledge_base_id, chunking=None, rebuild=True, progress=progress
+            pipeline,
+            knowledge_base_id,
+            chunking=None,
+            rebuild=True,
+            tables=tables,
+            progress=progress,
         )
     except RagSdkError:
         logger.exception("bootstrap_rebuild_failed", knowledge_base_id=knowledge_base_id)

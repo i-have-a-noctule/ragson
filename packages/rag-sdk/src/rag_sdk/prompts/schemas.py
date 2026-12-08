@@ -14,8 +14,7 @@ class PromptName(StrEnum):
     RETRIEVE_QUERY_VARIANTS = "retrieve.query_variants"
     QUERY_HYPOTHETICAL_ANSWER = "retrieve.hypothetical_answer"
     AUTHORING_FOLDER_PLAN = "authoring.folder_plan"
-    AUTHORING_CONCEPT_PLAN = "authoring.concept_plan"
-    AUTHORING_TABLE_SUBJECT = "authoring.table_subject"
+    AUTHORING_FILE_CATALOGUE = "authoring.file_catalogue"
     TESTSET_TEST_PLAN = "testset.test_plan"
     TESTSET_CASE_WRITING = "testset.case_writing"
 

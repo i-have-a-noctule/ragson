@@ -3,7 +3,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Literal, Protocol
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from rag_sdk.authoring.schemas import (
     BundleComposerName,
@@ -11,25 +11,26 @@ from rag_sdk.authoring.schemas import (
     BundleValidatorName,
     ComposedLogEntry,
     ConceptType,
-    TabularStrategy,
     ValidationFinding,
 )
 from rag_sdk.conversion.schemas import ConversionLimitation, ConversionStatus, DocumentFormat
 from rag_sdk.core.progress import ProgressUpdate
 from rag_sdk.core.schemas import FrozenModel, ModelUsage
 from rag_sdk.lexical.schemas import TextLanguage
+from rag_sdk.tables.schemas import TabularStrategy
 from rag_server.application.providers.role_schemas import ProviderSelection
 
 UPLOAD_MANIFEST_FILE_NAME = "upload.json"
 OKFLINT_MANIFEST_FILE_NAME = "okflint-manifest.yaml"
 DRAFT_BUNDLE_DIRECTORY_NAME = "bundle"
 DRAFT_STEP_CONVERTING = "converting"
+RETIRED_MANIFEST_FIELDS = frozenset({"tabular_strategy"})
 DRAFT_STEP_VALIDATING = "validating"
+DUPLICATE_FILE_FINDING_CODE = "duplicate_file"
 DRAFT_BUNDLE_ARCHIVE_NAME = "bundle.zip"
 TABLES_DATABASE_FILE_NAME = "tables.sqlite3"
-DEFAULT_TABULAR_STRATEGY = TabularStrategy.TABLE_PROFILES
 
-DraftTreeEntryKind = Literal["concept", "index", "log"]
+DraftTreeEntryKind = Literal["asset", "concept", "index", "log"]
 UploadSource = Literal["documents", "okf_bundle"]
 
 
@@ -88,11 +89,8 @@ class UploadedDocument(FrozenModel):
     format: DocumentFormat
     sha256: str = Field(min_length=1)
     size_bytes: int = Field(ge=0)
-
-
-TABLE_KEPT_AS_TEXT_NOTE = (
-    "Kept as text: a table needs a header row with at least 2 names and 1 data row."
-)
+    # None in a manifest written before the originals moved into the knowledge base (CER-88).
+    asset_path: str | None = None
 
 
 class StoredUpload(FrozenModel):
@@ -110,9 +108,7 @@ class DraftFileOutcome(BaseModel):
     limitation_message: str | None = None
     error: str | None = None
     duplicate_of: str | None = None
-    table_note: str | None = None
-    tables: list[str] = []
-    concepts: int = 0
+    asset_path: str | None = None
     is_new: bool
 
 
@@ -138,6 +134,9 @@ class DraftTreeEntry(BaseModel):
     kind: DraftTreeEntryKind
     title: str
     concept_type: ConceptType | None = None
+    format: DocumentFormat | None = None
+    size_bytes: int | None = None
+    parsed: bool = True
     characters: int
 
 
@@ -146,7 +145,6 @@ class KnowledgeBaseDraft(BaseModel):
     title: str
     mode: DraftMode
     composer: BundleComposerName | None
-    tabular_strategy: TabularStrategy | None = None
     embedding_model: str | None = None
     language_model: ProviderSelection | None = None
     status: DraftStatus = DraftStatus.PENDING
@@ -170,7 +168,6 @@ class UploadManifest(FrozenModel):
     description: str | None = None
     source: UploadSource = "documents"
     composer: BundleComposerName | None
-    tabular_strategy: TabularStrategy = DEFAULT_TABULAR_STRATEGY
     text_language: TextLanguage = TextLanguage.ENGLISH
     embedding_model: str | None = None
     language_model: ProviderSelection | None = None
@@ -179,10 +176,23 @@ class UploadManifest(FrozenModel):
     documents: tuple[UploadedDocument, ...]
     log: tuple[ComposedLogEntry, ...]
 
+    # The table strategy moved to the index build (CER-88); manifests written before keep the key.
+    @model_validator(mode="before")
+    @classmethod
+    def _without_retired_fields(cls, raw_manifest: object) -> object:
+        if isinstance(raw_manifest, dict):
+            return {
+                key: value
+                for key, value in raw_manifest.items()
+                if key not in RETIRED_MANIFEST_FIELDS
+            }
+        return raw_manifest
+
 
 class DraftFileContent(FrozenModel):
     path: str
     content: str
+    preview: str | None = None
 
 
 class DraftSources(FrozenModel):
@@ -198,7 +208,7 @@ class KnowledgeBaseUploadPaths(FrozenModel):
         return self.root / UPLOAD_MANIFEST_FILE_NAME
 
     @property
-    def originals(self) -> Path:
+    def legacy_originals(self) -> Path:
         return self.root / "originals"
 
     @property
@@ -214,16 +224,8 @@ class KnowledgeBaseUploadPaths(FrozenModel):
         return self.root / TABLES_DATABASE_FILE_NAME
 
     @property
-    def draft_tables_database(self) -> Path:
-        return self.draft / TABLES_DATABASE_FILE_NAME
-
-    @property
     def draft_originals(self) -> Path:
         return self.draft / "originals"
-
-    @property
-    def draft_converted(self) -> Path:
-        return self.draft / "converted"
 
     @property
     def draft_bundle(self) -> Path:

@@ -3,10 +3,7 @@ import type { ProviderSelection } from "@/features/providers";
 
 import { api, dataOf } from "@/shared/api/client";
 import { bundleFormData, relativePathOf } from "../model/bundle-selection";
-import type {
-	BundleComposerName,
-	TabularStrategy,
-} from "../model/knowledge-base-draft-types";
+import type { BundleComposerName } from "../model/knowledge-base-draft-types";
 import { uploadFormData } from "../model/upload-limits";
 import { knowledgeBaseKeys } from "./knowledge-base-queries";
 
@@ -19,7 +16,6 @@ interface StartDraftInput {
 	title: string | null;
 	files: readonly File[];
 	composer: BundleComposerName | null;
-	tabularStrategy: TabularStrategy | null;
 	languageModel: ProviderSelection | null;
 }
 
@@ -31,7 +27,6 @@ export function useStartDraft() {
 			title,
 			files,
 			composer,
-			tabularStrategy,
 			languageModel,
 		}: StartDraftInput) =>
 			dataOf(
@@ -42,17 +37,10 @@ export function useStartDraft() {
 					body: {
 						title,
 						composer,
-						tabular_strategy: tabularStrategy,
 						files: files as unknown as string[],
 					},
 					bodySerializer: (body) =>
-						uploadFormData(
-							body.title ?? null,
-							files,
-							composer,
-							tabularStrategy,
-							languageModel,
-						),
+						uploadFormData(body.title ?? null, files, composer, languageModel),
 				}),
 			),
 		onSuccess: (draft) =>

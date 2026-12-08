@@ -1,12 +1,11 @@
 import type {
 	BundleComposerName,
 	DraftFileOutcome,
+	DraftTreeEntry,
 	FileRoute,
 	FileRouteName,
-	TabularStrategy,
 } from "./knowledge-base-draft-types";
 import { composerLabel } from "./organisers";
-import { TABULAR_STRATEGY_COPY } from "./tabular-strategy";
 
 /** A route from the server, or the group of files whose format no route reads. */
 export type FileRouteGroupName = FileRouteName | "unsupported";
@@ -34,22 +33,36 @@ const ROUTE_ORDER: readonly FileRouteGroupName[] = [
 const DOCUMENTS_COPY: RouteCopy = {
 	label: "Documents",
 	summary:
-		"Converted to Markdown, split into sections and organised into concepts.",
+		"Kept exactly as uploaded. A Markdown parse is made for the preview and the indexes.",
 	steps: [
-		"Converted to Markdown.",
-		"Split into sections at each heading.",
-		"The organiser you choose groups the sections into concepts.",
+		"Kept exactly as you uploaded it.",
+		"Parsed to Markdown for the preview and the indexes.",
+		"The organiser you choose puts it in a folder and writes its metadata.",
 	],
-	storedIn: "Concepts in the search index",
-	agentAccess: "Search finds the concepts. Agentic also reads them whole.",
+	storedIn: "The original in the knowledge base, its chunks in each index",
+	agentAccess: "Search finds its chunks. Agentic also reads the whole parse.",
+};
+
+const TABLES_COPY: RouteCopy = {
+	label: "Tables",
+	summary:
+		"Kept exactly as uploaded and parsed to Markdown. Each index chooses how it reads the tables.",
+	steps: [
+		"Kept exactly as you uploaded it.",
+		"Parsed to Markdown tables, one per sheet.",
+		"Each index reads them as table profiles with SQL, or as rows of text.",
+	],
+	storedIn: "The original in the knowledge base, the tables in each index",
+	agentAccess:
+		"Chosen by the index: SQL on the rows, or search on rows as text.",
 };
 
 const IMAGES_COPY: RouteCopy = {
 	label: "Images",
 	summary:
-		"Kept with the upload but not read: text extraction (OCR) is not supported yet.",
-	steps: ["Kept with the upload. Nothing is converted."],
-	storedIn: "Only the upload",
+		"Kept exactly as uploaded, with a metadata file. Not read: text extraction (OCR) is not supported yet.",
+	steps: ["Kept exactly as you uploaded it. Nothing is converted."],
+	storedIn: "The original in the knowledge base",
 	agentAccess: "Nothing to read.",
 };
 
@@ -61,32 +74,15 @@ const UNSUPPORTED_COPY: RouteCopy = {
 	agentAccess: "Nothing to read.",
 };
 
-const TABLES_UNCHOSEN_COPY: RouteCopy = {
-	label: "Tables",
-	summary: "Read as tables. You choose how in the Organise step.",
-	steps: [],
-	storedIn: "Chosen in the Organise step",
-	agentAccess: "Chosen in the Organise step",
+const ROUTE_COPY: Record<FileRouteGroupName, RouteCopy> = {
+	documents: DOCUMENTS_COPY,
+	tables: TABLES_COPY,
+	images: IMAGES_COPY,
+	unsupported: UNSUPPORTED_COPY,
 };
 
-/** The copy of a route. Tables read as the chosen strategy, or as not chosen yet. */
-export function routeCopy(
-	route: FileRouteGroupName,
-	tabularStrategy: TabularStrategy | null = null,
-): RouteCopy {
-	switch (route) {
-		case "documents":
-			return DOCUMENTS_COPY;
-		case "tables":
-			return tabularStrategy
-				? { ...TABULAR_STRATEGY_COPY[tabularStrategy], label: "Tables" }
-				: TABLES_UNCHOSEN_COPY;
-		case "images":
-			return IMAGES_COPY;
-		case "unsupported":
-			return UNSUPPORTED_COPY;
-	}
-}
+export const routeCopy = (route: FileRouteGroupName): RouteCopy =>
+	ROUTE_COPY[route];
 
 export const extensionOf = (fileName: string) =>
 	fileName.includes(".") ? (fileName.split(".").pop() ?? "").toLowerCase() : "";
@@ -130,11 +126,9 @@ export const countLabel = (count: number, noun: string) =>
 	`${count} ${noun}${count === 1 ? "" : "s"}`;
 
 export const NOT_BUILT_YET = "Known when the bundle is built.";
+const KEPT_WITHOUT_PREVIEW = "Kept as uploaded, with no text preview.";
 
-/**
- * What the server made of one uploaded file, in one sentence. Tables and concepts are known only
- * once the bundle is built, so until then a converted file says so.
- */
+/** What the server made of one uploaded file, in one sentence. */
 export function outcomeSummary(
 	outcome: DraftFileOutcome,
 	isBundleBuilt: boolean,
@@ -142,63 +136,58 @@ export function outcomeSummary(
 	if (outcome.duplicate_of)
 		return `Same content as ${outcome.duplicate_of}, so it is left out.`;
 	if (outcome.status === "failed")
-		return outcome.error ?? "It could not be converted.";
+		return `${outcome.error ?? "It could not be converted."} ${KEPT_WITHOUT_PREVIEW}`;
 	if (outcome.status === "skipped")
-		return outcome.limitation_message ?? "Skipped.";
+		return `${outcome.limitation_message ?? "Not converted."} ${KEPT_WITHOUT_PREVIEW}`;
 	if (!isBundleBuilt) return NOT_BUILT_YET;
-	if (outcome.tables.length > 0)
-		return `${countLabel(outcome.tables.length, "table")}: ${outcome.tables.join(", ")}`;
-	const parts = [
-		outcome.table_note,
-		outcome.concepts ? countLabel(outcome.concepts, "concept") : null,
-	].filter(Boolean);
-	return parts.length > 0 ? parts.join(" ") : "No concept cites it.";
+	return outcome.asset_path
+		? `Kept as uploaded in ${outcome.asset_path}.`
+		: "Kept as uploaded.";
 }
 
-/** How the agent reads what one uploaded file became. */
+/** How the agent reads one uploaded file. */
 export function outcomeAgentAccess(
 	outcome: DraftFileOutcome,
 	route: FileRouteGroupName,
-	tabularStrategy: TabularStrategy | null,
-	isBundleBuilt: boolean,
 ): string {
 	const isRead = outcome.status === "converted" && !outcome.duplicate_of;
-	if (!isRead) return "Nothing to read.";
-	// A spreadsheet without a table is read as text, like a document.
-	if (isBundleBuilt && route === "tables" && outcome.tables.length === 0)
-		return DOCUMENTS_COPY.agentAccess;
-	return routeCopy(route, tabularStrategy).agentAccess;
+	return isRead ? routeCopy(route).agentAccess : "Nothing to read.";
 }
 
-/** The strategy a route was built with, in a few words. */
+/** How a route was handled, in a few words. */
 export function handledAs(
 	route: FileRouteGroupName,
 	composer: BundleComposerName | null | undefined,
-	tabularStrategy: TabularStrategy | null | undefined,
 ): string {
 	switch (route) {
 		case "documents":
 			return composer
-				? `Organised by ${composerLabel(composer)}`
-				: "Organised into concepts";
+				? `Kept as uploaded, organised by ${composerLabel(composer)}`
+				: "Kept as uploaded";
 		case "tables":
-			return tabularStrategy
-				? TABULAR_STRATEGY_COPY[tabularStrategy].label
-				: "Read as tables";
+			return "Kept as uploaded, read by each index";
 		case "images":
-			return "Not read";
+			return "Kept as uploaded, not read";
 		case "unsupported":
 			return "Not supported";
 	}
 }
 
-/** How the tables of these files are handled, or null when no file is a table. */
-export const tableHandlingOf = (
+/** Whether an original of the bundle is a spreadsheet, so an index has a table strategy to choose. */
+export const holdsSpreadsheetAsset = (
+	entries: readonly DraftTreeEntry[],
+	routes: readonly FileRoute[],
+): boolean =>
+	hasSpreadsheet(
+		entries
+			.filter((entry) => entry.kind === "asset")
+			.map((entry) => entry.path),
+		routes,
+	);
+
+/** Whether any of these files is a spreadsheet, so an index has a table strategy to choose. */
+export const hasSpreadsheet = (
 	fileNames: readonly string[],
 	routes: readonly FileRoute[],
-	tabularStrategy: TabularStrategy | null | undefined,
-): TabularStrategy | null =>
-	tabularStrategy &&
-	fileNames.some((fileName) => routeOfFile(fileName, routes) === "tables")
-		? tabularStrategy
-		: null;
+): boolean =>
+	fileNames.some((fileName) => routeOfFile(fileName, routes) === "tables");

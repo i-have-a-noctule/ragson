@@ -18,6 +18,7 @@ from rag_sdk.core.schemas import DEFAULT_INDEX_ID
 from rag_sdk.ingestion.pipeline import IngestionPipeline
 from rag_sdk.lexical_stores.base import LexicalStore
 from rag_sdk.lexical_stores.schemas import LexicalCopyRequest
+from rag_sdk.tables.schemas import TabularStrategy
 from rag_sdk.vector_stores.base import VectorStore
 from rag_sdk.vector_stores.naming import (
     INDEX_DIGEST_LENGTH,
@@ -40,15 +41,19 @@ from rag_server.application.indexes.schemas import (
     IndexStatus,
 )
 from rag_server.application.knowledge_bases.service import ingest_lock_for, run_ingestion
+from rag_server.application.knowledge_bases.tables import KnowledgeBaseTables
 from rag_server.logging_config import get_logger
 
 logger = get_logger(__name__)
 UNEXPECTED_BUILD_FAILURE = "index build stopped by an unexpected error; see server logs"
 BREADCRUMB_INDEX_SUFFIX = "-breadcrumb"
+ROWS_AS_TEXT_INDEX_SUFFIX = "-rows"
 
 
 def index_id_for(chunking: ChunkingConfig) -> str:
     chunker_index_id = _chunker_index_id(chunking)
+    if chunking.tabular_strategy is TabularStrategy.ROWS_AS_TEXT:
+        chunker_index_id = f"{chunker_index_id}{ROWS_AS_TEXT_INDEX_SUFFIX}"
     if chunking.include_breadcrumb:
         return f"{chunker_index_id}{BREADCRUMB_INDEX_SUFFIX}"
     return chunker_index_id
@@ -211,7 +216,9 @@ def list_indexes_of_every_embedding_model(
     ]
 
 
-async def _run_build(build: IndexBuild, pipeline: IngestionPipeline) -> None:
+async def _run_build(
+    build: IndexBuild, pipeline: IngestionPipeline, tables: KnowledgeBaseTables
+) -> None:
     try:
         await run_ingestion(
             pipeline,
@@ -219,6 +226,7 @@ async def _run_build(build: IndexBuild, pipeline: IngestionPipeline) -> None:
             chunking=build.chunking,
             index_id=build.index_id,
             rebuild=True,
+            tables=tables,
             progress=partial(_record_build_progress, build),
         )
         build.status = IndexStatus.READY
@@ -244,6 +252,7 @@ def start_index_build(
     request: IndexBuildRequest,
     pipeline: IngestionPipeline,
     registry: IndexBuildRegistry,
+    tables: KnowledgeBaseTables,
 ) -> IndexBuild:
     embedding_model = pipeline.embedding_model_name
     index_id = DEFAULT_INDEX_ID if request.replace_default else index_id_for(request.chunking)
@@ -255,7 +264,7 @@ def start_index_build(
         embedding_model=embedding_model,
         chunking=request.chunking,
     )
-    registry.track(build, _run_build(build, pipeline))
+    registry.track(build, _run_build(build, pipeline, tables))
     logger.info(
         "index_build_started",
         knowledge_base_id=knowledge_base_id,

@@ -18,5 +18,6 @@ class SourceDocumentRequest(FrozenModel):
 class SourceDocumentResult(FrozenModel):
     knowledge_base_id: str
     file_name: str
+    asset_path: str | None = None
     document_format: DocumentFormat
     markdown: str

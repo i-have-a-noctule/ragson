@@ -7,7 +7,11 @@ from rag_sdk.authoring.validation import BundleValidator
 from rag_sdk.conversion.base import DocumentConverter
 from rag_sdk.embeddings.base import EmbeddingModel
 from rag_sdk.ingestion.pipeline import IngestionPipeline
-from rag_sdk.knowledge.errors import KnowledgeBaseError, UnknownKnowledgeBaseError
+from rag_sdk.knowledge.errors import (
+    KnowledgeBaseError,
+    MissingAssetError,
+    UnknownKnowledgeBaseError,
+)
 from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.vector_stores.errors import VectorStoreOperationError
 from rag_server.api.dependencies import (
@@ -43,6 +47,7 @@ from rag_server.application.knowledge_base_drafts.organisers import OrganiserMod
 from rag_server.application.knowledge_base_drafts.registry import KnowledgeBaseDraftRegistry
 from rag_server.application.knowledge_base_drafts.service import KnowledgeBaseDraftService
 from rag_server.application.knowledge_bases.errors import UnknownKnowledgeBaseFileError
+from rag_server.application.knowledge_bases.tables import KnowledgeBaseTables
 from rag_server.application.providers.resolution import ProviderSelectionResolver
 from rag_server.application.providers.role_schemas import ProviderSelection
 from rag_server.composition import (
@@ -73,8 +78,17 @@ INCOMPLETE_EMBEDDING_SELECTION_DETAIL = (
 INCOMPLETE_LANGUAGE_MODEL_SELECTION_DETAIL = (
     "llm_connection_id and llm_model must be provided together"
 )
-DRAFT_NOT_FOUND_ERRORS = (UnknownDraftError, UnknownDraftFileError, UnknownKnowledgeBaseError)
-CONTENTS_NOT_FOUND_ERRORS = (UnknownKnowledgeBaseError, UnknownKnowledgeBaseFileError)
+DRAFT_NOT_FOUND_ERRORS = (
+    UnknownDraftError,
+    UnknownDraftFileError,
+    UnknownKnowledgeBaseError,
+    MissingAssetError,
+)
+CONTENTS_NOT_FOUND_ERRORS = (
+    UnknownKnowledgeBaseError,
+    UnknownKnowledgeBaseFileError,
+    MissingAssetError,
+)
 DRAFT_CONFLICT_ERRORS = (
     BuiltInKnowledgeBaseError,
     DraftInProgressError,
@@ -164,6 +178,10 @@ def get_organiser_model_resolver(
     return OrganiserModelResolver(
         resolver=resolver, factory=get_provider_factory(), settings=settings
     )
+
+
+def get_knowledge_base_tables(settings: Settings = Depends(get_settings)) -> KnowledgeBaseTables:
+    return KnowledgeBaseTables(settings=settings, converter_of=get_document_converter)
 
 
 def get_knowledge_base_draft_service(

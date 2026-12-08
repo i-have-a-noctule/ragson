@@ -85,14 +85,15 @@ function draftWith(
 		usage: { prompt_tokens: 0, completion_tokens: 0 },
 		tree: paths.map((path) => ({
 			path,
-			kind: path.endsWith("index.md") ? "index" : "concept",
+			kind: path.endsWith("index.md") ? "index" : "asset",
 			title: path,
+			parsed: true,
 			characters: 1,
 		})),
 	};
 }
 
-test("the review summary counts folders and concepts once ready", () => {
+test("the review summary counts folders and files once ready", () => {
 	expect(
 		reviewSummary(
 			draftWith("ready", [
@@ -102,9 +103,9 @@ test("the review summary counts folders and concepts once ready", () => {
 				"parts/list.md",
 			]),
 		),
-	).toBe("2 folders, 3 concepts");
+	).toBe("2 folders, 3 files");
 	expect(reviewSummary(draftWith("ready", ["index.md", "only.md"]))).toBe(
-		"1 concept",
+		"1 file",
 	);
 	expect(reviewSummary(draftWith("composing", []))).toBe("Building the bundle");
 });
@@ -146,10 +147,14 @@ test("a draft names its organiser model and an index names its chunking", () => 
 			language_model: { connection_id: "openrouter", model: "gpt-4.1-mini" },
 		},
 		publishedKnowledgeBase: null,
-		chunking: { chunker: "whole_doc", include_breadcrumb: false },
+		chunking: {
+			chunker: "whole_doc",
+			include_breadcrumb: false,
+			tabular_strategy: "table_profiles",
+		},
 	});
 	expect(summaries.organise).toBe("Agentic, gpt-4.1-mini");
-	expect(summaries.review).toBe("1 folder, 1 concept");
+	expect(summaries.review).toBe("1 folder, 1 file");
 	expect(summaries.chunking).toBe("Whole document");
 });
 

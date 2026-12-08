@@ -8,6 +8,7 @@ from typing import Annotated, override
 import frontmatter
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, TypeAdapter, ValidationError
 
+from rag_sdk.knowledge.assets import asset_path_of, read_parse
 from rag_sdk.knowledge.base import KnowledgeBaseLoader
 from rag_sdk.knowledge.errors import InvalidSourceReferenceError
 from rag_sdk.knowledge.schemas import (
@@ -21,7 +22,7 @@ from rag_sdk.knowledge.schemas import (
     TrustTier,
 )
 
-MARKDOWN_LINK_PATTERN = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
+MARKDOWN_LINK_PATTERN = re.compile(r"\[(?:[^\]\\]|\\.)*\]\(([^)]+)\)")
 HEADING_PATTERN = re.compile(r"^#\s+(.+)$", re.MULTILINE)
 EXTERNAL_LINK_SCHEMES = ("http://", "https://", "mailto:")
 ROOT_INDEX_FILENAME = "index.md"
@@ -119,6 +120,7 @@ class ConceptFrontmatter(BaseModel):
     )
     stale_after: Annotated[datetime | None, BeforeValidator(coerce_stale_after)] = None
     sources: Annotated[tuple[SourceRef, ...], BeforeValidator(_source_entries)] = ()
+    resource: Annotated[str | None, BeforeValidator(_optional_text)] = None
 
 
 def concept_content_hash(raw_bytes: bytes) -> str:
@@ -159,27 +161,57 @@ def title_from(frontmatter_title: str | None, body: str, concept_path: str) -> s
     return Path(concept_path).stem
 
 
-def parse_concept(raw_bytes: bytes, concept_path: str) -> ConceptDoc:
+def parse_concept(
+    raw_bytes: bytes, concept_path: str, *, bundle_root: Path | None = None
+) -> ConceptDoc:
     decoded = raw_bytes.decode("utf-8", errors="replace")
     parsed = frontmatter.loads(decoded)
-    body = parsed.content.strip()
+    metadata_body = parsed.content.strip()
     try:
         concept_frontmatter = ConceptFrontmatter.model_validate(parsed.metadata)
     except ValidationError as error:
         raise InvalidSourceReferenceError(concept_path=concept_path) from error
+    asset_path = asset_path_of(concept_path, concept_frontmatter.resource, bundle_root)
+    if asset_path is None:
+        return _concept_doc(
+            concept_frontmatter, concept_path, raw_bytes, metadata_body, body=metadata_body
+        )
+    parse_bytes = read_parse(bundle_root, asset_path)
+    return _concept_doc(
+        concept_frontmatter,
+        concept_path,
+        raw_bytes + parse_bytes,
+        metadata_body,
+        body=parse_bytes.decode("utf-8", errors="replace").strip(),
+        asset_path=asset_path,
+    )
+
+
+def _concept_doc(
+    concept_frontmatter: ConceptFrontmatter,
+    concept_path: str,
+    hashed_bytes: bytes,
+    metadata_body: str,
+    *,
+    body: str,
+    asset_path: str | None = None,
+) -> ConceptDoc:
     return ConceptDoc(
         path=concept_path,
         concept_type=concept_frontmatter.concept_type,
-        title=title_from(concept_frontmatter.title, body, concept_path),
+        title=title_from(concept_frontmatter.title, metadata_body, concept_path),
         description=concept_frontmatter.description,
         tags=concept_frontmatter.tags,
         status=concept_frontmatter.status,
         trust_tier=concept_frontmatter.trust_tier,
         stale_after=concept_frontmatter.stale_after,
         sources=concept_frontmatter.sources,
-        links=tuple(resolve_concept_links(body, concept_path)),
+        # Links come from the metadata body: a parsed user document can link outside the bundle.
+        links=tuple(resolve_concept_links(metadata_body, concept_path)),
+        asset_path=asset_path,
+        summary=metadata_body if asset_path is not None else None,
         body=body,
-        content_hash=concept_content_hash(raw_bytes),
+        content_hash=concept_content_hash(hashed_bytes),
     )
 
 
@@ -199,8 +231,15 @@ class OKFKnowledgeBaseLoader(KnowledgeBaseLoader):
             if file_path.name in RESERVED_FILENAMES:
                 continue
             concepts.append(
-                parse_concept(file_path.read_bytes(), file_path.relative_to(source.root).as_posix())
+                parse_concept(
+                    file_path.read_bytes(),
+                    file_path.relative_to(source.root).as_posix(),
+                    bundle_root=source.root,
+                )
             )
+        # An uploaded Markdown original is an asset of its metadata file, not a concept.
+        asset_paths = {concept.asset_path for concept in concepts}
+        concepts = [concept for concept in concepts if concept.path not in asset_paths]
         return KnowledgeBundle(
             knowledge_base_id=source.knowledge_base_id,
             okf_version=okf_version,
@@ -213,10 +252,36 @@ class OKFKnowledgeBaseLoader(KnowledgeBaseLoader):
         )
 
 
+def metadata_paths_by_asset(bundle_root: Path) -> dict[str, str]:
+    """Each original that a metadata file names in `resource`, with that metadata file."""
+    claimed: dict[str, str] = {}
+    for file_path in sorted(_markdown_files(bundle_root)):
+        metadata = frontmatter.loads(file_path.read_text(encoding="utf-8", errors="replace"))
+        resource = metadata.metadata.get("resource")
+        concept_path = file_path.relative_to(bundle_root).as_posix()
+        asset_path = asset_path_of(
+            concept_path, resource if isinstance(resource, str) else None, bundle_root
+        )
+        if asset_path is not None:
+            claimed.setdefault(asset_path, concept_path)
+    return claimed
+
+
+def claimed_asset_paths(bundle_root: Path) -> frozenset[str]:
+    """The originals that a metadata file names in `resource`: assets, never concepts."""
+    return frozenset(metadata_paths_by_asset(bundle_root))
+
+
 def count_concept_files(bundle_root: Path) -> int:
     if not bundle_root.is_dir():
         return 0
-    return sum(1 for path in _markdown_files(bundle_root) if path.name not in RESERVED_FILENAMES)
+    asset_paths = claimed_asset_paths(bundle_root)
+    return sum(
+        1
+        for path in _markdown_files(bundle_root)
+        if path.name not in RESERVED_FILENAMES
+        and path.relative_to(bundle_root).as_posix() not in asset_paths
+    )
 
 
 def _markdown_files(bundle_root: Path) -> list[Path]:

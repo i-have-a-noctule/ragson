@@ -58,12 +58,17 @@ from rag_server.application.infrastructure.switching import (
 from rag_server.application.jobs.registry import JobRegistry
 from rag_server.application.jobs.runtime import ExperimentRuntime
 from rag_server.application.jobs.schemas import BatchExecution, Experiment
+from rag_server.application.knowledge_base_drafts.legacy_layout import (
+    migrate_legacy_knowledge_bases,
+)
+from rag_server.application.knowledge_base_drafts.organisers import OrganiserModelResolver
 from rag_server.application.knowledge_base_drafts.registry import KnowledgeBaseDraftRegistry
 from rag_server.application.knowledge_base_drafts.service import discard_stale_drafts
 from rag_server.application.knowledge_bases.bootstrap import bootstrap_knowledge_bases
 from rag_server.application.knowledge_bases.errors import KnowledgeBaseBootstrapStoppedError
 from rag_server.application.knowledge_bases.registry import KnowledgeBaseBootstrapTracker
 from rag_server.application.knowledge_bases.service import text_language_of
+from rag_server.application.knowledge_bases.tables import KnowledgeBaseTables
 from rag_server.application.providers.adapters.registry import provider_adapter_for
 from rag_server.application.providers.connection_testing import (
     probe_read_only_provider_connections,
@@ -589,6 +594,7 @@ def get_knowledge_base_reindex(request: Request) -> KnowledgeBaseReindex:
         vector_store_provider=get_vector_store,
         graph_store_provider=get_graph_store,
         lexical_store_provider=get_lexical_store,
+        tables=KnowledgeBaseTables(settings=get_settings(), converter_of=get_document_converter),
         tracing=request.app.state.tracing,
     )
 
@@ -719,12 +725,25 @@ async def _bootstrap(app: FastAPI, settings: Settings, stop_requested: threading
         vector_store = await asyncio.to_thread(overridden_provider(app, get_vector_store))
         graph_store = await asyncio.to_thread(overridden_provider(app, get_graph_store))
         lexical_store = await asyncio.to_thread(overridden_provider(app, get_lexical_store))
+        migrated_knowledge_base_ids = await migrate_legacy_knowledge_bases(
+            settings=settings,
+            converter_of=overridden_provider(app, get_document_converter),
+            organisers=OrganiserModelResolver(
+                resolver=resolver, factory=get_provider_factory(), settings=settings
+            ),
+            tracing=app.state.tracing,
+        )
         summary = await bootstrap_knowledge_bases(
             settings=settings,
             pipeline=pipeline,
             vector_store=vector_store,
             graph_store=graph_store,
             lexical_store=lexical_store,
+            tables=KnowledgeBaseTables(
+                settings=settings,
+                converter_of=overridden_provider(app, get_document_converter),
+            ),
+            rebuild_knowledge_base_ids=migrated_knowledge_base_ids,
             progress=partial(_stop_when_requested, stop_requested),
         )
     await asyncio.to_thread(app.state.tracing.flush)

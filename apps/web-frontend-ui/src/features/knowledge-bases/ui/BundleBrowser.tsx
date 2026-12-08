@@ -1,6 +1,8 @@
 import type { UseQueryResult } from "@tanstack/react-query";
 import {
 	ChevronRight,
+	Download,
+	File,
 	FileText,
 	Folder,
 	FolderOpen,
@@ -13,14 +15,17 @@ import { formatInt } from "@/shared/lib/format";
 import { toggled } from "@/shared/lib/set-membership";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { assetFileView } from "../model/asset-file-view";
 import { bundleFileSections } from "../model/bundle-file-sections";
 import { type DraftTreeNode, draftTreeOf } from "../model/draft-tree";
 import type {
 	DraftFileContent,
 	DraftTreeEntry,
 } from "../model/knowledge-base-draft-types";
+import { fileSizeLabel } from "../model/upload-limits";
 
 const FILE_ICONS: Record<DraftTreeEntry["kind"], typeof FileText> = {
+	asset: File,
 	concept: FileText,
 	index: ListTree,
 	log: ScrollText,
@@ -86,7 +91,9 @@ function TreeLevel({
 					onClick={() => onSelect(node.entry.path)}
 				>
 					<FileIcon className="bundle-tree-icon" aria-hidden="true" />
-					<span className="bundle-tree-name">{node.entry.title}</span>
+					<span className="bundle-tree-name">
+						{node.entry.kind === "asset" ? node.name : node.entry.title}
+					</span>
 					{node.entry.concept_type && (
 						<span className="bundle-tree-type">{node.entry.concept_type}</span>
 					)}
@@ -96,7 +103,82 @@ function TreeLevel({
 	});
 }
 
-function FileContent({ file }: { file: UseQueryResult<DraftFileContent> }) {
+interface AssetContentProps {
+	content: DraftFileContent;
+	entry: DraftTreeEntry;
+	originalUrl: string;
+	onSelect: (path: string) => void;
+}
+
+function AssetContent({
+	content,
+	entry,
+	originalUrl,
+	onSelect,
+}: AssetContentProps) {
+	const view = assetFileView(content, entry);
+	return (
+		<div className="bundle-viewer-body scroll-visible">
+			<div className="bundle-asset-head">
+				<h3 className="bundle-asset-title">{view.title}</h3>
+				<Button asChild variant="text">
+					<a href={originalUrl} download>
+						<Download size={14} aria-hidden="true" />
+						Download original
+					</a>
+				</Button>
+			</div>
+			{view.description && <p className="hint">{view.description}</p>}
+			<dl className="bundle-frontmatter" aria-label="Facts">
+				{view.facts.map((fact) => (
+					<div key={fact.label} className="bundle-frontmatter-field">
+						<dt>{fact.label}</dt>
+						<dd>{fact.value}</dd>
+					</div>
+				))}
+			</dl>
+			{view.summary && <p className="bundle-asset-summary">{view.summary}</p>}
+			{view.related.length > 0 && (
+				<ul className="bundle-asset-related" aria-label="Related files">
+					{view.related.map((related) => (
+						<li key={related.path}>
+							<Button
+								type="button"
+								variant="text"
+								onClick={() => onSelect(related.path)}
+							>
+								<FileText size={14} aria-hidden="true" />
+								{related.title}
+							</Button>
+						</li>
+					))}
+				</ul>
+			)}
+			<h4 className="bundle-asset-preview-title">Preview</h4>
+			{content.preview ? (
+				<pre className="bundle-file-text">{content.preview}</pre>
+			) : (
+				<p className="hint">
+					This file has no text preview. It is kept, but no index reads it.
+				</p>
+			)}
+		</div>
+	);
+}
+
+interface FileContentProps {
+	file: UseQueryResult<DraftFileContent>;
+	entry: DraftTreeEntry | undefined;
+	originalUrlOf: (path: string) => string;
+	onSelect: (path: string) => void;
+}
+
+function FileContent({
+	file,
+	entry,
+	originalUrlOf,
+	onSelect,
+}: FileContentProps) {
 	if (file.isPending)
 		return (
 			<div className="bundle-viewer-body scroll-visible" aria-busy="true">
@@ -117,6 +199,15 @@ function FileContent({ file }: { file: UseQueryResult<DraftFileContent> }) {
 					</Button>
 				</Alert>
 			</div>
+		);
+	if (entry?.kind === "asset")
+		return (
+			<AssetContent
+				content={file.data}
+				entry={entry}
+				originalUrl={originalUrlOf(entry.path)}
+				onSelect={onSelect}
+			/>
 		);
 	const { frontmatter, body } = bundleFileSections(file.data.content);
 	return (
@@ -159,6 +250,8 @@ interface BundleBrowserProps {
 	selectedPath: string;
 	onSelect: (path: string) => void;
 	file: UseQueryResult<DraftFileContent>;
+	/** The download link of an original: of the draft or of the published knowledge base. */
+	originalUrlOf: (path: string) => string;
 }
 
 export function BundleBrowser({
@@ -166,6 +259,7 @@ export function BundleBrowser({
 	selectedPath,
 	onSelect,
 	file,
+	originalUrlOf,
 }: BundleBrowserProps) {
 	const [collapsedPaths, setCollapsedPaths] = useState<string[]>([]);
 	const selectedEntry = entries.find((entry) => entry.path === selectedPath);
@@ -195,11 +289,19 @@ export function BundleBrowser({
 					<FileBreadcrumb path={selectedPath} />
 					{selectedEntry && (
 						<span className="bundle-tree-count">
-							{formatInt(selectedEntry.characters)} characters
+							{selectedEntry.kind === "asset" &&
+							selectedEntry.size_bytes != null
+								? fileSizeLabel(selectedEntry.size_bytes)
+								: `${formatInt(selectedEntry.characters)} characters`}
 						</span>
 					)}
 				</div>
-				<FileContent file={file} />
+				<FileContent
+					file={file}
+					entry={selectedEntry}
+					originalUrlOf={originalUrlOf}
+					onSelect={onSelect}
+				/>
 			</section>
 		</div>
 	);

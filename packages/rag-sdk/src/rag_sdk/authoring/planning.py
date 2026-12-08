@@ -2,9 +2,9 @@ from abc import abstractmethod
 from typing import ClassVar, final
 
 from rag_sdk.authoring.schemas import (
-    ConceptCatalogue,
-    ConceptCatalogueRequest,
     ConceptPlannerName,
+    FileCatalogue,
+    FileCatalogueRequest,
     FolderPlan,
     FolderPlanRequest,
 )
@@ -21,7 +21,7 @@ class ConceptPlanner(Component):
     def plan_folders(self, request: FolderPlanRequest) -> FolderPlan:
         span = SpanRequest(
             name=self.span_name("plan_folders"),
-            metadata={"component": self.name, "units": len(request.units)},
+            metadata={"component": self.name, "files": len(request.files)},
         )
         with self._tracing.span(span) as observation:
             plan = self._plan_folders(request)
@@ -33,16 +33,16 @@ class ConceptPlanner(Component):
             return plan
 
     @final
-    def catalogue(self, request: ConceptCatalogueRequest) -> ConceptCatalogue:
+    def catalogue(self, request: FileCatalogueRequest) -> FileCatalogue:
         span = SpanRequest(
             name=self.span_name("catalogue"),
-            metadata={"component": self.name, "units": len(request.units)},
+            metadata={"component": self.name, "files": len(request.files)},
         )
         with self._tracing.span(span) as observation:
             catalogue = self._catalogue(request)
             observation.update(
                 ObservationUpdate(
-                    metadata={"concepts": len(catalogue.concepts)},
+                    metadata={"files": len(catalogue.files)},
                     usage=observation_usage(catalogue.usage),
                 )
             )
@@ -52,4 +52,4 @@ class ConceptPlanner(Component):
     def _plan_folders(self, request: FolderPlanRequest) -> FolderPlan: ...
 
     @abstractmethod
-    def _catalogue(self, request: ConceptCatalogueRequest) -> ConceptCatalogue: ...
+    def _catalogue(self, request: FileCatalogueRequest) -> FileCatalogue: ...
