@@ -73,11 +73,22 @@ export function SectionRail({
 				>
 					<a className="rail-logo" href="/" aria-label="Ragson, home">
 						<span className="rail-logo-mark">
-							<img src="/icon-192.png" alt="" width="192" height="192" />
+							<img
+								src="/brand/logo/ragson-mark.svg"
+								alt=""
+								width="256"
+								height="158"
+							/>
 							<span className="rail-health" aria-hidden="true" />
 						</span>
 						<span className="rail-label rail-brand-text" aria-hidden="true">
-							<span className="rail-brand-name">Ragson</span>
+							<img
+								className="rail-brand-wordmark"
+								src="/brand/logo/ragson-wordmark-white.svg"
+								alt=""
+								width="481"
+								height="119"
+							/>
 							<span className="rail-brand-status">{health.text}</span>
 						</span>
 					</a>

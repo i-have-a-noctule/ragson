@@ -49,7 +49,7 @@
 
 .rail-logo {
 	display: flex;
-	align-items: center;
+	align-items: flex-start;
 	gap: var(--spacing-12);
 	min-width: 0;
 	border-radius: var(--radius-cards);
@@ -62,7 +62,7 @@
 	outline-offset: 2px;
 }
 
-/* The Ragson app icon, the same image as the favicon, with the backend health as a status LED. */
+/* The Ragson bowler, with the backend health as a status LED. */
 .rail-logo-mark {
 	position: relative;
 	display: grid;
@@ -73,8 +73,8 @@
 }
 
 .rail-logo-mark img {
-	width: 32px;
-	height: 32px;
+	width: 30px;
+	height: auto;
 }
 
 .rail-health {
@@ -92,15 +92,19 @@
 	animation: breathe 1.6s ease-in-out infinite;
 }
 
+/* The bowler is centred in its slot and is two x-heights tall, so its brim sits one x-height below the slot's middle.
+   The wordmark's baseline is one x-height below its top, so starting the text at the slot's middle puts the word on the brim. */
 .rail-brand-text {
 	display: grid;
+	padding-top: calc(var(--rail-item-size) / 2);
 }
 
-.rail-brand-name {
-	font-size: var(--text-body-sm);
-	line-height: var(--leading-body-sm);
-	font-weight: var(--font-weight-medium);
-	color: var(--text-strong);
+/* At 14px the wordmark's x-height is half the height of the 30px bowler: the lockup rule of public/brand/README.md. */
+.rail-brand-wordmark {
+	display: block;
+	width: auto;
+	height: 14px;
+	margin-bottom: var(--spacing-4);
 }
 
 .rail-brand-status {
