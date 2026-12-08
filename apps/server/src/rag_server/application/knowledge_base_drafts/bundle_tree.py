@@ -13,6 +13,8 @@ from rag_server.application.knowledge_base_drafts.schemas import DraftTreeEntry
 
 MARKDOWN_SUFFIX = ".md"
 TEXT_ENCODING = "utf-8"
+HIDDEN_PATH_PREFIX = "."
+PATH_SEPARATOR = "/"
 FIRST_HEADING = re.compile(r"^#\s+(.+)$", re.MULTILINE)
 CONCEPT_TYPES = frozenset(concept_type.value for concept_type in ConceptType)
 
@@ -47,7 +49,7 @@ def _asset_entry(concept: ConceptDoc, asset_path: str, bundle_root: Path) -> Dra
 
 
 def _is_hidden(relative_path: str) -> bool:
-    return any(part.startswith(".") for part in relative_path.split("/"))
+    return any(part.startswith(HIDDEN_PATH_PREFIX) for part in relative_path.split(PATH_SEPARATOR))
 
 
 def bundle_tree(knowledge_base_id: str, bundle_root: Path) -> list[DraftTreeEntry]:

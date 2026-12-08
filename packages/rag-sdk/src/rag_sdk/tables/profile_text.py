@@ -1,6 +1,4 @@
-import re
 from collections.abc import Sequence
-from pathlib import PurePath
 
 from rag_sdk.conversion.block_rendering import render_table
 from rag_sdk.conversion.schemas import TableData
@@ -8,7 +6,6 @@ from rag_sdk.tables.profiling import TOP_VALUE_COUNT
 from rag_sdk.tables.schemas import ColumnProfile, ColumnType, TableProfile
 
 TABLES_FOLDER = "tables"
-FILE_NAME_WORD_SEPARATORS = re.compile(r"[-_\s]+")
 TABLE_CELL_SEPARATOR = "|"
 ESCAPED_TABLE_CELL_SEPARATOR = "\\|"
 LIST_SEPARATOR = ", "
@@ -93,9 +90,3 @@ def table_profile_text(profile: TableProfile, *, subject_paragraph: str | None =
         f"To get exact numbers, run query_table with table_id `{profile.table_id}`.",
     ]
     return SECTION_SEPARATOR.join(sections)
-
-
-def table_title(profile: TableProfile) -> str:
-    spoken_stem = FILE_NAME_WORD_SEPARATORS.sub(" ", PurePath(profile.source_file).stem).strip()
-    file_title = f"{spoken_stem[:1].upper()}{spoken_stem[1:]}" or profile.table_id
-    return f"{file_title}: {profile.sheet}" if profile.sheet else file_title

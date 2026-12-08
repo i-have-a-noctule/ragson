@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from rag_sdk.authoring.errors import BundleOutputExistsError
+from rag_sdk.authoring.folder_layouts import ROOT_FOLDER_PATH
 from rag_sdk.authoring.schemas import (
     AssetBundle,
     AssetEntry,
@@ -147,7 +148,7 @@ def folder_index_file(
 
 
 def root_index_file(bundle: AssetBundle, folders_by_directory: Mapping[str, AssetFolder]) -> str:
-    stored_root = folders_by_directory[""]
+    stored_root = folders_by_directory[ROOT_FOLDER_PATH]
     root_folder = stored_root.model_copy(
         update={"title": bundle.title, "intro": bundle.description or stored_root.intro}
     )
@@ -170,7 +171,7 @@ def bundle_folders(bundle: AssetBundle) -> dict[str, AssetFolder]:
     directories = {
         directory for entry in bundle.assets for directory in _ancestor_directories(entry.path)
     }
-    for directory in sorted(directories | {""}):
+    for directory in sorted(directories | {ROOT_FOLDER_PATH}):
         if directory not in folders_by_directory:
             folders_by_directory[directory] = AssetFolder(
                 directory=directory, title=posixpath.basename(directory) or bundle.title
@@ -214,7 +215,7 @@ def write_asset_bundle(
     for directory, folder in folders_by_directory.items():
         text_files[posixpath.join(directory, INDEX_FILE_NAME)] = (
             root_index_file(bundle, folders_by_directory)
-            if directory == ""
+            if directory == ROOT_FOLDER_PATH
             else folder_index_file(folder, bundle.assets, folders_by_directory)
         )
     text_files[LOG_FILE_NAME] = log_file(bundle.log)
