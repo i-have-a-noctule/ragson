@@ -98,7 +98,7 @@ class Settings(BaseSettings):
 
     agent_request_limit: int = Field(default=40, ge=1, le=500)
     agent_output_retries: int = Field(default=2, ge=0, le=5)
-    testset_generation_max_cases: int = Field(default=60, ge=5, le=200)
+    testset_generation_max_cases: int = Field(default=80, ge=10, le=200)
     testset_generation_batch_size: int = Field(default=5, ge=1, le=10)
     testset_generation_top_up_rounds: int = Field(default=2, ge=0, le=5)
     testset_generation_concept_characters: int = Field(default=2500, ge=200)

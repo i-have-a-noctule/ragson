@@ -3779,6 +3779,11 @@ export interface components {
             /** Question */
             question?: string | null;
         };
+        /**
+         * TestsetDepth
+         * @enum {string}
+         */
+        TestsetDepth: "quick" | "balanced" | "extensive";
         /** TestsetDraft */
         TestsetDraft: {
             /**
@@ -3851,6 +3856,7 @@ export interface components {
              * @default 0
              */
             cases_kept: number;
+            depth: components["schemas"]["TestsetDepth"];
             /** Error */
             error?: string | null;
             /** Finished At */
@@ -3882,11 +3888,8 @@ export interface components {
         };
         /** TestsetGenerationRequest */
         TestsetGenerationRequest: {
-            /**
-             * Case Count
-             * @default 30
-             */
-            case_count: number;
+            /** @default balanced */
+            depth: components["schemas"]["TestsetDepth"];
             /** Knowledge Base Id */
             knowledge_base_id: string;
             language_model?: components["schemas"]["ProviderSelection"] | null;
@@ -3909,6 +3912,7 @@ export interface components {
             cases_kept: number;
             /** Connection Id */
             connection_id: string;
+            depth?: components["schemas"]["TestsetDepth"] | null;
             /**
              * Generated At
              * Format: date-time

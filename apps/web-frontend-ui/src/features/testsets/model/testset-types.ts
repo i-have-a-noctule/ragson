@@ -17,6 +17,7 @@ export type TestsetGenerationRequest = Schemas["TestsetGenerationRequest"];
 export type TestsetGenerationSubmission =
 	Schemas["TestsetGenerationSubmission"];
 export type QueryType = Schemas["QueryType"];
+export type TestsetDepth = Schemas["TestsetDepth"];
 export type TestPlan = Schemas["TestPlan"];
 
 export type TestsetMutationOutcome =

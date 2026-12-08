@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { Hash, Layers, Sparkles, Tag } from "lucide-react";
+import { Check, Gauge, Layers, Sparkles, Tag } from "lucide-react";
 import { type SyntheticEvent, useState } from "react";
 import {
 	LanguageModelPicker,
@@ -16,10 +16,12 @@ import { PageHeader } from "@/shared/ui/PageHeader";
 import { StepBar } from "@/shared/ui/StepBar";
 import { useStartTestsetGeneration } from "../api/testset-mutations";
 import {
-	DEFAULT_GENERATION_SIZE,
-	GENERATION_SIZES,
-} from "../model/generation-steps";
+	DEFAULT_GENERATION_DEPTH,
+	GENERATION_DEPTH_ORDER,
+	GENERATION_DEPTHS,
+} from "../model/generation-depths";
 import { TESTSET_NAME_MAXIMUM_LENGTH } from "../model/new-testset";
+import type { TestsetDepth } from "../model/testset-types";
 import { GenerationProgress } from "./GenerationProgress";
 import { KnowledgeBaseSelect } from "./KnowledgeBaseSelect";
 
@@ -42,7 +44,7 @@ function GenerationForm({
 	// No pick means the server default: the llm role default on the Models screen.
 	const [languageModel, setChosenLanguageModel] =
 		useState<ProviderSelection | null>(null);
-	const [caseCount, setCaseCount] = useState<number>(DEFAULT_GENERATION_SIZE);
+	const [depth, setDepth] = useState<TestsetDepth>(DEFAULT_GENERATION_DEPTH);
 	const [name, setName] = useState("");
 	const [failureMessage, setFailureMessage] = useState<string | null>(null);
 	const isStarting = startGeneration.isPending;
@@ -62,7 +64,7 @@ function GenerationForm({
 		try {
 			const submission = await startGeneration.mutateAsync({
 				knowledge_base_id: knowledgeBaseId,
-				case_count: caseCount,
+				depth,
 				name: name.trim() || null,
 				language_model: languageModel,
 			});
@@ -127,21 +129,31 @@ function GenerationForm({
 			/>
 			<fieldset className="field">
 				<legend className="field-label">
-					<Hash className="field-label-icon" aria-hidden="true" />
-					Cases
+					<Gauge className="field-label-icon" aria-hidden="true" />
+					Depth
 				</legend>
-				<div className="segmented">
-					{GENERATION_SIZES.map((size) => (
-						<label key={size}>
+				<div className="options">
+					{GENERATION_DEPTH_ORDER.map((choice) => (
+						<label key={choice} className="option">
 							<input
 								type="radio"
-								name="generation_size"
-								value={size}
-								checked={caseCount === size}
+								name="generation-depth"
+								value={choice}
+								checked={depth === choice}
 								disabled={isStarting}
-								onChange={() => setCaseCount(size)}
+								onChange={() => setDepth(choice)}
 							/>
-							{size}
+							<span className="option-box" aria-hidden="true">
+								<Check />
+							</span>
+							<span className="option-text">
+								<span className="option-title">
+									{GENERATION_DEPTHS[choice].title}
+								</span>
+								<span className="option-meta">
+									{GENERATION_DEPTHS[choice].meta}
+								</span>
+							</span>
 						</label>
 					))}
 				</div>

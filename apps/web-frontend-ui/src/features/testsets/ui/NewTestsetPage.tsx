@@ -272,7 +272,8 @@ function NewTestsetForm({ search }: { search: NewTestsetSearch }) {
 			</fieldset>
 			{method === "generate" && (
 				<p className="hint">
-					Next you pick the language model and how many cases the agent writes.
+					Next you pick the language model and the depth: Quick, Balanced or
+					Extensive.
 				</p>
 			)}
 			{method === "import" && (

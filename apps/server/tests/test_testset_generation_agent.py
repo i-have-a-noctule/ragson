@@ -9,6 +9,7 @@ from rag_sdk.core.schemas import JsonObject
 from rag_sdk.knowledge.schemas import ConceptDoc, ConceptLink, KnowledgeBundle, TrustTier
 from rag_sdk.language_models.schemas import CompletionResult, ToolCall
 from rag_sdk.testing.language_models import FAKE_USAGE, FakeLanguageModel
+from rag_server.agents.testset_generation.depth import DEPTH_PROFILES, DepthProfile
 from rag_server.agents.testset_generation.errors import NoUsableCasesError
 from rag_server.agents.testset_generation.evidence import (
     evidence_failure,
@@ -16,16 +17,25 @@ from rag_server.agents.testset_generation.evidence import (
 )
 from rag_server.agents.testset_generation.pipeline import generate_testset
 from rag_server.agents.testset_generation.profiling import knowledge_base_profile
+from rag_server.agents.testset_generation.prompts import CaseWritingPrompt, TestPlanPrompt
 from rag_server.agents.testset_generation.quotas import normalised_quotas, supported_query_types
 from rag_server.agents.testset_generation.sampling import seed_sets
 from rag_server.agents.testset_generation.schemas import (
     GENERATION_STEP_WRITING,
     UNANSWERABLE_EXPECTED_ANSWER,
+    CaseWritingPromptRequest,
     EvidenceQuote,
     GeneratedCase,
     GenerationInput,
+    SeedSet,
+    TestPlanPromptRequest,
 )
-from rag_server.infrastructure.app_database.schemas import QueryType, QueryTypeQuota, TestPlan
+from rag_server.infrastructure.app_database.schemas import (
+    QueryType,
+    QueryTypeQuota,
+    TestPlan,
+    TestsetDepth,
+)
 from tests.conftest import build_harness
 
 NOW = datetime(2026, 10, 22, tzinfo=UTC)
@@ -34,6 +44,17 @@ TRAVEL_PATH = "policies/travel.md"
 OLD_LEAVE_PATH = "policies/old-leave.md"
 LAPTOPS_PATH = "it/laptops.md"
 OUTPUT_TOOL = "final_result"
+ALL_QUERY_TYPES = frozenset(QueryType)
+QUICK_EXCLUDED_QUERY_TYPES = {
+    QueryType.MULTI_HOP,
+    QueryType.COMPARATIVE,
+    QueryType.ABSTRACT,
+    QueryType.TRUST_TRAP,
+}
+
+
+def every_query_type_profile(case_count: int) -> DepthProfile:
+    return DEPTH_PROFILES[TestsetDepth.EXTENSIVE].model_copy(update={"case_count": case_count})
 
 
 def concept(
@@ -132,7 +153,7 @@ def test_unsupported_query_types_get_no_quota_and_unanswerable_keeps_ten_percent
         ),
     )
 
-    quotas = normalised_quotas(plan, profile, 30)
+    quotas = normalised_quotas(plan, profile, 30, ALL_QUERY_TYPES)
 
     counts = {quota.query_type: quota.count for quota in quotas}
     assert QueryType.MULTI_HOP not in supported_query_types(profile)
@@ -149,13 +170,79 @@ def test_unsupported_query_types_get_no_quota_and_unanswerable_keeps_ten_percent
 def test_an_empty_plan_is_split_evenly_over_the_supported_types():
     profile = knowledge_base_profile(handbook_bundle(), now=NOW)
 
-    quotas = normalised_quotas(TestPlan(summary="", quotas=()), profile, 15)
+    quotas = normalised_quotas(TestPlan(summary="", quotas=()), profile, 15, ALL_QUERY_TYPES)
 
     counts = {quota.query_type: quota.count for quota in quotas}
     assert sum(counts.values()) == 15
     assert counts[QueryType.UNANSWERABLE] == 2
     assert set(counts) == set(QueryType)
     assert max(counts.values()) - min(counts.values()) <= 1
+
+
+def test_every_depth_keeps_the_baseline_and_unanswerable_query_types():
+    for depth_profile in DEPTH_PROFILES.values():
+        assert {QueryType.SINGLE_HOP_FACT, QueryType.UNANSWERABLE} <= depth_profile.query_types
+
+
+def test_a_quick_depth_never_plans_the_harder_query_types():
+    profile = knowledge_base_profile(handbook_bundle(), now=NOW)
+    plan = TestPlan(
+        summary="Mostly multi-hop.",
+        quotas=(
+            QueryTypeQuota(query_type=QueryType.MULTI_HOP, count=6),
+            QueryTypeQuota(query_type=QueryType.TRUST_TRAP, count=2),
+            QueryTypeQuota(query_type=QueryType.EXACT_TERM, count=2),
+        ),
+    )
+
+    quotas = normalised_quotas(plan, profile, 10, DEPTH_PROFILES[TestsetDepth.QUICK].query_types)
+
+    counts = {quota.query_type: quota.count for quota in quotas}
+    assert not QUICK_EXCLUDED_QUERY_TYPES & set(counts)
+    assert counts == {QueryType.EXACT_TERM: 9, QueryType.UNANSWERABLE: 1}
+
+
+def _plan_request(depth: TestsetDepth) -> TestPlanPromptRequest:
+    depth_profile = DEPTH_PROFILES[depth]
+    return TestPlanPromptRequest(
+        profile=knowledge_base_profile(handbook_bundle(), now=NOW),
+        case_count=depth_profile.case_count,
+        query_types=depth_profile.query_types,
+    )
+
+
+def _writing_request(depth: TestsetDepth) -> CaseWritingPromptRequest:
+    depth_profile = DEPTH_PROFILES[depth]
+    return CaseWritingPromptRequest(
+        seed_sets=(SeedSet(query_type=QueryType.UNANSWERABLE, near_topics=("payroll",)),),
+        concept_characters=100,
+        personas=depth_profile.personas,
+        styles=depth_profile.styles,
+    )
+
+
+def test_the_prompts_name_only_the_query_types_and_personas_of_the_depth():
+    plan_data = TestPlanPrompt().data(_plan_request(TestsetDepth.QUICK))
+    writing_data = CaseWritingPrompt().data(_writing_request(TestsetDepth.QUICK))
+
+    allowed_line = next(
+        line for line in plan_data.splitlines() if line.startswith("Allowed query types:")
+    )
+    assert "exact_term" in allowed_line
+    assert not [
+        query_type for query_type in QUICK_EXCLUDED_QUERY_TYPES if query_type.value in allowed_line
+    ]
+    assert "everyday user" in writing_data
+    assert "new hire" not in writing_data
+
+
+def test_every_depth_shares_one_instruction_so_providers_can_cache_it():
+    depths = list(TestsetDepth)
+    plan_prompt = TestPlanPrompt()
+    writing_prompt = CaseWritingPrompt()
+
+    assert len({plan_prompt.instruction(_plan_request(depth)) for depth in depths}) == 1
+    assert len({writing_prompt.instruction(_writing_request(depth)) for depth in depths}) == 1
 
 
 def test_seed_sets_are_deterministic_and_multi_hop_seeds_are_linked():
@@ -311,7 +398,9 @@ def test_pipeline_plans_writes_drops_bad_evidence_and_tops_up(tmp_path):
 
     output = asyncio.run(
         generate_testset(
-            GenerationInput(bundle=handbook_bundle(), case_count=4, random_seed=1),
+            GenerationInput(
+                bundle=handbook_bundle(), depth_profile=every_query_type_profile(4), random_seed=1
+            ),
             language_model=language_model,
             settings=settings,
             progress=updates.append,
@@ -361,7 +450,7 @@ def test_pipeline_fails_when_no_case_survives(tmp_path):
                     bundle=handbook_bundle().model_copy(
                         update={"concepts": handbook_bundle().concepts[:1], "links": ()}
                     ),
-                    case_count=1,
+                    depth_profile=every_query_type_profile(1),
                     random_seed=1,
                 ),
                 language_model=language_model,

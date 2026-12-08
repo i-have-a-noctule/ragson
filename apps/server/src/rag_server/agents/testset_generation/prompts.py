@@ -50,7 +50,8 @@ QUERY_TYPE_GUIDE: dict[QueryType, str] = {
 
 TEST_PLAN_INSTRUCTION = """You design an evaluation testset that tells retrieval-augmented \
 generation (RAG) architectures apart, for the knowledge base profiled in the user message.
-Plan the number of test cases that the user message gives, mixing these query types:
+Plan the number of test cases that the user message gives. Use only the query types that the \
+user message allows. Each query type means:
 {query_types}
 
 Rules:
@@ -70,8 +71,9 @@ with the query type the seed asks for.
 Rules:
 - Questions are standalone. Never say "according to the document", "the passage" or \
 "the context".
-- Vary the persona (new hire, manager, expert), the style (search-like or conversational) and \
-the length.
+- Ask as one of the personas that the user message lists, and spread the cases across them.
+- Write in one of the styles that the user message lists, and spread the cases across them. \
+Vary the length.
 - paraphrase questions avoid the key terms of the source; exact_term questions include them \
 verbatim.
 - Answers are short and atomic: at most two sentences.
@@ -88,6 +90,12 @@ not cover. Their expected_source_paths and evidence are empty and their expected
 def _query_type_lines() -> str:
     return "\n".join(
         f"- {query_type.value}: {guide}" for query_type, guide in QUERY_TYPE_GUIDE.items()
+    )
+
+
+def _allowed_query_types(query_types: frozenset[QueryType]) -> str:
+    return ", ".join(
+        query_type.value for query_type in QUERY_TYPE_GUIDE if query_type in query_types
     )
 
 
@@ -142,6 +150,7 @@ class TestPlanPrompt(Prompt):
         plan_request = TestPlanPromptRequest.model_validate(request)
         return (
             f"{_rendered_profile(plan_request.profile)}\n\n"
+            f"Allowed query types: {_allowed_query_types(plan_request.query_types)}\n"
             f"Test cases to plan: {plan_request.case_count}"
         )
 
@@ -157,7 +166,12 @@ class CaseWritingPrompt(Prompt):
     @override
     def _data(self, request: FrozenModel) -> str:
         writing_request = CaseWritingPromptRequest.model_validate(request)
-        return "\n\n".join(
+        seeds = "\n\n".join(
             _rendered_seed(position, seed, writing_request.concept_characters)
             for position, seed in enumerate(writing_request.seed_sets, start=1)
+        )
+        return (
+            f"{seeds}\n\n"
+            f"Personas: {', '.join(writing_request.personas)}\n"
+            f"Styles: {', '.join(writing_request.styles)}"
         )
