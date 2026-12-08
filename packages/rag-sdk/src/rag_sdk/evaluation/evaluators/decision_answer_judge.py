@@ -24,15 +24,17 @@ JUDGE_QUESTIONS: dict[JudgeCriterion, DecisionQuestion] = {
     "correctness_probability": DecisionQuestion(
         question_id="correctness_probability",
         instructions=(
-            "Does `answer` state the same key facts as `expected_answer` for `question`, "
-            "without contradicting it? Extra correct detail is fine, and a missing fact is "
-            "judged by another question. When `expected_answer` says the topic is not covered, "
-            "`answer` must also decline."
+            "Does `answer` give the main answer of `expected_answer` for `question`, "
+            "without a wrong fact or a contradiction? Extra correct detail is fine, and a "
+            "missing secondary fact is judged by another question. When `expected_answer` "
+            "says the topic is not covered, `answer` must also decline."
         ),
         criteria={
-            "true": "No key fact in answer is wrong or contradicts expected_answer.",
-            "false": "A key fact in answer is wrong or contradicts expected_answer, or answer "
-            "invents an answer that expected_answer says is not covered.",
+            "true": "answer gives the main answer of expected_answer, and no fact in answer "
+            "is wrong or contradicts expected_answer.",
+            "false": "A fact in answer is wrong or contradicts expected_answer, answer declines "
+            "although expected_answer gives an answer, or answer invents an answer that "
+            "expected_answer says is not covered.",
         },
     ),
     "answer_completeness": DecisionQuestion(
