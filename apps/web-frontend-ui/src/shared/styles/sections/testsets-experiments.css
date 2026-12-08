@@ -970,3 +970,10 @@
 .metric-value[data-best] {
 	color: var(--accent-brand);
 }
+
+/* The metric picker in the title row of the per-category matrix. */
+.category-metric-picker {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-8);
+}

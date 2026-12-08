@@ -50,6 +50,7 @@ import {
 	type TieBreak,
 } from "../model/tournament";
 import { CaseVerdictTable } from "./CaseVerdictTable";
+import { CategoriesView } from "./CategoriesView";
 import { LatencyView } from "./LatencyView";
 import { OverviewView } from "./OverviewView";
 import { ResultTabs } from "./ResultTabs";
@@ -301,6 +302,15 @@ export function ExperimentDetail({
 				{view === "scoreboard" && <ScoreboardView experiment={experiment} />}
 				{view === "latency" && (
 					<LatencyView experiment={experiment} numbers={numbers} />
+				)}
+				{view === "categories" && (
+					<CategoriesView
+						experiment={experiment}
+						tieBreak={tieBreak}
+						rule={rule}
+						metric={search.metric}
+						onSearch={updateSearch}
+					/>
 				)}
 				{view === "questions" && !isActive && (
 					<PanelGrid label="Questions">

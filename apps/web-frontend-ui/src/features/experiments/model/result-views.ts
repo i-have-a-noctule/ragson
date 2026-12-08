@@ -1,9 +1,17 @@
-import { Clock, FileText, type LucideIcon, Target, Trophy } from "lucide-react";
+import {
+	Clock,
+	FileText,
+	LayoutGrid,
+	type LucideIcon,
+	Target,
+	Trophy,
+} from "lucide-react";
 
 export const RESULT_VIEW_IDS = [
 	"overview",
 	"scoreboard",
 	"latency",
+	"categories",
 	"questions",
 ] as const;
 
@@ -19,6 +27,7 @@ export const RESULT_VIEWS: readonly {
 	{ id: "overview", label: "Overview", icon: Trophy },
 	{ id: "scoreboard", label: "Scoreboard", icon: Target },
 	{ id: "latency", label: "Latency", icon: Clock },
+	{ id: "categories", label: "Categories", icon: LayoutGrid },
 	{ id: "questions", label: "Questions", icon: FileText },
 ];
 
