@@ -19,6 +19,7 @@ from rag_server.application.providers.schemas import (
 )
 from rag_server.application.providers.service import ProviderConnectionService
 from rag_server.config import Settings
+from rag_server.infrastructure.local_models.errors import LocalModelNotDownloadedError
 from rag_server.logging_config import get_logger
 
 logger = get_logger(__name__)
@@ -33,7 +34,7 @@ class ProviderSelectionResolver:
         llm = self._required(ProviderRole.LLM, selections.llm)
         embedding = self._required(ProviderRole.EMBEDDING, selections.embedding)
         judge_llm = self._resolved_judge(selections.judge_llm, llm)
-        rerank = self._optional(ProviderRole.RERANK, selections.rerank)
+        rerank = self._resolved_rerank(selections.rerank)
         decision = self._optional(ProviderRole.DECISION, selections.decision)
         key = ResolvedProvidersKey(
             llm=llm, judge_llm=judge_llm, embedding=embedding, rerank=rerank, decision=decision
@@ -84,6 +85,17 @@ class ProviderSelectionResolver:
                 reason=verification.reason,
             )
         return resolved
+
+    def _resolved_rerank(
+        self, explicit_selection: ProviderSelection | None
+    ) -> ResolvedRoleKey | None:
+        if explicit_selection is not None:
+            return self._optional(ProviderRole.RERANK, explicit_selection)
+        try:
+            return self._optional(ProviderRole.RERANK, None)
+        except LocalModelNotDownloadedError as error:
+            logger.info("default_reranker_not_downloaded", model_id=error.model_id)
+            return None
 
     def _resolved_judge(
         self, explicit_selection: ProviderSelection | None, llm: ResolvedRoleKey
