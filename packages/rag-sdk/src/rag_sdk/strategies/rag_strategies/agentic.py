@@ -13,8 +13,9 @@ from rag_sdk.strategies.pipeline import ModelCallSpec, PipelineStageSpec
 from rag_sdk.strategies.rag_strategies.agentic_prompts import (
     AgentNavigationPrompt,
     AgentNavigationWithoutGraphPrompt,
-    ConversationRequest,
     ForcedAnswerPrompt,
+    ForcedAnswerRequest,
+    NavigationRequest,
 )
 from rag_sdk.strategies.run import StrategyRun
 from rag_sdk.strategies.schemas import AgenticParameters, RAGQuery, StrategyOutcome
@@ -25,6 +26,7 @@ AgentStopReason = Literal["iteration_cap", "model_answered"]
 
 STOP_REASON_ITERATION_CAP: AgentStopReason = "iteration_cap"
 STOP_REASON_MODEL_ANSWERED: AgentStopReason = "model_answered"
+NAVIGATION_MESSAGE_COUNT = 2
 
 AGENT_TURN = PipelineStageSpec(
     id="agent",
@@ -104,17 +106,16 @@ class AgenticRAGStrategy(RAGStrategy):
             ),
             max_tool_result_characters=self._parameters.max_tool_result_characters,
         )
-        navigation_prompt_request = ConversationRequest(
+        navigation_prompt_request = NavigationRequest(
             question=query.query,
-            messages=(),
+            max_tool_turns=self._parameters.max_iterations,
             tool_guidance=tuple(
                 tool.guidance for tool in self._tools if tool.guidance != NO_EXTRA_GUIDANCE
             ),
         )
-        messages: list[ChatMessage] = [
-            ChatMessage.user(self._navigation_prompt.generate(navigation_prompt_request)),
-        ]
-        stop_reason, answer = self._run_agent_loop(messages, toolbox, run)
+        messages = list(self._navigation_prompt.messages(navigation_prompt_request))
+        prompt_version = self._navigation_prompt.version(navigation_prompt_request)
+        stop_reason, answer = self._run_agent_loop(messages, toolbox, run, prompt_version)
         if stop_reason == STOP_REASON_ITERATION_CAP:
             answer = self._force_final_answer(query.query, messages, run)
         with run.stage("agent.done") as stage:
@@ -122,7 +123,11 @@ class AgenticRAGStrategy(RAGStrategy):
         return StrategyOutcome(answer=answer, chunks=toolbox.touched_chunks)
 
     def _run_agent_loop(
-        self, messages: list[ChatMessage], toolbox: AgenticToolbox, run: StrategyRun
+        self,
+        messages: list[ChatMessage],
+        toolbox: AgenticToolbox,
+        run: StrategyRun,
+        prompt_version: str,
     ) -> tuple[AgentStopReason, str]:
         for _ in range(self._parameters.max_iterations):
             turn_started = perf_counter()
@@ -131,6 +136,7 @@ class AgenticRAGStrategy(RAGStrategy):
                     messages=tuple(messages),
                     tools=toolbox.tool_specs(),
                     prompt_name=self._navigation_prompt.name.value,
+                    prompt_version=prompt_version,
                 )
             )
             run.add_usage(completion.usage)
@@ -171,18 +177,13 @@ class AgenticRAGStrategy(RAGStrategy):
     def _force_final_answer(
         self, question: str, messages: list[ChatMessage], run: StrategyRun
     ) -> str:
-        conversation_without_navigation_prompt = tuple(messages[1:])
-        forced_request = ConversationRequest(
-            question=question, messages=conversation_without_navigation_prompt
+        conversation_after_the_question = tuple(messages[NAVIGATION_MESSAGE_COUNT:])
+        forced_request = ForcedAnswerRequest(
+            question=question, messages=conversation_after_the_question
         )
         with measure_latency("answer_generation"):
             completion = self._language_model.complete(
-                CompletionRequest(
-                    messages=(
-                        ChatMessage.user(self._forced_answer_prompt.generate(forced_request)),
-                    ),
-                    prompt_name=self._forced_answer_prompt.name.value,
-                )
+                self._forced_answer_prompt.completion_request(forced_request)
             )
         run.add_usage(completion.usage)
         return completion.text

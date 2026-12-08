@@ -30,7 +30,12 @@ const result = (
 	providers_used: [],
 	query: "q",
 	strategy: "hybrid_bm25",
-	token_usage: { completion_tokens: 0, prompt_tokens: 0, model_calls: 0 },
+	token_usage: {
+		completion_tokens: 0,
+		prompt_tokens: 0,
+		cached_prompt_tokens: 0,
+		model_calls: 0,
+	},
 	trace: [],
 });
 

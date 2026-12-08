@@ -403,7 +403,18 @@ def _judge_provenance(
     )
 
 
+def _contender_prompt_versions(experiment: Experiment, contender_id: str) -> dict[str, str]:
+    versions: dict[str, str] = {}
+    for case_result in experiment.cases:
+        for run in case_result.runs:
+            if run.contender_id == contender_id and run.result is not None:
+                versions.update(run.result.prompt_versions)
+    return dict(sorted(versions.items()))
+
+
 def _finished_scoring(experiment: Experiment, execution: ExperimentExecution) -> list[ScoredAnswer]:
+    for contender in experiment.contenders:
+        contender.prompt_versions = _contender_prompt_versions(experiment, contender.contender_id)
     scored_answers = _scored_answers(experiment)
     experiment.scorecards = build_scorecards(
         scored_answers,

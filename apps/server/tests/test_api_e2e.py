@@ -353,6 +353,20 @@ def test_experiment_runs_every_strategy_as_a_contender(tmp_path):
         assert all(run["status"] == "done" for run in runs), runs
         assert all(run["index_id"] == "default" for run in runs)
         assert runs[0]["result"]["answer"]
+    prompt_versions = {
+        contender["contender_id"]: contender["prompt_versions"]
+        for contender in experiment["contenders"]
+    }
+    assert set(prompt_versions["simple"]) == {"answer.generate"}
+    assert set(prompt_versions["hybrid_bm25_rerank"]) == {"answer.generate", "rerank.llm_listwise"}
+    assert set(prompt_versions["evidence_judge"]) == {"answer.generate", "rerank.evidence_judge"}
+    assert set(prompt_versions["multi_query"]) == {"answer.generate", "retrieve.query_variants"}
+    assert "agent.navigate" in prompt_versions["agentic"]
+    for case_result in experiment["cases"]:
+        for run in case_result["runs"]:
+            assert run["result"]["prompt_versions"].items() <= (
+                prompt_versions[run["contender_id"]].items()
+            )
 
 
 def test_startup_bootstrap_ingests_without_manual_post(tmp_path):

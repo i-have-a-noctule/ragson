@@ -49,13 +49,13 @@ QUERY_TYPE_GUIDE: dict[QueryType, str] = {
 }
 
 TEST_PLAN_INSTRUCTION = """You design an evaluation testset that tells retrieval-augmented \
-generation (RAG) architectures apart, for the knowledge base profiled below.
-Plan {case_count} test cases in total, mixing these query types:
+generation (RAG) architectures apart, for the knowledge base profiled in the user message.
+Plan the number of test cases that the user message gives, mixing these query types:
 {query_types}
 
 Rules:
 - Weight the types by what this knowledge base can support and what separates architectures \
-best. Quotas must add up to {case_count}.
+best. Quotas must add up to the number of test cases in the user message.
 - Keep at least 10% unanswerable cases.
 - Use the tools to look at concepts before you decide: list_concepts, read_concept and \
 linked_concepts. Name concepts worth focusing on in focus_concept_paths.
@@ -64,8 +64,8 @@ here.
 - The summary says in at most three sentences what the testset covers."""
 
 CASE_WRITING_INSTRUCTION = """You write test cases for a retrieval-augmented generation (RAG) \
-evaluation testset. Write exactly one case per seed below, in the same order, with the query type \
-the seed asks for.
+evaluation testset. Write exactly one case per seed in the user message, in the same order, \
+with the query type the seed asks for.
 
 Rules:
 - Questions are standalone. Never say "according to the document", "the passage" or \
@@ -131,27 +131,33 @@ class TestPlanPrompt(Prompt):
     __test__ = False
 
     name = PromptName.TESTSET_TEST_PLAN
+    shows_date = True
 
     @override
-    def _render(self, request: FrozenModel) -> str:
+    def _instruction(self, request: FrozenModel) -> str:
+        return TEST_PLAN_INSTRUCTION.format(query_types=_query_type_lines())
+
+    @override
+    def _data(self, request: FrozenModel) -> str:
         plan_request = TestPlanPromptRequest.model_validate(request)
-        instruction = TEST_PLAN_INSTRUCTION.format(
-            case_count=plan_request.case_count, query_types=_query_type_lines()
+        return (
+            f"{_rendered_profile(plan_request.profile)}\n\n"
+            f"Test cases to plan: {plan_request.case_count}"
         )
-        return f"{instruction}\n\n{_rendered_profile(plan_request.profile)}"
 
 
 class CaseWritingPrompt(Prompt):
     name = PromptName.TESTSET_CASE_WRITING
+    shows_date = True
 
     @override
-    def _render(self, request: FrozenModel) -> str:
+    def _instruction(self, request: FrozenModel) -> str:
+        return CASE_WRITING_INSTRUCTION.format(unanswerable_answer=UNANSWERABLE_EXPECTED_ANSWER)
+
+    @override
+    def _data(self, request: FrozenModel) -> str:
         writing_request = CaseWritingPromptRequest.model_validate(request)
-        instruction = CASE_WRITING_INSTRUCTION.format(
-            unanswerable_answer=UNANSWERABLE_EXPECTED_ANSWER
-        )
-        seeds = "\n\n".join(
+        return "\n\n".join(
             _rendered_seed(position, seed, writing_request.concept_characters)
             for position, seed in enumerate(writing_request.seed_sets, start=1)
         )
-        return f"{instruction}\n\n{seeds}"

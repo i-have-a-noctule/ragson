@@ -6,21 +6,24 @@ from rag_sdk.core.ranking import unit_interval
 from rag_sdk.language_models.base import LanguageModel
 from rag_sdk.language_models.errors import JsonOutputParseError, LanguageModelRequestError
 from rag_sdk.language_models.json_output import parse_json_array
-from rag_sdk.language_models.schemas import ChatMessage, CompletionRequest
 from rag_sdk.reranking.base import Reranker
 from rag_sdk.reranking.errors import RerankingFailedError, RerankResponseParseError
-from rag_sdk.reranking.prompts import LLMListwiseRerankPrompt, passage_prompt_request
+from rag_sdk.reranking.prompts import (
+    LLMListwiseRerankPrompt,
+    chunk_ids_by_passage_number,
+    passage_prompt_request,
+)
 from rag_sdk.reranking.schemas import (
     MAXIMUM_LLM_RELEVANCE_SCORE,
+    NumberedPassageScore,
     PassageJudgment,
-    PassageScore,
     PassageScoring,
     RerankerName,
     RerankRequest,
 )
 from rag_sdk.tracing.base import TracingRuntime
 
-passage_score_list_adapter = TypeAdapter(list[PassageScore])
+passage_score_list_adapter = TypeAdapter(list[NumberedPassageScore])
 
 
 class LLMListwiseReranker(Reranker):
@@ -43,10 +46,7 @@ class LLMListwiseReranker(Reranker):
         prompt_request = passage_prompt_request(request.query, request.chunks)
         try:
             completion = self._language_model.complete(
-                CompletionRequest(
-                    messages=(ChatMessage.user(self._prompt.generate(prompt_request)),),
-                    prompt_name=self._prompt.name.value,
-                )
+                self._prompt.completion_request(prompt_request)
             )
         except LanguageModelRequestError as error:
             raise RerankingFailedError(f"listwise reranking request failed: {error}") from error
@@ -58,12 +58,14 @@ class LLMListwiseReranker(Reranker):
             raise RerankResponseParseError(
                 f"listwise reranking response unreadable: {error}", usage=completion.usage
             ) from error
+        chunk_ids = chunk_ids_by_passage_number(prompt_request)
         return PassageScoring(
             judgments={
-                entry.id: PassageJudgment(
+                chunk_ids[entry.id]: PassageJudgment(
                     score=unit_interval(entry.score / MAXIMUM_LLM_RELEVANCE_SCORE)
                 )
                 for entry in passage_scores
+                if entry.id in chunk_ids
             },
             usage=completion.usage,
         )

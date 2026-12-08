@@ -8,19 +8,30 @@ from rag_sdk.prompts.schemas import PromptName
 
 MAXIMUM_PASSAGE_CHARACTERS = 800
 PASSAGE_SEPARATOR = "\n\n"
+MINIMUM_RELEVANT_SCORE = 5
 
-RERANK_INSTRUCTION = """You are a relevance assessor for a retrieval system.
-Score each passage from 0 (irrelevant) to 10 (highly relevant) for answering the user query.
-Respond ONLY with a JSON array: [{"id": "<passage id>", "score": <0-10>}]. No prose."""
+SCORE_ANCHORS = """Score each passage from 0 to 10 for how well it answers the query:
+- 10: answers the query directly.
+- 7: holds part of the answer.
+- 3: same topic, but no answer.
+- 0: not related.
+Use the numbers between the anchors for passages between them."""
 
-EVIDENCE_JUDGE_INSTRUCTION = """You are a strict evidence judge for a retrieval system.
-For each passage, weigh: relevance to the query, trust tier, status, and staleness
-(all shown per passage). Unverified, deprecated, or stale passages need much stronger
-topical relevance to survive.
-Respond ONLY with a JSON array, one entry per passage:
-[{"id": "<passage id>", "score": <0-10>,
-  "verdict": "relevant" | "irrelevant", "reason": "<one sentence>"}]
-No prose."""
+RERANK_INSTRUCTION = f"""You are a relevance assessor for a retrieval system.
+{SCORE_ANCHORS}
+Return exactly one entry for each passage. The id is the number of the passage in the list.
+Respond ONLY with a JSON array: [{{"id": <passage number>, "score": <0-10>}}]. No prose."""
+
+EVIDENCE_JUDGE_INSTRUCTION = f"""You are a strict evidence judge for a retrieval system.
+{SCORE_ANCHORS}
+Then apply these trust rules to the attributes shown for each passage:
+- A deprecated or stale passage gets at most 4, unless no current passage covers the topic.
+- An unverified passage gets 2 points less, with 0 as the minimum.
+The verdict is "relevant" when the score is {MINIMUM_RELEVANT_SCORE} or more, else "irrelevant".
+Return exactly one entry for each passage, with the fields in this order:
+[{{"id": "<passage id>", "reason": "<at most 12 words>",
+  "verdict": "relevant" | "irrelevant", "score": <0-10>}}]
+Respond ONLY with the JSON array. No prose."""
 
 
 class PassageForPrompt(FrozenModel):
@@ -56,24 +67,14 @@ def passage_prompt_request(query: str, chunks: Sequence[RetrievedChunk]) -> Pass
     )
 
 
-def _passage_attributes(passage: PassageForPrompt) -> str:
-    return f" trust={passage.trust_tier} status={passage.status} stale={passage.is_stale}"
+def chunk_ids_by_passage_number(request: PassagePromptRequest) -> dict[int, str]:
+    return {passage.passage_number: passage.chunk_id for passage in request.passages}
 
 
-def _render_passages(
-    passages: Sequence[PassageForPrompt], *, include_evidence_attributes: bool
-) -> str:
-    return PASSAGE_SEPARATOR.join(
-        f"{passage.passage_number}. [id: {passage.chunk_id}] ({passage.concept_path})"
-        f"{_passage_attributes(passage) if include_evidence_attributes else ''}\n"
-        f"{passage.text[:MAXIMUM_PASSAGE_CHARACTERS]}"
-        for passage in passages
-    )
-
-
-def _rendered_passages(request: PassagePromptRequest, *, include_evidence_attributes: bool) -> str:
-    passages = _render_passages(
-        request.passages, include_evidence_attributes=include_evidence_attributes
+def _rendered_passages(request: PassagePromptRequest, passage_headings: Sequence[str]) -> str:
+    passages = PASSAGE_SEPARATOR.join(
+        f"{heading}\n{passage.text[:MAXIMUM_PASSAGE_CHARACTERS]}"
+        for heading, passage in zip(passage_headings, request.passages, strict=True)
     )
     return f"Query: {request.query}\n\nPassages:\n{passages}"
 
@@ -82,17 +83,37 @@ class LLMListwiseRerankPrompt(Prompt):
     name = PromptName.RERANK_LLM_LISTWISE
 
     @override
-    def _render(self, request: FrozenModel) -> str:
+    def _instruction(self, request: FrozenModel) -> str:
+        return RERANK_INSTRUCTION
+
+    @override
+    def _data(self, request: FrozenModel) -> str:
         prompt_request = PassagePromptRequest.model_validate(request)
-        passages = _rendered_passages(prompt_request, include_evidence_attributes=False)
-        return f"{RERANK_INSTRUCTION}\n\n{passages}"
+        return _rendered_passages(
+            prompt_request,
+            [
+                f"{passage.passage_number}. ({passage.concept_path})"
+                for passage in prompt_request.passages
+            ],
+        )
 
 
 class EvidenceJudgePrompt(Prompt):
     name = PromptName.RERANK_EVIDENCE_JUDGE
+    shows_date = True
 
     @override
-    def _render(self, request: FrozenModel) -> str:
+    def _instruction(self, request: FrozenModel) -> str:
+        return EVIDENCE_JUDGE_INSTRUCTION
+
+    @override
+    def _data(self, request: FrozenModel) -> str:
         prompt_request = PassagePromptRequest.model_validate(request)
-        passages = _rendered_passages(prompt_request, include_evidence_attributes=True)
-        return f"{EVIDENCE_JUDGE_INSTRUCTION}\n\n{passages}"
+        return _rendered_passages(
+            prompt_request,
+            [
+                f"{passage.passage_number}. [id: {passage.chunk_id}] ({passage.concept_path}) "
+                f"trust={passage.trust_tier} status={passage.status} stale={passage.is_stale}"
+                for passage in prompt_request.passages
+            ],
+        )

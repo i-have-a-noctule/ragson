@@ -42,7 +42,9 @@ class QueryTableTool(AgentTool):
     guidance: ClassVar[str] = (
         "query_table: run one read-only SQLite SELECT on a table named in a table profile. "
         "Use the table id as the table name, and put a name in double quotes when it is an "
-        "SQL keyword. Use it for counts, sums, filters and exact values."
+        "SQL keyword. Use it for counts, sums, filters and exact values. Example: "
+        'SELECT region, SUM(amount) FROM sales_2024 WHERE "year" = 2024 GROUP BY region. '
+        "If the query returns an SQL error, read the error and fix the query once."
     )
 
     def __init__(self, *, table_store: TableStore, max_rows: int) -> None:

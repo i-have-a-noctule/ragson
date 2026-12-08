@@ -7,7 +7,6 @@ from rag_sdk.core.ranking import unit_interval
 from rag_sdk.language_models.base import LanguageModel
 from rag_sdk.language_models.errors import JsonOutputParseError, LanguageModelRequestError
 from rag_sdk.language_models.json_output import parse_json_array
-from rag_sdk.language_models.schemas import ChatMessage, CompletionRequest
 from rag_sdk.reranking.base import Reranker
 from rag_sdk.reranking.errors import RerankingFailedError, RerankResponseParseError
 from rag_sdk.reranking.prompts import EvidenceJudgePrompt, passage_prompt_request
@@ -45,10 +44,7 @@ class EvidenceJudgeReranker(Reranker):
         prompt_request = passage_prompt_request(request.query, request.chunks)
         try:
             completion = self._judge_language_model.complete(
-                CompletionRequest(
-                    messages=(ChatMessage.user(self._prompt.generate(prompt_request)),),
-                    prompt_name=self._prompt.name.value,
-                )
+                self._prompt.completion_request(prompt_request)
             )
         except LanguageModelRequestError as error:
             raise RerankingFailedError(f"evidence judge request failed: {error}") from error

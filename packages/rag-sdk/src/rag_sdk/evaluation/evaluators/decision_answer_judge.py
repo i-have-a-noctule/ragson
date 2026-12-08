@@ -16,9 +16,13 @@ from rag_sdk.evaluation.schemas import (
 )
 from rag_sdk.tracing.base import TracingRuntime
 
-CONTEXT_PASSAGE_CHARACTERS = 2000
 NO_CONTEXT = "(no passages were retrieved)"
 PROMPT_VERSION_LENGTH = 12
+IGNORE_CITATIONS = (
+    " Ignore the bracket citations in `answer`, like [concepts/hybrid.md], and a line that "
+    "starts with 'Passages used:'."
+)
+KEY_FACT = " A key fact is a fact that `question` asks for. Background details are not key facts."
 
 JUDGE_QUESTIONS: dict[JudgeCriterion, DecisionQuestion] = {
     "correctness_probability": DecisionQuestion(
@@ -28,6 +32,7 @@ JUDGE_QUESTIONS: dict[JudgeCriterion, DecisionQuestion] = {
             "without a wrong fact or a contradiction? Extra correct detail is fine, and a "
             "missing secondary fact is judged by another question. When `expected_answer` "
             "says the topic is not covered, `answer` must also decline."
+            f"{IGNORE_CITATIONS}"
         ),
         criteria={
             "true": "answer gives the main answer of expected_answer, and no fact in answer "
@@ -39,7 +44,11 @@ JUDGE_QUESTIONS: dict[JudgeCriterion, DecisionQuestion] = {
     ),
     "answer_completeness": DecisionQuestion(
         question_id="answer_completeness",
-        instructions="Does `answer` include every key fact of `expected_answer`?",
+        instructions=(
+            "Does `answer` include every key fact of `expected_answer`? When "
+            "`expected_answer` says the topic is not covered, a decline is complete."
+            f"{KEY_FACT}{IGNORE_CITATIONS}"
+        ),
         criteria={
             "true": "Every key fact of expected_answer appears in answer.",
             "false": "At least one key fact of expected_answer is missing from answer.",
@@ -50,6 +59,7 @@ JUDGE_QUESTIONS: dict[JudgeCriterion, DecisionQuestion] = {
         instructions=(
             "Is every claim in `answer` supported by `context`? A refusal that says the "
             "context does not cover the question is faithful."
+            f"{IGNORE_CITATIONS}"
         ),
         criteria={
             "true": "Each claim of answer is stated or directly implied by context.",
@@ -58,7 +68,10 @@ JUDGE_QUESTIONS: dict[JudgeCriterion, DecisionQuestion] = {
     ),
     "question_relevance": DecisionQuestion(
         question_id="question_relevance",
-        instructions="Does `answer` address what `question` asks, without going off topic?",
+        instructions=(
+            "Does `answer` address what `question` asks, without going off topic?"
+            f"{IGNORE_CITATIONS}"
+        ),
         criteria={
             "true": "answer responds to the question that was asked.",
             "false": "answer responds to a different question or avoids it without reason.",
@@ -79,8 +92,7 @@ def rendered_context(context_texts: Sequence[str]) -> str:
     if not context_texts:
         return NO_CONTEXT
     return "\n\n".join(
-        f"[{position}] {text[:CONTEXT_PASSAGE_CHARACTERS]}"
-        for position, text in enumerate(context_texts, start=1)
+        f"[{position}] {text}" for position, text in enumerate(context_texts, start=1)
     )
 
 

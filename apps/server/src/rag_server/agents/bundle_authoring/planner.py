@@ -42,12 +42,18 @@ class AgentConceptPlanner(ConceptPlanner):
     @override
     def _plan_folders(self, request: FolderPlanRequest) -> FolderPlan:
         model = LanguageModelAgentModel(
-            language_model=self._language_model, prompt_name=self._folder_prompt.name
+            language_model=self._language_model,
+            prompt_name=self._folder_prompt.name,
+            prompt_version=self._folder_prompt.version(request),
         )
-        agent = folder_plan_agent(model, output_retries=self._settings.agent_output_retries)
+        agent = folder_plan_agent(
+            model,
+            instructions=self._folder_prompt.instruction(request),
+            output_retries=self._settings.agent_output_retries,
+        )
         try:
             run = agent.run_sync(
-                self._folder_prompt.generate(request), usage_limits=self._usage_limits()
+                self._folder_prompt.data(request), usage_limits=self._usage_limits()
             )
         except AgentRunError as error:
             raise AgentPlanError(step=FOLDER_PLAN_STEP, reason=str(error)) from error
@@ -56,12 +62,18 @@ class AgentConceptPlanner(ConceptPlanner):
     @override
     def _catalogue(self, request: FileCatalogueRequest) -> FileCatalogue:
         model = LanguageModelAgentModel(
-            language_model=self._language_model, prompt_name=self._catalogue_prompt.name
+            language_model=self._language_model,
+            prompt_name=self._catalogue_prompt.name,
+            prompt_version=self._catalogue_prompt.version(request),
         )
-        agent = file_catalogue_agent(model, output_retries=self._settings.agent_output_retries)
+        agent = file_catalogue_agent(
+            model,
+            instructions=self._catalogue_prompt.instruction(request),
+            output_retries=self._settings.agent_output_retries,
+        )
         try:
             run = agent.run_sync(
-                self._catalogue_prompt.generate(request), usage_limits=self._usage_limits()
+                self._catalogue_prompt.data(request), usage_limits=self._usage_limits()
             )
         except AgentRunError as error:
             raise AgentPlanError(step=CATALOGUE_STEP, reason=str(error)) from error

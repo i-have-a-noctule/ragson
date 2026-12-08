@@ -18,11 +18,12 @@ from rag_sdk.tracing.base import TracingRuntime
 
 FAKE_ANSWER = "Respuesta sintética de prueba."
 PASSAGE_ID_PATTERN = re.compile(r"\[id: ([^\]]+)\]")
+PASSAGE_NUMBER_PATTERN = re.compile(r"^(\d+)\. \(", re.MULTILINE)
 CONCEPT_PATH_PATTERN = re.compile(r"\(([^)]+\.md)\)")
 RERANKER_PROMPT_MARKER = "relevance assessor"
 EVIDENCE_JUDGE_PROMPT_MARKER = "evidence judge"
 VARIANTS_PROMPT_MARKER = "expand a question"
-ANSWER_PROMPT_MARKER = "ONLY the numbered passages"
+ANSWER_PROMPT_MARKER = "from the numbered passages"
 FOLDER_PLAN_PROMPT_MARKER = "topic folders a reader would browse"
 FILE_CATALOGUE_PROMPT_MARKER = "writing the catalogue"
 BATCH_FILE_PATTERN = re.compile(r"^\[file (d\d+)\] (.+?) \(file name: ", re.MULTILINE)
@@ -36,10 +37,12 @@ FAKE_VARIANT_COUNT = len(FAKE_VARIANT_TEXTS)
 FAKE_USAGE = ModelUsage(prompt_tokens=10, completion_tokens=5)
 
 
-def _last_user_content(messages: Sequence[ChatMessage]) -> str:
-    return next(
+def _prompt_text(messages: Sequence[ChatMessage]) -> str:
+    instructions = [message.content or "" for message in messages if message.role == "system"]
+    last_user_content = next(
         (message.content or "" for message in reversed(messages) if message.role == "user"), ""
     )
+    return "\n\n".join([*instructions, last_user_content])
 
 
 def _authoring_output(prompt_content: str) -> JsonObject | None:
@@ -89,7 +92,7 @@ class FakeLanguageModel(LanguageModel):
     def _complete(self, request: CompletionRequest) -> CompletionResult:
         self.calls.append(request.messages)
         self.requests.append(request)
-        prompt_content = _last_user_content(request.messages)
+        prompt_content = _prompt_text(request.messages)
         if request.tools:
             return self._tool_completion(request, prompt_content)
         return CompletionResult(content=self._scripted_content(prompt_content), usage=FAKE_USAGE)
@@ -109,10 +112,11 @@ class FakeLanguageModel(LanguageModel):
     def _scripted_content(self, prompt_content: str) -> str:
         passage_ids = PASSAGE_ID_PATTERN.findall(prompt_content)
         if RERANKER_PROMPT_MARKER in prompt_content:
+            passage_numbers = PASSAGE_NUMBER_PATTERN.findall(prompt_content)
             return json.dumps(
                 [
-                    {"id": passage_id, "score": FAKE_SCORE_BASE - position}
-                    for position, passage_id in enumerate(passage_ids)
+                    {"id": int(passage_number), "score": FAKE_SCORE_BASE - position}
+                    for position, passage_number in enumerate(passage_numbers)
                 ]
             )
         if EVIDENCE_JUDGE_PROMPT_MARKER in prompt_content:

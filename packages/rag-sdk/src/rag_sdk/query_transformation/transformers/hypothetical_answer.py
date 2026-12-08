@@ -1,6 +1,5 @@
 from typing import ClassVar, override
 
-from rag_sdk.language_models.schemas import ChatMessage, CompletionRequest
 from rag_sdk.prompts.base import Prompt
 from rag_sdk.query_transformation.base import QueryTransformer
 from rag_sdk.query_transformation.prompts import (
@@ -23,14 +22,7 @@ class HypotheticalAnswerTransformer(QueryTransformer):
     @override
     def _transform(self, request: TransformRequest) -> QueryVariants:
         completion = self._language_model.complete(
-            CompletionRequest(
-                messages=(
-                    ChatMessage.user(
-                        self.prompt.generate(HypotheticalAnswerRequest(query=request.query))
-                    ),
-                ),
-                prompt_name=self.prompt.name.value,
-            )
+            self.prompt.completion_request(HypotheticalAnswerRequest(query=request.query))
         )
         hypothetical_answer = completion.text.strip()
         queries = (hypothetical_answer,) if hypothetical_answer else ()

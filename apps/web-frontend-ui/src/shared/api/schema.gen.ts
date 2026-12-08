@@ -1487,6 +1487,10 @@ export interface components {
             /** Name */
             name?: string | null;
             parameters: components["schemas"]["StrategyParameterSet"];
+            /** Prompt Versions */
+            prompt_versions?: {
+                [key: string]: string;
+            };
             provider_selections: components["schemas"]["ProviderSelections"];
             /** Providers Used */
             providers_used?: components["schemas"]["ProviderProvenance"][];
@@ -2507,6 +2511,7 @@ export interface components {
             skipped_unchanged: boolean;
             /**
              * @default {
+             *       "cached_prompt_tokens": 0,
              *       "completion_tokens": 0,
              *       "prompt_tokens": 0
              *     }
@@ -2600,6 +2605,7 @@ export interface components {
             tree: components["schemas"]["DraftTreeEntry"][];
             /**
              * @default {
+             *       "cached_prompt_tokens": 0,
              *       "completion_tokens": 0,
              *       "prompt_tokens": 0
              *     }
@@ -2892,6 +2898,11 @@ export interface components {
         };
         /** ModelUsage */
         ModelUsage: {
+            /**
+             * Cached Prompt Tokens
+             * @default 0
+             */
+            cached_prompt_tokens: number;
             /**
              * Completion Tokens
              * @default 0
@@ -3235,6 +3246,10 @@ export interface components {
             latency_ms: number;
             /** Model */
             model: string;
+            /** Prompt Versions */
+            prompt_versions?: {
+                [key: string]: string;
+            };
             /**
              * Providers Used
              * @default []
@@ -3858,6 +3873,7 @@ export interface components {
             testset_id?: string | null;
             /**
              * @default {
+             *       "cached_prompt_tokens": 0,
              *       "completion_tokens": 0,
              *       "prompt_tokens": 0
              *     }
@@ -3903,6 +3919,7 @@ export interface components {
             plan: components["schemas"]["TestPlan"];
             /**
              * @default {
+             *       "cached_prompt_tokens": 0,
              *       "completion_tokens": 0,
              *       "prompt_tokens": 0
              *     }
@@ -3951,6 +3968,11 @@ export interface components {
         TextLanguage: "english" | "spanish" | "none";
         /** TokenUsage */
         TokenUsage: {
+            /**
+             * Cached Prompt Tokens
+             * @default 0
+             */
+            cached_prompt_tokens: number;
             /**
              * Completion Tokens
              * @default 0

@@ -133,6 +133,7 @@ class Contender(BaseModel):
     parameters: StrategyParameterSet
     provider_selections: ProviderSelections
     providers_used: list[ProviderProvenance] = Field(default_factory=list)
+    prompt_versions: dict[str, str] = Field(default_factory=dict)
 
 
 class EvaluationCaseResult(BaseModel):

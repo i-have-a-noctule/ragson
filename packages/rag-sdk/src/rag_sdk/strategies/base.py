@@ -6,6 +6,7 @@ from typing import ClassVar, final, override
 from rag_sdk.answering.base import AnswerGenerator
 from rag_sdk.core.component import ModelBackedComponent
 from rag_sdk.core.latency import recording_latency
+from rag_sdk.core.prompt_versions import recording_prompt_versions
 from rag_sdk.core.schemas import JsonObject
 from rag_sdk.reranking.base import Reranker
 from rag_sdk.reranking.schemas import RerankRequest, RerankResult
@@ -42,7 +43,7 @@ class RAGStrategy(ModelBackedComponent):
         if query.strategy != self.name:
             raise StrategyMismatchError(expected=self.name, received=query.strategy)
         run = StrategyRun(tracing=self._tracing)
-        with recording_latency() as latency_recorder:
+        with recording_latency() as latency_recorder, recording_prompt_versions() as prompts:
             outcome = self._execute(query, run)
         return RAGResult(
             strategy=self.name,
@@ -56,6 +57,7 @@ class RAGStrategy(ModelBackedComponent):
             latency_ms=run.elapsed_ms(),
             latency_breakdown=latency_recorder.breakdown(),
             model=self.model_name,
+            prompt_versions=prompts.versions(),
             created_at=datetime.now(UTC),
         )
 

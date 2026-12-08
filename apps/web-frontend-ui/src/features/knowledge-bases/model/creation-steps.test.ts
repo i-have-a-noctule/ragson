@@ -82,7 +82,7 @@ function draftWith(
 		validators_run: [],
 		log: [],
 		ignored_files: [],
-		usage: { prompt_tokens: 0, completion_tokens: 0 },
+		usage: { prompt_tokens: 0, completion_tokens: 0, cached_prompt_tokens: 0 },
 		tree: paths.map((path) => ({
 			path,
 			kind: path.endsWith("index.md") ? "index" : "asset",

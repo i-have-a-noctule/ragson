@@ -773,6 +773,7 @@ class RAGResult(FrozenModel):
         default_factory=dict[LatencyComponent, float]
     )
     model: str
+    prompt_versions: dict[str, str] = Field(default_factory=dict[str, str])
     providers_used: tuple[ProviderProvenance, ...] = ()
     created_at: datetime
     trace_id: str | None = None
