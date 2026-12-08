@@ -1,3 +1,5 @@
+import posixpath
+
 from rag_sdk.chunking.text_splitting import HEADING_PATH_SEPARATOR
 from rag_sdk.knowledge.schemas import UPLOAD_RESOURCE_SCHEME, ConceptDoc
 
@@ -17,8 +19,14 @@ def _upload_file_name(concept: ConceptDoc) -> str | None:
     )
 
 
+def _origin_of(concept: ConceptDoc) -> str:
+    if concept.asset_path is not None:
+        return posixpath.basename(concept.asset_path)
+    return _upload_file_name(concept) or concept.path
+
+
 def breadcrumb_of(concept: ConceptDoc, heading_path: str | None) -> str:
-    origin = _upload_file_name(concept) or concept.path
+    origin = _origin_of(concept)
     headings = heading_path.split(HEADING_PATH_SEPARATOR) if heading_path else []
     trail = [origin, concept.title, *(heading for heading in headings if heading != concept.title)]
     return BREADCRUMB_SEPARATOR.join(part for part in trail if part)

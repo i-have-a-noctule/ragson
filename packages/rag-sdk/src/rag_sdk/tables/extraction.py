@@ -1,6 +1,10 @@
+import posixpath
+from collections.abc import Sequence
 from pathlib import PurePath
 
 from rag_sdk.conversion.block_rendering import render_blocks
+from rag_sdk.conversion.formats import detect_document_format
+from rag_sdk.conversion.markdown_blocks import blocks_from_markdown
 from rag_sdk.conversion.schemas import (
     ConversionResult,
     ConversionStatus,
@@ -10,7 +14,7 @@ from rag_sdk.conversion.schemas import (
 )
 from rag_sdk.tables.identifiers import sql_identifier, unique_identifier
 from rag_sdk.tables.profiling import infer_column_type, typed_table
-from rag_sdk.tables.schemas import ColumnType, StoredTable, TableExtraction
+from rag_sdk.tables.schemas import ColumnType, ParsedTables, StoredTable, TableExtraction
 
 MINIMUM_NAMED_COLUMNS = 2
 SHEET_SEPARATOR = "__"
@@ -48,33 +52,30 @@ def file_table_identifier(file_name: str) -> str:
     return sql_identifier(PurePath(file_name).stem, fallback=FALLBACK_TABLE_IDENTIFIER)
 
 
-def _table_id(file_name: str, sheet: str | None, taken_ids: set[str]) -> str:
-    file_identifier = file_table_identifier(file_name)
+def asset_table_identifier(asset_path: str) -> str:
+    """The folder, the name and the extension: unique across the knowledge base."""
+    return sql_identifier(asset_path, fallback=FALLBACK_TABLE_IDENTIFIER)
+
+
+def _table_id(file_identifier: str, sheet: str | None, taken_ids: set[str]) -> str:
     if sheet is None:
         return unique_identifier(file_identifier, taken_ids)
     sheet_identifier = sql_identifier(sheet, fallback=FALLBACK_SHEET_IDENTIFIER)
     return unique_identifier(f"{file_identifier}{SHEET_SEPARATOR}{sheet_identifier}", taken_ids)
 
 
-def _prose_remainder(
-    conversion: ConversionResult, remainder_blocks: list[DocumentBlock]
-) -> ConversionResult | None:
-    has_prose = any(block.kind != "heading" for block in remainder_blocks)
-    if not has_prose:
-        return None
-    return conversion.model_copy(
-        update={"blocks": tuple(remainder_blocks), "markdown": render_blocks(remainder_blocks)}
-    )
-
-
-def extract_tables(conversion: ConversionResult, taken_ids: set[str]) -> TableExtraction:
-    if conversion.status is not ConversionStatus.CONVERTED:
-        return TableExtraction(tables=(), prose_remainder=conversion)
-    has_sheets = conversion.document.format not in FORMATS_WITHOUT_SHEETS
+def _split_tables(
+    blocks: Sequence[DocumentBlock],
+    *,
+    file_identifier: str,
+    source_file: str,
+    has_sheets: bool,
+    taken_ids: set[str],
+) -> tuple[list[StoredTable], list[DocumentBlock]]:
     tables: list[StoredTable] = []
     remainder_blocks: list[DocumentBlock] = []
     pending_heading: DocumentBlock | None = None
-    for block in conversion.blocks:
+    for block in blocks:
         if block.kind == "heading":
             pending_heading = block
             continue
@@ -83,8 +84,8 @@ def extract_tables(conversion: ConversionResult, taken_ids: set[str]) -> TableEx
             sheet = pending_heading.text if has_sheets and pending_heading else None
             tables.append(
                 typed_table(
-                    table_id=_table_id(conversion.document.file_name, sheet, taken_ids),
-                    source_file=conversion.document.file_name,
+                    table_id=_table_id(file_identifier, sheet, taken_ids),
+                    source_file=source_file,
                     sheet=sheet,
                     header=table.header,
                     rows=table.rows,
@@ -95,8 +96,48 @@ def extract_tables(conversion: ConversionResult, taken_ids: set[str]) -> TableEx
             remainder_blocks.append(pending_heading)
             pending_heading = None
         remainder_blocks.append(block)
+    return tables, remainder_blocks
+
+
+def _prose_remainder(
+    conversion: ConversionResult, remainder_blocks: list[DocumentBlock]
+) -> ConversionResult | None:
+    if not _has_prose(remainder_blocks):
+        return None
+    return conversion.model_copy(
+        update={"blocks": tuple(remainder_blocks), "markdown": render_blocks(remainder_blocks)}
+    )
+
+
+def _has_prose(blocks: Sequence[DocumentBlock]) -> bool:
+    return any(block.kind != "heading" for block in blocks)
+
+
+def extract_tables(conversion: ConversionResult, taken_ids: set[str]) -> TableExtraction:
+    if conversion.status is not ConversionStatus.CONVERTED:
+        return TableExtraction(tables=(), prose_remainder=conversion)
+    tables, remainder_blocks = _split_tables(
+        conversion.blocks,
+        file_identifier=file_table_identifier(conversion.document.file_name),
+        source_file=conversion.document.file_name,
+        has_sheets=conversion.document.format not in FORMATS_WITHOUT_SHEETS,
+        taken_ids=taken_ids,
+    )
     if not tables:
         return TableExtraction(tables=(), prose_remainder=conversion)
     return TableExtraction(
         tables=tuple(tables), prose_remainder=_prose_remainder(conversion, remainder_blocks)
     )
+
+
+def tables_of_parse(parse: str, asset_path: str) -> ParsedTables:
+    """The tables of the parse of one spreadsheet asset, with ids unique in its knowledge base."""
+    tables, remainder_blocks = _split_tables(
+        blocks_from_markdown(parse),
+        file_identifier=asset_table_identifier(asset_path),
+        source_file=posixpath.basename(asset_path),
+        has_sheets=detect_document_format(asset_path) not in FORMATS_WITHOUT_SHEETS,
+        taken_ids=set(),
+    )
+    prose_blocks = tuple(remainder_blocks) if _has_prose(remainder_blocks) else ()
+    return ParsedTables(tables=tuple(tables), prose_blocks=prose_blocks)

@@ -6,8 +6,9 @@ from dotenv import dotenv_values
 from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from rag_sdk.authoring.schemas import BundleComposerName, TabularStrategy
+from rag_sdk.authoring.schemas import BundleComposerName
 from rag_sdk.chunking.schemas import ChunkerName
+from rag_sdk.tables.schemas import TabularStrategy
 
 ENV_FILE = Path(".env")
 MEBIBYTE = 1024 * 1024

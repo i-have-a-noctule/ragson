@@ -25,11 +25,6 @@ class BundleComposerName(StrEnum):
     AGENTIC = "agentic"
 
 
-class TabularStrategy(StrEnum):
-    TABLE_PROFILES = "table_profiles"
-    ROWS_AS_TEXT = "rows_as_text"
-
-
 class ConceptType(StrEnum):
     CONCEPT = "concept"
     GUIDE = "guide"

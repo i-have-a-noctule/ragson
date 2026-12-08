@@ -121,7 +121,11 @@ def test_a_ready_index_becomes_the_default_without_embedding_and_keeps_the_old_d
         after = client.get(f"/knowledge-bases/{DEMO_KNOWLEDGE_BASE_ID}/indexes").json()
         new_default, demoted = after
         assert new_default["index_id"] == "default"
-        assert new_default["chunking"] == {**RECURSIVE_CHUNKING, "include_breadcrumb": False}
+        assert new_default["chunking"] == {
+            **RECURSIVE_CHUNKING,
+            "include_breadcrumb": False,
+            "tabular_strategy": "table_profiles",
+        }
         assert demoted["index_id"] not in ("default", RECURSIVE_INDEX_ID)
         assert demoted["chunking"] == previous_default["chunking"]
         assert demoted["chunks"] == previous_default["chunks"]

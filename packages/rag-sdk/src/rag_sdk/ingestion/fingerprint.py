@@ -2,10 +2,21 @@ import json
 from datetime import datetime
 from hashlib import sha256
 
+from pydantic import JsonValue
+
 from rag_sdk.chunking.schemas import CHUNKING_ALGORITHM_VERSION, ChunkingConfig
 from rag_sdk.ingestion.schemas import SourceFingerprint
 from rag_sdk.knowledge.schemas import KnowledgeBundle
+from rag_sdk.tables.schemas import TabularStrategy
 from rag_sdk.vector_stores.schemas import CURRENT_RECORD_FORMAT_VERSION
+
+
+def _chunking_inputs(chunking: ChunkingConfig) -> dict[str, JsonValue]:
+    # The default table strategy stays out, so indexes built before the field keep their digest.
+    is_default_strategy = chunking.tabular_strategy is TabularStrategy.TABLE_PROFILES
+    return chunking.model_dump(
+        mode="json", exclude={"tabular_strategy"} if is_default_strategy else None
+    )
 
 
 def source_fingerprint(
@@ -18,7 +29,7 @@ def source_fingerprint(
 ) -> SourceFingerprint:
     fingerprint_inputs = {
         "concepts": sorted((concept.path, concept.content_hash) for concept in bundle.concepts),
-        "chunking": chunking.model_dump(mode="json"),
+        "chunking": _chunking_inputs(chunking),
         "embedding_model": embedding_model,
         "embedding_provider_type": embedding_provider_type,
         "record_format_version": CURRENT_RECORD_FORMAT_VERSION,

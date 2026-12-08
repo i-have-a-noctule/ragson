@@ -12,7 +12,6 @@ from rag_sdk.authoring.schemas import (
     COMPOSITION_STEP_CLUSTERING,
     DRAFT_STEP_WRITING,
     BundleComposerName,
-    TabularStrategy,
 )
 from rag_sdk.conversion.formats import EXTENSION_FORMATS
 from rag_sdk.core.progress import ProgressUpdate
@@ -20,6 +19,7 @@ from rag_sdk.graph_stores.errors import GraphStoreOperationError
 from rag_sdk.integrations.okf_schema.bundle_validator import OKFSchemaBundleValidator
 from rag_sdk.knowledge.okf_loader import OKFKnowledgeBaseLoader
 from rag_sdk.knowledge.schemas import KnowledgeBaseSource
+from rag_sdk.tables.schemas import TabularStrategy
 from rag_sdk.testing.embeddings import FakeEmbeddingModel
 from rag_sdk.testing.graph_stores import FakeGraphStore
 from rag_sdk.testing.language_models import FakeLanguageModel

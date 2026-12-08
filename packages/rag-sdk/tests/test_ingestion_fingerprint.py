@@ -1,9 +1,18 @@
+import json
 from datetime import UTC, datetime, timedelta
+from hashlib import sha256
 
-from rag_sdk.chunking.schemas import ChunkingConfig, FixedSizeChunking, WholeDocumentChunking
+from rag_sdk.chunking.schemas import (
+    CHUNKING_ALGORITHM_VERSION,
+    ChunkingConfig,
+    FixedSizeChunking,
+    WholeDocumentChunking,
+)
 from rag_sdk.ingestion.fingerprint import source_fingerprint
 from rag_sdk.ingestion.schemas import SourceFingerprint
 from rag_sdk.knowledge.schemas import ConceptDoc, KnowledgeBundle
+from rag_sdk.tables.schemas import TabularStrategy
+from rag_sdk.vector_stores.schemas import CURRENT_RECORD_FORMAT_VERSION
 
 NOW = datetime(2026, 10, 26, tzinfo=UTC)
 EMBEDDING_MODEL = "fake-embedding-model"
@@ -53,6 +62,23 @@ def test_a_changed_file_chunking_or_model_changes_the_fingerprint():
     assert fingerprint_of(bundle(concept("a.md", "hash-a-edited"))).digest != original_digest
     assert fingerprint_of(original, chunking=FixedSizeChunking()).digest != original_digest
     assert fingerprint_of(original, embedding_model="other-model").digest != original_digest
+    rows_as_text = WholeDocumentChunking(tabular_strategy=TabularStrategy.ROWS_AS_TEXT)
+    assert fingerprint_of(original, chunking=rows_as_text).digest != original_digest
+
+
+def test_the_default_table_strategy_keeps_the_fingerprint_of_an_index_built_before_it():
+    knowledge_bundle = bundle(concept("a.md", "hash-a"))
+    inputs_before_the_strategy = {
+        "concepts": [["a.md", "hash-a"]],
+        "chunking": {"chunker": "whole_doc", "include_breadcrumb": False},
+        "embedding_model": EMBEDDING_MODEL,
+        "embedding_provider_type": EMBEDDING_PROVIDER_TYPE,
+        "record_format_version": CURRENT_RECORD_FORMAT_VERSION,
+        "chunking_algorithm_version": CHUNKING_ALGORITHM_VERSION,
+    }
+    digest_before = sha256(json.dumps(inputs_before_the_strategy, sort_keys=True).encode())
+
+    assert fingerprint_of(knowledge_bundle).digest == digest_before.hexdigest()
 
 
 def test_fingerprint_expires_when_the_next_concept_turns_stale():

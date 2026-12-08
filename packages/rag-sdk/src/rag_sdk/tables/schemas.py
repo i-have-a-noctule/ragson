@@ -3,7 +3,7 @@ from enum import StrEnum
 
 from pydantic import Field
 
-from rag_sdk.conversion.schemas import ConversionResult
+from rag_sdk.conversion.schemas import ConversionResult, DocumentBlock
 from rag_sdk.core.schemas import FrozenModel
 
 TABLE_RESOURCE_SCHEME = "table://"
@@ -13,6 +13,11 @@ DEFAULT_QUERY_TIMEOUT_SECONDS = 2.0
 MAXIMUM_QUERY_TIMEOUT_SECONDS = 30.0
 
 TableCell = str | int | float | None
+
+
+class TabularStrategy(StrEnum):
+    TABLE_PROFILES = "table_profiles"
+    ROWS_AS_TEXT = "rows_as_text"
 
 
 class TableStoreName(StrEnum):
@@ -53,6 +58,11 @@ class ColumnProfile(FrozenModel):
 class TableExtraction(FrozenModel):
     tables: tuple[StoredTable, ...]
     prose_remainder: ConversionResult | None
+
+
+class ParsedTables(FrozenModel):
+    tables: tuple[StoredTable, ...]
+    prose_blocks: tuple[DocumentBlock, ...]
 
 
 class TableProfile(FrozenModel):

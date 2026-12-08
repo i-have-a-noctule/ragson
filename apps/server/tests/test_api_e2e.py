@@ -586,7 +586,11 @@ def test_index_variants_build_alongside_default_and_run_as_experiment_contenders
         ]
         assert all(index["status"] == "ready" and index["chunks"] > 0 for index in indexes)
         recursive_index = indexes[1]
-        assert recursive_index["chunking"] == {**recursive_chunking, "include_breadcrumb": False}
+        assert recursive_index["chunking"] == {
+            **recursive_chunking,
+            "include_breadcrumb": False,
+            "tabular_strategy": "table_profiles",
+        }
         assert recursive_index["average_chunk_characters"] <= 120
 
         variant_contenders = [
@@ -711,7 +715,11 @@ def test_replacing_default_index_survives_incremental_reingest(tmp_path):
         )
         assert replace_response.json()["index_id"] == "default"
         indexes = wait_for_index_builds(client, DEMO_KNOWLEDGE_BASE_ID)
-        assert indexes[0]["chunking"] == {**whole_document_chunking, "include_breadcrumb": False}
+        assert indexes[0]["chunking"] == {
+            **whole_document_chunking,
+            "include_breadcrumb": False,
+            "tabular_strategy": "table_profiles",
+        }
         assert indexes[0]["chunks"] == 4
 
         reingest_report = client.post("/knowledge-bases/demo_kb/ingest").json()

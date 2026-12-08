@@ -1,6 +1,6 @@
-from rag_sdk.authoring.schemas import TabularStrategy
 from rag_sdk.conversion.formats import EXTENSION_FORMATS, format_family_of
 from rag_sdk.conversion.schemas import DocumentFormat, FormatFamily
+from rag_sdk.tables.schemas import TabularStrategy
 from rag_server.application.knowledge_base_drafts.schemas import (
     FileHandling,
     FileRoute,
