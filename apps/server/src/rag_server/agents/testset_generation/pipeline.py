@@ -12,7 +12,6 @@ from rag_sdk.core.schemas import ModelUsage
 from rag_sdk.integrations.pydantic_ai.language_model_adapter import LanguageModelAgentModel
 from rag_sdk.knowledge.schemas import ConceptDoc, KnowledgeBundle
 from rag_sdk.language_models.base import LanguageModel
-from rag_sdk.prompts.schemas import PromptName
 from rag_server.agents.testset_generation.agents import case_writing_agent, planning_agent
 from rag_server.agents.testset_generation.concept_trust import current_concept_paths
 from rag_server.agents.testset_generation.depth import DepthProfile
@@ -67,18 +66,23 @@ async def _planned_test_mix(
     language_model: LanguageModel,
     settings: Settings,
 ) -> tuple[TestPlan, ModelUsage]:
-    model = LanguageModelAgentModel(
-        language_model=language_model, prompt_name=PromptName.TESTSET_TEST_PLAN
+    prompt = TestPlanPrompt()
+    prompt_request = TestPlanPromptRequest(
+        profile=profile, case_count=target_case_count, query_types=depth_profile.query_types
     )
-    agent = planning_agent(model, output_retries=settings.agent_output_retries)
-    prompt = TestPlanPrompt().generate(
-        TestPlanPromptRequest(
-            profile=profile, case_count=target_case_count, query_types=depth_profile.query_types
-        )
+    model = LanguageModelAgentModel(
+        language_model=language_model,
+        prompt_name=prompt.name,
+        prompt_version=prompt.version(prompt_request),
+    )
+    agent = planning_agent(
+        model,
+        instructions=prompt.instruction(prompt_request),
+        output_retries=settings.agent_output_retries,
     )
     try:
         run = await agent.run(
-            prompt,
+            prompt.data(prompt_request),
             deps=PlanningDeps(
                 bundle=bundle, concept_characters=settings.testset_generation_concept_characters
             ),
@@ -156,21 +160,26 @@ class CaseWriter:
             self._report_progress()
 
     async def _written_cases(self, seed_batch: tuple[SeedSet, ...]) -> tuple[GeneratedCase, ...]:
-        model = LanguageModelAgentModel(
-            language_model=self._language_model, prompt_name=PromptName.TESTSET_CASE_WRITING
+        prompt = CaseWritingPrompt()
+        prompt_request = CaseWritingPromptRequest(
+            seed_sets=seed_batch,
+            concept_characters=self._settings.testset_generation_concept_characters,
+            personas=self._depth_profile.personas,
+            styles=self._depth_profile.styles,
         )
-        agent = case_writing_agent(model, output_retries=self._settings.agent_output_retries)
-        prompt = CaseWritingPrompt().generate(
-            CaseWritingPromptRequest(
-                seed_sets=seed_batch,
-                concept_characters=self._settings.testset_generation_concept_characters,
-                personas=self._depth_profile.personas,
-                styles=self._depth_profile.styles,
-            )
+        model = LanguageModelAgentModel(
+            language_model=self._language_model,
+            prompt_name=prompt.name,
+            prompt_version=prompt.version(prompt_request),
+        )
+        agent = case_writing_agent(
+            model,
+            instructions=prompt.instruction(prompt_request),
+            output_retries=self._settings.agent_output_retries,
         )
         try:
             run = await agent.run(
-                prompt,
+                prompt.data(prompt_request),
                 usage_limits=UsageLimits(request_limit=self._settings.agent_request_limit),
             )
         except AgentRunError as error:

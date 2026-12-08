@@ -26,10 +26,17 @@ def _tool_choice(parameters: ModelRequestParameters, *, has_tools: bool) -> Tool
 # Without text output a text reply makes Pydantic AI ask for the tool call again, so malformed
 # tool arguments become a retry; an agent that accepts text would take the reply as its answer.
 class LanguageModelAgentModel(Model):
-    def __init__(self, *, language_model: LanguageModel, prompt_name: str) -> None:
+    def __init__(
+        self,
+        *,
+        language_model: LanguageModel,
+        prompt_name: str,
+        prompt_version: str | None = None,
+    ) -> None:
         super().__init__()
         self._language_model = language_model
         self._prompt_name = prompt_name
+        self._prompt_version = prompt_version
         self.usage = ModelUsage()
 
     @property
@@ -61,6 +68,7 @@ class LanguageModelAgentModel(Model):
             messages=chat_messages(messages, InstructionPart.join(instruction_parts)),
             tools=tools,
             prompt_name=self._prompt_name,
+            prompt_version=self._prompt_version,
             tool_choice=_tool_choice(parameters, has_tools=bool(tools)),
         )
         try:

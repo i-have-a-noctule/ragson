@@ -44,6 +44,7 @@ class CompletionRequest(FrozenModel):
     messages: tuple[ChatMessage, ...] = Field(min_length=1)
     tools: tuple[ToolSpec, ...] = ()
     prompt_name: str | None = None
+    prompt_version: str | None = None
     tool_choice: ToolChoice | None = None
 
 

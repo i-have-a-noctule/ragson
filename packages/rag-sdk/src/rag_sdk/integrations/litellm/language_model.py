@@ -62,6 +62,12 @@ def to_tool_call(sdk_tool_call: ChatToolCallPayload) -> ToolCall:
     return ToolCall(call_id=sdk_tool_call.id, name=sdk_tool_call.function.name, arguments=arguments)
 
 
+def cached_prompt_tokens(usage: object) -> int:
+    prompt_tokens_details = getattr(usage, "prompt_tokens_details", None)
+    cached_tokens = getattr(prompt_tokens_details, "cached_tokens", None)
+    return cached_tokens if isinstance(cached_tokens, int) else 0
+
+
 def to_tool_spec(tool: ToolSpec) -> JsonObject:
     return {
         "type": "function",
@@ -133,6 +139,7 @@ class LiteLLMLanguageModel(LanguageModel):
             usage=ModelUsage(
                 prompt_tokens=usage.prompt_tokens if usage else 0,
                 completion_tokens=usage.completion_tokens if usage else 0,
+                cached_prompt_tokens=cached_prompt_tokens(usage),
                 cost_usd=reported_cost_usd(
                     getattr(completion, "_hidden_params", None), self._call_arguments.model
                 ),

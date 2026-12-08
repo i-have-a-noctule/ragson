@@ -6,10 +6,11 @@ from rag_server.agents.testset_generation.tools import PLANNING_TOOLS, PlanningD
 
 
 def planning_agent(
-    model: LanguageModelAgentModel, *, output_retries: int
+    model: LanguageModelAgentModel, *, instructions: str, output_retries: int
 ) -> Agent[PlanningDeps, PlannerOutput]:
     return Agent(
         model,
+        instructions=instructions,
         deps_type=PlanningDeps,
         output_type=PlannerOutput,
         retries={"output": output_retries},
@@ -19,10 +20,11 @@ def planning_agent(
 
 
 def case_writing_agent(
-    model: LanguageModelAgentModel, *, output_retries: int
+    model: LanguageModelAgentModel, *, instructions: str, output_retries: int
 ) -> Agent[None, CaseBatchOutput]:
     return Agent(
         model,
+        instructions=instructions,
         output_type=CaseBatchOutput,
         retries={"output": output_retries},
         name="testset.case_writing",

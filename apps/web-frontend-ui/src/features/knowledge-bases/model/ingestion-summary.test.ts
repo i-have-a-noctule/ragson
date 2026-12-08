@@ -28,7 +28,12 @@ const report: IngestionReport = {
 	duration_ms: 4200,
 	rebuilt: false,
 	skipped_unchanged: false,
-	usage: { prompt_tokens: 0, completion_tokens: 0, cost_usd: null },
+	usage: {
+		prompt_tokens: 0,
+		completion_tokens: 0,
+		cached_prompt_tokens: 0,
+		cost_usd: null,
+	},
 };
 
 test("an ingestion report reads as labelled facts", () => {

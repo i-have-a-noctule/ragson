@@ -48,6 +48,7 @@ const result: RAGResult = {
 	token_usage: {
 		completion_tokens: 0,
 		prompt_tokens: 0,
+		cached_prompt_tokens: 0,
 		model_calls: 1,
 		cost_usd: 0.002,
 	},

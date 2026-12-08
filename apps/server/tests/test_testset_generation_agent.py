@@ -202,33 +202,47 @@ def test_a_quick_depth_never_plans_the_harder_query_types():
     assert counts == {QueryType.EXACT_TERM: 9, QueryType.UNANSWERABLE: 1}
 
 
+def _plan_request(depth: TestsetDepth) -> TestPlanPromptRequest:
+    depth_profile = DEPTH_PROFILES[depth]
+    return TestPlanPromptRequest(
+        profile=knowledge_base_profile(handbook_bundle(), now=NOW),
+        case_count=depth_profile.case_count,
+        query_types=depth_profile.query_types,
+    )
+
+
+def _writing_request(depth: TestsetDepth) -> CaseWritingPromptRequest:
+    depth_profile = DEPTH_PROFILES[depth]
+    return CaseWritingPromptRequest(
+        seed_sets=(SeedSet(query_type=QueryType.UNANSWERABLE, near_topics=("payroll",)),),
+        concept_characters=100,
+        personas=depth_profile.personas,
+        styles=depth_profile.styles,
+    )
+
+
 def test_the_prompts_name_only_the_query_types_and_personas_of_the_depth():
-    quick_profile = DEPTH_PROFILES[TestsetDepth.QUICK]
+    plan_data = TestPlanPrompt().data(_plan_request(TestsetDepth.QUICK))
+    writing_data = CaseWritingPrompt().data(_writing_request(TestsetDepth.QUICK))
 
-    plan_prompt = TestPlanPrompt().generate(
-        TestPlanPromptRequest(
-            profile=knowledge_base_profile(handbook_bundle(), now=NOW),
-            case_count=quick_profile.case_count,
-            query_types=quick_profile.query_types,
-        )
+    allowed_line = next(
+        line for line in plan_data.splitlines() if line.startswith("Allowed query types:")
     )
-    writing_prompt = CaseWritingPrompt().generate(
-        CaseWritingPromptRequest(
-            seed_sets=(SeedSet(query_type=QueryType.UNANSWERABLE, near_topics=("payroll",)),),
-            concept_characters=100,
-            personas=quick_profile.personas,
-            styles=quick_profile.styles,
-        )
-    )
-
-    assert "- exact_term:" in plan_prompt
+    assert "exact_term" in allowed_line
     assert not [
-        query_type
-        for query_type in QUICK_EXCLUDED_QUERY_TYPES
-        if f"- {query_type.value}:" in plan_prompt
+        query_type for query_type in QUICK_EXCLUDED_QUERY_TYPES if query_type.value in allowed_line
     ]
-    assert "everyday user" in writing_prompt
-    assert "new hire" not in writing_prompt
+    assert "everyday user" in writing_data
+    assert "new hire" not in writing_data
+
+
+def test_every_depth_shares_one_instruction_so_providers_can_cache_it():
+    depths = list(TestsetDepth)
+    plan_prompt = TestPlanPrompt()
+    writing_prompt = CaseWritingPrompt()
+
+    assert len({plan_prompt.instruction(_plan_request(depth)) for depth in depths}) == 1
+    assert len({writing_prompt.instruction(_writing_request(depth)) for depth in depths}) == 1
 
 
 def test_seed_sets_are_deterministic_and_multi_hop_seeds_are_linked():

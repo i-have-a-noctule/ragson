@@ -49,13 +49,14 @@ QUERY_TYPE_GUIDE: dict[QueryType, str] = {
 }
 
 TEST_PLAN_INSTRUCTION = """You design an evaluation testset that tells retrieval-augmented \
-generation (RAG) architectures apart, for the knowledge base profiled below.
-Plan {case_count} test cases in total. Use only these query types:
+generation (RAG) architectures apart, for the knowledge base profiled in the user message.
+Plan the number of test cases that the user message gives. Use only the query types that the \
+user message allows. Each query type means:
 {query_types}
 
 Rules:
 - Weight the types by what this knowledge base can support and what separates architectures \
-best. Quotas must add up to {case_count}.
+best. Quotas must add up to the number of test cases in the user message.
 - Keep at least 10% unanswerable cases.
 - Use the tools to look at concepts before you decide: list_concepts, read_concept and \
 linked_concepts. Name concepts worth focusing on in focus_concept_paths.
@@ -64,14 +65,15 @@ here.
 - The summary says in at most three sentences what the testset covers."""
 
 CASE_WRITING_INSTRUCTION = """You write test cases for a retrieval-augmented generation (RAG) \
-evaluation testset. Write exactly one case per seed below, in the same order, with the query type \
-the seed asks for.
+evaluation testset. Write exactly one case per seed in the user message, in the same order, \
+with the query type the seed asks for.
 
 Rules:
 - Questions are standalone. Never say "according to the document", "the passage" or \
 "the context".
-- Ask as one of these personas, and spread the cases across them: {personas}.
-- Write in one of these styles, and spread the cases across them: {styles}. Vary the length.
+- Ask as one of the personas that the user message lists, and spread the cases across them.
+- Write in one of the styles that the user message lists, and spread the cases across them. \
+Vary the length.
 - paraphrase questions avoid the key terms of the source; exact_term questions include them \
 verbatim.
 - Answers are short and atomic: at most two sentences.
@@ -85,11 +87,15 @@ not cover. Their expected_source_paths and evidence are empty and their expected
 - Write in the language of the knowledge base content."""
 
 
-def _query_type_lines(query_types: frozenset[QueryType]) -> str:
+def _query_type_lines() -> str:
     return "\n".join(
-        f"- {query_type.value}: {guide}"
-        for query_type, guide in QUERY_TYPE_GUIDE.items()
-        if query_type in query_types
+        f"- {query_type.value}: {guide}" for query_type, guide in QUERY_TYPE_GUIDE.items()
+    )
+
+
+def _allowed_query_types(query_types: frozenset[QueryType]) -> str:
+    return ", ".join(
+        query_type.value for query_type in QUERY_TYPE_GUIDE if query_type in query_types
     )
 
 
@@ -133,30 +139,39 @@ class TestPlanPrompt(Prompt):
     __test__ = False
 
     name = PromptName.TESTSET_TEST_PLAN
+    shows_date = True
 
     @override
-    def _render(self, request: FrozenModel) -> str:
+    def _instruction(self, request: FrozenModel) -> str:
+        return TEST_PLAN_INSTRUCTION.format(query_types=_query_type_lines())
+
+    @override
+    def _data(self, request: FrozenModel) -> str:
         plan_request = TestPlanPromptRequest.model_validate(request)
-        instruction = TEST_PLAN_INSTRUCTION.format(
-            case_count=plan_request.case_count,
-            query_types=_query_type_lines(plan_request.query_types),
+        return (
+            f"{_rendered_profile(plan_request.profile)}\n\n"
+            f"Allowed query types: {_allowed_query_types(plan_request.query_types)}\n"
+            f"Test cases to plan: {plan_request.case_count}"
         )
-        return f"{instruction}\n\n{_rendered_profile(plan_request.profile)}"
 
 
 class CaseWritingPrompt(Prompt):
     name = PromptName.TESTSET_CASE_WRITING
+    shows_date = True
 
     @override
-    def _render(self, request: FrozenModel) -> str:
+    def _instruction(self, request: FrozenModel) -> str:
+        return CASE_WRITING_INSTRUCTION.format(unanswerable_answer=UNANSWERABLE_EXPECTED_ANSWER)
+
+    @override
+    def _data(self, request: FrozenModel) -> str:
         writing_request = CaseWritingPromptRequest.model_validate(request)
-        instruction = CASE_WRITING_INSTRUCTION.format(
-            unanswerable_answer=UNANSWERABLE_EXPECTED_ANSWER,
-            personas=", ".join(writing_request.personas),
-            styles=", ".join(writing_request.styles),
-        )
         seeds = "\n\n".join(
             _rendered_seed(position, seed, writing_request.concept_characters)
             for position, seed in enumerate(writing_request.seed_sets, start=1)
         )
-        return f"{instruction}\n\n{seeds}"
+        return (
+            f"{seeds}\n\n"
+            f"Personas: {', '.join(writing_request.personas)}\n"
+            f"Styles: {', '.join(writing_request.styles)}"
+        )

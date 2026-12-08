@@ -164,7 +164,7 @@ def test_hybrid_bm25_rerank_strategy_reranks_candidates_with_llm(ingested_harnes
         if any(
             RERANKER_PROMPT_MARKER in (message.content or "")
             for message in messages
-            if message.role == "user"
+            if message.role == "system"
         )
     ]
     assert reranker_calls, "the reranker prompt must reach the language model"

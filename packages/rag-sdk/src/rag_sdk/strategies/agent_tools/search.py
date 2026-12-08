@@ -1,7 +1,7 @@
 from collections.abc import Mapping
 from typing import ClassVar, override
 
-from pydantic import JsonValue
+from pydantic import Field, JsonValue
 
 from rag_sdk.chunks.schemas import AgentToolName, RetrievedChunk
 from rag_sdk.core.schemas import FrozenModel
@@ -14,11 +14,13 @@ SEARCH_TOOL_NAME: AgentToolName = "search"
 SEARCH_SNIPPET_CHARACTERS = 500
 RESULT_LINE_SEPARATOR = "\n"
 NO_RESULTS = "no results"
+MINIMUM_SEARCH_TOP_K = 1
+MAXIMUM_SEARCH_TOP_K = 20
 
 
 class SearchToolArguments(FrozenModel):
     query: str
-    top_k: int | None = None
+    top_k: int | None = Field(default=None, ge=MINIMUM_SEARCH_TOP_K, le=MAXIMUM_SEARCH_TOP_K)
 
 
 def _found_by_search(chunk: RetrievedChunk) -> RetrievedChunk:
@@ -47,16 +49,27 @@ class SearchTool(AgentTool):
             name=self.name,
             description=(
                 "Hybrid (semantic + lexical) search over the knowledge base chunks. "
-                "Returns chunk ids, concept paths and snippets."
+                "Returns chunk ids, concept paths and snippets. A good query holds the names, "
+                "codes and key words of one topic, not the full question. Search each topic of "
+                "the question on its own."
             ),
             parameters_schema={
                 "type": "object",
                 "properties": {
-                    "query": {"type": "string", "description": "Search query text"},
+                    "query": {
+                        "type": "string",
+                        "description": "The names, codes and key words of one topic",
+                    },
                     "top_k": {
                         "type": "integer",
-                        "description": "Number of chunks to return",
+                        "description": (
+                            f"Number of chunks to return, from {MINIMUM_SEARCH_TOP_K} to "
+                            f"{MAXIMUM_SEARCH_TOP_K}. Keep the default unless the results "
+                            "miss the topic."
+                        ),
                         "default": self._search_result_count,
+                        "minimum": MINIMUM_SEARCH_TOP_K,
+                        "maximum": MAXIMUM_SEARCH_TOP_K,
                     },
                 },
                 "required": ["query"],

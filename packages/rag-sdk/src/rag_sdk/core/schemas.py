@@ -30,6 +30,7 @@ class FrozenModel(BaseModel):
 class ModelUsage(FrozenModel):
     prompt_tokens: int = Field(default=0, ge=0)
     completion_tokens: int = Field(default=0, ge=0)
+    cached_prompt_tokens: int = Field(default=0, ge=0)
     cost_usd: float | None = None
 
     @property
@@ -40,6 +41,7 @@ class ModelUsage(FrozenModel):
         return ModelUsage(
             prompt_tokens=self.prompt_tokens + other.prompt_tokens,
             completion_tokens=self.completion_tokens + other.completion_tokens,
+            cached_prompt_tokens=self.cached_prompt_tokens + other.cached_prompt_tokens,
             cost_usd=_summed_cost(self, other),
         )
 
@@ -47,6 +49,7 @@ class ModelUsage(FrozenModel):
 class TokenUsage(FrozenModel):
     prompt_tokens: int = 0
     completion_tokens: int = 0
+    cached_prompt_tokens: int = 0
     model_calls: int = 0
     cost_usd: float | None = None
 

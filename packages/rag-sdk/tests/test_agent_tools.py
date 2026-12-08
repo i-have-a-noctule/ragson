@@ -9,7 +9,7 @@ from rag_sdk.strategies.agentic_toolbox import AgenticToolbox
 from rag_sdk.strategies.rag_strategies.agentic_prompts import (
     NAVIGATION_INSTRUCTION,
     AgentNavigationPrompt,
-    ConversationRequest,
+    NavigationRequest,
 )
 from rag_sdk.tables.extraction import asset_table_identifier
 from rag_sdk.tables.profiling import typed_table
@@ -28,18 +28,22 @@ def test_toolbox_reports_unknown_tools_and_bad_arguments():
     assert toolbox.tool_specs() == ()
 
 
-def test_navigation_prompt_text_is_unchanged_without_extra_tools():
+def test_navigation_prompt_keeps_the_question_out_of_the_system_message():
     prompt = AgentNavigationPrompt()
-    request = ConversationRequest(question="What grew?", messages=())
-    assert prompt.generate(request).endswith(f"\n\n{NAVIGATION_INSTRUCTION}\n\nWhat grew?")
+    request = NavigationRequest(question="What grew?", max_tool_turns=6)
+    system, user = prompt.messages(request)
+    assert system.role == "system"
+    assert system.content == NAVIGATION_INSTRUCTION
+    assert user.content is not None
+    assert user.content.endswith("Question: What grew?\n\nTool turns: at most 6.")
 
 
-def test_navigation_prompt_lists_extra_tool_guidance():
+def test_navigation_prompt_lists_extra_tool_guidance_in_the_instruction():
     prompt = AgentNavigationPrompt()
-    request = ConversationRequest(
-        question="What grew?", messages=(), tool_guidance=("query_table: run one SELECT.",)
+    request = NavigationRequest(
+        question="What grew?", max_tool_turns=6, tool_guidance=("query_table: run one SELECT.",)
     )
-    assert "More tools:\n- query_table: run one SELECT.\n\nWhat grew?" in prompt.generate(request)
+    assert prompt.instruction(request).endswith("More tools:\n- query_table: run one SELECT.")
 
 
 @pytest.fixture

@@ -2,6 +2,7 @@ from abc import abstractmethod
 from typing import ClassVar, final
 
 from rag_sdk.core.component import ModelBackedComponent
+from rag_sdk.core.prompt_versions import record_prompt_version
 from rag_sdk.core.schemas import JsonObject
 from rag_sdk.language_models.schemas import (
     CompletionRequest,
@@ -24,6 +25,9 @@ class LanguageModel(ModelBackedComponent):
         }
         if request.prompt_name is not None:
             metadata["prompt"] = request.prompt_name
+        if request.prompt_name is not None and request.prompt_version is not None:
+            metadata["prompt_version"] = request.prompt_version
+            record_prompt_version(request.prompt_name, request.prompt_version)
         if request.tool_choice is not None:
             metadata["tool_choice"] = request.tool_choice
         generation = GenerationRequest(

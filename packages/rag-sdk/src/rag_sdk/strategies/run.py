@@ -108,6 +108,7 @@ class StrategyRun:
         return TokenUsage(
             prompt_tokens=self._usage.prompt_tokens,
             completion_tokens=self._usage.completion_tokens,
+            cached_prompt_tokens=self._usage.cached_prompt_tokens,
             model_calls=self._model_calls,
             cost_usd=self._usage.cost_usd if self._model_calls else None,
         )
