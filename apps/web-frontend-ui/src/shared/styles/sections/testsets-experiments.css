@@ -510,12 +510,81 @@
 	min-height: 64px;
 }
 
-/* New experiment: the setup fields, then one row per contender with its pipeline drawn. */
+/* New experiment: the setup fields beside what they fix for every contender, then one row per
+   contender with its pipeline drawn. */
+.experiment-setup-layout {
+	display: grid;
+	gap: var(--spacing-24) var(--spacing-48);
+	grid-template-columns: minmax(0, 1fr) minmax(0, 360px);
+	align-items: start;
+}
+
 .experiment-setup {
 	display: grid;
-	gap: var(--spacing-16) var(--spacing-20);
-	grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+	gap: var(--spacing-20) var(--spacing-24);
+	grid-template-columns: repeat(2, minmax(0, 1fr));
 	align-items: start;
+}
+
+.experiment-setup-wide {
+	grid-column: 1 / -1;
+}
+
+/* The summary is a data canvas (a Panel): its facts are rows split by hairlines, never boxes. */
+.setup-summary-facts {
+	display: grid;
+	margin: 0;
+}
+
+.setup-summary-fact {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--spacing-12);
+	padding: var(--spacing-8) 0;
+	border-top: 1px solid var(--border-hairline);
+}
+
+.setup-summary-fact dt {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-size: var(--text-label-sm);
+	color: var(--text-subtle);
+}
+
+.setup-summary-fact dt svg {
+	width: 14px;
+	height: 14px;
+}
+
+.setup-summary-fact dd {
+	margin: 0;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: var(--text-label);
+	color: var(--text-strong);
+	font-variant-numeric: tabular-nums;
+}
+
+.setup-summary-skeleton {
+	display: block;
+	width: 48px;
+	height: 14px;
+}
+
+@media (max-width: 1100px) {
+	.experiment-setup-layout {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+@media (max-width: 640px) {
+	.experiment-setup {
+		grid-template-columns: minmax(0, 1fr);
+	}
 }
 
 .contender-legend {
