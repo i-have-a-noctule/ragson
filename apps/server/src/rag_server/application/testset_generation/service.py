@@ -10,6 +10,7 @@ from rag_sdk.knowledge.base import KnowledgeBaseLoader
 from rag_sdk.language_models.base import LanguageModel
 from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.tracing.schemas import ObservationUpdate, RootObservationRequest
+from rag_server.agents.testset_generation.depth import DEPTH_PROFILES
 from rag_server.agents.testset_generation.errors import TestsetGenerationAgentError
 from rag_server.agents.testset_generation.pipeline import generate_testset
 from rag_server.agents.testset_generation.schemas import (
@@ -140,17 +141,19 @@ class TestsetGenerationService:
 
     def start(self, request: TestsetGenerationRequest) -> TestsetGeneration:
         ensure_knowledge_base_exists(request.knowledge_base_id, self._settings)
+        case_count = DEPTH_PROFILES[request.depth].case_count
         maximum_cases = self._settings.testset_generation_max_cases
-        if request.case_count > maximum_cases:
+        if case_count > maximum_cases:
             raise TestsetGenerationTooLargeError(
-                case_count=request.case_count, maximum_cases=maximum_cases
+                depth=request.depth, case_count=case_count, maximum_cases=maximum_cases
             )
         key = self._resolver.resolve_tool_calling_language_model(request.language_model)
         language_model = self._factory.language_model(key)
         generation = TestsetGeneration(
             generation_id=uuid4().hex,
             knowledge_base_id=request.knowledge_base_id,
-            case_count=request.case_count,
+            depth=request.depth,
+            case_count=case_count,
             language_model=ProviderSelection(connection_id=key.connection_id, model=key.model),
             started_at=datetime.now(UTC),
         )
@@ -159,7 +162,8 @@ class TestsetGenerationService:
             "testset_generation_started",
             generation_id=generation.generation_id,
             knowledge_base_id=request.knowledge_base_id,
-            case_count=request.case_count,
+            depth=request.depth,
+            case_count=case_count,
             model=key.model,
         )
         return generation
@@ -210,7 +214,7 @@ class TestsetGenerationService:
         output = await generate_testset(
             GenerationInput(
                 bundle=bundle,
-                case_count=request.case_count,
+                depth_profile=DEPTH_PROFILES[request.depth],
                 random_seed=self._settings.execution_random_seed,
             ),
             language_model=language_model,

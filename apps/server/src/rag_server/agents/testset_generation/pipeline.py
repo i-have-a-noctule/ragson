@@ -15,6 +15,7 @@ from rag_sdk.language_models.base import LanguageModel
 from rag_sdk.prompts.schemas import PromptName
 from rag_server.agents.testset_generation.agents import case_writing_agent, planning_agent
 from rag_server.agents.testset_generation.concept_trust import current_concept_paths
+from rag_server.agents.testset_generation.depth import DepthProfile
 from rag_server.agents.testset_generation.errors import (
     EmptyKnowledgeBaseError,
     GenerationRunError,
@@ -53,8 +54,8 @@ SINGLE_STEP_TOTAL = 1
 PLANNING_STEP = "plan the test mix"
 
 
-def _target_case_count(requested_case_count: int, profile: KnowledgeBaseProfile) -> int:
-    return min(requested_case_count, profile.concept_count * SEED_REUSES_PER_CONCEPT)
+def _target_case_count(depth_profile: DepthProfile, profile: KnowledgeBaseProfile) -> int:
+    return min(depth_profile.case_count, profile.concept_count * SEED_REUSES_PER_CONCEPT)
 
 
 async def _planned_test_mix(
@@ -62,6 +63,7 @@ async def _planned_test_mix(
     bundle: KnowledgeBundle,
     target_case_count: int,
     *,
+    depth_profile: DepthProfile,
     language_model: LanguageModel,
     settings: Settings,
 ) -> tuple[TestPlan, ModelUsage]:
@@ -70,7 +72,9 @@ async def _planned_test_mix(
     )
     agent = planning_agent(model, output_retries=settings.agent_output_retries)
     prompt = TestPlanPrompt().generate(
-        TestPlanPromptRequest(profile=profile, case_count=target_case_count)
+        TestPlanPromptRequest(
+            profile=profile, case_count=target_case_count, query_types=depth_profile.query_types
+        )
     )
     try:
         run = await agent.run(
@@ -82,7 +86,9 @@ async def _planned_test_mix(
         )
     except AgentRunError as error:
         raise GenerationRunError(step=PLANNING_STEP, reason=str(error)) from error
-    quotas = normalised_quotas(run.output.plan, profile, target_case_count)
+    quotas = normalised_quotas(
+        run.output.plan, profile, target_case_count, depth_profile.query_types
+    )
     return run.output.plan.model_copy(update={"quotas": quotas}), model.usage
 
 
@@ -93,6 +99,7 @@ class CaseWriter:
         bundle: KnowledgeBundle,
         language_model: LanguageModel,
         settings: Settings,
+        depth_profile: DepthProfile,
         target_case_count: int,
         random_seed: int,
         now: datetime,
@@ -101,6 +108,7 @@ class CaseWriter:
         self._bundle = bundle
         self._language_model = language_model
         self._settings = settings
+        self._depth_profile = depth_profile
         self._target_case_count = target_case_count
         self._rng = random.Random(random_seed)
         self._now = now
@@ -156,6 +164,8 @@ class CaseWriter:
             CaseWritingPromptRequest(
                 seed_sets=seed_batch,
                 concept_characters=self._settings.testset_generation_concept_characters,
+                personas=self._depth_profile.personas,
+                styles=self._depth_profile.styles,
             )
         )
         try:
@@ -225,18 +235,25 @@ async def generate_testset(
         )
     )
     profile = knowledge_base_profile(bundle, now=now)
-    target_case_count = _target_case_count(generation_input.case_count, profile)
+    depth_profile = generation_input.depth_profile
+    target_case_count = _target_case_count(depth_profile, profile)
     if target_case_count == 0:
         raise EmptyKnowledgeBaseError(knowledge_base_id=bundle.knowledge_base_id)
     progress(ProgressUpdate(step=GENERATION_STEP_PLANNING, done=0, total=SINGLE_STEP_TOTAL))
     plan, planning_usage = await _planned_test_mix(
-        profile, bundle, target_case_count, language_model=language_model, settings=settings
+        profile,
+        bundle,
+        target_case_count,
+        depth_profile=depth_profile,
+        language_model=language_model,
+        settings=settings,
     )
     plan_listener(plan)
     writer = CaseWriter(
         bundle=bundle,
         language_model=language_model,
         settings=settings,
+        depth_profile=depth_profile,
         target_case_count=target_case_count,
         random_seed=generation_input.random_seed,
         now=now,

@@ -61,6 +61,12 @@ class QueryType(StrEnum):
     UNANSWERABLE = "unanswerable"
 
 
+class TestsetDepth(StrEnum):
+    QUICK = "quick"
+    BALANCED = "balanced"
+    EXTENSIVE = "extensive"
+
+
 class QueryTypeQuota(FrozenModel):
     query_type: QueryType
     count: int = Field(ge=0)

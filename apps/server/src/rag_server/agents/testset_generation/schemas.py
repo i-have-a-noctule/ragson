@@ -2,6 +2,7 @@ from pydantic import Field
 
 from rag_sdk.core.schemas import FrozenModel, ModelUsage
 from rag_sdk.knowledge.schemas import ConceptDoc, KnowledgeBundle
+from rag_server.agents.testset_generation.depth import DepthProfile
 from rag_server.infrastructure.app_database.schemas import QueryType, TestPlan
 
 GENERATION_STEP_READING = "reading"
@@ -77,16 +78,19 @@ class TestPlanPromptRequest(FrozenModel):
 
     profile: KnowledgeBaseProfile
     case_count: int = Field(ge=1)
+    query_types: frozenset[QueryType]
 
 
 class CaseWritingPromptRequest(FrozenModel):
     seed_sets: tuple[SeedSet, ...]
     concept_characters: int = Field(ge=1)
+    personas: tuple[str, ...] = Field(min_length=1)
+    styles: tuple[str, ...] = Field(min_length=1)
 
 
 class GenerationInput(FrozenModel):
     bundle: KnowledgeBundle
-    case_count: int = Field(ge=1)
+    depth_profile: DepthProfile
     random_seed: int
 
 

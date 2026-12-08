@@ -1,17 +1,23 @@
 import time
 from typing import override
 
+import pytest
 from fastapi.testclient import TestClient
 
 from rag_sdk.core.schemas import JsonObject
 from rag_sdk.language_models.errors import LanguageModelAuthenticationError
 from rag_sdk.language_models.schemas import CompletionRequest, CompletionResult, ToolCall
 from rag_sdk.testing.language_models import FAKE_USAGE, FakeLanguageModel
+from rag_server.agents.testset_generation.depth import DEPTH_PROFILES
 from rag_server.application.providers.errors import ModelCannotCallToolsError
+from rag_server.application.testset_generation import service as testset_generation_service
 from rag_server.composition import get_provider_factory, get_provider_selection_resolver
+from rag_server.infrastructure.app_database.schemas import TestsetDepth
 from tests.conftest import (
     DEMO_KNOWLEDGE_BASE_ID,
     FakeProviderSelectionResolver,
+    TestHarness,
+    build_harness,
     write_demo_bundle,
 )
 from tests.test_api_e2e import make_client
@@ -22,6 +28,7 @@ BM25_QUOTE = "Ranking léxico Okapi BM25"
 SETTLED_STATUSES = ("completed", "failed")
 POLL_INTERVAL_SECONDS = 0.05
 TIMEOUT_SECONDS = 15.0
+SCRIPTED_CASE_COUNT = 5
 
 
 def output_call(arguments: JsonObject) -> CompletionResult:
@@ -98,9 +105,11 @@ class FailingAuthenticationModel(FakeLanguageModel):
         raise LanguageModelAuthenticationError("the API key was rejected")
 
 
-def generation_client(tmp_path, language_model: FakeLanguageModel) -> TestClient:
+def generation_client(
+    tmp_path, language_model: FakeLanguageModel, harness: TestHarness | None = None
+) -> TestClient:
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
-    client, _ = make_client(tmp_path)
+    client, _ = make_client(tmp_path, harness)
     client.app.dependency_overrides[get_provider_factory] = lambda: FakeProviderFactory(  # pyright: ignore[reportAttributeAccessIssue]
         language_model
     )
@@ -117,16 +126,30 @@ def wait_for_generation(client: TestClient, status_url: str) -> dict:
     raise TimeoutError(f"{status_url} did not settle")
 
 
+@pytest.fixture
+def scripted_quick_depth(monkeypatch: pytest.MonkeyPatch) -> None:
+    quick_profile = DEPTH_PROFILES[TestsetDepth.QUICK].model_copy(
+        update={"case_count": SCRIPTED_CASE_COUNT}
+    )
+    monkeypatch.setattr(
+        testset_generation_service,
+        "DEPTH_PROFILES",
+        {**DEPTH_PROFILES, TestsetDepth.QUICK: quick_profile},
+    )
+
+
+@pytest.mark.usefixtures("scripted_quick_depth")
 def test_generation_saves_a_generated_testset_with_its_plan(tmp_path):
     client = generation_client(tmp_path, scripted_generation_model())
     with client:
         submitted = client.post(
             "/testsets/generations",
-            json={"knowledge_base_id": DEMO_KNOWLEDGE_BASE_ID, "case_count": 5},
+            json={"knowledge_base_id": DEMO_KNOWLEDGE_BASE_ID, "depth": "quick"},
         )
         assert submitted.status_code == 202
         generation = wait_for_generation(client, submitted.json()["status_url"])
         assert generation["status"] == "completed", generation["error"]
+        assert (generation["depth"], generation["case_count"]) == ("quick", SCRIPTED_CASE_COUNT)
         assert (generation["cases_kept"], generation["cases_dropped"]) == (5, 0)
         assert generation["progress"] is None
 
@@ -159,19 +182,34 @@ def test_generation_rejects_a_model_that_cannot_call_tools(tmp_path):
     assert "cannot call tools" in response.json()["detail"]
 
 
-def test_generation_rejects_unknown_knowledge_bases_and_too_many_cases(tmp_path):
+def test_generation_rejects_unknown_knowledge_bases_and_evicted_generations(tmp_path):
     client = generation_client(tmp_path, scripted_generation_model())
     with client:
         unknown = client.post("/testsets/generations", json={"knowledge_base_id": "missing"})
-        too_many = client.post(
-            "/testsets/generations",
-            json={"knowledge_base_id": DEMO_KNOWLEDGE_BASE_ID, "case_count": 500},
-        )
         evicted = client.get("/testsets/generations/not-a-generation")
     assert unknown.status_code == 404
-    assert too_many.status_code == 422
     assert evicted.status_code == 404
     assert "no longer running" in evicted.json()["detail"]
+
+
+def test_generation_rejects_a_depth_above_the_case_cap_and_names_it(tmp_path):
+    client = generation_client(
+        tmp_path,
+        scripted_generation_model(),
+        build_harness(tmp_path, testset_generation_max_cases=60),
+    )
+    with client:
+        too_many = client.post(
+            "/testsets/generations",
+            json={"knowledge_base_id": DEMO_KNOWLEDGE_BASE_ID, "depth": "extensive"},
+        )
+        unknown_depth = client.post(
+            "/testsets/generations",
+            json={"knowledge_base_id": DEMO_KNOWLEDGE_BASE_ID, "depth": "deep"},
+        )
+    assert too_many.status_code == 422
+    assert "extensive depth writes 80 cases" in too_many.json()["detail"]
+    assert unknown_depth.status_code == 422
 
 
 def test_an_authentication_error_fails_the_generation_with_its_message(tmp_path):
