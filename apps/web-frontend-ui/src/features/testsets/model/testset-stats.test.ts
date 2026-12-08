@@ -2,16 +2,44 @@ import { expect, test } from "vitest";
 
 import { testsetStats } from "./testset-stats";
 
-test("sums cases and counts generated testsets", () => {
+const knowledgeBases = [
+	{ id: "policies", ingested: true },
+	{ id: "tickets", ingested: false },
+	{ id: "empty", ingested: true },
+];
+
+test("counts testsets, cases, sources, coverage and testsets ready to run", () => {
 	expect(
-		testsetStats([
-			{ case_count: 120, source: "generated" },
-			{ case_count: 48, source: "user" },
-			{ case_count: 5, source: "seed" },
-		]),
-	).toEqual({ total: 3, cases: 173, generated: 1 });
+		testsetStats(
+			[
+				{
+					case_count: 120,
+					source: "generated",
+					knowledge_base_ids: ["policies"],
+				},
+				{ case_count: 48, source: "user", knowledge_base_ids: ["tickets"] },
+				{ case_count: 5, source: "seed", knowledge_base_ids: ["policies"] },
+				{ case_count: 2, source: "user", knowledge_base_ids: ["deleted"] },
+			],
+			knowledgeBases,
+		),
+	).toEqual({
+		total: 4,
+		cases: 175,
+		bySource: { generated: 1, user: 2, seed: 1 },
+		knowledgeBases: 3,
+		coveredKnowledgeBases: 2,
+		readyToRun: 2,
+	});
 });
 
 test("returns zeros for no testsets", () => {
-	expect(testsetStats([])).toEqual({ total: 0, cases: 0, generated: 0 });
+	expect(testsetStats([], [])).toEqual({
+		total: 0,
+		cases: 0,
+		bySource: { generated: 0, user: 0, seed: 0 },
+		knowledgeBases: 0,
+		coveredKnowledgeBases: 0,
+		readyToRun: 0,
+	});
 });

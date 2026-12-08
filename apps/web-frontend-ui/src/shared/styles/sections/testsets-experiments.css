@@ -210,12 +210,25 @@
 	max-width: 18ch;
 }
 
-/* Testsets list: the knowledge base a testset asks about, and a No index tag when it cannot run yet. */
+/* Testset editor: the knowledge base a testset asks about, and a No index tag when it cannot run yet. */
 .testset-knowledge-base {
 	display: inline-flex;
 	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--spacing-8);
+}
+
+/* Testsets list and editor: a testset that can not run yet. The reason is the tooltip. */
+.testset-attention {
+	display: inline-flex;
+	flex: none;
+	color: var(--status-error);
+	cursor: help;
+}
+
+.testset-attention svg {
+	width: 14px;
+	height: 14px;
 }
 
 /* Experiments overview panels. */

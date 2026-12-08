@@ -1,5 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Database, Layers, List, Plus, Sparkles } from "lucide-react";
+import { Database, Layers, List, Play, Plus } from "lucide-react";
+import type { KnowledgeBaseInfo } from "@/features/knowledge-bases";
 import { useKnowledgeBases } from "@/features/knowledge-bases";
 import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
@@ -14,14 +15,46 @@ import { testsetStats } from "../model/testset-stats";
 import type { TestsetSummary } from "../model/testset-types";
 import { TestsetList } from "./TestsetList";
 
-function TestsetStatTiles({ testsets }: { testsets: TestsetSummary[] }) {
+function TestsetStatTiles({
+	testsets,
+	knowledgeBases,
+}: {
+	testsets: TestsetSummary[];
+	knowledgeBases: KnowledgeBaseInfo[];
+}) {
 	if (testsets.length === 0) return null;
-	const stats = testsetStats(testsets);
+	const stats = testsetStats(testsets, knowledgeBases);
+	const withoutTestset = stats.knowledgeBases - stats.coveredKnowledgeBases;
+	const needAttention = stats.total - stats.readyToRun;
 	return (
 		<StatTiles label="Testset totals">
-			<StatTile icon={Database} label="Testsets" value={stats.total} />
+			<StatTile
+				icon={Database}
+				label="Testsets"
+				value={stats.total}
+				note={`${formatInt(stats.bySource.generated)} by agent · ${formatInt(stats.bySource.user)} by you · ${formatInt(stats.bySource.seed)} built in`}
+			/>
 			<StatTile icon={List} label="Cases" value={formatInt(stats.cases)} />
-			<StatTile icon={Sparkles} label="Generated" value={stats.generated} />
+			<StatTile
+				icon={Layers}
+				label="Knowledge bases covered"
+				value={`${formatInt(stats.coveredKnowledgeBases)} / ${formatInt(stats.knowledgeBases)}`}
+				note={
+					withoutTestset > 0
+						? `${formatInt(withoutTestset)} without a testset`
+						: "Each one has a testset"
+				}
+			/>
+			<StatTile
+				icon={Play}
+				label="Ready to run"
+				value={formatInt(stats.readyToRun)}
+				note={
+					needAttention > 0
+						? `${formatInt(needAttention)} ${needAttention === 1 ? "needs" : "need"} attention`
+						: "Every testset can run"
+				}
+			/>
 		</StatTiles>
 	);
 }
@@ -85,7 +118,10 @@ export function TestsetsPage({ search }: { search: TestsetsSearch }) {
 			)}
 			{knowledgeBases.isSuccess && testsets.isSuccess && (
 				<>
-					<TestsetStatTiles testsets={testsets.data} />
+					<TestsetStatTiles
+						testsets={testsets.data}
+						knowledgeBases={knowledgeBases.data}
+					/>
 					{knowledgeBases.data.length === 0 && testsets.data.length === 0 ? (
 						<EmptyState
 							icon={Layers}
