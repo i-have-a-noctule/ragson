@@ -17,9 +17,11 @@ from rag_server.application.providers.schemas import (
     ResolvedProvidersKey,
     ResolvedRoleKey,
 )
-from rag_server.application.providers.service import ProviderConnectionService
+from rag_server.application.providers.service import (
+    BROKEN_DEFAULT_ERRORS,
+    ProviderConnectionService,
+)
 from rag_server.config import Settings
-from rag_server.infrastructure.local_models.errors import LocalModelNotDownloadedError
 from rag_server.logging_config import get_logger
 
 logger = get_logger(__name__)
@@ -93,8 +95,8 @@ class ProviderSelectionResolver:
             return self._optional(ProviderRole.RERANK, explicit_selection)
         try:
             return self._optional(ProviderRole.RERANK, None)
-        except LocalModelNotDownloadedError as error:
-            logger.info("default_reranker_not_downloaded", model_id=error.model_id)
+        except BROKEN_DEFAULT_ERRORS as error:
+            logger.warning("default_reranker_unusable", reason=str(error))
             return None
 
     def _resolved_judge(

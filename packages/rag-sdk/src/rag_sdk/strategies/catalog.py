@@ -21,7 +21,7 @@ REQUIREMENT_UNAVAILABLE_REASONS: Mapping[StrategyRequirement, str] = {
         "no graph store configured; add a Neo4j connection in Infrastructure"
     ),
     StrategyRequirement.RERANKER: (
-        "no rerank model configured; choose one for the Rerank role in Models"
+        "no rerank model ready; choose one for the Rerank role in Models, or wait for its download"
     ),
     StrategyRequirement.EVIDENCE_JUDGE: "no judge model configured; assign the judge LLM role",
 }

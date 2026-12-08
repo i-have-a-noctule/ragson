@@ -33,7 +33,7 @@ const COMPONENT_GROUPS: Readonly<Record<string, LatencyGroup>> = {
 	lexical_scoring: "scoring",
 	candidate_ranking: "scoring",
 	query_rewriting: "llm_steps",
-	reranking: "llm_steps",
+	reranking: "scoring",
 	agent_reasoning: "llm_steps",
 	answer_generation: "answer",
 };

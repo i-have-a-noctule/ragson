@@ -7,6 +7,7 @@ from rag_sdk.decisions.errors import DecisionFailedError
 from rag_sdk.decisions.schemas import DecisionQuestion, DecisionRequest
 from rag_sdk.reranking.base import Reranker
 from rag_sdk.reranking.errors import RerankingFailedError
+from rag_sdk.reranking.prompts import MAXIMUM_PASSAGE_CHARACTERS
 from rag_sdk.reranking.schemas import PassageJudgment, PassageScoring, RerankerName, RerankRequest
 from rag_sdk.tracing.base import TracingRuntime
 
@@ -35,7 +36,7 @@ def rerank_decision_request(query: str, chunks: Sequence[RetrievedChunk]) -> Dec
         context={
             QUERY_KEY: query,
             **{
-                passage_key(number): chunk.text
+                passage_key(number): chunk.text[:MAXIMUM_PASSAGE_CHARACTERS]
                 for number, chunk in zip(passage_numbers, chunks, strict=True)
             },
         },

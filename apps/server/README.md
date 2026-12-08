@@ -30,7 +30,7 @@ domain/                 # Lógica de negocio pura (sin clientes I/O)
 ├── core/               #   kernel compartido: Chunk/RetrievedChunk/RAGResult + latencia
 ├── strategies/         #   RAGQuery + 7 estrategias (Strategy) + parámetros por estrategia
 ├── retrieval/          #   Vector / BM25 / Hybrid (RRF) / Graph retrievers
-├── reranking/          #   Reranker (Protocol) + LLM listwise + evidence judge
+├── reranking/          #   Reranker (Protocol) + decision model + evidence judge
 ├── chunking/           #   6 chunkers (Strategy) + config de chunking + IngestionReport
 ├── evaluation/         #   Gates anti-alucinación, métricas, scorecards y calibración
 └── knowledge/          #   OKF v0.2: schemas + loader permisivo
@@ -54,7 +54,7 @@ dependencias es siempre hacia dentro: `api → application → domain ← infras
 |---|---|
 | `simple` | búsqueda semántica |
 | `hybrid_bm25` | vector + BM25 fusionados con RRF |
-| `hybrid_bm25_rerank` | híbrido + reranker LLM listwise |
+| `hybrid_bm25_rerank` | híbrido + modelo de rerank (cross-encoder local por defecto) o modelo de decisión |
 | `evidence_judge` | híbrido + evidence judge: LLM-as-judge que pondera relevancia, trust tier, status y staleness |
 | `knowledge_graph` | siembra vectorial → expansión en grafo Neo4j → decay por saltos |
 | `multi_query` | N variantes de la pregunta (LLM) → recuperación por variante → fusión RRF |

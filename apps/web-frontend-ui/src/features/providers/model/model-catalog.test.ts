@@ -44,7 +44,7 @@ const defaults: RoleDefaultsView = {
 		judge_llm: "fallback",
 		embedding: "environment",
 		decision: "none",
-		rerank: "fallback",
+		rerank: "none",
 	},
 };
 
@@ -85,7 +85,6 @@ test("lists role defaults first, then local models, then catalog matches", () =>
 	expect(catalog[0].usedBy.map(describeRoleUsage)).toEqual([
 		"LLM",
 		"Judge LLM (fallback)",
-		"Rerank (fallback)",
 	]);
 });
 

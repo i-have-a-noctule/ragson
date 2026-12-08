@@ -124,13 +124,13 @@ test("the role opens on its default, else the first remote connection", () => {
 	expect(initialRoleConnectionId("rerank", defaults(null), providers)).toBe(
 		cohere.connection_id,
 	);
-	const listwiseDefault = defaults({
+	const llmConnectionDefault = defaults({
 		connection_id: anthropic.connection_id,
 		model: "claude-sonnet-5-5",
 	});
-	expect(initialRoleConnectionId("rerank", listwiseDefault, providers)).toBe(
-		cohere.connection_id,
-	);
+	expect(
+		initialRoleConnectionId("rerank", llmConnectionDefault, providers),
+	).toBe(cohere.connection_id);
 	expect(isRoleDefault("rerank", cohereDefault, cohere.connection_id)).toBe(
 		true,
 	);
