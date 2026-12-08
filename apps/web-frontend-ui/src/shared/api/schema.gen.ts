@@ -1131,6 +1131,8 @@ export interface components {
         AnswerGeneratorName: "single_prompt" | "cite_first";
         /** AuthSessionResponse */
         AuthSessionResponse: {
+            /** Remember Device Days */
+            remember_device_days: number;
             /** Setup Required */
             setup_required: boolean;
             /** Signed In */
@@ -3385,6 +3387,11 @@ export interface components {
              */
             password: string;
             /**
+             * Remember Device
+             * @default true
+             */
+            remember_device: boolean;
+            /**
              * Setup Token
              * Format: password
              */
@@ -3399,6 +3406,11 @@ export interface components {
              * Format: password
              */
             password: string;
+            /**
+             * Remember Device
+             * @default true
+             */
+            remember_device: boolean;
             /** Username */
             username: string;
         };

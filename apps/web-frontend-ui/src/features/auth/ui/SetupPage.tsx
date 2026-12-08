@@ -1,10 +1,12 @@
+import { useQuery } from "@tanstack/react-query";
 import { Terminal, UserPlus, UserRound } from "lucide-react";
 import { type SyntheticEvent, useState } from "react";
-
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
+import { OptionCheckbox } from "@/shared/ui/OptionCheckbox";
 import { useSetUpAdmin } from "../api/auth-mutations";
+import { authQueries } from "../api/auth-queries";
 import { type AuthFailure, setupFailure } from "../model/auth-failures";
 import { SIGNED_IN_HOME } from "../model/auth-redirect";
 import {
@@ -13,6 +15,7 @@ import {
 	usernameProblem,
 } from "../model/credential-rules";
 import { formText } from "../model/form-values";
+import { rememberDeviceLabel } from "../model/remember-device";
 import { AuthFailureAlert } from "./AuthFailureAlert";
 import { AuthLayout } from "./AuthLayout";
 import { PasswordField } from "./PasswordField";
@@ -29,6 +32,9 @@ const FIELD = {
 export function SetupPage() {
 	const setUpAdmin = useSetUpAdmin();
 	const [failure, setFailure] = useState<AuthFailure | null>(null);
+	const [rememberDevice, setRememberDevice] = useState(true);
+	const rememberDeviceDays = useQuery(authQueries.session()).data
+		?.remember_device_days;
 	const [setupToken, setSetupToken] = useState("");
 
 	async function submit(event: SyntheticEvent<HTMLFormElement>) {
@@ -49,6 +55,7 @@ export function SetupPage() {
 				setup_token: setupToken.trim(),
 				username,
 				password,
+				remember_device: rememberDevice,
 			});
 			window.location.assign(SIGNED_IN_HOME);
 		} catch (cause) {
@@ -96,6 +103,12 @@ export function SetupPage() {
 					name={FIELD.repeatedPassword}
 					label="Repeat the password"
 					autoComplete="new-password"
+				/>
+				<OptionCheckbox
+					id="setup-remember-device"
+					title={rememberDeviceLabel(rememberDeviceDays)}
+					checked={rememberDevice}
+					onCheckedChange={setRememberDevice}
 				/>
 				<Button
 					type="submit"
