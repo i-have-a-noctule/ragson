@@ -53,6 +53,7 @@ from rag_server.application.knowledge_base_drafts.organisers import (
     ComposerModels,
     OrganiserModelResolver,
 )
+from rag_server.application.knowledge_base_drafts.parse_cache import ensure_parses
 from rag_server.application.knowledge_base_drafts.pipeline import (
     compose_bundle,
     convert_documents,
@@ -513,6 +514,7 @@ class KnowledgeBaseDraftService:
                 prepare_imported_bundle, paths, self._settings
             )
             draft.ignored_files = [*draft.ignored_files, *unpacked_ignored]
+            await asyncio.to_thread(ensure_parses, paths.draft_bundle, self._converter)
             write_okflint_manifest(paths)
             findings, validators_run = await asyncio.to_thread(
                 validate_bundle, self._validators, paths, partial(_record_draft_progress, draft)

@@ -570,14 +570,14 @@ def test_an_okf_zip_is_imported_kept_as_uploaded_and_deletable(tmp_path):
         assert draft["status"] == "ready", draft["error"]
         assert draft["mode"] == "import_bundle"
         assert draft["composer"] is None
-        assert set(draft["ignored_files"]) == {"wiki/diagram.png", "../escape.md"}
+        assert set(draft["ignored_files"]) == {"../escape.md"}
         concept_paths = {entry["path"] for entry in draft["tree"] if entry["kind"] == "concept"}
         assert "concepts/reranking.md" in concept_paths
 
         assert client.post(f"/knowledge-bases/{IMPORTED_ID}/draft/publish").status_code == 200
         bundle_root = harness.settings.knowledge_bases_directory / IMPORTED_ID
         assert (bundle_root / "concepts" / "reranking.md").is_file()
-        assert not (bundle_root / "diagram.png").exists()
+        assert (bundle_root / "diagram.png").read_bytes() == b"png"
         origins = {kb["id"]: kb["origin"] for kb in client.get("/knowledge-bases").json()}
         assert origins[IMPORTED_ID] == "imported"
 
@@ -587,6 +587,35 @@ def test_an_okf_zip_is_imported_kept_as_uploaded_and_deletable(tmp_path):
 
         assert client.delete(f"/knowledge-bases/{IMPORTED_ID}").status_code == 204
         assert not bundle_root.exists()
+
+
+NOTES_METADATA = (
+    '---\ntype: reference\ntitle: "Notes"\nresource: "notes.txt"\n---\n\nThe team notes.\n'
+)
+
+
+def test_an_imported_asset_is_kept_and_parsed_for_the_indexes(tmp_path):
+    client, harness, _ = _organised_client(tmp_path)
+    files = _bundle_files(tmp_path)
+    files["notes.txt"] = ONBOARDING_TEXT.encode()
+    files["notes.txt.md"] = NOTES_METADATA.encode()
+    with client:
+        assert _import(client, IMPORTED_ID, [("wiki.zip", _zipped(files))]).status_code == 202
+        draft = _wait_for_draft(client, IMPORTED_ID)
+        assert draft["status"] == "ready", draft["error"]
+        tree = {entry["path"]: entry for entry in draft["tree"]}
+        assert tree["notes.txt"]["kind"] == "asset"
+        assert tree["notes.txt"]["parsed"] is True
+        assert client.post(f"/knowledge-bases/{IMPORTED_ID}/draft/publish").status_code == 200
+
+    bundle_root = harness.settings.knowledge_bases_directory / IMPORTED_ID
+    assert (bundle_root / "notes.txt").read_bytes() == ONBOARDING_TEXT.encode()
+    bundle = OKFKnowledgeBaseLoader().load(
+        KnowledgeBaseSource(knowledge_base_id=IMPORTED_ID, root=bundle_root)
+    )
+    notes = next(concept for concept in bundle.concepts if concept.path == "notes.txt.md")
+    assert notes.asset_path == "notes.txt"
+    assert "security briefing" in notes.body
 
 
 def test_a_dropped_folder_is_imported_from_relative_paths(tmp_path):

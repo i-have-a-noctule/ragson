@@ -1,5 +1,6 @@
 import re
 import shutil
+import stat
 import zipfile
 from collections.abc import Sequence
 from pathlib import Path, PurePosixPath
@@ -18,9 +19,8 @@ from rag_server.application.knowledge_base_drafts.storage import store_upload
 from rag_server.config import Settings
 
 ARCHIVE_SUFFIX = ".zip"
-MARKDOWN_SUFFIX = ".md"
 COPY_CHUNK_BYTES = 1024 * 1024
-TEXT_ENCODING = "utf-8"
+ZIP_UNIX_MODE_SHIFT = 16
 FILE_COUNT_LIMIT = "bundle file count"
 UNPACKED_SIZE_LIMIT = "unpacked bundle size"
 IGNORED_PATH_PARTS = frozenset({"__MACOSX", ".DS_Store", ".git"})
@@ -67,7 +67,7 @@ async def store_bundle_uploads(
         raw_path = relative_paths[position] if position < len(relative_paths) else ""
         raw_path = raw_path or upload.filename or ""
         relative_path = _safe_relative_path(raw_path)
-        if relative_path is None or relative_path.suffix.lower() != MARKDOWN_SUFFIX:
+        if relative_path is None:
             ignored.append(raw_path)
             continue
         stored = await store_upload(
@@ -78,6 +78,10 @@ async def store_bundle_uploads(
         )
         remaining_total_bytes -= stored.size_bytes
     return ignored
+
+
+def _is_symbolic_link(member: zipfile.ZipInfo) -> bool:
+    return stat.S_ISLNK(member.external_attr >> ZIP_UNIX_MODE_SHIFT)
 
 
 def _extract_member(
@@ -110,7 +114,7 @@ def _unpack_archive(paths: KnowledgeBaseUploadPaths, settings: Settings) -> list
                 )
             for member in members:
                 relative_path = _safe_relative_path(member.filename)
-                if relative_path is None or relative_path.suffix.lower() != MARKDOWN_SUFFIX:
+                if relative_path is None or _is_symbolic_link(member):
                     ignored.append(member.filename)
                     continue
                 remaining_bytes -= _extract_member(
