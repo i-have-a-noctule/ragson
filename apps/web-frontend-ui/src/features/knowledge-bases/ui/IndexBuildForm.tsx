@@ -8,6 +8,7 @@ import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { StepBar } from "@/shared/ui/StepBar";
+import { useFileHandling } from "../api/knowledge-base-draft-queries";
 import { useBuildIndex } from "../api/knowledge-base-mutations";
 import { chunkerCatalogQueryOptions } from "../api/knowledge-base-queries";
 import {
@@ -21,6 +22,8 @@ import {
 	type ParameterDrafts,
 	readChunkingDraft,
 } from "../model/chunking-draft";
+import { hasSpreadsheet } from "../model/file-routes";
+import type { TabularStrategy } from "../model/knowledge-base-draft-types";
 import type {
 	ChunkerName,
 	IndexInfo,
@@ -31,6 +34,7 @@ import {
 	embeddingReadiness,
 	firstUnready,
 } from "../model/step-readiness";
+import { DEFAULT_TABULAR_STRATEGY } from "../model/tabular-strategy";
 import { ChunkingPreviewDrawer } from "./ChunkingPreviewDrawer";
 import {
 	ChunkingStrategyFields,
@@ -38,6 +42,7 @@ import {
 } from "./ChunkingStrategyFields";
 import { EmbeddingPicker } from "./EmbeddingPicker";
 import { ReadinessHint } from "./ReadinessHint";
+import { TabularStrategyField } from "./TabularStrategyField";
 
 type IndexTarget = "new" | "replace";
 
@@ -75,6 +80,17 @@ export function IndexBuildForm({
 		: null;
 
 	const [includeBreadcrumb, setIncludeBreadcrumb] = useState(false);
+	const [chosenTabularStrategy, setChosenTabularStrategy] =
+		useState<TabularStrategy | null>(null);
+	const fileHandling = useFileHandling();
+	const tabularStrategy =
+		chosenTabularStrategy ??
+		fileHandling.data?.default_tabular_strategy ??
+		DEFAULT_TABULAR_STRATEGY;
+	const holdsSpreadsheet = hasSpreadsheet(
+		knowledgeBase.source_files.map((file) => file.file_name),
+		fileHandling.data?.routes ?? [],
+	);
 	const chunkerCatalog = useQuery(chunkerCatalogQueryOptions());
 	const parameters = chunkerParametersOf(chunkerCatalog.data, chunker);
 	const draft = readChunkingDraft(
@@ -82,6 +98,7 @@ export function IndexBuildForm({
 		parameters,
 		drafts,
 		includeBreadcrumb,
+		holdsSpreadsheet ? tabularStrategy : DEFAULT_TABULAR_STRATEGY,
 	);
 	const invalidKey = draft.ok ? null : draft.invalidKey;
 	const isStarting = buildIndex.isPending;
@@ -191,6 +208,12 @@ export function IndexBuildForm({
 				onDraftChange={(key, value) => setDrafts({ ...drafts, [key]: value })}
 				onIncludeBreadcrumbChange={setIncludeBreadcrumb}
 			/>
+			{holdsSpreadsheet && (
+				<TabularStrategyField
+					value={tabularStrategy}
+					onChange={setChosenTabularStrategy}
+				/>
+			)}
 
 			<fieldset className="form-step">
 				<legend className="form-step-title">

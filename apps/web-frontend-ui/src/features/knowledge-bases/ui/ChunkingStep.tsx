@@ -1,30 +1,29 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, LayoutGrid } from "lucide-react";
 import { type SyntheticEvent, useId, useState } from "react";
-import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { StepBar } from "@/shared/ui/StepBar";
+import { useFileHandling } from "../api/knowledge-base-draft-queries";
 import { chunkerCatalogQueryOptions } from "../api/knowledge-base-queries";
 import {
 	chunkerParametersOf,
 	type ParameterDrafts,
 	readChunkingDraft,
 } from "../model/chunking-draft";
+import type { TabularStrategy } from "../model/knowledge-base-draft-types";
 import type {
 	ChunkerName,
 	ChunkingConfig,
 } from "../model/knowledge-base-types";
 import { chunkingReadiness } from "../model/step-readiness";
-import {
-	DEFAULT_TABULAR_STRATEGY,
-	TABULAR_STRATEGY_COPY,
-} from "../model/tabular-strategy";
+import { DEFAULT_TABULAR_STRATEGY } from "../model/tabular-strategy";
 import { ChunkingPreviewDrawer } from "./ChunkingPreviewDrawer";
 import {
 	ChunkingStrategyFields,
 	parametersFailureOf,
 } from "./ChunkingStrategyFields";
 import { ReadinessHint } from "./ReadinessHint";
+import { TabularStrategyField } from "./TabularStrategyField";
 
 // Every OKF concept is already a titled Markdown document, so its headings are the natural cuts.
 const RECOMMENDED_CHUNKER: ChunkerName = "markdown_headings";
@@ -47,6 +46,12 @@ export function ChunkingStep({
 	const [drafts, setDrafts] = useState<ParameterDrafts>({});
 	const readinessHintId = useId();
 	const [includeBreadcrumb, setIncludeBreadcrumb] = useState(false);
+	const [chosenTabularStrategy, setChosenTabularStrategy] =
+		useState<TabularStrategy | null>(null);
+	const serverDefaultStrategy =
+		useFileHandling().data?.default_tabular_strategy;
+	const tabularStrategy =
+		chosenTabularStrategy ?? serverDefaultStrategy ?? DEFAULT_TABULAR_STRATEGY;
 	const chunkerCatalog = useQuery(chunkerCatalogQueryOptions());
 	const parameters = chunkerParametersOf(chunkerCatalog.data, chunker);
 	const draft = readChunkingDraft(
@@ -54,6 +59,7 @@ export function ChunkingStep({
 		parameters,
 		drafts,
 		includeBreadcrumb,
+		hasSpreadsheet ? tabularStrategy : DEFAULT_TABULAR_STRATEGY,
 	);
 	const readiness = chunkingReadiness(draft);
 	const invalidKey = draft.ok ? null : draft.invalidKey;
@@ -104,9 +110,10 @@ export function ChunkingStep({
 				files. You can build more indexes with other chunkers later.
 			</p>
 			{hasSpreadsheet && (
-				<Alert tone="notice" announces={false}>
-					{TABULAR_STRATEGY_COPY[DEFAULT_TABULAR_STRATEGY].chunkingNote}
-				</Alert>
+				<TabularStrategyField
+					value={tabularStrategy}
+					onChange={setChosenTabularStrategy}
+				/>
 			)}
 			<ChunkingStrategyFields
 				chunker={chunker}

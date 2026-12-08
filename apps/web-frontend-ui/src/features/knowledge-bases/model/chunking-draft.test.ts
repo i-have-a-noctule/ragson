@@ -165,3 +165,16 @@ test("a breadcrumb gets its own index id and description", () => {
 		"Recursive split, 1,000 characters, 200 overlap, with breadcrumbs",
 	);
 });
+
+test("rows as text gets its own index id, before the breadcrumb", () => {
+	const draft = readChunkingDraft(
+		"recursive",
+		parametersOf("recursive"),
+		{ chunk_size: "1000", chunk_overlap: "200" },
+		true,
+		"rows_as_text",
+	);
+	if (!draft.ok) throw new Error("the recursive draft is valid");
+	expect(draft.chunking.tabular_strategy).toBe("rows_as_text");
+	expect(indexIdFor(draft.chunking)).toBe("recursive-1000-200-rows-breadcrumb");
+});
