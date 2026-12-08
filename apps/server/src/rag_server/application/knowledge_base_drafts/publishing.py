@@ -3,7 +3,6 @@ import shutil
 from datetime import UTC, datetime
 from pathlib import Path
 
-from rag_sdk.authoring.schemas import TabularStrategy
 from rag_sdk.lexical.schemas import TextLanguage
 from rag_server.application.knowledge_base_drafts.schemas import (
     DraftMode,
@@ -28,18 +27,6 @@ PREVIOUS_FOLDER_SUFFIX = "previous"
 
 def _hidden_sibling(target: Path, suffix: str) -> Path:
     return target.with_name(f".{target.name}.{suffix}")
-
-
-def resolved_tabular_strategy(
-    requested: TabularStrategy | None,
-    manifest: UploadManifest | None,
-    default: TabularStrategy,
-) -> TabularStrategy:
-    if requested is not None:
-        return requested
-    if manifest is not None:
-        return manifest.tabular_strategy
-    return default
 
 
 def _published_documents(draft: KnowledgeBaseDraft) -> tuple[UploadedDocument, ...]:
@@ -84,9 +71,6 @@ def publish_draft_files(draft: KnowledgeBaseDraft, settings: Settings) -> None:
             description=previous_manifest.description if previous_manifest else None,
             source="okf_bundle" if draft.mode is DraftMode.IMPORT_BUNDLE else "documents",
             composer=draft.composer,
-            tabular_strategy=resolved_tabular_strategy(
-                draft.tabular_strategy, previous_manifest, settings.default_tabular_strategy
-            ),
             text_language=previous_manifest.text_language
             if previous_manifest
             else TextLanguage.ENGLISH,

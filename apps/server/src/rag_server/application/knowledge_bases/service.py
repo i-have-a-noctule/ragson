@@ -160,7 +160,6 @@ def _knowledge_base_info(
         if uploaded
         else (),
         composer=uploaded.composer if uploaded else None,
-        tabular_strategy=uploaded.tabular_strategy if uploaded else None,
         text_language=upload_manifest.text_language if upload_manifest else TextLanguage.ENGLISH,
     )
 

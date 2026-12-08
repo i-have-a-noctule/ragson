@@ -3,7 +3,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Literal, Protocol
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from rag_sdk.authoring.schemas import (
     BundleComposerName,
@@ -24,11 +24,11 @@ UPLOAD_MANIFEST_FILE_NAME = "upload.json"
 OKFLINT_MANIFEST_FILE_NAME = "okflint-manifest.yaml"
 DRAFT_BUNDLE_DIRECTORY_NAME = "bundle"
 DRAFT_STEP_CONVERTING = "converting"
+RETIRED_MANIFEST_FIELDS = frozenset({"tabular_strategy"})
 DRAFT_STEP_VALIDATING = "validating"
 DUPLICATE_FILE_FINDING_CODE = "duplicate_file"
 DRAFT_BUNDLE_ARCHIVE_NAME = "bundle.zip"
 TABLES_DATABASE_FILE_NAME = "tables.sqlite3"
-DEFAULT_TABULAR_STRATEGY = TabularStrategy.TABLE_PROFILES
 
 DraftTreeEntryKind = Literal["asset", "concept", "index", "log"]
 UploadSource = Literal["documents", "okf_bundle"]
@@ -145,7 +145,6 @@ class KnowledgeBaseDraft(BaseModel):
     title: str
     mode: DraftMode
     composer: BundleComposerName | None
-    tabular_strategy: TabularStrategy | None = None
     embedding_model: str | None = None
     language_model: ProviderSelection | None = None
     status: DraftStatus = DraftStatus.PENDING
@@ -169,7 +168,6 @@ class UploadManifest(FrozenModel):
     description: str | None = None
     source: UploadSource = "documents"
     composer: BundleComposerName | None
-    tabular_strategy: TabularStrategy = DEFAULT_TABULAR_STRATEGY
     text_language: TextLanguage = TextLanguage.ENGLISH
     embedding_model: str | None = None
     language_model: ProviderSelection | None = None
@@ -177,6 +175,18 @@ class UploadManifest(FrozenModel):
     updated_at: datetime
     documents: tuple[UploadedDocument, ...]
     log: tuple[ComposedLogEntry, ...]
+
+    # The table strategy moved to the index build (CER-88); manifests written before keep the key.
+    @model_validator(mode="before")
+    @classmethod
+    def _without_retired_fields(cls, raw_manifest: object) -> object:
+        if isinstance(raw_manifest, dict):
+            return {
+                key: value
+                for key, value in raw_manifest.items()
+                if key not in RETIRED_MANIFEST_FIELDS
+            }
+        return raw_manifest
 
 
 class DraftFileContent(FrozenModel):

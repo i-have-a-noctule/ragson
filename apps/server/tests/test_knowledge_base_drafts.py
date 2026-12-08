@@ -760,34 +760,42 @@ def test_file_handling_sends_each_supported_extension_to_one_route(tmp_path):
 
 
 def test_the_default_table_strategy_comes_from_the_settings(tmp_path):
-    client, harness = _client(tmp_path, default_tabular_strategy=TabularStrategy.ROWS_AS_TEXT)
-    paths = _upload_paths(harness, UPLOADED_ID)
+    client, _ = _client(tmp_path, default_tabular_strategy=TabularStrategy.ROWS_AS_TEXT)
     with client:
-        assert (
-            client.get("/knowledge-bases/file-handling").json()["default_tabular_strategy"]
-            == "rows_as_text"
-        )
+        handling = client.get("/knowledge-bases/file-handling").json()
+    assert handling["default_tabular_strategy"] == "rows_as_text"
+
+
+def test_a_draft_and_its_manifest_no_longer_carry_a_table_strategy(tmp_path):
+    client, harness = _client(tmp_path)
+    with client:
         _upload(client, UPLOADED_ID, [("travel.csv", TRAVEL_EXPENSES_CSV)])
         draft = _wait_for_draft(client, UPLOADED_ID)
-        assert draft["status"] == "ready", draft["error"]
-        assert draft["tabular_strategy"] == "rows_as_text"
+        assert "tabular_strategy" not in draft
         assert client.post(f"/knowledge-bases/{UPLOADED_ID}/draft/publish").status_code == 200
+        published = next(
+            knowledge_base
+            for knowledge_base in client.get("/knowledge-bases").json()
+            if knowledge_base["id"] == UPLOADED_ID
+        )
+        assert "tabular_strategy" not in published
+    manifest_text = _upload_paths(harness, UPLOADED_ID).manifest.read_text(encoding="utf-8")
+    assert "tabular_strategy" not in manifest_text
 
-    manifest = read_upload_manifest(paths)
-    assert manifest is not None
-    assert manifest.tabular_strategy == "rows_as_text"
 
-
-def test_manifests_written_before_tabular_strategies_read_as_table_profiles():
+def test_manifests_written_with_a_table_strategy_still_load():
     manifest = UploadManifest.model_validate(
         {
             "knowledge_base_id": "legacy",
             "title": "Legacy",
             "composer": "hybrid_topic",
+            "tabular_strategy": "rows_as_text",
             "created_at": "2026-01-01T00:00:00Z",
             "updated_at": "2026-01-01T00:00:00Z",
-            "documents": [],
+            "documents": [
+                {"file_name": "a.md", "format": "markdown", "sha256": "x", "size_bytes": 1}
+            ],
             "log": [],
         }
     )
-    assert manifest.tabular_strategy == "table_profiles"
+    assert manifest.documents[0].asset_path is None

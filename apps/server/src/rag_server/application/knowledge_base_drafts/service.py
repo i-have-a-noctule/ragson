@@ -8,7 +8,6 @@ from rag_sdk.authoring.schemas import (
     BundleComposerName,
     ComposedLogEntry,
     CompositionResult,
-    TabularStrategy,
     ValidationSeverity,
 )
 from rag_sdk.authoring.validation import BundleValidator
@@ -64,7 +63,6 @@ from rag_server.application.knowledge_base_drafts.pipeline import (
 from rag_server.application.knowledge_base_drafts.publishing import (
     publish_draft_files,
     recover_interrupted_publishes,
-    resolved_tabular_strategy,
 )
 from rag_server.application.knowledge_base_drafts.registry import KnowledgeBaseDraftRegistry
 from rag_server.application.knowledge_base_drafts.schemas import (
@@ -162,7 +160,6 @@ class KnowledgeBaseDraftService:
         uploads: Sequence[UploadedFileStream],
         composer: BundleComposerName | None = None,
         language_model: ProviderSelection | None = None,
-        tabular_strategy: TabularStrategy | None = None,
     ) -> KnowledgeBaseDraft:
         paths = upload_paths(knowledge_base_id, self._settings)
         manifest = read_upload_manifest(paths)
@@ -175,9 +172,6 @@ class KnowledgeBaseDraftService:
             title=manifest.title if manifest else (title or "").strip() or knowledge_base_id,
             mode=DraftMode.ADD_DOCUMENTS if manifest else DraftMode.CREATE,
             composer=organiser.composer,
-            tabular_strategy=resolved_tabular_strategy(
-                tabular_strategy, manifest, self._settings.default_tabular_strategy
-            ),
             embedding_model=organiser.embedding_model,
             language_model=organiser.language_model,
             started_at=datetime.now(UTC),
