@@ -246,3 +246,11 @@ def test_an_uploaded_markdown_original_is_an_asset_not_a_concept(tmp_path: Path)
 
     assert concept.path == "notes.md.md"
     assert concept.asset_path == "notes.md"
+
+
+def test_a_markdown_original_is_counted_once(tmp_path: Path) -> None:
+    (tmp_path / "notes.md").write_text("# Notes\n", encoding="utf-8")
+    (tmp_path / "notes.md.md").write_text(
+        '---\ntype: guide\ntitle: Notes\nresource: "notes.md"\n---\n', encoding="utf-8"
+    )
+    assert count_concept_files(tmp_path) == 1

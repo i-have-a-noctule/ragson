@@ -4,7 +4,10 @@ import { type SyntheticEvent, useId, useState } from "react";
 import { Button } from "@/shared/ui/button";
 import { StepBar } from "@/shared/ui/StepBar";
 import { useFileHandling } from "../api/knowledge-base-draft-queries";
-import { chunkerCatalogQueryOptions } from "../api/knowledge-base-queries";
+import {
+	chunkerCatalogQueryOptions,
+	useHoldsSpreadsheet,
+} from "../api/knowledge-base-queries";
 import {
 	chunkerParametersOf,
 	type ParameterDrafts,
@@ -31,21 +34,19 @@ const RECOMMENDED_CHUNKER: ChunkerName = "markdown_headings";
 interface ChunkingStepProps {
 	knowledgeBaseId: string;
 	documentCount: number | undefined;
-	/** Whether the knowledge base holds a spreadsheet, so the table strategy matters. */
-	hasSpreadsheet: boolean;
 	onConfirm: (chunking: ChunkingConfig) => void;
 }
 
 export function ChunkingStep({
 	knowledgeBaseId,
 	documentCount,
-	hasSpreadsheet,
 	onConfirm,
 }: ChunkingStepProps) {
 	const [chunker, setChunker] = useState<ChunkerName>(RECOMMENDED_CHUNKER);
 	const [drafts, setDrafts] = useState<ParameterDrafts>({});
 	const readinessHintId = useId();
 	const [includeBreadcrumb, setIncludeBreadcrumb] = useState(false);
+	const hasSpreadsheet = useHoldsSpreadsheet(knowledgeBaseId);
 	const [chosenTabularStrategy, setChosenTabularStrategy] =
 		useState<TabularStrategy | null>(null);
 	const serverDefaultStrategy =

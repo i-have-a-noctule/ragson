@@ -107,9 +107,12 @@ def _log_unconverted(conversion: ConversionResult) -> None:
 def stored_original(
     document: UploadedDocument, paths: KnowledgeBaseUploadPaths, published_bundle: Path
 ) -> Path:
-    if document.asset_path is None:
-        return paths.legacy_originals / document.file_name
-    return published_bundle / document.asset_path
+    published_original = (
+        published_bundle / document.asset_path if document.asset_path is not None else None
+    )
+    if published_original is not None and published_original.is_file():
+        return published_original
+    return paths.legacy_originals / document.file_name
 
 
 def convert_documents(

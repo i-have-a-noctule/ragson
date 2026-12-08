@@ -22,7 +22,7 @@ from rag_sdk.knowledge.schemas import (
     TrustTier,
 )
 
-MARKDOWN_LINK_PATTERN = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
+MARKDOWN_LINK_PATTERN = re.compile(r"\[(?:[^\]\\]|\\.)*\]\(([^)]+)\)")
 HEADING_PATTERN = re.compile(r"^#\s+(.+)$", re.MULTILINE)
 EXTERNAL_LINK_SCHEMES = ("http://", "https://", "mailto:")
 ROOT_INDEX_FILENAME = "index.md"
@@ -252,10 +252,10 @@ class OKFKnowledgeBaseLoader(KnowledgeBaseLoader):
         )
 
 
-def claimed_asset_paths(bundle_root: Path) -> frozenset[str]:
-    """The originals that a metadata file names in `resource`: assets, never concepts."""
-    claimed: set[str] = set()
-    for file_path in _markdown_files(bundle_root):
+def metadata_paths_by_asset(bundle_root: Path) -> dict[str, str]:
+    """Each original that a metadata file names in `resource`, with that metadata file."""
+    claimed: dict[str, str] = {}
+    for file_path in sorted(_markdown_files(bundle_root)):
         metadata = frontmatter.loads(file_path.read_text(encoding="utf-8", errors="replace"))
         resource = metadata.metadata.get("resource")
         concept_path = file_path.relative_to(bundle_root).as_posix()
@@ -263,14 +263,25 @@ def claimed_asset_paths(bundle_root: Path) -> frozenset[str]:
             concept_path, resource if isinstance(resource, str) else None, bundle_root
         )
         if asset_path is not None:
-            claimed.add(asset_path)
-    return frozenset(claimed)
+            claimed.setdefault(asset_path, concept_path)
+    return claimed
+
+
+def claimed_asset_paths(bundle_root: Path) -> frozenset[str]:
+    """The originals that a metadata file names in `resource`: assets, never concepts."""
+    return frozenset(metadata_paths_by_asset(bundle_root))
 
 
 def count_concept_files(bundle_root: Path) -> int:
     if not bundle_root.is_dir():
         return 0
-    return sum(1 for path in _markdown_files(bundle_root) if path.name not in RESERVED_FILENAMES)
+    asset_paths = claimed_asset_paths(bundle_root)
+    return sum(
+        1
+        for path in _markdown_files(bundle_root)
+        if path.name not in RESERVED_FILENAMES
+        and path.relative_to(bundle_root).as_posix() not in asset_paths
+    )
 
 
 def _markdown_files(bundle_root: Path) -> list[Path]:

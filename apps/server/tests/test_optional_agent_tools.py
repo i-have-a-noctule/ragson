@@ -3,6 +3,7 @@ from rag_sdk.ingestion.schemas import IngestionRequest
 from rag_sdk.strategies.agent_tools.base import AgentToolContext
 from rag_sdk.strategies.agent_tools.read_document import ReadDocumentTool, stored_table_answer
 from rag_sdk.strategies.schemas import AgenticParameters, RAGQuery, StrategyParameterSet
+from rag_sdk.tables.extraction import asset_table_identifier
 from rag_sdk.tables.profiling import typed_table
 from rag_sdk.tables.schemas import TabularStrategy
 from rag_sdk.tables.writing import write_tables
@@ -11,6 +12,7 @@ from rag_server.application.knowledge_bases.tables import knowledge_base_tables_
 from rag_server.application.strategies.optional_agent_tools import build_optional_agent_tools
 from tests.conftest import DEMO_KNOWLEDGE_BASE_ID, TestHarness, build_harness, write_demo_bundle
 
+TRAVEL_TABLE_ID = asset_table_identifier("travel.csv")
 BREADCRUMB_INDEX_ID = "recursive-1000-200-breadcrumb"
 
 
@@ -37,7 +39,7 @@ def _demo_harness(tmp_path) -> TestHarness:
 
 def _store_a_table(harness: TestHarness) -> None:
     table = typed_table(
-        table_id="travel_csv",
+        table_id=TRAVEL_TABLE_ID,
         source_file="travel.csv",
         sheet=None,
         header=("Category", "Amount"),
@@ -131,7 +133,9 @@ def test_read_document_names_a_stored_table_only_while_query_table_is_offered(tm
     )
     _write_travel_asset(harness)
     _store_a_table(harness)
-    assert _read_travel_file(harness, AgenticParameters()) == stored_table_answer(("travel_csv",))
+    assert _read_travel_file(harness, AgenticParameters()) == stored_table_answer(
+        (TRAVEL_TABLE_ID,)
+    )
     assert _read_travel_file(harness, AgenticParameters(query_table_tool=False)) == (
         "| Category | Amount |"
     )

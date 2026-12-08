@@ -11,6 +11,7 @@ from rag_sdk.strategies.rag_strategies.agentic_prompts import (
     AgentNavigationPrompt,
     ConversationRequest,
 )
+from rag_sdk.tables.extraction import asset_table_identifier
 from rag_sdk.tables.profiling import typed_table
 from rag_sdk.tables.stores.sqlite import SqliteTableStore
 from rag_sdk.tables.writing import write_tables
@@ -141,13 +142,15 @@ def test_read_document_returns_the_text_when_tables_cannot_be_queried(document_r
 
 
 def test_read_document_names_the_stored_tables_of_a_queryable_file(document_reader):
+    travel_id = asset_table_identifier("travel.csv")
+    sales_id = asset_table_identifier("Sales 2026.xlsx")
     stored_tables = {
-        "sales": ("travel_csv", "sales_2026_xlsx__q3_orders", "sales_2026_xlsx__regions")
+        "sales": (travel_id, f"{travel_id}_2", f"{sales_id}__q3_orders", f"{sales_id}__regions")
     }
     toolbox, read = _document_reading(document_reader, stored_tables)
-    assert read("travel.csv") == stored_table_answer(("travel_csv",))
+    assert read("travel.csv") == stored_table_answer((travel_id, f"{travel_id}_2"))
     assert read("Sales 2026.xlsx") == stored_table_answer(
-        ("sales_2026_xlsx__q3_orders", "sales_2026_xlsx__regions")
+        (f"{sales_id}__q3_orders", f"{sales_id}__regions")
     )
     assert read("header-only.csv") == "| region |"
     assert toolbox.touched_chunks[-1].concept_path == "header-only.csv"

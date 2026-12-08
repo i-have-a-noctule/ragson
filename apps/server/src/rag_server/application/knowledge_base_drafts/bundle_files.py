@@ -1,8 +1,7 @@
 from pathlib import Path
 
-from rag_sdk.knowledge.assets import metadata_path_of
 from rag_sdk.knowledge.errors import MissingAssetError
-from rag_sdk.knowledge.okf_loader import parse_concept
+from rag_sdk.knowledge.okf_loader import metadata_paths_by_asset, parse_concept
 from rag_sdk.knowledge.schemas import ConceptDoc
 from rag_server.application.knowledge_base_drafts.schemas import DraftFileContent
 
@@ -26,14 +25,13 @@ def _bundle_file(bundle_root: Path, file_path: str) -> Path | None:
     return candidate
 
 
-def _asset_concept(resolved_root: Path, asset_path: str) -> ConceptDoc | None:
-    metadata_file = resolved_root / metadata_path_of(asset_path)
-    if not metadata_file.is_file():
+def _asset_metadata(resolved_root: Path, asset_path: str) -> tuple[ConceptDoc, Path] | None:
+    metadata_path = metadata_paths_by_asset(resolved_root).get(asset_path)
+    if metadata_path is None:
         return None
-    concept = parse_concept(
-        metadata_file.read_bytes(), metadata_path_of(asset_path), bundle_root=resolved_root
-    )
-    return concept if concept.asset_path == asset_path else None
+    metadata_file = resolved_root / metadata_path
+    concept = parse_concept(metadata_file.read_bytes(), metadata_path, bundle_root=resolved_root)
+    return concept, metadata_file
 
 
 def read_bundle_file(bundle_root: Path, file_path: str) -> DraftFileContent | None:
@@ -43,13 +41,13 @@ def read_bundle_file(bundle_root: Path, file_path: str) -> DraftFileContent | No
         return None
     resolved_root = bundle_root.resolve()
     relative_path = requested_file.relative_to(resolved_root).as_posix()
-    asset = _asset_concept(resolved_root, relative_path)
+    asset = _asset_metadata(resolved_root, relative_path)
     if asset is not None:
-        metadata_file = resolved_root / metadata_path_of(relative_path)
+        concept, metadata_file = asset
         return DraftFileContent(
             path=relative_path,
             content=metadata_file.read_text(encoding=TEXT_ENCODING),
-            preview=asset.body or None,
+            preview=concept.body or None,
         )
     if requested_file.suffix != MARKDOWN_SUFFIX:
         return None
@@ -64,6 +62,6 @@ def original_file(bundle_root: Path, file_path: str) -> Path:
         raise MissingAssetError(asset_path=file_path)
     resolved_root = bundle_root.resolve()
     relative_path = requested_file.relative_to(resolved_root).as_posix()
-    if _asset_concept(resolved_root, relative_path) is None:
+    if _asset_metadata(resolved_root, relative_path) is None:
         raise MissingAssetError(asset_path=file_path)
     return requested_file

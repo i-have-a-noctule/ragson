@@ -597,24 +597,24 @@ NOTES_METADATA = (
 def test_an_imported_asset_is_kept_and_parsed_for_the_indexes(tmp_path):
     client, harness, _ = _organised_client(tmp_path)
     files = _bundle_files(tmp_path)
-    files["notes.txt"] = ONBOARDING_TEXT.encode()
-    files["notes.txt.md"] = NOTES_METADATA.encode()
+    files["notes café.txt"] = ONBOARDING_TEXT.encode()
+    files["notes.txt.md"] = NOTES_METADATA.replace("notes.txt", "notes café.txt").encode()
     with client:
         assert _import(client, IMPORTED_ID, [("wiki.zip", _zipped(files))]).status_code == 202
         draft = _wait_for_draft(client, IMPORTED_ID)
         assert draft["status"] == "ready", draft["error"]
         tree = {entry["path"]: entry for entry in draft["tree"]}
-        assert tree["notes.txt"]["kind"] == "asset"
-        assert tree["notes.txt"]["parsed"] is True
+        assert tree["notes café.txt"]["kind"] == "asset"
+        assert tree["notes café.txt"]["parsed"] is True
         assert client.post(f"/knowledge-bases/{IMPORTED_ID}/draft/publish").status_code == 200
 
     bundle_root = harness.settings.knowledge_bases_directory / IMPORTED_ID
-    assert (bundle_root / "notes.txt").read_bytes() == ONBOARDING_TEXT.encode()
+    assert (bundle_root / "notes café.txt").read_bytes() == ONBOARDING_TEXT.encode()
     bundle = OKFKnowledgeBaseLoader().load(
         KnowledgeBaseSource(knowledge_base_id=IMPORTED_ID, root=bundle_root)
     )
     notes = next(concept for concept in bundle.concepts if concept.path == "notes.txt.md")
-    assert notes.asset_path == "notes.txt"
+    assert notes.asset_path == "notes café.txt"
     assert "security briefing" in notes.body
 
 

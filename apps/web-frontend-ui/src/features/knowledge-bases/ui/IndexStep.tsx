@@ -6,6 +6,7 @@ import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { StepBar } from "@/shared/ui/StepBar";
 import { useBuildIndex } from "../api/knowledge-base-mutations";
+import { useHoldsSpreadsheet } from "../api/knowledge-base-queries";
 import { DEFAULT_INDEX_ID, describeChunking } from "../model/chunkers";
 import type { ChunkingConfig } from "../model/knowledge-base-types";
 import { embeddingReadiness } from "../model/step-readiness";
@@ -16,18 +17,16 @@ import { ReadinessHint } from "./ReadinessHint";
 interface IndexStepProps {
 	knowledgeBaseId: string;
 	chunking: ChunkingConfig;
-	/** Whether the knowledge base holds a spreadsheet, so the table strategy matters. */
-	hasSpreadsheet: boolean;
 	onBack: () => void;
 }
 
 export function IndexStep({
 	knowledgeBaseId,
 	chunking,
-	hasSpreadsheet,
 	onBack,
 }: IndexStepProps) {
 	const providers = useProviders();
+	const hasSpreadsheet = useHoldsSpreadsheet(knowledgeBaseId);
 	const buildIndex = useBuildIndex();
 	const [embedding, setEmbedding] = useState<ProviderSelection | null>(null);
 	const [builtWith, setBuiltWith] = useState<{

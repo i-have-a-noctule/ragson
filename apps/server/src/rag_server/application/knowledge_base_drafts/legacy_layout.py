@@ -1,5 +1,7 @@
+import asyncio
 from collections.abc import Callable
 from datetime import UTC, datetime
+from functools import partial
 
 from pydantic import ValidationError
 
@@ -34,6 +36,7 @@ from rag_server.application.knowledge_base_drafts.storage import (
     upload_paths,
 )
 from rag_server.application.knowledge_bases.registry import available_knowledge_bases
+from rag_server.application.knowledge_bases.service import ingest_lock_for
 from rag_server.config import Settings
 from rag_server.logging_config import get_logger
 
@@ -69,26 +72,20 @@ def is_legacy_uploaded(
     )
 
 
-def _organiser(
-    manifest: UploadManifest, organisers: OrganiserModelResolver
-) -> tuple[DraftOrganiser, ComposerModels]:
-    stored = DraftOrganiser(
-        composer=manifest.composer or FALLBACK_COMPOSER,
-        embedding_model=manifest.embedding_model,
-        language_model=manifest.language_model,
-    )
+def _composer_and_models(
+    stored: DraftOrganiser, knowledge_base_id: str, organisers: OrganiserModelResolver
+) -> tuple[BundleComposerName, ComposerModels]:
     try:
-        return stored, organisers.models_for(stored)
+        return stored.composer, organisers.models_for(stored)
     except ORGANISER_UNAVAILABLE_ERRORS as error:
         # A boot must not stop on a provider outage: the local organiser needs no model.
         logger.warning(
             "legacy_knowledge_base_rebuilt_without_agent",
-            knowledge_base_id=manifest.knowledge_base_id,
+            knowledge_base_id=knowledge_base_id,
             composer=stored.composer.value,
             error=str(error),
         )
-        fallback = DraftOrganiser(composer=FALLBACK_COMPOSER)
-        return fallback, organisers.models_for(fallback)
+        return FALLBACK_COMPOSER, organisers.models_for(DraftOrganiser(composer=FALLBACK_COMPOSER))
 
 
 def rebuild_legacy_knowledge_base(
@@ -102,14 +99,19 @@ def rebuild_legacy_knowledge_base(
     knowledge_base_id = manifest.knowledge_base_id
     paths = upload_paths(knowledge_base_id, settings)
     remove_directory(paths.draft)
-    organiser, models = _organiser(manifest, organisers)
+    stored = DraftOrganiser(
+        composer=manifest.composer or FALLBACK_COMPOSER,
+        embedding_model=manifest.embedding_model,
+        language_model=manifest.language_model,
+    )
+    composer_name, models = _composer_and_models(stored, knowledge_base_id, organisers)
     draft = KnowledgeBaseDraft(
         knowledge_base_id=knowledge_base_id,
         title=manifest.title,
         mode=DraftMode.ADD_DOCUMENTS,
-        composer=organiser.composer,
-        embedding_model=organiser.embedding_model,
-        language_model=organiser.language_model,
+        composer=stored.composer,
+        embedding_model=stored.embedding_model,
+        language_model=stored.language_model,
         started_at=datetime.now(UTC),
     )
     conversions, outcomes = convert_documents(
@@ -124,7 +126,7 @@ def rebuild_legacy_knowledge_base(
         paths,
         conversions,
         manifest.log,
-        composer_name=organiser.composer,
+        composer_name=composer_name,
         models=models,
         settings=settings,
         tracing=tracing,
@@ -136,7 +138,7 @@ def rebuild_legacy_knowledge_base(
     publish_draft_files(draft, settings)
 
 
-def migrate_legacy_knowledge_bases(
+async def migrate_legacy_knowledge_bases(
     *,
     settings: Settings,
     converter_of: Callable[[], DocumentConverter],
@@ -145,32 +147,56 @@ def migrate_legacy_knowledge_bases(
 ) -> frozenset[str]:
     """Rebuild each uploaded knowledge base still in the layout before CER-88; return their ids.
 
-    One failure leaves that knowledge base as it is and the others continue.
+    One failure leaves that knowledge base as it is and the others continue. Each rebuild holds
+    the ingest lock of its knowledge base, so no index build reads the bundle while it swaps.
     """
     rebuilt: set[str] = set()
     for knowledge_base_id in available_knowledge_bases(settings.knowledge_bases_directory):
-        paths = upload_paths(knowledge_base_id, settings)
-        try:
-            manifest = read_upload_manifest(paths)
-            if manifest is None or not is_legacy_uploaded(paths, manifest, settings):
-                _remove_leftover_legacy_files(paths, manifest)
-                continue
-            rebuild_legacy_knowledge_base(
-                manifest,
-                settings=settings,
-                converter=converter_of(),
-                organisers=organisers,
-                tracing=tracing,
+        async with ingest_lock_for(knowledge_base_id):
+            is_rebuilt = await asyncio.to_thread(
+                partial(
+                    _migrate_knowledge_base,
+                    knowledge_base_id,
+                    settings=settings,
+                    converter_of=converter_of,
+                    organisers=organisers,
+                    tracing=tracing,
+                )
             )
-        except LEGACY_MIGRATION_ERRORS:
-            logger.exception(
-                "legacy_knowledge_base_migration_failed", knowledge_base_id=knowledge_base_id
-            )
-            remove_directory(paths.draft)
-            continue
-        rebuilt.add(knowledge_base_id)
-        logger.info("legacy_knowledge_base_rebuilt", knowledge_base_id=knowledge_base_id)
+        if is_rebuilt:
+            rebuilt.add(knowledge_base_id)
     return frozenset(rebuilt)
+
+
+def _migrate_knowledge_base(
+    knowledge_base_id: str,
+    *,
+    settings: Settings,
+    converter_of: Callable[[], DocumentConverter],
+    organisers: OrganiserModelResolver,
+    tracing: TracingRuntime,
+) -> bool:
+    paths = upload_paths(knowledge_base_id, settings)
+    try:
+        manifest = read_upload_manifest(paths)
+        if manifest is None or not is_legacy_uploaded(paths, manifest, settings):
+            _remove_leftover_legacy_files(paths, manifest)
+            return False
+        rebuild_legacy_knowledge_base(
+            manifest,
+            settings=settings,
+            converter=converter_of(),
+            organisers=organisers,
+            tracing=tracing,
+        )
+    except LEGACY_MIGRATION_ERRORS:
+        logger.exception(
+            "legacy_knowledge_base_migration_failed", knowledge_base_id=knowledge_base_id
+        )
+        remove_directory(paths.draft)
+        return False
+    logger.info("legacy_knowledge_base_rebuilt", knowledge_base_id=knowledge_base_id)
+    return True
 
 
 def _remove_leftover_legacy_files(

@@ -1,6 +1,7 @@
 import type {
 	BundleComposerName,
 	DraftFileOutcome,
+	DraftTreeEntry,
 	FileRoute,
 	FileRouteName,
 } from "./knowledge-base-draft-types";
@@ -171,6 +172,18 @@ export function handledAs(
 			return "Not supported";
 	}
 }
+
+/** Whether an original of the bundle is a spreadsheet, so an index has a table strategy to choose. */
+export const holdsSpreadsheetAsset = (
+	entries: readonly DraftTreeEntry[],
+	routes: readonly FileRoute[],
+): boolean =>
+	hasSpreadsheet(
+		entries
+			.filter((entry) => entry.kind === "asset")
+			.map((entry) => entry.path),
+		routes,
+	);
 
 /** Whether any of these files is a spreadsheet, so an index has a table strategy to choose. */
 export const hasSpreadsheet = (

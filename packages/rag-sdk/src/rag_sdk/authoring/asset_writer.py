@@ -26,6 +26,7 @@ FILE_ENCODING = "utf-8"
 UNIX_NEWLINE = "\n"
 FIRST_SOURCE_ID = "src-1"
 YAML_UNSAFE_CHARACTERS = re.compile(r"[\x00-\x08\x0a-\x1f\x7f-\x9f]")
+LINK_TEXT_SPECIAL_CHARACTERS = re.compile(r"[\\\[\]]")
 
 
 def yaml_scalar(text: str) -> str:
@@ -52,6 +53,10 @@ def log_file(log: Sequence[ComposedLogEntry]) -> str:
         for entry in log
     ]
     return "\n\n".join([f"# {LOG_TITLE}", *sections]) + "\n"
+
+
+def link_text(title: str) -> str:
+    return LINK_TEXT_SPECIAL_CHARACTERS.sub(r"\\\g<0>", title)
 
 
 def _link_from(directory: str, target_path: str) -> str:
@@ -84,7 +89,8 @@ def metadata_file(
     ]
     directory = posixpath.dirname(entry.path)
     related_lines = [
-        f"- [{titles[related_path]}]({_link_from(directory, metadata_path_of(related_path))})"
+        f"- [{link_text(titles[related_path])}]"
+        f"({_link_from(directory, metadata_path_of(related_path))})"
         for related_path in entry.related
         if related_path in titles and related_path != entry.path
     ]
@@ -103,7 +109,7 @@ def _child_directories(directory: str, directories: Sequence[str]) -> list[str]:
 
 
 def _index_line(title: str, link: str, description: str) -> str:
-    line = f"- [{title}]({link})"
+    line = f"- [{link_text(title)}]({link})"
     return f"{line} - {description}" if description else line
 
 

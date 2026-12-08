@@ -171,3 +171,33 @@ def test_the_okf_schema_validator_accepts_the_bundle_and_skips_the_parse_cache(
     )
 
     assert validation.findings == ()
+
+
+def test_a_title_with_brackets_keeps_its_related_link(tmp_path: Path) -> None:
+    bracketed = BUNDLE.model_copy(
+        update={
+            "assets": tuple(
+                entry.model_copy(update={"title": "Handbook [draft]"})
+                if entry.path == "hr/handbook.pdf"
+                else entry
+                for entry in BUNDLE.assets
+            )
+        }
+    )
+    bundle_root = tmp_path / "bundle"
+    write_asset_bundle(
+        bracketed,
+        bundle_root,
+        originals=write_originals(tmp_path / "uploads"),
+        parses={},
+        generated_at=GENERATED_AT,
+        composer=BundleComposerName.AGENTIC,
+    )
+
+    bundle = OKFKnowledgeBaseLoader().load(
+        KnowledgeBaseSource(knowledge_base_id="acme", root=bundle_root)
+    )
+
+    budget = next(c for c in bundle.concepts if c.path == "finance/budget-2026.xlsx.md")
+    assert budget.links == ("hr/handbook.pdf.md",)
+    assert "[Handbook \\[draft\\]]" in (bundle_root / "hr/index.md").read_text(encoding="utf-8")

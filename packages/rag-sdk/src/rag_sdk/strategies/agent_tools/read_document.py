@@ -1,3 +1,4 @@
+import re
 from collections.abc import Mapping
 from typing import ClassVar, override
 
@@ -19,6 +20,7 @@ from rag_sdk.tables.extraction import (
     asset_table_identifier,
     file_table_identifier,
 )
+from rag_sdk.tables.identifiers import IDENTIFIER_SEPARATOR
 
 READ_DOCUMENT_TOOL_NAME: AgentToolName = "read_document"
 DOCUMENT_CHUNK_ID_SUFFIX = "::document"
@@ -33,7 +35,14 @@ def stored_table_answer(table_ids: tuple[str, ...]) -> str:
 
 
 def _is_table_of_file(table_id: str, file_identifier: str) -> bool:
-    return table_id == file_identifier or table_id.startswith(f"{file_identifier}{SHEET_SEPARATOR}")
+    numbered_table = re.fullmatch(
+        rf"{re.escape(file_identifier)}{IDENTIFIER_SEPARATOR}\d+", table_id
+    )
+    return (
+        table_id == file_identifier
+        or table_id.startswith(f"{file_identifier}{SHEET_SEPARATOR}")
+        or numbered_table is not None
+    )
 
 
 class ReadDocumentArguments(FrozenModel):

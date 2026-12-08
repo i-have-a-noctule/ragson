@@ -28,6 +28,7 @@ from rag_sdk.chunking.schemas import (
 from rag_sdk.chunking.text_splitting import percentile
 from rag_sdk.chunks.schemas import Chunk
 from rag_sdk.knowledge.schemas import ConceptDoc, SourceRef
+from rag_sdk.tables.extraction import asset_table_identifier
 from rag_sdk.tables.schemas import TabularStrategy
 from rag_sdk.testing.embeddings import FakeEmbeddingModel
 
@@ -323,7 +324,8 @@ def test_a_spreadsheet_gives_one_profile_chunk_per_table_or_a_chunk_per_forty_ro
     (profile,) = profiles.chunk(request).chunks
     row_chunks = rows.chunk(request).chunks
 
-    assert "Table `finance_budget_xlsx__budget` from budget.xlsx" in profile.text
+    table_id = f"{asset_table_identifier('finance/budget.xlsx')}__budget"
+    assert f"Table `{table_id}` from budget.xlsx" in profile.text
     assert "The yearly budget of each team." in profile.text
     assert "## Related" not in profile.text
     assert [chunk.text.count("| Team ") - 1 for chunk in row_chunks] == [40, 40, 20]

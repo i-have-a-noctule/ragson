@@ -725,16 +725,13 @@ async def _bootstrap(app: FastAPI, settings: Settings, stop_requested: threading
         vector_store = await asyncio.to_thread(overridden_provider(app, get_vector_store))
         graph_store = await asyncio.to_thread(overridden_provider(app, get_graph_store))
         lexical_store = await asyncio.to_thread(overridden_provider(app, get_lexical_store))
-        migrated_knowledge_base_ids = await asyncio.to_thread(
-            partial(
-                migrate_legacy_knowledge_bases,
-                settings=settings,
-                converter_of=overridden_provider(app, get_document_converter),
-                organisers=OrganiserModelResolver(
-                    resolver=resolver, factory=get_provider_factory(), settings=settings
-                ),
-                tracing=app.state.tracing,
-            )
+        migrated_knowledge_base_ids = await migrate_legacy_knowledge_bases(
+            settings=settings,
+            converter_of=overridden_provider(app, get_document_converter),
+            organisers=OrganiserModelResolver(
+                resolver=resolver, factory=get_provider_factory(), settings=settings
+            ),
+            tracing=app.state.tracing,
         )
         summary = await bootstrap_knowledge_bases(
             settings=settings,

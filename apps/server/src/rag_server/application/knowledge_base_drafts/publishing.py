@@ -16,6 +16,7 @@ from rag_server.application.knowledge_base_drafts.storage import (
     upload_paths,
     write_upload_manifest,
 )
+from rag_server.application.knowledge_bases.tables import knowledge_base_tables_path
 from rag_server.config import Settings
 from rag_server.logging_config import get_logger
 
@@ -87,6 +88,7 @@ def publish_draft_files(draft: KnowledgeBaseDraft, settings: Settings) -> None:
         target.replace(previous)
     staging.replace(target)
     remove_directory(previous)
+    knowledge_base_tables_path(settings, draft.knowledge_base_id).unlink(missing_ok=True)
     remove_directory(paths.draft)
     remove_directory(paths.legacy_originals)
     remove_directory(paths.converted)

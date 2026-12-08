@@ -26,7 +26,7 @@ The sheet lists the budget of each department.
 
 ## Related
 
-- [Expense policy](../policies/expense-policy.pdf.md)
+- [Expense policy \\[2026\\]](../policies/expense-policy.pdf.md)
 `;
 
 describe("assetFileView", () => {
@@ -46,7 +46,7 @@ describe("assetFileView", () => {
 		]);
 		expect(view.summary).toBe("The sheet lists the budget of each department.");
 		expect(view.related).toEqual([
-			{ title: "Expense policy", path: "policies/expense-policy.pdf" },
+			{ title: "Expense policy [2026]", path: "policies/expense-policy.pdf" },
 		]);
 	});
 

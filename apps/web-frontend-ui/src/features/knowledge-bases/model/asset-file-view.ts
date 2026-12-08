@@ -25,7 +25,8 @@ export interface AssetFileView {
 }
 
 const RELATED_HEADING = "## Related";
-const RELATED_LINK = /^- \[([^\]]*)\]\(([^)]+)\)$/;
+const RELATED_LINK = /^- \[((?:[^\]\\]|\\.)*)\]\(([^)]+)\)$/;
+const ESCAPED_LINK_CHARACTER = /\\([\\[\]])/g;
 const QUOTED_ITEM = /"((?:[^"\\]|\\.)*)"/g;
 const ESCAPED_CHARACTER = /\\(["\\])/g;
 const METADATA_SUFFIX = /\.md$/;
@@ -60,7 +61,10 @@ function relatedAssets(lines: readonly string[], assetPath: string) {
 		if (!link) return [];
 		const metadataPath = resolvedPath(directoryOf(assetPath), link[2]);
 		return [
-			{ title: link[1], path: metadataPath.replace(METADATA_SUFFIX, "") },
+			{
+				title: link[1].replace(ESCAPED_LINK_CHARACTER, "$1"),
+				path: metadataPath.replace(METADATA_SUFFIX, ""),
+			},
 		] satisfies RelatedAsset[];
 	});
 }

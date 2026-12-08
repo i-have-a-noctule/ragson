@@ -24,7 +24,7 @@ import {
 	type SetupStep,
 	stepSummaries,
 } from "../model/creation-steps";
-import { groupByRoute, hasSpreadsheet } from "../model/file-routes";
+import { groupByRoute } from "../model/file-routes";
 import { displayNameOf } from "../model/knowledge-base-details";
 import {
 	knowledgeBaseIdFromName,
@@ -130,10 +130,6 @@ export function KnowledgeBaseCreatePage({
 		unsupportedFileNames:
 			routeGroups.find((group) => group.route === "unsupported")?.items ?? [],
 	});
-	const publishedHasSpreadsheet = hasSpreadsheet(
-		knowledgeBase?.source_files.map((file) => file.file_name) ?? [],
-		routes ?? [],
-	);
 	const languageModel =
 		setup.languageModel === undefined
 			? defaultLanguageModel
@@ -307,7 +303,6 @@ export function KnowledgeBaseCreatePage({
 						<ChunkingStep
 							knowledgeBaseId={knowledgeBaseId}
 							documentCount={knowledgeBase?.documents}
-							hasSpreadsheet={publishedHasSpreadsheet}
 							onConfirm={setChunking}
 						/>
 					)}
@@ -315,7 +310,6 @@ export function KnowledgeBaseCreatePage({
 						<IndexStep
 							knowledgeBaseId={knowledgeBaseId}
 							chunking={chunking}
-							hasSpreadsheet={publishedHasSpreadsheet}
 							onBack={() => setChunking(null)}
 						/>
 					)}

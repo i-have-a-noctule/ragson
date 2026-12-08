@@ -10,7 +10,10 @@ import { Button } from "@/shared/ui/button";
 import { StepBar } from "@/shared/ui/StepBar";
 import { useFileHandling } from "../api/knowledge-base-draft-queries";
 import { useBuildIndex } from "../api/knowledge-base-mutations";
-import { chunkerCatalogQueryOptions } from "../api/knowledge-base-queries";
+import {
+	chunkerCatalogQueryOptions,
+	useHoldsSpreadsheet,
+} from "../api/knowledge-base-queries";
 import {
 	CHUNKERS,
 	DEFAULT_INDEX_ID,
@@ -22,7 +25,6 @@ import {
 	type ParameterDrafts,
 	readChunkingDraft,
 } from "../model/chunking-draft";
-import { hasSpreadsheet } from "../model/file-routes";
 import type { TabularStrategy } from "../model/knowledge-base-draft-types";
 import type {
 	ChunkerName,
@@ -87,10 +89,7 @@ export function IndexBuildForm({
 		chosenTabularStrategy ??
 		fileHandling.data?.default_tabular_strategy ??
 		DEFAULT_TABULAR_STRATEGY;
-	const holdsSpreadsheet = hasSpreadsheet(
-		knowledgeBase.source_files.map((file) => file.file_name),
-		fileHandling.data?.routes ?? [],
-	);
+	const holdsSpreadsheet = useHoldsSpreadsheet(knowledgeBase.id);
 	const chunkerCatalog = useQuery(chunkerCatalogQueryOptions());
 	const parameters = chunkerParametersOf(chunkerCatalog.data, chunker);
 	const draft = readChunkingDraft(

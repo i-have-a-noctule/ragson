@@ -14,6 +14,7 @@ logger = get_logger(__name__)
 
 TEXT_ENCODING = "utf-8"
 UNIX_NEWLINE = "\n"
+NO_TEXT_MARKER_SUFFIX = ".none"
 
 
 def _source_document(bundle_root: Path, asset_path: str) -> SourceDocument | None:
@@ -31,11 +32,21 @@ def _source_document(bundle_root: Path, asset_path: str) -> SourceDocument | Non
     )
 
 
+def _no_text_marker(bundle_root: Path, asset_path: str) -> Path:
+    parse_file = bundle_root / parse_path_of(asset_path)
+    return parse_file.with_name(f"{parse_file.name}{NO_TEXT_MARKER_SUFFIX}")
+
+
 def assets_without_parse(bundle_root: Path) -> list[str]:
+    """The originals not converted yet: neither a parse nor a record that they gave no text.
+
+    A publish writes a new bundle, so a changed original is tried again.
+    """
     return [
         asset_path
         for asset_path in sorted(claimed_asset_paths(bundle_root))
         if not (bundle_root / parse_path_of(asset_path)).is_file()
+        and not _no_text_marker(bundle_root, asset_path).is_file()
     ]
 
 
@@ -53,6 +64,9 @@ def ensure_parses(bundle_root: Path, converter: DocumentConverter) -> int:
             logger.info(
                 "asset_parse_skipped", asset_path=asset_path, status=conversion.status.value
             )
+            no_text_marker = _no_text_marker(bundle_root, asset_path)
+            no_text_marker.parent.mkdir(parents=True, exist_ok=True)
+            no_text_marker.write_text(conversion.status.value, encoding=TEXT_ENCODING)
             continue
         parse_file.parent.mkdir(parents=True, exist_ok=True)
         parse_file.write_text(conversion.markdown, encoding=TEXT_ENCODING, newline=UNIX_NEWLINE)

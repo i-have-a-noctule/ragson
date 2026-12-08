@@ -94,8 +94,8 @@ def _write_legacy_knowledge_base(
     return paths
 
 
-def _migrate(harness: TestHarness) -> frozenset[str]:
-    return migrate_legacy_knowledge_bases(
+async def _migrate(harness: TestHarness) -> frozenset[str]:
+    return await migrate_legacy_knowledge_bases(
         settings=harness.settings,
         converter_of=get_document_converter,
         organisers=_organisers(harness.settings),
@@ -103,21 +103,21 @@ def _migrate(harness: TestHarness) -> frozenset[str]:
     )
 
 
-def test_a_legacy_knowledge_base_is_rebuilt_once_from_its_originals(tmp_path):
+async def test_a_legacy_knowledge_base_is_rebuilt_once_from_its_originals(tmp_path):
     harness = build_harness(tmp_path / "knowledge_bases")
     originals = {"handbook.md": HANDBOOK_MARKDOWN, "onboarding.txt": ONBOARDING_TEXT}
     paths = _write_legacy_knowledge_base(
         harness.settings, "legacy", originals, composer=BundleComposerName.AGENTIC
     )
 
-    assert _migrate(harness) == frozenset({"legacy"})
+    assert await _migrate(harness) == frozenset({"legacy"})
 
     bundle_root = harness.settings.knowledge_bases_directory / "legacy"
     assert (bundle_root / "handbook.md").read_text(encoding="utf-8") == HANDBOOK_MARKDOWN
     assert not (bundle_root / "leave" / "annual-leave.md").exists()
     manifest = read_upload_manifest(paths)
     assert manifest is not None
-    assert manifest.composer is BundleComposerName.HYBRID_TOPIC
+    assert manifest.composer is BundleComposerName.AGENTIC
     assert manifest.created_at == CREATED_AT
     assert {document.asset_path for document in manifest.documents} == set(originals)
     assert sorted(path.name for path in paths.root.iterdir()) == ["upload.json"]
@@ -126,11 +126,11 @@ def test_a_legacy_knowledge_base_is_rebuilt_once_from_its_originals(tmp_path):
     )
     assert sorted(concept.asset_path or "" for concept in bundle.concepts) == sorted(originals)
 
-    assert _migrate(harness) == frozenset()
+    assert await _migrate(harness) == frozenset()
     assert (bundle_root / "handbook.md").read_text(encoding="utf-8") == HANDBOOK_MARKDOWN
 
 
-def test_built_in_imported_and_new_knowledge_bases_are_not_legacy(tmp_path):
+async def test_built_in_imported_and_new_knowledge_bases_are_not_legacy(tmp_path):
     harness = build_harness(tmp_path / "knowledge_bases")
     (harness.settings.knowledge_bases_directory / "built_in").mkdir(parents=True)
     imported = upload_paths("imported", harness.settings)
@@ -149,10 +149,10 @@ def test_built_in_imported_and_new_knowledge_bases_are_not_legacy(tmp_path):
         ),
     )
 
-    assert _migrate(harness) == frozenset()
+    assert await _migrate(harness) == frozenset()
 
 
-def test_a_broken_legacy_knowledge_base_does_not_block_the_others(tmp_path):
+async def test_a_broken_legacy_knowledge_base_does_not_block_the_others(tmp_path):
     harness = build_harness(tmp_path / "knowledge_bases")
     broken = _write_legacy_knowledge_base(
         harness.settings,
@@ -162,7 +162,7 @@ def test_a_broken_legacy_knowledge_base_does_not_block_the_others(tmp_path):
     )
     _write_legacy_knowledge_base(harness.settings, "healthy", {"handbook.md": HANDBOOK_MARKDOWN})
 
-    assert _migrate(harness) == frozenset({"healthy"})
+    assert await _migrate(harness) == frozenset({"healthy"})
 
     assert broken.legacy_originals.is_dir()
     assert not broken.draft.exists()
@@ -173,7 +173,7 @@ def test_a_broken_legacy_knowledge_base_does_not_block_the_others(tmp_path):
 async def test_the_boot_rebuilds_the_default_index_of_a_migrated_knowledge_base(tmp_path):
     harness = build_harness(tmp_path / "knowledge_bases")
     _write_legacy_knowledge_base(harness.settings, "legacy", {"handbook.md": HANDBOOK_MARKDOWN})
-    migrated = _migrate(harness)
+    migrated = await _migrate(harness)
 
     summary = await bootstrap_knowledge_bases(
         harness.settings,

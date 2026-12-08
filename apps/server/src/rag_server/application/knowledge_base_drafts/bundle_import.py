@@ -24,7 +24,7 @@ ZIP_UNIX_MODE_SHIFT = 16
 FILE_COUNT_LIMIT = "bundle file count"
 UNPACKED_SIZE_LIMIT = "unpacked bundle size"
 IGNORED_PATH_PARTS = frozenset({"__MACOSX", ".DS_Store", ".git"})
-UNSAFE_SEGMENT_CHARACTERS = re.compile(r"[^A-Za-z0-9._ -]")
+UNSAFE_SEGMENT_CHARACTERS = re.compile(r'[\x00-\x1f\x7f\\:*?"<>|]')
 NO_ROOT_INDEX = "no index.md at the bundle root or inside a single top-level folder"
 
 
