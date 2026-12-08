@@ -22,7 +22,6 @@ from rag_sdk.query_transformation.prompts import (
 )
 from rag_sdk.reranking.prompts import (
     EvidenceJudgePrompt,
-    LLMListwiseRerankPrompt,
     PassageForPrompt,
     PassagePromptRequest,
 )
@@ -77,11 +76,6 @@ CALL_PAIRS: list[tuple[Prompt, FrozenModel, FrozenModel]] = [
         CiteFirstAnswerPrompt(),
         _answer_request("How many days?", "Five days."),
         _answer_request("Who signs?", "The manager."),
-    ),
-    (
-        LLMListwiseRerankPrompt(),
-        PassagePromptRequest(query="vpn", passages=(_passage(1, "a"),)),
-        PassagePromptRequest(query="leave", passages=(_passage(1, "b"), _passage(2, "c"))),
     ),
     (
         EvidenceJudgePrompt(),

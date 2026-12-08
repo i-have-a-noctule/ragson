@@ -7,14 +7,9 @@ from rag_sdk.language_models.errors import LanguageModelRequestError
 from rag_sdk.language_models.schemas import CompletionRequest, CompletionResult
 from rag_sdk.reranking.rerankers.decision import DecisionReranker
 from rag_sdk.reranking.rerankers.evidence_judge import EvidenceJudgeReranker
-from rag_sdk.reranking.rerankers.llm_listwise import LLMListwiseReranker
 from rag_sdk.reranking.schemas import MAXIMUM_LLM_RELEVANCE_SCORE, RerankRequest, RerankStatus
 from rag_sdk.testing.decisions import FakeDecisionModel
-from rag_sdk.testing.language_models import (
-    PASSAGE_ID_PATTERN,
-    PASSAGE_NUMBER_PATTERN,
-    FakeLanguageModel,
-)
+from rag_sdk.testing.language_models import PASSAGE_ID_PATTERN, FakeLanguageModel
 
 
 class DescendingScoreJudge(FakeLanguageModel):
@@ -23,10 +18,7 @@ class DescendingScoreJudge(FakeLanguageModel):
         user_content = next(
             message.content or "" for message in request.messages if message.role == "user"
         )
-        passage_ids: list[str | int] = [
-            *PASSAGE_ID_PATTERN.findall(user_content),
-            *(int(number) for number in PASSAGE_NUMBER_PATTERN.findall(user_content)),
-        ]
+        passage_ids = PASSAGE_ID_PATTERN.findall(user_content)
         return CompletionResult(
             content=json.dumps(
                 [
@@ -71,24 +63,13 @@ def rerank_request(chunks: list[RetrievedChunk], top_k: int) -> RerankRequest:
     return RerankRequest(query="query", chunks=tuple(chunks), top_k=top_k)
 
 
-def test_listwise_reranker_orders_by_reported_score():
-    reranker = LLMListwiseReranker(language_model=DescendingScoreJudge())
-    chunks = [make_chunk("c1", score=0.1), make_chunk("c2", score=0.9)]
-
-    result = reranker.rerank(rerank_request(chunks, top_k=2))
-
-    assert result.status is RerankStatus.RERANKED
-    assert [chunk.chunk_id for chunk in result.chunks] == ["c1", "c2"]
-    assert result.chunks[0].score == 1.0
-    assert result.chunks[0].signals.retrieval_score == 0.1
-    assert all(0.0 <= chunk.score <= 1.0 for chunk in result.candidates)
-
-
-def test_listwise_reranker_falls_back_on_unusable_output():
+def test_evidence_judge_falls_back_on_unusable_output():
     chunks = [make_chunk("c1"), make_chunk("c2"), make_chunk("c3")]
 
     for judge in (ProseJudge(), NullScoreJudge(), UnreachableJudge()):
-        result = LLMListwiseReranker(language_model=judge).rerank(rerank_request(chunks, top_k=2))
+        result = EvidenceJudgeReranker(judge_language_model=judge).rerank(
+            rerank_request(chunks, top_k=2)
+        )
 
         assert result.status is RerankStatus.FALLBACK
         assert result.error
@@ -117,32 +98,10 @@ def test_evidence_judge_falls_back_and_handles_empty_candidates():
     assert result.status is RerankStatus.FALLBACK
     assert [chunk.chunk_id for chunk in result.chunks] == ["c1"]
     assert result.chunks[0].signals.ranking_fallback is True
-    empty_listwise = LLMListwiseReranker(language_model=DescendingScoreJudge()).rerank(
-        rerank_request([], top_k=3)
-    )
     empty_judge = EvidenceJudgeReranker(judge_language_model=DescendingScoreJudge()).rerank(
         rerank_request([], top_k=3)
     )
-    assert empty_listwise.chunks == ()
     assert empty_judge.chunks == ()
-
-
-class OutOfRangeNumberJudge(FakeLanguageModel):
-    @override
-    def _complete(self, request: CompletionRequest) -> CompletionResult:
-        return CompletionResult(
-            content=json.dumps([{"id": 2, "score": 10}, {"id": 9, "score": 10}])
-        )
-
-
-def test_listwise_reranker_maps_passage_numbers_back_to_chunks():
-    reranker = LLMListwiseReranker(language_model=OutOfRangeNumberJudge())
-    chunks = [make_chunk("c1", score=0.9), make_chunk("c2", score=0.1)]
-
-    result = reranker.rerank(rerank_request(chunks, top_k=2))
-
-    assert result.status is RerankStatus.RERANKED
-    assert [chunk.chunk_id for chunk in result.chunks] == ["c2", "c1"]
 
 
 def test_decision_reranker_orders_by_probability_in_one_call():

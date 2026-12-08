@@ -48,13 +48,6 @@ class RerankResult(FrozenModel):
     usage: ModelUsage = ModelUsage()
 
 
-class NumberedPassageScore(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="ignore")
-
-    id: int
-    score: float
-
-
 class PassageVerdict(BaseModel):
     model_config = ConfigDict(frozen=True, extra="ignore")
 

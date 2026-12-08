@@ -18,9 +18,7 @@ from rag_sdk.tracing.base import TracingRuntime
 
 FAKE_ANSWER = "Respuesta sintética de prueba."
 PASSAGE_ID_PATTERN = re.compile(r"\[id: ([^\]]+)\]")
-PASSAGE_NUMBER_PATTERN = re.compile(r"^(\d+)\. \(", re.MULTILINE)
 CONCEPT_PATH_PATTERN = re.compile(r"\(([^)]+\.md)\)")
-RERANKER_PROMPT_MARKER = "relevance assessor"
 EVIDENCE_JUDGE_PROMPT_MARKER = "evidence judge"
 VARIANTS_PROMPT_MARKER = "expand a question"
 ANSWER_PROMPT_MARKER = "from the numbered passages"
@@ -111,14 +109,6 @@ class FakeLanguageModel(LanguageModel):
 
     def _scripted_content(self, prompt_content: str) -> str:
         passage_ids = PASSAGE_ID_PATTERN.findall(prompt_content)
-        if RERANKER_PROMPT_MARKER in prompt_content:
-            passage_numbers = PASSAGE_NUMBER_PATTERN.findall(prompt_content)
-            return json.dumps(
-                [
-                    {"id": int(passage_number), "score": FAKE_SCORE_BASE - position}
-                    for position, passage_number in enumerate(passage_numbers)
-                ]
-            )
         if EVIDENCE_JUDGE_PROMPT_MARKER in prompt_content:
             return json.dumps(
                 [

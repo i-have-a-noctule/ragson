@@ -18,7 +18,8 @@ class StrategyComponents:
     language_model: LanguageModel
     judge_language_model: LanguageModel
     embedding_model: EmbeddingModel
-    reranker: Reranker
+    reranker: Reranker | None
+    decision_reranker: Reranker | None
     evidence_judge_reranker: Reranker
     vector_store: VectorStore
     graph_store: GraphStore | None

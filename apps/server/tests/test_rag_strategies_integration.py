@@ -15,7 +15,6 @@ from rag_sdk.testing.language_models import (
     FAKE_USAGE,
     FAKE_VARIANT_TEXTS,
     RELEVANT_VERDICT_COUNT,
-    RERANKER_PROMPT_MARKER,
 )
 from tests.conftest import DEMO_KNOWLEDGE_BASE_ID, TestHarness, build_ingested_harness
 
@@ -131,7 +130,7 @@ def test_hybrid_bm25_strategy_fuses_vector_and_bm25_ranked_lists(ingested_harnes
     assert result.token_usage.model_calls == 1
 
 
-def test_hybrid_bm25_rerank_strategy_reranks_candidates_with_llm(ingested_harness):
+def test_hybrid_bm25_rerank_strategy_reranks_candidates_with_the_rerank_model(ingested_harness):
     top_k = 3
     result = run_strategy(
         ingested_harness,
@@ -142,34 +141,37 @@ def test_hybrid_bm25_rerank_strategy_reranks_candidates_with_llm(ingested_harnes
     assert_common_result_contract(result, "hybrid_bm25_rerank")
     assert_answer_cites_first_passage(result)
     steps = trace_steps_by_name(result)
-    assert "rerank.llm_listwise" in steps
-    assert steps["rerank.llm_listwise"].detail["kept"] == len(result.chunks)
+    rerank_step = steps["rerank.cross_encoder"]
+    assert rerank_step.detail["kept"] == len(result.chunks)
     assert len(result.chunks) == top_k
     # The whole candidate pool is scored and exposed; what was kept is its head.
-    scored_candidates = steps["rerank.llm_listwise"].detail["scored_candidates"]
-    assert len(scored_candidates) == steps["rerank.llm_listwise"].detail["candidates"]
+    scored_candidates = rerank_step.detail["scored_candidates"]
+    assert len(scored_candidates) == rerank_step.detail["candidates"]
     assert len(scored_candidates) > top_k
     assert [candidate["chunk_id"] for candidate in scored_candidates[:top_k]] == [
         chunk.chunk_id for chunk in result.chunks
     ]
-    # LLM scores arrive on the 0-10 scale and are normalized to 0-1.
     assert all(0 < chunk.score <= 1 for chunk in result.chunks)
     assert all(chunk.signals.retrieval_score is not None for chunk in result.chunks)
-    assert steps["rerank.llm_listwise"].detail["status"] == "reranked"
+    assert rerank_step.detail["status"] == "reranked"
     scores = [chunk.score for chunk in result.chunks]
     assert scores == sorted(scores, reverse=True)
-    reranker_calls = [
-        messages
-        for messages in ingested_harness.language_model.calls
-        if any(
-            RERANKER_PROMPT_MARKER in (message.content or "")
-            for message in messages
-            if message.role == "system"
-        )
-    ]
-    assert reranker_calls, "the reranker prompt must reach the language model"
-    # The rerank call and the answer call are both accounted to the run's usage.
-    assert result.token_usage.model_calls == 2
+    # Only the answer reaches the language model: the rerank model is not an LLM.
+    assert result.token_usage.model_calls == 1
+
+
+def test_hybrid_bm25_rerank_strategy_can_rerank_with_the_decision_model(ingested_harness):
+    result = run_strategy(
+        ingested_harness,
+        "hybrid_bm25_rerank",
+        parameters={"hybrid_bm25_rerank": {"top_k": 3, "reranker": "decision"}},
+    )
+
+    steps = trace_steps_by_name(result)
+    assert steps["rerank.decision"].detail["status"] == "reranked"
+    assert "rerank.cross_encoder" not in steps
+    scores = [chunk.score for chunk in result.chunks]
+    assert scores == sorted(scores, reverse=True)
 
 
 def test_evidence_judge_strategy_attaches_verdicts_from_judge_llm(ingested_harness):

@@ -1,4 +1,4 @@
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import date, datetime
 from enum import StrEnum
 from typing import Literal
@@ -45,10 +45,6 @@ class ResolvedProvidersKey:
     embedding: ResolvedRoleKey
     rerank: ResolvedRoleKey | None
     decision: ResolvedRoleKey | None
-
-    @property
-    def rerank_or_llm_fallback(self) -> ResolvedRoleKey:
-        return self.rerank or replace(self.llm, via_fallback=True)
 
 
 @dataclass(frozen=True)

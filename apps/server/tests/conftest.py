@@ -12,14 +12,16 @@ from rag_sdk.evaluation.evaluators.answer_evaluator import AnswerEvaluator
 from rag_sdk.ingestion.pipeline import IngestionPipeline
 from rag_sdk.ingestion.schemas import IngestionConfig, IngestionRequest
 from rag_sdk.knowledge.okf_loader import OKFKnowledgeBaseLoader
+from rag_sdk.reranking.rerankers.decision import DecisionReranker
 from rag_sdk.reranking.rerankers.evidence_judge import EvidenceJudgeReranker
-from rag_sdk.reranking.rerankers.llm_listwise import LLMListwiseReranker
 from rag_sdk.strategies.schemas import RAGQuery, RAGResult, StrategyRequirement
+from rag_sdk.testing.decisions import FakeDecisionModel
 from rag_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME, FakeEmbeddingModel
 from rag_sdk.testing.evaluation import FakeAnswerJudge, FakeHallucinationDetector
 from rag_sdk.testing.graph_stores import FakeGraphStore
 from rag_sdk.testing.language_models import FakeLanguageModel
 from rag_sdk.testing.lexical_stores import FakeLexicalStore
+from rag_sdk.testing.reranking import FakeReranker
 from rag_sdk.testing.vector_stores import FakeVectorStore
 from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.tracing.noop import NoopTracingRuntime
@@ -76,6 +78,12 @@ from rag_server.infrastructure.connections.sqlite.connection_store import SQLite
 
 FAKE_EMBEDDING_PROVIDER_TYPE = "openrouter"
 DEMO_KNOWLEDGE_BASE_ID = "demo_kb"
+MAXIMUM_FAKE_PASSAGES = 50
+# The fake decision model prefers earlier passages, like the fake reranker.
+FAKE_PASSAGE_PROBABILITIES = {
+    f"passage_{number}": 1 - number / (MAXIMUM_FAKE_PASSAGES + 1)
+    for number in range(1, MAXIMUM_FAKE_PASSAGES + 1)
+}
 DEMO_HYBRID_CONCEPT_PATH = "concepts/hybrid.md"
 FAKE_CONNECTION_ID = "builtin:fake"
 FAKE_REVISION = "fake-revision"
@@ -173,7 +181,11 @@ class TestHarness:
             language_model=self.language_model,
             judge_language_model=self.judge_language_model,
             embedding_model=self.embedding_model,
-            reranker=LLMListwiseReranker(language_model=self.language_model, tracing=self.tracing),
+            reranker=FakeReranker(tracing=self.tracing),
+            decision_reranker=DecisionReranker(
+                decision_model=FakeDecisionModel(probabilities=FAKE_PASSAGE_PROBABILITIES),
+                tracing=self.tracing,
+            ),
             evidence_judge_reranker=EvidenceJudgeReranker(
                 judge_language_model=self.judge_language_model, tracing=self.tracing
             ),

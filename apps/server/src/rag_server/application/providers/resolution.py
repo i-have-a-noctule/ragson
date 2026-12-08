@@ -124,8 +124,9 @@ class ProviderSelectionResolver:
             (ProviderRole.LLM, key.llm),
             (ProviderRole.JUDGE_LLM, key.judge_llm),
             (ProviderRole.EMBEDDING, key.embedding),
-            (ProviderRole.RERANK, key.rerank_or_llm_fallback),
         ]
+        if key.rerank is not None:
+            role_keys.append((ProviderRole.RERANK, key.rerank))
         if key.decision is not None:
             role_keys.append((ProviderRole.DECISION, key.decision))
         return tuple(self._role_provenance(role, role_key) for role, role_key in role_keys)

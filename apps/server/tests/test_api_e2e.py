@@ -358,7 +358,7 @@ def test_experiment_runs_every_strategy_as_a_contender(tmp_path):
         for contender in experiment["contenders"]
     }
     assert set(prompt_versions["simple"]) == {"answer.generate"}
-    assert set(prompt_versions["hybrid_bm25_rerank"]) == {"answer.generate", "rerank.llm_listwise"}
+    assert set(prompt_versions["hybrid_bm25_rerank"]) == {"answer.generate"}
     assert set(prompt_versions["evidence_judge"]) == {"answer.generate", "rerank.evidence_judge"}
     assert set(prompt_versions["multi_query"]) == {"answer.generate", "retrieve.query_variants"}
     assert "agent.navigate" in prompt_versions["agentic"]
