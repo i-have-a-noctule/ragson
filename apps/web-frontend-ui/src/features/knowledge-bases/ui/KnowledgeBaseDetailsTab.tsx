@@ -41,15 +41,7 @@ export function KnowledgeBaseDetailsTab({
 					{knowledgeBase.composer && (
 						<>
 							<dt>Documents</dt>
-							<dd>{handledAs("documents", knowledgeBase.composer, null)}</dd>
-						</>
-					)}
-					{knowledgeBase.tabular_strategy && (
-						<>
-							<dt>Tables</dt>
-							<dd>
-								{handledAs("tables", null, knowledgeBase.tabular_strategy)}
-							</dd>
+							<dd>{handledAs("documents", knowledgeBase.composer)}</dd>
 						</>
 					)}
 				</dl>

@@ -12,13 +12,13 @@ export const ORGANISER_COPY: Record<OfferedComposer, OrganiserCopy> = {
 	semantic_topic: {
 		label: "Local clustering",
 		summary:
-			"A small embedding model on this server reads every section and groups the ones that mean the same thing into topic folders.",
-		facts: ["Runs on this server", "No token cost", "Same files, same bundle"],
+			"A small embedding model on this server reads every file and puts the files that mean the same thing in one topic folder.",
+		facts: ["Runs on this server", "No token cost", "Same files, same folders"],
 	},
 	agentic: {
 		label: "Agentic",
 		summary:
-			"A language model reads every section, proposes topic folders and writes concept titles, descriptions, tags and links. Section text is kept as written.",
+			"A language model reads an excerpt of every file, proposes topic folders and writes the title, description, tags, summary and links of each file. The files are never changed.",
 		facts: [
 			"Uses your language model",
 			"Spends tokens",

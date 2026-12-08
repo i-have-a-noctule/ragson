@@ -9,12 +9,11 @@ import {
 // rag_sdk/ingestion/schemas.py and knowledge_base_drafts/schemas.py).
 export const PROGRESS_STEP_LABELS = {
 	converting: "Converting documents",
-	segmenting: "Splitting sections",
 	clustering: "Grouping topics",
 	planning_folders: "Planning folders",
-	cataloguing: "Cataloguing sections",
+	cataloguing: "Cataloguing files",
+	writing: "Writing the knowledge base",
 	profiling_tables: "Profiling tables",
-	assembling: "Assembling the bundle",
 	validating: "Validating the bundle",
 	chunking: "Chunking concepts",
 	embedding: "Embedding chunks",
@@ -26,6 +25,8 @@ export const knowledgeBaseProgressCaption = (
 ) => progressCaption(progress, PROGRESS_STEP_LABELS);
 
 const INDEX_BUILD_STEPS: readonly string[] = [
+	"converting",
+	"profiling_tables",
 	"chunking",
 	"embedding",
 	"linking",

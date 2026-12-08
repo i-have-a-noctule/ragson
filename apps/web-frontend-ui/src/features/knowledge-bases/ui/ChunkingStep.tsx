@@ -10,13 +10,15 @@ import {
 	type ParameterDrafts,
 	readChunkingDraft,
 } from "../model/chunking-draft";
-import type { TabularStrategy } from "../model/knowledge-base-draft-types";
 import type {
 	ChunkerName,
 	ChunkingConfig,
 } from "../model/knowledge-base-types";
 import { chunkingReadiness } from "../model/step-readiness";
-import { TABULAR_STRATEGY_COPY } from "../model/tabular-strategy";
+import {
+	DEFAULT_TABULAR_STRATEGY,
+	TABULAR_STRATEGY_COPY,
+} from "../model/tabular-strategy";
 import { ChunkingPreviewDrawer } from "./ChunkingPreviewDrawer";
 import {
 	ChunkingStrategyFields,
@@ -30,15 +32,15 @@ const RECOMMENDED_CHUNKER: ChunkerName = "markdown_headings";
 interface ChunkingStepProps {
 	knowledgeBaseId: string;
 	documentCount: number | undefined;
-	/** How its tables were handled, or null when it has none. */
-	tableHandling: TabularStrategy | null;
+	/** Whether the knowledge base holds a spreadsheet, so the table strategy matters. */
+	hasSpreadsheet: boolean;
 	onConfirm: (chunking: ChunkingConfig) => void;
 }
 
 export function ChunkingStep({
 	knowledgeBaseId,
 	documentCount,
-	tableHandling,
+	hasSpreadsheet,
 	onConfirm,
 }: ChunkingStepProps) {
 	const [chunker, setChunker] = useState<ChunkerName>(RECOMMENDED_CHUNKER);
@@ -97,14 +99,13 @@ export function ChunkingStep({
 				}
 			/>
 			<p className="hint">
-				Each OKF concept is one Markdown file. The chunker decides how much of a
-				concept one search result holds. Preview every chunk runs on the
-				published concepts. You can build more indexes with other chunkers
-				later.
+				The chunker splits the parse of each file. It decides how much of a file
+				one search result holds. Preview every chunk runs on the published
+				files. You can build more indexes with other chunkers later.
 			</p>
-			{tableHandling && (
+			{hasSpreadsheet && (
 				<Alert tone="notice" announces={false}>
-					{TABULAR_STRATEGY_COPY[tableHandling].chunkingNote}
+					{TABULAR_STRATEGY_COPY[DEFAULT_TABULAR_STRATEGY].chunkingNote}
 				</Alert>
 			)}
 			<ChunkingStrategyFields

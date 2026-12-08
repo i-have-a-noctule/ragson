@@ -1,6 +1,7 @@
 import { FolderTree } from "lucide-react";
 import { useState } from "react";
 import { useDraftFile } from "../api/knowledge-base-draft-queries";
+import { draftOriginalUrl } from "../api/knowledge-base-queries";
 import { ROOT_INDEX_PATH } from "../model/draft-tree";
 import type { KnowledgeBaseDraft } from "../model/knowledge-base-draft-types";
 import { BundleBrowser } from "./BundleBrowser";
@@ -9,10 +10,9 @@ const LAYOUT_LABELS: Record<
 	NonNullable<KnowledgeBaseDraft["layout"]>,
 	string
 > = {
-	topic_clusters: "Grouped by topic across documents",
-	heading_tree: "Grouped by document headings",
-	agent_folders: "Folders and titles written by the agent",
-	table_profiles: "One profile for each table",
+	topic_clusters: "Folders grouped by topic",
+	flat: "Every file at the top level",
+	agent_folders: "Folders and metadata written by the agent",
 };
 
 type DraftPreviewProps = Pick<
@@ -27,7 +27,7 @@ export function DraftPreview({
 }: DraftPreviewProps) {
 	const [selectedPath, setSelectedPath] = useState(ROOT_INDEX_PATH);
 	const file = useDraftFile(knowledgeBaseId, selectedPath);
-	const conceptCount = tree.filter((entry) => entry.kind === "concept").length;
+	const fileCount = tree.filter((entry) => entry.kind === "asset").length;
 	return (
 		<section className="block" aria-labelledby="draft-preview-title">
 			<div className="block-head">
@@ -36,7 +36,7 @@ export function DraftPreview({
 					Generated bundle
 				</h2>
 				<p className="hint">
-					{conceptCount === 1 ? "1 concept" : `${conceptCount} concepts`}
+					{fileCount === 1 ? "1 file" : `${fileCount} files`} kept as uploaded
 					{layout && `. ${LAYOUT_LABELS[layout]}.`}
 				</p>
 			</div>
@@ -45,6 +45,7 @@ export function DraftPreview({
 				selectedPath={selectedPath}
 				onSelect={setSelectedPath}
 				file={file}
+				originalUrlOf={(path) => draftOriginalUrl(knowledgeBaseId, path)}
 			/>
 		</section>
 	);

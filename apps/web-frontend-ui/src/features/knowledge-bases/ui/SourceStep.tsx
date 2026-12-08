@@ -6,10 +6,7 @@ import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { StepBar } from "@/shared/ui/StepBar";
 import type { CreationSetup } from "../model/creation-steps";
-import type {
-	FileRoute,
-	TabularStrategy,
-} from "../model/knowledge-base-draft-types";
+import type { FileRoute } from "../model/knowledge-base-draft-types";
 import type { KnowledgeBaseInfo } from "../model/knowledge-base-types";
 import { NAME_FIRST_MESSAGE, type Readiness } from "../model/step-readiness";
 import { BundleDropZone } from "./BundleDropZone";
@@ -41,7 +38,6 @@ interface SourceStepProps {
 	/** The server's file routes, undefined until they load. */
 	routes: readonly FileRoute[] | undefined;
 	/** How the tables of this upload will be handled, once the routes are known. */
-	tabularStrategy: TabularStrategy | null;
 	isBusy: boolean;
 	failureMessage: string | null;
 	onSetupChange: (setup: CreationSetup) => void;
@@ -66,7 +62,6 @@ export function SourceStep({
 	renaming,
 	readiness,
 	routes,
-	tabularStrategy,
 	isBusy,
 	failureMessage,
 	onSetupChange,
@@ -225,7 +220,6 @@ export function SourceStep({
 						<FileHandlingDrawer
 							fileNames={setup.documents.map((document) => document.name)}
 							routes={routes}
-							tabularStrategy={tabularStrategy}
 						/>
 					)}
 				</>

@@ -3,23 +3,18 @@ import { useId, useState } from "react";
 import { Button } from "@/shared/ui/button";
 import { SideDrawer } from "@/shared/ui/SideDrawer";
 import { formatLabels, groupByRoute, routeCopy } from "../model/file-routes";
-import type {
-	FileRoute,
-	TabularStrategy,
-} from "../model/knowledge-base-draft-types";
+import type { FileRoute } from "../model/knowledge-base-draft-types";
 import { FileRouteIcon } from "./FileRouteIcon";
 
 interface FileHandlingDrawerProps {
 	fileNames: readonly string[];
 	routes: readonly FileRoute[];
-	tabularStrategy: TabularStrategy | null;
 }
 
 /** Level 3: how the server reads the formats of the files the user added, one route at a time. */
 export function FileHandlingDrawer({
 	fileNames,
 	routes,
-	tabularStrategy,
 }: FileHandlingDrawerProps) {
 	const [isOpen, setIsOpen] = useState(false);
 	const titleId = useId();
@@ -44,7 +39,7 @@ export function FileHandlingDrawer({
 				onClose={() => setIsOpen(false)}
 			>
 				{groups.map((group) => {
-					const copy = routeCopy(group.route, tabularStrategy);
+					const copy = routeCopy(group.route);
 					const headingId = `${titleId}-${group.route}`;
 					return (
 						<section

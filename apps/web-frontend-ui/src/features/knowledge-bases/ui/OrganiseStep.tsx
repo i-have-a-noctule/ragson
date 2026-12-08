@@ -1,13 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import {
-	ArrowRight,
-	Cpu,
-	FolderTree,
-	Package,
-	Rows3,
-	Sparkles,
-	Table2,
-} from "lucide-react";
+import { ArrowRight, Cpu, FolderTree, Package, Sparkles } from "lucide-react";
 import { type ReactNode, type SyntheticEvent, useId, useState } from "react";
 import {
 	LanguageModelPicker,
@@ -26,10 +18,7 @@ import {
 	formatLabels,
 	routeCopy,
 } from "../model/file-routes";
-import type {
-	DraftOrganiserInfo,
-	TabularStrategy,
-} from "../model/knowledge-base-draft-types";
+import type { DraftOrganiserInfo } from "../model/knowledge-base-draft-types";
 import {
 	inOrganiserOrder,
 	isOfferedComposer,
@@ -38,7 +27,6 @@ import {
 	shortModelName,
 } from "../model/organisers";
 import type { Readiness } from "../model/step-readiness";
-import { TABULAR_STRATEGY_COPY } from "../model/tabular-strategy";
 import { ChoiceCard } from "./ChoiceCard";
 import { FileRouteIcon } from "./FileRouteIcon";
 import { ReadinessHint } from "./ReadinessHint";
@@ -46,11 +34,6 @@ import { ReadinessHint } from "./ReadinessHint";
 const ORGANISER_ICONS: Record<OfferedComposer, ReactNode> = {
 	semantic_topic: <Cpu aria-hidden="true" />,
 	agentic: <Sparkles aria-hidden="true" />,
-};
-
-const TABULAR_STRATEGY_ICONS: Record<TabularStrategy, ReactNode> = {
-	table_profiles: <Table2 aria-hidden="true" />,
-	rows_as_text: <Rows3 aria-hidden="true" />,
 };
 
 interface OrganiserNoteProps {
@@ -107,10 +90,6 @@ function OrganiserNote({
 interface OrganiseStepProps {
 	composer: OfferedComposer | null;
 	languageModel: ProviderSelection | null;
-	/** The chosen table strategy, or the server default when none is chosen. */
-	tabularStrategy: TabularStrategy | null;
-	/** The strategies the server offers for tables, in its order. */
-	tabularStrategies: readonly TabularStrategy[];
 	/** The uploaded file names, by route. */
 	routeGroups: readonly FileRouteGroup<string>[];
 	readiness: Readiness;
@@ -118,7 +97,6 @@ interface OrganiseStepProps {
 	failureMessage: string | null;
 	onComposerChange: (composer: OfferedComposer) => void;
 	onLanguageModelChange: (languageModel: ProviderSelection | null) => void;
-	onTabularStrategyChange: (tabularStrategy: TabularStrategy) => void;
 	onBack: () => void;
 	onContinue: () => void;
 }
@@ -126,15 +104,12 @@ interface OrganiseStepProps {
 export function OrganiseStep({
 	composer,
 	languageModel,
-	tabularStrategy,
-	tabularStrategies,
 	routeGroups,
 	readiness,
 	isStarting,
 	failureMessage,
 	onComposerChange,
 	onLanguageModelChange,
-	onTabularStrategyChange,
 	onBack,
 	onContinue,
 }: OrganiseStepProps) {
@@ -160,10 +135,7 @@ export function OrganiseStep({
 	const isDownloading = hasStartedDownload && !isSemanticReady;
 	const groupOf = (route: FileRouteGroupName) =>
 		routeGroups.find((group) => group.route === route);
-	const documentsGroup = groupOf("documents");
-	const tablesGroup = groupOf("tables");
 	const imagesGroup = groupOf("images");
-	const hasSeveralRoutes = routeGroups.length > 1;
 	const fileCount = routeGroups.reduce(
 		(count, group) => count + group.items.length,
 		0,
@@ -199,9 +171,7 @@ export function OrganiseStep({
 				heading={
 					<h2 className="panel-title" id="organise-step-title">
 						<FolderTree className="title-icon" aria-hidden="true" />
-						{hasSeveralRoutes
-							? "How should each kind of file become knowledge?"
-							: `Who should organise ${fileCount === 1 ? "this document" : `${fileCount} documents`} into concepts?`}
+						{`Who should organise ${fileCount === 1 ? "this file" : `${fileCount} files`}?`}
 					</h2>
 				}
 				actions={
@@ -232,12 +202,13 @@ export function OrganiseStep({
 			/>
 			{failureMessage && <Alert announces={false}>{failureMessage}</Alert>}
 			<p className="hint">
-				{hasSeveralRoutes
-					? "Each kind of file takes its own route to the OKF bundle. Pick how each one is handled. You review the result before anything is published."
-					: "Both read every section of the converted documents and build the same kind of OKF bundle: topic folders of Markdown concepts with Related links. You review the result before anything is published."}
+				Your files stay exactly as you uploaded them. The organiser puts each
+				file in a topic folder and writes its metadata: a title, a description,
+				tags and Related links. You review the result before anything is
+				published.
 			</p>
 			<RouteFieldset
-				group={hasSeveralRoutes ? documentsGroup : undefined}
+				group={undefined}
 				hint="Converted to Markdown and split into sections. Pick who organises the sections into concepts."
 				isDisabled={isStarting}
 			>
@@ -313,38 +284,7 @@ export function OrganiseStep({
 					</fieldset>
 				)}
 				{downloadFailure && <Alert announces={false}>{downloadFailure}</Alert>}
-				{documentsGroup && hasSeveralRoutes && (
-					<p className="hint">{routeCopy("documents").agentAccess}</p>
-				)}
 			</RouteFieldset>
-			{tablesGroup && (
-				<RouteFieldset
-					group={tablesGroup}
-					hint="Pick how the agent will read the rows."
-					isDisabled={isStarting}
-				>
-					<div className="choice-grid choice-grid-rows">
-						{tabularStrategies.map((strategy) => {
-							const copy = TABULAR_STRATEGY_COPY[strategy];
-							return (
-								<ChoiceCard
-									key={strategy}
-									name="tabular-strategy"
-									value={strategy}
-									checked={tabularStrategy === strategy}
-									icon={TABULAR_STRATEGY_ICONS[strategy]}
-									title={copy.label}
-									summary={copy.summary}
-									facts={copy.facts}
-									onChoose={() => onTabularStrategyChange(strategy)}
-								>
-									<p className="hint">{copy.agentAccess}</p>
-								</ChoiceCard>
-							);
-						})}
-					</div>
-				</RouteFieldset>
-			)}
 			{imagesGroup && (
 				<RouteFieldset
 					group={imagesGroup}

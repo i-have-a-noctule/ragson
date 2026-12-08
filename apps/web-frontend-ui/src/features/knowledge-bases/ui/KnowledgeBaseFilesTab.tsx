@@ -7,6 +7,7 @@ import { Button } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { Section } from "@/shared/ui/Section";
 import {
+	knowledgeBaseOriginalUrl,
 	useKnowledgeBaseFile,
 	useKnowledgeBaseFiles,
 	useKnowledgeBaseStatus,
@@ -20,7 +21,7 @@ import { KnowledgeBaseFileRoutes } from "./KnowledgeBaseFileRoutes";
 
 const SOURCE_NOTES: Record<KnowledgeBaseInfo["origin"], string> = {
 	uploaded:
-		"New documents are converted to OKF markdown and added to every index of this knowledge base.",
+		"Your files are kept exactly as uploaded. New files get a metadata file and a parse, and every index of this knowledge base reads them.",
 	imported:
 		"These documents came in as an OKF bundle. Import a newer bundle as a new knowledge base to replace them.",
 	built_in:
@@ -61,13 +62,14 @@ function BundleFiles({ knowledgeBaseId }: { knowledgeBaseId: string }) {
 			</Alert>
 		);
 	if (selectedPath === null)
-		return <p className="hint">This knowledge base has no markdown files.</p>;
+		return <p className="hint">This knowledge base has no files.</p>;
 	return (
 		<BundleBrowser
 			entries={entries}
 			selectedPath={selectedPath}
 			onSelect={setChosenPath}
 			file={file}
+			originalUrlOf={(path) => knowledgeBaseOriginalUrl(knowledgeBaseId, path)}
 		/>
 	);
 }

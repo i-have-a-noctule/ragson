@@ -17,6 +17,22 @@ import type {
 	IndexInfo,
 } from "../model/knowledge-base-types";
 
+const API_BASE_PATH = "/api";
+
+const encodedPath = (filePath: string) =>
+	filePath.split("/").map(encodeURIComponent).join("/");
+
+/** The original bytes of a published file, for a plain download link. */
+export const knowledgeBaseOriginalUrl = (
+	knowledgeBaseId: string,
+	filePath: string,
+) =>
+	`${API_BASE_PATH}/knowledge-bases/${encodeURIComponent(knowledgeBaseId)}/files/${encodedPath(filePath)}/original`;
+
+/** The original bytes of a file of a draft, for a plain download link. */
+export const draftOriginalUrl = (knowledgeBaseId: string, filePath: string) =>
+	`${API_BASE_PATH}/knowledge-bases/${encodeURIComponent(knowledgeBaseId)}/draft/files/${encodedPath(filePath)}/original`;
+
 export const knowledgeBaseKeys = {
 	all: ["knowledge-bases"] as const,
 	list: () => [...knowledgeBaseKeys.all, "list"] as const,

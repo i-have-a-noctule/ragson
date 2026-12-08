@@ -1,8 +1,5 @@
 import type { ProviderSelection } from "@/features/providers";
-import type {
-	BundleComposerName,
-	TabularStrategy,
-} from "./knowledge-base-draft-types";
+import type { BundleComposerName } from "./knowledge-base-draft-types";
 
 const MEBIBYTE = 1024 * 1024;
 const KIBIBYTE = 1024;
@@ -107,13 +104,11 @@ export function uploadFormData(
 	title: string | null,
 	files: readonly File[],
 	composer: BundleComposerName | null = null,
-	tabularStrategy: TabularStrategy | null = null,
 	languageModel: ProviderSelection | null = null,
 ): FormData {
 	const form = new FormData();
 	if (title) form.append("title", title);
 	if (composer) form.append("composer", composer);
-	if (tabularStrategy) form.append("tabular_strategy", tabularStrategy);
 	// The server reads the agent model as two form fields (requested_language_model_selection).
 	if (languageModel) {
 		form.append("llm_connection_id", languageModel.connection_id);

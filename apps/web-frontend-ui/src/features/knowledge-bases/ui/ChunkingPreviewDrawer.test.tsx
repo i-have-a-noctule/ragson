@@ -8,7 +8,11 @@ const renderDrawer = (documentCount: number | undefined) =>
 		<ChunkingPreviewDrawer
 			knowledgeBaseId="support-tickets"
 			documentCount={documentCount}
-			chunking={{ chunker: "whole_doc", include_breadcrumb: false }}
+			chunking={{
+				chunker: "whole_doc",
+				include_breadcrumb: false,
+				tabular_strategy: "table_profiles",
+			}}
 			embedding={null}
 		/>,
 	);

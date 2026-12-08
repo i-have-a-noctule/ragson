@@ -5,8 +5,9 @@ import type { DraftTreeEntry } from "./knowledge-base-draft-types";
 
 const entry = (path: string): DraftTreeEntry => ({
 	path,
-	kind: path.endsWith("index.md") ? "index" : "concept",
+	kind: path.endsWith("index.md") ? "index" : "asset",
 	title: path,
+	parsed: true,
 	characters: 10,
 });
 

@@ -3,11 +3,11 @@ import {
 	formatLabels,
 	groupByRoute,
 	handledAs,
+	hasSpreadsheet,
 	NOT_BUILT_YET,
 	outcomeAgentAccess,
 	outcomeSummary,
 	routeOfFile,
-	tableHandlingOf,
 } from "./file-routes";
 import type { DraftFileOutcome, FileRoute } from "./knowledge-base-draft-types";
 
@@ -23,8 +23,6 @@ const outcome = (overrides: Partial<DraftFileOutcome>): DraftFileOutcome => ({
 	size_bytes: 10,
 	sha256: "abc",
 	status: "converted",
-	concepts: 0,
-	tables: [],
 	is_new: true,
 	...overrides,
 });
@@ -63,33 +61,10 @@ test("lists each format once, upper case, in the order it first appears", () => 
 });
 
 describe("outcomeSummary", () => {
-	test("names the tables a file became", () => {
+	test("names where a built file is kept", () => {
 		expect(
-			outcomeSummary(
-				outcome({
-					file_name: "sales.xlsx",
-					tables: ["sales__january", "sales__june"],
-				}),
-				true,
-			),
-		).toBe("2 tables: sales__january, sales__june");
-	});
-
-	test("counts the concepts that cite a document", () => {
-		expect(outcomeSummary(outcome({ concepts: 1 }), true)).toBe("1 concept");
-	});
-
-	test("explains a spreadsheet kept as text", () => {
-		expect(
-			outcomeSummary(
-				outcome({
-					table_note: "Kept as text.",
-					concepts: 2,
-					file_name: "a.csv",
-				}),
-				true,
-			),
-		).toBe("Kept as text. 2 concepts");
+			outcomeSummary(outcome({ asset_path: "finance/sales.xlsx" }), true),
+		).toBe("Kept as uploaded in finance/sales.xlsx.");
 	});
 
 	test("a duplicate, a failure and a skipped file say why", () => {
@@ -98,80 +73,48 @@ describe("outcomeSummary", () => {
 		);
 		expect(
 			outcomeSummary(outcome({ status: "failed", error: "Broken." }), true),
-		).toBe("Broken.");
+		).toBe("Broken. Kept as uploaded, with no text preview.");
 		expect(
 			outcomeSummary(
 				outcome({ status: "skipped", limitation_message: "No OCR." }),
 				true,
 			),
-		).toBe("No OCR.");
+		).toBe("No OCR. Kept as uploaded, with no text preview.");
 	});
 });
 
 describe("outcomeAgentAccess", () => {
-	test("tables with profiles are read with SQL", () => {
+	test("a converted file is read as its route says", () => {
 		expect(
-			outcomeAgentAccess(
-				outcome({ file_name: "a.csv", tables: ["a"] }),
-				"tables",
-				"table_profiles",
-				true,
-			),
+			outcomeAgentAccess(outcome({ file_name: "a.csv" }), "tables"),
 		).toContain("SQL");
 	});
 
-	test("a spreadsheet without a table is read like a document", () => {
-		expect(
-			outcomeAgentAccess(
-				outcome({ file_name: "a.csv" }),
-				"tables",
-				"table_profiles",
-				true,
-			),
-		).toBe(
-			outcomeAgentAccess(outcome({}), "documents", "table_profiles", true),
+	test("a file that was not converted has nothing to read", () => {
+		expect(outcomeAgentAccess(outcome({ status: "skipped" }), "images")).toBe(
+			"Nothing to read.",
 		);
 	});
-
-	test("a file that was not converted has nothing to read", () => {
-		expect(
-			outcomeAgentAccess(
-				outcome({ status: "skipped" }),
-				"images",
-				"table_profiles",
-				true,
-			),
-		).toBe("Nothing to read.");
-	});
 });
 
-test("names the strategy each route was built with", () => {
-	expect(handledAs("documents", "agentic", null)).toBe("Organised by Agentic");
-	expect(handledAs("documents", null, null)).toBe("Organised into concepts");
-	expect(handledAs("tables", null, "table_profiles")).toBe(
-		"Table profiles + SQL",
+test("names how each route was handled", () => {
+	expect(handledAs("documents", "agentic")).toBe(
+		"Kept as uploaded, organised by Agentic",
 	);
-	expect(handledAs("images", "agentic", "rows_as_text")).toBe("Not read");
-});
-
-test("table handling is known only when some file is a table", () => {
-	expect(tableHandlingOf(["a.csv", "b.md"], ROUTES, "rows_as_text")).toBe(
-		"rows_as_text",
+	expect(handledAs("documents", null)).toBe("Kept as uploaded");
+	expect(handledAs("tables", null)).toBe(
+		"Kept as uploaded, read by each index",
 	);
-	expect(tableHandlingOf(["b.md"], ROUTES, "table_profiles")).toBeNull();
-	expect(tableHandlingOf(["a.csv"], ROUTES, null)).toBeNull();
+	expect(handledAs("images", "agentic")).toBe("Kept as uploaded, not read");
 });
 
-test("before the bundle is built a converted file waits, and keeps its route's reader", () => {
-	const table = outcome({ file_name: "a.csv" });
-	expect(outcomeSummary(table, false)).toBe(NOT_BUILT_YET);
-	expect(
-		outcomeAgentAccess(table, "tables", "table_profiles", false),
-	).toContain("SQL");
-	expect(
-		outcomeSummary(
-			outcome({ status: "skipped", limitation_message: "No OCR." }),
-			false,
-		),
-	).toBe("No OCR.");
+test("a spreadsheet among the files gives the index a table strategy to choose", () => {
+	expect(hasSpreadsheet(["a.csv", "b.md"], ROUTES)).toBe(true);
+	expect(hasSpreadsheet(["b.md"], ROUTES)).toBe(false);
+});
+
+test("before the bundle is built a converted file waits", () => {
+	expect(outcomeSummary(outcome({ file_name: "a.csv" }), false)).toBe(
+		NOT_BUILT_YET,
+	);
 });

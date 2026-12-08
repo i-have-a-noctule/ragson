@@ -32,11 +32,13 @@ import type {
 	DocumentChunkingPreview,
 } from "../model/knowledge-base-types";
 import { FIRST_PAGE, pageSlots } from "../model/preview-pages";
+import { DEFAULT_TABULAR_STRATEGY } from "../model/tabular-strategy";
 
 const PREVIEW_DEBOUNCE_MS = 350;
 const WHOLE_DOCUMENT_CHUNKING: ChunkingConfig = {
 	chunker: "whole_doc",
 	include_breadcrumb: false,
+	tabular_strategy: DEFAULT_TABULAR_STRATEGY,
 };
 const PERCENT = 100;
 const BAR_DECIMAL_PLACES = 1;

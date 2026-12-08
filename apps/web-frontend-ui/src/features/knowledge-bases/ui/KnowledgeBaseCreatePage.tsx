@@ -24,7 +24,7 @@ import {
 	type SetupStep,
 	stepSummaries,
 } from "../model/creation-steps";
-import { groupByRoute, tableHandlingOf } from "../model/file-routes";
+import { groupByRoute, hasSpreadsheet } from "../model/file-routes";
 import { displayNameOf } from "../model/knowledge-base-details";
 import {
 	knowledgeBaseIdFromName,
@@ -123,11 +123,6 @@ export function KnowledgeBaseCreatePage({
 	const routeGroups = routes
 		? groupByRoute(documentNames, (fileName) => fileName, routes)
 		: [];
-	// Added documents take the strategy the knowledge base was built with.
-	const tabularStrategy =
-		(addingTo ? addingTo.tabular_strategy : setup.tabularStrategy) ??
-		fileHandling.data?.default_tabular_strategy ??
-		null;
 	const sourceStepReadiness = sourceReadiness({
 		setup,
 		isAddingToExisting: addingTo !== null,
@@ -135,13 +130,10 @@ export function KnowledgeBaseCreatePage({
 		unsupportedFileNames:
 			routeGroups.find((group) => group.route === "unsupported")?.items ?? [],
 	});
-	const publishedTableHandling = routes
-		? tableHandlingOf(
-				knowledgeBase?.source_files.map((file) => file.file_name) ?? [],
-				routes,
-				knowledgeBase?.tabular_strategy,
-			)
-		: null;
+	const publishedHasSpreadsheet = hasSpreadsheet(
+		knowledgeBase?.source_files.map((file) => file.file_name) ?? [],
+		routes ?? [],
+	);
 	const languageModel =
 		setup.languageModel === undefined
 			? defaultLanguageModel
@@ -165,7 +157,6 @@ export function KnowledgeBaseCreatePage({
 				title: addingTo ? null : naming.name,
 				files: setup.documents,
 				composer,
-				tabularStrategy: addingTo ? null : setup.tabularStrategy,
 				languageModel: composer === "agentic" ? languageModel : null,
 			});
 			await showDraft(started.knowledge_base_id);
@@ -255,7 +246,6 @@ export function KnowledgeBaseCreatePage({
 								renaming={renaming}
 								readiness={sourceStepReadiness}
 								routes={routes}
-								tabularStrategy={tabularStrategy}
 								isBusy={isUploading}
 								failureMessage={failureMessage}
 								onSetupChange={setSetup}
@@ -266,8 +256,6 @@ export function KnowledgeBaseCreatePage({
 						<OrganiseStep
 							composer={setup.composer}
 							languageModel={languageModel}
-							tabularStrategy={tabularStrategy}
-							tabularStrategies={fileHandling.data?.tabular_strategies ?? []}
 							routeGroups={
 								routeGroups.length > 0
 									? routeGroups
@@ -279,9 +267,6 @@ export function KnowledgeBaseCreatePage({
 							onComposerChange={(composer) => setSetup({ ...setup, composer })}
 							onLanguageModelChange={(nextLanguageModel) =>
 								setSetup({ ...setup, languageModel: nextLanguageModel })
-							}
-							onTabularStrategyChange={(tabularStrategy) =>
-								setSetup({ ...setup, tabularStrategy })
 							}
 							onBack={() => {
 								setFailureMessage(null);
@@ -322,7 +307,7 @@ export function KnowledgeBaseCreatePage({
 						<ChunkingStep
 							knowledgeBaseId={knowledgeBaseId}
 							documentCount={knowledgeBase?.documents}
-							tableHandling={publishedTableHandling}
+							hasSpreadsheet={publishedHasSpreadsheet}
 							onConfirm={setChunking}
 						/>
 					)}
@@ -330,7 +315,7 @@ export function KnowledgeBaseCreatePage({
 						<IndexStep
 							knowledgeBaseId={knowledgeBaseId}
 							chunking={chunking}
-							tableHandling={publishedTableHandling}
+							hasSpreadsheet={publishedHasSpreadsheet}
 							onBack={() => setChunking(null)}
 						/>
 					)}
