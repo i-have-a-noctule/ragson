@@ -3,10 +3,8 @@ import { useNavigate } from "@tanstack/react-router";
 import {
 	Activity,
 	CheckCheck,
-	Clock,
 	FlaskConical,
 	ListChecks,
-	ListOrdered,
 	RefreshCw,
 	RotateCcw,
 	Swords,
@@ -39,13 +37,8 @@ import {
 	experimentProgress,
 	isExperimentActive,
 } from "../model/experiment-status";
-import type {
-	Contender,
-	Experiment,
-	RAGResult,
-} from "../model/experiment-types";
+import type { Experiment } from "../model/experiment-types";
 import { DEFAULT_RESULT_VIEW } from "../model/result-views";
-import { meanStageLatency } from "../model/stage-latency";
 import {
 	closestRivalry,
 	contenderLabel,
@@ -57,30 +50,16 @@ import {
 	type TieBreak,
 } from "../model/tournament";
 import { CaseVerdictTable } from "./CaseVerdictTable";
+import { LatencyView } from "./LatencyView";
 import { OverviewView } from "./OverviewView";
 import { ResultTabs } from "./ResultTabs";
-import { ScorecardTable } from "./ScorecardTable";
-import { StageLatencyChart } from "./StageLatencyChart";
+import { ScoreboardView } from "./ScoreboardView";
 
-const COMPLETED_STATUS = "completed";
 const FAILED_STATUS = "failed";
 const DEFAULT_TIE_BREAK: TieBreak = "latency";
 
 const counted = (count: number, singular: string, plural: string) =>
 	`${formatInt(count)} ${count === 1 ? singular : plural}`;
-
-const resultsOf = (experiment: Experiment, contender: Contender) =>
-	experiment.cases.flatMap((caseResult) =>
-		caseResult.runs
-			.filter(
-				(run) =>
-					run.contender_id === contender.contender_id &&
-					run.status === "done" &&
-					run.result,
-			)
-			.map((run) => run.result)
-			.filter((result): result is RAGResult => Boolean(result)),
-	);
 
 function TournamentTiles({
 	experiment,
@@ -158,7 +137,6 @@ export function ExperimentDetail({
 	experimentId,
 	search,
 }: ExperimentDetailProps) {
-	const directory = useStrategyDirectory();
 	const navigate = useNavigate();
 	const experimentQuery = useQuery(experimentQueryOptions(experimentId));
 	const experiments = useExperiments();
@@ -216,9 +194,6 @@ export function ExperimentDetail({
 	const progress = experimentProgress(experiment);
 	const statusPill = EXPERIMENT_STATUS_PILLS[experiment.status];
 	const hasCategories = cases.some((caseResult) => caseResult.category != null);
-	const judgeNote = experiment.correctness_judge_configured
-		? "Correctness comes from Jev comparing each answer with its expected answer."
-		: "Correctness is empty because no correctness judge was configured.";
 	const rule = scoringRuleOf(experiment);
 	const numbers = new Map(
 		contenders.map((contender, position) => [
@@ -226,13 +201,6 @@ export function ExperimentDetail({
 			position + 1,
 		]),
 	);
-	const latencyRows = contenders.map((contender, position) => ({
-		contenderId: contender.contender_id,
-		number: position + 1,
-		label: contenderLabel(contender, directory),
-		stages: meanStageLatency(resultsOf(experiment, contender)),
-	}));
-	const hasLatency = latencyRows.some((row) => row.stages.length > 0);
 
 	return (
 		<>
@@ -330,36 +298,9 @@ export function ExperimentDetail({
 						onCompare={compareWith}
 					/>
 				)}
-				{view === "scoreboard" && experiment.status === COMPLETED_STATUS && (
-					<PanelGrid label="Scoreboard">
-						<Panel
-							icon={ListOrdered}
-							title="Scoreboard"
-							titleId="experiment-scorecards-title"
-							aside={
-								<span className="mc-sub">
-									{judgeNote} Hover a value for its 95% confidence interval.
-								</span>
-							}
-						>
-							<ScorecardTable
-								scorecards={experiment.scorecards ?? []}
-								contenders={contenders}
-								baselineContenderId={experiment.baseline_contender_id}
-							/>
-						</Panel>
-					</PanelGrid>
-				)}
-				{view === "latency" && hasLatency && (
-					<PanelGrid label="Latency">
-						<Panel
-							icon={Clock}
-							title="Latency by stage"
-							titleId="experiment-latency-title"
-						>
-							<StageLatencyChart rows={latencyRows} />
-						</Panel>
-					</PanelGrid>
+				{view === "scoreboard" && <ScoreboardView experiment={experiment} />}
+				{view === "latency" && (
+					<LatencyView experiment={experiment} numbers={numbers} />
 				)}
 				{view === "questions" && !isActive && (
 					<PanelGrid label="Questions">

@@ -3,7 +3,7 @@ import {
 	formatSeconds,
 	MILLISECONDS_PER_SECOND,
 } from "@/shared/lib/format";
-import type { RAGResult } from "./experiment-types";
+import type { RAGResult, StrategyScorecard } from "./experiment-types";
 
 export type LatencyGroup =
 	| "embedding"
@@ -73,6 +73,27 @@ export function meanStageLatency(
 		group: id,
 		label,
 		milliseconds: (totals.get(id) ?? 0) / results.length,
+	})).filter((stage) => stage.milliseconds > 0);
+}
+
+/**
+ * The mean time per stage from the scorecard summaries. The mean of a sum is the sum of the
+ * means, so each stage adds the means of its components; unattributed time counts as Other.
+ */
+export function scorecardStageLatency(
+	scorecard: StrategyScorecard,
+): StageLatency[] {
+	const totals = new Map<LatencyGroup, number>();
+	for (const [component, summary] of Object.entries(
+		scorecard.stage_latency ?? {},
+	)) {
+		const group = COMPONENT_GROUPS[component] ?? "other";
+		totals.set(group, (totals.get(group) ?? 0) + summary.mean);
+	}
+	return LATENCY_GROUPS.map(({ id, label }) => ({
+		group: id,
+		label,
+		milliseconds: totals.get(id) ?? 0,
 	})).filter((stage) => stage.milliseconds > 0);
 }
 

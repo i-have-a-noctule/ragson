@@ -965,3 +965,8 @@
 	align-items: center;
 	gap: var(--spacing-4);
 }
+
+/* The best value of a scoreboard column that has no meter (counts, times, costs). */
+.metric-value[data-best] {
+	color: var(--accent-brand);
+}

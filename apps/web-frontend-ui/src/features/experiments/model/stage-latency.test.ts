@@ -4,8 +4,16 @@ import type { RAGResult } from "./experiment-types";
 import {
 	formatStageTime,
 	meanStageLatency,
+	scorecardStageLatency,
 	totalMilliseconds,
 } from "./stage-latency";
+
+const meanOf = (milliseconds: number) => ({
+	mean: milliseconds,
+	confidence_interval_low: milliseconds,
+	confidence_interval_high: milliseconds,
+	sample_count: 3,
+});
 
 const result = (
 	latencyMs: number,
@@ -56,6 +64,26 @@ test("a component the map does not know counts as other", () => {
 		{ group: "other", label: "Other", milliseconds: 100 },
 	]);
 	expect(meanStageLatency([])).toEqual([]);
+});
+
+test("the scorecard stages add the component means and put unattributed time in Other", () => {
+	const stages = scorecardStageLatency({
+		contender_id: "hybrid",
+		strategy: "hybrid_bm25",
+		index_id: "default",
+		metrics: {},
+		stage_latency: {
+			vector_search: meanOf(100),
+			document_fetch: meanOf(50),
+			answer_generation: meanOf(900),
+			unattributed: meanOf(40),
+		},
+	});
+	expect(stages.map((stage) => [stage.group, stage.milliseconds])).toEqual([
+		["search", 150],
+		["answer", 900],
+		["other", 40],
+	]);
 });
 
 test("prints milliseconds under a second and seconds above", () => {
