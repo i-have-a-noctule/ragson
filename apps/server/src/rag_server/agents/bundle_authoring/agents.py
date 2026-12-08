@@ -1,7 +1,7 @@
 from pydantic_ai import Agent
 
 from rag_sdk.integrations.pydantic_ai.language_model_adapter import LanguageModelAgentModel
-from rag_server.agents.bundle_authoring.schemas import ConceptCatalogueOutput, FolderPlanOutput
+from rag_server.agents.bundle_authoring.schemas import FileCatalogueOutput, FolderPlanOutput
 
 
 def folder_plan_agent(
@@ -15,12 +15,12 @@ def folder_plan_agent(
     )
 
 
-def concept_catalogue_agent(
+def file_catalogue_agent(
     model: LanguageModelAgentModel, *, output_retries: int
-) -> Agent[None, ConceptCatalogueOutput]:
+) -> Agent[None, FileCatalogueOutput]:
     return Agent(
         model,
-        output_type=ConceptCatalogueOutput,
+        output_type=FileCatalogueOutput,
         retries={"output": output_retries},
-        name="authoring.concept_catalogue",
+        name="authoring.file_catalogue",
     )

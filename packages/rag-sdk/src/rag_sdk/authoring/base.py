@@ -1,17 +1,21 @@
 from abc import abstractmethod
 from typing import ClassVar, final
 
-from rag_sdk.authoring.errors import NoConvertibleDocumentsError
-from rag_sdk.authoring.schemas import BundleComposerName, CompositionRequest, CompositionResult
-from rag_sdk.conversion.schemas import ConversionResult, ConversionStatus
+from rag_sdk.authoring.errors import EmptyCompositionError
+from rag_sdk.authoring.schemas import (
+    BundleComposerName,
+    CompositionRequest,
+    CompositionResult,
+    FileForComposition,
+)
 from rag_sdk.core.component import Component
 from rag_sdk.core.progress import ProgressListener, ignore_progress
 from rag_sdk.tracing.payloads import observation_usage
 from rag_sdk.tracing.schemas import ObservationUpdate, SpanRequest
 
 
-def _canonical_document_order(conversion: ConversionResult) -> tuple[str, str]:
-    return (conversion.document.file_name, conversion.document.sha256)
+def _canonical_file_order(file: FileForComposition) -> tuple[str, str]:
+    return (file.file_name, file.document.sha256)
 
 
 class BundleComposer(Component):
@@ -22,20 +26,18 @@ class BundleComposer(Component):
     def compose(
         self, request: CompositionRequest, *, progress: ProgressListener = ignore_progress
     ) -> CompositionResult:
-        has_convertible_document = any(
-            conversion.status is ConversionStatus.CONVERTED for conversion in request.documents
-        )
-        if not has_convertible_document:
-            raise NoConvertibleDocumentsError(knowledge_base_id=request.knowledge_base_id)
+        if not request.files:
+            raise EmptyCompositionError(knowledge_base_id=request.knowledge_base_id)
         canonical_request = request.model_copy(
-            update={"documents": tuple(sorted(request.documents, key=_canonical_document_order))}
+            update={"files": tuple(sorted(request.files, key=_canonical_file_order))}
         )
         span = SpanRequest(
             name=self.span_name("compose"),
             metadata={
                 "component": self.name,
                 "knowledge_base_id": request.knowledge_base_id,
-                "documents": len(request.documents),
+                "files": len(request.files),
+                "files_with_text": sum(file.has_text for file in request.files),
             },
         )
         with self._tracing.span(span) as observation:
@@ -43,10 +45,10 @@ class BundleComposer(Component):
             observation.update(
                 ObservationUpdate(
                     metadata={
-                        "concepts": len(composition.bundle.concepts),
+                        "assets": len(composition.bundle.assets),
                         "layout": composition.layout,
                         "folders": composition.folders,
-                        "merged_duplicates": composition.merged_duplicates,
+                        "duplicates": len(composition.duplicates),
                     },
                     usage=observation_usage(composition.usage),
                 )

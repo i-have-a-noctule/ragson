@@ -24,8 +24,8 @@ EVIDENCE_JUDGE_PROMPT_MARKER = "evidence judge"
 VARIANTS_PROMPT_MARKER = "expand a question"
 ANSWER_PROMPT_MARKER = "ONLY the numbered passages"
 FOLDER_PLAN_PROMPT_MARKER = "topic folders a reader would browse"
-CONCEPT_PLAN_PROMPT_MARKER = "writing the catalogue"
-BATCH_SECTION_PATTERN = re.compile(r"^\[section (u\d+)\] (.+?) \(from ", re.MULTILINE)
+FILE_CATALOGUE_PROMPT_MARKER = "writing the catalogue"
+BATCH_FILE_PATTERN = re.compile(r"^\[file (d\d+)\] (.+?) \(file name: ", re.MULTILINE)
 BATCH_HEADER = "Batch:"
 FAKE_FOLDER_ID = "f1"
 FAKE_OUTPUT_CALL_ID = "fake-output"
@@ -48,22 +48,24 @@ def _authoring_output(prompt_content: str) -> JsonObject | None:
             "id": FAKE_FOLDER_ID,
             "title": "Topics",
             "description": "Every topic.",
+            "intro": "Every file of the knowledge base.",
         }
         return {"folders": [folder]}
-    if CONCEPT_PLAN_PROMPT_MARKER not in prompt_content:
+    if FILE_CATALOGUE_PROMPT_MARKER not in prompt_content:
         return None
     batch = prompt_content.split(BATCH_HEADER, 1)[-1]
-    concepts: list[JsonValue] = [
+    files: list[JsonValue] = [
         {
-            "id": unit_id,
+            "id": file_id,
             "folder": FAKE_FOLDER_ID,
             "title": title,
             "description": f"{title}, as the agent describes it.",
             "tags": ["agent"],
+            "summary": f"A summary of {title}.",
         }
-        for unit_id, title in BATCH_SECTION_PATTERN.findall(batch)
+        for file_id, title in BATCH_FILE_PATTERN.findall(batch)
     ]
-    return {"concepts": concepts}
+    return {"files": files}
 
 
 class FakeLanguageModel(LanguageModel):

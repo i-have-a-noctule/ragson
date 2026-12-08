@@ -1,14 +1,12 @@
 import asyncio
-from collections import Counter, defaultdict
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from functools import partial
 
 from rag_sdk.authoring.schemas import (
     BundleComposerName,
-    ComposedConcept,
     ComposedLogEntry,
-    FormatRoutedComposition,
+    CompositionResult,
     TabularStrategy,
     ValidationSeverity,
 )
@@ -22,17 +20,16 @@ from rag_sdk.core.progress import ProgressUpdate
 from rag_sdk.graph_stores.base import GraphStore
 from rag_sdk.graph_stores.errors import GraphStoreOperationError
 from rag_sdk.knowledge.errors import UnknownKnowledgeBaseError
-from rag_sdk.knowledge.schemas import UPLOAD_RESOURCE_SCHEME
 from rag_sdk.lexical_stores.base import LexicalStore
 from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.vector_stores.base import VectorStore
 from rag_sdk.vector_stores.naming import collection_name_prefix_for
 from rag_server.application.indexes.registry import IndexBuildRegistry
 from rag_server.application.knowledge_base_drafts.bundle_import import (
-    imported_bundle_tree,
     prepare_imported_bundle,
     store_bundle_uploads,
 )
+from rag_server.application.knowledge_base_drafts.bundle_tree import bundle_tree
 from rag_server.application.knowledge_base_drafts.errors import (
     BuiltInKnowledgeBaseError,
     DraftInProgressError,
@@ -54,6 +51,7 @@ from rag_server.application.knowledge_base_drafts.organisers import (
 from rag_server.application.knowledge_base_drafts.pipeline import (
     compose_bundle,
     convert_documents,
+    duplicate_findings,
     validate_bundle,
     write_okflint_manifest,
 )
@@ -65,7 +63,6 @@ from rag_server.application.knowledge_base_drafts.publishing import (
 from rag_server.application.knowledge_base_drafts.registry import KnowledgeBaseDraftRegistry
 from rag_server.application.knowledge_base_drafts.schemas import (
     ACTIVE_DRAFT_STATUSES,
-    TABLE_KEPT_AS_TEXT_NOTE,
     DraftFileContent,
     DraftFileOutcome,
     DraftMode,
@@ -110,39 +107,16 @@ PREVIEWABLE_SUFFIX = ".md"
 TEXT_ENCODING = "utf-8"
 
 
-def _concept_count(draft: KnowledgeBaseDraft) -> int:
-    return sum(entry.kind == "concept" for entry in draft.tree)
+def _asset_count(draft: KnowledgeBaseDraft) -> int:
+    return sum(entry.kind in ("asset", "concept") for entry in draft.tree)
 
 
-def _cited_uploads(concept: ComposedConcept) -> set[str]:
-    return {
-        source.title
-        for source in concept.sources
-        if source.resource.startswith(UPLOAD_RESOURCE_SCHEME)
-    }
-
-
-def _with_composed_outcomes(
-    outcomes: list[DraftFileOutcome], routed: FormatRoutedComposition
+def _with_asset_paths(
+    outcomes: list[DraftFileOutcome], composition: CompositionResult
 ) -> list[DraftFileOutcome]:
-    table_ids_by_file: dict[str, list[str]] = defaultdict(list)
-    for table in routed.tables:
-        table_ids_by_file[table.source_file].append(table.table_id)
-    concepts_by_file = Counter(
-        file_name
-        for concept in routed.composition.bundle.concepts
-        for file_name in _cited_uploads(concept)
-    )
+    asset_path_of_file = {entry.source_file_name: entry.path for entry in composition.bundle.assets}
     return [
-        outcome.model_copy(
-            update={
-                "table_note": TABLE_KEPT_AS_TEXT_NOTE
-                if outcome.file_name in routed.tables_kept_as_text
-                else outcome.table_note,
-                "tables": table_ids_by_file.get(outcome.file_name, []),
-                "concepts": concepts_by_file[outcome.file_name],
-            }
-        )
+        outcome.model_copy(update={"asset_path": asset_path_of_file.get(outcome.file_name)})
         for outcome in outcomes
     ]
 
@@ -300,7 +274,7 @@ class KnowledgeBaseDraftService:
                 "knowledge_base_published",
                 knowledge_base_id=knowledge_base_id,
                 mode=draft.mode.value,
-                concepts=_concept_count(draft),
+                assets=_asset_count(draft),
             )
         finally:
             if draft.status is DraftStatus.PUBLISHING:
@@ -482,11 +456,16 @@ class KnowledgeBaseDraftService:
         try:
             draft.status = DraftStatus.CONVERTING
             conversions, outcomes = await asyncio.to_thread(
-                convert_documents, self._converter, paths, sources, listener
+                convert_documents,
+                self._converter,
+                paths,
+                sources,
+                self._settings.knowledge_bases_directory / draft.knowledge_base_id,
+                listener,
             )
             draft.files = outcomes
             draft.status = DraftStatus.COMPOSING
-            routed, tree = await asyncio.to_thread(
+            composition, tree = await asyncio.to_thread(
                 partial(
                     compose_bundle,
                     draft,
@@ -494,16 +473,13 @@ class KnowledgeBaseDraftService:
                     conversions,
                     previous_log,
                     composer_name=composer,
-                    tabular_strategy=draft.tabular_strategy
-                    or self._settings.default_tabular_strategy,
                     models=models,
                     settings=self._settings,
                     tracing=self._tracing,
                     progress=listener,
                 )
             )
-            composition = routed.composition
-            draft.files = _with_composed_outcomes(draft.files, routed)
+            draft.files = _with_asset_paths(draft.files, composition)
             draft.layout = composition.layout
             draft.usage = composition.usage
             draft.log = list(composition.bundle.log)
@@ -512,7 +488,7 @@ class KnowledgeBaseDraftService:
             findings, validators_run = await asyncio.to_thread(
                 validate_bundle, self._validators, paths, listener
             )
-            draft.findings = findings
+            draft.findings = [*duplicate_findings(composition.duplicates), *findings]
             draft.validators_run = validators_run
             self._settle_validation(draft)
         except DRAFT_PROCESSING_ERRORS as error:
@@ -544,7 +520,7 @@ class KnowledgeBaseDraftService:
             draft.validators_run = validators_run
             if not any(finding.severity is ValidationSeverity.ERROR for finding in findings):
                 draft.tree = await asyncio.to_thread(
-                    imported_bundle_tree, draft.knowledge_base_id, paths.draft_bundle
+                    bundle_tree, draft.knowledge_base_id, paths.draft_bundle
                 )
             self._settle_validation(draft)
         except DRAFT_PROCESSING_ERRORS as error:
@@ -578,7 +554,7 @@ class KnowledgeBaseDraftService:
             "knowledge_base_draft_ready",
             knowledge_base_id=draft.knowledge_base_id,
             layout=draft.layout,
-            concepts=_concept_count(draft),
+            assets=_asset_count(draft),
             warnings=len(draft.findings),
         )
 

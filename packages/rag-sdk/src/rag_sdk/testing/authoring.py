@@ -4,11 +4,11 @@ from typing import ClassVar, override
 from rag_sdk.authoring.clustering import TopicClusterer
 from rag_sdk.authoring.planning import ConceptPlanner
 from rag_sdk.authoring.schemas import (
-    AgentConceptProposal,
+    AgentFileProposal,
     AgentFolderProposal,
-    ConceptCatalogue,
-    ConceptCatalogueRequest,
     ConceptPlannerName,
+    FileCatalogue,
+    FileCatalogueRequest,
     FolderPlan,
     FolderPlanRequest,
     TopicClustererName,
@@ -64,14 +64,14 @@ class FakeConceptPlanner(ConceptPlanner):
         self,
         *,
         folders: Sequence[AgentFolderProposal],
-        concepts: Sequence[AgentConceptProposal],
+        files: Sequence[AgentFileProposal],
         tracing: TracingRuntime | None = None,
     ) -> None:
         super().__init__(tracing=tracing)
         self._folders = tuple(folders)
-        self._concepts = tuple(concepts)
+        self._files = tuple(files)
         self.folder_requests: list[FolderPlanRequest] = []
-        self.catalogue_requests: list[ConceptCatalogueRequest] = []
+        self.catalogue_requests: list[FileCatalogueRequest] = []
 
     @override
     def _plan_folders(self, request: FolderPlanRequest) -> FolderPlan:
@@ -79,10 +79,10 @@ class FakeConceptPlanner(ConceptPlanner):
         return FolderPlan(folders=self._folders, usage=FAKE_PLANNER_USAGE)
 
     @override
-    def _catalogue(self, request: ConceptCatalogueRequest) -> ConceptCatalogue:
+    def _catalogue(self, request: FileCatalogueRequest) -> FileCatalogue:
         self.catalogue_requests.append(request)
-        batch_unit_ids = {unit.unit_id for unit in request.units}
-        return ConceptCatalogue(
-            concepts=tuple(concept for concept in self._concepts if concept.id in batch_unit_ids),
+        batch_file_ids = {file.file_id for file in request.files}
+        return FileCatalogue(
+            files=tuple(file for file in self._files if file.id in batch_file_ids),
             usage=FAKE_PLANNER_USAGE,
         )

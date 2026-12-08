@@ -252,6 +252,21 @@ class OKFKnowledgeBaseLoader(KnowledgeBaseLoader):
         )
 
 
+def claimed_asset_paths(bundle_root: Path) -> frozenset[str]:
+    """The originals that a metadata file names in `resource`: assets, never concepts."""
+    claimed: set[str] = set()
+    for file_path in _markdown_files(bundle_root):
+        metadata = frontmatter.loads(file_path.read_text(encoding="utf-8", errors="replace"))
+        resource = metadata.metadata.get("resource")
+        concept_path = file_path.relative_to(bundle_root).as_posix()
+        asset_path = asset_path_of(
+            concept_path, resource if isinstance(resource, str) else None, bundle_root
+        )
+        if asset_path is not None:
+            claimed.add(asset_path)
+    return frozenset(claimed)
+
+
 def count_concept_files(bundle_root: Path) -> int:
     if not bundle_root.is_dir():
         return 0

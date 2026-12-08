@@ -1,101 +1,96 @@
-from collections.abc import Sequence
+import os
+from collections.abc import Mapping, Sequence
 from functools import partial
+from pathlib import PurePath
 from typing import override
 
+from rag_sdk.authoring.asset_paths import asset_paths
 from rag_sdk.authoring.base import BundleComposer
-from rag_sdk.authoring.bundle_assembly import (
-    DOCUMENT_NOUN,
-    bundle_indexes,
-    bundle_log,
-    citations,
-    concept_body,
-    concept_paths,
-    count_phrase,
-)
+from rag_sdk.authoring.bundle_log import FILE_NOUN, bundle_log, count_phrase
 from rag_sdk.authoring.clustering import TopicClusterer
-from rag_sdk.authoring.concept_typing import concept_type_of
-from rag_sdk.authoring.descriptions import describe_unit
-from rag_sdk.authoring.errors import CompositionTooLargeError, NoConvertibleDocumentsError
-from rag_sdk.authoring.folder_layouts import (
-    TopicFolderPlanner,
-    folder_count,
-    heading_tree_root_folder,
-)
+from rag_sdk.authoring.concept_typing import concept_type_of_file
+from rag_sdk.authoring.descriptions import describe_file, title_of_file
+from rag_sdk.authoring.errors import CompositionTooLargeError
+from rag_sdk.authoring.folder_layouts import ROOT_FOLDER_PATH, TopicFolderPlanner, folder_count
 from rag_sdk.authoring.schemas import (
-    COMPOSITION_STEP_ASSEMBLING,
     COMPOSITION_STEP_CLUSTERING,
-    COMPOSITION_STEP_SEGMENTING,
+    AssetBundle,
+    AssetEntry,
+    AssetFolder,
     BundleComposerName,
     BundleLayout,
-    ComposedBundle,
-    ComposedConcept,
     CompositionRequest,
     CompositionResult,
+    DuplicatePair,
+    FileForComposition,
     HybridTopicComposerConfig,
-    KnowledgeUnit,
-    SourceCitation,
     TopicClusteringRequest,
     TopicClusteringResult,
     TopicDocument,
     TopicFolder,
 )
-from rag_sdk.authoring.segmentation import qualify_titles, segment_document
-from rag_sdk.conversion.block_rendering import render_blocks
-from rag_sdk.conversion.schemas import ConversionResult, ConversionStatus
 from rag_sdk.core.progress import ProgressListener, ProgressUpdate
 from rag_sdk.tracing.base import TracingRuntime
 
-MAX_UNITS = 2000
 MINIMUM_TOPIC_CLUSTERS = 2
+MINIMUM_SHARED_NAME_CHARACTERS = 4
 SINGLE_STEP_TOTAL = 1
 
 
-def _stage_started(step: str) -> ProgressUpdate:
-    return ProgressUpdate(step=step, done=0, total=SINGLE_STEP_TOTAL)
+def _topic_document(file: FileForComposition, max_characters: int) -> TopicDocument:
+    return TopicDocument(
+        key=file.file_name, title=title_of_file(file), text=file.text[:max_characters]
+    )
 
 
-def _topic_document(unit: KnowledgeUnit) -> TopicDocument:
-    return TopicDocument(key=unit.key, title=unit.title, text=render_blocks(unit.blocks))
+def _directories_of(folder: TopicFolder) -> dict[int, str]:
+    directories = dict.fromkeys(folder.file_indices, folder.path)
+    for subfolder in folder.subfolders:
+        directories.update(_directories_of(subfolder))
+    return directories
 
 
-def _is_duplicate_pair(
-    first: KnowledgeUnit, second: KnowledgeUnit, similarity: float, threshold: float
-) -> bool:
-    return similarity >= threshold and first.document.sha256 != second.document.sha256
+def _asset_folders(folder: TopicFolder) -> list[AssetFolder]:
+    folders: list[AssetFolder] = []
+    for subfolder in folder.subfolders:
+        folders.append(
+            AssetFolder(
+                directory=subfolder.path, title=subfolder.title, intro=subfolder.description
+            )
+        )
+        folders.extend(_asset_folders(subfolder))
+    return folders
 
 
-def _kept_and_dropped(
-    first_index: int, second_index: int, units: Sequence[KnowledgeUnit]
-) -> tuple[int, int]:
-    first, second = units[first_index], units[second_index]
-    first_is_kept = (first.characters, second.key) >= (second.characters, first.key)
-    return (first_index, second_index) if first_is_kept else (second_index, first_index)
+def _shared_name_characters(first_name: str, second_name: str) -> int:
+    return len(
+        os.path.commonprefix(
+            [PurePath(first_name).stem.casefold(), PurePath(second_name).stem.casefold()]
+        )
+    )
 
 
-def _merge_duplicates(
-    units: Sequence[KnowledgeUnit],
-    similarities: Sequence[Sequence[float]],
-    threshold: float,
-) -> tuple[list[int], dict[int, list[str]]]:
-    source_documents = {index: [unit.document.sha256] for index, unit in enumerate(units)}
-    dropped: set[int] = set()
-    for first_index in range(len(units)):
-        for second_index in range(first_index + 1, len(units)):
-            both_alive = first_index not in dropped and second_index not in dropped
-            if not both_alive or not _is_duplicate_pair(
-                units[first_index],
-                units[second_index],
-                similarities[first_index][second_index],
-                threshold,
-            ):
-                continue
-            kept, removed = _kept_and_dropped(first_index, second_index, units)
-            dropped.add(removed)
-            for document in source_documents[removed]:
-                if document not in source_documents[kept]:
-                    source_documents[kept].append(document)
-    surviving = [index for index in range(len(units)) if index not in dropped]
-    return surviving, {index: source_documents[index] for index in surviving}
+def _nearest_name_directory(file_name: str, directory_of_name: Mapping[str, str]) -> str:
+    best = max(
+        directory_of_name,
+        key=lambda other_name: _shared_name_characters(file_name, other_name),
+        default=None,
+    )
+    has_shared_name = (
+        best is not None
+        and _shared_name_characters(file_name, best) >= MINIMUM_SHARED_NAME_CHARACTERS
+    )
+    return directory_of_name[best] if best is not None and has_shared_name else ROOT_FOLDER_PATH
+
+
+def _kept_and_duplicate(
+    first: FileForComposition, second: FileForComposition
+) -> tuple[FileForComposition, FileForComposition]:
+    first_is_kept = (first.document.size_bytes, second.file_name) >= (
+        second.document.size_bytes,
+        first.file_name,
+    )
+    return (first, second) if first_is_kept else (second, first)
 
 
 class HybridTopicComposer(BundleComposer):
@@ -116,161 +111,183 @@ class HybridTopicComposer(BundleComposer):
     def _compose(
         self, request: CompositionRequest, progress: ProgressListener
     ) -> CompositionResult:
-        progress(_stage_started(COMPOSITION_STEP_SEGMENTING))
-        converted = [
-            conversion
-            for conversion in request.documents
-            if conversion.status is ConversionStatus.CONVERTED
-        ]
-        units = qualify_titles(
-            [
-                unit
-                for conversion in converted
-                for unit in segment_document(conversion, self._config)
-            ]
+        files = request.files
+        if len(files) > self._config.max_files:
+            raise CompositionTooLargeError(files=len(files), limit=self._config.max_files)
+        text_files = [file for file in files if file.has_text]
+        progress(ProgressUpdate(step=COMPOSITION_STEP_CLUSTERING, done=0, total=SINGLE_STEP_TOTAL))
+        clustering = self._cluster(text_files) if text_files else None
+        layout = self._layout(text_files, clustering)
+        root_folder = self._root_folder(request, text_files, clustering, layout)
+        directory_of_text_file = {
+            text_files[index].file_name: directory
+            for index, directory in _directories_of(root_folder).items()
+        }
+        paths = asset_paths(
+            {
+                file.file_name: directory_of_text_file.get(file.file_name)
+                or _nearest_name_directory(file.file_name, directory_of_text_file)
+                for file in files
+            }
         )
-        if not units:
-            raise NoConvertibleDocumentsError(knowledge_base_id=request.knowledge_base_id)
-        if len(units) > MAX_UNITS:
-            raise CompositionTooLargeError(units=len(units), limit=MAX_UNITS)
-        progress(_stage_started(COMPOSITION_STEP_CLUSTERING))
-        clustering = self._cluster(units, self._config.cluster_distance_threshold)
-        surviving, source_documents = _merge_duplicates(
-            units, clustering.similarities, self._config.duplicate_similarity
-        )
-        layout = self._layout(surviving, clustering)
-        progress(_stage_started(COMPOSITION_STEP_ASSEMBLING))
-        root_folder = self._root_folder(request, converted, units, surviving, clustering, layout)
-        titles = [unit.title for unit in units]
-        paths = concept_paths(root_folder, titles)
-        citations_by_document = citations(request.knowledge_base_id, converted)
-        concepts = tuple(
-            self._concept(
-                index,
-                units=units,
-                paths=paths,
-                sources=[citations_by_document[document] for document in source_documents[index]],
-                similarities=clustering.similarities,
-                document_terms=clustering.document_terms,
-            )
-            for index in sorted(paths, key=paths.__getitem__)
-        )
-        descriptions_by_path = {concept.path: concept.description for concept in concepts}
-        bundle = ComposedBundle(
-            knowledge_base_id=request.knowledge_base_id,
-            title=request.title,
-            concepts=concepts,
-            indexes=bundle_indexes(
-                root_folder, titles=titles, paths=paths, descriptions_by_path=descriptions_by_path
-            ),
-            log=bundle_log(
-                request, composer=self.name, converted_documents=len(converted), layout=layout
-            ),
+        duplicates = self._duplicates(text_files, clustering, paths)
+        assets = tuple(
+            self._entry(file, paths, text_files, clustering, duplicates) for file in files
         )
         progress(
             ProgressUpdate(
-                step=COMPOSITION_STEP_ASSEMBLING, done=SINGLE_STEP_TOTAL, total=SINGLE_STEP_TOTAL
+                step=COMPOSITION_STEP_CLUSTERING, done=SINGLE_STEP_TOTAL, total=SINGLE_STEP_TOTAL
             )
+        )
+        bundle = AssetBundle(
+            knowledge_base_id=request.knowledge_base_id,
+            title=request.title,
+            description=root_folder.description,
+            assets=tuple(sorted(assets, key=lambda entry: entry.path)),
+            folders=tuple(_asset_folders(root_folder)),
+            log=bundle_log(request, composer=self.name, layout=layout),
         )
         return CompositionResult(
             bundle=bundle,
             composer=self.name,
             layout=layout,
-            units=len(surviving),
             folders=folder_count(root_folder),
-            merged_duplicates=len(units) - len(surviving),
+            duplicates=duplicates,
         )
 
     def _cluster(
-        self, units: Sequence[KnowledgeUnit], distance_threshold: float
+        self, text_files: Sequence[FileForComposition], distance_threshold: float | None = None
     ) -> TopicClusteringResult:
         return self._clusterer.cluster(
             TopicClusteringRequest(
-                documents=tuple(_topic_document(unit) for unit in units),
-                distance_threshold=distance_threshold,
-                top_terms=max(self._config.folder_name_terms, self._config.tags_per_concept),
+                documents=tuple(
+                    _topic_document(file, self._config.clustering_text_characters)
+                    for file in text_files
+                ),
+                distance_threshold=distance_threshold or self._config.cluster_distance_threshold,
+                top_terms=max(self._config.folder_name_terms, self._config.tags_per_file),
             )
         )
 
     def _cluster_subset(
-        self, units: Sequence[KnowledgeUnit], subset: Sequence[int], distance_threshold: float
+        self,
+        text_files: Sequence[FileForComposition],
+        subset: Sequence[int],
+        distance_threshold: float,
     ) -> TopicClusteringResult:
-        return self._cluster([units[index] for index in subset], distance_threshold)
+        return self._cluster([text_files[index] for index in subset], distance_threshold)
 
-    def _layout(self, surviving: Sequence[int], clustering: TopicClusteringResult) -> BundleLayout:
-        surviving_clusters = {clustering.labels[index] for index in surviving}
+    def _layout(
+        self,
+        text_files: Sequence[FileForComposition],
+        clustering: TopicClusteringResult | None,
+    ) -> BundleLayout:
+        if clustering is None:
+            return "flat"
         silhouette = clustering.silhouette
         has_weak_clusters = silhouette is None or silhouette < self._config.min_silhouette
-        has_too_few_units = len(surviving) < self._config.min_units_for_clustering
-        has_too_few_clusters = len(surviving_clusters) < MINIMUM_TOPIC_CLUSTERS
-        if has_too_few_units or has_weak_clusters or has_too_few_clusters:
-            return "heading_tree"
+        has_too_few_files = len(text_files) < self._config.min_files_for_clustering
+        has_too_few_clusters = clustering.cluster_count < MINIMUM_TOPIC_CLUSTERS
+        if has_too_few_files or has_weak_clusters or has_too_few_clusters:
+            return "flat"
         return "topic_clusters"
 
     def _root_folder(
         self,
         request: CompositionRequest,
-        converted: Sequence[ConversionResult],
-        units: Sequence[KnowledgeUnit],
-        surviving: Sequence[int],
-        clustering: TopicClusteringResult,
+        text_files: Sequence[FileForComposition],
+        clustering: TopicClusteringResult | None,
         layout: BundleLayout,
     ) -> TopicFolder:
         description = (
-            f"Knowledge base generated from {count_phrase(len(converted), DOCUMENT_NOUN)}."
+            f"Knowledge base generated from {count_phrase(len(request.files), FILE_NOUN)}."
         )
-        if layout == "heading_tree":
-            return heading_tree_root_folder(
-                surviving,
-                units,
-                clustering.document_terms,
+        if layout == "flat" or clustering is None:
+            return TopicFolder(
+                path=ROOT_FOLDER_PATH,
                 title=request.title,
                 description=description,
+                file_indices=tuple(range(len(text_files))),
             )
         planner = TopicFolderPlanner(
             clustering=clustering,
             config=self._config,
-            cluster_subset=partial(self._cluster_subset, units),
+            cluster_subset=partial(self._cluster_subset, text_files),
         )
-        return planner.root_folder(surviving, title=request.title, description=description)
+        return planner.root_folder(
+            range(len(text_files)), title=request.title, description=description
+        )
+
+    def _duplicates(
+        self,
+        text_files: Sequence[FileForComposition],
+        clustering: TopicClusteringResult | None,
+        paths: Mapping[str, str],
+    ) -> tuple[DuplicatePair, ...]:
+        if clustering is None:
+            return ()
+        pairs: list[DuplicatePair] = []
+        for first_index, first in enumerate(text_files):
+            for second_index in range(first_index + 1, len(text_files)):
+                similarity = clustering.similarities[first_index][second_index]
+                if similarity < self._config.duplicate_similarity:
+                    continue
+                kept, duplicate = _kept_and_duplicate(first, text_files[second_index])
+                pairs.append(
+                    DuplicatePair(
+                        kept=paths[kept.file_name],
+                        duplicate=paths[duplicate.file_name],
+                        similarity=similarity,
+                    )
+                )
+        return tuple(pairs)
 
     def _related(
         self,
-        index: int,
-        paths: dict[int, str],
-        units: Sequence[KnowledgeUnit],
-        similarities: Sequence[Sequence[float]],
-    ) -> list[tuple[str, str]]:
+        text_position: int,
+        text_paths: Sequence[str],
+        clustering: TopicClusteringResult,
+        duplicate_partners: set[str],
+    ) -> tuple[str, ...]:
+        similarities = clustering.similarities[text_position]
         candidates = sorted(
-            (-similarities[index][other], paths[other], other)
-            for other in paths
-            if other != index and similarities[index][other] >= self._config.min_related_similarity
-        )[: self._config.related_links_per_concept]
-        return [(units[other].title, path) for _, path, other in candidates]
+            (-similarities[other], text_paths[other])
+            for other in range(len(text_paths))
+            if other != text_position
+            and similarities[other] >= self._config.min_related_similarity
+            and text_paths[other] not in duplicate_partners
+        )
+        return tuple(path for _, path in candidates[: self._config.related_links_per_file])
 
-    def _concept(
+    def _entry(
         self,
-        index: int,
-        *,
-        units: Sequence[KnowledgeUnit],
-        paths: dict[int, str],
-        sources: Sequence[SourceCitation],
-        similarities: Sequence[Sequence[float]],
-        document_terms: Sequence[Sequence[str]],
-    ) -> ComposedConcept:
-        unit = units[index]
-        return ComposedConcept(
-            path=paths[index],
-            concept_type=concept_type_of(unit),
-            title=unit.title,
-            description=describe_unit(unit),
-            tags=tuple(document_terms[index][: self._config.tags_per_concept]),
-            sources=tuple(sources),
-            body=concept_body(
-                unit,
-                title=unit.title,
-                own_path=paths[index],
-                sources=sources,
-                related=self._related(index, paths, units, similarities),
-            ),
+        file: FileForComposition,
+        paths: Mapping[str, str],
+        text_files: Sequence[FileForComposition],
+        clustering: TopicClusteringResult | None,
+        duplicates: Sequence[DuplicatePair],
+    ) -> AssetEntry:
+        own_path = paths[file.file_name]
+        title = title_of_file(file)
+        text_paths = [paths[text_file.file_name] for text_file in text_files]
+        related: tuple[str, ...] = ()
+        tags: tuple[str, ...] = ()
+        if clustering is not None and own_path in text_paths:
+            text_position = text_paths.index(own_path)
+            duplicate_partners = {
+                pair.kept if pair.duplicate == own_path else pair.duplicate
+                for pair in duplicates
+                if own_path in (pair.kept, pair.duplicate)
+            }
+            related = self._related(text_position, text_paths, clustering, duplicate_partners)
+            tags = clustering.document_terms[text_position][: self._config.tags_per_file]
+        return AssetEntry(
+            path=own_path,
+            source_file_name=file.file_name,
+            concept_type=concept_type_of_file(file, title),
+            title=title,
+            description=describe_file(file),
+            tags=tags,
+            related=related,
+            parsed=file.has_text,
         )

@@ -1,9 +1,9 @@
 from pathlib import Path
 
-from rag_server.application.knowledge_base_drafts.bundle_import import (
+from rag_server.application.knowledge_base_drafts.bundle_tree import (
     MARKDOWN_SUFFIX,
     TEXT_ENCODING,
-    imported_bundle_tree,
+    bundle_tree,
 )
 from rag_server.application.knowledge_base_drafts.schemas import DraftFileContent, DraftTreeEntry
 from rag_server.application.knowledge_bases.errors import UnknownKnowledgeBaseFileError
@@ -19,7 +19,7 @@ def _bundle_root(knowledge_base_id: str, settings: Settings) -> Path:
 
 def knowledge_base_tree(knowledge_base_id: str, settings: Settings) -> list[DraftTreeEntry]:
     ensure_knowledge_base_exists(knowledge_base_id, settings)
-    return imported_bundle_tree(knowledge_base_id, _bundle_root(knowledge_base_id, settings))
+    return bundle_tree(knowledge_base_id, _bundle_root(knowledge_base_id, settings))
 
 
 def read_knowledge_base_file(

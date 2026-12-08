@@ -4,17 +4,13 @@ import zipfile
 from collections.abc import Sequence
 from pathlib import Path, PurePosixPath
 
-from rag_sdk.authoring.asset_writer import INDEX_FILE_NAME, LOG_FILE_NAME, LOG_TITLE
-from rag_sdk.authoring.schemas import ConceptType
-from rag_sdk.knowledge.okf_loader import OKFKnowledgeBaseLoader
-from rag_sdk.knowledge.schemas import KnowledgeBaseSource
+from rag_sdk.authoring.asset_writer import INDEX_FILE_NAME
 from rag_server.application.knowledge_base_drafts.errors import (
     BundleArchiveError,
     EmptyUploadError,
     UploadLimitExceededError,
 )
 from rag_server.application.knowledge_base_drafts.schemas import (
-    DraftTreeEntry,
     KnowledgeBaseUploadPaths,
     UploadedFileStream,
 )
@@ -29,8 +25,6 @@ FILE_COUNT_LIMIT = "bundle file count"
 UNPACKED_SIZE_LIMIT = "unpacked bundle size"
 IGNORED_PATH_PARTS = frozenset({"__MACOSX", ".DS_Store", ".git"})
 UNSAFE_SEGMENT_CHARACTERS = re.compile(r"[^A-Za-z0-9._ -]")
-FIRST_HEADING = re.compile(r"^#\s+(.+)$", re.MULTILINE)
-CONCEPT_TYPES = frozenset(concept_type.value for concept_type in ConceptType)
 NO_ROOT_INDEX = "no index.md at the bundle root or inside a single top-level folder"
 
 
@@ -147,48 +141,3 @@ def prepare_imported_bundle(paths: KnowledgeBaseUploadPaths, settings: Settings)
     ignored = _unpack_archive(paths, settings) if paths.draft_bundle_archive.is_file() else []
     _hoist_single_top_folder(paths.draft_bundle)
     return ignored
-
-
-def _first_heading(markdown_path: Path, fallback: str) -> str:
-    match = FIRST_HEADING.search(markdown_path.read_text(encoding=TEXT_ENCODING))
-    return match.group(1).strip() if match else fallback
-
-
-def imported_bundle_tree(knowledge_base_id: str, bundle_root: Path) -> list[DraftTreeEntry]:
-    bundle = OKFKnowledgeBaseLoader().load(
-        KnowledgeBaseSource(knowledge_base_id=knowledge_base_id, root=bundle_root)
-    )
-    concepts_by_path = {concept.path: concept for concept in bundle.concepts}
-    entries: list[DraftTreeEntry] = []
-    for markdown_path in sorted(bundle_root.rglob(f"*{MARKDOWN_SUFFIX}")):
-        relative_path = markdown_path.relative_to(bundle_root).as_posix()
-        characters = len(markdown_path.read_text(encoding=TEXT_ENCODING))
-        concept = concepts_by_path.get(relative_path)
-        if relative_path == LOG_FILE_NAME:
-            log_entry = DraftTreeEntry(
-                path=relative_path, kind="log", title=LOG_TITLE, characters=characters
-            )
-            entries.append(log_entry)
-        elif concept is not None:
-            entries.append(
-                DraftTreeEntry(
-                    path=relative_path,
-                    kind="concept",
-                    title=concept.title,
-                    concept_type=ConceptType(concept.concept_type)
-                    if concept.concept_type in CONCEPT_TYPES
-                    else None,
-                    characters=characters,
-                )
-            )
-        elif markdown_path.name == INDEX_FILE_NAME:
-            folder_name = markdown_path.parent.name or knowledge_base_id
-            entries.append(
-                DraftTreeEntry(
-                    path=relative_path,
-                    kind="index",
-                    title=_first_heading(markdown_path, folder_name),
-                    characters=characters,
-                )
-            )
-    return entries

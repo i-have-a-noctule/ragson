@@ -11,14 +11,11 @@ def test_a_published_knowledge_base_lists_its_bundle_and_serves_its_markdown(tmp
         entries_by_path = {entry["path"]: entry for entry in files.json()}
         assert entries_by_path["index.md"]["kind"] == "index"
         assert entries_by_path["log.md"]["kind"] == "log"
-        concept_paths = [
-            path for path, entry in entries_by_path.items() if entry["kind"] == "concept"
-        ]
-        assert concept_paths
+        assert entries_by_path["handbook.md"]["kind"] == "asset"
 
-        concept = client.get(f"/knowledge-bases/{UPLOADED_ID}/files/{concept_paths[0]}")
+        concept = client.get(f"/knowledge-bases/{UPLOADED_ID}/files/handbook.md")
         assert concept.status_code == 200, concept.text
-        assert concept.json()["path"] == concept_paths[0]
+        assert concept.json()["path"] == "handbook.md"
         assert concept.json()["content"]
 
 

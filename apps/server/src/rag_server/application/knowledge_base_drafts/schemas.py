@@ -25,11 +25,12 @@ OKFLINT_MANIFEST_FILE_NAME = "okflint-manifest.yaml"
 DRAFT_BUNDLE_DIRECTORY_NAME = "bundle"
 DRAFT_STEP_CONVERTING = "converting"
 DRAFT_STEP_VALIDATING = "validating"
+DUPLICATE_FILE_FINDING_CODE = "duplicate_file"
 DRAFT_BUNDLE_ARCHIVE_NAME = "bundle.zip"
 TABLES_DATABASE_FILE_NAME = "tables.sqlite3"
 DEFAULT_TABULAR_STRATEGY = TabularStrategy.TABLE_PROFILES
 
-DraftTreeEntryKind = Literal["concept", "index", "log"]
+DraftTreeEntryKind = Literal["asset", "concept", "index", "log"]
 UploadSource = Literal["documents", "okf_bundle"]
 
 
@@ -88,11 +89,8 @@ class UploadedDocument(FrozenModel):
     format: DocumentFormat
     sha256: str = Field(min_length=1)
     size_bytes: int = Field(ge=0)
-
-
-TABLE_KEPT_AS_TEXT_NOTE = (
-    "Kept as text: a table needs a header row with at least 2 names and 1 data row."
-)
+    # None in a manifest written before the originals moved into the knowledge base (CER-88).
+    asset_path: str | None = None
 
 
 class StoredUpload(FrozenModel):
@@ -110,9 +108,7 @@ class DraftFileOutcome(BaseModel):
     limitation_message: str | None = None
     error: str | None = None
     duplicate_of: str | None = None
-    table_note: str | None = None
-    tables: list[str] = []
-    concepts: int = 0
+    asset_path: str | None = None
     is_new: bool
 
 
@@ -138,6 +134,9 @@ class DraftTreeEntry(BaseModel):
     kind: DraftTreeEntryKind
     title: str
     concept_type: ConceptType | None = None
+    format: DocumentFormat | None = None
+    size_bytes: int | None = None
+    parsed: bool = True
     characters: int
 
 
@@ -183,6 +182,7 @@ class UploadManifest(FrozenModel):
 class DraftFileContent(FrozenModel):
     path: str
     content: str
+    preview: str | None = None
 
 
 class DraftSources(FrozenModel):
@@ -198,7 +198,7 @@ class KnowledgeBaseUploadPaths(FrozenModel):
         return self.root / UPLOAD_MANIFEST_FILE_NAME
 
     @property
-    def originals(self) -> Path:
+    def legacy_originals(self) -> Path:
         return self.root / "originals"
 
     @property
@@ -214,16 +214,8 @@ class KnowledgeBaseUploadPaths(FrozenModel):
         return self.root / TABLES_DATABASE_FILE_NAME
 
     @property
-    def draft_tables_database(self) -> Path:
-        return self.draft / TABLES_DATABASE_FILE_NAME
-
-    @property
     def draft_originals(self) -> Path:
         return self.draft / "originals"
-
-    @property
-    def draft_converted(self) -> Path:
-        return self.draft / "converted"
 
     @property
     def draft_bundle(self) -> Path:
