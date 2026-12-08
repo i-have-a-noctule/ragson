@@ -9,6 +9,7 @@ import {
 	Network,
 	Pencil,
 	Plus,
+	TextSearch,
 } from "lucide-react";
 
 import { StatusBadge } from "@/features/providers";
@@ -45,6 +46,7 @@ export const KIND_ICONS: Record<InfrastructureKind, LucideIcon> = {
 	vector_store: Boxes,
 	database: Database,
 	graph_store: Network,
+	lexical_store: TextSearch,
 };
 
 export const kindWithArticle = (kind: InfrastructureKind) =>

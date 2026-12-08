@@ -1,10 +1,20 @@
+from collections.abc import Callable
+
 from rag_sdk.strategies.schemas import StrategyRequirement
 from rag_server.application.connections.schemas import ConnectionKey
 from rag_server.application.infrastructure.errors import MissingInfrastructureConnectionError
-from rag_server.application.infrastructure.schemas import ResolvedInfrastructureKey
+from rag_server.application.infrastructure.schemas import ResolvedInfrastructureKey, StoreProvenance
 from rag_server.application.infrastructure.service import InfrastructureConnectionService
 from rag_server.application.strategies.schemas import REQUIREMENTS_GUARANTEED_BY_PROVIDERS
 from rag_server.infrastructure.catalogs.schemas import InfrastructureKind
+
+STORE_KINDS = (
+    InfrastructureKind.VECTOR_STORE,
+    InfrastructureKind.LEXICAL_STORE,
+    InfrastructureKind.GRAPH_STORE,
+)
+
+ServerVersionReader = Callable[[InfrastructureKind, ConnectionKey], str | None]
 
 
 class InfrastructureResolver:
@@ -29,6 +39,27 @@ class InfrastructureResolver:
         return ResolvedInfrastructureKey(
             vector_store=self.resolve_required(InfrastructureKind.VECTOR_STORE),
             graph_store=self.resolve(InfrastructureKind.GRAPH_STORE),
+            lexical_store=self.resolve_required(InfrastructureKind.LEXICAL_STORE),
+        )
+
+    def stores_used(self, server_version_of: ServerVersionReader) -> tuple[StoreProvenance, ...]:
+        active_stores = [(kind, self.resolve(kind)) for kind in STORE_KINDS]
+        return tuple(
+            self._store_provenance(kind, key, server_version_of)
+            for kind, key in active_stores
+            if key is not None
+        )
+
+    def _store_provenance(
+        self, kind: InfrastructureKind, key: ConnectionKey, server_version_of: ServerVersionReader
+    ) -> StoreProvenance:
+        connection = self._connections.get_connection(key.connection_id)
+        return StoreProvenance(
+            kind=kind,
+            connection_id=key.connection_id,
+            store_type=connection.infrastructure_type,
+            display_name=connection.display_name,
+            server_version=server_version_of(kind, key),
         )
 
     def satisfied_strategy_requirements(self) -> frozenset[StrategyRequirement]:

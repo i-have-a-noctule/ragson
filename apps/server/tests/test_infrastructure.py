@@ -52,6 +52,7 @@ from rag_server.application.infrastructure.schemas import (
 from rag_server.application.infrastructure.service import (
     CHROMA_CONNECTION_ID,
     SQLITE_CONNECTION_ID,
+    SQLITE_FTS5_CONNECTION_ID,
     InfrastructureConnectionService,
 )
 from rag_server.application.infrastructure.switching import plan_infrastructure_side_effects
@@ -210,8 +211,10 @@ def test_defaults_fall_back_to_builtins_and_graph_stays_disabled(tmp_path):
         InfrastructureKind.VECTOR_STORE: CHROMA_CONNECTION_ID,
         InfrastructureKind.DATABASE: SQLITE_CONNECTION_ID,
         InfrastructureKind.GRAPH_STORE: None,
+        InfrastructureKind.LEXICAL_STORE: SQLITE_FTS5_CONNECTION_ID,
     }
     assert defaults.sources[InfrastructureKind.GRAPH_STORE] == "none"
+    assert defaults.sources[InfrastructureKind.LEXICAL_STORE] == "fallback"
     assert (
         InfrastructureResolver(connections=service).satisfied_strategy_requirements()
         == REQUIREMENTS_GUARANTEED_BY_PROVIDERS
@@ -461,7 +464,7 @@ async def test_ingestion_and_bootstrap_work_without_a_graph(tmp_path):
         IngestionRequest(knowledge_base_id=DEMO_KNOWLEDGE_BASE_ID, rebuild=True)
     )
     summary = await bootstrap_knowledge_bases(
-        harness.settings, pipeline, harness.vector_store, None
+        harness.settings, pipeline, harness.vector_store, None, harness.lexical_store
     )
 
     assert report.chunks_upserted > 0
@@ -507,6 +510,7 @@ def test_health_treats_a_missing_graph_as_disabled(tmp_path):
         "vector_store": True,
         "database": True,
         "graph_store": None,
+        "lexical_store": True,
         "knowledge_bases": "skipped",
     }
     assert knowledge_graph["available"] is False
@@ -628,6 +632,16 @@ def test_activating_a_graph_reindexes_but_disabling_it_does_not():
     assert plan_infrastructure_side_effects([disabling]).reindexes_knowledge_bases is False
 
 
+def test_switching_the_lexical_store_reindexes():
+    switch = ActiveConnectionChange(
+        kind=InfrastructureKind.LEXICAL_STORE,
+        previous_connection_id=SQLITE_FTS5_CONNECTION_ID,
+        current_connection_id="usr_lexical",
+    )
+
+    assert plan_infrastructure_side_effects([switch]).reindexes_knowledge_bases is True
+
+
 def test_seed_keeps_user_edits_and_skips_invalid_files(tmp_path):
     testsets = SqlAppDatabase.for_sqlite(database_path=tmp_path / "rag.sqlite3").testsets
     shipped_directory = build_harness(tmp_path / "kbs").settings.evaluation_testsets_directory
@@ -732,3 +746,23 @@ def test_startup_probes_only_environment_and_builtin_connections(tmp_path, monke
     assert probed_count == len(probed_connection_ids)
     assert created.connection_id not in probed_connection_ids
     assert {"env:qdrant", CHROMA_CONNECTION_ID, SQLITE_CONNECTION_ID} <= set(probed_connection_ids)
+
+
+def test_stores_used_lists_each_active_store_with_its_version(tmp_path):
+    service = make_service(tmp_path)
+    resolver = InfrastructureResolver(connections=service)
+    factory = make_factory(service)
+
+    stores = resolver.stores_used(factory.server_version_of)
+
+    lexical_store = next(
+        store for store in stores if store.kind is InfrastructureKind.LEXICAL_STORE
+    )
+    assert [store.kind for store in stores] == [
+        InfrastructureKind.VECTOR_STORE,
+        InfrastructureKind.LEXICAL_STORE,
+    ]
+    assert lexical_store.connection_id == SQLITE_FTS5_CONNECTION_ID
+    assert lexical_store.store_type is InfrastructureType.SQLITE_FTS5
+    assert lexical_store.server_version
+    factory.close_all()

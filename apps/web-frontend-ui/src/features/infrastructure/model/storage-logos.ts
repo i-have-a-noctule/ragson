@@ -10,7 +10,7 @@ const color = (name: string): BrandLogoAsset => ({
 	tone: "color",
 });
 
-// pgvector is a PostgreSQL extension with no mark of its own.
+// pgvector is a PostgreSQL extension and SQLite FTS5 a SQLite module; neither has a mark of its own.
 export const STORAGE_LOGOS: Record<InfrastructureType, BrandLogoAsset> = {
 	chroma: color("chroma"),
 	qdrant: color("qdrant"),
@@ -21,4 +21,5 @@ export const STORAGE_LOGOS: Record<InfrastructureType, BrandLogoAsset> = {
 	postgres: color("postgresql"),
 	mongodb: color("mongodb"),
 	neo4j: color("neo4j"),
+	sqlite_fts5: mono("sqlite"),
 };

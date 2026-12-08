@@ -32,7 +32,7 @@ from rag_sdk.integrations.litellm.runtime import configure_litellm_runtime
 from rag_sdk.integrations.litellm.schemas import LiteLLMRuntimeConfig
 from rag_sdk.knowledge.base import KnowledgeBaseLoader
 from rag_sdk.knowledge.okf_loader import OKFKnowledgeBaseLoader
-from rag_sdk.retrieval.lexical_index import LexicalIndexCache
+from rag_sdk.lexical_stores.base import LexicalStore
 from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.tracing.noop import NoopTracingRuntime
 from rag_sdk.vector_stores.base import VectorStore
@@ -48,7 +48,7 @@ from rag_server.application.infrastructure.connection_testing import (
 from rag_server.application.infrastructure.factory import InfrastructureFactory
 from rag_server.application.infrastructure.registry import DatabaseCopyTracker
 from rag_server.application.infrastructure.resolution import InfrastructureResolver
-from rag_server.application.infrastructure.schemas import ResolvedInfrastructureKey
+from rag_server.application.infrastructure.schemas import ResolvedInfrastructureKey, StoreProvenance
 from rag_server.application.infrastructure.service import InfrastructureConnectionService
 from rag_server.application.infrastructure.switching import (
     BOOTSTRAP_SKIPPING_ERRORS,
@@ -274,6 +274,12 @@ def builtin_infrastructure_connections(settings: Settings) -> tuple[DiscoveredCo
             display_name="SQLite (default)",
             settings={"path": str(settings.history_database_path)},
         ),
+        builtin_connection(
+            name=InfrastructureType.SQLITE_FTS5.value,
+            connection_type=InfrastructureType.SQLITE_FTS5.value,
+            display_name="SQLite FTS5 (default)",
+            settings={"path": str(settings.lexical_store_path)},
+        ),
     )
 
 
@@ -319,6 +325,13 @@ def get_graph_store() -> GraphStore | None:
     return get_infrastructure_factory().graph_store(graph_store_key)
 
 
+def get_lexical_store() -> LexicalStore:
+    lexical_store_key = get_infrastructure_resolver().resolve_required(
+        InfrastructureKind.LEXICAL_STORE
+    )
+    return get_infrastructure_factory().lexical_store(lexical_store_key)
+
+
 def get_app_database() -> AppDatabase:
     database_key = get_infrastructure_resolver().resolve_required(InfrastructureKind.DATABASE)
     return get_infrastructure_factory().app_database(database_key)
@@ -341,6 +354,10 @@ def get_execution_tuning() -> ExecutionTuning:
 
 def get_active_infrastructure_key() -> ResolvedInfrastructureKey:
     return get_infrastructure_resolver().resolve_strategy_key()
+
+
+def get_stores_used() -> tuple[StoreProvenance, ...]:
+    return get_infrastructure_resolver().stores_used(get_infrastructure_factory().server_version_of)
 
 
 @lru_cache
@@ -392,18 +409,11 @@ def get_bundle_validators() -> tuple[BundleValidator, ...]:
 
 
 @lru_cache
-def get_lexical_index_cache() -> LexicalIndexCache:
-    return LexicalIndexCache()
-
-
-@lru_cache
 def get_strategy_factory() -> StrategyFactory:
     return StrategyFactory(
-        lexical_index_cache=get_lexical_index_cache(),
         knowledge_base_loader=get_knowledge_base_loader(),
         knowledge_bases_directory=get_settings().knowledge_bases_directory,
         optional_agent_tools=build_optional_agent_tools(get_settings(), get_tracing()),
-        text_language_of=partial(text_language_of, settings=get_settings()),
         tracing=get_tracing(),
     )
 
@@ -422,6 +432,7 @@ def _strategy_components_for_key(
         evidence_judge_reranker=provider_factory.evidence_judge_reranker(providers_key.judge_llm),
         vector_store=infrastructure_factory.vector_store(infrastructure_key.vector_store),
         graph_store=infrastructure_factory.graph_store(infrastructure_key.graph_store),
+        lexical_store=infrastructure_factory.lexical_store(infrastructure_key.lexical_store),
     )
 
 
@@ -501,6 +512,8 @@ def get_ingestion_pipeline(
         embedding_model=get_provider_factory().embedding_model(embedding_key),
         vector_store=infrastructure_factory.vector_store(infrastructure_key.vector_store),
         graph_store=infrastructure_factory.graph_store(infrastructure_key.graph_store),
+        lexical_store=infrastructure_factory.lexical_store(infrastructure_key.lexical_store),
+        text_language_of=partial(text_language_of, settings=settings),
         config=IngestionConfig(
             knowledge_bases_directory=settings.knowledge_bases_directory,
             default_chunking=default_chunking_config(
@@ -575,6 +588,7 @@ def get_knowledge_base_reindex(request: Request) -> KnowledgeBaseReindex:
         build_pipeline=get_active_ingestion_pipeline,
         vector_store_provider=get_vector_store,
         graph_store_provider=get_graph_store,
+        lexical_store_provider=get_lexical_store,
         tracing=request.app.state.tracing,
     )
 
@@ -704,11 +718,13 @@ async def _bootstrap(app: FastAPI, settings: Settings, stop_requested: threading
         )
         vector_store = await asyncio.to_thread(overridden_provider(app, get_vector_store))
         graph_store = await asyncio.to_thread(overridden_provider(app, get_graph_store))
+        lexical_store = await asyncio.to_thread(overridden_provider(app, get_lexical_store))
         summary = await bootstrap_knowledge_bases(
             settings=settings,
             pipeline=pipeline,
             vector_store=vector_store,
             graph_store=graph_store,
+            lexical_store=lexical_store,
             progress=partial(_stop_when_requested, stop_requested),
         )
     await asyncio.to_thread(app.state.tracing.flush)

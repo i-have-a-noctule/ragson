@@ -28,6 +28,7 @@ const COMPONENT_GROUPS: Readonly<Record<string, LatencyGroup>> = {
 	query_embedding: "embedding",
 	vector_search: "search",
 	document_fetch: "search",
+	lexical_search: "search",
 	graph_traversal: "search",
 	lexical_scoring: "scoring",
 	candidate_ranking: "scoring",

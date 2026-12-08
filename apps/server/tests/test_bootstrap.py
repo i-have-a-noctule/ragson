@@ -8,6 +8,8 @@ from rag_sdk.chunking.schemas import WholeDocumentChunking
 from rag_sdk.core.progress import ProgressUpdate
 from rag_sdk.graph_stores.schemas import GraphConceptUpsertRequest
 from rag_sdk.knowledge.schemas import KnowledgeBaseSource
+from rag_sdk.lexical.schemas import TextLanguage
+from rag_sdk.lexical_stores.schemas import LexicalCollectionManifest, LexicalUpsertRequest
 from rag_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME
 from rag_sdk.testing.vector_stores import FakeVectorStore
 from rag_sdk.vector_stores.naming import collection_name_for
@@ -68,7 +70,7 @@ async def test_bootstrap_ingests_all_knowledge_bases(tmp_path):
     pipeline = harness.pipeline()
 
     summary = await bootstrap_knowledge_bases(
-        harness.settings, pipeline, harness.vector_store, harness.graph_store
+        harness.settings, pipeline, harness.vector_store, harness.graph_store, harness.lexical_store
     )
 
     assert summary.ingested == (DEMO_KNOWLEDGE_BASE_ID, "second_kb")
@@ -84,7 +86,7 @@ async def test_bootstrap_rebuilds_on_embedding_model_mismatch(tmp_path):
     harness = build_harness(tmp_path)
     pipeline = harness.pipeline()
     await bootstrap_knowledge_bases(
-        harness.settings, pipeline, harness.vector_store, harness.graph_store
+        harness.settings, pipeline, harness.vector_store, harness.graph_store, harness.lexical_store
     )
     chunk_count_before = len(harness.vector_store.chunks_in(DEMO_COLLECTION))
     stored = harness.vector_store.collections[DEMO_COLLECTION]
@@ -92,7 +94,7 @@ async def test_bootstrap_rebuilds_on_embedding_model_mismatch(tmp_path):
     stored.manifest = stored.manifest.model_copy(update={"embedding_model": "tampered-model"})
 
     summary = await bootstrap_knowledge_bases(
-        harness.settings, pipeline, harness.vector_store, harness.graph_store
+        harness.settings, pipeline, harness.vector_store, harness.graph_store, harness.lexical_store
     )
 
     assert summary.rebuilt == (DEMO_KNOWLEDGE_BASE_ID,)
@@ -111,7 +113,7 @@ async def test_bootstrap_continues_when_one_knowledge_base_fails(tmp_path):
     pipeline = harness.pipeline()
 
     summary = await bootstrap_knowledge_bases(
-        harness.settings, pipeline, harness.vector_store, harness.graph_store
+        harness.settings, pipeline, harness.vector_store, harness.graph_store, harness.lexical_store
     )
 
     assert summary.ingested == (DEMO_KNOWLEDGE_BASE_ID,)
@@ -135,12 +137,22 @@ async def test_bootstrap_prunes_ghost_collections_and_preserves_other_models(tmp
     harness.graph_store.upsert_concepts(
         GraphConceptUpsertRequest(knowledge_base_id="ghost_kb", concepts=ghost_concepts)
     )
+    harness.lexical_store.upsert(
+        LexicalUpsertRequest(
+            collection="knowledge_base_ghost",
+            language=TextLanguage.ENGLISH,
+            manifest=LexicalCollectionManifest(
+                last_ingested_at=datetime.now(UTC), language=TextLanguage.ENGLISH
+            ),
+        )
+    )
 
     summary = await bootstrap_knowledge_bases(
-        harness.settings, pipeline, harness.vector_store, harness.graph_store
+        harness.settings, pipeline, harness.vector_store, harness.graph_store, harness.lexical_store
     )
 
     assert summary.pruned_collections == ("knowledge_base_ghost",)
+    assert summary.pruned_lexical_collections == ("knowledge_base_ghost",)
     assert summary.pruned_graph_knowledge_bases == ("ghost_kb",)
     assert "knowledge_base_ghost" not in harness.vector_store.list_collections()
     assert other_model_collection in harness.vector_store.list_collections()
@@ -161,7 +173,7 @@ async def test_bootstrap_survives_store_listing_failure(tmp_path):
     pipeline = harness.pipeline()
 
     summary = await bootstrap_knowledge_bases(
-        harness.settings, pipeline, harness.vector_store, harness.graph_store
+        harness.settings, pipeline, harness.vector_store, harness.graph_store, harness.lexical_store
     )
 
     assert summary.ingested == (DEMO_KNOWLEDGE_BASE_ID,)
@@ -175,7 +187,7 @@ async def test_bootstrap_syncs_new_and_modified_documents_incrementally(tmp_path
     counting_embedding_model = CountingEmbeddingModel()
     pipeline = harness.pipeline(counting_embedding_model)
     await bootstrap_knowledge_bases(
-        harness.settings, pipeline, harness.vector_store, harness.graph_store
+        harness.settings, pipeline, harness.vector_store, harness.graph_store, harness.lexical_store
     )
     calls_before = counting_embedding_model.document_batches
     hashes_before = stored_hashes(harness.vector_store)
@@ -193,7 +205,7 @@ async def test_bootstrap_syncs_new_and_modified_documents_incrementally(tmp_path
         encoding="utf-8",
     )
     await bootstrap_knowledge_bases(
-        harness.settings, pipeline, harness.vector_store, harness.graph_store
+        harness.settings, pipeline, harness.vector_store, harness.graph_store, harness.lexical_store
     )
 
     hashes_after = stored_hashes(harness.vector_store)
@@ -218,13 +230,13 @@ async def test_bootstrap_prunes_deleted_document(tmp_path):
     counting_embedding_model = CountingEmbeddingModel()
     pipeline = harness.pipeline(counting_embedding_model)
     await bootstrap_knowledge_bases(
-        harness.settings, pipeline, harness.vector_store, harness.graph_store
+        harness.settings, pipeline, harness.vector_store, harness.graph_store, harness.lexical_store
     )
     calls_before = counting_embedding_model.document_batches
 
     (tmp_path / DEMO_KNOWLEDGE_BASE_ID / "concepts" / "hybrid.md").unlink()
     await bootstrap_knowledge_bases(
-        harness.settings, pipeline, harness.vector_store, harness.graph_store
+        harness.settings, pipeline, harness.vector_store, harness.graph_store, harness.lexical_store
     )
 
     stored_paths = {chunk.concept_path for chunk in harness.vector_store.chunks_in(DEMO_COLLECTION)}
@@ -252,6 +264,7 @@ async def test_a_stop_request_ends_the_bootstrap_instead_of_failing_a_knowledge_
             harness.pipeline(),
             harness.vector_store,
             harness.graph_store,
+            harness.lexical_store,
             progress=stop_at_first_update,
         )
 

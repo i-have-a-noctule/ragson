@@ -322,6 +322,11 @@ def test_deleting_an_uploaded_knowledge_base_removes_every_trace(tmp_path):
         for collection in harness.vector_store.list_collections()
         if collection.startswith(collection_prefix)
     ]
+    assert not [
+        collection
+        for collection in harness.lexical_store.list_collections()
+        if collection.startswith(collection_prefix)
+    ]
     assert not (harness.settings.knowledge_bases_directory / UPLOADED_ID).exists()
     assert not _upload_paths(harness, UPLOADED_ID).root.exists()
 

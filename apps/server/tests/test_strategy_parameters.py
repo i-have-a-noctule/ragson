@@ -102,14 +102,13 @@ def test_simple_breakdown_separates_embedding_search_and_generation(ingested_har
     assert_breakdown_fits_total(result)
 
 
-def test_hybrid_breakdown_adds_lexical_scoring_and_fusion(ingested_harness):
+def test_hybrid_breakdown_adds_lexical_search_and_fusion(ingested_harness):
     result = run_strategy(ingested_harness, "hybrid_bm25")
 
     assert set(result.latency_breakdown) >= {
         "query_embedding",
         "vector_search",
-        "document_fetch",
-        "lexical_scoring",
+        "lexical_search",
         "candidate_ranking",
         "answer_generation",
     }
@@ -303,11 +302,18 @@ def test_hyde_searches_with_one_hypothetical_answer(ingested_harness):
     assert len(searched) == 2
 
 
-def test_bm25_plus_scores_the_keyword_list(ingested_harness):
+def test_retired_bm25_parameters_are_dropped_on_read(ingested_harness):
     result = run_strategy(
         ingested_harness,
         "hybrid_bm25",
-        parameters={"hybrid_bm25": {"lexical_scorer": "bm25_plus"}},
+        parameters={
+            "hybrid_bm25": {
+                "lexical_scorer": "bm25_plus",
+                "bm25_term_frequency_saturation": 1.5,
+                "bm25_length_normalization": 0.5,
+                "lexical_heading_weight": 2.0,
+            }
+        },
     )
 
     assert trace_steps_by_name(result)["retrieve.bm25"].detail["retrieved"] > 0

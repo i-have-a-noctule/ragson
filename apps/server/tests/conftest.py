@@ -14,12 +14,12 @@ from rag_sdk.ingestion.schemas import IngestionConfig, IngestionRequest
 from rag_sdk.knowledge.okf_loader import OKFKnowledgeBaseLoader
 from rag_sdk.reranking.rerankers.evidence_judge import EvidenceJudgeReranker
 from rag_sdk.reranking.rerankers.llm_listwise import LLMListwiseReranker
-from rag_sdk.retrieval.lexical_index import LexicalIndexCache
 from rag_sdk.strategies.schemas import RAGQuery, RAGResult, StrategyRequirement
 from rag_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME, FakeEmbeddingModel
 from rag_sdk.testing.evaluation import FakeAnswerJudge, FakeHallucinationDetector
 from rag_sdk.testing.graph_stores import FakeGraphStore
 from rag_sdk.testing.language_models import FakeLanguageModel
+from rag_sdk.testing.lexical_stores import FakeLexicalStore
 from rag_sdk.testing.vector_stores import FakeVectorStore
 from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.tracing.noop import NoopTracingRuntime
@@ -29,7 +29,10 @@ from rag_server.application.evaluation.factory import AnswerEvaluatorFactory
 from rag_server.application.execution.service import execute_query
 from rag_server.application.execution.tuning import ExecutionTuning
 from rag_server.application.infrastructure.factory import InfrastructureFactory
-from rag_server.application.infrastructure.schemas import ResolvedInfrastructureKey
+from rag_server.application.infrastructure.schemas import (
+    ResolvedInfrastructureKey,
+    StoreProvenance,
+)
 from rag_server.application.infrastructure.service import InfrastructureConnectionService
 from rag_server.application.jobs.schemas import BatchExecution, ExecutionForSelections
 from rag_server.application.knowledge_bases import service
@@ -57,13 +60,16 @@ from rag_server.composition import (
     get_infrastructure_factory,
     get_infrastructure_resolver,
     get_knowledge_base_loader,
+    get_lexical_store,
     get_provider_selection_resolver,
     get_settings,
+    get_stores_used,
     get_strategy_factory,
     get_tracing,
 )
 from rag_server.config import Settings
 from rag_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
+from rag_server.infrastructure.catalogs.schemas import InfrastructureKind, InfrastructureType
 from rag_server.infrastructure.connections.sqlite.connection_store import SQLiteConnectionStore
 
 FAKE_EMBEDDING_PROVIDER_TYPE = "openrouter"
@@ -71,9 +77,19 @@ DEMO_KNOWLEDGE_BASE_ID = "demo_kb"
 DEMO_HYBRID_CONCEPT_PATH = "concepts/hybrid.md"
 FAKE_CONNECTION_ID = "builtin:fake"
 FAKE_REVISION = "fake-revision"
+FAKE_STORES_USED = (
+    StoreProvenance(
+        kind=InfrastructureKind.LEXICAL_STORE,
+        connection_id=FAKE_CONNECTION_ID,
+        store_type=InfrastructureType.SQLITE_FTS5,
+        display_name="SQLite FTS5 (fake)",
+        server_version="3.54.1",
+    ),
+)
 FAKE_INFRASTRUCTURE_KEY = ResolvedInfrastructureKey(
     vector_store=ConnectionKey(connection_id=FAKE_CONNECTION_ID, revision=FAKE_REVISION),
     graph_store=None,
+    lexical_store=ConnectionKey(connection_id=FAKE_CONNECTION_ID, revision=FAKE_REVISION),
 )
 
 
@@ -139,10 +155,10 @@ class TestHarness:
     embedding_model: EmbeddingModel
     vector_store: FakeVectorStore
     graph_store: FakeGraphStore
+    lexical_store: FakeLexicalStore
     answer_judge: FakeAnswerJudge
     app_database: SqlAppDatabase
     infrastructure_connections: InfrastructureConnectionService
-    lexical_index_cache: LexicalIndexCache = field(default_factory=LexicalIndexCache)
     knowledge_base_loader: OKFKnowledgeBaseLoader = field(default_factory=OKFKnowledgeBaseLoader)
 
     @property
@@ -157,16 +173,15 @@ class TestHarness:
             ),
             vector_store=self.vector_store,
             graph_store=self.graph_store,
+            lexical_store=self.lexical_store,
         )
 
     @property
     def strategy_factory(self) -> StrategyFactory:
         return StrategyFactory(
-            lexical_index_cache=self.lexical_index_cache,
             knowledge_base_loader=self.knowledge_base_loader,
             knowledge_bases_directory=self.settings.knowledge_bases_directory,
             optional_agent_tools=build_optional_agent_tools(self.settings, self.tracing),
-            text_language_of=partial(text_language_of, settings=self.settings),
             tracing=self.tracing,
         )
 
@@ -225,6 +240,8 @@ class TestHarness:
             embedding_model=embedding_model or self.embedding_model,
             vector_store=self.vector_store,
             graph_store=self.graph_store if include_graph else None,
+            lexical_store=self.lexical_store,
+            text_language_of=partial(text_language_of, settings=self.settings),
             config=config,
             tracing=self.tracing,
         )
@@ -254,6 +271,9 @@ def build_harness(
         ),
         "auth_directory": knowledge_bases_directory.with_name(
             f"{knowledge_bases_directory.name}-auth"
+        ),
+        "lexical_store_path": knowledge_bases_directory.with_name(
+            f"{knowledge_bases_directory.name}-lexical.sqlite3"
         ),
         "bootstrap_on_startup": False,
         "test_connections_on_startup": False,
@@ -288,6 +308,7 @@ def build_harness(
         embedding_model=embedding_model or FakeEmbeddingModel(tracing=runtime),
         vector_store=vector_store or FakeVectorStore(tracing=runtime),
         graph_store=graph_store or FakeGraphStore(tracing=runtime),
+        lexical_store=FakeLexicalStore(tracing=runtime),
         answer_judge=FakeAnswerJudge(),
         app_database=SqlAppDatabase.for_sqlite(database_path=settings.history_database_path),
         infrastructure_connections=infrastructure_connections,
@@ -375,6 +396,8 @@ def install_app_overrides(
     app.dependency_overrides[get_provider_selection_resolver] = FakeProviderSelectionResolver
     app.dependency_overrides[get_strategy_factory] = lambda: harness.strategy_factory
     app.dependency_overrides[get_knowledge_base_loader] = lambda: harness.knowledge_base_loader
+    app.dependency_overrides[get_lexical_store] = lambda: harness.lexical_store
+    app.dependency_overrides[get_stores_used] = lambda: FAKE_STORES_USED
     app.dependency_overrides[get_infrastructure_connection_service] = lambda: (
         harness.infrastructure_connections
     )

@@ -23,6 +23,7 @@ from rag_sdk.strategies.schemas import (
 )
 from rag_sdk.tracing.base import TracingRuntime
 from rag_server.application.execution.tuning import ExecutionTuning
+from rag_server.application.infrastructure.schemas import StoreProvenance
 from rag_server.application.jobs.runtime import ExperimentRuntime
 from rag_server.application.providers.role_schemas import ProviderSelections
 from rag_server.application.strategies.factory import StrategyFactory
@@ -160,6 +161,7 @@ class Experiment(BaseModel):
     correctness_judge_configured: bool
     cases: list[EvaluationCaseResult]
     providers_used: list[ProviderProvenance] = Field(default_factory=list)
+    stores_used: list[StoreProvenance] = Field(default_factory=list)
     status: JobStatus = JobStatus.PENDING
     scorecards: list[StrategyScorecard] = Field(default_factory=list)
     calibration: CalibrationReport | None = None
@@ -215,3 +217,4 @@ class ExperimentExecution:
     provider_selections: ProviderSelections
     contenders: tuple[ContenderExecution, ...]
     runtime: ExperimentRuntime
+    stores_used: tuple[StoreProvenance, ...] = ()

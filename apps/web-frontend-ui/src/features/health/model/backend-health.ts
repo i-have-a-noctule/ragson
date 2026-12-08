@@ -40,6 +40,7 @@ export function describeHealth(health: HealthStatus): BackendHealth {
 		health.vector_store === false && "Vector store",
 		health.database === false && "App database",
 		health.graph_store === false && "Graph store",
+		health.lexical_store === false && "Lexical store",
 	].filter(Boolean);
 	return {
 		state: "degraded",

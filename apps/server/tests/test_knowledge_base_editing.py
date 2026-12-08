@@ -127,6 +127,13 @@ def test_a_ready_index_becomes_the_default_without_embedding_and_keeps_the_old_d
         assert demoted["chunks"] == previous_default["chunks"]
         default_collection = collection_name_for(DEMO_KNOWLEDGE_BASE_ID, FAKE_EMBEDDINGS_MODEL_NAME)
         assert harness.vector_store.collections[default_collection].vectors == promoted_vectors
+        assert set(harness.lexical_store.collections[default_collection].chunks) == set(
+            harness.vector_store.collections[default_collection].chunks
+        )
+        demoted_collection = collection_name_for(
+            DEMO_KNOWLEDGE_BASE_ID, FAKE_EMBEDDINGS_MODEL_NAME, demoted["index_id"]
+        )
+        assert harness.lexical_store.chunks_in(demoted_collection)
 
         monkeypatch.undo()
         reingest_report = client.post(f"/knowledge-bases/{DEMO_KNOWLEDGE_BASE_ID}/ingest").json()

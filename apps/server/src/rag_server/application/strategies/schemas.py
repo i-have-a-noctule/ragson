@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from rag_sdk.embeddings.base import EmbeddingModel
 from rag_sdk.graph_stores.base import GraphStore
 from rag_sdk.language_models.base import LanguageModel
+from rag_sdk.lexical_stores.base import LexicalStore
 from rag_sdk.reranking.base import Reranker
 from rag_sdk.strategies.schemas import ProviderProvenance, StrategyRequirement
 from rag_sdk.vector_stores.base import VectorStore
@@ -21,6 +22,7 @@ class StrategyComponents:
     evidence_judge_reranker: Reranker
     vector_store: VectorStore
     graph_store: GraphStore | None
+    lexical_store: LexicalStore
     provenance: tuple[ProviderProvenance, ...] = ()
 
     @property

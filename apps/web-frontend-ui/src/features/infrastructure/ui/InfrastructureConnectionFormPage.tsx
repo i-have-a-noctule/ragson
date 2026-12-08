@@ -91,7 +91,7 @@ export function InfrastructureConnectionFormPage({
 							: "Add a connection"
 					}
 					titleId="store-connection-form-page-title"
-					description="A vector store, an app database or a graph store server."
+					description="A vector store, an app database, a graph store or a lexical store."
 				/>
 			</section>
 			{state.status === "loading" && (

@@ -5,6 +5,7 @@ import {
 	GitCompareArrows,
 	Grid3x3,
 	Scale,
+	Server,
 	Trophy,
 } from "lucide-react";
 import { useState } from "react";
@@ -38,6 +39,7 @@ import type {
 	JudgeProvenance,
 } from "../model/experiment-types";
 import { modelsUsedRows } from "../model/models-used";
+import { storesUsedRows } from "../model/stores-used";
 import {
 	type ScoringRule,
 	standings,
@@ -73,6 +75,36 @@ function ModelsUsedTable({ experiment }: { experiment: Experiment }) {
 							</TableCell>
 							<TableCell>{row.connection}</TableCell>
 							<TableCell className="muted">{row.source}</TableCell>
+						</TableRow>
+					))}
+				</TableBody>
+			</Table>
+		</Panel>
+	);
+}
+
+function StoresUsedTable({ experiment }: { experiment: Experiment }) {
+	const rows = storesUsedRows(experiment.stores_used ?? []);
+	if (rows.length === 0) return null;
+	return (
+		<Panel icon={Server} title="Stores used" titleId="experiment-stores-title">
+			<Table>
+				<caption className="sr-only">Stores this experiment used</caption>
+				<TableHeader>
+					<TableRow>
+						<TableHead scope="col">Kind</TableHead>
+						<TableHead scope="col">Store</TableHead>
+						<TableHead scope="col">Version</TableHead>
+					</TableRow>
+				</TableHeader>
+				<TableBody>
+					{rows.map((row) => (
+						<TableRow key={row.connectionId}>
+							<TableHead scope="row">{row.kindLabel}</TableHead>
+							<TableCell>{row.store}</TableCell>
+							<TableCell className="muted">
+								<code>{row.version}</code>
+							</TableCell>
 						</TableRow>
 					))}
 				</TableBody>
@@ -289,6 +321,7 @@ export function OverviewView({
 					<JudgeRecord judge={experiment.judge} rule={rule} />
 				</Panel>
 				<ModelsUsedTable experiment={experiment} />
+				<StoresUsedTable experiment={experiment} />
 				{experiment.status === COMPLETED_STATUS && (
 					<CompareBlock
 						experiment={experiment}

@@ -31,9 +31,7 @@ export function useActiveConnectionChange(kind: InfrastructureKind) {
 			const change = await updateDefaults.mutateAsync({
 				active: { [kind]: connectionId },
 			});
-			setHint(
-				change.vector_store_reindex_started ? REINDEX_STARTED_HINT : null,
-			);
+			setHint(change.reindex_started ? REINDEX_STARTED_HINT : null);
 		} catch (saveError) {
 			setError(
 				messageOf(saveError, "The active connection could not be changed."),

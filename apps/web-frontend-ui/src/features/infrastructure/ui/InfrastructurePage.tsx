@@ -96,7 +96,7 @@ export function InfrastructurePage() {
 			<PageHeader
 				icon={Server}
 				title="Storage"
-				description="The app uses one active store of each kind: a vector store, an app database and a graph store. Change which one, or add a connection."
+				description="The app uses one active store of each kind: a vector store, an app database, a graph store and a lexical store. Change which one, or add a connection."
 				actions={
 					<Button asChild variant="primary">
 						<Link to="/infrastructure/connections/new">

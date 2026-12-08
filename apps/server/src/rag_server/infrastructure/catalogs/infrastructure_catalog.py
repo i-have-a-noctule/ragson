@@ -273,6 +273,25 @@ _INFRASTRUCTURE_SPECS = (
         server_product="Neo4j",
         minimum_server_version="4.4",
     ),
+    InfrastructureTypeSpec(
+        infrastructure_type=InfrastructureType.SQLITE_FTS5,
+        kind=InfrastructureKind.LEXICAL_STORE,
+        display_name="SQLite FTS5",
+        credential_fields=(
+            _field(
+                "path",
+                "Path",
+                TEXT,
+                required=True,
+                environment_variable=None,
+                placeholder="./data/lexical.sqlite3",
+            ),
+        ),
+        environment_activation_variable_sets=(),
+        documentation_url="https://www.sqlite.org/fts5.html",
+        server_product="SQLite FTS5",
+        minimum_server_version="3.27",
+    ),
 )
 
 INFRASTRUCTURE_CATALOG: Mapping[InfrastructureType, InfrastructureTypeSpec] = MappingProxyType(

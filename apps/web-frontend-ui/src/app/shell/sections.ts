@@ -71,7 +71,7 @@ export const SECTIONS: SectionInfo[] = [
 	{
 		path: "/infrastructure",
 		label: "Storage",
-		description: "Vector & graph stores",
+		description: "Vector, lexical & graph stores",
 		group: "Configure",
 		shortcutKey: "6",
 		Icon: Server,

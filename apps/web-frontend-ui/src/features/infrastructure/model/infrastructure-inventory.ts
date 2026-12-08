@@ -39,6 +39,8 @@ export const KIND_CONTENTS: Record<InfrastructureKind, string> = {
 	database: "Holds run history, testsets and experiments.",
 	graph_store:
 		"Holds the concept graph used by the knowledge graph strategy and agentic link following.",
+	lexical_store:
+		"Holds the keyword index that BM25 searches. Every ingest writes to it.",
 };
 
 export const EMPTY_KIND_NOTES: Record<InfrastructureKind, string> = {
@@ -48,6 +50,8 @@ export const EMPTY_KIND_NOTES: Record<InfrastructureKind, string> = {
 		"Testsets and experiments cannot be saved until an app database is active.",
 	graph_store:
 		"The knowledge graph strategy and agentic link following stay off until a graph store is active.",
+	lexical_store:
+		"Hybrid search cannot match keywords until a lexical store is active.",
 };
 
 export const SOURCE_LABELS = {

@@ -8,6 +8,7 @@ from rag_sdk.core.errors import ManagedClientOperationError
 from rag_sdk.core.managed_client import ManagedClient
 from rag_sdk.core.redaction import redact_secrets
 from rag_sdk.graph_stores.base import GraphStore
+from rag_sdk.lexical_stores.base import LexicalStore
 from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.vector_stores.base import VectorStore
 from rag_server.application.connections.client_cache import ClientCache
@@ -189,6 +190,22 @@ def _build_graph_store(
             raise _unsupported_kind(credentials, InfrastructureKind.GRAPH_STORE)
 
 
+def _build_lexical_store(
+    credentials: InfrastructureCredentials, tracing: TracingRuntime | None
+) -> LexicalStore:
+    match credentials.connection.infrastructure_type:
+        case InfrastructureType.SQLITE_FTS5:
+            from rag_sdk.integrations.sqlite_fts5.lexical_store import (  # noqa: PLC0415
+                SqliteFts5LexicalStore,
+            )
+
+            return SqliteFts5LexicalStore(
+                database_path=Path(_required_value(credentials, "path")), tracing=tracing
+            )
+        case _:
+            raise _unsupported_kind(credentials, InfrastructureKind.LEXICAL_STORE)
+
+
 def _unavailable(
     credentials: InfrastructureCredentials, error: Exception
 ) -> InfrastructureUnavailableError:
@@ -248,6 +265,9 @@ class InfrastructureFactory:
         self._graph_stores: ClientCache[ConnectionKey, GraphStore] = ClientCache(
             maximum_entries=MAXIMUM_CACHED_CLIENTS_PER_KIND, retire=close_quietly
         )
+        self._lexical_stores: ClientCache[ConnectionKey, LexicalStore] = ClientCache(
+            maximum_entries=MAXIMUM_CACHED_CLIENTS_PER_KIND, retire=close_quietly
+        )
         # Store clients create their catalog on connect with check-then-create, so two connects to
         # one store at once (a connection test beside a request) fail with "already exists".
         self._connect_locks: dict[str, Lock] = {}
@@ -275,6 +295,34 @@ class InfrastructureFactory:
             partial(self._resolved_client, key, InfrastructureKind.GRAPH_STORE, _build_graph_store),
         )
 
+    def lexical_store(self, key: ConnectionKey) -> LexicalStore:
+        return self._lexical_stores.get_or_build(
+            key,
+            partial(
+                self._resolved_client, key, InfrastructureKind.LEXICAL_STORE, _build_lexical_store
+            ),
+        )
+
+    def server_version_of(self, kind: InfrastructureKind, key: ConnectionKey) -> str | None:
+        try:
+            client = self._active_client(kind, key)
+        except InfrastructureUnavailableError:
+            return None
+        return client.server_version() if client is not None else None
+
+    def _active_client(self, kind: InfrastructureKind, key: ConnectionKey) -> ManagedClient | None:
+        match kind:
+            case InfrastructureKind.VECTOR_STORE:
+                return self.vector_store(key)
+            case InfrastructureKind.DATABASE:
+                return self.app_database(key)
+            case InfrastructureKind.GRAPH_STORE:
+                return self.graph_store(key)
+            case InfrastructureKind.LEXICAL_STORE:
+                return self.lexical_store(key)
+            case _:
+                assert_never(kind)
+
     def build_client(self, credentials: InfrastructureCredentials) -> ManagedClient:
         kind = credentials.connection.kind
         match kind:
@@ -284,6 +332,8 @@ class InfrastructureFactory:
                 return self._connected(credentials, _build_app_database, tracing=None)
             case InfrastructureKind.GRAPH_STORE:
                 return self._connected(credentials, _build_graph_store, tracing=None)
+            case InfrastructureKind.LEXICAL_STORE:
+                return self._connected(credentials, _build_lexical_store, tracing=None)
             case _:
                 assert_never(kind)
 
@@ -292,11 +342,13 @@ class InfrastructureFactory:
         self._vector_stores.evict(should_evict)
         self._app_databases.evict(should_evict)
         self._graph_stores.evict(should_evict)
+        self._lexical_stores.evict(should_evict)
 
     def close_all(self) -> None:
         self._vector_stores.clear()
         self._app_databases.clear()
         self._graph_stores.clear()
+        self._lexical_stores.clear()
 
     def _current_credentials(
         self, key: ConnectionKey, kind: InfrastructureKind

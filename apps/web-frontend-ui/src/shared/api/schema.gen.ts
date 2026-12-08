@@ -1486,11 +1486,11 @@ export interface components {
              *       },
              *       "evidence_judge": {
              *         "answer_generator": "single_prompt",
-             *         "bm25_length_normalization": 0.75,
-             *         "bm25_term_frequency_saturation": 1.2,
              *         "drop_irrelevant_passages": true,
              *         "judge_candidate_count": 20,
-             *         "lexical_scorer": "bm25_okapi",
+             *         "lexical_heading_weight": 1,
+             *         "lexical_text_weight": 1,
+             *         "lexical_title_weight": 1,
              *         "minimum_passage_score": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
@@ -1498,9 +1498,9 @@ export interface components {
              *       },
              *       "hybrid_bm25": {
              *         "answer_generator": "single_prompt",
-             *         "bm25_length_normalization": 0.75,
-             *         "bm25_term_frequency_saturation": 1.2,
-             *         "lexical_scorer": "bm25_okapi",
+             *         "lexical_heading_weight": 1,
+             *         "lexical_text_weight": 1,
+             *         "lexical_title_weight": 1,
              *         "minimum_passage_score": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
@@ -1509,9 +1509,9 @@ export interface components {
              *       },
              *       "hybrid_bm25_rerank": {
              *         "answer_generator": "single_prompt",
-             *         "bm25_length_normalization": 0.75,
-             *         "bm25_term_frequency_saturation": 1.2,
-             *         "lexical_scorer": "bm25_okapi",
+             *         "lexical_heading_weight": 1,
+             *         "lexical_text_weight": 1,
+             *         "lexical_title_weight": 1,
              *         "minimum_passage_score": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
@@ -1771,18 +1771,6 @@ export interface components {
              */
             answer_generator: components["schemas"]["AnswerGeneratorName"];
             /**
-             * BM25 length normalization (b)
-             * @description How much long passages are penalized against short ones. 0 ignores length, 1 normalizes fully.
-             * @default 0.75
-             */
-            bm25_length_normalization: number;
-            /**
-             * BM25 term saturation (k1)
-             * @description How quickly repeating a query term stops raising the keyword score. Lucene and Elasticsearch ship 1.2.
-             * @default 1.2
-             */
-            bm25_term_frequency_saturation: number;
-            /**
              * Drop passages judged irrelevant
              * @description Keep only passages the judge did not reject, even if fewer than the passages per answer remain. Corrective RAG discards retrievals its evaluator marks incorrect.
              * @default true
@@ -1795,11 +1783,23 @@ export interface components {
              */
             judge_candidate_count: number;
             /**
-             * Lexical scorer
-             * @description The BM25 variant that scores the keyword matches.
-             * @default bm25_okapi
+             * Heading weight
+             * @description How much a keyword match in the headings above the passage counts. 0 ignores the headings.
+             * @default 1
              */
-            lexical_scorer: components["schemas"]["LexicalScorerName"];
+            lexical_heading_weight: number;
+            /**
+             * Text weight
+             * @description How much a keyword match in the passage text counts. 0 ignores the text.
+             * @default 1
+             */
+            lexical_text_weight: number;
+            /**
+             * Title weight
+             * @description How much a keyword match in the title of the document counts. 0 ignores the title.
+             * @default 1
+             */
+            lexical_title_weight: number;
             /**
              * Minimum passage score
              * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. 0 keeps every passage.
@@ -1847,11 +1847,11 @@ export interface components {
              *       },
              *       "evidence_judge": {
              *         "answer_generator": "single_prompt",
-             *         "bm25_length_normalization": 0.75,
-             *         "bm25_term_frequency_saturation": 1.2,
              *         "drop_irrelevant_passages": true,
              *         "judge_candidate_count": 20,
-             *         "lexical_scorer": "bm25_okapi",
+             *         "lexical_heading_weight": 1,
+             *         "lexical_text_weight": 1,
+             *         "lexical_title_weight": 1,
              *         "minimum_passage_score": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
@@ -1859,9 +1859,9 @@ export interface components {
              *       },
              *       "hybrid_bm25": {
              *         "answer_generator": "single_prompt",
-             *         "bm25_length_normalization": 0.75,
-             *         "bm25_term_frequency_saturation": 1.2,
-             *         "lexical_scorer": "bm25_okapi",
+             *         "lexical_heading_weight": 1,
+             *         "lexical_text_weight": 1,
+             *         "lexical_title_weight": 1,
              *         "minimum_passage_score": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
@@ -1870,9 +1870,9 @@ export interface components {
              *       },
              *       "hybrid_bm25_rerank": {
              *         "answer_generator": "single_prompt",
-             *         "bm25_length_normalization": 0.75,
-             *         "bm25_term_frequency_saturation": 1.2,
-             *         "lexical_scorer": "bm25_okapi",
+             *         "lexical_heading_weight": 1,
+             *         "lexical_text_weight": 1,
+             *         "lexical_title_weight": 1,
              *         "minimum_passage_score": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
@@ -1976,6 +1976,8 @@ export interface components {
             started_at?: string | null;
             /** @default pending */
             status: components["schemas"]["JobStatus"];
+            /** Stores Used */
+            stores_used?: components["schemas"]["StoreProvenance"][];
             /** Testset Id */
             testset_id: string;
             /** Testset Name */
@@ -2153,6 +2155,8 @@ export interface components {
              * @enum {string}
              */
             knowledge_bases: "syncing" | "ready" | "failed" | "skipped";
+            /** Lexical Store */
+            lexical_store: boolean;
             /**
              * Status
              * @enum {string}
@@ -2170,23 +2174,23 @@ export interface components {
              */
             answer_generator: components["schemas"]["AnswerGeneratorName"];
             /**
-             * BM25 length normalization (b)
-             * @description How much long passages are penalized against short ones. 0 ignores length, 1 normalizes fully.
-             * @default 0.75
+             * Heading weight
+             * @description How much a keyword match in the headings above the passage counts. 0 ignores the headings.
+             * @default 1
              */
-            bm25_length_normalization: number;
+            lexical_heading_weight: number;
             /**
-             * BM25 term saturation (k1)
-             * @description How quickly repeating a query term stops raising the keyword score. Lucene and Elasticsearch ship 1.2.
-             * @default 1.2
+             * Text weight
+             * @description How much a keyword match in the passage text counts. 0 ignores the text.
+             * @default 1
              */
-            bm25_term_frequency_saturation: number;
+            lexical_text_weight: number;
             /**
-             * Lexical scorer
-             * @description The BM25 variant that scores the keyword matches.
-             * @default bm25_okapi
+             * Title weight
+             * @description How much a keyword match in the title of the document counts. 0 ignores the title.
+             * @default 1
              */
-            lexical_scorer: components["schemas"]["LexicalScorerName"];
+            lexical_title_weight: number;
             /**
              * Minimum passage score
              * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. 0 keeps every passage.
@@ -2227,23 +2231,23 @@ export interface components {
              */
             answer_generator: components["schemas"]["AnswerGeneratorName"];
             /**
-             * BM25 length normalization (b)
-             * @description How much long passages are penalized against short ones. 0 ignores length, 1 normalizes fully.
-             * @default 0.75
+             * Heading weight
+             * @description How much a keyword match in the headings above the passage counts. 0 ignores the headings.
+             * @default 1
              */
-            bm25_length_normalization: number;
+            lexical_heading_weight: number;
             /**
-             * BM25 term saturation (k1)
-             * @description How quickly repeating a query term stops raising the keyword score. Lucene and Elasticsearch ship 1.2.
-             * @default 1.2
+             * Text weight
+             * @description How much a keyword match in the passage text counts. 0 ignores the text.
+             * @default 1
              */
-            bm25_term_frequency_saturation: number;
+            lexical_text_weight: number;
             /**
-             * Lexical scorer
-             * @description The BM25 variant that scores the keyword matches.
-             * @default bm25_okapi
+             * Title weight
+             * @description How much a keyword match in the title of the document counts. 0 ignores the title.
+             * @default 1
              */
-            lexical_scorer: components["schemas"]["LexicalScorerName"];
+            lexical_title_weight: number;
             /**
              * Minimum passage score
              * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. 0 keeps every passage.
@@ -2340,8 +2344,8 @@ export interface components {
             /** Database Copy Started */
             database_copy_started: boolean;
             defaults: components["schemas"]["InfrastructureDefaultsView"];
-            /** Vector Store Reindex Started */
-            vector_store_reindex_started: boolean;
+            /** Reindex Started */
+            reindex_started: boolean;
         };
         /** InfrastructureConnectionView */
         InfrastructureConnectionView: {
@@ -2387,12 +2391,12 @@ export interface components {
          * InfrastructureKind
          * @enum {string}
          */
-        InfrastructureKind: "vector_store" | "database" | "graph_store";
+        InfrastructureKind: "vector_store" | "database" | "graph_store" | "lexical_store";
         /**
          * InfrastructureType
          * @enum {string}
          */
-        InfrastructureType: "chroma" | "qdrant" | "pgvector" | "weaviate" | "pinecone" | "sqlite" | "postgres" | "mongodb" | "neo4j";
+        InfrastructureType: "chroma" | "qdrant" | "pgvector" | "weaviate" | "pinecone" | "sqlite" | "postgres" | "mongodb" | "neo4j" | "sqlite_fts5";
         /** InfrastructureTypeView */
         InfrastructureTypeView: {
             /** Credential Fields */
@@ -2691,11 +2695,6 @@ export interface components {
              */
             top_k: number;
         };
-        /**
-         * LexicalScorerName
-         * @enum {string}
-         */
-        LexicalScorerName: "bm25_okapi" | "bm25_plus";
         /** LocalModelDownloadRequest */
         LocalModelDownloadRequest: {
             /**
@@ -3449,6 +3448,17 @@ export interface components {
              */
             top_k: number;
         };
+        /** StoreProvenance */
+        StoreProvenance: {
+            /** Connection Id */
+            connection_id: string;
+            /** Display Name */
+            display_name: string;
+            kind: components["schemas"]["InfrastructureKind"];
+            /** Server Version */
+            server_version?: string | null;
+            store_type: components["schemas"]["InfrastructureType"];
+        };
         /** StrategyParameterCatalog */
         StrategyParameterCatalog: {
             /**
@@ -3490,11 +3500,11 @@ export interface components {
             /**
              * @default {
              *       "answer_generator": "single_prompt",
-             *       "bm25_length_normalization": 0.75,
-             *       "bm25_term_frequency_saturation": 1.2,
              *       "drop_irrelevant_passages": true,
              *       "judge_candidate_count": 20,
-             *       "lexical_scorer": "bm25_okapi",
+             *       "lexical_heading_weight": 1,
+             *       "lexical_text_weight": 1,
+             *       "lexical_title_weight": 1,
              *       "minimum_passage_score": 0,
              *       "rank_fusion": "reciprocal_rank_fusion",
              *       "rank_fusion_smoothing_constant": 60,
@@ -3505,9 +3515,9 @@ export interface components {
             /**
              * @default {
              *       "answer_generator": "single_prompt",
-             *       "bm25_length_normalization": 0.75,
-             *       "bm25_term_frequency_saturation": 1.2,
-             *       "lexical_scorer": "bm25_okapi",
+             *       "lexical_heading_weight": 1,
+             *       "lexical_text_weight": 1,
+             *       "lexical_title_weight": 1,
              *       "minimum_passage_score": 0,
              *       "rank_fusion": "reciprocal_rank_fusion",
              *       "rank_fusion_smoothing_constant": 60,
@@ -3519,9 +3529,9 @@ export interface components {
             /**
              * @default {
              *       "answer_generator": "single_prompt",
-             *       "bm25_length_normalization": 0.75,
-             *       "bm25_term_frequency_saturation": 1.2,
-             *       "lexical_scorer": "bm25_okapi",
+             *       "lexical_heading_weight": 1,
+             *       "lexical_text_weight": 1,
+             *       "lexical_title_weight": 1,
              *       "minimum_passage_score": 0,
              *       "rank_fusion": "reciprocal_rank_fusion",
              *       "rank_fusion_smoothing_constant": 60,

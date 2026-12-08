@@ -1,6 +1,7 @@
 from collections.abc import Iterable
 
 from rag_sdk.strategies.schemas import ProviderProvenance, StrategyName
+from rag_server.application.infrastructure.schemas import StoreProvenance
 from rag_server.application.jobs.runtime import ExperimentRuntime
 from rag_server.application.jobs.schemas import (
     BatchExecution,
@@ -42,7 +43,10 @@ def _contender(
 
 
 def plan_experiment_execution(
-    request: ExperimentRequest, execution_for: ExecutionForSelections, runtime: ExperimentRuntime
+    request: ExperimentRequest,
+    execution_for: ExecutionForSelections,
+    runtime: ExperimentRuntime,
+    stores_used: tuple[StoreProvenance, ...] = (),
 ) -> ExperimentExecution:
     shared_execution = execution_for(request.providers)
     executions_by_selections = {request.providers.model_dump_json(): shared_execution}
@@ -73,6 +77,7 @@ def plan_experiment_execution(
         provider_selections=request.providers,
         contenders=tuple(contender_executions),
         runtime=runtime,
+        stores_used=stores_used,
     )
 
 

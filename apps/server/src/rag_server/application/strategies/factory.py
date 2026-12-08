@@ -1,9 +1,6 @@
-from collections.abc import Callable
 from pathlib import Path
 
 from rag_sdk.knowledge.base import KnowledgeBaseLoader
-from rag_sdk.lexical.schemas import TextLanguage
-from rag_sdk.retrieval.lexical_index import LexicalIndexCache
 from rag_sdk.strategies.base import RAGStrategy
 from rag_sdk.strategies.catalog import unavailable_reason
 from rag_sdk.strategies.errors import StrategyUnavailableError, UnknownStrategyError
@@ -20,19 +17,15 @@ class StrategyFactory:
     def __init__(
         self,
         *,
-        lexical_index_cache: LexicalIndexCache,
         knowledge_base_loader: KnowledgeBaseLoader,
         knowledge_bases_directory: Path,
         optional_agent_tools: OptionalAgentTools,
-        text_language_of: Callable[[str], TextLanguage],
         tracing: TracingRuntime,
     ) -> None:
         self._resources = StrategyResources(
-            lexical_index_cache=lexical_index_cache,
             knowledge_base_loader=knowledge_base_loader,
             knowledge_bases_directory=knowledge_bases_directory,
             optional_agent_tools=optional_agent_tools,
-            text_language_of=text_language_of,
             tracing=tracing,
         )
 
@@ -45,11 +38,5 @@ class StrategyFactory:
         )
         if reason is not None:
             raise StrategyUnavailableError(strategy=query.strategy, reason=reason)
-        text_languages = {
-            knowledge_base_id: self._resources.text_language_of(knowledge_base_id)
-            for knowledge_base_id in query.knowledge_base_ids
-        }
-        parts = StrategyParts(
-            components=components, resources=self._resources, text_languages=text_languages
-        )
+        parts = StrategyParts(components=components, resources=self._resources)
         return builder.build(StrategyBuildContext(query=query, parts=parts))

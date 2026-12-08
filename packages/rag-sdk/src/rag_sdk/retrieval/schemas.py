@@ -1,4 +1,3 @@
-from datetime import datetime
 from enum import StrEnum
 from typing import Annotated, Literal
 
@@ -7,13 +6,11 @@ from pydantic import Field
 from rag_sdk.chunks.schemas import ConceptFilter, RetrievedChunk
 from rag_sdk.core.schemas import DEFAULT_INDEX_ID, FrozenModel, ModelUsage
 from rag_sdk.fusion.schemas import RankFusionName
-from rag_sdk.lexical.schemas import BM25Config, LexicalScorerName, TextLanguage
 from rag_sdk.query_transformation.schemas import QueryTransformerName
 
 DEFAULT_GRAPH_SEED_CHUNK_COUNT = 5
 DEFAULT_GRAPH_MAX_HOPS = 1
 DEFAULT_GRAPH_NEIGHBOR_SCORE_DECAY = 0.5
-DEFAULT_LEXICAL_INDEX_CACHE_ENTRIES = 32
 
 
 class RetrieverName(StrEnum):
@@ -102,11 +99,3 @@ class TransformedQueryConfig(FrozenModel):
     variant_count: int = Field(gt=0)
     include_original_query: bool = True
     candidate_count_per_query: int = Field(gt=0)
-
-
-class LexicalIndexKey(FrozenModel):
-    collection: str
-    ingested_at: datetime
-    config: BM25Config
-    scorer: LexicalScorerName = LexicalScorerName.BM25_OKAPI
-    language: TextLanguage = TextLanguage.ENGLISH

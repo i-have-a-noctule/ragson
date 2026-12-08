@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 
 from rag_sdk.chunking.factory import build_chunker_router
@@ -35,6 +35,14 @@ from rag_sdk.ingestion.schemas import (
 )
 from rag_sdk.knowledge.base import KnowledgeBaseLoader
 from rag_sdk.knowledge.schemas import KnowledgeBaseSource, KnowledgeBundle
+from rag_sdk.lexical.schemas import TextLanguage
+from rag_sdk.lexical_stores.base import LexicalStore
+from rag_sdk.lexical_stores.schemas import (
+    LexicalCollection,
+    LexicalCollectionManifest,
+    LexicalDeletionRequest,
+    LexicalUpsertRequest,
+)
 from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.tracing.noop import NoopTracingRuntime
 from rag_sdk.tracing.schemas import ObservationUpdate, RootObservationRequest, SpanRequest
@@ -110,6 +118,21 @@ def _requires_rebuild(request: IngestionRequest, existing: VectorCollection | No
     return request.rebuild or is_legacy_collection
 
 
+def _lexical_in_sync(
+    existing: VectorCollection | None,
+    lexical_collection: LexicalCollection | None,
+    language: TextLanguage,
+) -> bool:
+    if existing is None or existing.manifest is None:
+        return lexical_collection is None
+    return (
+        lexical_collection is not None
+        and lexical_collection.manifest is not None
+        and lexical_collection.manifest.last_ingested_at == existing.manifest.last_ingested_at
+        and lexical_collection.manifest.language is language
+    )
+
+
 class IngestionPipeline:
     def __init__(
         self,
@@ -118,6 +141,8 @@ class IngestionPipeline:
         embedding_model: EmbeddingModel,
         vector_store: VectorStore,
         graph_store: GraphStore | None,
+        lexical_store: LexicalStore,
+        text_language_of: Callable[[str], TextLanguage],
         config: IngestionConfig,
         tracing: TracingRuntime | None = None,
     ) -> None:
@@ -125,6 +150,8 @@ class IngestionPipeline:
         self._embedding_model = embedding_model
         self._vector_store = vector_store
         self._graph_store = graph_store
+        self._lexical_store = lexical_store
+        self._text_language_of = text_language_of
         self._config = config
         self._tracing = tracing if tracing is not None else NoopTracingRuntime()
         self._collection_namer = CollectionNamer(embedding_model_name=embedding_model.model_name)
@@ -154,7 +181,11 @@ class IngestionPipeline:
             request.knowledge_base_id, request.index_id
         )
         existing = self._vector_store.describe_collection(collection)
-        requires_rebuild = _requires_rebuild(request, existing)
+        language = self._text_language_of(request.knowledge_base_id)
+        lexical_collection = self._lexical_store.describe_collection(collection)
+        requires_rebuild = _requires_rebuild(request, existing) or not _lexical_in_sync(
+            existing, lexical_collection, language
+        )
         resolved_chunking = self._resolved_chunking(request, existing)
         logger.info(
             "ingestion_started",
@@ -206,11 +237,15 @@ class IngestionPipeline:
         )
         if not requires_rebuild:
             self._clear_source_fingerprint(collection, existing)
+            self._lexical_store.clear_manifest(collection)
         embedded = self._embed_and_upsert(
-            collection, chunk_diff.changed_chunks, stored_dimensions, progress
+            collection, chunk_diff.changed_chunks, stored_dimensions, language, progress
         )
         self._vector_store.delete_chunks(
             ChunkDeletionRequest(collection=collection, chunk_ids=chunk_diff.stale_chunk_ids)
+        )
+        self._lexical_store.delete_chunks(
+            LexicalDeletionRequest(collection=collection, chunk_ids=chunk_diff.stale_chunk_ids)
         )
         graph_sync = self._sync_graph(bundle, progress)
         report = IngestionReport(
@@ -233,8 +268,8 @@ class IngestionPipeline:
             rebuilt=requires_rebuild,
             usage=chunk_diff.usage.plus(embedded.usage),
         )
-        self._persist_manifest(
-            collection, report, embedded.dimensions or stored_dimensions, fingerprint
+        self._persist_manifests(
+            collection, report, embedded.dimensions or stored_dimensions, fingerprint, language
         )
         logger.info(
             "ingestion_completed",
@@ -362,6 +397,7 @@ class IngestionPipeline:
         if owns_knowledge_graph and self._graph_store is not None:
             self._graph_store.delete_knowledge_base(knowledge_base_id)
         self._vector_store.delete_collection(collection)
+        self._lexical_store.delete_collection(collection)
 
     def _guard_embedding_model_change(
         self, collection: str, existing: VectorCollection | None
@@ -381,6 +417,7 @@ class IngestionPipeline:
         collection: str,
         chunks: Sequence[Chunk],
         stored_dimensions: int | None,
+        language: TextLanguage,
         progress: ProgressListener,
     ) -> EmbeddedChunks:
         chunk_count = len(chunks)
@@ -401,6 +438,9 @@ class IngestionPipeline:
             expected_dimensions = embedding.dimensions
             self._vector_store.upsert(
                 VectorUpsertRequest(collection=collection, chunks=batch, vectors=embedding.vectors)
+            )
+            self._lexical_store.upsert(
+                LexicalUpsertRequest(collection=collection, language=language, chunks=batch)
             )
             usage = usage.plus(embedding.usage)
             upserted_count += len(batch)
@@ -486,12 +526,13 @@ class IngestionPipeline:
             )
         )
 
-    def _persist_manifest(
+    def _persist_manifests(
         self,
         collection: str,
         report: IngestionReport,
         embedding_dimensions: int | None,
         fingerprint: SourceFingerprint,
+        language: TextLanguage,
     ) -> None:
         if embedding_dimensions is None:
             logger.warning(
@@ -501,6 +542,17 @@ class IngestionPipeline:
                 index_id=report.index_id,
             )
             return
+        # The vector manifest goes last, so a failure between the two writes leaves the manifests
+        # out of step and the next ingest rebuilds the collection.
+        self._lexical_store.upsert(
+            LexicalUpsertRequest(
+                collection=collection,
+                language=language,
+                manifest=LexicalCollectionManifest(
+                    last_ingested_at=report.ingested_at, language=language
+                ),
+            )
+        )
         self._vector_store.upsert(
             VectorUpsertRequest(
                 collection=collection,

@@ -11,6 +11,7 @@ from rag_server.composition import (
     get_app_database,
     get_graph_store,
     get_knowledge_base_bootstrap_tracker,
+    get_lexical_store,
     get_vector_store,
     overridden_provider,
 )
@@ -48,12 +49,21 @@ def graph_store_reachable(request: Request) -> bool | None:
     return client_reachability(graph_store)
 
 
+def lexical_store_reachable(request: Request) -> bool:
+    try:
+        lexical_store = overridden_provider(request.app, get_lexical_store)()
+    except UNREACHABLE_CLIENT_ERRORS:
+        return False
+    return bool(client_reachability(lexical_store))
+
+
 @health_router.get("/health", response_model=HealthStatus)
 def health(
     *,
     vector_store_is_reachable: bool = Depends(vector_store_reachable),
     database_is_reachable: bool = Depends(database_reachable),
     graph_store_is_reachable: bool | None = Depends(graph_store_reachable),
+    lexical_store_is_reachable: bool = Depends(lexical_store_reachable),
     knowledge_base_bootstrap: KnowledgeBaseBootstrapTracker = Depends(
         get_knowledge_base_bootstrap_tracker
     ),
@@ -62,11 +72,13 @@ def health(
         vector_store_is_reachable
         and database_is_reachable
         and graph_store_is_reachable is not False
+        and lexical_store_is_reachable
     )
     return HealthStatus(
         status="ok" if is_healthy else "degraded",
         vector_store=vector_store_is_reachable,
         database=database_is_reachable,
         graph_store=graph_store_is_reachable,
+        lexical_store=lexical_store_is_reachable,
         knowledge_bases=knowledge_base_bootstrap.state,
     )

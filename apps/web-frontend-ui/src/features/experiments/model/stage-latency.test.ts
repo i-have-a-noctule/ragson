@@ -75,12 +75,13 @@ test("the scorecard stages add the component means and put unattributed time in 
 		stage_latency: {
 			vector_search: meanOf(100),
 			document_fetch: meanOf(50),
+			lexical_search: meanOf(30),
 			answer_generation: meanOf(900),
 			unattributed: meanOf(40),
 		},
 	});
 	expect(stages.map((stage) => [stage.group, stage.milliseconds])).toEqual([
-		["search", 150],
+		["search", 180],
 		["answer", 900],
 		["other", 40],
 	]);

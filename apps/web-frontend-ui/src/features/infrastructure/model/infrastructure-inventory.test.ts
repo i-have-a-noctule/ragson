@@ -41,7 +41,7 @@ const standbyChroma: InfrastructureConnectionView = {
 };
 
 test("each bay holds its active store and the standby ones", () => {
-	const [vectorBay, databaseBay, graphBay] = storageBays([
+	const [vectorBay, databaseBay, graphBay, lexicalBay] = storageBays([
 		sqlite,
 		chroma,
 		standbyChroma,
@@ -53,6 +53,8 @@ test("each bay holds its active store and the standby ones", () => {
 	expect(databaseBay.standby).toEqual([]);
 	expect(graphBay.active).toBeNull();
 	expect(graphBay.standby).toEqual([]);
+	expect(lexicalBay.kind).toBe("lexical_store");
+	expect(lexicalBay.active).toBeNull();
 });
 
 test("keeps a known kind in the URL and drops anything else", () => {
