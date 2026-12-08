@@ -38,7 +38,11 @@ class AuthClient:
         auth = AdminAuthService(
             store=SQLiteAdminAccountStore(database_path=tmp_path / "providers.sqlite3"),
             hasher=BcryptPasswordHasher(cost=FAST_BCRYPT_COST),
-            tokens=SessionTokenCodec(signing_key=SIGNING_KEY, lifetime=timedelta(days=7)),
+            tokens=SessionTokenCodec(
+                signing_key=SIGNING_KEY,
+                remembered_lifetime=timedelta(days=7),
+                unremembered_lifetime=timedelta(hours=24),
+            ),
             clock=clock,
         )
         app = create_app()
@@ -65,7 +69,12 @@ def test_the_session_route_is_public_and_reports_the_first_run(tmp_path):
     response = auth_client.client.get("/auth/session")
 
     assert response.status_code == 200
-    assert response.json() == {"setup_required": True, "signed_in": False, "username": None}
+    assert response.json() == {
+        "setup_required": True,
+        "signed_in": False,
+        "username": None,
+        "remember_device_days": 7,
+    }
 
 
 def test_setup_needs_the_token_and_signs_the_admin_in(tmp_path):
@@ -99,6 +108,7 @@ def test_setup_needs_the_token_and_signs_the_admin_in(tmp_path):
         "setup_required": False,
         "signed_in": True,
         "username": USERNAME,
+        "remember_device_days": 7,
     }
 
 
@@ -122,6 +132,25 @@ def test_sign_in_sets_the_cookie_only_for_the_right_password(tmp_path):
     assert "set-cookie" not in wrong.headers
     assert right.status_code == 200
     assert right.json()["signed_in"] is True
+    assert "Max-Age=" in right.headers["set-cookie"]
+    assert "expires=" in right.headers["set-cookie"]
+
+
+def test_an_unremembered_sign_in_sets_a_browser_session_cookie(tmp_path):
+    auth_client = AuthClient(tmp_path)
+    auth_client.set_up()
+    auth_client.client.cookies.clear()
+
+    response = auth_client.client.post(
+        "/auth/sign-in",
+        json={"username": USERNAME, "password": PASSWORD, "remember_device": False},
+    )
+
+    assert response.status_code == 200
+    set_cookie = response.headers["set-cookie"]
+    assert f"{SESSION_COOKIE_NAME}=" in set_cookie
+    assert "Max-Age=" not in set_cookie
+    assert "expires=" not in set_cookie
 
 
 def test_a_validation_error_never_echoes_the_password(tmp_path):

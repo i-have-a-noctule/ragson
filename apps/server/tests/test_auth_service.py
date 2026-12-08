@@ -42,20 +42,30 @@ def build_service(tmp_path, clock: MovableClock | None = None) -> AdminAuthServi
     return AdminAuthService(
         store=SQLiteAdminAccountStore(database_path=tmp_path / DATABASE_FILE_NAME),
         hasher=BcryptPasswordHasher(cost=FAST_BCRYPT_COST),
-        tokens=SessionTokenCodec(signing_key=SIGNING_KEY, lifetime=timedelta(days=7)),
+        tokens=SessionTokenCodec(
+            signing_key=SIGNING_KEY,
+            remembered_lifetime=timedelta(days=7),
+            unremembered_lifetime=timedelta(hours=24),
+        ),
         clock=clock or MovableClock(),
     )
 
 
-def credentials(username: str = USERNAME, password: str = PASSWORD) -> AdminCredentials:
-    return AdminCredentials(username=username, password=SecretStr(password))
+def credentials(
+    username: str = USERNAME, password: str = PASSWORD, *, remember_device: bool = True
+) -> AdminCredentials:
+    return AdminCredentials(
+        username=username, password=SecretStr(password), remember_device=remember_device
+    )
 
 
-def set_up_admin(service: AdminAuthService) -> str:
+def set_up_admin(service: AdminAuthService, *, remember_device: bool = True) -> str:
     holder = SetupTokenHolder()
     setup_token = holder.issue()
     issued = service.set_up(
-        setup_token=holder, claimed_token=SecretStr(setup_token), credentials=credentials()
+        setup_token=holder,
+        claimed_token=SecretStr(setup_token),
+        credentials=credentials(remember_device=remember_device),
     )
     return issued.token
 
@@ -155,6 +165,37 @@ def test_a_session_asks_for_renewal_after_a_day(tmp_path):
     assert not service.authenticate(renewed.token).needs_renewal
 
 
+def test_an_unremembered_session_never_renews_and_ends_after_a_day(tmp_path):
+    clock = MovableClock()
+    real_now = clock.now
+    clock.now = real_now - timedelta(hours=23)
+    service = build_service(tmp_path, clock)
+    recent_session_token = set_up_admin(service, remember_device=False)
+    clock.now = real_now - timedelta(hours=25)
+    old_session_token = service.sign_in(credentials(remember_device=False)).token
+
+    clock.now = real_now
+    session = service.authenticate(recent_session_token)
+
+    assert not session.remember_device
+    assert not session.needs_renewal
+    with pytest.raises(SessionRejectedError):
+        service.authenticate(old_session_token)
+
+
+def test_a_password_change_keeps_the_mode_of_the_session(tmp_path):
+    service = build_service(tmp_path)
+    set_up_admin(service)
+
+    issued = service.change_password(
+        PasswordChange(current_password=SecretStr(PASSWORD), new_password=SecretStr(NEW_PASSWORD)),
+        remember_device=False,
+    )
+
+    assert not issued.remember_device
+    assert service.remember_device_days == 7
+
+
 def test_sign_out_rejects_every_older_session(tmp_path):
     service = build_service(tmp_path)
     session_token = set_up_admin(service)
@@ -175,10 +216,12 @@ def test_a_password_change_keeps_the_new_session_and_rejects_the_old(tmp_path):
             PasswordChange(
                 current_password=SecretStr("not the password"),
                 new_password=SecretStr(NEW_PASSWORD),
-            )
+            ),
+            remember_device=True,
         )
     issued = service.change_password(
-        PasswordChange(current_password=SecretStr(PASSWORD), new_password=SecretStr(NEW_PASSWORD))
+        PasswordChange(current_password=SecretStr(PASSWORD), new_password=SecretStr(NEW_PASSWORD)),
+        remember_device=True,
     )
 
     assert service.authenticate(issued.token).username == USERNAME

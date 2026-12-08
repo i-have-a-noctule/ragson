@@ -19,16 +19,31 @@ SESSION_SIGNING_KEY_BYTES = 32
 
 
 class SessionTokenCodec:
-    def __init__(self, *, signing_key: bytes, lifetime: timedelta) -> None:
+    def __init__(
+        self,
+        *,
+        signing_key: bytes,
+        remembered_lifetime: timedelta,
+        unremembered_lifetime: timedelta,
+    ) -> None:
         self._signing_key = signing_key
-        self._lifetime = lifetime
+        self._remembered_lifetime = remembered_lifetime
+        self._unremembered_lifetime = unremembered_lifetime
 
-    def issue(self, *, username: str, session_version: int, now: datetime) -> IssuedSessionToken:
-        expires_at = now + self._lifetime
+    @property
+    def remembered_lifetime(self) -> timedelta:
+        return self._remembered_lifetime
+
+    def issue(
+        self, *, username: str, session_version: int, remember_device: bool, now: datetime
+    ) -> IssuedSessionToken:
+        lifetime = self._remembered_lifetime if remember_device else self._unremembered_lifetime
+        expires_at = now + lifetime
         token = jwt.encode(
             {
                 "sub": username,
                 "ver": session_version,
+                "rem": remember_device,
                 "iat": now,
                 "exp": expires_at,
                 "iss": SESSION_TOKEN_ISSUER,
@@ -37,7 +52,9 @@ class SessionTokenCodec:
             self._signing_key,
             algorithm=SESSION_TOKEN_ALGORITHM,
         )
-        return IssuedSessionToken(username=username, token=token, expires_at=expires_at)
+        return IssuedSessionToken(
+            username=username, token=token, remember_device=remember_device, expires_at=expires_at
+        )
 
     def read(self, token: str) -> SessionClaims:
         try:
@@ -55,6 +72,7 @@ class SessionTokenCodec:
         return SessionClaims(
             username=payload.sub,
             session_version=payload.ver,
+            remember_device=payload.rem,
             issued_at=datetime.fromtimestamp(payload.iat, UTC),
             expires_at=datetime.fromtimestamp(payload.exp, UTC),
         )

@@ -23,7 +23,11 @@ def auth_service(tmp_path, monkeypatch) -> AdminAuthService:
     service = AdminAuthService(
         store=SQLiteAdminAccountStore(database_path=tmp_path / "providers.sqlite3"),
         hasher=BcryptPasswordHasher(cost=FAST_BCRYPT_COST),
-        tokens=SessionTokenCodec(signing_key=SIGNING_KEY, lifetime=timedelta(days=7)),
+        tokens=SessionTokenCodec(
+            signing_key=SIGNING_KEY,
+            remembered_lifetime=timedelta(days=7),
+            unremembered_lifetime=timedelta(hours=24),
+        ),
     )
     monkeypatch.setattr(admin_cli, "get_admin_auth_service", lambda: service)
     return service
@@ -40,7 +44,9 @@ def set_up_admin(service: AdminAuthService) -> str:
     return service.set_up(
         setup_token=holder,
         claimed_token=SecretStr(setup_token),
-        credentials=AdminCredentials(username=USERNAME, password=SecretStr(PASSWORD)),
+        credentials=AdminCredentials(
+            username=USERNAME, password=SecretStr(PASSWORD), remember_device=True
+        ),
     ).token
 
 
@@ -53,7 +59,9 @@ def test_the_reset_sets_the_password_and_signs_out_every_browser(auth_service, m
     assert exit_code == 0
     assert f'Password changed for "{USERNAME}"' in capsys.readouterr().out
     assert auth_service.state(old_session_token).username is None
-    auth_service.sign_in(AdminCredentials(username=USERNAME, password=SecretStr(NEW_PASSWORD)))
+    auth_service.sign_in(
+        AdminCredentials(username=USERNAME, password=SecretStr(NEW_PASSWORD), remember_device=True)
+    )
 
 
 @pytest.mark.parametrize(

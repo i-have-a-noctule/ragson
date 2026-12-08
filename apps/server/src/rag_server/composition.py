@@ -188,7 +188,8 @@ def build_admin_auth_service(settings: Settings) -> AdminAuthService:
         hasher=BcryptPasswordHasher(),
         tokens=SessionTokenCodec(
             signing_key=_session_signing_key(settings),
-            lifetime=timedelta(days=settings.session_lifetime_days),
+            remembered_lifetime=timedelta(days=settings.session_lifetime_days),
+            unremembered_lifetime=timedelta(hours=settings.session_unremembered_hours),
         ),
     )
 

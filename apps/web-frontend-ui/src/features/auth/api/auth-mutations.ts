@@ -8,13 +8,7 @@ import type {
 	SetupBody,
 	SignInBody,
 } from "../model/auth-types";
-import { authKeys } from "./auth-queries";
-
-const SIGNED_OUT_SESSION: AuthSession = {
-	setup_required: false,
-	signed_in: false,
-	username: null,
-};
+import { authKeys, authQueries } from "./auth-queries";
 
 function useStoreSession() {
 	const queryClient = useQueryClient();
@@ -42,12 +36,17 @@ export function useSignIn() {
 }
 
 export function useSignOut() {
-	const storeSession = useStoreSession();
+	const queryClient = useQueryClient();
 	return useMutation({
 		mutationFn: async () => {
 			await api.POST("/auth/sign-out");
 		},
-		onSuccess: () => storeSession(SIGNED_OUT_SESSION),
+		onSuccess: () =>
+			queryClient.setQueryData(
+				authQueries.session().queryKey,
+				(session) =>
+					session && { ...session, signed_in: false, username: null },
+			),
 	});
 }
 

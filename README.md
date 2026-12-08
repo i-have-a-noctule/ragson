@@ -127,7 +127,9 @@ todas las sesiones se cierran. Si borras `secrets-master.key` sin tener
   ```
 
 - `SESSION_SIGNING_KEY` sustituye al archivo `session-signing.key`.
-- `SESSION_LIFETIME_DAYS` cambia la duración de la sesión (7 por defecto).
+- `SESSION_LIFETIME_DAYS` cambia la duración de la sesión recordada (7 por defecto).
+- `SESSION_UNREMEMBERED_HOURS` cambia la duración de la sesión sin "Recordar este dispositivo"
+  (24 por defecto, de 1 a 168). Esa sesión vive en una cookie de navegador y no se renueva.
 - `TRUSTED_ORIGINS` (lista JSON) añade orígenes aceptados para escrituras cuando el navegador no
   envía `Sec-Fetch-Site`. Por defecto: `http://localhost:5174` y `http://127.0.0.1:5174`.
 - `AUTH_DIRECTORY` cambia la carpeta de las claves (`./data/auth` por defecto).

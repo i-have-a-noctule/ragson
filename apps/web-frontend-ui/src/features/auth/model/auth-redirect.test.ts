@@ -8,13 +8,25 @@ import {
 	signInUrlFor,
 } from "./auth-redirect";
 
+const REMEMBER_DEVICE_DAYS = 7;
 const setupRequired = {
 	setup_required: true,
 	signed_in: false,
 	username: null,
+	remember_device_days: REMEMBER_DEVICE_DAYS,
 };
-const signedOut = { setup_required: false, signed_in: false, username: null };
-const signedIn = { setup_required: false, signed_in: true, username: "bryan" };
+const signedOut = {
+	setup_required: false,
+	signed_in: false,
+	username: null,
+	remember_device_days: REMEMBER_DEVICE_DAYS,
+};
+const signedIn = {
+	setup_required: false,
+	signed_in: true,
+	username: "bryan",
+	remember_device_days: REMEMBER_DEVICE_DAYS,
+};
 
 function at(pathname: string, search = "") {
 	return { pathname, href: `${pathname}${search}` };

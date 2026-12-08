@@ -47,6 +47,10 @@ class AdminAuthService:
         self._tokens = tokens
         self._clock = clock
 
+    @property
+    def remember_device_days(self) -> int:
+        return self._tokens.remembered_lifetime.days
+
     def state(self, session_token: str | None) -> AuthState:
         account = self._store.get()
         if account is None:
@@ -81,7 +85,10 @@ class AdminAuthService:
             raise SetupAlreadyCompletedError() from error
         setup_token.clear()
         return self._tokens.issue(
-            username=account.username, session_version=account.session_version, now=now
+            username=account.username,
+            session_version=account.session_version,
+            remember_device=credentials.remember_device,
+            now=now,
         )
 
     def sign_in(self, credentials: AdminCredentials) -> IssuedSessionToken:
@@ -93,7 +100,10 @@ class AdminAuthService:
         if not self._hasher.verify(password, account.password_hash):
             raise InvalidCredentialsError()
         return self._tokens.issue(
-            username=account.username, session_version=account.session_version, now=self._clock()
+            username=account.username,
+            session_version=account.session_version,
+            remember_device=credentials.remember_device,
+            now=self._clock(),
         )
 
     def authenticate(self, session_token: str) -> AdminSession:
@@ -104,13 +114,18 @@ class AdminAuthService:
 
     def renew(self, session: AdminSession) -> IssuedSessionToken:
         return self._tokens.issue(
-            username=session.username, session_version=session.session_version, now=self._clock()
+            username=session.username,
+            session_version=session.session_version,
+            remember_device=session.remember_device,
+            now=self._clock(),
         )
 
     def sign_out(self) -> None:
         self._store.increment_session_version(updated_at=self._clock())
 
-    def change_password(self, change: PasswordChange) -> IssuedSessionToken:
+    def change_password(
+        self, change: PasswordChange, *, remember_device: bool
+    ) -> IssuedSessionToken:
         account = self._required_account()
         if not self._hasher.verify(
             change.current_password.get_secret_value(), account.password_hash
@@ -118,7 +133,10 @@ class AdminAuthService:
             raise WrongCurrentPasswordError()
         new_session_version = self._store_new_password(change.new_password)
         return self._tokens.issue(
-            username=account.username, session_version=new_session_version, now=self._clock()
+            username=account.username,
+            session_version=new_session_version,
+            remember_device=remember_device,
+            now=self._clock(),
         )
 
     def reset_password(self, new_password: SecretStr) -> str:
@@ -150,11 +168,12 @@ class AdminAuthService:
         )
         if not is_current_session:
             raise SessionRejectedError(reason="session was signed out")
-        session_age = self._clock() - claims.issued_at
+        is_renewal_due = self._clock() - claims.issued_at >= SESSION_RENEWAL_AGE
         return AdminSession(
             username=claims.username,
             session_version=claims.session_version,
-            needs_renewal=session_age >= SESSION_RENEWAL_AGE,
+            remember_device=claims.remember_device,
+            needs_renewal=claims.remember_device and is_renewal_due,
         )
 
     def _session_or_none(

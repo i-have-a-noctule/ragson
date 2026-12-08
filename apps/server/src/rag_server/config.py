@@ -50,6 +50,7 @@ class Settings(BaseSettings):
     auth_directory: Path = Path("./data/auth")
     session_signing_key: SecretStr | None = None
     session_lifetime_days: int = Field(default=7, ge=1, le=90)
+    session_unremembered_hours: int = Field(default=24, ge=1, le=168)
     trusted_origins: tuple[str, ...] = ("http://localhost:5174", "http://127.0.0.1:5174")
     provider_request_timeout_seconds: float = Field(default=120.0, gt=0)
     provider_max_attempts: int = Field(default=3, ge=1, le=10)

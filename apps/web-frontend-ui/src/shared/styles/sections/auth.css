@@ -96,6 +96,10 @@
 	right: 2px;
 }
 
+.auth-form .option {
+	margin-inline: 0;
+}
+
 .auth-submit {
 	width: 100%;
 	margin-top: var(--spacing-8);
