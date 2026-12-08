@@ -9,6 +9,7 @@ from rag_sdk.core.schemas import FrozenModel
 
 DEFAULT_CONCEPT_STATUS = "stable"
 PARSE_CACHE_DIRECTORY = ".parsed"
+UPLOAD_RESOURCE_SCHEME = "upload://"
 METADATA_SUFFIX = ".md"
 
 TrustTier = Literal["unverified", "machine-confirmed", "human-reviewed"]

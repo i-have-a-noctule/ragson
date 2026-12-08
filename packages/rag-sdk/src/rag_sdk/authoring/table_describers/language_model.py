@@ -6,11 +6,11 @@ from rag_sdk.authoring.table_describers.prompts import (
     TableSubjectPrompt,
     TableSubjectPromptRequest,
 )
-from rag_sdk.authoring.table_describers.template import table_profile_text
 from rag_sdk.core.logging import get_logger
 from rag_sdk.language_models.base import LanguageModel
 from rag_sdk.language_models.errors import LanguageModelRequestError
 from rag_sdk.language_models.schemas import ChatMessage, CompletionRequest
+from rag_sdk.tables.profile_text import table_profile_text
 from rag_sdk.tracing.base import TracingRuntime
 
 logger = get_logger(__name__)

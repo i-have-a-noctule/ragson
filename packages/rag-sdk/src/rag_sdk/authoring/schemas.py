@@ -327,11 +327,6 @@ class ConceptCatalogue(FrozenModel):
     usage: ModelUsage = ModelUsage()
 
 
-class TableExtraction(FrozenModel):
-    tables: tuple[StoredTable, ...]
-    prose_remainder: ConversionResult | None
-
-
 class TableDescriptionRequest(FrozenModel):
     profile: TableProfile
 

@@ -18,7 +18,6 @@ from rag_sdk.authoring.table_authors.rows_as_text import RowsAsTextAuthor
 from rag_sdk.authoring.table_authors.table_profiles import TableProfileAuthor
 from rag_sdk.authoring.table_describers.language_model import LanguageModelTableDescriber
 from rag_sdk.authoring.table_describers.template import TemplateTableDescriber
-from rag_sdk.authoring.table_extraction import extract_tables
 from rag_sdk.conversion.formats import format_family_of
 from rag_sdk.conversion.markdown_blocks import blocks_from_markdown, first_heading_title
 from rag_sdk.conversion.schemas import (
@@ -39,6 +38,7 @@ from rag_sdk.language_models.errors import (
     LanguageModelRequestError,
 )
 from rag_sdk.prompts.schemas import PromptName
+from rag_sdk.tables.extraction import extract_tables
 from rag_sdk.tables.schemas import table_ids_of
 from rag_sdk.testing.authoring import FakeTopicClusterer
 from rag_sdk.testing.language_models import FAKE_USAGE, ScriptedLanguageModel

@@ -1,6 +1,5 @@
-from rag_sdk.authoring.bundle_assembly import UPLOAD_RESOURCE_SCHEME
 from rag_sdk.chunking.text_splitting import HEADING_PATH_SEPARATOR
-from rag_sdk.knowledge.schemas import ConceptDoc
+from rag_sdk.knowledge.schemas import UPLOAD_RESOURCE_SCHEME, ConceptDoc
 
 BREADCRUMB_SEPARATOR = " \u203a "
 BREADCRUMB_TEXT_SEPARATOR = "\n\n"

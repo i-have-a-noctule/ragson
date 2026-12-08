@@ -3,7 +3,6 @@ from functools import partial
 from typing import override
 
 from rag_sdk.authoring.base import BundleComposer
-from rag_sdk.authoring.block_rendering import render_blocks
 from rag_sdk.authoring.bundle_assembly import (
     DOCUMENT_NOUN,
     bundle_indexes,
@@ -41,6 +40,7 @@ from rag_sdk.authoring.schemas import (
     TopicFolder,
 )
 from rag_sdk.authoring.segmentation import qualify_titles, segment_document
+from rag_sdk.conversion.block_rendering import render_blocks
 from rag_sdk.conversion.schemas import ConversionResult, ConversionStatus
 from rag_sdk.core.progress import ProgressListener, ProgressUpdate
 from rag_sdk.tracing.base import TracingRuntime

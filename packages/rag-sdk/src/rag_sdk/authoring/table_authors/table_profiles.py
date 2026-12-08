@@ -9,10 +9,10 @@ from rag_sdk.authoring.schemas import (
 )
 from rag_sdk.authoring.table_authors.base import TableAuthor
 from rag_sdk.authoring.table_describers.base import TableDescriber
-from rag_sdk.authoring.table_extraction import extract_tables
 from rag_sdk.authoring.table_profiles import canonical_document_order, table_concept
 from rag_sdk.conversion.schemas import ConversionResult
 from rag_sdk.core.schemas import ModelUsage
+from rag_sdk.tables.extraction import extract_tables
 from rag_sdk.tables.profiling import profile_table
 from rag_sdk.tables.schemas import StoredTable
 from rag_sdk.tracing.base import TracingRuntime

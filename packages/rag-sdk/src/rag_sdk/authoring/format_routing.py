@@ -25,10 +25,10 @@ from rag_sdk.authoring.schemas import (
 )
 from rag_sdk.authoring.slugs import unique_slugs
 from rag_sdk.authoring.table_authors.base import TableAuthor
-from rag_sdk.authoring.table_profiles import TABLES_FOLDER
 from rag_sdk.conversion.formats import format_family_of
 from rag_sdk.conversion.schemas import ConversionResult, ConversionStatus, FormatFamily
 from rag_sdk.core.progress import ProgressListener, ProgressUpdate, ignore_progress
+from rag_sdk.tables.profile_text import TABLES_FOLDER
 from rag_sdk.tables.schemas import StoredTable
 
 ROOT_DIRECTORY = ""

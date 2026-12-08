@@ -1,7 +1,7 @@
 import re
 
-from rag_sdk.authoring.block_rendering import render_block
 from rag_sdk.authoring.schemas import ConceptType, KnowledgeUnit
+from rag_sdk.conversion.block_rendering import render_block
 
 REFERENCE_TABLE_SHARE = 0.5
 MINIMUM_GUIDE_STEPS = 3

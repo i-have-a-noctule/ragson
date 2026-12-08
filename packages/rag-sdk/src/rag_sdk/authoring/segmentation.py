@@ -3,8 +3,8 @@ from collections import defaultdict
 from collections.abc import Sequence
 from pathlib import PurePath
 
-from rag_sdk.authoring.block_rendering import render_block, render_blocks, render_table
 from rag_sdk.authoring.schemas import HeadingSection, HybridTopicComposerConfig, KnowledgeUnit
+from rag_sdk.conversion.block_rendering import render_block, render_blocks, render_table
 from rag_sdk.conversion.schemas import (
     MAXIMUM_HEADING_LEVEL,
     ConversionResult,

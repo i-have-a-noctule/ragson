@@ -3,7 +3,6 @@ from typing import ClassVar, override
 
 from pydantic import JsonValue
 
-from rag_sdk.authoring.table_extraction import SHEET_SEPARATOR, file_table_identifier
 from rag_sdk.chunking.breadcrumbs import BREADCRUMB_SEPARATOR
 from rag_sdk.chunks.schemas import AgentToolName
 from rag_sdk.conversion.formats import format_family_of
@@ -15,6 +14,7 @@ from rag_sdk.source_documents.errors import SourceDocumentNotFoundError
 from rag_sdk.source_documents.schemas import SourceDocumentRequest, SourceDocumentResult
 from rag_sdk.strategies.agent_tools.base import AgentTool, AgentToolContext, AgentToolOutput
 from rag_sdk.strategies.agent_tools.results import synthetic_chunk
+from rag_sdk.tables.extraction import SHEET_SEPARATOR, file_table_identifier
 
 READ_DOCUMENT_TOOL_NAME: AgentToolName = "read_document"
 DOCUMENT_CHUNK_ID_SUFFIX = "::document"

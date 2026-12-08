@@ -3,7 +3,6 @@ import re
 from collections.abc import Sequence
 
 from rag_sdk.authoring.asset_writer import INDEX_FILE_NAME
-from rag_sdk.authoring.block_rendering import render_blocks
 from rag_sdk.authoring.schemas import (
     BundleComposerName,
     BundleLayout,
@@ -16,12 +15,13 @@ from rag_sdk.authoring.schemas import (
     TopicFolder,
 )
 from rag_sdk.authoring.slugs import unique_slugs
+from rag_sdk.conversion.block_rendering import render_blocks
 from rag_sdk.conversion.schemas import LIMITATION_MESSAGES, ConversionResult, ConversionStatus
+from rag_sdk.knowledge.schemas import UPLOAD_RESOURCE_SCHEME
 
 DOCUMENT_NOUN = "document"
 
 RESERVED_CONCEPT_SLUGS = frozenset({"index", "log"})
-UPLOAD_RESOURCE_SCHEME = "upload://"
 HEADING_PATH_SEPARATOR = " \u203a "
 LOCAL_MARKDOWN_LINK = re.compile(
     r"(?<!!)\[([^\]]*)\]\((?![a-z][a-z0-9+.-]*:)([^)\s]*\.md)(#[^)]*)?\)"

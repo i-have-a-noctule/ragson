@@ -3,7 +3,6 @@ from collections.abc import Sequence
 from typing import override
 
 from rag_sdk.authoring.base import BundleComposer
-from rag_sdk.authoring.block_rendering import render_blocks
 from rag_sdk.authoring.bundle_assembly import (
     DOCUMENT_NOUN,
     bundle_indexes,
@@ -47,6 +46,7 @@ from rag_sdk.authoring.schemas import (
 )
 from rag_sdk.authoring.segmentation import qualify_titles, segment_document
 from rag_sdk.authoring.slugs import unique_slugs
+from rag_sdk.conversion.block_rendering import render_blocks
 from rag_sdk.conversion.schemas import ConversionStatus
 from rag_sdk.core.batching import batched
 from rag_sdk.core.progress import ProgressListener, ProgressUpdate

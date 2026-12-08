@@ -1,7 +1,6 @@
 from pathlib import PurePath
 
-from rag_sdk.authoring.block_rendering import render_blocks
-from rag_sdk.authoring.schemas import TableExtraction
+from rag_sdk.conversion.block_rendering import render_blocks
 from rag_sdk.conversion.schemas import (
     ConversionResult,
     ConversionStatus,
@@ -11,7 +10,7 @@ from rag_sdk.conversion.schemas import (
 )
 from rag_sdk.tables.identifiers import sql_identifier, unique_identifier
 from rag_sdk.tables.profiling import infer_column_type, typed_table
-from rag_sdk.tables.schemas import ColumnType, StoredTable
+from rag_sdk.tables.schemas import ColumnType, StoredTable, TableExtraction
 
 MINIMUM_NAMED_COLUMNS = 2
 SHEET_SEPARATOR = "__"

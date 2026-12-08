@@ -4,7 +4,6 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from functools import partial
 
-from rag_sdk.authoring.bundle_assembly import UPLOAD_RESOURCE_SCHEME
 from rag_sdk.authoring.schemas import (
     BundleComposerName,
     ComposedConcept,
@@ -23,6 +22,7 @@ from rag_sdk.core.progress import ProgressUpdate
 from rag_sdk.graph_stores.base import GraphStore
 from rag_sdk.graph_stores.errors import GraphStoreOperationError
 from rag_sdk.knowledge.errors import UnknownKnowledgeBaseError
+from rag_sdk.knowledge.schemas import UPLOAD_RESOURCE_SCHEME
 from rag_sdk.lexical_stores.base import LexicalStore
 from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.vector_stores.base import VectorStore

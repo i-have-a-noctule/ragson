@@ -3,6 +3,7 @@ from enum import StrEnum
 
 from pydantic import Field
 
+from rag_sdk.conversion.schemas import ConversionResult
 from rag_sdk.core.schemas import FrozenModel
 
 TABLE_RESOURCE_SCHEME = "table://"
@@ -47,6 +48,11 @@ class ColumnProfile(FrozenModel):
     maximum: str | None = None
     mean: float | None = None
     top_values: tuple[str, ...] = ()
+
+
+class TableExtraction(FrozenModel):
+    tables: tuple[StoredTable, ...]
+    prose_remainder: ConversionResult | None
 
 
 class TableProfile(FrozenModel):
