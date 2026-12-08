@@ -10,7 +10,6 @@ export interface StoreUsedRow {
 	version: string;
 }
 
-/** One read-only row per store an experiment ran against, in the order the server lists them. */
 export const storesUsedRows = (
 	stores: readonly StoreProvenance[],
 ): StoreUsedRow[] =>

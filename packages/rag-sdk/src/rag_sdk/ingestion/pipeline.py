@@ -120,16 +120,16 @@ def _requires_rebuild(request: IngestionRequest, existing: VectorCollection | No
 
 def _lexical_in_sync(
     existing: VectorCollection | None,
-    lexical: LexicalCollection | None,
+    lexical_collection: LexicalCollection | None,
     language: TextLanguage,
 ) -> bool:
     if existing is None or existing.manifest is None:
-        return lexical is None
+        return lexical_collection is None
     return (
-        lexical is not None
-        and lexical.manifest is not None
-        and lexical.manifest.last_ingested_at == existing.manifest.last_ingested_at
-        and lexical.manifest.language is language
+        lexical_collection is not None
+        and lexical_collection.manifest is not None
+        and lexical_collection.manifest.last_ingested_at == existing.manifest.last_ingested_at
+        and lexical_collection.manifest.language is language
     )
 
 
@@ -182,9 +182,9 @@ class IngestionPipeline:
         )
         existing = self._vector_store.describe_collection(collection)
         language = self._text_language_of(request.knowledge_base_id)
-        lexical = self._lexical_store.describe_collection(collection)
+        lexical_collection = self._lexical_store.describe_collection(collection)
         requires_rebuild = _requires_rebuild(request, existing) or not _lexical_in_sync(
-            existing, lexical, language
+            existing, lexical_collection, language
         )
         resolved_chunking = self._resolved_chunking(request, existing)
         logger.info(

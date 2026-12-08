@@ -42,6 +42,7 @@ from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.vector_stores.records import current_timestamp, stale_after_timestamp
 
 StoredRow = tuple[int, str]
+MINIMUM_SQLITE_VERSION_TEXT = ".".join(str(part) for part in MINIMUM_SQLITE_VERSION)
 
 
 class SqliteFts5LexicalStore(LexicalStore):
@@ -95,15 +96,15 @@ class SqliteFts5LexicalStore(LexicalStore):
         filter_sql, filter_values = concept_filter_sql(
             request.concept_filter, now=current_timestamp()
         )
-        weights = request.column_weights
+        column_weights = request.column_weights
         with self._lock:
             table_name = self._table_of(request.collection)
             rows: list[tuple[str, float]] = self._connection.execute(
                 search_query(table_name, filter_sql),
                 (
-                    weights.text,
-                    weights.heading,
-                    weights.title,
+                    column_weights.text,
+                    column_weights.heading,
+                    column_weights.title,
                     expression,
                     request.collection,
                     *filter_values,
@@ -238,9 +239,7 @@ class SqliteFts5LexicalStore(LexicalStore):
                 for chunk in chunks
             ],
         )
-        row_ids = {
-            chunk_id: row_id for row_id, chunk_id in self._stored_row_ids(collection, chunk_ids)
-        }
+        row_ids = self._row_ids_by_chunk_id(collection, chunk_ids)
         self._connection.executemany(
             insert_fts_row(table_name),
             [(row_ids[chunk.chunk_id], *indexed_columns(chunk)) for chunk in chunks],
@@ -266,16 +265,16 @@ class SqliteFts5LexicalStore(LexicalStore):
             ).fetchall()
         ]
 
-    def _stored_row_ids(self, collection: str, chunk_ids: Sequence[str]) -> list[StoredRow]:
-        return [
-            row
+    def _row_ids_by_chunk_id(self, collection: str, chunk_ids: Sequence[str]) -> dict[str, int]:
+        return {
+            chunk_id: row_id
             for batch in batches_of_bound_values(chunk_ids)
-            for row in self._connection.execute(
+            for row_id, chunk_id in self._connection.execute(
                 "SELECT row_id, chunk_id FROM lexical_records "
                 f"WHERE collection = ? AND chunk_id IN ({placeholders(len(batch))})",
                 (collection, *batch),
             ).fetchall()
-        ]
+        }
 
 
 def _require_full_text_search() -> None:
@@ -283,7 +282,10 @@ def _require_full_text_search() -> None:
         raise LexicalStoreOperationError(
             client=SqliteFts5LexicalStore.__name__,
             operation="connect",
-            cause=f"SQLite {sqlite3.sqlite_version} is older than the 3.27 that FTS5 needs here",
+            cause=(
+                f"SQLite {sqlite3.sqlite_version} is older than the "
+                f"{MINIMUM_SQLITE_VERSION_TEXT} that FTS5 needs here"
+            ),
         )
     probe = sqlite3.connect(":memory:")
     try:
