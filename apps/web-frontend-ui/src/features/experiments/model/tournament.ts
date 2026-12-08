@@ -2,11 +2,12 @@ import { type StrategyDirectory, strategyLabelOf } from "@/features/strategies";
 import type {
 	Contender,
 	EvaluationCaseResult,
+	Experiment,
 	StrategyRun,
 	StrategyScorecard,
 } from "./experiment-types";
 
-/** What decides a case when both answers are right or both are wrong. */
+/** What decides a case when the two answers are equal on quality. */
 export type TieBreak = "latency" | "cost";
 
 export const TIE_BREAKS: readonly { id: TieBreak; label: string }[] = [
@@ -15,12 +16,30 @@ export const TIE_BREAKS: readonly { id: TieBreak; label: string }[] = [
 ];
 
 const CORRECTNESS_THRESHOLD = 0.5;
+/** Two quality scores closer than this are equal, so the tie-break decides. */
+export const QUALITY_MARGIN = 0.1;
 const EVEN_LATENCY_MS = 1;
 const EVEN_COST_USD = 1e-7;
 const FINISHED_RUN_STATUSES: ReadonlySet<StrategyRun["status"]> = new Set([
 	"done",
 	"failed",
 ]);
+
+/** Where the quality of a run comes from: the judge score, or the checks when no judge ran. */
+export type ScoringRule = "judge" | "gates";
+
+export const scoringRuleOf = (
+	experiment: Pick<Experiment, "correctness_judge_configured">,
+): ScoringRule => (experiment.correctness_judge_configured ? "judge" : "gates");
+
+/** The quality of a finished run in [0, 1]; null when the judge gave it no score. */
+export function qualityOf(run: StrategyRun, rule: ScoringRule): number | null {
+	if (run.status === "failed") return 0;
+	const evaluation = run.evaluation;
+	if (run.status !== "done" || !evaluation) return null;
+	if (rule === "gates") return evaluation.passed ? 1 : 0;
+	return evaluation.reference_metrics?.correctness_probability ?? null;
+}
 
 /** Right means the judge found it correct; without a correctness judge, every check passed. */
 export function isRightAnswer(run: StrategyRun): boolean {
@@ -38,14 +57,16 @@ const tieValueOf = (run: StrategyRun, tieBreak: TieBreak) =>
 		? run.result?.latency_ms
 		: run.result?.token_usage.cost_usd) ?? Number.POSITIVE_INFINITY;
 
-export type CaseReason = "answer" | TieBreak | "even";
+export type CaseReason = "answer" | TieBreak | "even" | "not_judged";
 
 export interface CaseOutcome {
 	caseId: string;
 	question: string;
 	first: StrategyRun;
 	second: StrategyRun;
-	winner: "first" | "second" | "even";
+	firstQuality: number | null;
+	secondQuality: number | null;
+	winner: "first" | "second" | "even" | "not_judged";
 	reason: CaseReason;
 }
 
@@ -53,17 +74,28 @@ function decideCase(
 	first: StrategyRun,
 	second: StrategyRun,
 	tieBreak: TieBreak,
-): Pick<CaseOutcome, "winner" | "reason"> {
-	const isFirstRight = isRightAnswer(first);
-	if (isFirstRight !== isRightAnswer(second))
-		return { winner: isFirstRight ? "first" : "second", reason: "answer" };
+	rule: ScoringRule,
+): Omit<CaseOutcome, "caseId" | "question" | "first" | "second"> {
+	const firstQuality = qualityOf(first, rule);
+	const secondQuality = qualityOf(second, rule);
+	const qualities = { firstQuality, secondQuality };
+	if (firstQuality === null || secondQuality === null)
+		return { ...qualities, winner: "not_judged", reason: "not_judged" };
+	const isQualityGap = Math.abs(firstQuality - secondQuality) >= QUALITY_MARGIN;
+	if (isQualityGap)
+		return {
+			...qualities,
+			winner: firstQuality > secondQuality ? "first" : "second",
+			reason: "answer",
+		};
 	const firstValue = tieValueOf(first, tieBreak);
 	const secondValue = tieValueOf(second, tieBreak);
 	const evenGap = tieBreak === "latency" ? EVEN_LATENCY_MS : EVEN_COST_USD;
 	const isEven =
 		firstValue === secondValue || Math.abs(firstValue - secondValue) < evenGap;
-	if (isEven) return { winner: "even", reason: "even" };
+	if (isEven) return { ...qualities, winner: "even", reason: "even" };
 	return {
+		...qualities,
 		winner: firstValue < secondValue ? "first" : "second",
 		reason: tieBreak,
 	};
@@ -73,7 +105,9 @@ export interface Duel {
 	firstWins: CaseOutcome[];
 	secondWins: CaseOutcome[];
 	even: CaseOutcome[];
-	/** Cases both contenders finished. */
+	/** Cases both contenders finished but the judge could not score; they count for neither. */
+	notJudged: CaseOutcome[];
+	/** Judged cases both contenders finished. */
 	shared: number;
 	/** The share of shared cases the first contender takes, an even case counting half. */
 	winRate: number | null;
@@ -88,6 +122,7 @@ export function duel(
 	firstId: string,
 	secondId: string,
 	tieBreak: TieBreak,
+	rule: ScoringRule,
 ): Duel {
 	const outcomes: CaseOutcome[] = [];
 	for (const caseResult of cases) {
@@ -104,19 +139,24 @@ export function duel(
 			question: caseResult.case.question,
 			first,
 			second,
-			...decideCase(first, second, tieBreak),
+			...decideCase(first, second, tieBreak, rule),
 		});
 	}
 	const firstWins = outcomes.filter((outcome) => outcome.winner === "first");
 	const secondWins = outcomes.filter((outcome) => outcome.winner === "second");
 	const even = outcomes.filter((outcome) => outcome.winner === "even");
+	const notJudged = outcomes.filter(
+		(outcome) => outcome.winner === "not_judged",
+	);
+	const judgedCount = outcomes.length - notJudged.length;
 	return {
 		firstWins,
 		secondWins,
 		even,
-		shared: outcomes.length,
-		winRate: outcomes.length
-			? (firstWins.length + even.length / 2) / outcomes.length
+		notJudged,
+		shared: judgedCount,
+		winRate: judgedCount
+			? (firstWins.length + even.length / 2) / judgedCount
 			: null,
 	};
 }
@@ -136,14 +176,20 @@ export function standings(
 	contenders: readonly Contender[],
 	cases: readonly EvaluationCaseResult[],
 	tieBreak: TieBreak,
+	rule: ScoringRule,
 ): Standing[] {
 	const rows = contenders.map((contender, position) => {
 		const rates = contenders
 			.filter((other) => other.contender_id !== contender.contender_id)
 			.map(
 				(other) =>
-					duel(cases, contender.contender_id, other.contender_id, tieBreak)
-						.winRate,
+					duel(
+						cases,
+						contender.contender_id,
+						other.contender_id,
+						tieBreak,
+						rule,
+					).winRate,
 			)
 			.filter((rate): rate is number => rate !== null);
 		return {
@@ -174,6 +220,7 @@ export function rivalries(
 	contenders: readonly Contender[],
 	cases: readonly EvaluationCaseResult[],
 	tieBreak: TieBreak,
+	rule: ScoringRule,
 ): Rivalry[] {
 	return contenders.flatMap((first, position) =>
 		contenders.slice(position + 1).flatMap((second) => {
@@ -182,6 +229,7 @@ export function rivalries(
 				first.contender_id,
 				second.contender_id,
 				tieBreak,
+				rule,
 			);
 			return result.shared ? [{ first, second, duel: result }] : [];
 		}),
@@ -196,7 +244,7 @@ export const closestRivalry = (pairs: readonly Rivalry[]) =>
 			Math.abs((second.duel.winRate ?? 0) - 0.5),
 	)[0] ?? null;
 
-/** The share of decided cases that a right answer decided; the tie-break decided the rest. */
+/** The share of decided cases that the answer quality decided; the tie-break decided the rest. */
 export function shareDecidedByAnswer(pairs: readonly Rivalry[]): number | null {
 	const decided = pairs.flatMap(({ duel: result }) => [
 		...result.firstWins,

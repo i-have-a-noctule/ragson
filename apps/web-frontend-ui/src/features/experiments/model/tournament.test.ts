@@ -15,7 +15,9 @@ import {
 	contenderLabel,
 	duel,
 	isRightAnswer,
+	qualityOf,
 	rivalries,
+	scoringRuleOf,
 	shareDecidedByAnswer,
 	standings,
 } from "./tournament";
@@ -98,22 +100,80 @@ const cases = [
 	caseOf("3", [run("a", false), run("b", "failed"), run("c", "pending")]),
 ];
 
-test("a right answer beats a wrong one; the faster one takes a tie, even against a failed run", () => {
-	const aAgainstB = duel(cases, "a", "b", "latency");
+const judged = (
+	contenderId: string,
+	correctness: number | null,
+	latencyMs = 100,
+	passed = true,
+): StrategyRun => ({
+	...run(contenderId, passed, latencyMs),
+	evaluation: {
+		passed,
+		gates: [],
+		flagged_spans: [],
+		unsupported_figures: [],
+		evaluation_errors: [],
+		reference_metrics: { correctness_probability: correctness },
+		metric_errors:
+			correctness === null
+				? { correctness_probability: "decision request failed: HTTP 429" }
+				: {},
+	},
+});
+
+test("a right answer beats a wrong one, a failed run scores zero, and a tie goes to the faster", () => {
+	const aAgainstB = duel(cases, "a", "b", "latency", "judge");
 	expect(
 		aAgainstB.firstWins.map((outcome) => [outcome.caseId, outcome.reason]),
 	).toEqual([
 		["1", "answer"],
 		["2", "latency"],
-		["3", "latency"],
+		["3", "answer"],
 	]);
 	expect(aAgainstB.secondWins).toEqual([]);
 	expect(aAgainstB.shared).toBe(3);
 	expect(aAgainstB.winRate).toBe(1);
 });
 
+test("two scores closer than the quality margin go to the tie-break", () => {
+	const closeCases = [
+		caseOf("1", [judged("a", 0.92, 500), judged("b", 0.85, 100)]),
+		caseOf("2", [judged("a", 0.92, 500), judged("b", 0.8, 100)]),
+	];
+	const result = duel(closeCases, "a", "b", "latency", "judge");
+	expect(
+		result.secondWins.map((outcome) => [outcome.caseId, outcome.reason]),
+	).toEqual([["1", "latency"]]);
+	expect(
+		result.firstWins.map((outcome) => [outcome.caseId, outcome.reason]),
+	).toEqual([["2", "answer"]]);
+});
+
+test("a fast wrong answer no longer beats a slow wrong one on quality", () => {
+	const wrongCases = [
+		caseOf("1", [judged("a", 0.05, 100), judged("b", 0.4, 900)]),
+	];
+	expect(
+		duel(wrongCases, "a", "b", "latency", "judge").secondWins,
+	).toHaveLength(1);
+});
+
+test("a case the judge could not score leaves the win rate", () => {
+	const mixedCases = [
+		caseOf("1", [judged("a", 0.9), judged("b", 0.1)]),
+		caseOf("2", [judged("a", 0.9), judged("b", 0.1)]),
+		caseOf("3", [judged("a", 0.1), judged("b", 0.9)]),
+		caseOf("4", [judged("a", 0.1), judged("b", 0.9)]),
+		caseOf("5", [judged("a", 0.9), judged("b", null)]),
+	];
+	const result = duel(mixedCases, "a", "b", "latency", "judge");
+	expect(result.notJudged.map((outcome) => outcome.caseId)).toEqual(["5"]);
+	expect(result.shared).toBe(4);
+	expect(result.winRate).toBe(0.5);
+});
+
 test("an unfinished run leaves its case out, and equal values are even", () => {
-	const aAgainstC = duel(cases, "a", "c", "latency");
+	const aAgainstC = duel(cases, "a", "c", "latency", "judge");
 	expect(aAgainstC.shared).toBe(2);
 	expect(aAgainstC.firstWins.map((outcome) => outcome.caseId)).toEqual(["1"]);
 	expect(aAgainstC.even.map((outcome) => outcome.caseId)).toEqual(["2"]);
@@ -124,7 +184,17 @@ test("the cost tie-break treats an unreported cost as the highest", () => {
 	const costCases = [
 		caseOf("1", [run("a", true, 100, null), run("b", true, 100, 0.01)]),
 	];
-	expect(duel(costCases, "a", "b", "cost").secondWins).toHaveLength(1);
+	expect(duel(costCases, "a", "b", "cost", "judge").secondWins).toHaveLength(1);
+});
+
+test("the quality of a run reads the judge, or the checks without a judge", () => {
+	expect(qualityOf(run("a", "failed"), "judge")).toBe(0);
+	expect(qualityOf(judged("a", 0.7), "judge")).toBe(0.7);
+	expect(qualityOf(judged("a", null), "judge")).toBeNull();
+	expect(qualityOf(judged("a", null, 100, false), "gates")).toBe(0);
+	expect(qualityOf(judged("a", null, 100, true), "gates")).toBe(1);
+	expect(scoringRuleOf({ correctness_judge_configured: false })).toBe("gates");
+	expect(scoringRuleOf({ correctness_judge_configured: true })).toBe("judge");
 });
 
 test("a failed run is a wrong answer", () => {
@@ -138,7 +208,7 @@ test("standings rank by opponents beaten, then the average win rate", () => {
 		contender("b", "B"),
 		contender("c", "C"),
 	];
-	const ranking = standings(contenders, cases, "latency");
+	const ranking = standings(contenders, cases, "latency", "judge");
 	expect(
 		ranking.map((row) => [row.number, row.beaten, row.lost, row.played]),
 	).toEqual([
@@ -146,7 +216,7 @@ test("standings rank by opponents beaten, then the average win rate", () => {
 		[3, 1, 1, 2],
 		[2, 0, 2, 2],
 	]);
-	const pairs = rivalries(contenders, cases, "latency");
+	const pairs = rivalries(contenders, cases, "latency", "judge");
 	expect(pairs).toHaveLength(3);
 	expect(closestRivalry(pairs)?.second.contender_id).toBe("c");
 	expect(shareDecidedByAnswer(pairs)).toBeGreaterThan(0);

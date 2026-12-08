@@ -76,6 +76,7 @@ import {
 	closestRivalry,
 	contenderLabel,
 	rivalries,
+	scoringRuleOf,
 	shareDecidedByAnswer,
 	standings,
 	TIE_BREAKS,
@@ -305,8 +306,9 @@ export function ExperimentDetail({
 		? "Correctness comes from Jev comparing each answer with its expected answer."
 		: "Correctness is empty because no correctness judge was configured.";
 	const isTournament = contenders.length > 1;
-	const ranking = standings(contenders, cases, tieBreak);
-	const pairs = rivalries(contenders, cases, tieBreak);
+	const rule = scoringRuleOf(experiment);
+	const ranking = standings(contenders, cases, tieBreak, rule);
+	const pairs = rivalries(contenders, cases, tieBreak, rule);
 	const champion = ranking[0]?.played ? ranking[0] : null;
 	const closest = closestRivalry(pairs);
 	const decidedByAnswer = shareDecidedByAnswer(pairs);
@@ -428,7 +430,7 @@ export function ExperimentDetail({
 				{isTournament && decidedByAnswer !== null && (
 					<StatTile
 						icon={CheckCheck}
-						label="Cases won by a right answer"
+						label="Decided by quality"
 						value={formatPercent(decidedByAnswer)}
 						note={`The tie-break decided the rest (${tieBreak})`}
 					/>
@@ -471,15 +473,18 @@ export function ExperimentDetail({
 							contenders={contenders}
 							cases={cases}
 							tieBreak={tieBreak}
+							rule={rule}
 							onOpenDuel={(firstId, secondId) =>
 								updateSearch({ duel: duelKey(firstId, secondId) })
 							}
 						/>
 						<p className="hint">
-							A case goes to the contender with the right answer. When both are
-							right or both wrong, the{" "}
-							{tieBreak === "cost" ? "cheaper" : "faster"} one takes it. Violet:
-							the row wins most cases. Select a cell for its cases.
+							{rule === "judge"
+								? "A case goes to the higher judge score when the gap is 10 points or more."
+								: "Without a judge, a case goes to the answer that passed every check."}{" "}
+							Otherwise the {tieBreak === "cost" ? "cheaper" : "faster"} one
+							takes it. Violet: the row wins most cases. Select a cell for its
+							cases.
 						</p>
 					</Panel>
 				)}
@@ -554,6 +559,7 @@ export function ExperimentDetail({
 				numbers={numbers}
 				cases={cases}
 				tieBreak={tieBreak}
+				rule={rule}
 				onClose={() => updateSearch({ duel: undefined })}
 			/>
 		</>

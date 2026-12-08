@@ -1,7 +1,7 @@
 import type { LucideIcon } from "lucide-react";
-import { CircleAlert, Equal, Trophy } from "lucide-react";
+import { CircleAlert, CircleHelp, Equal, Trophy } from "lucide-react";
 import { useStrategyDirectory } from "@/features/strategies";
-import { formatCost } from "@/shared/lib/format";
+import { formatCost, formatPercent } from "@/shared/lib/format";
 import { Section } from "@/shared/ui/Section";
 import { SideDrawer } from "@/shared/ui/SideDrawer";
 import {
@@ -21,6 +21,7 @@ import {
 	type CaseOutcome,
 	contenderLabel,
 	duel,
+	type ScoringRule,
 	type TieBreak,
 } from "../model/tournament";
 
@@ -29,11 +30,30 @@ interface DuelDrawerProps {
 	numbers: ReadonlyMap<string, number>;
 	cases: readonly EvaluationCaseResult[];
 	tieBreak: TieBreak;
+	rule: ScoringRule;
 	onClose: () => void;
 }
 
-function reasonText(outcome: CaseOutcome, winnerNumber: number | null) {
-	if (outcome.reason === "answer") return `only ${winnerNumber} is right`;
+const JUDGE_SCORE_MISSING = "the judge gave no score";
+
+function notJudgedText(outcome: CaseOutcome) {
+	const unscoredRun =
+		outcome.firstQuality === null ? outcome.first : outcome.second;
+	return (
+		unscoredRun.evaluation?.metric_errors?.correctness_probability ??
+		unscoredRun.evaluation_error ??
+		JUDGE_SCORE_MISSING
+	);
+}
+
+function answerReasonText(outcome: CaseOutcome, rule: ScoringRule) {
+	if (rule === "gates") return "only one passed every check";
+	return `better answer: ${formatPercent(outcome.firstQuality ?? 0)} against ${formatPercent(outcome.secondQuality ?? 0)}`;
+}
+
+function reasonText(outcome: CaseOutcome, rule: ScoringRule) {
+	if (outcome.reason === "not_judged") return notJudgedText(outcome);
+	if (outcome.reason === "answer") return answerReasonText(outcome, rule);
 	if (outcome.reason === "even") return "even";
 	const firstValue =
 		outcome.reason === "latency"
@@ -60,11 +80,11 @@ const timeOf = (outcome: CaseOutcome, side: "first" | "second") => {
 
 function OutcomeTable({
 	outcomes,
-	winnerNumber,
+	rule,
 	label,
 }: {
 	outcomes: readonly CaseOutcome[];
-	winnerNumber: number | null;
+	rule: ScoringRule;
 	label: string;
 }) {
 	if (outcomes.length === 0) return <p className="hint">None.</p>;
@@ -90,7 +110,7 @@ function OutcomeTable({
 									outcome.reason === "answer" ? "tag tag-changed" : "tag"
 								}
 							>
-								{reasonText(outcome, winnerNumber)}
+								{reasonText(outcome, rule)}
 							</span>
 						</TableCell>
 						<TableCell className="mc-mono">
@@ -113,7 +133,7 @@ function OutcomeSection({
 	title: string;
 	titleId: string;
 	outcomes: readonly CaseOutcome[];
-	winnerNumber: number | null;
+	rule: ScoringRule;
 	label: string;
 }) {
 	return (
@@ -129,13 +149,14 @@ export function DuelDrawer({
 	numbers,
 	cases,
 	tieBreak,
+	rule,
 	onClose,
 }: DuelDrawerProps) {
 	const directory = useStrategyDirectory();
 	const [first, second] = pair ?? [];
 	const result =
 		first && second
-			? duel(cases, first.contender_id, second.contender_id, tieBreak)
+			? duel(cases, first.contender_id, second.contender_id, tieBreak, rule)
 			: null;
 	const firstNumber = first ? (numbers.get(first.contender_id) ?? null) : null;
 	const secondNumber = second
@@ -150,7 +171,7 @@ export function DuelDrawer({
 				first &&
 				second &&
 				result &&
-				`${contenderLabel(first, directory)} against ${contenderLabel(second, directory)}: ${result.firstWins.length} won, ${result.secondWins.length} lost and ${result.even.length} even on ${result.shared} shared cases.`
+				`${contenderLabel(first, directory)} against ${contenderLabel(second, directory)}: ${result.firstWins.length} won, ${result.secondWins.length} lost and ${result.even.length} even on ${result.shared} judged cases${result.notJudged.length ? `, ${result.notJudged.length} not judged` : ""}.`
 			}
 			onClose={onClose}
 		>
@@ -161,7 +182,7 @@ export function DuelDrawer({
 						title={`Won by ${firstNumber}`}
 						titleId="duel-first-wins"
 						outcomes={result.firstWins}
-						winnerNumber={firstNumber}
+						rule={rule}
 						label={`Cases contender ${firstNumber} won`}
 					/>
 					<OutcomeSection
@@ -169,7 +190,7 @@ export function DuelDrawer({
 						title={`Won by ${secondNumber}`}
 						titleId="duel-second-wins"
 						outcomes={result.secondWins}
-						winnerNumber={secondNumber}
+						rule={rule}
 						label={`Cases contender ${secondNumber} won`}
 					/>
 					<OutcomeSection
@@ -177,8 +198,16 @@ export function DuelDrawer({
 						title="Even"
 						titleId="duel-even"
 						outcomes={result.even}
-						winnerNumber={null}
+						rule={rule}
 						label="Cases neither contender won"
+					/>
+					<OutcomeSection
+						icon={CircleHelp}
+						title="Not judged"
+						titleId="duel-not-judged"
+						outcomes={result.notJudged}
+						rule={rule}
+						label="Cases the judge could not score"
 					/>
 				</div>
 			)}
