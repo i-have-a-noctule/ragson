@@ -89,6 +89,7 @@ class TestsetGenerationSummary(FrozenModel):
     cases_dropped: int = Field(ge=0)
     usage: ModelUsage = ModelUsage()
     generated_at: datetime
+    depth: TestsetDepth | None = None
 
 
 class TestsetCase(FrozenModel):

@@ -250,6 +250,7 @@ class TestsetGenerationService:
                 cases_dropped=output.cases_dropped,
                 usage=output.usage,
                 generated_at=finished_at,
+                depth=request.depth,
             ),
         )
         generation.testset_id = testset.testset_id

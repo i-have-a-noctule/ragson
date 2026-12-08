@@ -12,7 +12,10 @@ from rag_server.agents.testset_generation.depth import DEPTH_PROFILES
 from rag_server.application.providers.errors import ModelCannotCallToolsError
 from rag_server.application.testset_generation import service as testset_generation_service
 from rag_server.composition import get_provider_factory, get_provider_selection_resolver
-from rag_server.infrastructure.app_database.schemas import TestsetDepth
+from rag_server.infrastructure.app_database.schemas import (
+    TestsetDepth,
+    TestsetGenerationSummary,
+)
 from tests.conftest import (
     DEMO_KNOWLEDGE_BASE_ID,
     FakeProviderSelectionResolver,
@@ -163,6 +166,7 @@ def test_generation_saves_a_generated_testset_with_its_plan(tmp_path):
         ]
         assert testset["cases"][0]["case_id"] == f"{DEMO_KNOWLEDGE_BASE_ID}-001"
         assert testset["generation"]["model"] == "fake-chat"
+        assert testset["generation"]["depth"] == "quick"
         assert [quota["query_type"] for quota in testset["generation"]["plan"]["quotas"]] == [
             "single_hop_fact",
             "unanswerable",
@@ -222,3 +226,16 @@ def test_an_authentication_error_fails_the_generation_with_its_message(tmp_path)
     assert generation["status"] == "failed"
     assert "API key was rejected" in generation["error"]
     assert generation["testset_id"] is None
+
+
+def test_a_summary_saved_before_depths_reads_without_a_depth():
+    stored_summary = {
+        "connection_id": "openrouter",
+        "model": "vendor/model",
+        "plan": {"summary": "Facts.", "quotas": []},
+        "cases_kept": 1,
+        "cases_dropped": 0,
+        "generated_at": "2026-10-22T00:00:00Z",
+    }
+
+    assert TestsetGenerationSummary.model_validate(stored_summary).depth is None
