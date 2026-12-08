@@ -522,12 +522,6 @@
 	margin: 0;
 }
 
-.contender-skeleton {
-	display: block;
-	height: 168px;
-	border-radius: var(--radius-cards);
-}
-
 .contender-list {
 	display: grid;
 	margin: 0;
@@ -988,6 +982,123 @@
 	color: var(--accent-brand);
 }
 
+/* Overview: the verdict sentences, then every contender ranked by quality. */
+.verdict-text {
+	display: grid;
+	gap: var(--spacing-4);
+	max-width: 80ch;
+}
+
+.verdict-headline {
+	margin: 0;
+	font-size: var(--text-body-md);
+	line-height: var(--leading-body-sm);
+	color: var(--text-strong);
+}
+
+.verdict-details {
+	margin: 0;
+	color: var(--text-muted);
+	max-width: 80ch;
+}
+
+.verdict-table .num {
+	text-align: right;
+	white-space: nowrap;
+}
+
+.verdict-table .num .th-label {
+	justify-content: flex-end;
+}
+
+.verdict-table td[data-best] {
+	color: var(--accent-brand);
+}
+
+.verdict-right-answers {
+	grid-template-columns: minmax(60px, 1fr) 6ch;
+	min-width: 150px;
+}
+
+.verdict-contender {
+	white-space: nowrap;
+	color: var(--text-strong);
+}
+
+.verdict-tags {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--spacing-4);
+}
+
+.verdict-tags .tag {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-4);
+}
+
+.price-steps-table {
+	min-width: 0;
+}
+
+/* Overview: quality against cost or latency, one point per contender, the frontier dashed. */
+.quality-chart {
+	display: block;
+	width: 100%;
+	height: auto;
+	max-height: 380px;
+}
+
+.quality-chart text {
+	font-family: var(--font-ui);
+	font-size: var(--text-label-sm);
+	fill: var(--text-muted);
+	paint-order: stroke;
+	stroke: var(--surface-card);
+	stroke-width: 4px;
+}
+
+.quality-chart .quality-chart-tick {
+	font-family: var(--font-code);
+	font-size: var(--text-caption);
+	fill: var(--text-subtle);
+}
+
+.quality-chart .quality-chart-caption {
+	fill: var(--text-subtle);
+}
+
+.quality-chart-grid {
+	stroke: var(--border-hairline);
+}
+
+.quality-chart-axis {
+	stroke: var(--border-strong);
+}
+
+.quality-chart-frontier {
+	fill: none;
+	stroke: var(--accent-brand);
+	stroke-width: 1.5;
+	stroke-dasharray: 5 4;
+	opacity: 0.8;
+}
+
+.quality-chart-point circle {
+	fill: var(--text-subtle);
+}
+
+.quality-chart-point[data-frontier] circle {
+	fill: var(--accent-brand);
+	stroke: var(--text-strong);
+	stroke-width: 1.5;
+}
+
+.quality-chart-point[data-frontier] text {
+	fill: var(--text-strong);
+	font-weight: 500;
+}
+
 /* The metric picker in the title row of the per-category matrix. */
 .category-metric-picker {
 	display: flex;
@@ -995,62 +1106,130 @@
 	gap: var(--spacing-8);
 }
 
-/* Questions tab: the question list (one verdict dot per contender) beside the inspector. */
-.question-list .verdict-dots {
+/* Questions tab: one row per question, the score of each contender, Compare at the end. */
+.question-grid-tools {
 	display: flex;
-	gap: var(--spacing-4);
-	align-items: center;
+	flex-wrap: wrap;
+	gap: var(--spacing-8);
+	justify-content: flex-end;
+}
+
+.question-grid .question-grid-question {
+	min-width: 280px;
+	color: var(--text-body);
+}
+
+.question-grid th.question-grid-score {
+	text-align: center;
 	white-space: nowrap;
 }
 
-.verdict-dot {
-	display: inline-block;
-	width: 8px;
-	height: 8px;
-	border-radius: var(--radius-round);
-	background: var(--text-disabled);
+.question-grid td.question-grid-score {
+	text-align: center;
+	white-space: nowrap;
+	font-size: var(--text-label-sm);
+	color: var(--text-muted);
 }
 
-.verdict-dot[data-verdict="correct"] {
-	background: var(--accent-brand);
+.question-grid td[data-verdict="correct"] {
+	background: var(--tint-brand);
+	color: var(--accent-brand);
 }
 
-.verdict-dot[data-verdict="wrong"],
-.verdict-dot[data-verdict="failed"] {
-	background: var(--status-error);
+.question-grid td[data-verdict="wrong"],
+.question-grid td[data-verdict="failed"] {
+	background: var(--tint-error);
+	color: var(--status-error);
 }
 
-.verdict-dot[data-verdict="not_judged"] {
-	background: transparent;
-	box-shadow: inset 0 0 0 1.5px var(--text-subtle);
+.question-grid td[data-verdict="not_judged"] {
+	background: repeating-linear-gradient(
+		135deg,
+		var(--surface-nested) 0 5px,
+		var(--surface-raised) 5px 10px
+	);
 }
 
-.question-list tr[data-selected] {
-	background: var(--surface-raised);
+.question-grid tr[data-selected] .question-grid-question {
+	color: var(--text-strong);
 }
 
-.question-list .category-row th {
+.question-grid .question-grid-action {
+	text-align: right;
+	white-space: nowrap;
+}
+
+.question-grid .category-row th {
 	font-size: var(--text-caption);
 	text-transform: uppercase;
 	color: var(--text-subtle);
 }
 
-.question-row-button {
-	all: unset;
-	cursor: pointer;
-	display: block;
-	width: 100%;
-	color: var(--text-body);
+/* Compare drawer: the answer of each contender, split by hairlines. */
+.compared-answers {
+	display: grid;
 }
 
-.question-row-button:hover {
+.compared-answer {
+	display: grid;
+	gap: var(--spacing-8);
+	padding: var(--spacing-16) 0;
+	border-bottom: 1px solid var(--border-hairline);
+	min-width: 0;
+}
+
+.compared-answer:first-child {
+	padding-top: 0;
+}
+
+.compared-answer:last-child {
+	border-bottom: 0;
+}
+
+.compared-answer-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-8);
+}
+
+.compared-answer-title {
+	margin: 0;
+	font-size: var(--text-body-sm);
+	font-weight: 500;
 	color: var(--text-strong);
 }
 
-.question-row-button:focus-visible {
-	outline: var(--focus-ring);
-	outline-offset: 2px;
-	border-radius: var(--radius-buttons);
+.compared-answer-score {
+	margin-left: auto;
+	color: var(--text-strong);
+}
+
+.compared-answer-meta {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--spacing-4) var(--spacing-16);
+	margin: 0;
+	font-size: var(--text-label-sm);
+	color: var(--text-subtle);
+}
+
+.compared-answer-meta span,
+.answer-verdict {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-4);
+}
+
+.answer-verdict[data-verdict="correct"] {
+	background: var(--tint-brand);
+	color: var(--accent-brand);
+}
+
+.answer-verdict[data-verdict="wrong"],
+.answer-verdict[data-verdict="failed"] {
+	background: var(--tint-error);
+	color: var(--status-error);
 }
 
 .question-inspector {
@@ -1068,10 +1247,6 @@
 	margin: 0;
 	font-size: var(--text-body-md);
 	color: var(--text-strong);
-}
-
-.inspector-expected {
-	color: var(--text-body);
 }
 
 .inspector-heading {

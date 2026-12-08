@@ -2,12 +2,12 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { Plus, Server } from "lucide-react";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { Loader } from "@/shared/ui/Loader";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import {
 	type InfrastructureState,
 	useInfrastructure,
 } from "../api/infrastructure-queries";
-import { INFRASTRUCTURE_KINDS } from "../model/infrastructure-catalog";
 import { storageBays } from "../model/infrastructure-inventory";
 import type {
 	InfrastructureConnectionView,
@@ -24,13 +24,7 @@ type ReadyInfrastructureState = Extract<
 >;
 
 function InfrastructureSkeleton() {
-	return (
-		<div className="storage-slots" aria-busy="true">
-			{INFRASTRUCTURE_KINDS.map((kind) => (
-				<span key={kind} className="skeleton storage-slot-skeleton" />
-			))}
-		</div>
-	);
+	return <Loader size="page" label="Loading storage" />;
 }
 
 interface ReadyInfrastructureProps {

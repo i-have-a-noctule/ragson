@@ -4,6 +4,7 @@ import { Tabs as TabsPrimitive } from "radix-ui";
 
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { Loader } from "@/shared/ui/Loader";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { type ProvidersState, useProviders } from "../api/provider-queries";
 import { problemConnectionCount } from "../model/provider-board";
@@ -25,12 +26,7 @@ const KEY_GENERATION_COMMAND =
 type ReadyProvidersState = Extract<ProvidersState, { status: "ready" }>;
 
 function ProvidersSkeleton() {
-	return (
-		<div className="models-tabs" aria-busy="true">
-			<span className="skeleton models-tabs-skeleton" />
-			<span className="skeleton models-panel-skeleton" />
-		</div>
-	);
+	return <Loader size="page" label="Loading models" />;
 }
 
 const needFixLabel = (count: number) =>

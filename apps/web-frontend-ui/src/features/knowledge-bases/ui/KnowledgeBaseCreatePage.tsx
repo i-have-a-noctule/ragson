@@ -6,6 +6,7 @@ import { isNotFound, messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { BackLink } from "@/shared/ui/BackLink";
 import { Button } from "@/shared/ui/button";
+import { Loader } from "@/shared/ui/Loader";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import {
 	useStartDraft,
@@ -232,7 +233,7 @@ export function KnowledgeBaseCreatePage({
 				<div className="creation-panel">
 					{current === "source" &&
 						(knowledgeBases.isPending ? (
-							<span className="skeleton skeleton-node" />
+							<Loader label="Loading" />
 						) : (
 							<SourceStep
 								addingTo={addingTo}
@@ -272,7 +273,7 @@ export function KnowledgeBaseCreatePage({
 						/>
 					)}
 					{current === "review" && draft.isPending && (
-						<span className="skeleton skeleton-node" />
+						<Loader label="Loading" />
 					)}
 					{current === "review" && draft.isError && (
 						<Alert>

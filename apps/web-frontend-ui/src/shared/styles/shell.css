@@ -808,8 +808,3 @@
 .option:not(:has(input:checked)) .option-title {
 	color: var(--text-body);
 }
-
-.skeleton-option {
-	height: 40px;
-	border-radius: var(--radius-cards);
-}

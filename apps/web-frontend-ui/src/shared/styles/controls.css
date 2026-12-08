@@ -111,13 +111,6 @@
 	color: var(--accent-brand);
 }
 
-.stat-tile-skeleton {
-	width: 96px;
-	height: 44px;
-	margin-right: 28px;
-	border-radius: var(--radius-badges);
-}
-
 .stat-tile-note {
 	font-size: var(--text-label-sm);
 	color: var(--text-muted);

@@ -28,6 +28,7 @@ import { BackLink } from "@/shared/ui/BackLink";
 import { Button } from "@/shared/ui/button";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
 import { Input } from "@/shared/ui/input";
+import { Loader } from "@/shared/ui/Loader";
 import { Label } from "@/shared/ui/label";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { Textarea } from "@/shared/ui/textarea";
@@ -205,7 +206,7 @@ function KnowledgeBaseFact({
 				</p>
 			</div>
 			{knowledgeBases.isPending && knowledgeBaseId && (
-				<span className="skeleton skeleton-option" />
+				<Loader size="inline" motion="trace" label="Loading knowledge bases" />
 			)}
 			{!knowledgeBases.isPending && (
 				<p className="testset-knowledge-base">
@@ -386,7 +387,9 @@ export function TestsetEditorPage({
 					/>
 				)}
 				{failureMessage && <Alert>{failureMessage}</Alert>}
-				{testsetQuery.isPending && <span className="skeleton skeleton-node" />}
+				{testsetQuery.isPending && (
+					<Loader size="page" label="Loading the testset" />
+				)}
 				{testsetQuery.isError && (
 					<Alert>
 						<span>

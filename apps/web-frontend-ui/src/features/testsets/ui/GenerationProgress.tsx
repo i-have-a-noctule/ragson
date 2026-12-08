@@ -8,6 +8,7 @@ import { formatCost, formatInt } from "@/shared/lib/format";
 import { progressPercent } from "@/shared/lib/progress";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { Loader } from "@/shared/ui/Loader";
 import { ProgressBar } from "@/shared/ui/ProgressBar";
 import { StatusPill } from "@/shared/ui/StatusPill";
 import { testsetGenerationQueryOptions } from "../api/testset-generation-queries";
@@ -23,6 +24,7 @@ function RunningGeneration({ generation }: { generation: TestsetGeneration }) {
 	const message = useRotatingMessage(GENERATION_MESSAGES);
 	return (
 		<ProgressBar
+			motion="fill"
 			percent={progressPercent(generation.progress)}
 			label="Test set generation progress"
 			caption={generationCaption(generation.progress)}
@@ -75,7 +77,7 @@ function FinishedGeneration({ generation }: { generation: TestsetGeneration }) {
 export function GenerationProgress({ generationId }: { generationId: string }) {
 	const generationQuery = useQuery(testsetGenerationQueryOptions(generationId));
 	if (generationQuery.isPending)
-		return <span className="skeleton skeleton-node" />;
+		return <Loader motion="fill" label="Loading the generation" />;
 	if (generationQuery.isError)
 		return (
 			<Alert>

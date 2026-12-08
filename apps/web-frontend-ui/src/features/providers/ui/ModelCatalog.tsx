@@ -21,6 +21,7 @@ import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
 import { Input } from "@/shared/ui/input";
+import { Loader } from "@/shared/ui/Loader";
 import {
 	Table,
 	TableBody,
@@ -521,7 +522,7 @@ export function ModelCatalog({
 				onFilterChange={setFilter}
 			/>
 
-			{localModels.isPending && <span className="skeleton skeleton-node" />}
+			{localModels.isPending && <Loader label="Loading local models" />}
 			{localModels.isError && (
 				<Alert>
 					{messageOf(localModels.error, "Could not load local models.")}

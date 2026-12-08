@@ -1,22 +1,9 @@
-import {
-	CircleAlert,
-	Clock,
-	Coins,
-	FileText,
-	ListChecks,
-	MessageSquare,
-	Scale,
-	Target,
-} from "lucide-react";
+import { Columns2, FileText, ListChecks, ListFilter } from "lucide-react";
 import { Fragment } from "react";
 import { useStrategyDirectory } from "@/features/strategies";
 import { categoryLabel } from "@/features/testsets";
-import { formatCost, formatScore } from "@/shared/lib/format";
-import {
-	Collapsible,
-	CollapsibleContent,
-	CollapsibleTrigger,
-} from "@/shared/ui/collapsible";
+import { formatScore } from "@/shared/lib/format";
+import { Button } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { Panel, PanelGrid } from "@/shared/ui/Panel";
 import {
@@ -28,374 +15,256 @@ import {
 	TableRow,
 } from "@/shared/ui/table";
 import type { ExperimentDetailSearch } from "../model/experiment-detail-search";
-import type {
-	Contender,
-	EvaluationCaseResult,
-	Experiment,
-} from "../model/experiment-types";
+import type { Experiment } from "../model/experiment-types";
 import {
-	type InspectedRun,
-	inspectedRun,
+	filterQuestionRows,
+	orderQuestionRows,
+	QUESTION_FILTERS,
+	QUESTION_ORDERS,
 	QUESTION_VERDICT_LABELS,
+	type QuestionFilter,
+	type QuestionOrder,
 	type QuestionRow,
-	type QuestionVerdict,
 	questionRows,
-	type ScoreRow,
 } from "../model/question-inspector";
-import { formatStageTime } from "../model/stage-latency";
 import { contenderLabel, type ScoringRule } from "../model/tournament";
+import { CompareAnswersDrawer } from "./CompareAnswersDrawer";
 
-function VerdictDot({
-	verdict,
+const DEFAULT_FILTER: QuestionFilter = "all";
+const DEFAULT_ORDER: QuestionOrder = "testset";
+const SCORE_DECIMAL_PLACES = 2;
+
+function Switch<Id extends string>({
+	name,
 	label,
+	options,
+	value,
+	onChange,
 }: {
-	verdict: QuestionVerdict;
+	name: string;
 	label: string;
+	options: readonly { id: Id; label: string }[];
+	value: Id;
+	onChange: (value: Id) => void;
 }) {
-	return (
-		<span
-			className="verdict-dot"
-			data-verdict={verdict}
-			title={`${label}: ${QUESTION_VERDICT_LABELS[verdict]}`}
-		>
-			<span className="sr-only">
-				{label}: {QUESTION_VERDICT_LABELS[verdict]}
-			</span>
-		</span>
-	);
-}
-
-function QuestionList({
-	rows,
-	contenders,
-	selectedCaseId,
-	onSelect,
-}: {
-	rows: readonly QuestionRow[];
-	contenders: readonly Contender[];
-	selectedCaseId: string;
-	onSelect: (caseId: string) => void;
-}) {
-	const directory = useStrategyDirectory();
-	return (
-		<Table containerClassName="table-scroll-capped question-list">
-			<caption className="sr-only">
-				Questions with the verdict of each contender
-			</caption>
-			<TableHeader>
-				<TableRow>
-					<TableHead scope="col" icon={ListChecks}>
-						Verdicts
-					</TableHead>
-					<TableHead scope="col" icon={FileText}>
-						Question
-					</TableHead>
-				</TableRow>
-			</TableHeader>
-			<TableBody>
-				{rows.map((row, position) => {
-					const startsCategory =
-						row.category !== null &&
-						row.category !== rows[position - 1]?.category;
-					return (
-						<Fragment key={row.caseId}>
-							{startsCategory && row.category && (
-								<TableRow className="category-row">
-									<TableHead scope="colgroup" colSpan={2}>
-										{categoryLabel(row.category)}
-									</TableHead>
-								</TableRow>
-							)}
-							<TableRow
-								data-selected={row.caseId === selectedCaseId || undefined}
-								aria-selected={row.caseId === selectedCaseId}
-							>
-								<TableCell className="verdict-dots">
-									{contenders.map((contender, contenderPosition) => (
-										<VerdictDot
-											key={contender.contender_id}
-											verdict={
-												row.verdicts[contender.contender_id] ?? "pending"
-											}
-											label={`${contenderPosition + 1}. ${contenderLabel(contender, directory)}`}
-										/>
-									))}
-								</TableCell>
-								<TableCell>
-									<button
-										type="button"
-										className="question-row-button"
-										onClick={() => onSelect(row.caseId)}
-									>
-										{row.question}
-									</button>
-								</TableCell>
-							</TableRow>
-						</Fragment>
-					);
-				})}
-			</TableBody>
-		</Table>
-	);
-}
-
-function ContenderSwitch({
-	contenders,
-	selectedContenderId,
-	onSelect,
-}: {
-	contenders: readonly Contender[];
-	selectedContenderId: string;
-	onSelect: (contenderId: string) => void;
-}) {
-	const directory = useStrategyDirectory();
 	return (
 		<div
 			className="segmented segmented-compact"
 			role="radiogroup"
-			aria-label="Contender"
+			aria-label={label}
 		>
-			{contenders.map((contender, position) => (
-				<label key={contender.contender_id}>
+			{options.map((option) => (
+				<label key={option.id}>
 					<input
 						type="radio"
-						name="experiment_inspected_contender"
-						checked={contender.contender_id === selectedContenderId}
-						onChange={() => onSelect(contender.contender_id)}
+						name={name}
+						checked={value === option.id}
+						onChange={() => onChange(option.id)}
 					/>
-					<span className="mc-mono">{position + 1}</span>
-					{contenderLabel(contender, directory)}
+					{option.label}
 				</label>
 			))}
 		</div>
 	);
 }
 
-function ScoreRows({ rows }: { rows: readonly ScoreRow[] }) {
-	return (
-		<dl className="inspector-scores">
-			{rows.map((row) => (
-				<div key={row.metric} title={row.reason ?? undefined}>
-					<dt>{row.label}</dt>
-					<dd className="mc-mono" data-error={row.error ? true : undefined}>
-						{row.error ? (
-							<>
-								<CircleAlert size={12} aria-hidden="true" />
-								{row.error}
-							</>
-						) : (
-							(row.text ?? "n/a")
-						)}
-					</dd>
-				</div>
-			))}
-		</dl>
-	);
-}
-
-function InspectorHeading({
-	icon: Icon,
-	children,
-}: {
-	icon: typeof FileText;
-	children: string;
-}) {
-	return (
-		<h3 className="inspector-heading">
-			<Icon size={14} aria-hidden="true" />
-			{children}
-		</h3>
-	);
-}
-
-function RunInspector({ inspected }: { inspected: InspectedRun }) {
-	return (
-		<>
-			<div className="inspector-part">
-				<InspectorHeading icon={MessageSquare}>
-					{`Answer · ${QUESTION_VERDICT_LABELS[inspected.verdict]}`}
-				</InspectorHeading>
-				{inspected.answer === null ? (
-					<p className="hint">
-						No answer: {inspected.runError ?? "the run did not finish"}
-					</p>
-				) : (
-					<p className="inspector-answer">{inspected.answer}</p>
-				)}
-			</div>
-			{inspected.judgeRows.length > 0 && (
-				<div className="inspector-part">
-					<InspectorHeading icon={Scale}>Judge</InspectorHeading>
-					<ScoreRows rows={inspected.judgeRows} />
-				</div>
-			)}
-			{inspected.metricRows.length > 0 && (
-				<div className="inspector-part">
-					<InspectorHeading icon={Target}>Metrics</InspectorHeading>
-					<ScoreRows rows={inspected.metricRows} />
-					<p className="hint">Hover a metric for the reason of its value.</p>
-				</div>
-			)}
-			{inspected.passages.length > 0 && (
-				<Collapsible className="inspector-part">
-					<CollapsibleTrigger>
-						{`${inspected.passages.length} passages sent to the model`}
-					</CollapsibleTrigger>
-					<CollapsibleContent>
-						<ol className="inspector-passages scroll-visible">
-							{inspected.passages.map((passage) => (
-								<li key={passage.chunkId}>
-									<span className="mc-mono mc-sub">
-										{passage.sourcePath} · score {formatScore(passage.score)}
-									</span>
-									<p className="inspector-passage-text">{passage.text}</p>
-								</li>
-							))}
-						</ol>
-					</CollapsibleContent>
-				</Collapsible>
-			)}
-			{inspected.latencyMs !== null && (
-				<div className="inspector-part">
-					<InspectorHeading icon={Clock}>
-						{`Latency · ${formatStageTime(inspected.latencyMs)}`}
-					</InspectorHeading>
-					<dl className="inspector-scores">
-						{inspected.stageTimes.map((stage) => (
-							<div key={stage.component}>
-								<dt className="mc-mono">{stage.component}</dt>
-								<dd className="mc-mono">
-									{formatStageTime(stage.milliseconds)}
-								</dd>
-							</div>
-						))}
-						<div>
-							<dt>
-								<Coins size={12} aria-hidden="true" /> Cost
-							</dt>
-							<dd className="mc-mono">{formatCost(inspected.costUsd)}</dd>
-						</div>
-					</dl>
-				</div>
-			)}
-		</>
-	);
-}
-
-function QuestionInspector({
-	caseResult,
-	contenders,
-	contenderId,
-	rule,
-	onSelectContender,
-}: {
-	caseResult: EvaluationCaseResult;
-	contenders: readonly Contender[];
-	contenderId: string;
-	rule: ScoringRule;
-	onSelectContender: (contenderId: string) => void;
-}) {
-	const inspected = inspectedRun(caseResult, contenderId, rule);
-	const { case: evaluationCase } = caseResult;
-	const expectedSourcePaths = evaluationCase.expected_source_paths ?? [];
-	return (
-		<div className="question-inspector">
-			<div className="inspector-part">
-				<p className="inspector-question">{evaluationCase.question}</p>
-				<p className="hint">
-					Expected:{" "}
-					<span className="inspector-expected">
-						{evaluationCase.expected_answer}
-					</span>
-				</p>
-				{expectedSourcePaths.length > 0 && (
-					<p className="hint mc-mono">{expectedSourcePaths.join(" · ")}</p>
-				)}
-			</div>
-			{contenders.length > 1 && (
-				<ContenderSwitch
-					contenders={contenders}
-					selectedContenderId={contenderId}
-					onSelect={onSelectContender}
-				/>
-			)}
-			{inspected ? (
-				<RunInspector inspected={inspected} />
-			) : (
-				<p className="hint">This contender has no run for this question.</p>
-			)}
-		</div>
-	);
+function countText(count: number, singular: string, plural: string) {
+	return `${count} ${count === 1 ? singular : plural}`;
 }
 
 interface QuestionsViewProps {
 	experiment: Experiment;
 	rule: ScoringRule;
-	questionId: string | undefined;
-	contenderId: string | undefined;
+	filter: QuestionFilter | undefined;
+	order: QuestionOrder | undefined;
+	comparedQuestionId: string | undefined;
 	onSearch: (next: Partial<ExperimentDetailSearch>) => void;
 }
 
+/** Every question with the score of each contender; Compare opens its answers side by side. */
 export function QuestionsView({
 	experiment,
 	rule,
-	questionId,
-	contenderId,
+	filter = DEFAULT_FILTER,
+	order = DEFAULT_ORDER,
+	comparedQuestionId,
 	onSearch,
 }: QuestionsViewProps) {
+	const directory = useStrategyDirectory();
 	const { contenders, cases } = experiment;
-	const rows = questionRows(experiment, rule);
-	if (rows.length === 0)
+	const baselineId =
+		contenders.find(
+			(contender) =>
+				contender.contender_id === experiment.baseline_contender_id,
+		)?.contender_id ??
+		contenders[0]?.contender_id ??
+		null;
+	const allRows = questionRows(experiment, rule);
+	if (allRows.length === 0)
 		return (
 			<EmptyState icon={FileText} title="No questions">
-				This experiment has no questions to inspect.
+				This experiment has no questions to compare.
 			</EmptyState>
 		);
-	const selectedCase =
-		cases.find((caseResult) => caseResult.case.case_id === questionId) ??
-		cases.find((caseResult) => caseResult.case.case_id === rows[0].caseId);
-	const selectedContenderId =
-		contenders.find((contender) => contender.contender_id === contenderId)
-			?.contender_id ?? contenders[0]?.contender_id;
+	const rows = orderQuestionRows(
+		filterQuestionRows(allRows, filter, baselineId),
+		order,
+	);
+	const disagreeCount = filterQuestionRows(
+		allRows,
+		"disagree",
+		baselineId,
+	).length;
+	const nobodyRightCount = filterQuestionRows(
+		allRows,
+		"nobody_right",
+		baselineId,
+	).length;
+	const comparedCase =
+		cases.find(
+			(caseResult) => caseResult.case.case_id === comparedQuestionId,
+		) ?? null;
+	const showsCategories = order === "testset";
+	const cellText = (row: QuestionRow, contenderId: string) => {
+		const score = row.scores[contenderId] ?? null;
+		const verdict = row.verdicts[contenderId] ?? "pending";
+		if (rule === "judge" && score !== null && verdict !== "failed")
+			return formatScore(score, SCORE_DECIMAL_PLACES);
+		return QUESTION_VERDICT_LABELS[verdict];
+	};
 	return (
-		<PanelGrid label="Questions">
-			<Panel
-				icon={ListChecks}
-				title={`Questions (${rows.length})`}
-				titleId="experiment-questions-title"
-				span={5}
-			>
-				<QuestionList
-					rows={rows}
-					contenders={contenders}
-					selectedCaseId={selectedCase?.case.case_id ?? ""}
-					onSelect={(caseId) => onSearch({ question: caseId })}
-				/>
-				<p className="hint">
-					One dot per contender: violet correct, coral wrong or failed, a ring
-					not judged.
-				</p>
-			</Panel>
-			<Panel
-				icon={FileText}
-				title="Inspector"
-				titleId="experiment-inspector-title"
-				span={7}
-			>
-				{selectedCase && selectedContenderId ? (
-					<QuestionInspector
-						caseResult={selectedCase}
-						contenders={contenders}
-						contenderId={selectedContenderId}
-						rule={rule}
-						onSelectContender={(nextContenderId) =>
-							onSearch({ contender: nextContenderId })
-						}
-					/>
-				) : (
-					<p className="hint">Select a question.</p>
-				)}
-			</Panel>
-		</PanelGrid>
+		<>
+			<PanelGrid label="Questions">
+				<Panel
+					icon={ListChecks}
+					title={`Questions (${rows.length} of ${allRows.length})`}
+					titleId="experiment-questions-title"
+					aside={
+						<div className="question-grid-tools">
+							<Switch
+								name="experiment_question_filter"
+								label="Show questions"
+								options={QUESTION_FILTERS}
+								value={filter}
+								onChange={(questions) => onSearch({ questions })}
+							/>
+							<Switch
+								name="experiment_question_order"
+								label="Order"
+								options={QUESTION_ORDERS}
+								value={order}
+								onChange={(nextOrder) => onSearch({ order: nextOrder })}
+							/>
+						</div>
+					}
+				>
+					<p className="verdict-details">
+						{`Contenders disagree on ${countText(disagreeCount, "question", "questions")}, and nobody is right on ${nobodyRightCount}.`}
+					</p>
+					{rows.length === 0 ? (
+						<EmptyState icon={ListFilter} title="No question matches">
+							No question matches this filter. Show all questions to see every
+							answer.
+						</EmptyState>
+					) : (
+						<Table
+							className="question-grid"
+							containerClassName="table-scroll-capped"
+						>
+							<caption className="sr-only">
+								Questions with the score of each contender
+							</caption>
+							<TableHeader>
+								<TableRow>
+									<TableHead scope="col" icon={FileText}>
+										Question
+									</TableHead>
+									{contenders.map((contender, position) => (
+										<TableHead
+											key={contender.contender_id}
+											scope="col"
+											className="question-grid-score"
+										>
+											<span className="mc-mono mc-sub">{position + 1}.</span>{" "}
+											{contenderLabel(contender, directory)}
+										</TableHead>
+									))}
+									<TableHead scope="col">
+										<span className="sr-only">Actions</span>
+									</TableHead>
+								</TableRow>
+							</TableHeader>
+							<TableBody>
+								{rows.map((row, position) => {
+									const startsCategory =
+										showsCategories &&
+										row.category !== null &&
+										row.category !== rows[position - 1]?.category;
+									return (
+										<Fragment key={row.caseId}>
+											{startsCategory && row.category && (
+												<TableRow className="category-row">
+													<TableHead
+														scope="colgroup"
+														colSpan={contenders.length + 2}
+													>
+														{categoryLabel(row.category)}
+													</TableHead>
+												</TableRow>
+											)}
+											<TableRow
+												data-selected={
+													row.caseId === comparedCase?.case.case_id || undefined
+												}
+											>
+												<TableCell className="question-grid-question">
+													{row.question}
+												</TableCell>
+												{contenders.map((contender) => {
+													const verdict =
+														row.verdicts[contender.contender_id] ?? "pending";
+													return (
+														<TableCell
+															key={contender.contender_id}
+															className="question-grid-score mc-mono"
+															data-verdict={verdict}
+															title={`${contenderLabel(contender, directory)}: ${QUESTION_VERDICT_LABELS[verdict]}`}
+														>
+															{cellText(row, contender.contender_id)}
+														</TableCell>
+													);
+												})}
+												<TableCell className="question-grid-action">
+													<Button
+														type="button"
+														variant="text"
+														onClick={() => onSearch({ question: row.caseId })}
+													>
+														<Columns2 size={14} aria-hidden="true" />
+														Compare
+													</Button>
+												</TableCell>
+											</TableRow>
+										</Fragment>
+									);
+								})}
+							</TableBody>
+						</Table>
+					)}
+					<p className="hint">
+						{rule === "judge"
+							? "The number is the judge correctness. Violet: right, coral: wrong or failed, hatched: not judged."
+							: "Violet: every check passed, coral: a check failed or the run failed."}{" "}
+						Compare opens the expected answer beside every answer.
+					</p>
+				</Panel>
+			</PanelGrid>
+			<CompareAnswersDrawer
+				caseResult={comparedCase}
+				contenders={contenders}
+				rule={rule}
+				onClose={() => onSearch({ question: undefined })}
+			/>
+		</>
 	);
 }

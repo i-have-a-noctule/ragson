@@ -43,7 +43,7 @@ The brand is one violet bowler hat and the word `ragson` in Poppins SemiBold (60
 | `loader-trace.svg` | A violet line runs around one grey hat | Inline: buttons and table rows |
 | `loader-pulse.svg` | The two hats move apart and back | Small slots |
 
-The loaders are not used in the app yet.
+The app plays them through `shared/ui/Loader` (and above `shared/ui/ProgressBar`) in every loading state; `DESIGN.md` section 7, "Loading", says which one goes where.
 
 ## Notes
 

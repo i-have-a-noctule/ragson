@@ -31,3 +31,20 @@ test("an unknown result view falls back to the overview", () => {
 		view: "latency",
 	});
 });
+
+test("an unknown chart axis or question filter falls back to its default", () => {
+	expect(
+		experimentDetailSearchSchema.parse({
+			axis: "tokens",
+			questions: "some",
+			order: "random",
+		}),
+	).toEqual({});
+	expect(
+		experimentDetailSearchSchema.parse({
+			axis: "latency",
+			questions: "nobody_right",
+			order: "hardest",
+		}),
+	).toEqual({ axis: "latency", questions: "nobody_right", order: "hardest" });
+});

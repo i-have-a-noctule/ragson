@@ -9,6 +9,7 @@ import {
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 
 import { authQueries, authRedirectFor } from "@/features/auth";
+import { Loader } from "@/shared/ui/Loader";
 
 export interface RouterContext {
 	queryClient: QueryClient;
@@ -25,6 +26,10 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 		if (target) throw redirect(target);
 	},
 	component: RootComponent,
+	// Shown when the session check is slow, so the app start is never a blank screen.
+	pendingComponent: () => (
+		<Loader size="page" motion="merge" label="Starting Ragson" />
+	),
 });
 
 function RootComponent() {

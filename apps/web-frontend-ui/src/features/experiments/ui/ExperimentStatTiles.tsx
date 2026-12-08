@@ -1,11 +1,8 @@
 import { Check, CircleAlert, FlaskConical, RefreshCw } from "lucide-react";
-
-import { placeholderKeys } from "@/shared/lib/placeholder-keys";
+import { Loader } from "@/shared/ui/Loader";
 import { StatTile, StatTiles } from "@/shared/ui/StatTile";
 import { useExperiments } from "../api/experiment-queries";
 import { experimentStats } from "../model/experiment-stats";
-
-const TILE_COUNT = 4;
 
 export function ExperimentStatTiles() {
 	const experiments = useExperiments();
@@ -13,9 +10,7 @@ export function ExperimentStatTiles() {
 	if (!experiments.data)
 		return (
 			<StatTiles label="Experiment totals" isLoading>
-				{placeholderKeys(TILE_COUNT).map((key) => (
-					<span key={key} className="skeleton stat-tile-skeleton" />
-				))}
+				<Loader size="inline" motion="trace" label="Loading the totals" />
 			</StatTiles>
 		);
 	const stats = experimentStats(experiments.data);

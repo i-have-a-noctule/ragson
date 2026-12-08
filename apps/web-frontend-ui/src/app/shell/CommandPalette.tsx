@@ -4,6 +4,7 @@ import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { useExperiments } from "@/features/experiments";
 import { messageOf } from "@/shared/api/api-error";
 import { formatDateTime } from "@/shared/lib/format";
+import { Loader } from "@/shared/ui/Loader";
 import { matchesQuery } from "./command-palette-search";
 import { SECTIONS, type SectionInfo } from "./sections";
 
@@ -158,7 +159,11 @@ export function CommandPalette({
 							</section>
 						)}
 						{experiments.isPending && (
-							<span className="skeleton palette-skeleton" aria-hidden="true" />
+							<Loader
+								size="inline"
+								motion="trace"
+								label="Loading experiments"
+							/>
 						)}
 						{hasNoMatches && (
 							<p className="palette-note">
