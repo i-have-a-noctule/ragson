@@ -81,7 +81,7 @@ Live Wire is never a status color.
 
 ## 3. Typography
 
-Inter is the documented substitute for TT Hoves. JetBrains Mono is the code face.
+Inter is the documented substitute for TT Hoves. JetBrains Mono is the code face. Poppins SemiBold is only the face of the `ragson` wordmark, and the brand files draw it as outlines (section 5, "Brand"), so the console never loads Poppins.
 
 | Token | Size | Line height | Weight | Use |
 |---|---|---|---|---|
@@ -163,6 +163,15 @@ Elevation tokens:
 - Icon-only buttons need an `aria-label` and a tooltip.
 - Vendor marks (providers, stores) are the official SVGs in `public/logos/`, drawn with `BrandLogo`. A mono mark takes the current text color.
 
+### Brand
+
+The Ragson brand files live in `apps/web-frontend-ui/public/brand/`, and the app loads them at `/brand/...`. Its `README.md` lists every file and its use. Take a logo, an icon or a loader from that folder; never redraw the hat or set the name in live text as a logo.
+
+- **The logo** is one Signal Violet bowler and the word `ragson` in Poppins SemiBold. The brim stands on the baseline, the hat is two x-heights tall, and the gap is half an x-height.
+- **Versions:** horizontal (the full-width logo), stacked, square, the mark (the hat alone), the wordmark, app icons, the favicon and the social card. On a light ground use the `on-light` files (Deep Violet `#4b3fb0` and Obsidian).
+- **Two hats appear only in motion:** the loaders in `brand/motion/` move two clean solid hats, violet for contender A and white for contender B. A static logo never shows two hats.
+- **Where the console shows it:** the sidebar head (the mark in the health slot and the white wordmark), the gate screens (the horizontal logo) and the HTML head (favicon, touch icon, manifest, Open Graph card).
+
 ---
 
 ## 6. The console shell (Mission Control)
@@ -184,7 +193,7 @@ Elevation tokens:
 
 ### Sidebar (`app/shell/SectionRail`)
 - Obsidian surface, 248px wide when expanded, 72px collapsed, a top row of icons below 768px.
-- **Head:** the Ragson mark with the backend health LED, the name, and the health text.
+- **Head:** the Ragson mark (`/brand/logo/ragson-mark.svg`) with the backend health LED, the white wordmark at 14px, and the health text.
 - **Search:** a full-width search button that opens the command palette (`⌘K`).
 - **Groups:** Run, Data, Configure, with 11px uppercase labels.
 - **Item:** 18px icon, label, a 12px status line under the label, and an LED on the right. The status line is live data from that section (for example "1 running", "2 failed", "1 not indexed"). Hide the status line when there is no data. The current item has a Graphite fill, a hairline, a violet icon and a 3px violet marker on the left edge.
@@ -242,7 +251,7 @@ Self-check before a UI change is done: name the level of every screen, drawer an
 The two screens before sign-in are outside the three levels: no sidebar, no top bar, no `BackLink`. They use the Bowler layout:
 
 - The left half is the bowler image (`public/sign-in-bowler.jpg`), cropped to fill its half. On a phone it becomes a band above the form.
-- The right half is the form on the Void canvas, in one column of at most 380px: the Ragson mark with the backend status LED, the 24px title and one line of subhead, the inline alert, the fields, one full-width `primary` button, and, on `/setup` only, a 12px footnote with a `Terminal` icon that says where the setup token comes from.
+- The right half is the form on the Void canvas, in one column of at most 380px: the horizontal Ragson logo (`/brand/logo/ragson-logo-horizontal-on-dark.svg`, 32px high) with the backend status LED, the 24px title and one line of subhead, the inline alert, the fields, one full-width `primary` button, and, on `/setup` only, a 12px footnote with a `Terminal` icon that says where the setup token comes from.
 - Nothing is framed except the controls and the alert. The password field has a Show password `IconButton` inside it.
 
 ---

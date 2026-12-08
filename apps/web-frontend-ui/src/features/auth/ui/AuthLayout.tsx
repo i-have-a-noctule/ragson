@@ -28,8 +28,13 @@ export function AuthLayout({ title, description, children }: AuthLayoutProps) {
 			<main className="auth-main">
 				<div className="auth-column">
 					<div className="auth-brand">
-						<img className="auth-brand-mark" src="/ragson-mark.png" alt="" />
-						<span className="auth-brand-name">Ragson</span>
+						<img
+							className="auth-brand-logo"
+							src="/brand/logo/ragson-logo-horizontal-on-dark.svg"
+							alt="Ragson"
+							width="776"
+							height="197"
+						/>
 						<span className="auth-status">
 							<span
 								className="signal-led"

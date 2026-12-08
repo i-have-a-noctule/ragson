@@ -47,15 +47,9 @@
 	gap: var(--spacing-12);
 }
 
-.auth-brand-mark {
-	width: 28px;
-	height: auto;
-}
-
-.auth-brand-name {
-	font-size: var(--text-body-sm);
-	font-weight: var(--font-weight-medium);
-	color: var(--text-strong);
+.auth-brand-logo {
+	width: auto;
+	height: 32px;
 }
 
 .auth-status {
