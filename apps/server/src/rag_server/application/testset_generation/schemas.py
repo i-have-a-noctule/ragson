@@ -6,15 +6,16 @@ from rag_sdk.core.progress import ProgressUpdate
 from rag_sdk.core.schemas import FrozenModel, ModelUsage
 from rag_server.application.jobs.schemas import JobStatus
 from rag_server.application.providers.role_schemas import ProviderSelection
-from rag_server.infrastructure.app_database.schemas import MAXIMUM_TESTSET_NAME_LENGTH, TestPlan
-
-DEFAULT_GENERATED_CASE_COUNT = 30
-MINIMUM_GENERATED_CASE_COUNT = 5
+from rag_server.infrastructure.app_database.schemas import (
+    MAXIMUM_TESTSET_NAME_LENGTH,
+    TestPlan,
+    TestsetDepth,
+)
 
 
 class TestsetGenerationRequest(FrozenModel):
     knowledge_base_id: str = Field(min_length=1)
-    case_count: int = Field(default=DEFAULT_GENERATED_CASE_COUNT, ge=MINIMUM_GENERATED_CASE_COUNT)
+    depth: TestsetDepth = TestsetDepth.BALANCED
     name: str | None = Field(default=None, min_length=1, max_length=MAXIMUM_TESTSET_NAME_LENGTH)
     language_model: ProviderSelection | None = None
 
@@ -22,6 +23,7 @@ class TestsetGenerationRequest(FrozenModel):
 class TestsetGeneration(BaseModel):
     generation_id: str
     knowledge_base_id: str
+    depth: TestsetDepth
     case_count: int
     status: JobStatus = JobStatus.PENDING
     progress: ProgressUpdate | None = None

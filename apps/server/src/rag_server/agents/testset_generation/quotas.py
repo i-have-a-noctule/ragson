@@ -50,9 +50,12 @@ def _planned_quotas(
 
 
 def normalised_quotas(
-    plan: TestPlan, profile: KnowledgeBaseProfile, case_count: int
+    plan: TestPlan,
+    profile: KnowledgeBaseProfile,
+    case_count: int,
+    allowed_query_types: frozenset[QueryType],
 ) -> tuple[QueryTypeQuota, ...]:
-    supported = supported_query_types(profile)
+    supported = supported_query_types(profile) & allowed_query_types
     planned = _planned_quotas(plan, supported)
     minimum_unanswerable = math.ceil(MINIMUM_UNANSWERABLE_FRACTION * case_count)
     planned_unanswerable = planned.get(QueryType.UNANSWERABLE)

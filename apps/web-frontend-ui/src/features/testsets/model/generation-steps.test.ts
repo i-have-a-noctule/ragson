@@ -21,6 +21,7 @@ test("captions each generation step", () => {
 const generation: TestsetGeneration = {
 	generation_id: "g",
 	knowledge_base_id: "small_kb",
+	depth: "balanced",
 	case_count: 30,
 	status: "running",
 	language_model: { connection_id: "c", model: "m" },

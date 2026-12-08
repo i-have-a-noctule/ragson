@@ -50,7 +50,7 @@ QUERY_TYPE_GUIDE: dict[QueryType, str] = {
 
 TEST_PLAN_INSTRUCTION = """You design an evaluation testset that tells retrieval-augmented \
 generation (RAG) architectures apart, for the knowledge base profiled below.
-Plan {case_count} test cases in total, mixing these query types:
+Plan {case_count} test cases in total. Use only these query types:
 {query_types}
 
 Rules:
@@ -70,8 +70,8 @@ the seed asks for.
 Rules:
 - Questions are standalone. Never say "according to the document", "the passage" or \
 "the context".
-- Vary the persona (new hire, manager, expert), the style (search-like or conversational) and \
-the length.
+- Ask as one of these personas, and spread the cases across them: {personas}.
+- Write in one of these styles, and spread the cases across them: {styles}. Vary the length.
 - paraphrase questions avoid the key terms of the source; exact_term questions include them \
 verbatim.
 - Answers are short and atomic: at most two sentences.
@@ -85,9 +85,11 @@ not cover. Their expected_source_paths and evidence are empty and their expected
 - Write in the language of the knowledge base content."""
 
 
-def _query_type_lines() -> str:
+def _query_type_lines(query_types: frozenset[QueryType]) -> str:
     return "\n".join(
-        f"- {query_type.value}: {guide}" for query_type, guide in QUERY_TYPE_GUIDE.items()
+        f"- {query_type.value}: {guide}"
+        for query_type, guide in QUERY_TYPE_GUIDE.items()
+        if query_type in query_types
     )
 
 
@@ -136,7 +138,8 @@ class TestPlanPrompt(Prompt):
     def _render(self, request: FrozenModel) -> str:
         plan_request = TestPlanPromptRequest.model_validate(request)
         instruction = TEST_PLAN_INSTRUCTION.format(
-            case_count=plan_request.case_count, query_types=_query_type_lines()
+            case_count=plan_request.case_count,
+            query_types=_query_type_lines(plan_request.query_types),
         )
         return f"{instruction}\n\n{_rendered_profile(plan_request.profile)}"
 
@@ -148,7 +151,9 @@ class CaseWritingPrompt(Prompt):
     def _render(self, request: FrozenModel) -> str:
         writing_request = CaseWritingPromptRequest.model_validate(request)
         instruction = CASE_WRITING_INSTRUCTION.format(
-            unanswerable_answer=UNANSWERABLE_EXPECTED_ANSWER
+            unanswerable_answer=UNANSWERABLE_EXPECTED_ANSWER,
+            personas=", ".join(writing_request.personas),
+            styles=", ".join(writing_request.styles),
         )
         seeds = "\n\n".join(
             _rendered_seed(position, seed, writing_request.concept_characters)

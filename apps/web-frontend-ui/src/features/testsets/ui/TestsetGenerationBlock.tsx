@@ -1,5 +1,6 @@
 import { Sparkles } from "lucide-react";
 import { formatCost, formatDateTime, formatInt } from "@/shared/lib/format";
+import { GENERATION_DEPTHS } from "../model/generation-depths";
 import type { TestsetGenerationSummary } from "../model/testset-types";
 import { TestPlanTable } from "./TestPlanTable";
 
@@ -21,6 +22,8 @@ export function TestsetGenerationBlock({
 					{formatDateTime(generation.generated_at)}. The evidence check dropped{" "}
 					{formatInt(generation.cases_dropped)}. Cost:{" "}
 					{formatCost(generation.usage?.cost_usd)}.
+					{generation.depth &&
+						` Depth: ${GENERATION_DEPTHS[generation.depth].title}.`}
 				</p>
 			</div>
 			<p className="subhead">{generation.plan.summary}</p>

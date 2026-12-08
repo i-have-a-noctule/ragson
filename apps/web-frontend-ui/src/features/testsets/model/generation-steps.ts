@@ -13,9 +13,6 @@ export const generationCaption = (
 	progress: ProgressUpdate | null | undefined,
 ) => progressCaption(progress, GENERATION_STEPS);
 
-export const GENERATION_SIZES = [15, 30, 60] as const;
-export const DEFAULT_GENERATION_SIZE = 30;
-
 // The server caps the target at three cases per concept, so the plan holds the real count.
 export const targetCaseCount = (generation: TestsetGeneration) =>
 	generation.plan
