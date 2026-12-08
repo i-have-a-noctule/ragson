@@ -2,8 +2,8 @@ import posixpath
 import re
 from collections.abc import Sequence
 
+from rag_sdk.authoring.asset_writer import INDEX_FILE_NAME
 from rag_sdk.authoring.block_rendering import render_blocks
-from rag_sdk.authoring.okf_writer import INDEX_FILE_NAME
 from rag_sdk.authoring.schemas import (
     BundleComposerName,
     BundleLayout,

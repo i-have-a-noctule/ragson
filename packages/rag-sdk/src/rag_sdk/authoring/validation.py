@@ -1,3 +1,4 @@
+import posixpath
 from abc import abstractmethod
 from typing import ClassVar, final
 
@@ -5,10 +6,19 @@ from rag_sdk.authoring.schemas import (
     BundleValidationRequest,
     BundleValidationResult,
     BundleValidatorName,
+    ValidationFinding,
     ValidationSeverity,
 )
 from rag_sdk.core.component import Component
 from rag_sdk.tracing.schemas import ObservationUpdate, SpanRequest
+
+HIDDEN_PATH_PREFIX = "."
+
+
+def is_in_hidden_folder(finding: ValidationFinding) -> bool:
+    if finding.path is None:
+        return False
+    return any(part.startswith(HIDDEN_PATH_PREFIX) for part in finding.path.split(posixpath.sep))
 
 
 class BundleValidator(Component):
@@ -22,7 +32,17 @@ class BundleValidator(Component):
             metadata={"component": self.name, "bundle_root": str(request.bundle_root)},
         )
         with self._tracing.span(span) as observation:
-            validation = self._validate(request)
+            # The parse cache (`.parsed/`) is derived data, never an OKF concept.
+            raw_validation = self._validate(request)
+            validation = raw_validation.model_copy(
+                update={
+                    "findings": tuple(
+                        finding
+                        for finding in raw_validation.findings
+                        if not is_in_hidden_folder(finding)
+                    )
+                }
+            )
             observation.update(
                 ObservationUpdate(
                     metadata={

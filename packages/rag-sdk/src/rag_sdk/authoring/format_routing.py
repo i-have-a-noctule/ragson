@@ -1,5 +1,6 @@
 import posixpath
 
+from rag_sdk.authoring.asset_writer import INDEX_FILE_NAME
 from rag_sdk.authoring.base import BundleComposer
 from rag_sdk.authoring.bundle_assembly import (
     DOCUMENT_NOUN,
@@ -8,7 +9,6 @@ from rag_sdk.authoring.bundle_assembly import (
     relative_link,
 )
 from rag_sdk.authoring.errors import NoConvertibleDocumentsError
-from rag_sdk.authoring.okf_writer import INDEX_FILE_NAME
 from rag_sdk.authoring.schemas import (
     PROFILING_TABLES_STEP,
     BundleLayout,

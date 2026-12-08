@@ -9,7 +9,9 @@ from rag_sdk.conversion.schemas import ConversionResult, DocumentBlock, SourceDo
 from rag_sdk.core.schemas import FrozenModel, ModelUsage, Score
 from rag_sdk.tables.schemas import StoredTable, TableProfile
 
-OKF_VERSION = "0.2"
+OKF_VERSION = "0.3"
+LEGACY_OKF_VERSION = "0.2"
+DRAFT_STEP_WRITING = "writing"
 
 COMPOSITION_STEP_SEGMENTING = "segmenting"
 COMPOSITION_STEP_CLUSTERING = "clustering"
@@ -146,10 +148,38 @@ class ComposedLogEntry(FrozenModel):
     lines: tuple[str, ...]
 
 
+class AssetEntry(FrozenModel):
+    path: str = Field(min_length=1)
+    source_file_name: str = Field(min_length=1)
+    concept_type: ConceptType
+    title: str = Field(min_length=1)
+    description: str
+    tags: tuple[str, ...] = ()
+    summary: str | None = None
+    related: tuple[str, ...] = ()
+    parsed: bool
+
+
+class AssetFolder(FrozenModel):
+    directory: str
+    title: str = Field(min_length=1)
+    intro: str = ""
+
+
+class AssetBundle(FrozenModel):
+    knowledge_base_id: str = Field(min_length=1)
+    title: str = Field(min_length=1)
+    description: str | None = None
+    okf_version: Literal["0.3"] = OKF_VERSION
+    assets: tuple[AssetEntry, ...]
+    folders: tuple[AssetFolder, ...]
+    log: tuple[ComposedLogEntry, ...]
+
+
 class ComposedBundle(FrozenModel):
     knowledge_base_id: str
     title: str
-    okf_version: Literal["0.2"] = OKF_VERSION
+    okf_version: Literal["0.2"] = LEGACY_OKF_VERSION
     concepts: tuple[ComposedConcept, ...]
     indexes: tuple[ComposedIndex, ...]
     log: tuple[ComposedLogEntry, ...]

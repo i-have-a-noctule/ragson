@@ -1,9 +1,10 @@
 from collections.abc import Sequence
 from pathlib import Path
 
+from rag_sdk.authoring.asset_writer import INDEX_FILE_NAME, LOG_FILE_NAME, LOG_TITLE
 from rag_sdk.authoring.errors import BundleValidatorUnavailableError
 from rag_sdk.authoring.format_routing import FormatRoutedAuthoring
-from rag_sdk.authoring.okf_writer import INDEX_FILE_NAME, LOG_FILE_NAME, LOG_TITLE, write_okf_bundle
+from rag_sdk.authoring.okf_writer import write_okf_bundle
 from rag_sdk.authoring.okflint_manifest import okflint_manifest_yaml
 from rag_sdk.authoring.schemas import (
     BundleComposerName,

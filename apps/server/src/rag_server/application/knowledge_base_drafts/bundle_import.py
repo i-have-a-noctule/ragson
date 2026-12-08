@@ -4,7 +4,7 @@ import zipfile
 from collections.abc import Sequence
 from pathlib import Path, PurePosixPath
 
-from rag_sdk.authoring.okf_writer import INDEX_FILE_NAME, LOG_FILE_NAME, LOG_TITLE
+from rag_sdk.authoring.asset_writer import INDEX_FILE_NAME, LOG_FILE_NAME, LOG_TITLE
 from rag_sdk.authoring.schemas import ConceptType
 from rag_sdk.knowledge.okf_loader import OKFKnowledgeBaseLoader
 from rag_sdk.knowledge.schemas import KnowledgeBaseSource
