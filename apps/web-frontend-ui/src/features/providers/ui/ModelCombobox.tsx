@@ -36,7 +36,7 @@ import {
 	formatHardware,
 	sourcesHeading,
 } from "../model/model-option-facts";
-import { modelCreatorLogo } from "../model/provider-logos";
+import { modelCreatorLogo, modelLogo } from "../model/provider-logos";
 import {
 	isFromCreator,
 	modelCreatorLabel,
@@ -48,6 +48,7 @@ import type {
 	ProviderCapability,
 } from "../model/provider-types";
 import { LocalModelConfirmDialog } from "./LocalModelConfirmDialog";
+import { ModelName } from "./ModelName";
 
 const NO_LOCAL_MODELS = [] as const;
 const CATALOG_LISTING = { live: false } as const;
@@ -102,6 +103,7 @@ export function ModelCombobox({
 		isFromCreator(option, creatorFilter),
 	);
 	const benchmarkSources = benchmarkSourcesOf(options);
+	const valueLogo = modelLogo(value);
 	const isUndownloadedLocalModel = downloadable.some(
 		({ option }) => option.model === value,
 	);
@@ -164,7 +166,11 @@ export function ModelCombobox({
 							<div
 								className="model-combobox-field"
 								data-open={isOpen || undefined}
+								data-has-logo={valueLogo ? true : undefined}
 							>
+								{valueLogo && (
+									<BrandLogo className="model-combobox-logo" logo={valueLogo} />
+								)}
 								<CommandInput
 									ref={inputRef}
 									value={value}
@@ -211,7 +217,10 @@ export function ModelCombobox({
 										value={option.model}
 										onSelect={chooseModel}
 									>
-										<span className="model-combobox-id">{option.model}</span>
+										<ModelName
+											model={option.model}
+											className="model-combobox-id"
+										/>
 										<span className="model-combobox-facts">
 											<span
 												className="menu-item-meta"

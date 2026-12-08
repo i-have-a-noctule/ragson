@@ -85,18 +85,29 @@ function SelectLabel({
 	);
 }
 
+// The description shows only in the list: the trigger repeats the ItemText alone.
 function SelectItem({
 	className,
 	children,
+	description,
 	...props
-}: React.ComponentProps<typeof SelectPrimitive.Item>) {
+}: React.ComponentProps<typeof SelectPrimitive.Item> & {
+	description?: React.ReactNode;
+}) {
 	return (
 		<SelectPrimitive.Item
 			data-slot="select-item"
 			className={cn("menu-item", className)}
 			{...props}
 		>
-			<SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
+			{description ? (
+				<span className="menu-item-text">
+					<SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
+					<span className="menu-item-description">{description}</span>
+				</span>
+			) : (
+				<SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
+			)}
 			<SelectPrimitive.ItemIndicator className="menu-item-check">
 				<CheckIcon aria-hidden="true" />
 			</SelectPrimitive.ItemIndicator>

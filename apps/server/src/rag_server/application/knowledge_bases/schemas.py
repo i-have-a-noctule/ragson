@@ -40,6 +40,8 @@ class KnowledgeBaseInfo(FrozenModel):
     last_ingested_at: datetime | None
     embedding_model: str | None
     last_ingestion_error: str | None
+    # Built-in knowledge bases have no upload manifest, so they have no creation date.
+    created_at: datetime | None = None
     # Uploaded knowledge bases only: the files and how each kind of file was turned into concepts.
     source_files: tuple[KnowledgeBaseSourceFile, ...] = ()
     composer: BundleComposerName | None = None

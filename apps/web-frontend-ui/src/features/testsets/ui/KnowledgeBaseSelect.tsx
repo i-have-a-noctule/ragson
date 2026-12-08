@@ -1,9 +1,13 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Check } from "lucide-react";
 
-import { displayNameOf, useKnowledgeBases } from "@/features/knowledge-bases";
+import {
+	describeKnowledgeBaseChoice,
+	displayNameOf,
+	orderKnowledgeBaseChoices,
+	useKnowledgeBases,
+} from "@/features/knowledge-bases";
 import { messageOf } from "@/shared/api/api-error";
-import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import {
 	Select,
@@ -38,7 +42,8 @@ export function KnowledgeBaseSelect({
 				{messageOf(knowledgeBases.error, "Could not load the knowledge bases.")}
 			</Alert>
 		);
-	const knowledgeBaseIds = knowledgeBases.data.map(
+	const orderedKnowledgeBases = orderKnowledgeBaseChoices(knowledgeBases.data);
+	const knowledgeBaseIds = orderedKnowledgeBases.map(
 		(knowledgeBase) => knowledgeBase.id,
 	);
 	const namesById = new Map(
@@ -50,7 +55,7 @@ export function KnowledgeBaseSelect({
 	const metaById = new Map(
 		knowledgeBases.data.map((knowledgeBase) => [
 			knowledgeBase.id,
-			`${formatInt(knowledgeBase.documents)} ${knowledgeBase.documents === 1 ? "document" : "documents"}${knowledgeBase.ingested ? "" : " · No index"}`,
+			`${describeKnowledgeBaseChoice(knowledgeBase)}${knowledgeBase.ingested ? "" : " · No index"}`,
 		]),
 	);
 	const isUnlisted = value !== null && !knowledgeBaseIds.includes(value);
@@ -74,7 +79,13 @@ export function KnowledgeBaseSelect({
 				</SelectTrigger>
 				<SelectContent>
 					{choices.map((knowledgeBaseId) => (
-						<SelectItem key={knowledgeBaseId} value={knowledgeBaseId}>
+						<SelectItem
+							key={knowledgeBaseId}
+							value={knowledgeBaseId}
+							description={
+								metaById.get(knowledgeBaseId) ?? MISSING_KNOWLEDGE_BASE_META
+							}
+						>
 							{namesById.get(knowledgeBaseId) ?? knowledgeBaseId}
 						</SelectItem>
 					))}

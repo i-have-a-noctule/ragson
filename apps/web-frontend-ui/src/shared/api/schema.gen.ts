@@ -2574,6 +2574,8 @@ export interface components {
             /** Chunks */
             chunks: number;
             composer?: components["schemas"]["BundleComposerName"] | null;
+            /** Created At */
+            created_at?: string | null;
             /** Description */
             description: string | null;
             /** Documents */
@@ -2619,6 +2621,8 @@ export interface components {
             /** Chunks */
             chunks: number;
             composer?: components["schemas"]["BundleComposerName"] | null;
+            /** Created At */
+            created_at?: string | null;
             /** Description */
             description: string | null;
             /** Documents */

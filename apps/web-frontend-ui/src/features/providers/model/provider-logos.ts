@@ -1,4 +1,5 @@
 import type { BrandLogoAsset } from "@/shared/ui/BrandLogo";
+import { modelCreatorOf } from "./provider-popularity";
 import type { ProviderType } from "./provider-types";
 
 const mono = (name: string): BrandLogoAsset => ({
@@ -91,3 +92,13 @@ export const MODEL_CREATOR_LOGOS: Readonly<Record<string, BrandLogoAsset>> = {
 
 export const modelCreatorLogo = (creator: string): BrandLogoAsset | null =>
 	MODEL_CREATOR_LOGOS[creator] ?? null;
+
+/** The mark of the model's maker when its id names one (`openai/...`), else the mark of the provider that serves it. */
+export function modelLogo(
+	modelId: string,
+	providerType: ProviderType | null = null,
+): BrandLogoAsset | null {
+	const creator = modelCreatorOf(modelId);
+	const creatorLogo = creator ? modelCreatorLogo(creator) : null;
+	return creatorLogo ?? (providerType ? PROVIDER_LOGOS[providerType] : null);
+}

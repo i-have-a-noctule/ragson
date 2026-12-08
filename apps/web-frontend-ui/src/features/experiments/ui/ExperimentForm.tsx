@@ -5,6 +5,7 @@ import {
 	ArrowRight,
 	Database,
 	FlaskConical,
+	Info,
 	Layers,
 	Play,
 	Plus,
@@ -12,7 +13,13 @@ import {
 	Users,
 } from "lucide-react";
 import { type SyntheticEvent, useRef, useState } from "react";
-import { displayNameOf, useKnowledgeBases } from "@/features/knowledge-bases";
+import {
+	describeKnowledgeBaseChoice,
+	displayNameOf,
+	NO_INDEX_REASON,
+	orderKnowledgeBaseChoices,
+	useKnowledgeBases,
+} from "@/features/knowledge-bases";
 import {
 	type ProviderSelections,
 	useProviders,
@@ -90,7 +97,10 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 	const sharedLanguageModel = useRoleDefault("llm")?.model ?? null;
 	const correctnessJudge = useRoleDefault("decision");
 	const submitExperiment = useSubmitExperiment();
-	const ingestedKnowledgeBases = (knowledgeBases.data ?? []).filter(
+	const knowledgeBaseChoices = orderKnowledgeBaseChoices(
+		knowledgeBases.data ?? [],
+	);
+	const ingestedKnowledgeBases = knowledgeBaseChoices.filter(
 		(knowledgeBase) => knowledgeBase.ingested,
 	);
 	const [step, setStep] = useState<FormStep>("setup");
@@ -363,16 +373,26 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 											<SelectValue placeholder="No knowledge base has an index yet" />
 										</SelectTrigger>
 										<SelectContent>
-											{knowledgeBases.data.map((knowledgeBase) => (
+											{knowledgeBaseChoices.map((knowledgeBase) => (
 												<SelectItem
 													key={knowledgeBase.id}
 													value={knowledgeBase.id}
 													disabled={!knowledgeBase.ingested}
+													description={
+														<>
+															<span>
+																{describeKnowledgeBaseChoice(knowledgeBase)}
+															</span>
+															{!knowledgeBase.ingested && (
+																<span className="menu-item-reason">
+																	<Info aria-hidden="true" />
+																	{NO_INDEX_REASON}
+																</span>
+															)}
+														</>
+													}
 												>
 													{displayNameOf(knowledgeBase)}
-													{!knowledgeBase.ingested && (
-														<span className="tag tag-warn">No index</span>
-													)}
 												</SelectItem>
 											))}
 										</SelectContent>
@@ -393,7 +413,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 									ingestedKnowledgeBases.length <
 										knowledgeBases.data.length && (
 										<p className="hint">
-											Knowledge bases marked No index cannot run yet.{" "}
+											Knowledge bases without an index cannot run yet.{" "}
 											<Link to="/knowledge-bases">
 												Build an index
 												<ArrowRight size={12} aria-hidden="true" />

@@ -148,6 +148,7 @@ def _knowledge_base_info(
         last_ingested_at=manifest.last_ingested_at if manifest else None,
         embedding_model=manifest.embedding_model if manifest else None,
         last_ingestion_error=last_ingestion_error_for(knowledge_base_id),
+        created_at=upload_manifest.created_at if upload_manifest else None,
         source_files=tuple(
             KnowledgeBaseSourceFile(
                 file_name=document.file_name,
