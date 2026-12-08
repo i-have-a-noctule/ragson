@@ -2,7 +2,7 @@ export PYTHONPATH := packages/rag-sdk/src:apps/server/src
 
 WEB := pnpm --filter web-frontend-ui
 
-.PHONY: install infra-up infra-down dev dev-server dev-web dev-ready build-web admin-reset-password test test-sdk test-server bench-experiments lint format check-api-contract refresh-model-benchmarks check
+.PHONY: install infra-up infra-down dev dev-server dev-web dev-ready build-web admin-reset-password test test-sdk test-server bench-experiments lint format check-api-contract check-judge refresh-model-benchmarks check
 
 install:
 	uv sync
@@ -64,6 +64,10 @@ check-api-contract:
 	$(WEB) generate:api
 	git diff --exit-code -- apps/web-frontend-ui/src/shared/api/schema.gen.ts || (echo "API contract changed: run 'pnpm --filter web-frontend-ui generate:api' and commit the regenerated wire types"; exit 1)
 	$(WEB) exec tsc --noEmit
+
+# Calls the paid decision model once per golden case, so it stays out of `make check`.
+check-judge:
+	uv run python -m rag_server.judge_check $(ARGS)
 
 refresh-model-benchmarks:
 	uv run python apps/server/scripts/refresh_model_benchmarks.py

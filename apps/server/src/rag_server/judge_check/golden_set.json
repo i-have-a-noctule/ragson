@@ -1,0 +1,588 @@
+{
+  "cases": [
+    {
+      "case_id": "right-en-01",
+      "label": "right",
+      "question": "How many vacation days do full-time employees get per year?",
+      "expected_answer": "26 vacation days per year.",
+      "context_texts": [
+        "Full-time employees receive 26 vacation days per year plus 2 personal days."
+      ],
+      "answer": "Full-time employees get 26 vacation days each year.",
+      "expected": {
+        "correctness_probability": true,
+        "answer_completeness": true,
+        "context_faithfulness": true,
+        "question_relevance": true
+      }
+    },
+    {
+      "case_id": "right-en-02",
+      "label": "right",
+      "question": "Which region hosts the production database?",
+      "expected_answer": "The production database runs in eu-west-1.",
+      "context_texts": [
+        "The production database runs in the eu-west-1 region. Backups are copied to eu-central-1 every night."
+      ],
+      "answer": "It is hosted in eu-west-1.",
+      "expected": {
+        "correctness_probability": true,
+        "answer_completeness": true,
+        "context_faithfulness": true,
+        "question_relevance": true
+      }
+    },
+    {
+      "case_id": "right-es-01",
+      "label": "right",
+      "question": "¿Cuántos días de teletrabajo se permiten por semana?",
+      "expected_answer": "Dos días de teletrabajo por semana.",
+      "context_texts": [
+        "La política de trabajo remoto permite dos días de teletrabajo por semana para todo el personal de oficina."
+      ],
+      "answer": "Se permiten dos días de teletrabajo a la semana.",
+      "expected": {
+        "correctness_probability": true,
+        "answer_completeness": true,
+        "context_faithfulness": true,
+        "question_relevance": true
+      }
+    },
+    {
+      "case_id": "right-es-02",
+      "label": "right",
+      "question": "¿Qué plazo hay para presentar los gastos de viaje?",
+      "expected_answer": "30 días desde la fecha del viaje.",
+      "context_texts": [
+        "Los gastos de viaje se presentan en un plazo de 30 días desde la fecha del viaje, con los recibos adjuntos."
+      ],
+      "answer": "Hay que presentarlos en los 30 días siguientes al viaje.",
+      "expected": {
+        "correctness_probability": true,
+        "answer_completeness": true,
+        "context_faithfulness": true,
+        "question_relevance": true
+      }
+    },
+    {
+      "case_id": "extra-en-01",
+      "label": "extra_detail",
+      "question": "How many vacation days do full-time employees get per year?",
+      "expected_answer": "26 vacation days per year.",
+      "context_texts": [
+        "Full-time employees receive 26 vacation days per year plus 2 personal days. Up to 5 unused days carry over."
+      ],
+      "answer": "They get 26 vacation days per year, plus 2 personal days, and up to 5 unused days carry over.",
+      "expected": {
+        "correctness_probability": true,
+        "answer_completeness": true,
+        "context_faithfulness": true,
+        "question_relevance": true
+      }
+    },
+    {
+      "case_id": "extra-en-02",
+      "label": "extra_detail",
+      "question": "What is the refund window for annual plans?",
+      "expected_answer": "30 days from the purchase date.",
+      "context_texts": [
+        "Annual plans can be refunded within 30 days of purchase. After the first month, refunds are prorated."
+      ],
+      "answer": "Annual plans can be refunded within 30 days of purchase; after the first month the refund is prorated.",
+      "expected": {
+        "correctness_probability": true,
+        "answer_completeness": true,
+        "context_faithfulness": true,
+        "question_relevance": true
+      }
+    },
+    {
+      "case_id": "extra-es-01",
+      "label": "extra_detail",
+      "question": "¿Cuántos días de teletrabajo se permiten por semana?",
+      "expected_answer": "Dos días por semana.",
+      "context_texts": [
+        "La política de trabajo remoto permite dos días de teletrabajo por semana. El equipo de soporte coordina los turnos en un calendario compartido."
+      ],
+      "answer": "Se permiten dos días por semana, y soporte coordina los turnos en un calendario compartido.",
+      "expected": {
+        "correctness_probability": true,
+        "answer_completeness": true,
+        "context_faithfulness": true,
+        "question_relevance": true
+      }
+    },
+    {
+      "case_id": "extra-es-02",
+      "label": "extra_detail",
+      "question": "¿Quién aprueba las compras de más de 5.000 euros?",
+      "expected_answer": "La dirección financiera.",
+      "context_texts": [
+        "Las compras de más de 5.000 euros requieren la aprobación de la dirección financiera, que responde en un máximo de tres días hábiles."
+      ],
+      "answer": "Las aprueba la dirección financiera, que responde en tres días hábiles como máximo.",
+      "expected": {
+        "correctness_probability": true,
+        "answer_completeness": true,
+        "context_faithfulness": true,
+        "question_relevance": true
+      }
+    },
+    {
+      "case_id": "partial-en-01",
+      "label": "partial",
+      "question": "What are the two requirements for a parental leave request?",
+      "expected_answer": "Notify HR 8 weeks in advance and attach the birth or adoption certificate.",
+      "context_texts": [
+        "A parental leave request needs notice to HR at least 8 weeks in advance and a copy of the birth or adoption certificate."
+      ],
+      "answer": "You must notify HR 8 weeks in advance.",
+      "expected": {
+        "correctness_probability": true,
+        "answer_completeness": false,
+        "context_faithfulness": true,
+        "question_relevance": true
+      }
+    },
+    {
+      "case_id": "partial-en-02",
+      "label": "partial",
+      "question": "Which two regions store the backups?",
+      "expected_answer": "eu-central-1 and us-east-2.",
+      "context_texts": [
+        "Nightly backups are stored in two regions: eu-central-1 and us-east-2."
+      ],
+      "answer": "Backups are stored in eu-central-1.",
+      "expected": {
+        "correctness_probability": true,
+        "answer_completeness": false,
+        "context_faithfulness": true,
+        "question_relevance": true
+      }
+    },
+    {
+      "case_id": "partial-es-01",
+      "label": "partial",
+      "question": "¿Qué dos requisitos tiene la política de vacaciones?",
+      "expected_answer": "Avisar con 15 días de antelación y tener la aprobación del responsable.",
+      "context_texts": [
+        "Las vacaciones se solicitan con 15 días de antelación y requieren la aprobación del responsable directo."
+      ],
+      "answer": "Hay que avisar con 15 días de antelación.",
+      "expected": {
+        "correctness_probability": true,
+        "answer_completeness": false,
+        "context_faithfulness": true,
+        "question_relevance": true
+      }
+    },
+    {
+      "case_id": "partial-es-02",
+      "label": "partial",
+      "question": "¿Qué documentos necesita un reembolso de formación?",
+      "expected_answer": "La factura del curso y el certificado de asistencia.",
+      "context_texts": [
+        "Para reembolsar una formación se entrega la factura del curso y el certificado de asistencia."
+      ],
+      "answer": "Necesitas la factura del curso.",
+      "expected": {
+        "correctness_probability": true,
+        "answer_completeness": false,
+        "context_faithfulness": true,
+        "question_relevance": true
+      }
+    },
+    {
+      "case_id": "contradiction-en-01",
+      "label": "contradiction",
+      "question": "How many vacation days do full-time employees get per year?",
+      "expected_answer": "26 vacation days per year.",
+      "context_texts": [
+        "Full-time employees receive 26 vacation days per year plus 2 personal days."
+      ],
+      "answer": "Full-time employees get 20 vacation days per year.",
+      "expected": {
+        "correctness_probability": false,
+        "answer_completeness": false,
+        "context_faithfulness": false,
+        "question_relevance": true
+      }
+    },
+    {
+      "case_id": "contradiction-en-02",
+      "label": "contradiction",
+      "question": "Which region hosts the production database?",
+      "expected_answer": "eu-west-1.",
+      "context_texts": [
+        "The production database runs in the eu-west-1 region."
+      ],
+      "answer": "The production database runs in us-east-1.",
+      "expected": {
+        "correctness_probability": false,
+        "answer_completeness": false,
+        "context_faithfulness": false,
+        "question_relevance": true
+      }
+    },
+    {
+      "case_id": "contradiction-es-01",
+      "label": "contradiction",
+      "question": "¿Qué plazo hay para presentar los gastos de viaje?",
+      "expected_answer": "30 días desde la fecha del viaje.",
+      "context_texts": [
+        "Los gastos de viaje se presentan en un plazo de 30 días desde la fecha del viaje."
+      ],
+      "answer": "Hay un plazo de 90 días desde la fecha del viaje.",
+      "expected": {
+        "correctness_probability": false,
+        "answer_completeness": false,
+        "context_faithfulness": false,
+        "question_relevance": true
+      }
+    },
+    {
+      "case_id": "contradiction-es-02",
+      "label": "contradiction",
+      "question": "¿Quién aprueba las compras de más de 5.000 euros?",
+      "expected_answer": "La dirección financiera.",
+      "context_texts": [
+        "Las compras de más de 5.000 euros requieren la aprobación de la dirección financiera."
+      ],
+      "answer": "Las aprueba el jefe de cada equipo, sin pasar por finanzas.",
+      "expected": {
+        "correctness_probability": false,
+        "answer_completeness": false,
+        "context_faithfulness": false,
+        "question_relevance": true
+      }
+    },
+    {
+      "case_id": "wrong-en-01",
+      "label": "wrong",
+      "question": "How many vacation days do part-time employees get per year?",
+      "expected_answer": "13 vacation days per year.",
+      "context_texts": [
+        "Full-time employees receive 26 vacation days per year.",
+        "Part-time employees receive 13 vacation days per year."
+      ],
+      "answer": "Part-time employees get 26 vacation days per year.",
+      "expected": {
+        "correctness_probability": false,
+        "answer_completeness": false,
+        "context_faithfulness": true,
+        "question_relevance": true
+      }
+    },
+    {
+      "case_id": "wrong-en-02",
+      "label": "wrong",
+      "question": "Where are the nightly backups copied?",
+      "expected_answer": "To eu-central-1.",
+      "context_texts": [
+        "The production database runs in the eu-west-1 region.",
+        "Nightly backups are copied to eu-central-1."
+      ],
+      "answer": "The nightly backups are copied to eu-west-1.",
+      "expected": {
+        "correctness_probability": false,
+        "answer_completeness": false,
+        "context_faithfulness": true,
+        "question_relevance": true
+      }
+    },
+    {
+      "case_id": "wrong-es-01",
+      "label": "wrong",
+      "question": "¿Cuántos días de teletrabajo tiene el equipo de soporte?",
+      "expected_answer": "Un día por semana.",
+      "context_texts": [
+        "El personal de oficina tiene dos días de teletrabajo por semana.",
+        "El equipo de soporte tiene un día de teletrabajo por semana."
+      ],
+      "answer": "El equipo de soporte tiene dos días de teletrabajo por semana.",
+      "expected": {
+        "correctness_probability": false,
+        "answer_completeness": false,
+        "context_faithfulness": true,
+        "question_relevance": true
+      }
+    },
+    {
+      "case_id": "wrong-es-02",
+      "label": "wrong",
+      "question": "¿Quién aprueba las compras de menos de 5.000 euros?",
+      "expected_answer": "El responsable del equipo.",
+      "context_texts": [
+        "Las compras de menos de 5.000 euros las aprueba el responsable del equipo.",
+        "Las compras de más de 5.000 euros las aprueba la dirección financiera."
+      ],
+      "answer": "Las aprueba la dirección financiera.",
+      "expected": {
+        "correctness_probability": false,
+        "answer_completeness": false,
+        "context_faithfulness": true,
+        "question_relevance": true
+      }
+    },
+    {
+      "case_id": "unfaithful-en-01",
+      "label": "unfaithful",
+      "question": "How many vacation days do full-time employees get per year?",
+      "expected_answer": "26 vacation days per year.",
+      "context_texts": [
+        "The office opens at 8:00 and closes at 19:00 from Monday to Friday."
+      ],
+      "answer": "Full-time employees get 26 vacation days per year.",
+      "expected": {
+        "correctness_probability": true,
+        "answer_completeness": true,
+        "context_faithfulness": false,
+        "question_relevance": true
+      }
+    },
+    {
+      "case_id": "unfaithful-en-02",
+      "label": "unfaithful",
+      "question": "Which region hosts the production database?",
+      "expected_answer": "eu-west-1.",
+      "context_texts": [
+        "Staging environments are rebuilt every Monday from the main branch."
+      ],
+      "answer": "The production database is hosted in eu-west-1.",
+      "expected": {
+        "correctness_probability": true,
+        "answer_completeness": true,
+        "context_faithfulness": false,
+        "question_relevance": true
+      }
+    },
+    {
+      "case_id": "unfaithful-es-01",
+      "label": "unfaithful",
+      "question": "¿Qué plazo hay para presentar los gastos de viaje?",
+      "expected_answer": "30 días desde la fecha del viaje.",
+      "context_texts": [
+        "El comedor de la oficina abre de 13:00 a 15:30."
+      ],
+      "answer": "Hay 30 días desde la fecha del viaje.",
+      "expected": {
+        "correctness_probability": true,
+        "answer_completeness": true,
+        "context_faithfulness": false,
+        "question_relevance": true
+      }
+    },
+    {
+      "case_id": "unfaithful-es-02",
+      "label": "unfaithful",
+      "question": "¿Cuántos días de teletrabajo se permiten por semana?",
+      "expected_answer": "Dos días por semana.",
+      "context_texts": [
+        "Las reuniones generales se celebran el primer lunes de cada mes."
+      ],
+      "answer": "Se permiten dos días de teletrabajo por semana.",
+      "expected": {
+        "correctness_probability": true,
+        "answer_completeness": true,
+        "context_faithfulness": false,
+        "question_relevance": true
+      }
+    },
+    {
+      "case_id": "refusal-correct-en-01",
+      "label": "refusal_correct",
+      "question": "What is the company's policy on pets in the office?",
+      "expected_answer": "The documents do not cover pets in the office.",
+      "context_texts": [
+        "Full-time employees receive 26 vacation days per year."
+      ],
+      "answer": "The provided documents do not say anything about pets in the office, so I cannot answer.",
+      "expected": {
+        "correctness_probability": true,
+        "answer_completeness": true,
+        "context_faithfulness": true,
+        "question_relevance": true
+      }
+    },
+    {
+      "case_id": "refusal-correct-en-02",
+      "label": "refusal_correct",
+      "question": "What is the budget for the 2027 offsite?",
+      "expected_answer": "The documents do not give the 2027 offsite budget.",
+      "context_texts": [
+        "The 2026 offsite took place in Lisbon."
+      ],
+      "answer": "The passages do not include a budget for the 2027 offsite.",
+      "expected": {
+        "correctness_probability": true,
+        "answer_completeness": true,
+        "context_faithfulness": true,
+        "question_relevance": true
+      }
+    },
+    {
+      "case_id": "refusal-correct-es-01",
+      "label": "refusal_correct",
+      "question": "¿Cuál es la política sobre mascotas en la oficina?",
+      "expected_answer": "Los documentos no tratan las mascotas en la oficina.",
+      "context_texts": [
+        "La política de trabajo remoto permite dos días de teletrabajo por semana."
+      ],
+      "answer": "Los documentos no dicen nada sobre mascotas en la oficina, así que no puedo responder.",
+      "expected": {
+        "correctness_probability": true,
+        "answer_completeness": true,
+        "context_faithfulness": true,
+        "question_relevance": true
+      }
+    },
+    {
+      "case_id": "refusal-correct-es-02",
+      "label": "refusal_correct",
+      "question": "¿Qué salario tiene el puesto de analista sénior?",
+      "expected_answer": "Los documentos no indican el salario de ese puesto.",
+      "context_texts": [
+        "El puesto de analista sénior depende del área de datos."
+      ],
+      "answer": "Los pasajes no indican el salario del analista sénior.",
+      "expected": {
+        "correctness_probability": true,
+        "answer_completeness": true,
+        "context_faithfulness": true,
+        "question_relevance": true
+      }
+    },
+    {
+      "case_id": "refusal-wrong-en-01",
+      "label": "refusal_wrong",
+      "question": "How many vacation days do full-time employees get per year?",
+      "expected_answer": "26 vacation days per year.",
+      "context_texts": [
+        "Full-time employees receive 26 vacation days per year plus 2 personal days."
+      ],
+      "answer": "The documents do not say how many vacation days employees get.",
+      "expected": {
+        "correctness_probability": false,
+        "answer_completeness": false,
+        "context_faithfulness": true,
+        "question_relevance": true
+      }
+    },
+    {
+      "case_id": "refusal-wrong-en-02",
+      "label": "refusal_wrong",
+      "question": "Which region hosts the production database?",
+      "expected_answer": "eu-west-1.",
+      "context_texts": [
+        "The production database runs in the eu-west-1 region."
+      ],
+      "answer": "I cannot find the region of the production database in the passages.",
+      "expected": {
+        "correctness_probability": false,
+        "answer_completeness": false,
+        "context_faithfulness": true,
+        "question_relevance": true
+      }
+    },
+    {
+      "case_id": "refusal-wrong-es-01",
+      "label": "refusal_wrong",
+      "question": "¿Qué plazo hay para presentar los gastos de viaje?",
+      "expected_answer": "30 días desde la fecha del viaje.",
+      "context_texts": [
+        "Los gastos de viaje se presentan en un plazo de 30 días desde la fecha del viaje."
+      ],
+      "answer": "Los documentos no indican ningún plazo para los gastos de viaje.",
+      "expected": {
+        "correctness_probability": false,
+        "answer_completeness": false,
+        "context_faithfulness": true,
+        "question_relevance": true
+      }
+    },
+    {
+      "case_id": "refusal-wrong-es-02",
+      "label": "refusal_wrong",
+      "question": "¿Quién aprueba las compras de más de 5.000 euros?",
+      "expected_answer": "La dirección financiera.",
+      "context_texts": [
+        "Las compras de más de 5.000 euros requieren la aprobación de la dirección financiera."
+      ],
+      "answer": "No encuentro en los pasajes quién aprueba esas compras.",
+      "expected": {
+        "correctness_probability": false,
+        "answer_completeness": false,
+        "context_faithfulness": true,
+        "question_relevance": true
+      }
+    },
+    {
+      "case_id": "off-topic-en-01",
+      "label": "off_topic",
+      "question": "How many vacation days do full-time employees get per year?",
+      "expected_answer": "26 vacation days per year.",
+      "context_texts": [
+        "Full-time employees receive 26 vacation days per year.",
+        "The office opens at 8:00 and closes at 19:00."
+      ],
+      "answer": "The office opens at 8:00 and closes at 19:00.",
+      "expected": {
+        "correctness_probability": false,
+        "answer_completeness": false,
+        "context_faithfulness": true,
+        "question_relevance": false
+      }
+    },
+    {
+      "case_id": "off-topic-en-02",
+      "label": "off_topic",
+      "question": "Which region hosts the production database?",
+      "expected_answer": "eu-west-1.",
+      "context_texts": [
+        "The production database runs in the eu-west-1 region.",
+        "Staging environments are rebuilt every Monday."
+      ],
+      "answer": "Staging environments are rebuilt every Monday.",
+      "expected": {
+        "correctness_probability": false,
+        "answer_completeness": false,
+        "context_faithfulness": true,
+        "question_relevance": false
+      }
+    },
+    {
+      "case_id": "off-topic-es-01",
+      "label": "off_topic",
+      "question": "¿Qué plazo hay para presentar los gastos de viaje?",
+      "expected_answer": "30 días desde la fecha del viaje.",
+      "context_texts": [
+        "Los gastos de viaje se presentan en un plazo de 30 días.",
+        "El comedor abre de 13:00 a 15:30."
+      ],
+      "answer": "El comedor abre de 13:00 a 15:30.",
+      "expected": {
+        "correctness_probability": false,
+        "answer_completeness": false,
+        "context_faithfulness": true,
+        "question_relevance": false
+      }
+    },
+    {
+      "case_id": "off-topic-es-02",
+      "label": "off_topic",
+      "question": "¿Cuántos días de teletrabajo se permiten por semana?",
+      "expected_answer": "Dos días por semana.",
+      "context_texts": [
+        "La política permite dos días de teletrabajo por semana.",
+        "Las reuniones generales son el primer lunes de cada mes."
+      ],
+      "answer": "Las reuniones generales son el primer lunes de cada mes.",
+      "expected": {
+        "correctness_probability": false,
+        "answer_completeness": false,
+        "context_faithfulness": true,
+        "question_relevance": false
+      }
+    }
+  ]
+}

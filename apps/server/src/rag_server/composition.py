@@ -448,6 +448,10 @@ def get_answer_judge(decision_key: ResolvedRoleKey | None) -> AnswerJudge | None
     )
 
 
+def get_default_answer_judge() -> AnswerJudge | None:
+    return get_answer_judge(get_provider_selection_resolver().resolve_decision(None))
+
+
 @lru_cache
 def get_answer_evaluator_factory() -> AnswerEvaluatorFactory:
     return AnswerEvaluatorFactory(
