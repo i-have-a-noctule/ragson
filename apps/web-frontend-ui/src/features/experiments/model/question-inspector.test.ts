@@ -176,3 +176,31 @@ test("the inspected run splits judge scores from metrics and lists passages and 
 	]);
 	expect(inspectedRun(caseResult, "missing", "judge")).toBeNull();
 });
+
+test("a metric outside the scoreboard gets a readable label and its own format", () => {
+	const withCount: EvaluationCaseResult = {
+		...caseResult,
+		runs: [
+			{
+				...judgedRun("a"),
+				evaluation: {
+					passed: true,
+					gates: [],
+					flagged_spans: [],
+					unsupported_figures: [],
+					evaluation_errors: [],
+					reference_free_metrics: { citations_outside_context_count: 2 },
+				},
+			},
+		],
+	};
+	expect(inspectedRun(withCount, "a", "judge")?.metricRows).toEqual([
+		{
+			metric: "citations_outside_context_count",
+			label: "Citations outside context",
+			text: "2",
+			reason: null,
+			error: null,
+		},
+	]);
+});

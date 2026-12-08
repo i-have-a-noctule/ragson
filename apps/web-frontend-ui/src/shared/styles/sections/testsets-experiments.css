@@ -1090,6 +1090,8 @@
 }
 
 .inspector-scores dt {
+	min-width: 0;
+	overflow-wrap: anywhere;
 	display: inline-flex;
 	align-items: center;
 	gap: var(--spacing-4);

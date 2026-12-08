@@ -20,7 +20,7 @@ import type {
 } from "./experiment-types";
 
 export type ScoreDirection = "higher" | "lower";
-type ScoreFormat = "percent" | "score" | "count" | "seconds" | "cost";
+export type ScoreFormat = "percent" | "score" | "count" | "seconds" | "cost";
 type SummaryStatistic = "mean" | "percentile_90";
 
 export interface ScoreboardColumn {
@@ -259,7 +259,7 @@ export const summaryOf = (
 ) => scorecard.metrics[scoreColumn.metric];
 
 export function formatColumnValue(
-	scoreColumn: ScoreboardColumn,
+	scoreColumn: Pick<ScoreboardColumn, "format">,
 	value: number,
 ): string {
 	if (scoreColumn.format === "percent") return formatPercent(value);
