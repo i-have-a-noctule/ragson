@@ -30,6 +30,7 @@ async def bootstrap_knowledge_bases(
     lexical_store: LexicalStore,
     *,
     tables: KnowledgeBaseTables,
+    rebuild_knowledge_base_ids: frozenset[str] = frozenset(),
     progress: ProgressListener = ignore_progress,
 ) -> BootstrapSummary:
     disk_knowledge_base_ids = available_knowledge_bases(settings.knowledge_bases_directory)
@@ -44,7 +45,11 @@ async def bootstrap_knowledge_bases(
     )
 
     outcomes: dict[str, BootstrapOutcome] = {
-        knowledge_base_id: await _sync_knowledge_base(pipeline, knowledge_base_id, tables, progress)
+        knowledge_base_id: (
+            await _rebuild_knowledge_base(pipeline, knowledge_base_id, tables, progress)
+            if knowledge_base_id in rebuild_knowledge_base_ids
+            else await _sync_knowledge_base(pipeline, knowledge_base_id, tables, progress)
+        )
         for knowledge_base_id in disk_knowledge_base_ids
     }
     summary = BootstrapSummary(

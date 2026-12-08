@@ -7,7 +7,6 @@ from pathlib import Path
 from rag_sdk.authoring.schemas import (
     BundleComposerName,
     ComposedLogEntry,
-    CompositionResult,
     ValidationSeverity,
 )
 from rag_sdk.authoring.validation import BundleValidator
@@ -58,6 +57,7 @@ from rag_server.application.knowledge_base_drafts.pipeline import (
     convert_documents,
     duplicate_findings,
     validate_bundle,
+    with_asset_paths,
     write_okflint_manifest,
 )
 from rag_server.application.knowledge_base_drafts.publishing import (
@@ -68,7 +68,6 @@ from rag_server.application.knowledge_base_drafts.registry import KnowledgeBaseD
 from rag_server.application.knowledge_base_drafts.schemas import (
     ACTIVE_DRAFT_STATUSES,
     DraftFileContent,
-    DraftFileOutcome,
     DraftMode,
     DraftOrganiser,
     DraftSources,
@@ -112,16 +111,6 @@ FILE_COUNT_LIMIT = "file count"
 
 def _asset_count(draft: KnowledgeBaseDraft) -> int:
     return sum(entry.kind in ("asset", "concept") for entry in draft.tree)
-
-
-def _with_asset_paths(
-    outcomes: list[DraftFileOutcome], composition: CompositionResult
-) -> list[DraftFileOutcome]:
-    asset_path_of_file = {entry.source_file_name: entry.path for entry in composition.bundle.assets}
-    return [
-        outcome.model_copy(update={"asset_path": asset_path_of_file.get(outcome.file_name)})
-        for outcome in outcomes
-    ]
 
 
 # Called from worker threads, so the update replaces the whole frozen value in one assignment.
@@ -476,7 +465,7 @@ class KnowledgeBaseDraftService:
                     progress=listener,
                 )
             )
-            draft.files = _with_asset_paths(draft.files, composition)
+            draft.files = with_asset_paths(draft.files, composition)
             draft.layout = composition.layout
             draft.usage = composition.usage
             draft.log = list(composition.bundle.log)

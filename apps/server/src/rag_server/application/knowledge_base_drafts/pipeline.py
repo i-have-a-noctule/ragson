@@ -211,6 +211,16 @@ def compose_bundle(
     return composition, bundle_tree(draft.knowledge_base_id, paths.draft_bundle)
 
 
+def with_asset_paths(
+    outcomes: list[DraftFileOutcome], composition: CompositionResult
+) -> list[DraftFileOutcome]:
+    asset_path_of_file = {entry.source_file_name: entry.path for entry in composition.bundle.assets}
+    return [
+        outcome.model_copy(update={"asset_path": asset_path_of_file.get(outcome.file_name)})
+        for outcome in outcomes
+    ]
+
+
 def duplicate_findings(duplicates: Sequence[DuplicatePair]) -> list[ValidationFinding]:
     return [
         ValidationFinding(

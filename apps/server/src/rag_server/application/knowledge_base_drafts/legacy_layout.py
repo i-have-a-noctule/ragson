@@ -1,0 +1,188 @@
+from collections.abc import Callable
+from datetime import UTC, datetime
+
+from pydantic import ValidationError
+
+from rag_sdk.authoring.schemas import BundleComposerName
+from rag_sdk.conversion.base import DocumentConverter
+from rag_sdk.core.errors import RagSdkError
+from rag_sdk.core.progress import ignore_progress
+from rag_sdk.tracing.base import TracingRuntime
+from rag_server.application.knowledge_base_drafts.errors import KnowledgeBaseDraftError
+from rag_server.application.knowledge_base_drafts.organisers import (
+    ORGANISER_UNAVAILABLE_ERRORS,
+    ComposerModels,
+    OrganiserModelResolver,
+)
+from rag_server.application.knowledge_base_drafts.pipeline import (
+    compose_bundle,
+    convert_documents,
+    with_asset_paths,
+)
+from rag_server.application.knowledge_base_drafts.publishing import publish_draft_files
+from rag_server.application.knowledge_base_drafts.schemas import (
+    DraftMode,
+    DraftOrganiser,
+    DraftSources,
+    KnowledgeBaseDraft,
+    KnowledgeBaseUploadPaths,
+    UploadManifest,
+)
+from rag_server.application.knowledge_base_drafts.storage import (
+    read_upload_manifest,
+    remove_directory,
+    upload_paths,
+)
+from rag_server.application.knowledge_bases.registry import available_knowledge_bases
+from rag_server.config import Settings
+from rag_server.logging_config import get_logger
+
+logger = get_logger(__name__)
+
+LEGACY_MIGRATION_ERRORS = (RagSdkError, KnowledgeBaseDraftError, OSError, ValidationError)
+FALLBACK_COMPOSER = BundleComposerName.HYBRID_TOPIC
+
+
+def _has_legacy_files(paths: KnowledgeBaseUploadPaths) -> bool:
+    return (
+        paths.legacy_originals.is_dir()
+        or paths.converted.is_dir()
+        or paths.tables_database.is_file()
+    )
+
+
+def is_legacy_uploaded(
+    paths: KnowledgeBaseUploadPaths, manifest: UploadManifest | None, settings: Settings
+) -> bool:
+    """An uploaded knowledge base whose bundle still holds split concepts, not its originals.
+
+    A manifest that names asset paths missing from the bundle counts too: a publish that stopped
+    after the manifest and before the swap of the bundle.
+    """
+    is_uploaded = manifest is not None and manifest.source == "documents"
+    if manifest is None or not is_uploaded or not paths.legacy_originals.is_dir():
+        return False
+    bundle_root = settings.knowledge_bases_directory / manifest.knowledge_base_id
+    return any(
+        document.asset_path is None or not (bundle_root / document.asset_path).is_file()
+        for document in manifest.documents
+    )
+
+
+def _organiser(
+    manifest: UploadManifest, organisers: OrganiserModelResolver
+) -> tuple[DraftOrganiser, ComposerModels]:
+    stored = DraftOrganiser(
+        composer=manifest.composer or FALLBACK_COMPOSER,
+        embedding_model=manifest.embedding_model,
+        language_model=manifest.language_model,
+    )
+    try:
+        return stored, organisers.models_for(stored)
+    except ORGANISER_UNAVAILABLE_ERRORS as error:
+        # A boot must not stop on a provider outage: the local organiser needs no model.
+        logger.warning(
+            "legacy_knowledge_base_rebuilt_without_agent",
+            knowledge_base_id=manifest.knowledge_base_id,
+            composer=stored.composer.value,
+            error=str(error),
+        )
+        fallback = DraftOrganiser(composer=FALLBACK_COMPOSER)
+        return fallback, organisers.models_for(fallback)
+
+
+def rebuild_legacy_knowledge_base(
+    manifest: UploadManifest,
+    *,
+    settings: Settings,
+    converter: DocumentConverter,
+    organisers: OrganiserModelResolver,
+    tracing: TracingRuntime,
+) -> None:
+    knowledge_base_id = manifest.knowledge_base_id
+    paths = upload_paths(knowledge_base_id, settings)
+    remove_directory(paths.draft)
+    organiser, models = _organiser(manifest, organisers)
+    draft = KnowledgeBaseDraft(
+        knowledge_base_id=knowledge_base_id,
+        title=manifest.title,
+        mode=DraftMode.ADD_DOCUMENTS,
+        composer=organiser.composer,
+        embedding_model=organiser.embedding_model,
+        language_model=organiser.language_model,
+        started_at=datetime.now(UTC),
+    )
+    conversions, outcomes = convert_documents(
+        converter,
+        paths,
+        DraftSources(existing=manifest.documents, new=()),
+        settings.knowledge_bases_directory / knowledge_base_id,
+        ignore_progress,
+    )
+    composition, tree = compose_bundle(
+        draft,
+        paths,
+        conversions,
+        manifest.log,
+        composer_name=organiser.composer,
+        models=models,
+        settings=settings,
+        tracing=tracing,
+        progress=ignore_progress,
+    )
+    draft.files = with_asset_paths(outcomes, composition)
+    draft.log = list(composition.bundle.log)
+    draft.tree = tree
+    publish_draft_files(draft, settings)
+
+
+def migrate_legacy_knowledge_bases(
+    *,
+    settings: Settings,
+    converter_of: Callable[[], DocumentConverter],
+    organisers: OrganiserModelResolver,
+    tracing: TracingRuntime,
+) -> frozenset[str]:
+    """Rebuild each uploaded knowledge base still in the layout before CER-88; return their ids.
+
+    One failure leaves that knowledge base as it is and the others continue.
+    """
+    rebuilt: set[str] = set()
+    for knowledge_base_id in available_knowledge_bases(settings.knowledge_bases_directory):
+        paths = upload_paths(knowledge_base_id, settings)
+        try:
+            manifest = read_upload_manifest(paths)
+            if manifest is None or not is_legacy_uploaded(paths, manifest, settings):
+                _remove_leftover_legacy_files(paths, manifest)
+                continue
+            rebuild_legacy_knowledge_base(
+                manifest,
+                settings=settings,
+                converter=converter_of(),
+                organisers=organisers,
+                tracing=tracing,
+            )
+        except LEGACY_MIGRATION_ERRORS:
+            logger.exception(
+                "legacy_knowledge_base_migration_failed", knowledge_base_id=knowledge_base_id
+            )
+            remove_directory(paths.draft)
+            continue
+        rebuilt.add(knowledge_base_id)
+        logger.info("legacy_knowledge_base_rebuilt", knowledge_base_id=knowledge_base_id)
+    return frozenset(rebuilt)
+
+
+def _remove_leftover_legacy_files(
+    paths: KnowledgeBaseUploadPaths, manifest: UploadManifest | None
+) -> None:
+    is_migrated_upload = (
+        manifest is not None
+        and manifest.source == "documents"
+        and all(document.asset_path is not None for document in manifest.documents)
+    )
+    if not is_migrated_upload or not _has_legacy_files(paths):
+        return
+    remove_directory(paths.legacy_originals)
+    remove_directory(paths.converted)
+    paths.tables_database.unlink(missing_ok=True)

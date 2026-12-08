@@ -58,6 +58,10 @@ from rag_server.application.infrastructure.switching import (
 from rag_server.application.jobs.registry import JobRegistry
 from rag_server.application.jobs.runtime import ExperimentRuntime
 from rag_server.application.jobs.schemas import BatchExecution, Experiment
+from rag_server.application.knowledge_base_drafts.legacy_layout import (
+    migrate_legacy_knowledge_bases,
+)
+from rag_server.application.knowledge_base_drafts.organisers import OrganiserModelResolver
 from rag_server.application.knowledge_base_drafts.registry import KnowledgeBaseDraftRegistry
 from rag_server.application.knowledge_base_drafts.service import discard_stale_drafts
 from rag_server.application.knowledge_bases.bootstrap import bootstrap_knowledge_bases
@@ -721,6 +725,17 @@ async def _bootstrap(app: FastAPI, settings: Settings, stop_requested: threading
         vector_store = await asyncio.to_thread(overridden_provider(app, get_vector_store))
         graph_store = await asyncio.to_thread(overridden_provider(app, get_graph_store))
         lexical_store = await asyncio.to_thread(overridden_provider(app, get_lexical_store))
+        migrated_knowledge_base_ids = await asyncio.to_thread(
+            partial(
+                migrate_legacy_knowledge_bases,
+                settings=settings,
+                converter_of=overridden_provider(app, get_document_converter),
+                organisers=OrganiserModelResolver(
+                    resolver=resolver, factory=get_provider_factory(), settings=settings
+                ),
+                tracing=app.state.tracing,
+            )
+        )
         summary = await bootstrap_knowledge_bases(
             settings=settings,
             pipeline=pipeline,
@@ -731,6 +746,7 @@ async def _bootstrap(app: FastAPI, settings: Settings, stop_requested: threading
                 settings=settings,
                 converter_of=overridden_provider(app, get_document_converter),
             ),
+            rebuild_knowledge_base_ids=migrated_knowledge_base_ids,
             progress=partial(_stop_when_requested, stop_requested),
         )
     await asyncio.to_thread(app.state.tracing.flush)
