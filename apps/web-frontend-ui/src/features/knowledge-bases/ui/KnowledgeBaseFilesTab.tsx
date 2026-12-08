@@ -5,6 +5,7 @@ import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/EmptyState";
+import { Loader } from "@/shared/ui/Loader";
 import { Section } from "@/shared/ui/Section";
 import {
 	knowledgeBaseOriginalUrl,
@@ -45,7 +46,7 @@ function BundleFiles({ knowledgeBaseId }: { knowledgeBaseId: string }) {
 	const entries = files.data ?? [];
 	const selectedPath = shownBundlePath(entries, chosenPath);
 	const file = useKnowledgeBaseFile(knowledgeBaseId, selectedPath);
-	if (files.isPending) return <span className="skeleton skeleton-node" />;
+	if (files.isPending) return <Loader label="Loading files" />;
 	if (files.isError)
 		return (
 			<Alert>
@@ -76,7 +77,7 @@ function BundleFiles({ knowledgeBaseId }: { knowledgeBaseId: string }) {
 
 function LastIngestion({ knowledgeBaseId }: { knowledgeBaseId: string }) {
 	const status = useKnowledgeBaseStatus(knowledgeBaseId, DEFAULT_EMBEDDING);
-	if (status.isPending) return <span className="skeleton skeleton-node" />;
+	if (status.isPending) return <Loader label="Loading files" />;
 	if (status.isError)
 		return (
 			<Alert>

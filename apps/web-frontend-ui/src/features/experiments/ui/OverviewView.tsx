@@ -46,8 +46,11 @@ import {
 	TIE_BREAKS,
 	type TieBreak,
 } from "../model/tournament";
+import { defaultPriceAxisOf, verdictOf } from "../model/verdict";
 import { DuelDrawer } from "./DuelDrawer";
+import { PriceOfQualityPanel } from "./PriceOfQualityPanel";
 import { StandingsList, WinRateMatrix } from "./TournamentPanels";
+import { VerdictPanel } from "./VerdictPanel";
 
 const COMPLETED_STATUS = "completed";
 
@@ -269,9 +272,23 @@ export function OverviewView({
 				contenders.find((contender) => contender.contender_id === contenderId),
 			)
 		: [];
+	const verdict = verdictOf(
+		contenders,
+		cases,
+		experiment.scorecards ?? [],
+		experiment.baseline_contender_id,
+		rule,
+	);
 	return (
 		<>
 			<PanelGrid label="Overview">
+				<VerdictPanel verdict={verdict} rule={rule} />
+				<PriceOfQualityPanel
+					verdict={verdict}
+					rule={rule}
+					axis={search.axis ?? defaultPriceAxisOf(verdict)}
+					onAxisChange={(axis) => onSearch({ axis })}
+				/>
 				{isTournament && (
 					<Panel
 						icon={Grid3x3}

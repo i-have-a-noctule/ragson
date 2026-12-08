@@ -15,6 +15,7 @@ export function IndexBuildProgress({
 	const message = useRotatingMessage(INDEX_MESSAGES);
 	return (
 		<ProgressBar
+			motion="fill"
 			percent={indexBuildPercent(progress)}
 			label="Index build progress"
 			caption={knowledgeBaseProgressCaption(progress)}

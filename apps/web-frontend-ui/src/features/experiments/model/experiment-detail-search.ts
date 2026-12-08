@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { PRICE_AXIS_IDS } from "./quality-frontier";
+import { QUESTION_FILTER_IDS, QUESTION_ORDER_IDS } from "./question-inspector";
 import { RESULT_VIEW_IDS } from "./result-views";
 
 // The pair a duel drawer shows: the row contender, then the column contender.
@@ -10,8 +12,11 @@ export const experimentDetailSearchSchema = z.object({
 	duel: z.string().min(1).optional().catch(undefined),
 	view: z.enum(RESULT_VIEW_IDS).optional().catch(undefined),
 	metric: z.string().min(1).optional().catch(undefined),
+	axis: z.enum(PRICE_AXIS_IDS).optional().catch(undefined),
+	questions: z.enum(QUESTION_FILTER_IDS).optional().catch(undefined),
+	order: z.enum(QUESTION_ORDER_IDS).optional().catch(undefined),
+	/** The question whose answers the Compare drawer shows. */
 	question: z.string().min(1).optional().catch(undefined),
-	contender: z.string().min(1).optional().catch(undefined),
 });
 
 export type ExperimentDetailSearch = z.infer<

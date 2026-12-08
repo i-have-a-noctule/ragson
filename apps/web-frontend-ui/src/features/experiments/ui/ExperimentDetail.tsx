@@ -19,9 +19,12 @@ import {
 	formatInt,
 	formatPercent,
 } from "@/shared/lib/format";
+import { PERCENT_MAX } from "@/shared/lib/progress";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { Loader } from "@/shared/ui/Loader";
 import { PageHeader } from "@/shared/ui/PageHeader";
+import { ProgressBar } from "@/shared/ui/ProgressBar";
 import { StatTile, StatTiles } from "@/shared/ui/StatTile";
 import { StatusPill } from "@/shared/ui/StatusPill";
 import { useRescoreExperiment } from "../api/experiment-mutations";
@@ -159,7 +162,7 @@ export function ExperimentDetail({
 		});
 
 	if (experimentQuery.isPending)
-		return <span className="skeleton skeleton-node" />;
+		return <Loader size="page" motion="merge" label="Loading the experiment" />;
 	if (experimentQuery.isError) {
 		return (
 			<Alert>
@@ -244,7 +247,15 @@ export function ExperimentDetail({
 						disabled={isActive || rescore.isPending}
 						onClick={() => rescore.mutate()}
 					>
-						<RefreshCw size={14} aria-hidden="true" />
+						{rescore.isPending ? (
+							<Loader
+								size="inline"
+								motion="swap"
+								label="Starting the re-score"
+							/>
+						) : (
+							<RefreshCw size={14} aria-hidden="true" />
+						)}
 						Re-score
 					</Button>
 				}
@@ -272,13 +283,16 @@ export function ExperimentDetail({
 				numbers={numbers}
 			/>
 			{isActive && (
-				<div className="field" aria-live="polite">
-					<progress
-						value={progress.finishedRuns}
-						max={progress.totalRuns}
-						aria-label="Runs finished"
-					/>
-				</div>
+				<ProgressBar
+					motion="merge"
+					percent={
+						progress.totalRuns === 0
+							? null
+							: (progress.finishedRuns / progress.totalRuns) * PERCENT_MAX
+					}
+					label="Runs finished"
+					caption={`${formatInt(progress.finishedRuns)} / ${formatInt(progress.totalRuns)} runs finished`}
+				/>
 			)}
 			<ResultTabs
 				view={view}
@@ -313,8 +327,9 @@ export function ExperimentDetail({
 					<QuestionsView
 						experiment={experiment}
 						rule={rule}
-						questionId={search.question}
-						contenderId={search.contender}
+						filter={search.questions}
+						order={search.order}
+						comparedQuestionId={search.question}
 						onSearch={updateSearch}
 					/>
 				)}

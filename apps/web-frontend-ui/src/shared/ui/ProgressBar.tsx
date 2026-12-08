@@ -1,10 +1,13 @@
 import { PERCENT_MAX } from "@/shared/lib/progress";
+import { type LoaderMotion, loaderSource } from "@/shared/ui/Loader";
 
 interface ProgressBarProps {
 	percent: number | null;
 	label: string;
 	caption: string;
 	message?: string;
+	/** The brand loader that plays above the bar while the job runs. */
+	motion: LoaderMotion;
 }
 
 export function ProgressBar({
@@ -12,11 +15,18 @@ export function ProgressBar({
 	label,
 	caption,
 	message,
+	motion,
 }: ProgressBarProps) {
 	const isIndeterminate = percent === null;
 	const roundedPercent = isIndeterminate ? undefined : Math.round(percent);
 	return (
 		<div className="progress-bar">
+			<img
+				className="progress-bar-motion"
+				src={loaderSource(motion)}
+				alt=""
+				aria-hidden="true"
+			/>
 			<div
 				className="progress-bar-track"
 				role="progressbar"

@@ -47,6 +47,7 @@ export function DraftProgress({
 				))}
 			</ol>
 			<ProgressBar
+				motion="fill"
 				percent={progressPercent(progress)}
 				label="Bundle build progress"
 				caption={knowledgeBaseProgressCaption(progress)}

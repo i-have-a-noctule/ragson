@@ -187,12 +187,6 @@
 	color: var(--text-muted);
 }
 
-.palette-skeleton {
-	height: 44px;
-	margin: 0 var(--spacing-12);
-	border-radius: var(--radius-buttons);
-}
-
 .palette-footer {
 	display: flex;
 	gap: var(--spacing-16);

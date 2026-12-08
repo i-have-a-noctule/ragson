@@ -4,6 +4,7 @@ import { SlidersHorizontal } from "lucide-react";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { Loader } from "@/shared/ui/Loader";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { effectiveValuesOf, modelCallsOf } from "../model/model-calls";
 import type { StrategiesSearch } from "../model/strategies-search";
@@ -18,12 +19,7 @@ function ArchitectureMap({ search }: { search: StrategiesSearch }) {
 		void navigate({ to: "/strategies", search: { ...search, ...next } });
 
 	if (catalogQuery.isPending) {
-		return (
-			<div className="architecture-split">
-				<span className="skeleton skeleton-architecture-list" />
-				<span className="skeleton skeleton-workbench" />
-			</div>
-		);
+		return <Loader size="page" label="Loading architectures" />;
 	}
 	if (catalogQuery.isError) {
 		return (

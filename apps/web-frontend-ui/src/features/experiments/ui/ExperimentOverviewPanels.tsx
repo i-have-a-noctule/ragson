@@ -6,6 +6,7 @@ import { formatDateTime, formatInt } from "@/shared/lib/format";
 import { PERCENT_MAX } from "@/shared/lib/progress";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { Loader } from "@/shared/ui/Loader";
 import { Panel } from "@/shared/ui/Panel";
 import { ProgressBar } from "@/shared/ui/ProgressBar";
 import { StatusPill } from "@/shared/ui/StatusPill";
@@ -51,7 +52,8 @@ function DetailState({
 }: {
 	query: ReturnType<typeof useExperimentDetail>;
 }) {
-	if (query.isPending) return <span className="skeleton skeleton-node" />;
+	if (query.isPending)
+		return <Loader motion="merge" label="Loading the experiment" />;
 	return (
 		<Alert>
 			<span>{messageOf(query.error, "Could not load this experiment.")}</span>
@@ -118,6 +120,7 @@ function RunningProgress({ experiment }: { experiment: Experiment }) {
 	return (
 		<>
 			<ProgressBar
+				motion="merge"
 				percent={percent}
 				label="Runs finished"
 				caption={`${formatInt(progress.finishedRuns)} / ${formatInt(progress.totalRuns)} runs finished`}

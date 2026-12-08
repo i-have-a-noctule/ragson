@@ -4,6 +4,7 @@ import { Alert } from "@/shared/ui/Alert";
 import { BackLink } from "@/shared/ui/BackLink";
 import { Button } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/EmptyState";
+import { Loader } from "@/shared/ui/Loader";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { useProviders } from "../api/provider-queries";
 import {
@@ -56,7 +57,7 @@ export function ProviderConnectionPage({
 				/>
 			</section>
 			{providers.status === "loading" && (
-				<span className="skeleton skeleton-node" />
+				<Loader size="page" label="Loading the connection" />
 			)}
 			{providers.status === "failed" && (
 				<Alert>

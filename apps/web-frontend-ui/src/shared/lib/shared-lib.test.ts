@@ -1,6 +1,5 @@
 import { expect, test } from "vitest";
 
-import { placeholderKeys } from "./placeholder-keys";
 import { primaryModifierLabel, searchShortcutLabel } from "./platform";
 import { toggled } from "./set-membership";
 import { vectorBars } from "./vector-bars";
@@ -17,10 +16,6 @@ test("adds or removes one member", () => {
 	expect(toggled(["simple"], "agentic", true)).toEqual(["simple", "agentic"]);
 	expect(toggled(["simple", "agentic"], "simple", false)).toEqual(["agentic"]);
 	expect(toggled(new Set(["simple"]), "simple", true)).toEqual(["simple"]);
-});
-
-test("names placeholder slots", () => {
-	expect(placeholderKeys(2)).toEqual(["placeholder-1", "placeholder-2"]);
 });
 
 test("samples the same bars from the same text, and survives empty text", () => {

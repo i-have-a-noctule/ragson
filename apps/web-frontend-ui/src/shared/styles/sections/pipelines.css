@@ -27,13 +27,6 @@
 	background: var(--surface-card);
 }
 
-.skeleton-node {
-	flex: 1 1 168px;
-	height: 112px;
-	border-radius: var(--radius-cards);
-	background: var(--surface-nested);
-}
-
 .outcome[data-outcome="context"] {
 	display: inline-block;
 	padding: 0 var(--spacing-8);

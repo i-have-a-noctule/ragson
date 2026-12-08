@@ -5,6 +5,7 @@ import { Alert } from "@/shared/ui/Alert";
 import { BackLink } from "@/shared/ui/BackLink";
 import { Button } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/EmptyState";
+import { Loader } from "@/shared/ui/Loader";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { useInfrastructure } from "../api/infrastructure-queries";
 import {
@@ -57,7 +58,7 @@ export function StoreChooserPage({ kind }: { kind: string }) {
 				/>
 			</section>
 			{state.status === "loading" && (
-				<span className="skeleton skeleton-node" />
+				<Loader size="page" label="Loading stores" />
 			)}
 			{state.status === "failed" && (
 				<Alert>

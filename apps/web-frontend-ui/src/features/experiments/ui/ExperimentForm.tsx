@@ -43,6 +43,7 @@ import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
+import { Loader } from "@/shared/ui/Loader";
 import { Label } from "@/shared/ui/label";
 import { Section } from "@/shared/ui/Section";
 import { NumberSetting } from "@/shared/ui/SettingCard";
@@ -423,7 +424,11 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 										</Select>
 									)}
 									{knowledgeBases.isPending && (
-										<span className="skeleton skeleton-option" />
+										<Loader
+											size="inline"
+											motion="trace"
+											label="Loading knowledge bases"
+										/>
 									)}
 									{knowledgeBases.isError && (
 										<Alert>
@@ -453,7 +458,11 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 										<p className="hint">Choose a knowledge base first.</p>
 									)}
 									{knowledgeBaseId && testsets.isPending && (
-										<span className="skeleton skeleton-option" />
+										<Loader
+											size="inline"
+											motion="trace"
+											label="Loading testsets"
+										/>
 									)}
 									{testsets.isError && (
 										<Alert>
@@ -555,12 +564,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 							architecture default. Contender 1 is the baseline the scores
 							compare against.
 						</p>
-						{catalogQuery.isPending && (
-							<span
-								className="skeleton contender-skeleton"
-								aria-hidden="true"
-							/>
-						)}
+						{catalogQuery.isPending && <Loader label="Loading architectures" />}
 						{catalogQuery.isError && (
 							<Alert>
 								{messageOf(

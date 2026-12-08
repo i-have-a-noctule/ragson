@@ -52,28 +52,101 @@ export interface QuestionRow {
 	question: string;
 	category: string | null;
 	verdicts: Record<string, QuestionVerdict>;
+	/** The quality of each contender's answer in [0, 1]; null when it has none. */
+	scores: Record<string, number | null>;
 }
 
 export function questionRows(
 	experiment: Pick<Experiment, "cases" | "contenders">,
 	rule: ScoringRule,
 ): QuestionRow[] {
-	return orderByCategory(experiment.cases).map((caseResult) => ({
-		caseId: caseResult.case.case_id,
-		question: caseResult.case.question,
-		category: caseResult.category ?? null,
-		verdicts: Object.fromEntries(
-			experiment.contenders.map((contender) => [
-				contender.contender_id,
-				verdictOf(
-					caseResult.runs.find(
-						(run) => run.contender_id === contender.contender_id,
-					),
-					rule,
-				),
-			]),
-		),
-	}));
+	return orderByCategory(experiment.cases).map((caseResult) => {
+		const runOf = (contenderId: string) =>
+			caseResult.runs.find((run) => run.contender_id === contenderId);
+		return {
+			caseId: caseResult.case.case_id,
+			question: caseResult.case.question,
+			category: caseResult.category ?? null,
+			verdicts: Object.fromEntries(
+				experiment.contenders.map((contender) => [
+					contender.contender_id,
+					verdictOf(runOf(contender.contender_id), rule),
+				]),
+			),
+			scores: Object.fromEntries(
+				experiment.contenders.map((contender) => {
+					const run = runOf(contender.contender_id);
+					return [contender.contender_id, run ? qualityOf(run, rule) : null];
+				}),
+			),
+		};
+	});
+}
+
+export const QUESTION_FILTER_IDS = [
+	"all",
+	"disagree",
+	"baseline_not_right",
+	"nobody_right",
+] as const;
+
+export type QuestionFilter = (typeof QUESTION_FILTER_IDS)[number];
+
+export const QUESTION_FILTERS: readonly {
+	id: QuestionFilter;
+	label: string;
+}[] = [
+	{ id: "all", label: "All" },
+	{ id: "disagree", label: "Contenders disagree" },
+	{ id: "baseline_not_right", label: "Baseline not right" },
+	{ id: "nobody_right", label: "Nobody right" },
+];
+
+export const QUESTION_ORDER_IDS = ["testset", "hardest"] as const;
+
+export type QuestionOrder = (typeof QUESTION_ORDER_IDS)[number];
+
+export const QUESTION_ORDERS: readonly { id: QuestionOrder; label: string }[] =
+	[
+		{ id: "testset", label: "Testset order" },
+		{ id: "hardest", label: "Hardest first" },
+	];
+
+const isRight = (verdict: QuestionVerdict | undefined) => verdict === "correct";
+
+export function filterQuestionRows(
+	rows: readonly QuestionRow[],
+	filter: QuestionFilter,
+	baselineContenderId: string | null,
+): QuestionRow[] {
+	if (filter === "disagree")
+		return rows.filter((row) => new Set(Object.values(row.verdicts)).size > 1);
+	if (filter === "baseline_not_right")
+		return rows.filter(
+			(row) =>
+				baselineContenderId !== null &&
+				!isRight(row.verdicts[baselineContenderId]),
+		);
+	if (filter === "nobody_right")
+		return rows.filter((row) => !Object.values(row.verdicts).some(isRight));
+	return [...rows];
+}
+
+/** The mean quality of a question over its contenders; an answer with no quality counts as 0. */
+const easeOf = (row: QuestionRow) => {
+	const scores = Object.values(row.scores);
+	return scores.length
+		? scores.reduce<number>((total, score) => total + (score ?? 0), 0) /
+				scores.length
+		: 0;
+};
+
+export function orderQuestionRows(
+	rows: readonly QuestionRow[],
+	order: QuestionOrder,
+): QuestionRow[] {
+	if (order === "testset") return [...rows];
+	return [...rows].sort((first, second) => easeOf(first) - easeOf(second));
 }
 
 export interface ScoreRow {

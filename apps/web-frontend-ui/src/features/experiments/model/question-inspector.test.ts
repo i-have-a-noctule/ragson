@@ -5,7 +5,13 @@ import type {
 	RAGResult,
 	StrategyRun,
 } from "./experiment-types";
-import { inspectedRun, questionRows } from "./question-inspector";
+import {
+	filterQuestionRows,
+	inspectedRun,
+	orderQuestionRows,
+	type QuestionRow,
+	questionRows,
+} from "./question-inspector";
 
 const JUDGE_ERROR = "decision request failed: HTTP 429";
 
@@ -133,7 +139,59 @@ test("each question gets one verdict per contender", () => {
 			question: "What is the refund window?",
 			category: "factual",
 			verdicts: { a: "correct", b: "not_judged", c: "failed" },
+			scores: { a: 0.91, b: null, c: 0 },
 		},
+	]);
+});
+
+const row = (
+	caseId: string,
+	verdicts: QuestionRow["verdicts"],
+	scores: QuestionRow["scores"],
+): QuestionRow => ({
+	caseId,
+	question: caseId,
+	category: null,
+	verdicts,
+	scores,
+});
+
+const gridRows = [
+	row("agree", { a: "correct", b: "correct" }, { a: 0.9, b: 0.8 }),
+	row("split", { a: "wrong", b: "correct" }, { a: 0.2, b: 0.7 }),
+	row("lost", { a: "wrong", b: "failed" }, { a: 0.1, b: 0 }),
+];
+const caseIdsOf = (rows: readonly QuestionRow[]) =>
+	rows.map((each) => each.caseId);
+
+test("the question filters keep the questions they name", () => {
+	expect(caseIdsOf(filterQuestionRows(gridRows, "all", "a"))).toEqual([
+		"agree",
+		"split",
+		"lost",
+	]);
+	expect(caseIdsOf(filterQuestionRows(gridRows, "disagree", "a"))).toEqual([
+		"split",
+		"lost",
+	]);
+	expect(
+		caseIdsOf(filterQuestionRows(gridRows, "baseline_not_right", "a")),
+	).toEqual(["split", "lost"]);
+	expect(caseIdsOf(filterQuestionRows(gridRows, "nobody_right", "a"))).toEqual([
+		"lost",
+	]);
+});
+
+test("hardest first puts the lowest mean score first", () => {
+	expect(caseIdsOf(orderQuestionRows(gridRows, "hardest"))).toEqual([
+		"lost",
+		"split",
+		"agree",
+	]);
+	expect(caseIdsOf(orderQuestionRows(gridRows, "testset"))).toEqual([
+		"agree",
+		"split",
+		"lost",
 	]);
 });
 
