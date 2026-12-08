@@ -47,8 +47,15 @@ class ChunkerName(StrEnum):
     SENTENCE = "sentence"
     MARKDOWN_HEADINGS = "markdown_headings"
     SEMANTIC = "semantic"
+
+
+# The router picks these for spreadsheets by the table strategy; an index never chooses them.
+class TableChunkerName(StrEnum):
     TABLE_PROFILE = "table_profile"
     TABLE_ROWS = "table_rows"
+
+
+AnyChunkerName = ChunkerName | TableChunkerName
 
 
 class ContentKind(StrEnum):
@@ -222,7 +229,7 @@ class ChunkingRequest(FrozenModel):
 
 
 class ChunkingResult(FrozenModel):
-    chunker: ChunkerName
+    chunker: AnyChunkerName
     chunks: tuple[Chunk, ...]
     usage: ModelUsage = ModelUsage()
 

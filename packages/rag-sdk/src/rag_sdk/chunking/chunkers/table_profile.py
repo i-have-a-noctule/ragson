@@ -1,7 +1,7 @@
 from typing import override
 
 from rag_sdk.chunking.base import Chunker
-from rag_sdk.chunking.schemas import ChunkerName, TextSection, TextSplit
+from rag_sdk.chunking.schemas import TableChunkerName, TextSection, TextSplit
 from rag_sdk.conversion.block_rendering import render_blocks
 from rag_sdk.knowledge.schemas import ConceptDoc
 from rag_sdk.tables.extraction import tables_of_parse
@@ -21,7 +21,7 @@ def _subject_paragraph(concept: ConceptDoc) -> str | None:
 class TableProfileChunker(Chunker):
     """One profile chunk per table of a spreadsheet parse; the agent queries the rows in SQL."""
 
-    name = ChunkerName.TABLE_PROFILE
+    name = TableChunkerName.TABLE_PROFILE
 
     @override
     def _split(self, concept: ConceptDoc) -> TextSplit:

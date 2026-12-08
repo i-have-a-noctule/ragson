@@ -2,7 +2,7 @@ from collections.abc import Sequence
 from typing import override
 
 from rag_sdk.chunking.base import Chunker
-from rag_sdk.chunking.schemas import ChunkerName, TextSection, TextSplit
+from rag_sdk.chunking.schemas import TableChunkerName, TextSection, TextSplit
 from rag_sdk.conversion.block_rendering import render_block, render_table
 from rag_sdk.conversion.markdown_blocks import blocks_from_markdown
 from rag_sdk.conversion.schemas import DocumentBlock, TableData
@@ -31,7 +31,7 @@ def _prose_section(blocks: Sequence[DocumentBlock], heading: str | None) -> list
 class TableRowsChunker(Chunker):
     """Every table as text: one chunk per window of rows, each with the header row repeated."""
 
-    name = ChunkerName.TABLE_ROWS
+    name = TableChunkerName.TABLE_ROWS
 
     @override
     def _split(self, concept: ConceptDoc) -> TextSplit:
