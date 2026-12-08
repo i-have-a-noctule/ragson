@@ -316,8 +316,8 @@ def _swap_default_index(
             source=promoted_collection, target=default_collection, index_id=DEFAULT_INDEX_ID
         )
     )
-    vector_store.delete_collection(promoted_collection)
     _copy_lexical_collection(lexical_store, promoted_collection, default_collection)
+    vector_store.delete_collection(promoted_collection)
     lexical_store.delete_collection(promoted_collection)
 
 

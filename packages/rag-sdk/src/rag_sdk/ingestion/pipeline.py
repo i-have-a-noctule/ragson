@@ -124,7 +124,7 @@ def _lexical_in_sync(
     language: TextLanguage,
 ) -> bool:
     if existing is None or existing.manifest is None:
-        return True
+        return lexical is None
     return (
         lexical is not None
         and lexical.manifest is not None
@@ -237,6 +237,7 @@ class IngestionPipeline:
         )
         if not requires_rebuild:
             self._clear_source_fingerprint(collection, existing)
+            self._lexical_store.clear_manifest(collection)
         embedded = self._embed_and_upsert(
             collection, chunk_diff.changed_chunks, stored_dimensions, language, progress
         )

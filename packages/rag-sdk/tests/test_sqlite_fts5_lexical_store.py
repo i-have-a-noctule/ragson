@@ -196,3 +196,23 @@ def test_copy_collection_builds_a_searchable_copy(store: SqliteFts5LexicalStore)
     copied = store.search(LexicalSearchRequest(collection="copy", query="solar", top_k=5))
     assert [chunk.chunk_id for chunk in copied] == ["a"]
     assert store.list_collections() == ("copy", COLLECTION)
+
+
+def test_clear_manifest_keeps_the_chunks(store: SqliteFts5LexicalStore):
+    store.upsert(
+        LexicalUpsertRequest(
+            collection=COLLECTION,
+            language=TextLanguage.ENGLISH,
+            chunks=(_chunk("a", "solar"),),
+            manifest=LexicalCollectionManifest(
+                last_ingested_at=datetime(2026, 12, 8, tzinfo=UTC), language=TextLanguage.ENGLISH
+            ),
+        )
+    )
+
+    store.clear_manifest(COLLECTION)
+
+    described = store.describe_collection(COLLECTION)
+    assert described is not None
+    assert described.manifest is None
+    assert described.chunk_count == 1

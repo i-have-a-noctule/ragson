@@ -16,6 +16,7 @@ from rag_sdk.ingestion.schemas import (
     INGESTION_STEP_LINKING,
     IngestionRequest,
 )
+from rag_sdk.lexical_stores.errors import LexicalStoreOperationError
 from rag_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME, FakeEmbeddingModel
 from rag_sdk.testing.graph_stores import FakeGraphStore
 from rag_sdk.testing.vector_stores import FakeVectorStore
@@ -410,3 +411,45 @@ def test_a_lexical_store_in_step_keeps_the_unchanged_shortcut(tmp_path):
     report = harness.pipeline().ingest(DEMO_INGESTION)
 
     assert report.skipped_unchanged is True
+
+
+def test_a_lexical_collection_without_a_vector_collection_is_rebuilt(tmp_path):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    harness = build_harness(tmp_path)
+    harness.pipeline().ingest(DEMO_INGESTION)
+    lexical_chunk_ids = set(harness.lexical_store.collections[DEMO_COLLECTION].chunks)
+    harness.lexical_store.collections[DEMO_COLLECTION].chunks["ghost"] = next(
+        iter(harness.lexical_store.chunks_in(DEMO_COLLECTION))
+    )
+    harness.vector_store.delete_collection(DEMO_COLLECTION)
+
+    harness.pipeline().ingest(DEMO_INGESTION)
+
+    assert set(harness.lexical_store.collections[DEMO_COLLECTION].chunks) == lexical_chunk_ids
+
+
+def test_a_failed_lexical_write_forces_a_rebuild_on_the_next_ingest(tmp_path):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    harness = build_harness(tmp_path)
+    harness.pipeline().ingest(DEMO_INGESTION)
+    (tmp_path / DEMO_KNOWLEDGE_BASE_ID / DEMO_HYBRID_CONCEPT_PATH).write_text(
+        "---\ntype: concept\ntitle: Hybrid\n---\n\n# Hybrid\n\nEdited text.\n", encoding="utf-8"
+    )
+    original_upsert = harness.lexical_store._upsert
+
+    def failing_upsert(request):
+        if request.chunks:
+            raise ConnectionError("lexical store down")
+        original_upsert(request)
+
+    harness.lexical_store._upsert = failing_upsert
+    with pytest.raises(LexicalStoreOperationError):
+        harness.pipeline().ingest(DEMO_INGESTION)
+    harness.lexical_store._upsert = original_upsert
+
+    report = harness.pipeline().ingest(DEMO_INGESTION)
+
+    assert report.rebuilt is True
+    assert any(
+        "Edited text." in chunk.text for chunk in harness.lexical_store.chunks_in(DEMO_COLLECTION)
+    )

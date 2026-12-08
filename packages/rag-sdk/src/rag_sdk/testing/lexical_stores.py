@@ -82,6 +82,10 @@ class FakeLexicalStore(LexicalStore):
             stored.chunks.pop(chunk_id, None)
 
     @override
+    def _clear_manifest(self, collection: str) -> None:
+        self._stored(collection).manifest = None
+
+    @override
     def _delete_collection(self, collection: str) -> None:
         self.collections.pop(collection, None)
 

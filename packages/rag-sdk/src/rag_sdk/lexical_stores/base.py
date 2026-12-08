@@ -77,6 +77,14 @@ class LexicalStore(ManagedClient):
             self._delete_chunks(request)
 
     @final
+    def clear_manifest(self, collection: str) -> None:
+        with (
+            self._vendor_errors_wrapped("clear_manifest", LexicalStoreOperationError),
+            suppress(LexicalCollectionNotFoundError),
+        ):
+            self._clear_manifest(collection)
+
+    @final
     def delete_collection(self, collection: str) -> None:
         with (
             self._vendor_errors_wrapped("delete_collection", LexicalStoreOperationError),
@@ -139,6 +147,9 @@ class LexicalStore(ManagedClient):
 
     @abstractmethod
     def _delete_chunks(self, request: LexicalDeletionRequest) -> None: ...
+
+    @abstractmethod
+    def _clear_manifest(self, collection: str) -> None: ...
 
     @abstractmethod
     def _delete_collection(self, collection: str) -> None: ...

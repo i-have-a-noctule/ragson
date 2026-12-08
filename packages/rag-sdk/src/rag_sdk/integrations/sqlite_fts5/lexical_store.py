@@ -2,7 +2,7 @@ import json
 import sqlite3
 import threading
 from collections.abc import Generator, Sequence
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from pathlib import Path
 from typing import ClassVar, override
 
@@ -137,6 +137,15 @@ class SqliteFts5LexicalStore(LexicalStore):
             )
 
     @override
+    def _clear_manifest(self, collection: str) -> None:
+        with self._transaction():
+            self._table_of(collection)
+            self._connection.execute(
+                "UPDATE lexical_collections SET manifest_json = NULL WHERE name = ?",
+                (collection,),
+            )
+
+    @override
     def _delete_collection(self, collection: str) -> None:
         with self._transaction():
             table_name = self._table_of(collection)
@@ -184,10 +193,11 @@ class SqliteFts5LexicalStore(LexicalStore):
             self._connection.execute("BEGIN IMMEDIATE")
             try:
                 yield
+                self._connection.execute("COMMIT")
             except BaseException:
-                self._connection.execute("ROLLBACK")
+                with suppress(sqlite3.Error):
+                    self._connection.execute("ROLLBACK")
                 raise
-            self._connection.execute("COMMIT")
 
     def _table_of(self, collection: str) -> str:
         row: tuple[str] | None = self._connection.execute(
