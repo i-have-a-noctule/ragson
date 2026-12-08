@@ -229,6 +229,11 @@ export const SCOREBOARD_GROUPS: readonly ScoreboardGroup[] = [
 	},
 ];
 
+export const MEAN_COLUMNS: readonly ScoreboardColumn[] =
+	SCOREBOARD_GROUPS.flatMap((group) => group.columns).filter(
+		(scoreColumn) => scoreColumn.statistic === "mean",
+	);
+
 const UNIT_INTERVAL_FORMATS: ReadonlySet<ScoreFormat> = new Set([
 	"percent",
 	"score",
@@ -269,7 +274,6 @@ export interface ContenderValue {
 	value: number;
 }
 
-/** The one contender with the best value; null when fewer than two have a value or the best is shared. */
 export function soleBestOf(
 	values: readonly ContenderValue[],
 	direction: ScoreDirection,
@@ -294,7 +298,6 @@ export function bestContenderOf(
 	return soleBestOf(values, scoreColumn.direction);
 }
 
-/** The groups and columns that at least one scorecard has a value for. */
 export function visibleGroups(
 	scorecards: readonly StrategyScorecard[],
 ): ScoreboardGroup[] {

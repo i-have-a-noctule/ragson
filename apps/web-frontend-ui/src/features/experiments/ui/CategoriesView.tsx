@@ -127,7 +127,6 @@ interface CategoriesViewProps {
 	onSearch: (next: Partial<ExperimentDetailSearch>) => void;
 }
 
-/** Where each contender wins or loses: one metric and the win rate, per testset category. */
 export function CategoriesView({
 	experiment,
 	tieBreak,

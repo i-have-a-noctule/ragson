@@ -124,6 +124,10 @@ def _longest_common_subsequence_length(first: Sequence[str], second: Sequence[st
     return previous_row[-1]
 
 
+def _f1_score(precision: float, recall: float) -> float:
+    return 2 * precision * recall / (precision + recall)
+
+
 class RougeL(Metric):
     name = "rouge_l_f1"
     requires_reference = True
@@ -142,7 +146,7 @@ class RougeL(Metric):
         precision = common_length / len(answer_tokens)
         recall = common_length / len(expected_tokens)
         return MetricReading(
-            value=2 * precision * recall / (precision + recall),
+            value=_f1_score(precision, recall),
             reason=(
                 f"longest common sequence of {common_length} words: "
                 f"precision {precision:.2f}, recall {recall:.2f}"

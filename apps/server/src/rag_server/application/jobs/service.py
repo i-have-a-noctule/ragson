@@ -554,6 +554,15 @@ def submit_experiment_job(
     return experiment
 
 
+def _answered_runs(experiment: Experiment) -> list[StrategyRun]:
+    return [
+        run
+        for case_result in experiment.cases
+        for run in case_result.runs
+        if run.result is not None
+    ]
+
+
 def _ensure_rescorable(
     experiment: Experiment, experiments_registry: JobRegistry[Experiment]
 ) -> None:
@@ -562,10 +571,7 @@ def _ensure_rescorable(
         raise ExperimentNotRescorableError(
             experiment_id=experiment.experiment_id, reason="it is still running"
         )
-    has_stored_answers = any(
-        run.result is not None for case_result in experiment.cases for run in case_result.runs
-    )
-    if not has_stored_answers:
+    if not _answered_runs(experiment):
         raise ExperimentNotRescorableError(
             experiment_id=experiment.experiment_id, reason="it has no stored answers"
         )
@@ -616,9 +622,7 @@ async def _reevaluate_stored_answers(
 
 
 def _rescore_failure(experiment: Experiment, execution: ExperimentExecution) -> str | None:
-    answered_runs = [
-        run for case_result in experiment.cases for run in case_result.runs if run.result
-    ]
+    answered_runs = _answered_runs(experiment)
     unevaluated_count = sum(run.evaluation is None for run in answered_runs)
     if unevaluated_count:
         return f"{unevaluated_count} stored answers could not be evaluated"

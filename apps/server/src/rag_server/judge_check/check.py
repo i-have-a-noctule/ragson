@@ -47,15 +47,7 @@ def _optional_probability(probability: float | None) -> str:
     return "-" if probability is None else f"{probability:.2f}"
 
 
-def write_report(
-    judge: AnswerJudge,
-    judged_cases: Sequence[JudgedGoldenCase],
-    rows: Sequence[CriterionAgreement],
-    output: TextIO,
-) -> None:
-    output.write(
-        f"judge: {judge.model_name} · prompt {judge.prompt_version} · {len(judged_cases)} cases\n\n"
-    )
+def _write_criterion_table(rows: Sequence[CriterionAgreement], output: TextIO) -> None:
     output.write(
         f"{'criterion':<26}{'accuracy':>9}{'false pass':>12}{'false fail':>12}"
         f"{'mean p (true)':>15}{'mean p (false)':>16}\n"
@@ -66,9 +58,15 @@ def write_report(
             f"{row.false_fails:>12}{_optional_probability(row.mean_probability_when_true):>15}"
             f"{_optional_probability(row.mean_probability_when_false):>16}\n"
         )
+
+
+def _write_label_table(judged_cases: Sequence[JudgedGoldenCase], output: TextIO) -> None:
     output.write(f"\n{'label':<18}{'cases':>6}{'accuracy':>10}\n")
     for label_row in label_agreements(judged_cases):
         output.write(f"{label_row.label:<18}{label_row.case_count:>6}{label_row.accuracy:>10.2f}\n")
+
+
+def _write_disagreements(judged_cases: Sequence[JudgedGoldenCase], output: TextIO) -> None:
     disagreement_rows = disagreements(judged_cases)
     if disagreement_rows:
         output.write("\ndisagreements:\n")
@@ -77,11 +75,29 @@ def write_report(
             f"  {disagreement.case_id:<24}{disagreement.criterion:<26}"
             f"expected {str(disagreement.expected).lower():<6}p={disagreement.probability:.2f}\n"
         )
+
+
+def _write_judge_failures(judged_cases: Sequence[JudgedGoldenCase], output: TextIO) -> None:
     failed_cases = [judged for judged in judged_cases if judged.error is not None]
     if failed_cases:
         output.write("\njudge failures:\n")
     for failed_case in failed_cases:
         output.write(f"  {failed_case.case.case_id:<24}{failed_case.error}\n")
+
+
+def write_report(
+    judge: AnswerJudge,
+    judged_cases: Sequence[JudgedGoldenCase],
+    rows: Sequence[CriterionAgreement],
+    output: TextIO,
+) -> None:
+    output.write(
+        f"judge: {judge.model_name} · prompt {judge.prompt_version} · {len(judged_cases)} cases\n\n"
+    )
+    _write_criterion_table(rows, output)
+    _write_label_table(judged_cases, output)
+    _write_disagreements(judged_cases, output)
+    _write_judge_failures(judged_cases, output)
 
 
 def run_check(

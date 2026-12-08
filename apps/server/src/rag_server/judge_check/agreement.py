@@ -35,6 +35,30 @@ def _mean_or_none(values: list[float]) -> float | None:
     return fmean(values) if values else None
 
 
+def _criterion_agreement(
+    criterion: JudgeCriterion, criterion_readings: Sequence[tuple[bool, float]]
+) -> CriterionAgreement:
+    agreeing_count = sum(
+        verdict_of(probability) == expected for expected, probability in criterion_readings
+    )
+    return CriterionAgreement(
+        criterion=criterion,
+        accuracy=agreeing_count / len(criterion_readings),
+        false_passes=sum(
+            verdict_of(probability) and not expected for expected, probability in criterion_readings
+        ),
+        false_fails=sum(
+            expected and not verdict_of(probability) for expected, probability in criterion_readings
+        ),
+        mean_probability_when_true=_mean_or_none(
+            [probability for expected, probability in criterion_readings if expected]
+        ),
+        mean_probability_when_false=_mean_or_none(
+            [probability for expected, probability in criterion_readings if not expected]
+        ),
+    )
+
+
 def criterion_agreements(judged_cases: Sequence[JudgedGoldenCase]) -> list[CriterionAgreement]:
     readings = _readings(judged_cases)
     agreements: list[CriterionAgreement] = []
@@ -44,31 +68,8 @@ def criterion_agreements(judged_cases: Sequence[JudgedGoldenCase]) -> list[Crite
             for _, read_criterion, expected, probability in readings
             if read_criterion == criterion
         ]
-        if not criterion_readings:
-            continue
-        agreeing_count = sum(
-            verdict_of(probability) == expected for expected, probability in criterion_readings
-        )
-        agreements.append(
-            CriterionAgreement(
-                criterion=criterion,
-                accuracy=agreeing_count / len(criterion_readings),
-                false_passes=sum(
-                    verdict_of(probability) and not expected
-                    for expected, probability in criterion_readings
-                ),
-                false_fails=sum(
-                    expected and not verdict_of(probability)
-                    for expected, probability in criterion_readings
-                ),
-                mean_probability_when_true=_mean_or_none(
-                    [probability for expected, probability in criterion_readings if expected]
-                ),
-                mean_probability_when_false=_mean_or_none(
-                    [probability for expected, probability in criterion_readings if not expected]
-                ),
-            )
-        )
+        if criterion_readings:
+            agreements.append(_criterion_agreement(criterion, criterion_readings))
     return agreements
 
 

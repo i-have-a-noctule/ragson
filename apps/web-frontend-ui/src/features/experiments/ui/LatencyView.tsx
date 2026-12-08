@@ -102,7 +102,6 @@ function StatisticHeads({ firstLabel }: { firstLabel: string }) {
 	);
 }
 
-/** How fast each contender answers: the stage chart, then the mean and tail per component. */
 export function LatencyView({
 	experiment,
 	numbers,

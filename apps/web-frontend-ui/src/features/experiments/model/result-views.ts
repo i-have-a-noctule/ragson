@@ -32,4 +32,4 @@ export const RESULT_VIEWS: readonly {
 ];
 
 export const isResultView = (value: string): value is ResultView =>
-	(RESULT_VIEW_IDS as readonly string[]).includes(value);
+	RESULT_VIEW_IDS.some((viewId) => viewId === value);

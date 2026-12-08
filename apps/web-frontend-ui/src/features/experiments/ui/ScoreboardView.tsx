@@ -30,6 +30,13 @@ function coverageText(summary: MetricSummary) {
 		: `${formatInt(summary.sample_count)} / ${formatInt(summary.total_count)} scored`;
 }
 
+function scoreTooltip(scoreColumn: ScoreboardColumn, summary: MetricSummary) {
+	if (scoreColumn.statistic !== "mean") return coverageText(summary);
+	const low = formatColumnValue(scoreColumn, summary.confidence_interval_low);
+	const high = formatColumnValue(scoreColumn, summary.confidence_interval_high);
+	return `95% confidence interval: ${low} to ${high}. ${coverageText(summary)}.`;
+}
+
 function ScoreCell({
 	scoreColumn,
 	summary,
@@ -42,11 +49,7 @@ function ScoreCell({
 	const value = columnValue(scoreColumn, summary);
 	if (value === null || !summary) return <span className="muted">n/a</span>;
 	const formatted = formatColumnValue(scoreColumn, value);
-	const interval = `${formatColumnValue(scoreColumn, summary.confidence_interval_low)} to ${formatColumnValue(scoreColumn, summary.confidence_interval_high)}`;
-	const tooltip =
-		scoreColumn.statistic === "mean"
-			? `95% confidence interval: ${interval}. ${coverageText(summary)}.`
-			: coverageText(summary);
+	const tooltip = scoreTooltip(scoreColumn, summary);
 	if (!isUnitInterval(scoreColumn))
 		return (
 			<span
@@ -69,7 +72,6 @@ function ScoreCell({
 	);
 }
 
-/** On which metric each contender wins: every score of the scorecards, grouped by what it measures. */
 export function ScoreboardView({ experiment }: { experiment: Experiment }) {
 	const directory = useStrategyDirectory();
 	const scorecards = experiment.scorecards ?? [];

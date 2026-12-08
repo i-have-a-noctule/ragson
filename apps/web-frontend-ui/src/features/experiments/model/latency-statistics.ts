@@ -29,11 +29,9 @@ const rowOf = (
 
 export interface LatencyStatistics {
 	total: LatencyStatisticsRow | null;
-	/** One row per latency component, the slowest first. */
 	components: LatencyStatisticsRow[];
 }
 
-/** Mean and tail latency of one contender: the whole answer, then each pipeline component. */
 export function latencyStatistics(
 	scorecard: StrategyScorecard,
 ): LatencyStatistics {

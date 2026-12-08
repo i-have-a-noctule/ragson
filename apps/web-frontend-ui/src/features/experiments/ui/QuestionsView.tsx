@@ -297,6 +297,7 @@ function QuestionInspector({
 }) {
 	const inspected = inspectedRun(caseResult, contenderId, rule);
 	const { case: evaluationCase } = caseResult;
+	const expectedSourcePaths = evaluationCase.expected_source_paths ?? [];
 	return (
 		<div className="question-inspector">
 			<div className="inspector-part">
@@ -307,10 +308,8 @@ function QuestionInspector({
 						{evaluationCase.expected_answer}
 					</span>
 				</p>
-				{(evaluationCase.expected_source_paths ?? []).length > 0 && (
-					<p className="hint mc-mono">
-						{(evaluationCase.expected_source_paths ?? []).join(" · ")}
-					</p>
+				{expectedSourcePaths.length > 0 && (
+					<p className="hint mc-mono">{expectedSourcePaths.join(" · ")}</p>
 				)}
 			</div>
 			{contenders.length > 1 && (
@@ -337,7 +336,6 @@ interface QuestionsViewProps {
 	onSearch: (next: Partial<ExperimentDetailSearch>) => void;
 }
 
-/** What each contender answered and why it got its score: a question list and an inspector. */
 export function QuestionsView({
 	experiment,
 	rule,

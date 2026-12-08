@@ -7,7 +7,7 @@ import type {
 } from "./experiment-types";
 import {
 	formatColumnValue,
-	SCOREBOARD_GROUPS,
+	MEAN_COLUMNS,
 	type ScoreboardColumn,
 } from "./scoreboard-columns";
 import { isRightAnswer, qualityOf, type ScoringRule } from "./tournament";
@@ -51,11 +51,9 @@ export interface QuestionRow {
 	caseId: string;
 	question: string;
 	category: string | null;
-	/** One verdict per contender, by contender id. */
 	verdicts: Record<string, QuestionVerdict>;
 }
 
-/** Every question of the experiment, grouped by category, with the verdict of each contender. */
 export function questionRows(
 	experiment: Pick<Experiment, "cases" | "contenders">,
 	rule: ScoringRule,
@@ -111,9 +109,7 @@ export interface InspectedRun {
 }
 
 const SCOREBOARD_COLUMNS_BY_METRIC = new Map<string, ScoreboardColumn>(
-	SCOREBOARD_GROUPS.flatMap((group) => group.columns)
-		.filter((scoreColumn) => scoreColumn.statistic === "mean")
-		.map((scoreColumn) => [scoreColumn.metric, scoreColumn]),
+	MEAN_COLUMNS.map((scoreColumn) => [scoreColumn.metric, scoreColumn]),
 );
 
 function scoreText(metric: string, value: number | null | undefined) {
@@ -148,7 +144,26 @@ function measuredMetrics(run: StrategyRun): [string, number | null][] {
 	});
 }
 
-/** Everything one contender did on one question: the answer, every score with its reason, the passages and the time. */
+function judgeRowsOf(
+	run: StrategyRun,
+	measured: ReadonlyMap<string, number | null>,
+): ScoreRow[] {
+	if (!run.evaluation) return [];
+	const metricErrors = run.evaluation.metric_errors;
+	return JUDGE_CRITERIA.filter(
+		(criterion) => measured.has(criterion) || metricErrors?.[criterion],
+	).map((criterion) => scoreRowOf(run, criterion, measured.get(criterion)));
+}
+
+function metricRowsOf(
+	run: StrategyRun,
+	measured: ReadonlyMap<string, number | null>,
+): ScoreRow[] {
+	return [...measured.entries()]
+		.filter(([metric]) => !JUDGE_CRITERION_SET.has(metric))
+		.map(([metric, value]) => scoreRowOf(run, metric, value));
+}
+
 export function inspectedRun(
 	caseResult: EvaluationCaseResult,
 	contenderId: string,
@@ -164,18 +179,8 @@ export function inspectedRun(
 		verdict: verdictOf(run, rule),
 		answer: result?.answer ?? null,
 		runError: run.error ?? run.evaluation_error ?? null,
-		judgeRows: run.evaluation
-			? JUDGE_CRITERIA.filter(
-					(criterion) =>
-						measured.has(criterion) ||
-						run.evaluation?.metric_errors?.[criterion],
-				).map((criterion) =>
-					scoreRowOf(run, criterion, measured.get(criterion)),
-				)
-			: [],
-		metricRows: [...measured.entries()]
-			.filter(([metric]) => !JUDGE_CRITERION_SET.has(metric))
-			.map(([metric, value]) => scoreRowOf(run, metric, value)),
+		judgeRows: judgeRowsOf(run, measured),
+		metricRows: metricRowsOf(run, measured),
 		passages: (result?.chunks ?? []).map((chunk) => ({
 			chunkId: chunk.chunk_id,
 			sourcePath: chunk.concept_path,

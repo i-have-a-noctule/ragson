@@ -12,7 +12,6 @@ interface ResultTabsProps {
 	children: ReactNode;
 }
 
-/** The result screen body: one underline tab per question the results answer. */
 export function ResultTabs({ view, onViewChange, children }: ResultTabsProps) {
 	return (
 		<TabsPrimitive.Root

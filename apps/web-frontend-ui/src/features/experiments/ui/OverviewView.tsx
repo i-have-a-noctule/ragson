@@ -215,7 +215,6 @@ interface OverviewViewProps {
 	onCompare: (baselineExperimentId: string) => void;
 }
 
-/** Who wins: the win rate of each pairing, the standings and the judge that scored them. */
 export function OverviewView({
 	experiment,
 	tieBreak,

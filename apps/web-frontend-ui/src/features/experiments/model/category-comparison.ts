@@ -1,7 +1,7 @@
 import type { Experiment } from "./experiment-types";
 
 import {
-	SCOREBOARD_GROUPS,
+	MEAN_COLUMNS,
 	type ScoreboardColumn,
 	soleBestOf,
 } from "./scoreboard-columns";
@@ -14,16 +14,11 @@ export type CategoryExperiment = Pick<
 
 export const DEFAULT_CATEGORY_METRIC = "correctness_probability";
 
-/** The scoreboard columns a category can be compared on: every mean, no tail statistic. */
-export const CATEGORY_METRIC_COLUMNS: readonly ScoreboardColumn[] =
-	SCOREBOARD_GROUPS.flatMap((group) => group.columns).filter(
-		(scoreColumn) => scoreColumn.statistic === "mean",
-	);
+export const CATEGORY_METRIC_COLUMNS = MEAN_COLUMNS;
 
 const categoryColumnOf = (metric: string) =>
 	CATEGORY_METRIC_COLUMNS.find((scoreColumn) => scoreColumn.metric === metric);
 
-/** The column of the metric in `?metric=`, or correctness when the metric is unknown. */
 export const categoryMetricColumn = (
 	metric: string | undefined,
 ): ScoreboardColumn =>
@@ -32,11 +27,9 @@ export const categoryMetricColumn = (
 
 export interface CategoryRow {
 	category: string;
-	/** The value of each contender, by contender id; null when it has no scored answer there. */
 	cells: Record<string, number | null>;
 }
 
-/** The categories of the testset, in name order. */
 export function categoriesOf(experiment: Pick<Experiment, "cases">): string[] {
 	const categories = new Set(
 		experiment.cases.flatMap((caseResult) =>
@@ -46,7 +39,6 @@ export function categoriesOf(experiment: Pick<Experiment, "cases">): string[] {
 	return [...categories].sort();
 }
 
-/** The mean of one scorecard metric per category and contender. */
 export function categoryMatrix(
 	experiment: CategoryExperiment,
 	metric: string,
@@ -65,7 +57,6 @@ export function categoryMatrix(
 	}));
 }
 
-/** The average win rate of each contender per category, from the duels on that category only. */
 export function categoryWinRates(
 	experiment: CategoryExperiment,
 	tieBreak: TieBreak,
