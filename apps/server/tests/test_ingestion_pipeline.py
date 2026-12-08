@@ -371,3 +371,42 @@ def test_unchanged_reingest_repairs_a_graph_sync_interrupted_after_its_first_bat
     assert repair_report.skipped_unchanged is True
     assert len(harness.graph_store.links[DEMO_KNOWLEDGE_BASE_ID]) == 3
     assert len(harness.graph_store.nodes[DEMO_KNOWLEDGE_BASE_ID]) == repair_report.concepts
+
+
+def test_ingest_writes_every_chunk_and_the_manifest_to_the_lexical_store(tmp_path):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    harness = build_harness(tmp_path)
+
+    harness.pipeline().ingest(DEMO_INGESTION)
+
+    vector_collection = harness.vector_store.describe_collection(DEMO_COLLECTION)
+    lexical_collection = harness.lexical_store.describe_collection(DEMO_COLLECTION)
+    assert vector_collection is not None and vector_collection.manifest is not None
+    assert lexical_collection is not None and lexical_collection.manifest is not None
+    assert lexical_collection.chunk_count == vector_collection.chunk_count
+    assert (
+        lexical_collection.manifest.last_ingested_at == vector_collection.manifest.last_ingested_at
+    )
+
+
+def test_an_empty_lexical_store_forces_a_rebuild(tmp_path):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    harness = build_harness(tmp_path)
+    harness.pipeline().ingest(DEMO_INGESTION)
+    harness.lexical_store.collections.clear()
+
+    report = harness.pipeline().ingest(DEMO_INGESTION)
+
+    assert report.rebuilt is True
+    assert report.chunks_upserted == report.chunks_total
+    assert harness.lexical_store.chunks_in(DEMO_COLLECTION)
+
+
+def test_a_lexical_store_in_step_keeps_the_unchanged_shortcut(tmp_path):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    harness = build_harness(tmp_path)
+    harness.pipeline().ingest(DEMO_INGESTION)
+
+    report = harness.pipeline().ingest(DEMO_INGESTION)
+
+    assert report.skipped_unchanged is True

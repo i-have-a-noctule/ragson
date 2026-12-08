@@ -515,6 +515,8 @@ def get_ingestion_pipeline(
         embedding_model=get_provider_factory().embedding_model(embedding_key),
         vector_store=infrastructure_factory.vector_store(infrastructure_key.vector_store),
         graph_store=infrastructure_factory.graph_store(infrastructure_key.graph_store),
+        lexical_store=infrastructure_factory.lexical_store(infrastructure_key.lexical_store),
+        text_language_of=partial(text_language_of, settings=settings),
         config=IngestionConfig(
             knowledge_bases_directory=settings.knowledge_bases_directory,
             default_chunking=default_chunking_config(

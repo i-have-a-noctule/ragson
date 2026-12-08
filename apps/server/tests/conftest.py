@@ -229,6 +229,8 @@ class TestHarness:
             embedding_model=embedding_model or self.embedding_model,
             vector_store=self.vector_store,
             graph_store=self.graph_store if include_graph else None,
+            lexical_store=self.lexical_store,
+            text_language_of=partial(text_language_of, settings=self.settings),
             config=config,
             tracing=self.tracing,
         )
