@@ -94,7 +94,6 @@ forbidden_modules =
     scipy
     numpy
     okf_schema
-    rank_bm25
     pydantic_ai
     bcrypt
     jwt

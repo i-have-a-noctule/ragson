@@ -3733,7 +3733,6 @@ dependencies = [
     { name = "pydantic" },
     { name = "python-frontmatter" },
     { name = "pyyaml" },
-    { name = "rank-bm25" },
     { name = "structlog" },
     { name = "typing-extensions" },
 ]
@@ -3838,7 +3837,6 @@ requires-dist = [
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "qdrant-client", marker = "extra == 'qdrant'", specifier = ">=1.19.1" },
     { name = "rag-sdk", extras = ["anydoc", "chroma", "html", "lettucedetect", "litellm", "local-models", "neo4j", "okf-validation", "openrouter", "pgvector", "pinecone", "pydantic-ai", "qdrant", "topic-clustering", "vercel-ai-gateway", "weaviate"], marker = "extra == 'all'", editable = "packages/rag-sdk" },
-    { name = "rank-bm25", specifier = ">=0.2.2" },
     { name = "scikit-learn", marker = "extra == 'topic-clustering'", specifier = ">=1.9.1,<2" },
     { name = "sentence-transformers", marker = "extra == 'local-models'", specifier = ">=6.1.0" },
     { name = "sqlalchemy", marker = "extra == 'pgvector'", specifier = ">=2.1.5" },
@@ -3883,18 +3881,6 @@ requires-dist = [
     { name = "rag-sdk", extras = ["all"], editable = "packages/rag-sdk" },
     { name = "sqlalchemy", specifier = ">=2.1.5" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.34.0" },
-]
-
-[[package]]
-name = "rank-bm25"
-version = "0.2.2"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "numpy" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/fc/0a/f9579384aa017d8b4c15613f86954b92a95a93d641cc849182467cf0bb3b/rank_bm25-0.2.2.tar.gz", hash = "sha256:096ccef76f8188563419aaf384a02f0ea459503fdf77901378d4fd9d87e5e51d", size = 8347 }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/2a/21/f691fb2613100a62b3fa91e9988c991e9ca5b89ea31c0d3152a3210344f9/rank_bm25-0.2.2-py3-none-any.whl", hash = "sha256:7bd4a95571adadfc271746fa146a4bcfd89c0cf731e49c3d1ad863290adbe8ae", size = 8584 },
 ]
 
 [[package]]
