@@ -746,3 +746,23 @@ def test_startup_probes_only_environment_and_builtin_connections(tmp_path, monke
     assert probed_count == len(probed_connection_ids)
     assert created.connection_id not in probed_connection_ids
     assert {"env:qdrant", CHROMA_CONNECTION_ID, SQLITE_CONNECTION_ID} <= set(probed_connection_ids)
+
+
+def test_stores_used_lists_each_active_store_with_its_version(tmp_path):
+    service = make_service(tmp_path)
+    resolver = InfrastructureResolver(connections=service)
+    factory = make_factory(service)
+
+    stores = resolver.stores_used(factory.server_version_of)
+
+    lexical_store = next(
+        store for store in stores if store.kind is InfrastructureKind.LEXICAL_STORE
+    )
+    assert [store.kind for store in stores] == [
+        InfrastructureKind.VECTOR_STORE,
+        InfrastructureKind.LEXICAL_STORE,
+    ]
+    assert lexical_store.connection_id == SQLITE_FTS5_CONNECTION_ID
+    assert lexical_store.store_type is InfrastructureType.SQLITE_FTS5
+    assert lexical_store.server_version
+    factory.close_all()

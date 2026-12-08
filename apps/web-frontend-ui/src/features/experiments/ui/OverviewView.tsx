@@ -5,12 +5,13 @@ import {
 	GitCompareArrows,
 	Grid3x3,
 	Scale,
+	Server,
 	Trophy,
 } from "lucide-react";
 import { useState } from "react";
 import { formatCost, formatDateTime, formatInt } from "@/shared/lib/format";
 import { Button } from "@/shared/ui/button";
-import { Panel, PanelGrid } from "@/shared/ui/Panel";
+import { Panel, PanelGrid, type PanelSpan } from "@/shared/ui/Panel";
 import {
 	Select,
 	SelectContent,
@@ -38,6 +39,7 @@ import type {
 	JudgeProvenance,
 } from "../model/experiment-types";
 import { modelsUsedRows } from "../model/models-used";
+import { storesUsedRows } from "../model/stores-used";
 import {
 	type ScoringRule,
 	standings,
@@ -49,11 +51,26 @@ import { StandingsList, WinRateMatrix } from "./TournamentPanels";
 
 const COMPLETED_STATUS = "completed";
 
-function ModelsUsedTable({ experiment }: { experiment: Experiment }) {
+const MODELS_BESIDE_STORES_SPAN: PanelSpan = 7;
+const STORES_BESIDE_MODELS_SPAN: PanelSpan = 5;
+const FULL_ROW_SPAN: PanelSpan = 12;
+
+function ModelsUsedTable({
+	experiment,
+	span,
+}: {
+	experiment: Experiment;
+	span: PanelSpan;
+}) {
 	const rows = modelsUsedRows(experiment.providers_used ?? []);
 	if (rows.length === 0) return null;
 	return (
-		<Panel icon={Cpu} title="Models used" titleId="experiment-models-title">
+		<Panel
+			icon={Cpu}
+			title="Models used"
+			titleId="experiment-models-title"
+			span={span}
+		>
 			<Table>
 				<caption className="sr-only">Models this experiment used</caption>
 				<TableHeader>
@@ -73,6 +90,47 @@ function ModelsUsedTable({ experiment }: { experiment: Experiment }) {
 							</TableCell>
 							<TableCell>{row.connection}</TableCell>
 							<TableCell className="muted">{row.source}</TableCell>
+						</TableRow>
+					))}
+				</TableBody>
+			</Table>
+		</Panel>
+	);
+}
+
+function StoresUsedTable({
+	experiment,
+	span,
+}: {
+	experiment: Experiment;
+	span: PanelSpan;
+}) {
+	const rows = storesUsedRows(experiment.stores_used ?? []);
+	if (rows.length === 0) return null;
+	return (
+		<Panel
+			icon={Server}
+			title="Stores used"
+			titleId="experiment-stores-title"
+			span={span}
+		>
+			<Table>
+				<caption className="sr-only">Stores this experiment used</caption>
+				<TableHeader>
+					<TableRow>
+						<TableHead scope="col">Kind</TableHead>
+						<TableHead scope="col">Store</TableHead>
+						<TableHead scope="col">Version</TableHead>
+					</TableRow>
+				</TableHeader>
+				<TableBody>
+					{rows.map((row) => (
+						<TableRow key={row.connectionId}>
+							<TableHead scope="row">{row.kindLabel}</TableHead>
+							<TableCell>{row.store}</TableCell>
+							<TableCell className="muted">
+								<code>{row.version}</code>
+							</TableCell>
 						</TableRow>
 					))}
 				</TableBody>
@@ -227,6 +285,9 @@ export function OverviewView({
 }: OverviewViewProps) {
 	const { contenders, cases } = experiment;
 	const isTournament = contenders.length > 1;
+	const showsBothUsedPanels =
+		(experiment.providers_used ?? []).length > 0 &&
+		(experiment.stores_used ?? []).length > 0;
 	const ranking = standings(contenders, cases, tieBreak, rule);
 	const openPair = duelPair(
 		search.duel,
@@ -288,7 +349,14 @@ export function OverviewView({
 					</p>
 					<JudgeRecord judge={experiment.judge} rule={rule} />
 				</Panel>
-				<ModelsUsedTable experiment={experiment} />
+				<ModelsUsedTable
+					experiment={experiment}
+					span={showsBothUsedPanels ? MODELS_BESIDE_STORES_SPAN : FULL_ROW_SPAN}
+				/>
+				<StoresUsedTable
+					experiment={experiment}
+					span={showsBothUsedPanels ? STORES_BESIDE_MODELS_SPAN : FULL_ROW_SPAN}
+				/>
 				{experiment.status === COMPLETED_STATUS && (
 					<CompareBlock
 						experiment={experiment}

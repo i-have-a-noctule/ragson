@@ -532,6 +532,7 @@ def submit_experiment_job(
         baseline_contender_id=request.effective_baseline_contender_id,
         correctness_judge_configured=execution.correctness_judge_configured,
         providers_used=providers_used_by(contenders),
+        stores_used=list(execution.stores_used),
         cases=[
             EvaluationCaseResult(
                 case=evaluation_case(testset_case),

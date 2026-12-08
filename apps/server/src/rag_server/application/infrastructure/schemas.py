@@ -26,6 +26,14 @@ class ResolvedInfrastructureKey:
     lexical_store: ConnectionKey
 
 
+class StoreProvenance(FrozenModel):
+    kind: InfrastructureKind
+    connection_id: str
+    store_type: InfrastructureType
+    display_name: str
+    server_version: str | None = None
+
+
 class InfrastructureDefault(FrozenModel):
     connection_id: str | None
     source: InfrastructureDefaultSource

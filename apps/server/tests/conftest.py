@@ -29,7 +29,10 @@ from rag_server.application.evaluation.factory import AnswerEvaluatorFactory
 from rag_server.application.execution.service import execute_query
 from rag_server.application.execution.tuning import ExecutionTuning
 from rag_server.application.infrastructure.factory import InfrastructureFactory
-from rag_server.application.infrastructure.schemas import ResolvedInfrastructureKey
+from rag_server.application.infrastructure.schemas import (
+    ResolvedInfrastructureKey,
+    StoreProvenance,
+)
 from rag_server.application.infrastructure.service import InfrastructureConnectionService
 from rag_server.application.jobs.schemas import BatchExecution, ExecutionForSelections
 from rag_server.application.knowledge_bases import service
@@ -60,11 +63,13 @@ from rag_server.composition import (
     get_lexical_store,
     get_provider_selection_resolver,
     get_settings,
+    get_stores_used,
     get_strategy_factory,
     get_tracing,
 )
 from rag_server.config import Settings
 from rag_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
+from rag_server.infrastructure.catalogs.schemas import InfrastructureKind, InfrastructureType
 from rag_server.infrastructure.connections.sqlite.connection_store import SQLiteConnectionStore
 
 FAKE_EMBEDDING_PROVIDER_TYPE = "openrouter"
@@ -72,6 +77,15 @@ DEMO_KNOWLEDGE_BASE_ID = "demo_kb"
 DEMO_HYBRID_CONCEPT_PATH = "concepts/hybrid.md"
 FAKE_CONNECTION_ID = "builtin:fake"
 FAKE_REVISION = "fake-revision"
+FAKE_STORES_USED = (
+    StoreProvenance(
+        kind=InfrastructureKind.LEXICAL_STORE,
+        connection_id=FAKE_CONNECTION_ID,
+        store_type=InfrastructureType.SQLITE_FTS5,
+        display_name="SQLite FTS5 (fake)",
+        server_version="3.54.1",
+    ),
+)
 FAKE_INFRASTRUCTURE_KEY = ResolvedInfrastructureKey(
     vector_store=ConnectionKey(connection_id=FAKE_CONNECTION_ID, revision=FAKE_REVISION),
     graph_store=None,
@@ -383,6 +397,7 @@ def install_app_overrides(
     app.dependency_overrides[get_strategy_factory] = lambda: harness.strategy_factory
     app.dependency_overrides[get_knowledge_base_loader] = lambda: harness.knowledge_base_loader
     app.dependency_overrides[get_lexical_store] = lambda: harness.lexical_store
+    app.dependency_overrides[get_stores_used] = lambda: FAKE_STORES_USED
     app.dependency_overrides[get_infrastructure_connection_service] = lambda: (
         harness.infrastructure_connections
     )

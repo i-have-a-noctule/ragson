@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from fastapi import Depends, HTTPException, status
 
 from rag_server.api.dependencies import provider_selection_errors_to_http, resolve_providers_or_http
+from rag_server.application.infrastructure.schemas import StoreProvenance
 from rag_server.application.jobs.contenders import plan_experiment_execution
 from rag_server.application.jobs.errors import (
     ExperimentNotRescorableError,
@@ -27,6 +28,7 @@ from rag_server.composition import (
     get_batch_execution,
     get_experiment_runtime,
     get_provider_selection_resolver,
+    get_stores_used,
 )
 from rag_server.infrastructure.app_database.errors import (
     AppDatabaseOperationError,
@@ -63,8 +65,9 @@ def get_experiment_execution(
     request: ExperimentRequest,
     execution_for: ExecutionForSelections = Depends(get_execution_for_selections),
     runtime: ExperimentRuntime = Depends(get_experiment_runtime),
+    stores_used: tuple[StoreProvenance, ...] = Depends(get_stores_used),
 ) -> ExperimentExecution:
-    return plan_experiment_execution(request, execution_for, runtime)
+    return plan_experiment_execution(request, execution_for, runtime, stores_used)
 
 
 @contextmanager

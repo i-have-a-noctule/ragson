@@ -48,6 +48,7 @@ from rag_server.main import create_app
 from tests.conftest import (
     DEMO_KNOWLEDGE_BASE_ID,
     FAKE_CONNECTION_ID,
+    FAKE_STORES_USED,
     TestHarness,
     build_harness,
     install_app_overrides,
@@ -341,6 +342,9 @@ def test_experiment_runs_every_strategy_as_a_contender(tmp_path):
         experiment = wait_for_experiment(client, submission.json()["experiment_id"])
 
     assert experiment["status"] == "completed", experiment
+    assert experiment["stores_used"] == [
+        store.model_dump(mode="json") for store in FAKE_STORES_USED
+    ]
     for case_result in experiment["cases"]:
         runs = case_result["runs"]
         assert [run["strategy"] for run in runs] == ALL_STRATEGIES
@@ -1132,6 +1136,7 @@ def test_experiments_compare_matching_contenders_and_read_old_payloads(tmp_path)
     ] == [("mine", "wide", "simple", "default")]
     assert legacy.status_code == 200, legacy.text
     assert legacy.json()["judge"] is None
+    assert legacy.json()["stores_used"] == []
     assert [item["contender_id"] for item in legacy.json()["contenders"]] == [
         "simple-default",
         "hybrid_bm25-default",

@@ -303,6 +303,26 @@ class InfrastructureFactory:
             ),
         )
 
+    def server_version_of(self, kind: InfrastructureKind, key: ConnectionKey) -> str | None:
+        try:
+            client = self._active_client(kind, key)
+        except InfrastructureUnavailableError:
+            return None
+        return client.server_version() if client is not None else None
+
+    def _active_client(self, kind: InfrastructureKind, key: ConnectionKey) -> ManagedClient | None:
+        match kind:
+            case InfrastructureKind.VECTOR_STORE:
+                return self.vector_store(key)
+            case InfrastructureKind.DATABASE:
+                return self.app_database(key)
+            case InfrastructureKind.GRAPH_STORE:
+                return self.graph_store(key)
+            case InfrastructureKind.LEXICAL_STORE:
+                return self.lexical_store(key)
+            case _:
+                assert_never(kind)
+
     def build_client(self, credentials: InfrastructureCredentials) -> ManagedClient:
         kind = credentials.connection.kind
         match kind:

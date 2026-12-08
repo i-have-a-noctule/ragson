@@ -1976,6 +1976,8 @@ export interface components {
             started_at?: string | null;
             /** @default pending */
             status: components["schemas"]["JobStatus"];
+            /** Stores Used */
+            stores_used?: components["schemas"]["StoreProvenance"][];
             /** Testset Id */
             testset_id: string;
             /** Testset Name */
@@ -3445,6 +3447,17 @@ export interface components {
              * @default 5
              */
             top_k: number;
+        };
+        /** StoreProvenance */
+        StoreProvenance: {
+            /** Connection Id */
+            connection_id: string;
+            /** Display Name */
+            display_name: string;
+            kind: components["schemas"]["InfrastructureKind"];
+            /** Server Version */
+            server_version?: string | null;
+            store_type: components["schemas"]["InfrastructureType"];
         };
         /** StrategyParameterCatalog */
         StrategyParameterCatalog: {

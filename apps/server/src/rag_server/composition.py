@@ -48,7 +48,7 @@ from rag_server.application.infrastructure.connection_testing import (
 from rag_server.application.infrastructure.factory import InfrastructureFactory
 from rag_server.application.infrastructure.registry import DatabaseCopyTracker
 from rag_server.application.infrastructure.resolution import InfrastructureResolver
-from rag_server.application.infrastructure.schemas import ResolvedInfrastructureKey
+from rag_server.application.infrastructure.schemas import ResolvedInfrastructureKey, StoreProvenance
 from rag_server.application.infrastructure.service import InfrastructureConnectionService
 from rag_server.application.infrastructure.switching import (
     BOOTSTRAP_SKIPPING_ERRORS,
@@ -354,6 +354,10 @@ def get_execution_tuning() -> ExecutionTuning:
 
 def get_active_infrastructure_key() -> ResolvedInfrastructureKey:
     return get_infrastructure_resolver().resolve_strategy_key()
+
+
+def get_stores_used() -> tuple[StoreProvenance, ...]:
+    return get_infrastructure_resolver().stores_used(get_infrastructure_factory().server_version_of)
 
 
 @lru_cache
