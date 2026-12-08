@@ -464,7 +464,7 @@ async def test_ingestion_and_bootstrap_work_without_a_graph(tmp_path):
         IngestionRequest(knowledge_base_id=DEMO_KNOWLEDGE_BASE_ID, rebuild=True)
     )
     summary = await bootstrap_knowledge_bases(
-        harness.settings, pipeline, harness.vector_store, None
+        harness.settings, pipeline, harness.vector_store, None, harness.lexical_store
     )
 
     assert report.chunks_upserted > 0

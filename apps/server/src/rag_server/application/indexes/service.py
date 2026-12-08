@@ -16,6 +16,8 @@ from rag_sdk.core.errors import RagSdkError
 from rag_sdk.core.progress import ProgressUpdate
 from rag_sdk.core.schemas import DEFAULT_INDEX_ID
 from rag_sdk.ingestion.pipeline import IngestionPipeline
+from rag_sdk.lexical_stores.base import LexicalStore
+from rag_sdk.lexical_stores.schemas import LexicalCopyRequest
 from rag_sdk.vector_stores.base import VectorStore
 from rag_sdk.vector_stores.naming import (
     INDEX_DIGEST_LENGTH,
@@ -236,6 +238,7 @@ def delete_index(
     knowledge_base_id: str,
     index_id: str,
     vector_store: VectorStore,
+    lexical_store: LexicalStore,
     embedding_model: str,
     registry: IndexBuildRegistry,
 ) -> None:
@@ -250,6 +253,7 @@ def delete_index(
         raise UnknownIndexError(knowledge_base_id=knowledge_base_id, index_id=index_id)
     if has_collection:
         vector_store.delete_collection(collection)
+    lexical_store.delete_collection(collection)
     registry.forget(knowledge_base_id, embedding_model, index_id)
     logger.info("index_deleted", knowledge_base_id=knowledge_base_id, index_id=index_id)
 
@@ -258,6 +262,7 @@ async def make_default_index(
     knowledge_base_id: str,
     index_id: str,
     vector_store: VectorStore,
+    lexical_store: LexicalStore,
     embedding_model: str,
     registry: IndexBuildRegistry,
 ) -> None:
@@ -267,14 +272,23 @@ async def make_default_index(
         if registry.is_building_any(knowledge_base_id):
             raise IndexBuildInProgressError(knowledge_base_id=knowledge_base_id, index_id=index_id)
         await asyncio.to_thread(
-            _swap_default_index, knowledge_base_id, index_id, vector_store, embedding_model
+            _swap_default_index,
+            knowledge_base_id,
+            index_id,
+            vector_store,
+            lexical_store,
+            embedding_model,
         )
     registry.forget(knowledge_base_id, embedding_model, index_id)
     logger.info("index_made_default", knowledge_base_id=knowledge_base_id, index_id=index_id)
 
 
 def _swap_default_index(
-    knowledge_base_id: str, index_id: str, vector_store: VectorStore, embedding_model: str
+    knowledge_base_id: str,
+    index_id: str,
+    vector_store: VectorStore,
+    lexical_store: LexicalStore,
+    embedding_model: str,
 ) -> None:
     promoted_collection = collection_name_for(knowledge_base_id, embedding_model, index_id)
     promoted = vector_store.describe_collection(promoted_collection)
@@ -286,18 +300,31 @@ def _swap_default_index(
         demoted_index_id = index_id_for(current_default.manifest.chunking)
         # The same chunking as the promoted index needs no copy: it is about to become the default.
         if demoted_index_id != index_id:
+            demoted_collection = collection_name_for(
+                knowledge_base_id, embedding_model, demoted_index_id
+            )
             vector_store.copy_collection(
                 CollectionCopyRequest(
                     source=default_collection,
-                    target=collection_name_for(
-                        knowledge_base_id, embedding_model, demoted_index_id
-                    ),
+                    target=demoted_collection,
                     index_id=demoted_index_id,
                 )
             )
+            _copy_lexical_collection(lexical_store, default_collection, demoted_collection)
     vector_store.copy_collection(
         CollectionCopyRequest(
             source=promoted_collection, target=default_collection, index_id=DEFAULT_INDEX_ID
         )
     )
     vector_store.delete_collection(promoted_collection)
+    _copy_lexical_collection(lexical_store, promoted_collection, default_collection)
+    lexical_store.delete_collection(promoted_collection)
+
+
+# A lexical collection missing at the source leaves none at the target either: the next ingest
+# then finds the lexical store out of step with the vector store and rebuilds the index.
+def _copy_lexical_collection(lexical_store: LexicalStore, source: str, target: str) -> None:
+    if lexical_store.describe_collection(source) is None:
+        lexical_store.delete_collection(target)
+        return
+    lexical_store.copy_collection(LexicalCopyRequest(source=source, target=target))

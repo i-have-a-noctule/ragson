@@ -5,6 +5,7 @@ from rag_sdk.core.progress import ProgressListener, ignore_progress
 from rag_sdk.graph_stores.base import GraphStore
 from rag_sdk.ingestion.errors import EmbeddingDimensionsChangedError, EmbeddingModelMismatchError
 from rag_sdk.ingestion.pipeline import IngestionPipeline
+from rag_sdk.lexical_stores.base import LexicalStore
 from rag_sdk.vector_stores.base import VectorStore
 from rag_sdk.vector_stores.naming import COLLECTION_NAME_PREFIX, collection_name_prefix_for
 from rag_server.application.knowledge_bases.registry import available_knowledge_bases
@@ -17,17 +18,25 @@ logger = get_logger(__name__)
 
 EMBEDDING_CHANGE_ERRORS = (EmbeddingModelMismatchError, EmbeddingDimensionsChangedError)
 
+CollectionStore = VectorStore | LexicalStore
+
 
 async def bootstrap_knowledge_bases(
     settings: Settings,
     pipeline: IngestionPipeline,
     vector_store: VectorStore,
     graph_store: GraphStore | None,
+    lexical_store: LexicalStore,
     *,
     progress: ProgressListener = ignore_progress,
 ) -> BootstrapSummary:
     disk_knowledge_base_ids = available_knowledge_bases(settings.knowledge_bases_directory)
-    pruned_collections = await _prune_orphaned_collections(vector_store, disk_knowledge_base_ids)
+    pruned_collections = await _prune_orphaned_collections(
+        vector_store, "vector", disk_knowledge_base_ids
+    )
+    pruned_lexical_collections = await _prune_orphaned_collections(
+        lexical_store, "lexical", disk_knowledge_base_ids
+    )
     pruned_graph_knowledge_bases = await _prune_orphaned_graph_knowledge_bases(
         graph_store, disk_knowledge_base_ids
     )
@@ -41,6 +50,7 @@ async def bootstrap_knowledge_bases(
         rebuilt=_knowledge_bases_with_outcome(outcomes, "rebuilt"),
         failed=_knowledge_bases_with_outcome(outcomes, "failed"),
         pruned_collections=tuple(pruned_collections),
+        pruned_lexical_collections=tuple(pruned_lexical_collections),
         pruned_graph_knowledge_bases=tuple(pruned_graph_knowledge_bases),
     )
     logger.info(
@@ -49,6 +59,7 @@ async def bootstrap_knowledge_bases(
         rebuilt=len(summary.rebuilt),
         failed=len(summary.failed),
         pruned_collections=len(pruned_collections),
+        pruned_lexical_collections=len(pruned_lexical_collections),
         pruned_graph_knowledge_bases=len(pruned_graph_knowledge_bases),
     )
     return summary
@@ -110,16 +121,16 @@ async def _rebuild_knowledge_base(
 
 
 async def _prune_orphaned_collections(
-    vector_store: VectorStore, disk_knowledge_base_ids: list[str]
+    store: CollectionStore, store_label: str, disk_knowledge_base_ids: list[str]
 ) -> list[str]:
     expected_prefixes = [
         collection_name_prefix_for(knowledge_base_id)
         for knowledge_base_id in disk_knowledge_base_ids
     ]
     try:
-        stored_collections = await asyncio.to_thread(vector_store.list_collections)
+        stored_collections = await asyncio.to_thread(store.list_collections)
     except RagSdkError as error:
-        logger.warning("bootstrap_orphan_scan_failed", store="vector", error=str(error))
+        logger.warning("bootstrap_orphan_scan_failed", store=store_label, error=str(error))
         return []
     orphaned_collections = [
         collection
@@ -130,17 +141,18 @@ async def _prune_orphaned_collections(
     if not disk_knowledge_base_ids and orphaned_collections:
         logger.warning(
             "bootstrap_pruning_all_stores",
+            store=store_label,
             knowledge_bases_directory_hint="check KNOWLEDGE_BASES_DIRECTORY",
         )
     pruned: list[str] = []
     for collection in orphaned_collections:
         try:
-            await asyncio.to_thread(vector_store.delete_collection, collection)
+            await asyncio.to_thread(store.delete_collection, collection)
             pruned.append(collection)
-            logger.info("bootstrap_collection_pruned", collection=collection)
+            logger.info("bootstrap_collection_pruned", store=store_label, collection=collection)
         except RagSdkError as error:
             logger.warning(
-                "bootstrap_prune_failed", store="vector", collection=collection, error=str(error)
+                "bootstrap_prune_failed", store=store_label, collection=collection, error=str(error)
             )
     return pruned
 

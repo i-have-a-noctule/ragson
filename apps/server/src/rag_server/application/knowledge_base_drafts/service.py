@@ -23,6 +23,7 @@ from rag_sdk.core.progress import ProgressUpdate
 from rag_sdk.graph_stores.base import GraphStore
 from rag_sdk.graph_stores.errors import GraphStoreOperationError
 from rag_sdk.knowledge.errors import UnknownKnowledgeBaseError
+from rag_sdk.lexical_stores.base import LexicalStore
 from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.vector_stores.base import VectorStore
 from rag_sdk.vector_stores.naming import collection_name_prefix_for
@@ -339,6 +340,7 @@ class KnowledgeBaseDraftService:
         *,
         vector_store: VectorStore,
         graph_store: GraphStore | None,
+        lexical_store: LexicalStore,
         index_builds: IndexBuildRegistry,
         testset_service: TestsetService,
         reindex_lock: asyncio.Lock,
@@ -352,6 +354,7 @@ class KnowledgeBaseDraftService:
                 knowledge_base_id,
                 vector_store,
                 graph_store,
+                lexical_store,
                 testset_service,
             )
         index_builds.forget_knowledge_base(knowledge_base_id)
@@ -584,12 +587,16 @@ class KnowledgeBaseDraftService:
         knowledge_base_id: str,
         vector_store: VectorStore,
         graph_store: GraphStore | None,
+        lexical_store: LexicalStore,
         testset_service: TestsetService,
     ) -> None:
         collection_prefix = f"{collection_name_prefix_for(knowledge_base_id)}_"
         for collection in vector_store.list_collections():
             if collection.startswith(collection_prefix):
                 vector_store.delete_collection(collection)
+        for collection in lexical_store.list_collections():
+            if collection.startswith(collection_prefix):
+                lexical_store.delete_collection(collection)
         if graph_store is not None:
             self._delete_graph(knowledge_base_id, graph_store)
         self._unassign_testsets(knowledge_base_id, testset_service)

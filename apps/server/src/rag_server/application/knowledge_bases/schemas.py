@@ -83,4 +83,5 @@ class BootstrapSummary(FrozenModel):
     rebuilt: tuple[str, ...] = ()
     failed: tuple[str, ...] = ()
     pruned_collections: tuple[str, ...] = ()
+    pruned_lexical_collections: tuple[str, ...] = ()
     pruned_graph_knowledge_bases: tuple[str, ...] = ()

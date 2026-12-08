@@ -6,6 +6,7 @@ from pathlib import Path
 from rag_sdk.core.errors import RagSdkError
 from rag_sdk.graph_stores.base import GraphStore
 from rag_sdk.ingestion.pipeline import IngestionPipeline
+from rag_sdk.lexical_stores.base import LexicalStore
 from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.vector_stores.base import VectorStore
 from rag_server.application.connections.schemas import ConnectionKey
@@ -93,6 +94,7 @@ async def reindex_knowledge_bases(
     build_pipeline: Callable[[ResolvedRoleKey], IngestionPipeline],
     vector_store_provider: Callable[[], VectorStore],
     graph_store_provider: Callable[[], GraphStore | None],
+    lexical_store_provider: Callable[[], LexicalStore],
     tracing: TracingRuntime,
 ) -> None:
     async with lock:
@@ -102,10 +104,13 @@ async def reindex_knowledge_bases(
             pipeline = build_pipeline(embedding_key)
             vector_store = vector_store_provider()
             graph_store = graph_store_provider()
+            lexical_store = lexical_store_provider()
         except (*BOOTSTRAP_SKIPPING_ERRORS, InfrastructureUnavailableError) as error:
             logger.warning("knowledge_base_reindex_skipped", reason=str(error))
             return
-        summary = await bootstrap_knowledge_bases(settings, pipeline, vector_store, graph_store)
+        summary = await bootstrap_knowledge_bases(
+            settings, pipeline, vector_store, graph_store, lexical_store
+        )
         tracing.flush()
         logger.info(
             "knowledge_base_reindex_finished",

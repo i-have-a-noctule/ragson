@@ -591,6 +591,7 @@ def get_knowledge_base_reindex(request: Request) -> KnowledgeBaseReindex:
         build_pipeline=get_active_ingestion_pipeline,
         vector_store_provider=get_vector_store,
         graph_store_provider=get_graph_store,
+        lexical_store_provider=get_lexical_store,
         tracing=request.app.state.tracing,
     )
 
@@ -720,11 +721,13 @@ async def _bootstrap(app: FastAPI, settings: Settings, stop_requested: threading
         )
         vector_store = await asyncio.to_thread(overridden_provider(app, get_vector_store))
         graph_store = await asyncio.to_thread(overridden_provider(app, get_graph_store))
+        lexical_store = await asyncio.to_thread(overridden_provider(app, get_lexical_store))
         summary = await bootstrap_knowledge_bases(
             settings=settings,
             pipeline=pipeline,
             vector_store=vector_store,
             graph_store=graph_store,
+            lexical_store=lexical_store,
             progress=partial(_stop_when_requested, stop_requested),
         )
     await asyncio.to_thread(app.state.tracing.flush)
