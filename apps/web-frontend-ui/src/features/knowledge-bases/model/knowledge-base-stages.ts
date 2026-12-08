@@ -74,12 +74,3 @@ export const knowledgeBasesSearchSchema = z.object({
 });
 
 export type KnowledgeBasesSearch = z.infer<typeof knowledgeBasesSearchSchema>;
-
-/** The details screen keeps the stage tab it came from, so Back returns to it. */
-export const knowledgeBaseDetailsSearchSchema = knowledgeBasesSearchSchema.pick(
-	{ stage: true },
-);
-
-export type KnowledgeBaseDetailsSearch = z.infer<
-	typeof knowledgeBaseDetailsSearchSchema
->;

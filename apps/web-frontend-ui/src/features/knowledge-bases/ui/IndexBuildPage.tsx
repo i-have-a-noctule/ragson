@@ -14,15 +14,17 @@ import {
 	useKnowledgeBases,
 } from "../api/knowledge-base-queries";
 import { DEFAULT_EMBEDDING } from "../model/default-embedding";
+import type { IndexBuildSearch } from "../model/knowledge-base-detail-tabs";
 import { displayNameOf } from "../model/knowledge-base-details";
 import { IndexBuildForm, type IndexBuildStart } from "./IndexBuildForm";
 import { IndexBuildStatus } from "./IndexBuildStatus";
 
 interface IndexBuildPageProps {
 	knowledgeBaseId: string;
+	from: IndexBuildSearch["from"];
 }
 
-export function IndexBuildPage({ knowledgeBaseId }: IndexBuildPageProps) {
+export function IndexBuildPage({ knowledgeBaseId, from }: IndexBuildPageProps) {
 	const knowledgeBases = useKnowledgeBases();
 	const embedding = DEFAULT_EMBEDDING;
 	const indexes = useQuery(indexesQueryOptions(knowledgeBaseId, embedding));
@@ -40,7 +42,16 @@ export function IndexBuildPage({ knowledgeBaseId }: IndexBuildPageProps) {
 	return (
 		<div className="workspace-section">
 			<section className="intro" aria-labelledby="index-build-page-title">
-				<BackLink to="/knowledge-bases" label="Knowledge bases" />
+				{from === "details" ? (
+					<BackLink
+						to="/knowledge-bases/$knowledgeBaseId"
+						params={{ knowledgeBaseId }}
+						search={{ tab: "indexes" }}
+						label={name}
+					/>
+				) : (
+					<BackLink to="/knowledge-bases" label="Knowledge bases" />
+				)}
 				<PageHeader
 					icon={Layers}
 					title={`New index for ${name}`}

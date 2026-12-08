@@ -228,7 +228,7 @@ Current map:
 | Section | Level 2 screens | Level 3 overlays |
 |---|---|---|
 | Experiments | New experiment (primary), experiment detail | The cases of one pairing (from a win-rate cell) |
-| Knowledge bases | New knowledge base (primary), build an index (a Build index action on each ready row), knowledge base details | Default index chooser, browse files, file handling explainer, chunking explainer, chunking preview |
+| Knowledge bases | New knowledge base (primary), build an index (a Build index action on each ready row, or the Indexes tab of the details), knowledge base details (tabs: Files, Indexes, Details) | Default index chooser, file handling explainer, chunking explainer, chunking preview |
 | Testsets | New testset (primary), generate a testset, testset editor (tabs: Cases, How it was made, Experiments, Details) | None (a testset keeps the knowledge base it was written for) |
 | Architectures | None (the selected architecture is a level 1 selection) | None |
 | Models | Add connection (primary), edit a connection, role default, connection details | Local model download confirm |

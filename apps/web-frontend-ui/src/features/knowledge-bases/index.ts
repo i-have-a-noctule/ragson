@@ -15,11 +15,12 @@ export {
 	indexDescriptionsFor,
 	selectableIndexes,
 } from "./model/index-catalog";
-export { displayNameOf } from "./model/knowledge-base-details";
 export {
+	indexBuildSearchSchema,
 	knowledgeBaseDetailsSearchSchema,
-	knowledgeBasesSearchSchema,
-} from "./model/knowledge-base-stages";
+} from "./model/knowledge-base-detail-tabs";
+export { displayNameOf } from "./model/knowledge-base-details";
+export { knowledgeBasesSearchSchema } from "./model/knowledge-base-stages";
 export type {
 	IndexCatalog,
 	KnowledgeBaseInfo,
