@@ -344,12 +344,6 @@
 	-webkit-box-decoration-break: clone;
 }
 
-.skeleton-chunk {
-	height: 120px;
-	border-radius: var(--radius-cards);
-	background: var(--surface-nested);
-}
-
 /* The status sits beside the select and keeps its space when empty, so loading never pushes the preview down. */
 .preview-toolbar {
 	display: flex;

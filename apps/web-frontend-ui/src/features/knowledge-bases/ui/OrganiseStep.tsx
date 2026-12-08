@@ -10,6 +10,7 @@ import {
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { Loader } from "@/shared/ui/Loader";
 import { StepBar } from "@/shared/ui/StepBar";
 import { useDraftOrganisers } from "../api/knowledge-base-draft-queries";
 import {
@@ -212,12 +213,7 @@ export function OrganiseStep({
 				hint="Converted to Markdown and split into sections. Pick who organises the sections into concepts."
 				isDisabled={isStarting}
 			>
-				{organisers.isPending && (
-					<div className="choice-grid choice-grid-rows">
-						<span className="skeleton skeleton-choice" />
-						<span className="skeleton skeleton-choice" />
-					</div>
-				)}
+				{organisers.isPending && <Loader label="Loading organisers" />}
 				{organisers.isError && (
 					<Alert>
 						{messageOf(organisers.error, "Could not load the organisers.")}{" "}

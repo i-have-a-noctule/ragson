@@ -483,12 +483,6 @@
 	min-width: 0;
 }
 
-.skeleton-choice {
-	height: 152px;
-	border-radius: var(--radius-cards);
-	background: var(--surface-card);
-}
-
 .creation-steps {
 	display: flex;
 	gap: var(--spacing-4);

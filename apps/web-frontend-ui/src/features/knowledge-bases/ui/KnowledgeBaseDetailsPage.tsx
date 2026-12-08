@@ -22,6 +22,7 @@ import {
 	CollapsibleTrigger,
 } from "@/shared/ui/collapsible";
 import { EmptyState } from "@/shared/ui/EmptyState";
+import { Loader } from "@/shared/ui/Loader";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { StatTile, StatTiles } from "@/shared/ui/StatTile";
 import {
@@ -210,7 +211,7 @@ export function KnowledgeBaseDetailsPage({
 					</Alert>
 				)}
 				{knowledgeBases.isPending && (
-					<span className="skeleton skeleton-node" />
+					<Loader label="Loading the knowledge base" />
 				)}
 				{knowledgeBases.isSuccess && !knowledgeBase && (
 					<EmptyState
@@ -303,7 +304,7 @@ export function KnowledgeBaseDetailsPage({
 								className="models-tab role-tab-body"
 							>
 								{indexes.isPending ? (
-									<span className="skeleton skeleton-node" />
+									<Loader label="Loading the knowledge base" />
 								) : (
 									<KnowledgeBaseIndexesTab
 										knowledgeBase={knowledgeBase}

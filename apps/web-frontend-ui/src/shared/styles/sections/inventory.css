@@ -297,12 +297,6 @@
 	min-width: 0;
 }
 
-.storage-slot-skeleton {
-	display: block;
-	height: 168px;
-	border-radius: var(--radius-cards);
-}
-
 .store-row,
 .store-choice {
 	display: grid;

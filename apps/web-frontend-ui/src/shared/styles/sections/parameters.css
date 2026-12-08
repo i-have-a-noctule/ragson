@@ -51,13 +51,6 @@
 	}
 }
 
-.skeleton-architecture-list,
-.skeleton-workbench {
-	display: block;
-	height: 520px;
-	border-radius: var(--radius-cards);
-}
-
 .architecture-options {
 	display: grid;
 	gap: 2px;

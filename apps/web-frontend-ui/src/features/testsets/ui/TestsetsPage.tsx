@@ -7,6 +7,7 @@ import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/EmptyState";
+import { Loader } from "@/shared/ui/Loader";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { StatTile, StatTiles } from "@/shared/ui/StatTile";
 import { useTestsets } from "../api/testset-queries";
@@ -60,12 +61,7 @@ function TestsetStatTiles({
 }
 
 function TestsetsSkeleton() {
-	return (
-		<div className="models-tabs" aria-busy="true">
-			<span className="skeleton models-tabs-skeleton" />
-			<span className="skeleton models-panel-skeleton" />
-		</div>
-	);
+	return <Loader size="page" label="Loading testsets" />;
 }
 
 export function TestsetsPage({ search }: { search: TestsetsSearch }) {

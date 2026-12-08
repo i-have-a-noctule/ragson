@@ -7,6 +7,7 @@ import { Alert } from "@/shared/ui/Alert";
 import { BackLink } from "@/shared/ui/BackLink";
 import { Button } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/EmptyState";
+import { Loader } from "@/shared/ui/Loader";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { Section } from "@/shared/ui/Section";
 import {
@@ -73,7 +74,7 @@ export function IndexBuildPage({ knowledgeBaseId, from }: IndexBuildPageProps) {
 				</Alert>
 			)}
 			{!failedQuery && (knowledgeBases.isPending || indexes.isPending) && (
-				<span className="skeleton skeleton-node" />
+				<Loader size="page" motion="fill" label="Loading the knowledge base" />
 			)}
 			{knowledgeBases.isSuccess && !knowledgeBase && (
 				<EmptyState

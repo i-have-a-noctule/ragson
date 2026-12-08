@@ -9,6 +9,7 @@ import {
 } from "@/features/knowledge-bases";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
+import { Loader } from "@/shared/ui/Loader";
 import {
 	Select,
 	SelectContent,
@@ -35,7 +36,9 @@ export function KnowledgeBaseSelect({
 }: KnowledgeBaseSelectProps) {
 	const knowledgeBases = useKnowledgeBases();
 	if (knowledgeBases.isPending)
-		return <span className="skeleton skeleton-option" aria-hidden="true" />;
+		return (
+			<Loader size="inline" motion="trace" label="Loading knowledge bases" />
+		);
 	if (knowledgeBases.isError)
 		return (
 			<Alert>

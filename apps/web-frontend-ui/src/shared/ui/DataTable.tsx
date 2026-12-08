@@ -21,6 +21,7 @@ import {
 import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { Loader } from "@/shared/ui/Loader";
 
 export interface DataTableColumn<Row> {
 	id: string;
@@ -67,8 +68,6 @@ interface DataTableProps<Row> {
 	selection?: DataTableSelection<Row>;
 	initialSort?: TableSort;
 }
-
-const SKELETON_ROWS = ["first", "second", "third", "fourth"];
 
 function SelectBox({
 	label,
@@ -282,18 +281,13 @@ export function DataTable<Row>({
 						</tr>
 					</thead>
 					<tbody>
-						{status === "pending" &&
-							SKELETON_ROWS.map((skeletonKey) => (
-								<tr key={skeletonKey} className="data-table-state-row">
-									{Array.from({ length: columnCount }, (_, position) => (
-										<td
-											key={`${skeletonKey}-${columns[position]?.id ?? position}`}
-										>
-											<span className="skeleton data-table-skeleton" />
-										</td>
-									))}
-								</tr>
-							))}
+						{status === "pending" && (
+							<tr className="data-table-state-row">
+								<td colSpan={columnCount}>
+									<Loader label={`Loading ${label.toLowerCase()}`} />
+								</td>
+							</tr>
+						)}
 						{status === "error" && (
 							<tr className="data-table-state-row">
 								<td colSpan={columnCount}>

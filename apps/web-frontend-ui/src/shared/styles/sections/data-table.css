@@ -121,19 +121,8 @@
 	padding: 0;
 }
 
-.data-table-state-row:has(.skeleton) > td {
-	padding: var(--spacing-16) var(--spacing-12);
-}
-
 .data-table-state-row > td > .alert {
 	margin: var(--spacing-16);
-}
-
-.data-table-skeleton {
-	display: block;
-	width: 60%;
-	height: 10px;
-	border-radius: var(--radius-round);
 }
 
 .data-table .th-label,

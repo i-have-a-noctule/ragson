@@ -170,7 +170,7 @@ The Ragson brand files live in `apps/web-frontend-ui/public/brand/`, and the app
 - **The logo** is one Signal Violet bowler and the word `ragson` in Poppins SemiBold. The brim stands on the baseline, the hat is two x-heights tall, and the gap is half an x-height.
 - **Versions:** horizontal (the full-width logo), stacked, square, the mark (the hat alone), the wordmark, app icons, the favicon and the social card. On a light ground use the `on-light` files (Deep Violet `#4b3fb0` and Obsidian).
 - **Two hats appear only in motion:** the loaders in `brand/motion/` move two clean solid hats, violet for contender A and white for contender B. A static logo never shows two hats.
-- **Where the console shows it:** the sidebar head (the mark in the health slot and the white wordmark), the gate screens (the horizontal logo) and the HTML head (favicon, touch icon, manifest, Open Graph card).
+- **Where the console shows it:** the sidebar head (the mark in the health slot and the white wordmark), the gate screens (the horizontal logo), the HTML head (favicon, touch icon, manifest, Open Graph card), and every loading state, through the loaders (section 7, "Loading").
 
 ---
 
@@ -236,7 +236,7 @@ Current map:
 
 | Section | Level 2 screens | Level 3 overlays |
 |---|---|---|
-| Experiments | New experiment (primary), experiment detail | The cases of one pairing (from a win-rate cell) |
+| Experiments | New experiment (primary), experiment detail | The cases of one pairing (from a win-rate cell), the answers to one question (Compare on a row of the Questions tab) |
 | Knowledge bases | New knowledge base (primary), build an index (a Build index action on each ready row, or the Indexes tab of the details), knowledge base details (tabs: Files, Indexes, Details) | Default index chooser, file handling explainer, chunking explainer, chunking preview |
 | Testsets | New testset (primary), generate a testset, testset editor (tabs: Cases, How it was made, Experiments, Details) | None (a testset keeps the knowledge base it was written for) |
 | Architectures | None (the selected architecture is a level 1 selection) | None |
@@ -262,7 +262,7 @@ The two screens before sign-in are outside the three levels: no sidebar, no top 
 40px icon tile (Graphite, `--elevation-card`, violet icon), the `h1` at 24px, one line of subhead in Cloud, and the actions on the right. Actions are a neutral button and at most one Live Wire button. Every level 1 and level 2 screen starts with it. On a level 2 screen the `BackLink` sits above it.
 
 ### Figure strip (`shared/ui/StatTile`: `StatTiles` holding `StatTile`s)
-The totals under the page header, with no frame, so the table below stays the strongest object on the screen. Each figure is a 12px label with a 14px icon, a 20px mono value, and an optional 12px note under it. Figures sit in one row on the canvas, 28px apart, split by a 1px hairline; the first has no hairline. A failure count uses Coral for the value, a completed count may use violet. Show 2-4 figures, only real numbers from the API. Never invent a number. While loading, each figure is a skeleton.
+The totals under the page header, with no frame, so the table below stays the strongest object on the screen. Each figure is a 12px label with a 14px icon, a 20px mono value, and an optional 12px note under it. Figures sit in one row on the canvas, 28px apart, split by a 1px hairline; the first has no hairline. A failure count uses Coral for the value, a completed count may use violet. Show 2-4 figures, only real numbers from the API. Never invent a number. While loading, the strip shows an inline brand loader.
 
 ### Panel
 A data canvas (role 4 in "Earned containers"): dashboard instruments and stat groups. Obsidian, 12px radius, `--elevation-card`, 18-20px padding. The title is 14px medium with a 16px icon in Smoke. Actions in the title row are small buttons or icon buttons. Panels sit on a 12-column grid with 12px gaps. A panel holds rows, charts, tables and controls, never another panel, card or well.
@@ -319,7 +319,7 @@ Every list of records people open or act on (testsets, knowledge bases, experime
 - **Row actions.** The last column holds only `text` buttons and `IconButton`s, with a delete as an icon `ConfirmButton`. Never a `primary` or `secondary` button on a row. The actions column sticks to the right edge, so the actions stay on screen when the table scrolls sideways; a hairline marks its left edge while more columns sit under it.
 - **Keep the actions in view.** One column (usually the name) is the `fill` column: it takes the width the others leave and cuts long text with an ellipsis, so the table fits without a side scroll. Put secondary facts of a row on the quiet line under its name (a testset's source, then its description) instead of in their own columns, keep count columns narrow, and show dates without the time (the full time is the tooltip).
 - **States inside the canvas.**
-    - Loading shows skeleton rows.
+    - Loading shows one row with the brand loader.
     - An error shows the inline alert with Try again.
     - An empty list shows the `EmptyState`, with the action that fills it.
 - **Height.** The body caps at 560px and scrolls in place.
@@ -334,7 +334,10 @@ Carbon fill, 8px radius, hairline, a violet 1px inset on focus. Labels are 12-13
 24px chips on Graphite with a 12px icon (architectures, roles). Tags are 20px on Carbon with a hairline. The brand tag (`default`, `Changed`) uses `--tint-brand` and violet text.
 
 ### Progress
-4px track on Graphite, white fill, a caption with the step name, and a mono `done / total · %`. Long jobs also show in the sidebar "Running now" block.
+The brand loader of the job above a 4px track on Graphite, white fill, a caption with the step name, and a mono `done / total · %`. Long jobs also show in the sidebar "Running now" block.
+
+### Loading (`shared/ui/Loader`)
+Every loading state shows one of the brand loaders in `public/brand/motion/` (section 5, "Brand"), never a grey skeleton or a spinner. Pick the motion by the work: `merge` for an experiment run and the app start, `duel` for comparing contenders, `swap` for a re-score, `fill` for long work (an index build, a draft, a testset generation), `trace` inline in a picker, a row or a busy button, and `pulse` for anything else. Pick the size by the slot: `page` for a whole screen body (72px), `block` for a panel, a section or a drawer (48px), `inline` inside a line (20px, label for screen readers only). A block or page loader names what loads under it ("Loading the experiment"). The loaders have no frame and stop moving when the system asks for reduced motion.
 
 ### Errors and empty states
 Errors are inline, near what failed, with `role="alert"`, a `CircleAlert` icon, a Coral title, and a Silver sentence that says how to fix it. Something the user should know that is not a failure (a repeated name that becomes "Name (2)") is a notice: `Alert tone="notice"`, with `role="status"`, the violet `--tint-brand` fill and an `Info` icon. Never Coral, and never a reason to stop the user. An empty state says what will appear there and has the action that creates the first item. It has no frame: a 40px icon tile, a title, one sentence and the action, centred on the parent surface.
@@ -377,7 +380,7 @@ Pipeline stages are 8px-radius nodes on Carbon with a teal 1px inset, joined by 
 - Ship an icon-only button without `IconButton` (tooltip and accessible name).
 - Use teal for text or buttons, or coral for anything that is not an error.
 - Show an icon without a label or an accessible name.
-- Invent numbers. A figure with no data shows a skeleton while loading and is hidden when the API has no value.
+- Invent numbers. A figure with no data shows the brand loader while loading and is hidden when the API has no value.
 - Put body text below 14px, or use em-dashes in UI copy.
 - Add a frame without one of the four roles in "Earned containers", or put a frame inside a frame (controls and the current selection are the only exceptions).
 - Put a vendor logo, a fact or a list item in its own tile or well.

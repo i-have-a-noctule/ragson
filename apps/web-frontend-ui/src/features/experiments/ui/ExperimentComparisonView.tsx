@@ -4,6 +4,7 @@ import { strategyLabelOf, useStrategyDirectory } from "@/features/strategies";
 import { isRetryable, messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { Loader } from "@/shared/ui/Loader";
 import {
 	Table,
 	TableBody,
@@ -49,7 +50,7 @@ export function ExperimentComparisonView({
 	);
 
 	if (comparisonQuery.isPending)
-		return <span className="skeleton skeleton-node" />;
+		return <Loader size="page" motion="duel" label="Loading the comparison" />;
 	if (comparisonQuery.isError) {
 		return (
 			<Alert>

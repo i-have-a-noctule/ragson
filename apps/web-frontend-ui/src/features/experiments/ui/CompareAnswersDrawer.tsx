@@ -1,0 +1,275 @@
+import {
+	Check,
+	CircleAlert,
+	CircleHelp,
+	Clock,
+	Coins,
+	FileText,
+	type LucideIcon,
+	MessageSquare,
+	Scale,
+	Target,
+	X,
+} from "lucide-react";
+import type { ReactNode } from "react";
+import { useStrategyDirectory } from "@/features/strategies";
+import { formatCost, formatScore } from "@/shared/lib/format";
+import {
+	Collapsible,
+	CollapsibleContent,
+	CollapsibleTrigger,
+} from "@/shared/ui/collapsible";
+import { Section } from "@/shared/ui/Section";
+import { SideDrawer } from "@/shared/ui/SideDrawer";
+import type {
+	Contender,
+	EvaluationCaseResult,
+} from "../model/experiment-types";
+import {
+	type InspectedRun,
+	inspectedRun,
+	QUESTION_VERDICT_LABELS,
+	type QuestionVerdict,
+	type ScoreRow,
+} from "../model/question-inspector";
+import { formatStageTime } from "../model/stage-latency";
+import { contenderLabel, type ScoringRule } from "../model/tournament";
+
+const VERDICT_ICONS: Record<QuestionVerdict, LucideIcon> = {
+	correct: Check,
+	wrong: X,
+	not_judged: CircleHelp,
+	failed: CircleAlert,
+	pending: Clock,
+};
+
+function VerdictTag({ verdict }: { verdict: QuestionVerdict }) {
+	const Icon = VERDICT_ICONS[verdict];
+	return (
+		<span className="tag answer-verdict" data-verdict={verdict}>
+			<Icon size={12} aria-hidden="true" />
+			{QUESTION_VERDICT_LABELS[verdict]}
+		</span>
+	);
+}
+
+function ScoreRows({ rows }: { rows: readonly ScoreRow[] }) {
+	return (
+		<dl className="inspector-scores">
+			{rows.map((row) => (
+				<div key={row.metric} title={row.reason ?? undefined}>
+					<dt>{row.label}</dt>
+					<dd className="mc-mono" data-error={row.error ? true : undefined}>
+						{row.error ? (
+							<>
+								<CircleAlert size={12} aria-hidden="true" />
+								{row.error}
+							</>
+						) : (
+							(row.text ?? "n/a")
+						)}
+					</dd>
+				</div>
+			))}
+		</dl>
+	);
+}
+
+function DetailHeading({
+	icon: Icon,
+	children,
+}: {
+	icon: LucideIcon;
+	children: ReactNode;
+}) {
+	return (
+		<h4 className="inspector-heading">
+			<Icon size={14} aria-hidden="true" />
+			{children}
+		</h4>
+	);
+}
+
+/** The evidence behind one answer: judge scores, metrics, passages and stage times. */
+function RunDetails({ inspected }: { inspected: InspectedRun }) {
+	return (
+		<div className="question-inspector">
+			{inspected.judgeRows.length > 0 && (
+				<div className="inspector-part">
+					<DetailHeading icon={Scale}>Judge</DetailHeading>
+					<ScoreRows rows={inspected.judgeRows} />
+				</div>
+			)}
+			{inspected.metricRows.length > 0 && (
+				<div className="inspector-part">
+					<DetailHeading icon={Target}>Metrics</DetailHeading>
+					<ScoreRows rows={inspected.metricRows} />
+					<p className="hint">Hover a metric for the reason of its value.</p>
+				</div>
+			)}
+			{inspected.passages.length > 0 && (
+				<div className="inspector-part">
+					<DetailHeading icon={FileText}>
+						{`${inspected.passages.length} passages sent to the model`}
+					</DetailHeading>
+					<ol className="inspector-passages scroll-visible">
+						{inspected.passages.map((passage) => (
+							<li key={passage.chunkId}>
+								<span className="mc-mono mc-sub">
+									{passage.sourcePath} · score {formatScore(passage.score)}
+								</span>
+								<p className="inspector-passage-text">{passage.text}</p>
+							</li>
+						))}
+					</ol>
+				</div>
+			)}
+			{inspected.stageTimes.length > 0 && (
+				<div className="inspector-part">
+					<DetailHeading icon={Clock}>Stage times</DetailHeading>
+					<dl className="inspector-scores">
+						{inspected.stageTimes.map((stage) => (
+							<div key={stage.component}>
+								<dt className="mc-mono">{stage.component}</dt>
+								<dd className="mc-mono">
+									{formatStageTime(stage.milliseconds)}
+								</dd>
+							</div>
+						))}
+					</dl>
+				</div>
+			)}
+		</div>
+	);
+}
+
+function ContenderAnswer({
+	inspected,
+	title,
+}: {
+	inspected: InspectedRun | null;
+	title: string;
+}) {
+	const correctness = inspected?.judgeRows.find(
+		(row) => row.metric === "correctness_probability",
+	);
+	return (
+		<article className="compared-answer">
+			<header className="compared-answer-head">
+				<h3 className="compared-answer-title">{title}</h3>
+				{inspected && <VerdictTag verdict={inspected.verdict} />}
+				{correctness?.text && (
+					<span className="mc-mono compared-answer-score">
+						{correctness.text}
+					</span>
+				)}
+			</header>
+			{!inspected ? (
+				<p className="hint">This contender has no run for this question.</p>
+			) : (
+				<>
+					{inspected.answer === null ? (
+						<p className="hint">
+							No answer: {inspected.runError ?? "the run did not finish"}
+						</p>
+					) : (
+						<p className="inspector-answer">{inspected.answer}</p>
+					)}
+					{inspected.latencyMs !== null && (
+						<p className="compared-answer-meta">
+							<span>
+								<Clock size={12} aria-hidden="true" />
+								{formatStageTime(inspected.latencyMs)}
+							</span>
+							<span>
+								<Coins size={12} aria-hidden="true" />
+								{formatCost(inspected.costUsd)}
+							</span>
+							<span>
+								<FileText size={12} aria-hidden="true" />
+								{inspected.passages.length} passages
+							</span>
+						</p>
+					)}
+					{(inspected.judgeRows.length > 0 ||
+						inspected.metricRows.length > 0 ||
+						inspected.passages.length > 0) && (
+						<Collapsible>
+							<CollapsibleTrigger>
+								Judge, metrics, passages and stage times
+							</CollapsibleTrigger>
+							<CollapsibleContent>
+								<RunDetails inspected={inspected} />
+							</CollapsibleContent>
+						</Collapsible>
+					)}
+				</>
+			)}
+		</article>
+	);
+}
+
+interface CompareAnswersDrawerProps {
+	caseResult: EvaluationCaseResult | null;
+	contenders: readonly Contender[];
+	rule: ScoringRule;
+	onClose: () => void;
+}
+
+/** Level 3: one question, its expected answer and the answer of every contender, side by side. */
+export function CompareAnswersDrawer({
+	caseResult,
+	contenders,
+	rule,
+	onClose,
+}: CompareAnswersDrawerProps) {
+	const directory = useStrategyDirectory();
+	const evaluationCase = caseResult?.case;
+	const expectedSourcePaths = evaluationCase?.expected_source_paths ?? [];
+	return (
+		<SideDrawer
+			isOpen={caseResult !== null}
+			isWide
+			title="Compare answers"
+			description={`${contenders.length} contenders on one question`}
+			onClose={onClose}
+		>
+			{caseResult && evaluationCase && (
+				<>
+					<Section
+						icon={MessageSquare}
+						title="Question"
+						titleId="compare-question-title"
+					>
+						<p className="inspector-question">{evaluationCase.question}</p>
+					</Section>
+					<Section
+						icon={Target}
+						title="Expected answer"
+						titleId="compare-expected-title"
+					>
+						<p className="inspector-answer">{evaluationCase.expected_answer}</p>
+						{expectedSourcePaths.length > 0 && (
+							<p className="hint mc-mono">{expectedSourcePaths.join(" · ")}</p>
+						)}
+					</Section>
+					<Section icon={Scale} title="Answers" titleId="compare-answers-title">
+						<div className="compared-answers">
+							{contenders.map((contender, position) => (
+								<ContenderAnswer
+									key={contender.contender_id}
+									title={`${position + 1}. ${contenderLabel(contender, directory)}`}
+									inspected={inspectedRun(
+										caseResult,
+										contender.contender_id,
+										rule,
+									)}
+								/>
+							))}
+						</div>
+					</Section>
+				</>
+			)}
+		</SideDrawer>
+	);
+}

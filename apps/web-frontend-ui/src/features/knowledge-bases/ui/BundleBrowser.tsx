@@ -15,6 +15,7 @@ import { formatInt } from "@/shared/lib/format";
 import { toggled } from "@/shared/lib/set-membership";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { Loader } from "@/shared/ui/Loader";
 import { assetFileView } from "../model/asset-file-view";
 import { bundleFileSections } from "../model/bundle-file-sections";
 import { type DraftTreeNode, draftTreeOf } from "../model/draft-tree";
@@ -182,7 +183,7 @@ function FileContent({
 	if (file.isPending)
 		return (
 			<div className="bundle-viewer-body scroll-visible" aria-busy="true">
-				<span className="skeleton skeleton-node" />
+				<Loader label="Loading files" />
 			</div>
 		);
 	if (file.isError)

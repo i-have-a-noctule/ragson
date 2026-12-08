@@ -6,6 +6,7 @@ import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { Loader } from "@/shared/ui/Loader";
 import { SideDrawer } from "@/shared/ui/SideDrawer";
 import { useDownloadLocalModel } from "../api/provider-mutations";
 import { localModelInspectionQueryOptions } from "../api/provider-queries";
@@ -112,15 +113,7 @@ function DialogBody({
 	};
 
 	if (inspection.isPending) {
-		return (
-			<div aria-busy="true">
-				<span className="skeleton skeleton-node" />
-				<div className="skeleton-lines">
-					<span className="skeleton" />
-					<span className="skeleton" />
-				</div>
-			</div>
-		);
+		return <Loader label="Checking the model" />;
 	}
 	if (inspection.isError) {
 		return (

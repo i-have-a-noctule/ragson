@@ -6,8 +6,8 @@ import { messageOf } from "@/shared/api/api-error";
 import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
 import { formatInt } from "@/shared/lib/format";
 import { scrollBehavior } from "@/shared/lib/motion";
-import { placeholderKeys } from "@/shared/lib/placeholder-keys";
 import { Alert } from "@/shared/ui/Alert";
+import { Loader } from "@/shared/ui/Loader";
 import { Label } from "@/shared/ui/label";
 import {
 	Select,
@@ -42,7 +42,6 @@ const WHOLE_DOCUMENT_CHUNKING: ChunkingConfig = {
 };
 const PERCENT = 100;
 const BAR_DECIMAL_PLACES = 1;
-const SKELETON_CHUNK_COUNT = 3;
 
 interface ChunkingPreviewProps {
 	knowledgeBaseIds: string[];
@@ -379,13 +378,7 @@ export function ChunkingPreview({
 				className="preview-document scroll-visible"
 				aria-label="Chunks on this page"
 			>
-				{previewQuery.isPending && (
-					<div className="preview-chunks" aria-hidden="true">
-						{placeholderKeys(SKELETON_CHUNK_COUNT).map((placeholderKey) => (
-							<span key={placeholderKey} className="skeleton skeleton-chunk" />
-						))}
-					</div>
-				)}
+				{previewQuery.isPending && <Loader label="Loading chunks" />}
 				{previewQuery.isError && (
 					<Alert>
 						{messageOf(
