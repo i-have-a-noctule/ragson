@@ -79,6 +79,7 @@ import { NEW_EXPERIMENT_RESULT_VIEW } from "../model/result-views";
 import { describeRunPlan, runCountOf } from "../model/run-plan";
 import { missingRunReasons, missingSetupReasons } from "../model/run-readiness";
 import { ContenderRow } from "./ContenderRow";
+import { ExperimentSetupSummary } from "./ExperimentSetupSummary";
 
 const EXPERIMENT_NAME_MAXIMUM_LENGTH = 120;
 const MAXIMUM_CONTENDERS = 12;
@@ -360,167 +361,180 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 			<div className="section-stack">
 				{step === "setup" && (
 					<Section icon={Tag} title="Setup" titleId="experiment-setup-title">
-						<div className="experiment-setup">
-							<div className="field">
-								<Label htmlFor="experiment-name" icon={Tag}>
-									Name
-								</Label>
-								<Input
-									id="experiment-name"
-									value={name}
-									maxLength={EXPERIMENT_NAME_MAXIMUM_LENGTH}
-									required
-									placeholder="For example, passages per answer on Hybrid BM25"
-									onChange={(event) => setName(event.target.value)}
-								/>
-							</div>
-							<div className="field">
-								<Label htmlFor="experiment-knowledge-base" icon={Layers}>
-									Knowledge base
-								</Label>
-								{knowledgeBases.isSuccess && (
-									<Select
-										value={knowledgeBaseId ?? ""}
-										onValueChange={chooseKnowledgeBase}
-									>
-										<SelectTrigger id="experiment-knowledge-base">
-											<SelectValue placeholder="No knowledge base has an index yet" />
-										</SelectTrigger>
-										<SelectContent>
-											{knowledgeBaseChoices.map((knowledgeBase) => (
-												<SelectItem
-													key={knowledgeBase.id}
-													value={knowledgeBase.id}
-													disabled={!knowledgeBase.ingested}
-													description={
-														<>
-															<span>
-																{describeKnowledgeBaseChoice(knowledgeBase, {
-																	indexes: readyIndexCounts.get(
-																		knowledgeBase.id,
-																	),
-																	testsets: testsetCounts
-																		? (testsetCounts.get(knowledgeBase.id) ?? 0)
-																		: undefined,
-																})}
-															</span>
-															{!knowledgeBase.ingested && (
-																<span className="menu-item-reason">
-																	<Info aria-hidden="true" />
-																	{NO_INDEX_REASON}
+						<div className="experiment-setup-layout">
+							<div className="experiment-setup">
+								<div className="field experiment-setup-wide">
+									<Label htmlFor="experiment-name" icon={Tag}>
+										Name
+									</Label>
+									<Input
+										id="experiment-name"
+										value={name}
+										maxLength={EXPERIMENT_NAME_MAXIMUM_LENGTH}
+										required
+										placeholder="For example, passages per answer on Hybrid BM25"
+										onChange={(event) => setName(event.target.value)}
+									/>
+								</div>
+								<div className="field">
+									<Label htmlFor="experiment-knowledge-base" icon={Layers}>
+										Knowledge base
+									</Label>
+									{knowledgeBases.isSuccess && (
+										<Select
+											value={knowledgeBaseId ?? ""}
+											onValueChange={chooseKnowledgeBase}
+										>
+											<SelectTrigger id="experiment-knowledge-base">
+												<SelectValue placeholder="No knowledge base has an index yet" />
+											</SelectTrigger>
+											<SelectContent>
+												{knowledgeBaseChoices.map((knowledgeBase) => (
+													<SelectItem
+														key={knowledgeBase.id}
+														value={knowledgeBase.id}
+														disabled={!knowledgeBase.ingested}
+														description={
+															<>
+																<span>
+																	{describeKnowledgeBaseChoice(knowledgeBase, {
+																		indexes: readyIndexCounts.get(
+																			knowledgeBase.id,
+																		),
+																		testsets: testsetCounts
+																			? (testsetCounts.get(knowledgeBase.id) ??
+																				0)
+																			: undefined,
+																	})}
 																</span>
-															)}
-														</>
-													}
-												>
-													{displayNameOf(knowledgeBase)}
-												</SelectItem>
-											))}
-										</SelectContent>
-									</Select>
-								)}
-								{knowledgeBases.isPending && (
-									<span className="skeleton skeleton-option" />
-								)}
-								{knowledgeBases.isError && (
-									<Alert>
-										{messageOf(
-											knowledgeBases.error,
-											"Could not load knowledge bases.",
+																{!knowledgeBase.ingested && (
+																	<span className="menu-item-reason">
+																		<Info aria-hidden="true" />
+																		{NO_INDEX_REASON}
+																	</span>
+																)}
+															</>
+														}
+													>
+														{displayNameOf(knowledgeBase)}
+													</SelectItem>
+												))}
+											</SelectContent>
+										</Select>
+									)}
+									{knowledgeBases.isPending && (
+										<span className="skeleton skeleton-option" />
+									)}
+									{knowledgeBases.isError && (
+										<Alert>
+											{messageOf(
+												knowledgeBases.error,
+												"Could not load knowledge bases.",
+											)}
+										</Alert>
+									)}
+									{knowledgeBases.isSuccess &&
+										ingestedKnowledgeBases.length <
+											knowledgeBases.data.length && (
+											<p className="hint">
+												Knowledge bases without an index cannot run yet.{" "}
+												<Link to="/knowledge-bases">
+													Build an index
+													<ArrowRight size={12} aria-hidden="true" />
+												</Link>
+											</p>
 										)}
-									</Alert>
-								)}
-								{knowledgeBases.isSuccess &&
-									ingestedKnowledgeBases.length <
-										knowledgeBases.data.length && (
+								</div>
+								<div className="field">
+									<Label htmlFor="experiment-testset" icon={Database}>
+										Test set
+									</Label>
+									{!knowledgeBaseId && (
+										<p className="hint">Choose a knowledge base first.</p>
+									)}
+									{knowledgeBaseId && testsets.isPending && (
+										<span className="skeleton skeleton-option" />
+									)}
+									{testsets.isError && (
+										<Alert>
+											{messageOf(testsets.error, "Could not load test sets.")}
+										</Alert>
+									)}
+									{knowledgeBaseId &&
+										testsets.isSuccess &&
+										assignedTestsets.length === 0 && (
+											<p className="hint">
+												No test set is assigned to this knowledge base.{" "}
+												<Link to="/testsets/new" search={{ knowledgeBaseId }}>
+													Create a test set for it
+													<ArrowRight size={12} aria-hidden="true" />
+												</Link>
+											</p>
+										)}
+									{assignedTestsets.length > 0 && (
+										<Select
+											value={testsetId ?? ""}
+											onValueChange={setChosenTestsetId}
+										>
+											<SelectTrigger id="experiment-testset">
+												<SelectValue placeholder="Pick a test set" />
+											</SelectTrigger>
+											<SelectContent>
+												{assignedTestsets.map((testset) => (
+													<SelectItem
+														key={testset.testset_id}
+														value={testset.testset_id}
+														disabled={testset.case_count === 0}
+													>
+														{testset.name} · {formatInt(testset.case_count)}{" "}
+														cases
+													</SelectItem>
+												))}
+											</SelectContent>
+										</Select>
+									)}
+									{isJudgedByItsWriter && (
 										<p className="hint">
-											Knowledge bases without an index cannot run yet.{" "}
-											<Link to="/knowledge-bases">
-												Build an index
-												<ArrowRight size={12} aria-hidden="true" />
-											</Link>
+											This test set was written by the same model that judges
+											answers; scores may favour it.
 										</p>
 									)}
-							</div>
-							<div className="field">
-								<Label htmlFor="experiment-testset" icon={Database}>
-									Test set
-								</Label>
-								{!knowledgeBaseId && (
-									<p className="hint">Choose a knowledge base first.</p>
-								)}
-								{knowledgeBaseId && testsets.isPending && (
-									<span className="skeleton skeleton-option" />
-								)}
-								{testsets.isError && (
-									<Alert>
-										{messageOf(testsets.error, "Could not load test sets.")}
-									</Alert>
-								)}
-								{knowledgeBaseId &&
-									testsets.isSuccess &&
-									assignedTestsets.length === 0 && (
-										<p className="hint">
-											No test set is assigned to this knowledge base.{" "}
-											<Link to="/testsets/new" search={{ knowledgeBaseId }}>
-												Create a test set for it
-												<ArrowRight size={12} aria-hidden="true" />
-											</Link>
-										</p>
-									)}
-								{assignedTestsets.length > 0 && (
-									<Select
-										value={testsetId ?? ""}
-										onValueChange={setChosenTestsetId}
-									>
-										<SelectTrigger id="experiment-testset">
-											<SelectValue placeholder="Pick a test set" />
-										</SelectTrigger>
-										<SelectContent>
-											{assignedTestsets.map((testset) => (
-												<SelectItem
-													key={testset.testset_id}
-													value={testset.testset_id}
-													disabled={testset.case_count === 0}
-												>
-													{testset.name} · {formatInt(testset.case_count)} cases
-												</SelectItem>
-											))}
-										</SelectContent>
-									</Select>
-								)}
-								{isJudgedByItsWriter && (
-									<p className="hint">
-										This test set was written by the same model that judges
-										answers; scores may favour it.
-									</p>
+								</div>
+								{loadedExecutionDefaults && parallelRuns && (
+									<div className="experiment-setup-wide">
+										<NumberSetting
+											id="experiment-parallel-runs"
+											title="Parallel runs"
+											hint="Runs that execute at the same time. Lower it if a provider rate-limits your key."
+											recommendation={`From 1 to ${loadedExecutionDefaults.maximum_concurrent_runs}`}
+											defaultText={defaultParallelRunsText}
+											draft={parallelRunsDraft}
+											value={
+												parallelRuns.ok
+													? parallelRuns.value
+													: loadedExecutionDefaults.max_concurrent_runs
+											}
+											defaultValue={loadedExecutionDefaults.max_concurrent_runs}
+											range={parallelRunsRange(loadedExecutionDefaults)}
+											invalid={!parallelRuns.ok}
+											error={parallelRuns.ok ? undefined : parallelRuns.message}
+											isChanged={
+												parallelRunsText !== null &&
+												parallelRunsText !== defaultParallelRunsText
+											}
+											onDraftChange={setParallelRunsText}
+											onRestore={() => setParallelRunsText(null)}
+										/>
+									</div>
 								)}
 							</div>
-							{loadedExecutionDefaults && parallelRuns && (
-								<NumberSetting
-									id="experiment-parallel-runs"
-									title="Parallel runs"
-									hint="Runs that execute at the same time. Lower it if a provider rate-limits your key."
-									recommendation={`From 1 to ${loadedExecutionDefaults.maximum_concurrent_runs}`}
-									defaultText={defaultParallelRunsText}
-									draft={parallelRunsDraft}
-									value={
-										parallelRuns.ok
-											? parallelRuns.value
-											: loadedExecutionDefaults.max_concurrent_runs
-									}
-									defaultValue={loadedExecutionDefaults.max_concurrent_runs}
-									range={parallelRunsRange(loadedExecutionDefaults)}
-									invalid={!parallelRuns.ok}
-									error={parallelRuns.ok ? undefined : parallelRuns.message}
-									isChanged={
-										parallelRunsText !== null &&
-										parallelRunsText !== defaultParallelRunsText
-									}
-									onDraftChange={setParallelRunsText}
-									onRestore={() => setParallelRunsText(null)}
-								/>
-							)}
+							<ExperimentSetupSummary
+								knowledgeBaseId={knowledgeBaseId}
+								testsetId={testsetId}
+								caseCount={caseCount}
+								judgeModel={correctnessJudge?.model ?? null}
+								parallelRuns={parallelRuns?.ok ? parallelRuns.value : null}
+							/>
 						</div>
 					</Section>
 				)}
