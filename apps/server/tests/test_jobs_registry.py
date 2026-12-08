@@ -386,3 +386,21 @@ def test_a_running_or_unanswered_experiment_cannot_be_rescored(tmp_path):
                 experiments_registry=JobRegistry(),
                 store=harness.app_database.experiments,
             )
+
+
+async def test_a_second_rescore_of_the_same_experiment_is_refused(tmp_path):
+    harness = build_harness(tmp_path)
+    registry: JobRegistry[Experiment] = JobRegistry()
+    experiment = finished_experiment(JobStatus.COMPLETED)
+    release = asyncio.Event()
+    registry.track(experiment, release.wait())
+
+    with pytest.raises(ExperimentNotRescorableError, match="still running"):
+        submit_rescore_job(
+            experiment,
+            execution_for=harness.execution_for_selections,
+            runtime=ExperimentRuntime.build(worker_threads=1, runs_per_connection=1),
+            experiments_registry=registry,
+            store=harness.app_database.experiments,
+        )
+    release.set()

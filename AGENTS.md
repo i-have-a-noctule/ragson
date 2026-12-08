@@ -153,7 +153,7 @@ make check              # lint + test + build-web
 
 ## Conventions
 
-Follow the global guidelines (`~/.claude/CLAUDE.md`). In short: spell names out (`knowledge_base_id`, never `kb_id` or `rrf_k`); log structured events (`logger.info("event_name", key=value)`); no comments unless they explain a non-obvious why; no `cast`, no `getattr` outside vendor-boundary parsing, no `dict[str, object]` bags, no `except Exception` outside the documented vendor boundaries and the experiment run boundary (`_run_and_evaluate` in `application/jobs/service.py`, where one broken run must fail alone instead of cancelling every parallel case).
+Follow the global guidelines (`~/.claude/CLAUDE.md`). In short: spell names out (`knowledge_base_id`, never `kb_id` or `rrf_k`); log structured events (`logger.info("event_name", key=value)`); no comments unless they explain a non-obvious why; no `cast`, no `getattr` outside vendor-boundary parsing, no `dict[str, object]` bags, no `except Exception` outside the documented vendor boundaries the experiment run boundary (`_run_and_evaluate` in `application/jobs/service.py`, where one broken run must fail alone instead of cancelling every parallel case) and its re-score twin (`_reevaluate_run`, where the failure becomes the reason the re-score keeps the old scores).
 
 Frontend: follow `DESIGN.md` "Earned containers". Before you call a UI change done, name the role of every frame (fill with radius, stroke, or both) you added; remove any frame that has none, and never put a frame inside a frame except a control or the current selection.
 

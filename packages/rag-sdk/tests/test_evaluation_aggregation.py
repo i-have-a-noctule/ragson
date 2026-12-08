@@ -241,9 +241,11 @@ def test_scorecards_report_coverage_cost_stages_and_categories():
     assert scorecard.metrics["latency_ms"].total_count == 5
     assert scorecard.metrics["cost_usd"].sample_count == 1
     assert scorecard.metrics["cost_usd"].mean == pytest.approx(0.002)
-    assert scorecard.stage_latency["answer_generation"].mean == 60.0
-    assert scorecard.stage_latency["unattributed"].mean == 40.0
-    assert scorecard.stage_latency["unattributed"].sample_count == 1
+    assert scorecard.stage_latency["answer_generation"].mean == 15.0
+    assert scorecard.stage_latency["answer_generation"].sample_count == 4
+    assert scorecard.stage_latency["unattributed"].mean == (40.0 + 50.0 + 100.0 + 100.0) / 4
+    stage_mean_sum = sum(summary.mean for summary in scorecard.stage_latency.values())
+    assert stage_mean_sum == pytest.approx(scorecard.metrics["latency_ms"].mean)
     assert set(scorecard.by_category) == {"policies", "benefits"}
     assert scorecard.by_category["policies"]["latency_ms"].sample_count == 2
     assert scorecard.by_category["benefits"]["latency_ms"].sample_count == 1

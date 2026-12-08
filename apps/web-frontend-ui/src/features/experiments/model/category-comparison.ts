@@ -1,6 +1,10 @@
 import type { Experiment } from "./experiment-types";
 
-import { SCOREBOARD_GROUPS, type ScoreboardColumn } from "./scoreboard-columns";
+import {
+	SCOREBOARD_GROUPS,
+	type ScoreboardColumn,
+	soleBestOf,
+} from "./scoreboard-columns";
 import { type ScoringRule, standings, type TieBreak } from "./tournament";
 
 export type CategoryExperiment = Pick<
@@ -89,17 +93,13 @@ export function categoryWinRates(
 	});
 }
 
-/** The contender with the best value in a row, or null when fewer than two have one. */
-export function bestInRow(
+export const bestInRow = (
 	row: CategoryRow,
 	direction: ScoreboardColumn["direction"],
-): string | null {
-	const valued = Object.entries(row.cells).flatMap(([contenderId, value]) =>
-		value === null ? [] : [{ contenderId, value }],
+) =>
+	soleBestOf(
+		Object.entries(row.cells).flatMap(([contenderId, value]) =>
+			value === null ? [] : [{ contenderId, value }],
+		),
+		direction,
 	);
-	if (valued.length < 2) return null;
-	const sign = direction === "higher" ? 1 : -1;
-	return valued.reduce((best, candidate) =>
-		sign * candidate.value > sign * best.value ? candidate : best,
-	).contenderId;
-}

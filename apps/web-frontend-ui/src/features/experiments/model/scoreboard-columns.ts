@@ -264,20 +264,34 @@ export function formatColumnValue(
 	return formatInt(value);
 }
 
-/** The contender with the best value in a column, or null when fewer than two have one. */
+export interface ContenderValue {
+	contenderId: string;
+	value: number;
+}
+
+/** The one contender with the best value; null when fewer than two have a value or the best is shared. */
+export function soleBestOf(
+	values: readonly ContenderValue[],
+	direction: ScoreDirection,
+): string | null {
+	if (values.length < 2) return null;
+	const sign = direction === "higher" ? 1 : -1;
+	const bestValue = Math.max(...values.map((entry) => sign * entry.value));
+	const best = values.filter((entry) => sign * entry.value === bestValue);
+	return best.length === 1 ? best[0].contenderId : null;
+}
+
 export function bestContenderOf(
 	scoreColumn: ScoreboardColumn,
 	scorecards: readonly StrategyScorecard[],
 ): string | null {
-	const valued = scorecards.flatMap((scorecard) => {
+	const values = scorecards.flatMap((scorecard) => {
 		const value = columnValue(scoreColumn, summaryOf(scoreColumn, scorecard));
-		return value === null ? [] : [{ id: scorecard.contender_id, value }];
+		return value === null
+			? []
+			: [{ contenderId: scorecard.contender_id, value }];
 	});
-	if (valued.length < 2) return null;
-	const sign = scoreColumn.direction === "higher" ? 1 : -1;
-	return valued.reduce((best, candidate) =>
-		sign * candidate.value > sign * best.value ? candidate : best,
-	).id;
+	return soleBestOf(values, scoreColumn.direction);
 }
 
 /** The groups and columns that at least one scorecard has a value for. */

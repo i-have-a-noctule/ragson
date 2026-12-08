@@ -296,16 +296,22 @@ def _with_cross_strategy_agreement(
     )
 
 
-def _record_agreement(runs: Sequence[StrategyRun], execution: ExperimentExecution) -> None:
+def _add_agreement(runs: Sequence[StrategyRun]) -> None:
     evaluated_runs = [
         (run, run.result, run.evaluation)
         for run in runs
         if run.result is not None and run.evaluation is not None
     ]
     agreements = cross_strategy_agreement([result.answer for _, result, _ in evaluated_runs])
-    for (run, result, evaluation), agreement in zip(evaluated_runs, agreements, strict=True):
+    for (run, _, evaluation), agreement in zip(evaluated_runs, agreements, strict=True):
         run.evaluation = _with_cross_strategy_agreement(evaluation, agreement)
-        execution.evaluator.record_scores(run.evaluation, trace_id=result.trace_id)
+
+
+def _record_agreement(runs: Sequence[StrategyRun], execution: ExperimentExecution) -> None:
+    _add_agreement(runs)
+    for run in runs:
+        if run.result is not None and run.evaluation is not None:
+            execution.evaluator.record_scores(run.evaluation, trace_id=run.result.trace_id)
 
 
 def _case_session_id(experiment_id: str, case_id: str) -> str:
@@ -548,8 +554,11 @@ def submit_experiment_job(
     return experiment
 
 
-def _ensure_rescorable(experiment: Experiment) -> None:
-    if experiment.status not in RESCORABLE_STATUSES:
+def _ensure_rescorable(
+    experiment: Experiment, experiments_registry: JobRegistry[Experiment]
+) -> None:
+    is_running = experiments_registry.is_running(experiment.experiment_id)
+    if is_running or experiment.status not in RESCORABLE_STATUSES:
         raise ExperimentNotRescorableError(
             experiment_id=experiment.experiment_id, reason="it is still running"
         )
@@ -573,7 +582,15 @@ async def _reevaluate_run(
     async with run_slots:
         run.evaluation = None
         run.evaluation_error = None
-        await _evaluate_run(run, result, case, execution, experiment_id)
+        try:
+            await _evaluate_run(run, result, case, execution, experiment_id)
+        except Exception as error:  # re-score boundary: the failure becomes the rescore reason
+            run.evaluation_error = str(error) or type(error).__name__
+            logger.exception(
+                "run_reevaluation_failed",
+                experiment_id=experiment_id,
+                contender_id=run.contender_id,
+            )
 
 
 async def _reevaluate_stored_answers(
@@ -595,7 +612,7 @@ async def _reevaluate_stored_answers(
                         )
                     )
     for case_result in experiment.cases:
-        _record_agreement(case_result.runs, execution)
+        _add_agreement(case_result.runs)
 
 
 def _rescore_failure(experiment: Experiment, execution: ExperimentExecution) -> str | None:
@@ -663,7 +680,7 @@ def submit_rescore_job(
     experiments_registry: JobRegistry[Experiment],
     store: ExperimentStore,
 ) -> Experiment:
-    _ensure_rescorable(experiment)
+    _ensure_rescorable(experiment, experiments_registry)
     execution = plan_rescore_execution(
         experiment, execution_for(experiment.provider_selections), runtime
     )

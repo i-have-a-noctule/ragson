@@ -79,3 +79,11 @@ test("only scores in [0, 1] get a meter", () => {
 	expect(isUnitInterval(columnOf("unsupported_figure_count"))).toBe(false);
 	expect(isUnitInterval(columnOf("cost_usd"))).toBe(false);
 });
+
+test("a shared best value marks no contender as the best", () => {
+	const tied = [
+		scorecard("a", { gate_pass_rate: summary(1) }),
+		scorecard("b", { gate_pass_rate: summary(1) }),
+	];
+	expect(bestContenderOf(columnOf("gate_pass_rate"), tied)).toBeNull();
+});

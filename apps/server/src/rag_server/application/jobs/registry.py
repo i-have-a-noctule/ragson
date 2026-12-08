@@ -28,6 +28,9 @@ class JobRegistry[TrackedJob: (Experiment, TestsetGeneration)]:
             raise UnknownJobError(job_id)
         return job
 
+    def is_running(self, job_id: str) -> bool:
+        return job_id in self._running_job_ids
+
     def tracked_jobs(self) -> tuple[TrackedJob, ...]:
         return tuple(self._jobs.values())
 

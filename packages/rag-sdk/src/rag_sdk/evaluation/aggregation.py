@@ -84,8 +84,6 @@ def scorecard_values(scored_answer: ScoredAnswer) -> dict[ScorecardMetric, float
 
 def stage_values(scored_answer: ScoredAnswer) -> dict[LatencyStage, float]:
     breakdown = scored_answer.latency_breakdown
-    if not breakdown:
-        return {}
     unattributed_ms = max(scored_answer.latency_ms - sum(breakdown.values()), 0.0)
     return {**breakdown, UNATTRIBUTED_STAGE: unattributed_ms}
 
@@ -106,10 +104,14 @@ def _summaries[Metric: str](
 def _stage_summaries(
     answers: list[ScoredAnswer], *, random_seed: int
 ) -> dict[LatencyStage, MetricSummary]:
-    values_by_stage: dict[LatencyStage, list[float]] = defaultdict(list)
-    for answer in answers:
-        for stage, milliseconds in stage_values(answer).items():
-            values_by_stage[stage].append(milliseconds)
+    values_per_answer = [stage_values(answer) for answer in answers]
+    stages: list[LatencyStage] = list(
+        dict.fromkeys(stage for values in values_per_answer for stage in values)
+    )
+    # A stage an answer did not run took 0 ms there, so the stage means add up to the mean latency.
+    values_by_stage: dict[LatencyStage, list[float]] = {
+        stage: [values.get(stage, 0.0) for values in values_per_answer] for stage in stages
+    }
     return _summaries(values_by_stage, random_seed=random_seed)
 
 
