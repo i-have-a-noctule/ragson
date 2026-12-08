@@ -2,11 +2,14 @@ import json
 from typing import override
 
 from rag_sdk.chunks.schemas import RetrievedChunk
+from rag_sdk.decisions.errors import DecisionRequestError
 from rag_sdk.language_models.errors import LanguageModelRequestError
 from rag_sdk.language_models.schemas import CompletionRequest, CompletionResult
+from rag_sdk.reranking.rerankers.decision import DecisionReranker
 from rag_sdk.reranking.rerankers.evidence_judge import EvidenceJudgeReranker
 from rag_sdk.reranking.rerankers.llm_listwise import LLMListwiseReranker
 from rag_sdk.reranking.schemas import MAXIMUM_LLM_RELEVANCE_SCORE, RerankRequest, RerankStatus
+from rag_sdk.testing.decisions import FakeDecisionModel
 from rag_sdk.testing.language_models import (
     PASSAGE_ID_PATTERN,
     PASSAGE_NUMBER_PATTERN,
@@ -140,3 +143,35 @@ def test_listwise_reranker_maps_passage_numbers_back_to_chunks():
 
     assert result.status is RerankStatus.RERANKED
     assert [chunk.chunk_id for chunk in result.chunks] == ["c2", "c1"]
+
+
+def test_decision_reranker_orders_by_probability_in_one_call():
+    decision_model = FakeDecisionModel(probabilities={"passage_1": 0.2, "passage_2": 0.9})
+    chunks = [make_chunk("c1", score=0.9), make_chunk("c2", score=0.1)]
+
+    result = DecisionReranker(decision_model=decision_model).rerank(
+        rerank_request(chunks, top_k=2)
+    )
+
+    assert result.status is RerankStatus.RERANKED
+    assert [chunk.chunk_id for chunk in result.chunks] == ["c2", "c1"]
+    assert [chunk.score for chunk in result.chunks] == [0.9, 0.2]
+    assert len(decision_model.requests) == 1
+    assert decision_model.requests[0].context == {
+        "query": "query",
+        "passage_1": "text for c1",
+        "passage_2": "text for c2",
+    }
+
+
+def test_decision_reranker_falls_back_when_the_decision_fails():
+    decision_model = FakeDecisionModel(failure=DecisionRequestError("provider unreachable"))
+    chunks = [make_chunk("c1"), make_chunk("c2")]
+
+    result = DecisionReranker(decision_model=decision_model).rerank(
+        rerank_request(chunks, top_k=1)
+    )
+
+    assert result.status is RerankStatus.FALLBACK
+    assert [chunk.chunk_id for chunk in result.chunks] == ["c1"]
+    assert result.chunks[0].signals.ranking_fallback is True

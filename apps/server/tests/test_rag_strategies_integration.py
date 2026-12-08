@@ -142,12 +142,12 @@ def test_hybrid_bm25_rerank_strategy_reranks_candidates_with_llm(ingested_harnes
     assert_common_result_contract(result, "hybrid_bm25_rerank")
     assert_answer_cites_first_passage(result)
     steps = trace_steps_by_name(result)
-    assert "rerank.llm" in steps
-    assert steps["rerank.llm"].detail["kept"] == len(result.chunks)
+    assert "rerank.llm_listwise" in steps
+    assert steps["rerank.llm_listwise"].detail["kept"] == len(result.chunks)
     assert len(result.chunks) == top_k
     # The whole candidate pool is scored and exposed; what was kept is its head.
-    scored_candidates = steps["rerank.llm"].detail["scored_candidates"]
-    assert len(scored_candidates) == steps["rerank.llm"].detail["candidates"]
+    scored_candidates = steps["rerank.llm_listwise"].detail["scored_candidates"]
+    assert len(scored_candidates) == steps["rerank.llm_listwise"].detail["candidates"]
     assert len(scored_candidates) > top_k
     assert [candidate["chunk_id"] for candidate in scored_candidates[:top_k]] == [
         chunk.chunk_id for chunk in result.chunks
@@ -155,7 +155,7 @@ def test_hybrid_bm25_rerank_strategy_reranks_candidates_with_llm(ingested_harnes
     # LLM scores arrive on the 0-10 scale and are normalized to 0-1.
     assert all(0 < chunk.score <= 1 for chunk in result.chunks)
     assert all(chunk.signals.retrieval_score is not None for chunk in result.chunks)
-    assert steps["rerank.llm"].detail["status"] == "reranked"
+    assert steps["rerank.llm_listwise"].detail["status"] == "reranked"
     scores = [chunk.score for chunk in result.chunks]
     assert scores == sorted(scores, reverse=True)
     reranker_calls = [

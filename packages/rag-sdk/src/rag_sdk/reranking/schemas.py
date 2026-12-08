@@ -13,6 +13,7 @@ class RerankerName(StrEnum):
     EVIDENCE_JUDGE = "evidence_judge"
     PROVIDER = "provider"
     CROSS_ENCODER = "cross_encoder"
+    DECISION = "decision"
 
 
 class RerankStatus(StrEnum):
