@@ -15,8 +15,8 @@ def set_session_cookie(response: Response, request: Request, issued: IssuedSessi
     response.set_cookie(
         SESSION_COOKIE_NAME,
         issued.token,
-        max_age=max(seconds_until_expiry, 0),
-        expires=issued.expires_at,
+        max_age=max(seconds_until_expiry, 0) if issued.remember_device else None,
+        expires=issued.expires_at if issued.remember_device else None,
         path=SESSION_COOKIE_PATH,
         secure=request.url.scheme == SECURE_SCHEME,
         httponly=True,

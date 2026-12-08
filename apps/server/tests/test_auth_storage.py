@@ -1,6 +1,7 @@
 import stat
 from datetime import UTC, datetime, timedelta
 
+import jwt
 import pytest
 
 from rag_server.infrastructure.auth.errors import AdminAccountExistsError, InvalidSessionTokenError
@@ -8,6 +9,9 @@ from rag_server.infrastructure.auth.password_hasher import BcryptPasswordHasher
 from rag_server.infrastructure.auth.schemas import StoredAdminAccount
 from rag_server.infrastructure.auth.session_tokens import (
     SESSION_SIGNING_KEY_FILE_NAME,
+    SESSION_TOKEN_ALGORITHM,
+    SESSION_TOKEN_AUDIENCE,
+    SESSION_TOKEN_ISSUER,
     SessionTokenCodec,
 )
 from rag_server.infrastructure.auth.sqlite.admin_account_store import SQLiteAdminAccountStore
@@ -20,6 +24,16 @@ PRIVATE_FILE_MODE = 0o600
 USERNAME = "bryan"
 DATABASE_FILE_NAME = "providers.sqlite3"
 SIGNING_KEY = b"k" * 32
+REMEMBERED_LIFETIME = timedelta(days=7)
+UNREMEMBERED_LIFETIME = timedelta(hours=24)
+
+
+def build_codec(signing_key: bytes = SIGNING_KEY) -> SessionTokenCodec:
+    return SessionTokenCodec(
+        signing_key=signing_key,
+        remembered_lifetime=REMEMBERED_LIFETIME,
+        unremembered_lifetime=UNREMEMBERED_LIFETIME,
+    )
 
 
 def stored_account(username: str = USERNAME) -> StoredAdminAccount:
@@ -78,8 +92,10 @@ def test_the_password_hasher_accepts_only_the_hashed_password():
 
 
 def test_a_session_token_round_trips_and_rejects_a_changed_token():
-    codec = SessionTokenCodec(signing_key=SIGNING_KEY, lifetime=timedelta(days=7))
-    issued = codec.issue(username=USERNAME, session_version=3, now=datetime.now(UTC))
+    codec = build_codec()
+    issued = codec.issue(
+        username=USERNAME, session_version=3, remember_device=True, now=datetime.now(UTC)
+    )
 
     claims = codec.read(issued.token)
     tampered_token = issued.token[:-2] + ("AA" if issued.token[-2:] != "AA" else "BB")
@@ -91,14 +107,54 @@ def test_a_session_token_round_trips_and_rejects_a_changed_token():
 
 
 def test_a_session_token_from_another_key_or_an_expired_one_is_rejected():
-    codec = SessionTokenCodec(signing_key=SIGNING_KEY, lifetime=timedelta(days=7))
-    other_codec = SessionTokenCodec(signing_key=b"o" * 32, lifetime=timedelta(days=7))
-    expired = codec.issue(username=USERNAME, session_version=1, now=NOW - timedelta(days=30))
+    codec = build_codec()
+    other_codec = build_codec(signing_key=b"o" * 32)
+    expired = codec.issue(
+        username=USERNAME, session_version=1, remember_device=True, now=NOW - timedelta(days=30)
+    )
+    other_key_token = other_codec.issue(
+        username=USERNAME, session_version=1, remember_device=True, now=NOW
+    ).token
 
     with pytest.raises(InvalidSessionTokenError):
-        codec.read(other_codec.issue(username=USERNAME, session_version=1, now=NOW).token)
+        codec.read(other_key_token)
     with pytest.raises(InvalidSessionTokenError):
         codec.read(expired.token)
+
+
+def test_an_unremembered_session_token_lasts_the_short_lifetime():
+    codec = build_codec()
+    now = datetime.now(UTC)
+
+    remembered = codec.read(
+        codec.issue(username=USERNAME, session_version=1, remember_device=True, now=now).token
+    )
+    unremembered = codec.read(
+        codec.issue(username=USERNAME, session_version=1, remember_device=False, now=now).token
+    )
+
+    assert remembered.remember_device
+    assert remembered.expires_at - remembered.issued_at == REMEMBERED_LIFETIME
+    assert not unremembered.remember_device
+    assert unremembered.expires_at - unremembered.issued_at == UNREMEMBERED_LIFETIME
+
+
+def test_a_session_token_without_the_remember_claim_reads_as_remembered():
+    now = datetime.now(UTC)
+    token_before_the_claim = jwt.encode(
+        {
+            "sub": USERNAME,
+            "ver": 1,
+            "iat": now,
+            "exp": now + REMEMBERED_LIFETIME,
+            "iss": SESSION_TOKEN_ISSUER,
+            "aud": SESSION_TOKEN_AUDIENCE,
+        },
+        SIGNING_KEY,
+        algorithm=SESSION_TOKEN_ALGORITHM,
+    )
+
+    assert build_codec().read(token_before_the_claim).remember_device
 
 
 def test_an_empty_key_file_is_an_error_not_a_key(tmp_path):

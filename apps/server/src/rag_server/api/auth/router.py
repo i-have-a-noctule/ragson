@@ -30,16 +30,22 @@ router = APIRouter(prefix="/auth", tags=["auth"], route_class=InputRedactingRout
 same_site_writes = [Depends(reject_cross_site)]
 
 
-def _session_response(state: AuthState) -> AuthSessionResponse:
+def _session_response(state: AuthState, remember_device_days: int) -> AuthSessionResponse:
     return AuthSessionResponse(
         setup_required=state.setup_required,
         signed_in=state.username is not None,
         username=state.username,
+        remember_device_days=remember_device_days,
     )
 
 
-def _signed_in_response(username: str) -> AuthSessionResponse:
-    return AuthSessionResponse(setup_required=False, signed_in=True, username=username)
+def _signed_in_response(username: str, remember_device_days: int) -> AuthSessionResponse:
+    return AuthSessionResponse(
+        setup_required=False,
+        signed_in=True,
+        username=username,
+        remember_device_days=remember_device_days,
+    )
 
 
 @router.get("/session", response_model=AuthSessionResponse)
@@ -48,7 +54,7 @@ def read_session(
 ) -> AuthSessionResponse:
     with auth_errors_to_http():
         state = auth.state(session_cookie(request))
-    return _session_response(state)
+    return _session_response(state, auth.remember_device_days)
 
 
 @router.post(
@@ -68,11 +74,15 @@ def set_up_admin(
         issued = auth.set_up(
             setup_token=setup_token,
             claimed_token=body.setup_token,
-            credentials=AdminCredentials(username=body.username, password=body.password),
+            credentials=AdminCredentials(
+                username=body.username,
+                password=body.password,
+                remember_device=body.remember_device,
+            ),
         )
     set_session_cookie(response, request, issued)
     logger.info("admin_set_up", username=issued.username)
-    return _signed_in_response(issued.username)
+    return _signed_in_response(issued.username, auth.remember_device_days)
 
 
 @router.post("/sign-in", response_model=AuthSessionResponse, dependencies=same_site_writes)
@@ -83,10 +93,16 @@ def sign_in(
     auth: AdminAuthService = Depends(get_admin_auth_service),
 ) -> AuthSessionResponse:
     with auth_errors_to_http():
-        issued = auth.sign_in(AdminCredentials(username=body.username, password=body.password))
+        issued = auth.sign_in(
+            AdminCredentials(
+                username=body.username,
+                password=body.password,
+                remember_device=body.remember_device,
+            )
+        )
     set_session_cookie(response, request, issued)
     logger.info("admin_signed_in", username=issued.username)
-    return _signed_in_response(issued.username)
+    return _signed_in_response(issued.username, auth.remember_device_days)
 
 
 @router.post("/sign-out", status_code=status.HTTP_204_NO_CONTENT, dependencies=same_site_writes)
@@ -113,8 +129,9 @@ def change_password(
 ) -> AuthSessionResponse:
     with auth_errors_to_http():
         issued = auth.change_password(
-            PasswordChange(current_password=body.current_password, new_password=body.new_password)
+            PasswordChange(current_password=body.current_password, new_password=body.new_password),
+            remember_device=session.remember_device,
         )
     set_session_cookie(response, request, issued)
     logger.info("admin_password_changed", username=session.username)
-    return _signed_in_response(issued.username)
+    return _signed_in_response(issued.username, auth.remember_device_days)
