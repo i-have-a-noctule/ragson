@@ -24,6 +24,7 @@ from rag_server.application.infrastructure.schemas import (
 )
 from rag_server.application.infrastructure.service import InfrastructureConnectionService
 from rag_server.application.knowledge_bases.bootstrap import bootstrap_knowledge_bases
+from rag_server.application.knowledge_bases.tables import KnowledgeBaseTables
 from rag_server.application.providers.errors import MissingProviderRoleError
 from rag_server.application.providers.schemas import ResolvedRoleKey
 from rag_server.application.testsets.service import seed_testsets
@@ -95,6 +96,7 @@ async def reindex_knowledge_bases(
     vector_store_provider: Callable[[], VectorStore],
     graph_store_provider: Callable[[], GraphStore | None],
     lexical_store_provider: Callable[[], LexicalStore],
+    tables: KnowledgeBaseTables,
     tracing: TracingRuntime,
 ) -> None:
     async with lock:
@@ -109,7 +111,7 @@ async def reindex_knowledge_bases(
             logger.warning("knowledge_base_reindex_skipped", reason=str(error))
             return
         summary = await bootstrap_knowledge_bases(
-            settings, pipeline, vector_store, graph_store, lexical_store
+            settings, pipeline, vector_store, graph_store, lexical_store, tables=tables
         )
         tracing.flush()
         logger.info(

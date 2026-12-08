@@ -37,6 +37,7 @@ from rag_server.application.infrastructure.service import InfrastructureConnecti
 from rag_server.application.jobs.schemas import BatchExecution, ExecutionForSelections
 from rag_server.application.knowledge_bases import service
 from rag_server.application.knowledge_bases.service import text_language_of
+from rag_server.application.knowledge_bases.tables import KnowledgeBaseTables
 from rag_server.application.providers.role_schemas import ProviderSelection, ProviderSelections
 from rag_server.application.providers.schemas import (
     ResolvedProviders,
@@ -55,6 +56,7 @@ from rag_server.composition import (
     get_active_infrastructure_key,
     get_admin_auth_service,
     get_app_database,
+    get_document_converter,
     get_experiment_store,
     get_infrastructure_connection_service,
     get_infrastructure_factory,
@@ -162,6 +164,10 @@ class TestHarness:
     knowledge_base_loader: OKFKnowledgeBaseLoader = field(default_factory=OKFKnowledgeBaseLoader)
 
     @property
+    def knowledge_base_tables(self) -> KnowledgeBaseTables:
+        return KnowledgeBaseTables(settings=self.settings, converter_of=get_document_converter)
+
+    @property
     def components(self) -> StrategyComponents:
         return StrategyComponents(
             language_model=self.language_model,
@@ -265,6 +271,9 @@ def build_harness(
         "history_database_path": history_database_path,
         "knowledge_base_uploads_directory": knowledge_bases_directory.with_name(
             f"{knowledge_bases_directory.name}-uploads"
+        ),
+        "index_tables_directory": knowledge_bases_directory.with_name(
+            f"{knowledge_bases_directory.name}-index-tables"
         ),
         "provider_connections_database_path": knowledge_bases_directory.with_name(
             f"{knowledge_bases_directory.name}-providers.sqlite3"

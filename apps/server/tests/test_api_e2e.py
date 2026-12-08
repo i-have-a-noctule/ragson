@@ -18,6 +18,7 @@ from rag_sdk.ingestion.pipeline import IngestionPipeline
 from rag_sdk.ingestion.schemas import IngestionReport, IngestionRequest
 from rag_sdk.language_models.errors import LanguageModelRequestError
 from rag_sdk.language_models.schemas import CompletionRequest, CompletionResult
+from rag_sdk.tables.schemas import TabularStrategy
 from rag_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME, FakeEmbeddingModel
 from rag_sdk.testing.evaluation import FakeAnswerJudge
 from rag_sdk.testing.language_models import FakeLanguageModel
@@ -1166,6 +1167,8 @@ def test_breadcrumb_indexes_get_their_own_id():
     with_breadcrumb = plain.model_copy(update={"include_breadcrumb": True})
     assert index_id_for(plain) == "recursive-1000-200"
     assert index_id_for(with_breadcrumb) == "recursive-1000-200-breadcrumb"
+    rows = with_breadcrumb.model_copy(update={"tabular_strategy": TabularStrategy.ROWS_AS_TEXT})
+    assert index_id_for(rows) == "recursive-1000-200-rows-breadcrumb"
 
 
 def test_an_experiment_stores_its_own_parallel_runs(tmp_path):

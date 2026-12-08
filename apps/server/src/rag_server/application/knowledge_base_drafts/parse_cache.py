@@ -31,12 +31,20 @@ def _source_document(bundle_root: Path, asset_path: str) -> SourceDocument | Non
     )
 
 
+def assets_without_parse(bundle_root: Path) -> list[str]:
+    return [
+        asset_path
+        for asset_path in sorted(claimed_asset_paths(bundle_root))
+        if not (bundle_root / parse_path_of(asset_path)).is_file()
+    ]
+
+
 def ensure_parses(bundle_root: Path, converter: DocumentConverter) -> int:
     """Convert each original that has no parse yet; return how many parses were written."""
     written = 0
-    for asset_path in sorted(claimed_asset_paths(bundle_root)):
+    for asset_path in assets_without_parse(bundle_root):
         parse_file = bundle_root / parse_path_of(asset_path)
-        document = None if parse_file.is_file() else _source_document(bundle_root, asset_path)
+        document = _source_document(bundle_root, asset_path)
         if document is None:
             continue
         conversion = converter.convert(ConversionRequest(document=document))

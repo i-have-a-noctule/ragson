@@ -47,6 +47,7 @@ from rag_server.application.knowledge_base_drafts.organisers import OrganiserMod
 from rag_server.application.knowledge_base_drafts.registry import KnowledgeBaseDraftRegistry
 from rag_server.application.knowledge_base_drafts.service import KnowledgeBaseDraftService
 from rag_server.application.knowledge_bases.errors import UnknownKnowledgeBaseFileError
+from rag_server.application.knowledge_bases.tables import KnowledgeBaseTables
 from rag_server.application.providers.resolution import ProviderSelectionResolver
 from rag_server.application.providers.role_schemas import ProviderSelection
 from rag_server.composition import (
@@ -177,6 +178,10 @@ def get_organiser_model_resolver(
     return OrganiserModelResolver(
         resolver=resolver, factory=get_provider_factory(), settings=settings
     )
+
+
+def get_knowledge_base_tables(settings: Settings = Depends(get_settings)) -> KnowledgeBaseTables:
+    return KnowledgeBaseTables(settings=settings, converter_of=get_document_converter)
 
 
 def get_knowledge_base_draft_service(

@@ -30,6 +30,7 @@ from rag_server.application.knowledge_bases.schemas import (
     KnowledgeBaseSourceFile,
     KnowledgeBaseStatus,
 )
+from rag_server.application.knowledge_bases.tables import KnowledgeBaseTables
 from rag_server.config import Settings
 
 _ingest_locks_by_knowledge_base: dict[str, asyncio.Lock] = {}
@@ -110,6 +111,7 @@ async def run_ingestion(
     *,
     chunking: ChunkingConfig | None,
     rebuild: bool,
+    tables: KnowledgeBaseTables,
     index_id: str = DEFAULT_INDEX_ID,
     progress: ProgressListener = ignore_progress,
 ) -> IngestionReport:
@@ -120,6 +122,7 @@ async def run_ingestion(
     )
     async with lock:
         try:
+            await asyncio.to_thread(tables.prepare, knowledge_base_id, progress)
             report = await asyncio.to_thread(partial(pipeline.ingest, request, progress=progress))
         except RagSdkError as error:
             if is_default_index:

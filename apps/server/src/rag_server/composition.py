@@ -64,6 +64,7 @@ from rag_server.application.knowledge_bases.bootstrap import bootstrap_knowledge
 from rag_server.application.knowledge_bases.errors import KnowledgeBaseBootstrapStoppedError
 from rag_server.application.knowledge_bases.registry import KnowledgeBaseBootstrapTracker
 from rag_server.application.knowledge_bases.service import text_language_of
+from rag_server.application.knowledge_bases.tables import KnowledgeBaseTables
 from rag_server.application.providers.adapters.registry import provider_adapter_for
 from rag_server.application.providers.connection_testing import (
     probe_read_only_provider_connections,
@@ -589,6 +590,7 @@ def get_knowledge_base_reindex(request: Request) -> KnowledgeBaseReindex:
         vector_store_provider=get_vector_store,
         graph_store_provider=get_graph_store,
         lexical_store_provider=get_lexical_store,
+        tables=KnowledgeBaseTables(settings=get_settings(), converter_of=get_document_converter),
         tracing=request.app.state.tracing,
     )
 
@@ -725,6 +727,10 @@ async def _bootstrap(app: FastAPI, settings: Settings, stop_requested: threading
             vector_store=vector_store,
             graph_store=graph_store,
             lexical_store=lexical_store,
+            tables=KnowledgeBaseTables(
+                settings=settings,
+                converter_of=overridden_provider(app, get_document_converter),
+            ),
             progress=partial(_stop_when_requested, stop_requested),
         )
     await asyncio.to_thread(app.state.tracing.flush)

@@ -94,6 +94,7 @@ from rag_server.application.knowledge_bases.service import (
     forget_knowledge_base_state,
     ingest_lock_for,
 )
+from rag_server.application.knowledge_bases.tables import knowledge_base_tables_path
 from rag_server.application.providers.role_schemas import ProviderSelection
 from rag_server.application.testsets.schemas import KnowledgeBaseAssignment
 from rag_server.application.testsets.service import TestsetService
@@ -575,6 +576,7 @@ class KnowledgeBaseDraftService:
         self._unassign_testsets(knowledge_base_id, testset_service)
         remove_directory(self._settings.knowledge_bases_directory / knowledge_base_id)
         remove_directory(upload_paths(knowledge_base_id, self._settings).root)
+        knowledge_base_tables_path(self._settings, knowledge_base_id).unlink(missing_ok=True)
 
     def _delete_graph(self, knowledge_base_id: str, graph_store: GraphStore) -> None:
         try:

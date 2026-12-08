@@ -23,6 +23,7 @@ from rag_server.api.dependencies import provider_selection_errors_to_http
 from rag_server.api.knowledge_bases.dependencies import (
     get_index_build_pipeline,
     get_knowledge_base_draft_service,
+    get_knowledge_base_tables,
     get_organiser_model_resolver,
     get_preview_embedding_model,
     get_requested_ingestion_pipeline,
@@ -87,6 +88,7 @@ from rag_server.application.knowledge_bases.service import (
     load_knowledge_base_bundle,
     run_ingestion,
 )
+from rag_server.application.knowledge_bases.tables import KnowledgeBaseTables
 from rag_server.application.providers.resolution import ProviderSelectionResolver
 from rag_server.application.providers.role_schemas import ProviderSelection
 from rag_server.application.testsets.service import TestsetService
@@ -165,11 +167,14 @@ async def ingest_knowledge_base(
     rebuild: bool = False,
     pipeline: IngestionPipeline = Depends(get_requested_ingestion_pipeline),
     settings: Settings = Depends(get_settings),
+    tables: KnowledgeBaseTables = Depends(get_knowledge_base_tables),
 ) -> IngestionReport:
     ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
     chunking = body.chunking if body else None
     try:
-        return await run_ingestion(pipeline, knowledge_base_id, chunking=chunking, rebuild=rebuild)
+        return await run_ingestion(
+            pipeline, knowledge_base_id, chunking=chunking, rebuild=rebuild, tables=tables
+        )
     except UnknownKnowledgeBaseError as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
     except IngestionError as error:
@@ -246,10 +251,11 @@ async def build_knowledge_base_index(
     pipeline: IngestionPipeline = Depends(get_index_build_pipeline),
     registry: IndexBuildRegistry = Depends(get_index_build_registry),
     settings: Settings = Depends(get_settings),
+    tables: KnowledgeBaseTables = Depends(get_knowledge_base_tables),
 ) -> IndexBuildSubmission:
     ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
     try:
-        build = start_index_build(knowledge_base_id, request, pipeline, registry)
+        build = start_index_build(knowledge_base_id, request, pipeline, registry, tables)
     except IndexBuildInProgressError as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
     return IndexBuildSubmission(

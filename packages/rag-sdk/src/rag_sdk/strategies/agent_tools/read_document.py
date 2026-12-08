@@ -14,7 +14,11 @@ from rag_sdk.source_documents.errors import SourceDocumentNotFoundError
 from rag_sdk.source_documents.schemas import SourceDocumentRequest, SourceDocumentResult
 from rag_sdk.strategies.agent_tools.base import AgentTool, AgentToolContext, AgentToolOutput
 from rag_sdk.strategies.agent_tools.results import synthetic_chunk
-from rag_sdk.tables.extraction import SHEET_SEPARATOR, file_table_identifier
+from rag_sdk.tables.extraction import (
+    SHEET_SEPARATOR,
+    asset_table_identifier,
+    file_table_identifier,
+)
 
 READ_DOCUMENT_TOOL_NAME: AgentToolName = "read_document"
 DOCUMENT_CHUNK_ID_SUFFIX = "::document"
@@ -105,7 +109,11 @@ class ReadDocumentTool(AgentTool):
     def _stored_table_ids(self, document: SourceDocumentResult) -> tuple[str, ...]:
         if format_family_of(document.document_format) is not FormatFamily.TABULAR:
             return ()
-        file_identifier = file_table_identifier(document.file_name)
+        file_identifier = (
+            asset_table_identifier(document.asset_path)
+            if document.asset_path is not None
+            else file_table_identifier(document.file_name)
+        )
         return tuple(
             table_id
             for table_id in self._queryable_table_ids.get(document.knowledge_base_id, ())
