@@ -110,3 +110,26 @@ def test_unreadable_provider_rerank_response_falls_back(mocker):
     result = reranker.rerank(RerankRequest(query="q", chunks=(chunk,), top_k=1))
 
     assert result.status is RerankStatus.FALLBACK
+
+
+def test_provider_rerank_records_the_reported_cost(mocker):
+    mocker.patch(
+        "litellm.rerank",
+        return_value=SimpleNamespace(
+            results=[{"index": 0, "relevance_score": 0.8}],
+            _hidden_params={"response_cost": 0.002},
+        ),
+    )
+    reranker = LiteLLMReranker(
+        call_arguments=LiteLLMCallArguments(
+            model="cohere/rerank-v3.5", keyword_arguments={}, secret_values=()
+        ),
+        display_model_name="rerank",
+        max_attempts=1,
+    )
+    chunk = RetrievedChunk(**CHUNK.model_dump(), score=0.5)
+
+    result = reranker.rerank(RerankRequest(query="q", chunks=(chunk,), top_k=1))
+
+    assert result.status is RerankStatus.RERANKED
+    assert result.usage.cost_usd == 0.002

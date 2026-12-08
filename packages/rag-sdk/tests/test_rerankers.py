@@ -149,9 +149,7 @@ def test_decision_reranker_orders_by_probability_in_one_call():
     decision_model = FakeDecisionModel(probabilities={"passage_1": 0.2, "passage_2": 0.9})
     chunks = [make_chunk("c1", score=0.9), make_chunk("c2", score=0.1)]
 
-    result = DecisionReranker(decision_model=decision_model).rerank(
-        rerank_request(chunks, top_k=2)
-    )
+    result = DecisionReranker(decision_model=decision_model).rerank(rerank_request(chunks, top_k=2))
 
     assert result.status is RerankStatus.RERANKED
     assert [chunk.chunk_id for chunk in result.chunks] == ["c2", "c1"]
@@ -168,9 +166,7 @@ def test_decision_reranker_falls_back_when_the_decision_fails():
     decision_model = FakeDecisionModel(failure=DecisionRequestError("provider unreachable"))
     chunks = [make_chunk("c1"), make_chunk("c2")]
 
-    result = DecisionReranker(decision_model=decision_model).rerank(
-        rerank_request(chunks, top_k=1)
-    )
+    result = DecisionReranker(decision_model=decision_model).rerank(rerank_request(chunks, top_k=1))
 
     assert result.status is RerankStatus.FALLBACK
     assert [chunk.chunk_id for chunk in result.chunks] == ["c1"]
