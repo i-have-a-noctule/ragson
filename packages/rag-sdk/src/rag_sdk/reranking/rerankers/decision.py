@@ -31,16 +31,16 @@ def relevance_question(passage_number: int) -> DecisionQuestion:
 
 
 def rerank_decision_request(query: str, chunks: Sequence[RetrievedChunk]) -> DecisionRequest:
-    passage_numbers = range(1, len(chunks) + 1)
+    numbered_chunks = tuple(enumerate(chunks, start=1))
     return DecisionRequest(
         context={
             QUERY_KEY: query,
             **{
                 passage_key(number): chunk.text[:MAXIMUM_PASSAGE_CHARACTERS]
-                for number, chunk in zip(passage_numbers, chunks, strict=True)
+                for number, chunk in numbered_chunks
             },
         },
-        questions=tuple(relevance_question(number) for number in passage_numbers),
+        questions=tuple(relevance_question(number) for number, _ in numbered_chunks),
     )
 
 

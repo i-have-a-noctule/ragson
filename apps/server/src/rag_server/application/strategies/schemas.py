@@ -34,7 +34,7 @@ class StrategyComponents:
             else frozenset()
         )
         has_reranker = self.reranker is not None or self.decision_reranker is not None
-        rerank_requirements = (
+        missing_reranker = (
             frozenset() if has_reranker else frozenset({StrategyRequirement.RERANKER})
         )
-        return (REQUIREMENTS_GUARANTEED_BY_PROVIDERS - rerank_requirements) | graph_requirements
+        return (REQUIREMENTS_GUARANTEED_BY_PROVIDERS - missing_reranker) | graph_requirements

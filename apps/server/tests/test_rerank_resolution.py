@@ -18,8 +18,6 @@ STALE_RERANK_DEFAULT = ProviderSelection(connection_id=LLM_ONLY_CONNECTION_ID, m
 
 
 class StaleRerankDefaultConnections:
-    """Every role resolves, except a rerank default saved on a connection without rerank."""
-
     def default_selection(self, role: ProviderRole) -> RoleDefault:
         model = "gpt-5" if role is not ProviderRole.EMBEDDING else "text-embedding-3-small"
         return RoleDefault(

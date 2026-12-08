@@ -7,8 +7,6 @@ FAKE_RERANKER_MODEL_NAME = "fake-reranker"
 
 
 class FakeReranker(Reranker):
-    """Scores the candidates in the order they arrive, highest first."""
-
     name: ClassVar[RerankerName] = RerankerName.CROSS_ENCODER
 
     @property
