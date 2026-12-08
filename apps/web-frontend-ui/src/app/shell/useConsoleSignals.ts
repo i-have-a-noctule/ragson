@@ -1,19 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
-
-import { testsetsQueryOptions } from "@/features/testsets";
 import { experimentsQueryOptions } from "@/features/experiments";
 import { infrastructureConnectionsQueryOptions } from "@/features/infrastructure";
 import { knowledgeBasesQueryOptions } from "@/features/knowledge-bases";
 import { providerConnectionsQueryOptions } from "@/features/providers";
 import { parameterCatalogQueryOptions } from "@/features/strategies";
+import { testsetsQueryOptions } from "@/features/testsets";
 import {
 	architecturesSignal,
 	connectionsHealth,
 	connectionsSignal,
-	testsetsSignal,
 	experimentsSignal,
 	knowledgeBasesSignal,
 	type SectionSignal,
+	testsetsSignal,
 } from "./console-signals";
 import type { SectionPath } from "./sections";
 

@@ -4,9 +4,9 @@ import {
 	architecturesSignal,
 	connectionsHealth,
 	connectionsSignal,
-	testsetsSignal,
 	experimentsSignal,
 	knowledgeBasesSignal,
+	testsetsSignal,
 } from "./console-signals";
 
 test("experiments show running work before queued work and totals", () => {

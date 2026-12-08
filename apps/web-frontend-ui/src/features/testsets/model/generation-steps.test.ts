@@ -1,7 +1,6 @@
 import { expect, test } from "vitest";
-
-import type { TestsetGeneration } from "./testset-types";
 import { generationCaption, targetCaseCount } from "./generation-steps";
+import type { TestsetGeneration } from "./testset-types";
 
 test("captions each generation step", () => {
 	expect(generationCaption({ step: "reading", done: 1, total: 1 })).toBe(

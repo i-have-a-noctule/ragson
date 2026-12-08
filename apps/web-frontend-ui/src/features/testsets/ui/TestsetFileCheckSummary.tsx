@@ -1,7 +1,7 @@
 import { Check } from "lucide-react";
 import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
-import type { TestsetFileCheck, FileIssue } from "../model/testset-file-check";
+import type { FileIssue, TestsetFileCheck } from "../model/testset-file-check";
 
 const countOf = (count: number, singular: string, plural: string) =>
 	`${formatInt(count)} ${count === 1 ? singular : plural}`;

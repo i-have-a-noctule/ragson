@@ -55,6 +55,7 @@ import {
 	NO_CATEGORY,
 	selectionState,
 } from "../model/case-grid";
+import { categoryLabel } from "../model/query-types";
 import { casesInCategory, categoriesOf } from "../model/testset-cases";
 import type {
 	Testset,
@@ -62,7 +63,6 @@ import type {
 	TestsetCaseDraft,
 	TestsetCasePatch,
 } from "../model/testset-types";
-import { categoryLabel } from "../model/query-types";
 import { CategorySelect } from "./CategorySelect";
 
 const ALL_CATEGORIES = "all-categories";
