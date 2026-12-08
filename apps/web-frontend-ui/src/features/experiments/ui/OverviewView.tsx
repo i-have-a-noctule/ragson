@@ -11,7 +11,7 @@ import {
 import { useState } from "react";
 import { formatCost, formatDateTime, formatInt } from "@/shared/lib/format";
 import { Button } from "@/shared/ui/button";
-import { Panel, PanelGrid, type PanelSpan } from "@/shared/ui/Panel";
+import { Panel, PanelGrid } from "@/shared/ui/Panel";
 import {
 	Select,
 	SelectContent,
@@ -51,26 +51,11 @@ import { StandingsList, WinRateMatrix } from "./TournamentPanels";
 
 const COMPLETED_STATUS = "completed";
 
-const MODELS_BESIDE_STORES_SPAN: PanelSpan = 7;
-const STORES_BESIDE_MODELS_SPAN: PanelSpan = 5;
-const FULL_ROW_SPAN: PanelSpan = 12;
-
-function ModelsUsedTable({
-	experiment,
-	span,
-}: {
-	experiment: Experiment;
-	span: PanelSpan;
-}) {
+function ModelsUsedTable({ experiment }: { experiment: Experiment }) {
 	const rows = modelsUsedRows(experiment.providers_used ?? []);
 	if (rows.length === 0) return null;
 	return (
-		<Panel
-			icon={Cpu}
-			title="Models used"
-			titleId="experiment-models-title"
-			span={span}
-		>
+		<Panel icon={Cpu} title="Models used" titleId="experiment-models-title">
 			<Table>
 				<caption className="sr-only">Models this experiment used</caption>
 				<TableHeader>
@@ -98,22 +83,11 @@ function ModelsUsedTable({
 	);
 }
 
-function StoresUsedTable({
-	experiment,
-	span,
-}: {
-	experiment: Experiment;
-	span: PanelSpan;
-}) {
+function StoresUsedTable({ experiment }: { experiment: Experiment }) {
 	const rows = storesUsedRows(experiment.stores_used ?? []);
 	if (rows.length === 0) return null;
 	return (
-		<Panel
-			icon={Server}
-			title="Stores used"
-			titleId="experiment-stores-title"
-			span={span}
-		>
+		<Panel icon={Server} title="Stores used" titleId="experiment-stores-title">
 			<Table>
 				<caption className="sr-only">Stores this experiment used</caption>
 				<TableHeader>
@@ -285,9 +259,6 @@ export function OverviewView({
 }: OverviewViewProps) {
 	const { contenders, cases } = experiment;
 	const isTournament = contenders.length > 1;
-	const showsBothUsedPanels =
-		(experiment.providers_used ?? []).length > 0 &&
-		(experiment.stores_used ?? []).length > 0;
 	const ranking = standings(contenders, cases, tieBreak, rule);
 	const openPair = duelPair(
 		search.duel,
@@ -349,14 +320,8 @@ export function OverviewView({
 					</p>
 					<JudgeRecord judge={experiment.judge} rule={rule} />
 				</Panel>
-				<ModelsUsedTable
-					experiment={experiment}
-					span={showsBothUsedPanels ? MODELS_BESIDE_STORES_SPAN : FULL_ROW_SPAN}
-				/>
-				<StoresUsedTable
-					experiment={experiment}
-					span={showsBothUsedPanels ? STORES_BESIDE_MODELS_SPAN : FULL_ROW_SPAN}
-				/>
+				<ModelsUsedTable experiment={experiment} />
+				<StoresUsedTable experiment={experiment} />
 				{experiment.status === COMPLETED_STATUS && (
 					<CompareBlock
 						experiment={experiment}
