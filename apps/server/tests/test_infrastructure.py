@@ -52,6 +52,7 @@ from rag_server.application.infrastructure.schemas import (
 from rag_server.application.infrastructure.service import (
     CHROMA_CONNECTION_ID,
     SQLITE_CONNECTION_ID,
+    SQLITE_FTS5_CONNECTION_ID,
     InfrastructureConnectionService,
 )
 from rag_server.application.infrastructure.switching import plan_infrastructure_side_effects
@@ -210,8 +211,10 @@ def test_defaults_fall_back_to_builtins_and_graph_stays_disabled(tmp_path):
         InfrastructureKind.VECTOR_STORE: CHROMA_CONNECTION_ID,
         InfrastructureKind.DATABASE: SQLITE_CONNECTION_ID,
         InfrastructureKind.GRAPH_STORE: None,
+        InfrastructureKind.LEXICAL_STORE: SQLITE_FTS5_CONNECTION_ID,
     }
     assert defaults.sources[InfrastructureKind.GRAPH_STORE] == "none"
+    assert defaults.sources[InfrastructureKind.LEXICAL_STORE] == "fallback"
     assert (
         InfrastructureResolver(connections=service).satisfied_strategy_requirements()
         == REQUIREMENTS_GUARANTEED_BY_PROVIDERS
@@ -507,6 +510,7 @@ def test_health_treats_a_missing_graph_as_disabled(tmp_path):
         "vector_store": True,
         "database": True,
         "graph_store": None,
+        "lexical_store": True,
         "knowledge_bases": "skipped",
     }
     assert knowledge_graph["available"] is False
@@ -626,6 +630,16 @@ def test_activating_a_graph_reindexes_but_disabling_it_does_not():
 
     assert plan_infrastructure_side_effects([activation]).reindexes_knowledge_bases is True
     assert plan_infrastructure_side_effects([disabling]).reindexes_knowledge_bases is False
+
+
+def test_switching_the_lexical_store_reindexes():
+    switch = ActiveConnectionChange(
+        kind=InfrastructureKind.LEXICAL_STORE,
+        previous_connection_id=SQLITE_FTS5_CONNECTION_ID,
+        current_connection_id="usr_lexical",
+    )
+
+    assert plan_infrastructure_side_effects([switch]).reindexes_knowledge_bases is True
 
 
 def test_seed_keeps_user_edits_and_skips_invalid_files(tmp_path):

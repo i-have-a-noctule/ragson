@@ -26,6 +26,7 @@ class HealthStatus(FrozenModel):
     vector_store: bool
     database: bool
     graph_store: bool | None
+    lexical_store: bool
     knowledge_bases: KnowledgeBaseSyncState
 
 

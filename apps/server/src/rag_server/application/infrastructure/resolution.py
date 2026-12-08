@@ -29,6 +29,7 @@ class InfrastructureResolver:
         return ResolvedInfrastructureKey(
             vector_store=self.resolve_required(InfrastructureKind.VECTOR_STORE),
             graph_store=self.resolve(InfrastructureKind.GRAPH_STORE),
+            lexical_store=self.resolve_required(InfrastructureKind.LEXICAL_STORE),
         )
 
     def satisfied_strategy_requirements(self) -> frozenset[StrategyRequirement]:

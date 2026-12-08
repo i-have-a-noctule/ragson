@@ -56,12 +56,14 @@ class InfrastructureType(StrEnum):
     POSTGRES = "postgres"
     MONGODB = "mongodb"
     NEO4J = "neo4j"
+    SQLITE_FTS5 = "sqlite_fts5"
 
 
 class InfrastructureKind(StrEnum):
     VECTOR_STORE = "vector_store"
     DATABASE = "database"
     GRAPH_STORE = "graph_store"
+    LEXICAL_STORE = "lexical_store"
 
 
 LocalModelLanguages = Literal["multilingual", "english"]

@@ -20,6 +20,7 @@ from rag_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME, FakeEmbedding
 from rag_sdk.testing.evaluation import FakeAnswerJudge, FakeHallucinationDetector
 from rag_sdk.testing.graph_stores import FakeGraphStore
 from rag_sdk.testing.language_models import FakeLanguageModel
+from rag_sdk.testing.lexical_stores import FakeLexicalStore
 from rag_sdk.testing.vector_stores import FakeVectorStore
 from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.tracing.noop import NoopTracingRuntime
@@ -57,6 +58,7 @@ from rag_server.composition import (
     get_infrastructure_factory,
     get_infrastructure_resolver,
     get_knowledge_base_loader,
+    get_lexical_store,
     get_provider_selection_resolver,
     get_settings,
     get_strategy_factory,
@@ -74,6 +76,7 @@ FAKE_REVISION = "fake-revision"
 FAKE_INFRASTRUCTURE_KEY = ResolvedInfrastructureKey(
     vector_store=ConnectionKey(connection_id=FAKE_CONNECTION_ID, revision=FAKE_REVISION),
     graph_store=None,
+    lexical_store=ConnectionKey(connection_id=FAKE_CONNECTION_ID, revision=FAKE_REVISION),
 )
 
 
@@ -139,6 +142,7 @@ class TestHarness:
     embedding_model: EmbeddingModel
     vector_store: FakeVectorStore
     graph_store: FakeGraphStore
+    lexical_store: FakeLexicalStore
     answer_judge: FakeAnswerJudge
     app_database: SqlAppDatabase
     infrastructure_connections: InfrastructureConnectionService
@@ -255,6 +259,9 @@ def build_harness(
         "auth_directory": knowledge_bases_directory.with_name(
             f"{knowledge_bases_directory.name}-auth"
         ),
+        "lexical_store_path": knowledge_bases_directory.with_name(
+            f"{knowledge_bases_directory.name}-lexical.sqlite3"
+        ),
         "bootstrap_on_startup": False,
         "test_connections_on_startup": False,
         "fetch_live_model_benchmarks": False,
@@ -288,6 +295,7 @@ def build_harness(
         embedding_model=embedding_model or FakeEmbeddingModel(tracing=runtime),
         vector_store=vector_store or FakeVectorStore(tracing=runtime),
         graph_store=graph_store or FakeGraphStore(tracing=runtime),
+        lexical_store=FakeLexicalStore(tracing=runtime),
         answer_judge=FakeAnswerJudge(),
         app_database=SqlAppDatabase.for_sqlite(database_path=settings.history_database_path),
         infrastructure_connections=infrastructure_connections,
@@ -375,6 +383,7 @@ def install_app_overrides(
     app.dependency_overrides[get_provider_selection_resolver] = FakeProviderSelectionResolver
     app.dependency_overrides[get_strategy_factory] = lambda: harness.strategy_factory
     app.dependency_overrides[get_knowledge_base_loader] = lambda: harness.knowledge_base_loader
+    app.dependency_overrides[get_lexical_store] = lambda: harness.lexical_store
     app.dependency_overrides[get_infrastructure_connection_service] = lambda: (
         harness.infrastructure_connections
     )

@@ -158,6 +158,7 @@ def test_health_reports_ok_then_degraded_when_vector_store_down(tmp_path):
         "vector_store": True,
         "database": True,
         "graph_store": True,
+        "lexical_store": True,
         "knowledge_bases": "skipped",
     }
     assert degraded.json() == {
@@ -165,6 +166,7 @@ def test_health_reports_ok_then_degraded_when_vector_store_down(tmp_path):
         "vector_store": False,
         "database": True,
         "graph_store": True,
+        "lexical_store": True,
         "knowledge_bases": "skipped",
     }
 

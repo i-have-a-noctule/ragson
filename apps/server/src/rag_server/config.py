@@ -59,6 +59,7 @@ class Settings(BaseSettings):
     vector_store_connection_id: str | None = None
     database_connection_id: str | None = None
     graph_store_connection_id: str | None = None
+    lexical_store_connection_id: str | None = None
     chroma_host: str = "localhost"
     chroma_port: int = 8010
 
@@ -85,6 +86,7 @@ class Settings(BaseSettings):
     hallucination_detector_model: str = "KRLabsOrg/lettucedect-v2-mmbert-base"
     evaluation_testsets_directory: Path = Path("./evaluation_testsets")
     history_database_path: Path = Path("./data/rag.sqlite3")
+    lexical_store_path: Path = Path("./data/lexical.sqlite3")
     evaluation_maximum_hallucinated_fraction: float = Field(default=0.1, ge=0.0, le=1.0)
     evaluation_minimum_context_similarity: float = Field(default=0.3, ge=-1.0, le=1.0)
     evaluation_over_refusal_context_similarity: float = Field(default=0.5, ge=-1.0, le=1.0)

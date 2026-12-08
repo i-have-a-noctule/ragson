@@ -32,6 +32,7 @@ from rag_sdk.integrations.litellm.runtime import configure_litellm_runtime
 from rag_sdk.integrations.litellm.schemas import LiteLLMRuntimeConfig
 from rag_sdk.knowledge.base import KnowledgeBaseLoader
 from rag_sdk.knowledge.okf_loader import OKFKnowledgeBaseLoader
+from rag_sdk.lexical_stores.base import LexicalStore
 from rag_sdk.retrieval.lexical_index import LexicalIndexCache
 from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.tracing.noop import NoopTracingRuntime
@@ -274,6 +275,12 @@ def builtin_infrastructure_connections(settings: Settings) -> tuple[DiscoveredCo
             display_name="SQLite (default)",
             settings={"path": str(settings.history_database_path)},
         ),
+        builtin_connection(
+            name=InfrastructureType.SQLITE_FTS5.value,
+            connection_type=InfrastructureType.SQLITE_FTS5.value,
+            display_name="SQLite FTS5 (default)",
+            settings={"path": str(settings.lexical_store_path)},
+        ),
     )
 
 
@@ -317,6 +324,13 @@ def get_vector_store() -> VectorStore:
 def get_graph_store() -> GraphStore | None:
     graph_store_key = get_infrastructure_resolver().resolve(InfrastructureKind.GRAPH_STORE)
     return get_infrastructure_factory().graph_store(graph_store_key)
+
+
+def get_lexical_store() -> LexicalStore:
+    lexical_store_key = get_infrastructure_resolver().resolve_required(
+        InfrastructureKind.LEXICAL_STORE
+    )
+    return get_infrastructure_factory().lexical_store(lexical_store_key)
 
 
 def get_app_database() -> AppDatabase:

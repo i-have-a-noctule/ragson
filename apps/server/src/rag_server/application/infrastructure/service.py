@@ -49,10 +49,12 @@ logger = get_logger(__name__)
 
 CHROMA_CONNECTION_ID = builtin_connection_id(InfrastructureType.CHROMA.value)
 SQLITE_CONNECTION_ID = builtin_connection_id(InfrastructureType.SQLITE.value)
+SQLITE_FTS5_CONNECTION_ID = builtin_connection_id(InfrastructureType.SQLITE_FTS5.value)
 NO_DEFAULT = InfrastructureDefault(connection_id=None, source="none")
 BUILTIN_FALLBACKS: dict[InfrastructureKind, str] = {
     InfrastructureKind.VECTOR_STORE: CHROMA_CONNECTION_ID,
     InfrastructureKind.DATABASE: SQLITE_CONNECTION_ID,
+    InfrastructureKind.LEXICAL_STORE: SQLITE_FTS5_CONNECTION_ID,
 }
 EXPLICIT_CHROMA_CONNECTION_ID = environment_connection_id(InfrastructureType.CHROMA.value)
 UNUSABLE_DEFAULT_ERRORS = (
@@ -260,6 +262,7 @@ class InfrastructureConnectionService(
             InfrastructureKind.VECTOR_STORE: self._settings.vector_store_connection_id,
             InfrastructureKind.DATABASE: self._settings.database_connection_id,
             InfrastructureKind.GRAPH_STORE: self._settings.graph_store_connection_id,
+            InfrastructureKind.LEXICAL_STORE: self._settings.lexical_store_connection_id,
         }
         return environment_settings[kind]
 

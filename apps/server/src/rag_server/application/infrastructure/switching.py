@@ -47,7 +47,13 @@ BOOTSTRAP_SKIPPING_ERRORS = (
 DATABASE_COPY_FAILURES = (RagSdkError, AppDatabaseError, InfrastructureUnavailableError)
 
 COPY_ERROR_MAX_CHARACTERS = 200
-REINDEXING_KINDS = frozenset({InfrastructureKind.VECTOR_STORE, InfrastructureKind.GRAPH_STORE})
+REINDEXING_KINDS = frozenset(
+    {
+        InfrastructureKind.VECTOR_STORE,
+        InfrastructureKind.GRAPH_STORE,
+        InfrastructureKind.LEXICAL_STORE,
+    }
+)
 DEFAULTS_SWITCH_LOCK = threading.Lock()
 
 KnowledgeBaseReindex = Callable[[], Awaitable[None]]
@@ -90,19 +96,19 @@ async def reindex_knowledge_bases(
     tracing: TracingRuntime,
 ) -> None:
     async with lock:
-        logger.info("vector_store_reindex_started")
+        logger.info("knowledge_base_reindex_started")
         try:
             embedding_key = resolve_embedding()
             pipeline = build_pipeline(embedding_key)
             vector_store = vector_store_provider()
             graph_store = graph_store_provider()
         except (*BOOTSTRAP_SKIPPING_ERRORS, InfrastructureUnavailableError) as error:
-            logger.warning("vector_store_reindex_skipped", reason=str(error))
+            logger.warning("knowledge_base_reindex_skipped", reason=str(error))
             return
         summary = await bootstrap_knowledge_bases(settings, pipeline, vector_store, graph_store)
         tracing.flush()
         logger.info(
-            "vector_store_reindex_finished",
+            "knowledge_base_reindex_finished",
             ingested=len(summary.ingested),
             rebuilt=len(summary.rebuilt),
             failed=len(summary.failed),
@@ -219,6 +225,6 @@ def _apply_infrastructure_defaults(
         )
     return InfrastructureChange(
         defaults=connections.defaults_view(),
-        vector_store_reindex_started=side_effects.reindexes_knowledge_bases,
+        reindex_started=side_effects.reindexes_knowledge_bases,
         database_copy_started=copies_database_data,
     )

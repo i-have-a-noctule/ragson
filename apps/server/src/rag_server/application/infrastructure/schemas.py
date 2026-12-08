@@ -23,6 +23,7 @@ DatabaseCopyState = Literal["running", "succeeded", "failed"]
 class ResolvedInfrastructureKey:
     vector_store: ConnectionKey
     graph_store: ConnectionKey | None
+    lexical_store: ConnectionKey
 
 
 class InfrastructureDefault(FrozenModel):
@@ -87,7 +88,7 @@ class DatabaseCopyStatus(FrozenModel):
 
 class InfrastructureChange(FrozenModel):
     defaults: InfrastructureDefaultsView
-    vector_store_reindex_started: bool
+    reindex_started: bool
     database_copy_started: bool
 
 
