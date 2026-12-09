@@ -27,3 +27,9 @@ class EmbeddingDimensionsChangedError(IngestionError):
             f"embedding dimensions changed for '{collection}' "
             f"({stored_dimensions} -> {embedded_dimensions}); reingest with rebuild=true"
         )
+
+
+class IngestionInterruptedError(IngestionError):
+    def __init__(self, *, collection: str) -> None:
+        self.collection = collection
+        super().__init__(f"ingestion of '{collection}' stopped before the provider batch finished")

@@ -13,6 +13,8 @@ from rag_sdk.embedding_batches.schemas import (
     EmbeddingBatchStatus,
     EmbeddingBatchSubmission,
 )
+from rag_sdk.ingestion.checkpoints import EmbeddingBatchCheckpoints
+from rag_sdk.ingestion.schemas import EmbeddingBatchCheckpoint
 from rag_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME, deterministic_vector
 from rag_sdk.tracing.base import TracingRuntime
 
@@ -83,3 +85,20 @@ class FakeEmbeddingBatchClient(EmbeddingBatchClient):
             ),
             usage=ModelUsage(prompt_tokens=len(embedded_items), cost_usd=0.0),
         )
+
+
+class InMemoryEmbeddingBatchCheckpoints(EmbeddingBatchCheckpoints):
+    def __init__(self) -> None:
+        self.checkpoints_by_collection: dict[str, EmbeddingBatchCheckpoint] = {}
+
+    @override
+    def load(self, collection: str) -> EmbeddingBatchCheckpoint | None:
+        return self.checkpoints_by_collection.get(collection)
+
+    @override
+    def save(self, checkpoint: EmbeddingBatchCheckpoint) -> None:
+        self.checkpoints_by_collection[checkpoint.collection] = checkpoint
+
+    @override
+    def clear(self, collection: str) -> None:
+        self.checkpoints_by_collection.pop(collection, None)

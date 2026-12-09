@@ -7,8 +7,10 @@ from fastapi import FastAPI
 
 from rag_sdk.chunking.factory import default_chunking_config
 from rag_sdk.chunking.schemas import ChunkerName
+from rag_sdk.embedding_batches.base import EmbeddingBatchClient
 from rag_sdk.embeddings.base import EmbeddingModel
 from rag_sdk.evaluation.evaluators.answer_evaluator import AnswerEvaluator
+from rag_sdk.ingestion.checkpoints import NO_CHECKPOINTS, EmbeddingBatchCheckpoints
 from rag_sdk.ingestion.pipeline import IngestionPipeline
 from rag_sdk.ingestion.schemas import IngestionConfig, IngestionRequest
 from rag_sdk.knowledge.okf_loader import OKFKnowledgeBaseLoader
@@ -77,6 +79,7 @@ from rag_server.infrastructure.catalogs.schemas import InfrastructureKind, Infra
 from rag_server.infrastructure.connections.sqlite.connection_store import SQLiteConnectionStore
 
 FAKE_EMBEDDING_PROVIDER_TYPE = "openrouter"
+TEST_BATCH_POLL_INTERVAL_SECONDS = 0.01
 DEMO_KNOWLEDGE_BASE_ID = "demo_kb"
 MAXIMUM_FAKE_PASSAGES = 50
 # The fake decision model prefers earlier passages, like the fake reranker.
@@ -243,6 +246,9 @@ class TestHarness:
         *,
         include_graph: bool = True,
         embed_batch_size: int | None = None,
+        embedding_batch_client: EmbeddingBatchClient | None = None,
+        checkpoints: EmbeddingBatchCheckpoints = NO_CHECKPOINTS,
+        batch_min_chunks: int = 1,
     ) -> IngestionPipeline:
         config = IngestionConfig(
             knowledge_bases_directory=self.settings.knowledge_bases_directory,
@@ -252,6 +258,8 @@ class TestHarness:
                 chunk_overlap=self.settings.chunk_overlap_chars,
             ),
             embedding_provider_type=FAKE_EMBEDDING_PROVIDER_TYPE,
+            batch_min_chunks=batch_min_chunks,
+            batch_poll_interval_seconds=TEST_BATCH_POLL_INTERVAL_SECONDS,
         )
         if embed_batch_size is not None:
             config = config.model_copy(update={"embed_batch_size": embed_batch_size})
@@ -263,6 +271,8 @@ class TestHarness:
             lexical_store=self.lexical_store,
             text_language_of=partial(text_language_of, settings=self.settings),
             config=config,
+            embedding_batch_client=embedding_batch_client,
+            checkpoints=checkpoints,
             tracing=self.tracing,
         )
 
