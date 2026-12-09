@@ -8,6 +8,7 @@ from rag_sdk.core.component import ModelBackedComponent
 from rag_sdk.core.latency import recording_latency
 from rag_sdk.core.prompt_versions import recording_prompt_versions
 from rag_sdk.core.schemas import JsonObject
+from rag_sdk.query_enrichment.schemas import ENRICHMENT_ORDER, EnrichmentTechnique
 from rag_sdk.reranking.base import Reranker
 from rag_sdk.reranking.schemas import RerankRequest, RerankResult
 from rag_sdk.retrieval.base import Retriever
@@ -33,6 +34,7 @@ class RAGStrategy(ModelBackedComponent):
     family: ClassVar[str] = "strategy"
     name: ClassVar[StrategyName]
     requirements: ClassVar[frozenset[StrategyRequirement]] = frozenset()
+    supported_enrichments: ClassVar[frozenset[EnrichmentTechnique]] = frozenset(ENRICHMENT_ORDER)
     label: ClassVar[str]
     short_label: ClassVar[str]
     description: ClassVar[str]
@@ -58,6 +60,7 @@ class RAGStrategy(ModelBackedComponent):
             latency_breakdown=latency_recorder.breakdown(),
             model=self.model_name,
             prompt_versions=prompts.versions(),
+            enrichment=run.enrichment,
             created_at=datetime.now(UTC),
         )
 

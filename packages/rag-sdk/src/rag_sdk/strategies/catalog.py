@@ -1,6 +1,11 @@
 from collections.abc import Mapping
 
 from rag_sdk.core.parameters import describe_parameters
+from rag_sdk.query_enrichment.schemas import (
+    ENRICHMENT_ORDER,
+    EnrichmentTechnique,
+    QueryEnrichmentConfig,
+)
 from rag_sdk.strategies.base import RAGStrategy
 from rag_sdk.strategies.rag_strategies.agentic import AgenticRAGStrategy
 from rag_sdk.strategies.rag_strategies.evidence_judge import EvidenceJudgeRAGStrategy
@@ -59,6 +64,13 @@ def unavailable_reason(
     return REQUIREMENT_UNAVAILABLE_REASONS[unmet[0]]
 
 
+def unsupported_enrichments(
+    strategy: StrategyName, config: QueryEnrichmentConfig
+) -> tuple[EnrichmentTechnique, ...]:
+    supported = STRATEGY_CLASSES[strategy].supported_enrichments
+    return tuple(technique for technique in config.techniques if technique not in supported)
+
+
 def _catalog_entry(
     strategy_class: type[RAGStrategy], *, satisfied_requirements: frozenset[StrategyRequirement]
 ) -> StrategyParameterCatalog:
@@ -70,6 +82,11 @@ def _catalog_entry(
         description=strategy_class.description,
         pipeline=[list(column) for column in strategy_class.pipeline],
         parameters=describe_parameters(STRATEGY_PARAMETER_MODELS[strategy_class.name]),
+        enrichment_techniques=[
+            technique
+            for technique in ENRICHMENT_ORDER
+            if technique in strategy_class.supported_enrichments
+        ],
         available=reason is None,
         unavailable_reason=reason,
     )

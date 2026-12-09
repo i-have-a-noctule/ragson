@@ -44,7 +44,12 @@ from rag_sdk.lexical_stores.schemas import (
     MAXIMUM_LEXICAL_COLUMN_WEIGHT,
     LexicalColumnWeights,
 )
-from rag_sdk.query_enrichment.schemas import EnrichmentOutcome, EnrichmentStep
+from rag_sdk.query_enrichment.schemas import (
+    EnrichmentOutcome,
+    EnrichmentStep,
+    EnrichmentTechnique,
+    QueryEnrichmentConfig,
+)
 from rag_sdk.retrieval.schemas import (
     DEFAULT_GRAPH_MAX_HOPS,
     DEFAULT_GRAPH_NEIGHBOR_SCORE_DECAY,
@@ -687,6 +692,9 @@ class StrategyParameterCatalog(FrozenModel):
     description: str
     pipeline: list[list[PipelineStageSpec]]
     parameters: list[ParameterSpec]
+    enrichment_techniques: list[EnrichmentTechnique] = Field(
+        default_factory=list[EnrichmentTechnique]
+    )
     available: bool = True
     unavailable_reason: str | None = None
 
@@ -697,6 +705,7 @@ class RAGQuery(FrozenModel):
     knowledge_base_ids: tuple[str, ...] = Field(min_length=1)
     index_id: str = DEFAULT_INDEX_ID
     parameters: StrategyParameterSet = StrategyParameterSet()
+    query_enrichment: QueryEnrichmentConfig = QueryEnrichmentConfig()
     concept_filter: ConceptFilter | None = None
 
 
@@ -745,6 +754,7 @@ class RAGResult(FrozenModel):
     )
     model: str
     prompt_versions: dict[str, str] = Field(default_factory=dict[str, str])
+    enrichment: EnrichmentSummary | None = None
     providers_used: tuple[ProviderProvenance, ...] = ()
     created_at: datetime
     trace_id: str | None = None
