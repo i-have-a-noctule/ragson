@@ -68,7 +68,7 @@ class FakeLexicalStore(LexicalStore):
                 relevance=_weighted_overlap(chunk, query_words, request.column_weights),
             )
             for chunk in stored.chunks.values()
-            if concept_filter is None or concept_filter.matches(chunk.concept, now=now)
+            if concept_filter is None or concept_filter.matches(chunk, now=now)
         ]
 
     @override

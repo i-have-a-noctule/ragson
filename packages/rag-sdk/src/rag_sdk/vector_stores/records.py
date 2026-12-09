@@ -1,12 +1,13 @@
 from datetime import UTC, datetime
 
-from rag_sdk.chunks.schemas import Chunk, ConceptAttributes
+from rag_sdk.chunks.schemas import Chunk, ConceptAttributes, root_folder_of
 from rag_sdk.core.schemas import FrozenModel
 
 RecordFieldValue = str | int | float | bool
 
 KNOWLEDGE_BASE_ID_FIELD = "knowledge_base_id"
 CONCEPT_PATH_FIELD = "concept_path"
+ROOT_FOLDER_FIELD = "root_folder"
 ORDINAL_FIELD = "ordinal"
 HEADING_PATH_FIELD = "heading_path"
 BREADCRUMB_FIELD = "breadcrumb"
@@ -32,6 +33,7 @@ def chunk_to_record(chunk: Chunk) -> StoredChunkRecord:
     fields: dict[str, RecordFieldValue] = {
         KNOWLEDGE_BASE_ID_FIELD: chunk.knowledge_base_id,
         CONCEPT_PATH_FIELD: chunk.concept_path,
+        ROOT_FOLDER_FIELD: root_folder_of(chunk.concept_path),
         ORDINAL_FIELD: chunk.ordinal,
         CONTENT_HASH_FIELD: chunk.content_hash,
         CONCEPT_FIELD: chunk.concept.model_dump_json(),

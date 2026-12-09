@@ -11,9 +11,10 @@ from rag_sdk.embeddings.schemas import EmbeddingVector
 from rag_sdk.ingestion.schemas import IngestionReport
 
 DistanceMetric = Literal["cosine"]
-# Version 2 stores concept attributes as flat, filterable record fields.
+# Version 2 stores concept attributes as flat, filterable record fields; version 3 adds the root
+# folder of each chunk.
 LEGACY_RECORD_FORMAT_VERSION = 1
-CURRENT_RECORD_FORMAT_VERSION = 2
+CURRENT_RECORD_FORMAT_VERSION = 3
 
 
 class VectorStoreName(StrEnum):

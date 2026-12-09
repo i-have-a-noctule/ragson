@@ -60,4 +60,4 @@ def _within_filter(
     if concept_filter is None:
         return candidates
     now = datetime.now(UTC)
-    return [chunk for chunk in candidates if concept_filter.matches(chunk.concept, now=now)]
+    return [chunk for chunk in candidates if concept_filter.matches(chunk, now=now)]

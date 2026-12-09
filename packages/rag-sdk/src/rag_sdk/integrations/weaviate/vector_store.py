@@ -15,7 +15,7 @@ from weaviate.collections.classes.types import WeaviateField, WeaviateProperties
 from weaviate.exceptions import WeaviateBaseError
 from weaviate.util import generate_uuid5
 
-from rag_sdk.chunks.schemas import Chunk, ConceptFilter
+from rag_sdk.chunks.schemas import Chunk, ConceptFilter, root_folder_of
 from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.vector_stores.base import VectorStore
 from rag_sdk.vector_stores.catalog import (
@@ -35,6 +35,7 @@ from rag_sdk.vector_stores.records import (
     CONCEPT_TYPE_FIELD,
     HEADING_PATH_FIELD,
     KNOWLEDGE_BASE_ID_FIELD,
+    ROOT_FOLDER_FIELD,
     STALE_AFTER_TIMESTAMP_FIELD,
     STATUS_FIELD,
     TAGS_FIELD,
@@ -73,6 +74,7 @@ CONCEPT_FILTER_PROPERTIES = [
     Property(name=CONCEPT_TYPE_FIELD, data_type=DataType.TEXT, tokenization=Tokenization.FIELD),
     Property(name=STATUS_FIELD, data_type=DataType.TEXT, tokenization=Tokenization.FIELD),
     Property(name=TRUST_TIER_FIELD, data_type=DataType.TEXT, tokenization=Tokenization.FIELD),
+    Property(name=ROOT_FOLDER_FIELD, data_type=DataType.TEXT, tokenization=Tokenization.FIELD),
     Property(name=TAGS_FIELD, data_type=DataType.TEXT_ARRAY, tokenization=Tokenization.FIELD),
     Property(name=STALE_AFTER_TIMESTAMP_FIELD, data_type=DataType.NUMBER),
 ]
@@ -112,6 +114,7 @@ def _chunk_properties(chunk: Chunk) -> dict[str, WeaviateField]:
         CONCEPT_TYPE_FIELD: chunk.concept.concept_type,
         STATUS_FIELD: chunk.concept.status,
         TRUST_TIER_FIELD: chunk.concept.trust_tier,
+        ROOT_FOLDER_FIELD: root_folder_of(chunk.concept_path),
         TAGS_FIELD: list(chunk.concept.tags),
         STALE_AFTER_TIMESTAMP_FIELD: stale_after_timestamp(chunk.concept),
     }
@@ -124,6 +127,7 @@ def _concept_filter(concept_filter: ConceptFilter) -> FilterReturn:
             (CONCEPT_TYPE_FIELD, concept_filter.concept_types),
             (STATUS_FIELD, concept_filter.statuses),
             (TRUST_TIER_FIELD, concept_filter.trust_tiers),
+            (ROOT_FOLDER_FIELD, concept_filter.root_folders),
             (TAGS_FIELD, concept_filter.tags),
         )
         if allowed_values

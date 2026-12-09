@@ -8,7 +8,7 @@ from pydantic import ValidationError
 from qdrant_client import QdrantClient
 
 from rag_sdk.chunks.building import text_content_hash
-from rag_sdk.chunks.schemas import Chunk, ConceptAttributes, ConceptFilter
+from rag_sdk.chunks.schemas import Chunk, ConceptAttributes, ConceptFilter, root_folder_of
 from rag_sdk.integrations.chroma.vector_store import ChromaVectorStore
 from rag_sdk.integrations.qdrant import vector_store as qdrant_vector_store
 from rag_sdk.integrations.qdrant.vector_store import QdrantVectorStore
@@ -62,6 +62,14 @@ STORED_CHUNKS = (
 )
 
 
+@pytest.mark.parametrize(
+    ("concept_path", "root_folder"),
+    [("policies/leave.md", "policies"), ("policies/hr/leave.md", "policies"), ("index.md", "")],
+)
+def test_the_root_folder_is_the_first_folder_of_the_path(concept_path: str, root_folder: str):
+    assert root_folder_of(concept_path) == root_folder
+
+
 def test_empty_concept_filter_is_rejected():
     with pytest.raises(ValidationError, match="at least one constraint"):
         ConceptFilter()
@@ -79,14 +87,14 @@ def test_empty_concept_filter_is_rejected():
         (ConceptFilter(tags=("retrieval",), statuses=("draft",)), {"draft"}),
         (ConceptFilter(trust_tiers=("human-reviewed",)), {"reviewed"}),
         (ConceptFilter(exclude_stale=True), {"guide", "reviewed", "draft", "fresh"}),
+        (ConceptFilter(root_folders=("policies",)), set()),
+        (ConceptFilter(root_folders=("concepts",), concept_types=("guide",)), {"guide"}),
     ],
 )
 def test_concept_filter_matches_every_constraint_and_any_value(
     concept_filter: ConceptFilter, expected_chunk_ids: set[str]
 ):
-    matched = {
-        chunk.chunk_id for chunk in STORED_CHUNKS if concept_filter.matches(chunk.concept, now=NOW)
-    }
+    matched = {chunk.chunk_id for chunk in STORED_CHUNKS if concept_filter.matches(chunk, now=NOW)}
 
     assert matched == expected_chunk_ids
 
@@ -141,6 +149,8 @@ def queried_chunk_ids(
         (ConceptFilter(trust_tiers=("human-reviewed", "machine-confirmed")), {"reviewed"}),
         (ConceptFilter(exclude_stale=True), {"guide", "reviewed", "draft", "fresh"}),
         (ConceptFilter(concept_types=("concept",), exclude_stale=True), {"reviewed", "draft"}),
+        (ConceptFilter(root_folders=("policies",)), set()),
+        (ConceptFilter(root_folders=("concepts",), concept_types=("guide",)), {"guide"}),
     ],
 )
 def test_vector_store_query_returns_only_chunks_inside_the_filter(
@@ -190,5 +200,5 @@ def test_stale_cutoff_uses_query_time_not_ingestion_time():
     chunk = concept_chunk("soon", stale_after=soon)
     exclude_stale = ConceptFilter(exclude_stale=True)
 
-    assert exclude_stale.matches(chunk.concept, now=soon - timedelta(seconds=1))
-    assert not exclude_stale.matches(chunk.concept, now=soon)
+    assert exclude_stale.matches(chunk, now=soon - timedelta(seconds=1))
+    assert not exclude_stale.matches(chunk, now=soon)

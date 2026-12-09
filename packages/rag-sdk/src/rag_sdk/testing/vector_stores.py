@@ -75,7 +75,7 @@ class FakeVectorStore(VectorStore):
                 ),
             )
             for chunk_id, chunk in stored.chunks.items()
-            if concept_filter is None or concept_filter.matches(chunk.concept, now=now)
+            if concept_filter is None or concept_filter.matches(chunk, now=now)
         ]
 
     @override

@@ -21,28 +21,41 @@ class ConceptAttributes(FrozenModel):
     is_stale: bool = False
 
 
+def root_folder_of(concept_path: str) -> str:
+    """The first folder of a bundle path; a file at the root of the bundle has none."""
+    root_folder, separator, _ = concept_path.partition("/")
+    return root_folder if separator else ""
+
+
 # A chunk passes when its concept meets every set constraint; within a tuple, any value matches.
 class ConceptFilter(FrozenModel):
     concept_types: tuple[str, ...] = ()
     tags: tuple[str, ...] = ()
     statuses: tuple[str, ...] = ()
     trust_tiers: tuple[TrustTier, ...] = ()
+    root_folders: tuple[str, ...] = ()
     exclude_stale: bool = False
 
     @model_validator(mode="after")
     def constrains_something(self) -> Self:
         has_value_constraint = bool(
-            self.concept_types or self.tags or self.statuses or self.trust_tiers
+            self.concept_types
+            or self.tags
+            or self.statuses
+            or self.trust_tiers
+            or self.root_folders
         )
         if not (has_value_constraint or self.exclude_stale):
             raise ValueError("a concept filter needs at least one constraint")
         return self
 
-    def matches(self, concept: ConceptAttributes, *, now: datetime) -> bool:
+    def matches(self, chunk: "Chunk", *, now: datetime) -> bool:
+        concept = chunk.concept
         return (
             _allows(self.concept_types, concept.concept_type)
             and _allows(self.statuses, concept.status)
             and _allows(self.trust_tiers, concept.trust_tier)
+            and _allows(self.root_folders, root_folder_of(chunk.concept_path))
             and (not self.tags or not set(self.tags).isdisjoint(concept.tags))
             and not (self.exclude_stale and _is_stale_at(concept, now=now))
         )

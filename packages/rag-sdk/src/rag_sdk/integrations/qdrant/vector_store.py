@@ -33,6 +33,7 @@ from rag_sdk.vector_stores.errors import CollectionNotFoundError, VectorStoreOpe
 from rag_sdk.vector_stores.records import (
     CONCEPT_PATH_FIELD,
     CONCEPT_TYPE_FIELD,
+    ROOT_FOLDER_FIELD,
     STALE_AFTER_TIMESTAMP_FIELD,
     STATUS_FIELD,
     TAGS_FIELD,
@@ -66,6 +67,7 @@ PAYLOAD_INDEXES = {
     CONCEPT_TYPE_FIELD: PayloadSchemaType.KEYWORD,
     STATUS_FIELD: PayloadSchemaType.KEYWORD,
     TRUST_TIER_FIELD: PayloadSchemaType.KEYWORD,
+    ROOT_FOLDER_FIELD: PayloadSchemaType.KEYWORD,
     TAGS_FIELD: PayloadSchemaType.KEYWORD,
     STALE_AFTER_TIMESTAMP_FIELD: PayloadSchemaType.FLOAT,
 }
@@ -104,6 +106,7 @@ def _concept_filter(concept_filter: ConceptFilter) -> Filter:
             (CONCEPT_TYPE_FIELD, concept_filter.concept_types),
             (STATUS_FIELD, concept_filter.statuses),
             (TRUST_TIER_FIELD, concept_filter.trust_tiers),
+            (ROOT_FOLDER_FIELD, concept_filter.root_folders),
             (TAGS_FIELD, concept_filter.tags),
         )
         if allowed_values
