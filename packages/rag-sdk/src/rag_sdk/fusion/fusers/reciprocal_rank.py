@@ -1,4 +1,4 @@
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from typing import ClassVar, override
 
 from rag_sdk.chunks.building import ChunkIdentity, chunk_identity
@@ -8,6 +8,17 @@ from rag_sdk.fusion.base import RankFusion
 from rag_sdk.fusion.schemas import FusionRequest, RankFusionName
 
 FIRST_RANK = 1
+
+
+def _score_of_a_chunk_first_in_every_list(
+    list_weights: Sequence[float], smoothing_constant: int
+) -> float:
+    # Adds in list order, as the fused scores do: sum() compensates float error and can end
+    # one ulp away, so a passage first in every list would miss a score of exactly 1.
+    score = 0.0
+    for list_weight in list_weights:
+        score += list_weight / (smoothing_constant + FIRST_RANK)
+    return score
 
 
 class ReciprocalRankFusion(RankFusion):
@@ -21,13 +32,16 @@ class ReciprocalRankFusion(RankFusion):
     @override
     def _fuse(self, request: FusionRequest) -> Iterable[RetrievedChunk]:
         smoothing_constant = self._config.smoothing_constant
-        maximum_fused_score = len(request.ranked_lists) / (smoothing_constant + FIRST_RANK)
+        list_weights = request.list_weights()
+        maximum_fused_score = _score_of_a_chunk_first_in_every_list(
+            list_weights, smoothing_constant
+        )
         fused_scores: dict[ChunkIdentity, float] = {}
         chunks_by_identity: dict[ChunkIdentity, RetrievedChunk] = {}
-        for ranked_list in request.ranked_lists:
+        for ranked_list, list_weight in zip(request.ranked_lists, list_weights, strict=True):
             for rank, chunk in enumerate(ranked_list, start=FIRST_RANK):
                 identity = chunk_identity(chunk)
-                reciprocal_rank = 1.0 / (smoothing_constant + rank)
+                reciprocal_rank = list_weight / (smoothing_constant + rank)
                 fused_scores[identity] = fused_scores.get(identity, 0.0) + reciprocal_rank
                 chunks_by_identity.setdefault(identity, chunk)
         return (
