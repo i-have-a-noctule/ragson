@@ -7,7 +7,7 @@ import {
 } from "@/features/strategies";
 import { CompactField } from "@/shared/ui/CompactSetting";
 import { IconButton } from "@/shared/ui/IconButton";
-import type { ContenderDraft } from "../model/contender-draft";
+import { type ContenderDraft, withEnrichment } from "../model/contender-draft";
 import {
 	enrichmentSettingOf,
 	usesEnrichmentModel,
@@ -63,14 +63,12 @@ export function QueryEnrichmentControl({
 								disabled={!entry.available && !isOn}
 								title={entry.unavailable_reason ?? copy.summary}
 								onClick={() =>
-									onChange({
-										...contender,
-										enrichment: withTechnique(
-											enrichment,
-											entry.technique,
-											!isOn,
+									onChange(
+										withEnrichment(
+											contender,
+											withTechnique(enrichment, entry.technique, !isOn),
 										),
-									})
+									)
 								}
 							>
 								<Icon size={14} aria-hidden="true" />

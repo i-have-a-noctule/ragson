@@ -14,7 +14,9 @@ DistanceMetric = Literal["cosine"]
 # Version 2 stores concept attributes as flat, filterable record fields; version 3 adds the root
 # folder of each chunk.
 LEGACY_RECORD_FORMAT_VERSION = 1
-CURRENT_RECORD_FORMAT_VERSION = 3
+CONCEPT_FILTER_RECORD_FORMAT_VERSION = 2
+ROOT_FOLDER_RECORD_FORMAT_VERSION = 3
+CURRENT_RECORD_FORMAT_VERSION = ROOT_FOLDER_RECORD_FORMAT_VERSION
 
 
 class VectorStoreName(StrEnum):
@@ -41,6 +43,14 @@ class CollectionManifest(FrozenModel):
     @property
     def has_current_record_format(self) -> bool:
         return self.record_format_version >= CURRENT_RECORD_FORMAT_VERSION
+
+    def can_filter(self, concept_filter: ConceptFilter) -> bool:
+        required_version = (
+            ROOT_FOLDER_RECORD_FORMAT_VERSION
+            if concept_filter.root_folders
+            else CONCEPT_FILTER_RECORD_FORMAT_VERSION
+        )
+        return self.record_format_version >= required_version
 
 
 class VectorCollection(FrozenModel):

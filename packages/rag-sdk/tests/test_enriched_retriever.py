@@ -8,6 +8,7 @@ from rag_sdk.query_enrichment.enrichers.decomposition import DecompositionEnrich
 from rag_sdk.query_enrichment.enrichers.routing import RootFolderRouter, folder_question_id
 from rag_sdk.query_enrichment.schemas import DecompositionSettings, RoutingSettings
 from rag_sdk.retrieval.base import Retriever
+from rag_sdk.retrieval.errors import ConceptFilterUnsupportedError
 from rag_sdk.retrieval.retrievers.enriched import EnrichedRetriever, with_root_folders
 from rag_sdk.retrieval.schemas import (
     EnrichmentDetails,
@@ -42,17 +43,20 @@ class RecordingRetriever(Retriever):
 
     name = RetrieverName.VECTOR
 
-    def __init__(self, *, empty_when_routed: bool = False) -> None:
+    def __init__(self, *, empty_when_routed: bool = False, refuses_routes: bool = False) -> None:
         super().__init__()
         self.requests: list[RetrievalRequest] = []
         self._empty_when_routed = empty_when_routed
+        self._refuses_routes = refuses_routes
 
     @override
     def _retrieve(self, request: RetrievalRequest) -> Ranking:
         self.requests.append(request)
         is_routed = request.concept_filter is not None and bool(request.concept_filter.root_folders)
+        if is_routed and self._refuses_routes:
+            raise ConceptFilterUnsupportedError(collection="indexed_before_root_folders")
         if is_routed and self._empty_when_routed:
-            return Ranking(candidates=())
+            return Ranking(candidates=(), usage=FAKE_USAGE)
         return Ranking(candidates=(make_chunk(request.query.replace(" ", "_")),))
 
 
@@ -123,6 +127,15 @@ def test_an_empty_routed_search_searches_the_whole_index_once():
     assert result.chunks
     assert isinstance(result.details, EnrichmentDetails)
     assert result.details.route_widened
+    assert result.usage == FAKE_USAGE
+
+
+def test_an_index_built_before_root_folders_searches_the_whole_index():
+    result = routing_retriever(RecordingRetriever(refuses_routes=True)).retrieve(REQUEST)
+
+    assert result.chunks
+    assert isinstance(result.details, EnrichmentDetails)
+    assert result.details.route_widened
 
 
 def test_the_run_records_the_enrichment_then_each_search_then_the_fusion():
@@ -143,11 +156,12 @@ def test_the_run_records_the_enrichment_then_each_search_then_the_fusion():
     assert run.enrichment.search_queries == ("who approves travel", "refund time")
 
 
-def test_the_route_replaces_only_the_folders_of_the_user_filter():
-    user_filter = ConceptFilter(statuses=("stable",), root_folders=("sales",))
+def test_the_route_stays_inside_the_folders_of_the_user_filter():
+    user_filter = ConceptFilter(statuses=("stable",), root_folders=("sales", "policies"))
 
     assert with_root_folders(user_filter, ()) == user_filter
     assert with_root_folders(None, ("policies",)) == ConceptFilter(root_folders=("policies",))
-    assert with_root_folders(user_filter, ("policies",)) == ConceptFilter(
+    assert with_root_folders(user_filter, ("policies", "finance")) == ConceptFilter(
         statuses=("stable",), root_folders=("policies",)
     )
+    assert with_root_folders(user_filter, ("finance",)) == user_filter

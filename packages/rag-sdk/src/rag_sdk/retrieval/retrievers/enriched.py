@@ -8,7 +8,9 @@ from rag_sdk.core.latency import measure_latency
 from rag_sdk.fusion.base import RankFusion
 from rag_sdk.fusion.schemas import FusionRequest
 from rag_sdk.query_enrichment.chain import QueryEnrichmentChain
+from rag_sdk.query_enrichment.schemas import QueryPlan
 from rag_sdk.retrieval.base import Retriever
+from rag_sdk.retrieval.errors import ConceptFilterUnsupportedError
 from rag_sdk.retrieval.retrievers.hybrid import ranked_lists_of, total_usage
 from rag_sdk.retrieval.schemas import (
     EnrichmentDetails,
@@ -26,12 +28,16 @@ SEARCH_WHOLE_INDEX: tuple[str, ...] = ()
 def with_root_folders(
     concept_filter: ConceptFilter | None, root_folders: tuple[str, ...]
 ) -> ConceptFilter | None:
-    """The route replaces the folders of the user's filter only when it chose some."""
-    if not root_folders:
+    """The routed folders inside the user's own folders; the user's filter when none is left."""
+    allowed_folders = concept_filter.root_folders if concept_filter else ()
+    routed_folders = tuple(
+        folder for folder in root_folders if not allowed_folders or folder in allowed_folders
+    )
+    if not routed_folders:
         return concept_filter
     if concept_filter is None:
-        return ConceptFilter(root_folders=root_folders)
-    return concept_filter.model_copy(update={"root_folders": root_folders})
+        return ConceptFilter(root_folders=routed_folders)
+    return concept_filter.model_copy(update={"root_folders": routed_folders})
 
 
 class EnrichedRetriever(Retriever):
@@ -60,12 +66,8 @@ class EnrichedRetriever(Retriever):
             question=request.query, available_root_folders=self._available_root_folders
         )
         search_queries = outcome.plan.search_queries
-        results = self._search_all(request, search_queries, outcome.plan.root_folders)
-        is_route_widened = bool(outcome.plan.root_folders) and not any(
-            result.chunks for result in results
-        )
-        if is_route_widened:
-            results = self._search_all(request, search_queries, SEARCH_WHOLE_INDEX)
+        results, discarded_results, is_route_widened = self._search_in_route(request, outcome.plan)
+        searched_usage = total_usage([*results, *discarded_results])
         details = EnrichmentDetails(
             outcome=outcome,
             base_retriever=self._base_retriever.name,
@@ -77,7 +79,7 @@ class EnrichedRetriever(Retriever):
             return Ranking(
                 candidates=only_result.candidates,
                 details=single_search_details,
-                usage=only_result.usage,
+                usage=searched_usage,
             )
         with measure_latency("candidate_ranking"):
             fusion = self._rank_fusion.fuse(
@@ -92,7 +94,22 @@ class EnrichedRetriever(Retriever):
                 )
             }
         )
-        return Ranking(candidates=fusion.chunks, details=fused_details, usage=total_usage(results))
+        return Ranking(candidates=fusion.chunks, details=fused_details, usage=searched_usage)
+
+    def _search_in_route(
+        self, request: RetrievalRequest, plan: QueryPlan
+    ) -> tuple[list[RetrievalResult], list[RetrievalResult], bool]:
+        """The searches kept, the routed ones thrown away, and whether the route widened."""
+        if not plan.root_folders:
+            return self._search_all(request, plan.search_queries, SEARCH_WHOLE_INDEX), [], False
+        try:
+            routed_results = self._search_all(request, plan.search_queries, plan.root_folders)
+        except ConceptFilterUnsupportedError:
+            routed_results = []
+        if any(result.chunks for result in routed_results):
+            return routed_results, [], False
+        whole_index_results = self._search_all(request, plan.search_queries, SEARCH_WHOLE_INDEX)
+        return whole_index_results, routed_results, True
 
     def _search_all(
         self,

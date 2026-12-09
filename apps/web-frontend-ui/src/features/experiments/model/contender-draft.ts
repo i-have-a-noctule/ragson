@@ -14,6 +14,7 @@ import {
 	enabledTechniques,
 	NO_ENRICHMENT,
 	supportedEnrichment,
+	usesEnrichmentModel,
 } from "./query-enrichment-draft";
 
 /**
@@ -76,6 +77,18 @@ export function newContender(
 	};
 }
 
+/** New query techniques; the enrichment model goes back to shared once no technique calls it. */
+export const withEnrichment = (
+	contender: ContenderDraft,
+	enrichment: EnrichmentDraft,
+): ContenderDraft => ({
+	...contender,
+	enrichment,
+	enrichmentModel: usesEnrichmentModel(enrichment)
+		? contender.enrichmentModel
+		: null,
+});
+
 export const duplicatedContender = (
 	contenders: readonly ContenderDraft[],
 	source: ContenderDraft,
@@ -94,13 +107,15 @@ export const withStrategy = (
 	contender.strategy === strategy
 		? contender
 		: {
-				...contender,
+				...withEnrichment(
+					contender,
+					supportedEnrichment(
+						contender.enrichment,
+						catalog?.enrichment_techniques ?? [],
+					),
+				),
 				strategy,
 				parameters: meaningfulParameters(catalog, savedValues),
-				enrichment: supportedEnrichment(
-					contender.enrichment,
-					catalog?.enrichment_techniques ?? [],
-				),
 			};
 
 export function withParameter(

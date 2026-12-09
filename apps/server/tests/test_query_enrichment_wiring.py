@@ -12,6 +12,7 @@ from rag_sdk.strategies.schemas import RAGQuery, StrategyName
 from rag_sdk.testing.language_models import FAKE_REWRITTEN_QUERY
 from rag_server.application.jobs.schemas import Contender
 from rag_server.application.knowledge_bases.root_folders import knowledge_base_root_folders
+from rag_server.infrastructure.app_database.schemas import ExperimentSummary
 from tests.conftest import DEMO_KNOWLEDGE_BASE_ID, TestHarness, build_ingested_harness
 from tests.test_api_e2e import contender, demo_experiment_request, make_experiment_client
 
@@ -131,3 +132,19 @@ def test_the_catalog_lists_every_technique(tmp_path: Path):
         "hypothetical_answer",
     ]
     assert all(entry["available"] for entry in catalog)
+
+
+def test_the_summary_of_an_experiment_with_multi_query_still_lists():
+    summary = ExperimentSummary.model_validate(
+        {
+            "experiment_id": "old",
+            "name": "Old sweep",
+            "status": "completed",
+            "testset_id": "demo",
+            "knowledge_base_id": "demo_kb",
+            "strategies": ["simple", "multi_query"],
+            "created_at": "2026-11-01T10:00:00Z",
+        }
+    )
+
+    assert summary.strategies == ("simple",)

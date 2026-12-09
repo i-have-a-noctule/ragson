@@ -65,6 +65,7 @@ import {
 	duplicatedContender,
 	newContender,
 	startingContenders,
+	withEnrichment,
 	withStrategy,
 } from "../model/contender-draft";
 import {
@@ -226,10 +227,13 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 		);
 	const turnOnExplained = (technique: EnrichmentTechnique) => {
 		if (explained?.contenderPosition == null || !explainedContender) return;
-		replaceAt(explained.contenderPosition, {
-			...explainedContender,
-			enrichment: withTechnique(explainedContender.enrichment, technique, true),
-		});
+		replaceAt(
+			explained.contenderPosition,
+			withEnrichment(
+				explainedContender,
+				withTechnique(explainedContender.enrichment, technique, true),
+			),
+		);
 		setExplained(null);
 	};
 

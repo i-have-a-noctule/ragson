@@ -15,6 +15,7 @@ import {
 	nextContenderId,
 	startingContenders,
 	withDefaults,
+	withEnrichment,
 	withParameter,
 	withStrategy,
 } from "./contender-draft";
@@ -354,4 +355,18 @@ test("the request sends the enabled techniques with their changed settings and m
 	expect(read.ok && read.request.contenders[0].providers).toEqual({
 		enrichment_llm: { connection_id: "openai", model: "gpt-5-mini" },
 	});
+});
+
+test("the enrichment model goes back to shared once no technique calls it", () => {
+	const enriched: ContenderDraftForTest = {
+		...newContender([], "simple", simple),
+		enrichment: { rewriting: {}, routing: {} },
+		enrichmentModel: { connection_id: "openai", model: "gpt-5-mini" },
+	};
+
+	expect(withEnrichment(enriched, { expansion: {} }).enrichmentModel).toEqual({
+		connection_id: "openai",
+		model: "gpt-5-mini",
+	});
+	expect(withEnrichment(enriched, { routing: {} }).enrichmentModel).toBeNull();
 });
