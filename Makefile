@@ -1,11 +1,16 @@
 export PYTHONPATH := packages/rag-sdk/src:apps/server/src
 
 WEB := pnpm --filter web-frontend-ui
+# ragson-agent has its own lock and venv; PYTHONPATH is cleared so it never sees rag_server.
+AGENT_DIRECTORY := apps/agent-interface
+AGENT := PYTHONPATH= uv run --project $(AGENT_DIRECTORY)
+AGENT_TOOLS := cd $(AGENT_DIRECTORY) && PYTHONPATH= uv run
 
-.PHONY: install infra-up infra-down dev dev-server dev-web dev-ready build-web admin-reset-password test test-sdk test-server bench-experiments lint format check-api-contract check-judge refresh-model-benchmarks check
+.PHONY: install infra-up infra-down dev dev-server dev-web dev-ready build-web admin-reset-password test test-sdk test-server test-agent bench-experiments lint format check-api-contract check-judge refresh-model-benchmarks check
 
 install:
 	uv sync
+	uv sync --project $(AGENT_DIRECTORY)
 	pnpm install
 	git config core.hooksPath .githooks
 
@@ -37,12 +42,16 @@ build-web:
 
 test:
 	uv run pytest
+	$(AGENT_TOOLS) pytest
 
 test-sdk:
 	uv run pytest packages/rag-sdk/tests
 
 test-server:
 	uv run pytest apps/server/tests
+
+test-agent:
+	$(AGENT_TOOLS) pytest
 
 # LITELLM_MODE=PRODUCTION stops litellm from loading the root .env, so no real store is reached.
 bench-experiments:
@@ -51,14 +60,16 @@ bench-experiments:
 	uv run python -m benchmarks.experiments $(ARGS)
 
 lint:
-	uv run ruff check packages apps/server
-	uv run ruff format --check packages apps/server
+	uv run ruff check packages apps/server $(AGENT_DIRECTORY)
+	uv run ruff format --check packages apps/server $(AGENT_DIRECTORY)
 	uv run pyright
 	uv run lint-imports
+	$(AGENT_TOOLS) pyright
+	$(AGENT_TOOLS) lint-imports
 
 format:
-	uv run ruff check --fix packages apps/server
-	uv run ruff format packages apps/server
+	uv run ruff check --fix packages apps/server $(AGENT_DIRECTORY)
+	uv run ruff format packages apps/server $(AGENT_DIRECTORY)
 
 check-api-contract:
 	$(WEB) generate:api

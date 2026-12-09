@@ -6,6 +6,8 @@ dependencies = ["rag-server"]
 
 [tool.uv.workspace]
 members = ["packages/*", "apps/server"]
+# ragson-agent keeps its own lock: fastmcp needs python-dotenv>=1.1 and rag-sdk[all] pins 1.0.1.
+exclude = ["apps/agent-interface"]
 
 [tool.uv.sources]
 rag-sdk = { workspace = true }
@@ -34,7 +36,14 @@ asyncio_mode = "auto"
 [tool.ruff]
 target-version = "py312"
 line-length = 100
-src = ["packages/rag-sdk/src", "apps/server/src", "packages/rag-sdk/tests", "apps/server/tests"]
+src = [
+    "packages/rag-sdk/src",
+    "apps/server/src",
+    "apps/agent-interface/src",
+    "packages/rag-sdk/tests",
+    "apps/server/tests",
+    "apps/agent-interface/tests",
+]
 
 [tool.ruff.lint]
 select = [
@@ -97,7 +106,7 @@ ban-relative-imports = "all"
 ]
 
 [tool.ruff.lint.isort]
-known-first-party = ["rag_sdk", "rag_server"]
+known-first-party = ["rag_sdk", "rag_server", "ragson_agent"]
 
 [tool.ruff.lint.mccabe]
 max-complexity = 10
