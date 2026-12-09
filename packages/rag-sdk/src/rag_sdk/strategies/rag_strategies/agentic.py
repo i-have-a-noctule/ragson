@@ -1,10 +1,12 @@
 from collections.abc import Sequence
 from time import perf_counter
-from typing import Literal, override
+from typing import ClassVar, Literal, override
 
 from rag_sdk.core.latency import elapsed_milliseconds_since, measure_latency, record_latency
 from rag_sdk.language_models.base import LanguageModel
 from rag_sdk.language_models.schemas import ChatMessage, CompletionRequest, ToolCall
+from rag_sdk.query_enrichment.chain import QueryEnrichmentChain
+from rag_sdk.query_enrichment.schemas import EnrichmentTechnique
 from rag_sdk.strategies.agent_tools.base import NO_EXTRA_GUIDANCE, AgentTool, AgentToolContext
 from rag_sdk.strategies.agent_tools.follow_links import FOLLOW_LINKS_TOOL_NAME
 from rag_sdk.strategies.agentic_toolbox import AgenticToolbox
@@ -71,6 +73,9 @@ class AgenticRAGStrategy(RAGStrategy):
         "which links to follow and which tables to query."
     )
     pipeline = ((AGENT_TURN,), (AGENT_TOOLS,), (FORCED_ANSWER,))
+    supported_enrichments: ClassVar[frozenset[EnrichmentTechnique]] = frozenset(
+        {EnrichmentTechnique.REWRITING}
+    )
 
     def __init__(
         self,
@@ -78,12 +83,14 @@ class AgenticRAGStrategy(RAGStrategy):
         language_model: LanguageModel,
         tools: Sequence[AgentTool],
         parameters: AgenticParameters,
+        question_enrichment: QueryEnrichmentChain | None = None,
         tracing: TracingRuntime | None = None,
     ) -> None:
         super().__init__(tracing=tracing)
         self._language_model = language_model
         self._tools = tuple(tools)
         self._parameters = parameters
+        self._question_enrichment = question_enrichment
         can_follow_links = any(tool.name == FOLLOW_LINKS_TOOL_NAME for tool in self._tools)
         self._navigation_prompt = (
             AgentNavigationPrompt() if can_follow_links else AgentNavigationWithoutGraphPrompt()
@@ -97,6 +104,7 @@ class AgenticRAGStrategy(RAGStrategy):
 
     @override
     def _execute(self, query: RAGQuery, run: StrategyRun) -> StrategyOutcome:
+        agent_question = self._agent_question(query.query, run)
         toolbox = AgenticToolbox(
             tools=self._tools,
             context=AgentToolContext(
@@ -107,7 +115,7 @@ class AgenticRAGStrategy(RAGStrategy):
             max_tool_result_characters=self._parameters.max_tool_result_characters,
         )
         navigation_prompt_request = NavigationRequest(
-            question=query.query,
+            question=agent_question,
             max_tool_turns=self._parameters.max_iterations,
             tool_guidance=tuple(
                 tool.guidance for tool in self._tools if tool.guidance != NO_EXTRA_GUIDANCE
@@ -117,10 +125,18 @@ class AgenticRAGStrategy(RAGStrategy):
         prompt_version = self._navigation_prompt.version(navigation_prompt_request)
         stop_reason, answer = self._run_agent_loop(messages, toolbox, run, prompt_version)
         if stop_reason == STOP_REASON_ITERATION_CAP:
-            answer = self._force_final_answer(query.query, messages, run)
+            answer = self._force_final_answer(agent_question, messages, run)
         with run.stage("agent.done") as stage:
             stage.detail({"stop_reason": stop_reason, "touched": len(toolbox.touched_chunks)})
         return StrategyOutcome(answer=answer, chunks=toolbox.touched_chunks)
+
+    def _agent_question(self, question: str, run: StrategyRun) -> str:
+        """The question the agent works on: the rewritten one when rewriting is on."""
+        if self._question_enrichment is None:
+            return question
+        outcome = self._question_enrichment.run(question=question, available_root_folders=())
+        run.record_enrichment(outcome, route_widened=False)
+        return outcome.plan.search_queries[0]
 
     def _run_agent_loop(
         self,

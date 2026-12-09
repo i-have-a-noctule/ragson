@@ -34,6 +34,7 @@ import {
 } from "../model/question-inspector";
 import { formatStageTime } from "../model/stage-latency";
 import { contenderLabel, type ScoringRule } from "../model/tournament";
+import { ContenderEnrichment } from "./ContenderEnrichment";
 
 const VERDICT_ICONS: Record<QuestionVerdict, LucideIcon> = {
 	correct: Check,
@@ -190,6 +191,9 @@ function ContenderAnswer({
 								{inspected.passages.length} passages
 							</span>
 						</p>
+					)}
+					{inspected.enrichment && (
+						<ContenderEnrichment enrichment={inspected.enrichment} />
 					)}
 					{(inspected.judgeRows.length > 0 ||
 						inspected.metricRows.length > 0 ||

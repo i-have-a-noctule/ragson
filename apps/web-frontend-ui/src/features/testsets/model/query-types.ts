@@ -23,12 +23,12 @@ export const QUERY_TYPES: Record<QueryType, QueryTypeDescription> = {
 	multi_hop: {
 		label: "Multi-hop",
 		tests:
-			"Needs two linked concepts, for graph, agentic and multi-query retrieval.",
+			"Needs two linked concepts, for graph, agentic and query decomposition.",
 	},
 	comparative: {
 		label: "Comparison",
 		tests:
-			"Compares two concepts in one folder, for multi-query retrieval and reranking.",
+			"Compares two concepts in one folder, for query decomposition and reranking.",
 	},
 	abstract: {
 		label: "Summary",

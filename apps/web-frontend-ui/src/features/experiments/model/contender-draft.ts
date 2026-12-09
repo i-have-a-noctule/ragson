@@ -1,29 +1,40 @@
 import { DEFAULT_INDEX_ID } from "@/features/knowledge-bases";
 import type { ProviderSelection } from "@/features/providers";
 import {
+	ENRICHMENT_COPY,
 	formatParameterValue,
 	type ParameterSpec,
 	type ParameterValue,
 	type StrategyName,
 	type StrategyParameterCatalog,
 } from "@/features/strategies";
+import {
+	changedEnrichmentSettingCount,
+	type EnrichmentDraft,
+	enabledTechniques,
+	NO_ENRICHMENT,
+	supportedEnrichment,
+	usesEnrichmentModel,
+} from "./query-enrichment-draft";
 
 /**
- * One contender of a new experiment: an architecture with its own index, parameters and models.
- * Parameters hold only the values that differ from the backend default; a null model means the
- * contender uses the shared model chosen for the whole experiment.
+ * One contender of a new experiment: an architecture with its own index, parameters, query
+ * enrichment and models. Parameters hold only the values that differ from the backend default; a
+ * null model means the contender uses the shared model chosen for the whole experiment.
  */
 export interface ContenderDraft {
 	contenderId: string;
 	strategy: StrategyName;
 	indexId: string;
 	parameters: Readonly<Record<string, ParameterValue>>;
+	enrichment: EnrichmentDraft;
 	languageModel: ProviderSelection | null;
+	enrichmentModel: ProviderSelection | null;
 	embeddingModel: ProviderSelection | null;
 }
 
 /** The index setting also holds the embedding model, because an index is searched only with its own model. */
-export type ContenderSetting = "index" | "languageModel";
+export type ContenderSetting = "queryEnrichment" | "index" | "languageModel";
 
 const CONTENDER_ID_PREFIX = "contender-";
 
@@ -59,17 +70,34 @@ export function newContender(
 		strategy,
 		indexId: DEFAULT_INDEX_ID,
 		parameters: meaningfulParameters(catalog, savedValues),
+		enrichment: NO_ENRICHMENT,
 		languageModel: null,
+		enrichmentModel: null,
 		embeddingModel: null,
 	};
 }
+
+/** New query techniques; the enrichment model goes back to shared once no technique calls it. */
+export const withEnrichment = (
+	contender: ContenderDraft,
+	enrichment: EnrichmentDraft,
+): ContenderDraft => ({
+	...contender,
+	enrichment,
+	enrichmentModel: usesEnrichmentModel(enrichment)
+		? contender.enrichmentModel
+		: null,
+});
 
 export const duplicatedContender = (
 	contenders: readonly ContenderDraft[],
 	source: ContenderDraft,
 ): ContenderDraft => ({ ...source, contenderId: nextContenderId(contenders) });
 
-/** A new architecture keeps the index and the models; its parameters start again from the saved values. */
+/**
+ * A new architecture keeps the index, the models and the query techniques it supports; its
+ * parameters start again from the saved values.
+ */
 export const withStrategy = (
 	contender: ContenderDraft,
 	strategy: StrategyName,
@@ -79,7 +107,13 @@ export const withStrategy = (
 	contender.strategy === strategy
 		? contender
 		: {
-				...contender,
+				...withEnrichment(
+					contender,
+					supportedEnrichment(
+						contender.enrichment,
+						catalog?.enrichment_techniques ?? [],
+					),
+				),
 				strategy,
 				parameters: meaningfulParameters(catalog, savedValues),
 			};
@@ -106,7 +140,9 @@ export const withDefaults = (contender: ContenderDraft): ContenderDraft => ({
 	...contender,
 	indexId: DEFAULT_INDEX_ID,
 	parameters: {},
+	enrichment: NO_ENRICHMENT,
 	languageModel: null,
+	enrichmentModel: null,
 	embeddingModel: null,
 });
 
@@ -114,11 +150,19 @@ export function changedSettingCount(contender: ContenderDraft): number {
 	const changedOthers = [
 		contender.indexId !== DEFAULT_INDEX_ID || contender.embeddingModel !== null,
 		contender.languageModel !== null,
+		contender.enrichmentModel !== null,
 	].filter(Boolean).length;
-	return Object.keys(contender.parameters).length + changedOthers;
+	return (
+		Object.keys(contender.parameters).length +
+		changedEnrichmentSettingCount(contender.enrichment) +
+		changedOthers
+	);
 }
 
-/** A readable name: the architecture, then each changed value, for example "Hybrid BM25 · Top k 8". */
+/**
+ * A readable name: the architecture with its query techniques, then each changed value, for
+ * example "Hybrid BM25 + Rewrite · Top k 8".
+ */
 export function contenderName(
 	contender: ContenderDraft,
 	catalog: StrategyParameterCatalog | undefined,
@@ -131,11 +175,21 @@ export function contenderName(
 		);
 	if (contender.indexId !== DEFAULT_INDEX_ID)
 		changes.push(`index ${contender.indexId}`);
-	for (const model of [contender.languageModel, contender.embeddingModel]) {
+	for (const model of [
+		contender.languageModel,
+		contender.enrichmentModel,
+		contender.embeddingModel,
+	]) {
 		const modelName = model?.model.trim();
 		if (modelName) changes.push(modelName);
 	}
-	return [catalog?.label ?? contender.strategy, ...changes].join(" · ");
+	const architecture = [
+		catalog?.label ?? contender.strategy,
+		...enabledTechniques(contender.enrichment).map(
+			(technique) => ENRICHMENT_COPY[technique].label,
+		),
+	].join(" + ");
+	return [architecture, ...changes].join(" · ");
 }
 
 /** The values that break a cross-field rule, keyed by parameter name. */

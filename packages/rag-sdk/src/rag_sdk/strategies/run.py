@@ -7,14 +7,15 @@ from pydantic import JsonValue
 from rag_sdk.chunks.schemas import RetrievedChunk
 from rag_sdk.core.latency import LATENCY_DECIMAL_PLACES, MILLISECONDS_PER_SECOND
 from rag_sdk.core.schemas import JsonObject, ModelUsage, TokenUsage
+from rag_sdk.query_enrichment.schemas import EnrichmentOutcome
 from rag_sdk.reranking.schemas import RerankResult
 from rag_sdk.retrieval.schemas import (
+    EnrichmentDetails,
     FusionDetails,
     GraphExpansionDetails,
-    QueryExpansionDetails,
     RetrievalResult,
 )
-from rag_sdk.strategies.schemas import TraceStep
+from rag_sdk.strategies.schemas import EnrichmentSummary, TraceStep
 from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.tracing.payloads import candidates_payload, chunk_score_stats, chunks_payload
 from rag_sdk.tracing.schemas import ObservationUpdate, SpanRequest
@@ -44,6 +45,7 @@ class StrategyRun:
         self._model_calls = 0
         self._started = perf_counter()
         self._last_mark = self._started
+        self._enrichment: EnrichmentSummary | None = None
 
     @contextmanager
     def stage(self, step_name: str, *, input: JsonValue = None) -> Generator[RunStage, None, None]:
@@ -59,6 +61,17 @@ class StrategyRun:
         self._steps.append(TraceStep(step=step_name, detail=detail, latency_ms=latency_ms))
         self._last_mark = now
 
+    def measured_step(self, step_name: str, detail: JsonObject, *, latency_ms: float) -> None:
+        """Records a step timed while it ran, and moves the mark past it for the next step."""
+        self._steps.append(
+            TraceStep(
+                step=step_name,
+                detail=detail,
+                latency_ms=round(latency_ms, LATENCY_DECIMAL_PLACES),
+            )
+        )
+        self._last_mark += latency_ms / MILLISECONDS_PER_SECOND
+
     def add_usage(self, usage: ModelUsage) -> None:
         if usage == ModelUsage():
             return
@@ -67,10 +80,10 @@ class StrategyRun:
 
     def record_retrieval(self, result: RetrievalResult) -> None:
         match result.details:
+            case EnrichmentDetails():
+                self._record_enriched_search(result.details, result)
             case FusionDetails():
                 self._record_fusion(result.details, result.chunks)
-            case QueryExpansionDetails():
-                self._record_query_expansion(result.details, result.chunks)
             case GraphExpansionDetails():
                 self._record_graph_expansion(result.details, result)
             case None:
@@ -98,6 +111,23 @@ class StrategyRun:
             },
         )
         self.add_usage(result.usage)
+
+    def record_enrichment(self, outcome: EnrichmentOutcome, *, route_widened: bool) -> None:
+        for enrichment_step in outcome.steps:
+            self.measured_step(
+                f"enrich.{enrichment_step.technique}",
+                {
+                    "search_queries": list(enrichment_step.search_queries),
+                    "root_folders": list(enrichment_step.root_folders),
+                },
+                latency_ms=enrichment_step.latency_ms,
+            )
+            self.add_usage(enrichment_step.usage)
+        self._enrichment = EnrichmentSummary.of(outcome, route_widened=route_widened)
+
+    @property
+    def enrichment(self) -> EnrichmentSummary | None:
+        return self._enrichment
 
     @property
     def steps(self) -> tuple[TraceStep, ...]:
@@ -136,26 +166,35 @@ class StrategyRun:
             )
         self._record_fusion_step(details, fused)
 
-    def _record_query_expansion(
-        self, details: QueryExpansionDetails, fused: Sequence[RetrievedChunk]
-    ) -> None:
-        self.step(
-            "llm.variants",
-            {
-                "transformer": details.transformer.value,
-                "requested": details.requested_variants,
-                "generated": len(details.variants),
-                "variants": list(details.variants),
-            },
-        )
+    def _record_enriched_search(self, details: EnrichmentDetails, result: RetrievalResult) -> None:
+        self.record_enrichment(details.outcome, route_widened=details.route_widened)
+        if details.fusion is None:
+            self._record_single_search(details, result)
+            return
         for list_index, ranked_list in enumerate(details.fusion.ranked_lists):
             self._record_ranked_list(
-                f"retrieve.vector:{list_index}",
+                f"retrieve.{details.base_retriever}:{list_index}",
                 ranked_list.top_k,
                 ranked_list.chunks,
                 query=ranked_list.label,
             )
-        self._record_fusion_step(details.fusion, fused, lists=len(details.fusion.ranked_lists))
+        self._record_fusion_step(
+            details.fusion, result.chunks, lists=len(details.fusion.ranked_lists)
+        )
+
+    def _record_single_search(self, details: EnrichmentDetails, result: RetrievalResult) -> None:
+        match details.base:
+            case FusionDetails():
+                self._record_fusion(details.base, result.chunks)
+            case GraphExpansionDetails():
+                self._record_graph_expansion(details.base, result)
+            case None:
+                self._record_ranked_list(
+                    f"retrieve.{details.base_retriever}",
+                    result.top_k,
+                    result.chunks,
+                    query=details.outcome.plan.search_queries[0],
+                )
 
     def _record_fusion_step(
         self, details: FusionDetails, fused: Sequence[RetrievedChunk], **extra: JsonValue

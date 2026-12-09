@@ -27,7 +27,10 @@ import {
 	useRoleDefault,
 } from "@/features/providers";
 import {
+	type EnrichmentTechnique,
+	enrichmentCatalogQueryOptions,
 	listedStrategyOf,
+	QueryEnrichmentExplainer,
 	type StrategyName,
 	strategyNamesOf,
 	useStrategyDirectory,
@@ -62,6 +65,7 @@ import {
 	duplicatedContender,
 	newContender,
 	startingContenders,
+	withEnrichment,
 	withStrategy,
 } from "../model/contender-draft";
 import {
@@ -76,6 +80,10 @@ import {
 	parallelRunsRange,
 	readParallelRuns,
 } from "../model/parallel-runs";
+import {
+	canTurnOnTechnique,
+	withTechnique,
+} from "../model/query-enrichment-draft";
 import { NEW_EXPERIMENT_RESULT_VIEW } from "../model/result-views";
 import { describeRunPlan, runCountOf } from "../model/run-plan";
 import { missingRunReasons, missingSetupReasons } from "../model/run-readiness";
@@ -88,6 +96,12 @@ const MAXIMUM_CONTENDERS = 12;
 const SHARED_ROLE_DEFAULTS: ProviderSelections = {};
 
 type FormStep = "setup" | "contenders";
+
+/** The technique the explainer shows, and the row that opened it (null from the section heading). */
+interface ExplainedTechnique {
+	technique: EnrichmentTechnique;
+	contenderPosition: number | null;
+}
 
 const STEP_NUMBERS: Record<FormStep, number> = { setup: 1, contenders: 2 };
 const STEP_COUNT = 2;
@@ -103,6 +117,10 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 	// The shared models are the role defaults of the Models screen; a contender may pick its own.
 	const sharedEmbedding = useRoleDefault("embedding");
 	const sharedLanguageModel = useRoleDefault("llm")?.model ?? null;
+	const sharedEnrichmentModel =
+		useRoleDefault("enrichment_llm")?.model ?? sharedLanguageModel;
+	const enrichmentCatalog =
+		useQuery(enrichmentCatalogQueryOptions()).data ?? [];
 	const correctnessJudge = useRoleDefault("decision");
 	const submitExperiment = useSubmitExperiment();
 	const knowledgeBaseChoices = orderKnowledgeBaseChoices(
@@ -192,6 +210,32 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 		changeContenders((current) =>
 			current.map((item, index) => (index === position ? contender : item)),
 		);
+	const [explained, setExplained] = useState<ExplainedTechnique | null>(null);
+	const explainedContender =
+		explained?.contenderPosition != null
+			? contenders[explained.contenderPosition]
+			: undefined;
+	const canTurnOnExplained =
+		explained !== null &&
+		explainedContender !== undefined &&
+		canTurnOnTechnique(
+			explainedContender.enrichment,
+			explained.technique,
+			catalogOf(explainedContender.strategy)?.enrichment_techniques ?? [],
+			enrichmentCatalog.find((entry) => entry.technique === explained.technique)
+				?.available ?? false,
+		);
+	const turnOnExplained = (technique: EnrichmentTechnique) => {
+		if (explained?.contenderPosition == null || !explainedContender) return;
+		replaceAt(
+			explained.contenderPosition,
+			withEnrichment(
+				explainedContender,
+				withTechnique(explainedContender.enrichment, technique, true),
+			),
+		);
+		setExplained(null);
+	};
 
 	const executionDefaults = useQuery(executionDefaultsQueryOptions());
 	const [parallelRunsText, setParallelRunsText] = useState<string | null>(null);
@@ -553,8 +597,23 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 						title="Contenders"
 						titleId="experiment-contenders-title"
 						aside={
-							<span className="mc-sub mc-mono">
-								{formatInt(contenders.length)} of up to {MAXIMUM_CONTENDERS}
+							<span className="contenders-aside">
+								<Button
+									type="button"
+									variant="text"
+									onClick={() =>
+										setExplained({
+											technique: "routing",
+											contenderPosition: null,
+										})
+									}
+								>
+									<Play size={14} aria-hidden="true" />
+									How query enrichment works
+								</Button>
+								<span className="mc-sub mc-mono">
+									{formatInt(contenders.length)} of up to {MAXIMUM_CONTENDERS}
+								</span>
 							</span>
 						}
 					>
@@ -586,6 +645,8 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 										knowledgeBaseId={knowledgeBaseId}
 										sharedEmbedding={sharedEmbedding}
 										sharedLanguageModel={sharedLanguageModel}
+										sharedEnrichmentModel={sharedEnrichmentModel}
+										enrichmentCatalog={enrichmentCatalog}
 										providers={providers}
 										canRemove={contenders.length > 1}
 										onChange={(next) => replaceAt(position, next)}
@@ -611,6 +672,9 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 											changeContenders((current) =>
 												current.filter((_, index) => index !== position),
 											)
+										}
+										onExplainEnrichment={(technique) =>
+											setExplained({ technique, contenderPosition: position })
 										}
 									/>
 								))}
@@ -651,6 +715,19 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 					</Section>
 				)}
 			</div>
+			<QueryEnrichmentExplainer
+				technique={explained?.technique ?? null}
+				turnOnLabel={
+					canTurnOnExplained && explained?.contenderPosition != null
+						? `Turn on for contender ${explained.contenderPosition + 1}`
+						: null
+				}
+				onTechniqueChange={(technique) =>
+					setExplained((current) => current && { ...current, technique })
+				}
+				onTurnOn={turnOnExplained}
+				onClose={() => setExplained(null)}
+			/>
 		</form>
 	);
 }

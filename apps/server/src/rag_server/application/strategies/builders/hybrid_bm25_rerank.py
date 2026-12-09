@@ -44,8 +44,10 @@ class HybridBM25RerankStrategyBuilder(StrategyBuilder):
     def build(self, context: StrategyBuildContext) -> RAGStrategy:
         parameters = strategy_parameters(context.query, HybridBM25RerankParameters)
         return HybridBM25RerankRAGStrategy(
-            retriever=context.parts.hybrid_retriever(
-                parameters=parameters, candidate_count=parameters.rerank_candidate_count
+            retriever=context.parts.enriched(
+                context.parts.hybrid_retriever(
+                    parameters=parameters, candidate_count=parameters.rerank_candidate_count
+                )
             ),
             reranker=chosen_reranker(parameters.reranker, context.parts.components),
             answer_generator=context.parts.answer_generator(parameters.answer_generator),

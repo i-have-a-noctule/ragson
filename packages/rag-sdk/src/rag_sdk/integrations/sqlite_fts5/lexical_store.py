@@ -6,11 +6,15 @@ from contextlib import contextmanager, suppress
 from pathlib import Path
 from typing import ClassVar, override
 
-from rag_sdk.chunks.schemas import Chunk
+from rag_sdk.chunks.schemas import Chunk, root_folder_of
 from rag_sdk.integrations.sqlite_fts5.schema import (
+    ADD_ROOT_FOLDER_COLUMN,
+    BACKFILL_ROOT_FOLDER,
     CREATE_COLLECTIONS_TABLE,
     CREATE_RECORDS_TABLE,
     MINIMUM_SQLITE_VERSION,
+    RECORD_COLUMN_NAMES,
+    ROOT_FOLDER_COLUMN,
     UPSERT_RECORD,
     batches_of_bound_values,
     concept_filter_sql,
@@ -61,6 +65,17 @@ class SqliteFts5LexicalStore(LexicalStore):
             self._connection.execute("PRAGMA journal_mode=WAL")
             self._connection.execute(CREATE_COLLECTIONS_TABLE)
             self._connection.execute(CREATE_RECORDS_TABLE)
+            self._add_root_folder_column()
+
+    def _add_root_folder_column(self) -> None:
+        record_columns = {
+            column_name for (column_name,) in self._connection.execute(RECORD_COLUMN_NAMES)
+        }
+        if ROOT_FOLDER_COLUMN in record_columns:
+            return
+        with self._connection:
+            self._connection.execute(ADD_ROOT_FOLDER_COLUMN)
+            self._connection.execute(BACKFILL_ROOT_FOLDER)
 
     @override
     def _ping(self) -> bool:
@@ -235,6 +250,7 @@ class SqliteFts5LexicalStore(LexicalStore):
                     json.dumps(chunk.concept.tags),
                     stale_after_timestamp(chunk.concept),
                     chunk.model_dump_json(),
+                    root_folder_of(chunk.concept_path),
                 )
                 for chunk in chunks
             ],

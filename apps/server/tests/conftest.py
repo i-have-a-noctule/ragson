@@ -180,6 +180,7 @@ class TestHarness:
         return StrategyComponents(
             language_model=self.language_model,
             judge_language_model=self.judge_language_model,
+            enrichment_language_model=self.language_model,
             embedding_model=self.embedding_model,
             reranker=FakeReranker(tracing=self.tracing),
             decision_reranker=DecisionReranker(
@@ -192,6 +193,7 @@ class TestHarness:
             vector_store=self.vector_store,
             graph_store=self.graph_store,
             lexical_store=self.lexical_store,
+            decision_model=FakeDecisionModel(probabilities=FAKE_PASSAGE_PROBABILITIES),
         )
 
     @property
@@ -361,6 +363,7 @@ class FakeProviderSelectionResolver:
             key=ResolvedProvidersKey(
                 llm=fake_role_key(selections.llm, "fake-chat"),
                 judge_llm=fake_role_key(selections.judge_llm, "fake-judge"),
+                enrichment_llm=fake_role_key(selections.enrichment_llm, "fake-chat"),
                 embedding=self.resolve_embedding(selections.embedding),
                 rerank=None,
                 decision=fake_role_key(selections.decision, "fake-correctness-judge"),
@@ -370,6 +373,9 @@ class FakeProviderSelectionResolver:
 
     def resolve_embedding(self, selection: ProviderSelection | None) -> ResolvedRoleKey:
         return fake_role_key(selection, FAKE_EMBEDDINGS_MODEL_NAME)
+
+    def has_default_decision_model(self) -> bool:
+        return True
 
     def resolve_language_model(self, selection: ProviderSelection | None) -> ResolvedRoleKey:
         return fake_role_key(selection, "fake-chat")

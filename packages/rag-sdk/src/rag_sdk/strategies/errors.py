@@ -24,6 +24,15 @@ class StrategyUnavailableError(StrategyError):
         super().__init__(f"strategy {strategy} is unavailable: {reason}")
 
 
+class EnrichmentUnsupportedError(StrategyError):
+    def __init__(self, *, strategy: str, techniques: tuple[str, ...]) -> None:
+        self.strategy = strategy
+        self.techniques = techniques
+        super().__init__(
+            f"strategy {strategy} does not support query enrichment: {', '.join(techniques)}"
+        )
+
+
 class StrategyMismatchError(StrategyError):
     def __init__(self, *, expected: str, received: str) -> None:
         self.expected = expected

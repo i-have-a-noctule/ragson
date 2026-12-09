@@ -1,3 +1,4 @@
+import sqlite3
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -17,6 +18,19 @@ from rag_sdk.lexical_stores.schemas import (
 )
 
 COLLECTION = "knowledge_base_demo_0123456789"
+LEGACY_RECORDS_TABLE = """
+CREATE TABLE lexical_records (
+    row_id INTEGER PRIMARY KEY,
+    collection TEXT NOT NULL,
+    chunk_id TEXT NOT NULL,
+    concept_type TEXT,
+    status TEXT NOT NULL,
+    trust_tier TEXT NOT NULL,
+    tags_json TEXT NOT NULL,
+    stale_after_timestamp REAL NOT NULL,
+    chunk_json TEXT NOT NULL,
+    UNIQUE (collection, chunk_id)
+)"""
 
 
 def _chunk(
@@ -25,11 +39,12 @@ def _chunk(
     *,
     heading_path: str | None = None,
     concept: ConceptAttributes | None = None,
+    concept_path: str | None = None,
 ) -> Chunk:
     return Chunk(
         chunk_id=chunk_id,
         knowledge_base_id="demo",
-        concept_path=f"concepts/{chunk_id}.md",
+        concept_path=concept_path or f"concepts/{chunk_id}.md",
         ordinal=0,
         heading_path=heading_path,
         text=text,
@@ -141,6 +156,39 @@ def test_concept_filter_runs_in_sql(store: SqliteFts5LexicalStore):
     assert by_type == ["faq"]
     assert by_tag == ["guide"]
     assert sorted(fresh) == ["faq", "guide"]
+
+
+def test_root_folder_filter_runs_in_sql(store: SqliteFts5LexicalStore):
+    _upsert(
+        store,
+        _chunk("policy", "refund", concept_path="policies/refunds.md"),
+        _chunk("deal", "refund", concept_path="sales/deal.md"),
+        _chunk("readme", "refund", concept_path="readme.md"),
+    )
+
+    routed = _search_ids(store, "refund", concept_filter=ConceptFilter(root_folders=("policies",)))
+
+    assert routed == ["policy"]
+
+
+def test_a_store_without_the_root_folder_column_gets_it_filled(tmp_path: Path):
+    database_path = tmp_path / "lexical.sqlite3"
+    chunk = _chunk("policy", "refund", concept_path="policies/refunds.md")
+    with sqlite3.connect(database_path) as connection:
+        connection.execute(LEGACY_RECORDS_TABLE)
+        connection.execute(
+            "INSERT INTO lexical_records (collection, chunk_id, status, trust_tier, tags_json, "
+            "stale_after_timestamp, chunk_json) VALUES (?, ?, 'stable', 'unverified', '[]', 0, ?)",
+            (COLLECTION, chunk.chunk_id, chunk.model_dump_json()),
+        )
+    connection.close()
+
+    SqliteFts5LexicalStore(database_path=database_path).close()
+
+    with sqlite3.connect(database_path) as connection:
+        stored_folders = connection.execute("SELECT root_folder FROM lexical_records").fetchall()
+    connection.close()
+    assert stored_folders == [("policies",)]
 
 
 def test_delete_chunks_removes_them_from_the_index(store: SqliteFts5LexicalStore):

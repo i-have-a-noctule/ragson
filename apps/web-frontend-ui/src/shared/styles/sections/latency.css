@@ -3,6 +3,14 @@
 	--latency-outline: none;
 }
 
+/* Query enrichment runs model calls too, so it shares the violet of the LLM steps as a tinted fill
+with a violet edge, which keeps it apart from them without a new hue. */
+[data-group="query_enrichment"] {
+	--latency-color: var(--latency-query-enrichment);
+	--latency-ink: var(--text-strong);
+	--latency-outline: inset 0 0 0 1.5px var(--accent-brand);
+}
+
 [data-group="embedding"] {
 	--latency-color: var(--latency-embedding);
 }

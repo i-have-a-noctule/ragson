@@ -5,6 +5,7 @@ import type {
 } from "@/features/strategies";
 import type { components } from "@/shared/api/schema.gen";
 import type { ContenderDraft } from "./contender-draft";
+import type { EnrichmentDraft } from "./query-enrichment-draft";
 
 type Schemas = components["schemas"];
 
@@ -35,12 +36,14 @@ export type RunStatus = Schemas["RunStatus"];
 
 export type Contender = Schemas["Contender"];
 
-// Each contender sends only its changed strategy parameters; the backend fills in the rest.
+// Each contender sends only its changed strategy parameters and enrichment settings; the backend
+// fills in the rest.
 export type ContenderRequest = Omit<
 	Schemas["ContenderRequest"],
-	"parameters"
+	"parameters" | "query_enrichment"
 > & {
 	parameters: StrategyParameterOverrides;
+	query_enrichment: EnrichmentDraft;
 };
 
 export type ExperimentRequest = Omit<

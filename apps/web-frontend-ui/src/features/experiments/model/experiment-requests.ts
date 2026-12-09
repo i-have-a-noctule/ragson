@@ -23,6 +23,8 @@ const catalogOf = (
 function contenderOverrides(contender: ContenderDraft): ProviderSelections {
 	const overrides: ProviderSelections = {};
 	if (contender.languageModel) overrides.llm = contender.languageModel;
+	if (contender.enrichmentModel)
+		overrides.enrichment_llm = contender.enrichmentModel;
 	if (contender.embeddingModel) overrides.embedding = contender.embeddingModel;
 	return chosenProviders(overrides);
 }
@@ -38,6 +40,7 @@ const contenderRequest = (
 	parameters: Object.keys(contender.parameters).length
 		? { [contender.strategy]: contender.parameters }
 		: {},
+	query_enrichment: contender.enrichment,
 	providers: contenderOverrides(contender),
 });
 

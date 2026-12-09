@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     default_connection_id: str = "env:openrouter"
     chat_connection_id: str | None = None
     judge_connection_id: str | None = None
+    enrichment_connection_id: str | None = None
     embedding_connection_id: str | None = None
     decision_connection_id: str | None = None
     rerank_connection_id: str | None = "builtin:local"
@@ -37,6 +38,8 @@ class Settings(BaseSettings):
     chat_model: str = "openai/gpt-6-luna"
     # Empty: the judge uses the LLM default model.
     judge_model: str = ""
+    # Empty: query enrichment uses the LLM default model.
+    enrichment_model: str = ""
     # OpenRouter alias that always points to the newest Jev release.
     decision_model: str = Field(
         default="~typesafe/jev-latest",

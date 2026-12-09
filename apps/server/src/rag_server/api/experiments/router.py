@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Query, status
 from rag_sdk.vector_stores.base import VectorStore
 from rag_server.api.dependencies import (
     ensure_knowledge_bases_ready_or_http,
+    ensure_query_enrichment_possible_or_http,
     ensure_strategies_available_or_http,
 )
 from rag_server.api.experiments.dependencies import (
@@ -69,6 +70,12 @@ async def submit_experiment(
         [contender_execution.contender.strategy for contender_execution in execution.contenders],
         resolver,
     )
+    for contender_execution in execution.contenders:
+        ensure_query_enrichment_possible_or_http(
+            contender_execution.contender.strategy,
+            contender_execution.contender.query_enrichment,
+            contender_execution.components,
+        )
     required_indexes = {
         (
             contender_execution.components.embedding_model.model_name,

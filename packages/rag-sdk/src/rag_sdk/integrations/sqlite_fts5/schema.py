@@ -39,21 +39,40 @@ CREATE TABLE IF NOT EXISTS lexical_records (
     tags_json TEXT NOT NULL,
     stale_after_timestamp REAL NOT NULL,
     chunk_json TEXT NOT NULL,
+    root_folder TEXT NOT NULL DEFAULT '',
     UNIQUE (collection, chunk_id)
 )"""
+
+RECORD_COLUMN_NAMES = "SELECT name FROM pragma_table_info('lexical_records')"
+ROOT_FOLDER_COLUMN = "root_folder"
+# A store created before the root folder filter gets the column, filled from each stored chunk.
+ADD_ROOT_FOLDER_COLUMN = (
+    "ALTER TABLE lexical_records ADD COLUMN root_folder TEXT NOT NULL DEFAULT ''"
+)
+BACKFILL_ROOT_FOLDER = """
+UPDATE lexical_records SET root_folder = CASE
+    WHEN instr(json_extract(chunk_json, '$.concept_path'), '/') > 0
+    THEN substr(
+        json_extract(chunk_json, '$.concept_path'),
+        1,
+        instr(json_extract(chunk_json, '$.concept_path'), '/') - 1
+    )
+    ELSE ''
+END"""
 
 UPSERT_RECORD = """
 INSERT INTO lexical_records (
     collection, chunk_id, concept_type, status, trust_tier, tags_json,
-    stale_after_timestamp, chunk_json
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    stale_after_timestamp, chunk_json, root_folder
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (collection, chunk_id) DO UPDATE SET
     concept_type = excluded.concept_type,
     status = excluded.status,
     trust_tier = excluded.trust_tier,
     tags_json = excluded.tags_json,
     stale_after_timestamp = excluded.stale_after_timestamp,
-    chunk_json = excluded.chunk_json"""
+    chunk_json = excluded.chunk_json,
+    root_folder = excluded.root_folder"""
 
 
 def fts_table_for(collection: str) -> str:
@@ -122,6 +141,7 @@ def concept_filter_sql(
         ("records.concept_type", concept_filter.concept_types),
         ("records.status", concept_filter.statuses),
         ("records.trust_tier", concept_filter.trust_tiers),
+        ("records.root_folder", concept_filter.root_folders),
     ):
         if allowed_values:
             clauses.append(f"{column} IN ({placeholders(len(allowed_values))})")

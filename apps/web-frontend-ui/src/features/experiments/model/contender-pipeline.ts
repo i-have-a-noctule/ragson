@@ -8,6 +8,22 @@ import {
 } from "@/features/strategies";
 import type { ContenderSetting } from "./contender-draft";
 
+// Query enrichment is not a stage of any catalog pipeline, so a contender draws it as its own first
+// stage.
+export const QUERY_STAGE: PipelineStage = {
+	id: "query_enrichment",
+	label: "Query",
+	kind: "model",
+	model_call: null,
+	parameter_names: [],
+};
+
+const QUERY_COLUMN: ContenderStageColumn = {
+	stages: [QUERY_STAGE],
+	parameters: [],
+	settings: ["queryEnrichment"],
+};
+
 export interface ContenderStageColumn {
 	stages: readonly PipelineStage[];
 	parameters: readonly ParameterSpec[];
@@ -21,9 +37,10 @@ const indexOfColumn = (
 
 /**
  * The pipeline of one contender, column by column, with every setting under the stage it tunes:
- * the index (with its embedding model) under the first retrieval, the language model under the
- * answer call (or the first model call when the answer runs only at the agent's turn cap), and
- * a parameter no stage names under the last column, so it is never hidden.
+ * the query techniques first when the architecture supports any, the index (with its embedding
+ * model) under the first retrieval, the language model under the answer call (or the first model
+ * call when the answer runs only at the agent's turn cap), and a parameter no stage names under
+ * the last column, so it is never hidden.
  */
 export function contenderColumns(
 	catalog: StrategyParameterCatalog,
@@ -48,7 +65,7 @@ export function contenderColumns(
 					indexOfColumn(columns, (stage) => Boolean(stage.model_call)),
 				);
 	const lastColumn = columns.length - 1;
-	return columns.map((stages, position) => {
+	const pipelineColumns = columns.map((stages, position) => {
 		const settings: ContenderSetting[] = [];
 		if (position === retrievalColumn) settings.push("index");
 		if (position === languageModelColumn) settings.push("languageModel");
@@ -61,4 +78,7 @@ export function contenderColumns(
 			settings,
 		};
 	});
+	return (catalog.enrichment_techniques ?? []).length > 0
+		? [QUERY_COLUMN, ...pipelineColumns]
+		: pipelineColumns;
 }

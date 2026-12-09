@@ -25,6 +25,7 @@ from rag_sdk.vector_stores.errors import CollectionNotFoundError, VectorStoreOpe
 from rag_sdk.vector_stores.records import (
     CONCEPT_PATH_FIELD,
     CONCEPT_TYPE_FIELD,
+    ROOT_FOLDER_FIELD,
     STALE_AFTER_TIMESTAMP_FIELD,
     STATUS_FIELD,
     TRUST_TIER_FIELD,
@@ -85,6 +86,8 @@ def _concept_where(concept_filter: ConceptFilter) -> Where:
         conditions.append({STATUS_FIELD: {"$in": list(concept_filter.statuses)}})
     if concept_filter.trust_tiers:
         conditions.append({TRUST_TIER_FIELD: {"$in": list(concept_filter.trust_tiers)}})
+    if concept_filter.root_folders:
+        conditions.append({ROOT_FOLDER_FIELD: {"$in": list(concept_filter.root_folders)}})
     if concept_filter.tags:
         conditions.append(_combined("$or", [{_tag_flag(tag): True} for tag in concept_filter.tags]))
     if concept_filter.exclude_stale:

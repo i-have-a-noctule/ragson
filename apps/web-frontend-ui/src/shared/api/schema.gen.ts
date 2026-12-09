@@ -868,6 +868,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/rag/query-enrichment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Query Enrichment Catalog */
+        get: operations["get_query_enrichment_catalog_rag_query_enrichment_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/rag/strategies/parameters": {
         parameters: {
             query?: never;
@@ -1398,6 +1415,11 @@ export interface components {
              */
             exclude_stale: boolean;
             /**
+             * Root Folders
+             * @default []
+             */
+            root_folders: string[];
+            /**
              * Statuses
              * @default []
              */
@@ -1494,11 +1516,13 @@ export interface components {
             provider_selections: components["schemas"]["ProviderSelections"];
             /** Providers Used */
             providers_used?: components["schemas"]["ProviderProvenance"][];
+            /** @default {} */
+            query_enrichment: components["schemas"]["QueryEnrichmentConfig"];
             /**
              * Strategy
              * @enum {string}
              */
-            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "multi_query" | "agentic";
+            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "agentic";
         };
         /** ContenderRequest */
         ContenderRequest: {
@@ -1570,17 +1594,6 @@ export interface components {
              *         "seed_chunk_count": 5,
              *         "top_k": 5
              *       },
-             *       "multi_query": {
-             *         "answer_generator": "single_prompt",
-             *         "include_original_query": true,
-             *         "minimum_passage_score": 0,
-             *         "query_transformer": "multi_query",
-             *         "rank_fusion": "reciprocal_rank_fusion",
-             *         "rank_fusion_smoothing_constant": 60,
-             *         "retriever_candidate_count": 10,
-             *         "top_k": 5,
-             *         "variant_count": 4
-             *       },
              *       "simple": {
              *         "answer_generator": "single_prompt",
              *         "minimum_passage_score": 0,
@@ -1591,11 +1604,13 @@ export interface components {
             parameters: components["schemas"]["StrategyParameterSet"];
             /** @default {} */
             providers: components["schemas"]["ProviderSelections"];
+            /** @default {} */
+            query_enrichment: components["schemas"]["QueryEnrichmentConfig"];
             /**
              * Strategy
              * @enum {string}
              */
-            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "multi_query" | "agentic";
+            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "agentic";
         };
         /**
          * ConversionLimitation
@@ -1686,6 +1701,15 @@ export interface components {
              * @default 0
              */
             testsets_copied: number;
+        };
+        /** DecompositionSettings */
+        DecompositionSettings: {
+            /**
+             * Sub-questions
+             * @description The most sub-questions the model splits a question into. Each one adds a search.
+             * @default 3
+             */
+            maximum_sub_questions: number;
         };
         /** DocumentChunkingPreview */
         DocumentChunkingPreview: {
@@ -1783,6 +1807,74 @@ export interface components {
             size_bytes?: number | null;
             /** Title */
             title: string;
+        };
+        /** EnrichmentStep */
+        EnrichmentStep: {
+            /** Latency Ms */
+            latency_ms: number;
+            /**
+             * Root Folders
+             * @default []
+             */
+            root_folders: string[];
+            /** Search Queries */
+            search_queries: string[];
+            technique: components["schemas"]["EnrichmentTechnique"];
+            /**
+             * @default {
+             *       "cached_prompt_tokens": 0,
+             *       "completion_tokens": 0,
+             *       "prompt_tokens": 0
+             *     }
+             */
+            usage: components["schemas"]["ModelUsage"];
+        };
+        /** EnrichmentSummary */
+        EnrichmentSummary: {
+            /**
+             * Root Folders
+             * @default []
+             */
+            root_folders: string[];
+            /**
+             * Route Widened
+             * @default false
+             */
+            route_widened: boolean;
+            /** Search Queries */
+            search_queries: string[];
+            /**
+             * Steps
+             * @default []
+             */
+            steps: components["schemas"]["EnrichmentStep"][];
+        };
+        /**
+         * EnrichmentTechnique
+         * @enum {string}
+         */
+        EnrichmentTechnique: "routing" | "rewriting" | "decomposition" | "expansion" | "hypothetical_answer";
+        /** EnrichmentTechniqueCatalog */
+        EnrichmentTechniqueCatalog: {
+            /**
+             * Available
+             * @default true
+             */
+            available: boolean;
+            /** Description */
+            description: string;
+            /** Label */
+            label: string;
+            /**
+             * Model Role
+             * @enum {string}
+             */
+            model_role: "enrichment_llm" | "decision";
+            /** Parameters */
+            parameters: components["schemas"]["ParameterSpec"][];
+            technique: components["schemas"]["EnrichmentTechnique"];
+            /** Unavailable Reason */
+            unavailable_reason?: string | null;
         };
         /** EvaluationCase */
         EvaluationCase: {
@@ -1950,17 +2042,6 @@ export interface components {
              *         "seed_chunk_count": 5,
              *         "top_k": 5
              *       },
-             *       "multi_query": {
-             *         "answer_generator": "single_prompt",
-             *         "include_original_query": true,
-             *         "minimum_passage_score": 0,
-             *         "query_transformer": "multi_query",
-             *         "rank_fusion": "reciprocal_rank_fusion",
-             *         "rank_fusion_smoothing_constant": 60,
-             *         "retriever_candidate_count": 10,
-             *         "top_k": 5,
-             *         "variant_count": 4
-             *       },
              *       "simple": {
              *         "answer_generator": "single_prompt",
              *         "minimum_passage_score": 0,
@@ -1973,11 +2054,13 @@ export interface components {
             providers: components["schemas"]["ProviderSelections"];
             /** Query */
             query: string;
+            /** @default {} */
+            query_enrichment: components["schemas"]["QueryEnrichmentConfig"];
             /**
              * Strategy
              * @enum {string}
              */
-            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "multi_query" | "agentic";
+            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "agentic";
         };
         /** ExecutionDefaults */
         ExecutionDefaults: {
@@ -1999,6 +2082,15 @@ export interface components {
             random_seed: number;
             /** Request Timeout Seconds */
             request_timeout_seconds: number;
+        };
+        /** ExpansionSettings */
+        ExpansionSettings: {
+            /**
+             * Related terms
+             * @description The most related terms the model adds to each search query.
+             * @default 4
+             */
+            maximum_terms: number;
         };
         /** Experiment */
         Experiment: {
@@ -2107,7 +2199,7 @@ export interface components {
              */
             status: "pending" | "running" | "completed" | "failed";
             /** Strategies */
-            strategies: ("simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "multi_query" | "agentic")[];
+            strategies: ("simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "agentic")[];
             /** Testset Id */
             testset_id: string;
             /** Testset Name */
@@ -2373,6 +2465,15 @@ export interface components {
              * @default 5
              */
             top_k: number;
+        };
+        /** HypotheticalAnswerSettings */
+        HypotheticalAnswerSettings: {
+            /**
+             * Search the original query too
+             * @description Also search each query next to its hypothetical answer, and fuse the lists.
+             * @default true
+             */
+            keep_original_query: boolean;
         };
         /** IndexBatchDeleteRequest */
         IndexBatchDeleteRequest: {
@@ -2983,63 +3084,6 @@ export interface components {
          * @enum {string}
          */
         ModelVerificationStatus: "verified" | "not_found" | "unverified";
-        /** MultiQueryParameters */
-        MultiQueryParameters: {
-            /**
-             * Answer style
-             * @description How the model turns the selected passages into an answer. Cite first makes the model name its evidence before it writes.
-             * @default single_prompt
-             */
-            answer_generator: components["schemas"]["AnswerGeneratorName"];
-            /**
-             * Search the original question too
-             * @description Run the user's own wording as one more list in the fusion, as RAG-Fusion does.
-             * @default true
-             */
-            include_original_query: boolean;
-            /**
-             * Minimum passage score
-             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. 0 keeps every passage.
-             * @default 0
-             */
-            minimum_passage_score: number;
-            /**
-             * Query transformation
-             * @description How the model turns the question into search queries. The hypothetical answer writes one query, so it ignores the question variants setting.
-             * @default multi_query
-             */
-            query_transformer: components["schemas"]["QueryTransformerName"];
-            /**
-             * Fusion method
-             * @description How the ranked lists merge into one. Relative score fusion ignores the rank fusion constant.
-             * @default reciprocal_rank_fusion
-             */
-            rank_fusion: components["schemas"]["RankFusionName"];
-            /**
-             * Rank fusion constant (k)
-             * @description Each variant list adds 1 / (k + rank) to a passage.
-             * @default 60
-             */
-            rank_fusion_smoothing_constant: number;
-            /**
-             * Candidates per variant
-             * @description How deep each variant's vector list goes before fusion. It must be at least the passages per answer.
-             * @default 10
-             */
-            retriever_candidate_count: number;
-            /**
-             * Passages per answer
-             * @description How many passages reach the answer prompt. Past roughly 10, extra passages cost tokens and bury the useful ones in the middle of the prompt.
-             * @default 5
-             */
-            top_k: number;
-            /**
-             * Question variants
-             * @description Rewrites the LLM writes before searching. RAG-Fusion asks for 4 and LangChain's MultiQueryRetriever for 3; each one adds a vector search.
-             * @default 4
-             */
-            variant_count: number;
-        };
         /** ParameterOption */
         ParameterOption: {
             /** Description */
@@ -3211,7 +3255,7 @@ export interface components {
          * ProviderRole
          * @enum {string}
          */
-        ProviderRole: "llm" | "judge_llm" | "embedding" | "decision" | "rerank";
+        ProviderRole: "llm" | "judge_llm" | "enrichment_llm" | "embedding" | "decision" | "rerank";
         /** ProviderSelection */
         ProviderSelection: {
             /** Connection Id */
@@ -3223,6 +3267,7 @@ export interface components {
         ProviderSelections: {
             decision?: components["schemas"]["ProviderSelection"] | null;
             embedding?: components["schemas"]["ProviderSelection"] | null;
+            enrichment_llm?: components["schemas"]["ProviderSelection"] | null;
             judge_llm?: components["schemas"]["ProviderSelection"] | null;
             llm?: components["schemas"]["ProviderSelection"] | null;
             rerank?: components["schemas"]["ProviderSelection"] | null;
@@ -3251,10 +3296,16 @@ export interface components {
             user_selectable_capabilities: boolean;
         };
         /**
-         * QueryTransformerName
-         * @enum {string}
+         * QueryEnrichmentConfig
+         * @description A technique is on when its settings are present.
          */
-        QueryTransformerName: "multi_query" | "hypothetical_answer";
+        QueryEnrichmentConfig: {
+            decomposition?: components["schemas"]["DecompositionSettings"] | null;
+            expansion?: components["schemas"]["ExpansionSettings"] | null;
+            hypothetical_answer?: components["schemas"]["HypotheticalAnswerSettings"] | null;
+            rewriting?: components["schemas"]["RewritingSettings"] | null;
+            routing?: components["schemas"]["RoutingSettings"] | null;
+        };
         /**
          * QueryType
          * @enum {string}
@@ -3287,6 +3338,7 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            enrichment?: components["schemas"]["EnrichmentSummary"] | null;
             /**
              * Index Id
              * @default default
@@ -3317,7 +3369,7 @@ export interface components {
              * Strategy
              * @enum {string}
              */
-            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "multi_query" | "agentic";
+            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "agentic";
             token_usage: components["schemas"]["TokenUsage"];
             /** Trace */
             trace: components["schemas"]["TraceStep"][];
@@ -3398,6 +3450,15 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** RewritingSettings */
+        RewritingSettings: {
+            /**
+             * Search the original question too
+             * @description Also search the question as the user wrote it, and fuse it with the rewrite.
+             * @default false
+             */
+            keep_original_query: boolean;
+        };
         /** RoleDefaultsView */
         RoleDefaultsView: {
             /** Defaults */
@@ -3412,6 +3473,21 @@ export interface components {
             verifications?: {
                 [key: string]: components["schemas"]["ModelVerification"];
             };
+        };
+        /** RoutingSettings */
+        RoutingSettings: {
+            /**
+             * Folders per question
+             * @description The most root folders one question is searched in, the likeliest first.
+             * @default 2
+             */
+            maximum_folders: number;
+            /**
+             * Minimum folder probability
+             * @description A folder is searched when the decision model gives it at least this probability. When no folder passes, the search uses the whole index.
+             * @default 0.5
+             */
+            minimum_probability: number;
         };
         /**
          * RunStatus
@@ -3434,7 +3510,7 @@ export interface components {
              * Strategy
              * @enum {string}
              */
-            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "multi_query" | "agentic";
+            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "agentic";
         };
         /** SemanticChunking */
         SemanticChunking: {
@@ -3586,6 +3662,8 @@ export interface components {
             available: boolean;
             /** Description */
             description: string;
+            /** Enrichment Techniques */
+            enrichment_techniques?: components["schemas"]["EnrichmentTechnique"][];
             /** Label */
             label: string;
             /** Parameters */
@@ -3598,7 +3676,7 @@ export interface components {
              * Strategy
              * @enum {string}
              */
-            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "multi_query" | "agentic";
+            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "agentic";
             /** Unavailable Reason */
             unavailable_reason?: string | null;
         };
@@ -3679,20 +3757,6 @@ export interface components {
             /**
              * @default {
              *       "answer_generator": "single_prompt",
-             *       "include_original_query": true,
-             *       "minimum_passage_score": 0,
-             *       "query_transformer": "multi_query",
-             *       "rank_fusion": "reciprocal_rank_fusion",
-             *       "rank_fusion_smoothing_constant": 60,
-             *       "retriever_candidate_count": 10,
-             *       "top_k": 5,
-             *       "variant_count": 4
-             *     }
-             */
-            multi_query: components["schemas"]["MultiQueryParameters"];
-            /**
-             * @default {
-             *       "answer_generator": "single_prompt",
              *       "minimum_passage_score": 0,
              *       "top_k": 5
              *     }
@@ -3719,7 +3783,7 @@ export interface components {
              * Strategy
              * @enum {string}
              */
-            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "multi_query" | "agentic";
+            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "agentic";
         };
         /** StrategyScorecard */
         StrategyScorecard: {
@@ -3749,7 +3813,7 @@ export interface components {
              * Strategy
              * @enum {string}
              */
-            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "multi_query" | "agentic";
+            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "agentic";
         };
         /**
          * TabularStrategy
@@ -6082,6 +6146,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_query_enrichment_catalog_rag_query_enrichment_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnrichmentTechniqueCatalog"][];
                 };
             };
         };

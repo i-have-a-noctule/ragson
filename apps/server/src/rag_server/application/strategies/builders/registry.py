@@ -14,7 +14,6 @@ from rag_server.application.strategies.builders.hybrid_bm25_rerank import (
 from rag_server.application.strategies.builders.knowledge_graph import (
     KnowledgeGraphStrategyBuilder,
 )
-from rag_server.application.strategies.builders.multi_query import MultiQueryStrategyBuilder
 from rag_server.application.strategies.builders.simple import SimpleStrategyBuilder
 from rag_server.application.strategies.errors import StrategyRegistriesDisagreeError
 
@@ -26,7 +25,6 @@ STRATEGY_BUILDERS: Mapping[StrategyName, StrategyBuilder] = {
         HybridBM25RerankStrategyBuilder(),
         EvidenceJudgeStrategyBuilder(),
         KnowledgeGraphStrategyBuilder(),
-        MultiQueryStrategyBuilder(),
         AgenticStrategyBuilder(),
     )
 }

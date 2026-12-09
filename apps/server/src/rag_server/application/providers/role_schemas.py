@@ -12,6 +12,7 @@ MODEL_ID_MAX_LENGTH = 256
 class ProviderRole(StrEnum):
     LLM = "llm"
     JUDGE_LLM = "judge_llm"
+    ENRICHMENT_LLM = "enrichment_llm"
     EMBEDDING = "embedding"
     DECISION = "decision"
     RERANK = "rerank"
@@ -20,6 +21,7 @@ class ProviderRole(StrEnum):
 ROLE_CAPABILITY: dict[ProviderRole, ProviderCapability] = {
     ProviderRole.LLM: ProviderCapability.LLM,
     ProviderRole.JUDGE_LLM: ProviderCapability.LLM,
+    ProviderRole.ENRICHMENT_LLM: ProviderCapability.LLM,
     ProviderRole.EMBEDDING: ProviderCapability.EMBEDDING,
     ProviderRole.DECISION: ProviderCapability.DECISION,
     ProviderRole.RERANK: ProviderCapability.RERANK,
@@ -34,6 +36,7 @@ class ProviderSelection(FrozenModel):
 class ProviderSelections(FrozenModel):
     llm: ProviderSelection | None = None
     judge_llm: ProviderSelection | None = None
+    enrichment_llm: ProviderSelection | None = None
     embedding: ProviderSelection | None = None
     decision: ProviderSelection | None = None
     rerank: ProviderSelection | None = None

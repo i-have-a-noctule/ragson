@@ -5,7 +5,7 @@ from typing import Literal, Self
 from pydantic import AliasChoices, Field, field_validator, model_validator
 
 from rag_sdk.core.schemas import FrozenModel, ModelUsage
-from rag_sdk.strategies.schemas import StrategyName
+from rag_sdk.strategies.schemas import RETIRED_STRATEGY_NAMES, StrategyName
 
 MAXIMUM_TESTSET_CASES = 1000
 MAXIMUM_TESTSET_NAME_LENGTH = 120
@@ -40,9 +40,17 @@ class ExperimentSummary(FrozenModel):
     testset_name: str | None = None
     knowledge_base_id: str | None = None
     strategies: tuple[StrategyName, ...]
+
     status: ExperimentStatus
     created_at: datetime
     finished_at: datetime | None = None
+
+    @field_validator("strategies", mode="before")
+    @classmethod
+    def without_retired_strategies(cls, strategies: object) -> object:
+        if not isinstance(strategies, list | tuple):
+            return strategies
+        return [strategy for strategy in strategies if strategy not in RETIRED_STRATEGY_NAMES]
 
 
 class StoredExperiment(FrozenModel):

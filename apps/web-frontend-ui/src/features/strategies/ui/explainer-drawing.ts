@@ -525,7 +525,12 @@ export function activate(
 	timeline.show(stage.note, at + 300, 450, 6);
 }
 
-export function questionCard(parent: Element, x: number, y: number) {
+export function questionCard(
+	parent: Element,
+	x: number,
+	y: number,
+	question: string = SAMPLE_QUESTION,
+) {
 	const node = group(parent, x, y);
 	box(node, -75, -54, 150, 108, 12, {
 		fill: COLOR.questionTint,
@@ -535,7 +540,7 @@ export function questionCard(parent: Element, x: number, y: number) {
 	label(node, -63, -34, "QUESTION", "diagram-kind", {
 		style: `fill:${COLOR.question}`,
 	});
-	wrapWords(SAMPLE_QUESTION, 22)
+	wrapWords(question, 22)
 		.slice(0, 5)
 		.forEach((line, index) => {
 			label(node, -63, -14 + index * 14, line, "diagram-question");

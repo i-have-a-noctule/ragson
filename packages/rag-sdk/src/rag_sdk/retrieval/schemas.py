@@ -6,7 +6,7 @@ from pydantic import Field, NonNegativeFloat
 from rag_sdk.chunks.schemas import ConceptFilter, RetrievedChunk
 from rag_sdk.core.schemas import DEFAULT_INDEX_ID, FrozenModel, ModelUsage
 from rag_sdk.fusion.schemas import RankFusionName
-from rag_sdk.query_transformation.schemas import QueryTransformerName
+from rag_sdk.query_enrichment.schemas import EnrichmentOutcome
 
 DEFAULT_GRAPH_SEED_CHUNK_COUNT = 5
 DEFAULT_GRAPH_MAX_HOPS = 1
@@ -18,7 +18,7 @@ class RetrieverName(StrEnum):
     BM25 = "bm25"
     HYBRID = "hybrid"
     GRAPH = "graph"
-    QUERY_EXPANSION = "query_expansion"
+    ENRICHED = "enriched"
 
 
 class RetrievalRequest(FrozenModel):
@@ -43,14 +43,6 @@ class FusionDetails(FrozenModel):
     ranked_lists: tuple[RankedList, ...]
 
 
-class QueryExpansionDetails(FrozenModel):
-    kind: Literal["query_expansion"] = "query_expansion"
-    transformer: QueryTransformerName = QueryTransformerName.MULTI_QUERY
-    requested_variants: int
-    variants: tuple[str, ...]
-    fusion: FusionDetails
-
-
 class GraphExpansionDetails(FrozenModel):
     kind: Literal["graph_expansion"] = "graph_expansion"
     seed_paths: tuple[str, ...]
@@ -60,6 +52,15 @@ class GraphExpansionDetails(FrozenModel):
     neighbor_score_decay: float
 
 
+class EnrichmentDetails(FrozenModel):
+    kind: Literal["enrichment"] = "enrichment"
+    outcome: EnrichmentOutcome
+    base_retriever: RetrieverName
+    route_widened: bool = False
+    base: FusionDetails | GraphExpansionDetails | None = None
+    fusion: FusionDetails | None = None
+
+
 class KnowledgeBaseExpansion(FrozenModel):
     seed_paths: tuple[str, ...]
     nodes: int
@@ -67,7 +68,7 @@ class KnowledgeBaseExpansion(FrozenModel):
 
 
 RetrievalDetails = Annotated[
-    FusionDetails | QueryExpansionDetails | GraphExpansionDetails, Field(discriminator="kind")
+    FusionDetails | GraphExpansionDetails | EnrichmentDetails, Field(discriminator="kind")
 ]
 
 
@@ -95,9 +96,3 @@ class GraphRetrievalConfig(FrozenModel):
     seed_chunk_count_per_knowledge_base: int = Field(default=DEFAULT_GRAPH_SEED_CHUNK_COUNT, gt=0)
     max_hops: int = Field(default=DEFAULT_GRAPH_MAX_HOPS, ge=0)
     neighbor_score_decay: float = Field(default=DEFAULT_GRAPH_NEIGHBOR_SCORE_DECAY, gt=0, le=1)
-
-
-class TransformedQueryConfig(FrozenModel):
-    variant_count: int = Field(gt=0)
-    include_original_query: bool = True
-    candidate_count_per_query: int = Field(gt=0)

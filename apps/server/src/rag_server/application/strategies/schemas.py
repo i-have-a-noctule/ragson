@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+from rag_sdk.decisions.base import DecisionModel
 from rag_sdk.embeddings.base import EmbeddingModel
 from rag_sdk.graph_stores.base import GraphStore
 from rag_sdk.language_models.base import LanguageModel
@@ -17,6 +18,7 @@ REQUIREMENTS_GUARANTEED_BY_PROVIDERS = frozenset(
 class StrategyComponents:
     language_model: LanguageModel
     judge_language_model: LanguageModel
+    enrichment_language_model: LanguageModel
     embedding_model: EmbeddingModel
     reranker: Reranker | None
     decision_reranker: Reranker | None
@@ -24,6 +26,7 @@ class StrategyComponents:
     vector_store: VectorStore
     graph_store: GraphStore | None
     lexical_store: LexicalStore
+    decision_model: DecisionModel | None = None
     provenance: tuple[ProviderProvenance, ...] = ()
 
     @property

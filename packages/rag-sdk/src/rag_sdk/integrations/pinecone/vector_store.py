@@ -18,6 +18,7 @@ from rag_sdk.vector_stores.catalog import (
 from rag_sdk.vector_stores.errors import CollectionNotFoundError, VectorStoreOperationError
 from rag_sdk.vector_stores.records import (
     CONCEPT_TYPE_FIELD,
+    ROOT_FOLDER_FIELD,
     STALE_AFTER_TIMESTAMP_FIELD,
     STATUS_FIELD,
     TAGS_FIELD,
@@ -87,6 +88,7 @@ def _concept_metadata_filter(concept_filter: ConceptFilter) -> JsonObject:
             (CONCEPT_TYPE_FIELD, concept_filter.concept_types),
             (STATUS_FIELD, concept_filter.statuses),
             (TRUST_TIER_FIELD, concept_filter.trust_tiers),
+            (ROOT_FOLDER_FIELD, concept_filter.root_folders),
             (TAGS_FIELD, concept_filter.tags),
         )
         if allowed_values

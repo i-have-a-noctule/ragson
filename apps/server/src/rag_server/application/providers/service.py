@@ -60,6 +60,7 @@ logger = get_logger(__name__)
 LOCAL_CONNECTION_NAME = "local"
 NO_ROLE_DEFAULT = RoleDefault(selection=None, source="none")
 USABLE_DEFAULT_SOURCES = frozenset({"user", "environment"})
+LLM_FALLBACK_ROLES = (ProviderRole.JUDGE_LLM, ProviderRole.ENRICHMENT_LLM)
 BROKEN_DEFAULT_ERRORS = (
     UnknownConnectionError,
     CapabilityNotEnabledError,
@@ -306,7 +307,7 @@ class ProviderConnectionService(
             return self._environment_default_for_connection(
                 configured.connection_id, configured.model
             )
-        if role is ProviderRole.JUDGE_LLM:
+        if role in LLM_FALLBACK_ROLES:
             return NO_ROLE_DEFAULT
         shared_default = self._environment_default_for_connection(
             self._settings.default_connection_id, configured.model
@@ -330,19 +331,21 @@ class ProviderConnectionService(
     def _effective_role_defaults(self) -> dict[ProviderRole, RoleDefault]:
         role_defaults = {role: self._checked_default(role) for role in ProviderRole}
         llm_default = role_defaults[ProviderRole.LLM].selection
-        judge_falls_back_to_llm = (
-            role_defaults[ProviderRole.JUDGE_LLM].selection is None and llm_default is not None
-        )
-        if judge_falls_back_to_llm and llm_default is not None:
-            llm_from_environment = role_defaults[ProviderRole.LLM].source == "environment"
-            judge_model = (
-                self._settings.judge_model
-                if llm_from_environment and self._settings.judge_model
+        if llm_default is None:
+            return role_defaults
+        llm_from_environment = role_defaults[ProviderRole.LLM].source == "environment"
+        for role in LLM_FALLBACK_ROLES:
+            if role_defaults[role].selection is not None:
+                continue
+            environment_model = role_settings(self._settings, role).model or ""
+            fallback_model = (
+                environment_model
+                if llm_from_environment and environment_model
                 else llm_default.model
             )
-            role_defaults[ProviderRole.JUDGE_LLM] = RoleDefault(
+            role_defaults[role] = RoleDefault(
                 selection=ProviderSelection(
-                    connection_id=llm_default.connection_id, model=judge_model
+                    connection_id=llm_default.connection_id, model=fallback_model
                 ),
                 source="fallback",
             )

@@ -218,24 +218,6 @@ export const JUDGE_VERDICTS: Partial<Record<PassageId, JudgeVerdict>> = {
 	},
 };
 
-export const QUERY_VARIANTS = [
-	SAMPLE_QUESTION,
-	"vacation carryover limit into the next fiscal year",
-	"deadline for using carried-over vacation days",
-	"how many leave days roll over each year",
-	"when do unused vacation days expire",
-];
-
-export const VARIANT_RANKINGS: PassageId[][] = [
-	["policy2024", "carryover", "entitlement", "benefits"],
-	["carryover", "policy2024", "fiscalCalendar", "entitlement"],
-	["carryover", "fiscalCalendar", "policy2024", "valenciaHolidays"],
-	["policy2024", "carryover", "entitlement", "sabbatical"],
-	["carryover", "fiscalCalendar", "policy2024", "benefits"],
-];
-
-export const MULTI_QUERY_RANKING = reciprocalRankFusion(VARIANT_RANKINGS);
-
 export const SAMPLE_ANSWERS = {
 	withDeprecated:
 		"Up to 5 unused vacation days can carry over to the next fiscal year, and they must be used by 31 March [policies/paid-time-off-policy.md]. The older 10-day limit comes from the deprecated 2024 policy [policies/paid-time-off-policy-2024.md].",

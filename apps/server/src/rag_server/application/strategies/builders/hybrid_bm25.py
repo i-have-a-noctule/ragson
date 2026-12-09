@@ -17,8 +17,10 @@ class HybridBM25StrategyBuilder(StrategyBuilder):
     def build(self, context: StrategyBuildContext) -> RAGStrategy:
         parameters = strategy_parameters(context.query, HybridBM25Parameters)
         return HybridBM25RAGStrategy(
-            retriever=context.parts.hybrid_retriever(
-                parameters=parameters, candidate_count=parameters.retriever_candidate_count
+            retriever=context.parts.enriched(
+                context.parts.hybrid_retriever(
+                    parameters=parameters, candidate_count=parameters.retriever_candidate_count
+                )
             ),
             answer_generator=context.parts.answer_generator(parameters.answer_generator),
             top_k=parameters.top_k,

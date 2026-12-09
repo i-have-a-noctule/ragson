@@ -6,12 +6,14 @@ from rag_sdk.answering.factory import build_answer_generator
 from rag_sdk.answering.schemas import AnswerGeneratorName
 from rag_sdk.fusion.base import RankFusion
 from rag_sdk.fusion.factory import build_rank_fusion
-from rag_sdk.fusion.schemas import RankFusionConfig
+from rag_sdk.fusion.schemas import RankFusionConfig, RankFusionName
 from rag_sdk.knowledge.base import KnowledgeBaseLoader
 from rag_sdk.knowledge.concept_lookup import ConceptLookup
 from rag_sdk.lexical_stores.schemas import LexicalColumnWeights
+from rag_sdk.query_enrichment.chain import QueryEnrichmentChain
 from rag_sdk.retrieval.base import Retriever
 from rag_sdk.retrieval.retrievers.bm25 import BM25Retriever
+from rag_sdk.retrieval.retrievers.enriched import EnrichedRetriever
 from rag_sdk.retrieval.retrievers.graph import GraphRetriever
 from rag_sdk.retrieval.retrievers.hybrid import HybridRetriever
 from rag_sdk.retrieval.retrievers.vector import VectorRetriever
@@ -47,10 +49,26 @@ class StrategyParts:
         *,
         components: StrategyComponents,
         resources: StrategyResources,
+        enrichment: QueryEnrichmentChain | None = None,
+        available_root_folders: tuple[str, ...] = (),
     ) -> None:
         self.components = components
         self.resources = resources
         self.tracing = resources.tracing
+        self.enrichment = enrichment
+        self.available_root_folders = available_root_folders
+
+    def enriched(self, retriever: Retriever) -> Retriever:
+        """The retriever itself when every technique is off; else it searches the enriched plan."""
+        if self.enrichment is None:
+            return retriever
+        return EnrichedRetriever(
+            enrichment=self.enrichment,
+            base_retriever=retriever,
+            rank_fusion=self.rank_fusion(RankFusionConfig(method=RankFusionName.RECIPROCAL_RANK)),
+            available_root_folders=self.available_root_folders,
+            tracing=self.tracing,
+        )
 
     def answer_generator(self, name: AnswerGeneratorName) -> AnswerGenerator:
         return build_answer_generator(

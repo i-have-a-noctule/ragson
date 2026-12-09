@@ -1,0 +1,47 @@
+from typing import ClassVar, override
+
+from rag_sdk.language_models.base import LanguageModel
+from rag_sdk.prompts.base import Prompt
+from rag_sdk.query_enrichment.base import LanguageModelEnricher
+from rag_sdk.query_enrichment.prompts import DecomposePrompt, DecomposeRequest
+from rag_sdk.query_enrichment.schemas import (
+    DecompositionSettings,
+    EnrichmentRequest,
+    EnrichmentResult,
+    EnrichmentTechnique,
+)
+from rag_sdk.query_enrichment.search_queries import distinct_search_queries
+from rag_sdk.tracing.base import TracingRuntime
+
+
+class DecompositionEnricher(LanguageModelEnricher):
+    """Splits the primary search query into sub-questions, each one searched on its own."""
+
+    name: ClassVar[EnrichmentTechnique] = EnrichmentTechnique.DECOMPOSITION
+    prompt: ClassVar[Prompt] = DecomposePrompt()
+
+    def __init__(
+        self,
+        *,
+        language_model: LanguageModel,
+        settings: DecompositionSettings,
+        tracing: TracingRuntime | None = None,
+    ) -> None:
+        super().__init__(language_model=language_model, tracing=tracing)
+        self._settings = settings
+
+    @override
+    def _enrich(self, request: EnrichmentRequest) -> EnrichmentResult:
+        primary_query, *other_queries = request.plan.search_queries
+        maximum_sub_questions = self._settings.maximum_sub_questions
+        completion = self._language_model.complete(
+            self.prompt.completion_request(
+                DecomposeRequest(query=primary_query, maximum_sub_questions=maximum_sub_questions)
+            )
+        )
+        sub_questions = self._strings_of(completion)[:maximum_sub_questions]
+        search_queries = distinct_search_queries((*sub_questions, *other_queries))
+        return EnrichmentResult(
+            plan=request.plan.model_copy(update={"search_queries": search_queries}),
+            usage=completion.usage,
+        )

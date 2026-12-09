@@ -1,10 +1,6 @@
 import { expect, test } from "vitest";
 
-import {
-	HYBRID_RANKING,
-	MULTI_QUERY_RANKING,
-	reciprocalRankFusion,
-} from "./explainer-sample";
+import { HYBRID_RANKING, reciprocalRankFusion } from "./explainer-sample";
 
 test("adds 1 / (60 + rank) from every list a passage appears in", () => {
 	const [first, second] = reciprocalRankFusion([
@@ -26,10 +22,4 @@ test("puts the current policy first once BM25 and vectors agree", () => {
 		"entitlement",
 		"valenciaHolidays",
 	]);
-});
-
-test("lets the deadline variants pull the fiscal calendar into the top 5", () => {
-	const topFive = MULTI_QUERY_RANKING.slice(0, 5).map((passage) => passage.id);
-	expect(topFive).toContain("fiscalCalendar");
-	expect(topFive[0]).toBe("carryover");
 });

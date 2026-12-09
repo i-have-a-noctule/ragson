@@ -14,11 +14,15 @@ from rag_sdk.core.schemas import FrozenModel
 from rag_sdk.evaluation.text_analysis import is_refusal
 from rag_sdk.language_models.schemas import ChatMessage
 from rag_sdk.prompts.base import Prompt, prompt_version_of
-from rag_sdk.query_transformation.prompts import (
-    HypotheticalAnswerPrompt,
-    HypotheticalAnswerRequest,
-    QueryVariantsPrompt,
-    QueryVariantsRequest,
+from rag_sdk.query_enrichment.prompts import (
+    DecomposePrompt,
+    DecomposeRequest,
+    ExpandPrompt,
+    ExpandRequest,
+    HypotheticalAnswersPrompt,
+    HypotheticalAnswersRequest,
+    RewritePrompt,
+    RewriteRequest,
 )
 from rag_sdk.reranking.prompts import (
     EvidenceJudgePrompt,
@@ -83,14 +87,24 @@ CALL_PAIRS: list[tuple[Prompt, FrozenModel, FrozenModel]] = [
         PassagePromptRequest(query="leave", passages=(_passage(1, "b"), _passage(2, "c"))),
     ),
     (
-        QueryVariantsPrompt(),
-        QueryVariantsRequest(query="vpn", variant_count=3),
-        QueryVariantsRequest(query="leave", variant_count=5),
+        RewritePrompt(),
+        RewriteRequest(query="vpn"),
+        RewriteRequest(query="leave"),
     ),
     (
-        HypotheticalAnswerPrompt(),
-        HypotheticalAnswerRequest(query="vpn"),
-        HypotheticalAnswerRequest(query="leave"),
+        DecomposePrompt(),
+        DecomposeRequest(query="vpn", maximum_sub_questions=3),
+        DecomposeRequest(query="leave", maximum_sub_questions=5),
+    ),
+    (
+        ExpandPrompt(),
+        ExpandRequest(queries=("vpn",), maximum_terms=3),
+        ExpandRequest(queries=("leave", "pay"), maximum_terms=5),
+    ),
+    (
+        HypotheticalAnswersPrompt(),
+        HypotheticalAnswersRequest(queries=("vpn",)),
+        HypotheticalAnswersRequest(queries=("leave", "pay")),
     ),
     (
         AgentNavigationPrompt(),
@@ -168,10 +182,10 @@ def test_every_answer_prompt_shares_the_refusal_sentence():
 
 
 def test_a_completion_records_its_prompt_version():
-    prompt = QueryVariantsPrompt()
-    request = QueryVariantsRequest(query="vpn", variant_count=3)
+    prompt = RewritePrompt()
+    request = RewriteRequest(query="vpn")
 
     with recording_prompt_versions() as recorder:
         FakeLanguageModel().complete(prompt.completion_request(request))
 
-    assert recorder.versions() == {"retrieve.query_variants": prompt.version(request)}
+    assert recorder.versions() == {"enrich.rewrite": prompt.version(request)}
