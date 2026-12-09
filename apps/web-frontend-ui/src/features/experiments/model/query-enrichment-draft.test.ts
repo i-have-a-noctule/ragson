@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 
 import type { ParameterSpec } from "@/features/strategies";
 import {
+	canTurnOnTechnique,
 	changedEnrichmentSettingCount,
 	enabledTechniques,
 	enrichmentSettingOf,
@@ -63,4 +64,13 @@ test("an architecture keeps only the techniques it supports", () => {
 	expect(
 		supportedEnrichment({ routing: {}, rewriting: {} }, ["rewriting"]),
 	).toEqual({ rewriting: {} });
+});
+
+test("the explainer turns on only a supported, available technique that is off", () => {
+	expect(canTurnOnTechnique({}, "rewriting", ["rewriting"], true)).toBe(true);
+	expect(
+		canTurnOnTechnique({ rewriting: {} }, "rewriting", ["rewriting"], true),
+	).toBe(false);
+	expect(canTurnOnTechnique({}, "routing", ["rewriting"], true)).toBe(false);
+	expect(canTurnOnTechnique({}, "rewriting", ["rewriting"], false)).toBe(false);
 });

@@ -1,10 +1,12 @@
-import { Cpu, Split } from "lucide-react";
+import { Cpu, Info, Split } from "lucide-react";
 import type { ProvidersState } from "@/features/providers";
 import {
 	ENRICHMENT_COPY,
+	type EnrichmentTechnique,
 	type EnrichmentTechniqueCatalog,
 } from "@/features/strategies";
 import { CompactField } from "@/shared/ui/CompactSetting";
+import { IconButton } from "@/shared/ui/IconButton";
 import type { ContenderDraft } from "../model/contender-draft";
 import {
 	enrichmentSettingOf,
@@ -23,6 +25,8 @@ interface QueryEnrichmentControlProps {
 	providers: ProvidersState;
 	sharedEnrichmentModel: string | null;
 	onChange: (contender: ContenderDraft) => void;
+	/** Opens the explainer drawer at one technique. */
+	onExplain: (technique: EnrichmentTechnique) => void;
 }
 
 /** The query techniques of one contender: a toggle each, the settings of the ones on, and their model. */
@@ -33,6 +37,7 @@ export function QueryEnrichmentControl({
 	providers,
 	sharedEnrichmentModel,
 	onChange,
+	onExplain,
 }: QueryEnrichmentControlProps) {
 	const { enrichment } = contender;
 	const enabled = techniques.filter(
@@ -50,23 +55,33 @@ export function QueryEnrichmentControl({
 					const Icon = copy.icon;
 					const isOn = enrichment[entry.technique] !== undefined;
 					return (
-						<button
-							key={entry.technique}
-							type="button"
-							className="enrichment-toggle"
-							aria-pressed={isOn}
-							disabled={!entry.available && !isOn}
-							title={entry.unavailable_reason ?? copy.summary}
-							onClick={() =>
-								onChange({
-									...contender,
-									enrichment: withTechnique(enrichment, entry.technique, !isOn),
-								})
-							}
-						>
-							<Icon size={14} aria-hidden="true" />
-							{copy.label}
-						</button>
+						<span key={entry.technique} className="enrichment-toggle-row">
+							<button
+								type="button"
+								className="enrichment-toggle"
+								aria-pressed={isOn}
+								disabled={!entry.available && !isOn}
+								title={entry.unavailable_reason ?? copy.summary}
+								onClick={() =>
+									onChange({
+										...contender,
+										enrichment: withTechnique(
+											enrichment,
+											entry.technique,
+											!isOn,
+										),
+									})
+								}
+							>
+								<Icon size={14} aria-hidden="true" />
+								{copy.label}
+							</button>
+							<IconButton
+								icon={Info}
+								label={`How ${copy.label.toLowerCase()} works`}
+								onClick={() => onExplain(entry.technique)}
+							/>
+						</span>
 					);
 				})}
 			</fieldset>

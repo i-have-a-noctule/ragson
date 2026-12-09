@@ -6,6 +6,7 @@ import {
 } from "@/features/knowledge-bases";
 import type { ProviderSelection, ProvidersState } from "@/features/providers";
 import {
+	type EnrichmentTechnique,
 	type EnrichmentTechniqueCatalog,
 	type StrategyDirectory,
 	type StrategyName,
@@ -61,6 +62,7 @@ interface ContenderRowProps {
 	onStrategyChange: (strategy: StrategyName) => void;
 	onDuplicate: () => void;
 	onRemove: () => void;
+	onExplainEnrichment: (technique: EnrichmentTechnique) => void;
 }
 
 function ArchitectureSwitch({
@@ -204,6 +206,7 @@ export function ContenderRow({
 	onStrategyChange,
 	onDuplicate,
 	onRemove,
+	onExplainEnrichment,
 }: ContenderRowProps) {
 	const number = position + 1;
 	const changedCount = changedSettingCount(contender);
@@ -222,6 +225,7 @@ export function ContenderRow({
 					providers={providers}
 					sharedEnrichmentModel={sharedEnrichmentModel}
 					onChange={onChange}
+					onExplain={onExplainEnrichment}
 				/>
 			);
 		if (kind === "index")

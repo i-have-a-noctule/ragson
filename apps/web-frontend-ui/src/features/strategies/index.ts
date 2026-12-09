@@ -43,6 +43,7 @@ export type {
 	StrategyParameterOverrides,
 	UnavailableStrategies,
 } from "./model/strategy-types";
+export { QueryEnrichmentExplainer } from "./ui/QueryEnrichmentExplainer";
 export { StrategiesPage } from "./ui/StrategiesPage";
 export { useStrategyDirectory } from "./ui/useStrategyDirectory";
 export { useStrategyParameters } from "./ui/useStrategyParameters";

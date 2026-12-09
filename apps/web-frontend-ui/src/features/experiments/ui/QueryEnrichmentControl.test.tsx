@@ -49,6 +49,7 @@ test("a toggle turns its technique on for the contender", async () => {
 			providers={{ status: "loading" }}
 			sharedEnrichmentModel="gpt-5-mini"
 			onChange={onChange}
+			onExplain={vi.fn()}
 		/>,
 	);
 
@@ -71,6 +72,7 @@ test("a technique that is on shows as pressed with the enrichment model", () => 
 			providers={{ status: "loading" }}
 			sharedEnrichmentModel="gpt-5-mini"
 			onChange={vi.fn()}
+			onExplain={vi.fn()}
 		/>,
 	);
 
@@ -79,4 +81,25 @@ test("a technique that is on shows as pressed with the enrichment model", () => 
 		"true",
 	);
 	expect(screen.getByText("Enrichment model")).toBeInTheDocument();
+});
+
+test("the info button opens the explainer at its technique", async () => {
+	const onExplain = vi.fn();
+	render(
+		<QueryEnrichmentControl
+			position={1}
+			contender={contender}
+			techniques={techniques}
+			providers={{ status: "loading" }}
+			sharedEnrichmentModel={null}
+			onChange={vi.fn()}
+			onExplain={onExplain}
+		/>,
+	);
+
+	await userEvent.click(
+		screen.getByRole("button", { name: "How route works" }),
+	);
+
+	expect(onExplain).toHaveBeenCalledWith("routing");
 });

@@ -668,6 +668,13 @@
 	cursor: not-allowed;
 }
 
+.contenders-aside {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-16);
+}
+
 /* The query techniques of a contender: one toggle per row, each a control on the pipeline canvas. */
 .enrichment-toggles {
 	display: grid;
@@ -676,6 +683,12 @@
 	margin: 0;
 	padding: 0;
 	border: 0;
+}
+
+.enrichment-toggle-row {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-4);
 }
 
 .enrichment-toggle {

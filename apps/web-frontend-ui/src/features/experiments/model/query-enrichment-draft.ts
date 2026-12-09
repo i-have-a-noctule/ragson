@@ -73,6 +73,17 @@ export const changedEnrichmentSettingCount = (
 		0,
 	);
 
+/** Whether the explainer may turn a technique on: supported, available and not on yet. */
+export const canTurnOnTechnique = (
+	enrichment: EnrichmentDraft,
+	technique: EnrichmentTechnique,
+	supportedTechniques: readonly EnrichmentTechnique[],
+	isAvailable: boolean,
+): boolean =>
+	isAvailable &&
+	supportedTechniques.includes(technique) &&
+	enrichment[technique] === undefined;
+
 /** Drops the techniques an architecture does not support, for example all but rewriting on agentic. */
 export function supportedEnrichment(
 	enrichment: EnrichmentDraft,
