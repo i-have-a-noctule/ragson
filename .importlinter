@@ -45,6 +45,7 @@ source_modules =
     rag_sdk.fusion
     rag_sdk.selection
     rag_sdk.query_transformation
+    rag_sdk.query_enrichment
     rag_sdk.lexical
     rag_sdk.evaluation
     rag_sdk.ingestion
@@ -71,6 +72,7 @@ source_modules =
     rag_sdk.fusion
     rag_sdk.selection
     rag_sdk.query_transformation
+    rag_sdk.query_enrichment
     rag_sdk.lexical
     rag_sdk.evaluation
     rag_sdk.ingestion

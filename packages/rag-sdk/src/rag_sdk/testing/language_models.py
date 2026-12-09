@@ -21,6 +21,15 @@ PASSAGE_ID_PATTERN = re.compile(r"\[id: ([^\]]+)\]")
 CONCEPT_PATH_PATTERN = re.compile(r"\(([^)]+\.md)\)")
 EVIDENCE_JUDGE_PROMPT_MARKER = "evidence judge"
 VARIANTS_PROMPT_MARKER = "expand a question"
+REWRITE_PROMPT_MARKER = "You rewrite a user question"
+DECOMPOSE_PROMPT_MARKER = "You split a question"
+EXPAND_PROMPT_MARKER = "You add related search terms"
+HYPOTHETICAL_ANSWER_PROMPT_MARKER = "You write, for each numbered search query"
+NUMBERED_QUERY_PATTERN = re.compile(r"^\d+\. ", re.MULTILINE)
+FAKE_REWRITTEN_QUERY = "consulta reescrita"
+FAKE_SUB_QUESTIONS = ["subpregunta uno", "subpregunta dos"]
+FAKE_EXPANSION_TERM = "término relacionado"
+FAKE_HYPOTHETICAL_ANSWER = "Respuesta hipotética de un documento."
 ANSWER_PROMPT_MARKER = "from the numbered passages"
 FOLDER_PLAN_PROMPT_MARKER = "topic folders a reader would browse"
 FILE_CATALOGUE_PROMPT_MARKER = "writing the catalogue"
@@ -41,6 +50,24 @@ def _prompt_text(messages: Sequence[ChatMessage]) -> str:
         (message.content or "" for message in reversed(messages) if message.role == "user"), ""
     )
     return "\n\n".join([*instructions, last_user_content])
+
+
+def _enrichment_output(prompt_content: str) -> str | None:
+    numbered_query_count = len(NUMBERED_QUERY_PATTERN.findall(prompt_content))
+    if REWRITE_PROMPT_MARKER in prompt_content:
+        return json.dumps([FAKE_REWRITTEN_QUERY])
+    if DECOMPOSE_PROMPT_MARKER in prompt_content:
+        return json.dumps(FAKE_SUB_QUESTIONS)
+    if EXPAND_PROMPT_MARKER in prompt_content:
+        return json.dumps(
+            [
+                {"query_number": query_number, "terms": [FAKE_EXPANSION_TERM]}
+                for query_number in range(1, numbered_query_count + 1)
+            ]
+        )
+    if HYPOTHETICAL_ANSWER_PROMPT_MARKER in prompt_content:
+        return json.dumps([FAKE_HYPOTHETICAL_ANSWER] * numbered_query_count)
+    return None
 
 
 def _authoring_output(prompt_content: str) -> JsonObject | None:
@@ -123,6 +150,9 @@ class FakeLanguageModel(LanguageModel):
                     for position, passage_id in enumerate(passage_ids)
                 ]
             )
+        enrichment_output = _enrichment_output(prompt_content)
+        if enrichment_output is not None:
+            return enrichment_output
         if VARIANTS_PROMPT_MARKER in prompt_content:
             return json.dumps(FAKE_VARIANT_TEXTS)
         if ANSWER_PROMPT_MARKER in prompt_content:
