@@ -114,3 +114,20 @@ def test_an_agentic_contender_with_routing_is_refused_before_the_run(tmp_path: P
 
     assert response.status_code == 422, response.text
     assert "routing" in response.json()["detail"]
+
+
+def test_the_catalog_lists_every_technique(tmp_path: Path):
+    client, _ = make_experiment_client(tmp_path)
+    with client:
+        response = client.get("/rag/query-enrichment")
+
+    assert response.status_code == 200, response.text
+    catalog = response.json()
+    assert [entry["technique"] for entry in catalog] == [
+        "routing",
+        "rewriting",
+        "decomposition",
+        "expansion",
+        "hypothetical_answer",
+    ]
+    assert all(entry["available"] for entry in catalog)

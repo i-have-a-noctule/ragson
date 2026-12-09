@@ -1,7 +1,9 @@
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 
 from rag_sdk.evaluation.evaluators.answer_evaluator import AnswerEvaluator
+from rag_sdk.query_enrichment.catalog import enrichment_catalog
 from rag_sdk.query_enrichment.errors import EnrichmentOutputError
+from rag_sdk.query_enrichment.schemas import EnrichmentTechniqueCatalog
 from rag_sdk.strategies.catalog import strategy_catalog
 from rag_sdk.strategies.errors import StrategyUnavailableError, UnknownStrategyError
 from rag_sdk.strategies.schemas import RAGResult, StrategyParameterCatalog
@@ -19,10 +21,12 @@ from rag_server.api.rag.schemas import ExecuteQueryRequest
 from rag_server.application.execution.service import execute_query
 from rag_server.application.infrastructure.resolution import InfrastructureResolver
 from rag_server.application.jobs.post_execution import score_single_execution
+from rag_server.application.providers.resolution import ProviderSelectionResolver
 from rag_server.application.strategies.factory import StrategyFactory
 from rag_server.application.strategies.schemas import StrategyComponents
 from rag_server.composition import (
     get_infrastructure_resolver,
+    get_provider_selection_resolver,
     get_settings,
     get_strategy_factory,
     get_tracing,
@@ -38,6 +42,13 @@ def get_strategy_parameters(
     resolver: InfrastructureResolver = Depends(get_infrastructure_resolver),
 ) -> list[StrategyParameterCatalog]:
     return strategy_catalog(satisfied_requirements=resolver.satisfied_strategy_requirements())
+
+
+@router.get("/query-enrichment", response_model=list[EnrichmentTechniqueCatalog])
+def get_query_enrichment_catalog(
+    resolver: ProviderSelectionResolver = Depends(get_provider_selection_resolver),
+) -> list[EnrichmentTechniqueCatalog]:
+    return enrichment_catalog(decision_model_available=resolver.has_default_decision_model())
 
 
 @router.post("/execute", response_model=RAGResult)

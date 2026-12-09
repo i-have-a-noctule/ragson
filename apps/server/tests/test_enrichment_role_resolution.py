@@ -71,3 +71,7 @@ def test_a_contender_enrichment_model_wins_over_the_shared_one():
     merged = merged_selections(shared, ProviderSelections(enrichment_llm=ENRICHMENT_SELECTION))
 
     assert merged.enrichment_llm == ENRICHMENT_SELECTION
+
+
+def test_without_a_decision_default_routing_has_no_model(tmp_path):
+    assert not resolver(tmp_path).has_default_decision_model()

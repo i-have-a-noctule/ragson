@@ -374,6 +374,9 @@ class FakeProviderSelectionResolver:
     def resolve_embedding(self, selection: ProviderSelection | None) -> ResolvedRoleKey:
         return fake_role_key(selection, FAKE_EMBEDDINGS_MODEL_NAME)
 
+    def has_default_decision_model(self) -> bool:
+        return True
+
     def resolve_language_model(self, selection: ProviderSelection | None) -> ResolvedRoleKey:
         return fake_role_key(selection, "fake-chat")
 

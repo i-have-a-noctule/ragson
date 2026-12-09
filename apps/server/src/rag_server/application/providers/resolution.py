@@ -62,6 +62,13 @@ class ProviderSelectionResolver:
     def resolve_decision(self, selection: ProviderSelection | None) -> ResolvedRoleKey | None:
         return self._optional(ProviderRole.DECISION, selection)
 
+    def has_default_decision_model(self) -> bool:
+        try:
+            return self.resolve_decision(None) is not None
+        except BROKEN_DEFAULT_ERRORS as error:
+            logger.warning("default_decision_model_unusable", reason=str(error))
+            return False
+
     def resolve_language_model(self, selection: ProviderSelection | None) -> ResolvedRoleKey:
         return self._required(ProviderRole.LLM, selection)
 
