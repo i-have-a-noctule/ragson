@@ -3,7 +3,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from rag_sdk.core.schemas import FrozenModel, ModelUsage
+from rag_sdk.core.schemas import FrozenModel
 from rag_sdk.embeddings.schemas import EmbeddingVector
 
 EmbeddingBatchState = Literal[
@@ -50,8 +50,6 @@ class EmbeddingBatchStatus(FrozenModel):
         return self.state in OPEN_EMBEDDING_BATCH_STATES
 
 
-class EmbeddingBatchOutcome(FrozenModel):
+class EmbeddingBatchPage(FrozenModel):
     vectors: dict[str, EmbeddingVector]
-    failed_item_ids: tuple[str, ...] = ()
-    dimensions: int | None = None
-    usage: ModelUsage = ModelUsage()
+    prompt_tokens: int = Field(default=0, ge=0)

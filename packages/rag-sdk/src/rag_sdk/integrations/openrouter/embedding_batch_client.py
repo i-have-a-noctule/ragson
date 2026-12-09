@@ -1,5 +1,6 @@
 import random
 import time
+from collections.abc import Iterator
 from http import HTTPStatus
 from typing import ClassVar, override
 
@@ -21,7 +22,6 @@ from rag_sdk.embedding_batches.errors import (
 from rag_sdk.embedding_batches.openai_batch_format import (
     COMPLETION_WINDOW,
     EMBEDDINGS_ENDPOINT,
-    ResultRow,
     provider_state,
     read_rows,
     request_bodies,
@@ -29,7 +29,7 @@ from rag_sdk.embedding_batches.openai_batch_format import (
 from rag_sdk.embedding_batches.schemas import (
     EmbeddingBatchClientName,
     EmbeddingBatchHandle,
-    EmbeddingBatchOutcome,
+    EmbeddingBatchPage,
     EmbeddingBatchStatus,
     EmbeddingBatchSubmission,
 )
@@ -119,20 +119,7 @@ class OpenRouterEmbeddingBatchClient(EmbeddingBatchClient):
         )
 
     @override
-    def _outcome(self, handle: EmbeddingBatchHandle) -> EmbeddingBatchOutcome:
-        batch = self._batch(self._send("GET", self._batch_url(handle)))
-        read = read_rows(handle, self._result_rows(handle))
-        return EmbeddingBatchOutcome(
-            vectors=read.vectors,
-            failed_item_ids=read.failed_item_ids,
-            usage=ModelUsage(
-                prompt_tokens=read.prompt_tokens,
-                cost_usd=batch.usage.cost if batch.usage else None,
-            ),
-        )
-
-    def _result_rows(self, handle: EmbeddingBatchHandle) -> list[ResultRow]:
-        rows: list[ResultRow] = []
+    def _outcome_pages(self, handle: EmbeddingBatchHandle) -> Iterator[EmbeddingBatchPage]:
         cursor: str | None = None
         has_more_pages = True
         while has_more_pages:
@@ -144,10 +131,16 @@ class OpenRouterEmbeddingBatchClient(EmbeddingBatchClient):
             page = self._parsed(
                 OpenRouterBatchResultsPage, response, failure_type=EmbeddingBatchFailedError
             )
-            rows.extend(page.data)
+            yield read_rows(handle, page.data)
             cursor = page.next_cursor
             has_more_pages = page.has_more and cursor is not None
-        return rows
+
+    @override
+    def _usage(self, handle: EmbeddingBatchHandle, prompt_tokens: int) -> ModelUsage:
+        batch = self._batch(self._send("GET", self._batch_url(handle)))
+        return ModelUsage(
+            prompt_tokens=prompt_tokens, cost_usd=batch.usage.cost if batch.usage else None
+        )
 
     def _batch(self, response: httpx.Response) -> OpenRouterBatch:
         self._raise_for_failure("status", response, failure_type=EmbeddingBatchFailedError)

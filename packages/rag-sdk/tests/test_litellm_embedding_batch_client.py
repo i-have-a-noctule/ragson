@@ -73,6 +73,12 @@ def output_line(custom_id: str, vectors: list[list[float]], *, status_code: int 
     )
 
 
+def read_all(batch_client, batch_handle) -> tuple[dict[str, tuple[float, ...]], int]:
+    pages = list(batch_client.outcome_pages(batch_handle))
+    vectors = {item_id: vector for page in pages for item_id, vector in page.vectors.items()}
+    return vectors, sum(page.prompt_tokens for page in pages)
+
+
 @pytest.fixture
 def litellm_calls(monkeypatch):
     litellm = get_litellm()
@@ -151,12 +157,13 @@ def test_a_partial_batch_returns_vectors_and_failed_items_together(litellm_calls
         litellm, "file_content", lambda **arguments: SimpleNamespace(content=output.encode())
     )
 
-    outcome = client().outcome(handle)
+    vectors, prompt_tokens = read_all(client(), handle)
 
-    assert outcome.vectors == {"chunk-0": (1.0, 0.0), "chunk-1": (0.0, 1.0)}
-    assert outcome.failed_item_ids == ("chunk-2",)
-    assert outcome.usage.prompt_tokens == 10
-    assert outcome.usage.cost_usd == pytest.approx(10 * BATCH_PRICE_PER_TOKEN)
+    assert vectors == {"chunk-0": (1.0, 0.0), "chunk-1": (0.0, 1.0)}
+    assert prompt_tokens == 10
+    assert client().usage(handle, prompt_tokens).cost_usd == pytest.approx(
+        10 * BATCH_PRICE_PER_TOKEN
+    )
 
 
 def test_a_model_without_a_batch_price_reports_no_cost(litellm_calls, monkeypatch):
@@ -174,7 +181,7 @@ def test_a_model_without_a_batch_price_reports_no_cost(litellm_calls, monkeypatc
         lambda **arguments: SimpleNamespace(content=output_line("0", [[1.0], [0.5]]).encode()),
     )
 
-    assert unpriced.outcome(handle).usage.cost_usd is None
+    assert unpriced.usage(handle, 10).cost_usd is None
 
 
 def test_a_refused_submit_is_a_rejection(monkeypatch):
@@ -225,4 +232,31 @@ def test_a_free_batch_price_reports_a_zero_cost(litellm_calls, monkeypatch):
         lambda **arguments: SimpleNamespace(content=output_line("0", [[1.0], [0.5]]).encode()),
     )
 
-    assert client().outcome(handle).usage.cost_usd == 0.0
+    assert client().usage(handle, 10).cost_usd == 0.0
+
+
+def test_a_streamed_output_file_is_read_line_by_line_across_chunks(litellm_calls, monkeypatch):
+    handle = client().submit(submission(3))
+    litellm = get_litellm()
+    output = "\n".join([output_line("0", [[1.0, 0.0], [0.0, 1.0]]), output_line("1", [[0.5, 0.5]])])
+    output_bytes = output.encode()
+    split_inside_a_line = len(output_bytes) // 3
+    monkeypatch.setattr(
+        litellm,
+        "retrieve_batch",
+        lambda **arguments: batch("completed", completed=2, output_file_id="file_out"),
+    )
+    monkeypatch.setattr(
+        litellm,
+        "file_content",
+        lambda **arguments: SimpleNamespace(
+            stream_iterator=iter(
+                [output_bytes[:split_inside_a_line], output_bytes[split_inside_a_line:]]
+            )
+        ),
+    )
+
+    vectors, prompt_tokens = read_all(client(), handle)
+
+    assert set(vectors) == {"chunk-0", "chunk-1", "chunk-2"}
+    assert prompt_tokens == 20

@@ -7,7 +7,6 @@ from rag_sdk.chunking.schemas import ChunkerName, ChunkingConfig, ChunkingResult
 from rag_sdk.chunks.schemas import Chunk
 from rag_sdk.core.schemas import DEFAULT_INDEX_ID, FrozenModel, ModelUsage
 from rag_sdk.embedding_batches.schemas import EmbeddingBatchHandle
-from rag_sdk.embeddings.schemas import EmbeddingVector
 
 INGESTION_STEP_CHUNKING = "chunking"
 INGESTION_STEP_EMBEDDING_BATCH = "embedding_batch"
@@ -89,8 +88,6 @@ class PreparedChunking(FrozenModel):
     results: tuple[ChunkingResult, ...]
 
 
-class ProviderBatchVectors(FrozenModel):
-    batch_count: int = 0
-    vectors: dict[str, EmbeddingVector] = Field(default_factory=dict)
+class FinishedBatches(FrozenModel):
+    handles: tuple[EmbeddingBatchHandle, ...] = ()
     fallback_reasons: tuple[str, ...] = ()
-    usage: ModelUsage = ModelUsage()

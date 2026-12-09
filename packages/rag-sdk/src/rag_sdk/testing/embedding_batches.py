@@ -1,6 +1,7 @@
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from typing import ClassVar, override
 
+from rag_sdk.core.batching import batched
 from rag_sdk.core.schemas import ModelUsage
 from rag_sdk.embedding_batches.base import EmbeddingBatchClient
 from rag_sdk.embedding_batches.errors import EmbeddingBatchRejectedError
@@ -8,7 +9,7 @@ from rag_sdk.embedding_batches.schemas import (
     EmbeddingBatchClientName,
     EmbeddingBatchHandle,
     EmbeddingBatchItem,
-    EmbeddingBatchOutcome,
+    EmbeddingBatchPage,
     EmbeddingBatchState,
     EmbeddingBatchStatus,
     EmbeddingBatchSubmission,
@@ -18,6 +19,7 @@ from rag_sdk.tracing.base import TracingRuntime
 
 FAKE_BATCH_ID_PREFIX = "fake-batch"
 FAKE_MAX_ITEMS_PER_BATCH = 10_000
+FAKE_RESULT_PAGE_ITEMS = 2
 COMPLETED_ONLY: tuple[EmbeddingBatchState, ...] = ("completed",)
 
 
@@ -77,7 +79,7 @@ class FakeEmbeddingBatchClient(EmbeddingBatchClient):
         return EmbeddingBatchStatus(state=state, done=done, total=item_count)
 
     @override
-    def _outcome(self, handle: EmbeddingBatchHandle) -> EmbeddingBatchOutcome:
+    def _outcome_pages(self, handle: EmbeddingBatchHandle) -> Iterator[EmbeddingBatchPage]:
         items = self._items_by_batch_id[handle.batch_id]
         completed = self._states_by_batch_id.get(handle.batch_id) == "completed"
         embedded_items = [
@@ -86,8 +88,12 @@ class FakeEmbeddingBatchClient(EmbeddingBatchClient):
             if item.item_id not in self._failed_item_ids
             and (completed or item.item_id in self._partial_item_ids)
         ]
-        return EmbeddingBatchOutcome(
-            vectors={item.item_id: deterministic_vector(item.text) for item in embedded_items},
-            failed_item_ids=tuple(item.item_id for item in items if item not in embedded_items),
-            usage=ModelUsage(prompt_tokens=len(embedded_items), cost_usd=0.0),
-        )
+        for page_items in batched(embedded_items, FAKE_RESULT_PAGE_ITEMS):
+            yield EmbeddingBatchPage(
+                vectors={item.item_id: deterministic_vector(item.text) for item in page_items},
+                prompt_tokens=len(page_items),
+            )
+
+    @override
+    def _usage(self, handle: EmbeddingBatchHandle, prompt_tokens: int) -> ModelUsage:
+        return ModelUsage(prompt_tokens=prompt_tokens, cost_usd=0.0)

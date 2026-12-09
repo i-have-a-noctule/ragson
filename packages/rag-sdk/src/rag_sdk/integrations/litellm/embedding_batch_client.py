@@ -1,5 +1,5 @@
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import AbstractContextManager
 from functools import partial
 from typing import ClassVar, Literal, override
@@ -28,7 +28,7 @@ from rag_sdk.embedding_batches.openai_batch_format import (
 from rag_sdk.embedding_batches.schemas import (
     EmbeddingBatchClientName,
     EmbeddingBatchHandle,
-    EmbeddingBatchOutcome,
+    EmbeddingBatchPage,
     EmbeddingBatchStatus,
     EmbeddingBatchSubmission,
 )
@@ -45,6 +45,9 @@ INPUT_FILE_PURPOSE = "batch"
 INPUT_FILE_ID_KEY = "input_file_id"
 REQUEST_METHOD = "POST"
 OPENAI_MAX_REQUESTS_PER_BATCH = 50_000
+RESULT_PAGE_VECTORS = 1024
+STREAM_ITERATOR_ATTRIBUTE = "stream_iterator"
+LINE_SEPARATOR = b"\n"
 
 
 class LiteLLMEmbeddingBatchClient(EmbeddingBatchClient):
@@ -143,20 +146,28 @@ class LiteLLMEmbeddingBatchClient(EmbeddingBatchClient):
         )
 
     @override
-    def _outcome(self, handle: EmbeddingBatchHandle) -> EmbeddingBatchOutcome:
-        batch = self._retrieve_batch(handle)
-        rows = self._result_rows(batch.output_file_id) if batch.output_file_id else []
-        read = read_rows(handle, rows)
+    def _outcome_pages(self, handle: EmbeddingBatchHandle) -> Iterator[EmbeddingBatchPage]:
+        output_file_id = self._retrieve_batch(handle).output_file_id
+        if output_file_id is None:
+            return
+        page_rows: list[ResultRow] = []
+        page_vector_count = 0
+        for row in self._result_rows(output_file_id):
+            page_rows.append(row)
+            page_vector_count += _vector_count(row)
+            if page_vector_count >= RESULT_PAGE_VECTORS:
+                yield read_rows(handle, page_rows)
+                page_rows = []
+                page_vector_count = 0
+        if page_rows:
+            yield read_rows(handle, page_rows)
+
+    @override
+    def _usage(self, handle: EmbeddingBatchHandle, prompt_tokens: int) -> ModelUsage:
         price_per_token = batch_input_cost_per_token(self._call_arguments.model)
-        return EmbeddingBatchOutcome(
-            vectors=read.vectors,
-            failed_item_ids=read.failed_item_ids,
-            usage=ModelUsage(
-                prompt_tokens=read.prompt_tokens,
-                cost_usd=(
-                    read.prompt_tokens * price_per_token if price_per_token is not None else None
-                ),
-            ),
+        return ModelUsage(
+            prompt_tokens=prompt_tokens,
+            cost_usd=prompt_tokens * price_per_token if price_per_token is not None else None,
         )
 
     def _retrieve_batch(self, handle: EmbeddingBatchHandle) -> Batch:
@@ -171,7 +182,7 @@ class LiteLLMEmbeddingBatchClient(EmbeddingBatchClient):
                 )
             )
 
-    def _result_rows(self, output_file_id: str) -> list[ResultRow]:
+    def _result_rows(self, output_file_id: str) -> Iterator[ResultRow]:
         litellm = get_litellm()
         with self._read_errors("embedding batch results"):
             content = self._with_retries(
@@ -179,16 +190,19 @@ class LiteLLMEmbeddingBatchClient(EmbeddingBatchClient):
                     litellm.file_content,
                     file_id=output_file_id,
                     custom_llm_provider=self._batch_provider,
+                    stream=True,
                     **self._call_arguments.keyword_arguments,
                 )
             )
-        output_lines = [line for line in content.content.decode().splitlines() if line.strip()]
-        try:
-            return [ResultRow.model_validate_json(line) for line in output_lines]
-        except ValidationError as error:
-            raise EmbeddingBatchFailedError(
-                f"embedding batch results unreadable: {error}"
-            ) from None
+            # litellm streams OpenAI files; for Azure it returns the whole file instead.
+            byte_chunks = getattr(content, STREAM_ITERATOR_ATTRIBUTE, None) or (content.content,)
+            for line in _lines(byte_chunks):
+                try:
+                    yield ResultRow.model_validate_json(line)
+                except ValidationError as error:
+                    raise EmbeddingBatchFailedError(
+                        f"embedding batch results unreadable: {error}"
+                    ) from None
 
     def _read_errors(self, operation: str) -> AbstractContextManager[None]:
         return translated_litellm_errors(
@@ -203,6 +217,21 @@ class LiteLLMEmbeddingBatchClient(EmbeddingBatchClient):
         return call_with_retries(
             operation, max_attempts=self._max_attempts, random_seed=self._random_seed
         )
+
+
+def _vector_count(row: ResultRow) -> int:
+    body = row.response.body if row.response else None
+    return len(body.data) if body else 0
+
+
+def _lines(byte_chunks: Iterable[bytes]) -> Iterator[bytes]:
+    pending = b""
+    for byte_chunk in byte_chunks:
+        pending += byte_chunk
+        *complete_lines, pending = pending.split(LINE_SEPARATOR)
+        yield from (line for line in complete_lines if line.strip())
+    if pending.strip():
+        yield pending
 
 
 def _batch_error_reason(errors: Errors | None) -> str | None:

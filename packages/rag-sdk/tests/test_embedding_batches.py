@@ -23,20 +23,26 @@ def submission(*texts: str) -> EmbeddingBatchSubmission:
     )
 
 
+def read_all(batch_client, batch_handle) -> tuple[dict[str, tuple[float, ...]], int]:
+    pages = list(batch_client.outcome_pages(batch_handle))
+    vectors = {item_id: vector for page in pages for item_id, vector in page.vectors.items()}
+    return vectors, sum(page.prompt_tokens for page in pages)
+
+
 def test_a_completed_batch_returns_one_vector_per_item():
     client = FakeEmbeddingBatchClient()
     handle = client.submit(submission("alpha beta", "gamma delta"))
 
     status = client.poll(handle)
-    outcome = client.outcome(handle)
+    vectors, prompt_tokens = read_all(client, handle)
 
     assert status.state == "completed"
     assert status.done == status.total == 2
-    assert outcome.vectors == {
+    assert prompt_tokens == 2
+    assert vectors == {
         "chunk-0": deterministic_vector("alpha beta"),
         "chunk-1": deterministic_vector("gamma delta"),
     }
-    assert outcome.dimensions == len(deterministic_vector("alpha beta"))
 
 
 def test_a_batch_stays_open_until_its_scripted_state_completes():
@@ -53,10 +59,9 @@ def test_failed_items_are_reported_apart_from_the_vectors():
     handle = client.submit(submission("alpha beta", "gamma delta"))
     client.poll(handle)
 
-    outcome = client.outcome(handle)
+    vectors, _ = read_all(client, handle)
 
-    assert set(outcome.vectors) == {"chunk-0"}
-    assert outcome.failed_item_ids == ("chunk-1",)
+    assert set(vectors) == {"chunk-0"}
 
 
 def test_a_rejected_submit_raises_the_rejection():
@@ -105,4 +110,4 @@ def test_an_outcome_with_mixed_dimensions_is_refused(monkeypatch):
     )
 
     with pytest.raises(EmbeddingDimensionsMismatchError):
-        client.outcome(handle)
+        read_all(client, handle)

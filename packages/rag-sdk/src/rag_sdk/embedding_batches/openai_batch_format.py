@@ -10,6 +10,7 @@ from rag_sdk.core.schemas import JsonObject
 from rag_sdk.embedding_batches.schemas import (
     EmbeddingBatchHandle,
     EmbeddingBatchItem,
+    EmbeddingBatchPage,
     EmbeddingBatchState,
 )
 from rag_sdk.embeddings.schemas import EmbeddingVector
@@ -57,12 +58,6 @@ class ResultRow(_ResultModel):
     response: ResultResponse | None = None
 
 
-class ReadRows(_ResultModel):
-    vectors: dict[str, EmbeddingVector]
-    failed_item_ids: tuple[str, ...]
-    prompt_tokens: int
-
-
 def provider_state(provider_status: str) -> EmbeddingBatchState:
     return STATE_BY_PROVIDER_STATUS.get(provider_status, "failed")
 
@@ -87,7 +82,7 @@ def _request_count(handle: EmbeddingBatchHandle) -> int:
     return math.ceil(len(handle.item_ids) / handle.items_per_request)
 
 
-def read_rows(handle: EmbeddingBatchHandle, rows: Iterable[ResultRow]) -> ReadRows:
+def read_rows(handle: EmbeddingBatchHandle, rows: Iterable[ResultRow]) -> EmbeddingBatchPage:
     request_count = _request_count(handle)
     vectors: dict[str, EmbeddingVector] = {}
     prompt_tokens = 0
@@ -106,5 +101,4 @@ def read_rows(handle: EmbeddingBatchHandle, rows: Iterable[ResultRow]) -> ReadRo
         for item_id, embedding in zip(item_ids, embeddings, strict=True):
             vectors[item_id] = embedding.embedding
         prompt_tokens += response.body.usage.prompt_tokens if response.body.usage else 0
-    failed_item_ids = tuple(item_id for item_id in handle.item_ids if item_id not in vectors)
-    return ReadRows(vectors=vectors, failed_item_ids=failed_item_ids, prompt_tokens=prompt_tokens)
+    return EmbeddingBatchPage(vectors=vectors, prompt_tokens=prompt_tokens)

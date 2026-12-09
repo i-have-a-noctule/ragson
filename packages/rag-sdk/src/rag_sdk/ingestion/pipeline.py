@@ -39,7 +39,6 @@ from rag_sdk.ingestion.schemas import (
     IngestionReport,
     IngestionRequest,
     PreparedChunking,
-    ProviderBatchVectors,
     SourceFingerprint,
 )
 from rag_sdk.knowledge.base import KnowledgeBaseLoader
@@ -140,6 +139,52 @@ def _lexical_in_sync(
         and lexical_collection.manifest.last_ingested_at == existing.manifest.last_ingested_at
         and lexical_collection.manifest.language is language
     )
+
+
+class _ChunkWriter:
+    def __init__(
+        self,
+        *,
+        vector_store: VectorStore,
+        lexical_store: LexicalStore,
+        collection: str,
+        language: TextLanguage,
+        progress: ProgressListener,
+        chunk_count: int,
+        expected_dimensions: int | None,
+    ) -> None:
+        self._vector_store = vector_store
+        self._lexical_store = lexical_store
+        self.collection = collection
+        self._language = language
+        self._progress = progress
+        self._chunk_count = chunk_count
+        self.expected_dimensions = expected_dimensions
+        self.written_ids: set[str] = set()
+
+    def write(self, chunks: tuple[Chunk, ...], vectors: tuple[EmbeddingVector, ...]) -> None:
+        dimensions = uniform_dimensions(vectors)
+        if self.expected_dimensions is not None and dimensions != self.expected_dimensions:
+            raise EmbeddingDimensionsChangedError(
+                collection=self.collection,
+                stored_dimensions=self.expected_dimensions,
+                embedded_dimensions=dimensions,
+            )
+        self.expected_dimensions = dimensions
+        self._vector_store.upsert(
+            VectorUpsertRequest(collection=self.collection, chunks=chunks, vectors=vectors)
+        )
+        self._lexical_store.upsert(
+            LexicalUpsertRequest(collection=self.collection, language=self._language, chunks=chunks)
+        )
+        self.written_ids.update(chunk.chunk_id for chunk in chunks)
+        self._progress(
+            ProgressUpdate(
+                step=INGESTION_STEP_EMBEDDING,
+                done=len(self.written_ids),
+                total=self._chunk_count,
+            )
+        )
 
 
 class IngestionPipeline:
@@ -546,84 +591,69 @@ class IngestionPipeline:
         use_provider_batch: bool,
         stop_requested: threading.Event | None,
     ) -> EmbeddedChunks:
+        writer = _ChunkWriter(
+            vector_store=self._vector_store,
+            lexical_store=self._lexical_store,
+            collection=collection,
+            language=language,
+            progress=progress,
+            chunk_count=len(chunks),
+            expected_dimensions=stored_dimensions,
+        )
+        progress(ProgressUpdate(step=INGESTION_STEP_EMBEDDING, done=0, total=len(chunks)))
         provider_batch_embedding = self._provider_batch_embedding if use_provider_batch else None
-        provider_batch = (
-            self._provider_batch_vectors(
-                provider_batch_embedding, collection, chunks, progress, stop_requested
+        usage = (
+            self._write_provider_batches(
+                provider_batch_embedding, writer, chunks, progress, stop_requested
             )
             if provider_batch_embedding is not None
-            else ProviderBatchVectors()
+            else ModelUsage()
         )
-        chunk_count = len(chunks)
-        progress(ProgressUpdate(step=INGESTION_STEP_EMBEDDING, done=0, total=chunk_count))
-        expected_dimensions = stored_dimensions
-        usage = provider_batch.usage
-        upserted_count = 0
-        for batch in batched(chunks, self._config.embed_batch_size):
-            vectors, synchronous_usage = self._vectors_for(batch, provider_batch.vectors)
-            dimensions = uniform_dimensions(vectors)
-            if expected_dimensions is not None and dimensions != expected_dimensions:
-                raise EmbeddingDimensionsChangedError(
-                    collection=collection,
-                    stored_dimensions=expected_dimensions,
-                    embedded_dimensions=dimensions,
-                )
-            expected_dimensions = dimensions
-            self._vector_store.upsert(
-                VectorUpsertRequest(collection=collection, chunks=batch, vectors=vectors)
+        remaining_chunks = [chunk for chunk in chunks if chunk.chunk_id not in writer.written_ids]
+        for batch in batched(remaining_chunks, self._config.embed_batch_size):
+            embedding = self._embedding_model.embed(
+                EmbeddingRequest(texts=tuple(chunk.text for chunk in batch), input_type="document")
             )
-            self._lexical_store.upsert(
-                LexicalUpsertRequest(collection=collection, language=language, chunks=batch)
-            )
-            usage = usage.plus(synchronous_usage)
-            upserted_count += len(batch)
-            progress(
-                ProgressUpdate(
-                    step=INGESTION_STEP_EMBEDDING, done=upserted_count, total=chunk_count
-                )
-            )
+            writer.write(batch, embedding.vectors)
+            usage = usage.plus(embedding.usage)
         if provider_batch_embedding is not None:
             provider_batch_embedding.forget(collection)
-        return EmbeddedChunks(dimensions=expected_dimensions, usage=usage)
+        return EmbeddedChunks(dimensions=writer.expected_dimensions, usage=usage)
 
-    def _provider_batch_vectors(
+    def _write_provider_batches(
         self,
         provider_batch_embedding: ProviderBatchEmbedding,
-        collection: str,
+        writer: "_ChunkWriter",
         chunks: Sequence[Chunk],
         progress: ProgressListener,
         stop_requested: threading.Event | None,
-    ) -> ProviderBatchVectors:
-        provider_batch = provider_batch_embedding.collect(
-            collection, chunks, progress, stop_requested=stop_requested
+    ) -> ModelUsage:
+        finished = provider_batch_embedding.finished_batches(
+            writer.collection, chunks, progress, stop_requested=stop_requested
         )
-        fallback_count = len(chunks) - len(provider_batch.vectors)
-        if provider_batch.batch_count and fallback_count:
+        chunks_by_id = {chunk.chunk_id: chunk for chunk in chunks}
+        usage = ModelUsage()
+        for handle in finished.handles:
+            prompt_tokens = 0
+            for page in provider_batch_embedding.pages(handle):
+                page_chunks = [
+                    chunks_by_id[item_id]
+                    for item_id in page.vectors
+                    if item_id in chunks_by_id and item_id not in writer.written_ids
+                ]
+                for batch in batched(page_chunks, self._config.embed_batch_size):
+                    writer.write(batch, tuple(page.vectors[chunk.chunk_id] for chunk in batch))
+                prompt_tokens += page.prompt_tokens
+            usage = usage.plus(provider_batch_embedding.usage(handle, prompt_tokens))
+        fallback_count = len(chunks) - len(writer.written_ids)
+        if finished.handles and fallback_count:
             logger.warning(
                 "embedding_batch_fallback",
-                collection=collection,
+                collection=writer.collection,
                 chunks=fallback_count,
-                reasons=list(provider_batch.fallback_reasons),
+                reasons=list(finished.fallback_reasons),
             )
-        return provider_batch
-
-    def _vectors_for(
-        self, chunks: Sequence[Chunk], batch_vectors: dict[str, EmbeddingVector]
-    ) -> tuple[tuple[EmbeddingVector, ...], ModelUsage]:
-        missing_texts = tuple(chunk.text for chunk in chunks if chunk.chunk_id not in batch_vectors)
-        if not missing_texts:
-            return tuple(batch_vectors[chunk.chunk_id] for chunk in chunks), ModelUsage()
-        embedding = self._embedding_model.embed(
-            EmbeddingRequest(texts=missing_texts, input_type="document")
-        )
-        synchronous_vectors = iter(embedding.vectors)
-        vectors = tuple(
-            batch_vectors[chunk.chunk_id]
-            if chunk.chunk_id in batch_vectors
-            else next(synchronous_vectors)
-            for chunk in chunks
-        )
-        return vectors, embedding.usage
+        return usage
 
     def _sync_graph_if_changed(
         self, bundle: KnowledgeBundle, progress: ProgressListener

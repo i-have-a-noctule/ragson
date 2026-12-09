@@ -1,12 +1,12 @@
 import hashlib
 import threading
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 
 from rag_sdk.chunks.schemas import Chunk
 from rag_sdk.core.batching import batched
 from rag_sdk.core.logging import get_logger
 from rag_sdk.core.progress import ProgressListener, ProgressUpdate
-from rag_sdk.core.schemas import summed_usage
+from rag_sdk.core.schemas import ModelUsage
 from rag_sdk.embedding_batches.base import EmbeddingBatchClient
 from rag_sdk.embedding_batches.errors import (
     EmbeddingBatchFailedError,
@@ -16,7 +16,7 @@ from rag_sdk.embedding_batches.errors import (
 from rag_sdk.embedding_batches.schemas import (
     EmbeddingBatchHandle,
     EmbeddingBatchItem,
-    EmbeddingBatchOutcome,
+    EmbeddingBatchPage,
     EmbeddingBatchStatus,
     EmbeddingBatchSubmission,
 )
@@ -25,7 +25,7 @@ from rag_sdk.ingestion.errors import IngestionInterruptedError
 from rag_sdk.ingestion.schemas import (
     INGESTION_STEP_EMBEDDING_BATCH,
     EmbeddingBatchCheckpoint,
-    ProviderBatchVectors,
+    FinishedBatches,
 )
 
 logger = get_logger(__name__)
@@ -46,6 +46,10 @@ def chunk_digest(chunks: Sequence[Chunk]) -> str:
 
 def _open_status(handle: EmbeddingBatchHandle) -> EmbeddingBatchStatus:
     return EmbeddingBatchStatus(state="in_progress", total=len(handle.item_ids))
+
+
+def _ended_reason(status: EmbeddingBatchStatus) -> str:
+    return status.reason or f"the batch ended {status.state}"
 
 
 def _submission(chunks: Sequence[Chunk]) -> EmbeddingBatchSubmission:
@@ -96,40 +100,41 @@ class ProviderBatchEmbedding:
             )
         self._wait(collection, handles, progress, stop_requested)
 
-    def collect(
+    def finished_batches(
         self,
         collection: str,
         chunks: Sequence[Chunk],
         progress: ProgressListener,
         *,
         stop_requested: threading.Event | None,
-    ) -> ProviderBatchVectors:
+    ) -> FinishedBatches:
         handles = self._resumed_handles(collection, chunk_digest(chunks))
         statuses = self._wait(collection, handles, progress, stop_requested)
-        outcomes: list[EmbeddingBatchOutcome] = []
-        fallback_reasons: list[str] = []
-        for handle in handles:
-            status = statuses[handle.batch_id]
-            if status.state != "completed":
-                fallback_reasons.append(status.reason or f"the batch ended {status.state}")
-            try:
-                outcome = self._client.outcome(handle)
-            except (EmbeddingBatchFailedError, EmbeddingBatchUnavailableError) as error:
-                fallback_reasons.append(str(error))
-                continue
-            if outcome.failed_item_ids:
-                fallback_reasons.append(f"{len(outcome.failed_item_ids)} items failed")
-            outcomes.append(outcome)
-        return ProviderBatchVectors(
-            batch_count=len(handles),
-            vectors={
-                item_id: vector
-                for outcome in outcomes
-                for item_id, vector in outcome.vectors.items()
-            },
-            fallback_reasons=tuple(fallback_reasons),
-            usage=summed_usage(outcome.usage for outcome in outcomes),
+        return FinishedBatches(
+            handles=handles,
+            fallback_reasons=tuple(
+                _ended_reason(statuses[handle.batch_id])
+                for handle in handles
+                if statuses[handle.batch_id].state != "completed"
+            ),
         )
+
+    def pages(self, handle: EmbeddingBatchHandle) -> Iterator[EmbeddingBatchPage]:
+        try:
+            yield from self._client.outcome_pages(handle)
+        except (EmbeddingBatchFailedError, EmbeddingBatchUnavailableError) as error:
+            logger.warning(
+                "embedding_batch_results_unreadable", batch_id=handle.batch_id, reason=str(error)
+            )
+
+    def usage(self, handle: EmbeddingBatchHandle, prompt_tokens: int) -> ModelUsage:
+        try:
+            return self._client.usage(handle, prompt_tokens)
+        except (EmbeddingBatchFailedError, EmbeddingBatchUnavailableError) as error:
+            logger.warning(
+                "embedding_batch_usage_unreadable", batch_id=handle.batch_id, reason=str(error)
+            )
+            return ModelUsage(prompt_tokens=prompt_tokens)
 
     def forget(self, collection: str) -> None:
         self._checkpoints.clear(collection)

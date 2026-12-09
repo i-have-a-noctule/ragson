@@ -77,6 +77,12 @@ def result_row(custom_id: str, vectors: list[list[float]]) -> dict:
     }
 
 
+def read_all(batch_client, batch_handle) -> tuple[dict[str, tuple[float, ...]], int]:
+    pages = list(batch_client.outcome_pages(batch_handle))
+    vectors = {item_id: vector for page in pages for item_id, vector in page.vectors.items()}
+    return vectors, sum(page.prompt_tokens for page in pages)
+
+
 def test_submit_puts_the_requests_last_and_sends_no_input_type(monkeypatch):
     sent = respond(
         monkeypatch,
@@ -177,17 +183,16 @@ def test_outcome_pages_the_results_and_matches_rows_by_custom_id(monkeypatch):
         },
     )
 
-    outcome = client().outcome(handle())
+    vectors, prompt_tokens = read_all(client(), handle())
 
-    assert outcome.vectors == {
+    assert vectors == {
         "chunk-0": (1.0, 0.0),
         "chunk-1": (0.0, 1.0),
         "chunk-2": (0.5, 0.5),
     }
-    assert outcome.failed_item_ids == ()
-    assert outcome.usage.cost_usd == 0.25
-    assert outcome.usage.prompt_tokens == 14
-    assert sent[2]["params"] == {"limit": 1000, "cursor": "page-2"}
+    assert prompt_tokens == 14
+    assert client().usage(handle(), prompt_tokens).cost_usd == 0.25
+    assert sent[1]["params"] == {"limit": 1000, "cursor": "page-2"}
 
 
 def test_an_errored_row_leaves_its_items_failed(monkeypatch):
@@ -211,11 +216,10 @@ def test_an_errored_row_leaves_its_items_failed(monkeypatch):
         },
     )
 
-    outcome = client().outcome(handle())
+    vectors, _ = read_all(client(), handle())
 
-    assert set(outcome.vectors) == {"chunk-2"}
-    assert outcome.failed_item_ids == ("chunk-0", "chunk-1")
-    assert outcome.usage.cost_usd is None
+    assert set(vectors) == {"chunk-2"}
+    assert client().usage(handle(), 0).cost_usd is None
 
 
 def test_a_poll_that_keeps_hitting_the_rate_limit_is_unavailable_not_failed(monkeypatch):

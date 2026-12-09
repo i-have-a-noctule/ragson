@@ -1,17 +1,19 @@
 from abc import abstractmethod
+from collections.abc import Iterator
 from typing import ClassVar, final
 
 from rag_sdk.core.component import ModelBackedComponent
+from rag_sdk.core.schemas import ModelUsage
 from rag_sdk.embedding_batches.errors import EmbeddingBatchTooLargeError
 from rag_sdk.embedding_batches.schemas import (
     EmbeddingBatchClientName,
     EmbeddingBatchHandle,
-    EmbeddingBatchOutcome,
+    EmbeddingBatchPage,
     EmbeddingBatchStatus,
     EmbeddingBatchSubmission,
 )
 from rag_sdk.embeddings.base import uniform_dimensions
-from rag_sdk.tracing.payloads import observation_usage
+from rag_sdk.embeddings.errors import EmbeddingDimensionsMismatchError
 from rag_sdk.tracing.schemas import ObservationUpdate, SpanRequest
 
 
@@ -51,7 +53,7 @@ class EmbeddingBatchClient(ModelBackedComponent):
             return status
 
     @final
-    def outcome(self, handle: EmbeddingBatchHandle) -> EmbeddingBatchOutcome:
+    def outcome_pages(self, handle: EmbeddingBatchHandle) -> Iterator[EmbeddingBatchPage]:
         span = SpanRequest(
             name=self.span_name("outcome"),
             metadata={
@@ -61,20 +63,25 @@ class EmbeddingBatchClient(ModelBackedComponent):
             },
         )
         with self._tracing.span(span) as observation:
-            outcome = self._outcome(handle)
-            vectors = tuple(outcome.vectors.values())
-            dimensions = uniform_dimensions(vectors) if vectors else None
+            dimensions: int | None = None
+            embedded_count = 0
+            for page in self._outcome_pages(handle):
+                page_dimensions = _page_dimensions(page)
+                if page_dimensions is not None:
+                    if dimensions is not None and page_dimensions != dimensions:
+                        raise EmbeddingDimensionsMismatchError(
+                            dimensions=(dimensions, page_dimensions)
+                        )
+                    dimensions = page_dimensions
+                embedded_count += len(page.vectors)
+                yield page
             observation.update(
-                ObservationUpdate(
-                    metadata={
-                        "dimensions": dimensions,
-                        "embedded": len(vectors),
-                        "failed": len(outcome.failed_item_ids),
-                    },
-                    usage=observation_usage(outcome.usage),
-                )
+                ObservationUpdate(metadata={"dimensions": dimensions, "embedded": embedded_count})
             )
-            return outcome.model_copy(update={"dimensions": dimensions})
+
+    @final
+    def usage(self, handle: EmbeddingBatchHandle, prompt_tokens: int) -> ModelUsage:
+        return self._usage(handle, prompt_tokens)
 
     @abstractmethod
     def _submit(self, request: EmbeddingBatchSubmission) -> EmbeddingBatchHandle: ...
@@ -83,4 +90,12 @@ class EmbeddingBatchClient(ModelBackedComponent):
     def _poll(self, handle: EmbeddingBatchHandle) -> EmbeddingBatchStatus: ...
 
     @abstractmethod
-    def _outcome(self, handle: EmbeddingBatchHandle) -> EmbeddingBatchOutcome: ...
+    def _outcome_pages(self, handle: EmbeddingBatchHandle) -> Iterator[EmbeddingBatchPage]: ...
+
+    @abstractmethod
+    def _usage(self, handle: EmbeddingBatchHandle, prompt_tokens: int) -> ModelUsage: ...
+
+
+def _page_dimensions(page: EmbeddingBatchPage) -> int | None:
+    vectors = tuple(page.vectors.values())
+    return uniform_dimensions(vectors) if vectors else None

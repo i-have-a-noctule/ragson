@@ -86,4 +86,5 @@ flowchart LR
 - A resume forgets a pending build only for a permanent cause (connection, role or model gone, knowledge base gone); a transient cause keeps the row for the next boot.
 - The SDK default checkpoint store is in memory per pipeline, so a pipeline with a batch client never discards a paid batch.
 - The MongoDB app database connector was removed on request of the user; the Mongo store of this plan was removed with it.
-- Not done: the memory and Mongo-size findings of the bug sweep (all batch vectors are held in memory before the upsert), and the polish subagent.
+- Batch results are read page by page (`EmbeddingBatchClient.outcome_pages`, litellm streams the OpenAI output file) and each page is written before the next is read, so only chunk ids stay in memory. The Mongo-size finding went away with the MongoDB removal.
+- Not done: the polish subagent.
