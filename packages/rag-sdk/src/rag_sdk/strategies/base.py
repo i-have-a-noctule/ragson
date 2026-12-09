@@ -107,7 +107,6 @@ class RerankAndAnswerStrategy(RAGStrategy):
     requirements: ClassVar[frozenset[StrategyRequirement]] = frozenset(
         {StrategyRequirement.RERANKER}
     )
-    rerank_step_name: ClassVar[str]
 
     def __init__(
         self,
@@ -150,7 +149,7 @@ class RerankAndAnswerStrategy(RAGStrategy):
         )
         selection = select_context(self._context_selectors, reranking.candidates, self._top_k)
         run.record_reranking(
-            self.rerank_step_name,
+            f"rerank.{reranking.reranker}",
             reranking,
             selection.passages,
             self._rerank_details(reranking, selection),

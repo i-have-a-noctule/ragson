@@ -9,14 +9,14 @@ from rag_sdk.strategies.pipeline import (
     PipelineStageSpec,
 )
 
-LLM_RERANK = PipelineStageSpec(
+RERANK = PipelineStageSpec(
     id="rerank",
-    label="LLM rerank",
+    label="Rerank",
     kind="scoring",
     model_call=ModelCallSpec(
-        role="once", does="Reads the fused candidates together and reorders them."
+        role="once", does="Scores every fused candidate against the query and reorders them."
     ),
-    parameter_names=("rerank_candidate_count",),
+    parameter_names=("reranker", "rerank_candidate_count"),
 )
 
 
@@ -24,6 +24,5 @@ class HybridBM25RerankRAGStrategy(RerankAndAnswerStrategy):
     name = "hybrid_bm25_rerank"
     label = "Hybrid + rerank"
     short_label = "Rerank"
-    description = "Hybrid candidates, reordered by an LLM listwise reranker."
-    pipeline = ((VECTOR, BM25), (FUSION,), (LLM_RERANK,), (SELECT,), (ANSWER,))
-    rerank_step_name = "rerank.llm"
+    description = "Hybrid candidates, reordered by a rerank model or a decision model."
+    pipeline = ((VECTOR, BM25), (FUSION,), (RERANK,), (SELECT,), (ANSWER,))

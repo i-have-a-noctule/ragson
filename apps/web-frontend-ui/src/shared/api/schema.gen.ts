@@ -1553,6 +1553,7 @@ export interface components {
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
              *         "rerank_candidate_count": 20,
+             *         "reranker": "model",
              *         "top_k": 5
              *       },
              *       "knowledge_graph": {
@@ -1914,6 +1915,7 @@ export interface components {
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
              *         "rerank_candidate_count": 20,
+             *         "reranker": "model",
              *         "top_k": 5
              *       },
              *       "knowledge_graph": {
@@ -2307,10 +2309,16 @@ export interface components {
             rank_fusion_smoothing_constant: number;
             /**
              * Candidates to rerank
-             * @description Size of the hybrid pool the LLM scores in one prompt. Listwise rerankers use a 20-passage window; a passage cut here can never be recovered by the reranker.
+             * @description Size of the hybrid pool the reranker scores. A passage cut here can never be recovered by the reranker.
              * @default 20
              */
             rerank_candidate_count: number;
+            /**
+             * Reranker
+             * @description The model that scores the candidates. A rerank model is built for this task; a decision model gives a calibrated probability for each passage.
+             * @default model
+             */
+            reranker: components["schemas"]["RerankerKind"];
             /**
              * Passages per answer
              * @description How many passages reach the answer prompt. Past roughly 10, extra passages cost tokens and bury the useful ones in the middle of the prompt.
@@ -3300,6 +3308,11 @@ export interface components {
             /** @default table_profiles */
             tabular_strategy: components["schemas"]["TabularStrategy"];
         };
+        /**
+         * RerankerKind
+         * @enum {string}
+         */
+        RerankerKind: "model" | "decision";
         /** RetrievedChunk */
         RetrievedChunk: {
             /** Breadcrumb */
@@ -3593,6 +3606,7 @@ export interface components {
              *       "rank_fusion": "reciprocal_rank_fusion",
              *       "rank_fusion_smoothing_constant": 60,
              *       "rerank_candidate_count": 20,
+             *       "reranker": "model",
              *       "top_k": 5
              *     }
              */

@@ -5,10 +5,7 @@ import {
 	secretPlaceholderFor,
 } from "./connection-form";
 import { describeDownloadSize, describeModelOption } from "./model-catalog";
-import {
-	describeConnectionForRole,
-	describeRoleDefault,
-} from "./provider-roles";
+import { describeRoleDefault } from "./provider-roles";
 import type {
 	ProviderConnectionView,
 	RoleDefaultsView,
@@ -36,18 +33,12 @@ const defaults: RoleDefaultsView = {
 	sources: { llm: "user" },
 };
 
-test("describes role defaults and listwise rerank connections", () => {
+test("describes role defaults", () => {
 	expect(describeRoleDefault("llm", defaults, [connection])).toBe(
 		"OpenAI prod, gpt-5",
 	);
-	expect(describeRoleDefault("rerank", defaults, [connection])).toBe(
-		"LLM reorders passages",
-	);
+	expect(describeRoleDefault("rerank", defaults, [connection])).toBe("none");
 	expect(describeRoleDefault("embedding", defaults, [connection])).toBe("none");
-	expect(describeConnectionForRole("rerank", connection)).toBe(
-		"OpenAI prod (LLM reorders passages)",
-	);
-	expect(describeConnectionForRole("llm", connection)).toBe("OpenAI prod");
 });
 
 test("describes model options and download sizes", () => {

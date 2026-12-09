@@ -6,8 +6,8 @@ from rag_sdk.embeddings.base import EmbeddingModel
 from rag_sdk.integrations.litellm.language_model import LiteLLMLanguageModel
 from rag_sdk.language_models.base import LanguageModel
 from rag_sdk.reranking.base import Reranker
+from rag_sdk.reranking.rerankers.decision import DecisionReranker
 from rag_sdk.reranking.rerankers.evidence_judge import EvidenceJudgeReranker
-from rag_sdk.reranking.rerankers.llm_listwise import LLMListwiseReranker
 from rag_sdk.tracing.base import TracingRuntime
 from rag_server.application.connections.client_cache import ClientCache
 from rag_server.application.providers.adapters.base import ProviderAdapter
@@ -66,6 +66,9 @@ class ProviderFactory:
 
     def evidence_judge_reranker(self, key: ResolvedRoleKey) -> Reranker:
         return self._evidence_judges.get_or_build(key, partial(self._evidence_judge, key))
+
+    def decision_reranker(self, key: ResolvedRoleKey) -> Reranker:
+        return DecisionReranker(decision_model=self.decision_model(key), tracing=self._tracing)
 
     def decision_model(self, key: ResolvedRoleKey) -> DecisionModel:
         return self._decision_models.get_or_build(key, partial(self._traced_decision_model, key))
@@ -142,10 +145,6 @@ class ProviderFactory:
         )
 
     def _traced_reranker(self, key: ResolvedRoleKey) -> Reranker:
-        if key.via_fallback:
-            return LLMListwiseReranker(
-                language_model=self.language_model(key), tracing=self._tracing
-            )
         return self.build_reranker(self._current_credentials(key), key.model, tracing=self._tracing)
 
     def _evidence_judge(self, key: ResolvedRoleKey) -> Reranker:

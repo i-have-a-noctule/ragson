@@ -5,6 +5,7 @@ from pydantic import TypeAdapter, ValidationError
 
 from rag_sdk.core.ranking import unit_interval
 from rag_sdk.core.schemas import ModelUsage
+from rag_sdk.integrations.litellm.costs import reported_cost_usd
 from rag_sdk.integrations.litellm.error_translation import translated_litellm_errors
 from rag_sdk.integrations.litellm.retries import call_with_retries
 from rag_sdk.integrations.litellm.runtime import get_litellm
@@ -88,5 +89,10 @@ class LiteLLMReranker(Reranker):
                 )
                 for rerank_result in rerank_results
                 if 0 <= rerank_result.index < len(request.chunks)
-            }
+            },
+            usage=ModelUsage(
+                cost_usd=reported_cost_usd(
+                    getattr(response, "_hidden_params", None), self._call_arguments.model
+                )
+            ),
         )

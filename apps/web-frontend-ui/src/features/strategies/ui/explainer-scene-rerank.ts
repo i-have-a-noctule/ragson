@@ -50,26 +50,26 @@ const COLUMNS: { stages: ColumnStage[]; title: string; body: string }[] = [
 		stages: [
 			{
 				kind: "model",
-				title: "LLM rerank",
-				detail: "score 0-10 each",
+				title: "Rerank model",
+				detail: "score 0-1 each",
 				note: "new order",
 				callsModel: true,
 			},
 		],
-		title: "The model reranks",
-		body: "One LLM call reads all 20 passages with the question and scores each from 0 to 10. The strategy sorts by that score and keeps the top 5. If the call fails, the fused order is kept and the run is marked as a fallback.",
+		title: "The rerank model reorders",
+		body: "A rerank model reads each of the 20 passages with the question and scores it from 0 to 1. By default it is a small cross-encoder that runs on this machine; a decision model can score them instead. The strategy sorts by that score and keeps the top 5. If the rerank fails, the fused order is kept and the run is marked as a fallback.",
 	},
 	{
 		stages: [
 			{
 				kind: "answer",
 				title: "Answer",
-				detail: "2nd model call",
+				detail: "model call",
 				callsModel: true,
 			},
 		],
 		title: "Answer",
-		body: "A second model call writes the answer from the reranked top 5. The fiscal calendar is now in it, so the answer can explain the deadline.",
+		body: "The language model writes the answer from the reranked top 5. The fiscal calendar is now in it, so the answer can explain the deadline.",
 	},
 ];
 
@@ -169,6 +169,6 @@ export const rerankScene: ExplainerScene = (root, timeline) => {
 	timeline.step(
 		typed.end + 400,
 		"What to remember",
-		"Reranking puts a reader between search and answer. It costs one model call, and it catches relevance that neither similarity nor keywords can see.",
+		"Reranking puts a reader between search and answer. A rerank model is small and cheap, and it catches relevance that neither similarity nor keywords can see.",
 	);
 };

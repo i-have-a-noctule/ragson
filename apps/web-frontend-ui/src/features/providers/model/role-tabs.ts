@@ -28,7 +28,7 @@ export const ROLE_DESCRIPTIONS: Record<RoleTab, string> = {
 	embedding:
 		"Turns chunks and questions into vectors. Changing it needs an index built with the new model.",
 	rerank:
-		"A reranker scores each retrieved chunk against the question and reorders them before the answer. Without one, the LLM model reorders the passages in one call.",
+		"A reranker scores each retrieved chunk against the question and reorders them before the answer. The default is a small cross-encoder that runs on this machine; Cohere, Jina or Voyage can replace it.",
 	decision:
 		"Makes yes or no calls, such as the correctness check during evaluation. Leave it unset to skip them.",
 };

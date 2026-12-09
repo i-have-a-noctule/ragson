@@ -73,6 +73,7 @@ from rag_server.application.providers.adapters.registry import provider_adapter_
 from rag_server.application.providers.connection_testing import (
     probe_read_only_provider_connections,
 )
+from rag_server.application.providers.default_reranker import ensure_default_reranker_downloaded
 from rag_server.application.providers.factory import ProviderFactory
 from rag_server.application.providers.model_verification import ModelVerifier
 from rag_server.application.providers.openrouter_catalog import OpenRouterCatalogCache
@@ -433,7 +434,16 @@ def _strategy_components_for_key(
         language_model=provider_factory.language_model(providers_key.llm),
         judge_language_model=provider_factory.language_model(providers_key.judge_llm),
         embedding_model=provider_factory.embedding_model(providers_key.embedding),
-        reranker=provider_factory.reranker(providers_key.rerank_or_llm_fallback),
+        reranker=(
+            provider_factory.reranker(providers_key.rerank)
+            if providers_key.rerank is not None
+            else None
+        ),
+        decision_reranker=(
+            provider_factory.decision_reranker(providers_key.decision)
+            if providers_key.decision is not None
+            else None
+        ),
         evidence_judge_reranker=provider_factory.evidence_judge_reranker(providers_key.judge_llm),
         vector_store=infrastructure_factory.vector_store(infrastructure_key.vector_store),
         graph_store=infrastructure_factory.graph_store(infrastructure_key.graph_store),
@@ -662,6 +672,17 @@ def _prepare_providers(app: FastAPI) -> None:
         app.state.vercel_ai_gateway_catalog.warm_up()
 
 
+def _start_default_reranker_download(app: FastAPI) -> None:
+    try:
+        ensure_default_reranker_downloaded(
+            connections=overridden_provider(app, get_provider_connection_service)(),
+            manager=overridden_provider(app, get_local_model_manager)(),
+            registry=app.state.local_model_downloads,
+        )
+    except Exception:
+        logger.exception("default_reranker_download_failed")
+
+
 def _prepare_infrastructure(app: FastAPI, settings: Settings) -> None:
     connections = overridden_provider(app, get_infrastructure_connection_service)()
     _log_secret_rotation(
@@ -751,6 +772,7 @@ async def _bootstrap(app: FastAPI, settings: Settings, stop_requested: threading
 
 
 async def _run_bootstrap(app: FastAPI, settings: Settings, stop_requested: threading.Event) -> None:
+    _start_default_reranker_download(app)
     try:
         await _bootstrap(app, settings, stop_requested)
     except KnowledgeBaseBootstrapStoppedError:

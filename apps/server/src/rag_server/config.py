@@ -31,7 +31,7 @@ class Settings(BaseSettings):
     judge_connection_id: str | None = None
     embedding_connection_id: str | None = None
     decision_connection_id: str | None = None
-    rerank_connection_id: str | None = None
+    rerank_connection_id: str | None = "builtin:local"
 
     embedding_model: str = "openai/text-embedding-3-small"
     chat_model: str = "openai/gpt-6-luna"
@@ -42,7 +42,7 @@ class Settings(BaseSettings):
         default="~typesafe/jev-latest",
         validation_alias=AliasChoices("DECISION_MODEL", "JEV_MODEL", "decision_model"),
     )
-    rerank_model: str = "cohere/rerank-5-fast"
+    rerank_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
     embedding_batch_size: int = 64
 
     provider_connections_database_path: Path = Path("./data/providers.sqlite3")

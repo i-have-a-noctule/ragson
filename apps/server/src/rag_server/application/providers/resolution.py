@@ -17,7 +17,10 @@ from rag_server.application.providers.schemas import (
     ResolvedProvidersKey,
     ResolvedRoleKey,
 )
-from rag_server.application.providers.service import ProviderConnectionService
+from rag_server.application.providers.service import (
+    BROKEN_DEFAULT_ERRORS,
+    ProviderConnectionService,
+)
 from rag_server.config import Settings
 from rag_server.logging_config import get_logger
 
@@ -33,7 +36,7 @@ class ProviderSelectionResolver:
         llm = self._required(ProviderRole.LLM, selections.llm)
         embedding = self._required(ProviderRole.EMBEDDING, selections.embedding)
         judge_llm = self._resolved_judge(selections.judge_llm, llm)
-        rerank = self._optional(ProviderRole.RERANK, selections.rerank)
+        rerank = self._resolved_rerank(selections.rerank)
         decision = self._optional(ProviderRole.DECISION, selections.decision)
         key = ResolvedProvidersKey(
             llm=llm, judge_llm=judge_llm, embedding=embedding, rerank=rerank, decision=decision
@@ -85,6 +88,17 @@ class ProviderSelectionResolver:
             )
         return resolved
 
+    def _resolved_rerank(
+        self, explicit_selection: ProviderSelection | None
+    ) -> ResolvedRoleKey | None:
+        if explicit_selection is not None:
+            return self._optional(ProviderRole.RERANK, explicit_selection)
+        try:
+            return self._optional(ProviderRole.RERANK, None)
+        except BROKEN_DEFAULT_ERRORS as error:
+            logger.warning("default_reranker_unusable", reason=str(error))
+            return None
+
     def _resolved_judge(
         self, explicit_selection: ProviderSelection | None, llm: ResolvedRoleKey
     ) -> ResolvedRoleKey:
@@ -112,8 +126,9 @@ class ProviderSelectionResolver:
             (ProviderRole.LLM, key.llm),
             (ProviderRole.JUDGE_LLM, key.judge_llm),
             (ProviderRole.EMBEDDING, key.embedding),
-            (ProviderRole.RERANK, key.rerank_or_llm_fallback),
         ]
+        if key.rerank is not None:
+            role_keys.append((ProviderRole.RERANK, key.rerank))
         if key.decision is not None:
             role_keys.append((ProviderRole.DECISION, key.decision))
         return tuple(self._role_provenance(role, role_key) for role, role_key in role_keys)

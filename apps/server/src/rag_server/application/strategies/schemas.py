@@ -18,7 +18,8 @@ class StrategyComponents:
     language_model: LanguageModel
     judge_language_model: LanguageModel
     embedding_model: EmbeddingModel
-    reranker: Reranker
+    reranker: Reranker | None
+    decision_reranker: Reranker | None
     evidence_judge_reranker: Reranker
     vector_store: VectorStore
     graph_store: GraphStore | None
@@ -32,4 +33,8 @@ class StrategyComponents:
             if self.graph_store is not None
             else frozenset()
         )
-        return REQUIREMENTS_GUARANTEED_BY_PROVIDERS | graph_requirements
+        has_reranker = self.reranker is not None or self.decision_reranker is not None
+        missing_reranker = (
+            frozenset() if has_reranker else frozenset({StrategyRequirement.RERANKER})
+        )
+        return (REQUIREMENTS_GUARANTEED_BY_PROVIDERS - missing_reranker) | graph_requirements

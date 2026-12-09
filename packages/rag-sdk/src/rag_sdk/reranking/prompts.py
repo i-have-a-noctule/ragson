@@ -17,11 +17,6 @@ SCORE_ANCHORS = """Score each passage from 0 to 10 for how well it answers the q
 - 0: not related.
 Use the numbers between the anchors for passages between them."""
 
-RERANK_INSTRUCTION = f"""You are a relevance assessor for a retrieval system.
-{SCORE_ANCHORS}
-Return exactly one entry for each passage. The id is the number of the passage in the list.
-Respond ONLY with a JSON array: [{{"id": <passage number>, "score": <0-10>}}]. No prose."""
-
 EVIDENCE_JUDGE_INSTRUCTION = f"""You are a strict evidence judge for a retrieval system.
 {SCORE_ANCHORS}
 Then apply these trust rules to the attributes shown for each passage:
@@ -67,35 +62,12 @@ def passage_prompt_request(query: str, chunks: Sequence[RetrievedChunk]) -> Pass
     )
 
 
-def chunk_ids_by_passage_number(request: PassagePromptRequest) -> dict[int, str]:
-    return {passage.passage_number: passage.chunk_id for passage in request.passages}
-
-
 def _rendered_passages(request: PassagePromptRequest, passage_headings: Sequence[str]) -> str:
     passages = PASSAGE_SEPARATOR.join(
         f"{heading}\n{passage.text[:MAXIMUM_PASSAGE_CHARACTERS]}"
         for heading, passage in zip(passage_headings, request.passages, strict=True)
     )
     return f"Query: {request.query}\n\nPassages:\n{passages}"
-
-
-class LLMListwiseRerankPrompt(Prompt):
-    name = PromptName.RERANK_LLM_LISTWISE
-
-    @override
-    def _instruction(self, request: FrozenModel) -> str:
-        return RERANK_INSTRUCTION
-
-    @override
-    def _data(self, request: FrozenModel) -> str:
-        prompt_request = PassagePromptRequest.model_validate(request)
-        return _rendered_passages(
-            prompt_request,
-            [
-                f"{passage.passage_number}. ({passage.concept_path})"
-                for passage in prompt_request.passages
-            ],
-        )
 
 
 class EvidenceJudgePrompt(Prompt):

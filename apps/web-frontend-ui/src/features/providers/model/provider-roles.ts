@@ -38,7 +38,7 @@ export const PROVIDER_ROLES: ProviderRole[] = [
 ];
 
 export const CAPABILITY_ROLES: Record<ProviderCapability, ProviderRole[]> = {
-	llm: ["llm", "judge_llm", "rerank"],
+	llm: ["llm", "judge_llm"],
 	embedding: ["embedding"],
 	decision: ["decision"],
 	rerank: ["rerank"],
@@ -52,15 +52,12 @@ export const isProviderRole = (role: string): role is ProviderRole =>
 export const roleLabel = (role: string) =>
 	isProviderRole(role) ? ROLE_LABELS[role] : role;
 
-// Any LLM connection can rerank, as an LLM listwise reranker.
 export const connectionsForRole = (
 	role: ProviderRole,
 	connections: ProviderConnectionView[],
 ) =>
-	connections.filter(
-		(connection) =>
-			connection.enabled_capabilities.includes(ROLE_CAPABILITY[role]) ||
-			(role === "rerank" && connection.enabled_capabilities.includes("llm")),
+	connections.filter((connection) =>
+		connection.enabled_capabilities.includes(ROLE_CAPABILITY[role]),
 	);
 
 const BACKGROUND_TEST_WINDOW_MS = 30_000;
@@ -77,7 +74,6 @@ export function isAwaitingBackgroundTest(
 
 const ROLE_FALLBACK_LABELS: Partial<Record<ProviderRole, string>> = {
 	judge_llm: "uses LLM",
-	rerank: "LLM reorders passages",
 	decision: "off",
 };
 
@@ -92,15 +88,4 @@ export function describeRoleDefault(
 		(candidate) => candidate.connection_id === selection.connection_id,
 	);
 	return `${connection?.display_name ?? selection.connection_id}, ${selection.model}`;
-}
-
-export function describeConnectionForRole(
-	role: ProviderRole,
-	connection: ProviderConnectionView,
-): string {
-	const isListwiseFallback =
-		role === "rerank" && !connection.enabled_capabilities.includes("rerank");
-	return isListwiseFallback
-		? `${connection.display_name} (LLM reorders passages)`
-		: connection.display_name;
 }

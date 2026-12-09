@@ -1,13 +1,40 @@
 from typing import override
 
+from rag_sdk.reranking.base import Reranker
 from rag_sdk.strategies.base import RAGStrategy
+from rag_sdk.strategies.catalog import REQUIREMENT_UNAVAILABLE_REASONS
+from rag_sdk.strategies.errors import StrategyUnavailableError
 from rag_sdk.strategies.rag_strategies.hybrid_bm25_rerank import HybridBM25RerankRAGStrategy
-from rag_sdk.strategies.schemas import HybridBM25RerankParameters
+from rag_sdk.strategies.schemas import (
+    HybridBM25RerankParameters,
+    RerankerKind,
+    StrategyRequirement,
+)
 from rag_server.application.strategies.builders.base import (
     StrategyBuildContext,
     StrategyBuilder,
     strategy_parameters,
 )
+from rag_server.application.strategies.schemas import StrategyComponents
+
+NO_DECISION_MODEL_REASON = (
+    "no decision model configured; choose one for the Decision role in Models"
+)
+
+
+def chosen_reranker(kind: RerankerKind, components: StrategyComponents) -> Reranker:
+    match kind:
+        case RerankerKind.MODEL:
+            reranker = components.reranker
+            missing_reason = REQUIREMENT_UNAVAILABLE_REASONS[StrategyRequirement.RERANKER]
+        case RerankerKind.DECISION:
+            reranker = components.decision_reranker
+            missing_reason = NO_DECISION_MODEL_REASON
+    if reranker is None:
+        raise StrategyUnavailableError(
+            strategy=HybridBM25RerankRAGStrategy.name, reason=missing_reason
+        )
+    return reranker
 
 
 class HybridBM25RerankStrategyBuilder(StrategyBuilder):
@@ -20,7 +47,7 @@ class HybridBM25RerankStrategyBuilder(StrategyBuilder):
             retriever=context.parts.hybrid_retriever(
                 parameters=parameters, candidate_count=parameters.rerank_candidate_count
             ),
-            reranker=context.parts.components.reranker,
+            reranker=chosen_reranker(parameters.reranker, context.parts.components),
             answer_generator=context.parts.answer_generator(parameters.answer_generator),
             candidate_count=parameters.rerank_candidate_count,
             top_k=parameters.top_k,

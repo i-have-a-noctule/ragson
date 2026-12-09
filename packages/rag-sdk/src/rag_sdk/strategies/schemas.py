@@ -355,15 +355,47 @@ class HybridBM25Parameters(HybridRetrievalParameters):
         return self
 
 
+class RerankerKind(StrEnum):
+    MODEL = "model"
+    DECISION = "decision"
+
+
+RERANKER_KIND_OPTIONS = (
+    ParameterOption(
+        value=RerankerKind.MODEL,
+        label="Rerank model",
+        description="The rerank model of Models: a local cross-encoder or a hosted reranker.",
+    ),
+    ParameterOption(
+        value=RerankerKind.DECISION,
+        label="Decision model",
+        description="The decision model gives each passage the probability that it helps.",
+    ),
+)
+
+
 class HybridBM25RerankParameters(HybridRetrievalParameters):
+    reranker: RerankerKind = Field(
+        default=RerankerKind.MODEL,
+        title="Reranker",
+        description=(
+            "The model that scores the candidates. A rerank model is built for this task; a "
+            "decision model gives a calibrated probability for each passage."
+        ),
+        json_schema_extra=choice_guidance(
+            options=RERANKER_KIND_OPTIONS,
+            recommended_range="Rerank model",
+            sources=(CONTEXTUAL_RETRIEVAL_SOURCE,),
+        ),
+    )
     rerank_candidate_count: int = Field(
         default=20,
         ge=1,
         le=50,
         title="Candidates to rerank",
         description=(
-            "Size of the hybrid pool the LLM scores in one prompt. Listwise rerankers use a "
-            "20-passage window; a passage cut here can never be recovered by the reranker."
+            "Size of the hybrid pool the reranker scores. A passage cut here can never be "
+            "recovered by the reranker."
         ),
         json_schema_extra=parameter_guidance(
             at_least_parameter="top_k",

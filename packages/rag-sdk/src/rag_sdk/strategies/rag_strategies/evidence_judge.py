@@ -34,7 +34,6 @@ class EvidenceJudgeRAGStrategy(RerankAndAnswerStrategy):
     description = "An LLM judge weighs relevance, trust tier, status and staleness."
     pipeline = ((VECTOR, BM25), (FUSION,), (EVIDENCE_JUDGE,), (SELECT,), (ANSWER,))
     requirements = frozenset({StrategyRequirement.EVIDENCE_JUDGE})
-    rerank_step_name = "rerank.evidence_judge"
 
     @override
     def _rerank_details(self, reranking: RerankResult, selection: ContextSelection) -> JsonObject:

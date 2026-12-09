@@ -157,11 +157,7 @@ class ProviderConnectionService(
                 f"connection {connection.connection_id} is locked; set PROVIDER_SECRETS_MASTER_KEYS"
             )
         required_capability = ROLE_CAPABILITY[role]
-        reranks_with_llm = self._reranks_with_llm(role, connection)
-        lacks_required_capability = (
-            required_capability not in connection.enabled_capabilities and not reranks_with_llm
-        )
-        if lacks_required_capability:
+        if required_capability not in connection.enabled_capabilities:
             raise CapabilityNotEnabledError(
                 connection_id=connection.connection_id, capability=required_capability
             )
@@ -179,7 +175,6 @@ class ProviderConnectionService(
             connection_id=connection.connection_id,
             revision=connection.revision,
             model=selection.model,
-            via_fallback=reranks_with_llm,
         )
 
     def verify_selection(
@@ -194,20 +189,7 @@ class ProviderConnectionService(
     def _verification(
         self, role: ProviderRole, connection: ProviderConnection, model: str
     ) -> ModelVerification:
-        capability = (
-            ProviderCapability.LLM
-            if self._reranks_with_llm(role, connection)
-            else ROLE_CAPABILITY[role]
-        )
-        return self._model_verifier.verify(connection.provider_type, capability, model)
-
-    @staticmethod
-    def _reranks_with_llm(role: ProviderRole, connection: ProviderConnection) -> bool:
-        return (
-            role is ProviderRole.RERANK
-            and ProviderCapability.RERANK not in connection.enabled_capabilities
-            and ProviderCapability.LLM in connection.enabled_capabilities
-        )
+        return self._model_verifier.verify(connection.provider_type, ROLE_CAPABILITY[role], model)
 
     def default_models_for_connection(self, connection_id: str) -> dict[ProviderCapability, str]:
         models_by_capability: dict[ProviderCapability, str] = {}
@@ -364,11 +346,6 @@ class ProviderConnectionService(
                 ),
                 source="fallback",
             )
-        rerank_falls_back_to_llm = (
-            role_defaults[ProviderRole.RERANK].selection is None and llm_default is not None
-        )
-        if rerank_falls_back_to_llm:
-            role_defaults[ProviderRole.RERANK] = RoleDefault(selection=None, source="fallback")
         return role_defaults
 
     def _checked_default(self, role: ProviderRole) -> RoleDefault:

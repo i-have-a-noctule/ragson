@@ -90,13 +90,13 @@ def test_single_execute_emits_full_trace_tree(tmp_path):
         "retrieval.vector",
         "retrieval.bm25",
         "vector_store.query",
-        "reranking.llm_listwise",
+        "reranking.cross_encoder",
         "answer.synthesize",
         "embedding.embed",
     ]:
         assert expected in names, names
     generations = [o for o in runtime.observations if o.kind == "generation"]
-    assert [g.name for g in generations].count("language_model.complete") == 2
+    assert [g.name for g in generations].count("language_model.complete") == 1
     assert all(g.usage is not None for g in generations)
     query_embeddings = [
         o for o in runtime.named("embedding.embed") if o.metadata["input_type"] == "query"

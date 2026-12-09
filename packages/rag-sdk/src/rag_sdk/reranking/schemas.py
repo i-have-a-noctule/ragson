@@ -13,6 +13,7 @@ class RerankerName(StrEnum):
     EVIDENCE_JUDGE = "evidence_judge"
     PROVIDER = "provider"
     CROSS_ENCODER = "cross_encoder"
+    DECISION = "decision"
 
 
 class RerankStatus(StrEnum):
@@ -45,13 +46,6 @@ class RerankResult(FrozenModel):
     candidates: tuple[RetrievedChunk, ...]
     error: str | None = None
     usage: ModelUsage = ModelUsage()
-
-
-class NumberedPassageScore(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="ignore")
-
-    id: int
-    score: float
 
 
 class PassageVerdict(BaseModel):
