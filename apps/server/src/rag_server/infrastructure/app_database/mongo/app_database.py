@@ -8,6 +8,7 @@ from rag_server.infrastructure.app_database.base import AppDatabase
 from rag_server.infrastructure.app_database.errors import AppDatabaseOperationError
 from rag_server.infrastructure.app_database.mongo.documents import MongoDocument
 from rag_server.infrastructure.app_database.mongo.experiments import MongoExperimentStore
+from rag_server.infrastructure.app_database.mongo.index_builds import MongoIndexBuildResumeStore
 from rag_server.infrastructure.app_database.mongo.migrations import migrate_mongo_app_database
 from rag_server.infrastructure.app_database.mongo.testset_rename import (
     rename_previous_testset_storage,
@@ -19,6 +20,8 @@ DEFAULT_MONGODB_DATABASE_NAME = "rag"
 SERVER_SELECTION_TIMEOUT_MS = 5000
 TESTSETS_COLLECTION = "testsets"
 EXPERIMENTS_COLLECTION = "experiments"
+PENDING_INDEX_BUILDS_COLLECTION = "pending_index_builds"
+EMBEDDING_BATCH_CHECKPOINTS_COLLECTION = "embedding_batch_checkpoints"
 PING_COMMAND = "ping"
 VERSION_FIELD = "version"
 CONNECT_OPERATION = "connect"
@@ -53,6 +56,10 @@ class MongoAppDatabase(AppDatabase):
             )
             self._testsets = MongoTestsetStore(collection=database[TESTSETS_COLLECTION])
             self._experiments = MongoExperimentStore(collection=database[EXPERIMENTS_COLLECTION])
+            self._index_builds = MongoIndexBuildResumeStore(
+                pending_builds=database[PENDING_INDEX_BUILDS_COLLECTION],
+                checkpoints=database[EMBEDDING_BATCH_CHECKPOINTS_COLLECTION],
+            )
             migrate_mongo_app_database(database, testsets_collection=database[TESTSETS_COLLECTION])
         except PyMongoError as error:
             self._client.close()
@@ -69,6 +76,11 @@ class MongoAppDatabase(AppDatabase):
     @override
     def experiments(self) -> MongoExperimentStore:
         return self._experiments
+
+    @property
+    @override
+    def index_builds(self) -> MongoIndexBuildResumeStore:
+        return self._index_builds
 
     @override
     def _ping(self) -> bool:

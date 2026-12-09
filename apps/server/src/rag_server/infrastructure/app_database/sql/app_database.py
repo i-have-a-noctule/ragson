@@ -11,6 +11,7 @@ from rag_server.infrastructure.app_database.base import AppDatabase
 from rag_server.infrastructure.app_database.errors import AppDatabaseOperationError
 from rag_server.infrastructure.app_database.schemas import AppDatabaseName
 from rag_server.infrastructure.app_database.sql.experiments import SqlExperimentStore
+from rag_server.infrastructure.app_database.sql.index_builds import SqlIndexBuildResumeStore
 from rag_server.infrastructure.app_database.sql.migrations import migrate_sql_app_database
 from rag_server.infrastructure.app_database.sql.tables import METADATA
 from rag_server.infrastructure.app_database.sql.testset_rename import (
@@ -49,6 +50,7 @@ class SqlAppDatabase(AppDatabase):
         self._engine = engine
         self._testsets = SqlTestsetStore(engine=engine)
         self._experiments = SqlExperimentStore(engine=engine)
+        self._index_builds = SqlIndexBuildResumeStore(engine=engine)
 
     @classmethod
     def for_sqlite(
@@ -88,6 +90,11 @@ class SqlAppDatabase(AppDatabase):
     @override
     def experiments(self) -> SqlExperimentStore:
         return self._experiments
+
+    @property
+    @override
+    def index_builds(self) -> SqlIndexBuildResumeStore:
+        return self._index_builds
 
     @override
     def _ping(self) -> bool:
