@@ -1,8 +1,14 @@
+import {
+	ENRICHMENT_COPY,
+	type EnrichmentStep,
+	type EnrichmentTechnique,
+} from "@/features/strategies";
 import { formatScore } from "@/shared/lib/format";
 import { orderByCategory } from "./case-verdicts";
 import type {
 	EvaluationCaseResult,
 	Experiment,
+	RAGResult,
 	StrategyRun,
 } from "./experiment-types";
 import {
@@ -169,6 +175,21 @@ export interface StageTimeRow {
 	milliseconds: number;
 }
 
+export interface EnrichmentStepView {
+	technique: EnrichmentTechnique;
+	label: string;
+	detail: string;
+	milliseconds: number;
+}
+
+export interface EnrichmentView {
+	steps: EnrichmentStepView[];
+	searchQueries: readonly string[];
+	rootFolders: readonly string[];
+	isRouteWidened: boolean;
+	milliseconds: number;
+}
+
 export interface InspectedRun {
 	verdict: QuestionVerdict;
 	answer: string | null;
@@ -177,6 +198,7 @@ export interface InspectedRun {
 	metricRows: ScoreRow[];
 	passages: PassageRow[];
 	stageTimes: StageTimeRow[];
+	enrichment: EnrichmentView | null;
 	latencyMs: number | null;
 	costUsd: number | null;
 }
@@ -260,6 +282,33 @@ function metricRowsOf(
 		.map(([metric, value]) => scoreRowOf(run, metric, value));
 }
 
+const WHOLE_INDEX = "the whole index";
+const QUERY_SEPARATOR = " · ";
+
+const enrichmentStepView = (step: EnrichmentStep): EnrichmentStepView => ({
+	technique: step.technique,
+	label: ENRICHMENT_COPY[step.technique].label,
+	detail:
+		step.technique === "routing"
+			? step.root_folders?.join(", ") || WHOLE_INDEX
+			: step.search_queries.join(QUERY_SEPARATOR),
+	milliseconds: step.latency_ms,
+});
+
+/** What query enrichment did on one answer, or null when the contender searched the question as asked. */
+export function enrichmentView(result: RAGResult): EnrichmentView | null {
+	const enrichment = result.enrichment;
+	if (!enrichment) return null;
+	const steps = (enrichment.steps ?? []).map(enrichmentStepView);
+	return {
+		steps,
+		searchQueries: enrichment.search_queries,
+		rootFolders: enrichment.root_folders ?? [],
+		isRouteWidened: enrichment.route_widened ?? false,
+		milliseconds: steps.reduce((total, step) => total + step.milliseconds, 0),
+	};
+}
+
 export function inspectedRun(
 	caseResult: EvaluationCaseResult,
 	contenderId: string,
@@ -286,6 +335,7 @@ export function inspectedRun(
 		stageTimes: Object.entries(result?.latency_breakdown ?? {})
 			.map(([component, milliseconds]) => ({ component, milliseconds }))
 			.sort((first, second) => second.milliseconds - first.milliseconds),
+		enrichment: result ? enrichmentView(result) : null,
 		latencyMs: result?.latency_ms ?? null,
 		costUsd: result?.token_usage.cost_usd ?? null,
 	};

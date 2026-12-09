@@ -6,6 +6,7 @@ import type {
 	StrategyRun,
 } from "./experiment-types";
 import {
+	enrichmentView,
 	filterQuestionRows,
 	inspectedRun,
 	orderQuestionRows,
@@ -263,4 +264,47 @@ test("a metric outside the scoreboard gets a readable label and its own format",
 			error: null,
 		},
 	]);
+});
+
+const NO_USAGE = {
+	prompt_tokens: 0,
+	completion_tokens: 0,
+	cached_prompt_tokens: 0,
+	cost_usd: null,
+};
+
+test("the enrichment view lists each technique with what it searched", () => {
+	const view = enrichmentView({
+		...result,
+		enrichment: {
+			search_queries: ["Who approves travel?", "How fast are refunds?"],
+			root_folders: [],
+			route_widened: true,
+			steps: [
+				{
+					technique: "routing",
+					search_queries: ["q"],
+					root_folders: [],
+					usage: NO_USAGE,
+					latency_ms: 120,
+				},
+				{
+					technique: "decomposition",
+					search_queries: ["Who approves travel?", "How fast are refunds?"],
+					root_folders: [],
+					usage: NO_USAGE,
+					latency_ms: 300,
+				},
+			],
+		},
+	});
+
+	expect(view?.steps.map((step) => [step.label, step.detail])).toEqual([
+		["Route", "the whole index"],
+		["Decompose", "Who approves travel? · How fast are refunds?"],
+	]);
+	expect(view?.searchQueries).toHaveLength(2);
+	expect(view?.isRouteWidened).toBe(true);
+	expect(view?.milliseconds).toBe(420);
+	expect(enrichmentView(result)).toBeNull();
 });
