@@ -1,0 +1,16 @@
+{
+	admin off
+}
+
+:8080 {
+	encode gzip
+	# Same contract as the Vite proxy: the browser calls /api/..., the server sees /...
+	handle_path /api/* {
+		reverse_proxy server:8000
+	}
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}
