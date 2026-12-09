@@ -35,11 +35,24 @@ class ProviderSelectionResolver:
     def resolve(self, selections: ProviderSelections) -> ResolvedProviders:
         llm = self._required(ProviderRole.LLM, selections.llm)
         embedding = self._required(ProviderRole.EMBEDDING, selections.embedding)
-        judge_llm = self._resolved_judge(selections.judge_llm, llm)
+        judge_llm = self._resolved_with_llm_fallback(
+            ProviderRole.JUDGE_LLM, selections.judge_llm, llm, self._settings.judge_model
+        )
+        enrichment_llm = self._resolved_with_llm_fallback(
+            ProviderRole.ENRICHMENT_LLM,
+            selections.enrichment_llm,
+            llm,
+            self._settings.enrichment_model,
+        )
         rerank = self._resolved_rerank(selections.rerank)
         decision = self._optional(ProviderRole.DECISION, selections.decision)
         key = ResolvedProvidersKey(
-            llm=llm, judge_llm=judge_llm, embedding=embedding, rerank=rerank, decision=decision
+            llm=llm,
+            judge_llm=judge_llm,
+            enrichment_llm=enrichment_llm,
+            embedding=embedding,
+            rerank=rerank,
+            decision=decision,
         )
         return ResolvedProviders(key=key, provenance=self._provenance(key))
 
@@ -99,32 +112,38 @@ class ProviderSelectionResolver:
             logger.warning("default_reranker_unusable", reason=str(error))
             return None
 
-    def _resolved_judge(
-        self, explicit_selection: ProviderSelection | None, llm: ResolvedRoleKey
+    def _resolved_with_llm_fallback(
+        self,
+        role: ProviderRole,
+        explicit_selection: ProviderSelection | None,
+        llm: ResolvedRoleKey,
+        environment_model: str,
     ) -> ResolvedRoleKey:
-        judge_llm = self._optional(ProviderRole.JUDGE_LLM, explicit_selection)
-        if judge_llm is not None:
-            return judge_llm
+        """The role's own model, else its environment model on the LLM connection, else the LLM."""
+        resolved = self._optional(role, explicit_selection)
+        if resolved is not None:
+            return resolved
         llm_default = self._connections.default_selection(ProviderRole.LLM)
         llm_uses_environment_default = (
             llm_default.source == "environment"
             and llm_default.selection is not None
             and llm_default.selection.connection_id == llm.connection_id
         )
-        if self._settings.judge_model and llm_uses_environment_default:
-            judge_on_llm_connection = ProviderSelection(
-                connection_id=llm.connection_id, model=self._settings.judge_model
+        if environment_model and llm_uses_environment_default:
+            model_on_llm_connection = ProviderSelection(
+                connection_id=llm.connection_id, model=environment_model
             )
-            judge_llm = self._connections.validate_selection(
-                ProviderRole.JUDGE_LLM, judge_on_llm_connection
+            resolved_on_llm_connection = self._connections.validate_selection(
+                role, model_on_llm_connection
             )
-            return replace(judge_llm, via_fallback=True)
+            return replace(resolved_on_llm_connection, via_fallback=True)
         return replace(llm, via_fallback=True)
 
     def _provenance(self, key: ResolvedProvidersKey) -> tuple[ProviderProvenance, ...]:
         role_keys: list[tuple[ProviderRole, ResolvedRoleKey]] = [
             (ProviderRole.LLM, key.llm),
             (ProviderRole.JUDGE_LLM, key.judge_llm),
+            (ProviderRole.ENRICHMENT_LLM, key.enrichment_llm),
             (ProviderRole.EMBEDDING, key.embedding),
         ]
         if key.rerank is not None:

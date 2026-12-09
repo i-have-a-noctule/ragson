@@ -361,6 +361,7 @@ class FakeProviderSelectionResolver:
             key=ResolvedProvidersKey(
                 llm=fake_role_key(selections.llm, "fake-chat"),
                 judge_llm=fake_role_key(selections.judge_llm, "fake-judge"),
+                enrichment_llm=fake_role_key(selections.enrichment_llm, "fake-chat"),
                 embedding=self.resolve_embedding(selections.embedding),
                 rerank=None,
                 decision=fake_role_key(selections.decision, "fake-correctness-judge"),

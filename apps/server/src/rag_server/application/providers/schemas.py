@@ -42,6 +42,7 @@ class ResolvedRoleKey(ConnectionKey):
 class ResolvedProvidersKey:
     llm: ResolvedRoleKey
     judge_llm: ResolvedRoleKey
+    enrichment_llm: ResolvedRoleKey
     embedding: ResolvedRoleKey
     rerank: ResolvedRoleKey | None
     decision: ResolvedRoleKey | None

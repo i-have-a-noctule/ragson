@@ -15,6 +15,10 @@ def role_settings(settings: Settings, role: ProviderRole) -> RoleSettings:
             return RoleSettings(
                 connection_id=settings.judge_connection_id, model=settings.judge_model
             )
+        case ProviderRole.ENRICHMENT_LLM:
+            return RoleSettings(
+                connection_id=settings.enrichment_connection_id, model=settings.enrichment_model
+            )
         case ProviderRole.EMBEDDING:
             return RoleSettings(
                 connection_id=settings.embedding_connection_id, model=settings.embedding_model

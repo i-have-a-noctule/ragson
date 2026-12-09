@@ -22,6 +22,7 @@ def merged_selections(
     return ProviderSelections(
         llm=overrides.llm or shared.llm,
         judge_llm=overrides.judge_llm or shared.judge_llm,
+        enrichment_llm=overrides.enrichment_llm or shared.enrichment_llm,
         embedding=overrides.embedding or shared.embedding,
         decision=overrides.decision or shared.decision,
         rerank=overrides.rerank or shared.rerank,
