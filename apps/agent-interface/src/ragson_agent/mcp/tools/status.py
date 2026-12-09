@@ -14,7 +14,10 @@ async def get_status(ctx: Context) -> RagsonStatus:
 
     Call this first. Follow next_steps before you create anything.
     """
-    services = services_of(ctx)
+    return await current_status(services_of(ctx))
+
+
+async def current_status(services: AgentServices) -> RagsonStatus:
     try:
         health = HealthView.model_validate(await services.api.get("/health"))
         session = SessionView.model_validate(await services.api.get("/auth/session"))

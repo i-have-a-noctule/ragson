@@ -1,6 +1,7 @@
 import httpx
 from fastmcp import FastMCP
 
+from ragson_agent.mcp.guidance import register_guidance
 from ragson_agent.mcp.services import ServicesLifespan
 from ragson_agent.mcp.tools.catalog import register_catalog_tools
 from ragson_agent.mcp.tools.experiments import register_experiment_tools
@@ -40,6 +41,7 @@ def build_server(
     register_query_tools(mcp)
     register_provider_tools(mcp)
     register_infrastructure_tools(mcp)
+    register_guidance(mcp)
     return mcp
 
 
