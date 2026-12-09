@@ -16,6 +16,7 @@ export const PROGRESS_STEP_LABELS = {
 	profiling_tables: "Profiling tables",
 	validating: "Validating the bundle",
 	chunking: "Chunking concepts",
+	embedding_batch: "Waiting for the provider batch",
 	embedding: "Embedding chunks",
 	linking: "Linking concepts",
 } as const satisfies Record<string, string>;
@@ -28,6 +29,7 @@ const INDEX_BUILD_STEPS: readonly string[] = [
 	"converting",
 	"profiling_tables",
 	"chunking",
+	"embedding_batch",
 	"embedding",
 	"linking",
 ] satisfies (keyof typeof PROGRESS_STEP_LABELS)[];
@@ -42,3 +44,7 @@ export function indexBuildPercent(
 	const stepsCompleted = stepIndex + stepPercent / PERCENT_MAX;
 	return (stepsCompleted / INDEX_BUILD_STEPS.length) * PERCENT_MAX;
 }
+
+export const isWaitingForProviderBatch = (
+	progress: ProgressUpdate | null | undefined,
+) => progress?.step === "embedding_batch";
