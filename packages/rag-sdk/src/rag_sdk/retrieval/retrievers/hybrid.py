@@ -47,10 +47,10 @@ class HybridRetriever(Retriever):
         tracing: TracingRuntime | None = None,
     ) -> None:
         super().__init__(tracing=tracing)
-        weights = config.retriever_weights
-        if weights is not None and len(weights) != len(retrievers):
+        retriever_weights = config.retriever_weights
+        if retriever_weights is not None and len(retriever_weights) != len(retrievers):
             raise RetrieverWeightCountError(
-                retriever_count=len(retrievers), weight_count=len(weights)
+                retriever_count=len(retrievers), weight_count=len(retriever_weights)
             )
         self._retrievers = tuple(retrievers)
         self._rank_fusion = rank_fusion
