@@ -53,6 +53,24 @@ def test_candidate_pool_smaller_than_answer_is_rejected():
         HybridBM25Parameters(top_k=10, retriever_candidate_count=5)
 
 
+def test_two_weightless_rankings_are_rejected():
+    with pytest.raises(ValidationError, match="semantic or the lexical ranking"):
+        HybridBM25Parameters(semantic_fusion_weight=0, lexical_fusion_weight=0)
+
+
+def test_only_the_hybrid_strategies_stage_the_fusion_weights():
+    fusion_weight_names = {"semantic_fusion_weight", "lexical_fusion_weight"}
+    strategies_with_weights = {
+        catalog.strategy
+        for catalog in strategy_catalog(satisfied_requirements=ALL_STRATEGY_REQUIREMENTS)
+        for column in catalog.pipeline
+        for stage in column
+        if stage.id == "fusion" and fusion_weight_names <= set(stage.parameter_names)
+    }
+
+    assert strategies_with_weights == {"hybrid_bm25", "hybrid_bm25_rerank", "evidence_judge"}
+
+
 def test_partial_overrides_keep_research_defaults_for_the_rest():
     parameter_set = StrategyParameterSet.model_validate({"hybrid_bm25": {"top_k": 8}})
 
@@ -273,6 +291,21 @@ def test_the_fusion_method_names_the_fusion_step(ingested_harness):
     fusion_step = trace_steps_by_name(result)["fuse.relative_score_fusion"]
     assert "smoothing_constant" not in fusion_step.detail
     assert all(0.0 <= chunk.score <= 1.0 for chunk in result.chunks)
+
+
+def test_the_fusion_weights_reach_the_fusion_step(ingested_harness):
+    default_run = run_strategy(ingested_harness, "hybrid_bm25")
+    weighted_run = run_strategy(
+        ingested_harness,
+        "hybrid_bm25",
+        parameters={"hybrid_bm25": {"semantic_fusion_weight": 2, "lexical_fusion_weight": 1}},
+    )
+
+    default_step = trace_steps_by_name(default_run)["fuse.reciprocal_rank_fusion"]
+    weighted_step = trace_steps_by_name(weighted_run)["fuse.reciprocal_rank_fusion"]
+    assert default_step.detail["weights"] == {"vector": 1.0, "bm25": 1.0}
+    assert weighted_step.detail["weights"] == {"vector": 2.0, "bm25": 1.0}
+    assert all(0.0 <= chunk.score <= 1.0 for chunk in weighted_run.chunks)
 
 
 def test_a_minimum_passage_score_filters_before_the_answer(ingested_harness):

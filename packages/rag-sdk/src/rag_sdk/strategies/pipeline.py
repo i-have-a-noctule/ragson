@@ -58,3 +58,8 @@ ANSWER = PipelineStageSpec(
 
 def with_parameters(stage: PipelineStageSpec, *parameter_names: str) -> PipelineStageSpec:
     return stage.model_copy(update={"parameter_names": parameter_names})
+
+
+HYBRID_FUSION = with_parameters(
+    FUSION, *FUSION.parameter_names, "semantic_fusion_weight", "lexical_fusion_weight"
+)

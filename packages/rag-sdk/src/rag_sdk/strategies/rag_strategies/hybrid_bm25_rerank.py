@@ -2,7 +2,7 @@ from rag_sdk.strategies.base import RerankAndAnswerStrategy
 from rag_sdk.strategies.pipeline import (
     ANSWER,
     BM25,
-    FUSION,
+    HYBRID_FUSION,
     SELECT,
     VECTOR,
     ModelCallSpec,
@@ -25,4 +25,4 @@ class HybridBM25RerankRAGStrategy(RerankAndAnswerStrategy):
     label = "Hybrid + rerank"
     short_label = "Rerank"
     description = "Hybrid candidates, reordered by a rerank model or a decision model."
-    pipeline = ((VECTOR, BM25), (FUSION,), (RERANK,), (SELECT,), (ANSWER,))
+    pipeline = ((VECTOR, BM25), (HYBRID_FUSION,), (RERANK,), (SELECT,), (ANSWER,))

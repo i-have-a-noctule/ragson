@@ -7,7 +7,7 @@ from rag_sdk.strategies.base import RerankAndAnswerStrategy
 from rag_sdk.strategies.pipeline import (
     ANSWER,
     BM25,
-    FUSION,
+    HYBRID_FUSION,
     SELECT,
     VECTOR,
     ModelCallSpec,
@@ -32,7 +32,7 @@ class EvidenceJudgeRAGStrategy(RerankAndAnswerStrategy):
     label = "Evidence judge"
     short_label = "Judge"
     description = "An LLM judge weighs relevance, trust tier, status and staleness."
-    pipeline = ((VECTOR, BM25), (FUSION,), (EVIDENCE_JUDGE,), (SELECT,), (ANSWER,))
+    pipeline = ((VECTOR, BM25), (HYBRID_FUSION,), (EVIDENCE_JUDGE,), (SELECT,), (ANSWER,))
     requirements = frozenset({StrategyRequirement.EVIDENCE_JUDGE})
 
     @override
