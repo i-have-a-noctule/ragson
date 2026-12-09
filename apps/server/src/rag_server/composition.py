@@ -37,7 +37,12 @@ from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.tracing.noop import NoopTracingRuntime
 from rag_sdk.vector_stores.base import VectorStore
 from rag_server.application.auth.service import AdminAuthService
-from rag_server.application.auth.setup_token import SETUP_PATH, SetupTokenHolder, setup_banner
+from rag_server.application.auth.setup_token import (
+    SETUP_PATH,
+    SETUP_TOKEN_FILE_NAME,
+    SetupTokenHolder,
+    setup_banner,
+)
 from rag_server.application.connections.schemas import SecretRotationReport
 from rag_server.application.evaluation.factory import AnswerEvaluatorFactory
 from rag_server.application.execution.tuning import ExecutionTuning
@@ -745,7 +750,9 @@ def _announce_admin_setup(app: FastAPI, settings: Settings) -> None:
 
 
 def _prepare_admin_setup(app: FastAPI, settings: Settings) -> None:
-    app.state.admin_setup = SetupTokenHolder()
+    admin_setup = SetupTokenHolder(token_file=settings.auth_directory / SETUP_TOKEN_FILE_NAME)
+    admin_setup.clear()
+    app.state.admin_setup = admin_setup
     try:
         _announce_admin_setup(app, settings)
     except (AdminAccountStoreError, OSError):

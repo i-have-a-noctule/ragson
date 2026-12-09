@@ -1,5 +1,6 @@
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 
@@ -31,9 +32,15 @@ SIGNING_KEY = b"k" * 32
 
 
 class AuthClient:
-    def __init__(self, tmp_path, *, clock: Callable[[], datetime] = utc_now) -> None:
+    def __init__(
+        self,
+        tmp_path,
+        *,
+        clock: Callable[[], datetime] = utc_now,
+        setup_token_file: Path | None = None,
+    ) -> None:
         harness = build_harness(tmp_path / "kbs", admin_api_token=ADMIN_TOKEN)
-        self.setup_token_holder = SetupTokenHolder()
+        self.setup_token_holder = SetupTokenHolder(token_file=setup_token_file)
         self.setup_token = self.setup_token_holder.issue()
         auth = AdminAuthService(
             store=SQLiteAdminAccountStore(database_path=tmp_path / "providers.sqlite3"),
@@ -110,6 +117,39 @@ def test_setup_needs_the_token_and_signs_the_admin_in(tmp_path):
         "username": USERNAME,
         "remember_device_days": 7,
     }
+
+
+def test_the_setup_token_file_holds_the_token_until_the_admin_exists(tmp_path):
+    token_file = tmp_path / "auth" / "setup-token"
+    auth_client = AuthClient(tmp_path, setup_token_file=token_file)
+
+    written_token = token_file.read_text()
+    file_mode = token_file.stat().st_mode & 0o777
+    auth_client.set_up()
+
+    assert written_token == auth_client.setup_token
+    assert file_mode == 0o600
+    assert not token_file.exists()
+
+
+def test_the_setup_token_file_is_only_a_copy(tmp_path):
+    token_file = tmp_path / "setup-token"
+    holder = SetupTokenHolder(token_file=token_file)
+    issued_token = holder.issue()
+    token_file.write_text("forged")
+
+    assert not holder.matches("forged")
+    assert holder.matches(issued_token)
+
+
+def test_a_setup_token_file_that_cannot_be_written_keeps_the_token(tmp_path):
+    blocked_parent = tmp_path / "blocked"
+    blocked_parent.write_text("a file, not a folder")
+    holder = SetupTokenHolder(token_file=blocked_parent / "setup-token")
+
+    issued_token = holder.issue()
+
+    assert holder.matches(issued_token)
 
 
 def test_sign_in_sets_the_cookie_only_for_the_right_password(tmp_path):
