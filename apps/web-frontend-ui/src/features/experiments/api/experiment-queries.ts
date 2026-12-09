@@ -1,8 +1,4 @@
-import {
-	keepPreviousData,
-	queryOptions,
-	useQuery,
-} from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 
 import { api, dataOf } from "@/shared/api/client";
 import { POLL_INTERVAL_MS, pollUntilTerminal } from "@/shared/api/polling";
@@ -94,7 +90,8 @@ export const experimentReportQueryOptions = (
 				}),
 			),
 		refetchInterval: (query) => pollUntilTerminal(query.state.data?.status),
-		placeholderData: keepPreviousData,
+		placeholderData: (previous) =>
+			previous?.experiment_id === experimentId ? previous : undefined,
 	});
 
 export const experimentDuelQueryOptions = (

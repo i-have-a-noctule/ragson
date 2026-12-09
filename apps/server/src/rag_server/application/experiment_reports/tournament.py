@@ -26,6 +26,7 @@ QUALITY_MARGIN = 0.1
 EVEN_LATENCY_MS = 1.0
 EVEN_COST_USD = 1e-7
 EVEN_WIN_RATE = 0.5
+FULL_WIN_RATE = 1.0
 EVEN_CASE_SHARE = 0.5
 NO_WIN_RATE_RANK = -1.0
 UNREPORTED_TIE_VALUE = math.inf
@@ -129,11 +130,47 @@ def standings(
     tie_break: TieBreak,
     rule: ScoringRule,
 ) -> tuple[Standing, ...]:
+    pairings = _all_pairings(contenders, cases, tie_break=tie_break, rule=rule)
+    return standings_from(contenders, pairings)
+
+
+def standings_from(
+    contenders: Sequence[Contender], pairings: Sequence[DuelReport]
+) -> tuple[Standing, ...]:
+    win_rates = _win_rates_by_contender(pairings)
     rows = [
-        _standing_of(contender, position + 1, contenders, cases, tie_break=tie_break, rule=rule)
+        _standing_of(
+            contender.contender_id, position + 1, win_rates.get(contender.contender_id, [])
+        )
         for position, contender in enumerate(contenders)
     ]
     return tuple(sorted(rows, key=_standing_rank))
+
+
+def _all_pairings(
+    contenders: Sequence[Contender],
+    cases: Sequence[EvaluationCaseResult],
+    *,
+    tie_break: TieBreak,
+    rule: ScoringRule,
+) -> tuple[DuelReport, ...]:
+    return tuple(
+        duel(cases, first.contender_id, second.contender_id, tie_break=tie_break, rule=rule)
+        for first, second in combinations(contenders, 2)
+    )
+
+
+def _win_rates_by_contender(pairings: Sequence[DuelReport]) -> dict[str, list[float]]:
+    win_rates: dict[str, list[float]] = {}
+    for pairing in pairings:
+        if pairing.win_rate is None:
+            continue
+        win_rates.setdefault(pairing.first_contender_id, []).append(pairing.win_rate)
+        # Each pairing is decided once: the second side takes the rest, an even case half each.
+        win_rates.setdefault(pairing.second_contender_id, []).append(
+            FULL_WIN_RATE - pairing.win_rate
+        )
+    return win_rates
 
 
 def _standing_rank(standing: Standing) -> tuple[int, float]:
@@ -143,28 +180,9 @@ def _standing_rank(standing: Standing) -> tuple[int, float]:
     return (-standing.beaten, -average_win_rate)
 
 
-def _standing_of(
-    contender: Contender,
-    number: int,
-    contenders: Sequence[Contender],
-    cases: Sequence[EvaluationCaseResult],
-    *,
-    tie_break: TieBreak,
-    rule: ScoringRule,
-) -> Standing:
-    win_rates = [
-        win_rate
-        for other in contenders
-        if other.contender_id != contender.contender_id
-        and (
-            win_rate := duel(
-                cases, contender.contender_id, other.contender_id, tie_break=tie_break, rule=rule
-            ).win_rate
-        )
-        is not None
-    ]
+def _standing_of(contender_id: str, number: int, win_rates: list[float]) -> Standing:
     return Standing(
-        contender_id=contender.contender_id,
+        contender_id=contender_id,
         number=number,
         beaten=sum(1 for win_rate in win_rates if win_rate > EVEN_WIN_RATE),
         lost=sum(1 for win_rate in win_rates if win_rate < EVEN_WIN_RATE),
@@ -180,10 +198,7 @@ def rivalries(
     tie_break: TieBreak,
     rule: ScoringRule,
 ) -> tuple[DuelReport, ...]:
-    pairings = (
-        duel(cases, first.contender_id, second.contender_id, tie_break=tie_break, rule=rule)
-        for first, second in combinations(contenders, 2)
-    )
+    pairings = _all_pairings(contenders, cases, tie_break=tie_break, rule=rule)
     return tuple(pairing for pairing in pairings if pairing.shared)
 
 

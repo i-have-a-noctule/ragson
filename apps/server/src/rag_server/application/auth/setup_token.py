@@ -40,8 +40,15 @@ class SetupTokenHolder:
     def clear(self) -> None:
         with self._lock:
             self._token = None
-            if self._token_file is not None:
-                self._token_file.unlink(missing_ok=True)
+            self._remove_token_file()
+
+    def _remove_token_file(self) -> None:
+        if self._token_file is None:
+            return
+        try:
+            self._token_file.unlink(missing_ok=True)
+        except OSError:
+            logger.warning("setup_token_file_not_removed", token_file=str(self._token_file))
 
     def _write_token_file(self, token: str) -> None:
         # The file is a copy for `ragson setup`; matches() trusts only the token in memory.

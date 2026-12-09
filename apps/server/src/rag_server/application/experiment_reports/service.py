@@ -16,7 +16,7 @@ from rag_server.application.experiment_reports.tournament import (
     rivalries,
     rivalry_summary,
     share_decided_by_answer,
-    standings,
+    standings_from,
 )
 from rag_server.application.experiment_reports.verdict import verdict_of
 from rag_server.application.jobs.schemas import Experiment, RunStatus
@@ -34,9 +34,7 @@ def build_experiment_report(experiment: Experiment, *, tie_break: TieBreak) -> E
         tie_break=tie_break,
         progress=progress_of(experiment),
         verdict=verdict,
-        standings=standings(
-            experiment.contenders, experiment.cases, tie_break=tie_break, rule=rule
-        ),
+        standings=standings_from(experiment.contenders, pairings),
         rivalries=tuple(rivalry_summary(pairing) for pairing in pairings),
         closest_rivalry=closest_rivalry(pairings),
         share_decided_by_answer=share_decided_by_answer(pairings),

@@ -201,7 +201,7 @@ async def get_experiment_report(
         experiment = await asyncio.to_thread(
             load_experiment, experiments_registry, store, experiment_id
         )
-        return build_experiment_report(experiment, tie_break=tie_break)
+        return await asyncio.to_thread(build_experiment_report, experiment, tie_break=tie_break)
 
 
 @router.get("/{experiment_id}/duel", response_model=DuelReport)
@@ -217,7 +217,8 @@ async def get_experiment_duel(
         experiment = await asyncio.to_thread(
             load_experiment, experiments_registry, store, experiment_id
         )
-        return build_duel_report(
+        return await asyncio.to_thread(
+            build_duel_report,
             experiment,
             first_contender_id=first_contender_id,
             second_contender_id=second_contender_id,
