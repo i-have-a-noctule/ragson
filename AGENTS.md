@@ -4,7 +4,8 @@
 
 The core purpose of this project is to let the user compare RAG pipeline configurations on the same testset, as easily as possible. Every feature, API and screen serves this goal. A comparison can be:
 
-- Different architectures (simple, hybrid BM25, hybrid with rerank, evidence judge, knowledge graph, multi-query, agentic).
+- Different architectures (simple, hybrid BM25, hybrid with rerank, evidence judge, knowledge graph, agentic).
+- The same architecture with query enrichment techniques on or off: routing to root folders, rewriting, decomposition, expansion, hypothetical answer.
 - The same architecture with a different configuration: chunking and index, candidate count, passages sent to the agent (`top_k`), a minimum similarity score for a passage to reach the model, models.
 - A single-variable sweep: one baseline configuration with exactly one parameter changed across runs, so the effect of that parameter is isolated.
 

@@ -16,7 +16,6 @@ LatencyComponent = Literal[
     "lexical_search",
     "graph_traversal",
     "candidate_ranking",
-    "query_rewriting",
     "query_enrichment",
     "reranking",
     "agent_reasoning",

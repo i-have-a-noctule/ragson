@@ -8,7 +8,8 @@ El propósito central del proyecto es que el usuario compare, de la forma más f
 distintas configuraciones de pipelines RAG sobre el mismo testset. Comparar incluye:
 
 - **Arquitecturas distintas** entre sí: simple, híbrida BM25, híbrida con rerank, evidence judge,
-  grafo de conocimiento, multi-query y agéntica.
+  grafo de conocimiento y agéntica, cada una con técnicas opcionales de enriquecimiento de la
+  consulta.
 - **La misma arquitectura con otra configuración**: otra forma de trocear el conocimiento
   (chunking e índice), otro número de candidatos, otro número de pasajes que llegan al agente,
   otro umbral mínimo de similitud para que un pasaje se envíe al modelo, otros modelos.

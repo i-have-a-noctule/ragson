@@ -44,13 +44,11 @@ from rag_sdk.lexical_stores.schemas import (
     MAXIMUM_LEXICAL_COLUMN_WEIGHT,
     LexicalColumnWeights,
 )
-from rag_sdk.query_transformation.schemas import QueryTransformerName
 from rag_sdk.retrieval.schemas import (
     DEFAULT_GRAPH_MAX_HOPS,
     DEFAULT_GRAPH_NEIGHBOR_SCORE_DECAY,
     DEFAULT_GRAPH_SEED_CHUNK_COUNT,
     GraphRetrievalConfig,
-    TransformedQueryConfig,
 )
 from rag_sdk.selection.schemas import MinimumScoreConfig, SelectionResult
 from rag_sdk.strategies.pipeline import PipelineStageSpec
@@ -62,7 +60,6 @@ StrategyName = Literal[
     "hybrid_bm25_rerank",
     "evidence_judge",
     "knowledge_graph",
-    "multi_query",
     "agentic",
 ]
 
@@ -118,14 +115,6 @@ HIPPORAG_SOURCE = ParameterSource(
     label="Gutiérrez et al. 2025, HippoRAG 2",
     url="https://arxiv.org/abs/2502.14802",
 )
-RAG_FUSION_SOURCE = ParameterSource(
-    label="RAG-Fusion reference implementation",
-    url="https://github.com/Raudaschl/rag-fusion",
-)
-LANGCHAIN_MULTI_QUERY_SOURCE = ParameterSource(
-    label="LangChain MultiQueryRetriever",
-    url="https://reference.langchain.com/python/langchain-classic/retrievers/multi_query/MultiQueryRetriever/from_llm",
-)
 AGENTIC_FAILURE_MODES_SOURCE = ParameterSource(
     label="Agentic RAG failure modes: retrieval thrash and tool storms",
     url="https://towardsdatascience.com/agentic-rag-failure-modes-retrieval-thrash-tool-storms-and-context-bloat-and-how-to-spot-them-early",
@@ -162,29 +151,14 @@ RANK_FUSION_OPTIONS = (
 RANK_FUSION_DESCRIPTION = (
     "How the ranked lists merge into one. Relative score fusion ignores the rank fusion constant."
 )
-HYDE_SOURCE = ParameterSource(
-    label="Gao et al. 2022, Precise zero-shot dense retrieval (HyDE)",
-    url="https://arxiv.org/abs/2212.10496",
-)
-
-QUERY_TRANSFORMER_OPTIONS = (
-    ParameterOption(
-        value=QueryTransformerName.MULTI_QUERY,
-        label="Question variants",
-        description="The model rewrites the question several ways and each rewrite is searched.",
-    ),
-    ParameterOption(
-        value=QueryTransformerName.HYPOTHETICAL_ANSWER,
-        label="Hypothetical answer (HyDE)",
-        description="The model writes a short answer and the search uses it, since it reads "
-        "like the documents.",
-    ),
-)
 # The FTS5 lexical store replaced rank_bm25, but saved experiments and browser overrides still
 # send these names.
 RETIRED_PARAMETER_NAMES = frozenset(
     {"lexical_scorer", "bm25_term_frequency_saturation", "bm25_length_normalization"}
 )
+# A saved parameter set lists every strategy, so experiments saved before the query enrichment
+# layer replaced multi_query still hold its parameters.
+RETIRED_STRATEGY_NAMES = frozenset({"multi_query"})
 
 ANSWER_GENERATOR_OPTIONS = (
     ParameterOption(
@@ -533,98 +507,6 @@ class KnowledgeGraphParameters(RankedRetrievalParameters):
         )
 
 
-class MultiQueryParameters(RankedRetrievalParameters):
-    query_transformer: QueryTransformerName = Field(
-        default=QueryTransformerName.MULTI_QUERY,
-        title="Query transformation",
-        description=(
-            "How the model turns the question into search queries. The hypothetical answer "
-            "writes one query, so it ignores the question variants setting."
-        ),
-        json_schema_extra=choice_guidance(
-            options=QUERY_TRANSFORMER_OPTIONS,
-            recommended_range="Question variants",
-            sources=(RAG_FUSION_SOURCE, HYDE_SOURCE),
-        ),
-    )
-    variant_count: int = Field(
-        default=4,
-        ge=1,
-        le=8,
-        title="Question variants",
-        description=(
-            "Rewrites the LLM writes before searching. RAG-Fusion asks for 4 and LangChain's "
-            "MultiQueryRetriever for 3; each one adds a vector search."
-        ),
-        json_schema_extra=parameter_guidance(
-            recommended_range="3-5", sources=(RAG_FUSION_SOURCE, LANGCHAIN_MULTI_QUERY_SOURCE)
-        ),
-    )
-    include_original_query: bool = Field(
-        default=True,
-        title="Search the original question too",
-        description=(
-            "Run the user's own wording as one more list in the fusion, as RAG-Fusion does."
-        ),
-        json_schema_extra=parameter_guidance(recommended_range="on", sources=(RAG_FUSION_SOURCE,)),
-    )
-    retriever_candidate_count: int = Field(
-        default=10,
-        ge=1,
-        le=50,
-        title="Candidates per variant",
-        description=(
-            "How deep each variant's vector list goes before fusion. It must be at least the "
-            "passages per answer."
-        ),
-        json_schema_extra=parameter_guidance(
-            at_least_parameter="top_k",
-            recommended_range="10-20",
-            sources=(ELASTICSEARCH_RANK_FUSION_SOURCE,),
-        ),
-    )
-    rank_fusion: RankFusionName = Field(
-        default=RankFusionName.RECIPROCAL_RANK,
-        title="Fusion method",
-        description=RANK_FUSION_DESCRIPTION,
-        json_schema_extra=choice_guidance(
-            options=RANK_FUSION_OPTIONS,
-            recommended_range="Reciprocal rank",
-            sources=(RECIPROCAL_RANK_FUSION_PAPER_SOURCE, WEAVIATE_FUSION_SOURCE),
-        ),
-    )
-    rank_fusion_smoothing_constant: int = Field(
-        default=DEFAULT_RANK_FUSION_SMOOTHING_CONSTANT,
-        ge=1,
-        le=200,
-        title="Rank fusion constant (k)",
-        description="Each variant list adds 1 / (k + rank) to a passage.",
-        json_schema_extra=parameter_guidance(
-            recommended_range="60", sources=(RECIPROCAL_RANK_FUSION_PAPER_SOURCE, RAG_FUSION_SOURCE)
-        ),
-    )
-
-    @model_validator(mode="after")
-    def candidates_cover_answer(self) -> Self:
-        if self.retriever_candidate_count < self.top_k:
-            raise ValueError("retriever_candidate_count must be at least top_k")
-        return self
-
-    @property
-    def transformed_query_config(self) -> TransformedQueryConfig:
-        return TransformedQueryConfig(
-            variant_count=self.variant_count,
-            include_original_query=self.include_original_query,
-            candidate_count_per_query=self.retriever_candidate_count,
-        )
-
-    @property
-    def rank_fusion_config(self) -> RankFusionConfig:
-        return RankFusionConfig(
-            method=self.rank_fusion, smoothing_constant=self.rank_fusion_smoothing_constant
-        )
-
-
 class AgenticParameters(StrategyParameters):
     max_iterations: int = Field(
         default=5,
@@ -703,7 +585,6 @@ STRATEGY_PARAMETER_MODELS: Mapping[StrategyName, type[StrategyParameters]] = {
     "hybrid_bm25_rerank": HybridBM25RerankParameters,
     "evidence_judge": EvidenceJudgeParameters,
     "knowledge_graph": KnowledgeGraphParameters,
-    "multi_query": MultiQueryParameters,
     "agentic": AgenticParameters,
 }
 
@@ -771,7 +652,7 @@ class StrategyParameterSet(RootModel[dict[StrategyName, SerializeAsAny[StrategyP
         unknown_strategies = {
             strategy: parameters
             for strategy, parameters in raw_parameters_by_strategy.items()
-            if strategy not in STRATEGY_PARAMETER_MODELS
+            if strategy not in STRATEGY_PARAMETER_MODELS and strategy not in RETIRED_STRATEGY_NAMES
         }
         return {
             **{

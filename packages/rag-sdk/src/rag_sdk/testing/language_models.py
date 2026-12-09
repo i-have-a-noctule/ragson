@@ -20,7 +20,6 @@ FAKE_ANSWER = "Respuesta sintética de prueba."
 PASSAGE_ID_PATTERN = re.compile(r"\[id: ([^\]]+)\]")
 CONCEPT_PATH_PATTERN = re.compile(r"\(([^)]+\.md)\)")
 EVIDENCE_JUDGE_PROMPT_MARKER = "evidence judge"
-VARIANTS_PROMPT_MARKER = "expand a question"
 REWRITE_PROMPT_MARKER = "You rewrite a user question"
 DECOMPOSE_PROMPT_MARKER = "You split a question"
 EXPAND_PROMPT_MARKER = "You add related search terms"
@@ -39,8 +38,6 @@ FAKE_FOLDER_ID = "f1"
 FAKE_OUTPUT_CALL_ID = "fake-output"
 FAKE_SCORE_BASE = 10
 RELEVANT_VERDICT_COUNT = 3
-FAKE_VARIANT_TEXTS = ["variante uno", "variante dos", "variante tres"]
-FAKE_VARIANT_COUNT = len(FAKE_VARIANT_TEXTS)
 FAKE_USAGE = ModelUsage(prompt_tokens=10, completion_tokens=5)
 
 
@@ -153,8 +150,6 @@ class FakeLanguageModel(LanguageModel):
         enrichment_output = _enrichment_output(prompt_content)
         if enrichment_output is not None:
             return enrichment_output
-        if VARIANTS_PROMPT_MARKER in prompt_content:
-            return json.dumps(FAKE_VARIANT_TEXTS)
         if ANSWER_PROMPT_MARKER in prompt_content:
             cited_paths = CONCEPT_PATH_PATTERN.findall(prompt_content)
             return f"Respuesta basada en {cited_paths[0] if cited_paths else 'los pasajes'}."

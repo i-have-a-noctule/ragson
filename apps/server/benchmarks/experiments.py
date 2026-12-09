@@ -63,7 +63,7 @@ BENCH_CONNECTION_ID = "bench:provider"
 BENCH_TESTSET_ID = "bench"
 DEMO_KNOWLEDGE_BASE_ID = "demo_kb"
 TERMINAL_STATUSES = frozenset({"completed", "failed"})
-DEFAULT_CONTENDERS = "simple,hybrid_bm25,hybrid_bm25_rerank,multi_query"
+DEFAULT_CONTENDERS = "simple,hybrid_bm25,hybrid_bm25_rerank,agentic"
 QUESTIONS = (
     "¿Qué es la búsqueda híbrida en RAG?",
     "¿Cómo funciona el reranking?",

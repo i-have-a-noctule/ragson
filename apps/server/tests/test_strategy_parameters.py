@@ -18,7 +18,7 @@ from rag_sdk.strategies.schemas import (
     StrategyParameterSet,
     StrategyRequirement,
 )
-from rag_sdk.testing.language_models import FAKE_VARIANT_TEXTS, RELEVANT_VERDICT_COUNT
+from rag_sdk.testing.language_models import RELEVANT_VERDICT_COUNT
 from rag_server.application.strategies.builders import registry as strategy_registry
 from rag_server.application.strategies.builders.registry import (
     STRATEGY_BUILDERS,
@@ -135,13 +135,11 @@ def test_hybrid_breakdown_adds_lexical_search_and_fusion(ingested_harness):
 
 def test_llm_stages_are_attributed_to_their_purpose(ingested_harness):
     reranked = run_strategy(ingested_harness, "hybrid_bm25_rerank")
-    rewritten = run_strategy(ingested_harness, "multi_query")
     agentic = run_strategy(ingested_harness, "agentic")
 
     assert "reranking" in reranked.latency_breakdown
-    assert "query_rewriting" in rewritten.latency_breakdown
     assert {"agent_reasoning", "answer_generation"} <= set(agentic.latency_breakdown)
-    for result in (reranked, rewritten, agentic):
+    for result in (reranked, agentic):
         assert_breakdown_fits_total(result)
 
 
@@ -179,19 +177,6 @@ def test_knowledge_graph_without_hops_returns_only_seeds(ingested_harness):
 
     assert {chunk.signals.graph_hops for chunk in result.chunks} == {0}
     assert trace_steps_by_name(result)["graph.expand"].detail["max_hops"] == 0
-
-
-def test_multi_query_can_search_only_the_variants(ingested_harness):
-    result = run_strategy(
-        ingested_harness,
-        "multi_query",
-        parameters={"multi_query": {"include_original_query": False}},
-    )
-
-    searched_queries = [
-        step.detail["query"] for step in result.trace if step.step.startswith("retrieve.vector:")
-    ]
-    assert searched_queries == FAKE_VARIANT_TEXTS
 
 
 def test_api_exposes_catalog_and_rejects_removed_top_level_options(tmp_path):
@@ -321,18 +306,13 @@ def test_a_minimum_passage_score_filters_before_the_answer(ingested_harness):
     assert strict_run.answer
 
 
-def test_hyde_searches_with_one_hypothetical_answer(ingested_harness):
-    result = run_strategy(
-        ingested_harness,
-        "multi_query",
-        parameters={"multi_query": {"query_transformer": "hypothetical_answer"}},
+def test_parameters_of_the_retired_multi_query_are_dropped_on_read():
+    parameter_set = StrategyParameterSet.model_validate(
+        {"simple": {"top_k": 3}, "multi_query": {"variant_count": 4}}
     )
 
-    variants_step = trace_steps_by_name(result)["llm.variants"]
-    assert variants_step.detail["transformer"] == "hypothetical_answer"
-    assert variants_step.detail["generated"] == 1
-    searched = [step for step in result.trace if step.step.startswith("retrieve.vector:")]
-    assert len(searched) == 2
+    assert "multi_query" not in parameter_set.model_dump()
+    assert parameter_set.parameters_of("simple") == SimpleParameters(top_k=3)
 
 
 def test_retired_bm25_parameters_are_dropped_on_read(ingested_harness):

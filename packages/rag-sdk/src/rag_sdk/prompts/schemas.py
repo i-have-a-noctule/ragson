@@ -11,8 +11,6 @@ class PromptName(StrEnum):
     ANSWER_FORCED = "answer.forced"
     AGENTIC_NAVIGATE = "agent.navigate"
     AGENTIC_NAVIGATE_WITHOUT_GRAPH = "agent.navigate_without_graph"
-    RETRIEVE_QUERY_VARIANTS = "retrieve.query_variants"
-    QUERY_HYPOTHETICAL_ANSWER = "retrieve.hypothetical_answer"
     ENRICH_REWRITE = "enrich.rewrite"
     ENRICH_DECOMPOSE = "enrich.decompose"
     ENRICH_EXPAND = "enrich.expand"

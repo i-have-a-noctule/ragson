@@ -57,7 +57,6 @@ dependencias es siempre hacia dentro: `api → application → domain ← infras
 | `hybrid_bm25_rerank` | híbrido + modelo de rerank (cross-encoder local por defecto) o modelo de decisión |
 | `evidence_judge` | híbrido + evidence judge: LLM-as-judge que pondera relevancia, trust tier, status y staleness |
 | `knowledge_graph` | siembra vectorial → expansión en grafo Neo4j → decay por saltos |
-| `multi_query` | N variantes de la pregunta (LLM) → recuperación por variante → fusión RRF |
 | `agentic` | agente con herramientas `search` / `read_concept` / `follow_links` |
 
 ## Embeddings

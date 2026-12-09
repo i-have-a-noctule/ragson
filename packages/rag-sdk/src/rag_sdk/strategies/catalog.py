@@ -7,7 +7,6 @@ from rag_sdk.strategies.rag_strategies.evidence_judge import EvidenceJudgeRAGStr
 from rag_sdk.strategies.rag_strategies.hybrid_bm25 import HybridBM25RAGStrategy
 from rag_sdk.strategies.rag_strategies.hybrid_bm25_rerank import HybridBM25RerankRAGStrategy
 from rag_sdk.strategies.rag_strategies.knowledge_graph import KnowledgeGraphRAGStrategy
-from rag_sdk.strategies.rag_strategies.multi_query import MultiQueryRAGStrategy
 from rag_sdk.strategies.rag_strategies.simple import SimpleRAGStrategy
 from rag_sdk.strategies.schemas import (
     STRATEGY_PARAMETER_MODELS,
@@ -36,7 +35,6 @@ STRATEGY_CLASSES: dict[StrategyName, type[RAGStrategy]] = {
         HybridBM25RerankRAGStrategy,
         EvidenceJudgeRAGStrategy,
         KnowledgeGraphRAGStrategy,
-        MultiQueryRAGStrategy,
         AgenticRAGStrategy,
     )
 }

@@ -25,17 +25,17 @@ const catalogOf = (
 });
 
 const directory = strategyDirectoryOf([
-	catalogOf("multi_query", "Multi-query"),
+	catalogOf("knowledge_graph", "Knowledge graph"),
 	catalogOf("simple", "Simple"),
 ]);
 
 test("keeps the order of the catalog", () => {
-	expect(strategyNamesOf(directory)).toEqual(["multi_query", "simple"]);
+	expect(strategyNamesOf(directory)).toEqual(["knowledge_graph", "simple"]);
 });
 
 test("names a strategy by its catalog label", () => {
 	expect(strategyLabelOf(directory, "simple")).toBe("Simple");
-	expect(strategyShortLabelOf(directory, "multi_query")).toBe("Mult");
+	expect(strategyShortLabelOf(directory, "knowledge_graph")).toBe("Know");
 });
 
 test("falls back to the strategy id before the catalog loads", () => {

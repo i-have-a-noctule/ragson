@@ -1498,7 +1498,7 @@ export interface components {
              * Strategy
              * @enum {string}
              */
-            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "multi_query" | "agentic";
+            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "agentic";
         };
         /** ContenderRequest */
         ContenderRequest: {
@@ -1570,17 +1570,6 @@ export interface components {
              *         "seed_chunk_count": 5,
              *         "top_k": 5
              *       },
-             *       "multi_query": {
-             *         "answer_generator": "single_prompt",
-             *         "include_original_query": true,
-             *         "minimum_passage_score": 0,
-             *         "query_transformer": "multi_query",
-             *         "rank_fusion": "reciprocal_rank_fusion",
-             *         "rank_fusion_smoothing_constant": 60,
-             *         "retriever_candidate_count": 10,
-             *         "top_k": 5,
-             *         "variant_count": 4
-             *       },
              *       "simple": {
              *         "answer_generator": "single_prompt",
              *         "minimum_passage_score": 0,
@@ -1595,7 +1584,7 @@ export interface components {
              * Strategy
              * @enum {string}
              */
-            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "multi_query" | "agentic";
+            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "agentic";
         };
         /**
          * ConversionLimitation
@@ -1950,17 +1939,6 @@ export interface components {
              *         "seed_chunk_count": 5,
              *         "top_k": 5
              *       },
-             *       "multi_query": {
-             *         "answer_generator": "single_prompt",
-             *         "include_original_query": true,
-             *         "minimum_passage_score": 0,
-             *         "query_transformer": "multi_query",
-             *         "rank_fusion": "reciprocal_rank_fusion",
-             *         "rank_fusion_smoothing_constant": 60,
-             *         "retriever_candidate_count": 10,
-             *         "top_k": 5,
-             *         "variant_count": 4
-             *       },
              *       "simple": {
              *         "answer_generator": "single_prompt",
              *         "minimum_passage_score": 0,
@@ -1977,7 +1955,7 @@ export interface components {
              * Strategy
              * @enum {string}
              */
-            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "multi_query" | "agentic";
+            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "agentic";
         };
         /** ExecutionDefaults */
         ExecutionDefaults: {
@@ -2107,7 +2085,7 @@ export interface components {
              */
             status: "pending" | "running" | "completed" | "failed";
             /** Strategies */
-            strategies: ("simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "multi_query" | "agentic")[];
+            strategies: ("simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "agentic")[];
             /** Testset Id */
             testset_id: string;
             /** Testset Name */
@@ -2983,63 +2961,6 @@ export interface components {
          * @enum {string}
          */
         ModelVerificationStatus: "verified" | "not_found" | "unverified";
-        /** MultiQueryParameters */
-        MultiQueryParameters: {
-            /**
-             * Answer style
-             * @description How the model turns the selected passages into an answer. Cite first makes the model name its evidence before it writes.
-             * @default single_prompt
-             */
-            answer_generator: components["schemas"]["AnswerGeneratorName"];
-            /**
-             * Search the original question too
-             * @description Run the user's own wording as one more list in the fusion, as RAG-Fusion does.
-             * @default true
-             */
-            include_original_query: boolean;
-            /**
-             * Minimum passage score
-             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. 0 keeps every passage.
-             * @default 0
-             */
-            minimum_passage_score: number;
-            /**
-             * Query transformation
-             * @description How the model turns the question into search queries. The hypothetical answer writes one query, so it ignores the question variants setting.
-             * @default multi_query
-             */
-            query_transformer: components["schemas"]["QueryTransformerName"];
-            /**
-             * Fusion method
-             * @description How the ranked lists merge into one. Relative score fusion ignores the rank fusion constant.
-             * @default reciprocal_rank_fusion
-             */
-            rank_fusion: components["schemas"]["RankFusionName"];
-            /**
-             * Rank fusion constant (k)
-             * @description Each variant list adds 1 / (k + rank) to a passage.
-             * @default 60
-             */
-            rank_fusion_smoothing_constant: number;
-            /**
-             * Candidates per variant
-             * @description How deep each variant's vector list goes before fusion. It must be at least the passages per answer.
-             * @default 10
-             */
-            retriever_candidate_count: number;
-            /**
-             * Passages per answer
-             * @description How many passages reach the answer prompt. Past roughly 10, extra passages cost tokens and bury the useful ones in the middle of the prompt.
-             * @default 5
-             */
-            top_k: number;
-            /**
-             * Question variants
-             * @description Rewrites the LLM writes before searching. RAG-Fusion asks for 4 and LangChain's MultiQueryRetriever for 3; each one adds a vector search.
-             * @default 4
-             */
-            variant_count: number;
-        };
         /** ParameterOption */
         ParameterOption: {
             /** Description */
@@ -3251,11 +3172,6 @@ export interface components {
             user_selectable_capabilities: boolean;
         };
         /**
-         * QueryTransformerName
-         * @enum {string}
-         */
-        QueryTransformerName: "multi_query" | "hypothetical_answer";
-        /**
          * QueryType
          * @enum {string}
          */
@@ -3317,7 +3233,7 @@ export interface components {
              * Strategy
              * @enum {string}
              */
-            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "multi_query" | "agentic";
+            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "agentic";
             token_usage: components["schemas"]["TokenUsage"];
             /** Trace */
             trace: components["schemas"]["TraceStep"][];
@@ -3434,7 +3350,7 @@ export interface components {
              * Strategy
              * @enum {string}
              */
-            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "multi_query" | "agentic";
+            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "agentic";
         };
         /** SemanticChunking */
         SemanticChunking: {
@@ -3598,7 +3514,7 @@ export interface components {
              * Strategy
              * @enum {string}
              */
-            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "multi_query" | "agentic";
+            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "agentic";
             /** Unavailable Reason */
             unavailable_reason?: string | null;
         };
@@ -3679,20 +3595,6 @@ export interface components {
             /**
              * @default {
              *       "answer_generator": "single_prompt",
-             *       "include_original_query": true,
-             *       "minimum_passage_score": 0,
-             *       "query_transformer": "multi_query",
-             *       "rank_fusion": "reciprocal_rank_fusion",
-             *       "rank_fusion_smoothing_constant": 60,
-             *       "retriever_candidate_count": 10,
-             *       "top_k": 5,
-             *       "variant_count": 4
-             *     }
-             */
-            multi_query: components["schemas"]["MultiQueryParameters"];
-            /**
-             * @default {
-             *       "answer_generator": "single_prompt",
              *       "minimum_passage_score": 0,
              *       "top_k": 5
              *     }
@@ -3719,7 +3621,7 @@ export interface components {
              * Strategy
              * @enum {string}
              */
-            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "multi_query" | "agentic";
+            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "agentic";
         };
         /** StrategyScorecard */
         StrategyScorecard: {
@@ -3749,7 +3651,7 @@ export interface components {
              * Strategy
              * @enum {string}
              */
-            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "multi_query" | "agentic";
+            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "agentic";
         };
         /**
          * TabularStrategy

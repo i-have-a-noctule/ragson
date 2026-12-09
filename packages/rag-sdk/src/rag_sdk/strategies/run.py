@@ -11,7 +11,6 @@ from rag_sdk.reranking.schemas import RerankResult
 from rag_sdk.retrieval.schemas import (
     FusionDetails,
     GraphExpansionDetails,
-    QueryExpansionDetails,
     RetrievalResult,
 )
 from rag_sdk.strategies.schemas import TraceStep
@@ -69,8 +68,6 @@ class StrategyRun:
         match result.details:
             case FusionDetails():
                 self._record_fusion(result.details, result.chunks)
-            case QueryExpansionDetails():
-                self._record_query_expansion(result.details, result.chunks)
             case GraphExpansionDetails():
                 self._record_graph_expansion(result.details, result)
             case None:
@@ -135,27 +132,6 @@ class StrategyRun:
                 f"retrieve.{ranked_list.label}", ranked_list.top_k, ranked_list.chunks
             )
         self._record_fusion_step(details, fused)
-
-    def _record_query_expansion(
-        self, details: QueryExpansionDetails, fused: Sequence[RetrievedChunk]
-    ) -> None:
-        self.step(
-            "llm.variants",
-            {
-                "transformer": details.transformer.value,
-                "requested": details.requested_variants,
-                "generated": len(details.variants),
-                "variants": list(details.variants),
-            },
-        )
-        for list_index, ranked_list in enumerate(details.fusion.ranked_lists):
-            self._record_ranked_list(
-                f"retrieve.vector:{list_index}",
-                ranked_list.top_k,
-                ranked_list.chunks,
-                query=ranked_list.label,
-            )
-        self._record_fusion_step(details.fusion, fused, lists=len(details.fusion.ranked_lists))
 
     def _record_fusion_step(
         self, details: FusionDetails, fused: Sequence[RetrievedChunk], **extra: JsonValue

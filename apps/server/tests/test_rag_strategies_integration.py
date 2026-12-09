@@ -13,7 +13,6 @@ from rag_sdk.strategies.schemas import RAGQuery, RAGResult, StrategyName, Strate
 from rag_sdk.testing.language_models import (
     FAKE_ANSWER,
     FAKE_USAGE,
-    FAKE_VARIANT_TEXTS,
     RELEVANT_VERDICT_COUNT,
 )
 from tests.conftest import DEMO_KNOWLEDGE_BASE_ID, TestHarness, build_ingested_harness
@@ -222,23 +221,6 @@ def test_knowledge_graph_strategy_expands_seeds_through_graph_neighborhood(
     hops = [chunk.signals.graph_hops for chunk in result.chunks]
     assert 0 in hops
     assert all(isinstance(hop, int) and hop >= 0 for hop in hops)
-
-
-def test_multi_query_strategy_expands_variants_and_fuses_lists(ingested_harness):
-    result = run_strategy(ingested_harness, "multi_query")
-
-    assert_common_result_contract(result, "multi_query")
-    assert_answer_cites_first_passage(result)
-    steps = trace_steps_by_name(result)
-    assert steps["llm.variants"].detail["variants"] == FAKE_VARIANT_TEXTS
-    # Original query plus one retrieval per generated variant.
-    assert "retrieve.vector:0" in steps
-    assert f"retrieve.vector:{len(FAKE_VARIANT_TEXTS)}" in steps
-    for list_index in range(len(FAKE_VARIANT_TEXTS) + 1):
-        detail = steps[f"retrieve.vector:{list_index}"].detail
-        assert len(detail["chunks"]) == detail["retrieved"]
-    assert "fuse.reciprocal_rank_fusion" in steps
-    assert result.token_usage.model_calls == 2
 
 
 def test_agentic_strategy_executes_search_tool_before_answering(ingested_harness):
