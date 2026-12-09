@@ -19,12 +19,6 @@ def _scaled_scores(ranked_list: Sequence[RetrievedChunk]) -> list[float]:
     return [(score - lowest) / score_spread for score in scores]
 
 
-def _weighted_mean(weighted_score_sum: float, total_weight: float) -> float:
-    if total_weight == 0:
-        return 0.0
-    return unit_interval(weighted_score_sum / total_weight)
-
-
 class RelativeScoreFusion(RankFusion):
     """Scales each list's scores to [0, 1] by its min and max, then takes their weighted mean."""
 
@@ -37,7 +31,7 @@ class RelativeScoreFusion(RankFusion):
             for ranked_list, list_weight in zip(
                 request.ranked_lists, request.list_weights(), strict=True
             )
-            if ranked_list
+            if ranked_list and list_weight > 0
         ]
         summed_scores: dict[ChunkIdentity, float] = {}
         chunks_by_identity: dict[ChunkIdentity, RetrievedChunk] = {}
@@ -52,7 +46,7 @@ class RelativeScoreFusion(RankFusion):
                 chunks_by_identity.setdefault(identity, chunk)
         return (
             chunk.model_copy(
-                update={"score": _weighted_mean(summed_scores[identity], total_weight)}
+                update={"score": unit_interval(summed_scores[identity] / total_weight)}
             )
             for identity, chunk in chunks_by_identity.items()
         )

@@ -21,6 +21,12 @@ def _score_of_a_chunk_first_in_every_list(
     return score
 
 
+def _relative_to(fused_score: float, maximum_fused_score: float) -> float:
+    if maximum_fused_score == 0:
+        return 0.0
+    return unit_interval(fused_score / maximum_fused_score)
+
+
 class ReciprocalRankFusion(RankFusion):
     name: ClassVar[RankFusionName] = RankFusionName.RECIPROCAL_RANK
 
@@ -38,7 +44,12 @@ class ReciprocalRankFusion(RankFusion):
         )
         fused_scores: dict[ChunkIdentity, float] = {}
         chunks_by_identity: dict[ChunkIdentity, RetrievedChunk] = {}
-        for ranked_list, list_weight in zip(request.ranked_lists, list_weights, strict=True):
+        weighted_lists = [
+            (ranked_list, list_weight)
+            for ranked_list, list_weight in zip(request.ranked_lists, list_weights, strict=True)
+            if list_weight > 0
+        ]
+        for ranked_list, list_weight in weighted_lists:
             for rank, chunk in enumerate(ranked_list, start=FIRST_RANK):
                 identity = chunk_identity(chunk)
                 reciprocal_rank = list_weight / (smoothing_constant + rank)
@@ -46,7 +57,7 @@ class ReciprocalRankFusion(RankFusion):
                 chunks_by_identity.setdefault(identity, chunk)
         return (
             chunk.model_copy(
-                update={"score": unit_interval(fused_scores[identity] / maximum_fused_score)}
+                update={"score": _relative_to(fused_scores[identity], maximum_fused_score)}
             )
             for identity, chunk in chunks_by_identity.items()
         )

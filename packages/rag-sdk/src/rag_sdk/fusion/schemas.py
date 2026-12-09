@@ -1,7 +1,7 @@
 from enum import StrEnum
-from typing import Self
+from typing import Annotated, Self
 
-from pydantic import Field, NonNegativeFloat, model_validator
+from pydantic import Field, FiniteFloat, model_validator
 
 from rag_sdk.chunks.schemas import RetrievedChunk
 from rag_sdk.core.schemas import FrozenModel
@@ -23,7 +23,7 @@ class RankFusionConfig(FrozenModel):
 
 class FusionRequest(FrozenModel):
     ranked_lists: tuple[tuple[RetrievedChunk, ...], ...]
-    weights: tuple[NonNegativeFloat, ...] | None = None
+    weights: tuple[Annotated[FiniteFloat, Field(ge=0)], ...] | None = None
 
     @model_validator(mode="after")
     def weights_match_lists(self) -> Self:
