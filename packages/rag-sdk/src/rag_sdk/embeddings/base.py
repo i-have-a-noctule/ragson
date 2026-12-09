@@ -46,7 +46,7 @@ class EmbeddingModel(ModelBackedComponent):
             ]
             vectors = tuple(vector for batch in batches for vector in batch.vectors)
             _ensure_one_vector_per_text(request, vectors)
-            dimensions = _uniform_dimensions(vectors)
+            dimensions = uniform_dimensions(vectors)
             usage = summed_usage(batch.usage for batch in batches)
             observation.update(
                 ObservationUpdate(
@@ -68,7 +68,7 @@ def _ensure_one_vector_per_text(
         raise EmbeddingCountMismatchError(expected=len(request.texts), received=len(vectors))
 
 
-def _uniform_dimensions(vectors: Sequence[EmbeddingVector]) -> int:
+def uniform_dimensions(vectors: Sequence[EmbeddingVector]) -> int:
     dimensions = tuple(sorted({len(vector) for vector in vectors}))
     if len(dimensions) != 1:
         raise EmbeddingDimensionsMismatchError(dimensions=dimensions)
