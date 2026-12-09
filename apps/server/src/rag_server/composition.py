@@ -712,6 +712,9 @@ def _start_default_reranker_download(app: FastAPI) -> None:
 
 def _prepare_infrastructure(app: FastAPI, settings: Settings) -> None:
     connections = overridden_provider(app, get_infrastructure_connection_service)()
+    removed_connection_ids = connections.remove_retired_connections()
+    if removed_connection_ids:
+        logger.warning("retired_connections_removed", connection_ids=list(removed_connection_ids))
     _log_secret_rotation(
         connections.rotate_secrets(),
         rotated_event="infrastructure_secrets_rotated",

@@ -214,33 +214,6 @@ _INFRASTRUCTURE_SPECS = (
         minimum_server_version="10",
     ),
     InfrastructureTypeSpec(
-        infrastructure_type=InfrastructureType.MONGODB,
-        kind=InfrastructureKind.DATABASE,
-        display_name="MongoDB",
-        credential_fields=(
-            _field(
-                "database_url",
-                "Database URL",
-                SECRET,
-                required=True,
-                environment_variable="MONGODB_DATABASE_URL",
-                placeholder="mongodb://localhost:27017",
-            ),
-            _field(
-                "database_name",
-                "Database name",
-                TEXT,
-                required=False,
-                environment_variable="MONGODB_DATABASE_NAME",
-                placeholder="rag",
-            ),
-        ),
-        environment_activation_variable_sets=(("MONGODB_DATABASE_URL",),),
-        documentation_url="https://www.mongodb.com/docs/",
-        server_product="MongoDB",
-        minimum_server_version="4.4",
-    ),
-    InfrastructureTypeSpec(
         infrastructure_type=InfrastructureType.NEO4J,
         kind=InfrastructureKind.GRAPH_STORE,
         display_name="Neo4j",

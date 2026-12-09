@@ -180,7 +180,6 @@ Cada conexión de Infrastructure comprueba la versión del servidor al conectars
 | PostgreSQL (base de datos de la app) | 10 | psycopg 3 |
 | PostgreSQL con pgvector | 13 | extensión pgvector 0.8 |
 | SQLite | 3.24 | `INSERT … ON CONFLICT DO UPDATE` |
-| MongoDB | 4.4 | pymongo 4.19 |
 | Qdrant | 1.18 | qdrant-client 1.19 (±1 versión menor) |
 | Weaviate | 1.27 | weaviate-client v4 |
 | Neo4j | 4.4 | protocolo Bolt más antiguo del driver |
@@ -190,7 +189,7 @@ Cada conexión de Infrastructure comprueba la versión del servidor al conectars
 ## Experimentos guardados
 
 Cada experimento terminado se guarda en la base de datos de la app (SQLite por defecto;
-PostgreSQL o MongoDB desde Infrastructure) con sus contendientes, respuestas, pasajes, traza,
+PostgreSQL desde Infrastructure) con sus contendientes, respuestas, pasajes, traza,
 latencia, tokens, evaluación y scorecards. `POST /rag/execute` no guarda nada: responde y
 puntúa su traza en segundo plano.
 

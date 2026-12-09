@@ -57,6 +57,8 @@ BUILTIN_FALLBACKS: dict[InfrastructureKind, str] = {
     InfrastructureKind.LEXICAL_STORE: SQLITE_FTS5_CONNECTION_ID,
 }
 EXPLICIT_CHROMA_CONNECTION_ID = environment_connection_id(InfrastructureType.CHROMA.value)
+# The MongoDB app database was removed; connections saved for it would no longer load.
+RETIRED_INFRASTRUCTURE_TYPES = frozenset({"mongodb"})
 UNUSABLE_DEFAULT_ERRORS = (
     UnknownConnectionError,
     InfrastructureKindMismatchError,
@@ -94,6 +96,24 @@ class InfrastructureConnectionService(
                 *sorted(environment_connections, key=attrgetter("connection_type")),
             ],
         )
+
+    def remove_retired_connections(self) -> tuple[str, ...]:
+        retired_stored_ids = tuple(
+            stored.connection_id
+            for stored in self._store.list_connections(self.domain)
+            if stored.connection_type in RETIRED_INFRASTRUCTURE_TYPES
+        )
+        retired_environment_ids = {
+            environment_connection_id(connection_type)
+            for connection_type in RETIRED_INFRASTRUCTURE_TYPES
+        }
+        retired_ids = {*retired_stored_ids, *retired_environment_ids}
+        for stored_default in self._store.list_defaults(self.domain):
+            if stored_default.connection_id in retired_ids:
+                self._store.clear_default(self.domain, stored_default.slot)
+        for connection_id in retired_stored_ids:
+            self._store.delete_connection(self.domain, connection_id)
+        return retired_stored_ids
 
     def kind_default(self, kind: InfrastructureKind) -> InfrastructureDefault:
         stored_connection_id = self._stored_kind_defaults().get(kind)

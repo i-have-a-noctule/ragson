@@ -28,7 +28,6 @@ TESTSET_NAME_KEYS = AliasChoices("testset_name", "dataset_name")
 class AppDatabaseName(StrEnum):
     SQLITE = "sqlite"
     POSTGRES = "postgres"
-    MONGODB = "mongodb"
 
 
 ExperimentStatus = Literal["pending", "running", "completed", "failed"]

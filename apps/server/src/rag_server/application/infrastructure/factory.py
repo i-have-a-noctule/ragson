@@ -20,9 +20,6 @@ from rag_server.application.infrastructure.errors import (
 )
 from rag_server.application.infrastructure.service import InfrastructureConnectionService
 from rag_server.infrastructure.app_database.base import AppDatabase
-from rag_server.infrastructure.app_database.mongo.app_database import (
-    DEFAULT_MONGODB_DATABASE_NAME,
-)
 from rag_server.infrastructure.catalogs.infrastructure_catalog import infrastructure_type_spec
 from rag_server.infrastructure.catalogs.schemas import (
     InfrastructureCredentials,
@@ -157,16 +154,6 @@ def _build_app_database(
 
             return SqlAppDatabase.for_postgres(
                 database_url=_required_value(credentials, "database_url"), tracing=tracing
-            )
-        case InfrastructureType.MONGODB:
-            from rag_server.infrastructure.app_database.mongo.app_database import (  # noqa: PLC0415
-                MongoAppDatabase,
-            )
-
-            return MongoAppDatabase(
-                database_url=_required_value(credentials, "database_url"),
-                database_name=credentials.value("database_name") or DEFAULT_MONGODB_DATABASE_NAME,
-                tracing=tracing,
             )
         case _:
             raise _unsupported_kind(credentials, InfrastructureKind.DATABASE)

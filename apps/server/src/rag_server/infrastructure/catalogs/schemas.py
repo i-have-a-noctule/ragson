@@ -54,7 +54,6 @@ class InfrastructureType(StrEnum):
     PINECONE = "pinecone"
     SQLITE = "sqlite"
     POSTGRES = "postgres"
-    MONGODB = "mongodb"
     NEO4J = "neo4j"
     SQLITE_FTS5 = "sqlite_fts5"
 

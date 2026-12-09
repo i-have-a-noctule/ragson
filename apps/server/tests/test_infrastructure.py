@@ -90,9 +90,11 @@ from rag_server.infrastructure.connections.errors import (
 )
 from rag_server.infrastructure.connections.schemas import (
     ConnectionDefault,
+    ConnectionDomain,
     ConnectionSource,
     ConnectionState,
     DiscoveredConnection,
+    StoredConnection,
 )
 from rag_server.infrastructure.connections.secret_cipher import SecretCipher
 from rag_server.infrastructure.connections.sqlite.connection_store import SQLiteConnectionStore
@@ -406,7 +408,7 @@ def test_copy_tracker_rejects_a_second_copy_while_running():
     tracker.start("builtin:sqlite", "env:postgres")
 
     with pytest.raises(DatabaseCopyInProgressError):
-        tracker.start("builtin:sqlite", "env:mongodb")
+        tracker.start("builtin:sqlite", "env:postgres")
     tracker.finish(AppDataCopyCounts(testsets_copied=1, experiments_copied=2))
     latest = tracker.latest()
 
@@ -771,3 +773,31 @@ def test_stores_used_lists_each_active_store_with_its_version(tmp_path):
     assert lexical_store.store_type is InfrastructureType.SQLITE_FTS5
     assert lexical_store.server_version
     factory.close_all()
+
+
+def test_saved_mongodb_connections_are_removed_and_the_database_falls_back(tmp_path):
+    store = SQLiteConnectionStore(database_path=tmp_path / "control.sqlite3")
+    saved_at = datetime(2026, 12, 8, tzinfo=UTC)
+    store.insert_connection(
+        StoredConnection(
+            connection_id="usr_mongodb",
+            connection_domain=ConnectionDomain.INFRASTRUCTURE,
+            connection_type="mongodb",
+            display_name="Old MongoDB",
+            settings={},
+            secret_hints={},
+            created_at=saved_at,
+            updated_at=saved_at,
+        )
+    )
+    store.save_default(
+        ConnectionDomain.INFRASTRUCTURE,
+        ConnectionDefault(slot=InfrastructureKind.DATABASE.value, connection_id="usr_mongodb"),
+    )
+    service = make_service(tmp_path)
+
+    removed = service.remove_retired_connections()
+
+    assert removed == ("usr_mongodb",)
+    assert "usr_mongodb" not in {view.connection_id for view in service.list_connections()}
+    assert service.kind_default(InfrastructureKind.DATABASE).source == "fallback"

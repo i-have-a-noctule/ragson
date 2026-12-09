@@ -12,7 +12,6 @@ dependencies = [
     "pydantic-ai-slim==1.107.9",
     "pydantic-settings>=2.7.0",
     "pyjwt>=2.15.1",
-    "pymongo>=4.19.0",
     "python-multipart>=0.0.20",
     "rag-sdk[all]",
     "sqlalchemy>=2.1.5",

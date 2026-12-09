@@ -2594,7 +2594,7 @@ export interface components {
          * InfrastructureType
          * @enum {string}
          */
-        InfrastructureType: "chroma" | "qdrant" | "pgvector" | "weaviate" | "pinecone" | "sqlite" | "postgres" | "mongodb" | "neo4j" | "sqlite_fts5";
+        InfrastructureType: "chroma" | "qdrant" | "pgvector" | "weaviate" | "pinecone" | "sqlite" | "postgres" | "neo4j" | "sqlite_fts5";
         /** InfrastructureTypeView */
         InfrastructureTypeView: {
             /** Credential Fields */
