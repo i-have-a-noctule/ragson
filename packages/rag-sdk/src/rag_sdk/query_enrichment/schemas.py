@@ -1,9 +1,10 @@
 from collections.abc import Mapping
 from enum import StrEnum
+from typing import Literal
 
 from pydantic import Field
 
-from rag_sdk.core.parameters import ParameterSource, parameter_guidance
+from rag_sdk.core.parameters import ParameterSource, ParameterSpec, parameter_guidance
 from rag_sdk.core.schemas import FrozenModel, ModelUsage
 
 
@@ -23,6 +24,8 @@ ENRICHMENT_ORDER: tuple[EnrichmentTechnique, ...] = (
     EnrichmentTechnique.HYPOTHETICAL_ANSWER,
 )
 LANGUAGE_MODEL_TECHNIQUES = frozenset(ENRICHMENT_ORDER) - {EnrichmentTechnique.ROUTING}
+
+EnrichmentModelRole = Literal["enrichment_llm", "decision"]
 
 DEFAULT_MINIMUM_ROUTE_PROBABILITY = 0.5
 DEFAULT_MAXIMUM_ROUTED_FOLDERS = 2
@@ -192,3 +195,13 @@ class QueryEnrichmentConfig(FrozenModel):
     @property
     def uses_language_model(self) -> bool:
         return not LANGUAGE_MODEL_TECHNIQUES.isdisjoint(self.techniques)
+
+
+class EnrichmentTechniqueCatalog(FrozenModel):
+    technique: EnrichmentTechnique
+    label: str
+    description: str
+    model_role: EnrichmentModelRole
+    parameters: list[ParameterSpec]
+    available: bool = True
+    unavailable_reason: str | None = None
