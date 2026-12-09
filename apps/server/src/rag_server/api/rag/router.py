@@ -1,6 +1,7 @@
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 
 from rag_sdk.evaluation.evaluators.answer_evaluator import AnswerEvaluator
+from rag_sdk.query_enrichment.errors import EnrichmentOutputError
 from rag_sdk.strategies.catalog import strategy_catalog
 from rag_sdk.strategies.errors import StrategyUnavailableError, UnknownStrategyError
 from rag_sdk.strategies.schemas import RAGResult, StrategyParameterCatalog
@@ -10,6 +11,7 @@ from rag_server.api.dependencies import (
     CONFLICTING_EXECUTION_ERRORS,
     UPSTREAM_PROVIDER_ERRORS,
     ensure_knowledge_bases_ready_or_http,
+    ensure_query_enrichment_possible_or_http,
     ensure_strategies_available_or_http,
 )
 from rag_server.api.rag.dependencies import get_execution_components, get_execution_evaluator
@@ -52,6 +54,7 @@ def execute_rag(
 ) -> RAGResult:
     query = request.rag_query
     ensure_strategies_available_or_http([query.strategy], resolver)
+    ensure_query_enrichment_possible_or_http(query.strategy, query.query_enrichment, components)
     ensure_knowledge_bases_ready_or_http(
         query.knowledge_base_ids,
         settings,
@@ -72,7 +75,7 @@ def execute_rag(
         ) from error
     except (*CONFLICTING_EXECUTION_ERRORS, StrategyUnavailableError) as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
-    except UPSTREAM_PROVIDER_ERRORS as error:
+    except (*UPSTREAM_PROVIDER_ERRORS, EnrichmentOutputError) as error:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(error)) from error
     background_tasks.add_task(score_single_execution, result, evaluator)
     return result

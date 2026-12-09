@@ -10,6 +10,10 @@ from rag_server.application.strategies.builders.base import StrategyBuildContext
 from rag_server.application.strategies.builders.parts import StrategyParts, StrategyResources
 from rag_server.application.strategies.builders.registry import STRATEGY_BUILDERS
 from rag_server.application.strategies.optional_agent_tools import OptionalAgentTools
+from rag_server.application.strategies.query_enrichment import (
+    query_enrichment_chain,
+    routing_targets,
+)
 from rag_server.application.strategies.schemas import StrategyComponents
 
 
@@ -38,5 +42,12 @@ class StrategyFactory:
         )
         if reason is not None:
             raise StrategyUnavailableError(strategy=query.strategy, reason=reason)
-        parts = StrategyParts(components=components, resources=self._resources)
+        parts = StrategyParts(
+            components=components,
+            resources=self._resources,
+            enrichment=query_enrichment_chain(query, components, self._resources.tracing),
+            available_root_folders=routing_targets(
+                query, self._resources.knowledge_bases_directory
+            ),
+        )
         return builder.build(StrategyBuildContext(query=query, parts=parts))

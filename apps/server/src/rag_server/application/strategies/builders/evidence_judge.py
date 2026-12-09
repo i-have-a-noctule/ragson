@@ -17,8 +17,10 @@ class EvidenceJudgeStrategyBuilder(StrategyBuilder):
     def build(self, context: StrategyBuildContext) -> RAGStrategy:
         parameters = strategy_parameters(context.query, EvidenceJudgeParameters)
         return EvidenceJudgeRAGStrategy(
-            retriever=context.parts.hybrid_retriever(
-                parameters=parameters, candidate_count=parameters.judge_candidate_count
+            retriever=context.parts.enriched(
+                context.parts.hybrid_retriever(
+                    parameters=parameters, candidate_count=parameters.judge_candidate_count
+                )
             ),
             reranker=context.parts.components.evidence_judge_reranker,
             answer_generator=context.parts.answer_generator(parameters.answer_generator),

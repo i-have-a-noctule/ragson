@@ -15,6 +15,7 @@ from rag_sdk.evaluation.schemas import (
     ScorecardMetric,
     StrategyScorecard,
 )
+from rag_sdk.query_enrichment.schemas import QueryEnrichmentConfig
 from rag_sdk.strategies.schemas import (
     ProviderProvenance,
     RAGResult,
@@ -77,6 +78,7 @@ class ContenderRequest(BaseModel):
     strategy: StrategyName
     index_id: str = Field(default=DEFAULT_INDEX_ID, min_length=1)
     parameters: StrategyParameterSet = StrategyParameterSet()
+    query_enrichment: QueryEnrichmentConfig = QueryEnrichmentConfig()
     providers: ProviderSelections = ProviderSelections()
 
     @model_validator(mode="after")
@@ -131,6 +133,7 @@ class Contender(BaseModel):
     strategy: StrategyName
     index_id: str
     parameters: StrategyParameterSet
+    query_enrichment: QueryEnrichmentConfig = QueryEnrichmentConfig()
     provider_selections: ProviderSelections
     providers_used: list[ProviderProvenance] = Field(default_factory=list)
     prompt_versions: dict[str, str] = Field(default_factory=dict)

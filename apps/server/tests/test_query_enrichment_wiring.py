@@ -1,0 +1,116 @@
+from pathlib import Path
+
+import pytest
+
+from rag_sdk.query_enrichment.schemas import (
+    QueryEnrichmentConfig,
+    RewritingSettings,
+    RoutingSettings,
+)
+from rag_sdk.strategies.errors import EnrichmentUnsupportedError
+from rag_sdk.strategies.schemas import RAGQuery, StrategyName
+from rag_sdk.testing.language_models import FAKE_REWRITTEN_QUERY
+from rag_server.application.jobs.schemas import Contender
+from rag_server.application.knowledge_bases.root_folders import knowledge_base_root_folders
+from tests.conftest import DEMO_KNOWLEDGE_BASE_ID, TestHarness, build_ingested_harness
+from tests.test_api_e2e import contender, demo_experiment_request, make_experiment_client
+
+QUESTION = "¿Cómo funciona la búsqueda híbrida?"
+REWRITING = QueryEnrichmentConfig(rewriting=RewritingSettings())
+RETRIEVAL_STRATEGIES: list[StrategyName] = [
+    "simple",
+    "hybrid_bm25",
+    "hybrid_bm25_rerank",
+    "evidence_judge",
+    "knowledge_graph",
+]
+
+
+@pytest.fixture
+def ingested_harness(tmp_path) -> TestHarness:
+    harness, _pipeline = build_ingested_harness(tmp_path)
+    return harness
+
+
+def enriched_query(strategy: StrategyName, config: QueryEnrichmentConfig) -> RAGQuery:
+    return RAGQuery(
+        query=QUESTION,
+        strategy=strategy,
+        knowledge_base_ids=(DEMO_KNOWLEDGE_BASE_ID,),
+        query_enrichment=config,
+    )
+
+
+@pytest.mark.parametrize("strategy", RETRIEVAL_STRATEGIES)
+def test_every_retrieval_architecture_searches_the_rewritten_question(
+    ingested_harness: TestHarness, strategy: StrategyName
+):
+    result = ingested_harness.execute(enriched_query(strategy, REWRITING))
+
+    assert result.query == QUESTION
+    assert result.trace[0].step == "enrich.rewriting"
+    assert result.enrichment is not None
+    assert result.enrichment.search_queries == (FAKE_REWRITTEN_QUERY,)
+    assert "query_enrichment" in result.latency_breakdown
+
+
+def test_a_contender_without_enrichment_searches_the_question_as_written(
+    ingested_harness: TestHarness,
+):
+    result = ingested_harness.execute(enriched_query("simple", QueryEnrichmentConfig()))
+
+    assert result.enrichment is None
+    assert not any(step.step.startswith("enrich.") for step in result.trace)
+
+
+def test_routing_searches_only_the_chosen_root_folder(ingested_harness: TestHarness):
+    result = ingested_harness.execute(
+        enriched_query("simple", QueryEnrichmentConfig(routing=RoutingSettings()))
+    )
+
+    assert result.enrichment is not None
+    assert result.enrichment.root_folders == ("concepts",)
+    assert all(chunk.concept_path.startswith("concepts/") for chunk in result.chunks)
+
+
+def test_agentic_refuses_every_technique_but_rewriting(ingested_harness: TestHarness):
+    with pytest.raises(EnrichmentUnsupportedError):
+        ingested_harness.execute(
+            enriched_query("agentic", QueryEnrichmentConfig(routing=RoutingSettings()))
+        )
+
+
+def test_the_root_folders_are_the_visible_top_level_folders(tmp_path: Path):
+    for folder in ("policies", "finance", ".parsed", "policies/hr"):
+        (tmp_path / "noctule" / folder).mkdir(parents=True)
+    (tmp_path / "noctule" / "index.md").write_text("# Index")
+
+    assert knowledge_base_root_folders(tmp_path, ["noctule", "absent"]) == ("finance", "policies")
+
+
+def test_a_contender_saved_before_enrichment_still_loads():
+    saved = Contender.model_validate(
+        {
+            "contender_id": "simple",
+            "strategy": "simple",
+            "index_id": "default",
+            "parameters": {},
+            "provider_selections": {},
+        }
+    )
+
+    assert saved.query_enrichment == QueryEnrichmentConfig()
+
+
+def test_an_agentic_contender_with_routing_is_refused_before_the_run(tmp_path: Path):
+    client, _ = make_experiment_client(tmp_path)
+    with client:
+        response = client.post(
+            "/experiments",
+            json=demo_experiment_request(
+                contenders=[contender("agentic", query_enrichment={"routing": {}})]
+            ),
+        )
+
+    assert response.status_code == 422, response.text
+    assert "routing" in response.json()["detail"]

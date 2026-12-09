@@ -9,9 +9,11 @@ from rag_sdk.embeddings.errors import EmbeddingError
 from rag_sdk.graph_stores.errors import GraphStoreError
 from rag_sdk.knowledge.errors import UnknownKnowledgeBaseError
 from rag_sdk.language_models.errors import LanguageModelError
+from rag_sdk.query_enrichment.errors import EnrichmentUnavailableError
+from rag_sdk.query_enrichment.schemas import QueryEnrichmentConfig
 from rag_sdk.reranking.errors import RerankingError
 from rag_sdk.retrieval.errors import ConceptFilterUnsupportedError, EmbeddingDimensionMismatchError
-from rag_sdk.strategies.errors import StrategyUnavailableError
+from rag_sdk.strategies.errors import EnrichmentUnsupportedError, StrategyUnavailableError
 from rag_sdk.strategies.schemas import StrategyName
 from rag_sdk.vector_stores.base import VectorStore
 from rag_sdk.vector_stores.errors import VectorStoreError
@@ -28,6 +30,8 @@ from rag_server.application.providers.errors import (
 from rag_server.application.providers.resolution import ProviderSelectionResolver
 from rag_server.application.providers.role_schemas import ProviderSelection, ProviderSelections
 from rag_server.application.providers.schemas import ResolvedProviders, ResolvedRoleKey
+from rag_server.application.strategies.query_enrichment import ensure_query_enrichment_possible
+from rag_server.application.strategies.schemas import StrategyComponents
 from rag_server.config import Settings
 from rag_server.infrastructure.connections.errors import (
     InvalidConnectionConfigurationError,
@@ -49,6 +53,7 @@ UPSTREAM_PROVIDER_ERRORS = (
     VectorStoreError,
     GraphStoreError,
 )
+QUERY_ENRICHMENT_CONFIGURATION_ERRORS = (EnrichmentUnsupportedError, EnrichmentUnavailableError)
 CONFLICTING_EXECUTION_ERRORS = (
     ConceptFilterUnsupportedError,
     EmbeddingDimensionMismatchError,
@@ -123,6 +128,17 @@ def ensure_knowledge_bases_ready_or_http(
             detail=INGEST_HINT_TEMPLATE.format(
                 error=error, knowledge_base_id=error.knowledge_base_id
             ),
+        ) from error
+
+
+def ensure_query_enrichment_possible_or_http(
+    strategy: StrategyName, config: QueryEnrichmentConfig, components: StrategyComponents
+) -> None:
+    try:
+        ensure_query_enrichment_possible(strategy, config, components)
+    except QUERY_ENRICHMENT_CONFIGURATION_ERRORS as error:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)
         ) from error
 
 

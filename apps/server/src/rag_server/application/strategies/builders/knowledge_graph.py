@@ -17,7 +17,7 @@ class KnowledgeGraphStrategyBuilder(StrategyBuilder):
     def build(self, context: StrategyBuildContext) -> RAGStrategy:
         parameters = strategy_parameters(context.query, KnowledgeGraphParameters)
         return KnowledgeGraphRAGStrategy(
-            retriever=context.parts.graph_retriever(parameters),
+            retriever=context.parts.enriched(context.parts.graph_retriever(parameters)),
             answer_generator=context.parts.answer_generator(parameters.answer_generator),
             top_k=parameters.top_k,
             context_selectors=context.parts.context_selectors(parameters),

@@ -44,5 +44,6 @@ class AgenticStrategyBuilder(StrategyBuilder):
             language_model=parts.components.language_model,
             tools=tools,
             parameters=parameters,
+            question_enrichment=parts.enrichment,
             tracing=parts.tracing,
         )

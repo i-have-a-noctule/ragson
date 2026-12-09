@@ -38,6 +38,7 @@ def _contender(
         strategy=request.strategy,
         index_id=request.index_id,
         parameters=request.parameters,
+        query_enrichment=request.query_enrichment,
         provider_selections=selections,
         providers_used=list(execution.components.provenance),
     )
@@ -113,6 +114,7 @@ def _runs_the_same_configuration(contender: Contender, candidate: Contender) -> 
     return (
         candidate.parameters.parameters_of(candidate.strategy)
         == contender.parameters.parameters_of(contender.strategy)
+        and candidate.query_enrichment == contender.query_enrichment
         and candidate.provider_selections == contender.provider_selections
     )
 

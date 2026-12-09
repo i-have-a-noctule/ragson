@@ -180,6 +180,7 @@ class TestHarness:
         return StrategyComponents(
             language_model=self.language_model,
             judge_language_model=self.judge_language_model,
+            enrichment_language_model=self.language_model,
             embedding_model=self.embedding_model,
             reranker=FakeReranker(tracing=self.tracing),
             decision_reranker=DecisionReranker(
@@ -192,6 +193,7 @@ class TestHarness:
             vector_store=self.vector_store,
             graph_store=self.graph_store,
             lexical_store=self.lexical_store,
+            decision_model=FakeDecisionModel(probabilities=FAKE_PASSAGE_PROBABILITIES),
         )
 
     @property

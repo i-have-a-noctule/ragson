@@ -433,6 +433,7 @@ def _strategy_components_for_key(
     return StrategyComponents(
         language_model=provider_factory.language_model(providers_key.llm),
         judge_language_model=provider_factory.language_model(providers_key.judge_llm),
+        enrichment_language_model=provider_factory.language_model(providers_key.enrichment_llm),
         embedding_model=provider_factory.embedding_model(providers_key.embedding),
         reranker=(
             provider_factory.reranker(providers_key.rerank)
@@ -448,6 +449,11 @@ def _strategy_components_for_key(
         vector_store=infrastructure_factory.vector_store(infrastructure_key.vector_store),
         graph_store=infrastructure_factory.graph_store(infrastructure_key.graph_store),
         lexical_store=infrastructure_factory.lexical_store(infrastructure_key.lexical_store),
+        decision_model=(
+            provider_factory.decision_model(providers_key.decision)
+            if providers_key.decision is not None
+            else None
+        ),
     )
 
 
