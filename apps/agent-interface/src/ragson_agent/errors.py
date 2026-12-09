@@ -40,3 +40,12 @@ class MissingInboxError(RagsonAgentError):
     def __init__(self, *, inbox_directory: Path) -> None:
         self.inbox_directory = inbox_directory
         super().__init__(f"the inbox folder {inbox_directory} does not exist")
+
+
+class UnknownConnectionTypeError(RagsonAgentError):
+    def __init__(self, *, connection_type: str, known_types: list[str]) -> None:
+        self.connection_type = connection_type
+        self.known_types = known_types
+        super().__init__(
+            f"unknown connection type {connection_type!r}; known: {', '.join(known_types)}"
+        )

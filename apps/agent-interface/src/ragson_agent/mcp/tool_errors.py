@@ -11,12 +11,9 @@ from ragson_agent.errors import (
     MissingInboxError,
     RagsonApiError,
     UnexpectedResponseError,
-)
-from ragson_agent.mcp.errors import (
-    InvalidSweepError,
-    UnknownCaseError,
     UnknownConnectionTypeError,
 )
+from ragson_agent.mcp.errors import InvalidSweepError, UnknownCaseError
 
 START_RAGSON_HINT = "Start Ragson with `make up` (or `make dev`), then call get_status."
 TOKEN_MISMATCH_HINT = (

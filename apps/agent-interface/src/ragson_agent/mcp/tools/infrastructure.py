@@ -3,13 +3,13 @@ from typing import Annotated, Literal
 from fastmcp import Context, FastMCP
 from pydantic import Field
 
+from ragson_agent.errors import UnknownConnectionTypeError
 from ragson_agent.mcp.annotations import CHANGES, CREATES, DESTRUCTIVE, READ_ONLY
 from ragson_agent.mcp.connection_commands import (
     cli_command_for,
     optional_secret_names,
     required_secret_names,
 )
-from ragson_agent.mcp.errors import UnknownConnectionTypeError
 from ragson_agent.mcp.payloads import items_of, segment
 from ragson_agent.mcp.schemas.common import ApiPayload
 from ragson_agent.mcp.schemas.connections import (
