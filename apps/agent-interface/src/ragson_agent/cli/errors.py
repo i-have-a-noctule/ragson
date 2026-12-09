@@ -6,8 +6,7 @@ class CliInputError(RagsonAgentError):
 
 
 class SecretInputError(CliInputError):
-    def __init__(self, reason: str) -> None:
-        super().__init__(reason)
+    pass
 
 
 class SettingFormatError(CliInputError):

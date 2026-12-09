@@ -10,7 +10,6 @@ export function contenderLabel(
 	return `${strategyLabelOf(directory, contender.strategy)} · ${contender.index_id}`;
 }
 
-/** The label of the contender a scorecard belongs to. */
 export function contenderLabelOf(
 	experiment: { contenders: readonly Contender[] },
 	scorecard: StrategyScorecard,

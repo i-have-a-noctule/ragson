@@ -214,7 +214,7 @@ def rivalry_summary(pairing: DuelReport) -> RivalrySummary:
         shared=pairing.shared,
         win_rate=pairing.win_rate,
         decided_by_answer=sum(
-            1 for outcome in _decided(pairing) if outcome.reason == CaseReason.ANSWER
+            1 for outcome in pairing.cases if outcome.reason == CaseReason.ANSWER
         ),
     )
 

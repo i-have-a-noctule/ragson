@@ -21,6 +21,7 @@ import type {
 	Contender,
 	Experiment,
 	ScoringRule,
+	StrategyRun,
 	TieBreak,
 } from "../model/experiment-types";
 import { formatStageTime } from "../model/stage-latency";
@@ -52,18 +53,17 @@ function answerReasonText(outcome: DuelCase, rule: ScoringRule) {
 	return `better answer: ${formatPercent(outcome.first_quality ?? 0)} against ${formatPercent(outcome.second_quality ?? 0)}`;
 }
 
+const tieBreakValueOf = (run: StrategyRun, tieBreak: TieBreak) =>
+	tieBreak === "latency"
+		? run.result?.latency_ms
+		: run.result?.token_usage.cost_usd;
+
 function reasonText(outcome: DuelCase, rule: ScoringRule) {
 	if (outcome.reason === "not_judged") return notJudgedText(outcome);
 	if (outcome.reason === "answer") return answerReasonText(outcome, rule);
 	if (outcome.reason === "even") return "even";
-	const firstValue =
-		outcome.reason === "latency"
-			? outcome.first.result?.latency_ms
-			: outcome.first.result?.token_usage.cost_usd;
-	const secondValue =
-		outcome.reason === "latency"
-			? outcome.second.result?.latency_ms
-			: outcome.second.result?.token_usage.cost_usd;
+	const firstValue = tieBreakValueOf(outcome.first, outcome.reason);
+	const secondValue = tieBreakValueOf(outcome.second, outcome.reason);
 	if (firstValue == null || secondValue == null)
 		return outcome.reason === "latency"
 			? "the other run failed"
@@ -182,18 +182,14 @@ function OpenDuelDrawer({
 			onClose={onClose}
 		>
 			<ReportGate query={duelQuery} label="Loading the cases of this pairing">
-				{(report) => {
-					const { firstWins, secondWins, even, notJudged } = duelCaseGroups(
-						report,
-						experiment.cases,
-					);
-					return (
+				{() =>
+					groups && (
 						<div className="section-stack">
 							<OutcomeSection
 								icon={Trophy}
 								title={`Won by ${firstNumber}`}
 								titleId="duel-first-wins"
-								outcomes={firstWins}
+								outcomes={groups.firstWins}
 								rule={rule}
 								label={`Cases contender ${firstNumber} won`}
 							/>
@@ -201,7 +197,7 @@ function OpenDuelDrawer({
 								icon={CircleAlert}
 								title={`Won by ${secondNumber}`}
 								titleId="duel-second-wins"
-								outcomes={secondWins}
+								outcomes={groups.secondWins}
 								rule={rule}
 								label={`Cases contender ${secondNumber} won`}
 							/>
@@ -209,7 +205,7 @@ function OpenDuelDrawer({
 								icon={Equal}
 								title="Even"
 								titleId="duel-even"
-								outcomes={even}
+								outcomes={groups.even}
 								rule={rule}
 								label="Cases neither contender won"
 							/>
@@ -217,13 +213,13 @@ function OpenDuelDrawer({
 								icon={CircleHelp}
 								title="Not judged"
 								titleId="duel-not-judged"
-								outcomes={notJudged}
+								outcomes={groups.notJudged}
 								rule={rule}
 								label="Cases the judge could not score"
 							/>
 						</div>
-					);
-				}}
+					)
+				}
 			</ReportGate>
 		</SideDrawer>
 	);

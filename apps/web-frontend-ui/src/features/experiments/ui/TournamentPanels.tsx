@@ -23,13 +23,16 @@ import { pairingRecordOf } from "../model/win-rate-matrix";
 const PERCENT = 100;
 const TINT_BASE_PERCENT = 10;
 const TINT_RANGE_PERCENT = 60;
+const EVEN_WIN_RATE = 0.5;
 
 /** The cell tint: violet when the row wins most cases, coral when it loses most, stronger further from even. */
 const cellTint = (winRate: number) => {
 	const strength = Math.round(
-		TINT_BASE_PERCENT + Math.abs(winRate - 0.5) * 2 * TINT_RANGE_PERCENT,
+		TINT_BASE_PERCENT +
+			(Math.abs(winRate - EVEN_WIN_RATE) / EVEN_WIN_RATE) * TINT_RANGE_PERCENT,
 	);
-	const color = winRate >= 0.5 ? "var(--accent-brand)" : "var(--status-error)";
+	const color =
+		winRate >= EVEN_WIN_RATE ? "var(--accent-brand)" : "var(--status-error)";
 	return `color-mix(in srgb, ${color} ${strength}%, transparent)`;
 };
 

@@ -8,7 +8,6 @@ STACK_WEB_PORT=8080
 READY_TIMEOUT_SECONDS=120
 STACK_READY_TIMEOUT_SECONDS=300
 SETUP_COMMAND='uv run --project apps/agent-interface ragson setup'
-
 SYNC_POLL_INTERVAL_SECONDS=5
 
 if [ -t 1 ]; then
@@ -17,12 +16,16 @@ else
 	GREEN='' YELLOW='' RED='' BOLD='' RESET=''
 fi
 
+listening_pids() {
+	lsof -t -nP -iTCP:"$1" -sTCP:LISTEN 2>/dev/null | sort -u | tr '\n' ' '
+}
+
 check_ports() {
 	local busy_pids='' port label pids command
 	for entry in "$API_PORT:API" "$WEB_PORT:UI" "$MCP_PORT:MCP"; do
 		port=${entry%%:*}
 		label=${entry#*:}
-		pids=$(lsof -t -nP -iTCP:"$port" -sTCP:LISTEN 2>/dev/null | sort -u | tr '\n' ' ')
+		pids=$(listening_pids "$port")
 		[ -z "$pids" ] && continue
 		command=$(basename "$(ps -o comm= -p "${pids%% *}")")
 		printf '%s✗ Port %s (%s) is already in use by %s (pid %s)%s\n' "$RED" "$port" "$label" "$command" "${pids% }" "$RESET"
@@ -35,10 +38,6 @@ check_ports() {
 
 answers() {
 	curl -sf -o /dev/null -m 5 "$1"
-}
-
-listening_pids() {
-	lsof -t -nP -iTCP:"$1" -sTCP:LISTEN 2>/dev/null | sort -u | tr '\n' ' '
 }
 
 check_stack_ports() {

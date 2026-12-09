@@ -5,7 +5,6 @@ import type {
 	Verdict,
 } from "./experiment-types";
 
-/** The verdict row of a contender the verdict names, or null. */
 export const outcomeOf = (
 	verdict: Pick<Verdict, "rows">,
 	contenderId: string | null | undefined,
@@ -19,7 +18,6 @@ const QUESTIONS_PER_PRICE = 100;
 export const formatQuality = (fraction: number) =>
 	`${(fraction * PERCENT).toFixed(1)}%`;
 
-/** A quality difference in points, with its sign. */
 export const formatPoints = (difference: number) =>
 	`${difference >= 0 ? "+" : "-"}${Math.abs(difference * PERCENT).toFixed(1)} pts`;
 
