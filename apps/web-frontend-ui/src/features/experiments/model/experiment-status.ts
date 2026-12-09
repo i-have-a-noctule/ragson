@@ -5,11 +5,6 @@ import type {
 	RunStatus,
 } from "./experiment-types";
 
-const FINISHED_RUN_STATUSES: ReadonlySet<RunStatus> = new Set([
-	"done",
-	"failed",
-]);
-
 export const EXPERIMENT_STATUS_PILLS: Record<
 	JobStatus,
 	{ status: RunStatus; label: string }
@@ -22,16 +17,6 @@ export const EXPERIMENT_STATUS_PILLS: Record<
 
 export const isExperimentActive = (status: JobStatus) =>
 	status === "pending" || status === "running";
-
-export function experimentProgress(experiment: Pick<Experiment, "cases">) {
-	const runs = experiment.cases.flatMap((caseResult) => caseResult.runs);
-	return {
-		finishedRuns: runs.filter((run) => FINISHED_RUN_STATUSES.has(run.status))
-			.length,
-		totalRuns: runs.length,
-		failedRuns: runs.filter((run) => run.status === "failed").length,
-	};
-}
 
 export const comparableExperiments = <
 	Candidate extends Pick<

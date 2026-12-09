@@ -2,26 +2,8 @@ import { expect, test } from "vitest";
 
 import { orderByCategory } from "./case-verdicts";
 import { formatDelta, trendOf } from "./experiment-comparison";
-import { comparableExperiments, experimentProgress } from "./experiment-status";
-import type { CaseVerdictRow, StrategyRun } from "./experiment-types";
-
-const run = (status: StrategyRun["status"], passed?: boolean): StrategyRun => ({
-	contender_id: "contender-1",
-	strategy: "simple",
-	index_id: "default",
-	status,
-	evaluation:
-		passed === undefined
-			? null
-			: {
-					passed,
-					gates: [],
-					flagged_spans: [],
-					unsupported_figures: [],
-					evaluation_errors: [],
-					reference_metrics: { correctness_probability: 0.8 },
-				},
-});
+import { comparableExperiments } from "./experiment-status";
+import type { CaseVerdictRow } from "./experiment-types";
 
 const row = (caseId: string, category: string | null): CaseVerdictRow => ({
 	case: {
@@ -58,14 +40,8 @@ test("groups verdict rows by category with uncategorized last", () => {
 	]);
 });
 
-test("counts finished runs and finds comparable experiments", () => {
+test("finds comparable experiments", () => {
 	const experiment = { experiment_id: "a", knowledge_base_id: "docs" };
-	const cases = [{ ...row("1", null), runs: [run("done"), run("running")] }];
-	expect(experimentProgress({ cases })).toEqual({
-		finishedRuns: 1,
-		totalRuns: 2,
-		failedRuns: 0,
-	});
 	expect(
 		comparableExperiments(
 			[
