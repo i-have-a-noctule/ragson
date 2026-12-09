@@ -145,12 +145,12 @@ async def test_provider_connection(
 
 async def list_provider_models(
     connection_id: ConnectionId,
+    capability: ProviderCapability,
     ctx: Context,
-    capability: ProviderCapability | None = None,
     *,
     live: bool = False,
 ) -> ApiPayload:
-    """List the models of a connection, optionally for one capability. live asks the provider."""
+    """List the models of a connection for one capability. live asks the provider."""
     services = services_of(ctx)
     with api_errors_to_tool_errors():
         models = await services.api.get(

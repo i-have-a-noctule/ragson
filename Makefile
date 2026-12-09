@@ -16,21 +16,21 @@ install:
 	@scripts/ensure-env.sh
 
 infra-up:
-	docker compose up -d --wait
+	docker compose $$(scripts/compose-profiles.sh) up -d --wait
 
 infra-down:
-	docker compose down
+	docker compose $$(scripts/compose-profiles.sh) down
 
 # The whole stack in containers: UI on :8080, MCP on :8765. It shares ./data with `make dev`.
 up:
 	@scripts/ensure-env.sh
 	@scripts/dev-check.sh stack-ports
-	docker compose --profile app up -d --build --wait
+	docker compose $$(scripts/compose-profiles.sh) --profile app up -d --build --wait
 	@scripts/dev-check.sh stack-ready
 
 # Stops the containers and keeps every volume and ./data.
 down:
-	docker compose --profile app down
+	docker compose $$(scripts/compose-profiles.sh) --profile app down
 
 logs:
 	docker compose --profile app logs -f $(SERVICE)

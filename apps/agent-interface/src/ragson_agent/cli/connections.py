@@ -1,6 +1,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Annotated
+from urllib.parse import quote
 
 import typer
 from pydantic import JsonValue
@@ -173,7 +174,7 @@ async def _update_connection(
         "secrets": dict(secrets) if secrets else None,
     }
     async with RagsonApi.from_settings(agent_settings) as api:
-        await api.patch(f"/{domain}/connections/{connection_id}", json=body)
+        await api.patch(f"/{domain}/connections/{quote(connection_id, safe='')}", json=body)
         outcome = await _test_connection(api, domain, connection_id)
     typer.secho(f"Connection {connection_id} updated. Test: {outcome.state}", fg=typer.colors.GREEN)
     typer.echo(f"  Open {_connection_url(agent_settings, domain, connection_id)}")
@@ -199,7 +200,9 @@ async def _test_connection(
         {"models": {}} if domain == ConnectionDomain.PROVIDERS else None
     )
     return ConnectionTestOutcome.model_validate(
-        await api.post(f"/{domain}/connections/{connection_id}/test", json=test_body)
+        await api.post(
+            f"/{domain}/connections/{quote(connection_id, safe='')}/test", json=test_body
+        )
     )
 
 

@@ -33,7 +33,8 @@ from ragson_agent.mcp.tool_errors import api_errors_to_tool_errors
 CASE_PAGE_SIZE = 20
 MAXIMUM_CASE_PAGE_SIZE = 100
 MINIMUM_SWEEP_VALUES = 2
-LISTED_EXPERIMENTS = 50
+# The server maximum: the knowledge base filter runs here, after the page is read.
+LISTED_EXPERIMENTS = 200
 ACTIVE_STATUSES = frozenset({"pending", "running"})
 
 ExperimentId = Annotated[str, Field(min_length=1, description="An experiment id.")]

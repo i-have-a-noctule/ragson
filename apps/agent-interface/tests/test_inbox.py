@@ -33,3 +33,11 @@ def test_the_listing_skips_links_that_leave_the_inbox(inbox):
 def test_a_missing_inbox_is_a_clear_error(tmp_path):
     with pytest.raises(MissingInboxError):
         Inbox(directory=tmp_path / "absent").list_files()
+
+
+def test_a_bundle_folder_lists_every_file_and_refuses_an_escape(inbox):
+    assert [path.name for path in inbox.files_under("policies")] == ["refunds.md"]
+    with pytest.raises(InboxPathError):
+        inbox.files_under("../")
+    with pytest.raises(InboxPathError):
+        inbox.files_under("missing")

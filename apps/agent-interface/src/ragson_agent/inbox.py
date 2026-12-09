@@ -27,6 +27,28 @@ class Inbox:
             raise InboxPathError(requested_path=relative_path, reason="no such file in the inbox")
         return resolved
 
+    def resolve_folder(self, folder: str) -> Path:
+        requested = PurePosixPath(folder.strip("/"))
+        if requested.is_absolute() or PARENT_PART in requested.parts:
+            raise InboxPathError(requested_path=folder, reason="give a folder inside the inbox")
+        root = self._root()
+        resolved_folder = (root / requested).resolve()
+        if not resolved_folder.is_relative_to(root) or not resolved_folder.is_dir():
+            raise InboxPathError(requested_path=folder, reason="no such folder in the inbox")
+        return resolved_folder
+
+    def files_under(self, folder: str) -> list[Path]:
+        root = self._root()
+        resolved_folder = self.resolve_folder(folder)
+        files = sorted(
+            candidate
+            for candidate in resolved_folder.rglob("*")
+            if candidate.resolve().is_relative_to(root) and candidate.resolve().is_file()
+        )
+        if not files:
+            raise InboxPathError(requested_path=folder, reason="the folder holds no files")
+        return files
+
     def list_files(self) -> list[InboxFile]:
         root = self._root()
         files: list[InboxFile] = []

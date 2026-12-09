@@ -124,14 +124,12 @@ async def import_okf_bundle(
 ) -> DraftState:
     """Import an OKF bundle folder from the inbox as a knowledge base draft."""
     services = services_of(ctx)
-    prefix = inbox_folder.strip("/") + "/"
     with api_errors_to_tool_errors():
-        bundle_paths = [
-            file.path for file in services.inbox.list_files() if file.path.startswith(prefix)
-        ]
-        uploads = _uploads_of(services, bundle_paths, field_name="files")
+        folder = services.inbox.resolve_folder(inbox_folder)
+        bundle_files = services.inbox.files_under(inbox_folder)
+        uploads = [_upload_of(path, "files") for path in bundle_files]
         form: dict[str, str | list[str]] = {
-            "relative_paths": [path.removeprefix(prefix) for path in bundle_paths]
+            "relative_paths": [path.relative_to(folder).as_posix() for path in bundle_files]
         }
         if title:
             form["title"] = title

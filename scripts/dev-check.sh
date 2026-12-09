@@ -63,8 +63,10 @@ check_stack_ports() {
 print_agent_lines() {
 	local web_url=$1
 	printf '  MCP       claude mcp add --transport http ragson http://localhost:%s/mcp\n' "$MCP_PORT"
+	local setup_command=$SETUP_COMMAND
+	[ "$web_url" != "http://localhost:$STACK_WEB_PORT" ] && setup_command+=" --web-url $web_url"
 	if [[ $(curl -sf -m 5 "$web_url/api/auth/session") == *'"setup_required":true'* ]]; then
-		printf '\n  %sNo admin yet. Run: %s%s\n' "$YELLOW$BOLD" "$SETUP_COMMAND" "$RESET"
+		printf '\n  %sNo admin yet. Run: %s%s\n' "$YELLOW$BOLD" "$setup_command" "$RESET"
 	fi
 	printf '\n'
 }
