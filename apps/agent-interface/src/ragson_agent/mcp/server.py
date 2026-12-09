@@ -3,8 +3,10 @@ from fastmcp import FastMCP
 
 from ragson_agent.mcp.services import ServicesLifespan
 from ragson_agent.mcp.tools.catalog import register_catalog_tools
+from ragson_agent.mcp.tools.experiments import register_experiment_tools
 from ragson_agent.mcp.tools.indexes import register_index_tools
 from ragson_agent.mcp.tools.knowledge_bases import register_knowledge_base_tools
+from ragson_agent.mcp.tools.query import register_query_tools
 from ragson_agent.mcp.tools.status import register_status_tools
 from ragson_agent.mcp.tools.testsets import register_testset_tools
 from ragson_agent.settings import AgentSettings
@@ -32,6 +34,8 @@ def build_server(
     register_knowledge_base_tools(mcp)
     register_index_tools(mcp)
     register_testset_tools(mcp)
+    register_experiment_tools(mcp)
+    register_query_tools(mcp)
     return mcp
 
 
