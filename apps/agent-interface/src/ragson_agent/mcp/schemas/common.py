@@ -18,3 +18,9 @@ class ApiPayload(ToolOutput):
 class ProviderSelection(ToolOutput):
     connection_id: str
     model: str
+
+
+class ProgressView(ApiReadModel):
+    step: str
+    done: int
+    total: int

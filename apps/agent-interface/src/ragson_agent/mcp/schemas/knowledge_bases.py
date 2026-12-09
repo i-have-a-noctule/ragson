@@ -1,6 +1,6 @@
 from pydantic import Field, JsonValue
 
-from ragson_agent.mcp.schemas.common import ApiReadModel, ToolOutput
+from ragson_agent.mcp.schemas.common import ApiReadModel, ProgressView, ToolOutput
 
 
 class KnowledgeBaseRow(ApiReadModel):
@@ -28,7 +28,7 @@ class IndexRow(ApiReadModel):
     chunks: int = 0
     embedding_model: str | None = None
     error: str | None = None
-    progress: dict[str, str | int | None] | None = None
+    progress: ProgressView | None = None
 
 
 class FileRow(ApiReadModel):
@@ -53,7 +53,7 @@ class DraftView(ApiReadModel):
     mode: str
     status: str
     error: str | None = None
-    progress: dict[str, str | int | None] | None = None
+    progress: ProgressView | None = None
     files: list[JsonValue] = Field(default_factory=list[JsonValue])
     tree: list[JsonValue] = Field(default_factory=list[JsonValue])
     findings: list[JsonValue] = Field(default_factory=list[JsonValue])
@@ -66,7 +66,7 @@ class DraftState(ToolOutput):
     mode: str
     status: str
     error: str | None
-    progress: dict[str, str | int | None] | None
+    progress: ProgressView | None
     uploaded_files: int
     bundle_entries: int
     findings: int
@@ -84,3 +84,25 @@ class FileContent(ToolOutput):
     path: str
     content: str
     truncated: bool
+
+
+class IndexBuildView(ApiReadModel):
+    knowledge_base_id: str
+    index_id: str
+    status: str
+
+
+class IndexBuildState(ToolOutput):
+    knowledge_base_id: str
+    index_id: str
+    status: str
+    progress: ProgressView | None
+    error: str | None
+    knowledge_base_url: str
+    next_step: str
+
+
+class IndexListing(ToolOutput):
+    knowledge_base_id: str
+    indexes: list[IndexRow]
+    indexes_url: str
