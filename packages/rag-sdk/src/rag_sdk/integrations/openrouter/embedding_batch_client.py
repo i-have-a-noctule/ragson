@@ -16,6 +16,7 @@ from rag_sdk.embedding_batches.errors import (
     EmbeddingBatchFailedError,
     EmbeddingBatchRateLimitError,
     EmbeddingBatchRejectedError,
+    EmbeddingBatchUnavailableError,
 )
 from rag_sdk.embedding_batches.openai_batch_format import (
     COMPLETION_WINDOW,
@@ -86,7 +87,8 @@ class OpenRouterEmbeddingBatchClient(EmbeddingBatchClient):
                 )
             ],
         }
-        response = self._send("POST", self._batches_url, json=payload)
+        # One attempt only: a retry after a lost response can create a second paid batch.
+        response = self._send("POST", self._batches_url, json=payload, max_attempts=1)
         if response.status_code == HTTPStatus.TOO_MANY_REQUESTS:
             raise EmbeddingBatchRateLimitError(self._failure_message("submit", response))
         self._raise_for_failure("submit", response, failure_type=EmbeddingBatchRejectedError)
@@ -161,10 +163,11 @@ class OpenRouterEmbeddingBatchClient(EmbeddingBatchClient):
         *,
         json: JsonObject | None = None,
         params: dict[str, str | int] | None = None,
+        max_attempts: int | None = None,
     ) -> httpx.Response:
         jitter = random.Random(self._random_seed)
         response = self._send_once(method, url, json=json, params=params)
-        for attempt in range(1, self._max_attempts):
+        for attempt in range(1, max_attempts or self._max_attempts):
             if response.is_success or not is_transient(response.status_code):
                 break
             requested_wait_seconds = retry_after_seconds_from(response.headers)
@@ -195,7 +198,7 @@ class OpenRouterEmbeddingBatchClient(EmbeddingBatchClient):
             )
         except httpx.HTTPError as error:
             failure_type = (
-                EmbeddingBatchRejectedError if method == "POST" else EmbeddingBatchFailedError
+                EmbeddingBatchRejectedError if method == "POST" else EmbeddingBatchUnavailableError
             )
             raise failure_type(self._redacted(f"embedding batch request failed: {error}")) from None
 
@@ -204,6 +207,11 @@ class OpenRouterEmbeddingBatchClient(EmbeddingBatchClient):
     ) -> None:
         if response.status_code in AUTHENTICATION_FAILURES:
             raise EmbeddingBatchAuthenticationError(self._failure_message(operation, response))
+        is_read_still_failing = failure_type is EmbeddingBatchFailedError and is_transient(
+            response.status_code
+        )
+        if is_read_still_failing:
+            raise EmbeddingBatchUnavailableError(self._failure_message(operation, response))
         if not response.is_success:
             raise failure_type(self._failure_message(operation, response))
 

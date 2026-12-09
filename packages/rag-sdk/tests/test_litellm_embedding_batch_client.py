@@ -206,3 +206,23 @@ def test_an_authentication_failure_propagates_as_authentication(monkeypatch):
     with pytest.raises(EmbeddingBatchAuthenticationError) as raised:
         client().submit(submission(1))
     assert API_KEY not in str(raised.value)
+
+
+def test_a_free_batch_price_reports_a_zero_cost(litellm_calls, monkeypatch):
+    handle = client().submit(submission(2))
+    litellm = get_litellm()
+    monkeypatch.setitem(
+        litellm.model_cost, "text-embedding-3-small", {"input_cost_per_token_batches": 0.0}
+    )
+    monkeypatch.setattr(
+        litellm,
+        "retrieve_batch",
+        lambda **arguments: batch("completed", completed=1, output_file_id="file_out"),
+    )
+    monkeypatch.setattr(
+        litellm,
+        "file_content",
+        lambda **arguments: SimpleNamespace(content=output_line("0", [[1.0], [0.5]]).encode()),
+    )
+
+    assert client().outcome(handle).usage.cost_usd == 0.0

@@ -10,7 +10,7 @@ from rag_sdk.chunking.schemas import ChunkerName
 from rag_sdk.embedding_batches.base import EmbeddingBatchClient
 from rag_sdk.embeddings.base import EmbeddingModel
 from rag_sdk.evaluation.evaluators.answer_evaluator import AnswerEvaluator
-from rag_sdk.ingestion.checkpoints import NO_CHECKPOINTS, EmbeddingBatchCheckpoints
+from rag_sdk.ingestion.checkpoints import EmbeddingBatchCheckpoints
 from rag_sdk.ingestion.pipeline import IngestionPipeline
 from rag_sdk.ingestion.schemas import IngestionConfig, IngestionRequest
 from rag_sdk.knowledge.okf_loader import OKFKnowledgeBaseLoader
@@ -247,7 +247,7 @@ class TestHarness:
         include_graph: bool = True,
         embed_batch_size: int | None = None,
         embedding_batch_client: EmbeddingBatchClient | None = None,
-        checkpoints: EmbeddingBatchCheckpoints = NO_CHECKPOINTS,
+        checkpoints: EmbeddingBatchCheckpoints | None = None,
         batch_min_chunks: int = 1,
     ) -> IngestionPipeline:
         config = IngestionConfig(

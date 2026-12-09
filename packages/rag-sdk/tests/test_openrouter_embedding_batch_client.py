@@ -5,6 +5,7 @@ from pydantic import SecretStr
 from rag_sdk.embedding_batches.errors import (
     EmbeddingBatchAuthenticationError,
     EmbeddingBatchRejectedError,
+    EmbeddingBatchUnavailableError,
 )
 from rag_sdk.embedding_batches.schemas import (
     EmbeddingBatchHandle,
@@ -215,3 +216,27 @@ def test_an_errored_row_leaves_its_items_failed(monkeypatch):
     assert set(outcome.vectors) == {"chunk-2"}
     assert outcome.failed_item_ids == ("chunk-0", "chunk-1")
     assert outcome.usage.cost_usd is None
+
+
+def test_a_poll_that_keeps_hitting_the_rate_limit_is_unavailable_not_failed(monkeypatch):
+    batch_url = f"{BATCHES_URL}/batch_1"
+    respond(
+        monkeypatch,
+        {("GET", batch_url): [response(429, "slow down"), response(429, "slow down")]},
+    )
+
+    with pytest.raises(EmbeddingBatchUnavailableError):
+        client().poll(handle())
+
+
+def test_a_submit_that_gets_a_server_error_is_not_retried(monkeypatch):
+    sent = respond(
+        monkeypatch,
+        {("POST", BATCHES_URL): [response(502, "bad gateway"), response(202, {"id": "dup"})]},
+    )
+
+    with pytest.raises(EmbeddingBatchRejectedError):
+        client().submit(
+            EmbeddingBatchSubmission(items=(EmbeddingBatchItem(item_id="chunk-0", text="text"),))
+        )
+    assert len(sent) == 1

@@ -18,7 +18,10 @@ from rag_server.application.indexes.service import index_id_for, start_index_bui
 from rag_server.application.providers.schemas import ResolvedRoleKey
 from rag_server.infrastructure.app_database.schemas import PendingIndexBuild
 from rag_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
-from rag_server.infrastructure.connections.errors import UnknownConnectionError
+from rag_server.infrastructure.connections.errors import (
+    SecretsStorageUnavailableError,
+    UnknownConnectionError,
+)
 from rag_server.infrastructure.connections.schemas import ConnectionDomain
 from tests.conftest import DEMO_KNOWLEDGE_BASE_ID, build_harness, write_demo_bundle
 
@@ -177,3 +180,13 @@ async def test_disabled_embedding_batches_forget_every_pending_build(tmp_path):
 
     assert setup.store.list_pending() == ()
     setup.resolver.resolve_embedding.assert_not_called()
+
+
+async def test_a_transient_failure_postpones_the_resume_and_keeps_the_row(tmp_path):
+    setup = ResumeSetup(tmp_path)
+    setup.store.save_pending(PENDING_BUILD)
+    setup.resolver.resolve_embedding.side_effect = SecretsStorageUnavailableError("keychain locked")
+
+    await resume_index_builds(setup.resumption())
+
+    assert setup.store.list_pending() == (PENDING_BUILD,)

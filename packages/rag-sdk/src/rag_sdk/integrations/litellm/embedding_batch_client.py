@@ -15,6 +15,7 @@ from rag_sdk.embedding_batches.errors import (
     EmbeddingBatchFailedError,
     EmbeddingBatchRateLimitError,
     EmbeddingBatchRejectedError,
+    EmbeddingBatchUnavailableError,
 )
 from rag_sdk.embedding_batches.openai_batch_format import (
     COMPLETION_WINDOW,
@@ -112,15 +113,13 @@ class LiteLLMEmbeddingBatchClient(EmbeddingBatchClient):
                     **self._call_arguments.keyword_arguments,
                 )
             )
-            batch = self._with_retries(
-                partial(
-                    litellm.create_batch,
-                    completion_window=COMPLETION_WINDOW,
-                    endpoint=EMBEDDINGS_ENDPOINT,
-                    input_file_id=input_file.id,
-                    custom_llm_provider=self._batch_provider,
-                    **self._call_arguments.keyword_arguments,
-                )
+            # One attempt only: a retry after a lost response can create a second paid batch.
+            batch = litellm.create_batch(
+                completion_window=COMPLETION_WINDOW,
+                endpoint=EMBEDDINGS_ENDPOINT,
+                input_file_id=input_file.id,
+                custom_llm_provider=self._batch_provider,
+                **self._call_arguments.keyword_arguments,
             )
         return EmbeddingBatchHandle(
             batch_id=batch.id,
@@ -154,7 +153,9 @@ class LiteLLMEmbeddingBatchClient(EmbeddingBatchClient):
             failed_item_ids=read.failed_item_ids,
             usage=ModelUsage(
                 prompt_tokens=read.prompt_tokens,
-                cost_usd=read.prompt_tokens * price_per_token if price_per_token else None,
+                cost_usd=(
+                    read.prompt_tokens * price_per_token if price_per_token is not None else None
+                ),
             ),
         )
 
@@ -193,8 +194,8 @@ class LiteLLMEmbeddingBatchClient(EmbeddingBatchClient):
         return translated_litellm_errors(
             operation=operation,
             secret_values=self._call_arguments.secret_values,
-            request_error_type=EmbeddingBatchFailedError,
-            rate_limit_error_type=EmbeddingBatchFailedError,
+            request_error_type=EmbeddingBatchUnavailableError,
+            rate_limit_error_type=EmbeddingBatchUnavailableError,
             authentication_error_type=EmbeddingBatchAuthenticationError,
         )
 

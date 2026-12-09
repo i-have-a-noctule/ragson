@@ -3,7 +3,7 @@ from pathlib import Path
 
 from pydantic import Field
 
-from rag_sdk.chunking.schemas import ChunkerName, ChunkingConfig
+from rag_sdk.chunking.schemas import ChunkerName, ChunkingConfig, ChunkingResult
 from rag_sdk.chunks.schemas import Chunk
 from rag_sdk.core.schemas import DEFAULT_INDEX_ID, FrozenModel, ModelUsage
 from rag_sdk.embedding_batches.schemas import EmbeddingBatchHandle
@@ -84,12 +84,13 @@ class EmbeddingBatchCheckpoint(FrozenModel):
     handles: tuple[EmbeddingBatchHandle, ...]
 
 
-class SubmittedBatches(FrozenModel):
-    handles: tuple[EmbeddingBatchHandle, ...]
-    fallback_reasons: tuple[str, ...] = ()
+class PreparedChunking(FrozenModel):
+    preparation_key: str
+    results: tuple[ChunkingResult, ...]
 
 
 class ProviderBatchVectors(FrozenModel):
+    batch_count: int = 0
     vectors: dict[str, EmbeddingVector] = Field(default_factory=dict)
     fallback_reasons: tuple[str, ...] = ()
     usage: ModelUsage = ModelUsage()

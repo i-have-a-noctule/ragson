@@ -1,6 +1,7 @@
 from collections.abc import Sequence
 from typing import override
 
+from pydantic import ValidationError
 from sqlalchemy import Engine, delete, select
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -13,6 +14,17 @@ from rag_server.infrastructure.app_database.sql.tables import (
     PENDING_INDEX_BUILDS,
 )
 from rag_server.infrastructure.app_database.sql.upsert import upsert_rows
+from rag_server.logging_config import get_logger
+
+logger = get_logger(__name__)
+
+
+def _pending_build(payload: str) -> PendingIndexBuild | None:
+    try:
+        return PendingIndexBuild.model_validate_json(payload)
+    except ValidationError as error:
+        logger.warning("pending_index_build_unreadable", reason=str(error))
+        return None
 
 
 class SqlIndexBuildResumeStore(IndexBuildResumeStore):
@@ -46,7 +58,7 @@ class SqlIndexBuildResumeStore(IndexBuildResumeStore):
     def _list_pending(self) -> Sequence[PendingIndexBuild]:
         with self._engine.connect() as connection:
             payloads = connection.execute(select(PENDING_INDEX_BUILDS.c.payload)).scalars().all()
-        return [PendingIndexBuild.model_validate_json(payload) for payload in payloads]
+        return [build for build in map(_pending_build, payloads) if build is not None]
 
     @override
     def _load_checkpoint(self, collection: str) -> EmbeddingBatchCheckpoint | None:

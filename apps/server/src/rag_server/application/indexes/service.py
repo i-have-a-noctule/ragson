@@ -13,10 +13,11 @@ from rag_sdk.chunking.schemas import (
     WholeDocumentChunking,
 )
 from rag_sdk.core.errors import RagSdkError
-from rag_sdk.core.progress import ProgressUpdate
+from rag_sdk.core.progress import ProgressListener, ProgressUpdate
 from rag_sdk.core.schemas import DEFAULT_INDEX_ID
 from rag_sdk.ingestion.errors import IngestionInterruptedError
 from rag_sdk.ingestion.pipeline import IngestionPipeline
+from rag_sdk.ingestion.schemas import IngestionRequest
 from rag_sdk.lexical_stores.base import LexicalStore
 from rag_sdk.lexical_stores.schemas import LexicalCopyRequest
 from rag_sdk.tables.schemas import TabularStrategy
@@ -230,7 +231,10 @@ async def _run_build(
     use_provider_batch: bool,
 ) -> None:
     keeps_pending_row = False
+    progress = partial(_record_build_progress, build)
     try:
+        if use_provider_batch:
+            await _wait_for_provider_batch(build, pipeline, tables, batching, progress)
         await run_ingestion(
             pipeline,
             build.knowledge_base_id,
@@ -238,7 +242,7 @@ async def _run_build(
             index_id=build.index_id,
             rebuild=True,
             tables=tables,
-            progress=partial(_record_build_progress, build),
+            progress=progress,
             use_provider_batch=use_provider_batch,
             stop_requested=batching.stop_requested,
         )
@@ -269,6 +273,34 @@ async def _run_build(
         build.finished_at = datetime.now(UTC)
     if use_provider_batch and not keeps_pending_row:
         await asyncio.to_thread(_forget_pending_build, build, batching)
+
+
+# The provider batch can take hours, so the wait holds no lock and leaves the live index in place;
+# the ingest that follows takes the lock, deletes the old collection and reads the finished batch.
+async def _wait_for_provider_batch(
+    build: IndexBuild,
+    pipeline: IngestionPipeline,
+    tables: KnowledgeBaseTables,
+    batching: IndexBuildBatching,
+    progress: ProgressListener,
+) -> None:
+    async with ingest_lock_for(build.knowledge_base_id):
+        await asyncio.to_thread(tables.prepare, build.knowledge_base_id, progress)
+    request = IngestionRequest(
+        knowledge_base_id=build.knowledge_base_id,
+        index_id=build.index_id,
+        chunking=build.chunking,
+        rebuild=True,
+        use_provider_batch=True,
+    )
+    await asyncio.to_thread(
+        partial(
+            pipeline.wait_for_provider_batch,
+            request,
+            progress=progress,
+            stop_requested=batching.stop_requested,
+        )
+    )
 
 
 def _forget_pending_build(build: IndexBuild, batching: IndexBuildBatching) -> None:

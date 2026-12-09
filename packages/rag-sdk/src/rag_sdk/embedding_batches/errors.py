@@ -17,6 +17,10 @@ class EmbeddingBatchFailedError(EmbeddingBatchError):
     pass
 
 
+class EmbeddingBatchUnavailableError(EmbeddingBatchError):
+    pass
+
+
 class EmbeddingBatchAuthenticationError(EmbeddingBatchError, ProviderAuthenticationError):
     pass
 

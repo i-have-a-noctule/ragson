@@ -23,6 +23,7 @@ from rag_server.application.providers.role_schemas import ProviderSelection
 from rag_server.application.providers.schemas import ResolvedRoleKey
 from rag_server.config import Settings
 from rag_server.infrastructure.app_database.base import IndexBuildResumeStore
+from rag_server.infrastructure.app_database.errors import AppDatabaseError
 from rag_server.infrastructure.app_database.schemas import PendingIndexBuild
 from rag_server.infrastructure.connections.errors import (
     InvalidConnectionConfigurationError,
@@ -35,17 +36,20 @@ from rag_server.logging_config import get_logger
 
 logger = get_logger(__name__)
 
-RESUME_SKIPPING_ERRORS = (
+RESUME_IMPOSSIBLE_ERRORS = (
     MissingProviderRoleError,
     ModelCannotCallToolsError,
     ModelNotFoundError,
     CapabilityNotEnabledError,
     UnknownConnectionError,
     InvalidConnectionConfigurationError,
+)
+RESUME_POSTPONING_ERRORS = (
     SecretDecryptionError,
     SecretsStorageUnavailableError,
     LocalModelNotDownloadedError,
     RagSdkError,
+    AppDatabaseError,
 )
 
 
@@ -109,7 +113,7 @@ def _prepared_resume(
     try:
         embedding_key = resumption.resolver.resolve_embedding(selection)
         pipeline = resumption.pipeline_for(embedding_key)
-    except RESUME_SKIPPING_ERRORS as error:
+    except RESUME_IMPOSSIBLE_ERRORS as error:
         _forget(pending, store, str(error))
         return None
     if not pipeline.supports_provider_batch:
@@ -147,11 +151,17 @@ def _list_pending(resumption: IndexBuildResumption) -> tuple[PendingIndexBuild, 
 
 async def resume_index_builds(resumption: IndexBuildResumption) -> None:
     for pending in await asyncio.to_thread(_list_pending, resumption):
-        prepared = await asyncio.to_thread(_prepared_resume, pending, resumption)
-        if prepared is None:
-            continue
         try:
-            _start(prepared, resumption)
+            prepared = await asyncio.to_thread(_prepared_resume, pending, resumption)
+            if prepared is not None:
+                _start(prepared, resumption)
+        except RESUME_POSTPONING_ERRORS as error:
+            logger.warning(
+                "index_build_resume_postponed",
+                knowledge_base_id=pending.knowledge_base_id,
+                index_id=pending.index_id,
+                reason=str(error),
+            )
         except IndexBuildInProgressError as error:
             logger.warning(
                 "index_build_resume_skipped",

@@ -51,6 +51,7 @@ def test_a_batch_stays_open_until_its_scripted_state_completes():
 def test_failed_items_are_reported_apart_from_the_vectors():
     client = FakeEmbeddingBatchClient(failed_item_ids=frozenset({"chunk-1"}))
     handle = client.submit(submission("alpha beta", "gamma delta"))
+    client.poll(handle)
 
     outcome = client.outcome(handle)
 
@@ -96,6 +97,7 @@ def test_a_handle_maps_each_request_to_its_items():
 def test_an_outcome_with_mixed_dimensions_is_refused(monkeypatch):
     client = FakeEmbeddingBatchClient()
     handle = client.submit(submission("alpha beta", "gamma delta"))
+    client.poll(handle)
     vectors_of_two_sizes = iter([(1.0, 0.0), (1.0,)])
     monkeypatch.setattr(
         "rag_sdk.testing.embedding_batches.deterministic_vector",

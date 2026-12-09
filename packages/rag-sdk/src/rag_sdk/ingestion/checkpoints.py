@@ -15,18 +15,18 @@ class EmbeddingBatchCheckpoints(ABC):
     def clear(self, collection: str) -> None: ...
 
 
-class NoEmbeddingBatchCheckpoints(EmbeddingBatchCheckpoints):
+class InMemoryEmbeddingBatchCheckpoints(EmbeddingBatchCheckpoints):
+    def __init__(self) -> None:
+        self.checkpoints_by_collection: dict[str, EmbeddingBatchCheckpoint] = {}
+
     @override
     def load(self, collection: str) -> EmbeddingBatchCheckpoint | None:
-        return None
+        return self.checkpoints_by_collection.get(collection)
 
     @override
     def save(self, checkpoint: EmbeddingBatchCheckpoint) -> None:
-        return None
+        self.checkpoints_by_collection[checkpoint.collection] = checkpoint
 
     @override
     def clear(self, collection: str) -> None:
-        return None
-
-
-NO_CHECKPOINTS = NoEmbeddingBatchCheckpoints()
+        self.checkpoints_by_collection.pop(collection, None)
