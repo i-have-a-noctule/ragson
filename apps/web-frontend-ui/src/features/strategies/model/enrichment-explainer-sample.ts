@@ -1,4 +1,4 @@
-// The examples of the query enrichment explainer (Linear CER-96), on folders like the ones of the
+// The examples of the query enrichment explainer, on folders like the ones of the
 // Noctule Corp sample bundle. Every number is illustrative.
 
 export interface FolderProbability {

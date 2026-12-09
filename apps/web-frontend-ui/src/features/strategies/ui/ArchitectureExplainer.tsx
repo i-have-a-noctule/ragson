@@ -18,7 +18,7 @@ export function ArchitectureExplainer({
 }: {
 	catalog: StrategyParameterCatalog;
 }) {
-	// The generic pipeline scene is built from the catalog, so it is built once per catalog.
+	// A new scene function restarts the player, so the pipeline scene is built once per catalog.
 	const { scene, approach } = useMemo(() => sceneEntryOf(catalog), [catalog]);
 	return (
 		<ExplainerPlayer

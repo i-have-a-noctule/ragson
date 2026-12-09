@@ -358,7 +358,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 								<Link to="/experiments">Cancel</Link>
 							</Button>
 							{/* A submit button too: React reuses this element as Start experiment, so a
-						    type="button" with onClick would turn into a submit inside the same click. */}
+							    type="button" with onClick would turn into a submit inside the same click. */}
 							<Button
 								type="submit"
 								variant="primary"

@@ -69,7 +69,9 @@ export const changedEnrichmentSettingCount = (
 ): number =>
 	enabledTechniques(enrichment).reduce(
 		(count, technique) =>
-			count + 1 + Object.keys(enrichment[technique] ?? {}).length,
+			count +
+			1 +
+			Object.keys(enrichment[technique] ?? NO_CHANGED_SETTINGS).length,
 		0,
 	);
 

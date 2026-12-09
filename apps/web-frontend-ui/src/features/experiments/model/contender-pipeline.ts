@@ -8,8 +8,8 @@ import {
 } from "@/features/strategies";
 import type { ContenderSetting } from "./contender-draft";
 
-// Query enrichment is optional and the same for every architecture, so the catalog pipeline does
-// not hold it; a contender draws it as its own first stage.
+// Query enrichment is not a stage of any catalog pipeline, so a contender draws it as its own first
+// stage.
 export const QUERY_STAGE: PipelineStage = {
 	id: "query_enrichment",
 	label: "Query",

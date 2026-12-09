@@ -154,7 +154,7 @@ class HypotheticalAnswerSettings(FrozenModel):
     keep_original_query: bool = Field(
         default=True,
         title="Search the original query too",
-        description=("Also search each query next to its hypothetical answer, and fuse the lists."),
+        description="Also search each query next to its hypothetical answer, and fuse the lists.",
         json_schema_extra=parameter_guidance(recommended_range="on", sources=(HYDE_SOURCE,)),
     )
 

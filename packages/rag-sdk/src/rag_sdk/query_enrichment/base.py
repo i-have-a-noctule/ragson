@@ -67,7 +67,3 @@ class LanguageModelEnricher(QueryEnricher):
             ]
         except (JsonOutputParseError, ValidationError) as error:
             raise EnrichmentOutputError(technique=self.name, reason=str(error)) from error
-
-    @abstractmethod
-    @override
-    def _enrich(self, request: EnrichmentRequest) -> EnrichmentResult: ...
