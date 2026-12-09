@@ -15,6 +15,7 @@ from rag_sdk.chunking.schemas import (
 from rag_sdk.core.errors import RagSdkError
 from rag_sdk.core.progress import ProgressUpdate
 from rag_sdk.core.schemas import DEFAULT_INDEX_ID
+from rag_sdk.ingestion.errors import IngestionInterruptedError
 from rag_sdk.ingestion.pipeline import IngestionPipeline
 from rag_sdk.lexical_stores.base import LexicalStore
 from rag_sdk.lexical_stores.schemas import LexicalCopyRequest
@@ -36,16 +37,20 @@ from rag_server.application.indexes.errors import (
 from rag_server.application.indexes.registry import IndexBuildRegistry
 from rag_server.application.indexes.schemas import (
     IndexBuild,
+    IndexBuildBatching,
     IndexBuildRequest,
     IndexInfo,
     IndexStatus,
 )
 from rag_server.application.knowledge_bases.service import ingest_lock_for, run_ingestion
 from rag_server.application.knowledge_bases.tables import KnowledgeBaseTables
+from rag_server.infrastructure.app_database.errors import AppDatabaseError
+from rag_server.infrastructure.app_database.schemas import PendingIndexBuild
 from rag_server.logging_config import get_logger
 
 logger = get_logger(__name__)
 UNEXPECTED_BUILD_FAILURE = "index build stopped by an unexpected error; see server logs"
+INTERRUPTED_BUILD_FAILURE = "index build stopped by a server shutdown; it resumes on the next start"
 BREADCRUMB_INDEX_SUFFIX = "-breadcrumb"
 ROWS_AS_TEXT_INDEX_SUFFIX = "-rows"
 
@@ -217,8 +222,14 @@ def list_indexes_of_every_embedding_model(
 
 
 async def _run_build(
-    build: IndexBuild, pipeline: IngestionPipeline, tables: KnowledgeBaseTables
+    build: IndexBuild,
+    pipeline: IngestionPipeline,
+    tables: KnowledgeBaseTables,
+    batching: IndexBuildBatching,
+    *,
+    use_provider_batch: bool,
 ) -> None:
+    keeps_pending_row = False
     try:
         await run_ingestion(
             pipeline,
@@ -228,8 +239,19 @@ async def _run_build(
             rebuild=True,
             tables=tables,
             progress=partial(_record_build_progress, build),
+            use_provider_batch=use_provider_batch,
+            stop_requested=batching.stop_requested,
         )
         build.status = IndexStatus.READY
+    except IngestionInterruptedError:
+        keeps_pending_row = True
+        build.status = IndexStatus.FAILED
+        build.error = INTERRUPTED_BUILD_FAILURE
+        logger.info(
+            "index_build_interrupted",
+            knowledge_base_id=build.knowledge_base_id,
+            index_id=build.index_id,
+        )
     except RagSdkError as error:
         build.status = IndexStatus.FAILED
         build.error = str(error)
@@ -245,6 +267,21 @@ async def _run_build(
             build.error = build.error or UNEXPECTED_BUILD_FAILURE
         build.progress = None
         build.finished_at = datetime.now(UTC)
+    if use_provider_batch and not keeps_pending_row:
+        await asyncio.to_thread(_forget_pending_build, build, batching)
+
+
+def _forget_pending_build(build: IndexBuild, batching: IndexBuildBatching) -> None:
+    try:
+        batching.resume_store().delete_pending(
+            build.knowledge_base_id, build.embedding_model, build.index_id
+        )
+    except AppDatabaseError:
+        logger.exception(
+            "pending_index_build_cleanup_failed",
+            knowledge_base_id=build.knowledge_base_id,
+            index_id=build.index_id,
+        )
 
 
 def start_index_build(
@@ -253,6 +290,7 @@ def start_index_build(
     pipeline: IngestionPipeline,
     registry: IndexBuildRegistry,
     tables: KnowledgeBaseTables,
+    batching: IndexBuildBatching,
 ) -> IndexBuild:
     embedding_model = pipeline.embedding_model_name
     index_id = DEFAULT_INDEX_ID if request.replace_default else index_id_for(request.chunking)
@@ -264,12 +302,28 @@ def start_index_build(
         embedding_model=embedding_model,
         chunking=request.chunking,
     )
-    registry.track(build, _run_build(build, pipeline, tables))
+    use_provider_batch = pipeline.supports_provider_batch
+    if use_provider_batch:
+        batching.resume_store().save_pending(
+            PendingIndexBuild(
+                knowledge_base_id=knowledge_base_id,
+                index_id=index_id,
+                embedding_model=embedding_model,
+                embedding_connection_id=batching.embedding_connection_id,
+                chunking=request.chunking,
+                started_at=build.started_at,
+            )
+        )
+    registry.track(
+        build,
+        _run_build(build, pipeline, tables, batching, use_provider_batch=use_provider_batch),
+    )
     logger.info(
         "index_build_started",
         knowledge_base_id=knowledge_base_id,
         index_id=index_id,
         chunker=str(request.chunking.chunker),
+        use_provider_batch=use_provider_batch,
     )
     return build
 

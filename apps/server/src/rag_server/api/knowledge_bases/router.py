@@ -21,6 +21,7 @@ from rag_sdk.vector_stores.errors import VectorStoreOperationError
 from rag_server.api.batch_deletion import BatchDeletion
 from rag_server.api.dependencies import provider_selection_errors_to_http
 from rag_server.api.knowledge_bases.dependencies import (
+    get_index_build_batching,
     get_index_build_pipeline,
     get_knowledge_base_draft_service,
     get_knowledge_base_tables,
@@ -48,6 +49,7 @@ from rag_server.application.indexes.errors import (
 )
 from rag_server.application.indexes.registry import IndexBuildRegistry
 from rag_server.application.indexes.schemas import (
+    IndexBuildBatching,
     IndexBuildRequest,
     IndexBuildSubmission,
     IndexInfo,
@@ -252,10 +254,11 @@ async def build_knowledge_base_index(
     registry: IndexBuildRegistry = Depends(get_index_build_registry),
     settings: Settings = Depends(get_settings),
     tables: KnowledgeBaseTables = Depends(get_knowledge_base_tables),
+    batching: IndexBuildBatching = Depends(get_index_build_batching),
 ) -> IndexBuildSubmission:
     ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
     try:
-        build = start_index_build(knowledge_base_id, request, pipeline, registry, tables)
+        build = start_index_build(knowledge_base_id, request, pipeline, registry, tables, batching)
     except IndexBuildInProgressError as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
     return IndexBuildSubmission(

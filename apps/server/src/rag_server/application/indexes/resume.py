@@ -1,0 +1,161 @@
+import asyncio
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from rag_sdk.core.errors import RagSdkError
+from rag_sdk.core.schemas import DEFAULT_INDEX_ID
+from rag_sdk.ingestion.pipeline import IngestionPipeline
+from rag_sdk.vector_stores.naming import collection_name_for
+from rag_server.application.indexes.errors import IndexBuildInProgressError
+from rag_server.application.indexes.registry import IndexBuildRegistry
+from rag_server.application.indexes.schemas import IndexBuildBatching, IndexBuildRequest
+from rag_server.application.indexes.service import index_id_for, start_index_build
+from rag_server.application.knowledge_bases.registry import available_knowledge_bases
+from rag_server.application.knowledge_bases.tables import KnowledgeBaseTables
+from rag_server.application.providers.errors import (
+    CapabilityNotEnabledError,
+    MissingProviderRoleError,
+    ModelCannotCallToolsError,
+    ModelNotFoundError,
+)
+from rag_server.application.providers.resolution import ProviderSelectionResolver
+from rag_server.application.providers.role_schemas import ProviderSelection
+from rag_server.application.providers.schemas import ResolvedRoleKey
+from rag_server.config import Settings
+from rag_server.infrastructure.app_database.base import IndexBuildResumeStore
+from rag_server.infrastructure.app_database.schemas import PendingIndexBuild
+from rag_server.infrastructure.connections.errors import (
+    InvalidConnectionConfigurationError,
+    SecretDecryptionError,
+    SecretsStorageUnavailableError,
+    UnknownConnectionError,
+)
+from rag_server.infrastructure.local_models.errors import LocalModelNotDownloadedError
+from rag_server.logging_config import get_logger
+
+logger = get_logger(__name__)
+
+RESUME_SKIPPING_ERRORS = (
+    MissingProviderRoleError,
+    ModelCannotCallToolsError,
+    ModelNotFoundError,
+    CapabilityNotEnabledError,
+    UnknownConnectionError,
+    InvalidConnectionConfigurationError,
+    SecretDecryptionError,
+    SecretsStorageUnavailableError,
+    LocalModelNotDownloadedError,
+    RagSdkError,
+)
+
+
+@dataclass(frozen=True, slots=True)
+class IndexBuildResumption:
+    settings: Settings
+    resume_store: Callable[[], IndexBuildResumeStore]
+    resolver: ProviderSelectionResolver
+    pipeline_for: Callable[[ResolvedRoleKey], IngestionPipeline]
+    registry: IndexBuildRegistry
+    tables: KnowledgeBaseTables
+    batching_for: Callable[[ResolvedRoleKey], IndexBuildBatching]
+
+
+def _skip_reason(pending: PendingIndexBuild, resumption: IndexBuildResumption) -> str | None:
+    if not resumption.settings.embedding_batches_enabled:
+        return "embedding batches are turned off"
+    known_knowledge_base_ids = available_knowledge_bases(
+        resumption.settings.knowledge_bases_directory
+    )
+    if pending.knowledge_base_id not in known_knowledge_base_ids:
+        return "the knowledge base no longer exists"
+    is_default_index = pending.index_id == DEFAULT_INDEX_ID
+    if not is_default_index and index_id_for(pending.chunking) != pending.index_id:
+        return "the index id no longer matches its chunking"
+    return None
+
+
+def _forget(pending: PendingIndexBuild, store: IndexBuildResumeStore, reason: str) -> None:
+    store.delete_pending(pending.knowledge_base_id, pending.embedding_model, pending.index_id)
+    store.clear_checkpoint(
+        collection_name_for(pending.knowledge_base_id, pending.embedding_model, pending.index_id)
+    )
+    logger.warning(
+        "index_build_resume_skipped",
+        knowledge_base_id=pending.knowledge_base_id,
+        index_id=pending.index_id,
+        reason=reason,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class _PreparedResume:
+    pending: PendingIndexBuild
+    selection: ProviderSelection
+    embedding_key: ResolvedRoleKey
+    pipeline: IngestionPipeline
+
+
+def _prepared_resume(
+    pending: PendingIndexBuild, resumption: IndexBuildResumption
+) -> _PreparedResume | None:
+    store = resumption.resume_store()
+    skip_reason = _skip_reason(pending, resumption)
+    if skip_reason is not None:
+        _forget(pending, store, skip_reason)
+        return None
+    selection = ProviderSelection(
+        connection_id=pending.embedding_connection_id, model=pending.embedding_model
+    )
+    try:
+        embedding_key = resumption.resolver.resolve_embedding(selection)
+        pipeline = resumption.pipeline_for(embedding_key)
+    except RESUME_SKIPPING_ERRORS as error:
+        _forget(pending, store, str(error))
+        return None
+    if not pipeline.supports_provider_batch:
+        _forget(pending, store, "the embedding model has no provider batch client")
+        return None
+    return _PreparedResume(
+        pending=pending, selection=selection, embedding_key=embedding_key, pipeline=pipeline
+    )
+
+
+def _start(prepared: _PreparedResume, resumption: IndexBuildResumption) -> None:
+    pending = prepared.pending
+    start_index_build(
+        pending.knowledge_base_id,
+        IndexBuildRequest(
+            chunking=pending.chunking,
+            replace_default=pending.index_id == DEFAULT_INDEX_ID,
+            embedding=prepared.selection,
+        ),
+        prepared.pipeline,
+        resumption.registry,
+        resumption.tables,
+        resumption.batching_for(prepared.embedding_key),
+    )
+    logger.info(
+        "index_build_resumed",
+        knowledge_base_id=pending.knowledge_base_id,
+        index_id=pending.index_id,
+    )
+
+
+def _list_pending(resumption: IndexBuildResumption) -> tuple[PendingIndexBuild, ...]:
+    return resumption.resume_store().list_pending()
+
+
+async def resume_index_builds(resumption: IndexBuildResumption) -> None:
+    for pending in await asyncio.to_thread(_list_pending, resumption):
+        prepared = await asyncio.to_thread(_prepared_resume, pending, resumption)
+        if prepared is None:
+            continue
+        try:
+            _start(prepared, resumption)
+        except IndexBuildInProgressError as error:
+            logger.warning(
+                "index_build_resume_skipped",
+                knowledge_base_id=pending.knowledge_base_id,
+                index_id=pending.index_id,
+                reason=str(error),
+            )

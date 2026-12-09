@@ -1,4 +1,5 @@
 import asyncio
+import threading
 from collections.abc import Sequence
 from functools import partial
 from pathlib import Path
@@ -114,16 +115,24 @@ async def run_ingestion(
     tables: KnowledgeBaseTables,
     index_id: str = DEFAULT_INDEX_ID,
     progress: ProgressListener = ignore_progress,
+    use_provider_batch: bool = False,
+    stop_requested: threading.Event | None = None,
 ) -> IngestionReport:
     is_default_index = index_id == DEFAULT_INDEX_ID
     lock = ingest_lock_for(knowledge_base_id)
     request = IngestionRequest(
-        knowledge_base_id=knowledge_base_id, index_id=index_id, chunking=chunking, rebuild=rebuild
+        knowledge_base_id=knowledge_base_id,
+        index_id=index_id,
+        chunking=chunking,
+        rebuild=rebuild,
+        use_provider_batch=use_provider_batch,
     )
     async with lock:
         try:
             await asyncio.to_thread(tables.prepare, knowledge_base_id, progress)
-            report = await asyncio.to_thread(partial(pipeline.ingest, request, progress=progress))
+            report = await asyncio.to_thread(
+                partial(pipeline.ingest, request, progress=progress, stop_requested=stop_requested)
+            )
         except RagSdkError as error:
             if is_default_index:
                 _last_ingestion_errors_by_knowledge_base[knowledge_base_id] = str(error)
