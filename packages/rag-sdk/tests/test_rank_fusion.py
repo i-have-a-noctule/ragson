@@ -3,6 +3,7 @@ from itertools import pairwise
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
+from pydantic import ValidationError
 
 from rag_sdk.chunks.schemas import RetrievedChunk
 from rag_sdk.fusion.fusers.reciprocal_rank import ReciprocalRankFusion
@@ -151,3 +152,102 @@ def test_relative_score_fusion_ignores_an_empty_list():
     fused = RELATIVE_SCORE_FUSION.fuse(FusionRequest(ranked_lists=((best_vector_hit,), ())))
 
     assert fused.chunks[0].score == 1.0
+
+
+@given(
+    weights=st.lists(
+        st.floats(min_value=0.05, max_value=10, allow_nan=False), min_size=1, max_size=5
+    )
+)
+def test_a_chunk_first_in_every_weighted_list_scores_exactly_one(weights):
+    request = FusionRequest(
+        ranked_lists=((make_chunk("top"),),) * len(weights), weights=tuple(weights)
+    )
+
+    assert RECIPROCAL_RANK_FUSION.fuse(request).chunks[0].score == 1.0
+
+
+def test_a_heavier_list_wins_a_tie_of_ranks():
+    vector_hit = make_chunk("vector_hit")
+    bm25_hit = make_chunk("bm25_hit")
+    ranked_lists = ((vector_hit,), (bm25_hit,))
+
+    by_reciprocal_rank = RECIPROCAL_RANK_FUSION.fuse(
+        FusionRequest(ranked_lists=ranked_lists, weights=(2.0, 1.0))
+    )
+    by_relative_score = RELATIVE_SCORE_FUSION.fuse(
+        FusionRequest(ranked_lists=ranked_lists, weights=(1.0, 2.0))
+    )
+
+    assert [chunk.chunk_id for chunk in by_reciprocal_rank.chunks] == ["vector_hit", "bm25_hit"]
+    assert by_reciprocal_rank.chunks[0].score == pytest.approx(2 / 3)
+    assert [chunk.chunk_id for chunk in by_relative_score.chunks] == ["bm25_hit", "vector_hit"]
+    assert by_relative_score.chunks[0].score == pytest.approx(2 / 3)
+
+
+def test_equal_weights_keep_the_unweighted_scores():
+    vector_list = (scored_chunk("strong_twice", 0.9), scored_chunk("strong_once", 0.2))
+    bm25_list = (scored_chunk("strong_once", 0.8), scored_chunk("strong_twice", 0.75))
+
+    for fusion in (RECIPROCAL_RANK_FUSION, RELATIVE_SCORE_FUSION):
+        unweighted = fusion.fuse(FusionRequest(ranked_lists=(vector_list, bm25_list)))
+        weighted = fusion.fuse(
+            FusionRequest(ranked_lists=(vector_list, bm25_list), weights=(3.0, 3.0))
+        )
+        assert [chunk.score for chunk in weighted.chunks] == pytest.approx(
+            [chunk.score for chunk in unweighted.chunks]
+        )
+
+
+def test_relative_score_fusion_returns_nothing_when_only_weightless_lists_have_passages():
+    fused = RELATIVE_SCORE_FUSION.fuse(
+        FusionRequest(ranked_lists=((scored_chunk("vector_hit", 0.8),), ()), weights=(0.0, 1.0))
+    )
+
+    assert fused.chunks == ()
+
+
+@pytest.mark.parametrize(
+    "weights",
+    [(1.0,), (1.0, 1.0, 1.0), (0.0, 0.0), (-1.0, 1.0)],
+    ids=["too_few", "too_many", "all_zero", "negative"],
+)
+def test_fusion_request_refuses_weights_that_do_not_fit_its_lists(weights):
+    with pytest.raises(ValidationError):
+        FusionRequest(ranked_lists=((make_chunk("a"),), (make_chunk("b"),)), weights=weights)
+
+
+@given(
+    weights=st.lists(
+        st.floats(min_value=0.05, max_value=10, allow_nan=False), min_size=2, max_size=5
+    )
+)
+def test_a_chunk_best_in_every_weighted_list_scores_exactly_one_by_relative_score(weights):
+    ranked_list = (scored_chunk("best", 0.9), scored_chunk("worst", 0.1))
+    request = FusionRequest(ranked_lists=(ranked_list,) * len(weights), weights=tuple(weights))
+
+    assert RELATIVE_SCORE_FUSION.fuse(request).chunks[0].score == 1.0
+
+
+@pytest.mark.parametrize("fusion", [RECIPROCAL_RANK_FUSION, RELATIVE_SCORE_FUSION])
+def test_a_list_of_weight_zero_adds_no_passages(fusion):
+    vector_list = (scored_chunk("vector_hit", 0.9), scored_chunk("vector_miss", 0.2))
+    bm25_list = (scored_chunk("bm25_hit", 0.8),)
+
+    fused = fusion.fuse(FusionRequest(ranked_lists=(vector_list, bm25_list), weights=(0.0, 1.0)))
+
+    assert [chunk.chunk_id for chunk in fused.chunks] == ["bm25_hit"]
+    assert fused.chunks[0].score == 1.0
+
+
+def test_reciprocal_rank_fusion_survives_a_weight_too_small_to_divide_by():
+    fused = RECIPROCAL_RANK_FUSION.fuse(
+        FusionRequest(ranked_lists=((make_chunk("a"),), (make_chunk("b"),)), weights=(1e-323, 0.0))
+    )
+
+    assert all(chunk.score == 0.0 for chunk in fused.chunks)
+
+
+def test_fusion_request_refuses_an_infinite_weight():
+    with pytest.raises(ValidationError):
+        FusionRequest(ranked_lists=((make_chunk("a"),),), weights=(float("inf"),))

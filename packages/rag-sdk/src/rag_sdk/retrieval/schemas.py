@@ -1,7 +1,7 @@
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import Field
+from pydantic import Field, NonNegativeFloat
 
 from rag_sdk.chunks.schemas import ConceptFilter, RetrievedChunk
 from rag_sdk.core.schemas import DEFAULT_INDEX_ID, FrozenModel, ModelUsage
@@ -33,6 +33,7 @@ class RankedList(FrozenModel):
     label: str
     top_k: int
     chunks: tuple[RetrievedChunk, ...]
+    weight: float | None = None
 
 
 class FusionDetails(FrozenModel):
@@ -87,6 +88,7 @@ class RetrievalResult(FrozenModel):
 
 class HybridRetrievalConfig(FrozenModel):
     candidate_count_per_retriever: int | None = Field(default=None, gt=0)
+    retriever_weights: tuple[NonNegativeFloat, ...] | None = None
 
 
 class GraphRetrievalConfig(FrozenModel):

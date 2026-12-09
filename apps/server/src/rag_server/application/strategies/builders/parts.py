@@ -83,7 +83,10 @@ class StrategyParts:
         return HybridRetriever(
             retrievers=component_retrievers,
             rank_fusion=self.rank_fusion(rank_fusion_config),
-            config=HybridRetrievalConfig(candidate_count_per_retriever=candidate_count),
+            config=HybridRetrievalConfig(
+                candidate_count_per_retriever=candidate_count,
+                retriever_weights=parameters.fusion_weights if parameters else None,
+            ),
             tracing=self.tracing,
         )
 

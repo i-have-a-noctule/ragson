@@ -1525,16 +1525,19 @@ export interface components {
              *         "answer_generator": "single_prompt",
              *         "drop_irrelevant_passages": true,
              *         "judge_candidate_count": 20,
+             *         "lexical_fusion_weight": 1,
              *         "lexical_heading_weight": 1,
              *         "lexical_text_weight": 1,
              *         "lexical_title_weight": 1,
              *         "minimum_passage_score": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
+             *         "semantic_fusion_weight": 1,
              *         "top_k": 5
              *       },
              *       "hybrid_bm25": {
              *         "answer_generator": "single_prompt",
+             *         "lexical_fusion_weight": 1,
              *         "lexical_heading_weight": 1,
              *         "lexical_text_weight": 1,
              *         "lexical_title_weight": 1,
@@ -1542,10 +1545,12 @@ export interface components {
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
              *         "retriever_candidate_count": 20,
+             *         "semantic_fusion_weight": 1,
              *         "top_k": 5
              *       },
              *       "hybrid_bm25_rerank": {
              *         "answer_generator": "single_prompt",
+             *         "lexical_fusion_weight": 1,
              *         "lexical_heading_weight": 1,
              *         "lexical_text_weight": 1,
              *         "lexical_title_weight": 1,
@@ -1554,6 +1559,7 @@ export interface components {
              *         "rank_fusion_smoothing_constant": 60,
              *         "rerank_candidate_count": 20,
              *         "reranker": "model",
+             *         "semantic_fusion_weight": 1,
              *         "top_k": 5
              *       },
              *       "knowledge_graph": {
@@ -1821,6 +1827,12 @@ export interface components {
              */
             judge_candidate_count: number;
             /**
+             * Lexical weight
+             * @description How much the BM25 (keyword) ranking counts in the fusion, against the semantic weight. 0 ignores it.
+             * @default 1
+             */
+            lexical_fusion_weight: number;
+            /**
              * Heading weight
              * @description How much a keyword match in the headings above the passage counts. 0 ignores the headings.
              * @default 1
@@ -1852,10 +1864,16 @@ export interface components {
             rank_fusion: components["schemas"]["RankFusionName"];
             /**
              * Rank fusion constant (k)
-             * @description Each list adds 1 / (k + rank) to a passage. A higher k flattens the gap between neighboring ranks, so passages both searches agree on win over a single top hit.
+             * @description Each list adds its weight / (k + rank) to a passage. A higher k flattens the gap between neighboring ranks, so passages both searches agree on win over a single top hit.
              * @default 60
              */
             rank_fusion_smoothing_constant: number;
+            /**
+             * Semantic weight
+             * @description How much the vector (meaning) ranking counts in the fusion, against the lexical weight. 0 ignores it.
+             * @default 1
+             */
+            semantic_fusion_weight: number;
             /**
              * Passages per answer
              * @description How many passages reach the answer prompt. Past roughly 10, extra passages cost tokens and bury the useful ones in the middle of the prompt.
@@ -1887,16 +1905,19 @@ export interface components {
              *         "answer_generator": "single_prompt",
              *         "drop_irrelevant_passages": true,
              *         "judge_candidate_count": 20,
+             *         "lexical_fusion_weight": 1,
              *         "lexical_heading_weight": 1,
              *         "lexical_text_weight": 1,
              *         "lexical_title_weight": 1,
              *         "minimum_passage_score": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
+             *         "semantic_fusion_weight": 1,
              *         "top_k": 5
              *       },
              *       "hybrid_bm25": {
              *         "answer_generator": "single_prompt",
+             *         "lexical_fusion_weight": 1,
              *         "lexical_heading_weight": 1,
              *         "lexical_text_weight": 1,
              *         "lexical_title_weight": 1,
@@ -1904,10 +1925,12 @@ export interface components {
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
              *         "retriever_candidate_count": 20,
+             *         "semantic_fusion_weight": 1,
              *         "top_k": 5
              *       },
              *       "hybrid_bm25_rerank": {
              *         "answer_generator": "single_prompt",
+             *         "lexical_fusion_weight": 1,
              *         "lexical_heading_weight": 1,
              *         "lexical_text_weight": 1,
              *         "lexical_title_weight": 1,
@@ -1916,6 +1939,7 @@ export interface components {
              *         "rank_fusion_smoothing_constant": 60,
              *         "rerank_candidate_count": 20,
              *         "reranker": "model",
+             *         "semantic_fusion_weight": 1,
              *         "top_k": 5
              *       },
              *       "knowledge_graph": {
@@ -2215,6 +2239,12 @@ export interface components {
              */
             answer_generator: components["schemas"]["AnswerGeneratorName"];
             /**
+             * Lexical weight
+             * @description How much the BM25 (keyword) ranking counts in the fusion, against the semantic weight. 0 ignores it.
+             * @default 1
+             */
+            lexical_fusion_weight: number;
+            /**
              * Heading weight
              * @description How much a keyword match in the headings above the passage counts. 0 ignores the headings.
              * @default 1
@@ -2246,7 +2276,7 @@ export interface components {
             rank_fusion: components["schemas"]["RankFusionName"];
             /**
              * Rank fusion constant (k)
-             * @description Each list adds 1 / (k + rank) to a passage. A higher k flattens the gap between neighboring ranks, so passages both searches agree on win over a single top hit.
+             * @description Each list adds its weight / (k + rank) to a passage. A higher k flattens the gap between neighboring ranks, so passages both searches agree on win over a single top hit.
              * @default 60
              */
             rank_fusion_smoothing_constant: number;
@@ -2256,6 +2286,12 @@ export interface components {
              * @default 20
              */
             retriever_candidate_count: number;
+            /**
+             * Semantic weight
+             * @description How much the vector (meaning) ranking counts in the fusion, against the lexical weight. 0 ignores it.
+             * @default 1
+             */
+            semantic_fusion_weight: number;
             /**
              * Passages per answer
              * @description How many passages reach the answer prompt. Past roughly 10, extra passages cost tokens and bury the useful ones in the middle of the prompt.
@@ -2272,6 +2308,12 @@ export interface components {
              */
             answer_generator: components["schemas"]["AnswerGeneratorName"];
             /**
+             * Lexical weight
+             * @description How much the BM25 (keyword) ranking counts in the fusion, against the semantic weight. 0 ignores it.
+             * @default 1
+             */
+            lexical_fusion_weight: number;
+            /**
              * Heading weight
              * @description How much a keyword match in the headings above the passage counts. 0 ignores the headings.
              * @default 1
@@ -2303,7 +2345,7 @@ export interface components {
             rank_fusion: components["schemas"]["RankFusionName"];
             /**
              * Rank fusion constant (k)
-             * @description Each list adds 1 / (k + rank) to a passage. A higher k flattens the gap between neighboring ranks, so passages both searches agree on win over a single top hit.
+             * @description Each list adds its weight / (k + rank) to a passage. A higher k flattens the gap between neighboring ranks, so passages both searches agree on win over a single top hit.
              * @default 60
              */
             rank_fusion_smoothing_constant: number;
@@ -2319,6 +2361,12 @@ export interface components {
              * @default model
              */
             reranker: components["schemas"]["RerankerKind"];
+            /**
+             * Semantic weight
+             * @description How much the vector (meaning) ranking counts in the fusion, against the lexical weight. 0 ignores it.
+             * @default 1
+             */
+            semantic_fusion_weight: number;
             /**
              * Passages per answer
              * @description How many passages reach the answer prompt. Past roughly 10, extra passages cost tokens and bury the useful ones in the middle of the prompt.
@@ -3572,12 +3620,14 @@ export interface components {
              *       "answer_generator": "single_prompt",
              *       "drop_irrelevant_passages": true,
              *       "judge_candidate_count": 20,
+             *       "lexical_fusion_weight": 1,
              *       "lexical_heading_weight": 1,
              *       "lexical_text_weight": 1,
              *       "lexical_title_weight": 1,
              *       "minimum_passage_score": 0,
              *       "rank_fusion": "reciprocal_rank_fusion",
              *       "rank_fusion_smoothing_constant": 60,
+             *       "semantic_fusion_weight": 1,
              *       "top_k": 5
              *     }
              */
@@ -3585,6 +3635,7 @@ export interface components {
             /**
              * @default {
              *       "answer_generator": "single_prompt",
+             *       "lexical_fusion_weight": 1,
              *       "lexical_heading_weight": 1,
              *       "lexical_text_weight": 1,
              *       "lexical_title_weight": 1,
@@ -3592,6 +3643,7 @@ export interface components {
              *       "rank_fusion": "reciprocal_rank_fusion",
              *       "rank_fusion_smoothing_constant": 60,
              *       "retriever_candidate_count": 20,
+             *       "semantic_fusion_weight": 1,
              *       "top_k": 5
              *     }
              */
@@ -3599,6 +3651,7 @@ export interface components {
             /**
              * @default {
              *       "answer_generator": "single_prompt",
+             *       "lexical_fusion_weight": 1,
              *       "lexical_heading_weight": 1,
              *       "lexical_text_weight": 1,
              *       "lexical_title_weight": 1,
@@ -3607,6 +3660,7 @@ export interface components {
              *       "rank_fusion_smoothing_constant": 60,
              *       "rerank_candidate_count": 20,
              *       "reranker": "model",
+             *       "semantic_fusion_weight": 1,
              *       "top_k": 5
              *     }
              */

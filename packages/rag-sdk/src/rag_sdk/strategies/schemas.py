@@ -33,7 +33,9 @@ from rag_sdk.core.schemas import (
     TokenUsage,
 )
 from rag_sdk.fusion.schemas import (
+    DEFAULT_FUSION_WEIGHT,
     DEFAULT_RANK_FUSION_SMOOTHING_CONSTANT,
+    MAXIMUM_FUSION_WEIGHT,
     RankFusionConfig,
     RankFusionName,
 )
@@ -268,12 +270,41 @@ class HybridRetrievalParameters(RankedRetrievalParameters):
         le=200,
         title="Rank fusion constant (k)",
         description=(
-            "Each list adds 1 / (k + rank) to a passage. A higher k flattens the gap between "
-            "neighboring ranks, so passages both searches agree on win over a single top hit."
+            "Each list adds its weight / (k + rank) to a passage. A higher k flattens the gap "
+            "between neighboring ranks, so passages both searches agree on win over a single "
+            "top hit."
         ),
         json_schema_extra=parameter_guidance(
             recommended_range="60",
             sources=(RECIPROCAL_RANK_FUSION_PAPER_SOURCE, ELASTICSEARCH_RANK_FUSION_SOURCE),
+        ),
+    )
+    semantic_fusion_weight: float = Field(
+        default=DEFAULT_FUSION_WEIGHT,
+        ge=0,
+        le=MAXIMUM_FUSION_WEIGHT,
+        title="Semantic weight",
+        description=(
+            "How much the vector (meaning) ranking counts in the fusion, against the lexical "
+            "weight. 0 ignores it."
+        ),
+        json_schema_extra=parameter_guidance(
+            recommended_range="0.5-2",
+            sources=(WEAVIATE_FUSION_SOURCE, ELASTICSEARCH_RANK_FUSION_SOURCE),
+        ),
+    )
+    lexical_fusion_weight: float = Field(
+        default=DEFAULT_FUSION_WEIGHT,
+        ge=0,
+        le=MAXIMUM_FUSION_WEIGHT,
+        title="Lexical weight",
+        description=(
+            "How much the BM25 (keyword) ranking counts in the fusion, against the semantic "
+            "weight. 0 ignores it."
+        ),
+        json_schema_extra=parameter_guidance(
+            recommended_range="0.5-2",
+            sources=(WEAVIATE_FUSION_SOURCE, ELASTICSEARCH_RANK_FUSION_SOURCE),
         ),
     )
     lexical_text_weight: float = Field(
@@ -325,6 +356,16 @@ class HybridRetrievalParameters(RankedRetrievalParameters):
             heading=self.lexical_heading_weight,
             title=self.lexical_title_weight,
         )
+
+    @property
+    def fusion_weights(self) -> tuple[float, float]:
+        return (self.semantic_fusion_weight, self.lexical_fusion_weight)
+
+    @model_validator(mode="after")
+    def one_ranking_counts(self) -> Self:
+        if self.semantic_fusion_weight == 0 and self.lexical_fusion_weight == 0:
+            raise ValueError("give the semantic or the lexical ranking a weight above 0")
+        return self
 
 
 class SimpleParameters(RankedRetrievalParameters):

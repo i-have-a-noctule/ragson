@@ -1,5 +1,5 @@
 from rag_sdk.strategies.base import RetrieveAndAnswerStrategy
-from rag_sdk.strategies.pipeline import ANSWER, BM25, FUSION, SELECT, VECTOR, with_parameters
+from rag_sdk.strategies.pipeline import ANSWER, BM25, HYBRID_FUSION, SELECT, VECTOR, with_parameters
 
 
 class HybridBM25RAGStrategy(RetrieveAndAnswerStrategy):
@@ -12,7 +12,7 @@ class HybridBM25RAGStrategy(RetrieveAndAnswerStrategy):
             with_parameters(VECTOR, "retriever_candidate_count"),
             with_parameters(BM25, "retriever_candidate_count", *BM25.parameter_names),
         ),
-        (FUSION,),
+        (HYBRID_FUSION,),
         (SELECT,),
         (ANSWER,),
     )

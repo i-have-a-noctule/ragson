@@ -6,6 +6,7 @@ from rag_sdk.core.schemas import ModelUsage, summed_usage
 from rag_sdk.fusion.base import RankFusion
 from rag_sdk.fusion.schemas import FusionRequest
 from rag_sdk.retrieval.base import Retriever
+from rag_sdk.retrieval.errors import RetrieverWeightCountError
 from rag_sdk.retrieval.schemas import (
     FusionDetails,
     HybridRetrievalConfig,
@@ -19,11 +20,14 @@ from rag_sdk.tracing.base import TracingRuntime
 
 
 def ranked_lists_of(
-    results: Sequence[RetrievalResult], labels: Sequence[str]
+    results: Sequence[RetrievalResult],
+    labels: Sequence[str],
+    weights: Sequence[float] | None = None,
 ) -> tuple[RankedList, ...]:
+    list_weights = weights if weights is not None else (None,) * len(results)
     return tuple(
-        RankedList(label=label, top_k=result.top_k, chunks=result.chunks)
-        for label, result in zip(labels, results, strict=True)
+        RankedList(label=label, top_k=result.top_k, chunks=result.chunks, weight=weight)
+        for label, result, weight in zip(labels, results, list_weights, strict=True)
     )
 
 
@@ -43,6 +47,11 @@ class HybridRetriever(Retriever):
         tracing: TracingRuntime | None = None,
     ) -> None:
         super().__init__(tracing=tracing)
+        retriever_weights = config.retriever_weights
+        if retriever_weights is not None and len(retriever_weights) != len(retrievers):
+            raise RetrieverWeightCountError(
+                retriever_count=len(retrievers), weight_count=len(retriever_weights)
+            )
         self._retrievers = tuple(retrievers)
         self._rank_fusion = rank_fusion
         self._config = config
@@ -55,14 +64,21 @@ class HybridRetriever(Retriever):
         results = [retriever.retrieve(component_request) for retriever in self._retrievers]
         with measure_latency("candidate_ranking"):
             fusion = self._rank_fusion.fuse(
-                FusionRequest(ranked_lists=tuple(result.chunks for result in results))
+                FusionRequest(
+                    ranked_lists=tuple(result.chunks for result in results),
+                    weights=self._config.retriever_weights,
+                )
             )
         return Ranking(
             candidates=fusion.chunks,
             details=FusionDetails(
                 method=self._rank_fusion.name,
                 smoothing_constant=self._rank_fusion.smoothing_constant,
-                ranked_lists=ranked_lists_of(results, [result.retriever for result in results]),
+                ranked_lists=ranked_lists_of(
+                    results,
+                    [result.retriever for result in results],
+                    self._config.retriever_weights,
+                ),
             ),
             usage=total_usage(results),
         )

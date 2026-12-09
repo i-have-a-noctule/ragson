@@ -165,10 +165,17 @@ class StrategyRun:
             if details.smoothing_constant is None
             else {"smoothing_constant": details.smoothing_constant}
         )
+        weights_by_label: JsonObject = {
+            ranked_list.label: ranked_list.weight
+            for ranked_list in details.ranked_lists
+            if ranked_list.weight is not None
+        }
+        weight_details: JsonObject = {"weights": weights_by_label} if weights_by_label else {}
         self.step(
             f"fuse.{details.method}",
             {
                 **smoothing_details,
+                **weight_details,
                 **extra,
                 "fused": len(fused),
                 "chunks": chunks_payload(fused),

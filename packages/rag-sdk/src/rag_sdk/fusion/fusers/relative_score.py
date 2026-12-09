@@ -20,22 +20,33 @@ def _scaled_scores(ranked_list: Sequence[RetrievedChunk]) -> list[float]:
 
 
 class RelativeScoreFusion(RankFusion):
-    """Scales each list's scores to [0, 1] by its min and max, then averages them per passage."""
+    """Scales each list's scores to [0, 1] by its min and max, then takes their weighted mean."""
 
     name: ClassVar[RankFusionName] = RankFusionName.RELATIVE_SCORE
 
     @override
     def _fuse(self, request: FusionRequest) -> Iterable[RetrievedChunk]:
-        non_empty_lists = [ranked_list for ranked_list in request.ranked_lists if ranked_list]
+        weighted_lists = [
+            (ranked_list, list_weight)
+            for ranked_list, list_weight in zip(
+                request.ranked_lists, request.list_weights(), strict=True
+            )
+            if ranked_list and list_weight > 0
+        ]
         summed_scores: dict[ChunkIdentity, float] = {}
         chunks_by_identity: dict[ChunkIdentity, RetrievedChunk] = {}
-        for ranked_list in non_empty_lists:
+        total_weight = 0.0
+        for ranked_list, list_weight in weighted_lists:
+            total_weight += list_weight
             for chunk, scaled_score in zip(ranked_list, _scaled_scores(ranked_list), strict=True):
                 identity = chunk_identity(chunk)
-                summed_scores[identity] = summed_scores.get(identity, 0.0) + scaled_score
+                summed_scores[identity] = (
+                    summed_scores.get(identity, 0.0) + list_weight * scaled_score
+                )
                 chunks_by_identity.setdefault(identity, chunk)
-        list_count = len(non_empty_lists)
         return (
-            chunk.model_copy(update={"score": unit_interval(summed_scores[identity] / list_count)})
+            chunk.model_copy(
+                update={"score": unit_interval(summed_scores[identity] / total_weight)}
+            )
             for identity, chunk in chunks_by_identity.items()
         )

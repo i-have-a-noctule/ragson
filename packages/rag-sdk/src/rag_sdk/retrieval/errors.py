@@ -24,3 +24,13 @@ class ConceptFilterUnsupportedError(RetrievalError):
             f"collection '{collection}' was indexed before concept attributes became "
             "filterable; re-ingest the index to filter by concept"
         )
+
+
+class RetrieverWeightCountError(RetrievalError, ValueError):
+    def __init__(self, *, retriever_count: int, weight_count: int) -> None:
+        self.retriever_count = retriever_count
+        self.weight_count = weight_count
+        super().__init__(
+            f"a hybrid retriever with {retriever_count} retrievers got {weight_count} weights; "
+            "give one weight per retriever"
+        )
