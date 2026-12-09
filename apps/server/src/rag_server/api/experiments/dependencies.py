@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from fastapi import Depends, HTTPException, status
 
 from rag_server.api.dependencies import provider_selection_errors_to_http, resolve_providers_or_http
+from rag_server.application.experiment_reports.errors import ExperimentReportError
 from rag_server.application.infrastructure.schemas import StoreProvenance
 from rag_server.application.jobs.contenders import plan_experiment_execution
 from rag_server.application.jobs.errors import (
@@ -37,7 +38,7 @@ from rag_server.infrastructure.app_database.errors import (
 )
 from rag_server.logging_config import get_logger
 
-BAD_REQUEST_ERRORS = (UnknownExperimentCasesError,)
+BAD_REQUEST_ERRORS = (UnknownExperimentCasesError, ExperimentReportError)
 NOT_FOUND_ERRORS = (UnknownTestsetError, UnknownExperimentError)
 CONFLICT_ERRORS = (
     TestsetNotAssignedError,

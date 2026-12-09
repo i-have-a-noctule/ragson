@@ -158,6 +158,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/experiments/{experiment_id}/duel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Experiment Duel */
+        get: operations["get_experiment_duel_experiments__experiment_id__duel_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/experiments/{experiment_id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Experiment Report */
+        get: operations["get_experiment_report_experiments__experiment_id__report_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/experiments/{experiment_id}/rescore": {
         parameters: {
             query?: never;
@@ -1191,6 +1225,15 @@ export interface components {
             /** Username */
             username: string | null;
         };
+        /** BalanceWeights */
+        BalanceWeights: {
+            /** Cost */
+            cost: number;
+            /** Quality */
+            quality: number;
+            /** Speed */
+            speed: number;
+        };
         /** BatchDeleteFailure */
         BatchDeleteFailure: {
             /** Detail */
@@ -1258,6 +1301,38 @@ export interface components {
             labeled_answer_count: number;
             /** Signals */
             signals: components["schemas"]["SignalCalibration"][];
+        };
+        /** CaseOutcome */
+        CaseOutcome: {
+            /** Case Id */
+            case_id: string;
+            /** First Quality */
+            first_quality: number | null;
+            /** Question */
+            question: string;
+            reason: components["schemas"]["CaseReason"];
+            /** Second Quality */
+            second_quality: number | null;
+            winner: components["schemas"]["CaseWinner"];
+        };
+        /**
+         * CaseReason
+         * @enum {string}
+         */
+        CaseReason: "answer" | "latency" | "cost" | "even" | "not_judged";
+        /**
+         * CaseWinner
+         * @enum {string}
+         */
+        CaseWinner: "first" | "second" | "even" | "not_judged";
+        /** CategoryWinRates */
+        CategoryWinRates: {
+            /** Category */
+            category: string;
+            /** Win Rates */
+            win_rates: {
+                [key: string]: number | null;
+            };
         };
         /** ChunkPreview */
         ChunkPreview: {
@@ -1524,6 +1599,30 @@ export interface components {
              */
             strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "agentic";
         };
+        /** ContenderOutcome */
+        ContenderOutcome: {
+            /** Contender Id */
+            contender_id: string;
+            /** Cost Usd */
+            cost_usd: number | null;
+            /** Latency Ms */
+            latency_ms: number | null;
+            /** Number */
+            number: number;
+            /** Quality */
+            quality: number | null;
+            /** Question Count */
+            question_count: number;
+            /** Right Answers */
+            right_answers: number;
+        };
+        /** ContenderPair */
+        ContenderPair: {
+            /** First Contender Id */
+            first_contender_id: string;
+            /** Second Contender Id */
+            second_contender_id: string;
+        };
         /** ContenderRequest */
         ContenderRequest: {
             /** Contender Id */
@@ -1727,6 +1826,13 @@ export interface components {
          * @enum {string}
          */
         DocumentFormat: "pdf" | "doc" | "docx" | "odt" | "rtf" | "epub" | "ppt" | "pptx" | "odp" | "xls" | "xlsx" | "ods" | "csv" | "html" | "markdown" | "text" | "image";
+        /** DominatedPoint */
+        DominatedPoint: {
+            /** By Contender Id */
+            by_contender_id: string;
+            /** Contender Id */
+            contender_id: string;
+        };
         /** DraftFileContent */
         DraftFileContent: {
             /** Content */
@@ -1807,6 +1913,20 @@ export interface components {
             size_bytes?: number | null;
             /** Title */
             title: string;
+        };
+        /** DuelReport */
+        DuelReport: {
+            /** Cases */
+            cases: components["schemas"]["CaseOutcome"][];
+            /** First Contender Id */
+            first_contender_id: string;
+            /** Second Contender Id */
+            second_contender_id: string;
+            /** Shared */
+            shared: number;
+            tie_break: components["schemas"]["TieBreak"];
+            /** Win Rate */
+            win_rate: number | null;
         };
         /** EnrichmentStep */
         EnrichmentStep: {
@@ -2150,6 +2270,27 @@ export interface components {
             /** Scorecard Differences */
             scorecard_differences: components["schemas"]["ScorecardDifference"][];
         };
+        /** ExperimentReport */
+        ExperimentReport: {
+            /** Category Win Rates */
+            category_win_rates: components["schemas"]["CategoryWinRates"][];
+            closest_rivalry: components["schemas"]["ContenderPair"] | null;
+            default_price_axis: components["schemas"]["PriceAxis"];
+            /** Experiment Id */
+            experiment_id: string;
+            frontiers: components["schemas"]["PriceFrontiers"];
+            progress: components["schemas"]["RunProgress"];
+            /** Rivalries */
+            rivalries: components["schemas"]["RivalrySummary"][];
+            scoring_rule: components["schemas"]["ScoringRule"];
+            /** Share Decided By Answer */
+            share_decided_by_answer: number | null;
+            /** Standings */
+            standings: components["schemas"]["Standing"][];
+            status: components["schemas"]["JobStatus"];
+            tie_break: components["schemas"]["TieBreak"];
+            verdict: components["schemas"]["Verdict"];
+        };
         /** ExperimentRequest */
         ExperimentRequest: {
             /** Baseline Contender Id */
@@ -2261,6 +2402,28 @@ export interface components {
             start: number;
             /** Text */
             text: string;
+        };
+        /** FrontierPoint */
+        FrontierPoint: {
+            /** Contender Id */
+            contender_id: string;
+            /** Price */
+            price: number;
+            /** Quality */
+            quality: number;
+        };
+        /** FrontierStep */
+        FrontierStep: {
+            /** Extra Price */
+            extra_price: number;
+            /** From Contender Id */
+            from_contender_id: string;
+            /** Price Per Point */
+            price_per_point: number;
+            /** Quality Gain Points */
+            quality_gain_points: number;
+            /** To Contender Id */
+            to_contender_id: string;
         };
         /** GateCalibration */
         GateCalibration: {
@@ -3164,6 +3327,16 @@ export interface components {
              */
             parameter_names: string[];
         };
+        /**
+         * PriceAxis
+         * @enum {string}
+         */
+        PriceAxis: "cost" | "latency";
+        /** PriceFrontiers */
+        PriceFrontiers: {
+            cost: components["schemas"]["QualityFrontier"];
+            latency: components["schemas"]["QualityFrontier"];
+        };
         /** ProgressUpdate */
         ProgressUpdate: {
             /** Done */
@@ -3294,6 +3467,19 @@ export interface components {
             supports_live_model_listing: boolean;
             /** User Selectable Capabilities */
             user_selectable_capabilities: boolean;
+        };
+        /** QualityFrontier */
+        QualityFrontier: {
+            /** Dominated */
+            dominated: components["schemas"]["DominatedPoint"][];
+            /** Frontier Contender Ids */
+            frontier_contender_ids: string[];
+            /** Missing Contender Ids */
+            missing_contender_ids: string[];
+            /** Points */
+            points: components["schemas"]["FrontierPoint"][];
+            /** Steps */
+            steps: components["schemas"]["FrontierStep"][];
         };
         /**
          * QueryEnrichmentConfig
@@ -3459,6 +3645,27 @@ export interface components {
              */
             keep_original_query: boolean;
         };
+        /** RivalrySummary */
+        RivalrySummary: {
+            /** Decided By Answer */
+            decided_by_answer: number;
+            /** Even */
+            even: number;
+            /** First Contender Id */
+            first_contender_id: string;
+            /** First Wins */
+            first_wins: number;
+            /** Not Judged */
+            not_judged: number;
+            /** Second Contender Id */
+            second_contender_id: string;
+            /** Second Wins */
+            second_wins: number;
+            /** Shared */
+            shared: number;
+            /** Win Rate */
+            win_rate: number | null;
+        };
         /** RoleDefaultsView */
         RoleDefaultsView: {
             /** Defaults */
@@ -3489,6 +3696,15 @@ export interface components {
              */
             minimum_probability: number;
         };
+        /** RunProgress */
+        RunProgress: {
+            /** Failed Runs */
+            failed_runs: number;
+            /** Finished Runs */
+            finished_runs: number;
+            /** Total Runs */
+            total_runs: number;
+        };
         /**
          * RunStatus
          * @enum {string}
@@ -3512,6 +3728,11 @@ export interface components {
              */
             strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "agentic";
         };
+        /**
+         * ScoringRule
+         * @enum {string}
+         */
+        ScoringRule: "judge" | "gates";
         /** SemanticChunking */
         SemanticChunking: {
             /**
@@ -3641,6 +3862,21 @@ export interface components {
              * @default 5
              */
             top_k: number;
+        };
+        /** Standing */
+        Standing: {
+            /** Average Win Rate */
+            average_win_rate: number | null;
+            /** Beaten */
+            beaten: number;
+            /** Contender Id */
+            contender_id: string;
+            /** Lost */
+            lost: number;
+            /** Number */
+            number: number;
+            /** Played */
+            played: number;
         };
         /** StoreProvenance */
         StoreProvenance: {
@@ -4102,6 +4338,11 @@ export interface components {
          * @enum {string}
          */
         TextLanguage: "english" | "spanish" | "none";
+        /**
+         * TieBreak
+         * @enum {string}
+         */
+        TieBreak: "latency" | "cost";
         /** TokenUsage */
         TokenUsage: {
             /**
@@ -4214,6 +4455,22 @@ export interface components {
          * @enum {string}
          */
         ValidationSeverity: "error" | "warning";
+        /** Verdict */
+        Verdict: {
+            balance_weights: components["schemas"]["BalanceWeights"];
+            /** Balanced Contender Id */
+            balanced_contender_id: string | null;
+            /** Baseline Contender Id */
+            baseline_contender_id: string | null;
+            /** Best Contender Id */
+            best_contender_id: string | null;
+            /** Cheapest Contender Id */
+            cheapest_contender_id: string | null;
+            /** Fastest Contender Id */
+            fastest_contender_id: string | null;
+            /** Rows */
+            rows: components["schemas"]["ContenderOutcome"][];
+        };
         /** WholeDocumentChunking */
         WholeDocumentChunking: {
             /**
@@ -4510,6 +4767,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExperimentComparison"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_experiment_duel_experiments__experiment_id__duel_get: {
+        parameters: {
+            query: {
+                first_contender_id: string;
+                second_contender_id: string;
+                tie_break?: components["schemas"]["TieBreak"];
+            };
+            header?: never;
+            path: {
+                experiment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DuelReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_experiment_report_experiments__experiment_id__report_get: {
+        parameters: {
+            query?: {
+                tie_break?: components["schemas"]["TieBreak"];
+            };
+            header?: never;
+            path: {
+                experiment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExperimentReport"];
                 };
             };
             /** @description Validation Error */

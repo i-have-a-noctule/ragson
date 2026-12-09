@@ -389,8 +389,8 @@ def test_the_report_gathers_progress_frontiers_and_category_win_rates() -> None:
     assert (report.progress.total_runs, report.progress.finished_runs) == (6, 5)
     assert report.progress.failed_runs == 1
     assert report.default_price_axis == PriceAxis.LATENCY
-    assert report.frontiers[PriceAxis.COST].missing_contender_ids == ("a", "b")
-    assert report.frontiers[PriceAxis.LATENCY].frontier_contender_ids == ("a",)
+    assert report.frontiers.cost.missing_contender_ids == ("a", "b")
+    assert report.frontiers.latency.frontier_contender_ids == ("a",)
     assert [(rates.category, rates.win_rates) for rates in report.category_win_rates] == [
         ("billing", {"a": 1.0, "b": 0.0}),
         ("returns", {"b": 1.0, "a": 0.0}),

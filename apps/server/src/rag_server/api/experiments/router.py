@@ -19,6 +19,15 @@ from rag_server.api.experiments.schemas import (
     ExperimentSubmission,
 )
 from rag_server.api.testsets.dependencies import get_testset_service
+from rag_server.application.experiment_reports.schemas import (
+    DuelReport,
+    ExperimentReport,
+    TieBreak,
+)
+from rag_server.application.experiment_reports.service import (
+    build_duel_report,
+    build_experiment_report,
+)
 from rag_server.application.infrastructure.resolution import InfrastructureResolver
 from rag_server.application.jobs.registry import JobRegistry
 from rag_server.application.jobs.runtime import ExperimentRuntime
@@ -179,3 +188,38 @@ async def rescore_experiment(
             store=store,
         )
     return _submission(rescoring)
+
+
+@router.get("/{experiment_id}/report", response_model=ExperimentReport)
+async def get_experiment_report(
+    experiment_id: str,
+    tie_break: TieBreak = TieBreak.LATENCY,
+    experiments_registry: JobRegistry[Experiment] = Depends(get_experiments_registry),
+    store: ExperimentStore = Depends(get_experiment_store),
+) -> ExperimentReport:
+    with experiment_errors_to_http():
+        experiment = await asyncio.to_thread(
+            load_experiment, experiments_registry, store, experiment_id
+        )
+        return build_experiment_report(experiment, tie_break=tie_break)
+
+
+@router.get("/{experiment_id}/duel", response_model=DuelReport)
+async def get_experiment_duel(
+    experiment_id: str,
+    first_contender_id: str = Query(min_length=1),
+    second_contender_id: str = Query(min_length=1),
+    tie_break: TieBreak = TieBreak.LATENCY,
+    experiments_registry: JobRegistry[Experiment] = Depends(get_experiments_registry),
+    store: ExperimentStore = Depends(get_experiment_store),
+) -> DuelReport:
+    with experiment_errors_to_http():
+        experiment = await asyncio.to_thread(
+            load_experiment, experiments_registry, store, experiment_id
+        )
+        return build_duel_report(
+            experiment,
+            first_contender_id=first_contender_id,
+            second_contender_id=second_contender_id,
+            tie_break=tie_break,
+        )

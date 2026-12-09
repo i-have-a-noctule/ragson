@@ -149,6 +149,11 @@ class QualityFrontier(FrozenModel):
     missing_contender_ids: tuple[str, ...]
 
 
+class PriceFrontiers(FrozenModel):
+    cost: QualityFrontier
+    latency: QualityFrontier
+
+
 class ExperimentReport(FrozenModel):
     experiment_id: str
     status: JobStatus
@@ -161,5 +166,5 @@ class ExperimentReport(FrozenModel):
     closest_rivalry: ContenderPair | None
     share_decided_by_answer: float | None
     category_win_rates: tuple[CategoryWinRates, ...]
-    frontiers: dict[PriceAxis, QualityFrontier]
+    frontiers: PriceFrontiers
     default_price_axis: PriceAxis

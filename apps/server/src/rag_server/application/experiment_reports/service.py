@@ -5,6 +5,7 @@ from rag_server.application.experiment_reports.schemas import (
     DuelReport,
     ExperimentReport,
     PriceAxis,
+    PriceFrontiers,
     RunProgress,
     TieBreak,
 )
@@ -41,7 +42,10 @@ def build_experiment_report(experiment: Experiment, *, tie_break: TieBreak) -> E
         category_win_rates=category_win_rates(
             experiment.contenders, experiment.cases, tie_break=tie_break, rule=rule
         ),
-        frontiers={axis: frontier_of(verdict, axis) for axis in PriceAxis},
+        frontiers=PriceFrontiers(
+            cost=frontier_of(verdict, PriceAxis.COST),
+            latency=frontier_of(verdict, PriceAxis.LATENCY),
+        ),
         default_price_axis=default_price_axis_of(verdict),
     )
 
