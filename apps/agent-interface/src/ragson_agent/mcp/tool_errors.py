@@ -12,7 +12,11 @@ from ragson_agent.errors import (
     RagsonApiError,
     UnexpectedResponseError,
 )
-from ragson_agent.mcp.errors import InvalidSweepError, UnknownCaseError
+from ragson_agent.mcp.errors import (
+    InvalidSweepError,
+    UnknownCaseError,
+    UnknownConnectionTypeError,
+)
 
 START_RAGSON_HINT = "Start Ragson with `make up` (or `make dev`), then call get_status."
 TOKEN_MISMATCH_HINT = (
@@ -33,7 +37,12 @@ def api_errors_to_tool_errors() -> Generator[None]:
         raise ToolError(f"{error}. Call list_inbox_files for the files you can use.") from error
     except UnknownCaseError as error:
         raise ToolError(f"{error}. Call list_experiment_cases for the case ids.") from error
-    except (MissingAdminTokenError, UnexpectedResponseError, InvalidSweepError) as error:
+    except (
+        MissingAdminTokenError,
+        UnexpectedResponseError,
+        InvalidSweepError,
+        UnknownConnectionTypeError,
+    ) as error:
         raise ToolError(str(error)) from error
 
 
