@@ -5,6 +5,7 @@ from typing import ClassVar
 from rag_sdk.core.redaction import redact_secrets
 from rag_sdk.core.schemas import JsonObject
 from rag_sdk.decisions.base import DecisionModel
+from rag_sdk.embedding_batches.base import EmbeddingBatchClient
 from rag_sdk.embeddings.base import EmbeddingModel
 from rag_sdk.integrations.litellm.runtime import get_litellm
 from rag_sdk.reranking.base import Reranker
@@ -55,6 +56,16 @@ class ProviderAdapter(ABC):
         dependencies: ProviderBuildDependencies,
         tracing: TracingRuntime | None,
     ) -> EmbeddingModel: ...
+
+    def build_embedding_batch_client(
+        self,
+        credentials: ProviderCredentials,
+        model: str,
+        *,
+        dependencies: ProviderBuildDependencies,
+        tracing: TracingRuntime | None,
+    ) -> EmbeddingBatchClient | None:
+        return None
 
     @abstractmethod
     def build_reranker(

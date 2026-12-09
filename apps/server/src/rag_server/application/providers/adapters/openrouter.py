@@ -1,7 +1,11 @@
 from operator import attrgetter
 from typing import ClassVar, override
 
+from pydantic import SecretStr
+
 from rag_sdk.core.schemas import JsonObject
+from rag_sdk.embedding_batches.base import EmbeddingBatchClient
+from rag_sdk.integrations.openrouter.embedding_batch_client import OpenRouterEmbeddingBatchClient
 from rag_sdk.integrations.openrouter.reranker import OpenRouterReranker
 from rag_sdk.reranking.base import Reranker
 from rag_sdk.tracing.base import TracingRuntime
@@ -49,6 +53,7 @@ OPENROUTER_OUTPUT_MODALITY_BY_CAPABILITY: dict[ProviderCapability, str] = {
 }
 # OpenRouter routing suffixes (":nitro", ":floor", ":online") are not catalog entries.
 OPENROUTER_VARIANT_SEPARATOR = ":"
+OPENROUTER_ROUTING_PREFIX = "openrouter/"
 
 
 def _default_models(settings: Settings) -> dict[ProviderCapability, str]:
@@ -85,8 +90,35 @@ def _verify_in_catalog(
     return VERIFIED
 
 
+def _api_key(credentials: ProviderCredentials) -> SecretStr:
+    api_key = credentials.secret_values.get(API_KEY_FIELD)
+    if api_key is None:
+        raise InvalidConnectionConfigurationError("the OpenRouter connection has no API key")
+    return api_key
+
+
 class OpenRouterProviderAdapter(LiteLLMProviderAdapter):
     names_models_by_creator: ClassVar[bool] = True
+
+    @override
+    def build_embedding_batch_client(
+        self,
+        credentials: ProviderCredentials,
+        model: str,
+        *,
+        dependencies: ProviderBuildDependencies,
+        tracing: TracingRuntime | None,
+    ) -> EmbeddingBatchClient | None:
+        settings = dependencies.settings
+        return OpenRouterEmbeddingBatchClient(
+            api_key=_api_key(credentials),
+            model=model.removeprefix(OPENROUTER_ROUTING_PREFIX),
+            texts_per_request=settings.embedding_batch_size,
+            timeout_seconds=settings.provider_request_timeout_seconds,
+            max_attempts=settings.provider_max_attempts,
+            random_seed=settings.execution_random_seed,
+            tracing=tracing,
+        )
 
     @override
     def build_reranker(
@@ -97,12 +129,9 @@ class OpenRouterProviderAdapter(LiteLLMProviderAdapter):
         dependencies: ProviderBuildDependencies,
         tracing: TracingRuntime | None,
     ) -> Reranker:
-        api_key = credentials.secret_values.get(API_KEY_FIELD)
-        if api_key is None:
-            raise InvalidConnectionConfigurationError("the OpenRouter connection has no API key")
         settings = dependencies.settings
         return OpenRouterReranker(
-            api_key=api_key,
+            api_key=_api_key(credentials),
             model=model,
             timeout_seconds=settings.provider_request_timeout_seconds,
             max_attempts=settings.provider_max_attempts,

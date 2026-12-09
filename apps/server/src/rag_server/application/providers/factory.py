@@ -2,6 +2,7 @@ from functools import partial
 
 from rag_sdk.core.schemas import JsonObject
 from rag_sdk.decisions.base import DecisionModel
+from rag_sdk.embedding_batches.base import EmbeddingBatchClient
 from rag_sdk.embeddings.base import EmbeddingModel
 from rag_sdk.integrations.litellm.language_model import LiteLLMLanguageModel
 from rag_sdk.language_models.base import LanguageModel
@@ -44,6 +45,9 @@ class ProviderFactory:
         self._embedding_models: ClientCache[ResolvedRoleKey, EmbeddingModel] = ClientCache(
             maximum_entries=MAXIMUM_CACHED_CLIENTS_PER_CAPABILITY
         )
+        self._embedding_batch_clients: ClientCache[ResolvedRoleKey, EmbeddingBatchClient | None] = (
+            ClientCache(maximum_entries=MAXIMUM_CACHED_CLIENTS_PER_CAPABILITY)
+        )
         self._rerankers: ClientCache[ResolvedRoleKey, Reranker] = ClientCache(
             maximum_entries=MAXIMUM_CACHED_CLIENTS_PER_CAPABILITY
         )
@@ -60,6 +64,13 @@ class ProviderFactory:
 
     def embedding_model(self, key: ResolvedRoleKey) -> EmbeddingModel:
         return self._embedding_models.get_or_build(key, partial(self._traced_embedding_model, key))
+
+    def embedding_batch_client(self, key: ResolvedRoleKey) -> EmbeddingBatchClient | None:
+        if not self._settings.embedding_batches_enabled:
+            return None
+        return self._embedding_batch_clients.get_or_build(
+            key, partial(self._traced_embedding_batch_client, key)
+        )
 
     def reranker(self, key: ResolvedRoleKey) -> Reranker:
         return self._rerankers.get_or_build(key, partial(self._traced_reranker, key))
@@ -99,6 +110,13 @@ class ProviderFactory:
             credentials, model, dependencies=self._dependencies, tracing=tracing
         )
 
+    def build_embedding_batch_client(
+        self, credentials: ProviderCredentials, model: str, *, tracing: TracingRuntime | None
+    ) -> EmbeddingBatchClient | None:
+        return self._adapter_for(credentials).build_embedding_batch_client(
+            credentials, model, dependencies=self._dependencies, tracing=tracing
+        )
+
     def build_reranker(
         self, credentials: ProviderCredentials, model: str, *, tracing: TracingRuntime | None
     ) -> Reranker:
@@ -120,6 +138,7 @@ class ProviderFactory:
         for cache in (
             self._language_models,
             self._embedding_models,
+            self._embedding_batch_clients,
             self._rerankers,
             self._evidence_judges,
             self._decision_models,
@@ -141,6 +160,11 @@ class ProviderFactory:
 
     def _traced_embedding_model(self, key: ResolvedRoleKey) -> EmbeddingModel:
         return self.build_embedding_model(
+            self._current_credentials(key), key.model, tracing=self._tracing
+        )
+
+    def _traced_embedding_batch_client(self, key: ResolvedRoleKey) -> EmbeddingBatchClient | None:
+        return self.build_embedding_batch_client(
             self._current_credentials(key), key.model, tracing=self._tracing
         )
 

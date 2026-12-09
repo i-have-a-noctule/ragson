@@ -47,6 +47,9 @@ class Settings(BaseSettings):
     )
     rerank_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
     embedding_batch_size: int = 64
+    embedding_batches_enabled: bool = True
+    embedding_batch_min_chunks: int = Field(default=500, ge=1)
+    embedding_batch_poll_interval_seconds: float = Field(default=30.0, gt=0)
 
     provider_connections_database_path: Path = Path("./data/providers.sqlite3")
     provider_secrets_master_keys: SecretStr | None = None
