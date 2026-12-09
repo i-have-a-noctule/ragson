@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import type { LucideIcon } from "lucide-react";
 import { CircleAlert, CircleHelp, Equal, Trophy } from "lucide-react";
 import { useStrategyDirectory } from "@/features/strategies";
@@ -12,23 +13,23 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/shared/ui/table";
+import { experimentDuelQueryOptions } from "../api/experiment-queries";
+import { contenderLabel } from "../model/contender-labels";
+import { type DuelCase, duelCaseGroups } from "../model/duel-cases";
+import { isExperimentActive } from "../model/experiment-status";
 import type {
 	Contender,
-	EvaluationCaseResult,
+	Experiment,
+	ScoringRule,
+	TieBreak,
 } from "../model/experiment-types";
 import { formatStageTime } from "../model/stage-latency";
-import {
-	type CaseOutcome,
-	contenderLabel,
-	duel,
-	type ScoringRule,
-	type TieBreak,
-} from "../model/tournament";
+import { ReportGate } from "./ReportGate";
 
 interface DuelDrawerProps {
+	experiment: Experiment;
 	pair: [Contender, Contender] | null;
 	numbers: ReadonlyMap<string, number>;
-	cases: readonly EvaluationCaseResult[];
 	tieBreak: TieBreak;
 	rule: ScoringRule;
 	onClose: () => void;
@@ -36,9 +37,9 @@ interface DuelDrawerProps {
 
 const JUDGE_SCORE_MISSING = "the judge gave no score";
 
-function notJudgedText(outcome: CaseOutcome) {
+function notJudgedText(outcome: DuelCase) {
 	const unscoredRun =
-		outcome.firstQuality === null ? outcome.first : outcome.second;
+		outcome.first_quality === null ? outcome.first : outcome.second;
 	return (
 		unscoredRun.evaluation?.metric_errors?.correctness_probability ??
 		unscoredRun.evaluation_error ??
@@ -46,12 +47,12 @@ function notJudgedText(outcome: CaseOutcome) {
 	);
 }
 
-function answerReasonText(outcome: CaseOutcome, rule: ScoringRule) {
+function answerReasonText(outcome: DuelCase, rule: ScoringRule) {
 	if (rule === "gates") return "only one passed every check";
-	return `better answer: ${formatPercent(outcome.firstQuality ?? 0)} against ${formatPercent(outcome.secondQuality ?? 0)}`;
+	return `better answer: ${formatPercent(outcome.first_quality ?? 0)} against ${formatPercent(outcome.second_quality ?? 0)}`;
 }
 
-function reasonText(outcome: CaseOutcome, rule: ScoringRule) {
+function reasonText(outcome: DuelCase, rule: ScoringRule) {
 	if (outcome.reason === "not_judged") return notJudgedText(outcome);
 	if (outcome.reason === "answer") return answerReasonText(outcome, rule);
 	if (outcome.reason === "even") return "even";
@@ -73,7 +74,7 @@ function reasonText(outcome: CaseOutcome, rule: ScoringRule) {
 		: `cheaper by ${formatCost(gap)}`;
 }
 
-const timeOf = (outcome: CaseOutcome, side: "first" | "second") => {
+const timeOf = (outcome: DuelCase, side: "first" | "second") => {
 	const latency = outcome[side].result?.latency_ms;
 	return latency === undefined ? "failed" : formatStageTime(latency);
 };
@@ -83,7 +84,7 @@ function OutcomeTable({
 	rule,
 	label,
 }: {
-	outcomes: readonly CaseOutcome[];
+	outcomes: readonly DuelCase[];
 	rule: ScoringRule;
 	label: string;
 }) {
@@ -100,7 +101,7 @@ function OutcomeTable({
 			</TableHeader>
 			<TableBody>
 				{outcomes.map((outcome) => (
-					<TableRow key={outcome.caseId}>
+					<TableRow key={outcome.case_id}>
 						<TableHead scope="row" className="duel-question">
 							{outcome.question}
 						</TableHead>
@@ -132,7 +133,7 @@ function OutcomeSection({
 	icon: LucideIcon;
 	title: string;
 	titleId: string;
-	outcomes: readonly CaseOutcome[];
+	outcomes: readonly DuelCase[];
 	rule: ScoringRule;
 	label: string;
 }) {
@@ -143,74 +144,98 @@ function OutcomeSection({
 	);
 }
 
-/** One pairing of the win-rate matrix: which cases each contender took, and why. */
-export function DuelDrawer({
-	pair,
+function OpenDuelDrawer({
+	experiment,
+	pair: [first, second],
 	numbers,
-	cases,
 	tieBreak,
 	rule,
 	onClose,
-}: DuelDrawerProps) {
+}: DuelDrawerProps & { pair: [Contender, Contender] }) {
 	const directory = useStrategyDirectory();
-	const [first, second] = pair ?? [];
-	const result =
-		first && second
-			? duel(cases, first.contender_id, second.contender_id, tieBreak, rule)
-			: null;
-	const firstNumber = first ? (numbers.get(first.contender_id) ?? null) : null;
-	const secondNumber = second
-		? (numbers.get(second.contender_id) ?? null)
+	const duelQuery = useQuery(
+		experimentDuelQueryOptions(
+			experiment.experiment_id,
+			{
+				firstContenderId: first.contender_id,
+				secondContenderId: second.contender_id,
+			},
+			tieBreak,
+			isExperimentActive(experiment.status),
+		),
+	);
+	const groups = duelQuery.data
+		? duelCaseGroups(duelQuery.data, experiment.cases)
 		: null;
+	const firstNumber = numbers.get(first.contender_id) ?? null;
+	const secondNumber = numbers.get(second.contender_id) ?? null;
 	return (
 		<SideDrawer
-			isOpen={Boolean(result)}
+			isOpen
 			isWide
 			title={`${firstNumber} against ${secondNumber}`}
 			description={
-				first &&
-				second &&
-				result &&
-				`${contenderLabel(first, directory)} against ${contenderLabel(second, directory)}: ${result.firstWins.length} won, ${result.secondWins.length} lost and ${result.even.length} even on ${result.shared} judged cases${result.notJudged.length ? `, ${result.notJudged.length} not judged` : ""}.`
+				groups &&
+				duelQuery.data &&
+				`${contenderLabel(first, directory)} against ${contenderLabel(second, directory)}: ${groups.firstWins.length} won, ${groups.secondWins.length} lost and ${groups.even.length} even on ${duelQuery.data.shared} judged cases${groups.notJudged.length ? `, ${groups.notJudged.length} not judged` : ""}.`
 			}
 			onClose={onClose}
 		>
-			{result && (
-				<div className="section-stack">
-					<OutcomeSection
-						icon={Trophy}
-						title={`Won by ${firstNumber}`}
-						titleId="duel-first-wins"
-						outcomes={result.firstWins}
-						rule={rule}
-						label={`Cases contender ${firstNumber} won`}
-					/>
-					<OutcomeSection
-						icon={CircleAlert}
-						title={`Won by ${secondNumber}`}
-						titleId="duel-second-wins"
-						outcomes={result.secondWins}
-						rule={rule}
-						label={`Cases contender ${secondNumber} won`}
-					/>
-					<OutcomeSection
-						icon={Equal}
-						title="Even"
-						titleId="duel-even"
-						outcomes={result.even}
-						rule={rule}
-						label="Cases neither contender won"
-					/>
-					<OutcomeSection
-						icon={CircleHelp}
-						title="Not judged"
-						titleId="duel-not-judged"
-						outcomes={result.notJudged}
-						rule={rule}
-						label="Cases the judge could not score"
-					/>
-				</div>
-			)}
+			<ReportGate query={duelQuery} label="Loading the cases of this pairing">
+				{(report) => {
+					const { firstWins, secondWins, even, notJudged } = duelCaseGroups(
+						report,
+						experiment.cases,
+					);
+					return (
+						<div className="section-stack">
+							<OutcomeSection
+								icon={Trophy}
+								title={`Won by ${firstNumber}`}
+								titleId="duel-first-wins"
+								outcomes={firstWins}
+								rule={rule}
+								label={`Cases contender ${firstNumber} won`}
+							/>
+							<OutcomeSection
+								icon={CircleAlert}
+								title={`Won by ${secondNumber}`}
+								titleId="duel-second-wins"
+								outcomes={secondWins}
+								rule={rule}
+								label={`Cases contender ${secondNumber} won`}
+							/>
+							<OutcomeSection
+								icon={Equal}
+								title="Even"
+								titleId="duel-even"
+								outcomes={even}
+								rule={rule}
+								label="Cases neither contender won"
+							/>
+							<OutcomeSection
+								icon={CircleHelp}
+								title="Not judged"
+								titleId="duel-not-judged"
+								outcomes={notJudged}
+								rule={rule}
+								label="Cases the judge could not score"
+							/>
+						</div>
+					);
+				}}
+			</ReportGate>
 		</SideDrawer>
 	);
+}
+
+/** One pairing of the win-rate matrix: which cases each contender took, and why. */
+export function DuelDrawer(props: DuelDrawerProps) {
+	if (props.pair === null)
+		return (
+			<SideDrawer isOpen={false} title="" onClose={props.onClose}>
+				{null}
+			</SideDrawer>
+		);
+	return <OpenDuelDrawer {...props} pair={props.pair} />;
 }

@@ -21,9 +21,11 @@ import {
 } from "@/shared/ui/collapsible";
 import { Section } from "@/shared/ui/Section";
 import { SideDrawer } from "@/shared/ui/SideDrawer";
+import { contenderLabel } from "../model/contender-labels";
 import type {
 	Contender,
 	EvaluationCaseResult,
+	ScoringRule,
 } from "../model/experiment-types";
 import {
 	type InspectedRun,
@@ -33,7 +35,6 @@ import {
 	type ScoreRow,
 } from "../model/question-inspector";
 import { formatStageTime } from "../model/stage-latency";
-import { contenderLabel, type ScoringRule } from "../model/tournament";
 import { ContenderEnrichment } from "./ContenderEnrichment";
 
 const VERDICT_ICONS: Record<QuestionVerdict, LucideIcon> = {

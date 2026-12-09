@@ -1,7 +1,12 @@
-import { queryOptions, useQuery } from "@tanstack/react-query";
+import {
+	keepPreviousData,
+	queryOptions,
+	useQuery,
+} from "@tanstack/react-query";
 
 import { api, dataOf } from "@/shared/api/client";
-import { pollUntilTerminal } from "@/shared/api/polling";
+import { POLL_INTERVAL_MS, pollUntilTerminal } from "@/shared/api/polling";
+import type { DuelPairing, TieBreak } from "../model/experiment-types";
 
 export const experimentKeys = {
 	all: ["experiments"] as const,
@@ -16,6 +21,17 @@ export const experimentKeys = {
 			"comparison",
 			experimentId,
 			baselineExperimentId,
+		] as const,
+	report: (experimentId: string, tieBreak: TieBreak) =>
+		[...experimentKeys.all, "report", experimentId, tieBreak] as const,
+	duel: (experimentId: string, pairing: DuelPairing, tieBreak: TieBreak) =>
+		[
+			...experimentKeys.all,
+			"duel",
+			experimentId,
+			pairing.firstContenderId,
+			pairing.secondContenderId,
+			tieBreak,
 		] as const,
 };
 
@@ -60,6 +76,49 @@ export const experimentComparisonQueryOptions = (
 					},
 				}),
 			),
+	});
+
+export const experimentReportQueryOptions = (
+	experimentId: string,
+	tieBreak: TieBreak,
+) =>
+	queryOptions({
+		queryKey: experimentKeys.report(experimentId, tieBreak),
+		queryFn: async () =>
+			dataOf(
+				await api.GET("/experiments/{experiment_id}/report", {
+					params: {
+						path: { experiment_id: experimentId },
+						query: { tie_break: tieBreak },
+					},
+				}),
+			),
+		refetchInterval: (query) => pollUntilTerminal(query.state.data?.status),
+		placeholderData: keepPreviousData,
+	});
+
+export const experimentDuelQueryOptions = (
+	experimentId: string,
+	pairing: DuelPairing,
+	tieBreak: TieBreak,
+	isExperimentLive: boolean,
+) =>
+	queryOptions({
+		queryKey: experimentKeys.duel(experimentId, pairing, tieBreak),
+		queryFn: async () =>
+			dataOf(
+				await api.GET("/experiments/{experiment_id}/duel", {
+					params: {
+						path: { experiment_id: experimentId },
+						query: {
+							first_contender_id: pairing.firstContenderId,
+							second_contender_id: pairing.secondContenderId,
+							tie_break: tieBreak,
+						},
+					},
+				}),
+			),
+		refetchInterval: isExperimentLive ? POLL_INTERVAL_MS : false,
 	});
 
 export function useExperiments() {

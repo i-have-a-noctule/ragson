@@ -21,14 +21,19 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/shared/ui/table";
-import { contenderLabel, type ScoringRule } from "../model/tournament";
+import { contenderLabel } from "../model/contender-labels";
+import type {
+	Contender,
+	ContenderOutcome,
+	ScoringRule,
+	Verdict,
+} from "../model/experiment-types";
+import { contenderById } from "../model/report-contenders";
 import {
-	BALANCE_WEIGHTS,
-	type ContenderOutcome,
 	formatCostPer100,
 	formatPoints,
 	formatQuality,
-	type Verdict,
+	outcomeOf,
 	verdictText,
 } from "../model/verdict";
 
@@ -56,21 +61,22 @@ function Distinctions({
 	outcome: ContenderOutcome;
 	verdict: Verdict;
 }) {
+	const contenderId = outcome.contender_id;
 	return (
 		<span className="verdict-tags">
-			{outcome === verdict.best && (
+			{contenderId === verdict.best_contender_id && (
 				<DistinctionTag icon={Target} label="Best quality" />
 			)}
-			{outcome === verdict.fastest && (
+			{contenderId === verdict.fastest_contender_id && (
 				<DistinctionTag icon={Zap} label="Fastest" />
 			)}
-			{outcome === verdict.cheapest && (
+			{contenderId === verdict.cheapest_contender_id && (
 				<DistinctionTag icon={Coins} label="Cheapest" />
 			)}
-			{outcome === verdict.balanced && (
+			{contenderId === verdict.balanced_contender_id && (
 				<DistinctionTag icon={Scale} label="Best balance" />
 			)}
-			{outcome === verdict.baseline && (
+			{contenderId === verdict.baseline_contender_id && (
 				<DistinctionTag icon={Flag} label="Baseline" isBrand={false} />
 			)}
 		</span>
@@ -82,17 +88,26 @@ const PERCENT = 100;
 /** The answer first: who answers best and by how much, then every contender ranked by quality. */
 export function VerdictPanel({
 	verdict,
+	contenders,
 	rule,
 }: {
 	verdict: Verdict;
+	contenders: readonly Contender[];
 	rule: ScoringRule;
 }) {
 	const directory = useStrategyDirectory();
-	const labelOf = (outcome: ContenderOutcome) =>
-		contenderLabel(outcome.contender, directory);
+	const byId = contenderById(contenders);
+	const labelOf = (outcome: ContenderOutcome) => {
+		const contender = byId.get(outcome.contender_id);
+		return contender
+			? contenderLabel(contender, directory)
+			: outcome.contender_id;
+	};
 	const text = verdictText(verdict, labelOf, rule);
 	const qualityLabel = rule === "judge" ? "Correct" : "Passed";
-	const showsCost = verdict.rows.some((outcome) => outcome.costUsd !== null);
+	const showsCost = verdict.rows.some((outcome) => outcome.cost_usd !== null);
+	const baseline = outcomeOf(verdict, verdict.baseline_contender_id);
+	const weights = verdict.balance_weights;
 	return (
 		<Panel icon={Trophy} title="Verdict" titleId="experiment-verdict-title">
 			{text ? (
@@ -139,15 +154,15 @@ export function VerdictPanel({
 				</TableHeader>
 				<TableBody>
 					{verdict.rows.map((outcome, position) => {
-						const { baseline } = verdict;
+						const isBest = outcome.contender_id === verdict.best_contender_id;
 						const baselineGap =
-							outcome !== baseline &&
+							outcome.contender_id !== baseline?.contender_id &&
 							outcome.quality !== null &&
 							baseline?.quality != null
 								? outcome.quality - baseline.quality
 								: null;
 						return (
-							<TableRow key={outcome.contender.contender_id}>
+							<TableRow key={outcome.contender_id}>
 								<TableCell className="num mc-mono">{position + 1}</TableCell>
 								<TableCell>
 									<span className="verdict-contender">
@@ -159,21 +174,21 @@ export function VerdictPanel({
 									<span className="experiment-meter-cell verdict-right-answers">
 										<Meter
 											fraction={
-												outcome.questionCount
-													? outcome.rightAnswers / outcome.questionCount
+												outcome.question_count
+													? outcome.right_answers / outcome.question_count
 													: 0
 											}
-											label={`${outcome.rightAnswers} of ${outcome.questionCount} right`}
-											isBest={outcome === verdict.best}
+											label={`${outcome.right_answers} of ${outcome.question_count} right`}
+											isBest={isBest}
 										/>
 										<span className="mc-mono">
-											{outcome.rightAnswers}/{outcome.questionCount}
+											{outcome.right_answers}/{outcome.question_count}
 										</span>
 									</span>
 								</TableCell>
 								<TableCell
 									className="num mc-mono"
-									data-best={outcome === verdict.best || undefined}
+									data-best={isBest || undefined}
 								>
 									{outcome.quality === null
 										? "n/a"
@@ -184,20 +199,26 @@ export function VerdictPanel({
 								</TableCell>
 								<TableCell
 									className="num mc-mono"
-									data-best={outcome === verdict.fastest || undefined}
+									data-best={
+										outcome.contender_id === verdict.fastest_contender_id ||
+										undefined
+									}
 								>
-									{outcome.latencyMs === null
+									{outcome.latency_ms === null
 										? "n/a"
-										: formatSeconds(outcome.latencyMs)}
+										: formatSeconds(outcome.latency_ms)}
 								</TableCell>
 								{showsCost && (
 									<TableCell
 										className="num mc-mono"
-										data-best={outcome === verdict.cheapest || undefined}
+										data-best={
+											outcome.contender_id === verdict.cheapest_contender_id ||
+											undefined
+										}
 									>
-										{outcome.costUsd === null
+										{outcome.cost_usd === null
 											? "n/a"
-											: formatCostPer100(outcome.costUsd)}
+											: formatCostPer100(outcome.cost_usd)}
 									</TableCell>
 								)}
 								<TableCell>
@@ -212,10 +233,9 @@ export function VerdictPanel({
 				{rule === "judge"
 					? "Right answers: a judge correctness of 50% or more."
 					: "Right answers: every check passed."}{" "}
-				Best balance weighs quality {BALANCE_WEIGHTS.quality * PERCENT}%, speed{" "}
-				{BALANCE_WEIGHTS.speed * PERCENT}% and cost{" "}
-				{BALANCE_WEIGHTS.cost * PERCENT}%, each scaled from the worst to the
-				best contender.
+				Best balance weighs quality {weights.quality * PERCENT}%, speed{" "}
+				{weights.speed * PERCENT}% and cost {weights.cost * PERCENT}%, each
+				scaled from the worst to the best contender.
 			</p>
 		</Panel>
 	);

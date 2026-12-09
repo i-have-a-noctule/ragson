@@ -10,21 +10,19 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/shared/ui/table";
-import {
-	type FrontierPoint,
-	frontierSteps,
-	niceStep,
-	PRICE_AXES,
-	type PriceAxis,
-	qualityFrontier,
-	ticksOf,
-} from "../model/quality-frontier";
-import { contenderLabel, type ScoringRule } from "../model/tournament";
-import {
-	type ContenderOutcome,
-	formatQuality,
-	type Verdict,
-} from "../model/verdict";
+import { contenderLabel } from "../model/contender-labels";
+import type {
+	Contender,
+	ContenderOutcome,
+	FrontierPoint,
+	PriceAxis,
+	QualityFrontier,
+	ScoringRule,
+	Verdict,
+} from "../model/experiment-types";
+import { niceStep, PRICE_AXES, ticksOf } from "../model/price-chart";
+import { contenderById } from "../model/report-contenders";
+import { formatQuality, outcomeOf } from "../model/verdict";
 
 const WIDTH = 760;
 const HEIGHT = 350;
@@ -38,9 +36,6 @@ const LABEL_GAP = 16;
 const LABEL_OFFSET = 13;
 // A label right of a point would run past the plot when the point is this close to the edge.
 const LABEL_FLIP_DISTANCE = 170;
-
-const priceOf = (outcome: ContenderOutcome, axis: PriceAxis) =>
-	axis === "cost" ? outcome.costUsd : outcome.latencyMs;
 
 const formatPrice = (value: number, axis: PriceAxis) =>
 	axis === "cost" ? formatCost(value) : formatSeconds(value);
@@ -175,7 +170,7 @@ function QualityChart({
 				const isLabelLeft = x > WIDTH - PLOT.right - LABEL_FLIP_DISTANCE;
 				return (
 					<g
-						key={point.contenderId}
+						key={point.contender_id}
 						className="quality-chart-point"
 						data-frontier={isOnFrontier || undefined}
 					>
@@ -204,34 +199,49 @@ function QualityChart({
  */
 export function PriceOfQualityPanel({
 	verdict,
+	frontier: frontierReport,
+	contenders,
 	rule,
 	axis,
 	onAxisChange,
 }: {
 	verdict: Verdict;
+	frontier: QualityFrontier;
+	contenders: readonly Contender[];
 	rule: ScoringRule;
 	axis: PriceAxis;
 	onAxisChange: (axis: PriceAxis) => void;
 }) {
 	const directory = useStrategyDirectory();
-	const labelOf = (outcome: ContenderOutcome) =>
-		contenderLabel(outcome.contender, directory);
+	const byId = contenderById(contenders);
+	const labelOf = (outcome: ContenderOutcome) => {
+		const contender = byId.get(outcome.contender_id);
+		return contender
+			? contenderLabel(contender, directory)
+			: outcome.contender_id;
+	};
 	const qualityLabel = rule === "judge" ? "Correct" : "Passed";
-	const points: ChartPoint[] = verdict.rows.flatMap((outcome) => {
-		const price = priceOf(outcome, axis);
-		if (outcome.quality === null || price === null) return [];
-		return [
-			{
-				contenderId: outcome.contender.contender_id,
-				price,
-				quality: outcome.quality,
-				outcome,
-			},
-		];
+	const points: ChartPoint[] = frontierReport.points.flatMap((point) => {
+		const outcome = outcomeOf(verdict, point.contender_id);
+		return outcome ? [{ ...point, outcome }] : [];
 	});
-	const { frontier, dominated } = qualityFrontier(points);
-	const steps = frontierSteps(frontier);
-	const missing = verdict.rows.length - points.length;
+	const pointById = new Map(points.map((point) => [point.contender_id, point]));
+	const chartPointOf = (contenderId: string) =>
+		pointById.get(contenderId) ?? [];
+	const frontier = frontierReport.frontier_contender_ids.flatMap(chartPointOf);
+	const dominated = frontierReport.dominated.flatMap(
+		({ contender_id: contenderId, by_contender_id: byContenderId }) => {
+			const point = pointById.get(contenderId);
+			const by = pointById.get(byContenderId);
+			return point && by ? [{ point, by }] : [];
+		},
+	);
+	const steps = frontierReport.steps.flatMap((step) => {
+		const from = pointById.get(step.from_contender_id);
+		const to = pointById.get(step.to_contender_id);
+		return from && to ? [{ ...step, from, to }] : [];
+	});
+	const missing = frontierReport.missing_contender_ids.length;
 	const priceWord = axis === "cost" ? "cost" : "time";
 	return (
 		<Panel
@@ -320,20 +330,20 @@ export function PriceOfQualityPanel({
 								<TableBody>
 									{steps.map((step) => (
 										<TableRow
-											key={`${step.from.contenderId}-${step.to.contenderId}`}
+											key={`${step.from.contender_id}-${step.to.contender_id}`}
 										>
 											<TableCell>
 												{labelOf(step.from.outcome)} to{" "}
 												{labelOf(step.to.outcome)}
 											</TableCell>
 											<TableCell className="num mc-mono">
-												+{step.qualityGainPoints.toFixed(1)} pts
+												+{step.quality_gain_points.toFixed(1)} pts
 											</TableCell>
 											<TableCell className="num mc-mono">
-												+{formatPrice(step.extraPrice, axis)}
+												+{formatPrice(step.extra_price, axis)}
 											</TableCell>
 											<TableCell className="num mc-mono">
-												{formatPrice(step.pricePerPoint, axis)}
+												{formatPrice(step.price_per_point, axis)}
 											</TableCell>
 										</TableRow>
 									))}

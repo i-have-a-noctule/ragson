@@ -14,8 +14,9 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/shared/ui/table";
+import { contenderLabel } from "../model/contender-labels";
 import type { ExperimentDetailSearch } from "../model/experiment-detail-search";
-import type { Experiment } from "../model/experiment-types";
+import type { Experiment, ScoringRule } from "../model/experiment-types";
 import {
 	filterQuestionRows,
 	orderQuestionRows,
@@ -27,7 +28,6 @@ import {
 	type QuestionRow,
 	questionRows,
 } from "../model/question-inspector";
-import { contenderLabel, type ScoringRule } from "../model/tournament";
 import { CompareAnswersDrawer } from "./CompareAnswersDrawer";
 
 const DEFAULT_FILTER: QuestionFilter = "all";

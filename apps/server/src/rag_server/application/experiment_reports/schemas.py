@@ -1,3 +1,4 @@
+from datetime import datetime
 from enum import StrEnum
 
 from rag_sdk.core.schemas import FrozenModel
@@ -157,6 +158,7 @@ class PriceFrontiers(FrozenModel):
 class ExperimentReport(FrozenModel):
     experiment_id: str
     status: JobStatus
+    started_at: datetime | None
     scoring_rule: ScoringRule
     tie_break: TieBreak
     progress: RunProgress

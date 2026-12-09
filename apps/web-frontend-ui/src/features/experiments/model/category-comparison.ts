@@ -1,11 +1,10 @@
-import type { Experiment } from "./experiment-types";
+import type { Experiment, ExperimentReport } from "./experiment-types";
 
 import {
 	MEAN_COLUMNS,
 	type ScoreboardColumn,
 	soleBestOf,
 } from "./scoreboard-columns";
-import { type ScoringRule, standings, type TieBreak } from "./tournament";
 
 export type CategoryExperiment = Pick<
 	Experiment,
@@ -57,32 +56,13 @@ export function categoryMatrix(
 	}));
 }
 
-export function categoryWinRates(
-	experiment: CategoryExperiment,
-	tieBreak: TieBreak,
-	rule: ScoringRule,
-): CategoryRow[] {
-	return categoriesOf(experiment).map((category) => {
-		const categoryCases = experiment.cases.filter(
-			(caseResult) => caseResult.category === category,
-		);
-		const ranking = standings(
-			experiment.contenders,
-			categoryCases,
-			tieBreak,
-			rule,
-		);
-		return {
-			category,
-			cells: Object.fromEntries(
-				ranking.map((standing) => [
-					standing.contender.contender_id,
-					standing.averageWinRate,
-				]),
-			),
-		};
-	});
-}
+export const categoryWinRates = (
+	report: Pick<ExperimentReport, "category_win_rates">,
+): CategoryRow[] =>
+	report.category_win_rates.map(({ category, win_rates }) => ({
+		category,
+		cells: win_rates,
+	}));
 
 export const bestInRow = (
 	row: CategoryRow,

@@ -2287,6 +2287,8 @@ export interface components {
             share_decided_by_answer: number | null;
             /** Standings */
             standings: components["schemas"]["Standing"][];
+            /** Started At */
+            started_at: string | null;
             status: components["schemas"]["JobStatus"];
             tie_break: components["schemas"]["TieBreak"];
             verdict: components["schemas"]["Verdict"];

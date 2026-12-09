@@ -1,3 +1,4 @@
+import type { UseQueryResult } from "@tanstack/react-query";
 import {
 	Clock,
 	Coins,
@@ -35,20 +36,18 @@ import {
 import { comparableExperiments } from "../model/experiment-status";
 import type {
 	Experiment,
+	ExperimentReport,
 	ExperimentSummary,
 	JudgeProvenance,
+	ScoringRule,
+	TieBreak,
 } from "../model/experiment-types";
 import { modelsUsedRows } from "../model/models-used";
 import { storesUsedRows } from "../model/stores-used";
-import {
-	type ScoringRule,
-	standings,
-	TIE_BREAKS,
-	type TieBreak,
-} from "../model/tournament";
-import { defaultPriceAxisOf, verdictOf } from "../model/verdict";
+import { TIE_BREAKS } from "../model/tie-break";
 import { DuelDrawer } from "./DuelDrawer";
 import { PriceOfQualityPanel } from "./PriceOfQualityPanel";
+import { ReportGate } from "./ReportGate";
 import { StandingsList, WinRateMatrix } from "./TournamentPanels";
 import { VerdictPanel } from "./VerdictPanel";
 
@@ -239,8 +238,92 @@ function JudgeRecord({
 	);
 }
 
+function TournamentPanels({
+	experiment,
+	report,
+	tieBreak,
+	rule,
+	search,
+	onSearch,
+}: {
+	experiment: Experiment;
+	report: ExperimentReport;
+	tieBreak: TieBreak;
+	rule: ScoringRule;
+	search: ExperimentDetailSearch;
+	onSearch: (next: Partial<ExperimentDetailSearch>) => void;
+}) {
+	const { contenders } = experiment;
+	const isTournament = contenders.length > 1;
+	const axis = search.axis ?? report.default_price_axis;
+	return (
+		<>
+			<VerdictPanel
+				verdict={report.verdict}
+				contenders={contenders}
+				rule={rule}
+			/>
+			<PriceOfQualityPanel
+				verdict={report.verdict}
+				frontier={report.frontiers[axis]}
+				contenders={contenders}
+				rule={rule}
+				axis={axis}
+				onAxisChange={(nextAxis) => onSearch({ axis: nextAxis })}
+			/>
+			{isTournament && (
+				<Panel
+					icon={Grid3x3}
+					title="Win rate, row against column"
+					titleId="experiment-win-rate-title"
+					span={7}
+					aside={
+						<TieBreakSwitch
+							tieBreak={tieBreak}
+							onChange={(tie) => onSearch({ tie })}
+						/>
+					}
+				>
+					<WinRateMatrix
+						contenders={contenders}
+						rivalries={report.rivalries}
+						onOpenDuel={(firstId, secondId) =>
+							onSearch({ duel: duelKey(firstId, secondId) })
+						}
+					/>
+					<p className="hint">
+						{rule === "judge"
+							? "A case goes to the higher judge score when the gap is 10 points or more."
+							: "Without a judge, a case goes to the answer that passed every check."}{" "}
+						Otherwise the {tieBreak === "cost" ? "cheaper" : "faster"} one takes
+						it. Violet: the row wins most cases. Select a cell for its cases.
+					</p>
+				</Panel>
+			)}
+			<Panel
+				icon={Trophy}
+				title="Standings"
+				titleId="experiment-standings-title"
+				span={isTournament ? 5 : 12}
+			>
+				<StandingsList
+					standings={report.standings}
+					contenders={contenders}
+					scorecards={experiment.scorecards ?? []}
+				/>
+				<p className="hint">
+					W and L count the opponents beaten and lost to. The meter is the
+					average win rate.
+				</p>
+				<JudgeRecord judge={experiment.judge} rule={rule} />
+			</Panel>
+		</>
+	);
+}
+
 interface OverviewViewProps {
 	experiment: Experiment;
+	reportQuery: UseQueryResult<ExperimentReport>;
 	tieBreak: TieBreak;
 	rule: ScoringRule;
 	numbers: ReadonlyMap<string, number>;
@@ -252,6 +335,7 @@ interface OverviewViewProps {
 
 export function OverviewView({
 	experiment,
+	reportQuery,
 	tieBreak,
 	rule,
 	numbers,
@@ -260,9 +344,7 @@ export function OverviewView({
 	comparisonCandidates,
 	onCompare,
 }: OverviewViewProps) {
-	const { contenders, cases } = experiment;
-	const isTournament = contenders.length > 1;
-	const ranking = standings(contenders, cases, tieBreak, rule);
+	const { contenders } = experiment;
 	const openPair = duelPair(
 		search.duel,
 		contenders.map((contender) => contender.contender_id),
@@ -272,71 +354,21 @@ export function OverviewView({
 				contenders.find((contender) => contender.contender_id === contenderId),
 			)
 		: [];
-	const verdict = verdictOf(
-		contenders,
-		cases,
-		experiment.scorecards ?? [],
-		experiment.baseline_contender_id,
-		rule,
-	);
 	return (
 		<>
 			<PanelGrid label="Overview">
-				<VerdictPanel verdict={verdict} rule={rule} />
-				<PriceOfQualityPanel
-					verdict={verdict}
-					rule={rule}
-					axis={search.axis ?? defaultPriceAxisOf(verdict)}
-					onAxisChange={(axis) => onSearch({ axis })}
-				/>
-				{isTournament && (
-					<Panel
-						icon={Grid3x3}
-						title="Win rate, row against column"
-						titleId="experiment-win-rate-title"
-						span={7}
-						aside={
-							<TieBreakSwitch
-								tieBreak={tieBreak}
-								onChange={(tie) => onSearch({ tie })}
-							/>
-						}
-					>
-						<WinRateMatrix
-							contenders={contenders}
-							cases={cases}
+				<ReportGate query={reportQuery} label="Loading the verdict">
+					{(report) => (
+						<TournamentPanels
+							experiment={experiment}
+							report={report}
 							tieBreak={tieBreak}
 							rule={rule}
-							onOpenDuel={(firstId, secondId) =>
-								onSearch({ duel: duelKey(firstId, secondId) })
-							}
+							search={search}
+							onSearch={onSearch}
 						/>
-						<p className="hint">
-							{rule === "judge"
-								? "A case goes to the higher judge score when the gap is 10 points or more."
-								: "Without a judge, a case goes to the answer that passed every check."}{" "}
-							Otherwise the {tieBreak === "cost" ? "cheaper" : "faster"} one
-							takes it. Violet: the row wins most cases. Select a cell for its
-							cases.
-						</p>
-					</Panel>
-				)}
-				<Panel
-					icon={Trophy}
-					title="Standings"
-					titleId="experiment-standings-title"
-					span={isTournament ? 5 : 12}
-				>
-					<StandingsList
-						standings={ranking}
-						scorecards={experiment.scorecards ?? []}
-					/>
-					<p className="hint">
-						W and L count the opponents beaten and lost to. The meter is the
-						average win rate.
-					</p>
-					<JudgeRecord judge={experiment.judge} rule={rule} />
-				</Panel>
+					)}
+				</ReportGate>
 				<ModelsUsedTable experiment={experiment} />
 				<StoresUsedTable experiment={experiment} />
 				{experiment.status === COMPLETED_STATUS && (
@@ -348,9 +380,9 @@ export function OverviewView({
 				)}
 			</PanelGrid>
 			<DuelDrawer
+				experiment={experiment}
 				pair={duelFirst && duelSecond ? [duelFirst, duelSecond] : null}
 				numbers={numbers}
-				cases={cases}
 				tieBreak={tieBreak}
 				rule={rule}
 				onClose={() => onSearch({ duel: undefined })}

@@ -29,6 +29,7 @@ def build_experiment_report(experiment: Experiment, *, tie_break: TieBreak) -> E
     return ExperimentReport(
         experiment_id=experiment.experiment_id,
         status=experiment.status,
+        started_at=experiment.started_at,
         scoring_rule=rule,
         tie_break=tie_break,
         progress=progress_of(experiment),
