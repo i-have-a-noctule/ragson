@@ -6,6 +6,7 @@ from pydantic import Field, NonNegativeFloat
 from rag_sdk.chunks.schemas import ConceptFilter, RetrievedChunk
 from rag_sdk.core.schemas import DEFAULT_INDEX_ID, FrozenModel, ModelUsage
 from rag_sdk.fusion.schemas import RankFusionName
+from rag_sdk.query_enrichment.schemas import EnrichmentOutcome
 
 DEFAULT_GRAPH_SEED_CHUNK_COUNT = 5
 DEFAULT_GRAPH_MAX_HOPS = 1
@@ -17,6 +18,7 @@ class RetrieverName(StrEnum):
     BM25 = "bm25"
     HYBRID = "hybrid"
     GRAPH = "graph"
+    ENRICHED = "enriched"
 
 
 class RetrievalRequest(FrozenModel):
@@ -50,13 +52,24 @@ class GraphExpansionDetails(FrozenModel):
     neighbor_score_decay: float
 
 
+class EnrichmentDetails(FrozenModel):
+    kind: Literal["enrichment"] = "enrichment"
+    outcome: EnrichmentOutcome
+    base_retriever: RetrieverName
+    route_widened: bool = False
+    base: FusionDetails | GraphExpansionDetails | None = None
+    fusion: FusionDetails | None = None
+
+
 class KnowledgeBaseExpansion(FrozenModel):
     seed_paths: tuple[str, ...]
     nodes: int
     links: int
 
 
-RetrievalDetails = Annotated[FusionDetails | GraphExpansionDetails, Field(discriminator="kind")]
+RetrievalDetails = Annotated[
+    FusionDetails | GraphExpansionDetails | EnrichmentDetails, Field(discriminator="kind")
+]
 
 
 class Ranking(FrozenModel):

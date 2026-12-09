@@ -44,6 +44,7 @@ from rag_sdk.lexical_stores.schemas import (
     MAXIMUM_LEXICAL_COLUMN_WEIGHT,
     LexicalColumnWeights,
 )
+from rag_sdk.query_enrichment.schemas import EnrichmentOutcome, EnrichmentStep
 from rag_sdk.retrieval.schemas import (
     DEFAULT_GRAPH_MAX_HOPS,
     DEFAULT_GRAPH_NEIGHBOR_SCORE_DECAY,
@@ -711,6 +712,22 @@ class ProviderProvenance(FrozenModel):
     provider_type: str
     model: str
     via_fallback: bool = False
+
+
+class EnrichmentSummary(FrozenModel):
+    search_queries: tuple[str, ...]
+    root_folders: tuple[str, ...] = ()
+    route_widened: bool = False
+    steps: tuple[EnrichmentStep, ...] = ()
+
+    @classmethod
+    def of(cls, outcome: EnrichmentOutcome, *, route_widened: bool) -> "EnrichmentSummary":
+        return cls(
+            search_queries=outcome.plan.search_queries,
+            root_folders=outcome.plan.root_folders,
+            route_widened=route_widened,
+            steps=outcome.steps,
+        )
 
 
 class RAGResult(FrozenModel):
