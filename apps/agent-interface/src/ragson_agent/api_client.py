@@ -16,6 +16,7 @@ from ragson_agent.settings import AgentSettings
 
 JSON_VALUE = TypeAdapter[JsonValue](JsonValue)
 FormValue = str | Sequence[str]
+JsonBody = Mapping[str, object] | Sequence[object] | None
 
 
 class RagsonApi:
@@ -81,15 +82,15 @@ class RagsonApi:
         self,
         path: str,
         *,
-        json: JsonValue = None,
+        json: JsonBody = None,
         params: Mapping[str, QueryValue] | None = None,
     ) -> JsonValue:
         return await self._send("POST", path, json=json, params=params)
 
-    async def put(self, path: str, *, json: JsonValue = None) -> JsonValue:
+    async def put(self, path: str, *, json: JsonBody = None) -> JsonValue:
         return await self._send("PUT", path, json=json)
 
-    async def patch(self, path: str, *, json: JsonValue = None) -> JsonValue:
+    async def patch(self, path: str, *, json: JsonBody = None) -> JsonValue:
         return await self._send("PATCH", path, json=json)
 
     async def delete(
@@ -124,7 +125,7 @@ class RagsonApi:
         method: str,
         path: str,
         *,
-        json: JsonValue = None,
+        json: JsonBody = None,
         params: Mapping[str, QueryValue] | None = None,
     ) -> JsonValue:
         request = self._client.build_request(method, path, json=json, params=_query_params(params))

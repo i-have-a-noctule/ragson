@@ -1,0 +1,38 @@
+import httpx
+from fastmcp import FastMCP
+
+from ragson_agent.mcp.services import ServicesLifespan
+from ragson_agent.mcp.tools.catalog import register_catalog_tools
+from ragson_agent.mcp.tools.knowledge_bases import register_knowledge_base_tools
+from ragson_agent.mcp.tools.status import register_status_tools
+from ragson_agent.settings import AgentSettings
+
+SERVER_NAME = "ragson"
+INSTRUCTIONS = """Ragson compares RAG pipeline configurations on the same testset.
+Start with get_status. The usual order: a knowledge base (upload inbox files as a draft,
+publish it), an index (build_index), a testset (create, import or generate), then an
+experiment (create_experiment or create_parameter_sweep), and its report (get_experiment).
+Every tool that creates or tracks work returns a UI URL: give it to the user, the UI is the
+best place to read results. You never handle secrets: for a connection that needs one,
+prepare_provider_connection returns a command for the user to run in a terminal."""
+
+
+def build_server(
+    settings: AgentSettings, *, transport: httpx.AsyncBaseTransport | None = None
+) -> FastMCP:
+    mcp = FastMCP(
+        SERVER_NAME,
+        instructions=INSTRUCTIONS,
+        lifespan=ServicesLifespan(settings=settings, transport=transport),
+    )
+    register_status_tools(mcp)
+    register_catalog_tools(mcp)
+    register_knowledge_base_tools(mcp)
+    return mcp
+
+
+def main() -> None:
+    settings = AgentSettings()
+    build_server(settings).run(
+        transport="http", host=settings.mcp_host, port=settings.mcp_port, path="/mcp"
+    )
