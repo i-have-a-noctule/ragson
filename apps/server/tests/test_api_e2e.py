@@ -129,7 +129,11 @@ def wait_for_index_builds(
 class FailingPipeline(IngestionPipeline):
     @override
     def ingest(
-        self, request: IngestionRequest, *, progress: ProgressListener = ignore_progress
+        self,
+        request: IngestionRequest,
+        *,
+        progress: ProgressListener = ignore_progress,
+        stop_requested: threading.Event | None = None,
     ) -> IngestionReport:
         raise IngestionError("stores unreachable")
 
@@ -407,11 +411,15 @@ class HeldPipeline(IngestionPipeline):
 
     @override
     def ingest(
-        self, request: IngestionRequest, *, progress: ProgressListener = ignore_progress
+        self,
+        request: IngestionRequest,
+        *,
+        progress: ProgressListener = ignore_progress,
+        stop_requested: threading.Event | None = None,
     ) -> IngestionReport:
         while not self.release.wait(timeout=HELD_PIPELINE_POLL_SECONDS):
             progress(ProgressUpdate(step="chunking", done=0, total=1))
-        return super().ingest(request, progress=progress)
+        return super().ingest(request, progress=progress, stop_requested=stop_requested)
 
 
 def make_held_pipeline(harness: TestHarness) -> HeldPipeline:

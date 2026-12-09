@@ -54,7 +54,6 @@ class InfrastructureType(StrEnum):
     PINECONE = "pinecone"
     SQLITE = "sqlite"
     POSTGRES = "postgres"
-    MONGODB = "mongodb"
     NEO4J = "neo4j"
     SQLITE_FTS5 = "sqlite_fts5"
 
@@ -82,6 +81,7 @@ class ProviderTypeSpec(ConnectionTypeSpec):
     model_routing_prefix: str | None
     capabilities: frozenset[ProviderCapability]
     supports_live_model_listing: bool = False
+    supports_embedding_batches: bool = False
     user_selectable_capabilities: bool = False
     model_cost_providers: tuple[str, ...] = ()
     model_routing_prefix_by_capability: dict[ProviderCapability, str] = Field(default_factory=dict)

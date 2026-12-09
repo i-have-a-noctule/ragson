@@ -5,6 +5,7 @@ from datetime import datetime
 from typing import ClassVar, final
 
 from rag_sdk.core.managed_client import ManagedClient
+from rag_sdk.ingestion.schemas import EmbeddingBatchCheckpoint
 from rag_server.infrastructure.app_database.errors import (
     AppDatabaseOperationError,
     UnknownExperimentError,
@@ -14,6 +15,7 @@ from rag_server.infrastructure.app_database.errors import (
 from rag_server.infrastructure.app_database.schemas import (
     AppDatabaseName,
     ExperimentSummary,
+    PendingIndexBuild,
     StoredExperiment,
     Testset,
     TestsetCase,
@@ -192,6 +194,58 @@ class ExperimentStore(AppDatabaseRepository, ABC):
     def _iter_all(self) -> Iterator[StoredExperiment]: ...
 
 
+class IndexBuildResumeStore(AppDatabaseRepository, ABC):
+    @final
+    def save_pending(self, build: PendingIndexBuild) -> None:
+        with self._operation_errors_wrapped("save_pending_index_build"):
+            self._save_pending(build)
+
+    @final
+    def delete_pending(self, knowledge_base_id: str, embedding_model: str, index_id: str) -> None:
+        with self._operation_errors_wrapped("delete_pending_index_build"):
+            self._delete_pending(knowledge_base_id, embedding_model, index_id)
+
+    @final
+    def list_pending(self) -> tuple[PendingIndexBuild, ...]:
+        with self._operation_errors_wrapped("list_pending_index_builds"):
+            return tuple(self._list_pending())
+
+    @final
+    def load_checkpoint(self, collection: str) -> EmbeddingBatchCheckpoint | None:
+        with self._operation_errors_wrapped("load_embedding_batch_checkpoint"):
+            return self._load_checkpoint(collection)
+
+    @final
+    def save_checkpoint(self, checkpoint: EmbeddingBatchCheckpoint) -> None:
+        with self._operation_errors_wrapped("save_embedding_batch_checkpoint"):
+            self._save_checkpoint(checkpoint)
+
+    @final
+    def clear_checkpoint(self, collection: str) -> None:
+        with self._operation_errors_wrapped("clear_embedding_batch_checkpoint"):
+            self._clear_checkpoint(collection)
+
+    @abstractmethod
+    def _save_pending(self, build: PendingIndexBuild) -> None: ...
+
+    @abstractmethod
+    def _delete_pending(
+        self, knowledge_base_id: str, embedding_model: str, index_id: str
+    ) -> None: ...
+
+    @abstractmethod
+    def _list_pending(self) -> Sequence[PendingIndexBuild]: ...
+
+    @abstractmethod
+    def _load_checkpoint(self, collection: str) -> EmbeddingBatchCheckpoint | None: ...
+
+    @abstractmethod
+    def _save_checkpoint(self, checkpoint: EmbeddingBatchCheckpoint) -> None: ...
+
+    @abstractmethod
+    def _clear_checkpoint(self, collection: str) -> None: ...
+
+
 class AppDatabase(ManagedClient):
     family: ClassVar[str] = "app_database"
     name: ClassVar[AppDatabaseName]
@@ -203,3 +257,7 @@ class AppDatabase(ManagedClient):
     @property
     @abstractmethod
     def experiments(self) -> ExperimentStore: ...
+
+    @property
+    @abstractmethod
+    def index_builds(self) -> IndexBuildResumeStore: ...

@@ -97,24 +97,9 @@ services:
       timeout: 5s
       retries: 10
 
-  mongodb:
-    image: mongo:8
-    container_name: rag-mongodb
-    profiles: ["mongodb"]
-    ports:
-      - "27017:27017"
-    volumes:
-      - mongodb_data:/data/db
-    healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-
 volumes:
   neo4j_data:
   chroma_data:
   qdrant_data:
   weaviate_data:
   postgres_app_data:
-  mongodb_data:

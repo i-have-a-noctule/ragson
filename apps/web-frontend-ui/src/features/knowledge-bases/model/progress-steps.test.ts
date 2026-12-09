@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 
 import {
 	indexBuildPercent,
+	isWaitingForProviderBatch,
 	knowledgeBaseProgressCaption,
 } from "./progress-steps";
 
@@ -22,8 +23,31 @@ test("index build progress keeps advancing from the parses and tables to linking
 	expect(indexBuildPercent({ step: "converting", done: 0, total: 1 })).toBe(0);
 	expect(
 		indexBuildPercent({ step: "profiling_tables", done: 1, total: 1 }),
-	).toBe(40);
-	expect(indexBuildPercent({ step: "chunking", done: 0, total: 10 })).toBe(40);
-	expect(indexBuildPercent({ step: "embedding", done: 5, total: 10 })).toBe(70);
+	).toBeCloseTo(100 / 3);
+	expect(
+		indexBuildPercent({ step: "chunking", done: 0, total: 10 }),
+	).toBeCloseTo(100 / 3);
+	expect(
+		indexBuildPercent({ step: "embedding_batch", done: 5, total: 10 }),
+	).toBeCloseTo(100 / 2 + 100 / 12);
+	expect(
+		indexBuildPercent({ step: "embedding", done: 0, total: 10 }),
+	).toBeCloseTo((100 * 4) / 6);
 	expect(indexBuildPercent({ step: "linking", done: 0, total: 0 })).toBe(100);
+});
+
+test("the provider batch wait gets its own label and messages", () => {
+	expect(
+		knowledgeBaseProgressCaption({
+			step: "embedding_batch",
+			done: 1900,
+			total: 4812,
+		}),
+	).toBe("Waiting for the provider batch · 1,900 / 4,812");
+	expect(
+		isWaitingForProviderBatch({ step: "embedding_batch", done: 0, total: 1 }),
+	).toBe(true);
+	expect(
+		isWaitingForProviderBatch({ step: "embedding", done: 0, total: 1 }),
+	).toBe(false);
 });

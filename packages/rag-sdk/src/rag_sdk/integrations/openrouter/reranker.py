@@ -10,6 +10,7 @@ from rag_sdk.core.ranking import unit_interval
 from rag_sdk.core.redaction import redact_secrets
 from rag_sdk.core.retry_after import retry_after_seconds_from
 from rag_sdk.core.schemas import JsonObject, ModelUsage
+from rag_sdk.integrations.openrouter.retries import backoff_seconds, is_transient
 from rag_sdk.integrations.openrouter.schemas import OpenRouterRerankResponse
 from rag_sdk.reranking.base import Reranker
 from rag_sdk.reranking.errors import (
@@ -24,20 +25,6 @@ from rag_sdk.tracing.base import TracingRuntime
 OPENROUTER_API_BASE = "https://openrouter.ai/api/v1"
 RERANK_PATH = "/rerank"
 AUTHENTICATION_FAILURES = frozenset({HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN})
-MAXIMUM_BACKOFF_SECONDS = 8
-MAXIMUM_JITTER_SECONDS = 0.25
-
-
-def _is_transient(status_code: int) -> bool:
-    return (
-        status_code == HTTPStatus.TOO_MANY_REQUESTS
-        or status_code >= HTTPStatus.INTERNAL_SERVER_ERROR
-    )
-
-
-def _backoff_seconds(attempt: int, jitter: random.Random) -> float:
-    exponential_backoff = min(2 ** (attempt - 1), MAXIMUM_BACKOFF_SECONDS)
-    return exponential_backoff + jitter.uniform(0, MAXIMUM_JITTER_SECONDS)
 
 
 class OpenRouterReranker(Reranker):
@@ -98,13 +85,13 @@ class OpenRouterReranker(Reranker):
         jitter = random.Random(self._random_seed)
         response = self._post(payload)
         for attempt in range(1, self._max_attempts):
-            if response.is_success or not _is_transient(response.status_code):
+            if response.is_success or not is_transient(response.status_code):
                 break
             requested_wait_seconds = retry_after_seconds_from(response.headers)
             time.sleep(
                 requested_wait_seconds
                 if requested_wait_seconds is not None
-                else _backoff_seconds(attempt, jitter)
+                else backoff_seconds(attempt, jitter)
             )
             response = self._post(payload)
         if response.status_code in AUTHENTICATION_FAILURES:

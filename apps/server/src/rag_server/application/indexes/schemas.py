@@ -1,3 +1,6 @@
+import threading
+from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
 
@@ -7,6 +10,7 @@ from rag_sdk.chunking.schemas import ChunkerName, ChunkingConfig
 from rag_sdk.core.progress import ProgressUpdate
 from rag_sdk.core.schemas import FrozenModel
 from rag_server.application.providers.role_schemas import ProviderSelection
+from rag_server.infrastructure.app_database.base import IndexBuildResumeStore
 
 
 class IndexStatus(StrEnum):
@@ -53,3 +57,10 @@ class IndexBuildSubmission(BaseModel):
     knowledge_base_id: str
     index_id: str
     status: IndexStatus
+
+
+@dataclass(frozen=True, slots=True)
+class IndexBuildBatching:
+    resume_store: Callable[[], IndexBuildResumeStore]
+    embedding_connection_id: str
+    stop_requested: threading.Event

@@ -1,3 +1,4 @@
+import threading
 from collections.abc import Generator
 from contextlib import contextmanager
 
@@ -26,7 +27,7 @@ from rag_server.application.indexes.errors import (
     IndexBuildInProgressError,
     UnknownIndexError,
 )
-from rag_server.application.indexes.schemas import IndexBuildRequest
+from rag_server.application.indexes.schemas import IndexBuildBatching, IndexBuildRequest
 from rag_server.application.ingestion.schemas import ChunkingPreviewRequest
 from rag_server.application.knowledge_base_drafts.errors import (
     BuiltInKnowledgeBaseError,
@@ -50,10 +51,13 @@ from rag_server.application.knowledge_bases.errors import UnknownKnowledgeBaseFi
 from rag_server.application.knowledge_bases.tables import KnowledgeBaseTables
 from rag_server.application.providers.resolution import ProviderSelectionResolver
 from rag_server.application.providers.role_schemas import ProviderSelection
+from rag_server.application.providers.schemas import ResolvedRoleKey
 from rag_server.composition import (
     get_active_infrastructure_key,
     get_bundle_validators,
     get_document_converter,
+    get_index_build_resume_store,
+    get_index_build_stop_requested,
     get_ingestion_pipeline,
     get_knowledge_base_draft_registry,
     get_provider_factory,
@@ -116,11 +120,29 @@ def get_requested_ingestion_pipeline(
     return _ingestion_pipeline_or_http(body.embedding if body else None, resolver)
 
 
-def get_index_build_pipeline(
+def get_index_build_embedding_key(
     request: IndexBuildRequest,
     resolver: ProviderSelectionResolver = Depends(get_provider_selection_resolver),
+) -> ResolvedRoleKey:
+    return resolve_embedding_or_http(request.embedding, resolver)
+
+
+def get_index_build_pipeline(
+    embedding_key: ResolvedRoleKey = Depends(get_index_build_embedding_key),
 ) -> IngestionPipeline:
-    return _ingestion_pipeline_or_http(request.embedding, resolver)
+    with provider_selection_errors_to_http():
+        return get_ingestion_pipeline(embedding_key, get_active_infrastructure_key())
+
+
+def get_index_build_batching(
+    embedding_key: ResolvedRoleKey = Depends(get_index_build_embedding_key),
+    stop_requested: threading.Event = Depends(get_index_build_stop_requested),
+) -> IndexBuildBatching:
+    return IndexBuildBatching(
+        resume_store=get_index_build_resume_store,
+        embedding_connection_id=embedding_key.connection_id,
+        stop_requested=stop_requested,
+    )
 
 
 def requested_embedding_selection(

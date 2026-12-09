@@ -41,7 +41,10 @@ from rag_server.application.auth.setup_token import SETUP_PATH, SetupTokenHolder
 from rag_server.application.connections.schemas import SecretRotationReport
 from rag_server.application.evaluation.factory import AnswerEvaluatorFactory
 from rag_server.application.execution.tuning import ExecutionTuning
+from rag_server.application.indexes.checkpoints import AppDatabaseEmbeddingBatchCheckpoints
 from rag_server.application.indexes.registry import IndexBuildRegistry
+from rag_server.application.indexes.resume import IndexBuildResumption, resume_index_builds
+from rag_server.application.indexes.schemas import IndexBuildBatching
 from rag_server.application.infrastructure.connection_testing import (
     probe_read_only_infrastructure_connections,
 )
@@ -95,7 +98,11 @@ from rag_server.application.strategies.schemas import StrategyComponents
 from rag_server.application.testset_generation.schemas import TestsetGeneration
 from rag_server.application.testsets.service import seed_testsets
 from rag_server.config import Settings, read_provider_environment
-from rag_server.infrastructure.app_database.base import AppDatabase, ExperimentStore
+from rag_server.infrastructure.app_database.base import (
+    AppDatabase,
+    ExperimentStore,
+    IndexBuildResumeStore,
+)
 from rag_server.infrastructure.auth.errors import AdminAccountStoreError
 from rag_server.infrastructure.auth.password_hasher import BcryptPasswordHasher
 from rag_server.infrastructure.auth.session_tokens import (
@@ -137,6 +144,7 @@ LOCAL_MODEL_MARKERS_DIRECTORY = "local_models"
 OKFLINT_EXECUTABLE = "okflint"
 CACHED_DEPENDENCY_SETS = 32
 BOOTSTRAP_GRACEFUL_STOP_TIMEOUT_SECONDS = 10.0
+INDEX_BUILD_GRACEFUL_STOP_TIMEOUT_SECONDS = 10.0
 SESSION_SIGNING_KEY_ENCODING = "utf-8"
 
 
@@ -347,6 +355,10 @@ def get_experiment_store() -> ExperimentStore:
     return get_app_database().experiments
 
 
+def get_index_build_resume_store() -> IndexBuildResumeStore:
+    return get_app_database().index_builds
+
+
 @lru_cache
 def get_execution_tuning() -> ExecutionTuning:
     settings = get_settings()
@@ -528,9 +540,10 @@ def get_ingestion_pipeline(
         embedding_key.connection_id
     )
     infrastructure_factory = get_infrastructure_factory()
+    provider_factory = get_provider_factory()
     return IngestionPipeline(
         loader=get_knowledge_base_loader(),
-        embedding_model=get_provider_factory().embedding_model(embedding_key),
+        embedding_model=provider_factory.embedding_model(embedding_key),
         vector_store=infrastructure_factory.vector_store(infrastructure_key.vector_store),
         graph_store=infrastructure_factory.graph_store(infrastructure_key.graph_store),
         lexical_store=infrastructure_factory.lexical_store(infrastructure_key.lexical_store),
@@ -543,7 +556,11 @@ def get_ingestion_pipeline(
                 chunk_overlap=settings.chunk_overlap_chars,
             ),
             embedding_provider_type=embedding_connection.provider_type.value,
+            batch_min_chunks=settings.embedding_batch_min_chunks,
+            batch_poll_interval_seconds=settings.embedding_batch_poll_interval_seconds,
         ),
+        embedding_batch_client=provider_factory.embedding_batch_client(embedding_key),
+        checkpoints=AppDatabaseEmbeddingBatchCheckpoints(resume_store=get_index_build_resume_store),
         tracing=get_tracing(),
     )
 
@@ -566,6 +583,10 @@ def get_testset_generations_registry(request: Request) -> JobRegistry[TestsetGen
 
 def get_index_build_registry(request: Request) -> IndexBuildRegistry:
     return request.app.state.index_builds
+
+
+def get_index_build_stop_requested(request: Request) -> threading.Event:
+    return request.app.state.index_build_stop_requested
 
 
 def get_openrouter_catalog_cache(request: Request) -> OpenRouterCatalogCache:
@@ -691,6 +712,9 @@ def _start_default_reranker_download(app: FastAPI) -> None:
 
 def _prepare_infrastructure(app: FastAPI, settings: Settings) -> None:
     connections = overridden_provider(app, get_infrastructure_connection_service)()
+    removed_connection_ids = connections.remove_retired_connections()
+    if removed_connection_ids:
+        logger.warning("retired_connections_removed", connection_ids=list(removed_connection_ids))
     _log_secret_rotation(
         connections.rotate_secrets(),
         rotated_event="infrastructure_secrets_rotated",
@@ -788,6 +812,50 @@ async def _run_bootstrap(app: FastAPI, settings: Settings, stop_requested: threa
         app.state.knowledge_base_bootstrap.fail()
 
 
+def _index_build_batching(
+    app: FastAPI, stop_requested: threading.Event, embedding_key: ResolvedRoleKey
+) -> IndexBuildBatching:
+    return IndexBuildBatching(
+        resume_store=overridden_provider(app, get_index_build_resume_store),
+        embedding_connection_id=embedding_key.connection_id,
+        stop_requested=stop_requested,
+    )
+
+
+async def _resume_index_builds(
+    app: FastAPI, settings: Settings, stop_requested: threading.Event
+) -> None:
+    infrastructure_key = overridden_provider(app, get_active_infrastructure_key)()
+    resumption = IndexBuildResumption(
+        settings=settings,
+        resume_store=overridden_provider(app, get_index_build_resume_store),
+        resolver=overridden_provider(app, get_provider_selection_resolver)(),
+        pipeline_for=partial(
+            overridden_provider(app, get_ingestion_pipeline),
+            infrastructure_key=infrastructure_key,
+        ),
+        registry=app.state.index_builds,
+        tables=KnowledgeBaseTables(
+            settings=settings, converter_of=overridden_provider(app, get_document_converter)
+        ),
+        batching_for=partial(_index_build_batching, app, stop_requested),
+    )
+    try:
+        await resume_index_builds(resumption)
+    # The resume is a startup convenience: a broken store or provider must not stop the server.
+    except Exception:
+        logger.exception("index_build_resume_failed")
+
+
+async def _run_startup_ingestion(
+    app: FastAPI, settings: Settings, stop_requested: threading.Event
+) -> None:
+    if settings.bootstrap_on_startup:
+        await _run_bootstrap(app, settings, stop_requested)
+    if not stop_requested.is_set():
+        await _resume_index_builds(app, settings, stop_requested)
+
+
 async def _stop_bootstrap(
     bootstrap_task: asyncio.Task[None], stop_requested: threading.Event
 ) -> None:
@@ -836,13 +904,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     except Exception:
         logger.exception("infrastructure_preparation_failed")
     _prepare_admin_setup(app, settings)
-    bootstrap_stop_requested = threading.Event()
-    bootstrap_task = None
+    stop_requested = threading.Event()
+    app.state.index_build_stop_requested = stop_requested
     if settings.bootstrap_on_startup:
         app.state.knowledge_base_bootstrap.start()
-        bootstrap_task = asyncio.create_task(
-            _run_bootstrap(app, settings, bootstrap_stop_requested)
-        )
+    startup_ingestion_task = asyncio.create_task(
+        _run_startup_ingestion(app, settings, stop_requested)
+    )
     app.state.openrouter_catalog.warm_up()
     app.state.vercel_ai_gateway_catalog.warm_up()
     stop_connection_tests = threading.Event()
@@ -852,8 +920,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         else None
     )
     yield
-    if bootstrap_task is not None:
-        await _stop_bootstrap(bootstrap_task, bootstrap_stop_requested)
+    await _stop_bootstrap(startup_ingestion_task, stop_requested)
+    await app.state.index_builds.wait_for_running(INDEX_BUILD_GRACEFUL_STOP_TIMEOUT_SECONDS)
     if startup_connection_tests is not None:
         stop_connection_tests.set()
         startup_connection_tests.cancel()

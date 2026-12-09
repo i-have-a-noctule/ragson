@@ -3,11 +3,13 @@ from pathlib import Path
 
 from pydantic import Field
 
-from rag_sdk.chunking.schemas import ChunkerName, ChunkingConfig
+from rag_sdk.chunking.schemas import ChunkerName, ChunkingConfig, ChunkingResult
 from rag_sdk.chunks.schemas import Chunk
 from rag_sdk.core.schemas import DEFAULT_INDEX_ID, FrozenModel, ModelUsage
+from rag_sdk.embedding_batches.schemas import EmbeddingBatchHandle
 
 INGESTION_STEP_CHUNKING = "chunking"
+INGESTION_STEP_EMBEDDING_BATCH = "embedding_batch"
 INGESTION_STEP_EMBEDDING = "embedding"
 INGESTION_STEP_LINKING = "linking"
 
@@ -18,6 +20,8 @@ class IngestionConfig(FrozenModel):
     embedding_provider_type: str
     embed_batch_size: int = Field(default=256, ge=1)
     graph_batch_size: int = Field(default=100, ge=1)
+    batch_min_chunks: int = Field(default=500, ge=1)
+    batch_poll_interval_seconds: float = Field(default=30, gt=0)
 
 
 class IngestionRequest(FrozenModel):
@@ -25,6 +29,7 @@ class IngestionRequest(FrozenModel):
     index_id: str = DEFAULT_INDEX_ID
     chunking: ChunkingConfig | None = None
     rebuild: bool = False
+    use_provider_batch: bool = False
 
 
 class SourceFingerprint(FrozenModel):
@@ -70,3 +75,19 @@ class GraphSyncReport(FrozenModel):
     edges_created: int = 0
     edges_skipped_broken: int = 0
     concepts_deleted: int = 0
+
+
+class EmbeddingBatchCheckpoint(FrozenModel):
+    collection: str
+    chunk_digest: str
+    handles: tuple[EmbeddingBatchHandle, ...]
+
+
+class PreparedChunking(FrozenModel):
+    preparation_key: str
+    results: tuple[ChunkingResult, ...]
+
+
+class FinishedBatches(FrozenModel):
+    handles: tuple[EmbeddingBatchHandle, ...] = ()
+    fallback_reasons: tuple[str, ...] = ()

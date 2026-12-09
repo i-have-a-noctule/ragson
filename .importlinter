@@ -34,6 +34,7 @@ source_modules =
     rag_sdk.language_models
     rag_sdk.prompts
     rag_sdk.embeddings
+    rag_sdk.embedding_batches
     rag_sdk.decisions
     rag_sdk.vector_stores
     rag_sdk.graph_stores
@@ -63,6 +64,7 @@ source_modules =
     rag_sdk.knowledge
     rag_sdk.language_models
     rag_sdk.prompts
+    rag_sdk.embedding_batches
     rag_sdk.lexical_stores
     rag_sdk.retrieval
     rag_sdk.reranking

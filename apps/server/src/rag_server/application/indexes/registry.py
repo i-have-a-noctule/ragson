@@ -48,6 +48,10 @@ class IndexBuildRegistry:
         self._running_tasks.add(task)
         task.add_done_callback(partial(_finish_task, self._running_tasks, build.index_id))
 
+    async def wait_for_running(self, timeout_seconds: float) -> None:
+        if self._running_tasks:
+            await asyncio.wait(set(self._running_tasks), timeout=timeout_seconds)
+
     def forget(self, knowledge_base_id: str, embedding_model: str, index_id: str) -> None:
         self._builds.pop(build_key(knowledge_base_id, embedding_model, index_id), None)
 

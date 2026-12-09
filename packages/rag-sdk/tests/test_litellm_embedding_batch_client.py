@@ -1,0 +1,262 @@
+import json
+from types import SimpleNamespace
+
+import pytest
+from openai.types import Batch
+from openai.types.batch_request_counts import BatchRequestCounts
+
+from rag_sdk.embedding_batches.errors import (
+    EmbeddingBatchAuthenticationError,
+    EmbeddingBatchRejectedError,
+)
+from rag_sdk.embedding_batches.schemas import EmbeddingBatchItem, EmbeddingBatchSubmission
+from rag_sdk.integrations.litellm.embedding_batch_client import LiteLLMEmbeddingBatchClient
+from rag_sdk.integrations.litellm.runtime import get_litellm
+from rag_sdk.integrations.litellm.schemas import LiteLLMCallArguments
+
+API_KEY = "sk-test-secret-key"
+BATCH_PRICE_PER_TOKEN = 1e-08
+
+
+def client(model: str = "openai/text-embedding-3-small") -> LiteLLMEmbeddingBatchClient:
+    return LiteLLMEmbeddingBatchClient(
+        call_arguments=LiteLLMCallArguments(
+            model=model,
+            keyword_arguments={"api_key": API_KEY, "timeout": 5.0},
+            secret_values=(API_KEY,),
+        ),
+        display_model_name="text-embedding-3-small",
+        batch_provider="openai",
+        texts_per_request=2,
+        max_attempts=1,
+    )
+
+
+def submission(count: int) -> EmbeddingBatchSubmission:
+    return EmbeddingBatchSubmission(
+        items=tuple(
+            EmbeddingBatchItem(item_id=f"chunk-{position}", text=f"text {position}")
+            for position in range(count)
+        )
+    )
+
+
+def batch(status: str, *, completed: int = 0, output_file_id: str | None = None) -> Batch:
+    return Batch(
+        id="batch_1",
+        completion_window="24h",
+        created_at=0,
+        endpoint="/v1/embeddings",
+        input_file_id="file_in",
+        object="batch",
+        status=status,
+        request_counts=BatchRequestCounts(completed=completed, failed=0, total=2),
+        output_file_id=output_file_id,
+    )
+
+
+def output_line(custom_id: str, vectors: list[list[float]], *, status_code: int = 200) -> str:
+    return json.dumps(
+        {
+            "custom_id": custom_id,
+            "response": {
+                "status_code": status_code,
+                "body": {
+                    "data": [
+                        {"index": index, "embedding": vector}
+                        for index, vector in reversed(list(enumerate(vectors)))
+                    ],
+                    "usage": {"prompt_tokens": 10},
+                },
+            },
+        }
+    )
+
+
+def read_all(batch_client, batch_handle) -> tuple[dict[str, tuple[float, ...]], int]:
+    pages = list(batch_client.outcome_pages(batch_handle))
+    vectors = {item_id: vector for page in pages for item_id, vector in page.vectors.items()}
+    return vectors, sum(page.prompt_tokens for page in pages)
+
+
+@pytest.fixture
+def litellm_calls(monkeypatch):
+    litellm = get_litellm()
+    calls: dict[str, list[dict]] = {"create_file": [], "create_batch": []}
+
+    def create_file(**arguments):
+        calls["create_file"].append(arguments)
+        return SimpleNamespace(id="file_in")
+
+    def create_batch(**arguments):
+        calls["create_batch"].append(arguments)
+        return batch("validating")
+
+    monkeypatch.setattr(litellm, "create_file", create_file)
+    monkeypatch.setattr(litellm, "create_batch", create_batch)
+    monkeypatch.setitem(
+        litellm.model_cost,
+        "text-embedding-3-small",
+        {
+            **litellm.model_cost.get("text-embedding-3-small", {}),
+            "input_cost_per_token_batches": BATCH_PRICE_PER_TOKEN,
+        },
+    )
+    return calls
+
+
+def test_submit_packs_texts_into_embedding_request_lines(litellm_calls):
+    handle = client().submit(submission(3))
+
+    _, content = litellm_calls["create_file"][0]["file"]
+    lines = [json.loads(line) for line in content.decode().splitlines()]
+    assert lines == [
+        {
+            "custom_id": "0",
+            "method": "POST",
+            "url": "/v1/embeddings",
+            "body": {"model": "text-embedding-3-small", "input": ["text 0", "text 1"]},
+        },
+        {
+            "custom_id": "1",
+            "method": "POST",
+            "url": "/v1/embeddings",
+            "body": {"model": "text-embedding-3-small", "input": ["text 2"]},
+        },
+    ]
+    assert litellm_calls["create_batch"][0]["endpoint"] == "/v1/embeddings"
+    assert litellm_calls["create_batch"][0]["input_file_id"] == "file_in"
+    assert handle.batch_id == "batch_1"
+    assert handle.provider_data == {"input_file_id": "file_in"}
+    assert handle.items_per_request == 2
+
+
+def test_validating_and_finalizing_batches_are_in_progress(litellm_calls, monkeypatch):
+    handle = client().submit(submission(3))
+    statuses = iter([batch("validating"), batch("finalizing", completed=1)])
+    monkeypatch.setattr(get_litellm(), "retrieve_batch", lambda **arguments: next(statuses))
+
+    first, second = client().poll(handle), client().poll(handle)
+
+    assert first.state == second.state == "in_progress"
+    assert (second.done, second.total) == (2, 3)
+
+
+def test_a_partial_batch_returns_vectors_and_failed_items_together(litellm_calls, monkeypatch):
+    handle = client().submit(submission(3))
+    litellm = get_litellm()
+    monkeypatch.setattr(
+        litellm,
+        "retrieve_batch",
+        lambda **arguments: batch("completed", completed=1, output_file_id="file_out"),
+    )
+    output = "\n".join(
+        [output_line("0", [[1.0, 0.0], [0.0, 1.0]]), output_line("1", [], status_code=500)]
+    )
+    monkeypatch.setattr(
+        litellm, "file_content", lambda **arguments: SimpleNamespace(content=output.encode())
+    )
+
+    vectors, prompt_tokens = read_all(client(), handle)
+
+    assert vectors == {"chunk-0": (1.0, 0.0), "chunk-1": (0.0, 1.0)}
+    assert prompt_tokens == 10
+    assert client().usage(handle, prompt_tokens).cost_usd == pytest.approx(
+        10 * BATCH_PRICE_PER_TOKEN
+    )
+
+
+def test_a_model_without_a_batch_price_reports_no_cost(litellm_calls, monkeypatch):
+    unpriced = client("openai/an-unpriced-embedding-model")
+    handle = unpriced.submit(submission(2))
+    litellm = get_litellm()
+    monkeypatch.setattr(
+        litellm,
+        "retrieve_batch",
+        lambda **arguments: batch("completed", completed=1, output_file_id="file_out"),
+    )
+    monkeypatch.setattr(
+        litellm,
+        "file_content",
+        lambda **arguments: SimpleNamespace(content=output_line("0", [[1.0], [0.5]]).encode()),
+    )
+
+    assert unpriced.usage(handle, 10).cost_usd is None
+
+
+def test_a_refused_submit_is_a_rejection(monkeypatch):
+    litellm = get_litellm()
+
+    def refuse(**arguments):
+        raise litellm.BadRequestError(
+            message="deployment is not a global batch deployment",
+            model="text-embedding-3-small",
+            llm_provider="azure",
+        )
+
+    monkeypatch.setattr(litellm, "create_file", refuse)
+
+    with pytest.raises(EmbeddingBatchRejectedError):
+        client().submit(submission(1))
+
+
+def test_an_authentication_failure_propagates_as_authentication(monkeypatch):
+    litellm = get_litellm()
+
+    def deny(**arguments):
+        raise litellm.AuthenticationError(
+            message=f"bad key {API_KEY}", model="text-embedding-3-small", llm_provider="openai"
+        )
+
+    monkeypatch.setattr(litellm, "create_file", deny)
+
+    with pytest.raises(EmbeddingBatchAuthenticationError) as raised:
+        client().submit(submission(1))
+    assert API_KEY not in str(raised.value)
+
+
+def test_a_free_batch_price_reports_a_zero_cost(litellm_calls, monkeypatch):
+    handle = client().submit(submission(2))
+    litellm = get_litellm()
+    monkeypatch.setitem(
+        litellm.model_cost, "text-embedding-3-small", {"input_cost_per_token_batches": 0.0}
+    )
+    monkeypatch.setattr(
+        litellm,
+        "retrieve_batch",
+        lambda **arguments: batch("completed", completed=1, output_file_id="file_out"),
+    )
+    monkeypatch.setattr(
+        litellm,
+        "file_content",
+        lambda **arguments: SimpleNamespace(content=output_line("0", [[1.0], [0.5]]).encode()),
+    )
+
+    assert client().usage(handle, 10).cost_usd == 0.0
+
+
+def test_a_streamed_output_file_is_read_line_by_line_across_chunks(litellm_calls, monkeypatch):
+    handle = client().submit(submission(3))
+    litellm = get_litellm()
+    output = "\n".join([output_line("0", [[1.0, 0.0], [0.0, 1.0]]), output_line("1", [[0.5, 0.5]])])
+    output_bytes = output.encode()
+    split_inside_a_line = len(output_bytes) // 3
+    monkeypatch.setattr(
+        litellm,
+        "retrieve_batch",
+        lambda **arguments: batch("completed", completed=2, output_file_id="file_out"),
+    )
+    monkeypatch.setattr(
+        litellm,
+        "file_content",
+        lambda **arguments: SimpleNamespace(
+            stream_iterator=iter(
+                [output_bytes[:split_inside_a_line], output_bytes[split_inside_a_line:]]
+            )
+        ),
+    )
+
+    vectors, prompt_tokens = read_all(client(), handle)
+
+    assert set(vectors) == {"chunk-0", "chunk-1", "chunk-2"}
+    assert prompt_tokens == 20

@@ -43,3 +43,9 @@ export const INDEX_MESSAGES = [
 	"Dusting off stale chunks…",
 	"Putting the last chunk on the shelf…",
 ] as const;
+
+export const PROVIDER_BATCH_MESSAGES = [
+	"The provider embeds your chunks at a lower price…",
+	"A provider batch can take hours. You can leave this screen…",
+	"The build continues after a server restart…",
+] as const;

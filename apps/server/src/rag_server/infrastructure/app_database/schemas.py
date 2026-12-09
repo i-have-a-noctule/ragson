@@ -4,6 +4,7 @@ from typing import Literal, Self
 
 from pydantic import AliasChoices, Field, field_validator, model_validator
 
+from rag_sdk.chunking.schemas import ChunkingConfig
 from rag_sdk.core.schemas import FrozenModel, ModelUsage
 from rag_sdk.strategies.schemas import RETIRED_STRATEGY_NAMES, StrategyName
 
@@ -27,7 +28,6 @@ TESTSET_NAME_KEYS = AliasChoices("testset_name", "dataset_name")
 class AppDatabaseName(StrEnum):
     SQLITE = "sqlite"
     POSTGRES = "postgres"
-    MONGODB = "mongodb"
 
 
 ExperimentStatus = Literal["pending", "running", "completed", "failed"]
@@ -155,3 +155,12 @@ class LegacyEvaluationDataset(FrozenModel):
     testset_id: str = Field(min_length=1, validation_alias=TESTSET_ID_KEYS)
     knowledge_base_id: str = Field(min_length=1)
     cases: tuple[TestsetCase, ...]
+
+
+class PendingIndexBuild(FrozenModel):
+    knowledge_base_id: str
+    index_id: str
+    embedding_model: str
+    embedding_connection_id: str
+    chunking: ChunkingConfig
+    started_at: datetime

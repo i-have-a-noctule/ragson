@@ -61,6 +61,22 @@ EXPERIMENTS = Table(
 )
 Index("experiments_by_created_at", EXPERIMENTS.c.created_at.desc())
 
+PENDING_INDEX_BUILDS = Table(
+    "pending_index_builds",
+    METADATA,
+    Column("knowledge_base_id", Text, primary_key=True),
+    Column("embedding_model", Text, primary_key=True),
+    Column("index_id", Text, primary_key=True),
+    Column("payload", Text, nullable=False),
+)
+
+EMBEDDING_BATCH_CHECKPOINTS = Table(
+    "embedding_batch_checkpoints",
+    METADATA,
+    Column("collection", Text, primary_key=True),
+    Column("payload", Text, nullable=False),
+)
+
 LEGACY_METADATA = MetaData()
 
 LEGACY_EVALUATION_DATASETS = Table(

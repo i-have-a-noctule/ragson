@@ -1,10 +1,16 @@
 from unittest.mock import MagicMock
 
+import pytest
+
+from rag_sdk.integrations.litellm.embedding_batch_client import LiteLLMEmbeddingBatchClient
 from rag_sdk.integrations.litellm.embedding_model import LiteLLMEmbeddingModel
+from rag_sdk.integrations.openrouter.embedding_batch_client import OpenRouterEmbeddingBatchClient
 from rag_sdk.tracing.noop import NoopTracingRuntime
 from rag_server.application.providers.factory import ProviderFactory
+from rag_server.application.providers.schemas import ResolvedRoleKey
 from rag_server.application.providers.service import LOCAL_CONNECTION_ID
 from rag_server.config import Settings
+from rag_server.infrastructure.catalogs.provider_catalog import provider_type_spec
 from rag_server.infrastructure.catalogs.schemas import (
     ProviderCapability,
     ProviderConnection,
@@ -69,3 +75,68 @@ def test_remote_embedding_models_report_the_selected_model_name(tmp_path):
 
     assert isinstance(embedding_model, LiteLLMEmbeddingModel)
     assert embedding_model.model_name == "openai/text-embedding-3-small"
+
+
+@pytest.mark.parametrize(
+    ("provider_type", "supports_batches"),
+    [
+        (ProviderType.OPENAI, True),
+        (ProviderType.AZURE_OPENAI, True),
+        (ProviderType.OPENROUTER, True),
+        (ProviderType.GEMINI, False),
+        (ProviderType.LOCAL, False),
+    ],
+)
+def test_the_catalog_marks_the_providers_with_an_embedding_batch_api(
+    provider_type, supports_batches
+):
+    assert provider_type_spec(provider_type).supports_embedding_batches is supports_batches
+
+
+def test_openai_gets_a_litellm_batch_client_with_the_bare_model(tmp_path):
+    factory = make_factory(tmp_path)
+
+    client = factory.build_embedding_batch_client(
+        credentials_for(ProviderType.OPENAI, "env:openai"), "text-embedding-3-small", tracing=None
+    )
+
+    assert isinstance(client, LiteLLMEmbeddingBatchClient)
+    assert client.model_name == "text-embedding-3-small"
+
+
+def test_openrouter_gets_its_own_batch_client_with_the_routed_model(tmp_path):
+    factory = make_factory(tmp_path)
+
+    client = factory.build_embedding_batch_client(
+        credentials_for(ProviderType.OPENROUTER, "env:openrouter"),
+        "openai/text-embedding-3-small",
+        tracing=None,
+    )
+
+    assert isinstance(client, OpenRouterEmbeddingBatchClient)
+    assert client.model_name == "openai/text-embedding-3-small"
+
+
+@pytest.mark.parametrize("provider_type", [ProviderType.GEMINI, ProviderType.MISTRAL])
+def test_providers_without_a_batch_api_get_no_batch_client(tmp_path, provider_type):
+    factory = make_factory(tmp_path)
+
+    client = factory.build_embedding_batch_client(
+        credentials_for(provider_type, f"env:{provider_type.value}"),
+        "an-embedding-model",
+        tracing=None,
+    )
+
+    assert client is None
+
+
+def test_disabled_embedding_batches_give_no_client(tmp_path):
+    factory = ProviderFactory(
+        connections=MagicMock(),
+        local_models=LocalModelManager(marker_directory=tmp_path / "local_models"),
+        tracing=NoopTracingRuntime(),
+        settings=Settings(embedding_batches_enabled=False),
+    )
+    key = ResolvedRoleKey(connection_id="env:openai", revision="1", model="text-embedding-3-small")
+
+    assert factory.embedding_batch_client(key) is None
