@@ -96,3 +96,14 @@ test("prints milliseconds under a second and seconds above", () => {
 	expect(formatStageTime(995.4)).toBe("995 ms");
 	expect(formatStageTime(2200)).toBe("2.20 s");
 });
+
+test("query enrichment is its own first stage", () => {
+	expect(
+		meanStageLatency([
+			result(500, { query_enrichment: 300, answer_generation: 200 }),
+		]),
+	).toEqual([
+		{ group: "query_enrichment", label: "Query enrichment", milliseconds: 300 },
+		{ group: "answer", label: "Answer generation", milliseconds: 200 },
+	]);
+});

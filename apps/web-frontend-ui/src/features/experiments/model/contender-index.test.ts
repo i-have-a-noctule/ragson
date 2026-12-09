@@ -34,7 +34,9 @@ const contender: ContenderDraft = {
 	strategy: "simple",
 	indexId: "default",
 	parameters: {},
+	enrichment: {},
 	languageModel: null,
+	enrichmentModel: null,
 	embeddingModel: null,
 };
 

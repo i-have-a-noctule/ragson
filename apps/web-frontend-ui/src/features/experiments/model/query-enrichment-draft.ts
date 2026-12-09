@@ -1,0 +1,86 @@
+import {
+	ENRICHMENT_ORDER,
+	type EnrichmentTechnique,
+	type ParameterSpec,
+	type ParameterValue,
+} from "@/features/strategies";
+
+/**
+ * A technique is on when it has an entry; the entry holds only its changed settings. A request
+ * sends it as it is, and the backend fills in the settings left out.
+ */
+export type EnrichmentDraft = Readonly<
+	Partial<Record<EnrichmentTechnique, Readonly<Record<string, ParameterValue>>>>
+>;
+
+export const NO_ENRICHMENT: EnrichmentDraft = {};
+
+const NO_CHANGED_SETTINGS: Readonly<Record<string, ParameterValue>> = {};
+
+/** The techniques run by a language model; routing runs on the shared decision model. */
+const ENRICHMENT_MODEL_TECHNIQUES: ReadonlySet<EnrichmentTechnique> = new Set(
+	ENRICHMENT_ORDER.filter((technique) => technique !== "routing"),
+);
+
+export const enabledTechniques = (
+	enrichment: EnrichmentDraft,
+): EnrichmentTechnique[] =>
+	ENRICHMENT_ORDER.filter((technique) => enrichment[technique] !== undefined);
+
+export const usesEnrichmentModel = (enrichment: EnrichmentDraft): boolean =>
+	enabledTechniques(enrichment).some((technique) =>
+		ENRICHMENT_MODEL_TECHNIQUES.has(technique),
+	);
+
+export function withTechnique(
+	enrichment: EnrichmentDraft,
+	technique: EnrichmentTechnique,
+	isOn: boolean,
+): EnrichmentDraft {
+	const { [technique]: _previous, ...others } = enrichment;
+	return isOn ? { ...others, [technique]: NO_CHANGED_SETTINGS } : others;
+}
+
+export function withEnrichmentSetting(
+	enrichment: EnrichmentDraft,
+	technique: EnrichmentTechnique,
+	spec: ParameterSpec,
+	value: ParameterValue,
+): EnrichmentDraft {
+	const { [spec.name]: _previous, ...otherSettings } =
+		enrichment[technique] ?? NO_CHANGED_SETTINGS;
+	return {
+		...enrichment,
+		[technique]:
+			value === spec.default
+				? otherSettings
+				: { ...otherSettings, [spec.name]: value },
+	};
+}
+
+export const enrichmentSettingOf = (
+	enrichment: EnrichmentDraft,
+	technique: EnrichmentTechnique,
+	spec: ParameterSpec,
+): ParameterValue => enrichment[technique]?.[spec.name] ?? spec.default;
+
+export const changedEnrichmentSettingCount = (
+	enrichment: EnrichmentDraft,
+): number =>
+	enabledTechniques(enrichment).reduce(
+		(count, technique) =>
+			count + 1 + Object.keys(enrichment[technique] ?? {}).length,
+		0,
+	);
+
+/** Drops the techniques an architecture does not support, for example all but rewriting on agentic. */
+export function supportedEnrichment(
+	enrichment: EnrichmentDraft,
+	supportedTechniques: readonly EnrichmentTechnique[],
+): EnrichmentDraft {
+	return Object.fromEntries(
+		enabledTechniques(enrichment)
+			.filter((technique) => supportedTechniques.includes(technique))
+			.map((technique) => [technique, enrichment[technique]]),
+	);
+}

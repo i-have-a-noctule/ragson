@@ -6,6 +6,7 @@ import {
 import type { RAGResult, StrategyScorecard } from "./experiment-types";
 
 export type LatencyGroup =
+	| "query_enrichment"
 	| "embedding"
 	| "search"
 	| "scoring"
@@ -15,6 +16,7 @@ export type LatencyGroup =
 
 // Stack order; the chart colors are validated for colorblind separation in this order.
 export const LATENCY_GROUPS: readonly { id: LatencyGroup; label: string }[] = [
+	{ id: "query_enrichment", label: "Query enrichment" },
 	{ id: "embedding", label: "Embedding" },
 	{ id: "search", label: "Database fetch and search" },
 	{ id: "scoring", label: "Scoring and ranking" },
@@ -25,6 +27,7 @@ export const LATENCY_GROUPS: readonly { id: LatencyGroup; label: string }[] = [
 
 // The backend's latency components (rag_sdk/core/latency.py) and the stage each one belongs to.
 const COMPONENT_GROUPS: Readonly<Record<string, LatencyGroup>> = {
+	query_enrichment: "query_enrichment",
 	query_embedding: "embedding",
 	vector_search: "search",
 	document_fetch: "search",

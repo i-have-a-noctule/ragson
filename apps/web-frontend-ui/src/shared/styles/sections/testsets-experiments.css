@@ -668,6 +668,64 @@
 	cursor: not-allowed;
 }
 
+/* The query techniques of a contender: one toggle per row, each a control on the pipeline canvas. */
+.enrichment-toggles {
+	display: grid;
+	gap: var(--spacing-4);
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.enrichment-toggle {
+	display: inline-flex;
+	flex: 1;
+	align-items: center;
+	gap: var(--spacing-8);
+	min-width: 0;
+	height: 32px;
+	padding: 0 var(--spacing-12);
+	border: 0;
+	border-radius: var(--radius-buttons);
+	background: var(--surface-raised);
+	box-shadow: var(--elevation-hairline);
+	color: var(--text-muted);
+	font: inherit;
+	font-size: var(--text-label-sm);
+	font-weight: var(--font-weight-medium);
+	white-space: nowrap;
+	cursor: pointer;
+	transition:
+		background 150ms ease,
+		color 150ms ease;
+}
+
+.enrichment-toggle:hover:not(:disabled) {
+	background: var(--surface-raised-hover);
+	color: var(--text-strong);
+}
+
+.enrichment-toggle[aria-pressed="true"] {
+	background: var(--tint-brand);
+	box-shadow: var(--elevation-selected);
+	color: var(--accent-brand);
+}
+
+.enrichment-toggle:disabled {
+	opacity: 0.4;
+	cursor: not-allowed;
+}
+
+.enrichment-note {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-4);
+	margin: 0;
+	color: var(--text-subtle);
+	font-size: var(--text-label-sm);
+}
+
 .contender-name {
 	min-width: 0;
 	font-size: var(--text-body-sm);

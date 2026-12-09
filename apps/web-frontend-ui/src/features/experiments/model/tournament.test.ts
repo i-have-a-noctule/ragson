@@ -91,6 +91,7 @@ const contender = (contenderId: string, name: string | null): Contender => ({
 	strategy: "hybrid_bm25",
 	index_id: "semantic",
 	parameters: {} as Contender["parameters"],
+	query_enrichment: {},
 	provider_selections: {},
 	providers_used: [],
 });

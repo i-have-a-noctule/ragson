@@ -75,7 +75,9 @@ test("new contenders take the next free id and the saved values that differ", ()
 		strategy: "hybrid_bm25",
 		indexId: "default",
 		parameters: { retriever_candidate_count: 30 },
+		enrichment: {},
 		languageModel: null,
+		enrichmentModel: null,
 		embeddingModel: null,
 	});
 	const copy = duplicatedContender([first], first);
@@ -173,6 +175,7 @@ test("the request sends each contender with only its changes", () => {
 					strategy: "hybrid_bm25",
 					index_id: "default",
 					parameters: {},
+					query_enrichment: {},
 					providers: {},
 				},
 				{
@@ -181,6 +184,7 @@ test("the request sends each contender with only its changes", () => {
 					strategy: "hybrid_bm25",
 					index_id: "default",
 					parameters: { hybrid_bm25: { top_k: 8 } },
+					query_enrichment: {},
 					providers: { embedding: { connection_id: "local", model: "bge-m3" } },
 				},
 			],
@@ -303,4 +307,51 @@ test("a choice saves its option in the contender and in the request", () => {
 	expect(
 		withParameter(contender, answerStyle, "single_prompt").parameters,
 	).toEqual({});
+});
+
+const agentic: StrategyParameterCatalog = {
+	...simple,
+	strategy: "agentic",
+	label: "Agentic",
+	enrichment_techniques: ["rewriting"],
+};
+
+test("a new architecture keeps only the query techniques it supports", () => {
+	const enriched: ContenderDraftForTest = {
+		...newContender([], "simple", simple),
+		enrichment: { routing: {}, rewriting: { keep_original_query: true } },
+	};
+
+	expect(withStrategy(enriched, "agentic", agentic).enrichment).toEqual({
+		rewriting: { keep_original_query: true },
+	});
+});
+
+test("the name lists the query techniques in order and each one counts as a change", () => {
+	const enriched: ContenderDraftForTest = {
+		...newContender([], "simple", simple),
+		enrichment: { rewriting: {}, routing: { maximum_folders: 3 } },
+	};
+
+	expect(contenderName(enriched, simple)).toBe("Simple + Route + Rewrite");
+	expect(changedSettingCount(enriched)).toBe(3);
+	expect(withDefaults(enriched).enrichment).toEqual({});
+});
+
+test("the request sends the enabled techniques with their changed settings and model", () => {
+	const contender: ContenderDraftForTest = {
+		...newContender([], "hybrid_bm25", hybrid),
+		enrichment: { expansion: { maximum_terms: 6 } },
+		enrichmentModel: { connection_id: "openai", model: "gpt-5-mini" },
+	};
+	const read = readExperimentRequest(draft({ contenders: [contender] }), [
+		hybrid,
+	]);
+
+	expect(read.ok && read.request.contenders[0].query_enrichment).toEqual({
+		expansion: { maximum_terms: 6 },
+	});
+	expect(read.ok && read.request.contenders[0].providers).toEqual({
+		enrichment_llm: { connection_id: "openai", model: "gpt-5-mini" },
+	});
 });

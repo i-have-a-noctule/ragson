@@ -9,6 +9,7 @@ import type {
 export const ROLE_CAPABILITY: Record<ProviderRole, ProviderCapability> = {
 	llm: "llm",
 	judge_llm: "llm",
+	enrichment_llm: "llm",
 	embedding: "embedding",
 	decision: "decision",
 	rerank: "rerank",
@@ -24,6 +25,7 @@ export const CAPABILITY_LABELS: Record<ProviderCapability, string> = {
 export const ROLE_LABELS: Record<ProviderRole, string> = {
 	llm: "LLM",
 	judge_llm: "Judge LLM",
+	enrichment_llm: "Enrichment LLM",
 	embedding: "Embedding",
 	decision: "Decision",
 	rerank: "Rerank",
@@ -32,13 +34,14 @@ export const ROLE_LABELS: Record<ProviderRole, string> = {
 export const PROVIDER_ROLES: ProviderRole[] = [
 	"llm",
 	"judge_llm",
+	"enrichment_llm",
 	"embedding",
 	"decision",
 	"rerank",
 ];
 
 export const CAPABILITY_ROLES: Record<ProviderCapability, ProviderRole[]> = {
-	llm: ["llm", "judge_llm"],
+	llm: ["llm", "judge_llm", "enrichment_llm"],
 	embedding: ["embedding"],
 	decision: ["decision"],
 	rerank: ["rerank"],
@@ -74,6 +77,7 @@ export function isAwaitingBackgroundTest(
 
 const ROLE_FALLBACK_LABELS: Partial<Record<ProviderRole, string>> = {
 	judge_llm: "uses LLM",
+	enrichment_llm: "uses LLM",
 	decision: "off",
 };
 

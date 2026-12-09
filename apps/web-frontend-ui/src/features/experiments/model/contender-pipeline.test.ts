@@ -123,3 +123,17 @@ test("the agent's model sits under its turn, the index under its tools", () => {
 		shape(contenderColumns(catalog)).map((column) => column.settings),
 	).toEqual([["languageModel"], ["index"], []]);
 });
+
+test("an architecture with query techniques opens with the Query column", () => {
+	const catalog = {
+		...catalogOf("simple", ["top_k"], [[stage("vector", "retrieval")]]),
+		enrichment_techniques: ["routing" as const, "rewriting" as const],
+	};
+
+	expect(shape(contenderColumns(catalog))[0]).toEqual({
+		stages: ["query_enrichment"],
+		parameters: [],
+		settings: ["queryEnrichment"],
+	});
+	expect(contenderColumns(catalog)).toHaveLength(2);
+});

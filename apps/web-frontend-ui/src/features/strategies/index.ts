@@ -1,3 +1,4 @@
+export { enrichmentCatalogQueryOptions } from "./api/enrichment-queries";
 export {
 	parameterCatalogQueryOptions,
 	strategyKeys,
@@ -14,6 +15,15 @@ export {
 	type StageKind,
 	unstagedParameters,
 } from "./model/pipeline-stages";
+export {
+	ENRICHMENT_COPY,
+	ENRICHMENT_ORDER,
+	type EnrichmentStep,
+	type EnrichmentSummary,
+	type EnrichmentTechnique,
+	type EnrichmentTechniqueCatalog,
+	type QueryEnrichmentConfig,
+} from "./model/query-enrichment";
 export { strategiesSearchSchema } from "./model/strategies-search";
 export { NO_UNAVAILABLE_STRATEGIES } from "./model/strategy-catalog";
 export {

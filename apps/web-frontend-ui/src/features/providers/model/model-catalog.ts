@@ -22,7 +22,10 @@ import type {
 	RoleUsage,
 } from "./provider-types";
 
-const ROLES_FALLING_BACK_TO_LLM: ProviderRole[] = ["judge_llm"];
+const ROLES_FALLING_BACK_TO_LLM: ProviderRole[] = [
+	"judge_llm",
+	"enrichment_llm",
+];
 const SOURCE_ORDER: Record<CatalogModelSource, number> = {
 	role_default: 0,
 	local: 1,
@@ -204,6 +207,7 @@ const MAX_CONNECTION_CATALOG_MATCHES = 25;
 
 const FALLBACK_DESCRIPTIONS: Partial<Record<ProviderRole, string>> = {
 	judge_llm: "Uses the LLM connection",
+	enrichment_llm: "Uses the LLM connection",
 	decision: "Correctness judge turned off",
 };
 

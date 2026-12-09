@@ -27,6 +27,7 @@ import {
 	useRoleDefault,
 } from "@/features/providers";
 import {
+	enrichmentCatalogQueryOptions,
 	listedStrategyOf,
 	type StrategyName,
 	strategyNamesOf,
@@ -103,6 +104,10 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 	// The shared models are the role defaults of the Models screen; a contender may pick its own.
 	const sharedEmbedding = useRoleDefault("embedding");
 	const sharedLanguageModel = useRoleDefault("llm")?.model ?? null;
+	const sharedEnrichmentModel =
+		useRoleDefault("enrichment_llm")?.model ?? sharedLanguageModel;
+	const enrichmentCatalog =
+		useQuery(enrichmentCatalogQueryOptions()).data ?? [];
 	const correctnessJudge = useRoleDefault("decision");
 	const submitExperiment = useSubmitExperiment();
 	const knowledgeBaseChoices = orderKnowledgeBaseChoices(
@@ -586,6 +591,8 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 										knowledgeBaseId={knowledgeBaseId}
 										sharedEmbedding={sharedEmbedding}
 										sharedLanguageModel={sharedLanguageModel}
+										sharedEnrichmentModel={sharedEnrichmentModel}
+										enrichmentCatalog={enrichmentCatalog}
 										providers={providers}
 										canRemove={contenders.length > 1}
 										onChange={(next) => replaceAt(position, next)}

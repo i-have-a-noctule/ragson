@@ -17,10 +17,13 @@ export function useSubmitExperiment() {
 						...request,
 						contenders: request.contenders.map((contender) => ({
 							...contender,
-							// The generated type marks every defaulted parameter as required; the backend fills
-							// in the ones a contender leaves out, so only its changed ones are sent.
+							// The generated type marks every defaulted parameter and enrichment setting as
+							// required; the backend fills in the ones a contender leaves out, so only its
+							// changed ones are sent.
 							parameters:
 								contender.parameters as ContenderRequestBody["parameters"],
+							query_enrichment:
+								contender.query_enrichment as ContenderRequestBody["query_enrichment"],
 						})),
 					},
 				}),

@@ -868,6 +868,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/rag/query-enrichment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Query Enrichment Catalog */
+        get: operations["get_query_enrichment_catalog_rag_query_enrichment_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/rag/strategies/parameters": {
         parameters: {
             query?: never;
@@ -1398,6 +1415,11 @@ export interface components {
              */
             exclude_stale: boolean;
             /**
+             * Root Folders
+             * @default []
+             */
+            root_folders: string[];
+            /**
              * Statuses
              * @default []
              */
@@ -1494,6 +1516,8 @@ export interface components {
             provider_selections: components["schemas"]["ProviderSelections"];
             /** Providers Used */
             providers_used?: components["schemas"]["ProviderProvenance"][];
+            /** @default {} */
+            query_enrichment: components["schemas"]["QueryEnrichmentConfig"];
             /**
              * Strategy
              * @enum {string}
@@ -1580,6 +1604,8 @@ export interface components {
             parameters: components["schemas"]["StrategyParameterSet"];
             /** @default {} */
             providers: components["schemas"]["ProviderSelections"];
+            /** @default {} */
+            query_enrichment: components["schemas"]["QueryEnrichmentConfig"];
             /**
              * Strategy
              * @enum {string}
@@ -1675,6 +1701,15 @@ export interface components {
              * @default 0
              */
             testsets_copied: number;
+        };
+        /** DecompositionSettings */
+        DecompositionSettings: {
+            /**
+             * Sub-questions
+             * @description The most sub-questions the model splits a question into. Each one adds a search.
+             * @default 3
+             */
+            maximum_sub_questions: number;
         };
         /** DocumentChunkingPreview */
         DocumentChunkingPreview: {
@@ -1772,6 +1807,74 @@ export interface components {
             size_bytes?: number | null;
             /** Title */
             title: string;
+        };
+        /** EnrichmentStep */
+        EnrichmentStep: {
+            /** Latency Ms */
+            latency_ms: number;
+            /**
+             * Root Folders
+             * @default []
+             */
+            root_folders: string[];
+            /** Search Queries */
+            search_queries: string[];
+            technique: components["schemas"]["EnrichmentTechnique"];
+            /**
+             * @default {
+             *       "cached_prompt_tokens": 0,
+             *       "completion_tokens": 0,
+             *       "prompt_tokens": 0
+             *     }
+             */
+            usage: components["schemas"]["ModelUsage"];
+        };
+        /** EnrichmentSummary */
+        EnrichmentSummary: {
+            /**
+             * Root Folders
+             * @default []
+             */
+            root_folders: string[];
+            /**
+             * Route Widened
+             * @default false
+             */
+            route_widened: boolean;
+            /** Search Queries */
+            search_queries: string[];
+            /**
+             * Steps
+             * @default []
+             */
+            steps: components["schemas"]["EnrichmentStep"][];
+        };
+        /**
+         * EnrichmentTechnique
+         * @enum {string}
+         */
+        EnrichmentTechnique: "routing" | "rewriting" | "decomposition" | "expansion" | "hypothetical_answer";
+        /** EnrichmentTechniqueCatalog */
+        EnrichmentTechniqueCatalog: {
+            /**
+             * Available
+             * @default true
+             */
+            available: boolean;
+            /** Description */
+            description: string;
+            /** Label */
+            label: string;
+            /**
+             * Model Role
+             * @enum {string}
+             */
+            model_role: "enrichment_llm" | "decision";
+            /** Parameters */
+            parameters: components["schemas"]["ParameterSpec"][];
+            technique: components["schemas"]["EnrichmentTechnique"];
+            /** Unavailable Reason */
+            unavailable_reason?: string | null;
         };
         /** EvaluationCase */
         EvaluationCase: {
@@ -1951,6 +2054,8 @@ export interface components {
             providers: components["schemas"]["ProviderSelections"];
             /** Query */
             query: string;
+            /** @default {} */
+            query_enrichment: components["schemas"]["QueryEnrichmentConfig"];
             /**
              * Strategy
              * @enum {string}
@@ -1977,6 +2082,15 @@ export interface components {
             random_seed: number;
             /** Request Timeout Seconds */
             request_timeout_seconds: number;
+        };
+        /** ExpansionSettings */
+        ExpansionSettings: {
+            /**
+             * Related terms
+             * @description The most related terms the model adds to each search query.
+             * @default 4
+             */
+            maximum_terms: number;
         };
         /** Experiment */
         Experiment: {
@@ -2351,6 +2465,15 @@ export interface components {
              * @default 5
              */
             top_k: number;
+        };
+        /** HypotheticalAnswerSettings */
+        HypotheticalAnswerSettings: {
+            /**
+             * Search the original query too
+             * @description Also search each query next to its hypothetical answer, and fuse the lists.
+             * @default true
+             */
+            keep_original_query: boolean;
         };
         /** IndexBatchDeleteRequest */
         IndexBatchDeleteRequest: {
@@ -3132,7 +3255,7 @@ export interface components {
          * ProviderRole
          * @enum {string}
          */
-        ProviderRole: "llm" | "judge_llm" | "embedding" | "decision" | "rerank";
+        ProviderRole: "llm" | "judge_llm" | "enrichment_llm" | "embedding" | "decision" | "rerank";
         /** ProviderSelection */
         ProviderSelection: {
             /** Connection Id */
@@ -3144,6 +3267,7 @@ export interface components {
         ProviderSelections: {
             decision?: components["schemas"]["ProviderSelection"] | null;
             embedding?: components["schemas"]["ProviderSelection"] | null;
+            enrichment_llm?: components["schemas"]["ProviderSelection"] | null;
             judge_llm?: components["schemas"]["ProviderSelection"] | null;
             llm?: components["schemas"]["ProviderSelection"] | null;
             rerank?: components["schemas"]["ProviderSelection"] | null;
@@ -3170,6 +3294,17 @@ export interface components {
             supports_live_model_listing: boolean;
             /** User Selectable Capabilities */
             user_selectable_capabilities: boolean;
+        };
+        /**
+         * QueryEnrichmentConfig
+         * @description A technique is on when its settings are present.
+         */
+        QueryEnrichmentConfig: {
+            decomposition?: components["schemas"]["DecompositionSettings"] | null;
+            expansion?: components["schemas"]["ExpansionSettings"] | null;
+            hypothetical_answer?: components["schemas"]["HypotheticalAnswerSettings"] | null;
+            rewriting?: components["schemas"]["RewritingSettings"] | null;
+            routing?: components["schemas"]["RoutingSettings"] | null;
         };
         /**
          * QueryType
@@ -3203,6 +3338,7 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            enrichment?: components["schemas"]["EnrichmentSummary"] | null;
             /**
              * Index Id
              * @default default
@@ -3314,6 +3450,15 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** RewritingSettings */
+        RewritingSettings: {
+            /**
+             * Search the original question too
+             * @description Also search the question as the user wrote it, and fuse it with the rewrite.
+             * @default false
+             */
+            keep_original_query: boolean;
+        };
         /** RoleDefaultsView */
         RoleDefaultsView: {
             /** Defaults */
@@ -3328,6 +3473,21 @@ export interface components {
             verifications?: {
                 [key: string]: components["schemas"]["ModelVerification"];
             };
+        };
+        /** RoutingSettings */
+        RoutingSettings: {
+            /**
+             * Folders per question
+             * @description The most root folders one question is searched in, the likeliest first.
+             * @default 2
+             */
+            maximum_folders: number;
+            /**
+             * Minimum folder probability
+             * @description A folder is searched when the decision model gives it at least this probability. When no folder passes, the search uses the whole index.
+             * @default 0.5
+             */
+            minimum_probability: number;
         };
         /**
          * RunStatus
@@ -3502,6 +3662,8 @@ export interface components {
             available: boolean;
             /** Description */
             description: string;
+            /** Enrichment Techniques */
+            enrichment_techniques?: components["schemas"]["EnrichmentTechnique"][];
             /** Label */
             label: string;
             /** Parameters */
@@ -5984,6 +6146,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_query_enrichment_catalog_rag_query_enrichment_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnrichmentTechniqueCatalog"][];
                 };
             };
         };

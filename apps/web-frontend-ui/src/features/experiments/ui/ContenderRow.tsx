@@ -1,38 +1,20 @@
 import { useQuery } from "@tanstack/react-query";
-import {
-	Copy,
-	Cpu,
-	Hash,
-	Info,
-	LayoutGrid,
-	ListChecks,
-	RotateCcw,
-	ToggleLeft,
-	X,
-} from "lucide-react";
+import { Copy, Cpu, Info, LayoutGrid, RotateCcw, X } from "lucide-react";
 import {
 	DEFAULT_INDEX_ID,
 	indexesOfEveryEmbeddingModelQueryOptions,
 } from "@/features/knowledge-bases";
 import type { ProviderSelection, ProvidersState } from "@/features/providers";
 import {
-	formatParameterValue,
-	type ParameterSpec,
-	railBoundsOf,
+	type EnrichmentTechniqueCatalog,
 	type StrategyDirectory,
 	type StrategyName,
 	type StrategyParameterCatalog,
-	stepOf,
 	strategyLabelOf,
 	type UnavailableStrategies,
 } from "@/features/strategies";
 import { formatInt } from "@/shared/lib/format";
-import {
-	CompactBooleanSetting,
-	CompactChoiceSetting,
-	CompactField,
-	CompactNumberSetting,
-} from "@/shared/ui/CompactSetting";
+import { CompactField } from "@/shared/ui/CompactSetting";
 import { IconButton } from "@/shared/ui/IconButton";
 import {
 	Select,
@@ -59,6 +41,8 @@ import {
 } from "../model/contender-index";
 import { contenderColumns } from "../model/contender-pipeline";
 import { ContenderModelPicker } from "./ContenderModelPicker";
+import { ParameterSettingControl } from "./ParameterSettingControl";
+import { QueryEnrichmentControl } from "./QueryEnrichmentControl";
 
 interface ContenderRowProps {
 	position: number;
@@ -69,19 +53,14 @@ interface ContenderRowProps {
 	knowledgeBaseId: string | null;
 	sharedEmbedding: ProviderSelection | null;
 	sharedLanguageModel: string | null;
+	sharedEnrichmentModel: string | null;
+	enrichmentCatalog: readonly EnrichmentTechniqueCatalog[];
 	providers: ProvidersState;
 	canRemove: boolean;
 	onChange: (contender: ContenderDraft) => void;
 	onStrategyChange: (strategy: StrategyName) => void;
 	onDuplicate: () => void;
 	onRemove: () => void;
-}
-
-function guidanceOf(spec: ParameterSpec): string {
-	const parts = [`Default ${formatParameterValue(spec, spec.default)}`];
-	if (spec.recommended_range)
-		parts.push(`recommended ${spec.recommended_range}`);
-	return `${spec.title}: ${parts.join(", ")}. ${spec.description}`.trim();
 }
 
 function ArchitectureSwitch({
@@ -117,64 +96,6 @@ function ArchitectureSwitch({
 				);
 			})}
 		</fieldset>
-	);
-}
-
-function ParameterControl({
-	contender,
-	spec,
-	error,
-	onChange,
-}: {
-	contender: ContenderDraft;
-	spec: ParameterSpec;
-	error: string | undefined;
-	onChange: (contender: ContenderDraft) => void;
-}) {
-	const id = `${contender.contenderId}-${spec.name}`;
-	const value = parameterValueOf(contender, spec);
-	const frame = {
-		id,
-		label: spec.title,
-		guidance: guidanceOf(spec),
-		isChanged: spec.name in contender.parameters,
-		error,
-	};
-	if (spec.type === "boolean")
-		return (
-			<CompactBooleanSetting
-				{...frame}
-				icon={ToggleLeft}
-				checked={Boolean(value)}
-				onCheckedChange={(checked) =>
-					onChange(withParameter(contender, spec, checked))
-				}
-			/>
-		);
-	if (spec.type === "choice")
-		return (
-			<CompactChoiceSetting
-				{...frame}
-				icon={ListChecks}
-				value={String(value)}
-				options={spec.options}
-				onValueChange={(next) => onChange(withParameter(contender, spec, next))}
-			/>
-		);
-	const range = railBoundsOf(spec) ?? {
-		minimum: 0,
-		maximum: Math.max(Number(spec.default) * 2, stepOf(spec)),
-		step: stepOf(spec),
-	};
-	return (
-		<CompactNumberSetting
-			{...frame}
-			icon={Hash}
-			guidance={`${frame.guidance} From ${range.minimum} to ${range.maximum}.`}
-			value={Number(value)}
-			range={range}
-			onValueChange={(next) => onChange(withParameter(contender, spec, next))}
-		/>
 	);
 }
 
@@ -275,6 +196,8 @@ export function ContenderRow({
 	knowledgeBaseId,
 	sharedEmbedding,
 	sharedLanguageModel,
+	sharedEnrichmentModel,
+	enrichmentCatalog,
 	providers,
 	canRemove,
 	onChange,
@@ -285,17 +208,34 @@ export function ContenderRow({
 	const number = position + 1;
 	const changedCount = changedSettingCount(contender);
 	const errors = contenderParameterErrors(contender, catalog);
-	const setting = (kind: ContenderSetting) =>
-		kind === "index" ? (
-			<IndexControl
-				key={kind}
-				contender={contender}
-				knowledgeBaseId={knowledgeBaseId}
-				sharedEmbedding={sharedEmbedding}
-				providers={providers}
-				onChange={onChange}
-			/>
-		) : (
+	const supportedTechniques = enrichmentCatalog.filter((entry) =>
+		(catalog?.enrichment_techniques ?? []).includes(entry.technique),
+	);
+	const setting = (kind: ContenderSetting) => {
+		if (kind === "queryEnrichment")
+			return (
+				<QueryEnrichmentControl
+					key={kind}
+					position={number}
+					contender={contender}
+					techniques={supportedTechniques}
+					providers={providers}
+					sharedEnrichmentModel={sharedEnrichmentModel}
+					onChange={onChange}
+				/>
+			);
+		if (kind === "index")
+			return (
+				<IndexControl
+					key={kind}
+					contender={contender}
+					knowledgeBaseId={knowledgeBaseId}
+					sharedEmbedding={sharedEmbedding}
+					providers={providers}
+					onChange={onChange}
+				/>
+			);
+		return (
 			<CompactField
 				key={kind}
 				id={`${contender.contenderId}-${kind}`}
@@ -316,6 +256,7 @@ export function ContenderRow({
 				/>
 			</CompactField>
 		);
+	};
 	return (
 		<li
 			className="contender-row"
@@ -376,12 +317,16 @@ export function ContenderRow({
 						<div className="contender-stage-settings">
 							{column.settings.map(setting)}
 							{column.parameters.map((spec) => (
-								<ParameterControl
+								<ParameterSettingControl
 									key={spec.name}
-									contender={contender}
+									id={`${contender.contenderId}-${spec.name}`}
 									spec={spec}
+									value={parameterValueOf(contender, spec)}
+									isChanged={spec.name in contender.parameters}
 									error={errors[spec.name]}
-									onChange={onChange}
+									onValueChange={(value) =>
+										onChange(withParameter(contender, spec, value))
+									}
 								/>
 							))}
 							{column.settings.length + column.parameters.length === 0 && (

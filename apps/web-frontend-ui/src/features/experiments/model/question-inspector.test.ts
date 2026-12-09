@@ -111,6 +111,7 @@ const contender = (contenderId: string): Contender => ({
 	strategy: "simple",
 	index_id: "default",
 	parameters: {} as Contender["parameters"],
+	query_enrichment: {},
 	provider_selections: {},
 	providers_used: [],
 });
