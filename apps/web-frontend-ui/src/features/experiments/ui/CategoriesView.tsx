@@ -1,6 +1,5 @@
 import type { UseQueryResult } from "@tanstack/react-query";
 import { Grid3x3, LayoutGrid, Target } from "lucide-react";
-import { useStrategyDirectory } from "@/features/strategies";
 import { categoryLabel } from "@/features/testsets";
 import { formatPercent } from "@/shared/lib/format";
 import { EmptyState } from "@/shared/ui/EmptyState";
@@ -29,7 +28,6 @@ import {
 	categoryMetricColumn,
 	categoryWinRates,
 } from "../model/category-comparison";
-import { contenderLabel } from "../model/contender-labels";
 import type { ExperimentDetailSearch } from "../model/experiment-detail-search";
 import type { Experiment, ExperimentReport } from "../model/experiment-types";
 import {
@@ -41,6 +39,7 @@ import { ReportGate } from "./ReportGate";
 
 function CategoryMatrix({
 	experiment,
+	names,
 	rows,
 	label,
 	direction,
@@ -48,13 +47,13 @@ function CategoryMatrix({
 	hasMeter,
 }: {
 	experiment: Experiment;
+	names: ReadonlyMap<string, string>;
 	rows: readonly CategoryRow[];
 	label: string;
 	direction: ScoreboardColumn["direction"];
 	format: (value: number) => string;
 	hasMeter: boolean;
 }) {
-	const directory = useStrategyDirectory();
 	return (
 		<Table variant="matrix" containerClassName="table-scroll-capped">
 			<caption className="sr-only">{label}</caption>
@@ -63,13 +62,15 @@ function CategoryMatrix({
 					<TableHead scope="col" icon={LayoutGrid}>
 						Category
 					</TableHead>
-					{experiment.contenders.map((contender, position) => (
+					{experiment.contenders.map((contender) => (
 						<TableHead
 							key={contender.contender_id}
 							scope="col"
-							title={contenderLabel(contender, directory)}
+							title={names.get(contender.contender_id)}
 						>
-							<span className="mc-mono">{position + 1}</span>
+							<span className="matrix-column-name">
+								{names.get(contender.contender_id)}
+							</span>
 						</TableHead>
 					))}
 				</TableRow>
@@ -120,6 +121,7 @@ function CategoryMatrix({
 interface CategoriesViewProps {
 	experiment: Experiment;
 	reportQuery: UseQueryResult<ExperimentReport>;
+	names: ReadonlyMap<string, string>;
 	metric: string | undefined;
 	onSearch: (next: Partial<ExperimentDetailSearch>) => void;
 }
@@ -127,6 +129,7 @@ interface CategoriesViewProps {
 export function CategoriesView({
 	experiment,
 	reportQuery,
+	names,
 	metric,
 	onSearch,
 }: CategoriesViewProps) {
@@ -146,7 +149,6 @@ export function CategoriesView({
 				icon={Target}
 				title={`${metricColumn.label} per category`}
 				titleId="experiment-category-metric-title"
-				span={isTournament ? 7 : 12}
 				aside={
 					<span className="category-metric-picker">
 						<Label htmlFor="experiment-category-metric" icon={Target}>
@@ -172,6 +174,7 @@ export function CategoriesView({
 			>
 				<CategoryMatrix
 					experiment={experiment}
+					names={names}
 					rows={metricRows}
 					label={`${metricColumn.label} per category and contender`}
 					direction={metricColumn.direction}
@@ -187,12 +190,12 @@ export function CategoriesView({
 					icon={Grid3x3}
 					title="Win rate per category"
 					titleId="experiment-category-win-rate-title"
-					span={5}
 				>
 					<ReportGate query={reportQuery} label="Loading the win rates">
 						{(report) => (
 							<CategoryMatrix
 								experiment={experiment}
+								names={names}
 								rows={categoryWinRates(report)}
 								label="Average win rate per category and contender"
 								direction="higher"

@@ -18,6 +18,7 @@ The token values below are the ones in `apps/web-frontend-ui/src/shared/styles/t
 6. **Dense but calm.** Body text is 14px. Labels are 12-13px. Numbers and identifiers use the mono font. Large light display type is not used in the console.
 7. **A frame has to earn its place.** A box (a fill with radius, a stroke, or both) is a role, not a layout tool. Group content with headings, space and hairlines first. Only the four roles in section 4 ("Earned containers") get a frame, and a frame never sits inside another frame, except a control or the current selection.
 8. **Three levels of navigation, never more.** The sidebar opens a section (level 1). A child screen in the same section opens in place, with a Back arrow (level 2). A drawer or dialog does one short task on top of a screen (level 3). A drawer never opens another drawer or dialog, and the primary action of a section never opens one: it goes to its own screen. Section 6, "Navigation levels", has the rules.
+9. **Predictable before clever.** The same thing has one name, one format and one place on every screen, so the user never has to learn a screen twice. Section 8, "Predictability", lists the rules that keep the console obvious.
 
 ---
 
@@ -236,7 +237,7 @@ Current map:
 
 | Section | Level 2 screens | Level 3 overlays |
 |---|---|---|
-| Experiments | New experiment (primary), experiment detail | The cases of one pairing (from a win-rate cell), the answers to one question (Compare on a row of the Questions tab), the query enrichment techniques (from an info button in the Query column of New experiment, or its Contenders heading) |
+| Experiments | New experiment (primary), experiment detail (tabs: Overview, Scoreboard, Latency, Categories, Questions, Details), the comparison of two experiments | The cases of one pairing (from a head to head cell), the answers to one question (Compare on a row of the Questions tab), the query enrichment techniques (from an info button in the Query column of New experiment, or its Contenders heading) |
 | Knowledge bases | New knowledge base (primary), build an index (a Build index action on each ready row, or the Indexes tab of the details), knowledge base details (tabs: Files, Indexes, Details) | Default index chooser, file handling explainer, chunking explainer, chunking preview |
 | Testsets | New testset (primary), generate a testset, testset editor (tabs: Cases, How it was made, Experiments, Details) | None (a testset keeps the knowledge base it was written for) |
 | Architectures | None (the selected architecture is a level 1 selection) | None |
@@ -271,7 +272,7 @@ A data canvas (role 4 in "Earned containers"): dashboard instruments and stat gr
 The unframed group for configure and detail screens (Architectures, Models, Storage, drawers). A heading row (14px medium Paper title, 16px icon, optional meta or actions on the right), then the content on the parent surface. Two sections that follow each other are split by one hairline and 24px of space. A section never gets a fill or a stroke.
 
 ### Tabs
-Tabs that switch the whole body of a screen (Models: Default models and Connections; Architectures: Settings and How it works) are underline tabs: a hairline under the row, a 2px violet line under the current tab. The segmented control is for a view switch inside one component. A tab count is a 6px-radius mono badge on Graphite; on the current tab it turns violet on `--tint-brand`. The focus ring sits inside the tab (`outline-offset: -2px`), because the tab row scrolls and clips anything outside it. Use tabs for stages that change the columns (Knowledge bases); to narrow one list by a value (Testsets by knowledge base and source, Experiments by knowledge base), use filter selects in the data table toolbar instead.
+Tabs that switch the whole body of a screen (Models: Default models and Connections; Architectures: Settings and How it works) are underline tabs: a hairline under the row, a 2px violet line under the current tab. The segmented control is for a view switch inside one component. A tab count is a 6px-radius mono badge on Graphite; on the current tab it turns violet on `--tint-brand`. The focus ring sits inside the tab (`outline-offset: -2px`), because the tab row scrolls and clips anything outside it. To narrow one list of records by a value, use filter selects in the data table toolbar, never tabs. A list whose records have a state shows it the same way everywhere: a Status column with a `StatusPill` and a status filter (Knowledge bases by status; Testsets by status, knowledge base and source; Experiments by knowledge base).
 
 ### Status pill (`shared/ui/StatusPill`)
 22px high, 6px radius, Graphite fill, 12px medium text, a 13px icon from the status table. Failed pills use `--tint-error` and Coral text.
@@ -347,7 +348,31 @@ Pipeline stages are 8px-radius nodes on Carbon with a teal 1px inset, joined by 
 
 ---
 
-## 8. Motion
+## 8. Predictability
+
+These rules come from a critique of the whole console: each one fixes a mistake that showed up on more than one screen. Check every UI change against them, the same way as the earned containers, the button ladder and the navigation levels.
+
+1. **One name per thing.** An architecture, a metric, a role or a record has one label on every screen, read from one source (the strategy catalog, `ROLE_LABELS`, the metric columns). Never a short label in one place and a long one in another, and never two words for one score ("correct", "quality", "judge score").
+2. **Names, not numbers.** A contender or a record shows by its name in every table, chart head, drawer title and tooltip. A position ("1", "2 against 3") is never an identifier. A contender gets a name made from what it changes (`contenderName`), and the user can type another one.
+3. **One answer per question.** A screen gives one answer to "who is best": the quality verdict. Other panels are evidence and never crown their own winner. A pairing inside the even band (45% to 55%) reads "even" in a neutral tone; only a clear win is violet.
+4. **One format per value.** A score is a percentage everywhere it shows, never a 0 to 1 decimal in one view and a percentage in another. Times use `formatSeconds` or `formatStageTime`, costs `formatCost`.
+5. **Same task, same place.** Actions on the whole record sit in the page header; actions of one tab sit at the top of that tab; Rename and Delete sit in the Details tab. One task has one entry point (Compare with another experiment is the header picker, nowhere else).
+6. **Back returns to the screen that opened it**, with its tab and filters (section 6, rule 3). A link from another screen sends its origin in a search param (`fromTestset`, `knowledgeBase`, `from`).
+7. **Data gets the width.** The workspace is wide enough that a comparison table does not scroll sideways while the window has empty space. Two comparison tables stack; they never sit side by side and clip their last column.
+8. **State shows the same way in every list.** A record with a state has a Status column with a `StatusPill` and a status filter in the toolbar. Failures show on the row and in the sidebar status line.
+9. **A failure says its cause in the console.** An error names what failed, where and why (the run, the question, the stage, the message). Never "check the backend logs".
+10. **Coral is for failures only.** A wrong answer or a lost pairing is a result, not an error: it takes a neutral tone. A failed run is coral.
+11. **Paid work shows its size first.** An action that starts paid model calls shows how many before the click (`describeModelCalls`). One that spends money without making anything new (Re-score) asks for a second click through `ConfirmButton`.
+12. **Summary first in dense forms.** Repeated items (contenders) show as one line that says what differs; one item is open at a time. Rare settings (parallel runs) sit under an Advanced collapsible.
+13. **Controls look like what they do.** An on and off choice is a switch (`role="switch"` with a track), never a grey bar that reads as a text field. A choice between more than four options is a `Select`, not a segmented control.
+14. **Unsaved work asks before it is lost.** A form that is not saved warns before a navigation or a reload throws it away (`useBlocker`).
+15. **No frame in a data canvas.** A table inside a `Panel` has no frame of its own; the panel is already the canvas.
+
+Self-check before a UI change is done: for each label, number, action and colour you added, check that the same thing has the same name, format, place and tone on every other screen.
+
+---
+
+## 9. Motion
 
 - Feedback: 150ms color and background transitions.
 - The sidebar width changes in 200ms, linear.
@@ -357,7 +382,7 @@ Pipeline stages are 8px-radius nodes on Carbon with a teal 1px inset, joined by 
 
 ---
 
-## 9. Do and do not
+## 10. Do and do not
 
 ### Do
 - Open every screen with the page header, then a figure strip of real totals, then panels.
@@ -391,7 +416,7 @@ Pipeline stages are 8px-radius nodes on Carbon with a teal 1px inset, joined by 
 
 ---
 
-## 10. Agent quick reference
+## 11. Agent quick reference
 
 - Surfaces: `#000000` canvas, `#0e0f11` panel and sidebar, `#141617` nested, `#1d2023` raised.
 - Text: `#ffffff` strong, `#cfcfd3` body, `#a1a1aa` muted, `#8d8d96` subtle.
@@ -405,3 +430,4 @@ Pipeline stages are 8px-radius nodes on Carbon with a teal 1px inset, joined by 
 - Frames: only floating layers, controls, the current selection and data canvases. No frame inside a frame.
 - Fonts: Inter 400/500, JetBrains Mono for data.
 - Navigation: level 1 is the sidebar section, level 2 is a child route in the same section with a `BackLink`, level 3 is one drawer or dialog. No drawer on a drawer. The primary action of a section opens a level 2 screen.
+- Predictability: one name, one format and one place per thing; names, never numbers; one verdict per screen; coral only for failures; paid work shows its size first (section 8).

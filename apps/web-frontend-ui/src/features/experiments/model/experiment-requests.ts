@@ -6,8 +6,8 @@ import {
 import type { StrategyParameterCatalog } from "@/features/strategies";
 import {
 	type ContenderDraft,
-	contenderName,
 	contenderParameterErrors,
+	contenderTitle,
 } from "./contender-draft";
 import type {
 	ContenderRequest,
@@ -34,7 +34,7 @@ const contenderRequest = (
 	catalog: StrategyParameterCatalog | undefined,
 ): ContenderRequest => ({
 	contender_id: contender.contenderId,
-	name: contenderName(contender, catalog),
+	name: contenderTitle(contender, catalog),
 	strategy: contender.strategy,
 	index_id: contender.indexId,
 	parameters: Object.keys(contender.parameters).length

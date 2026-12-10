@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { testsetAttentionOf } from "./testset-readiness";
+import { testsetAttentionOf, testsetStatusOf } from "./testset-readiness";
 
 const knowledgeBases = [
 	{ id: "indexed", ingested: true },
@@ -50,4 +50,19 @@ test("reads only the first linked knowledge base", () => {
 			knowledgeBases,
 		),
 	).toBeNull();
+});
+
+test("a testset is ready to run or needs attention", () => {
+	expect(
+		testsetStatusOf(
+			{ case_count: 3, knowledge_base_ids: ["indexed"] },
+			knowledgeBases,
+		),
+	).toBe("ready");
+	expect(
+		testsetStatusOf(
+			{ case_count: 3, knowledge_base_ids: ["not-indexed"] },
+			knowledgeBases,
+		),
+	).toBe("attention");
 });

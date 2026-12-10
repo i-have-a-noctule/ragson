@@ -10,6 +10,7 @@ import { useHoldsSpreadsheet } from "../api/knowledge-base-queries";
 import { DEFAULT_INDEX_ID, describeChunking } from "../model/chunkers";
 import type { ChunkingConfig } from "../model/knowledge-base-types";
 import { embeddingReadiness } from "../model/step-readiness";
+import { CreationStepHeading } from "./CreationStepHeading";
 import { EmbeddingPicker } from "./EmbeddingPicker";
 import { IndexBuildStatus } from "./IndexBuildStatus";
 import { ReadinessHint } from "./ReadinessHint";
@@ -64,10 +65,13 @@ export function IndexStep({
 		>
 			<StepBar
 				heading={
-					<h2 className="panel-title" id="index-step-title">
-						<Database className="title-icon" aria-hidden="true" />
+					<CreationStepHeading
+						step="index"
+						titleId="index-step-title"
+						icon={Database}
+					>
 						Build the default index
-					</h2>
+					</CreationStepHeading>
 				}
 				actions={
 					!builtWith && (

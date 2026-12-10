@@ -7,7 +7,12 @@ import { RESULT_VIEW_IDS } from "./result-views";
 const DUEL_SEPARATOR = "~";
 
 export const experimentDetailSearchSchema = z.object({
-	baseline: z.string().optional(),
+	/** The other experiment of a two-experiment comparison; the baseline is always a contender. */
+	compare: z.string().min(1).optional().catch(undefined),
+	/** Where Back returns: the test set editor that opened this screen. */
+	fromTestset: z.string().min(1).optional().catch(undefined),
+	/** The knowledge base filter of the Experiments list, kept for Back. */
+	knowledgeBase: z.string().min(1).optional().catch(undefined),
 	tie: z.enum(["latency", "cost"]).optional().catch(undefined),
 	duel: z.string().min(1).optional().catch(undefined),
 	view: z.enum(RESULT_VIEW_IDS).optional().catch(undefined),

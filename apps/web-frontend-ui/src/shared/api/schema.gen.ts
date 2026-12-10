@@ -107,6 +107,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/experiments/batch-delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Batch Delete Experiments */
+        post: operations["batch_delete_experiments_experiments_batch_delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/experiments/execution-defaults": {
         parameters: {
             query?: never;
@@ -135,10 +152,12 @@ export interface paths {
         get: operations["get_experiment_experiments__experiment_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** Remove Experiment */
+        delete: operations["remove_experiment_experiments__experiment_id__delete"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** Update Experiment */
+        patch: operations["update_experiment_experiments__experiment_id__patch"];
         trace?: never;
     };
     "/experiments/{experiment_id}/comparison": {
@@ -2301,6 +2320,11 @@ export interface components {
             /** Testset Name */
             testset_name: string;
         };
+        /** ExperimentBatchDeleteRequest */
+        ExperimentBatchDeleteRequest: {
+            /** Experiment Ids */
+            experiment_ids: string[];
+        };
         /** ExperimentComparison */
         ExperimentComparison: {
             baseline: components["schemas"]["ExperimentSummary"];
@@ -2312,6 +2336,11 @@ export interface components {
             judge_changed: boolean;
             /** Scorecard Differences */
             scorecard_differences: components["schemas"]["ScorecardDifference"][];
+        };
+        /** ExperimentRename */
+        ExperimentRename: {
+            /** Name */
+            name: string;
         };
         /** ExperimentReport */
         ExperimentReport: {
@@ -2366,6 +2395,11 @@ export interface components {
         };
         /** ExperimentSummary */
         ExperimentSummary: {
+            /**
+             * Contender Names
+             * @default []
+             */
+            contender_names: string[];
             /**
              * Created At
              * Format: date-time
@@ -4741,6 +4775,39 @@ export interface operations {
             };
         };
     };
+    batch_delete_experiments_experiments_batch_delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExperimentBatchDeleteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchDeleteResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_execution_defaults_experiments_execution_defaults_get: {
         parameters: {
             query?: never;
@@ -4771,6 +4838,70 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Experiment"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_experiment_experiments__experiment_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                experiment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_experiment_experiments__experiment_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                experiment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExperimentRename"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

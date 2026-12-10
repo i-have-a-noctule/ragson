@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import {
+	Activity,
 	Clock,
 	Database,
 	Filter,
@@ -26,6 +27,7 @@ import {
 	DataTableRowLink,
 } from "@/shared/ui/DataTable";
 import { EmptyState } from "@/shared/ui/EmptyState";
+import { StatusPill } from "@/shared/ui/StatusPill";
 import {
 	Select,
 	SelectContent,
@@ -36,6 +38,7 @@ import {
 import { useDeleteTestsets } from "../api/testset-mutations";
 import {
 	countOfSource,
+	countOfStatus,
 	filteredTestsets,
 	isTestsetSource,
 	knowledgeBaseFilterOptions,
@@ -45,7 +48,13 @@ import {
 	type TestsetsSearch,
 } from "../model/testset-filters";
 import { NO_KNOWLEDGE_BASE_LABEL } from "../model/testset-knowledge-bases";
-import { testsetAttentionOf } from "../model/testset-readiness";
+import {
+	isTestsetStatus,
+	TESTSET_STATUS_TITLES,
+	TESTSET_STATUSES,
+	testsetAttentionOf,
+	testsetStatusOf,
+} from "../model/testset-readiness";
 import type { TestsetSummary } from "../model/testset-types";
 import { TestsetAttentionMark } from "./TestsetAttentionMark";
 import { TestsetSourceTag } from "./TestsetSourceTag";
@@ -53,6 +62,7 @@ import { TestsetSourceTag } from "./TestsetSourceTag";
 const TESTSET_DELETE_CONFIRMATION = "Delete for good";
 const ALL_KNOWLEDGE_BASES = "all-knowledge-bases";
 const ALL_SOURCES = "all-sources";
+const ALL_STATUSES = "all-statuses";
 
 const countLabel = (count: number) =>
 	`${formatInt(count)} ${count === 1 ? "test set" : "test sets"}`;
@@ -110,6 +120,23 @@ function columnsFor(
 			},
 		},
 		{
+			id: "status",
+			header: "Status",
+			icon: Activity,
+			sortValue: (testset) =>
+				TESTSET_STATUSES.indexOf(testsetStatusOf(testset, knowledgeBases)),
+			cell: (testset) =>
+				testsetStatusOf(testset, knowledgeBases) === "ready" ? (
+					<StatusPill
+						status="done"
+						label={TESTSET_STATUS_TITLES.ready}
+						showsMarker={false}
+					/>
+				) : (
+					<StatusPill status="failed" label={TESTSET_STATUS_TITLES.attention} />
+				),
+		},
+		{
 			id: "knowledge-base",
 			header: "Knowledge base",
 			icon: Layers,
@@ -159,6 +186,7 @@ function columnsFor(
 }
 
 interface TestsetListProps {
+	tableStatus: "pending" | "success";
 	testsets: TestsetSummary[];
 	knowledgeBases: KnowledgeBaseInfo[];
 	search: TestsetsSearch;
@@ -167,6 +195,7 @@ interface TestsetListProps {
 
 /** Every testset in the official data table, filtered by the knowledge base it asks about and by who wrote it. */
 export function TestsetList({
+	tableStatus,
 	testsets,
 	knowledgeBases,
 	search,
@@ -189,9 +218,16 @@ export function TestsetList({
 	)
 		? search.knowledgeBase
 		: undefined;
-	const source = search.source;
-	const isFiltered = knowledgeBaseId !== undefined || source !== undefined;
-	const shown = filteredTestsets(testsets, { source, knowledgeBaseId });
+	const { source, status } = search;
+	const isFiltered =
+		knowledgeBaseId !== undefined ||
+		source !== undefined ||
+		status !== undefined;
+	const shown = filteredTestsets(
+		testsets,
+		{ source, knowledgeBaseId, status },
+		knowledgeBases,
+	);
 
 	const remove = async (testsetIds: string[]) => {
 		setFailureMessage(null);
@@ -221,14 +257,43 @@ export function TestsetList({
 				rows={shown}
 				rowKey={(testset) => testset.testset_id}
 				rowLabel={(testset) => testset.name}
-				status="success"
+				status={tableStatus}
 				initialSort={{ columnId: "updated", direction: "descending" }}
 				toolbar={
 					<span className="table-filters">
 						<Select
+							value={status ?? ALL_STATUSES}
+							onValueChange={(value) =>
+								onSearchChange({
+									source,
+									knowledgeBase: knowledgeBaseId,
+									status: isTestsetStatus(value) ? value : undefined,
+								})
+							}
+						>
+							<SelectTrigger
+								className="table-filter-trigger"
+								aria-label="Status"
+							>
+								<Activity size={14} aria-hidden="true" />
+								<SelectValue />
+							</SelectTrigger>
+							<SelectContent>
+								<SelectItem value={ALL_STATUSES}>All statuses</SelectItem>
+								{TESTSET_STATUSES.map((option) => (
+									<SelectItem key={option} value={option}>
+										{TESTSET_STATUS_TITLES[option]} (
+										{formatInt(countOfStatus(testsets, option, knowledgeBases))}
+										)
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+						<Select
 							value={knowledgeBaseId ?? ALL_KNOWLEDGE_BASES}
 							onValueChange={(value) =>
 								onSearchChange({
+									status,
 									source,
 									knowledgeBase:
 										value === ALL_KNOWLEDGE_BASES ? undefined : value,
@@ -260,6 +325,7 @@ export function TestsetList({
 							value={source ?? ALL_SOURCES}
 							onValueChange={(value) =>
 								onSearchChange({
+									status,
 									knowledgeBase: knowledgeBaseId,
 									source: isTestsetSource(value) ? value : undefined,
 								})
@@ -315,8 +381,8 @@ export function TestsetList({
 								</Button>
 							}
 						>
-							Choose another knowledge base or source, or clear the filters to
-							see every test set.
+							Choose another status, knowledge base or source, or clear the
+							filters to see every test set.
 						</EmptyState>
 					) : (
 						<EmptyState icon={Database} title="No test set yet">

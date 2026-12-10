@@ -1,12 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useBlocker, useNavigate } from "@tanstack/react-router";
 import {
 	ArrowLeft,
 	ArrowRight,
+	ChevronDown,
+	Cpu,
 	Database,
 	FlaskConical,
 	Info,
 	Layers,
+	ListPlus,
 	Play,
 	Plus,
 	Tag,
@@ -30,6 +33,7 @@ import {
 	type EnrichmentTechnique,
 	enrichmentCatalogQueryOptions,
 	listedStrategyOf,
+	modelCallsOf,
 	QueryEnrichmentExplainer,
 	type StrategyName,
 	strategyNamesOf,
@@ -45,6 +49,11 @@ import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import {
+	Collapsible,
+	CollapsibleContent,
+	CollapsibleTrigger,
+} from "@/shared/ui/collapsible";
 import { Input } from "@/shared/ui/input";
 import { Loader } from "@/shared/ui/Loader";
 import { Label } from "@/shared/ui/label";
@@ -62,7 +71,9 @@ import { useSubmitExperiment } from "../api/experiment-mutations";
 import { executionDefaultsQueryOptions } from "../api/experiment-queries";
 import {
 	type ContenderDraft,
+	contenderTitle,
 	duplicatedContender,
+	movedToFront,
 	newContender,
 	startingContenders,
 	withEnrichment,
@@ -84,11 +95,16 @@ import {
 	canTurnOnTechnique,
 	withTechnique,
 } from "../model/query-enrichment-draft";
-import { NEW_EXPERIMENT_RESULT_VIEW } from "../model/result-views";
-import { describeRunPlan, runCountOf } from "../model/run-plan";
+import {
+	describeModelCalls,
+	describeRunPlan,
+	modelCallEstimate,
+	runCountOf,
+} from "../model/run-plan";
 import { missingRunReasons, missingSetupReasons } from "../model/run-readiness";
 import { ContenderRow } from "./ContenderRow";
 import { ExperimentSetupSummary } from "./ExperimentSetupSummary";
+import { SweepBuilder } from "./SweepBuilder";
 
 const EXPERIMENT_NAME_MAXIMUM_LENGTH = 120;
 const MAXIMUM_CONTENDERS = 12;
@@ -206,6 +222,18 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 	const changeContenders = (
 		change: (current: ContenderDraft[]) => ContenderDraft[],
 	) => setEditedContenders(change(contenders));
+	// One contender is open at a time, so the rows read as a list of differences.
+	const [openContenderId, setOpenContenderId] = useState<
+		string | null | undefined
+	>(undefined);
+	const expandedContenderId =
+		openContenderId === undefined
+			? (contenders[0]?.contenderId ?? null)
+			: openContenderId;
+	const addContenders = (added: ContenderDraft[]) => {
+		changeContenders((current) => [...current, ...added]);
+		setOpenContenderId(added[0]?.contenderId ?? null);
+	};
 	const replaceAt = (position: number, contender: ContenderDraft) =>
 		changeContenders((current) =>
 			current.map((item, index) => (index === position ? contender : item)),
@@ -263,6 +291,28 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 				: null,
 	};
 	const runPlan = { caseCount, contenderCount: contenders.length };
+	const callEstimate = modelCallEstimate(
+		caseCount,
+		contenders.flatMap((contender) => {
+			const catalog = catalogOf(contender.strategy);
+			if (!catalog) return [];
+			const values = Object.fromEntries(
+				catalog.parameters.map((spec) => [
+					spec.name,
+					contender.parameters[spec.name] ?? spec.default,
+				]),
+			);
+			const plan = modelCallsOf(catalog, values);
+			return [
+				{
+					callsPerQuestion:
+						plan.total + Object.keys(contender.enrichment).length,
+					isUpperBound: plan.isUpperBound,
+				},
+			];
+		}),
+		correctnessJudge !== null,
+	);
 	const setupReasons = missingSetupReasons({
 		name,
 		knowledgeBaseId,
@@ -281,6 +331,15 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 			parallelRuns && !parallelRuns.ok ? parallelRuns.message : null,
 	});
 	const [failureMessage, setFailureMessage] = useState<string | null>(null);
+	// The draft is not saved, so leaving it asks first; starting the experiment leaves freely.
+	const hasStarted = useRef(false);
+	const hasDraft =
+		name.trim() !== "" || editedContenders !== null || step === "contenders";
+	const leaveBlocker = useBlocker({
+		shouldBlockFn: () => hasDraft && !hasStarted.current,
+		enableBeforeUnload: () => hasDraft && !hasStarted.current,
+		withResolver: true,
+	});
 
 	const chooseKnowledgeBase = (nextKnowledgeBaseId: string) => {
 		setChosenKnowledgeBaseId(nextKnowledgeBaseId);
@@ -303,10 +362,11 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 			const experimentSubmission = await submitExperiment.mutateAsync(
 				requestRead.request,
 			);
+			hasStarted.current = true;
 			await navigate({
 				to: "/experiments/$experimentId",
 				params: { experimentId: experimentSubmission.experiment_id },
-				search: { view: NEW_EXPERIMENT_RESULT_VIEW },
+				search: {},
 			});
 		} catch (error) {
 			setFailureMessage(messageOf(error, "Could not start the experiment."));
@@ -342,6 +402,14 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 								<span aria-live="polite">{describeRunPlan(runPlan)}</span>
 							)}
 						</h2>
+						{step === "contenders" && (
+							<span className="form-step-note" aria-live="polite">
+								<Cpu size={14} aria-hidden="true" />
+								{describeModelCalls(callEstimate)}
+								{correctnessJudge ? ", one judge call per answer included" : ""}
+								. Each one is paid at the price of its model.
+							</span>
+						)}
 					</div>
 				}
 				actions={
@@ -403,6 +471,32 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 				}
 			/>
 			{failureMessage && <Alert>{failureMessage}</Alert>}
+			{leaveBlocker.status === "blocked" && (
+				<Alert tone="notice">
+					<span>
+						This new experiment is not saved. Leave and lose its settings?
+					</span>
+					<span className="run-actions">
+						<Button
+							type="button"
+							variant="quiet"
+							onClick={() => leaveBlocker.reset()}
+						>
+							<ArrowLeft size={14} aria-hidden="true" />
+							Stay here
+						</Button>
+						<Button
+							type="button"
+							variant="quiet"
+							tone="danger"
+							onClick={() => leaveBlocker.proceed()}
+						>
+							<ArrowRight size={14} aria-hidden="true" />
+							Leave without saving
+						</Button>
+					</span>
+				</Alert>
+			)}
 			<div className="section-stack">
 				{step === "setup" && (
 					<Section icon={Tag} title="Setup" titleId="experiment-setup-title">
@@ -554,31 +648,40 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 									)}
 								</div>
 								{loadedExecutionDefaults && parallelRuns && (
-									<div className="experiment-setup-wide">
-										<NumberSetting
-											id="experiment-parallel-runs"
-											title="Parallel runs"
-											hint="Runs that execute at the same time. Lower it if a provider rate-limits your key."
-											recommendation={`From 1 to ${loadedExecutionDefaults.maximum_concurrent_runs}`}
-											defaultText={defaultParallelRunsText}
-											draft={parallelRunsDraft}
-											value={
-												parallelRuns.ok
-													? parallelRuns.value
-													: loadedExecutionDefaults.max_concurrent_runs
-											}
-											defaultValue={loadedExecutionDefaults.max_concurrent_runs}
-											range={parallelRunsRange(loadedExecutionDefaults)}
-											invalid={!parallelRuns.ok}
-											error={parallelRuns.ok ? undefined : parallelRuns.message}
-											isChanged={
-												parallelRunsText !== null &&
-												parallelRunsText !== defaultParallelRunsText
-											}
-											onDraftChange={setParallelRunsText}
-											onRestore={() => setParallelRunsText(null)}
-										/>
-									</div>
+									<Collapsible className="experiment-setup-wide">
+										<CollapsibleTrigger>
+											Advanced: parallel runs
+										</CollapsibleTrigger>
+										<CollapsibleContent>
+											<NumberSetting
+												id="experiment-parallel-runs"
+												title="Parallel runs"
+												hint="Runs that execute at the same time. Lower it if a provider rate-limits your key."
+												recommendation={`From 1 to ${loadedExecutionDefaults.maximum_concurrent_runs}`}
+												defaultText={defaultParallelRunsText}
+												draft={parallelRunsDraft}
+												value={
+													parallelRuns.ok
+														? parallelRuns.value
+														: loadedExecutionDefaults.max_concurrent_runs
+												}
+												defaultValue={
+													loadedExecutionDefaults.max_concurrent_runs
+												}
+												range={parallelRunsRange(loadedExecutionDefaults)}
+												invalid={!parallelRuns.ok}
+												error={
+													parallelRuns.ok ? undefined : parallelRuns.message
+												}
+												isChanged={
+													parallelRunsText !== null &&
+													parallelRunsText !== defaultParallelRunsText
+												}
+												onDraftChange={setParallelRunsText}
+												onRestore={() => setParallelRunsText(null)}
+											/>
+										</CollapsibleContent>
+									</Collapsible>
 								)}
 							</div>
 							<ExperimentSetupSummary
@@ -618,10 +721,11 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 						}
 					>
 						<p className="hint contender-legend">
-							Each row is one configuration. Every setting sits under the stage
-							it tunes; a violet mark shows a value changed from the
-							architecture default. Contender 1 is the baseline the scores
-							compare against.
+							Each row is one configuration. Open a row to change its settings;
+							a violet mark shows a value changed from the default. New
+							contenders start from the values saved on the Architectures
+							screen. The first contender is the baseline the others compare
+							against.
 						</p>
 						{catalogQuery.isPending && <Loader label="Loading architectures" />}
 						{catalogQuery.isError && (
@@ -649,6 +753,19 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 										enrichmentCatalog={enrichmentCatalog}
 										providers={providers}
 										canRemove={contenders.length > 1}
+										isExpanded={expandedContenderId === contender.contenderId}
+										onToggle={() =>
+											setOpenContenderId(
+												expandedContenderId === contender.contenderId
+													? null
+													: contender.contenderId,
+											)
+										}
+										onMakeBaseline={() =>
+											changeContenders((current) =>
+												movedToFront(current, position),
+											)
+										}
 										onChange={(next) => replaceAt(position, next)}
 										onStrategyChange={(strategy) =>
 											replaceAt(
@@ -661,13 +778,15 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 												),
 											)
 										}
-										onDuplicate={() =>
+										onDuplicate={() => {
+											const copy = duplicatedContender(contenders, contender);
 											changeContenders((current) => [
 												...current.slice(0, position + 1),
-												duplicatedContender(current, contender),
+												copy,
 												...current.slice(position + 1),
-											])
-										}
+											]);
+											setOpenContenderId(copy.contenderId);
+										}}
 										onRemove={() =>
 											changeContenders((current) =>
 												current.filter((_, index) => index !== position),
@@ -680,36 +799,45 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 								))}
 							</ol>
 						)}
-						{catalogQuery.isSuccess && (
+						{catalogQuery.isSuccess && contenders.length > 0 && (
 							<div className="contender-add">
-								<span className="hint">
-									{canAddContender
-										? "Add a contender with its architecture defaults:"
-										: `An experiment holds up to ${MAXIMUM_CONTENDERS} contenders.`}
-								</span>
-								<span className="contender-add-list">
-									{catalogs.map((catalog) => (
-										<Button
-											key={catalog.strategy}
-											type="button"
-											variant="text"
-											disabled={
-												!canAddContender ||
-												unavailableStrategies.has(catalog.strategy)
-											}
-											title={unavailableStrategies.get(catalog.strategy)}
-											onClick={() =>
-												changeContenders((current) => [
-													...current,
-													contenderFor(current, catalog.strategy),
-												])
-											}
-										>
-											<Plus size={14} aria-hidden="true" />
-											{catalog.label}
-										</Button>
-									))}
-								</span>
+								{canAddContender ? (
+									<Button
+										type="button"
+										variant="text"
+										onClick={() => {
+											const last = contenders[contenders.length - 1];
+											if (last)
+												addContenders([
+													contenderFor(contenders, last.strategy),
+												]);
+										}}
+									>
+										<Plus size={14} aria-hidden="true" />
+										Add contender
+									</Button>
+								) : (
+									<span className="hint">
+										An experiment holds up to {MAXIMUM_CONTENDERS} contenders.
+									</span>
+								)}
+								{canAddContender && (
+									<Collapsible className="sweep">
+										<CollapsibleTrigger>
+											<ListPlus size={14} aria-hidden="true" />
+											Add a sweep: one setting, several values
+											<ChevronDown size={14} aria-hidden="true" />
+										</CollapsibleTrigger>
+										<CollapsibleContent>
+											<SweepBuilder
+												contenders={contenders}
+												catalogOf={(contender) => catalogOf(contender.strategy)}
+												roomLeft={MAXIMUM_CONTENDERS - contenders.length}
+												onAdd={addContenders}
+											/>
+										</CollapsibleContent>
+									</Collapsible>
+								)}
 							</div>
 						)}
 					</Section>
@@ -718,8 +846,8 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 			<QueryEnrichmentExplainer
 				technique={explained?.technique ?? null}
 				turnOnLabel={
-					canTurnOnExplained && explained?.contenderPosition != null
-						? `Turn on for contender ${explained.contenderPosition + 1}`
+					canTurnOnExplained && explainedContender
+						? `Turn on for ${contenderTitle(explainedContender, catalogOf(explainedContender.strategy))}`
 						: null
 				}
 				onTechniqueChange={(technique) =>

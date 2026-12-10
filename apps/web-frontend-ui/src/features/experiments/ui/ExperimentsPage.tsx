@@ -1,10 +1,9 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowRight, FlaskConical, Plus, RefreshCw } from "lucide-react";
+import { ArrowRight, FlaskConical, Plus } from "lucide-react";
 import { useKnowledgeBases } from "@/features/knowledge-bases";
 import { Button } from "@/shared/ui/button";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { PanelGrid } from "@/shared/ui/Panel";
-import { useExperiments } from "../api/experiment-queries";
 import type { ExperimentsSearch } from "../model/experiment-filters";
 import { ExperimentList } from "./ExperimentList";
 import { ExperimentOverviewPanels } from "./ExperimentOverviewPanels";
@@ -43,7 +42,6 @@ function NewExperimentAction() {
 }
 
 export function ExperimentsPage({ search }: { search: ExperimentsSearch }) {
-	const experiments = useExperiments();
 	const navigate = useNavigate();
 	return (
 		<div className="workspace-section">
@@ -51,20 +49,8 @@ export function ExperimentsPage({ search }: { search: ExperimentsSearch }) {
 				icon={FlaskConical}
 				title="Experiments"
 				titleId="experiments-title"
-				description="Run a test set over one knowledge base with several architectures and compare the scores. Architecture parameters come from the Architectures screen."
-				actions={
-					<>
-						<Button
-							type="button"
-							variant="quiet"
-							onClick={() => void experiments.refetch()}
-						>
-							<RefreshCw size={14} aria-hidden="true" />
-							Refresh
-						</Button>
-						<NewExperimentAction />
-					</>
-				}
+				description="Run several configurations on one test set and compare their answers, speed and cost. Each contender sets its own architecture, index and settings."
+				actions={<NewExperimentAction />}
 			/>
 			<ExperimentStatTiles />
 			<PanelGrid>

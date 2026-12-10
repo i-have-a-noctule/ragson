@@ -147,7 +147,9 @@ export function ArchitectureDetail({
 			aside={
 				changedCount > 0 && (
 					<div className="architecture-detail-aside">
-						<span className="tag tag-changed">{changedCount} changed</span>
+						<span className="tag tag-changed">
+							{changedCount} changed for new contenders
+						</span>
 						<Button type="button" variant="quiet" onClick={restoreDefaults}>
 							<RotateCcw size={14} aria-hidden="true" />
 							Restore defaults
@@ -276,9 +278,10 @@ export function ArchitectureDetail({
 						)}
 					</ol>
 					<p className="hint">
-						Saved in this browser. Your next experiment uses these settings.
-						Model calls count language model calls; embedding the question for
-						search is separate.
+						Saved in this browser as the starting values of every new experiment
+						contender with this architecture. A contender can still change them,
+						and saved experiments keep their own values. Model calls count
+						language model calls; embedding the question for search is separate.
 					</p>
 				</TabsPrimitive.Content>
 				<TabsPrimitive.Content value="explain" className="architecture-tab">

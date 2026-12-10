@@ -40,9 +40,9 @@ const TAB_OF_STAGE: Record<PipelineStageId, KnowledgeBaseDetailTab> = {
 export const tabOfStage = (stage: PipelineStageId): KnowledgeBaseDetailTab =>
 	TAB_OF_STAGE[stage];
 
-/** The details screen keeps the stage tab of the list it came from, so Back returns to it. */
+/** The details screen keeps the status filter of the list it came from, so Back returns to it. */
 export const knowledgeBaseDetailsSearchSchema = z.object({
-	stage: z.enum(KNOWLEDGE_BASE_STAGES).optional().catch(undefined),
+	status: z.enum(KNOWLEDGE_BASE_STAGES).optional().catch(undefined),
 	tab: z.enum(KNOWLEDGE_BASE_DETAIL_TABS).optional().catch(undefined),
 });
 

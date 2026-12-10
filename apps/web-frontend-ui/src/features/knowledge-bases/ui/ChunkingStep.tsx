@@ -25,6 +25,7 @@ import {
 	ChunkingStrategyFields,
 	parametersFailureOf,
 } from "./ChunkingStrategyFields";
+import { CreationStepHeading } from "./CreationStepHeading";
 import { ReadinessHint } from "./ReadinessHint";
 import { TabularStrategyField } from "./TabularStrategyField";
 
@@ -79,10 +80,13 @@ export function ChunkingStep({
 		>
 			<StepBar
 				heading={
-					<h2 className="panel-title" id="chunking-step-title">
-						<LayoutGrid className="title-icon" aria-hidden="true" />
+					<CreationStepHeading
+						step="chunking"
+						titleId="chunking-step-title"
+						icon={LayoutGrid}
+					>
 						How should each concept be split for search?
-					</h2>
+					</CreationStepHeading>
 				}
 				actions={
 					<>

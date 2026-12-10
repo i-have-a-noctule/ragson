@@ -18,6 +18,7 @@ import {
 	ignoredFilesNote,
 } from "../model/draft-steps";
 import type { KnowledgeBaseDraft } from "../model/knowledge-base-draft-types";
+import { CreationStepHeading } from "./CreationStepHeading";
 import { DraftFileOutcomes } from "./DraftFileOutcomes";
 import { DraftPreview } from "./DraftPreview";
 import { DraftProgress } from "./DraftProgress";
@@ -105,10 +106,13 @@ export function DraftReview({
 		<section className="record-form" aria-labelledby="draft-review-title">
 			<StepBar
 				heading={
-					<h2 className="panel-title" id="draft-review-title">
-						<ListChecks className="title-icon" aria-hidden="true" />
+					<CreationStepHeading
+						step="review"
+						titleId="draft-review-title"
+						icon={ListChecks}
+					>
 						{STEP_HEADINGS[step]}
-					</h2>
+					</CreationStepHeading>
 				}
 				actions={
 					isProcessed && (

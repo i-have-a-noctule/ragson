@@ -25,6 +25,12 @@ test("picks the newest experiment with each status", () => {
 	];
 	expect(latestFailed(experiments)?.experiment_id).toBe("b");
 	expect(
+		latestFailed([
+			{ experiment_id: "new", status: "completed" as const },
+			{ experiment_id: "old", status: "failed" as const },
+		]),
+	).toBeUndefined();
+	expect(
 		activeExperiments(experiments).map(({ experiment_id }) => experiment_id),
 	).toEqual(["a", "e"]);
 	expect(latestFailed([])).toBeUndefined();

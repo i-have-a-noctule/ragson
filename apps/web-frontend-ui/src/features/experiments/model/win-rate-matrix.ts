@@ -1,5 +1,19 @@
 import type { RivalrySummary } from "./experiment-types";
 
+// Mirrors QUALITY_MARGIN in rag_server.application.experiment_reports.tournament.
+export const QUALITY_MARGIN = 0.1;
+/** A win rate this close to an even split is a draw: neither contender is clearly better. */
+export const EVEN_WIN_RATE_BAND = 0.05;
+
+export type PairingResult = "win" | "loss" | "even";
+
+/** A clear win or loss only outside the even band, so a 15 to 14 split never reads as a win. */
+export function pairingResultOf(winRate: number): PairingResult {
+	if (winRate > 0.5 + EVEN_WIN_RATE_BAND) return "win";
+	if (winRate < 0.5 - EVEN_WIN_RATE_BAND) return "loss";
+	return "even";
+}
+
 /** What one win-rate cell shows: the share of judged cases the row contender takes. */
 export interface PairingRecord {
 	winRate: number;

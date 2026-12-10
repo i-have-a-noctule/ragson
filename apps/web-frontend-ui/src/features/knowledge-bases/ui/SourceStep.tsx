@@ -11,6 +11,7 @@ import type { KnowledgeBaseInfo } from "../model/knowledge-base-types";
 import { NAME_FIRST_MESSAGE, type Readiness } from "../model/step-readiness";
 import { BundleDropZone } from "./BundleDropZone";
 import { ChoiceCard } from "./ChoiceCard";
+import { CreationStepHeading } from "./CreationStepHeading";
 import { DocumentDropZone } from "./DocumentDropZone";
 import { FileHandlingDrawer } from "./FileHandlingDrawer";
 import { ReadinessHint } from "./ReadinessHint";
@@ -95,10 +96,13 @@ export function SourceStep({
 		>
 			<StepBar
 				heading={
-					<h2 className="panel-title" id="source-step-title">
-						<Upload className="title-icon" aria-hidden="true" />
+					<CreationStepHeading
+						step="source"
+						titleId="source-step-title"
+						icon={Upload}
+					>
 						{addingTo ? "Documents to add" : "What are you starting from?"}
-					</h2>
+					</CreationStepHeading>
 				}
 				actions={
 					<>

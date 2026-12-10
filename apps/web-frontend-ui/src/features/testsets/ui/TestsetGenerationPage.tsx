@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { Check, Gauge, Layers, Sparkles, Tag } from "lucide-react";
+import { Check, Database, Gauge, Layers, Sparkles, Tag } from "lucide-react";
 import { type SyntheticEvent, useState } from "react";
 import {
 	LanguageModelPicker,
@@ -28,12 +28,15 @@ import { KnowledgeBaseSelect } from "./KnowledgeBaseSelect";
 interface TestsetGenerationPageProps {
 	generationId?: string;
 	knowledgeBaseId?: string;
+	from?: "new";
 }
 
 function GenerationForm({
 	initialKnowledgeBaseId,
+	isSecondStep,
 }: {
 	initialKnowledgeBaseId: string | null;
+	isSecondStep: boolean;
 }) {
 	const navigate = useNavigate();
 	const providers = useProviders();
@@ -87,10 +90,15 @@ function GenerationForm({
 		>
 			<StepBar
 				heading={
-					<h2 className="panel-title" id="testset-generation-title">
-						<Sparkles className="title-icon" aria-hidden="true" />
-						What should the agent write about?
-					</h2>
+					<div className="form-step-heading">
+						{isSecondStep && (
+							<span className="form-step-number">Step 2 of 2</span>
+						)}
+						<h2 className="panel-title" id="testset-generation-title">
+							<Sparkles className="title-icon" aria-hidden="true" />
+							What should the agent write about?
+						</h2>
+					</div>
 				}
 				actions={
 					<Button
@@ -178,13 +186,22 @@ function GenerationForm({
 export function TestsetGenerationPage({
 	generationId,
 	knowledgeBaseId,
+	from,
 }: TestsetGenerationPageProps) {
 	return (
 		<div className="workspace-section">
 			<section className="intro" aria-labelledby="generate-testset-title">
-				<BackLink to="/testsets" label="Test sets" />
+				{from === "new" && !generationId ? (
+					<BackLink
+						to="/testsets/new"
+						search={{ method: "generate", knowledgeBaseId }}
+						label="New test set"
+					/>
+				) : (
+					<BackLink to="/testsets" label="Test sets" />
+				)}
 				<PageHeader
-					icon={Sparkles}
+					icon={Database}
 					title="Generate a test set"
 					titleId="generate-testset-title"
 					description="An agent writes test cases from one knowledge base, using the language model you pick."
@@ -193,7 +210,10 @@ export function TestsetGenerationPage({
 			{generationId ? (
 				<GenerationProgress generationId={generationId} />
 			) : (
-				<GenerationForm initialKnowledgeBaseId={knowledgeBaseId ?? null} />
+				<GenerationForm
+					initialKnowledgeBaseId={knowledgeBaseId ?? null}
+					isSecondStep={from === "new"}
+				/>
 			)}
 		</div>
 	);

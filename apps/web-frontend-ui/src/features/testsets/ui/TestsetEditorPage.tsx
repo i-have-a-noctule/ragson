@@ -353,7 +353,7 @@ export function TestsetEditorPage({
 				<BackLink to="/testsets" label="Test sets" />
 				{testset && (
 					<PageHeader
-						icon={List}
+						icon={Database}
 						title={testset.name}
 						titleId="testset-editor-title"
 						description={

@@ -1,5 +1,4 @@
 import { Clock, Coins, ScatterChart, TrendingUp } from "lucide-react";
-import { useStrategyDirectory } from "@/features/strategies";
 import { formatCost, formatSeconds } from "@/shared/lib/format";
 import { Panel } from "@/shared/ui/Panel";
 import {
@@ -10,9 +9,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/shared/ui/table";
-import { contenderLabel } from "../model/contender-labels";
 import type {
-	Contender,
 	ContenderOutcome,
 	FrontierPoint,
 	PriceAxis,
@@ -21,7 +18,6 @@ import type {
 	Verdict,
 } from "../model/experiment-types";
 import { niceStep, PRICE_AXES, ticksOf } from "../model/price-chart";
-import { contenderById } from "../model/report-contenders";
 import { formatQuality, outcomeOf } from "../model/verdict";
 
 const WIDTH = 760;
@@ -184,7 +180,7 @@ function QualityChart({
 							y={labelY}
 							textAnchor={isLabelLeft ? "end" : "start"}
 						>
-							{`${point.outcome.number}. ${labelOf(point.outcome)}`}
+							{labelOf(point.outcome)}
 						</text>
 					</g>
 				);
@@ -200,26 +196,20 @@ function QualityChart({
 export function PriceOfQualityPanel({
 	verdict,
 	frontier: frontierReport,
-	contenders,
+	names,
 	rule,
 	axis,
 	onAxisChange,
 }: {
 	verdict: Verdict;
 	frontier: QualityFrontier;
-	contenders: readonly Contender[];
+	names: ReadonlyMap<string, string>;
 	rule: ScoringRule;
 	axis: PriceAxis;
 	onAxisChange: (axis: PriceAxis) => void;
 }) {
-	const directory = useStrategyDirectory();
-	const byId = contenderById(contenders);
-	const labelOf = (outcome: ContenderOutcome) => {
-		const contender = byId.get(outcome.contender_id);
-		return contender
-			? contenderLabel(contender, directory)
-			: outcome.contender_id;
-	};
+	const labelOf = (outcome: ContenderOutcome) =>
+		names.get(outcome.contender_id) ?? outcome.contender_id;
 	const qualityLabel = rule === "judge" ? "Correct" : "Passed";
 	const points: ChartPoint[] = frontierReport.points.flatMap((point) => {
 		const outcome = outcomeOf(verdict, point.contender_id);

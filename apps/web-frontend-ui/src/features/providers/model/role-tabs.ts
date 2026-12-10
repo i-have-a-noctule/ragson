@@ -9,7 +9,7 @@ import type {
 	RoleDefaultsView,
 } from "./provider-types";
 
-// The judge LLM is not a tab: it uses the LLM default, and a run can pick its own judge.
+// The evidence judge LLM is not a tab: it uses the LLM default, and a contender can pick its own.
 export const ROLE_TABS = ["llm", "embedding", "rerank", "decision"] as const;
 export type RoleTab = (typeof ROLE_TABS)[number];
 
@@ -20,24 +20,24 @@ export const ROLE_TITLES: Record<RoleTab, string> = {
 	llm: "LLM",
 	embedding: "Embedding",
 	rerank: "Rerank",
-	decision: "Decision",
+	decision: "Judge",
 };
 
 export const ROLE_DESCRIPTIONS: Record<RoleTab, string> = {
-	llm: "The default language model for every job that needs one: writing answers, rewriting queries, running agents and judging answers. A run can choose a different LLM for each job.",
+	llm: "The default language model for every job that needs one: writing answers, rewriting queries and running agents. A run can choose a different LLM for each job.",
 	embedding:
 		"Turns chunks and questions into vectors. Changing it needs an index built with the new model.",
 	rerank:
 		"A reranker scores each retrieved chunk against the question and reorders them before the answer. The default is a small cross-encoder that runs on this machine; Cohere, Jina or Voyage can replace it.",
 	decision:
-		"Makes yes or no calls, such as the correctness check during evaluation. Leave it unset to skip them.",
+		"Scores every answer in experiments and makes yes or no calls. Leave it unset to skip them.",
 };
 
 export const ROLE_SUMMARIES: Record<RoleTab, string> = {
-	llm: "Writes answers, rewrites questions, runs agents and judges answers.",
+	llm: "Writes answers, rewrites questions and runs agents.",
 	embedding: "Turns chunks and questions into vectors.",
 	rerank: "Reorders the retrieved passages before the answer.",
-	decision: "Makes yes or no calls during evaluation.",
+	decision: "Scores every answer in experiments and makes yes or no calls.",
 };
 
 export const OPTIONAL_ROLES: ReadonlySet<ProviderRole> = new Set([

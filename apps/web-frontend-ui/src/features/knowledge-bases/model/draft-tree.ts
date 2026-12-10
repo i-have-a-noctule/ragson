@@ -88,3 +88,35 @@ export function shownBundlePath(
 	const isChosenListed = entries.some((entry) => entry.path === chosenPath);
 	return isChosenListed ? chosenPath : (entries[0]?.path ?? null);
 }
+
+/** The file a knowledge base opens on: its first uploaded file, else the root index. */
+export function openingBundlePath(entries: readonly DraftTreeEntry[]): string {
+	const uploaded = entries
+		.filter((entry) => entry.kind === "asset")
+		.map((entry) => entry.path)
+		.sort((first, second) => first.localeCompare(second));
+	return uploaded[0] ?? ROOT_INDEX_PATH;
+}
+
+export interface BundleFileCounts {
+	total: number;
+	documents: number;
+	generated: number;
+}
+
+/**
+ * The documents are the uploaded files when there are any (each gets a generated metadata file),
+ * else the concepts of an imported bundle. The index and log files are always generated.
+ */
+export function bundleFileCounts(
+	entries: readonly DraftTreeEntry[],
+): BundleFileCounts {
+	const assets = entries.filter((entry) => entry.kind === "asset").length;
+	const concepts = entries.filter((entry) => entry.kind === "concept").length;
+	const documents = assets > 0 ? assets : concepts;
+	return {
+		total: entries.length,
+		documents,
+		generated: entries.length - documents,
+	};
+}

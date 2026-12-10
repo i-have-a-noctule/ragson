@@ -28,6 +28,14 @@ export function experimentsSignal(
 	statuses: readonly RunState[],
 ): SectionSignal {
 	const count = String(statuses.length);
+	const failed = countOf(statuses, (status) => status === "failed");
+	if (failed > 0)
+		return {
+			line: `${failed} failed`,
+			level: "alert",
+			count,
+			attention: true,
+		};
 	const running = countOf(statuses, (status) => status === "running");
 	const queued = countOf(statuses, (status) => status === "pending");
 	if (running > 0)
@@ -88,7 +96,7 @@ export function testsetsSignal(
 	testsets: readonly { case_count: number }[],
 ): SectionSignal {
 	const cases = testsets.reduce((total, set) => total + set.case_count, 0);
-	const count = String(cases);
+	const count = String(testsets.length);
 	if (testsets.length === 0)
 		return { line: "None yet", level: "idle", count, attention: false };
 	return { line: counted(cases, "case"), level: "ok", count, attention: false };

@@ -313,6 +313,7 @@
 	font-size: var(--text-label);
 	line-height: var(--leading-label);
 	color: var(--text-muted);
+	text-wrap: pretty;
 }
 
 .muted {

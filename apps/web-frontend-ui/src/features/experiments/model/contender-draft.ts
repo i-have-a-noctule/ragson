@@ -24,6 +24,8 @@ import {
  */
 export interface ContenderDraft {
 	contenderId: string;
+	/** The name the user typed; null shows the name made from what the contender changes. */
+	name: string | null;
 	strategy: StrategyName;
 	indexId: string;
 	parameters: Readonly<Record<string, ParameterValue>>;
@@ -67,6 +69,7 @@ export function newContender(
 ): ContenderDraft {
 	return {
 		contenderId: nextContenderId(contenders),
+		name: null,
 		strategy,
 		indexId: DEFAULT_INDEX_ID,
 		parameters: meaningfulParameters(catalog, savedValues),
@@ -92,7 +95,11 @@ export const withEnrichment = (
 export const duplicatedContender = (
 	contenders: readonly ContenderDraft[],
 	source: ContenderDraft,
-): ContenderDraft => ({ ...source, contenderId: nextContenderId(contenders) });
+): ContenderDraft => ({
+	...source,
+	contenderId: nextContenderId(contenders),
+	name: null,
+});
 
 /**
  * A new architecture keeps the index, the models and the query techniques it supports; its
@@ -114,6 +121,7 @@ export const withStrategy = (
 						catalog?.enrichment_techniques ?? [],
 					),
 				),
+				name: null,
 				strategy,
 				parameters: meaningfulParameters(catalog, savedValues),
 			};
@@ -192,6 +200,83 @@ export function contenderName(
 	return [architecture, ...changes].join(" · ");
 }
 
+/** The name the contender shows everywhere: the one typed, else the one made from its changes. */
+export const contenderTitle = (
+	contender: ContenderDraft,
+	catalog: StrategyParameterCatalog | undefined,
+): string => contender.name?.trim() || contenderName(contender, catalog);
+
+/** The baseline is the first contender, so making one the baseline moves it to the front. */
+export const movedToFront = (
+	contenders: readonly ContenderDraft[],
+	position: number,
+): ContenderDraft[] => {
+	const moved = contenders[position];
+	if (!moved || position === 0) return [...contenders];
+	return [moved, ...contenders.filter((_, index) => index !== position)];
+};
+
+/** The numeric settings a sweep can vary, in catalog order. */
+export const sweepableParameters = (
+	catalog: StrategyParameterCatalog | undefined,
+): ParameterSpec[] =>
+	(catalog?.parameters ?? []).filter(
+		(spec) => spec.type === "integer" || spec.type === "number",
+	);
+
+export type SweepValuesRead =
+	| { ok: true; values: number[] }
+	| { ok: false; message: string };
+
+/** Comma-separated values for one setting, each a number inside the setting bounds. */
+export function readSweepValues(
+	text: string,
+	spec: ParameterSpec,
+): SweepValuesRead {
+	const parts = text
+		.split(",")
+		.map((part) => part.trim())
+		.filter(Boolean);
+	if (parts.length === 0)
+		return { ok: false, message: "Type at least one value." };
+	const values: number[] = [];
+	for (const part of parts) {
+		const value = Number(part);
+		const isWhole = spec.type !== "integer" || Number.isInteger(value);
+		const isAboveMinimum =
+			(spec.minimum == null || value >= spec.minimum) &&
+			(spec.exclusive_minimum == null || value > spec.exclusive_minimum);
+		const isBelowMaximum = spec.maximum == null || value <= spec.maximum;
+		if (
+			!Number.isFinite(value) ||
+			!isWhole ||
+			!isAboveMinimum ||
+			!isBelowMaximum
+		)
+			return {
+				ok: false,
+				message: `${part} is not a valid ${spec.title.toLowerCase()}.`,
+			};
+		if (!values.includes(value)) values.push(value);
+	}
+	return { ok: true, values };
+}
+
+/** One new contender per value: a copy of the base contender with only that setting changed. */
+export function sweepContenders(
+	contenders: readonly ContenderDraft[],
+	base: ContenderDraft,
+	spec: ParameterSpec,
+	values: readonly number[],
+): ContenderDraft[] {
+	const added: ContenderDraft[] = [];
+	for (const value of values) {
+		const copy = duplicatedContender([...contenders, ...added], base);
+		added.push(withParameter(copy, spec, value));
+	}
+	return added;
+}
+
 /** The values that break a cross-field rule, keyed by parameter name. */
 export function contenderParameterErrors(
 	contender: ContenderDraft,
@@ -212,14 +297,11 @@ export function contenderParameterErrors(
 	return errors;
 }
 
-const STARTING_STRATEGIES: readonly StrategyName[] = [
-	"simple",
-	"hybrid_bm25",
-	"hybrid_bm25_rerank",
-];
+/** Two contenders: the smallest comparison, and the one most people change from. */
+const STARTING_STRATEGIES: readonly StrategyName[] = ["simple", "hybrid_bm25"];
 
 /**
- * The rows a new experiment opens with: the architecture another screen asked for, else three
+ * The rows a new experiment opens with: the architecture another screen asked for, else two
  * common ones that are available, else the first available one.
  */
 export function startingContenders(

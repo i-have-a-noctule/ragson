@@ -26,9 +26,14 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 		if (target) throw redirect(target);
 	},
 	component: RootComponent,
-	// Shown when the session check is slow, so the app start is never a blank screen.
+	// Shown from the first frame of a full page load until the session is known, so the app start
+	// is never a blank screen. Later navigations keep the root match, so they never show it.
+	pendingMs: 0,
+	pendingMinMs: 0,
 	pendingComponent: () => (
-		<Loader size="page" motion="merge" label="Starting Ragson" />
+		<div className="app-starting">
+			<Loader size="page" motion="merge" label="Checking the session" />
+		</div>
 	),
 });
 

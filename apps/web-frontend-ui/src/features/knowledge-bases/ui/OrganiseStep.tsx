@@ -29,6 +29,7 @@ import {
 } from "../model/organisers";
 import type { Readiness } from "../model/step-readiness";
 import { ChoiceCard } from "./ChoiceCard";
+import { CreationStepHeading } from "./CreationStepHeading";
 import { FileRouteIcon } from "./FileRouteIcon";
 import { ReadinessHint } from "./ReadinessHint";
 
@@ -170,10 +171,13 @@ export function OrganiseStep({
 		>
 			<StepBar
 				heading={
-					<h2 className="panel-title" id="organise-step-title">
-						<FolderTree className="title-icon" aria-hidden="true" />
+					<CreationStepHeading
+						step="organise"
+						titleId="organise-step-title"
+						icon={FolderTree}
+					>
 						{`Who should organise ${fileCount === 1 ? "this file" : `${fileCount} files`}?`}
-					</h2>
+					</CreationStepHeading>
 				}
 				actions={
 					<>

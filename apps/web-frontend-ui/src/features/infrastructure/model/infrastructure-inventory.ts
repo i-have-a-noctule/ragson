@@ -36,7 +36,7 @@ export const chooserTitleOf = (kind: InfrastructureKind) =>
 
 export const KIND_CONTENTS: Record<InfrastructureKind, string> = {
 	vector_store: "Holds the chunks and indexes of every knowledge base.",
-	database: "Holds run history, test sets and experiments.",
+	database: "Holds test sets and experiments.",
 	graph_store:
 		"Holds the concept graph used by the knowledge graph strategy and agentic link following.",
 	lexical_store:

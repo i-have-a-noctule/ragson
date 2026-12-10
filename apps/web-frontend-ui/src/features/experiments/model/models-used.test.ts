@@ -23,7 +23,7 @@ test("each role reads as a label with its source in words", () => {
 		},
 		{
 			role: "judge_llm",
-			label: "Judge LLM",
+			label: "Evidence judge LLM",
 			model: "gpt-6-luna",
 			connection: "openrouter",
 			source: "Default, no model was chosen for this role",

@@ -13,12 +13,12 @@ test("sends a document problem to Files and an index problem to Indexes", () => 
 	expect(tabOfStage("vectors")).toBe("indexes");
 });
 
-test("keeps a known tab and the list stage, and drops unknown values", () => {
+test("keeps a known tab and the list status, and drops unknown values", () => {
 	expect(
-		knowledgeBaseDetailsSearchSchema.parse({ stage: "ready", tab: "indexes" }),
-	).toEqual({ stage: "ready", tab: "indexes" });
+		knowledgeBaseDetailsSearchSchema.parse({ status: "ready", tab: "indexes" }),
+	).toEqual({ status: "ready", tab: "indexes" });
 	expect(
-		knowledgeBaseDetailsSearchSchema.parse({ stage: "lost", tab: "chunks" }),
+		knowledgeBaseDetailsSearchSchema.parse({ status: "lost", tab: "chunks" }),
 	).toEqual({});
 });
 

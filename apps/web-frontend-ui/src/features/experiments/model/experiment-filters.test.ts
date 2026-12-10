@@ -17,6 +17,7 @@ const experiment = (
 	testset_name: "Testset",
 	knowledge_base_id: knowledgeBaseId,
 	strategies: ["simple"],
+	contender_names: [],
 	status: "completed",
 	created_at: "2026-12-01T10:00:00Z",
 	finished_at: null,

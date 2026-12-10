@@ -3,10 +3,19 @@ import type { Experiment, ExperimentSummary } from "./experiment-types";
 
 type Summary = Pick<ExperimentSummary, "status">;
 
-/** The list arrives newest first, so the first match is the latest one. */
+/**
+ * The latest finished experiment when it failed. The list arrives newest first, so a failure
+ * that a newer finished experiment follows is old news and needs no attention.
+ */
 export const latestFailed = <Candidate extends Summary>(
 	experiments: readonly Candidate[],
-) => experiments.find((experiment) => experiment.status === "failed");
+) => {
+	const latestFinished = experiments.find(
+		(experiment) =>
+			experiment.status === "completed" || experiment.status === "failed",
+	);
+	return latestFinished?.status === "failed" ? latestFinished : undefined;
+};
 
 export const activeExperiments = <Candidate extends Summary>(
 	experiments: readonly Candidate[],

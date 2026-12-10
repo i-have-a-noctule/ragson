@@ -2,12 +2,12 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
 	Activity,
-	CheckCheck,
+	Clock,
+	Coins,
 	FlaskConical,
 	RefreshCw,
 	RotateCcw,
-	Swords,
-	Trophy,
+	Target,
 } from "lucide-react";
 import { displayNameOf, useKnowledgeBases } from "@/features/knowledge-bases";
 import { useStrategyDirectory } from "@/features/strategies";
@@ -17,11 +17,12 @@ import {
 	formatDate,
 	formatDateTime,
 	formatInt,
-	formatPercent,
+	formatSeconds,
 } from "@/shared/lib/format";
 import { PERCENT_MAX } from "@/shared/lib/progress";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { ConfirmButton } from "@/shared/ui/ConfirmButton";
 import { Loader } from "@/shared/ui/Loader";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { ProgressBar } from "@/shared/ui/ProgressBar";
@@ -33,7 +34,7 @@ import {
 	experimentReportQueryOptions,
 	useExperiments,
 } from "../api/experiment-queries";
-import { contenderLabel } from "../model/contender-labels";
+import { contenderNamesOf } from "../model/contender-labels";
 import type { ExperimentDetailSearch } from "../model/experiment-detail-search";
 import {
 	EXPERIMENT_STATUS_PILLS,
@@ -42,81 +43,89 @@ import {
 import type {
 	Experiment,
 	ExperimentReport,
+	ScoringRule,
 	TieBreak,
 } from "../model/experiment-types";
-import { contenderById } from "../model/report-contenders";
-import { DEFAULT_RESULT_VIEW } from "../model/result-views";
+import { failedRunsOf } from "../model/failed-runs";
+import { DEFAULT_RESULT_VIEW, TIE_BREAK_VIEWS } from "../model/result-views";
 import { scoringRuleOf } from "../model/run-quality";
 import { DEFAULT_TIE_BREAK } from "../model/tie-break";
+import {
+	formatCostPer100,
+	formatPoints,
+	formatQuality,
+	outcomeOf,
+} from "../model/verdict";
 import { CategoriesView } from "./CategoriesView";
+import { CompareWithPicker } from "./CompareWithPicker";
+import { ExperimentDetailsView } from "./ExperimentDetailsView";
 import { LatencyView } from "./LatencyView";
 import { OverviewView } from "./OverviewView";
 import { QuestionsView } from "./QuestionsView";
 import { ReportGate } from "./ReportGate";
 import { ResultTabs } from "./ResultTabs";
 import { ScoreboardView } from "./ScoreboardView";
+import { TieBreakSwitch } from "./TieBreakSwitch";
 
 const FAILED_STATUS = "failed";
+const SHOWN_FAILED_RUNS = 5;
 
 const counted = (count: number, singular: string, plural: string) =>
 	`${formatInt(count)} ${count === 1 ? singular : plural}`;
 
-function TournamentTiles({
+/** The figure strip: the verdict in numbers, best quality first, never a win-loss record. */
+function VerdictTiles({
 	experiment,
 	report,
-	numbers,
+	rule,
+	names,
 }: {
 	experiment: Experiment;
 	report: ExperimentReport;
-	numbers: ReadonlyMap<string, number>;
+	rule: ScoringRule;
+	names: ReadonlyMap<string, string>;
 }) {
-	const directory = useStrategyDirectory();
-	const contenders = contenderById(experiment.contenders);
-	const isTournament = experiment.contenders.length > 1;
-	const { progress, closest_rivalry: closest } = report;
-	const champion = report.standings[0]?.played ? report.standings[0] : null;
-	const championContender = champion
-		? contenders.get(champion.contender_id)
-		: undefined;
-	const closestWinRate = closest
-		? (report.rivalries.find(
-				(rivalry) =>
-					rivalry.first_contender_id === closest.first_contender_id &&
-					rivalry.second_contender_id === closest.second_contender_id,
-			)?.win_rate ?? null)
-		: null;
-	const decidedByAnswer = report.share_decided_by_answer;
+	const { verdict, progress } = report;
+	const best = outcomeOf(verdict, verdict.best_contender_id);
+	const baseline = outcomeOf(verdict, verdict.baseline_contender_id);
+	const fastest = outcomeOf(verdict, verdict.fastest_contender_id);
+	const cheapest = outcomeOf(verdict, verdict.cheapest_contender_id);
+	const isComparison = verdict.rows.length > 1;
+	const nameOf = (contenderId: string) => names.get(contenderId) ?? "";
+	const bestGap =
+		best?.quality != null &&
+		baseline?.quality != null &&
+		baseline.contender_id !== best.contender_id &&
+		isComparison
+			? `${formatPoints(best.quality - baseline.quality)} vs baseline`
+			: null;
 	return (
-		<StatTiles label="Tournament summary">
-			{isTournament && (
+		<StatTiles label="Verdict in numbers">
+			<StatTile
+				icon={Target}
+				label={rule === "judge" ? "Best correct" : "Best passed"}
+				tone={best ? "brand" : undefined}
+				value={best?.quality != null ? formatQuality(best.quality) : "None yet"}
+				note={
+					best
+						? [nameOf(best.contender_id), bestGap].filter(Boolean).join(" · ")
+						: "Waiting for scored answers"
+				}
+			/>
+			{fastest?.latency_ms != null && isComparison && (
 				<StatTile
-					icon={Trophy}
-					label="Champion"
-					tone={champion ? "brand" : undefined}
-					value={
-						champion ? `${champion.beaten} W · ${champion.lost} L` : "None yet"
-					}
-					note={
-						champion && championContender
-							? `${champion.number}. ${contenderLabel(championContender, directory)}`
-							: "Waiting for shared cases"
-					}
+					icon={Clock}
+					label="Fastest"
+					value={formatSeconds(fastest.latency_ms)}
+					note={nameOf(fastest.contender_id)}
 				/>
 			)}
-			{isTournament && closest && closestWinRate !== null && (
+			{cheapest?.cost_usd != null && isComparison && (
 				<StatTile
-					icon={Swords}
-					label="Closest rivalry"
-					value={formatPercent(closestWinRate)}
-					note={`${numbers.get(closest.first_contender_id)} against ${numbers.get(closest.second_contender_id)}`}
-				/>
-			)}
-			{isTournament && decidedByAnswer !== null && (
-				<StatTile
-					icon={CheckCheck}
-					label="Decided by quality"
-					value={formatPercent(decidedByAnswer)}
-					note={`The tie-break decided the rest (${report.tie_break})`}
+					icon={Coins}
+					label="Cheapest per 100 questions"
+					value={formatCostPer100(cheapest.cost_usd)}
+					note={nameOf(cheapest.contender_id)}
 				/>
 			)}
 			<StatTile
@@ -148,6 +157,51 @@ function RunsProgress({ report }: { report: ExperimentReport }) {
 	);
 }
 
+/** The failed runs named in the alert, so the cause never needs the backend logs. */
+function FailedRunsAlert({
+	experiment,
+	names,
+}: {
+	experiment: Experiment;
+	names: ReadonlyMap<string, string>;
+}) {
+	const failedRuns = failedRunsOf(experiment.cases);
+	const isFailed = experiment.status === FAILED_STATUS;
+	if (!isFailed && failedRuns.length === 0) return null;
+	const shown = failedRuns.slice(0, SHOWN_FAILED_RUNS);
+	const hiddenCount = failedRuns.length - shown.length;
+	return (
+		<Alert>
+			<span>
+				{isFailed
+					? "This experiment failed."
+					: `${counted(failedRuns.length, "run", "runs")} failed and count as wrong answers.`}
+				{failedRuns.length === 0 &&
+					" No run recorded an error, so the failure happened before the first case."}
+			</span>
+			{shown.length > 0 && (
+				<ul className="failed-runs">
+					{shown.map((failedRun) => (
+						<li key={failedRun.key}>
+							<strong>{names.get(failedRun.contenderId)}</strong>:{" "}
+							{failedRun.question}
+							<span className="failed-run-error" title={failedRun.error}>
+								{failedRun.error}
+							</span>
+						</li>
+					))}
+				</ul>
+			)}
+			{hiddenCount > 0 && (
+				<span>
+					{counted(hiddenCount, "more failed run", "more failed runs")} on the
+					Questions tab.
+				</span>
+			)}
+		</Alert>
+	);
+}
+
 interface ExperimentDetailProps {
 	experimentId: string;
 	search: ExperimentDetailSearch;
@@ -158,6 +212,7 @@ export function ExperimentDetail({
 	search,
 }: ExperimentDetailProps) {
 	const navigate = useNavigate();
+	const directory = useStrategyDirectory();
 	const experimentQuery = useQuery(experimentQueryOptions(experimentId));
 	const tieBreak: TieBreak = search.tie ?? DEFAULT_TIE_BREAK;
 	const reportQuery = useQuery(
@@ -175,11 +230,15 @@ export function ExperimentDetail({
 			search: { ...search, ...next },
 			replace: true,
 		});
-	const compareWith = (baselineExperimentId: string) =>
+	const compareWith = (otherExperimentId: string) =>
 		void navigate({
 			to: "/experiments/$experimentId",
 			params: { experimentId },
-			search: { baseline: baselineExperimentId },
+			search: {
+				compare: otherExperimentId,
+				fromTestset: search.fromTestset,
+				knowledgeBase: search.knowledgeBase,
+			},
 		});
 
 	if (experimentQuery.isPending)
@@ -216,12 +275,22 @@ export function ExperimentDetail({
 	const isActive = isExperimentActive(experiment.status);
 	const statusPill = EXPERIMENT_STATUS_PILLS[experiment.status];
 	const rule = scoringRuleOf(experiment);
-	const numbers = new Map(
-		contenders.map((contender, position) => [
-			contender.contender_id,
-			position + 1,
-		]),
-	);
+	const names = contenderNamesOf(contenders, directory);
+	const scoredAnswers = cases
+		.flatMap((caseResult) => caseResult.runs)
+		.filter((run) => run.status === "done").length;
+	const facts = [
+		knowledgeBase
+			? displayNameOf(knowledgeBase)
+			: (experiment.knowledge_base_id ?? null),
+		`${experiment.testset_name}${isTestsetDeleted ? " (deleted)" : ""}`,
+		counted(cases.length, "question", "questions"),
+		counted(contenders.length, "contender", "contenders"),
+		experiment.created_at ? formatDateTime(experiment.created_at) : null,
+		experiment.rescored_at
+			? `re-scored ${formatDate(experiment.rescored_at)}`
+			: null,
+	].filter(Boolean);
 
 	return (
 		<>
@@ -230,54 +299,32 @@ export function ExperimentDetail({
 				title={experiment.name}
 				titleId="experiment-detail-title"
 				description={
-					<span className="experiment-summary-chips">
+					<span className="experiment-summary-line">
 						<StatusPill status={statusPill.status} label={statusPill.label} />
-						<span className="tag">
-							Knowledge base:{" "}
-							{knowledgeBase
-								? displayNameOf(knowledgeBase)
-								: experiment.knowledge_base_id}
-						</span>
-						<span className="tag">
-							Test set: {experiment.testset_name}
-							{isTestsetDeleted ? " (deleted)" : ""}
-						</span>
-						<span className="tag">
-							{counted(cases.length, "question", "questions")}
-						</span>
-						<span className="tag">
-							{counted(contenders.length, "contender", "contenders")}
-						</span>
-						{experiment.created_at && (
-							<span className="tag">
-								{formatDateTime(experiment.created_at)}
-							</span>
-						)}
-						{experiment.rescored_at && (
-							<span className="tag tag-changed">
-								Re-scored {formatDate(experiment.rescored_at)}
-							</span>
-						)}
+						<span>{facts.join(" · ")}</span>
 					</span>
 				}
 				actions={
-					<Button
-						type="button"
-						variant="secondary"
-						disabled={isActive || rescore.isPending}
-						onClick={() => rescore.mutate()}
-					>
-						{rescore.isPending ? (
-							<Loader
-								size="inline"
-								motion="swap"
-								label="Starting the re-score"
+					<>
+						{experiment.status === "completed" && (
+							<CompareWithPicker
+								experiment={experiment}
+								candidates={experiments.data ?? []}
+								onCompare={compareWith}
 							/>
-						) : (
-							<RefreshCw size={14} aria-hidden="true" />
 						)}
-						Re-score
-					</Button>
+						<ConfirmButton
+							variant="secondary"
+							labelIcon={RefreshCw}
+							label="Re-score"
+							confirmLabel={`Re-score ${counted(scoredAnswers, "answer", "answers")}`}
+							confirmNote={`The judge${experiment.judge ? ` ${experiment.judge.model}` : ""} scores every stored answer again, at its usual cost.`}
+							disabled={isActive || rescore.isPending}
+							onConfirm={async () => {
+								await rescore.mutateAsync();
+							}}
+						/>
+					</>
 				}
 			/>
 			{rescore.isError && (
@@ -291,18 +338,15 @@ export function ExperimentDetail({
 					<span>{experiment.rescore_error}</span>
 				</Alert>
 			)}
-			{experiment.status === FAILED_STATUS && (
-				<Alert>
-					This experiment failed. Check the backend logs for the failing runs.
-				</Alert>
-			)}
-			<ReportGate query={reportQuery} label="Loading the tournament summary">
+			{!isActive && <FailedRunsAlert experiment={experiment} names={names} />}
+			<ReportGate query={reportQuery} label="Loading the verdict">
 				{(report) => (
 					<>
-						<TournamentTiles
+						<VerdictTiles
 							experiment={experiment}
 							report={report}
-							numbers={numbers}
+							rule={rule}
+							names={names}
 						/>
 						{isActive && <RunsProgress report={report} />}
 					</>
@@ -311,6 +355,15 @@ export function ExperimentDetail({
 			<ResultTabs
 				view={view}
 				onViewChange={(nextView) => updateSearch({ view: nextView })}
+				aside={
+					contenders.length > 1 &&
+					TIE_BREAK_VIEWS.has(view) && (
+						<TieBreakSwitch
+							tieBreak={tieBreak}
+							onChange={(tie) => updateSearch({ tie })}
+						/>
+					)
+				}
 			>
 				{view === "overview" && (
 					<OverviewView
@@ -318,21 +371,22 @@ export function ExperimentDetail({
 						reportQuery={reportQuery}
 						tieBreak={tieBreak}
 						rule={rule}
-						numbers={numbers}
+						names={names}
 						search={search}
 						onSearch={updateSearch}
-						comparisonCandidates={experiments.data ?? []}
-						onCompare={compareWith}
 					/>
 				)}
-				{view === "scoreboard" && <ScoreboardView experiment={experiment} />}
+				{view === "scoreboard" && (
+					<ScoreboardView experiment={experiment} names={names} />
+				)}
 				{view === "latency" && (
-					<LatencyView experiment={experiment} numbers={numbers} />
+					<LatencyView experiment={experiment} names={names} />
 				)}
 				{view === "categories" && (
 					<CategoriesView
 						experiment={experiment}
 						reportQuery={reportQuery}
+						names={names}
 						metric={search.metric}
 						onSearch={updateSearch}
 					/>
@@ -341,11 +395,15 @@ export function ExperimentDetail({
 					<QuestionsView
 						experiment={experiment}
 						rule={rule}
+						names={names}
 						filter={search.questions}
 						order={search.order}
 						comparedQuestionId={search.question}
 						onSearch={updateSearch}
 					/>
+				)}
+				{view === "details" && (
+					<ExperimentDetailsView experiment={experiment} rule={rule} />
 				)}
 			</ResultTabs>
 		</>

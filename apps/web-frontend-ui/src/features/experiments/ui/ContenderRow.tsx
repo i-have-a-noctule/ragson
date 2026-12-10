@@ -1,5 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
-import { Copy, Cpu, Info, LayoutGrid, RotateCcw, X } from "lucide-react";
+import {
+	ChevronDown,
+	ChevronUp,
+	Copy,
+	Cpu,
+	Flag,
+	Info,
+	LayoutGrid,
+	RotateCcw,
+	SlidersHorizontal,
+	Tag,
+	X,
+} from "lucide-react";
 import {
 	DEFAULT_INDEX_ID,
 	indexesOfEveryEmbeddingModelQueryOptions,
@@ -15,8 +27,10 @@ import {
 	type UnavailableStrategies,
 } from "@/features/strategies";
 import { formatInt } from "@/shared/lib/format";
+import { Button } from "@/shared/ui/button";
 import { CompactField } from "@/shared/ui/CompactSetting";
 import { IconButton } from "@/shared/ui/IconButton";
+import { Input } from "@/shared/ui/input";
 import {
 	Select,
 	SelectContent,
@@ -30,6 +44,7 @@ import {
 	changedSettingCount,
 	contenderName,
 	contenderParameterErrors,
+	contenderTitle,
 	parameterValueOf,
 	withDefaults,
 	withParameter,
@@ -58,46 +73,74 @@ interface ContenderRowProps {
 	enrichmentCatalog: readonly EnrichmentTechniqueCatalog[];
 	providers: ProvidersState;
 	canRemove: boolean;
+	isExpanded: boolean;
+	onToggle: () => void;
 	onChange: (contender: ContenderDraft) => void;
 	onStrategyChange: (strategy: StrategyName) => void;
+	onMakeBaseline: () => void;
 	onDuplicate: () => void;
 	onRemove: () => void;
 	onExplainEnrichment: (technique: EnrichmentTechnique) => void;
 }
 
-function ArchitectureSwitch({
-	position,
+/** The architecture as a select with its full name, the same name every other screen shows. */
+function ArchitectureSelect({
+	id,
 	strategy,
 	directory,
 	unavailableStrategies,
 	onStrategyChange,
 }: {
-	position: number;
+	id: string;
 	strategy: StrategyName;
 	directory: StrategyDirectory;
 	unavailableStrategies: UnavailableStrategies;
 	onStrategyChange: (strategy: StrategyName) => void;
 }) {
 	return (
-		<fieldset className="contender-architectures">
-			<legend className="sr-only">Architecture of contender {position}</legend>
-			{[...directory.values()].map((option) => {
-				const unavailable = unavailableStrategies.get(option.strategy);
-				return (
-					<button
-						key={option.strategy}
-						type="button"
-						className="contender-architecture"
-						aria-pressed={option.strategy === strategy}
-						disabled={Boolean(unavailable)}
-						title={unavailable ?? option.label}
-						onClick={() => onStrategyChange(option.strategy)}
-					>
-						{option.short_label}
-					</button>
-				);
-			})}
-		</fieldset>
+		<CompactField
+			id={id}
+			label="Architecture"
+			icon={SlidersHorizontal}
+			guidance="The pipeline this contender runs. A new architecture starts again from its saved settings."
+			isChanged={false}
+		>
+			<Select
+				value={strategy}
+				onValueChange={(next) => {
+					const option = [...directory.values()].find(
+						(candidate) => candidate.strategy === next,
+					);
+					if (option) onStrategyChange(option.strategy);
+				}}
+			>
+				<SelectTrigger id={id} className="contender-select">
+					<SelectValue />
+				</SelectTrigger>
+				<SelectContent>
+					{[...directory.values()].map((option) => {
+						const unavailable = unavailableStrategies.get(option.strategy);
+						return (
+							<SelectItem
+								key={option.strategy}
+								value={option.strategy}
+								disabled={Boolean(unavailable)}
+								description={
+									unavailable && (
+										<span className="menu-item-reason">
+											<Info aria-hidden="true" />
+											{unavailable}
+										</span>
+									)
+								}
+							>
+								{option.label}
+							</SelectItem>
+						);
+					})}
+				</SelectContent>
+			</Select>
+		</CompactField>
 	);
 }
 
@@ -202,13 +245,18 @@ export function ContenderRow({
 	enrichmentCatalog,
 	providers,
 	canRemove,
+	isExpanded,
+	onToggle,
 	onChange,
 	onStrategyChange,
+	onMakeBaseline,
 	onDuplicate,
 	onRemove,
 	onExplainEnrichment,
 }: ContenderRowProps) {
 	const number = position + 1;
+	const title = contenderTitle(contender, catalog);
+	const isBaseline = position === 0;
 	const changedCount = changedSettingCount(contender);
 	const errors = contenderParameterErrors(contender, catalog);
 	const supportedTechniques = enrichmentCatalog.filter((entry) =>
@@ -264,25 +312,41 @@ export function ContenderRow({
 	return (
 		<li
 			className="contender-row"
-			aria-label={`Contender ${number}: ${contenderName(contender, catalog)}`}
+			data-expanded={isExpanded || undefined}
+			aria-label={`${title}${isBaseline ? ", the baseline" : ""}`}
 		>
 			<div className="contender-head">
-				<span className="contender-number">{number}</span>
-				<ArchitectureSwitch
-					position={number}
-					strategy={contender.strategy}
-					directory={directory}
-					unavailableStrategies={unavailableStrategies}
-					onStrategyChange={onStrategyChange}
-				/>
-				<span className="contender-name">
-					{contenderName(contender, catalog)}
-				</span>
-				{position === 0 && <span className="tag">baseline</span>}
+				<button
+					type="button"
+					className="contender-toggle"
+					aria-expanded={isExpanded}
+					aria-controls={`${contender.contenderId}-settings`}
+					onClick={onToggle}
+				>
+					{isExpanded ? (
+						<ChevronUp size={16} aria-hidden="true" />
+					) : (
+						<ChevronDown size={16} aria-hidden="true" />
+					)}
+					<span className="contender-name">{title}</span>
+				</button>
+				{isBaseline && (
+					<span className="tag">
+						<Flag size={12} aria-hidden="true" />
+						Baseline
+					</span>
+				)}
 				{changedCount > 0 && (
 					<span className="tag tag-changed">{changedCount} changed</span>
 				)}
 				<span className="contender-actions">
+					{!isBaseline && (
+						<IconButton
+							icon={Flag}
+							label="Set as baseline"
+							onClick={onMakeBaseline}
+						/>
+					)}
 					<IconButton
 						icon={RotateCcw}
 						label="Restore the defaults"
@@ -298,48 +362,92 @@ export function ContenderRow({
 					/>
 				</span>
 			</div>
-			<fieldset className="contender-pipeline scroll-visible">
-				<legend className="sr-only">
-					{strategyLabelOf(directory, contender.strategy)} pipeline and settings
-				</legend>
-				{(catalog ? contenderColumns(catalog) : []).map((column) => (
-					<div
-						key={column.stages.map((stage) => stage.id).join("+")}
-						className="contender-stage"
-					>
-						<span className="contender-stage-nodes">
-							{column.stages.map((stage) => (
-								<span
-									key={stage.id}
-									className="pipeline-flow-node"
-									data-kind={stage.kind}
-								>
-									{stage.label}
-								</span>
-							))}
-						</span>
-						<div className="contender-stage-settings">
-							{column.settings.map(setting)}
-							{column.parameters.map((spec) => (
-								<ParameterSettingControl
-									key={spec.name}
-									id={`${contender.contenderId}-${spec.name}`}
-									spec={spec}
-									value={parameterValueOf(contender, spec)}
-									isChanged={spec.name in contender.parameters}
-									error={errors[spec.name]}
-									onValueChange={(value) =>
-										onChange(withParameter(contender, spec, value))
-									}
-								/>
-							))}
-							{column.settings.length + column.parameters.length === 0 && (
-								<span className="contender-stage-empty">No settings</span>
-							)}
-						</div>
+			{isExpanded && (
+				<div
+					className="contender-body"
+					id={`${contender.contenderId}-settings`}
+				>
+					<div className="contender-identity">
+						<ArchitectureSelect
+							id={`${contender.contenderId}-architecture`}
+							strategy={contender.strategy}
+							directory={directory}
+							unavailableStrategies={unavailableStrategies}
+							onStrategyChange={onStrategyChange}
+						/>
+						<CompactField
+							id={`${contender.contenderId}-name`}
+							label="Name"
+							icon={Tag}
+							guidance="Shown in every result. Leave it empty to name the contender by what it changes."
+							isChanged={Boolean(contender.name?.trim())}
+						>
+							<Input
+								id={`${contender.contenderId}-name`}
+								className="contender-name-input"
+								value={contender.name ?? ""}
+								placeholder={contenderName(contender, catalog)}
+								maxLength={120}
+								onChange={(event) =>
+									onChange({ ...contender, name: event.target.value || null })
+								}
+							/>
+						</CompactField>
 					</div>
-				))}
-			</fieldset>
+					<fieldset className="contender-pipeline scroll-visible">
+						<legend className="sr-only">
+							{strategyLabelOf(directory, contender.strategy)} pipeline and
+							settings
+						</legend>
+						{(catalog ? contenderColumns(catalog) : []).map((column) => (
+							<div
+								key={column.stages.map((stage) => stage.id).join("+")}
+								className="contender-stage"
+							>
+								<span className="contender-stage-nodes">
+									{column.stages.map((stage) => (
+										<span
+											key={stage.id}
+											className="pipeline-flow-node"
+											data-kind={stage.kind}
+										>
+											{stage.label}
+										</span>
+									))}
+								</span>
+								<div className="contender-stage-settings">
+									{column.settings.map(setting)}
+									{column.parameters.map((spec) => (
+										<ParameterSettingControl
+											key={spec.name}
+											id={`${contender.contenderId}-${spec.name}`}
+											spec={spec}
+											value={parameterValueOf(contender, spec)}
+											isChanged={spec.name in contender.parameters}
+											error={errors[spec.name]}
+											onValueChange={(value) =>
+												onChange(withParameter(contender, spec, value))
+											}
+										/>
+									))}
+									{column.settings.length + column.parameters.length === 0 && (
+										<span className="contender-stage-empty">No settings</span>
+									)}
+								</div>
+							</div>
+						))}
+					</fieldset>
+				</div>
+			)}
+			{!isExpanded && Object.keys(errors).length > 0 && (
+				<p className="field-error contender-collapsed-error">
+					{Object.values(errors)[0]}{" "}
+					<Button type="button" variant="text" onClick={onToggle}>
+						<ChevronDown size={14} aria-hidden="true" />
+						Open its settings
+					</Button>
+				</p>
+			)}
 		</li>
 	);
 }

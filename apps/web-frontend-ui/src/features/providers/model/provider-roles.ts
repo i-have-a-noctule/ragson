@@ -24,10 +24,10 @@ export const CAPABILITY_LABELS: Record<ProviderCapability, string> = {
 
 export const ROLE_LABELS: Record<ProviderRole, string> = {
 	llm: "LLM",
-	judge_llm: "Judge LLM",
+	judge_llm: "Evidence judge LLM",
 	enrichment_llm: "Enrichment LLM",
 	embedding: "Embedding",
-	decision: "Decision",
+	decision: "Judge",
 	rerank: "Rerank",
 };
 

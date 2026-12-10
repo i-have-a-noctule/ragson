@@ -37,3 +37,21 @@ export function testsetAttentionOf(
 	if (testset.case_count === 0) return "no-cases";
 	return null;
 }
+
+export const TESTSET_STATUSES = ["ready", "attention"] as const;
+
+export type TestsetStatus = (typeof TESTSET_STATUSES)[number];
+
+export const TESTSET_STATUS_TITLES: Record<TestsetStatus, string> = {
+	ready: "Ready to run",
+	attention: "Needs attention",
+};
+
+export const isTestsetStatus = (value: string): value is TestsetStatus =>
+	TESTSET_STATUSES.some((status) => status === value);
+
+export const testsetStatusOf = (
+	testset: Pick<TestsetSummary, "case_count" | "knowledge_base_ids">,
+	knowledgeBases: readonly KnowledgeBaseReadiness[],
+): TestsetStatus =>
+	testsetAttentionOf(testset, knowledgeBases) === null ? "ready" : "attention";

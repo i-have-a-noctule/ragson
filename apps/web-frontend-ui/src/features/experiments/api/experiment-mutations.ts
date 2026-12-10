@@ -46,3 +46,45 @@ export function useRescoreExperiment(experimentId: string) {
 			queryClient.invalidateQueries({ queryKey: experimentKeys.all }),
 	});
 }
+
+export function useRenameExperiment(experimentId: string) {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: async (name: string) =>
+			dataOf(
+				await api.PATCH("/experiments/{experiment_id}", {
+					params: { path: { experiment_id: experimentId } },
+					body: { name },
+				}),
+			),
+		onSuccess: () =>
+			queryClient.invalidateQueries({ queryKey: experimentKeys.all }),
+	});
+}
+
+export function useDeleteExperiment() {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: async (experimentId: string) => {
+			await api.DELETE("/experiments/{experiment_id}", {
+				params: { path: { experiment_id: experimentId } },
+			});
+		},
+		onSuccess: () =>
+			queryClient.invalidateQueries({ queryKey: experimentKeys.all }),
+	});
+}
+
+export function useDeleteExperiments() {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: async (experimentIds: string[]) =>
+			dataOf(
+				await api.POST("/experiments/batch-delete", {
+					body: { experiment_ids: experimentIds },
+				}),
+			),
+		onSuccess: () =>
+			queryClient.invalidateQueries({ queryKey: experimentKeys.all }),
+	});
+}

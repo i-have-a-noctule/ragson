@@ -8,11 +8,17 @@ import { ExperimentComparisonView } from "./ExperimentComparisonView";
 import { ExperimentDetail } from "./ExperimentDetail";
 import { ExperimentForm } from "./ExperimentForm";
 
-function ExperimentPage({ children }: { children: ReactNode }) {
+function ExperimentPage({
+	back,
+	children,
+}: {
+	back: ReactNode;
+	children: ReactNode;
+}) {
 	return (
 		<div className="workspace-section">
 			<div className="history-detail">
-				<BackLink to="/experiments" label="Experiments" />
+				{back}
 				{children}
 			</div>
 		</div>
@@ -21,7 +27,7 @@ function ExperimentPage({ children }: { children: ReactNode }) {
 
 export function NewExperimentPage({ search }: { search: NewExperimentSearch }) {
 	return (
-		<ExperimentPage>
+		<ExperimentPage back={<BackLink to="/experiments" label="Experiments" />}>
 			<PageHeader
 				icon={FlaskConical}
 				title="New experiment"
@@ -38,17 +44,50 @@ interface ExperimentDetailPageProps {
 	search: ExperimentDetailSearch;
 }
 
+/** Back returns where the screen was opened: the comparison to its experiment, then the test set or the list. */
+function DetailBackLink({ experimentId, search }: ExperimentDetailPageProps) {
+	if (search.compare)
+		return (
+			<BackLink
+				to="/experiments/$experimentId"
+				params={{ experimentId }}
+				search={{
+					fromTestset: search.fromTestset,
+					knowledgeBase: search.knowledgeBase,
+				}}
+				label="Experiment"
+			/>
+		);
+	if (search.fromTestset)
+		return (
+			<BackLink
+				to="/testsets/$testsetId"
+				params={{ testsetId: search.fromTestset }}
+				search={{ tab: "experiments" }}
+				label="Test set"
+			/>
+		);
+	return (
+		<BackLink
+			to="/experiments"
+			search={{ knowledgeBase: search.knowledgeBase }}
+			label="Experiments"
+		/>
+	);
+}
+
 export function ExperimentDetailPage({
 	experimentId,
 	search,
 }: ExperimentDetailPageProps) {
-	const baselineExperimentId = search.baseline;
 	return (
-		<ExperimentPage>
-			{baselineExperimentId ? (
+		<ExperimentPage
+			back={<DetailBackLink experimentId={experimentId} search={search} />}
+		>
+			{search.compare ? (
 				<ExperimentComparisonView
 					experimentId={experimentId}
-					baselineExperimentId={baselineExperimentId}
+					baselineExperimentId={search.compare}
 				/>
 			) : (
 				<ExperimentDetail

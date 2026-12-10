@@ -84,7 +84,7 @@ test("lists role defaults first, then local models, then catalog matches", () =>
 	]);
 	expect(catalog[0].usedBy.map(describeRoleUsage)).toEqual([
 		"LLM",
-		"Judge LLM (fallback)",
+		"Evidence judge LLM (fallback)",
 	]);
 });
 

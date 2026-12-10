@@ -40,36 +40,37 @@ export interface StagedKnowledgeBase {
 	state: KnowledgeBaseState;
 }
 
-export type KnowledgeBasesByStage = Record<
-	KnowledgeBaseStage,
-	StagedKnowledgeBase[]
->;
-
-export function knowledgeBasesByStage(
+export function stagedKnowledgeBases(
 	knowledgeBases: readonly KnowledgeBaseInfo[],
 	catalog: IndexCatalog,
-): KnowledgeBasesByStage {
-	const groups: KnowledgeBasesByStage = {
-		ready: [],
-		in_progress: [],
-		attention: [],
-	};
-	for (const knowledgeBase of knowledgeBases) {
+): StagedKnowledgeBase[] {
+	return knowledgeBases.map((knowledgeBase) => {
 		const indexes = indexesOf(catalog, knowledgeBase.id);
-		const state = knowledgeBaseState(knowledgeBase, indexes);
-		groups[STAGE_OF_STATE[state]].push({ knowledgeBase, indexes, state });
-	}
-	return groups;
+		return {
+			knowledgeBase,
+			indexes,
+			state: knowledgeBaseState(knowledgeBase, indexes),
+		};
+	});
 }
 
-/** The tab a visit opens on when the link names none: the first stage that has a knowledge base. */
-export const openingStage = (
-	groups: KnowledgeBasesByStage,
-): KnowledgeBaseStage =>
-	KNOWLEDGE_BASE_STAGES.find((stage) => groups[stage].length > 0) ?? "ready";
+export const stageOf = (staged: StagedKnowledgeBase): KnowledgeBaseStage =>
+	STAGE_OF_STATE[staged.state];
+
+export const countOfStage = (
+	staged: readonly StagedKnowledgeBase[],
+	stage: KnowledgeBaseStage,
+) => staged.filter((item) => stageOf(item) === stage).length;
+
+/** The rows the status filter keeps: every knowledge base when no status is chosen. */
+export const filteredByStage = (
+	staged: readonly StagedKnowledgeBase[],
+	stage: KnowledgeBaseStage | undefined,
+): StagedKnowledgeBase[] =>
+	stage ? staged.filter((item) => stageOf(item) === stage) : [...staged];
 
 export const knowledgeBasesSearchSchema = z.object({
-	stage: z.enum(KNOWLEDGE_BASE_STAGES).optional().catch(undefined),
+	status: z.enum(KNOWLEDGE_BASE_STAGES).optional().catch(undefined),
 	defaultIndex: z.string().optional().catch(undefined),
 });
 

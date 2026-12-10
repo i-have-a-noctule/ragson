@@ -862,6 +862,15 @@
 	white-space: nowrap;
 }
 
+/* The note after the chosen item (a chunker) gives way first, so the item name stays readable. */
+.role-picker > .mc-sub {
+	flex: 0 100 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
 /* What blocks the chosen item (a knowledge base with no index), read before the chevron. */
 .role-picker-problem {
 	flex: none;

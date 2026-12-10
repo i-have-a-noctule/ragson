@@ -1,20 +1,11 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import {
-	CircleAlert,
-	FileText,
-	Layers,
-	LayoutGrid,
-	Plus,
-	Upload,
-} from "lucide-react";
+import { CircleAlert, FileText, Layers, LayoutGrid, Plus } from "lucide-react";
 import { useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { batchFailureMessage } from "@/shared/lib/batch-delete";
 import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
-import { EmptyState } from "@/shared/ui/EmptyState";
-import { Loader } from "@/shared/ui/Loader";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { SideDrawer } from "@/shared/ui/SideDrawer";
 import { StatTile, StatTiles } from "@/shared/ui/StatTile";
@@ -27,10 +18,8 @@ import {
 import { DEFAULT_EMBEDDING } from "../model/default-embedding";
 import { displayNameOf } from "../model/knowledge-base-details";
 import {
-	KNOWLEDGE_BASE_STAGES,
 	type KnowledgeBasesSearch,
-	knowledgeBasesByStage,
-	openingStage,
+	stagedKnowledgeBases,
 } from "../model/knowledge-base-stages";
 import {
 	type KnowledgeBaseStats,
@@ -38,7 +27,7 @@ import {
 } from "../model/knowledge-base-stats";
 import type { IndexInfo } from "../model/knowledge-base-types";
 import { DefaultIndexChooser } from "./DefaultIndexChooser";
-import { KnowledgeBaseStageTabs } from "./KnowledgeBaseStageTabs";
+import { KnowledgeBaseTable } from "./KnowledgeBaseTable";
 
 function KnowledgeBaseStatTiles({ stats }: { stats: KnowledgeBaseStats }) {
 	return (
@@ -69,10 +58,6 @@ function KnowledgeBaseStatTiles({ stats }: { stats: KnowledgeBaseStats }) {
 	);
 }
 
-function KnowledgeBasesSkeleton() {
-	return <Loader size="page" label="Loading knowledge bases" />;
-}
-
 export function KnowledgeBasesPage({
 	search,
 }: {
@@ -90,17 +75,22 @@ export function KnowledgeBasesPage({
 	const deleteKnowledgeBases = useDeleteKnowledgeBases();
 	const [deleteFailure, setDeleteFailure] = useState<string | null>(null);
 
-	const groups = knowledgeBasesByStage(knowledgeBaseList, catalog);
-	const stage = search.stage ?? openingStage(groups);
-	const everyStaged = KNOWLEDGE_BASE_STAGES.flatMap((tab) => groups[tab]);
+	const everyStaged = stagedKnowledgeBases(knowledgeBaseList, catalog);
 	const choosingIndexFor = everyStaged.find(
 		(staged) => staged.knowledgeBase.id === search.defaultIndex,
 	);
 	const show = (next: KnowledgeBasesSearch) =>
 		void navigate({
 			to: "/knowledge-bases",
-			search: { stage: search.stage, ...next },
+			search: { status: search.status, ...next },
 		});
+	// Until the indexes load, every knowledge base would read as not indexed, so the table waits.
+	const tableStatus =
+		knowledgeBases.isPending || (!isCatalogLoaded && !knowledgeBases.isError)
+			? "pending"
+			: knowledgeBases.isError
+				? "error"
+				: "success";
 
 	const removeKnowledgeBases = async (knowledgeBaseIds: string[]) => {
 		setDeleteFailure(null);
@@ -144,54 +134,26 @@ export function KnowledgeBasesPage({
 					</Button>
 				}
 			/>
-			{knowledgeBases.isError && (
-				<Alert>
-					{messageOf(knowledgeBases.error, "Could not load knowledge bases.")}
-					<Button
-						type="button"
-						variant="quiet"
-						onClick={() => void knowledgeBases.refetch()}
-					>
-						Try again
-					</Button>
-				</Alert>
-			)}
-			{knowledgeBases.isPending && <KnowledgeBasesSkeleton />}
-			{knowledgeBases.isSuccess && knowledgeBaseList.length === 0 && (
-				<EmptyState
-					icon={Layers}
-					title="No knowledge base yet"
-					action={
-						<Button asChild variant="secondary">
-							<Link to="/knowledge-bases/new">
-								<Upload size={14} aria-hidden="true" />
-								Upload documents
-							</Link>
-						</Button>
-					}
-				>
-					A knowledge base holds the documents that experiments search. Upload
-					documents or import an OKF bundle to create the first one.
-				</EmptyState>
-			)}
 			{knowledgeBaseList.length > 0 && (
-				<>
-					<KnowledgeBaseStatTiles
-						stats={knowledgeBaseStats(knowledgeBaseList)}
-					/>
-					{deleteFailure && <Alert>{deleteFailure}</Alert>}
-					<KnowledgeBaseStageTabs
-						groups={groups}
-						stage={stage}
-						isLoadingIndexes={!isCatalogLoaded}
-						onStageChange={(next) => show({ stage: next })}
-						onOpenDefaultIndex={(knowledgeBaseId) =>
-							show({ defaultIndex: knowledgeBaseId })
-						}
-						onDelete={removeKnowledgeBases}
-					/>
-				</>
+				<KnowledgeBaseStatTiles stats={knowledgeBaseStats(knowledgeBaseList)} />
 			)}
+			{deleteFailure && <Alert>{deleteFailure}</Alert>}
+			<KnowledgeBaseTable
+				staged={everyStaged}
+				tableStatus={tableStatus}
+				errorMessage={
+					knowledgeBases.isError
+						? messageOf(knowledgeBases.error, "Could not load knowledge bases.")
+						: undefined
+				}
+				onRetry={() => void knowledgeBases.refetch()}
+				status={search.status}
+				onStatusChange={(status) => show({ status })}
+				onOpenDefaultIndex={(knowledgeBaseId) =>
+					show({ defaultIndex: knowledgeBaseId })
+				}
+				onDelete={removeKnowledgeBases}
+			/>
 
 			<SideDrawer
 				isOpen={choosingIndexFor !== undefined}

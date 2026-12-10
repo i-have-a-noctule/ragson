@@ -297,11 +297,81 @@
 	line-clamp: 2;
 }
 
-.experiment-summary-chips {
+/* Experiment header: the status pill, then the facts as one plain line (no framed chips). */
+.experiment-summary-line {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
+	gap: var(--spacing-8) var(--spacing-12);
+}
+
+/* The view tabs, with the control that changes the numbers of the view at the right. */
+.result-tabs-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	justify-content: space-between;
+	gap: var(--spacing-12);
+	border-bottom: 1px solid var(--border-hairline);
+}
+
+.result-tabs-row .view-tabs-line {
+	flex: 1 1 auto;
+	width: auto;
+	min-width: 0;
+	box-shadow: none;
+}
+
+.result-tabs-row > .segmented {
+	margin-bottom: var(--spacing-8);
+}
+
+.page-head-actions .compare-with-trigger {
+	width: auto;
+	min-width: 200px;
+}
+
+.compare-with-trigger .select-trigger-value {
+	display: inline-flex;
+	align-items: center;
 	gap: var(--spacing-8);
+}
+
+/* The failed runs named inside the alert: who failed, on which question, and the error. */
+.failed-runs {
+	display: grid;
+	gap: var(--spacing-4);
+	margin: 0;
+	padding-left: var(--spacing-16);
+}
+
+/* The raw provider error can be long: two lines, the whole text in its tooltip. */
+.failed-run-error {
+	display: -webkit-box;
+	overflow: hidden;
+	font-family: var(--font-code);
+	font-size: var(--text-label-sm);
+	color: var(--text-muted);
+	overflow-wrap: anywhere;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+}
+
+/* Details tab: unframed sections, the rename field beside its button. */
+.experiment-details {
+	display: grid;
+	gap: var(--spacing-24);
+}
+
+.experiment-rename {
+	display: grid;
+	gap: var(--spacing-8);
+	max-width: 640px;
+}
+
+.experiment-rename .run-actions > input {
+	flex: 1;
 }
 
 .new-experiment-gate {
@@ -601,8 +671,70 @@
 .contender-row {
 	display: grid;
 	gap: var(--spacing-12);
-	padding: var(--spacing-16) 0 var(--spacing-20);
+	padding: var(--spacing-12) 0;
 	border-bottom: 1px solid var(--border-hairline);
+}
+
+.contender-row[data-expanded] {
+	padding-bottom: var(--spacing-20);
+}
+
+/* A closed contender is one line: its name says what it changes; the row opens its settings. */
+.contender-toggle {
+	display: inline-flex;
+	flex: 1;
+	align-items: center;
+	gap: var(--spacing-8);
+	min-width: 0;
+	min-height: 36px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--text-strong);
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.contender-toggle svg {
+	flex: none;
+	color: var(--text-subtle);
+}
+
+.contender-toggle:hover .contender-name {
+	color: var(--accent-brand);
+}
+
+.contender-toggle:focus-visible {
+	outline: 2px solid var(--accent-brand);
+	outline-offset: 2px;
+	border-radius: var(--radius-badges);
+}
+
+.contender-body {
+	display: grid;
+	gap: var(--spacing-12);
+}
+
+.contender-head .tag {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-4);
+}
+
+.contender-identity {
+	display: grid;
+	grid-template-columns: minmax(0, 260px) minmax(0, 480px);
+	gap: var(--spacing-12) var(--spacing-24);
+	align-items: start;
+}
+
+.contender-collapsed-error {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-8);
+	margin: 0;
 }
 
 .contender-head {
@@ -611,61 +743,6 @@
 	align-items: center;
 	gap: var(--spacing-8) var(--spacing-12);
 	min-height: 36px;
-}
-
-.contender-number {
-	min-width: 20px;
-	font-family: var(--font-code);
-	font-size: var(--text-label);
-	color: var(--text-subtle);
-	font-variant-numeric: tabular-nums;
-}
-
-/* The architecture choice: a segmented control (role 2), every option visible at once. */
-.contender-architectures {
-	display: inline-flex;
-	flex-wrap: wrap;
-	gap: 2px;
-	max-width: 100%;
-	margin: 0;
-	padding: 2px;
-	border: 0;
-	border-radius: var(--radius-buttons);
-	background: var(--surface-nested);
-	box-shadow: var(--elevation-hairline);
-}
-
-.contender-architecture {
-	height: 28px;
-	padding: 0 var(--spacing-8);
-	border: 0;
-	border-radius: var(--radius-badges);
-	background: transparent;
-	color: var(--text-muted);
-	font: inherit;
-	font-size: var(--text-label-sm);
-	font-weight: var(--font-weight-medium);
-	white-space: nowrap;
-	cursor: pointer;
-	transition:
-		background-color 150ms ease,
-		color 150ms ease;
-}
-
-.contender-architecture:hover:not(:disabled) {
-	background: var(--surface-raised);
-	color: var(--text-strong);
-}
-
-.contender-architecture[aria-pressed="true"] {
-	background: var(--surface-raised);
-	box-shadow: var(--elevation-hairline);
-	color: var(--accent-brand);
-}
-
-.contender-architecture:disabled {
-	opacity: 0.4;
-	cursor: not-allowed;
 }
 
 .contenders-aside {
@@ -719,10 +796,50 @@
 	color: var(--text-strong);
 }
 
-.enrichment-toggle[aria-pressed="true"] {
+.enrichment-toggle[aria-checked="true"] {
 	background: var(--tint-brand);
 	box-shadow: var(--elevation-selected);
 	color: var(--accent-brand);
+}
+
+.enrichment-toggle-label {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	text-align: left;
+}
+
+/* The on and off state as a switch track, so the toggle never reads as a text field. */
+.enrichment-switch {
+	position: relative;
+	flex: none;
+	width: 26px;
+	height: 14px;
+	border-radius: var(--radius-round);
+	background: var(--surface-raised-hover);
+	transition: background-color 150ms ease;
+}
+
+.enrichment-switch::after {
+	content: "";
+	position: absolute;
+	top: 2px;
+	left: 2px;
+	width: 10px;
+	height: 10px;
+	border-radius: var(--radius-round);
+	background: var(--text-muted);
+	transition: transform 150ms ease;
+}
+
+.enrichment-toggle[aria-checked="true"] .enrichment-switch {
+	background: var(--accent-brand);
+}
+
+.enrichment-toggle[aria-checked="true"] .enrichment-switch::after {
+	background: var(--surface-canvas);
+	transform: translateX(12px);
 }
 
 .enrichment-toggle:disabled {
@@ -844,14 +961,33 @@
 
 .contender-add {
 	display: grid;
+	justify-items: start;
 	gap: var(--spacing-8);
 	padding-top: var(--spacing-8);
 }
 
-.contender-add-list {
-	display: flex;
+.sweep > button {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-8);
+}
+
+/* The sweep builder: base, setting and values on one line, then its action. */
+.sweep-builder {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+	gap: var(--spacing-12) var(--spacing-16);
+	align-items: end;
+	padding-top: var(--spacing-12);
+}
+
+.form-step-note {
+	display: inline-flex;
 	flex-wrap: wrap;
-	gap: var(--spacing-4) var(--spacing-16);
+	align-items: center;
+	gap: var(--spacing-4);
+	font-size: var(--text-label);
+	color: var(--text-muted);
 }
 
 /* Experiment results: the tie-break switch in a panel head. */
@@ -908,6 +1044,28 @@
 	filter: brightness(1.2);
 }
 
+.win-rate-cell[data-result="loss"],
+.win-rate-cell[data-result="even"] {
+	color: var(--text-body);
+}
+
+.win-rate-even {
+	margin-left: var(--spacing-4);
+	font-family: var(--font-ui);
+	font-size: var(--text-label-sm);
+	color: var(--text-subtle);
+}
+
+/* Column heads name the contender; a long name is cut and its title holds the whole name. */
+.win-rate-column-name,
+.matrix-column-name {
+	display: block;
+	max-width: 18ch;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
 .win-rate-diagonal {
 	display: block;
 	height: 40px;
@@ -918,57 +1076,6 @@
 .win-rate-empty {
 	font-size: var(--text-label-sm);
 	color: var(--text-subtle);
-}
-
-/* Standings: rows on the panel, the champion's rank in violet. */
-.standings {
-	display: grid;
-	margin: 0;
-	padding: 0;
-	list-style: none;
-}
-
-.standing {
-	display: grid;
-	grid-template-columns: 24px minmax(0, 1fr) auto;
-	gap: var(--spacing-4) var(--spacing-12);
-	align-items: center;
-	padding: var(--spacing-8) 0;
-	border-bottom: 1px solid var(--border-hairline);
-	font-size: var(--text-label);
-}
-
-.standing:last-child {
-	border-bottom: 0;
-}
-
-.standing-rank {
-	display: inline-flex;
-	justify-content: flex-end;
-	font-family: var(--font-code);
-	color: var(--text-subtle);
-}
-
-.standing[data-champion] .standing-rank {
-	color: var(--accent-brand);
-}
-
-.standing-name {
-	display: grid;
-	gap: 2px;
-	min-width: 0;
-	color: var(--text-strong);
-	overflow-wrap: anywhere;
-}
-
-.standing-record {
-	white-space: nowrap;
-	color: var(--text-body);
-}
-
-/* The meter runs under the name and the record, so a narrow panel keeps each name on one line. */
-.standing .meter {
-	grid-column: 2 / -1;
 }
 
 /* Latency by stage: one stacked bar per contender on a shared scale, each segment with its time. */
@@ -1007,11 +1114,6 @@
 	color: var(--text-body);
 	text-overflow: ellipsis;
 	white-space: nowrap;
-}
-
-.stage-latency-number {
-	flex: none;
-	color: var(--text-subtle);
 }
 
 .stage-latency-track {
@@ -1107,14 +1209,6 @@
 
 .form-step-heading .panel-title:focus-visible {
 	outline: none;
-}
-
-/* The judge that scored an experiment, one line under the standings. */
-.judge-record {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: var(--spacing-4);
 }
 
 /* The best value of a scoreboard column that has no meter (counts, times, costs). */
@@ -1276,7 +1370,12 @@
 	color: var(--accent-brand);
 }
 
-.question-grid td[data-verdict="wrong"],
+/* A wrong answer is a result, not an error: neutral. Only a failed run is coral. */
+.question-grid td[data-verdict="wrong"] {
+	background: var(--surface-raised);
+	color: var(--text-muted);
+}
+
 .question-grid td[data-verdict="failed"] {
 	background: var(--tint-error);
 	color: var(--status-error);
@@ -1305,25 +1404,71 @@
 	color: var(--text-subtle);
 }
 
-/* Compare drawer: the answer of each contender, split by hairlines. */
+/* Compare drawer: the answers side by side, split by hairlines, so they read across. */
 .compared-answers {
 	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+	gap: var(--spacing-24);
 }
 
 .compared-answer {
 	display: grid;
+	align-content: start;
 	gap: var(--spacing-8);
-	padding: var(--spacing-16) 0;
-	border-bottom: 1px solid var(--border-hairline);
 	min-width: 0;
 }
 
-.compared-answer:first-child {
-	padding-top: 0;
+.compared-answer + .compared-answer {
+	padding-left: var(--spacing-24);
+	border-left: 1px solid var(--border-hairline);
 }
 
-.compared-answer:last-child {
-	border-bottom: 0;
+@media (max-width: 760px) {
+	.compared-answer + .compared-answer {
+		padding: var(--spacing-16) 0 0;
+		border-left: 0;
+		border-top: 1px solid var(--border-hairline);
+	}
+}
+
+/* An answer as written: paragraphs, lists, bold text and its sources as small chips. */
+.answer-text {
+	display: grid;
+	gap: var(--spacing-8);
+}
+
+.answer-text p,
+.answer-text ul,
+.answer-text ol {
+	margin: 0;
+}
+
+.answer-text ul,
+.answer-text ol {
+	display: grid;
+	gap: var(--spacing-4);
+	padding-left: var(--spacing-20);
+}
+
+.answer-text strong {
+	color: var(--text-strong);
+	font-weight: var(--font-weight-medium);
+}
+
+.answer-citation {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-4);
+	max-width: 100%;
+	margin: 0 2px;
+	padding: 0 var(--spacing-4);
+	border-radius: var(--radius-badges);
+	background: var(--surface-raised);
+	color: var(--text-muted);
+	font-family: var(--font-code);
+	font-size: var(--text-label-sm);
+	vertical-align: baseline;
+	white-space: nowrap;
 }
 
 .compared-answer-head {

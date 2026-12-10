@@ -7,7 +7,6 @@ import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/EmptyState";
-import { Loader } from "@/shared/ui/Loader";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { StatTile, StatTiles } from "@/shared/ui/StatTile";
 import { useTestsets } from "../api/testset-queries";
@@ -60,10 +59,6 @@ function TestsetStatTiles({
 	);
 }
 
-function TestsetsSkeleton() {
-	return <Loader size="page" label="Loading testsets" />;
-}
-
 export function TestsetsPage({ search }: { search: TestsetsSearch }) {
 	const navigate = useNavigate();
 	const knowledgeBases = useKnowledgeBases();
@@ -110,7 +105,13 @@ export function TestsetsPage({ search }: { search: TestsetsSearch }) {
 				</Alert>
 			)}
 			{!failed && (knowledgeBases.isPending || testsets.isPending) && (
-				<TestsetsSkeleton />
+				<TestsetList
+					tableStatus="pending"
+					testsets={[]}
+					knowledgeBases={[]}
+					search={search}
+					onSearchChange={() => {}}
+				/>
 			)}
 			{knowledgeBases.isSuccess && testsets.isSuccess && (
 				<>
@@ -136,6 +137,7 @@ export function TestsetsPage({ search }: { search: TestsetsSearch }) {
 						</EmptyState>
 					) : (
 						<TestsetList
+							tableStatus="success"
 							testsets={testsets.data}
 							knowledgeBases={knowledgeBases.data}
 							search={search}

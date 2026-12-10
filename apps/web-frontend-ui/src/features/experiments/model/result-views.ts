@@ -1,6 +1,7 @@
 import {
 	Clock,
 	FileText,
+	Info,
 	LayoutGrid,
 	type LucideIcon,
 	Target,
@@ -13,14 +14,19 @@ export const RESULT_VIEW_IDS = [
 	"latency",
 	"categories",
 	"questions",
+	"details",
 ] as const;
 
 export type ResultView = (typeof RESULT_VIEW_IDS)[number];
 
+/** Every visit opens here, a new experiment too: the verdict, then live progress while it runs. */
 export const DEFAULT_RESULT_VIEW: ResultView = "overview";
 
-/** A new experiment opens here: each question shows its verdicts as its cases finish. */
-export const NEW_EXPERIMENT_RESULT_VIEW: ResultView = "questions";
+/** The views whose numbers the tie-break changes, where its switch shows. */
+export const TIE_BREAK_VIEWS: ReadonlySet<ResultView> = new Set([
+	"overview",
+	"categories",
+]);
 
 export const RESULT_VIEWS: readonly {
 	id: ResultView;
@@ -32,6 +38,7 @@ export const RESULT_VIEWS: readonly {
 	{ id: "latency", label: "Latency", icon: Clock },
 	{ id: "categories", label: "Categories", icon: LayoutGrid },
 	{ id: "questions", label: "Questions", icon: FileText },
+	{ id: "details", label: "Details", icon: Info },
 ];
 
 export const isResultView = (value: string): value is ResultView =>

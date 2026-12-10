@@ -75,7 +75,7 @@ export function StrategiesPage({ search }: { search: StrategiesSearch }) {
 				icon={SlidersHorizontal}
 				title="Architectures"
 				titleId="architectures-title"
-				description="Choose an architecture to see how it answers a question and tune each stage. Model calls drive cost and latency. Experiments use the settings saved here."
+				description="Choose an architecture to see how it answers a question and tune each stage. The values you set here, saved in this browser, are the starting values of every new experiment contender."
 			/>
 			<div className="architecture-map" aria-busy={catalogQuery.isPending}>
 				<ArchitectureMap search={search} />
