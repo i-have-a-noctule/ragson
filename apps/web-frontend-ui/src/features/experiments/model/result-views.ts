@@ -4,6 +4,7 @@ import {
 	Info,
 	LayoutGrid,
 	type LucideIcon,
+	Settings2,
 	Target,
 	Trophy,
 } from "lucide-react";
@@ -14,6 +15,7 @@ export const RESULT_VIEW_IDS = [
 	"latency",
 	"categories",
 	"questions",
+	"setup",
 	"details",
 ] as const;
 
@@ -38,6 +40,7 @@ export const RESULT_VIEWS: readonly {
 	{ id: "latency", label: "Latency", icon: Clock },
 	{ id: "categories", label: "Categories", icon: LayoutGrid },
 	{ id: "questions", label: "Questions", icon: FileText },
+	{ id: "setup", label: "Setup", icon: Settings2 },
 	{ id: "details", label: "Details", icon: Info },
 ];
 

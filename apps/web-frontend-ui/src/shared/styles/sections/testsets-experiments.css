@@ -1695,3 +1695,37 @@
 	width: 14px;
 	height: 14px;
 }
+
+/* Setup tab: the settings of every contender side by side, a change from the baseline in violet. */
+.setup-contender-head {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	white-space: nowrap;
+	text-transform: none;
+	letter-spacing: normal;
+	color: var(--text-strong);
+}
+
+.setup-group-row th {
+	padding-top: var(--spacing-16);
+	font-size: var(--text-caption);
+	line-height: var(--leading-caption);
+	font-weight: var(--font-weight-medium);
+	letter-spacing: var(--tracking-eyebrow);
+	text-transform: uppercase;
+	color: var(--text-subtle);
+}
+
+.setup-cell {
+	white-space: nowrap;
+	color: var(--text-body);
+}
+
+.setup-cell[data-tone="changed"] {
+	color: var(--accent-brand);
+}
+
+.setup-cell[data-tone="absent"] {
+	color: var(--text-subtle);
+}

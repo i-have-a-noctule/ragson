@@ -12,7 +12,7 @@ export {
 	useKnowledgeBases,
 	useReadyIndexCounts,
 } from "./api/knowledge-base-queries";
-export { DEFAULT_INDEX_ID } from "./model/chunkers";
+export { DEFAULT_INDEX_ID, describeIndex } from "./model/chunkers";
 export {
 	indexDescriptionsFor,
 	selectableIndexes,

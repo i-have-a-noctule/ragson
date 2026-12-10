@@ -67,6 +67,7 @@ import { QuestionsView } from "./QuestionsView";
 import { ReportGate } from "./ReportGate";
 import { ResultTabs } from "./ResultTabs";
 import { ScoreboardView } from "./ScoreboardView";
+import { SetupView } from "./SetupView";
 import { TieBreakSwitch } from "./TieBreakSwitch";
 
 const FAILED_STATUS = "failed";
@@ -412,6 +413,17 @@ export function ExperimentDetail({
 						order={search.order}
 						comparedQuestionId={search.question}
 						onSearch={updateSearch}
+					/>
+				)}
+				{view === "setup" && (
+					<SetupView
+						experiment={experiment}
+						knowledgeBaseName={
+							knowledgeBase
+								? displayNameOf(knowledgeBase)
+								: experiment.knowledge_base_id
+						}
+						names={names}
 					/>
 				)}
 				{view === "details" && (
