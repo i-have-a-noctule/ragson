@@ -78,6 +78,15 @@ EMBEDDING_BATCH_CHECKPOINTS = Table(
     Column("payload", Text, nullable=False),
 )
 
+MCP_CLIENTS = Table(
+    "mcp_clients",
+    METADATA,
+    Column("client_name", Text, primary_key=True),
+    Column("client_version", Text),
+    Column("first_seen_at", Text, nullable=False),
+    Column("last_seen_at", Text, nullable=False),
+)
+
 LEGACY_METADATA = MetaData()
 
 LEGACY_EVALUATION_DATASETS = Table(

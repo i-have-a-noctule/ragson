@@ -15,6 +15,7 @@ from rag_server.infrastructure.app_database.errors import (
 from rag_server.infrastructure.app_database.schemas import (
     AppDatabaseName,
     ExperimentSummary,
+    McpClientRecord,
     PendingIndexBuild,
     StoredExperiment,
     Testset,
@@ -256,6 +257,24 @@ class IndexBuildResumeStore(AppDatabaseRepository, ABC):
     def _clear_checkpoint(self, collection: str) -> None: ...
 
 
+class McpClientStore(AppDatabaseRepository, ABC):
+    @final
+    def record(self, clients: Sequence[McpClientRecord]) -> None:
+        with self._operation_errors_wrapped("record_mcp_clients"):
+            self._record(clients)
+
+    @final
+    def list_all(self) -> tuple[McpClientRecord, ...]:
+        with self._operation_errors_wrapped("list_mcp_clients"):
+            return tuple(self._list_all())
+
+    @abstractmethod
+    def _record(self, clients: Sequence[McpClientRecord]) -> None: ...
+
+    @abstractmethod
+    def _list_all(self) -> Sequence[McpClientRecord]: ...
+
+
 class AppDatabase(ManagedClient):
     family: ClassVar[str] = "app_database"
     name: ClassVar[AppDatabaseName]
@@ -271,3 +290,7 @@ class AppDatabase(ManagedClient):
     @property
     @abstractmethod
     def index_builds(self) -> IndexBuildResumeStore: ...
+
+    @property
+    @abstractmethod
+    def mcp_clients(self) -> McpClientStore: ...

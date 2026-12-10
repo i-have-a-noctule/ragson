@@ -165,3 +165,10 @@ class PendingIndexBuild(FrozenModel):
     embedding_connection_id: str
     chunking: ChunkingConfig
     started_at: datetime
+
+
+class McpClientRecord(FrozenModel):
+    client_name: str
+    client_version: str | None
+    first_seen_at: datetime
+    last_seen_at: datetime
