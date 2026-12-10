@@ -311,7 +311,7 @@ function normalizedGainSteps(stage: RetrievalStage): number {
 		{
 			text: [
 				null,
-				`gain = ${scoreText(gain)}    best = ${idealRanks
+				`gain = ${scoreText(gain)}  ·  best = ${idealRanks
 					.map((rank) => scoreText(discountOf(rank)))
 					.join(" + ")} = ${scoreText(idealGain)}`,
 			],
