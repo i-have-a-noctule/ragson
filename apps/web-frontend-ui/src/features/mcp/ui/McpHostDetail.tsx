@@ -1,0 +1,80 @@
+import { useQuery } from "@tanstack/react-query";
+import { BookOpen, Download, ExternalLink } from "lucide-react";
+import { Button } from "@/shared/ui/button";
+import { mcpStatusQueryOptions } from "../api/mcp-queries";
+import type { HostConnection } from "../model/host-connection";
+import type { McpSetupStep } from "../model/mcp-hosts";
+import { CodeSnippet } from "./CodeSnippet";
+import { HostMark } from "./HostMark";
+import { McpConnectionCheck } from "./McpConnectionCheck";
+
+interface McpHostDetailProps {
+	connection: HostConnection;
+	mcpUrl: string;
+	isServerRunning: boolean;
+}
+
+function SetupStep({ step, mcpUrl }: { step: McpSetupStep; mcpUrl: string }) {
+	if (step.kind === "command")
+		return (
+			<>
+				<h3>{step.title}</h3>
+				<CodeSnippet code={step.command(mcpUrl)} label="Command" />
+			</>
+		);
+	return (
+		<>
+			<h3>{step.title}</h3>
+			<p className="mcp-step-text mc-mono">{step.filePath}</p>
+			<CodeSnippet code={step.snippet(mcpUrl)} label="Config" />
+		</>
+	);
+}
+
+export function McpHostDetail({
+	connection,
+	mcpUrl,
+	isServerRunning,
+}: McpHostDetailProps) {
+	const { host } = connection;
+	const isWaitingForFirstCall =
+		isServerRunning && connection.lastCallAt === null;
+	useQuery(mcpStatusQueryOptions({ waitingForHost: isWaitingForFirstCall }));
+	return (
+		<article className="mcp-host-detail" aria-labelledby="mcp-host-title">
+			<header className="mcp-host-head">
+				<HostMark host={host} />
+				<h2 id="mcp-host-title">{host.label}</h2>
+			</header>
+			<ol className="mcp-steps">
+				{host.installLink && (
+					<li>
+						<h3>Add Ragson in one click</h3>
+						<Button asChild variant="text">
+							<a href={host.installLink(mcpUrl)}>
+								<Download size={14} aria-hidden="true" />
+								{host.installLabel}
+								<ExternalLink size={14} aria-hidden="true" />
+							</a>
+						</Button>
+					</li>
+				)}
+				{host.setup.map((step) => (
+					<li key={step.title}>
+						<SetupStep step={step} mcpUrl={mcpUrl} />
+					</li>
+				))}
+				<li>
+					<McpConnectionCheck connection={connection} />
+				</li>
+			</ol>
+			<Button asChild variant="text">
+				<a href={host.docsUrl} target="_blank" rel="noreferrer">
+					<BookOpen size={14} aria-hidden="true" />
+					{host.label} MCP docs
+					<ExternalLink size={14} aria-hidden="true" />
+				</a>
+			</Button>
+		</article>
+	);
+}
