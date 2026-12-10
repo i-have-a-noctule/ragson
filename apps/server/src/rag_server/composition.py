@@ -282,12 +282,6 @@ def get_provider_selection_resolver() -> ProviderSelectionResolver:
 def builtin_infrastructure_connections(settings: Settings) -> tuple[DiscoveredConnection, ...]:
     return (
         builtin_connection(
-            name=InfrastructureType.CHROMA.value,
-            connection_type=InfrastructureType.CHROMA.value,
-            display_name="Chroma (local server)",
-            settings={"host": settings.chroma_host, "port": str(settings.chroma_port)},
-        ),
-        builtin_connection(
             name=InfrastructureType.SQLITE.value,
             connection_type=InfrastructureType.SQLITE.value,
             display_name="SQLite (default)",

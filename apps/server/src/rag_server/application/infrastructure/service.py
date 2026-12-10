@@ -47,16 +47,13 @@ from rag_server.logging_config import get_logger
 
 logger = get_logger(__name__)
 
-CHROMA_CONNECTION_ID = builtin_connection_id(InfrastructureType.CHROMA.value)
 SQLITE_CONNECTION_ID = builtin_connection_id(InfrastructureType.SQLITE.value)
 SQLITE_FTS5_CONNECTION_ID = builtin_connection_id(InfrastructureType.SQLITE_FTS5.value)
 NO_DEFAULT = InfrastructureDefault(connection_id=None, source="none")
 BUILTIN_FALLBACKS: dict[InfrastructureKind, str] = {
-    InfrastructureKind.VECTOR_STORE: CHROMA_CONNECTION_ID,
     InfrastructureKind.DATABASE: SQLITE_CONNECTION_ID,
     InfrastructureKind.LEXICAL_STORE: SQLITE_FTS5_CONNECTION_ID,
 }
-EXPLICIT_CHROMA_CONNECTION_ID = environment_connection_id(InfrastructureType.CHROMA.value)
 # The MongoDB app database was removed; connections saved for it would no longer load.
 RETIRED_INFRASTRUCTURE_TYPES = frozenset({"mongodb"})
 UNUSABLE_DEFAULT_ERRORS = (
@@ -292,11 +289,7 @@ class InfrastructureConnectionService(
             for connection_id in self._environment_connection_ids
             if self.get_connection(connection_id).kind is kind
         ]
-        uses_single_environment_connection = (
-            len(environment_connection_ids) == 1
-            and environment_connection_ids[0] != EXPLICIT_CHROMA_CONNECTION_ID
-        )
-        if uses_single_environment_connection:
+        if len(environment_connection_ids) == 1:
             return environment_connection_ids[0]
         return BUILTIN_FALLBACKS.get(kind)
 

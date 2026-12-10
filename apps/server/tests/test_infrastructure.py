@@ -50,7 +50,6 @@ from rag_server.application.infrastructure.schemas import (
     UpdateInfrastructureConnectionRequest,
 )
 from rag_server.application.infrastructure.service import (
-    CHROMA_CONNECTION_ID,
     SQLITE_CONNECTION_ID,
     SQLITE_FTS5_CONNECTION_ID,
     InfrastructureConnectionService,
@@ -204,17 +203,18 @@ def test_environment_discovery_needs_every_activation_variable_and_hides_secrets
     assert NEO4J_ENVIRONMENT["NEO4J_PASSWORD"] not in repr(neo4j)
 
 
-def test_defaults_fall_back_to_builtins_and_graph_stays_disabled(tmp_path):
+def test_defaults_fall_back_to_builtins_and_vector_and_graph_stay_disabled(tmp_path):
     service = make_service(tmp_path)
 
     defaults = service.defaults_view()
 
     assert defaults.active == {
-        InfrastructureKind.VECTOR_STORE: CHROMA_CONNECTION_ID,
+        InfrastructureKind.VECTOR_STORE: None,
         InfrastructureKind.DATABASE: SQLITE_CONNECTION_ID,
         InfrastructureKind.GRAPH_STORE: None,
         InfrastructureKind.LEXICAL_STORE: SQLITE_FTS5_CONNECTION_ID,
     }
+    assert defaults.sources[InfrastructureKind.VECTOR_STORE] == "none"
     assert defaults.sources[InfrastructureKind.GRAPH_STORE] == "none"
     assert defaults.sources[InfrastructureKind.LEXICAL_STORE] == "fallback"
     assert (
@@ -232,11 +232,17 @@ def test_single_environment_connection_becomes_the_fallback(tmp_path):
     assert service.kind_default(InfrastructureKind.GRAPH_STORE).connection_id == "env:neo4j"
 
 
+def test_a_lone_chroma_server_becomes_the_vector_store_fallback(tmp_path):
+    service = make_service(tmp_path, environment={"CHROMA_HOST": "chroma"})
+
+    assert service.kind_default(InfrastructureKind.VECTOR_STORE).connection_id == "env:chroma"
+
+
 def test_ui_default_beats_environment_setting_and_broken_default_falls_back(tmp_path):
     service = make_service(
         tmp_path,
-        environment={"QDRANT_URL": "http://qdrant:6333"},
-        settings_overrides={"vector_store_connection_id": CHROMA_CONNECTION_ID},
+        environment={"QDRANT_URL": "http://qdrant:6333", "CHROMA_HOST": "chroma"},
+        settings_overrides={"vector_store_connection_id": "env:chroma"},
     )
     assert service.kind_default(InfrastructureKind.VECTOR_STORE).source == "environment"
 
@@ -249,7 +255,7 @@ def test_ui_default_beats_environment_setting_and_broken_default_falls_back(tmp_
     )
     vector_default = service.kind_default(InfrastructureKind.VECTOR_STORE)
     assert (vector_default.connection_id, vector_default.source) == (
-        CHROMA_CONNECTION_ID,
+        "env:chroma",
         "environment",
     )
 
@@ -273,7 +279,7 @@ def test_first_graph_connection_is_activated_and_cannot_be_deleted_while_active(
     with pytest.raises(InfrastructureKindMismatchError):
         service.update_defaults({InfrastructureKind.VECTOR_STORE: created.connection_id})
     with pytest.raises(ReadOnlyConnectionError):
-        service.delete_connection(CHROMA_CONNECTION_ID)
+        service.delete_connection(SQLITE_CONNECTION_ID)
 
 
 def test_builtin_only_types_and_bad_settings_are_rejected(tmp_path):
@@ -564,6 +570,8 @@ def create_qdrant_connection(service: InfrastructureConnectionService, name: str
 def test_batch_delete_removes_every_infrastructure_connection(tmp_path):
     harness = build_harness(tmp_path / "kbs", admin_api_token=ADMIN_TOKEN)
     with make_infrastructure_client(tmp_path, harness, []) as client:
+        # Without a vector store, the first one created becomes active and cannot be deleted.
+        create_qdrant_connection(harness.infrastructure_connections, "active")
         connection_ids = [
             create_qdrant_connection(harness.infrastructure_connections, "first"),
             create_qdrant_connection(harness.infrastructure_connections, "second"),
@@ -752,7 +760,7 @@ def test_startup_probes_only_environment_and_builtin_connections(tmp_path, monke
 
     assert probed_count == len(probed_connection_ids)
     assert created.connection_id not in probed_connection_ids
-    assert {"env:qdrant", CHROMA_CONNECTION_ID, SQLITE_CONNECTION_ID} <= set(probed_connection_ids)
+    assert {"env:qdrant", SQLITE_CONNECTION_ID} <= set(probed_connection_ids)
 
 
 def test_stores_used_lists_each_active_store_with_its_version(tmp_path):
@@ -765,10 +773,7 @@ def test_stores_used_lists_each_active_store_with_its_version(tmp_path):
     lexical_store = next(
         store for store in stores if store.kind is InfrastructureKind.LEXICAL_STORE
     )
-    assert [store.kind for store in stores] == [
-        InfrastructureKind.VECTOR_STORE,
-        InfrastructureKind.LEXICAL_STORE,
-    ]
+    assert [store.kind for store in stores] == [InfrastructureKind.LEXICAL_STORE]
     assert lexical_store.connection_id == SQLITE_FTS5_CONNECTION_ID
     assert lexical_store.store_type is InfrastructureType.SQLITE_FTS5
     assert lexical_store.server_version

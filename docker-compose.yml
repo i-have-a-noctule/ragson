@@ -115,10 +115,12 @@ services:
     environment:
       ENVIRONMENT: production
       QDRANT_URL: http://qdrant:6333
-      CHROMA_HOST: chroma
-      CHROMA_PORT: "8000"
-      NEO4J_URI: bolt://neo4j:7687
-      WEAVIATE_URL: http://weaviate:8080
+      # Each optional store gets its container address only when .env turns it on; an empty
+      # value leaves its connection out, so a new install shows no store that is not running.
+      CHROMA_HOST: ${CHROMA_HOST:+chroma}
+      CHROMA_PORT: ${CHROMA_HOST:+8000}
+      NEO4J_URI: ${NEO4J_URI:+bolt://neo4j:7687}
+      WEAVIATE_URL: ${WEAVIATE_URL:+http://weaviate:8080}
       # The first origin is the one the setup banner prints.
       TRUSTED_ORIGINS: '["http://localhost:8080","http://127.0.0.1:8080"]'
     extra_hosts:

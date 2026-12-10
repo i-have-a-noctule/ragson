@@ -9,8 +9,8 @@ value_of() {
 }
 
 vector_store=$(value_of VECTOR_STORE_CONNECTION_ID)
-# Before Qdrant became the default, an .env without a vector store choice used builtin:chroma.
-if [ -z "$vector_store" ] || [[ $vector_store == *chroma* ]]; then
+# Without a vector store choice, the server uses the one vector store that .env turns on.
+if [[ $vector_store == *chroma* ]] || { [ -z "$vector_store" ] && [ -n "$(value_of CHROMA_HOST)" ]; }; then
 	printf -- '--profile chroma '
 fi
 if [ -n "$(value_of NEO4J_URI)" ]; then
