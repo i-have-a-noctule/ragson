@@ -14,6 +14,7 @@ export {
 	type ExperimentsSearch,
 	experimentsSearchSchema,
 } from "./model/experiment-filters";
+export type { ExplainedTopic } from "./model/metric-explainers";
 export {
 	type NewExperimentSearch,
 	newExperimentSearchSchema,
