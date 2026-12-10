@@ -69,7 +69,7 @@ const CRITERIA: Record<JudgeCriterion, JudgeCriterionScene> = {
 			"Correct is the main quality score. The verdict and every duel read it, so a model judges the answers and not a word count.",
 	},
 	answer_completeness: {
-		inputs: ["expectedAnswer", "answer"],
+		inputs: ["question", "expectedAnswer", "answer"],
 		judgeQuestion:
 			"Does the answer include every key fact of the expected answer?",
 		remember:

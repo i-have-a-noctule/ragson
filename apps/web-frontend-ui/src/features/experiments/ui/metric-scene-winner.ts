@@ -17,7 +17,10 @@ import {
 	type SampleRun,
 	winRateOf,
 } from "../model/metric-explainer-sample";
-import { METRIC_EXPLAINERS } from "../model/metric-explainers";
+import {
+	METRIC_EXPLAINERS,
+	PAIRING_RESULT_TEXT,
+} from "../model/metric-explainers";
 import {
 	EVEN_WIN_RATE_BAND,
 	pairingResultOf,
@@ -194,7 +197,7 @@ function drawWinRate(
 	const isClearWin = pairingResultOf(winRate) === "win";
 	timeline.to(
 		result,
-		{ text: ["", isClearWin ? "clear win" : "even or loss"] },
+		{ text: ["", PAIRING_RESULT_TEXT[pairingResultOf(winRate)]] },
 		EVEN_BAND_STEP_AT + 500,
 		0,
 	);
@@ -295,7 +298,7 @@ export const winnerScene: ExplainerScene = (root, timeline) => {
 	timeline.step(
 		EVEN_BAND_STEP_AT,
 		"Near 50% is even",
-		`A win rate from ${formatPercent(EVEN_WIN_RATE - EVEN_WIN_RATE_BAND)} to ${formatPercent(EVEN_WIN_RATE + EVEN_WIN_RATE_BAND)} is even: neither contender is clearly better. ${formatPercent(winRate)} is a clear win.`,
+		`A win rate from ${formatPercent(EVEN_WIN_RATE - EVEN_WIN_RATE_BAND)} to ${formatPercent(EVEN_WIN_RATE + EVEN_WIN_RATE_BAND)} is even: neither contender is clearly better. ${formatPercent(winRate)} is ${PAIRING_RESULT_TEXT[pairingResultOf(winRate)]}.`,
 	);
 	scoreReadout(timeline, root, EVEN_BAND_STEP_AT + 600, {
 		formula: METRIC_EXPLAINERS.winner.formula,

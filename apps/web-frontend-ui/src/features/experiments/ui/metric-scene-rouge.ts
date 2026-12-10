@@ -211,7 +211,7 @@ export const rougeScene: ExplainerScene = (root, timeline) => {
 	);
 	scoreReadout(timeline, root, F1_STEP_AT, {
 		formula: "F1 = 2 × precision × recall ÷ (precision + recall)",
-		equation: `2 × ${formatScore(precision, 2)} × ${formatScore(recall, 2)} ÷ (${formatScore(precision, 2)} + ${formatScore(recall, 2)})`,
+		equation: `2 × ${formatScore(precision)} × ${formatScore(recall)} ÷ (${formatScore(precision)} + ${formatScore(recall)})`,
 		score: f1,
 		formatScore: (value) => formatMetricValue(TOPIC, value),
 	});

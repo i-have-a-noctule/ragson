@@ -1,19 +1,26 @@
-import { formatPercent } from "@/shared/lib/format";
+import { formatPercent, formatScore } from "@/shared/lib/format";
 import {
 	formatMetricValue,
 	METRICS_OUTSIDE_THE_SCOREBOARD_ORDER,
 	metricLabelOf,
 } from "./metric-displays";
 import {
+	SAMPLE_DUEL_RECORD,
 	SAMPLE_EXPECTED_RANKS,
 	SAMPLE_EXPECTED_SOURCES,
 	SAMPLE_JUDGE_PROBABILITIES,
 	SAMPLE_RANKED_SOURCES,
 	SAMPLE_RETRIEVAL,
 	SAMPLE_ROUGE,
+	winRateOf,
 } from "./metric-explainer-sample";
 import { SCOREBOARD_GROUPS } from "./scoreboard-columns";
-import { EVEN_WIN_RATE_BAND, QUALITY_MARGIN } from "./win-rate-matrix";
+import {
+	EVEN_WIN_RATE_BAND,
+	type PairingResult,
+	pairingResultOf,
+	QUALITY_MARGIN,
+} from "./win-rate-matrix";
 
 export type MetricSceneKey = "judge" | "retrieval" | "rouge" | "winner";
 
@@ -41,6 +48,14 @@ const expectedCount = SAMPLE_EXPECTED_SOURCES.length;
 const usefulCount = Math.round(SAMPLE_RETRIEVAL.precision * rankedCount);
 const foundCount = Math.round(SAMPLE_RETRIEVAL.recall * expectedCount);
 const firstExpectedRank = SAMPLE_EXPECTED_RANKS[0];
+
+const sampleWinRate = winRateOf(SAMPLE_DUEL_RECORD);
+
+export const PAIRING_RESULT_TEXT: Record<PairingResult, string> = {
+	win: "a clear win",
+	loss: "a clear loss",
+	even: "even",
+};
 
 const JUDGE_WATCH_OUT = [
 	"The judge is a model, so it can be wrong on a hard case",
@@ -71,7 +86,7 @@ const EXPLAINERS = {
 	answer_completeness: {
 		summary: "Does the answer include every key fact of the expected answer?",
 		howItWorks: [
-			"The judge compares the answer with the expected answer of the test set.",
+			"The judge reads the question, the expected answer of the test set and the answer. A key fact is a fact that the question asks for; background details do not count.",
 			"It answers one question: is every key fact of the expected answer in the answer?",
 			"The score is the probability of yes.",
 		],
@@ -136,7 +151,7 @@ const EXPLAINERS = {
 		],
 		formula:
 			"F1 = 2 × precision × recall ÷ (precision + recall), with precision = shared ÷ answer words and recall = shared ÷ expected words",
-		example: `${SAMPLE_ROUGE.commonLength} words are shared in order. Precision is ${formatPercent(SAMPLE_ROUGE.precision)}, recall is ${formatPercent(SAMPLE_ROUGE.recall)}, so ROUGE-L is ${formatMetricValue("rouge_l_f1", SAMPLE_ROUGE.f1)}.`,
+		example: `${SAMPLE_ROUGE.commonLength} words are shared in order. Precision is ${formatScore(SAMPLE_ROUGE.precision)}, recall is ${formatScore(SAMPLE_ROUGE.recall)}, so ROUGE-L is ${formatMetricValue("rouge_l_f1", SAMPLE_ROUGE.f1)}.`,
 		goodFor: [
 			"Short factual answers with a fixed wording",
 			"A cheap check that needs no model",
@@ -532,8 +547,7 @@ const EXPLAINERS = {
 			`A win rate from ${evenBandText} is even. Only a clear win is violet.`,
 		],
 		formula: `win rate = (wins + ½ × even cases) ÷ judged cases; even from ${evenBandText}`,
-		example:
-			"11 wins, 2 even cases and 7 losses give a win rate of 60%: a clear win.",
+		example: `${SAMPLE_DUEL_RECORD.wins} wins, ${SAMPLE_DUEL_RECORD.even} even cases and ${SAMPLE_DUEL_RECORD.losses} losses give a win rate of ${formatPercent(sampleWinRate)}: ${PAIRING_RESULT_TEXT[pairingResultOf(sampleWinRate)]}.`,
 		goodFor: [
 			"Comparing two contenders case by case, not only on the mean",
 			"Ignoring differences that are smaller than the judge can see",

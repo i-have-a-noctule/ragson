@@ -233,6 +233,9 @@ export function ExperimentDetail({
 			replace: true,
 		});
 	const openExplainer = (topic: string) => updateSearch({ explain: topic });
+	// A drawer never opens over another drawer, even when a shared link names both.
+	const isOtherDrawerOpen =
+		search.question !== undefined || search.duel !== undefined;
 	const compareWith = (otherExperimentId: string) =>
 		void navigate({
 			to: "/experiments/$experimentId",
@@ -417,7 +420,9 @@ export function ExperimentDetail({
 			</ResultTabs>
 			<MetricExplainerDrawer
 				topic={
-					search.explain === undefined ? null : explainedTopicOf(search.explain)
+					search.explain === undefined || isOtherDrawerOpen
+						? null
+						: explainedTopicOf(search.explain)
 				}
 				onTopicChange={openExplainer}
 				onClose={() => updateSearch({ explain: undefined })}
