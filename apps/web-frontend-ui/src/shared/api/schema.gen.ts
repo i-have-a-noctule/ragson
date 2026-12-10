@@ -729,6 +729,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mcp/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mcp Status */
+        get: operations["mcp_status_mcp_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/providers/connections": {
         parameters: {
             query?: never;
@@ -3240,6 +3257,65 @@ export interface components {
             min_section_characters: number;
             /** @default table_profiles */
             tabular_strategy: components["schemas"]["TabularStrategy"];
+        };
+        /** McpClientStatus */
+        McpClientStatus: {
+            /**
+             * Activity
+             * @enum {string}
+             */
+            activity: "active" | "seen";
+            /** Client Name */
+            client_name: string;
+            /** Client Version */
+            client_version: string | null;
+            /**
+             * First Seen At
+             * Format: date-time
+             */
+            first_seen_at: string;
+            /**
+             * Last Seen At
+             * Format: date-time
+             */
+            last_seen_at: string;
+        };
+        /** McpStatus */
+        McpStatus: {
+            /** Active Window Minutes */
+            active_window_minutes: number;
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+            /** Clients */
+            clients: components["schemas"]["McpClientStatus"][];
+            /** Mcp Url */
+            mcp_url: string;
+            /**
+             * Server State
+             * @enum {string}
+             */
+            server_state: "running" | "unreachable";
+            /** Server Version */
+            server_version: string | null;
+            /** Started At */
+            started_at: string | null;
+            /** Tools */
+            tools: components["schemas"]["McpToolStatus"][];
+        };
+        /** McpToolStatus */
+        McpToolStatus: {
+            /** Description */
+            description: string;
+            /**
+             * Effect
+             * @enum {string}
+             */
+            effect: "read_only" | "creates" | "changes" | "destructive";
+            /** Name */
+            name: string;
         };
         /** MetricSummary */
         MetricSummary: {
@@ -6165,6 +6241,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mcp_status_mcp_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpStatus"];
                 };
             };
         };

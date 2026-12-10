@@ -123,6 +123,7 @@ services:
       WEAVIATE_URL: ${WEAVIATE_URL:+http://weaviate:8080}
       # The first origin is the one the setup banner prints.
       TRUSTED_ORIGINS: '["http://localhost:8080","http://127.0.0.1:8080"]'
+      MCP_STATUS_URL: http://mcp:8765
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
