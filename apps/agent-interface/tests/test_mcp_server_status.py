@@ -4,7 +4,7 @@ from fastmcp import Client
 from ragson_agent.mcp.annotations import CHANGES, CREATES, DESTRUCTIVE, READ_ONLY
 from ragson_agent.mcp.client_activity import ClientActivity
 from ragson_agent.mcp.server import build_server
-from ragson_agent.mcp.status_route import effect_of
+from ragson_agent.mcp.status_route import effect_of, summary_of
 
 
 def test_a_client_seen_twice_keeps_one_entry_with_the_latest_call():
@@ -18,6 +18,15 @@ def test_a_client_seen_twice_keeps_one_entry_with_the_latest_call():
     assert client.first_seen_at == first_seen_at
     assert client.last_seen_at >= first_seen_at
     assert client.client_version == "1.1"
+
+
+def test_a_tool_description_keeps_its_whole_first_paragraph():
+    docstring = (
+        "Status, progress and the verdict,\n    and the price of each run.\n\n    Call it again."
+    )
+
+    assert summary_of(docstring) == "Status, progress and the verdict, and the price of each run."
+    assert summary_of(None) == ""
 
 
 def test_each_tool_annotation_maps_to_one_effect():

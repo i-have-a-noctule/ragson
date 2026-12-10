@@ -38,14 +38,14 @@ def register_status_route(
 def _tool_report(tool: Tool) -> ToolReport:
     return ToolReport(
         name=tool.name,
-        description=_first_line(tool.description),
+        description=summary_of(tool.description),
         effect=effect_of(tool.annotations),
     )
 
 
-def _first_line(description: str | None) -> str:
-    lines = (description or "").strip().splitlines()
-    return lines[0] if lines else ""
+def summary_of(description: str | None) -> str:
+    first_paragraph = (description or "").strip().split("\n\n")[0]
+    return " ".join(first_paragraph.split())
 
 
 def effect_of(annotations: ToolAnnotations | None) -> ToolEffect:

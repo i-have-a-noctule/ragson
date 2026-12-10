@@ -36,12 +36,14 @@ export function McpConnectionCheck({
 						data-level={state === "active" ? "ok" : "idle"}
 						aria-hidden="true"
 					/>
-					{HOST_CONNECTION_LABELS[state]}. Last call{" "}
-					<time dateTime={lastCallAt} title={formatDateTime(lastCallAt)}>
-						{formatTimeAgo(lastCallAt, now)}
-					</time>
-					{latestClient?.client_version &&
-						`, version ${latestClient.client_version}`}
+					<span>
+						{HOST_CONNECTION_LABELS[state]}. Last call{" "}
+						<time dateTime={lastCallAt} title={formatDateTime(lastCallAt)}>
+							{formatTimeAgo(lastCallAt, now)}
+						</time>
+						{latestClient?.client_version &&
+							`, version ${latestClient.client_version}`}
+					</span>
 				</p>
 			)}
 		</>

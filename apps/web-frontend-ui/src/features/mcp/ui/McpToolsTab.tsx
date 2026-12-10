@@ -1,4 +1,4 @@
-import { FileText, Search, ShieldCheck, Wrench } from "lucide-react";
+import { FileText, ShieldCheck, Wrench } from "lucide-react";
 import { useState } from "react";
 import { formatInt } from "@/shared/lib/format";
 import { DataTable, type DataTableColumn } from "@/shared/ui/DataTable";
@@ -54,7 +54,6 @@ export function McpToolsTab({ tools }: { tools: McpToolStatus[] }) {
 			initialSort={{ columnId: "name", direction: "ascending" }}
 			toolbar={
 				<span className="table-filters">
-					<Search size={14} aria-hidden="true" />
 					<Input
 						type="search"
 						className="mcp-tool-search"

@@ -29,7 +29,7 @@ function UnreachableServerAlert({ onRetry }: { onRetry: () => void }) {
 			<strong>The MCP server is not running</strong>
 			<span>
 				Start it with <code>make dev-mcp</code>, or start the whole stack with{" "}
-				<code>make up</code>. The hosts below keep their history.
+				<code>make up</code>. Every host keeps its history.
 			</span>
 			<Button type="button" variant="quiet" onClick={onRetry}>
 				Try again
