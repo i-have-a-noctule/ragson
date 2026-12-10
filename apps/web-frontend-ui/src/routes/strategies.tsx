@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { MetricLibrary } from "@/features/experiments";
 import {
 	parameterCatalogQueryOptions,
 	StrategiesPage,
@@ -16,10 +15,5 @@ export const Route = createFileRoute("/strategies")({
 });
 
 function StrategiesRoute() {
-	return (
-		<StrategiesPage
-			search={Route.useSearch()}
-			metricLibrary={<MetricLibrary />}
-		/>
-	);
+	return <StrategiesPage search={Route.useSearch()} />;
 }

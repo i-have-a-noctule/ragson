@@ -25,5 +25,4 @@ export {
 } from "./ui/ExperimentDetailPage";
 export { ExperimentList } from "./ui/ExperimentList";
 export { ExperimentsPage } from "./ui/ExperimentsPage";
-export { MetricLibrary } from "./ui/MetricLibrary";
 export { TestsetExperiments } from "./ui/TestsetExperiments";

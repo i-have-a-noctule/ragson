@@ -1,19 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { MetricExplainerDrawer } from "./MetricExplainerDrawer";
-
-vi.mock("@tanstack/react-router", () => ({
-	Link: ({
-		to,
-		search,
-		children,
-	}: {
-		to: string;
-		search: Record<string, string>;
-		children: ReactNode;
-	}) => <a href={`${to}?${new URLSearchParams(search)}`}>{children}</a>,
-}));
 
 describe("MetricExplainerDrawer", () => {
 	it("explains the metric it opens at, with its copy and caveats", () => {
@@ -39,9 +26,6 @@ describe("MetricExplainerDrawer", () => {
 		expect(
 			screen.getByRole("heading", { name: "Watch out for" }),
 		).toBeInTheDocument();
-		expect(
-			screen.getByRole("link", { name: "Browse every metric" }),
-		).toHaveAttribute("href", "/strategies?tab=metrics&metric=token_recall");
 	});
 
 	it("closes from its Close action", () => {
