@@ -55,6 +55,7 @@ EXPERIMENTS = Table(
     Column("knowledge_base_id", Text),
     Column("status", Text, nullable=False),
     Column("strategies", Text, nullable=False),
+    Column("contender_names", Text),
     Column("created_at", Text, nullable=False),
     Column("finished_at", Text),
     Column("payload", Text, nullable=False),

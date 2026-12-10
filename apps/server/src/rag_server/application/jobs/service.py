@@ -29,6 +29,7 @@ from rag_sdk.strategies.schemas import RAGQuery, RAGResult
 from rag_sdk.tracing.schemas import ExecutionScope, RootObservationRequest
 from rag_server.application.execution.service import execute_query
 from rag_server.application.jobs.contenders import (
+    contender_names,
     matching_baseline_contender,
     plan_rescore_execution,
     providers_used_by,
@@ -36,6 +37,7 @@ from rag_server.application.jobs.contenders import (
 )
 from rag_server.application.jobs.errors import (
     ExperimentNotRescorableError,
+    ExperimentStillRunningError,
     UnknownJobError,
     UnreadableExperimentError,
 )
@@ -455,6 +457,7 @@ def experiment_summary(experiment: Experiment) -> ExperimentSummary:
         testset_name=experiment.testset_name,
         knowledge_base_id=experiment.knowledge_base_id,
         strategies=unique_strategies(experiment.contenders),
+        contender_names=contender_names(experiment.contenders),
         status=experiment.status.value,
         created_at=experiment.created_at,
         finished_at=experiment.finished_at,
@@ -753,6 +756,37 @@ def list_experiment_summaries(
         summaries_by_id[tracked_experiment.experiment_id] = experiment_summary(tracked_experiment)
     newest_first = sorted(summaries_by_id.values(), key=attrgetter("created_at"), reverse=True)
     return newest_first[:limit]
+
+
+def delete_experiment(
+    experiments_registry: JobRegistry[Experiment], store: ExperimentStore, experiment_id: str
+) -> None:
+    if experiments_registry.is_running(experiment_id):
+        raise ExperimentStillRunningError(experiment_id=experiment_id)
+    store.delete(experiment_id)
+    experiments_registry.forget(experiment_id)
+    logger.info("experiment_deleted", experiment_id=experiment_id)
+
+
+def rename_experiment(
+    experiments_registry: JobRegistry[Experiment],
+    store: ExperimentStore,
+    experiment_id: str,
+    name: str,
+) -> Experiment:
+    experiment = load_experiment(experiments_registry, store, experiment_id)
+    previous_name = experiment.name
+    experiment.name = name
+    # A running job saves itself from the event loop, so its next checkpoint carries the name.
+    if not experiments_registry.is_running(experiment_id):
+        store.save(stored_experiment(experiment))
+    logger.info(
+        "experiment_renamed",
+        experiment_id=experiment_id,
+        previous_name=previous_name,
+        name=name,
+    )
+    return experiment
 
 
 def _metric_deltas(

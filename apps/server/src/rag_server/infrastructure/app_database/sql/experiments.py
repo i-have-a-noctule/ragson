@@ -2,7 +2,7 @@ import json
 from collections.abc import Iterator, Sequence
 from typing import override
 
-from sqlalchemy import Engine, RowMapping, select
+from sqlalchemy import Engine, RowMapping, delete, select
 from sqlalchemy.exc import SQLAlchemyError
 
 from rag_sdk.core.schemas import JsonObject
@@ -14,7 +14,7 @@ from rag_server.infrastructure.app_database.schemas import (
 from rag_server.infrastructure.app_database.sql.tables import EXPERIMENTS
 from rag_server.infrastructure.app_database.sql.upsert import upsert_rows
 
-JSON_LIST_COLUMNS = ("strategies",)
+JSON_LIST_COLUMNS = ("strategies", "contender_names")
 SUMMARY_COLUMNS = [
     column for column in EXPERIMENTS.columns if column.name in ExperimentSummary.model_fields
 ]
@@ -24,7 +24,11 @@ ITERATION_BATCH_SIZE = 500
 def _summary_from_row(row: RowMapping) -> ExperimentSummary:
     summary_values = {column.name: row[column.name] for column in SUMMARY_COLUMNS}
     for column_name in JSON_LIST_COLUMNS:
-        summary_values[column_name] = json.loads(summary_values[column_name])
+        stored_list = summary_values[column_name]
+        if stored_list is None:
+            del summary_values[column_name]
+        else:
+            summary_values[column_name] = json.loads(stored_list)
     return ExperimentSummary.model_validate(summary_values)
 
 
@@ -65,6 +69,13 @@ class SqlExperimentStore(ExperimentStore):
         with self._engine.connect() as connection:
             row = connection.execute(statement).mappings().first()
         return None if row is None else _stored_experiment_from_row(row)
+
+    @override
+    def _delete(self, experiment_id: str) -> bool:
+        statement = delete(EXPERIMENTS).where(EXPERIMENTS.c.experiment_id == experiment_id)
+        with self._engine.begin() as connection:
+            deleted = connection.execute(statement)
+        return deleted.rowcount > 0
 
     @override
     def _iter_all(self) -> Iterator[StoredExperiment]:

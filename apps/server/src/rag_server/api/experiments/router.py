@@ -1,8 +1,9 @@
 import asyncio
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Response, status
 
 from rag_sdk.vector_stores.base import VectorStore
+from rag_server.api.batch_deletion import BatchDeletion
 from rag_server.api.dependencies import (
     ensure_knowledge_bases_ready_or_http,
     ensure_query_enrichment_possible_or_http,
@@ -16,8 +17,11 @@ from rag_server.api.experiments.dependencies import (
 from rag_server.api.experiments.schemas import (
     EXPERIMENT_STATUS_URL_TEMPLATE,
     ExecutionDefaults,
+    ExperimentBatchDeleteRequest,
+    ExperimentRename,
     ExperimentSubmission,
 )
+from rag_server.api.schemas import BatchDeleteResult
 from rag_server.api.testsets.dependencies import get_testset_service
 from rag_server.application.experiment_reports.schemas import (
     DuelReport,
@@ -40,8 +44,10 @@ from rag_server.application.jobs.schemas import (
 )
 from rag_server.application.jobs.service import (
     build_experiment_comparison,
+    delete_experiment,
     list_experiment_summaries,
     load_experiment,
+    rename_experiment,
     submit_experiment_job,
     submit_rescore_job,
 )
@@ -57,8 +63,10 @@ from rag_server.composition import (
 from rag_server.config import MAXIMUM_CONCURRENT_RUNS, Settings
 from rag_server.infrastructure.app_database.base import ExperimentStore
 from rag_server.infrastructure.app_database.schemas import ExperimentSummary
+from rag_server.logging_config import get_logger
 
 router = APIRouter(prefix="/experiments", tags=["experiments"])
+logger = get_logger(__name__)
 
 DEFAULT_EXPERIMENT_PAGE_SIZE = 50
 MAXIMUM_EXPERIMENT_PAGE_SIZE = 200
@@ -141,6 +149,25 @@ def get_execution_defaults(settings: Settings = Depends(get_settings)) -> Execut
     )
 
 
+@router.post("/batch-delete", response_model=BatchDeleteResult)
+def batch_delete_experiments(
+    request: ExperimentBatchDeleteRequest,
+    experiments_registry: JobRegistry[Experiment] = Depends(get_experiments_registry),
+    store: ExperimentStore = Depends(get_experiment_store),
+) -> BatchDeleteResult:
+    batch = BatchDeletion()
+    for experiment_id in request.experiment_ids:
+        with batch.deleting(experiment_id), experiment_errors_to_http():
+            delete_experiment(experiments_registry, store, experiment_id)
+    result = batch.result()
+    logger.info(
+        "experiments_batch_deleted",
+        deleted=result.deleted,
+        failed=[failure.id for failure in result.failures],
+    )
+    return result
+
+
 @router.get("/{experiment_id}", response_model=Experiment)
 def get_experiment(
     experiment_id: str,
@@ -149,6 +176,28 @@ def get_experiment(
 ) -> Experiment:
     with experiment_errors_to_http():
         return load_experiment(experiments_registry, store, experiment_id)
+
+
+@router.patch("/{experiment_id}", response_model=Experiment)
+def update_experiment(
+    experiment_id: str,
+    rename: ExperimentRename,
+    experiments_registry: JobRegistry[Experiment] = Depends(get_experiments_registry),
+    store: ExperimentStore = Depends(get_experiment_store),
+) -> Experiment:
+    with experiment_errors_to_http():
+        return rename_experiment(experiments_registry, store, experiment_id, rename.name)
+
+
+@router.delete("/{experiment_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_experiment(
+    experiment_id: str,
+    experiments_registry: JobRegistry[Experiment] = Depends(get_experiments_registry),
+    store: ExperimentStore = Depends(get_experiment_store),
+) -> Response:
+    with experiment_errors_to_http():
+        delete_experiment(experiments_registry, store, experiment_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/{experiment_id}/comparison", response_model=ExperimentComparison)

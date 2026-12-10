@@ -31,6 +31,9 @@ class JobRegistry[TrackedJob: (Experiment, TestsetGeneration)]:
     def is_running(self, job_id: str) -> bool:
         return job_id in self._running_job_ids
 
+    def forget(self, job_id: str) -> None:
+        self._jobs.pop(job_id, None)
+
     def tracked_jobs(self) -> tuple[TrackedJob, ...]:
         return tuple(self._jobs.values())
 
