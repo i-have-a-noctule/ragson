@@ -1,5 +1,9 @@
 import type { BrandLogoAsset } from "@/shared/ui/BrandLogo";
-import { cursorInstallLink, vscodeInstallLink } from "./install-links";
+import {
+	cursorInstallLink,
+	MCP_SERVER_NAME,
+	vscodeInstallLink,
+} from "./install-links";
 
 export const MCP_HOST_IDS = [
 	"claude-code",
@@ -37,7 +41,6 @@ export interface McpHost {
 
 export const OTHER_HOST_ID: McpHostId = "other";
 export const DEFAULT_HOST_ID: McpHostId = "claude-code";
-const SERVER_NAME = "ragson";
 
 const mono = (name: string): BrandLogoAsset => ({
 	file: `${name}.svg`,
@@ -47,7 +50,7 @@ const mono = (name: string): BrandLogoAsset => ({
 const jsonOf = (config: object) => JSON.stringify(config, null, 2);
 
 const mcpServersConfig = (server: object) =>
-	jsonOf({ mcpServers: { [SERVER_NAME]: server } });
+	jsonOf({ mcpServers: { [MCP_SERVER_NAME]: server } });
 
 export const MCP_HOSTS: readonly McpHost[] = [
 	{
@@ -60,7 +63,7 @@ export const MCP_HOSTS: readonly McpHost[] = [
 				kind: "command",
 				title: "Add Ragson",
 				command: (mcpUrl) =>
-					`claude mcp add --scope user --transport http ${SERVER_NAME} ${mcpUrl}`,
+					`claude mcp add --scope user --transport http ${MCP_SERVER_NAME} ${mcpUrl}`,
 			},
 		],
 		docsUrl: "https://code.claude.com/docs/en/mcp",
@@ -113,7 +116,7 @@ export const MCP_HOSTS: readonly McpHost[] = [
 				kind: "command",
 				title: "Or add Ragson from a terminal",
 				command: (mcpUrl) =>
-					`code --add-mcp '${JSON.stringify({ name: SERVER_NAME, type: "http", url: mcpUrl })}'`,
+					`code --add-mcp '${JSON.stringify({ name: MCP_SERVER_NAME, type: "http", url: mcpUrl })}'`,
 			},
 		],
 		installLink: vscodeInstallLink,
@@ -130,7 +133,7 @@ export const MCP_HOSTS: readonly McpHost[] = [
 			{
 				kind: "command",
 				title: "Add Ragson",
-				command: (mcpUrl) => `devin mcp add ${SERVER_NAME} --url ${mcpUrl}`,
+				command: (mcpUrl) => `devin mcp add ${MCP_SERVER_NAME} --url ${mcpUrl}`,
 			},
 			{
 				kind: "config",
@@ -151,7 +154,7 @@ export const MCP_HOSTS: readonly McpHost[] = [
 			{
 				kind: "command",
 				title: "Add Ragson",
-				command: (mcpUrl) => `codex mcp add ${SERVER_NAME} --url ${mcpUrl}`,
+				command: (mcpUrl) => `codex mcp add ${MCP_SERVER_NAME} --url ${mcpUrl}`,
 			},
 		],
 		docsUrl: "https://developers.openai.com/codex/mcp",
@@ -166,7 +169,7 @@ export const MCP_HOSTS: readonly McpHost[] = [
 				kind: "command",
 				title: "Add Ragson",
 				command: (mcpUrl) =>
-					`gemini mcp add --scope user --transport http ${SERVER_NAME} ${mcpUrl}`,
+					`gemini mcp add --scope user --transport http ${MCP_SERVER_NAME} ${mcpUrl}`,
 			},
 		],
 		docsUrl: "https://geminicli.com/docs/tools/mcp-server/",
@@ -182,7 +185,7 @@ export const MCP_HOSTS: readonly McpHost[] = [
 				title: "Add Ragson to the settings",
 				filePath: "~/.config/zed/settings.json",
 				snippet: (mcpUrl) =>
-					jsonOf({ context_servers: { [SERVER_NAME]: { url: mcpUrl } } }),
+					jsonOf({ context_servers: { [MCP_SERVER_NAME]: { url: mcpUrl } } }),
 			},
 		],
 		docsUrl: "https://zed.dev/docs/ai/mcp",

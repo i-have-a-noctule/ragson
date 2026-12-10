@@ -13,11 +13,11 @@ class ClientActivity:
 
     def record(self, *, client_name: str, client_version: str | None) -> None:
         now = datetime.now(UTC)
-        known = self._clients.get(client_name)
+        previous_report = self._clients.get(client_name)
         self._clients[client_name] = ClientReport(
             client_name=client_name,
             client_version=client_version,
-            first_seen_at=known.first_seen_at if known else now,
+            first_seen_at=previous_report.first_seen_at if previous_report else now,
             last_seen_at=now,
         )
 

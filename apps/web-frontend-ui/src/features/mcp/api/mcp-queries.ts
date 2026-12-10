@@ -2,7 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { api, dataOf } from "@/shared/api/client";
 import { POLL_INTERVAL_MS } from "@/shared/api/polling";
 
-export const MCP_STATUS_INTERVAL_MS = 30_000;
+const MCP_STATUS_INTERVAL_MS = 30_000;
 
 export const mcpKeys = {
 	all: ["mcp"] as const,
