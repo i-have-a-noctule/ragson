@@ -60,7 +60,7 @@ export const MCP_HOSTS: readonly McpHost[] = [
 				kind: "command",
 				title: "Add Ragson",
 				command: (mcpUrl) =>
-					`claude mcp add --transport http ${SERVER_NAME} ${mcpUrl}`,
+					`claude mcp add --scope user --transport http ${SERVER_NAME} ${mcpUrl}`,
 			},
 		],
 		docsUrl: "https://code.claude.com/docs/en/mcp",
@@ -73,8 +73,9 @@ export const MCP_HOSTS: readonly McpHost[] = [
 		setup: [
 			{
 				kind: "config",
-				title: "Add Ragson to the config",
-				filePath: "claude_desktop_config.json",
+				title: "Add Ragson to the config (npx needs Node.js)",
+				filePath:
+					"~/Library/Application Support/Claude/claude_desktop_config.json",
 				snippet: (mcpUrl) =>
 					mcpServersConfig({
 						command: "npx",
@@ -165,7 +166,7 @@ export const MCP_HOSTS: readonly McpHost[] = [
 				kind: "command",
 				title: "Add Ragson",
 				command: (mcpUrl) =>
-					`gemini mcp add --transport http ${SERVER_NAME} ${mcpUrl}`,
+					`gemini mcp add --scope user --transport http ${SERVER_NAME} ${mcpUrl}`,
 			},
 		],
 		docsUrl: "https://geminicli.com/docs/tools/mcp-server/",

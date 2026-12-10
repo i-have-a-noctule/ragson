@@ -14,7 +14,13 @@ interface McpHostDetailProps {
 	isServerRunning: boolean;
 }
 
-function SetupStep({ step, mcpUrl }: { step: McpSetupStep; mcpUrl: string }) {
+interface SetupStepProps {
+	step: McpSetupStep;
+	mcpUrl: string;
+	hostLabel: string;
+}
+
+function SetupStep({ step, mcpUrl, hostLabel }: SetupStepProps) {
 	if (step.kind === "command")
 		return (
 			<>
@@ -27,6 +33,10 @@ function SetupStep({ step, mcpUrl }: { step: McpSetupStep; mcpUrl: string }) {
 			<h3>{step.title}</h3>
 			<p className="mcp-step-text mc-mono">{step.filePath}</p>
 			<CodeSnippet code={step.snippet(mcpUrl)} label="Config" />
+			<p className="mcp-step-text">
+				If the file already lists servers, add only the ragson entry and keep
+				the others. Restart {hostLabel} after you save.
+			</p>
 		</>
 	);
 }
@@ -61,7 +71,7 @@ export function McpHostDetail({
 				)}
 				{host.setup.map((step) => (
 					<li key={step.title}>
-						<SetupStep step={step} mcpUrl={mcpUrl} />
+						<SetupStep step={step} mcpUrl={mcpUrl} hostLabel={host.label} />
 					</li>
 				))}
 				<li>
