@@ -17,13 +17,19 @@ from rag_server.infrastructure.mcp.status_client import McpStatusClient
 
 ACTIVE_WINDOW = timedelta(minutes=15)
 ACTIVE_WINDOW_MINUTES = int(ACTIVE_WINDOW.total_seconds() // 60)
-DEFAULT_MCP_URL = "http://localhost:8765/mcp"
 
 
 class McpStatusService:
-    def __init__(self, *, status_client: McpStatusClient, client_store: McpClientStore) -> None:
+    def __init__(
+        self,
+        *,
+        status_client: McpStatusClient,
+        client_store: McpClientStore,
+        fallback_mcp_url: str,
+    ) -> None:
         self._status_client = status_client
         self._client_store = client_store
+        self._fallback_mcp_url = fallback_mcp_url
 
     def status(self) -> McpStatus:
         checked_at = datetime.now(UTC)
@@ -35,7 +41,9 @@ class McpStatusService:
         )
         clients = tuple(_client_status(client, checked_at=checked_at) for client in known_clients)
         if report is None:
-            return _unreachable_status(clients, checked_at=checked_at)
+            return _unreachable_status(
+                clients, mcp_url=self._fallback_mcp_url, checked_at=checked_at
+            )
         return _running_status(report, clients, checked_at=checked_at)
 
 
@@ -54,10 +62,12 @@ def _running_status(
     )
 
 
-def _unreachable_status(clients: tuple[McpClientStatus, ...], *, checked_at: datetime) -> McpStatus:
+def _unreachable_status(
+    clients: tuple[McpClientStatus, ...], *, mcp_url: str, checked_at: datetime
+) -> McpStatus:
     return McpStatus(
         server_state="unreachable",
-        mcp_url=DEFAULT_MCP_URL,
+        mcp_url=mcp_url,
         server_version=None,
         started_at=None,
         tools=(),

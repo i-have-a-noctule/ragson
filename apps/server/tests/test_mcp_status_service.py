@@ -1,7 +1,7 @@
 from datetime import UTC, datetime, timedelta
 from typing import override
 
-from rag_server.application.mcp.service import DEFAULT_MCP_URL, McpStatusService, activity_of
+from rag_server.application.mcp.service import McpStatusService, activity_of
 from rag_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
 from rag_server.infrastructure.mcp.schemas import (
     McpServerStatusReport,
@@ -12,6 +12,7 @@ from rag_server.infrastructure.mcp.status_client import McpStatusClient
 
 CHECKED_AT = datetime(2026, 12, 10, 12, tzinfo=UTC)
 CLOSED_PORT_URL = "http://127.0.0.1:1"
+PUBLIC_MCP_URL = "http://localhost:9876/mcp"
 
 
 class ReportingStatusClient(McpStatusClient):
@@ -60,8 +61,13 @@ def test_known_clients_stay_listed_when_the_mcp_server_stops(tmp_path):
             )
         ),
         client_store=store,
+        fallback_mcp_url=PUBLIC_MCP_URL,
     )
-    stopped = McpStatusService(status_client=ReportingStatusClient(None), client_store=store)
+    stopped = McpStatusService(
+        status_client=ReportingStatusClient(None),
+        client_store=store,
+        fallback_mcp_url=PUBLIC_MCP_URL,
+    )
 
     running_status = running.status()
     stopped_status = stopped.status()
@@ -73,7 +79,7 @@ def test_known_clients_stay_listed_when_the_mcp_server_stops(tmp_path):
         ("cursor-vscode", "seen"),
     ]
     assert stopped_status.server_state == "unreachable"
-    assert stopped_status.mcp_url == DEFAULT_MCP_URL
+    assert stopped_status.mcp_url == PUBLIC_MCP_URL
     assert stopped_status.tools == ()
 
 

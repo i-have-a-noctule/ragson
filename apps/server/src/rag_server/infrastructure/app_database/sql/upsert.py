@@ -1,7 +1,9 @@
 from collections.abc import Sequence
 
 from sqlalchemy import Connection, Table
+from sqlalchemy.dialects.postgresql import Insert as PostgresqlInsert
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert
+from sqlalchemy.dialects.sqlite import Insert as SqliteInsert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from rag_sdk.core.schemas import JsonObject
@@ -9,14 +11,17 @@ from rag_sdk.core.schemas import JsonObject
 SQLITE_DIALECT = "sqlite"
 
 
+def dialect_insert(connection: Connection, table: Table) -> SqliteInsert | PostgresqlInsert:
+    if connection.dialect.name == SQLITE_DIALECT:
+        return sqlite_insert(table)
+    return postgresql_insert(table)
+
+
 def upsert_rows(connection: Connection, table: Table, rows: Sequence[JsonObject]) -> None:
     if not rows:
         return
-    insert_function = (
-        sqlite_insert if connection.dialect.name == SQLITE_DIALECT else postgresql_insert
-    )
     primary_key_columns = [column.name for column in table.primary_key.columns]
-    statement = insert_function(table)
+    statement = dialect_insert(connection, table)
     statement = statement.on_conflict_do_update(
         index_elements=primary_key_columns,
         set_={

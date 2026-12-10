@@ -85,6 +85,7 @@ class Settings(BaseSettings):
     fetch_vercel_ai_gateway_catalog: bool = True
     model_catalog_refresh_hours: int = Field(default=24, ge=1)
     mcp_status_url: str = "http://127.0.0.1:8765"
+    mcp_public_url: str = "http://localhost:8765/mcp"
 
     default_chunker: ChunkerName = ChunkerName.MARKDOWN_HEADINGS
     chunk_size_chars: int = 1200
