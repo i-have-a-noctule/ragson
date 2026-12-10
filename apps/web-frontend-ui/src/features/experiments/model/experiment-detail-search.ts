@@ -22,6 +22,8 @@ export const experimentDetailSearchSchema = z.object({
 	order: z.enum(QUESTION_ORDER_IDS).optional().catch(undefined),
 	/** The question whose answers the Compare drawer shows. */
 	question: z.string().min(1).optional().catch(undefined),
+	/** The metric, or the winner pick, that the metric explainer drawer shows. */
+	explain: z.string().min(1).optional().catch(undefined),
 });
 
 export type ExperimentDetailSearch = z.infer<

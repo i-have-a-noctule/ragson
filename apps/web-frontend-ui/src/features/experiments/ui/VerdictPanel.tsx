@@ -4,6 +4,7 @@ import {
 	Coins,
 	Flag,
 	type LucideIcon,
+	Play,
 	Scale,
 	Target,
 	Trophy,
@@ -11,6 +12,7 @@ import {
 	Zap,
 } from "lucide-react";
 import { formatSeconds } from "@/shared/lib/format";
+import { Button } from "@/shared/ui/button";
 import { Meter, Panel } from "@/shared/ui/Panel";
 import {
 	Table,
@@ -82,14 +84,18 @@ function Distinctions({
 const PERCENT = 100;
 
 /** The answer first: who answers best and by how much, then every contender ranked by quality. */
+export const WINNER_EXPLAINER_LABEL = "How we pick a winner";
+
 export function VerdictPanel({
 	verdict,
 	names,
 	rule,
+	onExplainWinner,
 }: {
 	verdict: Verdict;
 	names: ReadonlyMap<string, string>;
 	rule: ScoringRule;
+	onExplainWinner: () => void;
 }) {
 	const labelOf = (outcome: ContenderOutcome) =>
 		names.get(outcome.contender_id) ?? outcome.contender_id;
@@ -99,7 +105,17 @@ export function VerdictPanel({
 	const baseline = outcomeOf(verdict, verdict.baseline_contender_id);
 	const weights = verdict.balance_weights;
 	return (
-		<Panel icon={Trophy} title="Verdict" titleId="experiment-verdict-title">
+		<Panel
+			icon={Trophy}
+			title="Verdict"
+			titleId="experiment-verdict-title"
+			aside={
+				<Button type="button" variant="text" onClick={onExplainWinner}>
+					<Play size={14} aria-hidden="true" />
+					{WINNER_EXPLAINER_LABEL}
+				</Button>
+			}
+		>
 			{text ? (
 				<div className="verdict-text">
 					<p className="verdict-headline">{text.headline}</p>

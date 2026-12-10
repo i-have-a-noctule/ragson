@@ -1,8 +1,10 @@
-import { ListOrdered, SlidersHorizontal } from "lucide-react";
+import { Info, ListOrdered, Play, SlidersHorizontal } from "lucide-react";
 import { Fragment } from "react";
 import { useStrategyDirectory } from "@/features/strategies";
 import { formatInt } from "@/shared/lib/format";
+import { Button } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/EmptyState";
+import { IconButton } from "@/shared/ui/IconButton";
 import { Meter, Panel, PanelGrid } from "@/shared/ui/Panel";
 import {
 	Table,
@@ -23,6 +25,9 @@ import {
 	summaryOf,
 	visibleGroups,
 } from "../model/scoreboard-columns";
+import { METRIC_EXPLAINER_TITLE } from "./MetricExplainerDrawer";
+
+const FIRST_EXPLAINED_METRIC = "correctness_probability";
 
 function coverageText(summary: MetricSummary) {
 	return summary.total_count == null
@@ -75,9 +80,11 @@ function ScoreCell({
 export function ScoreboardView({
 	experiment,
 	names,
+	onExplain,
 }: {
 	experiment: Experiment;
 	names: ReadonlyMap<string, string>;
+	onExplain: (metric: string) => void;
 }) {
 	const directory = useStrategyDirectory();
 	const scorecards = experiment.scorecards ?? [];
@@ -102,9 +109,19 @@ export function ScoreboardView({
 				title="Scoreboard"
 				titleId="experiment-scorecards-title"
 				aside={
-					<span className="mc-sub">
-						Violet is the best value of a column. Hover a value for its 95%
-						confidence interval and how many answers it covers.
+					<span className="metric-explainer-aside">
+						<span className="mc-sub">
+							Violet is the best value of a column. Hover a value for its 95%
+							confidence interval and how many answers it covers.
+						</span>
+						<Button
+							type="button"
+							variant="text"
+							onClick={() => onExplain(FIRST_EXPLAINED_METRIC)}
+						>
+							<Play size={14} aria-hidden="true" />
+							{METRIC_EXPLAINER_TITLE}
+						</Button>
 					</span>
 				}
 			>
@@ -138,7 +155,15 @@ export function ScoreboardView({
 											scope="col"
 											title={`${scoreColumn.description} ${scoreColumn.direction === "higher" ? "Higher" : "Lower"} is better.`}
 										>
-											{scoreColumn.label}
+											<span className="metric-head">
+												{scoreColumn.label}
+												<IconButton
+													icon={Info}
+													label={`How ${scoreColumn.label} works`}
+													className="metric-info-button"
+													onClick={() => onExplain(scoreColumn.metric)}
+												/>
+											</span>
 										</TableHead>
 									))}
 								</Fragment>

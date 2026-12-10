@@ -1650,3 +1650,48 @@
 	max-height: 420px;
 	overflow-y: auto;
 }
+
+/* Metric explainer: the drawer of the result screen and the Metrics tab of Architectures. */
+.metric-explainer {
+	display: grid;
+	align-content: start;
+	gap: var(--spacing-24);
+	min-width: 0;
+}
+
+.metric-explainer-picker,
+.metric-explainer-aside,
+.metric-head {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-8);
+}
+
+.metric-explainer-aside {
+	flex-wrap: wrap;
+	gap: var(--spacing-12);
+}
+
+.metric-explainer-body {
+	display: grid;
+	gap: var(--spacing-12);
+	font-size: var(--text-body-sm);
+	line-height: var(--leading-body-sm);
+}
+
+.metric-explainer-formula {
+	color: var(--text-strong);
+	overflow-wrap: anywhere;
+}
+
+/* A header keeps its height: the info button is smaller than the 36px icon rung. */
+.btn-icon.metric-info-button {
+	width: 24px;
+	height: 24px;
+	min-height: 24px;
+}
+
+.btn-icon.metric-info-button svg {
+	width: 14px;
+	height: 14px;
+}

@@ -47,6 +47,7 @@ import type {
 	TieBreak,
 } from "../model/experiment-types";
 import { failedRunsOf } from "../model/failed-runs";
+import { explainedTopicOf } from "../model/metric-explainers";
 import { DEFAULT_RESULT_VIEW, TIE_BREAK_VIEWS } from "../model/result-views";
 import { scoringRuleOf } from "../model/run-quality";
 import { DEFAULT_TIE_BREAK } from "../model/tie-break";
@@ -60,6 +61,7 @@ import { CategoriesView } from "./CategoriesView";
 import { CompareWithPicker } from "./CompareWithPicker";
 import { ExperimentDetailsView } from "./ExperimentDetailsView";
 import { LatencyView } from "./LatencyView";
+import { MetricExplainerDrawer } from "./MetricExplainerDrawer";
 import { OverviewView } from "./OverviewView";
 import { QuestionsView } from "./QuestionsView";
 import { ReportGate } from "./ReportGate";
@@ -230,6 +232,7 @@ export function ExperimentDetail({
 			search: { ...search, ...next },
 			replace: true,
 		});
+	const openExplainer = (topic: string) => updateSearch({ explain: topic });
 	const compareWith = (otherExperimentId: string) =>
 		void navigate({
 			to: "/experiments/$experimentId",
@@ -374,10 +377,15 @@ export function ExperimentDetail({
 						names={names}
 						search={search}
 						onSearch={updateSearch}
+						onExplain={openExplainer}
 					/>
 				)}
 				{view === "scoreboard" && (
-					<ScoreboardView experiment={experiment} names={names} />
+					<ScoreboardView
+						experiment={experiment}
+						names={names}
+						onExplain={openExplainer}
+					/>
 				)}
 				{view === "latency" && (
 					<LatencyView experiment={experiment} names={names} />
@@ -389,6 +397,7 @@ export function ExperimentDetail({
 						names={names}
 						metric={search.metric}
 						onSearch={updateSearch}
+						onExplain={openExplainer}
 					/>
 				)}
 				{view === "questions" && (
@@ -406,6 +415,13 @@ export function ExperimentDetail({
 					<ExperimentDetailsView experiment={experiment} rule={rule} />
 				)}
 			</ResultTabs>
+			<MetricExplainerDrawer
+				topic={
+					search.explain === undefined ? null : explainedTopicOf(search.explain)
+				}
+				onTopicChange={openExplainer}
+				onClose={() => updateSearch({ explain: undefined })}
+			/>
 		</>
 	);
 }
