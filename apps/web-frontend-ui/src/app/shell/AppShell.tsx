@@ -36,7 +36,8 @@ function ConsoleShell({ children }: { children: ReactNode }) {
 	const [isSearchOpen, setIsSearchOpen] = useState(false);
 	const { isExpanded: isRailExpanded, setExpanded: setRailExpanded } =
 		useRailExpanded();
-	const { signals, running, modelsHealth, storageHealth } = useConsoleSignals();
+	const { signals, running, modelsHealth, storageHealth, mcpHealth } =
+		useConsoleSignals();
 
 	const showSection = useCallback(
 		(nextSection: SectionInfo) => void navigate({ to: nextSection.path }),
@@ -78,6 +79,7 @@ function ConsoleShell({ children }: { children: ReactNode }) {
 					section={section}
 					modelsHealth={modelsHealth}
 					storageHealth={storageHealth}
+					mcpHealth={mcpHealth}
 					onOpenSearch={openSearch}
 				/>
 				<div className="workspace">{children}</div>

@@ -1,3 +1,4 @@
+import type { McpSummary } from "@/features/mcp";
 import type { components } from "@/shared/api/schema.gen";
 import { CONNECTION_STATE_LABELS } from "@/shared/lib/connection-status";
 
@@ -156,5 +157,53 @@ export function connectionsHealth(states: readonly ConnectionState[]) {
 		healthy: countOf(states, (state) => state === "ok"),
 		total: states.length,
 		level: connectionsSignal(states).level,
+	};
+}
+
+export interface McpHealth {
+	label: string;
+	detail: string;
+	level: SignalLevel;
+}
+
+export function mcpSignal(summary: McpSummary): SectionSignal {
+	const count = String(summary.activeHosts);
+	if (summary.serverState === "unreachable")
+		return {
+			line: "Server unreachable",
+			level: "alert",
+			count: "",
+			attention: true,
+		};
+	if (summary.activeHosts > 0)
+		return {
+			line: `${summary.activeHosts} active`,
+			level: "ok",
+			count,
+			attention: true,
+		};
+	return { line: "No agent active", level: "idle", count, attention: false };
+}
+
+export function mcpHealth(
+	summary: McpSummary,
+	activeWindowMinutes: number,
+): McpHealth {
+	if (summary.serverState === "unreachable")
+		return {
+			label: "MCP",
+			detail: "MCP server unreachable",
+			level: "alert",
+		};
+	if (summary.activeHosts > 0)
+		return {
+			label: `MCP ${summary.activeHosts}`,
+			detail: `MCP server running, ${counted(summary.activeHosts, "agent")} active`,
+			level: "ok",
+		};
+	return {
+		label: "MCP",
+		detail: `MCP server running, no agent in the last ${activeWindowMinutes} min`,
+		level: "idle",
 	};
 }

@@ -1,4 +1,5 @@
 import {
+	Bot,
 	Database,
 	FlaskConical,
 	Layers,
@@ -14,9 +15,10 @@ export type SectionPath =
 	| "/testsets"
 	| "/strategies"
 	| "/providers"
-	| "/infrastructure";
+	| "/infrastructure"
+	| "/mcp";
 
-export type SectionGroup = "Run" | "Data" | "Configure";
+export type SectionGroup = "Run" | "Data" | "Configure" | "Agents";
 
 export interface SectionInfo {
 	path: SectionPath;
@@ -75,6 +77,14 @@ export const SECTIONS: SectionInfo[] = [
 		group: "Configure",
 		shortcutKey: "6",
 		Icon: Server,
+	},
+	{
+		path: "/mcp",
+		label: "MCP",
+		description: "Connect coding agents",
+		group: "Agents",
+		shortcutKey: "7",
+		Icon: Bot,
 	},
 ];
 

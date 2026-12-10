@@ -1,4 +1,5 @@
 import {
+	Bot,
 	ChevronRight,
 	Command,
 	Globe,
@@ -12,7 +13,7 @@ import {
 import { useBackendHealth } from "@/features/health";
 import { primaryModifierLabel } from "@/shared/lib/platform";
 import { useSidebar } from "@/shared/ui/sidebar";
-import type { SignalLevel } from "./console-signals";
+import type { McpHealth, SignalLevel } from "./console-signals";
 import { SECTION_RAIL_ID } from "./SectionRail";
 import type { SectionInfo } from "./sections";
 
@@ -26,6 +27,7 @@ interface WorkspaceBarProps {
 	section: SectionInfo | undefined;
 	modelsHealth: ConnectionsHealth | null;
 	storageHealth: ConnectionsHealth | null;
+	mcpHealth: McpHealth | null;
 	onOpenSearch: () => void;
 }
 
@@ -62,6 +64,7 @@ export function WorkspaceBar({
 	section,
 	modelsHealth,
 	storageHealth,
+	mcpHealth,
 	onOpenSearch,
 }: WorkspaceBarProps) {
 	const { toggleSidebar, isMobile, state } = useSidebar();
@@ -116,6 +119,14 @@ export function WorkspaceBar({
 						label={`Storage ${storageHealth.healthy}/${storageHealth.total}`}
 						detail={`${storageHealth.healthy} of ${storageHealth.total} storage connections working`}
 						level={storageHealth.level}
+					/>
+				)}
+				{mcpHealth && (
+					<HealthLed
+						Icon={Bot}
+						label={mcpHealth.label}
+						detail={mcpHealth.detail}
+						level={mcpHealth.level}
 					/>
 				)}
 			</ul>

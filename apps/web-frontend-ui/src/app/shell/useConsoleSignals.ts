@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { experimentsQueryOptions } from "@/features/experiments";
 import { infrastructureConnectionsQueryOptions } from "@/features/infrastructure";
 import { knowledgeBasesQueryOptions } from "@/features/knowledge-bases";
+import { mcpStatusQueryOptions, mcpSummaryOf } from "@/features/mcp";
 import { providerConnectionsQueryOptions } from "@/features/providers";
 import { parameterCatalogQueryOptions } from "@/features/strategies";
 import { testsetsQueryOptions } from "@/features/testsets";
@@ -11,6 +12,8 @@ import {
 	connectionsSignal,
 	experimentsSignal,
 	knowledgeBasesSignal,
+	mcpHealth,
+	mcpSignal,
 	type SectionSignal,
 	testsetsSignal,
 } from "./console-signals";
@@ -32,6 +35,7 @@ export function useConsoleSignals() {
 	const providers = useQuery(providerConnectionsQueryOptions());
 	const stores = useQuery(infrastructureConnectionsQueryOptions());
 	const architectures = useQuery(parameterCatalogQueryOptions());
+	const mcp = useQuery(mcpStatusQueryOptions());
 
 	const experimentStatuses = experiments.data?.map((item) => item.status);
 	const providerStates = providers.data?.map((item) => item.status.state);
@@ -48,6 +52,8 @@ export function useConsoleSignals() {
 	if (testsets.data) signals["/testsets"] = testsetsSignal(testsets.data);
 	if (providerStates) signals["/providers"] = connectionsSignal(providerStates);
 	if (storeStates) signals["/infrastructure"] = connectionsSignal(storeStates);
+	const mcpSummary = mcp.data ? mcpSummaryOf(mcp.data) : null;
+	if (mcpSummary) signals["/mcp"] = mcpSignal(mcpSummary);
 
 	const running: RunningExperiment[] = (experiments.data ?? [])
 		.filter((item) => item.status === "running")
@@ -58,5 +64,9 @@ export function useConsoleSignals() {
 		running,
 		modelsHealth: providerStates ? connectionsHealth(providerStates) : null,
 		storageHealth: storeStates ? connectionsHealth(storeStates) : null,
+		mcpHealth:
+			mcp.data && mcpSummary
+				? mcpHealth(mcpSummary, mcp.data.active_window_minutes)
+				: null,
 	};
 }

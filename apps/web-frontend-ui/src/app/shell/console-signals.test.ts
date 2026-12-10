@@ -6,6 +6,8 @@ import {
 	connectionsSignal,
 	experimentsSignal,
 	knowledgeBasesSignal,
+	mcpHealth,
+	mcpSignal,
 	testsetsSignal,
 } from "./console-signals";
 
@@ -104,4 +106,42 @@ test("empty sections keep their description", () => {
 	for (const signal of emptySignals) {
 		expect(signal).toMatchObject({ count: "0", attention: false });
 	}
+});
+
+test("an unreachable MCP server is an alert in the rail and the top bar", () => {
+	const summary = {
+		serverState: "unreachable",
+		activeHosts: 0,
+		knownHosts: 2,
+	} as const;
+
+	expect(mcpSignal(summary)).toMatchObject({ level: "alert", attention: true });
+	expect(mcpHealth(summary, 15)).toEqual({
+		label: "MCP",
+		detail: "MCP server unreachable",
+		level: "alert",
+	});
+});
+
+test("the MCP LED counts the active agents and stays hollow without one", () => {
+	const active = {
+		serverState: "running",
+		activeHosts: 2,
+		knownHosts: 3,
+	} as const;
+	const quiet = {
+		serverState: "running",
+		activeHosts: 0,
+		knownHosts: 3,
+	} as const;
+
+	expect(mcpSignal(active).line).toBe("2 active");
+	expect(mcpHealth(active, 15)).toMatchObject({ label: "MCP 2", level: "ok" });
+	expect(mcpSignal(quiet)).toMatchObject({
+		line: "No agent active",
+		level: "idle",
+	});
+	expect(mcpHealth(quiet, 15).detail).toBe(
+		"MCP server running, no agent in the last 15 min",
+	);
 });

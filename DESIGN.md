@@ -159,6 +159,7 @@ Elevation tokens:
 | Architectures | `SlidersHorizontal` |
 | Models | `Plug` |
 | Storage | `Server` |
+| MCP | `Bot` |
 
 - Common label icons: `Target` (scores), `Clock` (time and latency), `Hash` (counts and tokens), `FileText` (documents, sources), `LayoutGrid` (chunks), `Cpu` (models), `Coins` (cost), `Activity` (status, live work), `CircleAlert` (failures).
 - Icon-only buttons need an `aria-label` and a tooltip.
@@ -196,7 +197,7 @@ The Ragson brand files live in `apps/web-frontend-ui/public/brand/`, and the app
 - Obsidian surface, 248px wide when expanded, 72px collapsed, a top row of icons below 768px.
 - **Head:** the Ragson mark (`/brand/logo/ragson-mark.svg`) with the backend health LED, the white wordmark at 14px, and the health text.
 - **Search:** a full-width search button that opens the command palette (`⌘K`).
-- **Groups:** Run, Data, Configure, with 11px uppercase labels.
+- **Groups:** Run, Data, Configure, Agents, with 11px uppercase labels.
 - **Item:** 18px icon, label, a 12px status line under the label, and an LED on the right. The status line is live data from that section (for example "1 running", "2 failed", "1 not indexed"). Hide the status line when there is no data. The current item has a Graphite fill, a hairline, a violet icon and a 3px violet marker on the left edge.
 - **Running now:** a block that lists running experiments with a progress line. Hide it when nothing runs.
 - **Foot:** the account row, pinned to the bottom of the sidebar: a round avatar with the initial of the admin, the username in mono, and a `EllipsisVertical` mark. Collapsed, only the avatar shows, with an Account tooltip. The row opens a popover that names the admin and holds two `text` actions: Change password (`KeyRound`, `ArrowRight`) and, under a hairline, Sign out (`LogOut`, `tone="danger"`). Sign out ends every session of the admin, so it is Coral; it needs no confirm, because no data is lost.
@@ -205,7 +206,7 @@ The Ragson brand files live in `apps/web-frontend-ui/public/brand/`, and the app
 ### Top bar (`app/shell/WorkspaceBar`)
 - 64px (`--workspace-bar-height`), sticky, hairline bottom border.
 - Left: the sidebar toggle, then a breadcrumb: section icon (violet), group name, chevron, section name.
-- Right: health LEDs with labels (API, Models `ok/total`, Storage `ok/total`), then a command-palette icon button.
+- Right: health LEDs with labels (API, Models `ok/total`, Storage `ok/total`, MCP with its count of active agents), then a command-palette icon button.
 
 ### No context column
 Nothing sits between the sidebar and the workspace. Settings that a screen needs live on that screen (the models of an experiment sit under the stage of each contender), and the shared defaults live on Models.
@@ -216,13 +217,13 @@ The console has three levels of navigation. Every screen, drawer and dialog belo
 
 | Level | What it is | How the user opens it | How the user goes back |
 |---|---|---|---|
-| 1. Section | The one main screen of a sidebar item: Experiments, Knowledge bases, Testsets, Architectures, Models, Storage | The sidebar, the command palette, or its shortcut | Not applicable: it is the top |
+| 1. Section | The one main screen of a sidebar item: Experiments, Knowledge bases, Testsets, Architectures, Models, Storage, MCP | The sidebar, the command palette, or its shortcut | Not applicable: it is the top |
 | 2. Child screen | A screen inside the same section: a detail, an editor, a create flow or a chooser with its own actions. It has its own route under the section path (`/testsets/$testsetId`, `/providers/connections/$connectionId`) | A link or a row action on a level 1 or level 2 screen | The `BackLink` (`ArrowLeft` and the name of the screen it returns to) above its `PageHeader` |
 | 3. Overlay | A `SideDrawer` or a dialog for one short task: a form, a confirm step, a picker, an explainer, a preview, a file browser | A button on a level 1 or level 2 screen | Close, Escape, Cancel or the backdrop. It closes back to the screen under it |
 
 Rules:
 
-1. **Level 1 is the sidebar.** Only the six sections are level 1. Tabs, filters and the selected item of a list on a section screen stay on level 1, in its search params.
+1. **Level 1 is the sidebar.** Only the seven sections are level 1. Tabs, filters and the selected item of a list on a section screen stay on level 1, in its search params.
 2. **Level 2 opens in place, never in a drawer or a dialog.** It replaces the section screen in the workspace. The sidebar item and the breadcrumb of its section stay current, because its route starts with the section path.
 3. **Every level 2 screen has a Back arrow, and nothing moves.** `shared/ui/BackLink` sits above the `PageHeader`, as a compact 24px `quiet` link with the `ArrowLeft` icon. It is out of the page flow, in the workspace's top padding, so the icon tile and the title of a level 2 screen are at the same position as on its section screen. Do not put anything else above the `PageHeader` (no eyebrow that repeats the section name, no wrapper padding), and keep the title top-aligned with the icon tile. Back goes to the screen that opened it: the section screen, or the level 2 screen that linked to it (the link sends that origin in a search param). Back keeps the tab and the filters of the screen it returns to.
 4. **Level 3 opens only from a level 1 or level 2 screen.** A drawer or a dialog never opens another drawer or dialog, and a drawer has no Back button. When a task in a drawer needs a next step with its own overlay, that content is a level 2 screen instead: the drawer closes and the app goes to the level 2 screen, or the content moves to one.
@@ -243,6 +244,7 @@ Current map:
 | Architectures | None (the selected architecture is a level 1 selection) | None |
 | Models | Add connection (primary), edit a connection, role default, connection details | Local model download confirm |
 | Storage | Add connection (primary), edit a connection, store chooser, connection details | Database switch confirm |
+| MCP | None (the selected host is a level 1 selection, in `?host=`; the screen has no primary action because it creates nothing) | None |
 | Account (sidebar foot, not a section) | Change password | None (the account menu is a popover, part of its control) |
 
 Self-check before a UI change is done: name the level of every screen, drawer and dialog you added or changed. If a drawer or a dialog opens from another drawer, move one of them to a level 2 screen.
