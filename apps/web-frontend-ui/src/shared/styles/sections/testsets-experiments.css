@@ -1695,3 +1695,19 @@
 	width: 14px;
 	height: 14px;
 }
+
+.strategies-tabs {
+	display: grid;
+	gap: var(--spacing-24);
+	min-width: 0;
+}
+
+.metric-option-group {
+	padding: var(--spacing-12) var(--spacing-12) var(--spacing-4);
+	font-size: var(--text-caption);
+	line-height: var(--leading-caption);
+	font-weight: var(--font-weight-medium);
+	letter-spacing: var(--tracking-eyebrow);
+	text-transform: uppercase;
+	color: var(--text-subtle);
+}

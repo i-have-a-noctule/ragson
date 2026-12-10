@@ -1,3 +1,5 @@
+import { Link } from "@tanstack/react-router";
+import { ArrowRight, BookOpen } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { Button } from "@/shared/ui/button";
 import { SideDrawer } from "@/shared/ui/SideDrawer";
@@ -30,6 +32,15 @@ export function MetricExplainerDrawer({
 			{topic && (
 				<>
 					<MetricExplainer topic={topic} onTopicChange={onTopicChange} />
+					<p>
+						<Button asChild variant="text">
+							<Link to="/strategies" search={{ tab: "metrics", metric: topic }}>
+								<BookOpen size={14} aria-hidden="true" />
+								Browse every metric
+								<ArrowRight size={14} aria-hidden="true" />
+							</Link>
+						</Button>
+					</p>
 					<div className="drawer-actions">
 						<Button asChild variant="quiet">
 							<DialogPrimitive.Close>Close</DialogPrimitive.Close>
