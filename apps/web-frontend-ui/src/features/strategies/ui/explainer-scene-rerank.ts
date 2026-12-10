@@ -1,4 +1,3 @@
-import { SAMPLE_ANSWERS } from "../model/explainer-sample";
 import {
 	activate,
 	answerPanel,
@@ -14,7 +13,8 @@ import {
 	stageNode,
 	strokePath,
 	svg,
-} from "./explainer-drawing";
+} from "@/shared/ui/explainer/explainer-drawing";
+import { SAMPLE_ANSWERS, SAMPLE_QUESTION } from "../model/explainer-sample";
 
 type ColumnStage = Omit<StageSpec, "x" | "y" | "width" | "height">;
 
@@ -77,7 +77,7 @@ export const rerankScene: ExplainerScene = (root, timeline) => {
 	const edges = group(root);
 	const nodes = group(root);
 	const packets = group(root);
-	const question = questionCard(nodes, 88, CENTER_Y);
+	const question = questionCard(nodes, 88, CENTER_Y, SAMPLE_QUESTION);
 	timeline.to(question, { opacity: [0, 1], scale: [0.92, 1] }, 100, 600, "out");
 	timeline.step(
 		0,

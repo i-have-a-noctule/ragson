@@ -1,5 +1,4 @@
-import { SAMPLE_QUESTION } from "../model/explainer-sample";
-import { answerLines, wrapWords } from "../model/explainer-text";
+import { answerLines, wrapWords } from "@/shared/lib/explainer-text";
 import {
 	type Easing,
 	type ExplainerStep,
@@ -7,7 +6,7 @@ import {
 	type Tween,
 	type TweenState,
 	tweenStateAt,
-} from "../model/explainer-tweens";
+} from "@/shared/lib/explainer-tweens";
 
 const SVG_NAMESPACE: "http://www.w3.org/2000/svg" =
 	"http://www.w3.org/2000/svg";
@@ -247,6 +246,11 @@ export class ExplainerTimeline {
 			if (moved) writeTransform(node);
 		}
 	}
+}
+
+export interface ExplainerSceneEntry {
+	scene: ExplainerScene;
+	approach: string;
 }
 
 export type ExplainerScene = (
@@ -529,7 +533,7 @@ export function questionCard(
 	parent: Element,
 	x: number,
 	y: number,
-	question: string = SAMPLE_QUESTION,
+	question: string,
 ) {
 	const node = group(parent, x, y);
 	box(node, -75, -54, 150, 108, 12, {

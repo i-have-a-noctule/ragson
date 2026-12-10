@@ -1,16 +1,11 @@
+import type { ExplainerSceneEntry } from "@/shared/ui/explainer/explainer-drawing";
 import type { StrategyName } from "../model/strategy-types";
-import type { ExplainerScene } from "./explainer-drawing";
 import { agenticScene } from "./explainer-scene-agentic";
 import { evidenceJudgeScene } from "./explainer-scene-evidence-judge";
 import { hybridScene } from "./explainer-scene-hybrid";
 import { knowledgeGraphScene } from "./explainer-scene-knowledge-graph";
 import { rerankScene } from "./explainer-scene-rerank";
 import { simpleScene } from "./explainer-scene-simple";
-
-export interface ExplainerSceneEntry {
-	scene: ExplainerScene;
-	approach: string;
-}
 
 // Each architecture is explained with its own visual approach, so no two read the same. A strategy
 // with no entry gets the generic pipeline scene.

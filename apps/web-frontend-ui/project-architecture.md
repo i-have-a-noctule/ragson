@@ -62,8 +62,8 @@ src/
     experiments/                  /experiments/*
   shared/
     api/                          client.ts, schema.gen.ts, api-error.ts, errors.ts, polling.ts
-    ui/                           shadcn primitives (button, input, textarea, label, select, popover, command, table, collapsible, slider, sidebar, sheet, tooltip, separator, skeleton) + design-system composites (StatusPill, Alert, ConfirmButton, OptionCheckbox, PlaybackLabel, Loader, ProgressBar, StepBar, BrandLogo, SettingCard, CompactSetting, PageHeader, StatTile, Panel (PanelGrid, Panel, Meter), Section, SideDrawer, EmptyState, IconButton), css-custom-properties.d.ts
-    lib/                          format.ts, motion.ts, stored-value.ts, cn.ts, connection-status.ts, platform.ts, records.ts, number-range.ts, set-membership.ts, vector-bars.ts, progress.ts, shuffled-cycle.ts
+    ui/                           shadcn primitives (button, input, textarea, label, select, popover, command, table, collapsible, slider, sidebar, sheet, tooltip, separator, skeleton) + design-system composites (StatusPill, Alert, ConfirmButton, OptionCheckbox, PlaybackLabel, Loader, ProgressBar, StepBar, BrandLogo, SettingCard, CompactSetting, PageHeader, StatTile, Panel (PanelGrid, Panel, Meter), Section, SideDrawer, EmptyState, IconButton), explainer/ (ExplainerPlayer and explainer-drawing: the engine of the animated explainers), css-custom-properties.d.ts
+    lib/                          format.ts, motion.ts, stored-value.ts, cn.ts, connection-status.ts, platform.ts, records.ts, number-range.ts, set-membership.ts, vector-bars.ts, progress.ts, shuffled-cycle.ts, explainer-tweens.ts, explainer-text.ts
     hooks/                        useDebouncedValue.ts, useKeyboardShortcuts.ts, useIsMobile.ts, useNow.ts, useRotatingMessage.ts
     styles/                       index.css (entry), global.css, tokens.css, base/shell/controls/feedback/tags css, sections/*.css
 ```

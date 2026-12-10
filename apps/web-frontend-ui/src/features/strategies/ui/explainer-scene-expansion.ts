@@ -1,8 +1,4 @@
-import {
-	EXPANSION_SAMPLE,
-	expandedQueryOf,
-} from "../model/enrichment-explainer-sample";
-import { wrapWords } from "../model/explainer-text";
+import { wrapWords } from "@/shared/lib/explainer-text";
 import {
 	activate,
 	box,
@@ -17,7 +13,11 @@ import {
 	stageNode,
 	strokePath,
 	svg,
-} from "./explainer-drawing";
+} from "@/shared/ui/explainer/explainer-drawing";
+import {
+	EXPANSION_SAMPLE,
+	expandedQueryOf,
+} from "../model/enrichment-explainer-sample";
 
 const LANE_Y = 120;
 const QUERY_X = 60;

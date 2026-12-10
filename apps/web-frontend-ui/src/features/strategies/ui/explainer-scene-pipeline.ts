@@ -1,11 +1,4 @@
 import {
-	type ExplainerColumn,
-	type ExplainerStage,
-	explainerColumnsOf,
-} from "../model/explainer-pipeline";
-import { SAMPLE_ANSWERS } from "../model/explainer-sample";
-import type { StrategyParameterCatalog } from "../model/strategy-types";
-import {
 	activate,
 	answerPanel,
 	COLOR,
@@ -19,7 +12,14 @@ import {
 	type StageSpec,
 	stageNode,
 	strokePath,
-} from "./explainer-drawing";
+} from "@/shared/ui/explainer/explainer-drawing";
+import {
+	type ExplainerColumn,
+	type ExplainerStage,
+	explainerColumnsOf,
+} from "../model/explainer-pipeline";
+import { SAMPLE_ANSWERS, SAMPLE_QUESTION } from "../model/explainer-sample";
+import type { StrategyParameterCatalog } from "../model/strategy-types";
 
 const QUESTION_X = 88;
 const CENTER_Y = 182;
@@ -102,7 +102,7 @@ export const pipelineScene =
 		const edges = group(root);
 		const nodes = group(root);
 		const packets = group(root);
-		const question = questionCard(nodes, QUESTION_X, CENTER_Y);
+		const question = questionCard(nodes, QUESTION_X, CENTER_Y, SAMPLE_QUESTION);
 		timeline.to(
 			question,
 			{ opacity: [0, 1], scale: [0.92, 1] },

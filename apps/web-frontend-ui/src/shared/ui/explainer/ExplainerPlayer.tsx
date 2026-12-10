@@ -1,23 +1,33 @@
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import {
+	type ExplainerStep,
+	stepFillsAt,
+	stepIndexAt,
+} from "@/shared/lib/explainer-tweens";
 import { prefersReducedMotion } from "@/shared/lib/motion";
+import {
+	type ExplainerScene,
+	ExplainerTimeline,
+} from "@/shared/ui/explainer/explainer-drawing";
 import {
 	PlaybackLabel,
 	playbackLabelOf,
 	playbackStateOf,
 } from "@/shared/ui/PlaybackLabel";
-import {
-	type ExplainerStep,
-	stepFillsAt,
-	stepIndexAt,
-} from "../model/explainer-tweens";
-import { type ExplainerScene, ExplainerTimeline } from "./explainer-drawing";
 
 // Going back within this long after a step starts jumps to the step before it.
 const RESTART_STEP_WINDOW_MS = 900;
 
-const LEGEND = [
+export interface LegendItem {
+	label: string;
+	color: string;
+}
+
+const PIPELINE_META =
+	"One example question on the Noctule Corp sample, with default settings. Scores are illustrative.";
+
+const PIPELINE_LEGEND: readonly LegendItem[] = [
 	{ label: "The question and model calls", color: "var(--accent-brand)" },
 	{ label: "Retrieved passages", color: "var(--accent-diagram)" },
 	{ label: "The answer", color: "var(--accent-action)" },
@@ -49,6 +59,9 @@ interface ExplainerPlayerProps {
 	title: string;
 	/** A stable name of the scene, so each step dot keeps its key. */
 	sceneKey: string;
+	/** The note beside the chip. Defaults to the note of the architecture sample. */
+	meta?: ReactNode;
+	legend?: readonly LegendItem[];
 }
 
 /** Plays one animated explainer scene with its caption, step controls and legend. */
@@ -57,6 +70,8 @@ export function ExplainerPlayer({
 	approach,
 	title,
 	sceneKey,
+	meta = PIPELINE_META,
+	legend = PIPELINE_LEGEND,
 }: ExplainerPlayerProps) {
 	const svgRef = useRef<SVGSVGElement>(null);
 	const timelineRef = useRef<ExplainerTimeline | null>(null);
@@ -161,10 +176,7 @@ export function ExplainerPlayer({
 		<div className="explainer-stage-card architecture-explainer">
 			<p className="architecture-explainer-meta">
 				<span className="index-chip">{approach}</span>
-				<span>
-					One example question on the Noctule Corp sample, with default
-					settings. Scores are illustrative.
-				</span>
+				<span>{meta}</span>
 			</p>
 			<div
 				key={stepIndex}
@@ -226,7 +238,7 @@ export function ExplainerPlayer({
 				</div>
 			</div>
 			<ul className="architecture-explainer-legend">
-				{LEGEND.map((item) => (
+				{legend.map((item) => (
 					<li key={item.label} style={{ "--legend-color": item.color }}>
 						{item.label}
 					</li>

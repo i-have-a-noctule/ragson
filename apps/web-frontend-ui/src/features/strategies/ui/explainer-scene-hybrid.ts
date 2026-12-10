@@ -1,12 +1,4 @@
 import {
-	BM25_RANKING,
-	HYBRID_RANKING,
-	type PassageId,
-	RANK_FUSION_SMOOTHING_CONSTANT,
-	SAMPLE_PASSAGES,
-	VECTOR_RANKING,
-} from "../model/explainer-sample";
-import {
 	box,
 	COLOR,
 	curve,
@@ -16,7 +8,15 @@ import {
 	hidden,
 	label,
 	strokePath,
-} from "./explainer-drawing";
+} from "@/shared/ui/explainer/explainer-drawing";
+import {
+	BM25_RANKING,
+	HYBRID_RANKING,
+	type PassageId,
+	RANK_FUSION_SMOOTHING_CONSTANT,
+	SAMPLE_PASSAGES,
+	VECTOR_RANKING,
+} from "../model/explainer-sample";
 
 const TOP_K = 5;
 const ROW_PITCH = 44;

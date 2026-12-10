@@ -1,8 +1,4 @@
 import {
-	ROUTING_SAMPLE,
-	routedFolders,
-} from "../model/enrichment-explainer-sample";
-import {
 	activate,
 	box,
 	COLOR,
@@ -16,7 +12,11 @@ import {
 	questionCard,
 	stageNode,
 	strokePath,
-} from "./explainer-drawing";
+} from "@/shared/ui/explainer/explainer-drawing";
+import {
+	ROUTING_SAMPLE,
+	routedFolders,
+} from "../model/enrichment-explainer-sample";
 
 const QUESTION_X = 110;
 const LANE_Y = 150;

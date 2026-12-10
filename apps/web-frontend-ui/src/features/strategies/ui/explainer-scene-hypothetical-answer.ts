@@ -1,9 +1,4 @@
-import {
-	distanceBetween,
-	HYPOTHETICAL_ANSWER_SAMPLE,
-	type MapPoint,
-} from "../model/enrichment-explainer-sample";
-import { wrapWords } from "../model/explainer-text";
+import { wrapWords } from "@/shared/lib/explainer-text";
 import {
 	box,
 	COLOR,
@@ -14,7 +9,12 @@ import {
 	label,
 	strokePath,
 	svg,
-} from "./explainer-drawing";
+} from "@/shared/ui/explainer/explainer-drawing";
+import {
+	distanceBetween,
+	HYPOTHETICAL_ANSWER_SAMPLE,
+	type MapPoint,
+} from "../model/enrichment-explainer-sample";
 
 const MAP_LEFT = 20;
 const MAP_TOP = 20;

@@ -1,10 +1,10 @@
+import type { ExplainerSceneEntry } from "@/shared/ui/explainer/explainer-drawing";
 import type { EnrichmentTechnique } from "../model/query-enrichment";
 import { decompositionScene } from "./explainer-scene-decomposition";
 import { expansionScene } from "./explainer-scene-expansion";
 import { hypotheticalAnswerScene } from "./explainer-scene-hypothetical-answer";
 import { rewritingScene } from "./explainer-scene-rewriting";
 import { routingScene } from "./explainer-scene-routing";
-import type { ExplainerSceneEntry } from "./explainer-scenes";
 
 export const ENRICHMENT_SCENES: Readonly<
 	Record<EnrichmentTechnique, ExplainerSceneEntry>
