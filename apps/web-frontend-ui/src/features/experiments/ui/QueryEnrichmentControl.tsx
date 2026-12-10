@@ -59,7 +59,8 @@ export function QueryEnrichmentControl({
 							<button
 								type="button"
 								className="enrichment-toggle"
-								aria-pressed={isOn}
+								role="switch"
+								aria-checked={isOn}
 								disabled={!entry.available && !isOn}
 								title={entry.unavailable_reason ?? copy.summary}
 								onClick={() =>
@@ -72,7 +73,8 @@ export function QueryEnrichmentControl({
 								}
 							>
 								<Icon size={14} aria-hidden="true" />
-								{copy.label}
+								<span className="enrichment-toggle-label">{copy.label}</span>
+								<span className="enrichment-switch" aria-hidden="true" />
 							</button>
 							<IconButton
 								icon={Info}

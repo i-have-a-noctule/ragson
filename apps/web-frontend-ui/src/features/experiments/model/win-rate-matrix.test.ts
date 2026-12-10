@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { RivalrySummary } from "./experiment-types";
-import { pairingRecordOf } from "./win-rate-matrix";
+import { pairingRecordOf, pairingResultOf } from "./win-rate-matrix";
 
 const rivalry: RivalrySummary = {
 	first_contender_id: "a",
@@ -25,4 +25,11 @@ test("a cell reads its pairing from either side, an even case counting half", ()
 
 test("a pairing with no shared case has no record", () => {
 	expect(pairingRecordOf([rivalry], "a", "c")).toBeNull();
+});
+
+test("a win rate near an even split is even, not a win", () => {
+	expect(pairingResultOf(0.52)).toBe("even");
+	expect(pairingResultOf(0.45)).toBe("even");
+	expect(pairingResultOf(0.57)).toBe("win");
+	expect(pairingResultOf(0.43)).toBe("loss");
 });

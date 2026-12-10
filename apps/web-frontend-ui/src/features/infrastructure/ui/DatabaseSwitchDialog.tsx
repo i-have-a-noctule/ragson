@@ -60,7 +60,7 @@ function DialogBody({
 				</span>
 				<span className="check-row-text">
 					<span className="check-row-title is-large">
-						Copy run history, testsets and experiments from {currentName}
+						Copy test sets and experiments from {currentName}
 					</span>
 				</span>
 			</label>

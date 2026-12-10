@@ -171,7 +171,8 @@ function AttentionPanel({
 			</div>
 			{query.data ? (
 				<p className="experiment-panel-error">
-					{error ?? "No run recorded an error. Check the backend logs."}
+					{error ??
+						"No run recorded an error, so the experiment stopped before its first case. Open it for its details."}
 				</p>
 			) : (
 				<DetailState query={query} />

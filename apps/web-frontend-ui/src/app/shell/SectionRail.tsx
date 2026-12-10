@@ -173,7 +173,7 @@ export function SectionRail({
 											{signal.count}
 										</span>
 									)}
-									{signal && signal.level !== "ok" && (
+									{signal && (
 										<span
 											className="signal-led"
 											data-level={signal.level}

@@ -142,7 +142,7 @@ function NewTestsetForm({ search }: { search: NewTestsetSearch }) {
 			if (method === "generate") {
 				await navigate({
 					to: "/testsets/generate",
-					search: { knowledgeBaseId },
+					search: { knowledgeBaseId, from: "new" },
 				});
 			} else if (method === "import" && file) {
 				const testset = await importTestsetFile.mutateAsync({
@@ -181,10 +181,15 @@ function NewTestsetForm({ search }: { search: NewTestsetSearch }) {
 		>
 			<StepBar
 				heading={
-					<h2 className="panel-title" id="new-testset-step-title">
-						<ListChecks className="title-icon" aria-hidden="true" />
-						Where do the cases come from?
-					</h2>
+					<div className="form-step-heading">
+						{method === "generate" && (
+							<span className="form-step-number">Step 1 of 2</span>
+						)}
+						<h2 className="panel-title" id="new-testset-step-title">
+							<ListChecks className="title-icon" aria-hidden="true" />
+							Where do the cases come from?
+						</h2>
+					</div>
 				}
 				actions={
 					<>

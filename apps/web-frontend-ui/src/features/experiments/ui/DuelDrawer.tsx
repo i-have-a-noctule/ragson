@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import type { LucideIcon } from "lucide-react";
-import { CircleAlert, CircleHelp, Equal, Trophy } from "lucide-react";
-import { useStrategyDirectory } from "@/features/strategies";
+import { CircleHelp, Equal, Trophy } from "lucide-react";
 import { formatCost, formatPercent } from "@/shared/lib/format";
 import { Section } from "@/shared/ui/Section";
 import { SideDrawer } from "@/shared/ui/SideDrawer";
@@ -14,7 +13,6 @@ import {
 	TableRow,
 } from "@/shared/ui/table";
 import { experimentDuelQueryOptions } from "../api/experiment-queries";
-import { contenderLabel } from "../model/contender-labels";
 import { type DuelCase, duelCaseGroups } from "../model/duel-cases";
 import { isExperimentActive } from "../model/experiment-status";
 import type {
@@ -30,7 +28,7 @@ import { ReportGate } from "./ReportGate";
 interface DuelDrawerProps {
 	experiment: Experiment;
 	pair: [Contender, Contender] | null;
-	numbers: ReadonlyMap<string, number>;
+	names: ReadonlyMap<string, string>;
 	tieBreak: TieBreak;
 	rule: ScoringRule;
 	onClose: () => void;
@@ -61,7 +59,13 @@ const tieBreakValueOf = (run: StrategyRun, tieBreak: TieBreak) =>
 function reasonText(outcome: DuelCase, rule: ScoringRule) {
 	if (outcome.reason === "not_judged") return notJudgedText(outcome);
 	if (outcome.reason === "answer") return answerReasonText(outcome, rule);
-	if (outcome.reason === "even") return "even";
+	const sameQuality =
+		rule === "judge" &&
+		outcome.first_quality !== null &&
+		outcome.second_quality !== null
+			? `same quality (${formatPercent(outcome.first_quality)} and ${formatPercent(outcome.second_quality)}), `
+			: "";
+	if (outcome.reason === "even") return `${sameQuality}even`;
 	const firstValue = tieBreakValueOf(outcome.first, outcome.reason);
 	const secondValue = tieBreakValueOf(outcome.second, outcome.reason);
 	if (firstValue == null || secondValue == null)
@@ -70,8 +74,8 @@ function reasonText(outcome: DuelCase, rule: ScoringRule) {
 			: "cost not reported";
 	const gap = Math.abs(firstValue - secondValue);
 	return outcome.reason === "latency"
-		? `faster by ${formatStageTime(gap)}`
-		: `cheaper by ${formatCost(gap)}`;
+		? `${sameQuality}faster by ${formatStageTime(gap)}`
+		: `${sameQuality}cheaper by ${formatCost(gap)}`;
 }
 
 const timeOf = (outcome: DuelCase, side: "first" | "second") => {
@@ -90,13 +94,13 @@ function OutcomeTable({
 }) {
 	if (outcomes.length === 0) return <p className="hint">None.</p>;
 	return (
-		<Table containerClassName="table-scroll-capped">
+		<Table>
 			<caption className="sr-only">{label}</caption>
 			<TableHeader>
 				<TableRow>
 					<TableHead scope="col">Question</TableHead>
 					<TableHead scope="col">Why</TableHead>
-					<TableHead scope="col">Latency, row then column</TableHead>
+					<TableHead scope="col">Time of each</TableHead>
 				</TableRow>
 			</TableHeader>
 			<TableBody>
@@ -147,12 +151,11 @@ function OutcomeSection({
 function OpenDuelDrawer({
 	experiment,
 	pair: [first, second],
-	numbers,
+	names,
 	tieBreak,
 	rule,
 	onClose,
 }: DuelDrawerProps & { pair: [Contender, Contender] }) {
-	const directory = useStrategyDirectory();
 	const duelQuery = useQuery(
 		experimentDuelQueryOptions(
 			experiment.experiment_id,
@@ -167,17 +170,17 @@ function OpenDuelDrawer({
 	const groups = duelQuery.data
 		? duelCaseGroups(duelQuery.data, experiment.cases)
 		: null;
-	const firstNumber = numbers.get(first.contender_id) ?? null;
-	const secondNumber = numbers.get(second.contender_id) ?? null;
+	const firstName = names.get(first.contender_id) ?? "";
+	const secondName = names.get(second.contender_id) ?? "";
 	return (
 		<SideDrawer
 			isOpen
 			isWide
-			title={`${firstNumber} against ${secondNumber}`}
+			title={`${firstName} against ${secondName}`}
 			description={
 				groups &&
 				duelQuery.data &&
-				`${contenderLabel(first, directory)} against ${contenderLabel(second, directory)}: ${groups.firstWins.length} won, ${groups.secondWins.length} lost and ${groups.even.length} even on ${duelQuery.data.shared} judged cases${groups.notJudged.length ? `, ${groups.notJudged.length} not judged` : ""}.`
+				`${firstName}: ${groups.firstWins.length} won, ${groups.secondWins.length} lost and ${groups.even.length} even on ${duelQuery.data.shared} judged cases${groups.notJudged.length ? `, ${groups.notJudged.length} not judged` : ""}.`
 			}
 			onClose={onClose}
 		>
@@ -187,19 +190,19 @@ function OpenDuelDrawer({
 						<div className="section-stack">
 							<OutcomeSection
 								icon={Trophy}
-								title={`Won by ${firstNumber}`}
+								title={`Won by ${firstName}`}
 								titleId="duel-first-wins"
 								outcomes={groups.firstWins}
 								rule={rule}
-								label={`Cases contender ${firstNumber} won`}
+								label={`Cases ${firstName} won`}
 							/>
 							<OutcomeSection
-								icon={CircleAlert}
-								title={`Won by ${secondNumber}`}
+								icon={Trophy}
+								title={`Won by ${secondName}`}
 								titleId="duel-second-wins"
 								outcomes={groups.secondWins}
 								rule={rule}
-								label={`Cases contender ${secondNumber} won`}
+								label={`Cases ${secondName} won`}
 							/>
 							<OutcomeSection
 								icon={Equal}

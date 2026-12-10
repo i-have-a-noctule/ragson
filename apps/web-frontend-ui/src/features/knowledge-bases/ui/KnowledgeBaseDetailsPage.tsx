@@ -7,6 +7,7 @@ import {
 	Layers,
 	LayoutGrid,
 	type LucideIcon,
+	Play,
 	Tag,
 } from "lucide-react";
 import { Tabs as TabsPrimitive } from "radix-ui";
@@ -131,16 +132,20 @@ export function KnowledgeBaseDetailsPage({
 	const knowledgeBase = knowledgeBases.data?.find(
 		(each) => each.id === knowledgeBaseId,
 	);
-	const sectionSearch = { stage: search.stage };
+	const sectionSearch = { status: search.status };
 	const activeTab = search.tab ?? DEFAULT_KNOWLEDGE_BASE_DETAIL_TAB;
 	const indexList = indexes.data ?? [];
+	const isReady =
+		knowledgeBase !== undefined &&
+		indexes.isSuccess &&
+		knowledgeBaseState(knowledgeBase, indexList) === "ready";
 
 	const showTab = (tab: KnowledgeBaseDetailTab) =>
 		void navigate({
 			to: "/knowledge-bases/$knowledgeBaseId",
 			params: { knowledgeBaseId },
 			search: {
-				stage: search.stage,
+				status: search.status,
 				tab: tab === DEFAULT_KNOWLEDGE_BASE_DETAIL_TAB ? undefined : tab,
 			},
 			replace: true,
@@ -176,6 +181,20 @@ export function KnowledgeBaseDetailsPage({
 					icon={Layers}
 					title={knowledgeBase ? displayNameOf(knowledgeBase) : knowledgeBaseId}
 					titleId="knowledge-base-details-title"
+					actions={
+						isReady &&
+						knowledgeBase && (
+							<Button asChild variant="secondary">
+								<Link
+									to="/experiments/new"
+									search={{ knowledgeBaseId: knowledgeBase.id }}
+								>
+									<Play size={14} aria-hidden="true" />
+									Run experiment
+								</Link>
+							</Button>
+						)
+					}
 					description={
 						knowledgeBase && (
 							<span className="knowledge-base-header-facts">

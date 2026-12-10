@@ -31,6 +31,7 @@ const connection = (connectionId: string, providerType: string) => ({
 
 const contender: ContenderDraft = {
 	contenderId: "contender-1",
+	name: null,
 	strategy: "simple",
 	indexId: "default",
 	parameters: {},

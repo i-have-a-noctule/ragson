@@ -9,10 +9,17 @@ import {
 interface ResultTabsProps {
 	view: ResultView;
 	onViewChange: (view: ResultView) => void;
+	/** A control that changes the numbers of the current view, at the right of the tab row. */
+	aside?: ReactNode;
 	children: ReactNode;
 }
 
-export function ResultTabs({ view, onViewChange, children }: ResultTabsProps) {
+export function ResultTabs({
+	view,
+	onViewChange,
+	aside,
+	children,
+}: ResultTabsProps) {
 	return (
 		<TabsPrimitive.Root
 			value={view}
@@ -21,17 +28,20 @@ export function ResultTabs({ view, onViewChange, children }: ResultTabsProps) {
 			}}
 			className="models-tabs"
 		>
-			<TabsPrimitive.List
-				className="view-tabs view-tabs-line"
-				aria-label="Experiment results"
-			>
-				{RESULT_VIEWS.map(({ id, label, icon: Icon }) => (
-					<TabsPrimitive.Trigger key={id} value={id} className="view-tab">
-						<Icon size={14} aria-hidden="true" />
-						{label}
-					</TabsPrimitive.Trigger>
-				))}
-			</TabsPrimitive.List>
+			<div className="result-tabs-row">
+				<TabsPrimitive.List
+					className="view-tabs view-tabs-line"
+					aria-label="Experiment results"
+				>
+					{RESULT_VIEWS.map(({ id, label, icon: Icon }) => (
+						<TabsPrimitive.Trigger key={id} value={id} className="view-tab">
+							<Icon size={14} aria-hidden="true" />
+							{label}
+						</TabsPrimitive.Trigger>
+					))}
+				</TabsPrimitive.List>
+				{aside}
+			</div>
 			<TabsPrimitive.Content value={view} className="models-tab">
 				{children}
 			</TabsPrimitive.Content>

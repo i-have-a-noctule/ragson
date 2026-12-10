@@ -3,7 +3,7 @@ import {
 	EMPTY_STRATEGY_DIRECTORY,
 	type StrategyParameterCatalog,
 } from "@/features/strategies";
-import { contenderLabel } from "./contender-labels";
+import { contenderLabel, contenderNamesOf } from "./contender-labels";
 import type { Contender } from "./experiment-types";
 
 const contender = (name: string | null): Contender => ({
@@ -39,4 +39,20 @@ test("a contender without a saved name shows its architecture and index", () => 
 	expect(contenderLabel(contender(null), EMPTY_STRATEGY_DIRECTORY)).toBe(
 		"hybrid_bm25 · semantic",
 	);
+});
+
+test("two contenders with one label get a counter", () => {
+	const names = contenderNamesOf(
+		[
+			{ ...contender(null), contender_id: "a" },
+			{ ...contender(null), contender_id: "b" },
+			{ ...contender("Fast"), contender_id: "c" },
+		],
+		directory,
+	);
+	expect([...names.values()]).toEqual([
+		"Hybrid BM25 · semantic",
+		"Hybrid BM25 · semantic (2)",
+		"Fast",
+	]);
 });

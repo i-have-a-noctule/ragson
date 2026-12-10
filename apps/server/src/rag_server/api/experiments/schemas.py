@@ -1,6 +1,10 @@
-from pydantic import BaseModel
+from typing import Annotated
 
-from rag_server.application.jobs.schemas import JobStatus
+from pydantic import BaseModel, StringConstraints
+
+from rag_sdk.core.schemas import FrozenModel
+from rag_server.api.schemas import BatchDeleteIds
+from rag_server.application.jobs.schemas import EXPERIMENT_NAME_MAXIMUM_LENGTH, JobStatus
 
 EXPERIMENT_STATUS_URL_TEMPLATE = "/experiments/{experiment_id}"
 
@@ -15,3 +19,16 @@ class ExperimentSubmission(BaseModel):
 class ExecutionDefaults(BaseModel):
     max_concurrent_runs: int
     maximum_concurrent_runs: int
+
+
+class ExperimentBatchDeleteRequest(FrozenModel):
+    experiment_ids: BatchDeleteIds
+
+
+class ExperimentRename(FrozenModel):
+    name: Annotated[
+        str,
+        StringConstraints(
+            strip_whitespace=True, min_length=1, max_length=EXPERIMENT_NAME_MAXIMUM_LENGTH
+        ),
+    ]

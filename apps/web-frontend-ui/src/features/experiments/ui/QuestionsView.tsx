@@ -1,8 +1,7 @@
 import { Columns2, FileText, ListChecks, ListFilter } from "lucide-react";
 import { Fragment } from "react";
-import { useStrategyDirectory } from "@/features/strategies";
 import { categoryLabel } from "@/features/testsets";
-import { formatScore } from "@/shared/lib/format";
+import { formatPercent } from "@/shared/lib/format";
 import { Button } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { Panel, PanelGrid } from "@/shared/ui/Panel";
@@ -14,7 +13,6 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/shared/ui/table";
-import { contenderLabel } from "../model/contender-labels";
 import type { ExperimentDetailSearch } from "../model/experiment-detail-search";
 import type { Experiment, ScoringRule } from "../model/experiment-types";
 import {
@@ -32,7 +30,6 @@ import { CompareAnswersDrawer } from "./CompareAnswersDrawer";
 
 const DEFAULT_FILTER: QuestionFilter = "all";
 const DEFAULT_ORDER: QuestionOrder = "testset";
-const SCORE_DECIMAL_PLACES = 2;
 
 function Switch<Id extends string>({
 	name,
@@ -75,6 +72,7 @@ function countText(count: number, singular: string, plural: string) {
 interface QuestionsViewProps {
 	experiment: Experiment;
 	rule: ScoringRule;
+	names: ReadonlyMap<string, string>;
 	filter: QuestionFilter | undefined;
 	order: QuestionOrder | undefined;
 	comparedQuestionId: string | undefined;
@@ -85,13 +83,14 @@ interface QuestionsViewProps {
 export function QuestionsView({
 	experiment,
 	rule,
+	names,
 	filter = DEFAULT_FILTER,
 	order = DEFAULT_ORDER,
 	comparedQuestionId,
 	onSearch,
 }: QuestionsViewProps) {
-	const directory = useStrategyDirectory();
 	const { contenders, cases } = experiment;
+	const nameOf = (contenderId: string) => names.get(contenderId) ?? "";
 	const baselineId =
 		contenders.find(
 			(contender) =>
@@ -129,7 +128,7 @@ export function QuestionsView({
 		const score = row.scores[contenderId] ?? null;
 		const verdict = row.verdicts[contenderId] ?? "pending";
 		if (rule === "judge" && score !== null && verdict !== "failed")
-			return formatScore(score, SCORE_DECIMAL_PLACES);
+			return formatPercent(score);
 		return QUESTION_VERDICT_LABELS[verdict];
 	};
 	return (
@@ -179,14 +178,13 @@ export function QuestionsView({
 									<TableHead scope="col" icon={FileText}>
 										Question
 									</TableHead>
-									{contenders.map((contender, position) => (
+									{contenders.map((contender) => (
 										<TableHead
 											key={contender.contender_id}
 											scope="col"
 											className="question-grid-score"
 										>
-											<span className="mc-mono mc-sub">{position + 1}.</span>{" "}
-											{contenderLabel(contender, directory)}
+											{nameOf(contender.contender_id)}
 										</TableHead>
 									))}
 									<TableHead scope="col">
@@ -228,7 +226,7 @@ export function QuestionsView({
 															key={contender.contender_id}
 															className="question-grid-score mc-mono"
 															data-verdict={verdict}
-															title={`${contenderLabel(contender, directory)}: ${QUESTION_VERDICT_LABELS[verdict]}`}
+															title={`${nameOf(contender.contender_id)}: ${QUESTION_VERDICT_LABELS[verdict]}`}
 														>
 															{cellText(row, contender.contender_id)}
 														</TableCell>
@@ -253,8 +251,8 @@ export function QuestionsView({
 					)}
 					<p className="hint">
 						{rule === "judge"
-							? "The number is the judge correctness. Violet: right, coral: wrong or failed, hatched: not judged."
-							: "Violet: every check passed, coral: a check failed or the run failed."}{" "}
+							? "Each cell is Correct, the judge score of that answer. Violet: right, grey: wrong, coral: the run failed, hatched: not judged."
+							: "Violet: every check passed, grey: a check failed, coral: the run failed."}{" "}
 						Compare opens the expected answer beside every answer.
 					</p>
 				</Panel>
@@ -262,6 +260,7 @@ export function QuestionsView({
 			<CompareAnswersDrawer
 				caseResult={comparedCase}
 				contenders={contenders}
+				names={names}
 				rule={rule}
 				onClose={() => onSearch({ question: undefined })}
 			/>

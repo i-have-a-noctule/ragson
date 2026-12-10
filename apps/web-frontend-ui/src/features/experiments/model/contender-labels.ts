@@ -22,3 +22,22 @@ export function contenderLabelOf(
 		? contenderLabel(contender, directory)
 		: `${strategyLabelOf(directory, scorecard.strategy)} · ${scorecard.index_id}`;
 }
+
+/** The label of each contender, with a counter added when two contenders share one. */
+export function contenderNamesOf(
+	contenders: readonly Contender[],
+	directory: StrategyDirectory,
+): Map<string, string> {
+	const seen = new Map<string, number>();
+	return new Map(
+		contenders.map((contender) => {
+			const label = contenderLabel(contender, directory);
+			const count = (seen.get(label) ?? 0) + 1;
+			seen.set(label, count);
+			return [
+				contender.contender_id,
+				count === 1 ? label : `${label} (${count})`,
+			];
+		}),
+	);
+}

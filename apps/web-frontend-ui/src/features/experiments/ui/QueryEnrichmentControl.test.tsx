@@ -22,6 +22,7 @@ const entry = (
 
 const contender: ContenderDraft = {
 	contenderId: "contender-1",
+	name: null,
 	strategy: "simple",
 	indexId: "default",
 	parameters: {},
@@ -53,13 +54,13 @@ test("a toggle turns its technique on for the contender", async () => {
 		/>,
 	);
 
-	await userEvent.click(screen.getByRole("button", { name: "Rewrite" }));
+	await userEvent.click(screen.getByRole("switch", { name: "Rewrite" }));
 
 	expect(onChange).toHaveBeenCalledWith({
 		...contender,
 		enrichment: { rewriting: {} },
 	});
-	expect(screen.getByRole("button", { name: "Route" })).toBeDisabled();
+	expect(screen.getByRole("switch", { name: "Route" })).toBeDisabled();
 	expect(screen.queryByText("Enrichment model")).not.toBeInTheDocument();
 });
 
@@ -76,8 +77,8 @@ test("a technique that is on shows as pressed with the enrichment model", () => 
 		/>,
 	);
 
-	expect(screen.getByRole("button", { name: "Rewrite" })).toHaveAttribute(
-		"aria-pressed",
+	expect(screen.getByRole("switch", { name: "Rewrite" })).toHaveAttribute(
+		"aria-checked",
 		"true",
 	);
 	expect(screen.getByText("Enrichment model")).toBeInTheDocument();

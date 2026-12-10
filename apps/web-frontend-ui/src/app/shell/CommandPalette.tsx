@@ -1,14 +1,53 @@
-import { CornerDownLeft, FlaskConical, Search } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
+import {
+	CornerDownLeft,
+	Database,
+	FlaskConical,
+	Layers,
+	type LucideIcon,
+	Plus,
+	Search,
+} from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { useExperiments } from "@/features/experiments";
+import { displayNameOf, useKnowledgeBases } from "@/features/knowledge-bases";
+import { useTestsets } from "@/features/testsets";
 import { messageOf } from "@/shared/api/api-error";
-import { formatDateTime } from "@/shared/lib/format";
+import { formatDateTime, formatInt } from "@/shared/lib/format";
 import { Loader } from "@/shared/ui/Loader";
 import { matchesQuery } from "./command-palette-search";
 import { SECTIONS, type SectionInfo } from "./sections";
 
 const ITEM_SELECTOR = "[data-palette-item]";
+
+const ACTIONS = [
+	{ label: "New experiment", path: "/experiments/new" },
+	{ label: "New knowledge base", path: "/knowledge-bases/new" },
+	{ label: "New test set", path: "/testsets/new" },
+] as const;
+
+interface PaletteItemProps {
+	icon: LucideIcon;
+	label: string;
+	meta?: string;
+	onChoose: () => void;
+}
+
+function PaletteItem({ icon: Icon, label, meta, onChoose }: PaletteItemProps) {
+	return (
+		<button
+			type="button"
+			className="palette-item"
+			data-palette-item
+			onClick={onChoose}
+		>
+			<Icon aria-hidden="true" />
+			<span className="palette-item-label">{label}</span>
+			{meta && <span className="palette-item-meta">{meta}</span>}
+		</button>
+	);
+}
 
 interface CommandPaletteProps {
 	isOpen: boolean;
@@ -56,14 +95,47 @@ export function CommandPalette({
 		onOpenChange(false);
 	};
 
+	const navigate = useNavigate();
+	const knowledgeBases = useKnowledgeBases();
+	const testsets = useTestsets();
+	const openPath = (path: (typeof ACTIONS)[number]["path"]) => {
+		void navigate({ to: path });
+		onOpenChange(false);
+	};
+	const openKnowledgeBase = (knowledgeBaseId: string) => {
+		void navigate({
+			to: "/knowledge-bases/$knowledgeBaseId",
+			params: { knowledgeBaseId },
+		});
+		onOpenChange(false);
+	};
+	const openTestset = (testsetId: string) => {
+		void navigate({ to: "/testsets/$testsetId", params: { testsetId } });
+		onOpenChange(false);
+	};
+
+	const actions = ACTIONS.filter((action) => matchesQuery(action.label, query));
 	const sections = SECTIONS.filter((sectionInfo) =>
 		matchesQuery(sectionInfo.label, query),
 	);
 	const savedExperiments = (experiments.data ?? []).filter((summary) =>
 		matchesQuery(summary.name, query),
 	);
+	const savedKnowledgeBases = (knowledgeBases.data ?? []).filter(
+		(knowledgeBase) => matchesQuery(displayNameOf(knowledgeBase), query),
+	);
+	const savedTestsets = (testsets.data ?? []).filter((testset) =>
+		matchesQuery(testset.name, query),
+	);
+	const isLoading =
+		experiments.isPending || knowledgeBases.isPending || testsets.isPending;
 	const hasNoMatches =
-		sections.length + savedExperiments.length === 0 && !experiments.isPending;
+		actions.length +
+			sections.length +
+			savedExperiments.length +
+			savedKnowledgeBases.length +
+			savedTestsets.length ===
+			0 && !isLoading;
 
 	const handleInputKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
 		if (event.key === "ArrowDown") {
@@ -94,15 +166,15 @@ export function CommandPalette({
 					onKeyDown={handleListKeyDown}
 				>
 					<DialogPrimitive.Title className="sr-only">
-						Search experiments and sections
+						Search actions, sections and records
 					</DialogPrimitive.Title>
 					<div className="palette-search">
 						<Search aria-hidden="true" />
 						<input
 							className="palette-input"
 							type="text"
-							aria-label="Search sections and experiments"
-							placeholder="Search sections and experiments"
+							aria-label="Search actions, sections and records"
+							placeholder="Search actions, sections and records"
 							value={query}
 							onChange={(event) => setQuery(event.target.value)}
 							onKeyDown={handleInputKeyDown}
@@ -110,6 +182,19 @@ export function CommandPalette({
 						<kbd>esc</kbd>
 					</div>
 					<div ref={list} className="palette-list">
+						{actions.length > 0 && (
+							<section className="palette-group" aria-label="Actions">
+								<p className="palette-group-label">Actions</p>
+								{actions.map((action) => (
+									<PaletteItem
+										key={action.path}
+										icon={Plus}
+										label={action.label}
+										onChoose={() => openPath(action.path)}
+									/>
+								))}
+							</section>
+						)}
 						{sections.length > 0 && (
 							<section className="palette-group" aria-label="Go to">
 								<p className="palette-group-label">Go to</p>
@@ -142,33 +227,51 @@ export function CommandPalette({
 							<section className="palette-group" aria-label="Experiments">
 								<p className="palette-group-label">Experiments</p>
 								{savedExperiments.map((summary) => (
-									<button
+									<PaletteItem
 										key={summary.experiment_id}
-										type="button"
-										className="palette-item"
-										data-palette-item
-										onClick={() => openExperiment(summary.experiment_id)}
-									>
-										<FlaskConical aria-hidden="true" />
-										<span className="palette-item-label">{summary.name}</span>
-										<span className="palette-item-meta">
-											{formatDateTime(summary.created_at)}
-										</span>
-									</button>
+										icon={FlaskConical}
+										label={summary.name}
+										meta={formatDateTime(summary.created_at)}
+										onChoose={() => openExperiment(summary.experiment_id)}
+									/>
 								))}
 							</section>
 						)}
-						{experiments.isPending && (
-							<Loader
-								size="inline"
-								motion="trace"
-								label="Loading experiments"
-							/>
+						{savedKnowledgeBases.length > 0 && (
+							<section className="palette-group" aria-label="Knowledge bases">
+								<p className="palette-group-label">Knowledge bases</p>
+								{savedKnowledgeBases.map((knowledgeBase) => (
+									<PaletteItem
+										key={knowledgeBase.id}
+										icon={Layers}
+										label={displayNameOf(knowledgeBase)}
+										meta={knowledgeBase.id}
+										onChoose={() => openKnowledgeBase(knowledgeBase.id)}
+									/>
+								))}
+							</section>
+						)}
+						{savedTestsets.length > 0 && (
+							<section className="palette-group" aria-label="Test sets">
+								<p className="palette-group-label">Test sets</p>
+								{savedTestsets.map((testset) => (
+									<PaletteItem
+										key={testset.testset_id}
+										icon={Database}
+										label={testset.name}
+										meta={`${formatInt(testset.case_count)} ${testset.case_count === 1 ? "case" : "cases"}`}
+										onChoose={() => openTestset(testset.testset_id)}
+									/>
+								))}
+							</section>
+						)}
+						{isLoading && (
+							<Loader size="inline" motion="trace" label="Loading records" />
 						)}
 						{hasNoMatches && (
 							<p className="palette-note">
-								Nothing matches “{query.trim()}”. Try a section name or a word
-								from an experiment name.
+								Nothing matches “{query.trim()}”. Try an action, a section name
+								or a word from a record name.
 							</p>
 						)}
 					</div>

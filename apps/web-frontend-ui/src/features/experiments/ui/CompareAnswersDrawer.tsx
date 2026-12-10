@@ -12,7 +12,6 @@ import {
 	X,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { useStrategyDirectory } from "@/features/strategies";
 import { formatCost, formatScore } from "@/shared/lib/format";
 import {
 	Collapsible,
@@ -21,7 +20,6 @@ import {
 } from "@/shared/ui/collapsible";
 import { Section } from "@/shared/ui/Section";
 import { SideDrawer } from "@/shared/ui/SideDrawer";
-import { contenderLabel } from "../model/contender-labels";
 import type {
 	Contender,
 	EvaluationCaseResult,
@@ -35,6 +33,7 @@ import {
 	type ScoreRow,
 } from "../model/question-inspector";
 import { formatStageTime } from "../model/stage-latency";
+import { AnswerText } from "./AnswerText";
 import { ContenderEnrichment } from "./ContenderEnrichment";
 
 const VERDICT_ICONS: Record<QuestionVerdict, LucideIcon> = {
@@ -175,7 +174,7 @@ function ContenderAnswer({
 							No answer: {inspected.runError ?? "the run did not finish"}
 						</p>
 					) : (
-						<p className="inspector-answer">{inspected.answer}</p>
+						<AnswerText text={inspected.answer} />
 					)}
 					{inspected.latencyMs !== null && (
 						<p className="compared-answer-meta">
@@ -217,6 +216,7 @@ function ContenderAnswer({
 interface CompareAnswersDrawerProps {
 	caseResult: EvaluationCaseResult | null;
 	contenders: readonly Contender[];
+	names: ReadonlyMap<string, string>;
 	rule: ScoringRule;
 	onClose: () => void;
 }
@@ -225,10 +225,10 @@ interface CompareAnswersDrawerProps {
 export function CompareAnswersDrawer({
 	caseResult,
 	contenders,
+	names,
 	rule,
 	onClose,
 }: CompareAnswersDrawerProps) {
-	const directory = useStrategyDirectory();
 	const evaluationCase = caseResult?.case;
 	const expectedSourcePaths = evaluationCase?.expected_source_paths ?? [];
 	return (
@@ -253,17 +253,17 @@ export function CompareAnswersDrawer({
 						title="Expected answer"
 						titleId="compare-expected-title"
 					>
-						<p className="inspector-answer">{evaluationCase.expected_answer}</p>
+						<AnswerText text={evaluationCase.expected_answer} />
 						{expectedSourcePaths.length > 0 && (
 							<p className="hint mc-mono">{expectedSourcePaths.join(" · ")}</p>
 						)}
 					</Section>
 					<Section icon={Scale} title="Answers" titleId="compare-answers-title">
 						<div className="compared-answers">
-							{contenders.map((contender, position) => (
+							{contenders.map((contender) => (
 								<ContenderAnswer
 									key={contender.contender_id}
-									title={`${position + 1}. ${contenderLabel(contender, directory)}`}
+									title={names.get(contender.contender_id) ?? ""}
 									inspected={inspectedRun(
 										caseResult,
 										contender.contender_id,

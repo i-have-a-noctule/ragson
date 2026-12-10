@@ -72,7 +72,13 @@ function ScoreCell({
 	);
 }
 
-export function ScoreboardView({ experiment }: { experiment: Experiment }) {
+export function ScoreboardView({
+	experiment,
+	names,
+}: {
+	experiment: Experiment;
+	names: ReadonlyMap<string, string>;
+}) {
 	const directory = useStrategyDirectory();
 	const scorecards = experiment.scorecards ?? [];
 	const groups = visibleGroups(scorecards);
@@ -143,7 +149,8 @@ export function ScoreboardView({ experiment }: { experiment: Experiment }) {
 						{scorecards.map((scorecard) => (
 							<TableRow key={scorecard.contender_id}>
 								<TableHead scope="row" className="sticky-col">
-									{contenderLabelOf(experiment, scorecard, directory)}
+									{names.get(scorecard.contender_id) ??
+										contenderLabelOf(experiment, scorecard, directory)}
 								</TableHead>
 								{columns.map((scoreColumn) => (
 									<TableCell key={scoreColumn.id}>

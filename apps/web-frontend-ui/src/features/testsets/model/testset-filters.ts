@@ -1,6 +1,12 @@
 import { z } from "zod";
 
 import { primaryKnowledgeBaseId } from "./testset-knowledge-bases";
+import {
+	type KnowledgeBaseReadiness,
+	TESTSET_STATUSES,
+	type TestsetStatus,
+	testsetStatusOf,
+} from "./testset-readiness";
 import type { TestsetSource, TestsetSummary } from "./testset-types";
 
 export const TESTSET_SOURCES = ["generated", "user", "seed"] as const;
@@ -41,17 +47,31 @@ export function knowledgeBaseLinkOf(
 export interface TestsetFilters {
 	source: TestsetSource | undefined;
 	knowledgeBaseId: string | undefined;
+	status?: TestsetStatus;
 }
 
+export const countOfStatus = (
+	testsets: readonly TestsetSummary[],
+	status: TestsetStatus,
+	knowledgeBases: readonly KnowledgeBaseReadiness[],
+) =>
+	testsets.filter(
+		(testset) => testsetStatusOf(testset, knowledgeBases) === status,
+	).length;
+
+/** The status filter reads readiness from the knowledge bases on this server. */
 export const filteredTestsets = (
 	testsets: readonly TestsetSummary[],
-	{ source, knowledgeBaseId }: TestsetFilters,
+	{ source, knowledgeBaseId, status }: TestsetFilters,
+	knowledgeBases: readonly KnowledgeBaseReadiness[] = [],
 ): TestsetSummary[] =>
 	testsets.filter(
 		(testset) =>
 			(!source || testset.source === source) &&
 			(!knowledgeBaseId ||
-				primaryKnowledgeBaseId(testset.knowledge_base_ids) === knowledgeBaseId),
+				primaryKnowledgeBaseId(testset.knowledge_base_ids) ===
+					knowledgeBaseId) &&
+			(!status || testsetStatusOf(testset, knowledgeBases) === status),
 	);
 
 export interface KnowledgeBaseFilterOption {
@@ -81,6 +101,7 @@ export function knowledgeBaseFilterOptions(
 }
 
 export const testsetsSearchSchema = z.object({
+	status: z.enum(TESTSET_STATUSES).optional().catch(undefined),
 	source: z.enum(TESTSET_SOURCES).optional().catch(undefined),
 	knowledgeBase: z.string().min(1).optional().catch(undefined),
 });

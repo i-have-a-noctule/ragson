@@ -10,7 +10,6 @@ import {
 	Users,
 	Zap,
 } from "lucide-react";
-import { useStrategyDirectory } from "@/features/strategies";
 import { formatSeconds } from "@/shared/lib/format";
 import { Meter, Panel } from "@/shared/ui/Panel";
 import {
@@ -21,14 +20,11 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/shared/ui/table";
-import { contenderLabel } from "../model/contender-labels";
 import type {
-	Contender,
 	ContenderOutcome,
 	ScoringRule,
 	Verdict,
 } from "../model/experiment-types";
-import { contenderById } from "../model/report-contenders";
 import {
 	formatCostPer100,
 	formatPoints,
@@ -88,21 +84,15 @@ const PERCENT = 100;
 /** The answer first: who answers best and by how much, then every contender ranked by quality. */
 export function VerdictPanel({
 	verdict,
-	contenders,
+	names,
 	rule,
 }: {
 	verdict: Verdict;
-	contenders: readonly Contender[];
+	names: ReadonlyMap<string, string>;
 	rule: ScoringRule;
 }) {
-	const directory = useStrategyDirectory();
-	const byId = contenderById(contenders);
-	const labelOf = (outcome: ContenderOutcome) => {
-		const contender = byId.get(outcome.contender_id);
-		return contender
-			? contenderLabel(contender, directory)
-			: outcome.contender_id;
-	};
+	const labelOf = (outcome: ContenderOutcome) =>
+		names.get(outcome.contender_id) ?? outcome.contender_id;
 	const text = verdictText(verdict, labelOf, rule);
 	const qualityLabel = rule === "judge" ? "Correct" : "Passed";
 	const showsCost = verdict.rows.some((outcome) => outcome.cost_usd !== null);
@@ -146,7 +136,7 @@ export function VerdictPanel({
 						</TableHead>
 						{showsCost && (
 							<TableHead scope="col" icon={Coins} className="num">
-								Per 100 q
+								Per 100 questions
 							</TableHead>
 						)}
 						<TableHead scope="col">Stands out</TableHead>
@@ -165,10 +155,7 @@ export function VerdictPanel({
 							<TableRow key={outcome.contender_id}>
 								<TableCell className="num mc-mono">{position + 1}</TableCell>
 								<TableCell>
-									<span className="verdict-contender">
-										<span className="mc-mono mc-sub">{outcome.number}.</span>{" "}
-										{labelOf(outcome)}
-									</span>
+									<span className="verdict-contender">{labelOf(outcome)}</span>
 								</TableCell>
 								<TableCell>
 									<span className="experiment-meter-cell verdict-right-answers">

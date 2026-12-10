@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 
 import {
 	countOfSource,
+	countOfStatus,
 	filteredTestsets,
 	knowledgeBaseFilterOptions,
 	knowledgeBaseLinkOf,
@@ -69,6 +70,23 @@ test("filters by source, by knowledge base, and by both", () => {
 			}),
 		),
 	).toEqual([]);
+});
+
+test("filters by status from the readiness of each knowledge base", () => {
+	const readiness = [
+		{ id: "noctule", ingested: true },
+		{ id: "general", ingested: false },
+	];
+	expect(
+		idsOf(
+			filteredTestsets(
+				testsets,
+				{ source: undefined, knowledgeBaseId: undefined, status: "ready" },
+				readiness,
+			),
+		),
+	).toEqual(["seed", "by-hand"]);
+	expect(countOfStatus(testsets, "attention", readiness)).toBe(2);
 });
 
 test("lists each asked knowledge base once, by name, with its testset count", () => {

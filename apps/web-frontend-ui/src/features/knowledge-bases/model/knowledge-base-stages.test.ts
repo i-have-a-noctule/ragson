@@ -1,8 +1,10 @@
 import { expect, test } from "vitest";
 import {
-	knowledgeBasesByStage,
+	countOfStage,
+	filteredByStage,
 	knowledgeBasesSearchSchema,
-	openingStage,
+	stagedKnowledgeBases,
+	stageOf,
 } from "./knowledge-base-stages";
 import type {
 	IndexCatalog,
@@ -49,8 +51,8 @@ const catalogOf = (indexes: IndexInfo[]): IndexCatalog => ({
 	loadErrorsByKnowledgeBase: new Map(),
 });
 
-test("puts each knowledge base in the tab of its state", () => {
-	const groups = knowledgeBasesByStage(
+test("gives each knowledge base the status of its state", () => {
+	const staged = stagedKnowledgeBases(
 		[
 			baseOf("handbook"),
 			baseOf("tickets"),
@@ -60,37 +62,38 @@ test("puts each knowledge base in the tab of its state", () => {
 		catalogOf([indexOf("handbook", "ready"), indexOf("tickets", "building")]),
 	);
 
-	expect(groups.ready.map((item) => item.knowledgeBase.id)).toEqual([
-		"handbook",
+	expect(staged.map(stageOf)).toEqual([
+		"ready",
+		"in_progress",
+		"in_progress",
+		"attention",
 	]);
-	expect(groups.in_progress.map((item) => item.knowledgeBase.id)).toEqual([
-		"tickets",
-		"draft",
-	]);
-	expect(groups.in_progress.map((item) => item.state)).toEqual([
+	expect(staged.map((item) => item.state)).toEqual([
+		"ready",
 		"building",
 		"not_indexed",
+		"needs_attention",
 	]);
-	expect(groups.attention.map((item) => item.knowledgeBase.id)).toEqual([
-		"broken",
-	]);
-	expect(groups.ready[0].indexes).toHaveLength(1);
+	expect(staged[0].indexes).toHaveLength(1);
+	expect(countOfStage(staged, "in_progress")).toBe(2);
 });
 
-test("opens on the first stage that has a knowledge base", () => {
-	const onlyFailures = knowledgeBasesByStage(
-		[baseOf("broken", { last_ingestion_error: "boom" })],
-		catalogOf([]),
+test("the status filter keeps one status, or every knowledge base", () => {
+	const staged = stagedKnowledgeBases(
+		[baseOf("handbook"), baseOf("broken", { last_ingestion_error: "boom" })],
+		catalogOf([indexOf("handbook", "ready")]),
 	);
-	expect(openingStage(onlyFailures)).toBe("attention");
-	expect(openingStage(knowledgeBasesByStage([], catalogOf([])))).toBe("ready");
+	expect(
+		filteredByStage(staged, "attention").map((item) => item.knowledgeBase.id),
+	).toEqual(["broken"]);
+	expect(filteredByStage(staged, undefined)).toHaveLength(2);
 });
 
-test("drops an unknown stage from the link instead of failing", () => {
+test("drops an unknown status from the link instead of failing", () => {
 	expect(
 		knowledgeBasesSearchSchema.parse({
-			stage: "archived",
+			status: "archived",
 			defaultIndex: "handbook",
 		}),
-	).toEqual({ stage: undefined, defaultIndex: "handbook" });
+	).toEqual({ status: undefined, defaultIndex: "handbook" });
 });

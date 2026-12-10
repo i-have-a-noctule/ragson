@@ -40,6 +40,7 @@ class ExperimentSummary(FrozenModel):
     testset_name: str | None = None
     knowledge_base_id: str | None = None
     strategies: tuple[StrategyName, ...]
+    contender_names: tuple[str, ...] = ()
 
     status: ExperimentStatus
     created_at: datetime

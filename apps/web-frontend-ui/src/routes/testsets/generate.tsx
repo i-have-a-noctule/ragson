@@ -9,6 +9,7 @@ import {
 const generateSearchSchema = z.object({
 	generationId: z.string().optional(),
 	knowledgeBaseId: z.string().optional(),
+	from: z.literal("new").optional().catch(undefined),
 });
 
 export const Route = createFileRoute("/testsets/generate")({
@@ -25,12 +26,13 @@ export const Route = createFileRoute("/testsets/generate")({
 });
 
 function TestsetGenerationRoute() {
-	const { generationId, knowledgeBaseId } = Route.useSearch();
+	const { generationId, knowledgeBaseId, from } = Route.useSearch();
 	return (
 		<TestsetGenerationPage
 			key={generationId ?? "new"}
 			generationId={generationId}
 			knowledgeBaseId={knowledgeBaseId}
+			from={from}
 		/>
 	);
 }

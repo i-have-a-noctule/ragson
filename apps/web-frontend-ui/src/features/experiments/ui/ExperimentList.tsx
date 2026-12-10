@@ -1,4 +1,4 @@
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import {
 	Activity,
 	Clock,
@@ -6,17 +6,23 @@ import {
 	FlaskConical,
 	GitCompare,
 	Layers,
-	SlidersHorizontal,
+	Plus,
+	Trash2,
+	Users,
 } from "lucide-react";
+import { useState } from "react";
 import { displayNameOf, useKnowledgeBases } from "@/features/knowledge-bases";
 import {
 	type StrategyDirectory,
-	strategyShortLabelOf,
+	strategyLabelOf,
 	useStrategyDirectory,
 } from "@/features/strategies";
 import { messageOf } from "@/shared/api/api-error";
-import { formatDateTime, formatInt } from "@/shared/lib/format";
+import { batchFailureMessage } from "@/shared/lib/batch-delete";
+import { formatDate, formatDateTime, formatInt } from "@/shared/lib/format";
+import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { ConfirmButton } from "@/shared/ui/ConfirmButton";
 import {
 	DataTable,
 	type DataTableColumn,
@@ -31,39 +37,47 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/shared/ui/select";
+import { useDeleteExperiments } from "../api/experiment-mutations";
 import { useExperiments } from "../api/experiment-queries";
+import { contendersSummary } from "../model/contender-summary";
 import { comparisonPair } from "../model/experiment-comparison-pair";
 import {
 	experimentsOnKnowledgeBase,
 	knowledgeBaseFilterOptions,
 } from "../model/experiment-filters";
-import { EXPERIMENT_STATUS_PILLS } from "../model/experiment-status";
+import {
+	EXPERIMENT_STATUS_PILLS,
+	isExperimentActive,
+} from "../model/experiment-status";
 import type { ExperimentSummary } from "../model/experiment-types";
 
-const architecturesOf = (
+const contendersOf = (
 	experiment: ExperimentSummary,
 	directory: StrategyDirectory,
 ) =>
-	experiment.strategies
-		.map((strategy) => strategyShortLabelOf(directory, strategy))
-		.join(", ");
+	contendersSummary(experiment, (strategy) =>
+		strategyLabelOf(directory, strategy),
+	);
 
 const ALL_KNOWLEDGE_BASES = "all-knowledge-bases";
 
 const columnsFor = (
 	knowledgeBaseName: (knowledgeBaseId: string) => string | undefined,
 	directory: StrategyDirectory,
+	knowledgeBaseFilter: string | undefined,
 ): DataTableColumn<ExperimentSummary>[] => [
 	{
 		id: "name",
 		header: "Experiment",
 		icon: FlaskConical,
+		fill: true,
 		sortValue: (experiment) => experiment.name,
 		cell: (experiment) => (
-			<span className="data-table-name">
+			<span className="data-table-name" title={experiment.name}>
 				<DataTableRowLink
 					to="/experiments/$experimentId"
 					params={{ experimentId: experiment.experiment_id }}
+					search={{ knowledgeBase: knowledgeBaseFilter }}
 				>
 					{experiment.name}
 				</DataTableRowLink>
@@ -95,13 +109,16 @@ const columnsFor = (
 		cell: (experiment) => experiment.testset_name ?? experiment.testset_id,
 	},
 	{
-		id: "architectures",
-		header: "Architectures",
-		icon: SlidersHorizontal,
-		sortValue: (experiment) => architecturesOf(experiment, directory),
+		id: "contenders",
+		header: "Contenders",
+		icon: Users,
+		sortValue: (experiment) => contendersOf(experiment, directory),
 		cell: (experiment) => (
-			<span className="data-table-muted">
-				{architecturesOf(experiment, directory)}
+			<span
+				className="data-table-muted"
+				title={contendersOf(experiment, directory)}
+			>
+				{contendersOf(experiment, directory)}
 			</span>
 		),
 	},
@@ -122,8 +139,11 @@ const columnsFor = (
 		align: "end",
 		sortValue: (experiment) => experiment.created_at,
 		cell: (experiment) => (
-			<span className="data-table-muted">
-				{formatDateTime(experiment.created_at)}
+			<span
+				className="data-table-muted"
+				title={formatDateTime(experiment.created_at)}
+			>
+				{formatDate(experiment.created_at)}
 			</span>
 		),
 	},
@@ -146,6 +166,8 @@ export function ExperimentList({
 	const knowledgeBases = useKnowledgeBases();
 	const directory = useStrategyDirectory();
 	const navigate = useNavigate();
+	const deleteExperiments = useDeleteExperiments();
+	const [failureMessage, setFailureMessage] = useState<string | null>(null);
 	const knowledgeBaseName = (id: string) => {
 		const knowledgeBase = knowledgeBases.data?.find((item) => item.id === id);
 		return knowledgeBase && displayNameOf(knowledgeBase);
@@ -164,92 +186,156 @@ export function ExperimentList({
 		experimentsOnKnowledgeBase(allExperiments, activeKnowledgeBaseId);
 	const countLabel = (count: number) =>
 		`${formatInt(count)} ${count === 1 ? "experiment" : "experiments"}`;
+	const remove = async (experimentIds: string[]) => {
+		setFailureMessage(null);
+		try {
+			const result = await deleteExperiments.mutateAsync(experimentIds);
+			setFailureMessage(
+				batchFailureMessage(
+					result,
+					(experimentId) =>
+						allExperiments?.find(
+							(experiment) => experiment.experiment_id === experimentId,
+						)?.name ?? experimentId,
+				),
+			);
+		} catch (error) {
+			setFailureMessage(
+				messageOf(error, "The experiments could not be deleted."),
+			);
+		}
+	};
 	return (
-		<DataTable
-			label="Saved experiments"
-			columns={columnsFor(knowledgeBaseName, directory)}
-			rows={experiments}
-			rowKey={(experiment) => experiment.experiment_id}
-			rowLabel={(experiment) => experiment.name}
-			status={experimentsQuery.status}
-			errorMessage={messageOf(
-				experimentsQuery.error,
-				"Could not load experiments.",
-			)}
-			onRetry={() => void experimentsQuery.refetch()}
-			initialSort={{ columnId: "created", direction: "descending" }}
-			toolbar={
-				<span className="table-filters">
-					<Select
-						value={activeKnowledgeBaseId ?? ALL_KNOWLEDGE_BASES}
-						onValueChange={(value) =>
-							onKnowledgeBaseChange(
-								value === ALL_KNOWLEDGE_BASES ? undefined : value,
-							)
-						}
-						disabled={options.length === 0}
-					>
-						<SelectTrigger
-							className="table-filter-trigger"
-							aria-label="Knowledge base"
-						>
-							<Layers size={14} aria-hidden="true" />
-							<SelectValue />
-						</SelectTrigger>
-						<SelectContent>
-							<SelectItem value={ALL_KNOWLEDGE_BASES}>
-								All knowledge bases
-							</SelectItem>
-							{options.map((option) => (
-								<SelectItem
-									key={option.knowledgeBaseId}
-									value={option.knowledgeBaseId}
-								>
-									{option.label} ({formatInt(option.experimentCount)})
-								</SelectItem>
-							))}
-						</SelectContent>
-					</Select>
-					<span>Select two experiments to compare their scores.</span>
-				</span>
-			}
-			summary={
-				experiments &&
-				allExperiments &&
-				(activeKnowledgeBaseId
-					? `${formatInt(experiments.length)} of ${countLabel(allExperiments.length)}`
-					: countLabel(experiments.length))
-			}
-			empty={
-				<EmptyState icon={FlaskConical} title="No experiments yet">
-					Create one to compare architectures on a test set. New experiment is
-					at the top of this screen.
-				</EmptyState>
-			}
-			selection={{
-				actions: (selected) => {
-					const pair = comparisonPair(selected);
-					return (
-						<Button
-							type="button"
-							variant="secondary"
-							disabled={!pair}
-							title={pair ? undefined : "Select exactly two experiments"}
-							onClick={() =>
-								pair &&
-								void navigate({
-									to: "/experiments/$experimentId",
-									params: { experimentId: pair.experimentId },
-									search: { baseline: pair.baselineExperimentId },
-								})
+		<>
+			{failureMessage && <Alert>{failureMessage}</Alert>}
+			<DataTable
+				label="Saved experiments"
+				columns={columnsFor(
+					knowledgeBaseName,
+					directory,
+					activeKnowledgeBaseId,
+				)}
+				rows={experiments}
+				rowKey={(experiment) => experiment.experiment_id}
+				rowLabel={(experiment) => experiment.name}
+				status={experimentsQuery.status}
+				errorMessage={messageOf(
+					experimentsQuery.error,
+					"Could not load experiments.",
+				)}
+				onRetry={() => void experimentsQuery.refetch()}
+				initialSort={{ columnId: "created", direction: "descending" }}
+				toolbar={
+					<span className="table-filters">
+						<Select
+							value={activeKnowledgeBaseId ?? ALL_KNOWLEDGE_BASES}
+							onValueChange={(value) =>
+								onKnowledgeBaseChange(
+									value === ALL_KNOWLEDGE_BASES ? undefined : value,
+								)
 							}
+							disabled={options.length === 0}
 						>
-							<GitCompare size={14} aria-hidden="true" />
-							Compare
-						</Button>
-					);
-				},
-			}}
-		/>
+							<SelectTrigger
+								className="table-filter-trigger"
+								aria-label="Knowledge base"
+							>
+								<Layers size={14} aria-hidden="true" />
+								<SelectValue />
+							</SelectTrigger>
+							<SelectContent>
+								<SelectItem value={ALL_KNOWLEDGE_BASES}>
+									All knowledge bases
+								</SelectItem>
+								{options.map((option) => (
+									<SelectItem
+										key={option.knowledgeBaseId}
+										value={option.knowledgeBaseId}
+									>
+										{option.label} ({formatInt(option.experimentCount)})
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+						<span>
+							Select two experiments to compare them, or any to delete.
+						</span>
+					</span>
+				}
+				summary={
+					experiments &&
+					allExperiments &&
+					(activeKnowledgeBaseId
+						? `${formatInt(experiments.length)} of ${countLabel(allExperiments.length)}`
+						: countLabel(experiments.length))
+				}
+				empty={
+					<EmptyState
+						icon={FlaskConical}
+						title="No experiments yet"
+						action={
+							<Button asChild variant="secondary">
+								<Link to="/experiments/new">
+									<Plus size={14} aria-hidden="true" />
+									New experiment
+								</Link>
+							</Button>
+						}
+					>
+						An experiment runs several configurations on one test set and
+						compares their answers.
+					</EmptyState>
+				}
+				selection={{
+					actions: (selected, clear) => {
+						const pair = comparisonPair(selected);
+						return (
+							<>
+								<ConfirmButton
+									variant="quiet"
+									tone="danger"
+									labelIcon={Trash2}
+									label={`Delete ${formatInt(selected.length)}`}
+									confirmLabel={`Delete ${formatInt(selected.length)} for good`}
+									disabled={selected.some((experiment) =>
+										isExperimentActive(experiment.status),
+									)}
+									title={
+										selected.some((experiment) =>
+											isExperimentActive(experiment.status),
+										)
+											? "A running experiment can not be deleted"
+											: undefined
+									}
+									onConfirm={async () => {
+										await remove(
+											selected.map((experiment) => experiment.experiment_id),
+										);
+										clear();
+									}}
+								/>
+								<Button
+									type="button"
+									variant="secondary"
+									disabled={!pair}
+									title={pair ? undefined : "Select exactly two experiments"}
+									onClick={() =>
+										pair &&
+										void navigate({
+											to: "/experiments/$experimentId",
+											params: { experimentId: pair.experimentId },
+											search: { compare: pair.baselineExperimentId },
+										})
+									}
+								>
+									<GitCompare size={14} aria-hidden="true" />
+									Compare
+								</Button>
+							</>
+						);
+					},
+				}}
+			/>
+		</>
 	);
 }

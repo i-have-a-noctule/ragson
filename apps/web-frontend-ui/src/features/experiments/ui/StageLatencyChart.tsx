@@ -7,7 +7,6 @@ import {
 
 export interface StageLatencyRow {
 	contenderId: string;
-	number: number;
 	label: string;
 	stages: readonly StageLatency[];
 }
@@ -46,10 +45,9 @@ export function StageLatencyChart({
 						<li
 							key={row.contenderId}
 							className="stage-latency-row"
-							aria-label={`${row.number}. ${row.label}: ${formatStageTime(total)} in total. ${description}.`}
+							aria-label={`${row.label}: ${formatStageTime(total)} in total. ${description}.`}
 						>
 							<span className="stage-latency-label" title={row.label}>
-								<span className="stage-latency-number">{row.number}</span>
 								{row.label}
 							</span>
 							<span className="stage-latency-track" aria-hidden="true">

@@ -1,7 +1,7 @@
-import { Activity, Clock, FlaskConical, SlidersHorizontal } from "lucide-react";
+import { Activity, Clock, FlaskConical, Users } from "lucide-react";
 import {
 	type StrategyDirectory,
-	strategyShortLabelOf,
+	strategyLabelOf,
 	useStrategyDirectory,
 } from "@/features/strategies";
 import { messageOf } from "@/shared/api/api-error";
@@ -14,11 +14,13 @@ import {
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { StatusPill } from "@/shared/ui/StatusPill";
 import { useExperiments } from "../api/experiment-queries";
+import { contendersSummary } from "../model/contender-summary";
 import { EXPERIMENT_STATUS_PILLS } from "../model/experiment-status";
 import type { ExperimentSummary } from "../model/experiment-types";
 
 const columnsFor = (
 	directory: StrategyDirectory,
+	testsetId: string,
 ): DataTableColumn<ExperimentSummary>[] => [
 	{
 		id: "name",
@@ -31,6 +33,7 @@ const columnsFor = (
 				<DataTableRowLink
 					to="/experiments/$experimentId"
 					params={{ experimentId: experiment.experiment_id }}
+					search={{ fromTestset: testsetId }}
 				>
 					{experiment.name}
 				</DataTableRowLink>
@@ -38,16 +41,19 @@ const columnsFor = (
 		),
 	},
 	{
-		id: "architectures",
-		header: "Architectures",
-		icon: SlidersHorizontal,
-		cell: (experiment) => (
-			<span className="data-table-muted">
-				{experiment.strategies
-					.map((strategy) => strategyShortLabelOf(directory, strategy))
-					.join(", ")}
-			</span>
-		),
+		id: "contenders",
+		header: "Contenders",
+		icon: Users,
+		cell: (experiment) => {
+			const summary = contendersSummary(experiment, (strategy) =>
+				strategyLabelOf(directory, strategy),
+			);
+			return (
+				<span className="data-table-muted" title={summary}>
+					{summary}
+				</span>
+			);
+		},
 	},
 	{
 		id: "status",
@@ -86,7 +92,7 @@ export function TestsetExperiments({ testsetId }: { testsetId: string }) {
 	return (
 		<DataTable
 			label="Experiments on this test set"
-			columns={columnsFor(directory)}
+			columns={columnsFor(directory, testsetId)}
 			rows={experiments}
 			rowKey={(experiment) => experiment.experiment_id}
 			rowLabel={(experiment) => experiment.name}

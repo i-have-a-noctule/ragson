@@ -253,10 +253,13 @@ interface BundleBrowserProps {
 	file: UseQueryResult<DraftFileContent>;
 	/** The download link of an original: of the draft or of the published knowledge base. */
 	originalUrlOf: (path: string) => string;
+	/** What the file count holds, for example "15 documents · 7 generated". Defaults to the count. */
+	countLabel?: string;
 }
 
 export function BundleBrowser({
 	entries,
+	countLabel,
 	selectedPath,
 	onSelect,
 	file,
@@ -268,8 +271,12 @@ export function BundleBrowser({
 		<div className="bundle-explorer">
 			<nav className="bundle-explorer-files" aria-label="Bundle files">
 				<p className="bundle-pane-head">
-					<span>Files</span>
-					<span className="bundle-tree-count">{formatInt(entries.length)}</span>
+					<span>
+						{countLabel ? `${formatInt(entries.length)} files` : "Files"}
+					</span>
+					<span className="bundle-tree-count">
+						{countLabel ?? formatInt(entries.length)}
+					</span>
 				</p>
 				<div className="bundle-pane-scroll scroll-visible">
 					<ul className="bundle-tree">

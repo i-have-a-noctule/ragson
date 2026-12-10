@@ -4,13 +4,12 @@ import { expect, test, vi } from "vitest";
 
 import { ApiError } from "@/shared/api/errors";
 
-import type { KnowledgeBasesByStage } from "../model/knowledge-base-stages";
 import type {
 	IndexInfo,
 	KnowledgeBaseInfo,
 } from "../model/knowledge-base-types";
 import { DefaultIndexChooser } from "./DefaultIndexChooser";
-import { KnowledgeBaseStageTabs } from "./KnowledgeBaseStageTabs";
+import { KnowledgeBaseTable } from "./KnowledgeBaseTable";
 import { WithRouter } from "./test-router";
 
 const knowledgeBase: KnowledgeBaseInfo = {
@@ -48,21 +47,17 @@ const indexes: IndexInfo[] = [
 ];
 
 const staged = { knowledgeBase, indexes, state: "ready" as const };
-const groups: KnowledgeBasesByStage = {
-	ready: [staged],
-	in_progress: [],
-	attention: [],
-};
 
-test("shows the default index on the ready row and opens its picker", async () => {
+test("shows the status and the default index of a ready row and opens its picker", async () => {
 	const onOpenDefaultIndex = vi.fn();
 	render(
 		<WithRouter>
-			<KnowledgeBaseStageTabs
-				groups={groups}
-				stage="ready"
-				isLoadingIndexes={false}
-				onStageChange={vi.fn()}
+			<KnowledgeBaseTable
+				staged={[staged]}
+				tableStatus="success"
+				onRetry={vi.fn()}
+				status={undefined}
+				onStatusChange={vi.fn()}
 				onDelete={vi.fn(async () => {})}
 				onOpenDefaultIndex={onOpenDefaultIndex}
 			/>
@@ -73,30 +68,35 @@ test("shows the default index on the ready row and opens its picker", async () =
 		name: /Change the default index of Support tickets/,
 	});
 	expect(picker).toHaveTextContent("default");
-	expect(screen.getByRole("tab", { name: /Ready to search/ })).toHaveAttribute(
-		"aria-selected",
-		"true",
-	);
+	expect(screen.getByText("Ready")).toBeInTheDocument();
 
 	await userEvent.click(picker);
 	expect(onOpenDefaultIndex).toHaveBeenCalledWith("support-tickets");
 });
 
-test("says what will show on a tab with no knowledge base", () => {
+test("says no knowledge base has the chosen status and offers to clear it", async () => {
+	const onStatusChange = vi.fn();
 	render(
 		<WithRouter>
-			<KnowledgeBaseStageTabs
-				groups={groups}
-				stage="attention"
-				isLoadingIndexes={false}
-				onStageChange={vi.fn()}
+			<KnowledgeBaseTable
+				staged={[staged]}
+				tableStatus="success"
+				onRetry={vi.fn()}
+				status="attention"
+				onStatusChange={onStatusChange}
 				onDelete={vi.fn(async () => {})}
 				onOpenDefaultIndex={vi.fn()}
 			/>
 		</WithRouter>,
 	);
 
-	expect(screen.getByText("Nothing needs attention")).toBeInTheDocument();
+	expect(
+		screen.getByText("No knowledge base needs attention"),
+	).toBeInTheDocument();
+	await userEvent.click(
+		screen.getAllByRole("button", { name: "Clear filter" })[0],
+	);
+	expect(onStatusChange).toHaveBeenCalledWith(undefined);
 });
 
 test("makes another ready index the default from the chooser", async () => {

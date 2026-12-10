@@ -172,6 +172,13 @@ class ExperimentStore(AppDatabaseRepository, ABC):
             return tuple(self._list_summaries(limit))
 
     @final
+    def delete(self, experiment_id: str) -> None:
+        with self._operation_errors_wrapped("delete_experiment"):
+            was_deleted = self._delete(experiment_id)
+        if not was_deleted:
+            raise UnknownExperimentError(experiment_id=experiment_id)
+
+    @final
     def iter_all(self) -> Iterator[StoredExperiment]:
         experiments = self._iter_all()
         while True:
@@ -189,6 +196,9 @@ class ExperimentStore(AppDatabaseRepository, ABC):
 
     @abstractmethod
     def _list_summaries(self, limit: int) -> Sequence[ExperimentSummary]: ...
+
+    @abstractmethod
+    def _delete(self, experiment_id: str) -> bool: ...
 
     @abstractmethod
     def _iter_all(self) -> Iterator[StoredExperiment]: ...

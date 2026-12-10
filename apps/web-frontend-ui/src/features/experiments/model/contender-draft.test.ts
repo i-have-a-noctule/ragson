@@ -10,10 +10,14 @@ import {
 	changedSettingCount,
 	contenderName,
 	contenderParameterErrors,
+	contenderTitle,
 	duplicatedContender,
+	movedToFront,
 	newContender,
 	nextContenderId,
+	readSweepValues,
 	startingContenders,
+	sweepContenders,
 	withDefaults,
 	withEnrichment,
 	withParameter,
@@ -73,6 +77,7 @@ test("new contenders take the next free id and the saved values that differ", ()
 	});
 	expect(first).toEqual({
 		contenderId: "contender-1",
+		name: null,
 		strategy: "hybrid_bm25",
 		indexId: "default",
 		parameters: { retriever_candidate_count: 30 },
@@ -261,7 +266,10 @@ test("a new experiment opens with the asked or the common available architecture
 				make,
 			),
 		),
-	).toEqual(["simple", "hybrid_bm25_rerank"]);
+	).toEqual(["simple"]);
+	expect(strategiesOf(startingContenders(null, () => true, all, make))).toEqual(
+		["simple", "hybrid_bm25"],
+	);
 	const onlyAgentic = startingContenders(
 		"simple",
 		(strategy) => strategy === "agentic",
@@ -369,4 +377,62 @@ test("the enrichment model goes back to shared once no technique calls it", () =
 		model: "gpt-5-mini",
 	});
 	expect(withEnrichment(enriched, { routing: {} }).enrichmentModel).toBeNull();
+});
+
+test("a typed name wins over the generated one, and a blank name falls back", () => {
+	const contender = newContender([], "simple", undefined);
+	expect(contenderTitle({ ...contender, name: "  Fast one " }, undefined)).toBe(
+		"Fast one",
+	);
+	expect(contenderTitle({ ...contender, name: " " }, undefined)).toBe(
+		contenderName(contender, undefined),
+	);
+});
+
+test("making a contender the baseline moves it to the front", () => {
+	const first = newContender([], "simple", undefined);
+	const second = newContender([first], "hybrid_bm25", undefined);
+	const third = newContender([first, second], "agentic", undefined);
+	expect(
+		movedToFront([first, second, third], 2).map((item) => item.strategy),
+	).toEqual(["agentic", "simple", "hybrid_bm25"]);
+	expect(movedToFront([first, second], 0)).toEqual([first, second]);
+});
+
+const passagesPerAnswer = spec({
+	name: "top_k",
+	title: "Passages per answer",
+	type: "integer",
+	default: 5,
+	minimum: 1,
+	maximum: 50,
+});
+
+test("sweep values are numbers inside the setting bounds", () => {
+	expect(readSweepValues("4, 8,16, 8", passagesPerAnswer)).toEqual({
+		ok: true,
+		values: [4, 8, 16],
+	});
+	expect(readSweepValues("", passagesPerAnswer)).toEqual({
+		ok: false,
+		message: "Type at least one value.",
+	});
+	expect(readSweepValues("4, 2.5", passagesPerAnswer).ok).toBe(false);
+	expect(readSweepValues("0", passagesPerAnswer).ok).toBe(false);
+	expect(readSweepValues("80", passagesPerAnswer).ok).toBe(false);
+});
+
+test("a sweep adds one copy of the base contender per value", () => {
+	const base = newContender([], "simple", undefined);
+	const added = sweepContenders([base], base, passagesPerAnswer, [4, 5, 8]);
+	expect(added.map((contender) => contender.contenderId)).toEqual([
+		"contender-2",
+		"contender-3",
+		"contender-4",
+	]);
+	expect(added.map((contender) => contender.parameters)).toEqual([
+		{ top_k: 4 },
+		{},
+		{ top_k: 8 },
+	]);
 });

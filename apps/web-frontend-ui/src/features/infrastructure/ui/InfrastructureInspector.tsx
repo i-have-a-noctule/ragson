@@ -33,7 +33,7 @@ import {
 } from "./ConnectionControls";
 
 const DATABASE_RESET_NOTE =
-	"Run history is not copied to the default app database.";
+	"Test sets and experiments are not copied to the default app database.";
 
 const RESET_CONFIRMATIONS: Partial<Record<InfrastructureKind, string>> = {
 	vector_store: REINDEX_NOTE,

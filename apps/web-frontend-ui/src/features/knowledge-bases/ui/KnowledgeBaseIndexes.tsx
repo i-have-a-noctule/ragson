@@ -92,6 +92,13 @@ interface KnowledgeBaseIndexesProps {
 const isDeletable = (index: IndexInfo) =>
 	!index.is_default && index.status !== "building";
 
+function undeletableReasonOf(index: IndexInfo): string | undefined {
+	if (index.is_default) return "Make another index the default to remove it.";
+	if (index.status === "building")
+		return "An index that is building cannot be deleted.";
+	return undefined;
+}
+
 export function KnowledgeBaseIndexes({
 	knowledgeBaseId,
 	indexes,
@@ -195,26 +202,23 @@ export function KnowledgeBaseIndexes({
 			rowLabel={(index) => index.index_id}
 			status="success"
 			empty={null}
-			rowActions={(index) =>
-				index.is_default ? (
-					<span className="hint">
-						Make another index the default to remove it
-					</span>
-				) : (
-					<span className="data-table-row-actions">
+			rowActions={(index) => (
+				<span className="data-table-row-actions">
+					{!index.is_default && (
 						<MakeDefaultButton index={index} onMakeDefault={onMakeDefault} />
-						<ConfirmButton
-							label={`Delete ${index.index_id}`}
-							icon={Trash2}
-							variant="text"
-							tone="danger"
-							confirmLabel="Delete for good"
-							disabled={index.status === "building"}
-							onConfirm={() => onDelete([index])}
-						/>
-					</span>
-				)
-			}
+					)}
+					<ConfirmButton
+						label={`Delete ${index.index_id}`}
+						icon={Trash2}
+						variant="text"
+						tone="danger"
+						confirmLabel="Delete for good"
+						title={undeletableReasonOf(index)}
+						disabled={!isDeletable(index)}
+						onConfirm={() => onDelete([index])}
+					/>
+				</span>
+			)}
 			selection={{
 				isSelectable: isDeletable,
 				unselectableReason:

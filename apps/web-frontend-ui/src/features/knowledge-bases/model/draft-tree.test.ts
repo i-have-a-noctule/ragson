@@ -1,6 +1,11 @@
 import { expect, test } from "vitest";
 
-import { draftTreeOf, shownBundlePath } from "./draft-tree";
+import {
+	bundleFileCounts,
+	draftTreeOf,
+	openingBundlePath,
+	shownBundlePath,
+} from "./draft-tree";
 import type { DraftTreeEntry } from "./knowledge-base-draft-types";
 
 const entry = (path: string): DraftTreeEntry => ({
@@ -52,4 +57,43 @@ test("a file missing from the bundle falls back to the first entry", () => {
 		"leave/index.md",
 	);
 	expect(shownBundlePath([], "index.md")).toBeNull();
+});
+
+const entryOf = (
+	path: string,
+	kind: DraftTreeEntry["kind"],
+): DraftTreeEntry => ({
+	path,
+	kind,
+	title: path,
+	parsed: true,
+	characters: 10,
+});
+
+const uploaded = [
+	entryOf("index.md", "index"),
+	entryOf("log.md", "log"),
+	entryOf("policies/travel.pdf", "asset"),
+	entryOf("policies/travel.pdf.md", "concept"),
+	entryOf("handbook.docx", "asset"),
+	entryOf("handbook.docx.md", "concept"),
+];
+
+test("opens on the first uploaded file, else on the root index", () => {
+	expect(openingBundlePath(uploaded)).toBe("handbook.docx");
+	expect(openingBundlePath([entryOf("index.md", "index")])).toBe("index.md");
+});
+
+test("counts uploaded documents apart from generated files", () => {
+	expect(bundleFileCounts(uploaded)).toEqual({
+		total: 6,
+		documents: 2,
+		generated: 4,
+	});
+	expect(
+		bundleFileCounts([
+			entryOf("index.md", "index"),
+			entryOf("leave/annual-leave.md", "concept"),
+		]),
+	).toEqual({ total: 2, documents: 1, generated: 1 });
 });

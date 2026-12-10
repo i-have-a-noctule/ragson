@@ -9,7 +9,7 @@ The core purpose of this project is to let the user compare RAG pipeline configu
 - The same architecture with a different configuration: chunking and index, candidate count, passages sent to the agent (`top_k`), a minimum similarity score for a passage to reach the model, models.
 - A single-variable sweep: one baseline configuration with exactly one parameter changed across runs, so the effect of that parameter is isolated.
 
-Every comparison must show, without manual work: which configuration wins on which metric, the latency of each pipeline stage, the cost, and the cause of a failed or slow case. **Experiments**, the first sidebar section, is the core of the product: a tournament of contenders on one testset, with the win rate of each pairing, the standings and the latency of each stage. Judge every UI and API change by how much easier it makes this comparison.
+Every comparison must show, without manual work: which configuration wins on which metric, the latency of each pipeline stage, the cost, and the cause of a failed or slow case. **Experiments**, the first sidebar section, is the core of the product: a comparison of contenders on one testset: one quality verdict, the head to head win rate of each pairing, and the latency of each stage. Judge every UI and API change by how much easier it makes this comparison.
 
 ## Layout
 
@@ -165,5 +165,7 @@ Follow the global guidelines (`~/.claude/CLAUDE.md`). In short: spell names out 
 Frontend: follow `DESIGN.md` "Earned containers". Before you call a UI change done, name the role of every frame (fill with radius, stroke, or both) you added; remove any frame that has none, and never put a frame inside a frame except a control or the current selection.
 
 Frontend: follow the button weight ladder in `DESIGN.md` section 7. Every `Button` states its `variant`; use `primary` once per screen, `secondary` once per region, `quiet` for Cancel, Back and Try again, and only `text` or `IconButton` on rows, cards and table rows. Destructive actions go through `ConfirmButton` with `tone="danger"`. Before you call a UI change done, name the rung of every button you added. Every text action and link carries an icon, and every list of records is the official `DataTable` (`DESIGN.md` section 7).
+
+Frontend: follow the predictability rules in `DESIGN.md` section 8: one name, one format and one place per thing on every screen; contenders and records by name, never by number; one verdict per screen; coral only for failures; paid work shows its size first. Before you call a UI change done, check each label, number, action and colour you added against them.
 
 Frontend: follow the navigation levels in `DESIGN.md` section 6. The sidebar opens a section (level 1); a detail, an editor or a chooser with its own actions is a child route of that section with a `BackLink` (level 2); a drawer or a dialog does one short task (level 3) and never opens another drawer or dialog. The primary action of a section screen always opens a level 2 screen, never a drawer or a dialog. Before you call a UI change done, name the level of every screen, drawer and dialog you added.

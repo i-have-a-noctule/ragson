@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { FileText, FolderOpen, History, Plus } from "lucide-react";
 import { Fragment, useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
+import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/EmptyState";
@@ -14,7 +15,11 @@ import {
 	useKnowledgeBaseStatus,
 } from "../api/knowledge-base-queries";
 import { DEFAULT_EMBEDDING } from "../model/default-embedding";
-import { ROOT_INDEX_PATH, shownBundlePath } from "../model/draft-tree";
+import {
+	bundleFileCounts,
+	openingBundlePath,
+	shownBundlePath,
+} from "../model/draft-tree";
 import { describeIngestionReport } from "../model/ingestion-summary";
 import type { KnowledgeBaseInfo } from "../model/knowledge-base-types";
 import { BundleBrowser } from "./BundleBrowser";
@@ -42,9 +47,13 @@ function AddDocumentsLink({ knowledgeBaseId }: { knowledgeBaseId: string }) {
 
 function BundleFiles({ knowledgeBaseId }: { knowledgeBaseId: string }) {
 	const files = useKnowledgeBaseFiles(knowledgeBaseId);
-	const [chosenPath, setChosenPath] = useState(ROOT_INDEX_PATH);
+	const [chosenPath, setChosenPath] = useState<string | null>(null);
 	const entries = files.data ?? [];
-	const selectedPath = shownBundlePath(entries, chosenPath);
+	const selectedPath = shownBundlePath(
+		entries,
+		chosenPath ?? openingBundlePath(entries),
+	);
+	const counts = bundleFileCounts(entries);
 	const file = useKnowledgeBaseFile(knowledgeBaseId, selectedPath);
 	if (files.isPending) return <Loader label="Loading files" />;
 	if (files.isError)
@@ -71,6 +80,7 @@ function BundleFiles({ knowledgeBaseId }: { knowledgeBaseId: string }) {
 			onSelect={setChosenPath}
 			file={file}
 			originalUrlOf={(path) => knowledgeBaseOriginalUrl(knowledgeBaseId, path)}
+			countLabel={`${formatInt(counts.documents)} ${counts.documents === 1 ? "document" : "documents"} · ${formatInt(counts.generated)} generated`}
 		/>
 	);
 }

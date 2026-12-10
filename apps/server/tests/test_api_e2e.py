@@ -948,6 +948,7 @@ def test_experiment_scores_every_case_and_builds_scorecards(tmp_path):
     assert summary["testset_name"] == "Demo questions"
     assert summary["knowledge_base_id"] == "demo_kb"
     assert summary["strategies"] == ["simple", "hybrid_bm25"]
+    assert summary["contender_names"] == ["Plain", "Hybrid BM25 · default"]
 
 
 def test_a_sweep_of_one_strategy_gives_each_contender_its_own_scorecard(tmp_path):

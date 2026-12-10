@@ -15,7 +15,7 @@ from rag_server.infrastructure.app_database.sql.tables import (
 from rag_server.infrastructure.app_database.sql.testsets import write_testset
 from rag_server.logging_config import get_logger
 
-EXPERIMENT_COLUMNS_ADDED_LATER = ("testset_name", "knowledge_base_id")
+EXPERIMENT_COLUMNS_ADDED_LATER = ("testset_name", "knowledge_base_id", "contender_names")
 TESTSET_GENERATION_COLUMN = "generation"
 TESTSET_SOURCE_CONSTRAINT = "testsets_source_check"
 GENERATED_SOURCE_LITERAL = "'generated'"

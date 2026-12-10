@@ -17,13 +17,24 @@ test("experiments show running work before queued work and totals", () => {
 		attention: true,
 	});
 	expect(experimentsSignal(["pending", "completed"]).line).toBe("1 queued");
-	expect(experimentsSignal(["completed", "failed"])).toEqual({
+	expect(experimentsSignal(["completed", "completed"])).toEqual({
 		line: "2 experiments",
 		level: "ok",
 		count: "2",
 		attention: false,
 	});
 	expect(experimentsSignal([]).level).toBe("idle");
+});
+
+test("failed experiments raise an alert above running work", () => {
+	expect(
+		experimentsSignal(["running", "failed", "failed", "completed"]),
+	).toEqual({
+		line: "2 failed",
+		level: "alert",
+		count: "4",
+		attention: true,
+	});
 });
 
 test("knowledge bases rank ingestion errors above pending indexes", () => {
@@ -41,12 +52,12 @@ test("knowledge bases rank ingestion errors above pending indexes", () => {
 	expect(knowledgeBasesSignal([]).level).toBe("idle");
 });
 
-test("testsets count their cases", () => {
+test("testsets count the test sets and show their cases in the line", () => {
 	expect(testsetsSignal([{ case_count: 1 }]).line).toBe("1 case");
 	expect(testsetsSignal([{ case_count: 4 }, { case_count: 6 }])).toEqual({
 		line: "10 cases",
 		level: "ok",
-		count: "10",
+		count: "2",
 		attention: false,
 	});
 	expect(testsetsSignal([]).level).toBe("idle");

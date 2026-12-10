@@ -1,5 +1,4 @@
 import { Clock, Hash, SlidersHorizontal, Timer } from "lucide-react";
-import { useStrategyDirectory } from "@/features/strategies";
 import { formatInt } from "@/shared/lib/format";
 import {
 	Collapsible,
@@ -16,13 +15,13 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/shared/ui/table";
-import { contenderLabel } from "../model/contender-labels";
 import type {
 	Contender,
 	Experiment,
 	RAGResult,
 	StrategyScorecard,
 } from "../model/experiment-types";
+import { failedRunsOf } from "../model/failed-runs";
 import {
 	type LatencyStatisticsRow,
 	latencyStatistics,
@@ -104,12 +103,11 @@ function StatisticHeads({ firstLabel }: { firstLabel: string }) {
 
 export function LatencyView({
 	experiment,
-	numbers,
+	names,
 }: {
 	experiment: Experiment;
-	numbers: ReadonlyMap<string, number>;
+	names: ReadonlyMap<string, string>;
 }) {
-	const directory = useStrategyDirectory();
 	const scorecardsById = new Map(
 		(experiment.scorecards ?? []).map((scorecard) => [
 			scorecard.contender_id,
@@ -120,8 +118,7 @@ export function LatencyView({
 		const scorecard = scorecardsById.get(contender.contender_id);
 		return {
 			contender,
-			number: numbers.get(contender.contender_id) ?? 0,
-			label: contenderLabel(contender, directory),
+			label: names.get(contender.contender_id) ?? "",
 			stages: stagesOf(experiment, contender, scorecard),
 			statistics: scorecard ? latencyStatistics(scorecard) : null,
 		};
@@ -134,6 +131,7 @@ export function LatencyView({
 			</EmptyState>
 		);
 	const statisticRows = contenderRows.filter((row) => row.statistics?.total);
+	const failedRuns = failedRunsOf(experiment.cases).length;
 	return (
 		<PanelGrid label="Latency">
 			<Panel
@@ -149,7 +147,6 @@ export function LatencyView({
 				<StageLatencyChart
 					rows={contenderRows.map((row) => ({
 						contenderId: row.contender.contender_id,
-						number: row.number,
 						label: row.label,
 						stages: row.stages,
 					}))}
@@ -178,23 +175,27 @@ export function LatencyView({
 								(row) =>
 									row.statistics?.total && (
 										<TableRow key={row.contender.contender_id}>
-											<TableHead scope="row">
-												<span className="mc-mono">{row.number}</span>{" "}
-												{row.label}
-											</TableHead>
+											<TableHead scope="row">{row.label}</TableHead>
 											<StatisticCells row={row.statistics.total} />
 										</TableRow>
 									),
 							)}
 						</TableBody>
 					</Table>
+					{failedRuns > 0 && (
+						<p className="hint">
+							{failedRuns === 1
+								? "1 failed run has no latency, so it is left out of these numbers."
+								: `${failedRuns} failed runs have no latency, so they are left out of these numbers.`}
+						</p>
+					)}
 					{statisticRows.map(
 						(row) =>
 							row.statistics &&
 							row.statistics.components.length > 0 && (
 								<Collapsible key={row.contender.contender_id}>
 									<CollapsibleTrigger>
-										Components of {row.number}. {row.label}
+										Components of {row.label}
 									</CollapsibleTrigger>
 									<CollapsibleContent>
 										<Table>

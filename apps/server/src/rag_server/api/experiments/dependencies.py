@@ -9,6 +9,7 @@ from rag_server.application.infrastructure.schemas import StoreProvenance
 from rag_server.application.jobs.contenders import plan_experiment_execution
 from rag_server.application.jobs.errors import (
     ExperimentNotRescorableError,
+    ExperimentStillRunningError,
     UnreadableExperimentError,
 )
 from rag_server.application.jobs.runtime import ExperimentRuntime
@@ -44,6 +45,7 @@ CONFLICT_ERRORS = (
     TestsetNotAssignedError,
     EmptyTestsetSelectionError,
     ExperimentNotRescorableError,
+    ExperimentStillRunningError,
 )
 GONE_ERRORS = (UnreadableExperimentError,)
 UNAVAILABLE_ERRORS = (AppDatabaseOperationError,)

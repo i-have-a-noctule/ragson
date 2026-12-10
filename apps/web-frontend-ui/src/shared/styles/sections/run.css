@@ -160,6 +160,13 @@
 	background: var(--surface-nested);
 }
 
+/* Inside a dashboard panel the panel is already the data canvas, so the table takes no second frame. */
+.mc-panel .table-scroll {
+	box-shadow: none;
+	border-radius: 0;
+	background: transparent;
+}
+
 .table-scroll-capped {
 	max-height: 440px;
 	overflow-y: auto;
