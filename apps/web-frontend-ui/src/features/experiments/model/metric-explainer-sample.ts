@@ -120,7 +120,6 @@ export function normalizedDiscountedCumulativeGain(
 export const wordTokensOf = (text: string): string[] =>
 	text.toLowerCase().match(WORD_PATTERN) ?? [];
 
-/** The positions of one longest common word sequence, in the answer and in the expected answer. */
 export interface CommonSequence {
 	answerPositions: number[];
 	expectedPositions: number[];

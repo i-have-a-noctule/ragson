@@ -26,9 +26,6 @@ const METRICS_OUTSIDE_THE_SCOREBOARD = {
 	evidence_path_score: { label: "Evidence path", format: "score" },
 } as const satisfies Record<string, MetricDisplay>;
 
-export type MetricOutsideTheScoreboard =
-	keyof typeof METRICS_OUTSIDE_THE_SCOREBOARD;
-
 export const METRICS_OUTSIDE_THE_SCOREBOARD_ORDER = Object.keys(
 	METRICS_OUTSIDE_THE_SCOREBOARD,
 );

@@ -49,6 +49,9 @@ const TALLY_Y = 346;
 const EXPECTED_STEP_AT = 1800;
 const COUNT_STEP_AT = 3800;
 const ROW_BEAT_MS = 380;
+const RECALL_BEAT_MS = ROW_BEAT_MS * 1.5;
+const POINTER_BEAT_MS = ROW_BEAT_MS * 2;
+const TALLY_HOLD_MS = 800;
 const DIMMED_OPACITY = 0.35;
 
 interface RowNodes {
@@ -75,13 +78,17 @@ interface RetrievalStage {
 }
 
 const rowTopOf = (rank: number) => ROW_TOP + (rank - 1) * ROW_PITCH;
-const scoreText = (value: number) => formatScore(value);
 
-function drawRows(stage: Omit<RetrievalStage, "rows" | "panelItems">) {
-	const { root, timeline } = stage;
+function drawRows(
+	root: SVGSVGElement,
+	timeline: ExplainerTimeline,
+): RowNodes[] {
 	const connectors = group(root);
-	const rows = rankedSourcesOf(SAMPLE_RANKED_SOURCES, SAMPLE_EXPECTED_SOURCES);
-	return rows.map((source, index): RowNodes => {
+	const rankedSources = rankedSourcesOf(
+		SAMPLE_RANKED_SOURCES,
+		SAMPLE_EXPECTED_SOURCES,
+	);
+	return rankedSources.map((source, index): RowNodes => {
 		const top = rowTopOf(source.rank);
 		const centerY = top + ROW_HEIGHT / 2;
 		const connector = strokePath(
@@ -193,7 +200,7 @@ function hitRateSteps(stage: RetrievalStage): number {
 		end,
 		`An expected source arrived at rank ${firstMatch?.source.rank ?? "-"}, so the answer is yes`,
 	);
-	return end + 800;
+	return end + TALLY_HOLD_MS;
 }
 
 function precisionSteps(stage: RetrievalStage): number {
@@ -215,7 +222,7 @@ function precisionSteps(stage: RetrievalStage): number {
 	}
 	const end = COUNT_STEP_AT + rows.length * ROW_BEAT_MS;
 	showTally(stage, end, `${useful} useful of ${rows.length} sent`);
-	return end + 800;
+	return end + TALLY_HOLD_MS;
 }
 
 function recallSteps(stage: RetrievalStage): number {
@@ -227,7 +234,7 @@ function recallSteps(stage: RetrievalStage): number {
 	);
 	let found = 0;
 	panelItems.forEach((item, index) => {
-		const at = COUNT_STEP_AT + (index + 1) * ROW_BEAT_MS * 1.5;
+		const at = COUNT_STEP_AT + (index + 1) * RECALL_BEAT_MS;
 		if (item.rank === null) {
 			timeline.to(item.node, { opacity: [1, DIMMED_OPACITY] }, at, 300);
 			return;
@@ -235,9 +242,9 @@ function recallSteps(stage: RetrievalStage): number {
 		found += 1;
 		timeline.to(item.status, { text: [null, `found ${found}`] }, at, 0);
 	});
-	const end = COUNT_STEP_AT + (panelItems.length + 1) * ROW_BEAT_MS * 1.5;
+	const end = COUNT_STEP_AT + (panelItems.length + 1) * RECALL_BEAT_MS;
 	showTally(stage, end, `${found} found of ${panelItems.length} needed`);
-	return end + 800;
+	return end + TALLY_HOLD_MS;
 }
 
 function reciprocalRankSteps(stage: RetrievalStage): number {
@@ -253,7 +260,7 @@ function reciprocalRankSteps(stage: RetrievalStage): number {
 	timeline.show(pointer, COUNT_STEP_AT, 300);
 	let pointerY = rows[0].centerY;
 	for (const row of rows.slice(0, firstRank)) {
-		const at = COUNT_STEP_AT + row.source.rank * ROW_BEAT_MS * 2;
+		const at = COUNT_STEP_AT + row.source.rank * POINTER_BEAT_MS;
 		timeline.to(pointer, { y: [pointerY, row.centerY] }, at - 400, 400);
 		pointerY = row.centerY;
 		if (row.source.isExpected) {
@@ -262,9 +269,9 @@ function reciprocalRankSteps(stage: RetrievalStage): number {
 			timeline.to(row.node, { opacity: [1, DIMMED_OPACITY] }, at, 300);
 		}
 	}
-	const end = COUNT_STEP_AT + (firstRank + 1) * ROW_BEAT_MS * 2;
+	const end = COUNT_STEP_AT + (firstRank + 1) * POINTER_BEAT_MS;
 	showTally(stage, end, `The first expected source is at rank ${firstRank}`);
-	return end + 800;
+	return end + TALLY_HOLD_MS;
 }
 
 function normalizedGainSteps(stage: RetrievalStage): number {
@@ -286,14 +293,14 @@ function normalizedGainSteps(stage: RetrievalStage): number {
 		timeline.to(
 			row.note,
 			{
-				text: ["", `1/log2(${row.source.rank + 1}) = ${scoreText(discount)}`],
+				text: ["", `1/log2(${row.source.rank + 1}) = ${formatScore(discount)}`],
 			},
 			at,
 			0,
 		);
 	}
 	const gainEnd = COUNT_STEP_AT + rows.length * ROW_BEAT_MS;
-	showTally(stage, gainEnd, `gain = ${scoreText(gain)}`);
+	showTally(stage, gainEnd, `gain = ${formatScore(gain)}`);
 
 	const idealAt = gainEnd + 1800;
 	const idealGain = idealDiscountedGain(
@@ -311,9 +318,9 @@ function normalizedGainSteps(stage: RetrievalStage): number {
 		{
 			text: [
 				null,
-				`gain = ${scoreText(gain)}  ·  best = ${idealRanks
-					.map((rank) => scoreText(discountOf(rank)))
-					.join(" + ")} = ${scoreText(idealGain)}`,
+				`gain = ${formatScore(gain)}  ·  best = ${idealRanks
+					.map((rank) => formatScore(discountOf(rank)))
+					.join(" + ")} = ${formatScore(idealGain)}`,
 			],
 		},
 		idealAt,
@@ -338,7 +345,7 @@ const SAMPLE_SCORES: Record<RetrievalTopic, number> = {
 	normalized_discounted_cumulative_gain: SAMPLE_RETRIEVAL.normalizedGain,
 };
 
-const usefulCount = SAMPLE_EXPECTED_RANKS.length;
+const sentExpectedCount = SAMPLE_EXPECTED_RANKS.length;
 const idealSampleGain = idealDiscountedGain(
 	SAMPLE_RANKED_SOURCES,
 	SAMPLE_EXPECTED_SOURCES,
@@ -350,10 +357,10 @@ const sampleGain = SAMPLE_EXPECTED_RANKS.reduce(
 
 const EQUATIONS: Record<RetrievalTopic, string> = {
 	hit_rate_at_k: "an expected source is among the 5 sent → 1",
-	precision_at_k: `${usefulCount} ÷ ${SAMPLE_RANKED_SOURCES.length}`,
-	source_recall: `${usefulCount} ÷ ${SAMPLE_EXPECTED_SOURCES.length}`,
+	precision_at_k: `${sentExpectedCount} ÷ ${SAMPLE_RANKED_SOURCES.length}`,
+	source_recall: `${sentExpectedCount} ÷ ${SAMPLE_EXPECTED_SOURCES.length}`,
 	mean_reciprocal_rank: `1 ÷ ${SAMPLE_EXPECTED_RANKS[0] ?? "-"}`,
-	normalized_discounted_cumulative_gain: `${scoreText(sampleGain)} ÷ ${scoreText(idealSampleGain)}`,
+	normalized_discounted_cumulative_gain: `${formatScore(sampleGain)} ÷ ${formatScore(idealSampleGain)}`,
 };
 
 const REMEMBER: Record<RetrievalTopic, string> = {
@@ -385,12 +392,10 @@ export function retrievalScene(topic: RetrievalTopic): ExplainerScene {
 		const stage: RetrievalStage = {
 			root,
 			timeline,
-			rows: [],
-			panelItems: [],
+			rows: drawRows(root, timeline),
+			panelItems: drawExpectedPanel(root, timeline),
 			tally,
 		};
-		stage.rows = drawRows(stage);
-		stage.panelItems = drawExpectedPanel(root, timeline);
 		markExpectedRows(stage);
 		const readoutAt = COUNT_STEPS[topic](stage);
 		const score = SAMPLE_SCORES[topic];

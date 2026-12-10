@@ -37,12 +37,15 @@ export interface MetricExplainer {
 	scene: MetricSceneKey | null;
 }
 
-const EVEN_WIN_RATE = 0.5;
+export const EVEN_WIN_RATE = 0.5;
 const PERCENTAGE_POINTS = 100;
 const WINNER_LABEL = "How we pick a winner";
 
-const qualityMarginPoints = Math.round(QUALITY_MARGIN * PERCENTAGE_POINTS);
-const evenBandText = `${formatPercent(EVEN_WIN_RATE - EVEN_WIN_RATE_BAND)} to ${formatPercent(EVEN_WIN_RATE + EVEN_WIN_RATE_BAND)}`;
+export const percentagePointsOf = (fraction: number) =>
+	Math.round(Math.abs(fraction) * PERCENTAGE_POINTS);
+
+export const QUALITY_MARGIN_POINTS = percentagePointsOf(QUALITY_MARGIN);
+export const EVEN_BAND_TEXT = `${formatPercent(EVEN_WIN_RATE - EVEN_WIN_RATE_BAND)} to ${formatPercent(EVEN_WIN_RATE + EVEN_WIN_RATE_BAND)}`;
 const rankedCount = SAMPLE_RANKED_SOURCES.length;
 const expectedCount = SAMPLE_EXPECTED_SOURCES.length;
 const usefulCount = Math.round(SAMPLE_RETRIEVAL.precision * rankedCount);
@@ -541,12 +544,12 @@ const EXPLAINERS = {
 	winner: {
 		summary: "How does the experiment decide which contender is better?",
 		howItWorks: [
-			`Two contenders meet on every case of the test set. When their Correct scores differ by ${qualityMarginPoints} points or more, the higher score wins the case.`,
+			`Two contenders meet on every case of the test set. When their Correct scores differ by ${QUALITY_MARGIN_POINTS} points or more, the higher score wins the case.`,
 			"When the gap is smaller, the tie-break decides: the faster answer by default, or the cheaper one. A case that the judge could not score is not judged.",
 			"The win rate is the share of judged cases that a contender wins; an even case counts as half.",
-			`A win rate from ${evenBandText} is even. Only a clear win is violet.`,
+			`A win rate from ${EVEN_BAND_TEXT} is even. Only a clear win is violet.`,
 		],
-		formula: `win rate = (wins + ½ × even cases) ÷ judged cases; even from ${evenBandText}`,
+		formula: `win rate = (wins + ½ × even cases) ÷ judged cases; even from ${EVEN_BAND_TEXT}`,
 		example: `${SAMPLE_DUEL_RECORD.wins} wins, ${SAMPLE_DUEL_RECORD.even} even cases and ${SAMPLE_DUEL_RECORD.losses} losses give a win rate of ${formatPercent(sampleWinRate)}: ${PAIRING_RESULT_TEXT[pairingResultOf(sampleWinRate)]}.`,
 		goodFor: [
 			"Comparing two contenders case by case, not only on the mean",

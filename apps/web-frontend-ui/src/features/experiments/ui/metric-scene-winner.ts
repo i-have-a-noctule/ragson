@@ -13,25 +13,23 @@ import {
 	SAMPLE_CLEAR_CASE,
 	SAMPLE_CLOSE_CASE,
 	SAMPLE_DUEL_RECORD,
-	type SampleCaseDecision,
+	type SampleCaseWinner,
 	type SampleRun,
 	winRateOf,
 } from "../model/metric-explainer-sample";
 import {
+	EVEN_BAND_TEXT,
+	EVEN_WIN_RATE,
 	METRIC_EXPLAINERS,
 	PAIRING_RESULT_TEXT,
+	percentagePointsOf,
+	QUALITY_MARGIN_POINTS,
 } from "../model/metric-explainers";
-import {
-	EVEN_WIN_RATE_BAND,
-	pairingResultOf,
-	QUALITY_MARGIN,
-} from "../model/win-rate-matrix";
+import { EVEN_WIN_RATE_BAND, pairingResultOf } from "../model/win-rate-matrix";
 import { scoreReadout } from "./metric-scene-parts";
 
 const FIRST_CONTENDER = "Simple";
 const SECOND_CONTENDER = "Hybrid";
-const PERCENTAGE_POINTS = 100;
-const EVEN_WIN_RATE = 0.5;
 const NAME_LEFT = 24;
 const BAR_LEFT = 140;
 const BAR_WIDTH = 360;
@@ -46,17 +44,14 @@ const WIN_RATE_WIDTH = 600;
 const CLOSE_STEP_AT = 3600;
 const TIE_BREAK_STEP_AT = 5600;
 const WIN_RATE_STEP_AT = 7600;
+const CLEAR_OUTCOME_AT = 1800;
 const EVEN_BAND_STEP_AT = 9800;
 
-const pointsOf = (fraction: number) =>
-	Math.round(Math.abs(fraction) * PERCENTAGE_POINTS);
-
-const winnerNameOf = (decision: SampleCaseDecision) =>
-	decision.winner === "first"
-		? FIRST_CONTENDER
-		: decision.winner === "second"
-			? SECOND_CONTENDER
-			: null;
+const WINNER_NAMES: Record<SampleCaseWinner, string | null> = {
+	first: FIRST_CONTENDER,
+	second: SECOND_CONTENDER,
+	even: null,
+};
 
 interface CaseLanes {
 	outcome: SVGTextElement;
@@ -194,14 +189,14 @@ function drawWinRate(
 	);
 	timeline.show(band, EVEN_BAND_STEP_AT, 450);
 	timeline.show(bandLabel, EVEN_BAND_STEP_AT, 450);
-	const isClearWin = pairingResultOf(winRate) === "win";
+	const pairingResult = pairingResultOf(winRate);
 	timeline.to(
 		result,
-		{ text: ["", PAIRING_RESULT_TEXT[pairingResultOf(winRate)]] },
+		{ text: ["", PAIRING_RESULT_TEXT[pairingResult]] },
 		EVEN_BAND_STEP_AT + 500,
 		0,
 	);
-	if (isClearWin)
+	if (pairingResult === "win")
 		timeline.to(
 			result,
 			{ fill: [COLOR.strong, COLOR.question] },
@@ -215,12 +210,10 @@ export const winnerScene: ExplainerScene = (root, timeline) => {
 	label(root, 936, 30, "HOW WE PICK A WINNER", "diagram-caption", {
 		"text-anchor": "end",
 	});
-	const marginPoints = pointsOf(QUALITY_MARGIN);
-
 	timeline.step(
 		0,
 		"Two contenders answer the same case",
-		`The judge scores both answers. When the Correct scores differ by ${marginPoints} points or more, the better answer wins the case.`,
+		`The judge scores both answers. When the Correct scores differ by ${QUALITY_MARGIN_POINTS} points or more, the better answer wins the case.`,
 	);
 	const clearDecision = decideSampleCase(
 		SAMPLE_CLEAR_CASE.first,
@@ -234,21 +227,21 @@ export const winnerScene: ExplainerScene = (root, timeline) => {
 		SAMPLE_CLEAR_CASE,
 		200,
 	);
-	const clearGap = pointsOf(
+	const clearGap = percentagePointsOf(
 		SAMPLE_CLEAR_CASE.first.correct - SAMPLE_CLEAR_CASE.second.correct,
 	);
 	announce(
 		timeline,
 		clearLanes,
-		1800,
-		`${winnerNameOf(clearDecision)} wins`,
-		`gap ${clearGap} points ≥ ${marginPoints}: decided on the answer`,
+		CLEAR_OUTCOME_AT,
+		`${WINNER_NAMES[clearDecision.winner]} wins`,
+		`gap ${clearGap} points ≥ ${QUALITY_MARGIN_POINTS}: decided on the answer`,
 	);
 
 	timeline.step(
 		CLOSE_STEP_AT,
 		"A small gap is not a win",
-		`Here the gap is under ${marginPoints} points. The judge cannot tell answers this close apart, so the quality does not decide.`,
+		`Here the gap is under ${QUALITY_MARGIN_POINTS} points. The judge cannot tell answers this close apart, so the quality does not decide.`,
 	);
 	const closeDecision = decideSampleCase(
 		SAMPLE_CLOSE_CASE.first,
@@ -262,12 +255,12 @@ export const winnerScene: ExplainerScene = (root, timeline) => {
 		SAMPLE_CLOSE_CASE,
 		CLOSE_STEP_AT,
 	);
-	const closeGap = pointsOf(
+	const closeGap = percentagePointsOf(
 		SAMPLE_CLOSE_CASE.first.correct - SAMPLE_CLOSE_CASE.second.correct,
 	);
 	timeline.to(
 		closeLanes.reason,
-		{ text: ["", `gap ${closeGap} points < ${marginPoints}`] },
+		{ text: ["", `gap ${closeGap} points < ${QUALITY_MARGIN_POINTS}`] },
 		CLOSE_STEP_AT + 1400,
 		0,
 	);
@@ -282,27 +275,28 @@ export const winnerScene: ExplainerScene = (root, timeline) => {
 		timeline,
 		closeLanes,
 		TIE_BREAK_STEP_AT + 600,
-		`${winnerNameOf(closeDecision)} wins`,
+		`${WINNER_NAMES[closeDecision.winner]} wins`,
 		"decided on latency",
 	);
 
 	const winRate = winRateOf(SAMPLE_DUEL_RECORD);
 	const { wins, even, losses } = SAMPLE_DUEL_RECORD;
+	const judgedCaseCount = wins + even + losses;
 	timeline.step(
 		WIN_RATE_STEP_AT,
 		"Add up every case",
-		`Over ${wins + even + losses} judged cases, ${FIRST_CONTENDER} wins ${wins}, ${even} are even and ${losses} are lost. An even case counts as half a win.`,
+		`Over ${judgedCaseCount} judged cases, ${FIRST_CONTENDER} wins ${wins}, ${even} are even and ${losses} are lost. An even case counts as half a win.`,
 	);
 	drawWinRate(timeline, root, winRate);
 
 	timeline.step(
 		EVEN_BAND_STEP_AT,
 		"Near 50% is even",
-		`A win rate from ${formatPercent(EVEN_WIN_RATE - EVEN_WIN_RATE_BAND)} to ${formatPercent(EVEN_WIN_RATE + EVEN_WIN_RATE_BAND)} is even: neither contender is clearly better. ${formatPercent(winRate)} is ${PAIRING_RESULT_TEXT[pairingResultOf(winRate)]}.`,
+		`A win rate from ${EVEN_BAND_TEXT} is even: neither contender is clearly better. ${formatPercent(winRate)} is ${PAIRING_RESULT_TEXT[pairingResultOf(winRate)]}.`,
 	);
 	scoreReadout(timeline, root, EVEN_BAND_STEP_AT + 600, {
 		formula: METRIC_EXPLAINERS.winner.formula,
-		equation: `(${wins} + ½ × ${even}) ÷ ${wins + even + losses}`,
+		equation: `(${wins} + ½ × ${even}) ÷ ${judgedCaseCount}`,
 		score: winRate,
 		formatScore: formatPercent,
 	});

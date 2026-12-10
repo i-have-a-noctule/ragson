@@ -128,7 +128,7 @@ function drawInputCard(
 }
 
 export function judgeScene(criterion: JudgeCriterion): ExplainerScene {
-	const sceneCopy = CRITERIA[criterion];
+	const criterionScene = CRITERIA[criterion];
 	const probability = SAMPLE_JUDGE_PROBABILITIES[criterion];
 	return (root, timeline) => {
 		label(root, 24, 30, "JUDGE MODEL", "diagram-caption");
@@ -146,11 +146,11 @@ export function judgeScene(criterion: JudgeCriterion): ExplainerScene {
 		timeline.step(
 			0,
 			"What the judge reads",
-			`${labelOfTopic(criterion)} gives the judge ${sceneCopy.inputs.length} texts: ${sceneCopy.inputs
+			`${labelOfTopic(criterion)} gives the judge ${criterionScene.inputs.length} texts: ${criterionScene.inputs
 				.map((input) => INPUT_CARDS[input].title.toLowerCase())
 				.join(", ")}.`,
 		);
-		const cardCenters = sceneCopy.inputs.map((input, index) => {
+		const cardCenters = criterionScene.inputs.map((input, index) => {
 			const top = CARD_TOP + index * CARD_PITCH;
 			const card = drawInputCard(root, INPUT_CARDS[input], top);
 			timeline.show(card, 200 + index * 250, 450, 8);
@@ -198,11 +198,12 @@ export function judgeScene(criterion: JudgeCriterion): ExplainerScene {
 		label(verdict, 0, 0, "THE JUDGE IS ASKED", "diagram-kind", {
 			style: `fill:${COLOR.question}`,
 		});
-		wrapWords(sceneCopy.judgeQuestion, VERDICT_QUESTION_CHARACTERS).forEach(
-			(line, index) => {
-				label(verdict, 0, 24 + index * 18, line, "diagram-label");
-			},
-		);
+		wrapWords(
+			criterionScene.judgeQuestion,
+			VERDICT_QUESTION_CHARACTERS,
+		).forEach((line, index) => {
+			label(verdict, 0, 24 + index * 18, line, "diagram-label");
+		});
 		timeline.show(verdict, ASK_STEP_AT, 450, 6);
 
 		timeline.step(
@@ -235,6 +236,10 @@ export function judgeScene(criterion: JudgeCriterion): ExplainerScene {
 			score: probability,
 			formatScore: (value) => formatMetricValue(criterion, value),
 		});
-		timeline.step(SCORE_STEP_AT + 3200, "What to remember", sceneCopy.remember);
+		timeline.step(
+			SCORE_STEP_AT + 3200,
+			"What to remember",
+			criterionScene.remember,
+		);
 	};
 }
