@@ -29,7 +29,7 @@ from rag_server.infrastructure.connections.schemas import (
 from rag_server.infrastructure.local_models.schemas import LocalModelState
 
 RoleDefaultSource = Literal["user", "environment", "fallback", "broken", "none"]
-ModelOptionSource = Literal["catalog", "live", "local"]
+ModelOptionSource = Literal["catalog", "live", "local", "configured"]
 
 
 @dataclass(frozen=True)
@@ -173,6 +173,10 @@ class UpdateProviderConnectionRequest(FrozenModel):
             settings=self.settings,
             secrets=self.secrets,
         )
+
+
+class DraftConnectionTestRequest(CreateProviderConnectionRequest):
+    edited_connection_id: str | None = None
 
 
 class ConnectionTestRequest(FrozenModel):

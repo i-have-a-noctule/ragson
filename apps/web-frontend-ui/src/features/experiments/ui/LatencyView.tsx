@@ -16,6 +16,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/shared/ui/table";
+import { contenderLabel } from "../model/contender-labels";
 import type {
 	Contender,
 	Experiment,
@@ -31,7 +32,6 @@ import {
 	meanStageLatency,
 	scorecardStageLatency,
 } from "../model/stage-latency";
-import { contenderLabel } from "../model/tournament";
 import { StageLatencyChart } from "./StageLatencyChart";
 
 const optionalTime = (milliseconds: number | null) =>

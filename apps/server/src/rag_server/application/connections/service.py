@@ -37,6 +37,7 @@ from rag_server.infrastructure.connections.schemas import (
     ConnectionState,
     ConnectionStatus,
     ConnectionTypeSpec,
+    CredentialFieldKind,
     DiscoveredConnection,
     StoredConnection,
     TypedConnection,
@@ -48,6 +49,7 @@ logger = get_logger(__name__)
 
 UNVERIFIED_STATUS = ConnectionStatus(state=ConnectionState.UNVERIFIED)
 LOCKED_STATUS = ConnectionStatus(state=ConnectionState.LOCKED)
+DRAFT_CONNECTION_ID = f"{USER_CONNECTION_PREFIX}draft"
 SECRETS_DISABLED_DETAIL = "UI secrets are disabled; set PROVIDER_SECRETS_MASTER_KEYS to store them"
 
 ConnectionT = TypeVar("ConnectionT", bound=TypedConnection)
@@ -63,6 +65,23 @@ def is_read_only_connection_id(connection_id: str) -> bool:
 
 def _plain_secrets(secrets: Mapping[str, SecretStr]) -> dict[str, str]:
     return {field_name: secret.get_secret_value() for field_name, secret in secrets.items()}
+
+
+def _keeps_endpoint(
+    spec: ConnectionTypeSpec,
+    stored: StoredConnection,
+    connection_type: str,
+    settings: Mapping[str, str],
+) -> bool:
+    # A saved secret is sent only to the endpoint it was saved for, never to a URL typed in a draft.
+    url_fields = [
+        field_spec.name
+        for field_spec in spec.credential_fields
+        if field_spec.kind is CredentialFieldKind.URL
+    ]
+    return stored.connection_type == connection_type and all(
+        settings.get(field_name) == stored.settings.get(field_name) for field_name in url_fields
+    )
 
 
 class ConnectionService[
@@ -194,6 +213,44 @@ class ConnectionService[
             connection_type=draft.connection_type,
         )
         return self.connection_view(connection_id)
+
+    @final
+    def draft_credentials(
+        self, draft: ConnectionDraft, *, edited_connection_id: str | None
+    ) -> ConnectionCredentials[ConnectionT]:
+        spec = self._type_spec(draft.connection_type)
+        enabled_capabilities = self._validated_draft(draft, spec)
+        settings = validated_setting_values(spec, draft.connection_type, draft.settings)
+        secrets = validated_secret_values(
+            spec, draft.connection_type, _plain_secrets(draft.secrets)
+        )
+        if edited_connection_id is not None:
+            if is_read_only_connection_id(edited_connection_id):
+                raise ReadOnlyConnectionError(connection_id=edited_connection_id)
+            stored = self._stored_connection(edited_connection_id)
+            if _keeps_endpoint(spec, stored, draft.connection_type, settings):
+                secrets = {**self._decrypted_secrets(stored), **secrets}
+        ensure_required_fields(spec, draft.connection_type, settings, set(secrets))
+        checked_at = datetime.now(UTC)
+        connection = self._connection_from_stored(
+            StoredConnection(
+                connection_id=edited_connection_id or DRAFT_CONNECTION_ID,
+                connection_domain=self.domain,
+                connection_type=draft.connection_type,
+                display_name=draft.display_name.strip(),
+                enabled_capabilities=enabled_capabilities,
+                settings=settings,
+                secret_hints={},
+                created_at=checked_at,
+                updated_at=checked_at,
+            )
+        )
+        return ConnectionCredentials(
+            connection=connection,
+            secret_values={
+                field_name: SecretStr(secret_value) for field_name, secret_value in secrets.items()
+            },
+        )
 
     @final
     def update_connection(self, connection_id: str, patch: ConnectionPatch) -> ViewT:

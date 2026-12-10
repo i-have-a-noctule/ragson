@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 
 import {
 	createRequest,
+	draftTestRequest,
 	groupedProviderTypes,
 	initialValues,
 	updateRequest,
@@ -115,4 +116,27 @@ test("a new connection starts on the preselected provider type", () => {
 	expect(initialValues(null, providerTypes, "local").providerType).toBe(
 		"openai",
 	);
+});
+
+test("a draft test sends the form as it is and names the connection it edits", () => {
+	const values = {
+		...initialValues(null, providerTypes, "openai"),
+		displayName: "  ",
+		settings: { models: "glm-5.4", api_base: " " },
+		secrets: { api_key: "sk-new" },
+	};
+
+	expect(draftTestRequest(values, null)).toEqual({
+		provider_type: "openai",
+		display_name: "openai",
+		enabled_capabilities: ["llm", "embedding"],
+		settings: { models: "glm-5.4" },
+		secrets: { api_key: "sk-new" },
+		edited_connection_id: null,
+	});
+	expect(
+		draftTestRequest(initialValues(connection, providerTypes), connection)
+			?.edited_connection_id,
+	).toBe("openai-1");
+	expect(draftTestRequest({ ...values, providerType: null }, null)).toBeNull();
 });

@@ -99,10 +99,17 @@ test("a category with no scored answer for a contender gives a null cell", () =>
 	]);
 });
 
-test("the win rate per category comes from the duels on that category only", () => {
-	expect(categoryWinRates(experiment, "latency", "judge")).toEqual([
+test("the win rate per category is the row of the report for that category", () => {
+	expect(
+		categoryWinRates({
+			category_win_rates: [
+				{ category: "factual", win_rates: { b: 1, a: 0 } },
+				{ category: "multi_hop", win_rates: { a: 1, b: null } },
+			],
+		}),
+	).toEqual([
 		{ category: "factual", cells: { b: 1, a: 0 } },
-		{ category: "multi_hop", cells: { a: 1, b: 0 } },
+		{ category: "multi_hop", cells: { a: 1, b: null } },
 	]);
 });
 

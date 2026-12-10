@@ -1,27 +1,51 @@
 export PYTHONPATH := packages/rag-sdk/src:apps/server/src
 
 WEB := pnpm --filter web-frontend-ui
+# ragson-agent has its own lock and venv; PYTHONPATH is cleared so it never sees rag_server.
+AGENT_DIRECTORY := apps/agent-interface
+AGENT := PYTHONPATH= uv run --project $(AGENT_DIRECTORY)
+AGENT_TOOLS := cd $(AGENT_DIRECTORY) && PYTHONPATH= uv run
 
-.PHONY: install infra-up infra-down dev dev-server dev-web dev-ready build-web admin-reset-password test test-sdk test-server bench-experiments lint format check-api-contract check-judge refresh-model-benchmarks check
+.PHONY: install infra-up infra-down up down logs dev dev-server dev-web dev-mcp dev-ready build-web admin-reset-password test test-sdk test-server test-agent bench-experiments lint format check-api-contract check-judge refresh-model-benchmarks check
 
 install:
 	uv sync
+	uv sync --project $(AGENT_DIRECTORY)
 	pnpm install
 	git config core.hooksPath .githooks
+	@scripts/ensure-env.sh
 
 infra-up:
-	docker compose up -d --wait
+	docker compose $$(scripts/compose-profiles.sh) up -d --wait
 
 infra-down:
-	docker compose down
+	docker compose $$(scripts/compose-profiles.sh) down
+
+# The whole stack in containers: UI on :8080, MCP on :8765. It shares ./data with `make dev`.
+up:
+	@scripts/ensure-env.sh
+	@scripts/dev-check.sh stack-ports
+	docker compose $$(scripts/compose-profiles.sh) --profile app up -d --build --wait
+	@scripts/dev-check.sh stack-ready
+
+# Stops the containers and keeps every volume and ./data.
+down:
+	docker compose $$(scripts/compose-profiles.sh) --profile app down
+
+logs:
+	docker compose --profile app logs -f $(SERVICE)
 
 dev:
+	@scripts/ensure-env.sh
 	@scripts/dev-check.sh ports
 	@$(MAKE) --no-print-directory infra-up
-	@$(MAKE) --no-print-directory -j3 dev-server dev-web dev-ready
+	@$(MAKE) --no-print-directory -j4 dev-server dev-web dev-mcp dev-ready
 
 dev-ready:
 	@scripts/dev-check.sh ready
+
+dev-mcp:
+	RAGSON_WEB_URL=http://localhost:5174 RAGSON_API_URL=http://127.0.0.1:8000 $(AGENT) ragson-mcp
 
 dev-server:
 	uv run uvicorn rag_server.main:app --reload --reload-dir apps/server/src --reload-dir packages/rag-sdk/src
@@ -37,12 +61,16 @@ build-web:
 
 test:
 	uv run pytest
+	$(AGENT_TOOLS) pytest
 
 test-sdk:
 	uv run pytest packages/rag-sdk/tests
 
 test-server:
 	uv run pytest apps/server/tests
+
+test-agent:
+	$(AGENT_TOOLS) pytest
 
 # LITELLM_MODE=PRODUCTION stops litellm from loading the root .env, so no real store is reached.
 bench-experiments:
@@ -51,14 +79,16 @@ bench-experiments:
 	uv run python -m benchmarks.experiments $(ARGS)
 
 lint:
-	uv run ruff check packages apps/server
-	uv run ruff format --check packages apps/server
+	uv run ruff check packages apps/server $(AGENT_DIRECTORY)
+	uv run ruff format --check packages apps/server $(AGENT_DIRECTORY)
 	uv run pyright
 	uv run lint-imports
+	$(AGENT_TOOLS) pyright
+	$(AGENT_TOOLS) lint-imports
 
 format:
-	uv run ruff check --fix packages apps/server
-	uv run ruff format packages apps/server
+	uv run ruff check --fix packages apps/server $(AGENT_DIRECTORY)
+	uv run ruff format packages apps/server $(AGENT_DIRECTORY)
 
 check-api-contract:
 	$(WEB) generate:api

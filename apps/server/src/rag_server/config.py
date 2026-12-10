@@ -67,8 +67,6 @@ class Settings(BaseSettings):
     database_connection_id: str | None = None
     graph_store_connection_id: str | None = None
     lexical_store_connection_id: str | None = None
-    chroma_host: str = "localhost"
-    chroma_port: int = 8010
 
     knowledge_bases_directory: Path = Path("./data/knowledge_bases")
     knowledge_base_uploads_directory: Path = Path("./data/knowledge_base_uploads")

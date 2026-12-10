@@ -137,6 +137,12 @@ def live_option(
     return catalog_option(model_id, model_details, capability).model_copy(update={"source": "live"})
 
 
+def configured_option(
+    spec: ProviderTypeSpec, capability: ProviderCapability, model_id: str
+) -> ProviderModelOption:
+    return live_option(spec, capability, model_id).model_copy(update={"source": "configured"})
+
+
 def deduplicated(options: list[ProviderModelOption]) -> list[ProviderModelOption]:
     unique_options: dict[str, ProviderModelOption] = {}
     for option in options:

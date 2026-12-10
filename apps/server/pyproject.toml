@@ -15,6 +15,7 @@ dependencies = [
     "python-multipart>=0.0.20",
     "rag-sdk[all]",
     "sqlalchemy>=2.1.5",
+    "torch==2.14.1",
     "uvicorn[standard]>=0.34.0",
 ]
 
@@ -30,3 +31,10 @@ packages = ["src/rag_server"]
 
 [tool.uv.sources]
 rag-sdk = { workspace = true }
+# Linux images take the CPU build of torch; the default Linux wheel pulls several GB of CUDA.
+torch = { index = "pytorch-cpu", marker = "sys_platform == 'linux'" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

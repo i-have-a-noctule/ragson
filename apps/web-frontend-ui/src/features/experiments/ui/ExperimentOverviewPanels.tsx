@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { type UseQueryResult, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, CircleAlert, RefreshCw } from "lucide-react";
 import { isRetryable, messageOf } from "@/shared/api/api-error";
@@ -12,6 +12,7 @@ import { ProgressBar } from "@/shared/ui/ProgressBar";
 import { StatusPill } from "@/shared/ui/StatusPill";
 import {
 	experimentQueryOptions,
+	experimentReportQueryOptions,
 	useExperiments,
 } from "../api/experiment-queries";
 import {
@@ -20,11 +21,12 @@ import {
 	latestFailed,
 } from "../model/experiment-overview";
 import { experimentStats } from "../model/experiment-stats";
-import {
-	EXPERIMENT_STATUS_PILLS,
-	experimentProgress,
-} from "../model/experiment-status";
-import type { Experiment, ExperimentSummary } from "../model/experiment-types";
+import { EXPERIMENT_STATUS_PILLS } from "../model/experiment-status";
+import type {
+	ExperimentReport,
+	ExperimentSummary,
+} from "../model/experiment-types";
+import { DEFAULT_TIE_BREAK } from "../model/tie-break";
 
 function OpenExperimentLink({
 	experimentId,
@@ -47,11 +49,7 @@ function useExperimentDetail(experimentId: string) {
 	return useQuery(experimentQueryOptions(experimentId));
 }
 
-function DetailState({
-	query,
-}: {
-	query: ReturnType<typeof useExperimentDetail>;
-}) {
+function DetailState({ query }: { query: UseQueryResult<unknown> }) {
 	if (query.isPending)
 		return <Loader motion="merge" label="Loading the experiment" />;
 	return (
@@ -77,7 +75,9 @@ function RunningNowPanel({
 	summary: ExperimentSummary;
 	othersCount: number;
 }) {
-	const query = useExperimentDetail(summary.experiment_id);
+	const query = useQuery(
+		experimentReportQueryOptions(summary.experiment_id, DEFAULT_TIE_BREAK),
+	);
 	const statusPill = EXPERIMENT_STATUS_PILLS[summary.status];
 	return (
 		<Panel
@@ -94,7 +94,7 @@ function RunningNowPanel({
 				</p>
 			</div>
 			{query.data ? (
-				<RunningProgress experiment={query.data} />
+				<RunningProgress report={query.data} />
 			) : (
 				<DetailState query={query} />
 			)}
@@ -111,29 +111,29 @@ function RunningNowPanel({
 	);
 }
 
-function RunningProgress({ experiment }: { experiment: Experiment }) {
-	const progress = experimentProgress(experiment);
+function RunningProgress({ report }: { report: ExperimentReport }) {
+	const {
+		finished_runs: finishedRuns,
+		total_runs: totalRuns,
+		failed_runs: failedRuns,
+	} = report.progress;
 	const percent =
-		progress.totalRuns === 0
-			? null
-			: (progress.finishedRuns / progress.totalRuns) * PERCENT_MAX;
+		totalRuns === 0 ? null : (finishedRuns / totalRuns) * PERCENT_MAX;
 	return (
 		<>
 			<ProgressBar
 				motion="merge"
 				percent={percent}
 				label="Runs finished"
-				caption={`${formatInt(progress.finishedRuns)} / ${formatInt(progress.totalRuns)} runs finished`}
+				caption={`${formatInt(finishedRuns)} / ${formatInt(totalRuns)} runs finished`}
 			/>
 			<dl className="kv">
 				<dt>Started</dt>
 				<dd>
-					{experiment.started_at
-						? formatDateTime(experiment.started_at)
-						: "Not yet"}
+					{report.started_at ? formatDateTime(report.started_at) : "Not yet"}
 				</dd>
 				<dt>Failed runs so far</dt>
-				<dd>{formatInt(progress.failedRuns)}</dd>
+				<dd>{formatInt(failedRuns)}</dd>
 			</dl>
 		</>
 	);

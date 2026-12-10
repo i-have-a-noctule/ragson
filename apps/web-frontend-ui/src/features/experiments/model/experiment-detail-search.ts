@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { PRICE_AXIS_IDS } from "./quality-frontier";
+import { PRICE_AXIS_IDS } from "./price-chart";
 import { QUESTION_FILTER_IDS, QUESTION_ORDER_IDS } from "./question-inspector";
 import { RESULT_VIEW_IDS } from "./result-views";
 

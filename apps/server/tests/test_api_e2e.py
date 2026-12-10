@@ -1270,3 +1270,46 @@ def test_an_unknown_experiment_cannot_be_rescored(tmp_path):
         unknown = client.post("/experiments/missing/rescore")
 
     assert unknown.status_code == 404
+
+
+def test_an_experiment_report_and_duel_read_the_stored_runs(tmp_path):
+    client, _ = make_experiment_client(tmp_path)
+    with client:
+        client.post("/knowledge-bases/demo_kb/ingest")
+        experiment_id = client.post(
+            "/experiments",
+            json=demo_experiment_request(
+                contenders=[
+                    contender("narrow", strategy="simple", parameters={"simple": {"top_k": 1}}),
+                    contender("hybrid", strategy="hybrid_bm25"),
+                ]
+            ),
+        ).json()["experiment_id"]
+        wait_for_experiment(client, experiment_id)
+        report = client.get(f"/experiments/{experiment_id}/report", params={"tie_break": "cost"})
+        pairing = {"first_contender_id": "narrow", "second_contender_id": "hybrid"}
+        duel = client.get(f"/experiments/{experiment_id}/duel", params=pairing)
+        self_duel = client.get(
+            f"/experiments/{experiment_id}/duel",
+            params={"first_contender_id": "narrow", "second_contender_id": "narrow"},
+        )
+        unknown_contender = client.get(
+            f"/experiments/{experiment_id}/duel",
+            params={"first_contender_id": "narrow", "second_contender_id": "missing"},
+        )
+        unknown_experiment = client.get("/experiments/missing/report")
+
+    assert report.status_code == 200, report.text
+    body = report.json()
+    assert body["status"] == "completed"
+    assert body["tie_break"] == "cost"
+    assert body["progress"]["finished_runs"] == body["progress"]["total_runs"] > 0
+    assert {row["contender_id"] for row in body["verdict"]["rows"]} == {"narrow", "hybrid"}
+    assert set(body["frontiers"]) == {"cost", "latency"}
+    assert duel.status_code == 200, duel.text
+    assert duel.json()["shared"] + sum(
+        1 for case in duel.json()["cases"] if case["winner"] == "not_judged"
+    ) == len(duel.json()["cases"])
+    assert self_duel.status_code == 400
+    assert unknown_contender.status_code == 400
+    assert unknown_experiment.status_code == 404

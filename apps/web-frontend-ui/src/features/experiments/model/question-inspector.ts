@@ -9,14 +9,15 @@ import type {
 	EvaluationCaseResult,
 	Experiment,
 	RAGResult,
+	ScoringRule,
 	StrategyRun,
 } from "./experiment-types";
+import { isRightAnswer, qualityOf } from "./run-quality";
 import {
 	formatColumnValue,
 	MEAN_COLUMNS,
 	type ScoreFormat,
 } from "./scoreboard-columns";
-import { isRightAnswer, qualityOf, type ScoringRule } from "./tournament";
 
 export type QuestionVerdict =
 	| "correct"

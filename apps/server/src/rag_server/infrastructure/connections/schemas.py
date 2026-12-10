@@ -37,6 +37,7 @@ class CredentialFieldKind(StrEnum):
     SECRET = "secret"
     URL = "url"
     JSON_SECRET = "json_secret"
+    MODEL_LIST = "model_list"
 
 
 SECRET_FIELD_KINDS = frozenset({CredentialFieldKind.SECRET, CredentialFieldKind.JSON_SECRET})
@@ -96,12 +97,24 @@ class DiscoveredConnection(FrozenModel):
     secret_hints: dict[str, str] = Field(default_factory=dict)
 
 
+class ConnectionFailureCause(StrEnum):
+    KEY_REJECTED = "key_rejected"
+    UNKNOWN_MODEL = "unknown_model"
+    WRONG_URL = "wrong_url"
+    UNREACHABLE = "unreachable"
+    TIMEOUT = "timeout"
+    RATE_LIMITED = "rate_limited"
+    NO_MODEL = "no_model"
+
+
 class ConnectionCheck(FrozenModel):
     check_name: str
     succeeded: bool
     model: str | None = None
     latency_ms: float | None = None
     error: str | None = None
+    failure_cause: ConnectionFailureCause | None = None
+    answer: str | None = None
 
 
 class ConnectionStatus(FrozenModel):

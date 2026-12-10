@@ -180,12 +180,13 @@ def test_a_refresh_in_flight_serves_the_current_catalog_without_waiting():
     fetch.assert_called_once()
 
 
-def read_only_view(connection_id, provider_type, capabilities):
+def read_only_view(connection_id, provider_type, capabilities, settings=None):
     return SimpleNamespace(
         connection_id=connection_id,
         provider_type=provider_type,
         enabled_capabilities=capabilities,
         editable=False,
+        settings=settings or {},
     )
 
 
@@ -197,6 +198,12 @@ def test_startup_probes_skip_connections_with_nothing_to_test(monkeypatch):
             "env:cohere", ProviderType.COHERE, [ProviderCapability.LLM, ProviderCapability.RERANK]
         ),
         read_only_view("env:deepseek", ProviderType.DEEPSEEK, [ProviderCapability.LLM]),
+        read_only_view(
+            "env:anthropic_compatible",
+            ProviderType.ANTHROPIC_COMPATIBLE,
+            [ProviderCapability.LLM],
+            settings={"models": "glm-5.4"},
+        ),
     )
     connections.default_models_for_connection.side_effect = lambda connection_id: (
         {ProviderCapability.LLM: "deepseek-chat"} if connection_id == "env:deepseek" else {}
@@ -212,7 +219,7 @@ def test_startup_probes_skip_connections_with_nothing_to_test(monkeypatch):
         connections=connections, factory=MagicMock(), stop_requested=threading.Event()
     )
 
-    assert probed == ["env:openrouter", "env:deepseek"]
+    assert probed == ["env:openrouter", "env:deepseek", "env:anthropic_compatible"]
     assert tested == len(probed)
 
 

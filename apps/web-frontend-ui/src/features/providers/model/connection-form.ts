@@ -2,6 +2,7 @@ import { compareProviderPopularity } from "./provider-popularity";
 import type {
 	CreateProviderConnectionRequest,
 	CredentialFieldView,
+	DraftConnectionTestRequest,
 	ProviderCapability,
 	ProviderConnectionView,
 	ProviderType,
@@ -177,6 +178,20 @@ export function createRequest(
 		enabled_capabilities: [...values.capabilities],
 		settings: nonEmptyEntries(values.settings),
 		secrets: nonEmptyEntries(values.secrets),
+	};
+}
+
+/** The form as it is now, for a test before it is saved; an edit reuses the saved secrets left empty. */
+export function draftTestRequest(
+	values: ConnectionFormValues,
+	connection: ProviderConnectionView | null,
+): DraftConnectionTestRequest | null {
+	const request = createRequest(values);
+	if (!request) return null;
+	return {
+		...request,
+		display_name: request.display_name || values.providerType || "draft",
+		edited_connection_id: connection?.connection_id ?? null,
 	};
 }
 

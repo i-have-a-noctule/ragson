@@ -1,4 +1,5 @@
 import {
+	Boxes,
 	Eraser,
 	Globe,
 	KeyRound,
@@ -18,6 +19,7 @@ const FIELD_ICONS: Record<CredentialFieldView["kind"], LucideIcon> = {
 	url: Globe,
 	secret: KeyRound,
 	json_secret: KeyRound,
+	model_list: Boxes,
 };
 
 const SERVICE_ACCOUNT_TEXTAREA_ROWS = 5;
@@ -70,6 +72,12 @@ export function CredentialInput({
 					required={field.required}
 					onChange={(event) => onSettingChange(field.name, event.target.value)}
 				/>
+				{field.kind === "model_list" && (
+					<p className="hint">
+						The ids this endpoint serves, separated by commas. The first one
+						answers the test question.
+					</p>
+				)}
 			</div>
 		);
 	}

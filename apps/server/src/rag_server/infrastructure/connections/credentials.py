@@ -1,3 +1,4 @@
+import re
 from collections.abc import Mapping
 from urllib.parse import urlsplit
 
@@ -6,6 +7,8 @@ from pydantic import JsonValue, TypeAdapter, ValidationError
 from rag_sdk.core.schemas import JsonObject
 from rag_server.infrastructure.catalogs.provider_catalog import PROVIDER_CATALOG
 from rag_server.infrastructure.catalogs.schemas import (
+    LANGUAGE_MODEL_CAPABILITIES,
+    ProviderCapability,
     ProviderCredentials,
     ProviderType,
     ProviderTypeSpec,
@@ -33,6 +36,9 @@ AWS_PROFILE_VARIABLE = "AWS_PROFILE"
 GOOGLE_APPLICATION_CREDENTIALS_VARIABLE = "GOOGLE_APPLICATION_CREDENTIALS"
 AWS_PROFILE_SETTING = "aws_profile_name"
 VERTEX_CREDENTIALS_PATH_SETTING = "vertex_credentials_path"
+MODEL_IDS_FIELD = "models"
+MODEL_ID_SEPARATORS = re.compile(r"[,\n]")
+MODEL_ID_JOINER = ", "
 
 service_account_adapter = TypeAdapter(dict[str, JsonValue])
 AWS_ACCESS_KEY_ID_FIELD = "aws_access_key_id"
@@ -69,6 +75,23 @@ def parse_service_account_credentials(raw_credentials: str) -> JsonObject:
     return service_account
 
 
+def parse_model_ids(raw_model_ids: str) -> tuple[str, ...]:
+    model_ids = (model_id.strip() for model_id in MODEL_ID_SEPARATORS.split(raw_model_ids))
+    return tuple(dict.fromkeys(model_id for model_id in model_ids if model_id))
+
+
+def normalized_model_ids(raw_model_ids: str) -> str:
+    return MODEL_ID_JOINER.join(parse_model_ids(raw_model_ids))
+
+
+def configured_model_ids(
+    settings: Mapping[str, str], capability: ProviderCapability
+) -> tuple[str, ...]:
+    if capability not in LANGUAGE_MODEL_CAPABILITIES:
+        return ()
+    return parse_model_ids(settings.get(MODEL_IDS_FIELD, ""))
+
+
 def credential_field_arguments(
     spec: ProviderTypeSpec, credentials: ProviderCredentials
 ) -> JsonObject:
@@ -79,7 +102,7 @@ def credential_field_arguments(
             if field_spec.is_secret
             else credentials.connection.settings.get(field_spec.name)
         )
-        if not field_value:
+        if not field_value or field_spec.kind is CredentialFieldKind.MODEL_LIST:
             continue
         if field_spec.kind is CredentialFieldKind.URL:
             field_value = validate_api_base(field_value)

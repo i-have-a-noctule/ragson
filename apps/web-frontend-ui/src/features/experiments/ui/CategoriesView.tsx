@@ -1,3 +1,4 @@
+import type { UseQueryResult } from "@tanstack/react-query";
 import { Grid3x3, LayoutGrid, Target } from "lucide-react";
 import { useStrategyDirectory } from "@/features/strategies";
 import { categoryLabel } from "@/features/testsets";
@@ -28,18 +29,15 @@ import {
 	categoryMetricColumn,
 	categoryWinRates,
 } from "../model/category-comparison";
+import { contenderLabel } from "../model/contender-labels";
 import type { ExperimentDetailSearch } from "../model/experiment-detail-search";
-import type { Experiment } from "../model/experiment-types";
+import type { Experiment, ExperimentReport } from "../model/experiment-types";
 import {
 	formatColumnValue,
 	isUnitInterval,
 	type ScoreboardColumn,
 } from "../model/scoreboard-columns";
-import {
-	contenderLabel,
-	type ScoringRule,
-	type TieBreak,
-} from "../model/tournament";
+import { ReportGate } from "./ReportGate";
 
 function CategoryMatrix({
 	experiment,
@@ -121,16 +119,14 @@ function CategoryMatrix({
 
 interface CategoriesViewProps {
 	experiment: Experiment;
-	tieBreak: TieBreak;
-	rule: ScoringRule;
+	reportQuery: UseQueryResult<ExperimentReport>;
 	metric: string | undefined;
 	onSearch: (next: Partial<ExperimentDetailSearch>) => void;
 }
 
 export function CategoriesView({
 	experiment,
-	tieBreak,
-	rule,
+	reportQuery,
 	metric,
 	onSearch,
 }: CategoriesViewProps) {
@@ -143,7 +139,6 @@ export function CategoriesView({
 				category.
 			</EmptyState>
 		);
-	const winRateRows = categoryWinRates(experiment, tieBreak, rule);
 	const isTournament = experiment.contenders.length > 1;
 	return (
 		<PanelGrid label="Categories">
@@ -194,14 +189,18 @@ export function CategoriesView({
 					titleId="experiment-category-win-rate-title"
 					span={5}
 				>
-					<CategoryMatrix
-						experiment={experiment}
-						rows={winRateRows}
-						label="Average win rate per category and contender"
-						direction="higher"
-						format={formatPercent}
-						hasMeter
-					/>
+					<ReportGate query={reportQuery} label="Loading the win rates">
+						{(report) => (
+							<CategoryMatrix
+								experiment={experiment}
+								rows={categoryWinRates(report)}
+								label="Average win rate per category and contender"
+								direction="higher"
+								format={formatPercent}
+								hasMeter
+							/>
+						)}
+					</ReportGate>
 					<p className="hint">
 						The average win rate against every other contender, on the cases of
 						that category only.

@@ -10,43 +10,39 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/shared/ui/table";
+import { contenderLabel } from "../model/contender-labels";
 import type {
 	Contender,
-	EvaluationCaseResult,
+	RivalrySummary,
+	Standing,
 	StrategyScorecard,
 } from "../model/experiment-types";
-import {
-	contenderLabel,
-	duel,
-	type ScoringRule,
-	type Standing,
-	type TieBreak,
-} from "../model/tournament";
+import { rowsWithContenders } from "../model/report-contenders";
+import { pairingRecordOf } from "../model/win-rate-matrix";
 
 const PERCENT = 100;
 const TINT_BASE_PERCENT = 10;
 const TINT_RANGE_PERCENT = 60;
+const EVEN_WIN_RATE = 0.5;
 
 /** The cell tint: violet when the row wins most cases, coral when it loses most, stronger further from even. */
 const cellTint = (winRate: number) => {
 	const strength = Math.round(
-		TINT_BASE_PERCENT + Math.abs(winRate - 0.5) * 2 * TINT_RANGE_PERCENT,
+		TINT_BASE_PERCENT +
+			(Math.abs(winRate - EVEN_WIN_RATE) / EVEN_WIN_RATE) * TINT_RANGE_PERCENT,
 	);
-	const color = winRate >= 0.5 ? "var(--accent-brand)" : "var(--status-error)";
+	const color =
+		winRate >= EVEN_WIN_RATE ? "var(--accent-brand)" : "var(--status-error)";
 	return `color-mix(in srgb, ${color} ${strength}%, transparent)`;
 };
 
 export function WinRateMatrix({
 	contenders,
-	cases,
-	tieBreak,
-	rule,
+	rivalries,
 	onOpenDuel,
 }: {
 	contenders: readonly Contender[];
-	cases: readonly EvaluationCaseResult[];
-	tieBreak: TieBreak;
-	rule: ScoringRule;
+	rivalries: readonly RivalrySummary[];
 	onOpenDuel: (firstId: string, secondId: string) => void;
 }) {
 	const directory = useStrategyDirectory();
@@ -85,32 +81,30 @@ export function WinRateMatrix({
 										<span className="win-rate-diagonal" aria-hidden="true" />
 									</TableCell>
 								);
-							const result = duel(
-								cases,
+							const record = pairingRecordOf(
+								rivalries,
 								row.contender_id,
 								column.contender_id,
-								tieBreak,
-								rule,
 							);
-							const notJudgedNote = result.notJudged.length
-								? ` ${result.notJudged.length} not judged.`
+							const notJudgedNote = record?.notJudged
+								? ` ${record.notJudged} not judged.`
 								: "";
 							return (
 								<TableCell key={column.contender_id}>
-									{result.winRate === null ? (
+									{record === null ? (
 										<span className="win-rate-empty">No shared cases</span>
 									) : (
 										<button
 											type="button"
 											className="win-rate-cell"
-											style={{ "--cell-tint": cellTint(result.winRate) }}
+											style={{ "--cell-tint": cellTint(record.winRate) }}
 											title={notJudgedNote.trim() || undefined}
-											aria-label={`${rowPosition + 1} against ${columnPosition + 1}: wins ${formatPercent(result.winRate)} of ${result.shared} cases.${notJudgedNote} Open the cases.`}
+											aria-label={`${rowPosition + 1} against ${columnPosition + 1}: wins ${formatPercent(record.winRate)} of ${record.shared} cases.${notJudgedNote} Open the cases.`}
 											onClick={() =>
 												onOpenDuel(row.contender_id, column.contender_id)
 											}
 										>
-											{Math.round(result.winRate * PERCENT)}%
+											{Math.round(record.winRate * PERCENT)}%
 										</button>
 									)}
 								</TableCell>
@@ -125,15 +119,17 @@ export function WinRateMatrix({
 
 export function StandingsList({
 	standings,
+	contenders,
 	scorecards,
 }: {
 	standings: readonly Standing[];
+	contenders: readonly Contender[];
 	scorecards: readonly StrategyScorecard[];
 }) {
 	const directory = useStrategyDirectory();
 	return (
 		<ol className="standings">
-			{standings.map((standing, rank) => {
+			{rowsWithContenders(standings, contenders).map((standing, rank) => {
 				const scorecard = scorecards.find(
 					(candidate) =>
 						candidate.contender_id === standing.contender.contender_id,
@@ -174,10 +170,10 @@ export function StandingsList({
 								? `${standing.beaten} W · ${standing.lost} L`
 								: "No cases yet"}
 						</span>
-						{standing.averageWinRate !== null && (
+						{standing.average_win_rate !== null && (
 							<Meter
-								fraction={standing.averageWinRate}
-								label={`Average win rate ${formatPercent(standing.averageWinRate)}`}
+								fraction={standing.average_win_rate}
+								label={`Average win rate ${formatPercent(standing.average_win_rate)}`}
 								isBest={isChampion}
 							/>
 						)}

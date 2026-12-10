@@ -12,6 +12,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/shared/ui/table";
+import { contenderLabelOf } from "../model/contender-labels";
 import type { Experiment, MetricSummary } from "../model/experiment-types";
 import {
 	bestContenderOf,
@@ -22,7 +23,6 @@ import {
 	summaryOf,
 	visibleGroups,
 } from "../model/scoreboard-columns";
-import { contenderLabelOf } from "../model/tournament";
 
 function coverageText(summary: MetricSummary) {
 	return summary.total_count == null

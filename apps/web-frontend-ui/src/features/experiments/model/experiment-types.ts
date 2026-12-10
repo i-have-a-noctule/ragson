@@ -36,6 +36,27 @@ export type RunStatus = Schemas["RunStatus"];
 
 export type Contender = Schemas["Contender"];
 
+export type ExperimentReport = Schemas["ExperimentReport"];
+export type DuelReport = Schemas["DuelReport"];
+export type CaseOutcome = Schemas["CaseOutcome"];
+export type ContenderOutcome = Schemas["ContenderOutcome"];
+export type Verdict = Schemas["Verdict"];
+export type Standing = Schemas["Standing"];
+export type RivalrySummary = Schemas["RivalrySummary"];
+export type QualityFrontier = Schemas["QualityFrontier"];
+export type FrontierPoint = Schemas["FrontierPoint"];
+export type FrontierStep = Schemas["FrontierStep"];
+export type RunProgress = Schemas["RunProgress"];
+export type TieBreak = Schemas["TieBreak"];
+export type PriceAxis = Schemas["PriceAxis"];
+export type ScoringRule = Schemas["ScoringRule"];
+
+/** The row contender of a win-rate cell, then its column contender. */
+export interface DuelPairing {
+	firstContenderId: string;
+	secondContenderId: string;
+}
+
 // Each contender sends only its changed strategy parameters and enrichment settings; the backend
 // fills in the rest.
 export type ContenderRequest = Omit<

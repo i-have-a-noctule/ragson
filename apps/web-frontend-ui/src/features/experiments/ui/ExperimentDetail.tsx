@@ -30,59 +30,62 @@ import { StatusPill } from "@/shared/ui/StatusPill";
 import { useRescoreExperiment } from "../api/experiment-mutations";
 import {
 	experimentQueryOptions,
+	experimentReportQueryOptions,
 	useExperiments,
 } from "../api/experiment-queries";
+import { contenderLabel } from "../model/contender-labels";
 import type { ExperimentDetailSearch } from "../model/experiment-detail-search";
 import {
 	EXPERIMENT_STATUS_PILLS,
-	experimentProgress,
 	isExperimentActive,
 } from "../model/experiment-status";
-import type { Experiment } from "../model/experiment-types";
+import type {
+	Experiment,
+	ExperimentReport,
+	TieBreak,
+} from "../model/experiment-types";
+import { contenderById } from "../model/report-contenders";
 import { DEFAULT_RESULT_VIEW } from "../model/result-views";
-import {
-	closestRivalry,
-	contenderLabel,
-	rivalries,
-	type ScoringRule,
-	scoringRuleOf,
-	shareDecidedByAnswer,
-	standings,
-	type TieBreak,
-} from "../model/tournament";
+import { scoringRuleOf } from "../model/run-quality";
+import { DEFAULT_TIE_BREAK } from "../model/tie-break";
 import { CategoriesView } from "./CategoriesView";
 import { LatencyView } from "./LatencyView";
 import { OverviewView } from "./OverviewView";
 import { QuestionsView } from "./QuestionsView";
+import { ReportGate } from "./ReportGate";
 import { ResultTabs } from "./ResultTabs";
 import { ScoreboardView } from "./ScoreboardView";
 
 const FAILED_STATUS = "failed";
-const DEFAULT_TIE_BREAK: TieBreak = "latency";
 
 const counted = (count: number, singular: string, plural: string) =>
 	`${formatInt(count)} ${count === 1 ? singular : plural}`;
 
 function TournamentTiles({
 	experiment,
-	tieBreak,
-	rule,
+	report,
 	numbers,
 }: {
 	experiment: Experiment;
-	tieBreak: TieBreak;
-	rule: ScoringRule;
+	report: ExperimentReport;
 	numbers: ReadonlyMap<string, number>;
 }) {
 	const directory = useStrategyDirectory();
-	const { contenders, cases } = experiment;
-	const isTournament = contenders.length > 1;
-	const progress = experimentProgress(experiment);
-	const ranking = standings(contenders, cases, tieBreak, rule);
-	const pairs = rivalries(contenders, cases, tieBreak, rule);
-	const champion = ranking[0]?.played ? ranking[0] : null;
-	const closest = closestRivalry(pairs);
-	const decidedByAnswer = shareDecidedByAnswer(pairs);
+	const contenders = contenderById(experiment.contenders);
+	const isTournament = experiment.contenders.length > 1;
+	const { progress, closest_rivalry: closest } = report;
+	const champion = report.standings[0]?.played ? report.standings[0] : null;
+	const championContender = champion
+		? contenders.get(champion.contender_id)
+		: undefined;
+	const closestWinRate = closest
+		? (report.rivalries.find(
+				(rivalry) =>
+					rivalry.first_contender_id === closest.first_contender_id &&
+					rivalry.second_contender_id === closest.second_contender_id,
+			)?.win_rate ?? null)
+		: null;
+	const decidedByAnswer = report.share_decided_by_answer;
 	return (
 		<StatTiles label="Tournament summary">
 			{isTournament && (
@@ -94,18 +97,18 @@ function TournamentTiles({
 						champion ? `${champion.beaten} W · ${champion.lost} L` : "None yet"
 					}
 					note={
-						champion
-							? `${champion.number}. ${contenderLabel(champion.contender, directory)}`
+						champion && championContender
+							? `${champion.number}. ${contenderLabel(championContender, directory)}`
 							: "Waiting for shared cases"
 					}
 				/>
 			)}
-			{isTournament && closest?.duel.winRate != null && (
+			{isTournament && closest && closestWinRate !== null && (
 				<StatTile
 					icon={Swords}
 					label="Closest rivalry"
-					value={formatPercent(closest.duel.winRate)}
-					note={`${numbers.get(closest.first.contender_id)} against ${numbers.get(closest.second.contender_id)}`}
+					value={formatPercent(closestWinRate)}
+					note={`${numbers.get(closest.first_contender_id)} against ${numbers.get(closest.second_contender_id)}`}
 				/>
 			)}
 			{isTournament && decidedByAnswer !== null && (
@@ -113,20 +116,35 @@ function TournamentTiles({
 					icon={CheckCheck}
 					label="Decided by quality"
 					value={formatPercent(decidedByAnswer)}
-					note={`The tie-break decided the rest (${tieBreak})`}
+					note={`The tie-break decided the rest (${report.tie_break})`}
 				/>
 			)}
 			<StatTile
 				icon={Activity}
 				label="Answers scored"
-				value={`${formatInt(progress.finishedRuns)} / ${formatInt(progress.totalRuns)}`}
+				value={`${formatInt(progress.finished_runs)} / ${formatInt(progress.total_runs)}`}
 				note={
 					isExperimentActive(experiment.status)
 						? "The tables update as cases finish"
-						: `${formatInt(progress.failedRuns)} failed`
+						: `${formatInt(progress.failed_runs)} failed`
 				}
 			/>
 		</StatTiles>
+	);
+}
+
+function RunsProgress({ report }: { report: ExperimentReport }) {
+	const { finished_runs: finishedRuns, total_runs: totalRuns } =
+		report.progress;
+	return (
+		<ProgressBar
+			motion="merge"
+			percent={
+				totalRuns === 0 ? null : (finishedRuns / totalRuns) * PERCENT_MAX
+			}
+			label="Runs finished"
+			caption={`${formatInt(finishedRuns)} / ${formatInt(totalRuns)} runs finished`}
+		/>
 	);
 }
 
@@ -141,11 +159,14 @@ export function ExperimentDetail({
 }: ExperimentDetailProps) {
 	const navigate = useNavigate();
 	const experimentQuery = useQuery(experimentQueryOptions(experimentId));
+	const tieBreak: TieBreak = search.tie ?? DEFAULT_TIE_BREAK;
+	const reportQuery = useQuery(
+		experimentReportQueryOptions(experimentId, tieBreak),
+	);
 	const experiments = useExperiments();
 	const testsets = useTestsets();
 	const knowledgeBases = useKnowledgeBases();
 	const rescore = useRescoreExperiment(experimentId);
-	const tieBreak = search.tie ?? DEFAULT_TIE_BREAK;
 	const view = search.view ?? DEFAULT_RESULT_VIEW;
 	const updateSearch = (next: Partial<ExperimentDetailSearch>) =>
 		void navigate({
@@ -193,7 +214,6 @@ export function ExperimentDetail({
 		(candidate) => candidate.id === experiment.knowledge_base_id,
 	);
 	const isActive = isExperimentActive(experiment.status);
-	const progress = experimentProgress(experiment);
 	const statusPill = EXPERIMENT_STATUS_PILLS[experiment.status];
 	const rule = scoringRuleOf(experiment);
 	const numbers = new Map(
@@ -276,24 +296,18 @@ export function ExperimentDetail({
 					This experiment failed. Check the backend logs for the failing runs.
 				</Alert>
 			)}
-			<TournamentTiles
-				experiment={experiment}
-				tieBreak={tieBreak}
-				rule={rule}
-				numbers={numbers}
-			/>
-			{isActive && (
-				<ProgressBar
-					motion="merge"
-					percent={
-						progress.totalRuns === 0
-							? null
-							: (progress.finishedRuns / progress.totalRuns) * PERCENT_MAX
-					}
-					label="Runs finished"
-					caption={`${formatInt(progress.finishedRuns)} / ${formatInt(progress.totalRuns)} runs finished`}
-				/>
-			)}
+			<ReportGate query={reportQuery} label="Loading the tournament summary">
+				{(report) => (
+					<>
+						<TournamentTiles
+							experiment={experiment}
+							report={report}
+							numbers={numbers}
+						/>
+						{isActive && <RunsProgress report={report} />}
+					</>
+				)}
+			</ReportGate>
 			<ResultTabs
 				view={view}
 				onViewChange={(nextView) => updateSearch({ view: nextView })}
@@ -301,6 +315,7 @@ export function ExperimentDetail({
 				{view === "overview" && (
 					<OverviewView
 						experiment={experiment}
+						reportQuery={reportQuery}
 						tieBreak={tieBreak}
 						rule={rule}
 						numbers={numbers}
@@ -317,8 +332,7 @@ export function ExperimentDetail({
 				{view === "categories" && (
 					<CategoriesView
 						experiment={experiment}
-						tieBreak={tieBreak}
-						rule={rule}
+						reportQuery={reportQuery}
 						metric={search.metric}
 						onSearch={updateSearch}
 					/>

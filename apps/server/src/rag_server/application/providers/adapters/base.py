@@ -19,6 +19,7 @@ from rag_server.application.providers.errors import LiveModelListingError
 from rag_server.application.providers.model_options import (
     EMPTY_LIVE_LISTING_ERROR,
     bare_model_id,
+    configured_option,
     cost_map_catalog_options,
     deduplicated,
     live_listing_arguments,
@@ -33,6 +34,7 @@ from rag_server.infrastructure.catalogs.schemas import (
     ProviderCredentials,
     ProviderTypeSpec,
 )
+from rag_server.infrastructure.connections.credentials import configured_model_ids
 from rag_server.infrastructure.connections.schemas import OpenRouterModelInfo
 
 # Direct providers name versions with dashes (claude-opus-5-5); OpenRouter uses dots (5.5).
@@ -98,7 +100,14 @@ class ProviderAdapter(ABC):
             if lists_live_models
             else []
         )
-        return deduplicated([*live_options, *self.catalog_options(request)])
+        configured_options = [
+            configured_option(spec, request.capability, model_id)
+            for model_id in configured_model_ids(
+                request.credentials.connection.settings, request.capability
+            )
+        ]
+        catalog_options = [] if configured_options else self.catalog_options(request)
+        return deduplicated([*configured_options, *live_options, *catalog_options])
 
     def catalog_options(self, request: ModelListingRequest) -> list[ProviderModelOption]:
         return cost_map_catalog_options(request.spec, request.capability)
