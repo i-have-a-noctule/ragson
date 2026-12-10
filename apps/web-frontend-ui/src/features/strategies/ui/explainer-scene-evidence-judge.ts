@@ -1,10 +1,4 @@
-import {
-	HYBRID_RANKING,
-	JUDGE_VERDICTS,
-	type PassageId,
-	SAMPLE_PASSAGES,
-} from "../model/explainer-sample";
-import { clipText } from "../model/explainer-text";
+import { clipText } from "@/shared/lib/explainer-text";
 import {
 	box,
 	COLOR,
@@ -14,7 +8,13 @@ import {
 	hidden,
 	label,
 	svg,
-} from "./explainer-drawing";
+} from "@/shared/ui/explainer/explainer-drawing";
+import {
+	HYBRID_RANKING,
+	JUDGE_VERDICTS,
+	type PassageId,
+	SAMPLE_PASSAGES,
+} from "../model/explainer-sample";
 
 const CARD_WIDTH = 210;
 const CARD_HEIGHT = 38;

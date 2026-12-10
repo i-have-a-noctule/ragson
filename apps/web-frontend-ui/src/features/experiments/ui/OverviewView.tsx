@@ -1,6 +1,7 @@
 import type { UseQueryResult } from "@tanstack/react-query";
-import { Grid3x3 } from "lucide-react";
+import { Grid3x3, Info } from "lucide-react";
 import { formatPercent } from "@/shared/lib/format";
+import { IconButton } from "@/shared/ui/IconButton";
 import { Panel, PanelGrid } from "@/shared/ui/Panel";
 import {
 	duelKey,
@@ -18,9 +19,10 @@ import { DuelDrawer } from "./DuelDrawer";
 import { PriceOfQualityPanel } from "./PriceOfQualityPanel";
 import { ReportGate } from "./ReportGate";
 import { WinRateMatrix } from "./TournamentPanels";
-import { VerdictPanel } from "./VerdictPanel";
+import { VerdictPanel, WINNER_EXPLAINER_LABEL } from "./VerdictPanel";
 
 const PERCENT = 100;
+const WINNER_TOPIC = "winner";
 
 function HeadToHeadNote({
 	report,
@@ -55,6 +57,7 @@ function ReportPanels({
 	names,
 	search,
 	onSearch,
+	onExplainWinner,
 }: {
 	experiment: Experiment;
 	report: ExperimentReport;
@@ -63,12 +66,18 @@ function ReportPanels({
 	names: ReadonlyMap<string, string>;
 	search: ExperimentDetailSearch;
 	onSearch: (next: Partial<ExperimentDetailSearch>) => void;
+	onExplainWinner: () => void;
 }) {
 	const { contenders } = experiment;
 	const axis = search.axis ?? report.default_price_axis;
 	return (
 		<>
-			<VerdictPanel verdict={report.verdict} names={names} rule={rule} />
+			<VerdictPanel
+				verdict={report.verdict}
+				names={names}
+				rule={rule}
+				onExplainWinner={onExplainWinner}
+			/>
 			<PriceOfQualityPanel
 				verdict={report.verdict}
 				frontier={report.frontiers[axis]}
@@ -82,6 +91,13 @@ function ReportPanels({
 					icon={Grid3x3}
 					title="Head to head: share of cases the row wins"
 					titleId="experiment-head-to-head-title"
+					aside={
+						<IconButton
+							icon={Info}
+							label={WINNER_EXPLAINER_LABEL}
+							onClick={onExplainWinner}
+						/>
+					}
 				>
 					<WinRateMatrix
 						contenders={contenders}
@@ -106,6 +122,7 @@ interface OverviewViewProps {
 	names: ReadonlyMap<string, string>;
 	search: ExperimentDetailSearch;
 	onSearch: (next: Partial<ExperimentDetailSearch>) => void;
+	onExplain: (metric: string) => void;
 }
 
 /** The answer first: the verdict and the price of quality, then the head to head evidence. */
@@ -117,6 +134,7 @@ export function OverviewView({
 	names,
 	search,
 	onSearch,
+	onExplain,
 }: OverviewViewProps) {
 	const { contenders } = experiment;
 	const openPair = duelPair(
@@ -141,6 +159,7 @@ export function OverviewView({
 							names={names}
 							search={search}
 							onSearch={onSearch}
+							onExplainWinner={() => onExplain(WINNER_TOPIC)}
 						/>
 					)}
 				</ReportGate>

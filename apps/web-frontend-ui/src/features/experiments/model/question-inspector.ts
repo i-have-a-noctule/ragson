@@ -3,7 +3,6 @@ import {
 	type EnrichmentStep,
 	type EnrichmentTechnique,
 } from "@/features/strategies";
-import { formatScore } from "@/shared/lib/format";
 import { orderByCategory } from "./case-verdicts";
 import type {
 	EvaluationCaseResult,
@@ -12,12 +11,8 @@ import type {
 	ScoringRule,
 	StrategyRun,
 } from "./experiment-types";
+import { formatMetricValue, metricLabelOf } from "./metric-displays";
 import { isRightAnswer, qualityOf } from "./run-quality";
-import {
-	formatColumnValue,
-	MEAN_COLUMNS,
-	type ScoreFormat,
-} from "./scoreboard-columns";
 
 export type QuestionVerdict =
 	| "correct"
@@ -204,39 +199,8 @@ export interface InspectedRun {
 	costUsd: number | null;
 }
 
-interface MetricDisplay {
-	label: string;
-	format: ScoreFormat;
-}
-
-const METRICS_OUTSIDE_THE_SCOREBOARD: Record<string, MetricDisplay> = {
-	citations_outside_context_count: {
-		label: "Citations outside context",
-		format: "count",
-	},
-	question_context_similarity: {
-		label: "Question-context similarity",
-		format: "score",
-	},
-	over_refusal: { label: "Over-refusal", format: "score" },
-	cross_strategy_agreement: { label: "Agreement with others", format: "score" },
-	tool_call_count: { label: "Tool calls", format: "count" },
-	duplicate_search_count: { label: "Duplicate searches", format: "count" },
-	evidence_path_score: { label: "Evidence path", format: "score" },
-};
-
-const METRIC_DISPLAYS = new Map<string, MetricDisplay>([
-	...Object.entries(METRICS_OUTSIDE_THE_SCOREBOARD),
-	...MEAN_COLUMNS.map((scoreColumn): [string, MetricDisplay] => [
-		scoreColumn.metric,
-		scoreColumn,
-	]),
-]);
-
 function scoreText(metric: string, value: number | null | undefined) {
-	if (value == null) return null;
-	const display = METRIC_DISPLAYS.get(metric);
-	return display ? formatColumnValue(display, value) : formatScore(value);
+	return value == null ? null : formatMetricValue(metric, value);
 }
 
 function scoreRowOf(
@@ -247,7 +211,7 @@ function scoreRowOf(
 	const evaluation = run.evaluation;
 	return {
 		metric,
-		label: METRIC_DISPLAYS.get(metric)?.label ?? metric,
+		label: metricLabelOf(metric),
 		text: scoreText(metric, value),
 		reason: evaluation?.metric_reasons?.[metric] ?? null,
 		error: evaluation?.metric_errors?.[metric] ?? null,

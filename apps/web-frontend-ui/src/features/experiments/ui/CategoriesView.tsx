@@ -1,8 +1,9 @@
 import type { UseQueryResult } from "@tanstack/react-query";
-import { Grid3x3, LayoutGrid, Target } from "lucide-react";
+import { Grid3x3, Info, LayoutGrid, Target } from "lucide-react";
 import { categoryLabel } from "@/features/testsets";
 import { formatPercent } from "@/shared/lib/format";
 import { EmptyState } from "@/shared/ui/EmptyState";
+import { IconButton } from "@/shared/ui/IconButton";
 import { Label } from "@/shared/ui/label";
 import { Meter, Panel, PanelGrid } from "@/shared/ui/Panel";
 import {
@@ -124,6 +125,7 @@ interface CategoriesViewProps {
 	names: ReadonlyMap<string, string>;
 	metric: string | undefined;
 	onSearch: (next: Partial<ExperimentDetailSearch>) => void;
+	onExplain: (metric: string) => void;
 }
 
 export function CategoriesView({
@@ -131,6 +133,7 @@ export function CategoriesView({
 	reportQuery,
 	names,
 	metric,
+	onExplain,
 	onSearch,
 }: CategoriesViewProps) {
 	const metricColumn = categoryMetricColumn(metric);
@@ -169,6 +172,11 @@ export function CategoriesView({
 								))}
 							</SelectContent>
 						</Select>
+						<IconButton
+							icon={Info}
+							label={`How ${metricColumn.label} works`}
+							onClick={() => onExplain(metricColumn.metric)}
+						/>
 					</span>
 				}
 			>

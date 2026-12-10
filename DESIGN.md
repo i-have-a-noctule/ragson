@@ -237,7 +237,7 @@ Current map:
 
 | Section | Level 2 screens | Level 3 overlays |
 |---|---|---|
-| Experiments | New experiment (primary), experiment detail (tabs: Overview, Scoreboard, Latency, Categories, Questions, Details), the comparison of two experiments | The cases of one pairing (from a head to head cell), the answers to one question (Compare on a row of the Questions tab), the query enrichment techniques (from an info button in the Query column of New experiment, or its Contenders heading) |
+| Experiments | New experiment (primary), experiment detail (tabs: Overview, Scoreboard, Latency, Categories, Questions, Setup, Details), the comparison of two experiments | The cases of one pairing (from a head to head cell), the answers to one question (Compare on a row of the Questions tab), the query enrichment techniques (from an info button in the Query column of New experiment, or its Contenders heading), how a metric works (an info button on a Scoreboard header, the Categories metric or the Head to head heading, or How metrics work and How we pick a winner) |
 | Knowledge bases | New knowledge base (primary), build an index (a Build index action on each ready row, or the Indexes tab of the details), knowledge base details (tabs: Files, Indexes, Details) | Default index chooser, file handling explainer, chunking explainer, chunking preview |
 | Testsets | New testset (primary), generate a testset, testset editor (tabs: Cases, How it was made, Experiments, Details) | None (a testset keeps the knowledge base it was written for) |
 | Architectures | None (the selected architecture is a level 1 selection) | None |

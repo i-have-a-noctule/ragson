@@ -1,13 +1,13 @@
 import { Check } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { Button } from "@/shared/ui/button";
+import { ExplainerPlayer } from "@/shared/ui/explainer/ExplainerPlayer";
 import { SideDrawer } from "@/shared/ui/SideDrawer";
 import {
 	ENRICHMENT_COPY,
 	ENRICHMENT_ORDER,
 	type EnrichmentTechnique,
 } from "../model/query-enrichment";
-import { ExplainerPlayer } from "./ExplainerPlayer";
 import { ENRICHMENT_SCENES } from "./enrichment-scenes";
 
 interface QueryEnrichmentExplainerProps {

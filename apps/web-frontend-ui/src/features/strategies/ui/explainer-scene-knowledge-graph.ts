@@ -1,5 +1,4 @@
-import { SAMPLE_QUESTION } from "../model/explainer-sample";
-import { clipText } from "../model/explainer-text";
+import { clipText } from "@/shared/lib/explainer-text";
 import {
 	box,
 	COLOR,
@@ -11,7 +10,8 @@ import {
 	pill,
 	strokePath,
 	svg,
-} from "./explainer-drawing";
+} from "@/shared/ui/explainer/explainer-drawing";
+import { SAMPLE_QUESTION } from "../model/explainer-sample";
 
 // Mirrors the knowledge graph defaults in rag_sdk/retrieval/schemas.py (max_hops 1, decay 0.5).
 const NEIGHBOR_SCORE_DECAY = 0.5;

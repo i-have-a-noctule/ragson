@@ -1,5 +1,4 @@
-import { DECOMPOSITION_SAMPLE } from "../model/enrichment-explainer-sample";
-import { wrapWords } from "../model/explainer-text";
+import { wrapWords } from "@/shared/lib/explainer-text";
 import {
 	activate,
 	box,
@@ -13,7 +12,8 @@ import {
 	questionCard,
 	stageNode,
 	strokePath,
-} from "./explainer-drawing";
+} from "@/shared/ui/explainer/explainer-drawing";
+import { DECOMPOSITION_SAMPLE } from "../model/enrichment-explainer-sample";
 
 const QUESTION_X = 100;
 const CENTER_Y = 230;

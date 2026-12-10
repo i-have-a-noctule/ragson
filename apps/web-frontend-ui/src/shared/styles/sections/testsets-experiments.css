@@ -1650,3 +1650,82 @@
 	max-height: 420px;
 	overflow-y: auto;
 }
+
+/* Metric explainer: the drawer of the result screen and the Metrics tab of Architectures. */
+.metric-explainer {
+	display: grid;
+	align-content: start;
+	gap: var(--spacing-24);
+	min-width: 0;
+}
+
+.metric-explainer-picker,
+.metric-explainer-aside,
+.metric-head {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-8);
+}
+
+.metric-explainer-aside {
+	flex-wrap: wrap;
+	gap: var(--spacing-12);
+}
+
+.metric-explainer-body {
+	display: grid;
+	gap: var(--spacing-12);
+	font-size: var(--text-body-sm);
+	line-height: var(--leading-body-sm);
+}
+
+.metric-explainer-formula {
+	color: var(--text-strong);
+	overflow-wrap: anywhere;
+}
+
+/* A header keeps its height: the info button is smaller than the 36px icon rung. */
+.btn-icon.metric-info-button {
+	width: 24px;
+	height: 24px;
+	min-height: 24px;
+}
+
+.btn-icon.metric-info-button svg {
+	width: 14px;
+	height: 14px;
+}
+
+/* Setup tab: the settings of every contender side by side, a change from the baseline in violet. */
+.setup-contender-head {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	white-space: nowrap;
+	text-transform: none;
+	letter-spacing: normal;
+	color: var(--text-strong);
+}
+
+.setup-group-row th {
+	padding-top: var(--spacing-16);
+	font-size: var(--text-caption);
+	line-height: var(--leading-caption);
+	font-weight: var(--font-weight-medium);
+	letter-spacing: var(--tracking-eyebrow);
+	text-transform: uppercase;
+	color: var(--text-subtle);
+}
+
+.setup-cell {
+	white-space: nowrap;
+	color: var(--text-body);
+}
+
+.setup-cell[data-tone="changed"] {
+	color: var(--accent-brand);
+}
+
+.setup-cell[data-tone="absent"] {
+	color: var(--text-subtle);
+}

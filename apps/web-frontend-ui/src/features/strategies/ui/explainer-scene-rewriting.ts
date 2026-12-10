@@ -1,5 +1,4 @@
-import { REWRITING_SAMPLE } from "../model/enrichment-explainer-sample";
-import { wrapWords } from "../model/explainer-text";
+import { wrapWords } from "@/shared/lib/explainer-text";
 import {
 	activate,
 	box,
@@ -15,7 +14,8 @@ import {
 	stageNode,
 	strokePath,
 	svg,
-} from "./explainer-drawing";
+} from "@/shared/ui/explainer/explainer-drawing";
+import { REWRITING_SAMPLE } from "../model/enrichment-explainer-sample";
 
 const QUESTION_X = 110;
 const LANE_Y = 130;

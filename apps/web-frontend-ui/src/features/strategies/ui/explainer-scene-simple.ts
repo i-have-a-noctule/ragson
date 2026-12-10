@@ -1,9 +1,4 @@
-import {
-	type PassageId,
-	SAMPLE_PASSAGES,
-	VECTOR_RANKING,
-} from "../model/explainer-sample";
-import { clipText } from "../model/explainer-text";
+import { clipText } from "@/shared/lib/explainer-text";
 import {
 	box,
 	COLOR,
@@ -15,7 +10,12 @@ import {
 	pill,
 	strokePath,
 	svg,
-} from "./explainer-drawing";
+} from "@/shared/ui/explainer/explainer-drawing";
+import {
+	type PassageId,
+	SAMPLE_PASSAGES,
+	VECTOR_RANKING,
+} from "../model/explainer-sample";
 
 const QUERY = { x: 330, y: 180 };
 const TOP_K = 5;

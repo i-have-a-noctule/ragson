@@ -1,0 +1,252 @@
+import { describe, expect, it } from "vitest";
+import type { IndexInfo } from "@/features/knowledge-bases";
+import type {
+	EnrichmentTechniqueCatalog,
+	ParameterSpec,
+	StrategyParameterCatalog,
+} from "@/features/strategies";
+import {
+	changedCountsOf,
+	contenderSetupGroups,
+	NOT_USED,
+	type SetupGroup,
+} from "./contender-setup";
+import type { Contender } from "./experiment-types";
+
+const SIMPLE_PARAMETERS = {
+	top_k: 5,
+	answer_generator: "single_prompt",
+	minimum_passage_score: 0,
+} as const;
+
+const HYBRID_PARAMETERS = {
+	...SIMPLE_PARAMETERS,
+	rank_fusion: "reciprocal_rank_fusion",
+	rank_fusion_smoothing_constant: 60,
+	semantic_fusion_weight: 1,
+	lexical_fusion_weight: 1,
+	lexical_text_weight: 1,
+	lexical_heading_weight: 1,
+	lexical_title_weight: 1,
+	retriever_candidate_count: 20,
+} as const;
+
+const integerSpec = (name: string, title: string): ParameterSpec => ({
+	name,
+	title,
+	type: "integer",
+	default: 0,
+	description: "",
+	options: [],
+	recommended_range: "",
+	sources: [],
+});
+
+const catalog = (
+	strategy: "simple" | "hybrid_bm25",
+	label: string,
+	parameters: ParameterSpec[],
+): StrategyParameterCatalog => ({
+	strategy,
+	label,
+	short_label: label,
+	description: "",
+	pipeline: [
+		[{ id: "vector", label: "Vector", kind: "retrieval", parameter_names: [] }],
+	],
+	parameters,
+	available: true,
+	unavailable_reason: null,
+});
+
+const directory = new Map([
+	[
+		"simple" as const,
+		catalog("simple", "Simple", [integerSpec("top_k", "Top k")]),
+	],
+	[
+		"hybrid_bm25" as const,
+		catalog("hybrid_bm25", "Hybrid BM25", [
+			integerSpec("top_k", "Top k"),
+			integerSpec("retriever_candidate_count", "Candidates"),
+		]),
+	],
+]);
+
+const enrichmentCatalog: EnrichmentTechniqueCatalog[] = [
+	{
+		technique: "decomposition",
+		label: "Decompose",
+		description: "",
+		available: true,
+		model_role: "enrichment_llm",
+		parameters: [integerSpec("maximum_sub_questions", "Sub-questions")],
+	},
+];
+
+const contender = (
+	overrides: Partial<Contender> & Pick<Contender, "contender_id">,
+): Contender => ({
+	name: overrides.contender_id,
+	strategy: "simple",
+	index_id: "default",
+	// The fixture fills only the architectures these tests use.
+	parameters: {
+		simple: SIMPLE_PARAMETERS,
+		hybrid_bm25: HYBRID_PARAMETERS,
+	} as unknown as Contender["parameters"],
+	query_enrichment: {},
+	provider_selections: {},
+	providers_used: [
+		{
+			role: "llm",
+			connection_id: "c",
+			provider_type: "openrouter",
+			model: "glm-5.3-flash",
+			via_fallback: false,
+		},
+		{
+			role: "embedding",
+			connection_id: "c",
+			provider_type: "openrouter",
+			model: "embed-fast",
+			via_fallback: false,
+		},
+	],
+	...overrides,
+});
+
+const index = (
+	indexId: string,
+	embeddingModel: string,
+	chunks: number,
+): IndexInfo => ({
+	index_id: indexId,
+	embedding_model: embeddingModel,
+	knowledge_base_id: "kb",
+	chunks,
+	is_default: indexId === "default",
+	status: "ready",
+	chunker: "whole_doc",
+	chunking: null,
+});
+
+const baseline = contender({ contender_id: "baseline" });
+const proContender = contender({
+	contender_id: "pro",
+	index_id: "sentence",
+	provider_selections: {
+		embedding: { connection_id: "c", model: "embed-pro" },
+	},
+	providers_used: [
+		{
+			role: "llm",
+			connection_id: "c",
+			provider_type: "openrouter",
+			model: "glm-5.3-flash",
+			via_fallback: false,
+		},
+		{
+			role: "embedding",
+			connection_id: "c",
+			provider_type: "openrouter",
+			model: "embed-pro",
+			via_fallback: false,
+		},
+	],
+});
+const hybrid = contender({
+	contender_id: "hybrid",
+	strategy: "hybrid_bm25",
+	query_enrichment: { decomposition: { maximum_sub_questions: 3 } },
+	providers_used: [
+		...(baseline.providers_used ?? []),
+		{
+			role: "enrichment_llm",
+			connection_id: "c",
+			provider_type: "openrouter",
+			model: "glm-5.3-flash",
+			via_fallback: true,
+		},
+	],
+});
+
+const groupsFor = (contenders: Contender[]) =>
+	contenderSetupGroups({
+		contenders,
+		baselineContenderId: "baseline",
+		enrichmentCatalog,
+		indexes: [
+			index("default", "embed-fast", 120),
+			index("sentence", "embed-pro", 300),
+		],
+		directory,
+	});
+
+const rowOf = (groups: SetupGroup[], groupId: string, rowId: string) =>
+	groups
+		.find((group) => group.id === groupId)
+		?.rows.find((row) => row.id === rowId);
+
+describe("contenderSetupGroups", () => {
+	it("marks the settings that differ from the baseline", () => {
+		const groups = groupsFor([baseline, proContender]);
+		expect(rowOf(groups, "architecture", "strategy")?.cells).toEqual([
+			{ text: "Simple", tone: "same" },
+			{ text: "Simple", tone: "same" },
+		]);
+		expect(rowOf(groups, "index", "embedding-model")?.cells).toEqual([
+			{ text: "embed-fast", tone: "same" },
+			{ text: "embed-pro", tone: "changed" },
+		]);
+		expect(
+			rowOf(groups, "index", "chunks")?.cells.map((cell) => cell.text),
+		).toEqual(["120", "300"]);
+	});
+
+	it("finds each index with the embedding model the contender searched with", () => {
+		const groups = groupsFor([
+			baseline,
+			contender({ contender_id: "gone", index_id: "sentence" }),
+		]);
+		expect(rowOf(groups, "index", "chunking")?.cells[1].text).toBe(
+			"No longer in the knowledge base",
+		);
+	});
+
+	it("shows a parameter as not used by an architecture that has none", () => {
+		const groups = groupsFor([baseline, hybrid]);
+		expect(
+			rowOf(groups, "parameters", "retriever_candidate_count")?.cells,
+		).toEqual([
+			{ text: NOT_USED, tone: "absent" },
+			{ text: "20", tone: "changed" },
+		]);
+		expect(rowOf(groups, "parameters", "top_k")?.cells[1].tone).toBe("same");
+	});
+
+	it("lists the enrichment techniques with their settings, and the model they call", () => {
+		const groups = groupsFor([baseline, hybrid]);
+		expect(rowOf(groups, "query-enrichment", "decomposition")?.cells).toEqual([
+			{ text: "Off", tone: "same" },
+			{ text: "On · Sub-questions 3", tone: "changed" },
+		]);
+		expect(rowOf(groups, "models", "enrichment_llm")?.cells[0].tone).toBe(
+			"absent",
+		);
+		expect(rowOf(groups, "models", "rerank")).toBeUndefined();
+	});
+
+	it("says None when no contender enriches the question", () => {
+		const groups = groupsFor([baseline, proContender]);
+		expect(rowOf(groups, "query-enrichment", "techniques")?.cells[0].text).toBe(
+			"None",
+		);
+	});
+
+	it("counts the changed settings of each contender", () => {
+		expect(changedCountsOf(groupsFor([baseline, proContender]))).toEqual([
+			0, 3,
+		]);
+	});
+});

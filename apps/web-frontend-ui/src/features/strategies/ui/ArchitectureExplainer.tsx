@@ -1,9 +1,9 @@
 import { useMemo } from "react";
-
+import { ExplainerPlayer } from "@/shared/ui/explainer/ExplainerPlayer";
+import type { ExplainerSceneEntry } from "@/shared/ui/explainer/explainer-drawing";
 import type { StrategyParameterCatalog } from "../model/strategy-types";
-import { ExplainerPlayer } from "./ExplainerPlayer";
 import { pipelineScene } from "./explainer-scene-pipeline";
-import { EXPLAINER_SCENES, type ExplainerSceneEntry } from "./explainer-scenes";
+import { EXPLAINER_SCENES } from "./explainer-scenes";
 
 const PIPELINE_APPROACH = "Pipeline";
 

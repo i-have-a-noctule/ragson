@@ -1,5 +1,4 @@
-import { SAMPLE_ANSWERS } from "../model/explainer-sample";
-import { wrapWords } from "../model/explainer-text";
+import { wrapWords } from "@/shared/lib/explainer-text";
 import {
 	box,
 	COLOR,
@@ -11,7 +10,8 @@ import {
 	strokePath,
 	svg,
 	typeAnswer,
-} from "./explainer-drawing";
+} from "@/shared/ui/explainer/explainer-drawing";
+import { SAMPLE_ANSWERS } from "../model/explainer-sample";
 
 const DIAL = { x: 210, y: 236, radius: 140 };
 const LOOP_START_ANGLE = -150;
