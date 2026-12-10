@@ -1,8 +1,10 @@
 import httpx
 from fastmcp import FastMCP
 
+from ragson_agent.mcp.client_activity import ClientActivity, ClientActivityMiddleware
 from ragson_agent.mcp.guidance import register_guidance
 from ragson_agent.mcp.services import ServicesLifespan
+from ragson_agent.mcp.status_route import register_status_route
 from ragson_agent.mcp.tools.catalog import register_catalog_tools
 from ragson_agent.mcp.tools.experiments import register_experiment_tools
 from ragson_agent.mcp.tools.indexes import register_index_tools
@@ -32,6 +34,9 @@ def build_server(
         instructions=INSTRUCTIONS,
         lifespan=ServicesLifespan(settings=settings, transport=transport),
     )
+    activity = ClientActivity()
+    mcp.add_middleware(ClientActivityMiddleware(activity))
+    register_status_route(mcp, server_name=SERVER_NAME, settings=settings, activity=activity)
     register_status_tools(mcp)
     register_catalog_tools(mcp)
     register_knowledge_base_tools(mcp)

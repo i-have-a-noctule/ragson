@@ -1,0 +1,48 @@
+import httpx
+from fastmcp import Client
+
+from ragson_agent.mcp.annotations import CHANGES, CREATES, DESTRUCTIVE, READ_ONLY
+from ragson_agent.mcp.client_activity import ClientActivity
+from ragson_agent.mcp.server import build_server
+from ragson_agent.mcp.status_route import effect_of
+
+
+def test_a_client_seen_twice_keeps_one_entry_with_the_latest_call():
+    activity = ClientActivity()
+
+    activity.record(client_name="cursor-vscode", client_version="1.0")
+    first_seen_at = activity.clients()[0].first_seen_at
+    activity.record(client_name="cursor-vscode", client_version="1.1")
+
+    (client,) = activity.clients()
+    assert client.first_seen_at == first_seen_at
+    assert client.last_seen_at >= first_seen_at
+    assert client.client_version == "1.1"
+
+
+def test_each_tool_annotation_maps_to_one_effect():
+    assert effect_of(READ_ONLY) == "read_only"
+    assert effect_of(CREATES) == "creates"
+    assert effect_of(CHANGES) == "changes"
+    assert effect_of(DESTRUCTIVE) == "destructive"
+    assert effect_of(None) == "destructive"
+
+
+async def test_the_status_route_reports_the_tools_and_the_clients_that_called(
+    fake_api, agent_settings
+):
+    server = build_server(agent_settings, transport=httpx.MockTransport(fake_api.handle))
+    async with Client(server) as client:
+        await client.list_tools()
+
+    http = httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=server.http_app()), base_url="http://mcp.test"
+    )
+    async with http:
+        report = (await http.get("/status")).json()
+
+    tool_names = {tool["name"] for tool in report["tools"]}
+    assert report["server_name"] == "ragson"
+    assert report["mcp_url"] == "http://localhost:8765/mcp"
+    assert {"get_status", "create_experiment"} <= tool_names
+    assert [client["client_name"] for client in report["clients"]] == ["fastmcp"]
