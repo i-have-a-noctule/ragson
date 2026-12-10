@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, dataOf } from "@/shared/api/client";
 import type {
 	CreateProviderConnectionRequest,
+	DraftConnectionTestRequest,
 	ProviderCapability,
 	ProviderRole,
 	ProviderSelection,
@@ -96,6 +97,16 @@ export function useTestProviderConnection() {
 				}),
 			),
 		onSuccess: invalidateProviders,
+	});
+}
+
+/** Tests the values of a connection form without saving them, so it changes no cached data. */
+export function useTestDraftProviderConnection() {
+	return useMutation({
+		mutationFn: async (request: DraftConnectionTestRequest) =>
+			dataOf(
+				await api.POST("/providers/connections/draft-test", { body: request }),
+			),
 	});
 }
 

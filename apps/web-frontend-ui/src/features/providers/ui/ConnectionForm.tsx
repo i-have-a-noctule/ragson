@@ -1,4 +1,5 @@
 import {
+	Activity,
 	Check,
 	ExternalLink,
 	Plug,
@@ -13,7 +14,9 @@ import { Alert } from "@/shared/ui/Alert";
 import { BrandLogo } from "@/shared/ui/BrandLogo";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
+import { Loader } from "@/shared/ui/Loader";
 import { Label } from "@/shared/ui/label";
+import { Section } from "@/shared/ui/Section";
 import { StepBar } from "@/shared/ui/StepBar";
 import {
 	Select,
@@ -26,11 +29,13 @@ import {
 } from "@/shared/ui/select";
 import {
 	useCreateProviderConnection,
+	useTestDraftProviderConnection,
 	useUpdateProviderConnection,
 } from "../api/provider-mutations";
 import {
 	type ConnectionFormValues,
 	createRequest,
+	draftTestRequest,
 	groupedProviderTypes,
 	initialValues,
 	isSecretField,
@@ -43,12 +48,15 @@ import {
 import { PROVIDER_LOGOS } from "../model/provider-logos";
 import { CAPABILITY_LABELS } from "../model/provider-roles";
 import type {
+	ConnectionStatus,
 	ProviderCapability,
 	ProviderConnectionView,
 	ProviderType,
 	ProviderTypeView,
 } from "../model/provider-types";
+import { ConnectionCheckList } from "./ConnectionCheckList";
 import { CredentialInput } from "./CredentialInput";
+import { StatusBadge } from "./StatusBadge";
 
 const DISPLAY_NAME_MAX_LENGTH = 80;
 const NO_CAPABILITY_ERROR = "Keep at least one capability.";
@@ -176,10 +184,17 @@ export function ConnectionForm({
 }: ConnectionFormProps) {
 	const createConnection = useCreateProviderConnection();
 	const updateConnection = useUpdateProviderConnection();
-	const [values, setValues] = useState<ConnectionFormValues>(() =>
+	const testDraft = useTestDraftProviderConnection();
+	const [values, setFormValues] = useState<ConnectionFormValues>(() =>
 		initialValues(connection, providerTypes, initialProviderType),
 	);
 	const [error, setError] = useState<string | null>(null);
+	const [testStatus, setTestStatus] = useState<ConnectionStatus | null>(null);
+	const isTesting = testDraft.isPending;
+	const setValues = (nextValues: ConnectionFormValues) => {
+		setFormValues(nextValues);
+		setTestStatus(null);
+	};
 	const isSaving = createConnection.isPending || updateConnection.isPending;
 	const providerType = providerTypes.find(
 		(candidate) => candidate.provider_type === values.providerType,
@@ -216,6 +231,25 @@ export function ConnectionForm({
 		}
 	};
 
+	const runTest = async () => {
+		if (values.capabilities.size === 0) {
+			setError(NO_CAPABILITY_ERROR);
+			return;
+		}
+		const request = draftTestRequest(values, connection);
+		if (!request) {
+			setError(NO_PROVIDER_ERROR);
+			return;
+		}
+		setError(null);
+		setTestStatus(null);
+		try {
+			setTestStatus(await testDraft.mutateAsync(request));
+		} catch (testError) {
+			setError(messageOf(testError, "The test could not run."));
+		}
+	};
+
 	return (
 		<form
 			className="record-form"
@@ -234,6 +268,16 @@ export function ConnectionForm({
 					<>
 						<Button type="button" variant="quiet" onClick={onDone}>
 							Cancel
+						</Button>
+						<Button
+							type="button"
+							variant="secondary"
+							disabled={isTesting || isSaving}
+							aria-busy={isTesting || undefined}
+							onClick={() => void runTest()}
+						>
+							<Activity size={14} aria-hidden="true" />
+							{isTesting ? "Testing" : "Test connection"}
 						</Button>
 						<Button
 							type="submit"
@@ -317,6 +361,22 @@ export function ConnectionForm({
 						setValues(withCapability(values, capability, isSelected))
 					}
 				/>
+			)}
+			{(isTesting || testStatus) && (
+				<Section
+					icon={Activity}
+					title="Test result"
+					titleId="connection-test-title"
+					aside={testStatus && <StatusBadge state={testStatus.state} />}
+				>
+					{isTesting && <Loader size="block" label="Asking the model" />}
+					{testStatus && (
+						<ConnectionCheckList
+							capabilities={[...values.capabilities]}
+							checks={testStatus.checks}
+						/>
+					)}
+				</Section>
 			)}
 		</form>
 	);

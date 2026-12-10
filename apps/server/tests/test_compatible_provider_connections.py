@@ -1,0 +1,253 @@
+from pathlib import Path
+from typing import override
+
+import pytest
+
+from rag_sdk.core.errors import ProviderAuthenticationError
+from rag_sdk.core.schemas import JsonObject
+from rag_sdk.language_models.base import LanguageModel
+from rag_sdk.language_models.errors import LanguageModelRequestError
+from rag_sdk.testing.language_models import FAKE_ANSWER, FakeLanguageModel
+from rag_sdk.tracing.base import TracingRuntime
+from rag_sdk.tracing.noop import NoopTracingRuntime
+from rag_server.application.connections.schemas import ConnectionDraft
+from rag_server.application.providers.call_arguments import build_litellm_arguments
+from rag_server.application.providers.connection_failures import failure_cause_of
+from rag_server.application.providers.factory import ProviderFactory
+from rag_server.application.providers.model_listing import list_connection_models
+from rag_server.application.providers.openrouter_catalog import OpenRouterCatalog
+from rag_server.application.providers.service import ProviderConnectionService
+from rag_server.application.providers.vercel_ai_gateway_catalog import (
+    VercelAIGatewayCatalogCache,
+)
+from rag_server.composition import get_provider_factory
+from rag_server.infrastructure.catalogs.schemas import (
+    ProviderCapability,
+    ProviderCredentials,
+    ProviderType,
+)
+from rag_server.infrastructure.connections.credentials import parse_model_ids
+from rag_server.infrastructure.connections.schemas import ConnectionFailureCause
+from rag_server.infrastructure.local_models.local_model_manager import LocalModelManager
+from tests.test_provider_connections import (
+    ADMIN_HEADERS,
+    CATALOG_REFRESH,
+    make_provider_client,
+)
+
+DRAFT_TEST_PATH = "/providers/connections/draft-test"
+ZAI_API_BASE = "https://api.z.ai/api/anthropic"
+
+
+class AnsweringProviderFactory(ProviderFactory):
+    def __init__(self, *, connections: ProviderConnectionService, tmp_path: Path) -> None:
+        super().__init__(
+            connections=connections,
+            local_models=LocalModelManager(marker_directory=tmp_path / "local_models"),
+            tracing=NoopTracingRuntime(),
+            settings=connections._settings,  # pyright: ignore[reportPrivateUsage]
+        )
+        self.tested_models: list[str] = []
+
+    @override
+    def build_language_model(
+        self,
+        credentials: ProviderCredentials,
+        model: str,
+        *,
+        tracing: TracingRuntime | None,
+        generation_options: JsonObject | None = None,
+    ) -> LanguageModel:
+        self.tested_models.append(model)
+        return FakeLanguageModel(model_name=model)
+
+
+def anthropic_compatible_draft(models: str) -> JsonObject:
+    return {
+        "provider_type": ProviderType.ANTHROPIC_COMPATIBLE.value,
+        "display_name": "Z.ai",
+        "enabled_capabilities": [ProviderCapability.LLM.value],
+        "settings": {"api_base": ZAI_API_BASE, "models": models},
+        "secrets": {"api_key": "test-key"},
+    }
+
+
+def test_model_ids_are_split_trimmed_and_deduplicated():
+    assert parse_model_ids(" glm-5.4,\nglm-5.3-flash , glm-5.4,, ") == ("glm-5.4", "glm-5.3-flash")
+
+
+def test_saved_model_ids_are_normalized_and_never_sent_to_the_provider(tmp_path):
+    _, connections = make_provider_client(tmp_path)
+    view = connections.create_connection(
+        ConnectionDraft(
+            connection_type=ProviderType.OPENAI_COMPATIBLE.value,
+            display_name="vLLM",
+            enabled_capabilities=(ProviderCapability.LLM.value,),
+            settings={"api_base": "http://localhost:8000/v1", "models": "glm-5.4,\nqwen3"},
+        )
+    )
+    credentials = connections.get_credentials(view.connection_id)
+    arguments = build_litellm_arguments(
+        credentials, ProviderCapability.LLM, "glm-5.4", timeout_seconds=1.0
+    )
+
+    assert view.settings["models"] == "glm-5.4, qwen3"
+    assert "models" not in arguments.keyword_arguments
+    assert arguments.model == "openai/glm-5.4"
+
+
+def test_a_compatible_connection_lists_only_its_model_ids_for_language_roles(tmp_path):
+    _, connections = make_provider_client(tmp_path)
+    view = connections.create_connection(
+        ConnectionDraft(
+            connection_type=ProviderType.OPENAI_COMPATIBLE.value,
+            display_name="vLLM",
+            enabled_capabilities=(ProviderCapability.LLM.value,),
+            settings={"api_base": "http://localhost:8000/v1", "models": "glm-5.4, qwen3"},
+        )
+    )
+
+    def listed(capability: ProviderCapability) -> list[tuple[str, str]]:
+        options = list_connection_models(
+            view.connection_id,
+            capability,
+            live=False,
+            connections=connections,
+            local_models=LocalModelManager(marker_directory=tmp_path / "local_models"),
+            settings=connections._settings,  # pyright: ignore[reportPrivateUsage]
+            openrouter_catalog=OpenRouterCatalog(),
+            vercel_ai_gateway_catalog_cache=VercelAIGatewayCatalogCache(
+                refresh_after=CATALOG_REFRESH,
+                retry_after=CATALOG_REFRESH,
+                timeout_seconds=1.0,
+                enabled=False,
+            ),
+        )
+        return [(option.model, option.source) for option in options]
+
+    assert listed(ProviderCapability.LLM) == [("glm-5.4", "configured"), ("qwen3", "configured")]
+    assert ("glm-5.4", "configured") not in listed(ProviderCapability.EMBEDDING)
+
+
+def test_draft_test_asks_the_first_model_id_and_returns_its_answer(tmp_path):
+    client, connections = make_provider_client(tmp_path)
+    factory = AnsweringProviderFactory(connections=connections, tmp_path=tmp_path)
+    client.app.dependency_overrides[get_provider_factory] = lambda: factory  # pyright: ignore[reportAttributeAccessIssue]
+    with client:
+        response = client.post(
+            DRAFT_TEST_PATH,
+            headers=ADMIN_HEADERS,
+            json=anthropic_compatible_draft("glm-5.4, glm-5.3-flash"),
+        )
+        saved = client.get("/providers/connections").json()
+
+    assert response.status_code == 200, response.text
+    status = response.json()
+    assert status["state"] == "ok"
+    (check,) = status["checks"]
+    assert check["model"] == "glm-5.4"
+    assert check["answer"] == FAKE_ANSWER
+    assert factory.tested_models == ["glm-5.4"]
+    assert all(connection["display_name"] != "Z.ai" for connection in saved)
+
+
+def test_draft_test_without_a_model_id_names_the_missing_model(tmp_path):
+    client, connections = make_provider_client(tmp_path)
+    factory = AnsweringProviderFactory(connections=connections, tmp_path=tmp_path)
+    client.app.dependency_overrides[get_provider_factory] = lambda: factory  # pyright: ignore[reportAttributeAccessIssue]
+    with client:
+        response = client.post(
+            DRAFT_TEST_PATH, headers=ADMIN_HEADERS, json=anthropic_compatible_draft("")
+        )
+
+    (check,) = response.json()["checks"]
+    assert check["succeeded"] is False
+    assert check["failure_cause"] == ConnectionFailureCause.NO_MODEL.value
+    assert factory.tested_models == []
+
+
+def test_draft_test_refuses_a_draft_without_its_required_api_base(tmp_path):
+    client, _ = make_provider_client(tmp_path)
+    draft = anthropic_compatible_draft("glm-5.4")
+    draft["settings"] = {"models": "glm-5.4"}
+    with client:
+        response = client.post(DRAFT_TEST_PATH, headers=ADMIN_HEADERS, json=draft)
+
+    assert response.status_code == 422, response.text
+    assert "api_base" in response.text
+
+
+@pytest.mark.parametrize(
+    ("error", "cause"),
+    [
+        (
+            ProviderAuthenticationError("token expired or incorrect"),
+            ConnectionFailureCause.KEY_REJECTED,
+        ),
+        (
+            LanguageModelRequestError(
+                'completion failed: litellm.BadRequestError: AnthropicException - {"code":"1211",'
+                '"message":"[1211][Unknown Model, please check the model code.]"}'
+            ),
+            ConnectionFailureCause.UNKNOWN_MODEL,
+        ),
+        (
+            LanguageModelRequestError(
+                "completion failed: litellm.NotFoundError: The model `gpt-9` does not exist"
+            ),
+            ConnectionFailureCause.UNKNOWN_MODEL,
+        ),
+        (
+            LanguageModelRequestError(
+                'completion failed: litellm.InternalServerError: AnthropicException - {"error":'
+                '{"message":"404 NOT_FOUND","type":"500"}}'
+            ),
+            ConnectionFailureCause.WRONG_URL,
+        ),
+        (
+            LanguageModelRequestError(
+                "completion failed: litellm.InternalServerError: [Errno 61] Connection refused"
+            ),
+            ConnectionFailureCause.UNREACHABLE,
+        ),
+        (
+            LanguageModelRequestError(
+                "completion failed: litellm.Timeout: Connection timed out after 30 seconds"
+            ),
+            ConnectionFailureCause.TIMEOUT,
+        ),
+        (LanguageModelRequestError("completion failed: something odd"), None),
+    ],
+)
+def test_failure_causes_are_read_from_provider_errors(error, cause):
+    assert failure_cause_of(error) is cause
+
+
+def test_an_edit_draft_sends_saved_secrets_only_to_the_saved_endpoint(tmp_path):
+    _, connections = make_provider_client(tmp_path)
+    view = connections.create_connection(
+        ConnectionDraft(
+            connection_type=ProviderType.OPENAI_COMPATIBLE.value,
+            display_name="vLLM",
+            enabled_capabilities=(ProviderCapability.LLM.value,),
+            settings={"api_base": "http://localhost:8000/v1"},
+        )
+    )
+
+    def draft(api_base: str) -> ConnectionDraft:
+        return ConnectionDraft(
+            connection_type=ProviderType.OPENAI_COMPATIBLE.value,
+            display_name="vLLM",
+            enabled_capabilities=(ProviderCapability.LLM.value,),
+            settings={"api_base": api_base},
+        )
+
+    kept = connections.draft_credentials(
+        draft("http://localhost:8000/v1"), edited_connection_id=view.connection_id
+    )
+    moved = connections.draft_credentials(
+        draft("https://elsewhere.example/v1"), edited_connection_id=view.connection_id
+    )
+
+    assert kept.connection.settings["api_base"] == "http://localhost:8000/v1"
+    assert moved.secret_values == {}

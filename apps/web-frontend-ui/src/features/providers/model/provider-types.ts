@@ -14,10 +14,12 @@ export type ProviderCatalogResponse =
 export type ConnectionSource = Schemas["ConnectionSource"];
 export type ConnectionState = Schemas["ConnectionState"];
 export type ConnectionCheck = Schemas["ConnectionCheck"];
+export type ConnectionFailureCause = Schemas["ConnectionFailureCause"];
 export type ConnectionStatus = Schemas["ConnectionStatus"];
 export type ProviderConnectionView = Schemas["ProviderConnectionView"];
 export type CreateProviderConnectionRequest =
 	Schemas["CreateProviderConnectionRequest"];
+export type DraftConnectionTestRequest = Schemas["DraftConnectionTestRequest"];
 export type UpdateProviderConnectionRequest =
 	Schemas["UpdateProviderConnectionRequest"];
 export type ProviderModelOption = Schemas["ProviderModelOption"];

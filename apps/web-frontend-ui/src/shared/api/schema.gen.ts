@@ -745,6 +745,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/providers/connections/draft-test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run Draft Provider Connection Test */
+        post: operations["run_draft_provider_connection_test_providers_connections_draft_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/providers/connections/{connection_id}": {
         parameters: {
             query?: never;
@@ -1536,10 +1553,13 @@ export interface components {
         };
         /** ConnectionCheck */
         ConnectionCheck: {
+            /** Answer */
+            answer?: string | null;
             /** Check Name */
             check_name: string;
             /** Error */
             error?: string | null;
+            failure_cause?: components["schemas"]["ConnectionFailureCause"] | null;
             /** Latency Ms */
             latency_ms?: number | null;
             /** Model */
@@ -1547,6 +1567,11 @@ export interface components {
             /** Succeeded */
             succeeded: boolean;
         };
+        /**
+         * ConnectionFailureCause
+         * @enum {string}
+         */
+        ConnectionFailureCause: "key_rejected" | "unknown_model" | "wrong_url" | "unreachable" | "timeout" | "rate_limited" | "no_model";
         /**
          * ConnectionSource
          * @enum {string}
@@ -1755,7 +1780,7 @@ export interface components {
          * CredentialFieldKind
          * @enum {string}
          */
-        CredentialFieldKind: "text" | "secret" | "url" | "json_secret";
+        CredentialFieldKind: "text" | "secret" | "url" | "json_secret" | "model_list";
         /** CredentialFieldView */
         CredentialFieldView: {
             /** Environment Variable */
@@ -1832,6 +1857,24 @@ export interface components {
             by_contender_id: string;
             /** Contender Id */
             contender_id: string;
+        };
+        /** DraftConnectionTestRequest */
+        DraftConnectionTestRequest: {
+            /** Display Name */
+            display_name: string;
+            /** Edited Connection Id */
+            edited_connection_id?: string | null;
+            /** Enabled Capabilities */
+            enabled_capabilities: components["schemas"]["ProviderCapability"][];
+            provider_type: components["schemas"]["ProviderType"];
+            /** Secrets */
+            secrets?: {
+                [key: string]: string;
+            };
+            /** Settings */
+            settings?: {
+                [key: string]: string;
+            };
         };
         /** DraftFileContent */
         DraftFileContent: {
@@ -3406,7 +3449,7 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "catalog" | "live" | "local";
+            source: "catalog" | "live" | "local" | "configured";
             /** Supports Tool Calling */
             supports_tool_calling?: boolean | null;
         };
@@ -6068,6 +6111,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BatchDeleteResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_draft_provider_connection_test_providers_connections_draft_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftConnectionTestRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionStatus"];
                 };
             };
             /** @description Validation Error */

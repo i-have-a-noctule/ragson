@@ -285,6 +285,14 @@
 	line-clamp: 2;
 }
 
+/* The fix of a known failure cause, under its coral title and aligned with its text. */
+.check-error-fix {
+	margin: 0 0 0 calc(14px + var(--spacing-8));
+	font-size: var(--text-label);
+	line-height: var(--leading-label);
+	color: var(--text-body);
+}
+
 .row-problem .text-btn {
 	color: var(--text-strong);
 }

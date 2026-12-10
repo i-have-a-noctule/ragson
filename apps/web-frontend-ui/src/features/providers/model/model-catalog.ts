@@ -325,6 +325,7 @@ function describeOptionSource(option: ProviderModelOption): string {
 	if (option.source === "local")
 		return option.downloaded ? "downloaded" : "not downloaded";
 	if (option.source === "live") return "from the provider";
+	if (option.source === "configured") return "listed on the connection";
 	return option.context_window_tokens
 		? `${option.context_window_tokens.toLocaleString("en-US")} tokens`
 		: "catalog";

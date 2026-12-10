@@ -9,10 +9,9 @@ import {
 import { Tabs as TabsPrimitive } from "radix-ui";
 import { Fragment, useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
-import { formatDateTime, formatMs } from "@/shared/lib/format";
+import { formatDateTime } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
-import { CheckError } from "@/shared/ui/CheckError";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
 import {
 	useDeleteProviderConnection,
@@ -24,12 +23,13 @@ import {
 	type ProviderView,
 	SOURCE_LABELS,
 } from "../model/provider-inventory";
-import { CAPABILITY_LABELS, ROLE_LABELS } from "../model/provider-roles";
+import { ROLE_LABELS } from "../model/provider-roles";
 import type {
 	ProviderConnectionView,
 	ProviderTypeView,
 	RoleDefaultsView,
 } from "../model/provider-types";
+import { ConnectionCheckList } from "./ConnectionCheckList";
 import { ModelCatalog } from "./ModelCatalog";
 import { StatusBadge } from "./StatusBadge";
 
@@ -52,44 +52,6 @@ interface ConnectionInspectorProps {
 	onViewChange: (view: ProviderView) => void;
 	onEdit: (connection: ProviderConnectionView) => void;
 	onDeleted: () => void;
-}
-
-function CapabilityChecks({
-	connection,
-}: {
-	connection: ProviderConnectionView;
-}) {
-	const checksByCapability = new Map(
-		connection.status.checks.map((check) => [check.check_name, check]),
-	);
-	return (
-		<ul className="inspector-checks">
-			{connection.enabled_capabilities.map((capability) => {
-				const check = checksByCapability.get(capability);
-				return (
-					<li key={capability}>
-						<span>{CAPABILITY_LABELS[capability]}</span>
-						<code className="check-model">{check?.model ?? "Not tested"}</code>
-						{check?.succeeded && (
-							<span className="count">
-								{check.latency_ms != null
-									? formatMs(check.latency_ms)
-									: "reachable"}
-							</span>
-						)}
-						{check && !check.succeeded && (
-							<span className="status-pill" data-status="failed">
-								Failed
-							</span>
-						)}
-						{check && !check.succeeded && check.error && (
-							<CheckError error={check.error} />
-						)}
-					</li>
-				);
-			})}
-		</ul>
-	);
 }
 
 function ConnectionFacts({
@@ -254,7 +216,10 @@ export function ConnectionInspector({
 							<ShieldCheck className="title-icon" aria-hidden="true" />
 							Capabilities
 						</h2>
-						<CapabilityChecks connection={connection} />
+						<ConnectionCheckList
+							capabilities={connection.enabled_capabilities}
+							checks={connection.status.checks}
+						/>
 					</section>
 					<section className="inspector-card" aria-labelledby="roles-title">
 						<h2 className="inspector-card-title" id="roles-title">

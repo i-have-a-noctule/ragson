@@ -280,8 +280,27 @@
 	color: var(--text-muted);
 }
 
-.inspector-checks .check-error {
+.inspector-checks .check-error,
+.inspector-checks .check-answer {
 	grid-column: 1 / -1;
+}
+
+/* The reply of the test question, so the user sees the model answer and not only a latency. */
+.check-answer {
+	display: flex;
+	align-items: start;
+	gap: var(--spacing-8);
+	margin: 0;
+	font-size: var(--text-label);
+	line-height: var(--leading-label);
+	color: var(--text-body);
+	overflow-wrap: anywhere;
+}
+
+.check-answer > svg {
+	flex: none;
+	margin-top: 2px;
+	color: var(--text-subtle);
 }
 
 /* An explanation, so it has no frame (DESIGN.md section 4). */

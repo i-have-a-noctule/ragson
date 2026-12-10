@@ -6,18 +6,25 @@ import {
 	CollapsibleTrigger,
 } from "@/shared/ui/collapsible";
 
+interface CheckErrorProps {
+	error: string;
+	/** A known cause replaces the raw first line, and its fix follows it. */
+	cause?: { title: string; fix: string };
+}
+
 /** A failed check in one line, its full text on demand. */
-export function CheckError({ error }: { error: string }) {
+export function CheckError({ error, cause }: CheckErrorProps) {
 	const { summary, hasDetails } = summarizeCheckError(error);
 	return (
 		<div className="store-problem check-error">
 			<div className="row-problem">
 				<CircleAlert aria-hidden="true" />
 				<p>
-					<span className="row-problem-text">{summary}</span>
+					<span className="row-problem-text">{cause?.title ?? summary}</span>
 				</p>
 			</div>
-			{hasDetails && (
+			{cause && <p className="check-error-fix">{cause.fix}</p>}
+			{(hasDetails || cause) && (
 				<Collapsible className="store-problem-details">
 					<CollapsibleTrigger>Show details</CollapsibleTrigger>
 					<CollapsibleContent>

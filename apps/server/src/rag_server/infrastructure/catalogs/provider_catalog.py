@@ -51,6 +51,17 @@ def api_base_field(
     )
 
 
+def model_ids_field(environment_variable: str) -> CredentialFieldSpec:
+    return CredentialFieldSpec(
+        name="models",
+        label="Language model ids",
+        kind=CredentialFieldKind.MODEL_LIST,
+        required=False,
+        environment_variable=environment_variable,
+        placeholder="glm-5.4, glm-5.3-flash",
+    )
+
+
 def _api_key_provider(
     provider_type: ProviderType,
     display_name: str,
@@ -384,6 +395,7 @@ _PROVIDER_SPECS: tuple[ProviderTypeSpec, ...] = (
                 "OPENAI_COMPATIBLE_API_BASE", required=True, placeholder="http://localhost:8000/v1"
             ),
             api_key_field("OPENAI_COMPATIBLE_API_KEY", required=False),
+            model_ids_field("OPENAI_COMPATIBLE_MODELS"),
         ),
         environment_activation_variable_sets=(("OPENAI_COMPATIBLE_API_BASE",),),
         documentation_url="https://docs.litellm.ai/docs/providers/openai_compatible",
@@ -399,6 +411,7 @@ _PROVIDER_SPECS: tuple[ProviderTypeSpec, ...] = (
         credential_fields=(
             api_base_field("ANTHROPIC_COMPATIBLE_API_BASE", required=True),
             api_key_field("ANTHROPIC_COMPATIBLE_API_KEY"),
+            model_ids_field("ANTHROPIC_COMPATIBLE_MODELS"),
         ),
         environment_activation_variable_sets=(
             ("ANTHROPIC_COMPATIBLE_API_BASE", "ANTHROPIC_COMPATIBLE_API_KEY"),

@@ -46,6 +46,9 @@ class ProviderCapability(StrEnum):
     RERANK = "rerank"
 
 
+LANGUAGE_MODEL_CAPABILITIES = frozenset({ProviderCapability.LLM, ProviderCapability.DECISION})
+
+
 class InfrastructureType(StrEnum):
     CHROMA = "chroma"
     QDRANT = "qdrant"

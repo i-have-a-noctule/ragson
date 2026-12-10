@@ -15,6 +15,7 @@ from rag_server.application.providers.catalog_views import provider_type_views
 from rag_server.application.providers.connection_testing import (
     run_and_store_connection_test,
     run_connection_test,
+    run_draft_connection_test,
 )
 from rag_server.application.providers.factory import ProviderFactory
 from rag_server.application.providers.local_model_operations import (
@@ -28,6 +29,7 @@ from rag_server.application.providers.registry import LocalModelDownloadRegistry
 from rag_server.application.providers.schemas import (
     ConnectionTestRequest,
     CreateProviderConnectionRequest,
+    DraftConnectionTestRequest,
     ProviderConnectionView,
     ProviderModelOption,
     ProviderTypeView,
@@ -158,6 +160,16 @@ def delete_provider_connection(
     with provider_errors_to_http():
         connections.delete_connection(connection_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/connections/draft-test", response_model=ConnectionStatus)
+def run_draft_provider_connection_test(
+    request: DraftConnectionTestRequest,
+    connections: ProviderConnectionService = Depends(get_provider_connection_service),
+    factory: ProviderFactory = Depends(get_provider_factory),
+) -> ConnectionStatus:
+    with provider_errors_to_http():
+        return run_draft_connection_test(request, connections=connections, factory=factory)
 
 
 @router.post(

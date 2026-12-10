@@ -13,6 +13,7 @@ from rag_sdk.decisions.schemas import DecisionQuestion, DecisionRequest
 from rag_sdk.embeddings.schemas import EmbeddingRequest
 from rag_sdk.language_models.schemas import ChatMessage, CompletionRequest
 from rag_sdk.reranking.schemas import RerankRequest, RerankStatus
+from rag_server.application.providers.connection_failures import failure_cause_of
 from rag_server.application.providers.errors import (
     LiveModelListingError,
     ProviderError,
@@ -20,17 +21,24 @@ from rag_server.application.providers.errors import (
 )
 from rag_server.application.providers.factory import ProviderFactory
 from rag_server.application.providers.model_listing import fetch_live_model_ids
-from rag_server.application.providers.schemas import ProviderConnectionView
+from rag_server.application.providers.schemas import (
+    DraftConnectionTestRequest,
+    ProviderConnectionView,
+)
 from rag_server.application.providers.service import (
     LOCAL_CONNECTION_ID,
     ProviderConnectionService,
 )
 from rag_server.infrastructure.catalogs.provider_catalog import provider_type_spec
 from rag_server.infrastructure.catalogs.schemas import ProviderCapability, ProviderCredentials
-from rag_server.infrastructure.connections.credentials import secret_values_for_redaction
+from rag_server.infrastructure.connections.credentials import (
+    configured_model_ids,
+    secret_values_for_redaction,
+)
 from rag_server.infrastructure.connections.errors import ConnectionManagementError
 from rag_server.infrastructure.connections.schemas import (
     ConnectionCheck,
+    ConnectionFailureCause,
     ConnectionState,
     ConnectionStatus,
 )
@@ -40,9 +48,10 @@ from rag_server.logging_config import get_logger
 logger = get_logger(__name__)
 
 PROBE_TEXT = "ping"
-PROBE_GENERATION_OPTIONS: JsonObject = {"max_tokens": 1}
+PROBE_QUESTION = "What is the capital of France? Answer with the name only."
+PROBE_GENERATION_OPTIONS: JsonObject = {"max_tokens": 64}
 PROBE_RERANK_TOP_K = 2
-NO_MODEL_TO_TEST_ERROR = "no model to test; choose one"
+NO_MODEL_TO_TEST_ERROR = "no model to test; add a model id to the connection or choose one"
 PROBE_DECISION_REQUEST = DecisionRequest(
     context={"text": PROBE_TEXT},
     questions=(
@@ -73,12 +82,16 @@ def _run_probe(
     credentials: ProviderCredentials,
     capability: ProviderCapability,
     model: str,
-) -> None:
+) -> str | None:
     match capability:
         case ProviderCapability.LLM:
-            factory.build_language_model(
-                credentials, model, tracing=None, generation_options=PROBE_GENERATION_OPTIONS
-            ).complete(CompletionRequest(messages=(ChatMessage.user(PROBE_TEXT),)))
+            return (
+                factory.build_language_model(
+                    credentials, model, tracing=None, generation_options=PROBE_GENERATION_OPTIONS
+                )
+                .complete(CompletionRequest(messages=(ChatMessage.user(PROBE_QUESTION),)))
+                .text.strip()
+            )
         case ProviderCapability.EMBEDDING:
             factory.build_embedding_model(credentials, model, tracing=None).embed(
                 EmbeddingRequest(texts=(PROBE_TEXT,), input_type="query")
@@ -95,6 +108,7 @@ def _run_probe(
             )
         case _:
             assert_never(capability)
+    return None
 
 
 def _model_probe_check(
@@ -105,19 +119,21 @@ def _model_probe_check(
 ) -> ConnectionCheck:
     started = perf_counter()
     try:
-        _run_probe(factory, credentials, capability, model)
+        answer = _run_probe(factory, credentials, capability, model)
     except PROBE_FAILURES as error:
         return ConnectionCheck(
             check_name=capability.value,
             succeeded=False,
             model=model,
             error=redact_secrets(str(error), secret_values_for_redaction(credentials)),
+            failure_cause=failure_cause_of(error),
         )
     return ConnectionCheck(
         check_name=capability.value,
         succeeded=True,
         model=model,
         latency_ms=round(elapsed_milliseconds_since(started), LATENCY_DECIMAL_PLACES),
+        answer=answer,
     )
 
 
@@ -128,7 +144,12 @@ def _live_listing_check(
     try:
         fetch_live_model_ids(credentials, capability)
     except LiveModelListingError as error:
-        return ConnectionCheck(check_name=capability.value, succeeded=False, error=str(error))
+        return ConnectionCheck(
+            check_name=capability.value,
+            succeeded=False,
+            error=str(error),
+            failure_cause=failure_cause_of(error),
+        )
     return ConnectionCheck(
         check_name=capability.value,
         succeeded=True,
@@ -148,7 +169,10 @@ def _capability_check(
     if spec.supports_live_model_listing:
         return _live_listing_check(credentials, capability)
     return ConnectionCheck(
-        check_name=capability.value, succeeded=False, error=NO_MODEL_TO_TEST_ERROR
+        check_name=capability.value,
+        succeeded=False,
+        error=NO_MODEL_TO_TEST_ERROR,
+        failure_cause=ConnectionFailureCause.NO_MODEL,
     )
 
 
@@ -161,13 +185,26 @@ def _aggregate_state(checks: tuple[ConnectionCheck, ...]) -> ConnectionState:
     return ConnectionState.DEGRADED
 
 
+def _model_to_test(
+    credentials: ProviderCredentials,
+    capability: ProviderCapability,
+    models: Mapping[ProviderCapability, str],
+) -> str | None:
+    chosen_model = models.get(capability)
+    if chosen_model:
+        return chosen_model
+    return next(iter(configured_model_ids(credentials.connection.settings, capability)), None)
+
+
 def probe_connection(
     credentials: ProviderCredentials,
     factory: ProviderFactory,
     models: Mapping[ProviderCapability, str],
 ) -> ConnectionStatus:
     checks = tuple(
-        _capability_check(factory, credentials, capability, models.get(capability))
+        _capability_check(
+            factory, credentials, capability, _model_to_test(credentials, capability, models)
+        )
         for capability in sorted(credentials.connection.enabled_capabilities)
     )
     return ConnectionStatus(
@@ -190,6 +227,30 @@ def run_connection_test(
     return status
 
 
+def run_draft_connection_test(
+    request: DraftConnectionTestRequest,
+    *,
+    connections: ProviderConnectionService,
+    factory: ProviderFactory,
+) -> ConnectionStatus:
+    edited_connection_id = request.edited_connection_id
+    credentials = connections.draft_credentials(
+        request.draft, edited_connection_id=edited_connection_id
+    )
+    models = (
+        connections.default_models_for_connection(edited_connection_id)
+        if edited_connection_id is not None
+        else {}
+    )
+    status = probe_connection(credentials, factory, models)
+    logger.info(
+        "provider_draft_connection_tested",
+        provider_type=request.provider_type.value,
+        state=status.state.value,
+    )
+    return status
+
+
 def run_and_store_connection_test(
     connection_id: str, *, connections: ProviderConnectionService, factory: ProviderFactory
 ) -> None:
@@ -209,7 +270,10 @@ def _is_testable_without_input(
     if provider_type_spec(view.provider_type).supports_live_model_listing:
         return True
     default_models = connections.default_models_for_connection(view.connection_id)
-    return all(capability in default_models for capability in view.enabled_capabilities)
+    return all(
+        capability in default_models or configured_model_ids(view.settings, capability)
+        for capability in view.enabled_capabilities
+    )
 
 
 def probe_read_only_provider_connections(
