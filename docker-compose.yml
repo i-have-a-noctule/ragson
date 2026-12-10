@@ -5,11 +5,10 @@ services:
   # ---------------------------------------------------------------------------
   # RAG stores
   # ---------------------------------------------------------------------------
-  # Graph store for the knowledge_graph architecture: docker compose --profile graph up -d
+  # The default graph store, for the knowledge graph architecture and agentic link following.
   neo4j:
     image: neo4j:5.26-community
     container_name: rag-neo4j
-    profiles: ["graph"]
     environment:
       NEO4J_AUTH: neo4j/ragpassword123
       # Without caps Neo4j sizes itself from the whole Docker VM and gets killed beside the other containers.
@@ -119,7 +118,8 @@ services:
       # value leaves its connection out, so a new install shows no store that is not running.
       CHROMA_HOST: ${CHROMA_HOST:+chroma}
       CHROMA_PORT: ${CHROMA_HOST:+8000}
-      NEO4J_URI: ${NEO4J_URI:+bolt://neo4j:7687}
+      NEO4J_URI: bolt://neo4j:7687
+      NEO4J_PASSWORD: ${NEO4J_PASSWORD:-ragpassword123}
       WEAVIATE_URL: ${WEAVIATE_URL:+http://weaviate:8080}
       # The first origin is the one the setup banner prints.
       TRUSTED_ORIGINS: '["http://localhost:8080","http://127.0.0.1:8080"]'
@@ -130,6 +130,8 @@ services:
       - ./evaluation_testsets:/app/evaluation_testsets
     depends_on:
       qdrant:
+        condition: service_healthy
+      neo4j:
         condition: service_healthy
 
   web:

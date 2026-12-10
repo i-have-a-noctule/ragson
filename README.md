@@ -41,7 +41,7 @@ Requisitos: Python 3.12+, uv, Node 22.12+, pnpm 10, Docker.
 cp .env.example .env                 # OPENROUTER_API_KEY
 cp apps/web-frontend-ui/.env.example apps/web-frontend-ui/.env
 make install                         # uv sync + pnpm install
-make infra-up                        # Neo4j + Chroma
+make infra-up                        # Qdrant + Neo4j
 make dev                             # backend :8000 + frontend :5174 en una terminal
 ```
 

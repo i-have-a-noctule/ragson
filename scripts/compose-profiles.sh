@@ -13,6 +13,3 @@ vector_store=$(value_of VECTOR_STORE_CONNECTION_ID)
 if [[ $vector_store == *chroma* ]] || { [ -z "$vector_store" ] && [ -n "$(value_of CHROMA_HOST)" ]; }; then
 	printf -- '--profile chroma '
 fi
-if [ -n "$(value_of NEO4J_URI)" ]; then
-	printf -- '--profile graph '
-fi
