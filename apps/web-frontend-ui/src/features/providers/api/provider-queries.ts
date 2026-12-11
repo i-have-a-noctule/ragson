@@ -21,6 +21,8 @@ export const providerKeys = {
 	connections: () => [...providerKeys.all, "connections"] as const,
 	defaults: () => [...providerKeys.all, "defaults"] as const,
 	callSettings: () => [...providerKeys.all, "call-settings"] as const,
+	defaultTemperatures: () =>
+		[...providerKeys.all, "default-temperatures"] as const,
 	localModels: () => [...providerKeys.all, "local-models"] as const,
 	localModelInspection: (modelId: string, capability: ProviderCapability) =>
 		[...providerKeys.localModels(), "inspect", modelId, capability] as const,
@@ -60,6 +62,13 @@ export const modelCallSettingsQueryOptions = () =>
 	queryOptions({
 		queryKey: providerKeys.callSettings(),
 		queryFn: async () => dataOf(await api.GET("/providers/call-settings")),
+	});
+
+export const defaultTemperaturesQueryOptions = () =>
+	queryOptions({
+		queryKey: providerKeys.defaultTemperatures(),
+		queryFn: async () =>
+			dataOf(await api.GET("/providers/default-temperatures")),
 	});
 
 export const localModelsQueryOptions = () =>
