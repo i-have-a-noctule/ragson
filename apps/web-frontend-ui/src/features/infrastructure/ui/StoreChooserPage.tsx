@@ -1,10 +1,10 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Server } from "lucide-react";
 import { useState } from "react";
 import { Alert } from "@/shared/ui/Alert";
 import { BackLink } from "@/shared/ui/BackLink";
 import { Button } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/EmptyState";
+import { ServerIcon } from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { useInfrastructure } from "../api/infrastructure-queries";
@@ -29,7 +29,7 @@ export function StoreChooserPage({ kind }: { kind: string }) {
 			<div className="workspace-section">
 				<BackLink to="/infrastructure" label="Storage" />
 				<EmptyState
-					icon={Server}
+					icon={ServerIcon}
 					title="Store kind not found"
 					action={
 						<Button asChild variant="secondary">
@@ -52,7 +52,7 @@ export function StoreChooserPage({ kind }: { kind: string }) {
 			<section className="intro" aria-labelledby="store-chooser-title">
 				<BackLink to="/infrastructure" label="Storage" />
 				<PageHeader
-					icon={Server}
+					icon={ServerIcon}
 					title={chooserTitleOf(kind)}
 					titleId="store-chooser-title"
 				/>

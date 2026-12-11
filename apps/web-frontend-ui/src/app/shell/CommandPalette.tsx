@@ -1,13 +1,4 @@
 import { useNavigate } from "@tanstack/react-router";
-import {
-	CornerDownLeft,
-	Database,
-	FlaskConical,
-	Layers,
-	type LucideIcon,
-	Plus,
-	Search,
-} from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { useExperiments } from "@/features/experiments";
@@ -15,6 +6,15 @@ import { displayNameOf, useKnowledgeBases } from "@/features/knowledge-bases";
 import { useTestsets } from "@/features/testsets";
 import { messageOf } from "@/shared/api/api-error";
 import { formatDateTime, formatInt } from "@/shared/lib/format";
+import {
+	CornerDownLeftIcon,
+	DatabaseIcon,
+	FlaskIcon,
+	type IconComponent,
+	LayersIcon,
+	PlusIcon,
+	SearchIcon,
+} from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import { matchesQuery } from "./command-palette-search";
 import { SECTIONS, type SectionInfo } from "./sections";
@@ -28,7 +28,7 @@ const ACTIONS = [
 ] as const;
 
 interface PaletteItemProps {
-	icon: LucideIcon;
+	icon: IconComponent;
 	label: string;
 	meta?: string;
 	onChoose: () => void;
@@ -169,7 +169,7 @@ export function CommandPalette({
 						Search actions, sections and records
 					</DialogPrimitive.Title>
 					<div className="palette-search">
-						<Search aria-hidden="true" />
+						<SearchIcon aria-hidden="true" />
 						<input
 							className="palette-input"
 							type="text"
@@ -188,7 +188,7 @@ export function CommandPalette({
 								{actions.map((action) => (
 									<PaletteItem
 										key={action.path}
-										icon={Plus}
+										icon={PlusIcon}
 										label={action.label}
 										onChoose={() => openPath(action.path)}
 									/>
@@ -229,7 +229,7 @@ export function CommandPalette({
 								{savedExperiments.map((summary) => (
 									<PaletteItem
 										key={summary.experiment_id}
-										icon={FlaskConical}
+										icon={FlaskIcon}
 										label={summary.name}
 										meta={formatDateTime(summary.created_at)}
 										onChoose={() => openExperiment(summary.experiment_id)}
@@ -243,7 +243,7 @@ export function CommandPalette({
 								{savedKnowledgeBases.map((knowledgeBase) => (
 									<PaletteItem
 										key={knowledgeBase.id}
-										icon={Layers}
+										icon={LayersIcon}
 										label={displayNameOf(knowledgeBase)}
 										meta={knowledgeBase.id}
 										onChoose={() => openKnowledgeBase(knowledgeBase.id)}
@@ -257,7 +257,7 @@ export function CommandPalette({
 								{savedTestsets.map((testset) => (
 									<PaletteItem
 										key={testset.testset_id}
-										icon={Database}
+										icon={DatabaseIcon}
 										label={testset.name}
 										meta={`${formatInt(testset.case_count)} ${testset.case_count === 1 ? "case" : "cases"}`}
 										onChoose={() => openTestset(testset.testset_id)}
@@ -281,7 +281,7 @@ export function CommandPalette({
 						</span>
 						<span>
 							<kbd>
-								<CornerDownLeft />
+								<CornerDownLeftIcon />
 							</kbd>{" "}
 							choose
 						</span>

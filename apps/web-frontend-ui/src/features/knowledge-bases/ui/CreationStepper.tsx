@@ -1,4 +1,4 @@
-import { Check } from "lucide-react";
+import { CheckIcon } from "@/shared/ui/icons";
 import type { CreationStepView } from "../model/creation-steps";
 
 export function CreationStepper({
@@ -17,7 +17,7 @@ export function CreationStepper({
 						aria-current={step.state === "current" ? "step" : undefined}
 					>
 						<span className="creation-step-number" aria-hidden="true">
-							{step.state === "done" ? <Check /> : step.number}
+							{step.state === "done" ? <CheckIcon /> : step.number}
 						</span>
 						<span className="creation-step-text">
 							<span className="creation-step-label">

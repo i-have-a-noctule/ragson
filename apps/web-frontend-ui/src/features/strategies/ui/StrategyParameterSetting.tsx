@@ -1,4 +1,4 @@
-import { ExternalLink } from "lucide-react";
+import { ExternalLinkIcon } from "@/shared/ui/icons";
 import {
 	BooleanSetting,
 	ChoiceSetting,
@@ -46,7 +46,7 @@ function ParameterGuidance({ spec }: { spec: ParameterSpec }) {
 								rel="noopener noreferrer"
 							>
 								{source.label}
-								<ExternalLink size={12} aria-hidden="true" />
+								<ExternalLinkIcon size={12} aria-hidden="true" />
 							</a>
 						</li>
 					))}

@@ -1,17 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import {
-	Activity,
-	Check,
-	ChevronDown,
-	Cpu,
-	Download,
-	RotateCcw,
-	Search,
-	Trash2,
-	Users,
-	X,
-	Zap,
-} from "lucide-react";
 import { type SyntheticEvent, useMemo, useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import type { components } from "@/shared/api/schema.gen";
@@ -20,6 +7,19 @@ import { formatBytes } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
+import {
+	ActivityIcon,
+	CheckIcon,
+	ChevronDownIcon,
+	CpuIcon,
+	DownloadIcon,
+	RotateCcwIcon,
+	SearchIcon,
+	TrashIcon,
+	UsersIcon,
+	XIcon,
+	ZapIcon,
+} from "@/shared/ui/icons";
 import { Input } from "@/shared/ui/input";
 import { Loader } from "@/shared/ui/Loader";
 import {
@@ -199,7 +199,7 @@ function CatalogToolbar({
 				<label className="sr-only" htmlFor="model-catalog-search">
 					Search models
 				</label>
-				<Search aria-hidden="true" />
+				<SearchIcon aria-hidden="true" />
 				<Input
 					id="model-catalog-search"
 					type="search"
@@ -284,7 +284,7 @@ function RoleAssignments({
 										disabled={isSaving}
 										onClick={() => onAssign(role, null)}
 									>
-										<RotateCcw size={14} aria-hidden="true" />
+										<RotateCcwIcon size={14} aria-hidden="true" />
 										Use environment default
 									</Button>
 								)}
@@ -295,7 +295,7 @@ function RoleAssignments({
 										disabled={isSaving || mustDownloadFirst}
 										onClick={() => onAssign(role, selection)}
 									>
-										<Check size={14} aria-hidden="true" />
+										<CheckIcon size={14} aria-hidden="true" />
 										Make default
 									</Button>
 								)}
@@ -362,7 +362,7 @@ function CatalogRow({
 							variant="text"
 							onClick={() => onDownload(localModel)}
 						>
-							<Download size={14} aria-hidden="true" />
+							<DownloadIcon size={14} aria-hidden="true" />
 							Download
 						</Button>
 					)}
@@ -375,7 +375,7 @@ function CatalogRow({
 							onClick={onToggleAssign}
 						>
 							Use for
-							<ChevronDown size={14} aria-hidden="true" />
+							<ChevronDownIcon size={14} aria-hidden="true" />
 						</Button>
 					)}
 					{isDownloaded && localModel && (
@@ -383,7 +383,7 @@ function CatalogRow({
 							label="Delete"
 							confirmLabel="Delete for good"
 							confirmNote="Removes it from the Hugging Face cache."
-							icon={Trash2}
+							icon={TrashIcon}
 							variant="text"
 							tone="danger"
 							onConfirm={() => onDelete(localModel)}
@@ -544,16 +544,16 @@ export function ModelCatalog({
 					</caption>
 					<TableHeader>
 						<TableRow>
-							<TableHead scope="col" className="sticky-col" icon={Cpu}>
+							<TableHead scope="col" className="sticky-col" icon={CpuIcon}>
 								Model
 							</TableHead>
-							<TableHead scope="col" icon={Zap}>
+							<TableHead scope="col" icon={ZapIcon}>
 								Does
 							</TableHead>
-							<TableHead scope="col" icon={Users}>
+							<TableHead scope="col" icon={UsersIcon}>
 								Used by
 							</TableHead>
-							<TableHead scope="col" icon={Activity}>
+							<TableHead scope="col" icon={ActivityIcon}>
 								Status
 							</TableHead>
 							<TableHead scope="col">
@@ -614,7 +614,7 @@ export function ModelCatalog({
 							or minilm.
 						</p>
 						<Button type="button" variant="text" onClick={() => setQuery("")}>
-							<X size={14} aria-hidden="true" />
+							<XIcon size={14} aria-hidden="true" />
 							Clear search
 						</Button>
 					</div>

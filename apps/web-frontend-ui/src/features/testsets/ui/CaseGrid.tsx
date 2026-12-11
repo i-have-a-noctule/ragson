@@ -1,16 +1,4 @@
 import {
-	Check,
-	CircleCheck,
-	FileText,
-	List,
-	MessageSquare,
-	Plus,
-	Tag,
-	Tags,
-	Trash2,
-	X,
-} from "lucide-react";
-import {
 	type KeyboardEvent,
 	type SyntheticEvent,
 	useEffect,
@@ -23,6 +11,18 @@ import { toggled } from "@/shared/lib/set-membership";
 import { Alert } from "@/shared/ui/Alert";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
 import { IconButton } from "@/shared/ui/IconButton";
+import {
+	CheckIcon,
+	CircleCheckIcon,
+	DocumentIcon,
+	ListIcon,
+	MessageSquareIcon,
+	PlusIcon,
+	TagIcon,
+	TagsIcon,
+	TrashIcon,
+	XIcon,
+} from "@/shared/ui/icons";
 import { Label } from "@/shared/ui/label";
 import { Markdown } from "@/shared/ui/Markdown";
 import {
@@ -195,7 +195,7 @@ function RowCheckbox({
 				onChange={(event) => onChange(event.target.checked)}
 			/>
 			<span className="check-box" aria-hidden="true">
-				<Check strokeWidth={3} />
+				<CheckIcon strokeWidth={3} />
 			</span>
 			<span className="sr-only">{label}</span>
 		</label>
@@ -248,7 +248,7 @@ function DraftCaseRow({
 		<TableRow data-draft="">
 			<TableCell className="case-select">
 				<IconButton
-					icon={Plus}
+					icon={PlusIcon}
 					label="Add case"
 					disabled={isAdding}
 					aria-busy={isAdding || undefined}
@@ -366,7 +366,7 @@ export function CaseGrid({ testset }: { testset: Testset }) {
 		<section className="block" aria-labelledby="testset-cases-title">
 			<div className="block-head">
 				<h2 className="panel-title" id="testset-cases-title">
-					<List className="title-icon" aria-hidden="true" />
+					<ListIcon className="title-icon" aria-hidden="true" />
 					Cases <span className="tag">{formatInt(testset.cases.length)}</span>
 				</h2>
 				<p className="hint">
@@ -380,7 +380,7 @@ export function CaseGrid({ testset }: { testset: Testset }) {
 			</div>
 			{categories.length > 0 && (
 				<div className="field">
-					<Label htmlFor="testset-category-filter" icon={Tags}>
+					<Label htmlFor="testset-category-filter" icon={TagsIcon}>
 						Category
 					</Label>
 					<Select value={activeCategory} onValueChange={setCategory}>
@@ -413,7 +413,7 @@ export function CaseGrid({ testset }: { testset: Testset }) {
 						onChange={(value) => void categorizeChosen(value)}
 					/>
 					<ConfirmButton
-						labelIcon={Trash2}
+						labelIcon={TrashIcon}
 						tone="danger"
 						variant="quiet"
 						label={`Delete ${formatInt(chosenIds.length)}`}
@@ -422,7 +422,7 @@ export function CaseGrid({ testset }: { testset: Testset }) {
 						onConfirm={deleteChosen}
 					/>
 					<IconButton
-						icon={X}
+						icon={XIcon}
 						label="Clear selection"
 						onClick={() => setSelectedIds([])}
 					/>
@@ -450,16 +450,16 @@ export function CaseGrid({ testset }: { testset: Testset }) {
 								/>
 							)}
 						</TableHead>
-						<TableHead scope="col" icon={MessageSquare}>
+						<TableHead scope="col" icon={MessageSquareIcon}>
 							Question
 						</TableHead>
-						<TableHead scope="col" icon={CircleCheck}>
+						<TableHead scope="col" icon={CircleCheckIcon}>
 							Expected answer
 						</TableHead>
-						<TableHead scope="col" className="case-category" icon={Tag}>
+						<TableHead scope="col" className="case-category" icon={TagIcon}>
 							Category
 						</TableHead>
-						<TableHead scope="col" icon={FileText}>
+						<TableHead scope="col" icon={DocumentIcon}>
 							Source paths
 						</TableHead>
 					</TableRow>

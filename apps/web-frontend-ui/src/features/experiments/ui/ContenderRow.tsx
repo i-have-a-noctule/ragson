@@ -1,17 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import {
-	ChevronDown,
-	ChevronUp,
-	Copy,
-	Cpu,
-	Flag,
-	Info,
-	LayoutGrid,
-	RotateCcw,
-	SlidersHorizontal,
-	Tag,
-	X,
-} from "lucide-react";
 import { indexesOfEveryEmbeddingModelQueryOptions } from "@/features/knowledge-bases";
 import type { ProviderSelection, ProvidersState } from "@/features/providers";
 import {
@@ -27,6 +14,19 @@ import { formatInt } from "@/shared/lib/format";
 import { Button } from "@/shared/ui/button";
 import { CompactField } from "@/shared/ui/CompactSetting";
 import { IconButton } from "@/shared/ui/IconButton";
+import {
+	ChevronDownIcon,
+	ChevronUpIcon,
+	CopyIcon,
+	CpuIcon,
+	FlagIcon,
+	InfoIcon,
+	LayoutGridIcon,
+	RotateCcwIcon,
+	SlidersIcon,
+	TagIcon,
+	XIcon,
+} from "@/shared/ui/icons";
 import { Input } from "@/shared/ui/input";
 import {
 	Select,
@@ -100,7 +100,7 @@ function ArchitectureSelect({
 		<CompactField
 			id={id}
 			label="Architecture"
-			icon={SlidersHorizontal}
+			icon={SlidersIcon}
 			guidance="The pipeline this contender runs. A new architecture starts again from its saved settings."
 			isChanged={false}
 		>
@@ -127,7 +127,7 @@ function ArchitectureSelect({
 								description={
 									unavailable && (
 										<span className="menu-item-reason">
-											<Info aria-hidden="true" />
+											<InfoIcon aria-hidden="true" />
 											{unavailable}
 										</span>
 									)
@@ -173,7 +173,7 @@ function IndexControl({
 		<CompactField
 			id={id}
 			label="Index"
-			icon={LayoutGrid}
+			icon={LayoutGridIcon}
 			guidance="The chunking and index this contender searches. Each index belongs to the embedding model it was built with, so the contender searches with that model."
 			isChanged={changesIndex(contender)}
 			error={
@@ -211,7 +211,7 @@ function IndexControl({
 							description={
 								choice.embedding === undefined ? (
 									<span className="menu-item-reason">
-										<Info aria-hidden="true" />
+										<InfoIcon aria-hidden="true" />
 										No connection serves this embedding model
 									</span>
 								) : (
@@ -296,7 +296,7 @@ export function ContenderRow({
 				key={kind}
 				id={`${contender.contenderId}-${kind}`}
 				label="Language model"
-				icon={Cpu}
+				icon={CpuIcon}
 				guidance="The LLM for this contender's model calls. Shared uses the model chosen for the experiment."
 				isChanged={contender.languageModel !== null}
 			>
@@ -328,15 +328,15 @@ export function ContenderRow({
 					onClick={onToggle}
 				>
 					{isExpanded ? (
-						<ChevronUp size={16} aria-hidden="true" />
+						<ChevronUpIcon size={16} aria-hidden="true" />
 					) : (
-						<ChevronDown size={16} aria-hidden="true" />
+						<ChevronDownIcon size={16} aria-hidden="true" />
 					)}
 					<span className="contender-name">{title}</span>
 				</button>
 				{isBaseline && (
 					<span className="tag">
-						<Flag size={12} aria-hidden="true" />
+						<FlagIcon size={12} aria-hidden="true" />
 						Baseline
 					</span>
 				)}
@@ -346,20 +346,20 @@ export function ContenderRow({
 				<span className="contender-actions">
 					{!isBaseline && (
 						<IconButton
-							icon={Flag}
+							icon={FlagIcon}
 							label="Set as baseline"
 							onClick={onMakeBaseline}
 						/>
 					)}
 					<IconButton
-						icon={RotateCcw}
+						icon={RotateCcwIcon}
 						label="Restore the defaults"
 						disabled={changedCount === 0}
 						onClick={() => onChange(withDefaults(contender))}
 					/>
-					<IconButton icon={Copy} label="Duplicate" onClick={onDuplicate} />
+					<IconButton icon={CopyIcon} label="Duplicate" onClick={onDuplicate} />
 					<IconButton
-						icon={X}
+						icon={XIcon}
 						label="Remove contender"
 						disabled={!canRemove}
 						onClick={onRemove}
@@ -382,7 +382,7 @@ export function ContenderRow({
 						<CompactField
 							id={`${contender.contenderId}-name`}
 							label="Name"
-							icon={Tag}
+							icon={TagIcon}
 							guidance="Shown in every result. Leave it empty to name the contender by what it changes."
 							isChanged={Boolean(contender.name?.trim())}
 						>
@@ -447,7 +447,7 @@ export function ContenderRow({
 				<p className="field-error contender-collapsed-error">
 					{Object.values(errors)[0]}{" "}
 					<Button type="button" variant="text" onClick={onToggle}>
-						<ChevronDown size={14} aria-hidden="true" />
+						<ChevronDownIcon size={14} aria-hidden="true" />
 						Open its settings
 					</Button>
 				</p>

@@ -1,5 +1,10 @@
-import { Activity, Bot, History, Wrench } from "lucide-react";
 import { formatInt } from "@/shared/lib/format";
+import {
+	ActivityIcon,
+	AgentIcon,
+	HistoryIcon,
+	WrenchIcon,
+} from "@/shared/ui/icons";
 import { StatTile, StatTiles } from "@/shared/ui/StatTile";
 import { mcpSummaryOf } from "../model/host-connection";
 import { SERVER_STATE_LABELS } from "../model/mcp-server-state";
@@ -11,26 +16,26 @@ export function McpStatTiles({ status }: { status: McpStatus }) {
 	return (
 		<StatTiles label="MCP totals">
 			<StatTile
-				icon={Activity}
+				icon={ActivityIcon}
 				label="Server"
 				value={SERVER_STATE_LABELS[status.server_state]}
 				note={isRunning ? status.server_version : undefined}
 				tone={isRunning ? undefined : "alert"}
 			/>
 			<StatTile
-				icon={Bot}
+				icon={AgentIcon}
 				label="Active hosts"
 				value={formatInt(summary.activeHosts)}
 				note={`Last ${status.active_window_minutes} min`}
 			/>
 			<StatTile
-				icon={History}
+				icon={HistoryIcon}
 				label="Known hosts"
 				value={formatInt(summary.knownHosts)}
 			/>
 			{isRunning && (
 				<StatTile
-					icon={Wrench}
+					icon={WrenchIcon}
 					label="Tools"
 					value={formatInt(status.tools.length)}
 				/>

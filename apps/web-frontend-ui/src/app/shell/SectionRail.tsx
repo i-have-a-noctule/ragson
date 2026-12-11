@@ -1,9 +1,8 @@
 import { Link } from "@tanstack/react-router";
-import { Activity, FlaskConical, Search } from "lucide-react";
-
 import { AccountMenu } from "@/features/auth";
 import { useBackendHealth } from "@/features/health";
 import { searchShortcutLabel } from "@/shared/lib/platform";
+import { ActivityIcon, FlaskIcon, SearchIcon } from "@/shared/ui/icons";
 import type { SectionSignal } from "./console-signals";
 import { OnboardingBlock } from "./OnboardingBlock";
 import { RailTooltip } from "./RailTooltip";
@@ -84,7 +83,7 @@ export function SectionRail({
 					aria-keyshortcuts="Meta+K Control+K"
 					onClick={onOpenSearch}
 				>
-					<Search aria-hidden="true" />
+					<SearchIcon aria-hidden="true" />
 					<span className="rail-label">Search</span>
 					<span className="rail-shortcut" aria-hidden="true">
 						{shortcutLabel}
@@ -167,7 +166,7 @@ export function SectionRail({
 			{running.length > 0 && (
 				<section className="rail-running" aria-labelledby="rail-running-title">
 					<h2 className="rail-group-label" id="rail-running-title">
-						<Activity aria-hidden="true" />
+						<ActivityIcon aria-hidden="true" />
 						Running now
 					</h2>
 					{running.map((experiment) => (
@@ -182,7 +181,7 @@ export function SectionRail({
 								params={{ experimentId: experiment.experimentId }}
 							>
 								<span className="rail-job-icon">
-									<FlaskConical aria-hidden="true" />
+									<FlaskIcon aria-hidden="true" />
 								</span>
 								<span className="rail-label rail-text">
 									<span className="rail-name">{experiment.name}</span>

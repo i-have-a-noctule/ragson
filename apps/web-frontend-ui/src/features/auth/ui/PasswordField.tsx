@@ -1,7 +1,6 @@
-import { Eye, EyeOff, Lock } from "lucide-react";
 import { useState } from "react";
-
 import { IconButton } from "@/shared/ui/IconButton";
+import { EyeIcon, EyeOffIcon, LockIcon } from "@/shared/ui/icons";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 
@@ -24,7 +23,7 @@ export function PasswordField({
 	const hintId = hint ? `${id}-hint` : undefined;
 	return (
 		<div className="field">
-			<Label htmlFor={id} icon={Lock}>
+			<Label htmlFor={id} icon={LockIcon}>
 				{label}
 			</Label>
 			<div className="password-input">
@@ -37,7 +36,7 @@ export function PasswordField({
 					required
 				/>
 				<IconButton
-					icon={isRevealed ? EyeOff : Eye}
+					icon={isRevealed ? EyeOffIcon : EyeIcon}
 					label={isRevealed ? "Hide password" : "Show password"}
 					aria-pressed={isRevealed}
 					onClick={() => setIsRevealed(!isRevealed)}

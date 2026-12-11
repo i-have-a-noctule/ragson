@@ -1,4 +1,4 @@
-import { Info, Lock, Tag } from "lucide-react";
+import { InfoIcon, LockIcon, TagIcon } from "@/shared/ui/icons";
 import { Section } from "@/shared/ui/Section";
 import { handledAs } from "../model/file-routes";
 import { canEditDetails } from "../model/knowledge-base-details";
@@ -17,7 +17,11 @@ export function KnowledgeBaseDetailsTab({
 }) {
 	return (
 		<div className="section-stack">
-			<Section icon={Tag} title="Details" titleId="knowledge-base-details-tab">
+			<Section
+				icon={TagIcon}
+				title="Details"
+				titleId="knowledge-base-details-tab"
+			>
 				{canEditDetails(knowledgeBase) ? (
 					<KnowledgeBaseDetailsForm
 						key={knowledgeBase.id}
@@ -25,12 +29,16 @@ export function KnowledgeBaseDetailsTab({
 					/>
 				) : (
 					<p className="hint knowledge-base-built-in-note">
-						<Lock size={14} aria-hidden="true" />
+						<LockIcon size={14} aria-hidden="true" />
 						Seed knowledge base. It cannot be edited or deleted.
 					</p>
 				)}
 			</Section>
-			<Section icon={Info} title="Facts" titleId="knowledge-base-facts-title">
+			<Section
+				icon={InfoIcon}
+				title="Facts"
+				titleId="knowledge-base-facts-title"
+			>
 				<dl className="knowledge-base-facts">
 					<dt>Id</dt>
 					<dd>

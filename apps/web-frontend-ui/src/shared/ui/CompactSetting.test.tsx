@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { PenLine } from "lucide-react";
 import { expect, test, vi } from "vitest";
+import { PenLineIcon } from "@/shared/ui/icons";
 
 import { CompactChoiceSetting } from "./CompactSetting";
 
@@ -16,7 +16,7 @@ test("picks another option and marks the setting as changed", async () => {
 		<CompactChoiceSetting
 			id="answer-style"
 			label="Answer style"
-			icon={PenLine}
+			icon={PenLineIcon}
 			guidance="Default Single prompt."
 			isChanged={false}
 			value="single_prompt"
@@ -36,7 +36,7 @@ test("picks another option and marks the setting as changed", async () => {
 		<CompactChoiceSetting
 			id="answer-style"
 			label="Answer style"
-			icon={PenLine}
+			icon={PenLineIcon}
 			guidance="Default Single prompt."
 			isChanged
 			value="cite_first"

@@ -1,15 +1,4 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import {
-	Activity,
-	Clock,
-	Database,
-	FlaskConical,
-	GitCompare,
-	Layers,
-	Plus,
-	Trash2,
-	Users,
-} from "lucide-react";
 import { useState } from "react";
 import { displayNameOf, useKnowledgeBases } from "@/features/knowledge-bases";
 import {
@@ -29,6 +18,17 @@ import {
 	DataTableRowLink,
 } from "@/shared/ui/DataTable";
 import { EmptyState } from "@/shared/ui/EmptyState";
+import {
+	ActivityIcon,
+	ClockIcon,
+	DatabaseIcon,
+	FlaskIcon,
+	GitCompareIcon,
+	LayersIcon,
+	PlusIcon,
+	TrashIcon,
+	UsersIcon,
+} from "@/shared/ui/icons";
 import { StatusPill } from "@/shared/ui/StatusPill";
 import {
 	Select,
@@ -69,7 +69,7 @@ const columnsFor = (
 	{
 		id: "name",
 		header: "Experiment",
-		icon: FlaskConical,
+		icon: FlaskIcon,
 		fill: true,
 		sortValue: (experiment) => experiment.name,
 		cell: (experiment) => (
@@ -87,7 +87,7 @@ const columnsFor = (
 	{
 		id: "knowledge-base",
 		header: "Knowledge base",
-		icon: Layers,
+		icon: LayersIcon,
 		sortValue: (experiment) =>
 			experiment.knowledge_base_id
 				? (knowledgeBaseName(experiment.knowledge_base_id) ??
@@ -104,14 +104,14 @@ const columnsFor = (
 	{
 		id: "testset",
 		header: "Test set",
-		icon: Database,
+		icon: DatabaseIcon,
 		sortValue: (experiment) => experiment.testset_name ?? experiment.testset_id,
 		cell: (experiment) => experiment.testset_name ?? experiment.testset_id,
 	},
 	{
 		id: "contenders",
 		header: "Contenders",
-		icon: Users,
+		icon: UsersIcon,
 		sortValue: (experiment) => contendersOf(experiment, directory),
 		cell: (experiment) => (
 			<span
@@ -125,7 +125,7 @@ const columnsFor = (
 	{
 		id: "status",
 		header: "Status",
-		icon: Activity,
+		icon: ActivityIcon,
 		sortValue: (experiment) => EXPERIMENT_STATUS_PILLS[experiment.status].label,
 		cell: (experiment) => {
 			const statusPill = EXPERIMENT_STATUS_PILLS[experiment.status];
@@ -135,7 +135,7 @@ const columnsFor = (
 	{
 		id: "created",
 		header: "Created",
-		icon: Clock,
+		icon: ClockIcon,
 		align: "end",
 		sortValue: (experiment) => experiment.created_at,
 		cell: (experiment) => (
@@ -240,7 +240,7 @@ export function ExperimentList({
 								className="table-filter-trigger"
 								aria-label="Knowledge base"
 							>
-								<Layers size={14} aria-hidden="true" />
+								<LayersIcon size={14} aria-hidden="true" />
 								<SelectValue />
 							</SelectTrigger>
 							<SelectContent>
@@ -271,12 +271,12 @@ export function ExperimentList({
 				}
 				empty={
 					<EmptyState
-						icon={FlaskConical}
+						icon={FlaskIcon}
 						title="No experiments yet"
 						action={
 							<Button asChild variant="secondary">
 								<Link to="/experiments/new">
-									<Plus size={14} aria-hidden="true" />
+									<PlusIcon size={14} aria-hidden="true" />
 									New experiment
 								</Link>
 							</Button>
@@ -294,7 +294,7 @@ export function ExperimentList({
 								<ConfirmButton
 									variant="quiet"
 									tone="danger"
-									labelIcon={Trash2}
+									labelIcon={TrashIcon}
 									label={`Delete ${formatInt(selected.length)}`}
 									confirmLabel={`Delete ${formatInt(selected.length)} for good`}
 									disabled={selected.some((experiment) =>
@@ -328,7 +328,7 @@ export function ExperimentList({
 										})
 									}
 								>
-									<GitCompare size={14} aria-hidden="true" />
+									<GitCompareIcon size={14} aria-hidden="true" />
 									Compare
 								</Button>
 							</>

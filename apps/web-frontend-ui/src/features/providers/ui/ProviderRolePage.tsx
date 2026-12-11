@@ -1,9 +1,9 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Plug } from "lucide-react";
 import { Alert } from "@/shared/ui/Alert";
 import { BackLink } from "@/shared/ui/BackLink";
 import { Button } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/EmptyState";
+import { PlugIcon } from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { useProviders } from "../api/provider-queries";
@@ -22,7 +22,7 @@ export function ProviderRolePage({ role }: { role: string }) {
 			<div className="workspace-section">
 				<BackLink to="/providers" search={SECTION_SEARCH} label="Models" />
 				<EmptyState
-					icon={Plug}
+					icon={PlugIcon}
 					title="Role not found"
 					action={
 						<Button asChild variant="secondary">
@@ -42,7 +42,7 @@ export function ProviderRolePage({ role }: { role: string }) {
 			<section className="intro" aria-labelledby="provider-role-title">
 				<BackLink to="/providers" search={SECTION_SEARCH} label="Models" />
 				<PageHeader
-					icon={Plug}
+					icon={PlugIcon}
 					title={`${ROLE_TITLES[role]} default`}
 					titleId="provider-role-title"
 				/>

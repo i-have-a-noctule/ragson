@@ -1,4 +1,9 @@
-import { Check, CircleAlert, FlaskConical, RefreshCw } from "lucide-react";
+import {
+	AlertIcon,
+	CheckIcon,
+	FlaskIcon,
+	RefreshIcon,
+} from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import { StatTile, StatTiles } from "@/shared/ui/StatTile";
 import { useExperiments } from "../api/experiment-queries";
@@ -16,21 +21,21 @@ export function ExperimentStatTiles() {
 	const stats = experimentStats(experiments.data);
 	return (
 		<StatTiles label="Experiment totals">
-			<StatTile icon={FlaskConical} label="Experiments" value={stats.total} />
+			<StatTile icon={FlaskIcon} label="Experiments" value={stats.total} />
 			<StatTile
-				icon={RefreshCw}
+				icon={RefreshIcon}
 				label="In progress"
 				value={stats.active}
 				note="Running or queued"
 			/>
 			<StatTile
-				icon={Check}
+				icon={CheckIcon}
 				label="Completed"
 				value={stats.completed}
 				tone={stats.completed > 0 ? "brand" : undefined}
 			/>
 			<StatTile
-				icon={CircleAlert}
+				icon={AlertIcon}
 				label="Failed"
 				value={stats.failed}
 				tone={stats.failed > 0 ? "alert" : undefined}

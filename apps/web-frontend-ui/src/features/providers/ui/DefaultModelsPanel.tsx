@@ -1,16 +1,15 @@
-import {
-	ArrowRight,
-	ChevronRight,
-	CircleAlert,
-	Pencil,
-	Plug,
-	Plus,
-	Users,
-} from "lucide-react";
-
 import { BrandLogo } from "@/shared/ui/BrandLogo";
 import { Button } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/EmptyState";
+import {
+	AlertIcon,
+	ArrowRightIcon,
+	ChevronRightIcon,
+	PencilIcon,
+	PlugIcon,
+	PlusIcon,
+	UsersIcon,
+} from "@/shared/ui/icons";
 import { Section } from "@/shared/ui/Section";
 import type { ProvidersState } from "../api/provider-queries";
 import { describeCurrentDefault } from "../model/model-catalog";
@@ -46,7 +45,7 @@ function RoleProblemNotice({
 	const roleNames = listOf(roles.map((role) => ROLE_TITLES[role]));
 	return (
 		<div className="row-problem role-problem">
-			<CircleAlert aria-hidden="true" />
+			<AlertIcon aria-hidden="true" />
 			<p>
 				{connection.display_name} is failing. {roleNames}{" "}
 				{roles.length === 1 ? "uses" : "use"} it, so{" "}
@@ -59,13 +58,13 @@ function RoleProblemNotice({
 				>
 					{connection.editable ? (
 						<>
-							<Pencil size={14} aria-hidden="true" />
+							<PencilIcon size={14} aria-hidden="true" />
 							Edit connection
 						</>
 					) : (
 						<>
 							View connection
-							<ArrowRight size={14} aria-hidden="true" />
+							<ArrowRightIcon size={14} aria-hidden="true" />
 						</>
 					)}
 				</Button>
@@ -129,7 +128,7 @@ function RoleRow({ role, state, hasProblem, onOpenRole }: RoleRowProps) {
 						{describeCurrentDefault(role, defaults, connections)}
 					</span>
 				)}
-				<ChevronRight className="role-picker-chevron" aria-hidden="true" />
+				<ChevronRightIcon className="role-picker-chevron" aria-hidden="true" />
 			</button>
 		</li>
 	);
@@ -153,14 +152,14 @@ export function DefaultModelsPanel({
 		problems.flatMap((problem) => problem.roles),
 	);
 	return (
-		<Section icon={Users} title="Roles" titleId="default-models-title">
+		<Section icon={UsersIcon} title="Roles" titleId="default-models-title">
 			{state.connections.length === 0 ? (
 				<EmptyState
-					icon={Plug}
+					icon={PlugIcon}
 					title="No model provider is connected"
 					action={
 						<Button type="button" variant="secondary" onClick={onAddConnection}>
-							<Plus size={14} aria-hidden="true" />
+							<PlusIcon size={14} aria-hidden="true" />
 							Add connection
 						</Button>
 					}

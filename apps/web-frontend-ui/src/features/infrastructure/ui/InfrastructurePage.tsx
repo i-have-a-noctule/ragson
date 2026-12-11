@@ -1,7 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Plus, Server } from "lucide-react";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { PlusIcon, ServerIcon } from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import {
@@ -88,13 +88,13 @@ export function InfrastructurePage() {
 	return (
 		<div className="workspace-section">
 			<PageHeader
-				icon={Server}
+				icon={ServerIcon}
 				title="Storage"
 				description="The app uses one active store of each kind: a vector store, an app database, a graph store and a lexical store. Change which one, or add a connection."
 				actions={
 					<Button asChild variant="primary">
 						<Link to="/infrastructure/connections/new">
-							<Plus size={14} aria-hidden="true" />
+							<PlusIcon size={14} aria-hidden="true" />
 							Add connection
 						</Link>
 					</Button>

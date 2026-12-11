@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { GitCompareArrows, SlidersHorizontal } from "lucide-react";
 import { strategyLabelOf, useStrategyDirectory } from "@/features/strategies";
 import { isRetryable, messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { GitCompareArrowsIcon, SlidersIcon } from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import {
 	Table,
@@ -77,7 +77,7 @@ export function ExperimentComparisonView({
 		<section className="block" aria-labelledby="experiment-comparison-title">
 			<div className="block-head">
 				<h2 className="block-title" id="experiment-comparison-title">
-					<GitCompareArrows className="title-icon" aria-hidden="true" />
+					<GitCompareArrowsIcon className="title-icon" aria-hidden="true" />
 					{comparison.comparison.name} vs {comparison.baseline.name}
 				</h2>
 				<p className="hint">
@@ -102,11 +102,7 @@ export function ExperimentComparisonView({
 					</caption>
 					<TableHeader>
 						<TableRow>
-							<TableHead
-								scope="col"
-								className="sticky-col"
-								icon={SlidersHorizontal}
-							>
+							<TableHead scope="col" className="sticky-col" icon={SlidersIcon}>
 								Architecture
 							</TableHead>
 							{COMPARED_METRICS.map(({ metric, label }) => (

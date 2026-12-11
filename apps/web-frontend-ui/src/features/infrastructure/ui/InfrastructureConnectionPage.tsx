@@ -1,10 +1,10 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Server } from "lucide-react";
 import { useState } from "react";
 import { Alert } from "@/shared/ui/Alert";
 import { BackLink } from "@/shared/ui/BackLink";
 import { Button } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/EmptyState";
+import { ServerIcon } from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { useInfrastructure } from "../api/infrastructure-queries";
@@ -57,7 +57,7 @@ export function InfrastructureConnectionPage({
 					<BackLink to="/infrastructure" label="Storage" />
 				)}
 				<PageHeader
-					icon={Server}
+					icon={ServerIcon}
 					title="Connection details"
 					titleId="infrastructure-connection-title"
 					description="Its checks, its version and what it holds."
@@ -76,7 +76,7 @@ export function InfrastructureConnectionPage({
 			)}
 			{state.status === "ready" && !connection && (
 				<EmptyState
-					icon={Server}
+					icon={ServerIcon}
 					title="Connection not found"
 					action={
 						<Button asChild variant="secondary">

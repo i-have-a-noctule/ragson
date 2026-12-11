@@ -1,9 +1,8 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Plug, Plus, Users } from "lucide-react";
 import { Tabs as TabsPrimitive } from "radix-ui";
-
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { PlugIcon, PlusIcon, UsersIcon } from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { type ProvidersState, useProviders } from "../api/provider-queries";
@@ -83,11 +82,11 @@ function ReadyProviders({
 					aria-label="Models"
 				>
 					<TabsPrimitive.Trigger value="defaults" className="view-tab">
-						<Users size={14} aria-hidden="true" />
+						<UsersIcon size={14} aria-hidden="true" />
 						Default models
 					</TabsPrimitive.Trigger>
 					<TabsPrimitive.Trigger value="connections" className="view-tab">
-						<Plug size={14} aria-hidden="true" />
+						<PlugIcon size={14} aria-hidden="true" />
 						Connections
 						<span className="view-tab-count">{connections.length}</span>
 						{problemCount > 0 && (
@@ -138,13 +137,13 @@ export function ProvidersPage({ search }: ProvidersPageProps) {
 	return (
 		<div className="workspace-section">
 			<PageHeader
-				icon={Plug}
+				icon={PlugIcon}
 				title="Models"
 				description="Choose the default model for each role, and manage the provider connections behind them. An experiment can still choose its own."
 				actions={
 					<Button asChild variant="primary">
 						<Link to="/providers/connections/new" search={{ section }}>
-							<Plus size={14} aria-hidden="true" />
+							<PlusIcon size={14} aria-hidden="true" />
 							Add connection
 						</Link>
 					</Button>

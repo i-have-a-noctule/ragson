@@ -1,6 +1,6 @@
-import { X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { type ReactNode, useRef } from "react";
+import { XIcon } from "@/shared/ui/icons";
 
 interface SideDrawerProps {
 	isOpen: boolean;
@@ -55,7 +55,7 @@ export function SideDrawer({
 								className="drawer-close"
 								aria-label="Close"
 							>
-								<X aria-hidden="true" />
+								<XIcon aria-hidden="true" />
 							</DialogPrimitive.Close>
 						</header>
 						{isOpen && (

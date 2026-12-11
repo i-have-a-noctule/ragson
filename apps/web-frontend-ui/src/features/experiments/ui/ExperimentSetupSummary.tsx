@@ -1,17 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
-import {
-	Activity,
-	Cpu,
-	Database,
-	Hash,
-	Layers,
-	type LucideIcon,
-	Scale,
-	Target,
-} from "lucide-react";
 import { indexesOfEveryEmbeddingModelQueryOptions } from "@/features/knowledge-bases";
 import { testsetQueryOptions } from "@/features/testsets";
 import { formatInt } from "@/shared/lib/format";
+import {
+	ActivityIcon,
+	CpuIcon,
+	DatabaseIcon,
+	GaugeIcon,
+	HashIcon,
+	type IconComponent,
+	LayersIcon,
+	ScaleIcon,
+} from "@/shared/ui/icons";
 import { Panel } from "@/shared/ui/Panel";
 import { categoryCountOf, embeddingModelCountOf } from "../model/setup-summary";
 
@@ -44,7 +44,7 @@ export function ExperimentSetupSummary({
 	);
 	return (
 		<Panel
-			icon={Target}
+			icon={GaugeIcon}
 			title="What every contender gets"
 			titleId="experiment-setup-summary-title"
 			className="experiment-setup-summary"
@@ -57,14 +57,14 @@ export function ExperimentSetupSummary({
 				<dl className="setup-summary-facts" aria-live="polite">
 					{testsetId !== null && (
 						<SummaryFact
-							icon={Database}
+							icon={DatabaseIcon}
 							label="Questions"
 							value={formatInt(caseCount)}
 						/>
 					)}
 					{testsetId !== null && !testset.isError && (
 						<SummaryFact
-							icon={Hash}
+							icon={HashIcon}
 							label="Categories"
 							value={
 								testset.data
@@ -75,14 +75,14 @@ export function ExperimentSetupSummary({
 					)}
 					{!indexes.isError && (
 						<SummaryFact
-							icon={Layers}
+							icon={LayersIcon}
 							label="Indexes to choose from"
 							value={readyIndexes ? formatInt(readyIndexes.length) : null}
 						/>
 					)}
 					{!indexes.isError && (
 						<SummaryFact
-							icon={Cpu}
+							icon={CpuIcon}
 							label="Embedding models"
 							value={
 								readyIndexes
@@ -92,11 +92,11 @@ export function ExperimentSetupSummary({
 						/>
 					)}
 					{judgeModel && (
-						<SummaryFact icon={Scale} label="Judge" value={judgeModel} />
+						<SummaryFact icon={ScaleIcon} label="Judge" value={judgeModel} />
 					)}
 					{parallelRuns !== null && (
 						<SummaryFact
-							icon={Activity}
+							icon={ActivityIcon}
 							label="Runs at the same time"
 							value={formatInt(parallelRuns)}
 						/>
@@ -116,7 +116,7 @@ function SummaryFact({
 	label,
 	value,
 }: {
-	icon: LucideIcon;
+	icon: IconComponent;
 	label: string;
 	/** Null while the API has not answered: a skeleton, never a guessed number. */
 	value: string | null;

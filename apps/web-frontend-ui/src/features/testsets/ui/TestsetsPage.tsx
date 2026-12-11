@@ -1,5 +1,4 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Database, Layers, List, Play, Plus } from "lucide-react";
 import type { KnowledgeBaseInfo } from "@/features/knowledge-bases";
 import { useKnowledgeBases } from "@/features/knowledge-bases";
 import { messageOf } from "@/shared/api/api-error";
@@ -7,6 +6,13 @@ import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/EmptyState";
+import {
+	DatabaseIcon,
+	LayersIcon,
+	ListIcon,
+	PlayIcon,
+	PlusIcon,
+} from "@/shared/ui/icons";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { StatTile, StatTiles } from "@/shared/ui/StatTile";
 import { useTestsets } from "../api/testset-queries";
@@ -29,14 +35,14 @@ function TestsetStatTiles({
 	return (
 		<StatTiles label="Test set totals">
 			<StatTile
-				icon={Database}
+				icon={DatabaseIcon}
 				label="Test sets"
 				value={stats.total}
 				note={`${formatInt(stats.bySource.generated)} by agent · ${formatInt(stats.bySource.user)} by you · ${formatInt(stats.bySource.seed)} built in`}
 			/>
-			<StatTile icon={List} label="Cases" value={formatInt(stats.cases)} />
+			<StatTile icon={ListIcon} label="Cases" value={formatInt(stats.cases)} />
 			<StatTile
-				icon={Layers}
+				icon={LayersIcon}
 				label="Knowledge bases covered"
 				value={`${formatInt(stats.coveredKnowledgeBases)} / ${formatInt(stats.knowledgeBases)}`}
 				note={
@@ -46,7 +52,7 @@ function TestsetStatTiles({
 				}
 			/>
 			<StatTile
-				icon={Play}
+				icon={PlayIcon}
 				label="Ready to run"
 				value={formatInt(stats.readyToRun)}
 				note={
@@ -72,14 +78,14 @@ export function TestsetsPage({ search }: { search: TestsetsSearch }) {
 	return (
 		<div className="workspace-section">
 			<PageHeader
-				icon={Database}
+				icon={DatabaseIcon}
 				title="Test sets"
 				titleId="testsets-title"
 				description="Test questions with expected answers. Experiments use them to score each architecture."
 				actions={
 					<Button asChild variant="primary">
 						<Link to="/testsets/new">
-							<Plus size={14} aria-hidden="true" />
+							<PlusIcon size={14} aria-hidden="true" />
 							New test set
 						</Link>
 					</Button>
@@ -121,12 +127,12 @@ export function TestsetsPage({ search }: { search: TestsetsSearch }) {
 					/>
 					{knowledgeBases.data.length === 0 && testsets.data.length === 0 ? (
 						<EmptyState
-							icon={Layers}
+							icon={LayersIcon}
 							title="No knowledge base yet"
 							action={
 								<Button asChild variant="secondary">
 									<Link to="/knowledge-bases/new">
-										<Plus size={14} aria-hidden="true" />
+										<PlusIcon size={14} aria-hidden="true" />
 										Create a knowledge base
 									</Link>
 								</Button>

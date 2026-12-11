@@ -1,10 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Bot, Cable, MessageSquare, Wrench } from "lucide-react";
 import { Tabs as TabsPrimitive } from "radix-ui";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import {
+	AgentIcon,
+	CableIcon,
+	MessageSquareIcon,
+	WrenchIcon,
+} from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { mcpStatusQueryOptions } from "../api/mcp-queries";
@@ -55,15 +60,15 @@ function McpTabs({ status, search, onSearchChange }: McpTabsProps) {
 		>
 			<TabsPrimitive.List className="view-tabs view-tabs-line" aria-label="MCP">
 				<TabsPrimitive.Trigger value="connect" className="view-tab">
-					<Cable size={14} aria-hidden="true" />
+					<CableIcon size={14} aria-hidden="true" />
 					Connect
 				</TabsPrimitive.Trigger>
 				<TabsPrimitive.Trigger value="examples" className="view-tab">
-					<MessageSquare size={14} aria-hidden="true" />
+					<MessageSquareIcon size={14} aria-hidden="true" />
 					What to ask
 				</TabsPrimitive.Trigger>
 				<TabsPrimitive.Trigger value="tools" className="view-tab">
-					<Wrench size={14} aria-hidden="true" />
+					<WrenchIcon size={14} aria-hidden="true" />
 					Tools
 					<span className="view-tab-count">{status.tools.length}</span>
 				</TabsPrimitive.Trigger>
@@ -95,7 +100,7 @@ export function McpPage({ search }: { search: McpSearch }) {
 	return (
 		<div className="workspace-section">
 			<PageHeader
-				icon={Bot}
+				icon={AgentIcon}
 				title="MCP"
 				description="Connect coding agents to Ragson through its MCP server, then ask them to build, run and compare for you."
 			/>

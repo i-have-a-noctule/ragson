@@ -1,5 +1,5 @@
-import { GitCompareArrows } from "lucide-react";
 import { formatDateTime } from "@/shared/lib/format";
+import { GitCompareArrowsIcon } from "@/shared/ui/icons";
 import {
 	Select,
 	SelectContent,
@@ -36,7 +36,7 @@ export function CompareWithPicker({
 						: undefined
 				}
 			>
-				<GitCompareArrows size={14} aria-hidden="true" />
+				<GitCompareArrowsIcon size={14} aria-hidden="true" />
 				<SelectValue placeholder="Compare with" />
 			</SelectTrigger>
 			<SelectContent>

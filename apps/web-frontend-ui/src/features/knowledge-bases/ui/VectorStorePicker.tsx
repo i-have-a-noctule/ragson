@@ -1,5 +1,4 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Plus, Server } from "lucide-react";
 import { useId } from "react";
 import {
 	type InfrastructureConnectionView,
@@ -9,6 +8,7 @@ import { Alert } from "@/shared/ui/Alert";
 import { BrandLogo } from "@/shared/ui/BrandLogo";
 import { Button } from "@/shared/ui/button";
 import { CopyPromptButton } from "@/shared/ui/CopyPromptButton";
+import { ArrowRightIcon, PlusIcon, ServerIcon } from "@/shared/ui/icons";
 import { Label } from "@/shared/ui/label";
 import {
 	Select,
@@ -37,7 +37,7 @@ export function VectorStorePicker({
 	return (
 		<>
 			<div className="field">
-				<Label htmlFor={fieldId} icon={Server}>
+				<Label htmlFor={fieldId} icon={ServerIcon}>
 					Vector store
 				</Label>
 				<Select value={value} onValueChange={onValueChange}>
@@ -77,9 +77,9 @@ export function VectorStorePicker({
 								to="/infrastructure/connections/new"
 								search={{ kind: "vector_store" }}
 							>
-								<Plus size={14} aria-hidden="true" />
+								<PlusIcon size={14} aria-hidden="true" />
 								Add connection
-								<ArrowRight size={14} aria-hidden="true" />
+								<ArrowRightIcon size={14} aria-hidden="true" />
 							</Link>
 						</Button>
 						<CopyPromptButton prompt={VECTOR_STORE_SETUP_PROMPT} />

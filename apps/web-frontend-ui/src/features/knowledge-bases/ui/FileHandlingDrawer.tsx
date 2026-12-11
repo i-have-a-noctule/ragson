@@ -1,6 +1,6 @@
-import { BookOpen } from "lucide-react";
 import { useId, useState } from "react";
 import { Button } from "@/shared/ui/button";
+import { BookOpenIcon } from "@/shared/ui/icons";
 import { SideDrawer } from "@/shared/ui/SideDrawer";
 import { formatLabels, groupByRoute, routeCopy } from "../model/file-routes";
 import type { FileRoute } from "../model/knowledge-base-draft-types";
@@ -28,7 +28,7 @@ export function FileHandlingDrawer({
 					aria-haspopup="dialog"
 					onClick={() => setIsOpen(true)}
 				>
-					<BookOpen size={14} aria-hidden="true" />
+					<BookOpenIcon size={14} aria-hidden="true" />
 					How these files are read
 				</Button>
 			</div>

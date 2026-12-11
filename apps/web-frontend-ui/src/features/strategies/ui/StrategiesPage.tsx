@@ -1,9 +1,8 @@
 import { useNavigate } from "@tanstack/react-router";
-import { SlidersHorizontal } from "lucide-react";
-
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { SlidersIcon } from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { effectiveValuesOf, modelCallsOf } from "../model/model-calls";
@@ -72,7 +71,7 @@ export function StrategiesPage({ search }: { search: StrategiesSearch }) {
 	return (
 		<div className="workspace-section">
 			<PageHeader
-				icon={SlidersHorizontal}
+				icon={SlidersIcon}
 				title="Architectures"
 				titleId="architectures-title"
 				description="Choose an architecture to see how it answers a question and tune each stage. The values you set here, saved in this browser, are the starting values of every new experiment contender."

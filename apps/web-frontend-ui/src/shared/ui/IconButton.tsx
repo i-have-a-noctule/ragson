@@ -1,7 +1,6 @@
-import type { LucideIcon } from "lucide-react";
 import type * as React from "react";
-
 import { Button, type ButtonTone } from "@/shared/ui/button";
+import type { IconComponent } from "@/shared/ui/icons";
 import {
 	Tooltip,
 	TooltipContent,
@@ -13,7 +12,7 @@ type IconButtonProps = Omit<
 	React.ComponentProps<"button">,
 	"children" | "aria-label"
 > & {
-	icon: LucideIcon;
+	icon: IconComponent;
 	label: string;
 	tone?: ButtonTone;
 };

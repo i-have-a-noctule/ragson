@@ -1,6 +1,6 @@
-import { FlaskConical } from "lucide-react";
 import type { ReactNode } from "react";
 import { BackLink } from "@/shared/ui/BackLink";
+import { FlaskIcon } from "@/shared/ui/icons";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import type { ExperimentDetailSearch } from "../model/experiment-detail-search";
 import type { NewExperimentSearch } from "../model/new-experiment-search";
@@ -29,7 +29,7 @@ export function NewExperimentPage({ search }: { search: NewExperimentSearch }) {
 	return (
 		<ExperimentPage back={<BackLink to="/experiments" label="Experiments" />}>
 			<PageHeader
-				icon={FlaskConical}
+				icon={FlaskIcon}
 				title="New experiment"
 				titleId="new-experiment-title"
 				description="Run architectures on the questions of one test set and compare their scores."

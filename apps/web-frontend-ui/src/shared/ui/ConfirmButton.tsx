@@ -1,10 +1,10 @@
-import type { LucideIcon } from "lucide-react";
 import { useState } from "react";
 import {
 	Button,
 	type ButtonTone,
 	type ButtonVariant,
 } from "@/shared/ui/button";
+import type { IconComponent } from "@/shared/ui/icons";
 
 interface ConfirmButtonProps {
 	label: string;
@@ -12,9 +12,9 @@ interface ConfirmButtonProps {
 	confirmNote?: string;
 	variant?: Exclude<ButtonVariant, "icon">;
 	tone?: ButtonTone;
-	icon?: LucideIcon;
+	icon?: IconComponent;
 	/** A leading icon next to the label, for a labelled button (a selection bar). */
-	labelIcon?: LucideIcon;
+	labelIcon?: IconComponent;
 	title?: string;
 	disabled?: boolean;
 	onConfirm: () => Promise<void>;

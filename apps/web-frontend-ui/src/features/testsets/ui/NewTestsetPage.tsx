@@ -1,22 +1,22 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import {
-	AlignLeft,
-	ArrowRight,
-	Check,
-	Database,
-	Download,
-	FileUp,
-	Layers,
-	ListChecks,
-	Plus,
-	Tag,
-	Upload,
-} from "lucide-react";
 import { type ChangeEvent, type SyntheticEvent, useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { BackLink } from "@/shared/ui/BackLink";
 import { Button } from "@/shared/ui/button";
+import {
+	AlignLeftIcon,
+	ArrowRightIcon,
+	CheckIcon,
+	DatabaseIcon,
+	DownloadIcon,
+	FileUpIcon,
+	LayersIcon,
+	ListChecksIcon,
+	PlusIcon,
+	TagIcon,
+	UploadIcon,
+} from "@/shared/ui/icons";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { PageHeader } from "@/shared/ui/PageHeader";
@@ -186,7 +186,7 @@ function NewTestsetForm({ search }: { search: NewTestsetSearch }) {
 							<span className="form-step-number">Step 1 of 2</span>
 						)}
 						<h2 className="panel-title" id="new-testset-step-title">
-							<ListChecks className="title-icon" aria-hidden="true" />
+							<ListChecksIcon className="title-icon" aria-hidden="true" />
 							Where do the cases come from?
 						</h2>
 					</div>
@@ -208,18 +208,18 @@ function NewTestsetForm({ search }: { search: NewTestsetSearch }) {
 							{method === "generate" && (
 								<>
 									Continue
-									<ArrowRight size={14} aria-hidden="true" />
+									<ArrowRightIcon size={14} aria-hidden="true" />
 								</>
 							)}
 							{method === "import" && (
 								<>
-									<Upload size={14} aria-hidden="true" />
+									<UploadIcon size={14} aria-hidden="true" />
 									{isWorking ? "Importing file" : "Import file"}
 								</>
 							)}
 							{method === "empty" && (
 								<>
-									<Plus size={14} aria-hidden="true" />
+									<PlusIcon size={14} aria-hidden="true" />
 									{isWorking ? "Creating test set" : "Create test set"}
 								</>
 							)}
@@ -230,7 +230,7 @@ function NewTestsetForm({ search }: { search: NewTestsetSearch }) {
 			{failureMessage && <Alert>{failureMessage}</Alert>}
 			<fieldset className="field">
 				<legend className="field-label">
-					<Layers className="field-label-icon" aria-hidden="true" />
+					<LayersIcon className="field-label-icon" aria-hidden="true" />
 					Knowledge base
 				</legend>
 				<KnowledgeBaseSelect
@@ -246,7 +246,7 @@ function NewTestsetForm({ search }: { search: NewTestsetSearch }) {
 			</fieldset>
 			<fieldset className="field">
 				<legend className="field-label">
-					<ListChecks className="field-label-icon" aria-hidden="true" />
+					<ListChecksIcon className="field-label-icon" aria-hidden="true" />
 					How do you want to fill it?
 				</legend>
 				<div className="options">
@@ -261,7 +261,7 @@ function NewTestsetForm({ search }: { search: NewTestsetSearch }) {
 								onChange={() => setMethod(choice)}
 							/>
 							<span className="option-box" aria-hidden="true">
-								<Check />
+								<CheckIcon />
 							</span>
 							<span className="option-text">
 								<span className="option-title">
@@ -290,13 +290,13 @@ function NewTestsetForm({ search }: { search: NewTestsetSearch }) {
 						</p>
 						<Button asChild variant="text">
 							<a href={caseTemplateHref()} download={CASE_TEMPLATE_FILE_NAME}>
-								<Download size={14} aria-hidden="true" />
+								<DownloadIcon size={14} aria-hidden="true" />
 								Download CSV template
 							</a>
 						</Button>
 					</div>
 					<div className="field">
-						<Label htmlFor="new-testset-file" icon={FileUp}>
+						<Label htmlFor="new-testset-file" icon={FileUpIcon}>
 							File
 						</Label>
 						<Input
@@ -320,7 +320,7 @@ function NewTestsetForm({ search }: { search: NewTestsetSearch }) {
 						)}
 					</div>
 					<div className="field">
-						<Label htmlFor="new-testset-import-name" icon={Tag}>
+						<Label htmlFor="new-testset-import-name" icon={TagIcon}>
 							Name
 						</Label>
 						<Input
@@ -338,7 +338,7 @@ function NewTestsetForm({ search }: { search: NewTestsetSearch }) {
 			{method === "empty" && (
 				<>
 					<div className="field">
-						<Label htmlFor="new-testset-name" icon={Tag}>
+						<Label htmlFor="new-testset-name" icon={TagIcon}>
 							Name
 						</Label>
 						<Input
@@ -351,7 +351,7 @@ function NewTestsetForm({ search }: { search: NewTestsetSearch }) {
 						/>
 					</div>
 					<div className="field">
-						<Label htmlFor="new-testset-description" icon={AlignLeft}>
+						<Label htmlFor="new-testset-description" icon={AlignLeftIcon}>
 							Description
 						</Label>
 						<Textarea
@@ -381,7 +381,7 @@ export function NewTestsetPage({ search }: { search: NewTestsetSearch }) {
 			<section className="intro" aria-labelledby="new-testset-title">
 				<BackLink to="/testsets" label="Test sets" />
 				<PageHeader
-					icon={Database}
+					icon={DatabaseIcon}
 					title="New test set"
 					titleId="new-testset-title"
 					description="Questions with expected answers about one knowledge base."

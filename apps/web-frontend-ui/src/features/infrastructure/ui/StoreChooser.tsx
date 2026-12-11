@@ -1,4 +1,3 @@
-import { Activity, CircleAlert, Plus, Server, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { StatusBadge } from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
@@ -15,6 +14,13 @@ import {
 	DataTableRowLink,
 } from "@/shared/ui/DataTable";
 import { EmptyState } from "@/shared/ui/EmptyState";
+import {
+	ActivityIcon,
+	AlertIcon,
+	PlusIcon,
+	ServerIcon,
+	TrashIcon,
+} from "@/shared/ui/icons";
 import { useDeleteInfrastructureConnections } from "../api/infrastructure-mutations";
 import { KIND_LABELS } from "../model/infrastructure-catalog";
 import {
@@ -83,7 +89,7 @@ export function StoreChooser({
 		{
 			id: "name",
 			header: KIND_LABELS[bay.kind],
-			icon: Server,
+			icon: ServerIcon,
 			sortValue: (connection) => connection.display_name,
 			cell: (connection) => (
 				<>
@@ -122,7 +128,7 @@ export function StoreChooser({
 		{
 			id: "status",
 			header: "Status",
-			icon: Activity,
+			icon: ActivityIcon,
 			sortValue: (connection) =>
 				CONNECTION_STATE_LABELS[connection.status.state],
 			cell: (connection) => <StatusBadge state={connection.status.state} />,
@@ -146,11 +152,11 @@ export function StoreChooser({
 				summary={`${formatInt(connections.length)} ${connections.length === 1 ? "connection" : "connections"}`}
 				empty={
 					<EmptyState
-						icon={Server}
+						icon={ServerIcon}
 						title={`No ${kindLabel} connection yet`}
 						action={
 							<Button type="button" variant="secondary" onClick={onAdd}>
-								<Plus size={14} aria-hidden="true" />
+								<PlusIcon size={14} aria-hidden="true" />
 								Add {kindWithArticle(bay.kind)} connection
 							</Button>
 						}
@@ -174,7 +180,7 @@ export function StoreChooser({
 						)}
 						{isDeletable(connection) && (
 							<ConfirmButton
-								icon={Trash2}
+								icon={TrashIcon}
 								variant="text"
 								tone="danger"
 								label={`Delete ${connection.display_name}`}
@@ -192,7 +198,7 @@ export function StoreChooser({
 						<ConfirmButton
 							variant="quiet"
 							tone="danger"
-							labelIcon={Trash2}
+							labelIcon={TrashIcon}
 							label={`Delete ${formatInt(selected.length)}`}
 							confirmLabel={`Delete ${formatInt(selected.length)} for good`}
 							onConfirm={async () => {
@@ -212,14 +218,14 @@ export function StoreChooser({
 			)}
 			{activeChange.error && (
 				<div className="row-problem" role="alert">
-					<CircleAlert aria-hidden="true" />
+					<AlertIcon aria-hidden="true" />
 					<p>{activeChange.error}</p>
 				</div>
 			)}
 			{connections.length > 0 && (
 				<div className="run-actions">
 					<Button type="button" variant="secondary" onClick={onAdd}>
-						<Plus size={14} aria-hidden="true" />
+						<PlusIcon size={14} aria-hidden="true" />
 						Add {kindWithArticle(bay.kind)} connection
 					</Button>
 				</div>

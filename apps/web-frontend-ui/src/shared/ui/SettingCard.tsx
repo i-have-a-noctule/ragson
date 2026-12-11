@@ -1,6 +1,4 @@
-import { Minus, Plus, RotateCcw } from "lucide-react";
 import type { ReactNode } from "react";
-
 import {
 	type NumberRange,
 	percentAlong,
@@ -14,6 +12,7 @@ import {
 	CollapsibleContent,
 	CollapsibleTrigger,
 } from "@/shared/ui/collapsible";
+import { MinusIcon, PlusIcon, RotateCcwIcon } from "@/shared/ui/icons";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import {
@@ -104,7 +103,7 @@ function SettingFrame({
 						aria-label={`Restore ${title} to ${defaultText}`}
 						onClick={onRestore}
 					>
-						<RotateCcw size={14} aria-hidden="true" />
+						<RotateCcwIcon size={14} aria-hidden="true" />
 						Restore {defaultText}
 					</Button>
 				)}
@@ -146,7 +145,7 @@ export function NumberSetting({
 					disabled={value <= range.minimum}
 					onClick={() => step(-1)}
 				>
-					<Minus aria-hidden="true" />
+					<MinusIcon aria-hidden="true" />
 				</Button>
 				<Input
 					className="setting-card-input"
@@ -169,7 +168,7 @@ export function NumberSetting({
 					disabled={value >= range.maximum}
 					onClick={() => step(1)}
 				>
-					<Plus aria-hidden="true" />
+					<PlusIcon aria-hidden="true" />
 				</Button>
 			</div>
 			<div className="setting-rail">

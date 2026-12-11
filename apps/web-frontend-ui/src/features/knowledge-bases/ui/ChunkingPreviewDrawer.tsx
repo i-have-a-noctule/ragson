@@ -1,8 +1,8 @@
-import { PanelRightOpen } from "lucide-react";
 import { useState } from "react";
 import type { ProviderSelection } from "@/features/providers";
 import { formatInt } from "@/shared/lib/format";
 import { Button } from "@/shared/ui/button";
+import { PanelRightOpenIcon } from "@/shared/ui/icons";
 import { SideDrawer } from "@/shared/ui/SideDrawer";
 import { describeChunking } from "../model/chunkers";
 import {
@@ -41,7 +41,7 @@ export function ChunkingPreviewDrawer({
 				}
 				onClick={() => setIsOpen(true)}
 			>
-				<PanelRightOpen size={14} aria-hidden="true" />
+				<PanelRightOpenIcon size={14} aria-hidden="true" />
 				Preview every chunk
 			</Button>
 			{availability === "too_large" && (

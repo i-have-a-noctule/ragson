@@ -1,20 +1,4 @@
 import { Link } from "@tanstack/react-router";
-import {
-	Activity,
-	ArrowRight,
-	ChevronRight,
-	CircleAlert,
-	FileText,
-	Filter,
-	Hash,
-	Layers,
-	LayoutGrid,
-	type LucideIcon,
-	Plus,
-	Trash2,
-	Upload,
-	X,
-} from "lucide-react";
 import { formatInt } from "@/shared/lib/format";
 import { Button } from "@/shared/ui/button";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
@@ -30,6 +14,22 @@ import {
 } from "@/shared/ui/DataTable";
 import { DemoTag } from "@/shared/ui/DemoTag";
 import { EmptyState } from "@/shared/ui/EmptyState";
+import {
+	ActivityIcon,
+	AlertIcon,
+	ArrowRightIcon,
+	ChevronRightIcon,
+	DocumentIcon,
+	FilterIcon,
+	HashIcon,
+	type IconComponent,
+	LayersIcon,
+	LayoutGridIcon,
+	PlusIcon,
+	TrashIcon,
+	UploadIcon,
+	XIcon,
+} from "@/shared/ui/icons";
 import {
 	Select,
 	SelectContent,
@@ -99,7 +99,7 @@ function ProblemNote({ staged }: { staged: StagedKnowledgeBase }) {
 			{reasons.map((reason) => (
 				<span key={reason.key} className="store-problem">
 					<span className="row-problem">
-						<CircleAlert aria-hidden="true" />
+						<AlertIcon aria-hidden="true" />
 						<span className="row-problem-text">{reason.summary}</span>
 					</span>
 					{reason.isKeyRejected && <KeyRejectedFix />}
@@ -164,7 +164,7 @@ function DefaultIndexPicker({
 			<span className="sr-only">
 				Change the default index of {displayNameOf(knowledgeBase)}. Now:{" "}
 			</span>
-			<LayoutGrid className="role-picker-icon" aria-hidden="true" />
+			<LayoutGridIcon className="role-picker-icon" aria-hidden="true" />
 			{defaultIndex ? (
 				<>
 					<span className="role-picker-model mc-mono">
@@ -175,7 +175,7 @@ function DefaultIndexPicker({
 			) : (
 				<span className="role-picker-model">No default index</span>
 			)}
-			<ChevronRight className="role-picker-chevron" aria-hidden="true" />
+			<ChevronRightIcon className="role-picker-chevron" aria-hidden="true" />
 		</button>
 	);
 }
@@ -183,7 +183,7 @@ function DefaultIndexPicker({
 const numberColumn = (
 	id: string,
 	header: string,
-	icon: LucideIcon,
+	icon: IconComponent,
 	countOf: (staged: StagedKnowledgeBase) => number,
 ): DataTableColumn<StagedKnowledgeBase> => ({
 	id,
@@ -204,7 +204,7 @@ function columnsOf(
 		{
 			id: "name",
 			header: "Knowledge base",
-			icon: Layers,
+			icon: LayersIcon,
 			fill: true,
 			sortValue: (staged) => displayNameOf(staged.knowledgeBase),
 			cell: (staged) => <NameCell staged={staged} status={status} />,
@@ -212,32 +212,32 @@ function columnsOf(
 		{
 			id: "status",
 			header: "Status",
-			icon: Activity,
+			icon: ActivityIcon,
 			sortValue: (staged) => KNOWLEDGE_BASE_STAGES.indexOf(stageOf(staged)),
 			cell: (staged) => <KnowledgeBaseStatePill state={staged.state} />,
 		},
 		numberColumn(
 			"documents",
 			"Documents",
-			FileText,
+			DocumentIcon,
 			(staged) => staged.knowledgeBase.documents,
 		),
 		numberColumn(
 			"chunks",
 			"Chunks",
-			Hash,
+			HashIcon,
 			(staged) => staged.knowledgeBase.chunks,
 		),
 		numberColumn(
 			"indexes",
 			"Indexes",
-			LayoutGrid,
+			LayoutGridIcon,
 			(staged) => staged.indexes.length,
 		),
 		{
 			id: "default-index",
 			header: "Default index",
-			icon: LayoutGrid,
+			icon: LayoutGridIcon,
 			sortValue: (staged) =>
 				staged.indexes.find(isCurrentDefault)?.index_id ?? null,
 			cell: (staged) =>
@@ -258,7 +258,7 @@ function BuildIndex({ staged }: { staged: StagedKnowledgeBase }) {
 				to="/knowledge-bases/new-index"
 				search={{ knowledgeBaseId: staged.knowledgeBase.id }}
 			>
-				<Plus size={14} aria-hidden="true" />
+				<PlusIcon size={14} aria-hidden="true" />
 				Build index
 			</Link>
 		</Button>
@@ -276,7 +276,7 @@ function ContinueSetup({ staged }: { staged: StagedKnowledgeBase }) {
 				search={{ knowledgeBaseId: knowledgeBase.id, step: "chunking" }}
 			>
 				Continue setup
-				<ArrowRight size={14} aria-hidden="true" />
+				<ArrowRightIcon size={14} aria-hidden="true" />
 			</Link>
 		</Button>
 	);
@@ -326,7 +326,7 @@ export function KnowledgeBaseTable({
 						}
 					>
 						<SelectTrigger className="table-filter-trigger" aria-label="Status">
-							<Activity size={14} aria-hidden="true" />
+							<ActivityIcon size={14} aria-hidden="true" />
 							<SelectValue />
 						</SelectTrigger>
 						<SelectContent>
@@ -345,7 +345,7 @@ export function KnowledgeBaseTable({
 							variant="quiet"
 							onClick={() => onStatusChange(undefined)}
 						>
-							<X size={14} aria-hidden="true" />
+							<XIcon size={14} aria-hidden="true" />
 							Clear filter
 						</Button>
 					)}
@@ -362,7 +362,7 @@ export function KnowledgeBaseTable({
 			empty={
 				isFiltered ? (
 					<EmptyState
-						icon={Filter}
+						icon={FilterIcon}
 						title={FILTERED_EMPTY_TITLES[status]}
 						action={
 							<Button
@@ -370,7 +370,7 @@ export function KnowledgeBaseTable({
 								variant="secondary"
 								onClick={() => onStatusChange(undefined)}
 							>
-								<X size={14} aria-hidden="true" />
+								<XIcon size={14} aria-hidden="true" />
 								Clear filter
 							</Button>
 						}
@@ -380,12 +380,12 @@ export function KnowledgeBaseTable({
 					</EmptyState>
 				) : (
 					<EmptyState
-						icon={Layers}
+						icon={LayersIcon}
 						title="No knowledge base yet"
 						action={
 							<Button asChild variant="secondary">
 								<Link to="/knowledge-bases/new">
-									<Upload size={14} aria-hidden="true" />
+									<UploadIcon size={14} aria-hidden="true" />
 									Upload documents
 								</Link>
 							</Button>
@@ -404,7 +404,7 @@ export function KnowledgeBaseTable({
 						{stage === "in_progress" && <ContinueSetup staged={item} />}
 						{isDeletable(item) && (
 							<ConfirmButton
-								icon={Trash2}
+								icon={TrashIcon}
 								variant="text"
 								tone="danger"
 								label={`Delete ${displayNameOf(item.knowledgeBase)}`}
@@ -423,7 +423,7 @@ export function KnowledgeBaseTable({
 					<ConfirmButton
 						variant="quiet"
 						tone="danger"
-						labelIcon={Trash2}
+						labelIcon={TrashIcon}
 						label={`Delete ${formatInt(selected.length)}`}
 						confirmLabel={`Delete ${formatInt(selected.length)} for good`}
 						confirmNote="Removes their documents, every index, the graph and their test set links."

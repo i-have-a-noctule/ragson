@@ -1,7 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, Download, ExternalLink, RefreshCw } from "lucide-react";
 import { Fragment, useRef, useState } from "react";
-
 import { messageOf } from "@/shared/api/api-error";
 import { BrandLogo } from "@/shared/ui/BrandLogo";
 import { Button } from "@/shared/ui/button";
@@ -13,6 +11,12 @@ import {
 	CommandItem,
 	CommandList,
 } from "@/shared/ui/command";
+import {
+	ChevronDownIcon,
+	DownloadIcon,
+	ExternalLinkIcon,
+	RefreshIcon,
+} from "@/shared/ui/icons";
 import { Popover, PopoverAnchor, PopoverContent } from "@/shared/ui/popover";
 import {
 	Select,
@@ -186,7 +190,7 @@ export function ModelCombobox({
 										setIsOpen(true);
 									}}
 								/>
-								<ChevronDown
+								<ChevronDownIcon
 									className="model-combobox-chevron"
 									aria-hidden="true"
 								/>
@@ -264,7 +268,7 @@ export function ModelCombobox({
 														"Downloading"
 													) : (
 														<>
-															<Download size={12} aria-hidden="true" />
+															<DownloadIcon size={12} aria-hidden="true" />
 															Download
 														</>
 													)}
@@ -286,7 +290,7 @@ export function ModelCombobox({
 												rel="noreferrer"
 											>
 												{source.label}
-												<ExternalLink size={12} aria-hidden="true" />
+												<ExternalLinkIcon size={12} aria-hidden="true" />
 											</a>
 										</Fragment>
 									))}
@@ -302,7 +306,7 @@ export function ModelCombobox({
 						aria-busy={models.isFetching || undefined}
 						onClick={() => setListing({ live: true })}
 					>
-						<RefreshCw size={12} aria-hidden="true" /> Refresh from provider
+						<RefreshIcon size={12} aria-hidden="true" /> Refresh from provider
 					</Button>
 				)}
 			</div>

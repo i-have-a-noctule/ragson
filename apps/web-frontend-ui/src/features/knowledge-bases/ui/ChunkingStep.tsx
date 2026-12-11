@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, LayoutGrid } from "lucide-react";
 import { type SyntheticEvent, useId, useState } from "react";
 import { Button } from "@/shared/ui/button";
+import { ArrowRightIcon, LayoutGridIcon } from "@/shared/ui/icons";
 import { StepBar } from "@/shared/ui/StepBar";
 import { useFileHandling } from "../api/knowledge-base-draft-queries";
 import {
@@ -83,7 +83,7 @@ export function ChunkingStep({
 					<CreationStepHeading
 						step="chunking"
 						titleId="chunking-step-title"
-						icon={LayoutGrid}
+						icon={LayoutGridIcon}
 					>
 						How should each concept be split for search?
 					</CreationStepHeading>
@@ -103,7 +103,7 @@ export function ChunkingStep({
 							disabled={!readiness.ready}
 							aria-describedby={readiness.ready ? undefined : readinessHintId}
 						>
-							<ArrowRight size={14} aria-hidden="true" />
+							<ArrowRightIcon size={14} aria-hidden="true" />
 							Continue to the index
 						</Button>
 					</>

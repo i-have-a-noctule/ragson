@@ -1,11 +1,17 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { CircleAlert, FileText, Layers, LayoutGrid, Plus } from "lucide-react";
 import { useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { batchFailureMessage } from "@/shared/lib/batch-delete";
 import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import {
+	AlertIcon,
+	DocumentIcon,
+	LayersIcon,
+	LayoutGridIcon,
+	PlusIcon,
+} from "@/shared/ui/icons";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { SideDrawer } from "@/shared/ui/SideDrawer";
 import { StatTile, StatTiles } from "@/shared/ui/StatTile";
@@ -33,23 +39,23 @@ function KnowledgeBaseStatTiles({ stats }: { stats: KnowledgeBaseStats }) {
 	return (
 		<StatTiles label="Knowledge base totals">
 			<StatTile
-				icon={Layers}
+				icon={LayersIcon}
 				label="Knowledge bases"
 				value={stats.total}
 				note={`${stats.indexed} indexed`}
 			/>
 			<StatTile
-				icon={FileText}
+				icon={DocumentIcon}
 				label="Documents"
 				value={formatInt(stats.documents)}
 			/>
 			<StatTile
-				icon={LayoutGrid}
+				icon={LayoutGridIcon}
 				label="Chunks"
 				value={formatInt(stats.chunks)}
 			/>
 			<StatTile
-				icon={CircleAlert}
+				icon={AlertIcon}
 				label="Failed to index"
 				value={stats.failed}
 				tone={stats.failed > 0 ? "alert" : undefined}
@@ -121,14 +127,14 @@ export function KnowledgeBasesPage({
 	return (
 		<div className="workspace-section">
 			<PageHeader
-				icon={Layers}
+				icon={LayersIcon}
 				title="Knowledge bases"
 				titleId="knowledge-bases-title"
 				description="The documents that experiments search. Upload them, then build a search index."
 				actions={
 					<Button asChild variant="primary">
 						<Link to="/knowledge-bases/new">
-							<Plus size={14} aria-hidden="true" />
+							<PlusIcon size={14} aria-hidden="true" />
 							New knowledge base
 						</Link>
 					</Button>

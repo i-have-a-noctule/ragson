@@ -1,5 +1,5 @@
-import { Table2 } from "lucide-react";
 import { useId } from "react";
+import { Table2Icon } from "@/shared/ui/icons";
 import { Label } from "@/shared/ui/label";
 import {
 	Select,
@@ -27,7 +27,7 @@ export function TabularStrategyField({
 	const fieldId = useId();
 	return (
 		<div className="field">
-			<Label htmlFor={fieldId} icon={Table2}>
+			<Label htmlFor={fieldId} icon={Table2Icon}>
 				Tables
 			</Label>
 			<Select

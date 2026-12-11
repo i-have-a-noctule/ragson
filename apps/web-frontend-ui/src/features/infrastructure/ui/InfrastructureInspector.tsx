@@ -1,4 +1,3 @@
-import { Link, RotateCcw, Server } from "lucide-react";
 import { Fragment } from "react";
 import { StatusBadge } from "@/features/providers";
 import { formatDateTime, formatMs } from "@/shared/lib/format";
@@ -6,6 +5,7 @@ import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { CheckError } from "@/shared/ui/CheckError";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
+import { LinkIcon, RotateCcwIcon, ServerIcon } from "@/shared/ui/icons";
 import {
 	DEFAULT_SOURCE_LABELS,
 	describeCopy,
@@ -128,7 +128,7 @@ function SlotControls({
 					defaults.sources[kind] === "user" &&
 					(resetNote ? (
 						<ConfirmButton
-							labelIcon={RotateCcw}
+							labelIcon={RotateCcwIcon}
 							label="Use environment default"
 							confirmLabel="Switch back"
 							confirmNote={resetNote}
@@ -143,7 +143,7 @@ function SlotControls({
 							disabled={isSaving}
 							onClick={() => void applyDefault(null)}
 						>
-							<RotateCcw size={14} aria-hidden="true" />
+							<RotateCcwIcon size={14} aria-hidden="true" />
 							Use environment default
 						</Button>
 					))}
@@ -278,7 +278,7 @@ export function InfrastructureInspector({
 			<div className="inspector-grid">
 				<section className="inspector-card" aria-labelledby="slot-title">
 					<h2 className="inspector-card-title" id="slot-title">
-						<Server className="title-icon" aria-hidden="true" />
+						<ServerIcon className="title-icon" aria-hidden="true" />
 						{KIND_LABELS[connection.kind]}
 					</h2>
 					<SlotControls
@@ -291,7 +291,7 @@ export function InfrastructureInspector({
 				</section>
 				<section className="inspector-card" aria-labelledby="connection-title">
 					<h2 className="inspector-card-title" id="connection-title">
-						<Link className="title-icon" aria-hidden="true" />
+						<LinkIcon className="title-icon" aria-hidden="true" />
 						Connection
 					</h2>
 					<ConnectionFacts

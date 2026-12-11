@@ -1,18 +1,18 @@
-import {
-	CheckCheck,
-	Clock,
-	Coins,
-	Flag,
-	type LucideIcon,
-	Play,
-	Scale,
-	Target,
-	Trophy,
-	Users,
-	Zap,
-} from "lucide-react";
 import { formatSeconds } from "@/shared/lib/format";
 import { Button } from "@/shared/ui/button";
+import {
+	CheckCheckIcon,
+	ClockIcon,
+	CoinsIcon,
+	FlagIcon,
+	GaugeIcon,
+	type IconComponent,
+	PlayIcon,
+	ScaleIcon,
+	TrophyIcon,
+	UsersIcon,
+	ZapIcon,
+} from "@/shared/ui/icons";
 import { Meter, Panel } from "@/shared/ui/Panel";
 import {
 	Table,
@@ -40,7 +40,7 @@ function DistinctionTag({
 	label,
 	isBrand = true,
 }: {
-	icon: LucideIcon;
+	icon: IconComponent;
 	label: string;
 	isBrand?: boolean;
 }) {
@@ -63,19 +63,19 @@ function Distinctions({
 	return (
 		<span className="verdict-tags">
 			{contenderId === verdict.best_contender_id && (
-				<DistinctionTag icon={Target} label="Best quality" />
+				<DistinctionTag icon={GaugeIcon} label="Best quality" />
 			)}
 			{contenderId === verdict.fastest_contender_id && (
-				<DistinctionTag icon={Zap} label="Fastest" />
+				<DistinctionTag icon={ZapIcon} label="Fastest" />
 			)}
 			{contenderId === verdict.cheapest_contender_id && (
-				<DistinctionTag icon={Coins} label="Cheapest" />
+				<DistinctionTag icon={CoinsIcon} label="Cheapest" />
 			)}
 			{contenderId === verdict.balanced_contender_id && (
-				<DistinctionTag icon={Scale} label="Best balance" />
+				<DistinctionTag icon={ScaleIcon} label="Best balance" />
 			)}
 			{contenderId === verdict.baseline_contender_id && (
-				<DistinctionTag icon={Flag} label="Baseline" isBrand={false} />
+				<DistinctionTag icon={FlagIcon} label="Baseline" isBrand={false} />
 			)}
 		</span>
 	);
@@ -106,12 +106,12 @@ export function VerdictPanel({
 	const weights = verdict.balance_weights;
 	return (
 		<Panel
-			icon={Trophy}
+			icon={TrophyIcon}
 			title="Verdict"
 			titleId="experiment-verdict-title"
 			aside={
 				<Button type="button" variant="text" onClick={onExplainWinner}>
-					<Play size={14} aria-hidden="true" />
+					<PlayIcon size={14} aria-hidden="true" />
 					{WINNER_EXPLAINER_LABEL}
 				</Button>
 			}
@@ -135,23 +135,23 @@ export function VerdictPanel({
 						<TableHead scope="col" className="num">
 							#
 						</TableHead>
-						<TableHead scope="col" icon={Users}>
+						<TableHead scope="col" icon={UsersIcon}>
 							Contender
 						</TableHead>
-						<TableHead scope="col" icon={CheckCheck}>
+						<TableHead scope="col" icon={CheckCheckIcon}>
 							Right answers
 						</TableHead>
-						<TableHead scope="col" icon={Target} className="num">
+						<TableHead scope="col" icon={GaugeIcon} className="num">
 							{qualityLabel}
 						</TableHead>
-						<TableHead scope="col" icon={Flag} className="num">
+						<TableHead scope="col" icon={FlagIcon} className="num">
 							Vs baseline
 						</TableHead>
-						<TableHead scope="col" icon={Clock} className="num">
+						<TableHead scope="col" icon={ClockIcon} className="num">
 							Latency
 						</TableHead>
 						{showsCost && (
-							<TableHead scope="col" icon={Coins} className="num">
+							<TableHead scope="col" icon={CoinsIcon} className="num">
 								Per 100 questions
 							</TableHead>
 						)}

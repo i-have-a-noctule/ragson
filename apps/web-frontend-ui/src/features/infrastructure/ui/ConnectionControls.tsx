@@ -1,8 +1,8 @@
-import { Power, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { Button } from "@/shared/ui/button";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
+import { PowerIcon, TrashIcon } from "@/shared/ui/icons";
 import {
 	useDeleteInfrastructureConnection,
 	useTestInfrastructureConnection,
@@ -90,7 +90,7 @@ export function MakeActiveButton({
 	const button =
 		connection.kind === "vector_store" ? (
 			<ConfirmButton
-				labelIcon={Power}
+				labelIcon={PowerIcon}
 				label="Make active"
 				confirmLabel="Make default for new indexes"
 				confirmNote={VECTOR_STORE_SWITCH_NOTE}
@@ -109,7 +109,7 @@ export function MakeActiveButton({
 						: void onApply(connection.connection_id)
 				}
 			>
-				<Power size={14} aria-hidden="true" />
+				<PowerIcon size={14} aria-hidden="true" />
 				Make active
 			</Button>
 		);
@@ -133,7 +133,7 @@ export function DeleteConnectionButton({
 }: DeleteConnectionButtonProps) {
 	return (
 		<ConfirmButton
-			labelIcon={Trash2}
+			labelIcon={TrashIcon}
 			label="Delete"
 			confirmLabel="Delete for good"
 			variant="quiet"

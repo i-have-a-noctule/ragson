@@ -1,17 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
-import {
-	ArrowRight,
-	Check,
-	CircleCheck,
-	Plug,
-	PlugZap,
-	Plus,
-} from "lucide-react";
 import { useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { BrandLogo } from "@/shared/ui/BrandLogo";
 import { Button } from "@/shared/ui/button";
+import {
+	ArrowRightIcon,
+	CheckIcon,
+	CircleCheckIcon,
+	PlugIcon,
+	PlugZapIcon,
+	PlusIcon,
+} from "@/shared/ui/icons";
 import { Label } from "@/shared/ui/label";
 import {
 	Select,
@@ -115,7 +115,7 @@ function ConnectionChoice({
 					onClick={() => onManage(connection.connection_id)}
 				>
 					Manage
-					<ArrowRight size={14} aria-hidden="true" />
+					<ArrowRightIcon size={14} aria-hidden="true" />
 				</Button>
 			</div>
 		</div>
@@ -255,7 +255,7 @@ export function RoleDefaultsPanel({
 
 				{providerFilters.length > 1 && (
 					<div className="field role-provider-filter">
-						<Label htmlFor={`role-provider-filter-${role}`} icon={Plug}>
+						<Label htmlFor={`role-provider-filter-${role}`} icon={PlugIcon}>
 							Provider
 						</Label>
 						<Select
@@ -303,7 +303,7 @@ export function RoleDefaultsPanel({
 						aria-labelledby="role-available-title"
 					>
 						<h2 className="inspector-card-title" id="role-available-title">
-							<PlugZap className="title-icon" aria-hidden="true" />
+							<PlugZapIcon className="title-icon" aria-hidden="true" />
 							Available to add
 						</h2>
 						<ul className="role-choices">
@@ -322,7 +322,7 @@ export function RoleDefaultsPanel({
 										variant="text"
 										onClick={() => onAddConnection(providerType.provider_type)}
 									>
-										<Plus size={14} aria-hidden="true" />
+										<PlusIcon size={14} aria-hidden="true" />
 										Connect
 									</Button>
 								</li>
@@ -337,7 +337,7 @@ export function RoleDefaultsPanel({
 				aria-label="Default model"
 			>
 				<h2 className="inspector-card-title">
-					<CircleCheck className="title-icon" aria-hidden="true" />
+					<CircleCheckIcon className="title-icon" aria-hidden="true" />
 					Current default
 				</h2>
 				<p className="role-current">
@@ -381,7 +381,7 @@ export function RoleDefaultsPanel({
 						aria-busy={updateRoleDefault.isPending || undefined}
 						onClick={() => void saveDefault(chosenModel)}
 					>
-						<Check size={14} aria-hidden="true" />
+						<CheckIcon size={14} aria-hidden="true" />
 						{updateRoleDefault.isPending ? "Saving" : "Save default"}
 					</Button>
 					{canClear && (

@@ -1,5 +1,5 @@
-import { FolderTree } from "lucide-react";
 import { useState } from "react";
+import { FolderTreeIcon } from "@/shared/ui/icons";
 import { useDraftFile } from "../api/knowledge-base-draft-queries";
 import { draftOriginalUrl } from "../api/knowledge-base-queries";
 import { ROOT_INDEX_PATH } from "../model/draft-tree";
@@ -32,7 +32,7 @@ export function DraftPreview({
 		<section className="block" aria-labelledby="draft-preview-title">
 			<div className="block-head">
 				<h2 className="panel-title" id="draft-preview-title">
-					<FolderTree className="title-icon" aria-hidden="true" />
+					<FolderTreeIcon className="title-icon" aria-hidden="true" />
 					Generated bundle
 				</h2>
 				<p className="hint">

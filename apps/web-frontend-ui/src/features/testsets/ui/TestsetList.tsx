@@ -1,15 +1,4 @@
 import { Link } from "@tanstack/react-router";
-import {
-	Activity,
-	Clock,
-	Database,
-	Filter,
-	Hash,
-	Layers,
-	Play,
-	Trash2,
-	X,
-} from "lucide-react";
 import { useState } from "react";
 import {
 	displayNameOf,
@@ -28,6 +17,17 @@ import {
 } from "@/shared/ui/DataTable";
 import { DemoTag } from "@/shared/ui/DemoTag";
 import { EmptyState } from "@/shared/ui/EmptyState";
+import {
+	ActivityIcon,
+	ClockIcon,
+	DatabaseIcon,
+	FilterIcon,
+	HashIcon,
+	LayersIcon,
+	PlayIcon,
+	TrashIcon,
+	XIcon,
+} from "@/shared/ui/icons";
 import { StatusPill } from "@/shared/ui/StatusPill";
 import {
 	Select,
@@ -94,7 +94,7 @@ function columnsFor(
 		{
 			id: "name",
 			header: "Test set",
-			icon: Database,
+			icon: DatabaseIcon,
 			fill: true,
 			sortValue: (testset) => testset.name,
 			cell: (testset) => {
@@ -124,7 +124,7 @@ function columnsFor(
 		{
 			id: "status",
 			header: "Status",
-			icon: Activity,
+			icon: ActivityIcon,
 			sortValue: (testset) =>
 				TESTSET_STATUSES.indexOf(testsetStatusOf(testset, knowledgeBases)),
 			cell: (testset) =>
@@ -141,7 +141,7 @@ function columnsFor(
 		{
 			id: "knowledge-base",
 			header: "Knowledge base",
-			icon: Layers,
+			icon: LayersIcon,
 			sortValue: (testset) => knowledgeBaseOf(testset, knowledgeBases).label,
 			cell: (testset) => {
 				const { knowledgeBase, label } = knowledgeBaseOf(
@@ -160,7 +160,7 @@ function columnsFor(
 		{
 			id: "cases",
 			header: "Cases",
-			icon: Hash,
+			icon: HashIcon,
 			align: "end",
 			sortValue: (testset) => testset.case_count,
 			cell: (testset) => (
@@ -172,7 +172,7 @@ function columnsFor(
 		{
 			id: "updated",
 			header: "Updated",
-			icon: Clock,
+			icon: ClockIcon,
 			align: "end",
 			sortValue: (testset) => testset.updated_at,
 			cell: (testset) => (
@@ -277,7 +277,7 @@ export function TestsetList({
 								className="table-filter-trigger"
 								aria-label="Status"
 							>
-								<Activity size={14} aria-hidden="true" />
+								<ActivityIcon size={14} aria-hidden="true" />
 								<SelectValue />
 							</SelectTrigger>
 							<SelectContent>
@@ -306,7 +306,7 @@ export function TestsetList({
 								className="table-filter-trigger"
 								aria-label="Knowledge base"
 							>
-								<Layers size={14} aria-hidden="true" />
+								<LayersIcon size={14} aria-hidden="true" />
 								<SelectValue />
 							</SelectTrigger>
 							<SelectContent>
@@ -337,7 +337,7 @@ export function TestsetList({
 								className="table-filter-trigger"
 								aria-label="Source"
 							>
-								<Filter size={14} aria-hidden="true" />
+								<FilterIcon size={14} aria-hidden="true" />
 								<SelectValue />
 							</SelectTrigger>
 							<SelectContent>
@@ -356,7 +356,7 @@ export function TestsetList({
 								variant="quiet"
 								onClick={() => onSearchChange({})}
 							>
-								<X size={14} aria-hidden="true" />
+								<XIcon size={14} aria-hidden="true" />
 								Clear filters
 							</Button>
 						)}
@@ -370,7 +370,7 @@ export function TestsetList({
 				empty={
 					isFiltered ? (
 						<EmptyState
-							icon={Filter}
+							icon={FilterIcon}
 							title="No test set matches these filters"
 							action={
 								<Button
@@ -378,7 +378,7 @@ export function TestsetList({
 									variant="secondary"
 									onClick={() => onSearchChange({})}
 								>
-									<X size={14} aria-hidden="true" />
+									<XIcon size={14} aria-hidden="true" />
 									Clear filters
 								</Button>
 							}
@@ -387,7 +387,7 @@ export function TestsetList({
 							filters to see every test set.
 						</EmptyState>
 					) : (
-						<EmptyState icon={Database} title="No test set yet">
+						<EmptyState icon={DatabaseIcon} title="No test set yet">
 							Make a test set with New test set: generate it with an agent,
 							import a CSV, or write the cases by hand.
 						</EmptyState>
@@ -407,13 +407,13 @@ export function TestsetList({
 											testsetId: testset.testset_id,
 										}}
 									>
-										<Play size={14} aria-hidden="true" />
+										<PlayIcon size={14} aria-hidden="true" />
 										Run experiment
 									</Link>
 								</Button>
 							)}
 							<ConfirmButton
-								icon={Trash2}
+								icon={TrashIcon}
 								variant="text"
 								tone="danger"
 								label={`Delete ${testset.name}`}
@@ -428,7 +428,7 @@ export function TestsetList({
 						<ConfirmButton
 							variant="quiet"
 							tone="danger"
-							labelIcon={Trash2}
+							labelIcon={TrashIcon}
 							label={`Delete ${formatInt(selected.length)}`}
 							confirmLabel={`Delete ${formatInt(selected.length)} for good`}
 							onConfirm={async () => {

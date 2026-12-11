@@ -1,5 +1,4 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Cpu, FolderTree, Package, Sparkles } from "lucide-react";
 import { type ReactNode, type SyntheticEvent, useId, useState } from "react";
 import {
 	LanguageModelPicker,
@@ -10,6 +9,13 @@ import {
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import {
+	ArrowRightIcon,
+	CpuIcon,
+	FolderTreeIcon,
+	PackageIcon,
+	SparklesIcon,
+} from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import { StepBar } from "@/shared/ui/StepBar";
 import { useDraftOrganisers } from "../api/knowledge-base-draft-queries";
@@ -34,8 +40,8 @@ import { FileRouteIcon } from "./FileRouteIcon";
 import { ReadinessHint } from "./ReadinessHint";
 
 const ORGANISER_ICONS: Record<OfferedComposer, ReactNode> = {
-	semantic_topic: <Cpu aria-hidden="true" />,
-	agentic: <Sparkles aria-hidden="true" />,
+	semantic_topic: <CpuIcon aria-hidden="true" />,
+	agentic: <SparklesIcon aria-hidden="true" />,
 };
 
 interface OrganiserNoteProps {
@@ -82,7 +88,7 @@ function OrganiserNote({
 			<Button asChild variant="text">
 				<Link to="/providers">
 					Open Providers
-					<ArrowRight size={14} aria-hidden="true" />
+					<ArrowRightIcon size={14} aria-hidden="true" />
 				</Link>
 			</Button>
 		</div>
@@ -174,7 +180,7 @@ export function OrganiseStep({
 					<CreationStepHeading
 						step="organise"
 						titleId="organise-step-title"
-						icon={FolderTree}
+						icon={FolderTreeIcon}
 					>
 						{`Who should organise ${fileCount === 1 ? "this file" : `${fileCount} files`}?`}
 					</CreationStepHeading>
@@ -199,7 +205,7 @@ export function OrganiseStep({
 							aria-busy={isStarting || undefined}
 							aria-describedby={isBlocked ? readinessHintId : undefined}
 						>
-							<Package size={14} aria-hidden="true" />
+							<PackageIcon size={14} aria-hidden="true" />
 							{isStarting ? "Uploading" : "Build the bundle"}
 						</Button>
 					</>
@@ -269,7 +275,7 @@ export function OrganiseStep({
 				{isAgenticChosen && (
 					<fieldset className="field" disabled={isStarting}>
 						<legend className="field-label">
-							<Sparkles className="field-label-icon" aria-hidden="true" />
+							<SparklesIcon className="field-label-icon" aria-hidden="true" />
 							The agent model
 						</legend>
 						<p className="hint">

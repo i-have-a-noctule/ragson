@@ -1,12 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Hammer, Layers } from "lucide-react";
 import { useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { BackLink } from "@/shared/ui/BackLink";
 import { Button } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/EmptyState";
+import { HammerIcon, LayersIcon } from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { Section } from "@/shared/ui/Section";
@@ -55,7 +55,7 @@ export function IndexBuildPage({ knowledgeBaseId, from }: IndexBuildPageProps) {
 					<BackLink to="/knowledge-bases" label="Knowledge bases" />
 				)}
 				<PageHeader
-					icon={Layers}
+					icon={LayersIcon}
 					title={`New index for ${name}`}
 					titleId="index-build-page-title"
 					description="Choose how to split the documents and which model embeds them. Experiments can then compare this index with the others."
@@ -79,7 +79,7 @@ export function IndexBuildPage({ knowledgeBaseId, from }: IndexBuildPageProps) {
 			)}
 			{knowledgeBases.isSuccess && !knowledgeBase && (
 				<EmptyState
-					icon={Layers}
+					icon={LayersIcon}
 					title="Knowledge base not found"
 					action={
 						<Button asChild variant="secondary">
@@ -99,7 +99,7 @@ export function IndexBuildPage({ knowledgeBaseId, from }: IndexBuildPageProps) {
 				/>
 			)}
 			{knowledgeBase && started && (
-				<Section icon={Hammer} title="Building the index">
+				<Section icon={HammerIcon} title="Building the index">
 					<IndexBuildStatus
 						knowledgeBaseId={knowledgeBase.id}
 						indexId={started.indexId}

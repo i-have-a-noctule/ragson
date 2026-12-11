@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Database, Hammer, Plus, Replace } from "lucide-react";
 import { type SyntheticEvent, useId, useState } from "react";
 import {
 	infrastructureConnectionsQueryOptions,
@@ -11,6 +10,12 @@ import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import {
+	DatabaseIcon,
+	HammerIcon,
+	PlusIcon,
+	ReplaceIcon,
+} from "@/shared/ui/icons";
 import { StepBar } from "@/shared/ui/StepBar";
 import { useFileHandling } from "../api/knowledge-base-draft-queries";
 import { useBuildIndex } from "../api/knowledge-base-mutations";
@@ -182,7 +187,7 @@ export function IndexBuildForm({
 			<StepBar
 				heading={
 					<h2 className="panel-title" id="index-build-title">
-						<Database className="title-icon" aria-hidden="true" />
+						<DatabaseIcon className="title-icon" aria-hidden="true" />
 						{hasDefaultIndex ? "Build a new index" : "Build the first index"}
 					</h2>
 				}
@@ -207,7 +212,7 @@ export function IndexBuildForm({
 							aria-busy={isStarting || undefined}
 							aria-describedby={isBlocked ? readinessHintId : undefined}
 						>
-							<Hammer size={14} aria-hidden="true" />
+							<HammerIcon size={14} aria-hidden="true" />
 							{isStarting ? "Starting build" : "Build index"}
 						</Button>
 					</>
@@ -268,7 +273,7 @@ export function IndexBuildForm({
 									checked={target === "new"}
 									onChange={() => setTarget("new")}
 								/>
-								<Plus size={14} aria-hidden="true" />
+								<PlusIcon size={14} aria-hidden="true" />
 								Add as a new index
 							</label>
 							<label>
@@ -280,7 +285,7 @@ export function IndexBuildForm({
 									disabled={!isDefaultStore}
 									onChange={() => setTarget("replace")}
 								/>
-								<Replace size={14} aria-hidden="true" />
+								<ReplaceIcon size={14} aria-hidden="true" />
 								Replace the default index
 							</label>
 						</div>

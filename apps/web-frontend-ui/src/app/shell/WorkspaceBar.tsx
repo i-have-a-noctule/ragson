@@ -1,17 +1,16 @@
-import {
-	Bot,
-	ChevronRight,
-	Command,
-	Globe,
-	type LucideIcon,
-	PanelLeftClose,
-	PanelLeftOpen,
-	Plug,
-	Server,
-} from "lucide-react";
-
 import { useBackendHealth } from "@/features/health";
 import { primaryModifierLabel } from "@/shared/lib/platform";
+import {
+	AgentIcon,
+	ChevronRightIcon,
+	CommandIcon,
+	GlobeIcon,
+	type IconComponent,
+	PanelLeftCloseIcon,
+	PanelLeftOpenIcon,
+	PlugIcon,
+	ServerIcon,
+} from "@/shared/ui/icons";
 import { useSidebar } from "@/shared/ui/sidebar";
 import type { McpHealth, SignalLevel } from "./console-signals";
 import { SECTION_RAIL_ID } from "./SectionRail";
@@ -45,7 +44,7 @@ function HealthLed({
 	detail,
 	level,
 }: {
-	Icon: LucideIcon;
+	Icon: IconComponent;
 	label: string;
 	detail: string;
 	level: SignalLevel;
@@ -74,7 +73,7 @@ export function WorkspaceBar({
 	// On mobile the section rail is a top row, so there is nothing to collapse.
 	const hasToggle = !isMobile;
 	const toggleLabel = isExpanded ? "Collapse sidebar" : "Expand sidebar";
-	const ToggleIcon = isExpanded ? PanelLeftClose : PanelLeftOpen;
+	const ToggleIcon = isExpanded ? PanelLeftCloseIcon : PanelLeftOpenIcon;
 	return (
 		<div className="workspace-bar">
 			{hasToggle && (
@@ -95,19 +94,19 @@ export function WorkspaceBar({
 					<section.Icon className="workspace-bar-icon" aria-hidden="true" />
 				)}
 				<span>{section?.group ?? "Ragson"}</span>
-				<ChevronRight aria-hidden="true" />
+				<ChevronRightIcon aria-hidden="true" />
 				<span className="workspace-bar-section">{section?.label ?? ""}</span>
 			</p>
 			<ul className="health-leds" aria-label="System health">
 				<HealthLed
-					Icon={Globe}
+					Icon={GlobeIcon}
 					label="API"
 					detail={backend.text}
 					level={BACKEND_LEVELS[backend.state] ?? "idle"}
 				/>
 				{modelsHealth && (
 					<HealthLed
-						Icon={Plug}
+						Icon={PlugIcon}
 						label={`Models ${modelsHealth.healthy}/${modelsHealth.total}`}
 						detail={`${modelsHealth.healthy} of ${modelsHealth.total} model connections working`}
 						level={modelsHealth.level}
@@ -115,7 +114,7 @@ export function WorkspaceBar({
 				)}
 				{storageHealth && (
 					<HealthLed
-						Icon={Server}
+						Icon={ServerIcon}
 						label={`Storage ${storageHealth.healthy}/${storageHealth.total}`}
 						detail={`${storageHealth.healthy} of ${storageHealth.total} storage connections working`}
 						level={storageHealth.level}
@@ -123,7 +122,7 @@ export function WorkspaceBar({
 				)}
 				{mcpHealth && (
 					<HealthLed
-						Icon={Bot}
+						Icon={AgentIcon}
 						label={mcpHealth.label}
 						detail={mcpHealth.detail}
 						level={mcpHealth.level}
@@ -137,7 +136,7 @@ export function WorkspaceBar({
 				title={`Open command palette (${shortcutKey} + K)`}
 				onClick={onOpenSearch}
 			>
-				<Command aria-hidden="true" />
+				<CommandIcon aria-hidden="true" />
 			</button>
 		</div>
 	);

@@ -1,10 +1,10 @@
-import { Clock } from "lucide-react";
 import { Alert } from "@/shared/ui/Alert";
 import {
 	Collapsible,
 	CollapsibleContent,
 	CollapsibleTrigger,
 } from "@/shared/ui/collapsible";
+import { ClockIcon } from "@/shared/ui/icons";
 import type { EnrichmentView } from "../model/question-inspector";
 import { formatStageTime } from "../model/stage-latency";
 
@@ -19,7 +19,7 @@ export function ContenderEnrichment({
 			<CollapsibleTrigger>
 				Query enrichment
 				<span className="mc-sub mc-mono enrichment-time">
-					<Clock size={12} aria-hidden="true" />
+					<ClockIcon size={12} aria-hidden="true" />
 					{formatStageTime(enrichment.milliseconds)}
 				</span>
 			</CollapsibleTrigger>

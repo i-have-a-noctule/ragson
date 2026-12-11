@@ -1,18 +1,18 @@
 import {
-	Coins,
-	FileText,
-	type LucideIcon,
-	MessageSquare,
-	Scale,
-	ShieldCheck,
-} from "lucide-react";
-import {
 	formatCost,
 	formatInt,
 	formatPercent,
 	formatScore,
 	formatSeconds,
 } from "@/shared/lib/format";
+import {
+	CoinsIcon,
+	DocumentIcon,
+	type IconComponent,
+	MessageSquareIcon,
+	ScaleIcon,
+	ShieldCheckIcon,
+} from "@/shared/ui/icons";
 import type {
 	MetricSummary,
 	ScorecardMetric,
@@ -36,7 +36,7 @@ export interface ScoreboardColumn {
 export interface ScoreboardGroup {
 	id: string;
 	label: string;
-	icon: LucideIcon;
+	icon: IconComponent;
 	columns: readonly ScoreboardColumn[];
 }
 
@@ -61,7 +61,7 @@ export const SCOREBOARD_GROUPS: readonly ScoreboardGroup[] = [
 	{
 		id: "judge",
 		label: "Judge",
-		icon: Scale,
+		icon: ScaleIcon,
 		columns: [
 			column(
 				"correctness_probability",
@@ -96,7 +96,7 @@ export const SCOREBOARD_GROUPS: readonly ScoreboardGroup[] = [
 	{
 		id: "answer",
 		label: "Answer",
-		icon: MessageSquare,
+		icon: MessageSquareIcon,
 		columns: [
 			column(
 				"rouge_l_f1",
@@ -124,7 +124,7 @@ export const SCOREBOARD_GROUPS: readonly ScoreboardGroup[] = [
 	{
 		id: "retrieval",
 		label: "Retrieval",
-		icon: FileText,
+		icon: DocumentIcon,
 		columns: [
 			column(
 				"hit_rate_at_k",
@@ -166,7 +166,7 @@ export const SCOREBOARD_GROUPS: readonly ScoreboardGroup[] = [
 	{
 		id: "grounding",
 		label: "Grounding",
-		icon: ShieldCheck,
+		icon: ShieldCheckIcon,
 		columns: [
 			column(
 				"gate_pass_rate",
@@ -194,7 +194,7 @@ export const SCOREBOARD_GROUPS: readonly ScoreboardGroup[] = [
 	{
 		id: "cost",
 		label: "Cost",
-		icon: Coins,
+		icon: CoinsIcon,
 		columns: [
 			column(
 				"latency_ms",

@@ -1,4 +1,3 @@
-import { Hash, ListChecks, ToggleLeft } from "lucide-react";
 import {
 	formatParameterValue,
 	type ParameterSpec,
@@ -11,6 +10,7 @@ import {
 	CompactChoiceSetting,
 	CompactNumberSetting,
 } from "@/shared/ui/CompactSetting";
+import { HashIcon, ListChecksIcon, ToggleLeftIcon } from "@/shared/ui/icons";
 
 interface ParameterSettingControlProps {
 	id: string;
@@ -44,7 +44,7 @@ export function ParameterSettingControl({
 		return (
 			<CompactBooleanSetting
 				{...frame}
-				icon={ToggleLeft}
+				icon={ToggleLeftIcon}
 				checked={Boolean(value)}
 				onCheckedChange={onValueChange}
 			/>
@@ -53,7 +53,7 @@ export function ParameterSettingControl({
 		return (
 			<CompactChoiceSetting
 				{...frame}
-				icon={ListChecks}
+				icon={ListChecksIcon}
 				value={String(value)}
 				options={spec.options}
 				onValueChange={onValueChange}
@@ -67,7 +67,7 @@ export function ParameterSettingControl({
 	return (
 		<CompactNumberSetting
 			{...frame}
-			icon={Hash}
+			icon={HashIcon}
 			guidance={`${frame.guidance} From ${range.minimum} to ${range.maximum}.`}
 			value={Number(value)}
 			range={range}

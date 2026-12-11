@@ -1,17 +1,17 @@
 import {
-	CircleAlert,
-	FileText,
-	Image,
-	type LucideIcon,
-	Table2,
-} from "lucide-react";
+	AlertIcon,
+	DocumentIcon,
+	type IconComponent,
+	ImageIcon,
+	Table2Icon,
+} from "@/shared/ui/icons";
 import type { FileRouteGroupName } from "../model/file-routes";
 
-const ROUTE_ICONS: Record<FileRouteGroupName, LucideIcon> = {
-	documents: FileText,
-	tables: Table2,
-	images: Image,
-	unsupported: CircleAlert,
+const ROUTE_ICONS: Record<FileRouteGroupName, IconComponent> = {
+	documents: DocumentIcon,
+	tables: Table2Icon,
+	images: ImageIcon,
+	unsupported: AlertIcon,
 };
 
 export function FileRouteIcon({

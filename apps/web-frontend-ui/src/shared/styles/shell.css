@@ -3,6 +3,19 @@
 	stroke-width: 1.5;
 }
 
+/* Ragson icons (ICONS.md): the signal part takes its colour only at 20 px and larger. */
+svg[data-signal-tone="error"] {
+	--icon-signal: var(--status-error);
+}
+
+:is(svg[data-signal="on"], .page-head-icon svg) .icon-signal {
+	stroke: var(--icon-signal, var(--accent-brand));
+}
+
+:is(svg[data-signal="on"], .page-head-icon svg) .icon-signal-shape {
+	fill: var(--icon-signal, var(--accent-brand));
+}
+
 /*
  * The rail: the section sidebar on the canvas. Expanded it names every section; collapsed it keeps
  * only the icons, which stay at the same x in both states so the width change reads as one motion.

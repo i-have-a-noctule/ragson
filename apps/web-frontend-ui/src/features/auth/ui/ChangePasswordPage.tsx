@@ -1,9 +1,8 @@
 import { useNavigate } from "@tanstack/react-router";
-import { Check, KeyRound } from "lucide-react";
 import { type SyntheticEvent, useState } from "react";
-
 import { BackLink } from "@/shared/ui/BackLink";
 import { Button } from "@/shared/ui/button";
+import { CheckIcon, KeyRoundIcon } from "@/shared/ui/icons";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { useChangePassword } from "../api/auth-mutations";
 import {
@@ -60,7 +59,7 @@ export function ChangePasswordPage({ search }: { search: AccountSearch }) {
 			<section className="intro" aria-labelledby="change-password-title">
 				<BackLink href={returnPath} label="Back" />
 				<PageHeader
-					icon={KeyRound}
+					icon={KeyRoundIcon}
 					title="Change password"
 					titleId="change-password-title"
 					description="This browser stays signed in. Every other browser signs out."
@@ -101,7 +100,7 @@ export function ChangePasswordPage({ search }: { search: AccountSearch }) {
 						disabled={changePassword.isPending}
 						aria-busy={changePassword.isPending || undefined}
 					>
-						<Check size={14} aria-hidden="true" />
+						<CheckIcon size={14} aria-hidden="true" />
 						{changePassword.isPending ? "Saving" : "Save password"}
 					</Button>
 				</div>

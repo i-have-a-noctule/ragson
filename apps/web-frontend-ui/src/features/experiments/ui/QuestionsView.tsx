@@ -1,9 +1,14 @@
-import { Columns2, FileText, ListChecks, ListFilter } from "lucide-react";
 import { Fragment } from "react";
 import { categoryLabel } from "@/features/testsets";
 import { formatPercent } from "@/shared/lib/format";
 import { Button } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/EmptyState";
+import {
+	Columns2Icon,
+	DocumentIcon,
+	ListChecksIcon,
+	ListFilterIcon,
+} from "@/shared/ui/icons";
 import { Panel, PanelGrid } from "@/shared/ui/Panel";
 import {
 	Table,
@@ -101,7 +106,7 @@ export function QuestionsView({
 	const allRows = questionRows(experiment, rule);
 	if (allRows.length === 0)
 		return (
-			<EmptyState icon={FileText} title="No questions">
+			<EmptyState icon={DocumentIcon} title="No questions">
 				This experiment has no questions to compare.
 			</EmptyState>
 		);
@@ -135,7 +140,7 @@ export function QuestionsView({
 		<>
 			<PanelGrid label="Questions">
 				<Panel
-					icon={ListChecks}
+					icon={ListChecksIcon}
 					title={`Questions (${rows.length} of ${allRows.length})`}
 					titleId="experiment-questions-title"
 					aside={
@@ -161,7 +166,7 @@ export function QuestionsView({
 						{`Contenders disagree on ${countText(disagreeCount, "question", "questions")}, and nobody is right on ${nobodyRightCount}.`}
 					</p>
 					{rows.length === 0 ? (
-						<EmptyState icon={ListFilter} title="No question matches">
+						<EmptyState icon={ListFilterIcon} title="No question matches">
 							No question matches this filter. Show all questions to see every
 							answer.
 						</EmptyState>
@@ -175,7 +180,7 @@ export function QuestionsView({
 							</caption>
 							<TableHeader>
 								<TableRow>
-									<TableHead scope="col" icon={FileText}>
+									<TableHead scope="col" icon={DocumentIcon}>
 										Question
 									</TableHead>
 									{contenders.map((contender) => (
@@ -238,7 +243,7 @@ export function QuestionsView({
 														variant="text"
 														onClick={() => onSearch({ question: row.caseId })}
 													>
-														<Columns2 size={14} aria-hidden="true" />
+														<Columns2Icon size={14} aria-hidden="true" />
 														Compare
 													</Button>
 												</TableCell>

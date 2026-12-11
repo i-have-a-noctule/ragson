@@ -1,7 +1,13 @@
-import { ArrowRight, FileText, FolderTree, Tag, Upload } from "lucide-react";
 import { type SyntheticEvent, useId, useRef, useState } from "react";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import {
+	ArrowRightIcon,
+	DocumentIcon,
+	FolderTreeIcon,
+	TagIcon,
+	UploadIcon,
+} from "@/shared/ui/icons";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { StepBar } from "@/shared/ui/StepBar";
@@ -99,7 +105,7 @@ export function SourceStep({
 					<CreationStepHeading
 						step="source"
 						titleId="source-step-title"
-						icon={Upload}
+						icon={UploadIcon}
 					>
 						{addingTo ? "Documents to add" : "What are you starting from?"}
 					</CreationStepHeading>
@@ -116,7 +122,7 @@ export function SourceStep({
 							aria-busy={isBusy || undefined}
 							aria-describedby={isBlocked ? blockingHintId : undefined}
 						>
-							<ArrowRight size={14} aria-hidden="true" />
+							<ArrowRightIcon size={14} aria-hidden="true" />
 							{continueLabel(setup, addingTo !== null, isBusy)}
 						</Button>
 					</>
@@ -125,7 +131,7 @@ export function SourceStep({
 			{failureMessage && <Alert announces={false}>{failureMessage}</Alert>}
 			{!addingTo && (
 				<div className="field">
-					<Label htmlFor="knowledge-base-name" icon={Tag}>
+					<Label htmlFor="knowledge-base-name" icon={TagIcon}>
 						Name (required)
 					</Label>
 					<Input
@@ -192,7 +198,7 @@ export function SourceStep({
 						name="source"
 						value="documents"
 						checked={setup.source === "documents"}
-						icon={<FileText aria-hidden="true" />}
+						icon={<DocumentIcon aria-hidden="true" />}
 						title="Documents to convert"
 						summary="Pick this if you have PDF, Word, Excel, PowerPoint, HTML, Markdown or text files. They are converted to Markdown and organised into a new OKF bundle."
 						facts={["Converted for you", "You choose who organises them"]}
@@ -202,7 +208,7 @@ export function SourceStep({
 						name="source"
 						value="okf_bundle"
 						checked={setup.source === "okf_bundle"}
-						icon={<FolderTree aria-hidden="true" />}
+						icon={<FolderTreeIcon aria-hidden="true" />}
 						title="Ready-made bundle (OKF)"
 						summary="Pick this if you already have a folder or .zip of Markdown concepts with an index.md. It is validated and imported as it is, nothing is rewritten."
 						facts={["Kept exactly as uploaded", "No organising step"]}

@@ -1,6 +1,6 @@
-import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/shared/lib/cn";
+import { CheckIcon } from "@/shared/ui/icons";
 
 interface OptionCheckboxProps {
 	title: ReactNode;
@@ -41,7 +41,7 @@ export function OptionCheckbox({
 				onChange={(event) => onCheckedChange(event.target.checked)}
 			/>
 			<span className="option-box" aria-hidden="true">
-				<Check />
+				<CheckIcon />
 			</span>
 			<span className="option-text">
 				<span className="option-title">{title}</span>

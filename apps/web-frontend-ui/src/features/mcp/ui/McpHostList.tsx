@@ -1,4 +1,4 @@
-import { List } from "lucide-react";
+import { ListIcon } from "@/shared/ui/icons";
 import { Section } from "@/shared/ui/Section";
 import {
 	HOST_CONNECTION_LABELS,
@@ -20,7 +20,7 @@ export function McpHostList({
 }: McpHostListProps) {
 	return (
 		<Section
-			icon={List}
+			icon={ListIcon}
 			title="Hosts"
 			titleId="mcp-host-list-title"
 			className="mcp-host-list"

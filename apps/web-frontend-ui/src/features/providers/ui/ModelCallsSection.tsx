@@ -1,11 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { Check, RefreshCw } from "lucide-react";
 import { useState } from "react";
-
 import { messageOf } from "@/shared/api/api-error";
 import { readWholeNumber } from "@/shared/lib/number-range";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { CheckIcon, RefreshIcon } from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import { Section } from "@/shared/ui/Section";
 import { NumberSetting } from "@/shared/ui/SettingCard";
@@ -68,7 +67,7 @@ function AttemptsSetting({ settings }: { settings: ModelCallSettings }) {
 					aria-busy={updateSettings.isPending || undefined}
 					onClick={() => void save()}
 				>
-					<Check size={14} aria-hidden="true" />
+					<CheckIcon size={14} aria-hidden="true" />
 					{updateSettings.isPending ? "Saving" : "Save attempts"}
 				</Button>
 			</div>
@@ -85,7 +84,7 @@ function AttemptsSetting({ settings }: { settings: ModelCallSettings }) {
 export function ModelCallsSection() {
 	const settings = useQuery(modelCallSettingsQueryOptions());
 	return (
-		<Section icon={RefreshCw} title="Model calls" titleId="model-calls-title">
+		<Section icon={RefreshIcon} title="Model calls" titleId="model-calls-title">
 			{settings.isPending && (
 				<Loader size="block" label="Loading the model call settings" />
 			)}

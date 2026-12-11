@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Database, Hammer } from "lucide-react";
 import { useState } from "react";
 import {
 	failingVectorStoresOf,
@@ -11,6 +10,7 @@ import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/EmptyState";
+import { ArrowRightIcon, DatabaseIcon, HammerIcon } from "@/shared/ui/icons";
 import { Section } from "@/shared/ui/Section";
 import type {
 	IndexInfo,
@@ -41,7 +41,7 @@ function BuildIndexLink({
 				to="/knowledge-bases/new-index"
 				search={{ knowledgeBaseId, from: "details" }}
 			>
-				<Hammer size={14} aria-hidden="true" />
+				<HammerIcon size={14} aria-hidden="true" />
 				{label}
 			</Link>
 		</Button>
@@ -65,7 +65,7 @@ function SkippedVectorStores() {
 					search={{ kind: "vector_store" }}
 				>
 					Open {connection.display_name}
-					<ArrowRight size={14} aria-hidden="true" />
+					<ArrowRightIcon size={14} aria-hidden="true" />
 				</Link>
 			</Button>
 		</Alert>
@@ -122,7 +122,7 @@ export function KnowledgeBaseIndexesTab({
 			<>
 				<SkippedVectorStores />
 				<EmptyState
-					icon={Database}
+					icon={DatabaseIcon}
 					title="No index yet"
 					action={
 						!isBuiltIn && (
@@ -141,7 +141,7 @@ export function KnowledgeBaseIndexesTab({
 		);
 	return (
 		<Section
-			icon={Database}
+			icon={DatabaseIcon}
 			title="Indexes"
 			titleId="knowledge-base-indexes-title"
 			aside={

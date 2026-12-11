@@ -1,8 +1,8 @@
-import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
+import { TrashIcon } from "@/shared/ui/icons";
 import { Section } from "@/shared/ui/Section";
 import { useDeleteKnowledgeBase } from "../api/knowledge-base-draft-mutations";
 import type { KnowledgeBaseInfo } from "../model/knowledge-base-types";
@@ -33,7 +33,7 @@ export function KnowledgeBaseActions({
 
 	return (
 		<Section
-			icon={Trash2}
+			icon={TrashIcon}
 			title="Delete knowledge base"
 			titleId="knowledge-base-delete-title"
 		>
@@ -43,7 +43,7 @@ export function KnowledgeBaseActions({
 			<span className="knowledge-base-actions">
 				<ConfirmButton
 					label="Delete knowledge base"
-					labelIcon={Trash2}
+					labelIcon={TrashIcon}
 					variant="quiet"
 					tone="danger"
 					confirmLabel="Delete for good"

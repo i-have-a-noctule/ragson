@@ -1,4 +1,4 @@
-import { Pause, Play, RotateCcw } from "lucide-react";
+import { PauseIcon, PlayIcon, RotateCcwIcon } from "@/shared/ui/icons";
 
 export type PlaybackState = "play" | "pause" | "replay";
 
@@ -9,9 +9,9 @@ const PLAYBACK_LABELS: Record<PlaybackState, string> = {
 };
 
 const PLAYBACK_ICONS = {
-	pause: Pause,
-	replay: RotateCcw,
-	play: Play,
+	pause: PauseIcon,
+	replay: RotateCcwIcon,
+	play: PlayIcon,
 };
 
 export function playbackStateOf(

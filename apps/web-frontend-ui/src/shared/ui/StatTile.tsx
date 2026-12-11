@@ -1,8 +1,8 @@
-import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import type { IconComponent } from "@/shared/ui/icons";
 
 interface StatTileProps {
-	icon: LucideIcon;
+	icon: IconComponent;
 	label: string;
 	value: ReactNode;
 	note?: ReactNode;

@@ -1,20 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useBlocker, useNavigate } from "@tanstack/react-router";
-import {
-	ArrowLeft,
-	ArrowRight,
-	ChevronDown,
-	Cpu,
-	Database,
-	FlaskConical,
-	Info,
-	Layers,
-	ListPlus,
-	Play,
-	Plus,
-	Tag,
-	Users,
-} from "lucide-react";
 import { type SyntheticEvent, useRef, useState } from "react";
 import {
 	describeKnowledgeBaseChoice,
@@ -55,6 +40,21 @@ import {
 	CollapsibleContent,
 	CollapsibleTrigger,
 } from "@/shared/ui/collapsible";
+import {
+	ArrowLeftIcon,
+	ArrowRightIcon,
+	ChevronDownIcon,
+	CpuIcon,
+	DatabaseIcon,
+	FlaskIcon,
+	InfoIcon,
+	LayersIcon,
+	ListPlusIcon,
+	PlayIcon,
+	PlusIcon,
+	TagIcon,
+	UsersIcon,
+} from "@/shared/ui/icons";
 import { Input } from "@/shared/ui/input";
 import { Loader } from "@/shared/ui/Loader";
 import { Label } from "@/shared/ui/label";
@@ -418,7 +418,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 							ref={focusStepTitle}
 							tabIndex={-1}
 						>
-							<FlaskConical className="title-icon" aria-hidden="true" />
+							<FlaskIcon className="title-icon" aria-hidden="true" />
 							{step === "setup" ? (
 								"Name, knowledge base and test set"
 							) : (
@@ -427,7 +427,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 						</h2>
 						{step === "contenders" && (
 							<span className="form-step-note" aria-live="polite">
-								<Cpu size={14} aria-hidden="true" />
+								<CpuIcon size={14} aria-hidden="true" />
 								{describeModelCalls(callEstimate)}
 								{correctnessJudge ? ", one judge call per answer included" : ""}
 								. Each one is paid at the price of its model.
@@ -456,7 +456,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 								disabled={setupReasons.length > 0}
 							>
 								Continue to contenders
-								<ArrowRight size={14} aria-hidden="true" />
+								<ArrowRightIcon size={14} aria-hidden="true" />
 							</Button>
 						</>
 					) : (
@@ -473,7 +473,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 								variant="quiet"
 								onClick={() => goToStep("setup")}
 							>
-								<ArrowLeft size={14} aria-hidden="true" />
+								<ArrowLeftIcon size={14} aria-hidden="true" />
 								Back
 							</Button>
 							<Button
@@ -486,7 +486,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 								}
 								aria-busy={isSubmitting || undefined}
 							>
-								<Play size={14} aria-hidden="true" />
+								<PlayIcon size={14} aria-hidden="true" />
 								{isSubmitting ? "Starting experiment" : "Start experiment"}
 							</Button>
 						</>
@@ -505,7 +505,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 							variant="quiet"
 							onClick={() => leaveBlocker.reset()}
 						>
-							<ArrowLeft size={14} aria-hidden="true" />
+							<ArrowLeftIcon size={14} aria-hidden="true" />
 							Stay here
 						</Button>
 						<Button
@@ -514,7 +514,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 							tone="danger"
 							onClick={() => leaveBlocker.proceed()}
 						>
-							<ArrowRight size={14} aria-hidden="true" />
+							<ArrowRightIcon size={14} aria-hidden="true" />
 							Leave without saving
 						</Button>
 					</span>
@@ -522,11 +522,15 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 			)}
 			<div className="section-stack">
 				{step === "setup" && (
-					<Section icon={Tag} title="Setup" titleId="experiment-setup-title">
+					<Section
+						icon={TagIcon}
+						title="Setup"
+						titleId="experiment-setup-title"
+					>
 						<div className="experiment-setup-layout">
 							<div className="experiment-setup">
 								<div className="field experiment-setup-wide">
-									<Label htmlFor="experiment-name" icon={Tag}>
+									<Label htmlFor="experiment-name" icon={TagIcon}>
 										Name
 									</Label>
 									<Input
@@ -539,7 +543,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 									/>
 								</div>
 								<div className="field">
-									<Label htmlFor="experiment-knowledge-base" icon={Layers}>
+									<Label htmlFor="experiment-knowledge-base" icon={LayersIcon}>
 										Knowledge base
 									</Label>
 									{knowledgeBases.isSuccess && (
@@ -571,7 +575,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 																</span>
 																{!knowledgeBase.ingested && (
 																	<span className="menu-item-reason">
-																		<Info aria-hidden="true" />
+																		<InfoIcon aria-hidden="true" />
 																		{NO_INDEX_REASON}
 																	</span>
 																)}
@@ -606,13 +610,13 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 												Knowledge bases without an index cannot run yet.{" "}
 												<Link to="/knowledge-bases">
 													Build an index
-													<ArrowRight size={12} aria-hidden="true" />
+													<ArrowRightIcon size={12} aria-hidden="true" />
 												</Link>
 											</p>
 										)}
 								</div>
 								<div className="field">
-									<Label htmlFor="experiment-testset" icon={Database}>
+									<Label htmlFor="experiment-testset" icon={DatabaseIcon}>
 										Test set
 									</Label>
 									{!knowledgeBaseId && (
@@ -637,7 +641,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 												No test set is assigned to this knowledge base.{" "}
 												<Link to="/testsets/new" search={{ knowledgeBaseId }}>
 													Create a test set for it
-													<ArrowRight size={12} aria-hidden="true" />
+													<ArrowRightIcon size={12} aria-hidden="true" />
 												</Link>
 											</p>
 										)}
@@ -746,7 +750,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 				)}
 				{step === "contenders" && (
 					<Section
-						icon={Users}
+						icon={UsersIcon}
 						title="Contenders"
 						titleId="experiment-contenders-title"
 						aside={
@@ -761,7 +765,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 										})
 									}
 								>
-									<Play size={14} aria-hidden="true" />
+									<PlayIcon size={14} aria-hidden="true" />
 									How query enrichment works
 								</Button>
 								<span className="mc-sub mc-mono">
@@ -863,7 +867,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 												]);
 										}}
 									>
-										<Plus size={14} aria-hidden="true" />
+										<PlusIcon size={14} aria-hidden="true" />
 										Add contender
 									</Button>
 								) : (
@@ -874,9 +878,9 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 								{canAddContender && (
 									<Collapsible className="sweep">
 										<CollapsibleTrigger>
-											<ListPlus size={14} aria-hidden="true" />
+											<ListPlusIcon size={14} aria-hidden="true" />
 											Add a sweep: one setting, several values
-											<ChevronDown size={14} aria-hidden="true" />
+											<ChevronDownIcon size={14} aria-hidden="true" />
 										</CollapsibleTrigger>
 										<CollapsibleContent>
 											<SweepBuilder

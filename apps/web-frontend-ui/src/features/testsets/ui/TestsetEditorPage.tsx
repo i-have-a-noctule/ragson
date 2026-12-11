@@ -1,19 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import {
-	AlignLeft,
-	Check,
-	Database,
-	Download,
-	FlaskConical,
-	Layers,
-	List,
-	type LucideIcon,
-	Play,
-	Sparkles,
-	Tag,
-	Trash2,
-} from "lucide-react";
 import { Tabs as TabsPrimitive } from "radix-ui";
 import { type ReactNode, type SyntheticEvent, useState } from "react";
 import {
@@ -28,6 +14,20 @@ import { BackLink } from "@/shared/ui/BackLink";
 import { Button } from "@/shared/ui/button";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
 import { DemoTag } from "@/shared/ui/DemoTag";
+import {
+	AlignLeftIcon,
+	CheckIcon,
+	DatabaseIcon,
+	DownloadIcon,
+	FlaskIcon,
+	type IconComponent,
+	LayersIcon,
+	ListIcon,
+	PlayIcon,
+	SparklesIcon,
+	TagIcon,
+	TrashIcon,
+} from "@/shared/ui/icons";
 import { Input } from "@/shared/ui/input";
 import { Loader } from "@/shared/ui/Loader";
 import { Label } from "@/shared/ui/label";
@@ -69,11 +69,11 @@ import { TestsetSourceTag } from "./TestsetSourceTag";
 
 const DELETE_CONFIRMATION_LABEL = "Delete for good";
 
-const TAB_ICONS: Record<TestsetDetailTab, LucideIcon> = {
-	cases: List,
-	generation: Sparkles,
-	experiments: FlaskConical,
-	details: Tag,
+const TAB_ICONS: Record<TestsetDetailTab, IconComponent> = {
+	cases: ListIcon,
+	generation: SparklesIcon,
+	experiments: FlaskIcon,
+	details: TagIcon,
 };
 
 interface TestsetEditorPageProps {
@@ -134,7 +134,7 @@ function DetailsBlock({
 		>
 			<div className="block-head">
 				<h2 className="panel-title" id="testset-details-title">
-					<Database className="title-icon" aria-hidden="true" />
+					<DatabaseIcon className="title-icon" aria-hidden="true" />
 					Details
 				</h2>
 				{isSeedTestset && (
@@ -145,7 +145,7 @@ function DetailsBlock({
 				)}
 			</div>
 			<div className="field">
-				<Label htmlFor="testset-name" icon={Tag}>
+				<Label htmlFor="testset-name" icon={TagIcon}>
 					Name
 				</Label>
 				<Input
@@ -157,7 +157,7 @@ function DetailsBlock({
 				/>
 			</div>
 			<div className="field">
-				<Label htmlFor="testset-description" icon={AlignLeft}>
+				<Label htmlFor="testset-description" icon={AlignLeftIcon}>
 					Description
 				</Label>
 				<Textarea
@@ -175,7 +175,7 @@ function DetailsBlock({
 					disabled={!hasChanges || isSaving}
 					aria-busy={isSaving || undefined}
 				>
-					<Check size={14} aria-hidden="true" />
+					<CheckIcon size={14} aria-hidden="true" />
 					Save details
 				</Button>
 			</div>
@@ -199,7 +199,7 @@ function KnowledgeBaseFact({
 		<section className="block" aria-labelledby="testset-knowledge-base-title">
 			<div className="block-head">
 				<h2 className="panel-title" id="testset-knowledge-base-title">
-					<Layers className="title-icon" aria-hidden="true" />
+					<LayersIcon className="title-icon" aria-hidden="true" />
 					Knowledge base
 				</h2>
 				<p className="hint">
@@ -254,7 +254,7 @@ function RunExperimentAction({
 				to="/experiments/new"
 				search={{ knowledgeBaseId, testsetId: testset.testset_id }}
 			>
-				<Play size={14} aria-hidden="true" />
+				<PlayIcon size={14} aria-hidden="true" />
 				Run experiment
 			</Link>
 		</Button>
@@ -272,7 +272,7 @@ function DeleteBlock({
 		<section className="block" aria-labelledby="testset-delete-title">
 			<div className="block-head">
 				<h2 className="panel-title" id="testset-delete-title">
-					<Trash2 className="title-icon" aria-hidden="true" />
+					<TrashIcon className="title-icon" aria-hidden="true" />
 					Delete test set
 				</h2>
 				<p className="hint">
@@ -282,7 +282,7 @@ function DeleteBlock({
 			</div>
 			<span className="testset-editor-danger">
 				<ConfirmButton
-					labelIcon={Trash2}
+					labelIcon={TrashIcon}
 					label="Delete test set"
 					confirmLabel={DELETE_CONFIRMATION_LABEL}
 					tone="danger"
@@ -354,7 +354,7 @@ export function TestsetEditorPage({
 				<BackLink to="/testsets" label="Test sets" />
 				{testset && (
 					<PageHeader
-						icon={Database}
+						icon={DatabaseIcon}
 						title={
 							<>
 								{testset.name} <DemoTag recordId={testset.testset_id} />
@@ -378,7 +378,7 @@ export function TestsetEditorPage({
 									aria-busy={exportTestset.isPending || undefined}
 									onClick={() => void exportToFile()}
 								>
-									<Download size={14} aria-hidden="true" />
+									<DownloadIcon size={14} aria-hidden="true" />
 									Export JSON
 								</Button>
 								{knowledgeBases.data && (

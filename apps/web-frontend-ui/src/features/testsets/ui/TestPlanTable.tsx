@@ -1,5 +1,5 @@
-import { Info, List, Tags } from "lucide-react";
 import { formatInt } from "@/shared/lib/format";
+import { InfoIcon, ListIcon, TagsIcon } from "@/shared/ui/icons";
 import { Markdown } from "@/shared/ui/Markdown";
 import {
 	Table,
@@ -20,13 +20,13 @@ export function TestPlanTable({ plan }: { plan: TestPlan }) {
 			</caption>
 			<TableHeader>
 				<TableRow>
-					<TableHead scope="col" icon={Tags}>
+					<TableHead scope="col" icon={TagsIcon}>
 						Query type
 					</TableHead>
-					<TableHead scope="col" icon={List}>
+					<TableHead scope="col" icon={ListIcon}>
 						Cases
 					</TableHead>
-					<TableHead scope="col" icon={Info}>
+					<TableHead scope="col" icon={InfoIcon}>
 						Why
 					</TableHead>
 				</TableRow>

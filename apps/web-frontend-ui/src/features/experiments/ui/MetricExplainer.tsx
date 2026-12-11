@@ -1,6 +1,6 @@
-import { BookOpen, Target } from "lucide-react";
 import { useId } from "react";
 import { ExplainerPlayer } from "@/shared/ui/explainer/ExplainerPlayer";
+import { BookOpenIcon, GaugeIcon } from "@/shared/ui/icons";
 import { Label } from "@/shared/ui/label";
 import { Section } from "@/shared/ui/Section";
 import {
@@ -43,7 +43,7 @@ function TopicPicker({
 	const pickerId = useId();
 	return (
 		<span className="metric-explainer-picker">
-			<Label htmlFor={pickerId} icon={Target}>
+			<Label htmlFor={pickerId} icon={GaugeIcon}>
 				Metric
 			</Label>
 			<Select
@@ -140,7 +140,7 @@ export function MetricExplainer({
 					legend={METRIC_LEGEND}
 				/>
 			)}
-			<Section icon={BookOpen} title="How it works" titleId={howItWorksId}>
+			<Section icon={BookOpenIcon} title="How it works" titleId={howItWorksId}>
 				<div className="metric-explainer-body">
 					{explainer.howItWorks.map((sentence) => (
 						<p key={sentence}>{sentence}</p>

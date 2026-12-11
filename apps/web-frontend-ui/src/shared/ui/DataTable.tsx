@@ -1,12 +1,4 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
-import {
-	ArrowDown,
-	ArrowUp,
-	Check,
-	ChevronRight,
-	type LucideIcon,
-	X,
-} from "lucide-react";
 import { type ChangeEvent, type ReactNode, useState } from "react";
 import {
 	keysBetween,
@@ -21,12 +13,20 @@ import {
 import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import {
+	ArrowDownIcon,
+	ArrowUpIcon,
+	CheckIcon,
+	ChevronRightIcon,
+	type IconComponent,
+	XIcon,
+} from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 
 export interface DataTableColumn<Row> {
 	id: string;
 	header: string;
-	icon?: LucideIcon;
+	icon?: IconComponent;
 	/** Numbers, counts and dates line up on the right. */
 	align?: "end";
 	/** A column people compare sorts by this value. */
@@ -113,7 +113,7 @@ function SelectBox({
 				{indeterminate ? (
 					<span className="check-dash" />
 				) : (
-					<Check strokeWidth={3} />
+					<CheckIcon strokeWidth={3} />
 				)}
 			</span>
 			<span className="sr-only">{label}</span>
@@ -133,7 +133,7 @@ function SortHeader<Row>({
 	const Icon = column.icon;
 	const isSorted = sort?.columnId === column.id;
 	const Arrow =
-		isSorted && sort.direction === "descending" ? ArrowDown : ArrowUp;
+		isSorted && sort.direction === "descending" ? ArrowDownIcon : ArrowUpIcon;
 	return (
 		<th
 			scope="col"
@@ -223,7 +223,7 @@ export function DataTable<Row>({
 				</span>
 				<div className="data-table-bar-actions">
 					<Button type="button" variant="quiet" onClick={clear}>
-						<X size={14} aria-hidden="true" />
+						<XIcon size={14} aria-hidden="true" />
 						Clear
 					</Button>
 					{selection.actions(selectedRows, clear)}
@@ -362,7 +362,7 @@ export function DataTableRowLink({
 	return (
 		<Link className="data-table-link" {...link}>
 			<span className="data-table-link-text">{children}</span>
-			<ChevronRight aria-hidden="true" />
+			<ChevronRightIcon aria-hidden="true" />
 		</Link>
 	);
 }

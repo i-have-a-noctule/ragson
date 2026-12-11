@@ -1,10 +1,16 @@
-import { Check, ExternalLink, Plus, Server, Tag } from "lucide-react";
 import { type SyntheticEvent, useState } from "react";
 import { CredentialInput, isSecretField } from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { BrandLogo } from "@/shared/ui/BrandLogo";
 import { Button } from "@/shared/ui/button";
+import {
+	CheckIcon,
+	ExternalLinkIcon,
+	PlusIcon,
+	ServerIcon,
+	TagIcon,
+} from "@/shared/ui/icons";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { StepBar } from "@/shared/ui/StepBar";
@@ -69,7 +75,7 @@ function TypeField({
 	})).filter((group) => group.types.length > 0);
 	return (
 		<div className="field">
-			<Label htmlFor="infrastructure-type" icon={Server}>
+			<Label htmlFor="infrastructure-type" icon={ServerIcon}>
 				Type
 			</Label>
 			<Select
@@ -117,7 +123,7 @@ function TypeField({
 							rel="noreferrer"
 						>
 							{infrastructureType.display_name} documentation
-							<ExternalLink size={14} aria-hidden="true" />
+							<ExternalLinkIcon size={14} aria-hidden="true" />
 						</a>
 					</Button>
 				</>
@@ -179,7 +185,7 @@ export function InfrastructureConnectionForm({
 			<StepBar
 				heading={
 					<h2 className="panel-title" id="store-connection-form-title">
-						<Server className="title-icon" aria-hidden="true" />
+						<ServerIcon className="title-icon" aria-hidden="true" />
 						{connection ? "Change the connection" : "Connect a store"}
 					</h2>
 				}
@@ -195,9 +201,9 @@ export function InfrastructureConnectionForm({
 							aria-busy={isSaving || undefined}
 						>
 							{connection ? (
-								<Check size={14} aria-hidden="true" />
+								<CheckIcon size={14} aria-hidden="true" />
 							) : (
-								<Plus size={14} aria-hidden="true" />
+								<PlusIcon size={14} aria-hidden="true" />
 							)}
 							{isSaving
 								? "Saving"
@@ -217,7 +223,7 @@ export function InfrastructureConnectionForm({
 				/>
 			)}
 			<div className="field">
-				<Label htmlFor="infrastructure-connection-name" icon={Tag}>
+				<Label htmlFor="infrastructure-connection-name" icon={TagIcon}>
 					Name
 				</Label>
 				<Input
