@@ -11,6 +11,11 @@
 	display: inline;
 }
 
+/* Models break lines on purpose; Markdown alone would join them into one paragraph. */
+.markdown :is(p, li, td) {
+	white-space: pre-line;
+}
+
 .markdown > :is(p, ul, ol, pre, blockquote, table, h1, h2, h3, h4, h5, h6, hr) {
 	margin: 0;
 }

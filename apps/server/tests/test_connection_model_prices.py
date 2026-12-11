@@ -8,7 +8,10 @@ from rag_server.application.providers.vercel_ai_gateway_catalog import (
     VercelAIGatewayCatalogCache,
 )
 from rag_server.infrastructure.catalogs.schemas import ProviderCapability, ProviderType
-from rag_server.infrastructure.connections.credentials import parse_model_prices
+from rag_server.infrastructure.connections.credentials import (
+    configured_model_price,
+    parse_model_prices,
+)
 from rag_server.infrastructure.connections.errors import InvalidConnectionConfigurationError
 from rag_server.infrastructure.local_models.local_model_manager import LocalModelManager
 from tests.test_compatible_provider_connections import ZAI_API_BASE
@@ -25,9 +28,20 @@ def test_prices_per_million_tokens_become_prices_per_token():
     assert prices["glm-5.4"].output_cost_per_token == pytest.approx(4.4e-6)
 
 
-def test_a_malformed_price_line_names_its_line():
-    with pytest.raises(InvalidConnectionConfigurationError, match="line 2"):
+def test_a_malformed_price_entry_names_its_position():
+    with pytest.raises(InvalidConnectionConfigurationError, match="entry 2"):
         parse_model_prices("glm-5.4: 1.4 / 4.4\nglm: x")
+
+
+def test_entries_on_one_line_are_split_by_commas():
+    prices = parse_model_prices("a: 1/2, b: 3/4")
+
+    assert set(prices) == {"a", "b"}
+    assert prices["b"].input_cost_per_token == pytest.approx(3e-6)
+
+
+def test_an_unreadable_environment_value_prices_nothing():
+    assert configured_model_price({"model_prices": "glm=0.1/0.2"}, "glm") is None
 
 
 def test_a_malformed_price_is_refused_when_the_connection_is_saved(tmp_path):
@@ -45,7 +59,7 @@ def test_a_malformed_price_is_refused_when_the_connection_is_saved(tmp_path):
         )
 
     assert response.status_code == 422
-    assert "line 1" in response.text
+    assert "entry 1" in response.text
 
 
 def test_saved_prices_are_listed_with_the_models_and_never_sent_to_the_provider(tmp_path):

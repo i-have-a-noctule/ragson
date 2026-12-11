@@ -13,9 +13,15 @@ describe("withCitationLinks", () => {
 		);
 	});
 
-	it("leaves brackets without a file extension, links and code alone", () => {
+	it("gives each source of a bracket with several sources its own link", () => {
+		expect(withCitationLinks("[hr/leave.md, benefits/eligibility.md]")).toBe(
+			`[hr/leave.md](citation:${encodeURIComponent("hr/leave.md")}) [benefits/eligibility.md](citation:${encodeURIComponent("benefits/eligibility.md")})`,
+		);
+	});
+
+	it("leaves brackets without a file extension, versions, links and code alone", () => {
 		const answer =
-			"See [note] and [the guide](https://example.com/guide.md). Run `cat [config.yaml]`.\n```\n[data.csv]\n```";
+			"See [note], [3.2], [v1.5] and [the guide](https://example.com/guide.md). Run `cat [config.yaml]`.\n```\n[data.csv]\n```";
 
 		expect(withCitationLinks(answer)).toBe(answer);
 	});

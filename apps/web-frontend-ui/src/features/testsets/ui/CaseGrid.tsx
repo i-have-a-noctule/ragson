@@ -137,7 +137,7 @@ function CaseCell({
 					ref={cellRef}
 					type="button"
 					className="case-cell-edit"
-					aria-label={`${label}: ${text || "none"}`}
+					aria-label={`Edit ${label}`}
 					onClick={() => setDraft(text)}
 				/>
 			</div>

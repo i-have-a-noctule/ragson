@@ -25,6 +25,7 @@ from rag_server.infrastructure.connections.schemas import (
     CredentialFieldKind,
     DiscoveredConnection,
 )
+from rag_server.logging_config import get_logger
 
 ALLOWED_API_BASE_SCHEMES = frozenset({"http", "https"})
 SERVICE_ACCOUNT_CREDENTIALS_TYPE = "service_account"
@@ -44,10 +45,12 @@ MODEL_PRICE_LINE = re.compile(
     r"^(?P<model>.+?)\s*:\s*(?P<input>\d+(?:\.\d+)?)\s*/\s*(?P<output>\d+(?:\.\d+)?)$"
 )
 TOKENS_PER_MILLION = 1_000_000
-UNPRICED_LINE_MESSAGE = (
-    "model_prices line {line_number} must read 'model-id: input / output', "
+UNPRICED_ENTRY_MESSAGE = (
+    "model_prices entry {entry_number} must read 'model-id: input / output', "
     "in USD per million tokens"
 )
+
+logger = get_logger(__name__)
 
 service_account_adapter = TypeAdapter(dict[str, JsonValue])
 AWS_ACCESS_KEY_ID_FIELD = "aws_access_key_id"
@@ -93,31 +96,39 @@ def normalized_model_ids(raw_model_ids: str) -> str:
     return MODEL_ID_JOINER.join(parse_model_ids(raw_model_ids))
 
 
+def _price_entries(raw_model_prices: str) -> list[str]:
+    entries = (entry.strip() for entry in MODEL_ID_SEPARATORS.split(raw_model_prices))
+    return [entry for entry in entries if entry]
+
+
 def parse_model_prices(raw_model_prices: str) -> dict[str, ModelPrice]:
-    """Each line is 'model-id: input / output', in USD per million tokens."""
+    """Entries 'model-id: input / output', in USD per million tokens, split by commas or lines."""
     prices: dict[str, ModelPrice] = {}
-    for line_number, line in enumerate(raw_model_prices.splitlines(), start=1):
-        if not line.strip():
-            continue
-        price_line = MODEL_PRICE_LINE.match(line.strip())
-        if price_line is None:
+    for entry_number, entry in enumerate(_price_entries(raw_model_prices), start=1):
+        price_entry = MODEL_PRICE_LINE.match(entry)
+        if price_entry is None:
             raise InvalidConnectionConfigurationError(
-                UNPRICED_LINE_MESSAGE.format(line_number=line_number)
+                UNPRICED_ENTRY_MESSAGE.format(entry_number=entry_number)
             )
-        prices[price_line["model"]] = ModelPrice(
-            input_cost_per_token=float(price_line["input"]) / TOKENS_PER_MILLION,
-            output_cost_per_token=float(price_line["output"]) / TOKENS_PER_MILLION,
+        prices[price_entry["model"]] = ModelPrice(
+            input_cost_per_token=float(price_entry["input"]) / TOKENS_PER_MILLION,
+            output_cost_per_token=float(price_entry["output"]) / TOKENS_PER_MILLION,
         )
     return prices
 
 
 def normalized_model_prices(raw_model_prices: str) -> str:
     parse_model_prices(raw_model_prices)
-    return "\n".join(line.strip() for line in raw_model_prices.splitlines() if line.strip())
+    return "\n".join(_price_entries(raw_model_prices))
 
 
 def configured_model_price(settings: Mapping[str, str], model: str) -> ModelPrice | None:
-    return parse_model_prices(settings.get(MODEL_PRICES_FIELD, "")).get(model)
+    """An unreadable value (from an environment variable, never validated) prices nothing."""
+    try:
+        return parse_model_prices(settings.get(MODEL_PRICES_FIELD, "")).get(model)
+    except InvalidConnectionConfigurationError as error:
+        logger.warning("model_prices_unreadable", error=str(error))
+        return None
 
 
 def configured_model_ids(

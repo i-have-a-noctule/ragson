@@ -27,6 +27,8 @@ const BLOCK_ELEMENTS = [
 	"blockquote",
 	"hr",
 ];
+// A model or a document never makes the console fetch a remote image.
+const BLOCKED_ELEMENTS = ["img"];
 // A feature that draws its own links (the source chips of an answer) names its protocol here.
 const KEPT_PROTOCOLS = ["citation:"];
 
@@ -59,7 +61,9 @@ export function Markdown({
 				remarkPlugins={[remarkGfm]}
 				skipHtml
 				urlTransform={keepKnownLinks}
-				disallowedElements={isInline ? BLOCK_ELEMENTS : undefined}
+				disallowedElements={
+					isInline ? [...BLOCK_ELEMENTS, ...BLOCKED_ELEMENTS] : BLOCKED_ELEMENTS
+				}
 				unwrapDisallowed
 				components={components}
 			>

@@ -35,11 +35,15 @@ function OnboardingStepLink({
 	);
 }
 
-/** The setup order of a new install, until every step is done or the user hides it. */
-export function OnboardingBlock({ isExpanded }: { isExpanded: boolean }) {
+function OnboardingSteps({
+	isExpanded,
+	hide,
+}: {
+	isExpanded: boolean;
+	hide: () => void;
+}) {
 	const progress = useOnboarding();
-	const { isHidden, hide } = useOnboardingHidden();
-	if (!progress || isHidden) return null;
+	if (!progress) return null;
 	const { steps, doneCount } = progress;
 	const currentStep = steps.find((step) => step.state === "current");
 	if (!currentStep) return null;
@@ -88,5 +92,13 @@ export function OnboardingBlock({ isExpanded }: { isExpanded: boolean }) {
 				))}
 			</ol>
 		</section>
+	);
+}
+
+/** The setup order of a new install, until every step is done or the user hides it. */
+export function OnboardingBlock({ isExpanded }: { isExpanded: boolean }) {
+	const { isHidden, hide } = useOnboardingHidden();
+	return isHidden ? null : (
+		<OnboardingSteps isExpanded={isExpanded} hide={hide} />
 	);
 }

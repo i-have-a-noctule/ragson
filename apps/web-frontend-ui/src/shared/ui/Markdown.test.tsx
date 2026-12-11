@@ -33,3 +33,11 @@ test("an unsafe link loses its address", () => {
 
 	expect(container.querySelector("a")?.getAttribute("href")).toBe("");
 });
+
+test("images are never fetched", () => {
+	const { container } = render(
+		<Markdown text={"![chart](https://example.com/x.png)"} />,
+	);
+
+	expect(container.querySelector("img")).toBeNull();
+});

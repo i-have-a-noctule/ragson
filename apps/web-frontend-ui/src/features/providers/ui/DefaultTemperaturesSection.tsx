@@ -40,10 +40,8 @@ function TemperatureSettings({ saved }: { saved: DefaultTemperatures }) {
 		isEveryValueValid && hasChanges && !updateTemperatures.isPending;
 	const setDraft = (name: TemperatureName, draft: string) =>
 		setDrafts((current) => ({ ...current, [name]: draft }));
-	const save = async () => {
-		await updateTemperatures.mutateAsync(edited);
-		setDrafts({});
-	};
+	const save = () =>
+		updateTemperatures.mutate(edited, { onSuccess: () => setDrafts({}) });
 	return (
 		<>
 			{reads.map(({ step, draft, read }) => (
@@ -75,7 +73,7 @@ function TemperatureSettings({ saved }: { saved: DefaultTemperatures }) {
 					variant="secondary"
 					disabled={!canSave}
 					aria-busy={updateTemperatures.isPending || undefined}
-					onClick={() => void save()}
+					onClick={save}
 				>
 					<Check size={14} aria-hidden="true" />
 					{updateTemperatures.isPending ? "Saving" : "Save temperatures"}

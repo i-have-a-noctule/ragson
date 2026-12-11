@@ -27,7 +27,7 @@ def warm_up_heavy_imports(
     started_at = time.perf_counter()
     try:
         build_hallucination_detector()
-    except ImportError as error:
+    except (ImportError, OSError, RuntimeError) as error:
         logger.warning("heavy_import_skipped", library="lettucedetect", error=str(error))
     if importlib.util.find_spec(SENTENCE_TRANSFORMERS_PACKAGE) is None:
         logger.warning("heavy_import_skipped", library=SENTENCE_TRANSFORMERS_PACKAGE)
