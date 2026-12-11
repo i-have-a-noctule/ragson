@@ -45,7 +45,10 @@ export function SweepBuilder({
 	const base =
 		contenders.find((contender) => contender.contenderId === baseId) ??
 		contenders[0];
-	const parameters = sweepableParameters(base && catalogOf(base));
+	const parameters = sweepableParameters(
+		base && catalogOf(base),
+		base?.parameters,
+	);
 	const [parameterName, setParameterName] = useState<string | null>(null);
 	const spec =
 		parameters.find((candidate) => candidate.name === parameterName) ??

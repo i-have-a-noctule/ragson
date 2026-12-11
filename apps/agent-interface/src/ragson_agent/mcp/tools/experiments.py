@@ -4,11 +4,19 @@ from fastmcp import Context, FastMCP
 from pydantic import Field, JsonValue
 
 from ragson_agent.mcp.annotations import CHANGES, CREATES, READ_ONLY
-from ragson_agent.mcp.errors import UnknownCaseError
+from ragson_agent.mcp.audit_views import run_audit_view
+from ragson_agent.mcp.errors import UnknownCaseError, UnknownContenderError
 from ragson_agent.mcp.experiment_requests import experiment_request_body
-from ragson_agent.mcp.experiment_views import case_detail, case_page, case_rows, contender_labels
+from ragson_agent.mcp.experiment_views import (
+    case_detail,
+    case_page,
+    case_rows,
+    contender_id_of,
+    contender_labels,
+)
 from ragson_agent.mcp.parameter_sweep import sweep_contenders
 from ragson_agent.mcp.payloads import items_of, segment
+from ragson_agent.mcp.schemas.audit import RunAuditApi, RunAuditView
 from ragson_agent.mcp.schemas.common import ApiPayload, ProviderSelection
 from ragson_agent.mcp.schemas.experiments import (
     MAXIMUM_CONTENDERS,
@@ -184,6 +192,42 @@ async def get_experiment_case(
     return detail
 
 
+async def get_run_audit(
+    experiment_id: ExperimentId,
+    case_id: Annotated[str, Field(min_length=1)],
+    contender: Annotated[str, Field(min_length=1, description="A contender name or id.")],
+    ctx: Context,
+) -> RunAuditView:
+    """Show each pipeline stage of one answer: the search queries, the candidates with their
+    ranks and scores, what each step dropped and why, the prompt sent to the answer model and
+    the answer. Use it after get_experiment_case to find the stage where a contender lost the
+    right passage."""
+    services = services_of(ctx)
+    experiment = await _experiment_payload(services, experiment_id)
+    contender_id = contender_id_of(experiment, contender)
+    if contender_id is None:
+        with api_errors_to_tool_errors():
+            raise UnknownContenderError(
+                experiment_id=experiment_id,
+                contender=contender,
+                contender_names=[
+                    label.name or label.contender_id for label in experiment.contenders
+                ],
+            )
+    with api_errors_to_tool_errors():
+        audit = RunAuditApi.model_validate(
+            await services.api.get(
+                f"/experiments/{segment(experiment_id)}/cases/{segment(case_id)}"
+                f"/runs/{segment(contender_id)}/audit"
+            )
+        )
+    return run_audit_view(
+        experiment_id,
+        audit,
+        ui_url=services.urls.run_audit(experiment_id, case_id, contender_id),
+    )
+
+
 async def get_duel(
     experiment_id: ExperimentId,
     first_contender_id: Annotated[str, Field(min_length=1)],
@@ -274,6 +318,7 @@ def register_experiment_tools(mcp: FastMCP) -> None:
     mcp.tool(get_experiment, annotations=READ_ONLY)
     mcp.tool(list_experiment_cases, annotations=READ_ONLY)
     mcp.tool(get_experiment_case, annotations=READ_ONLY)
+    mcp.tool(get_run_audit, annotations=READ_ONLY)
     mcp.tool(get_duel, annotations=READ_ONLY)
     mcp.tool(compare_experiments, annotations=READ_ONLY)
     mcp.tool(rescore_experiment, annotations=CHANGES)

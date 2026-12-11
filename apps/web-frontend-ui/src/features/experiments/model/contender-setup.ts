@@ -35,6 +35,8 @@ const TEMPERATURE_PARAMETERS: ReadonlySet<string> = new Set([
 	"judge_temperature",
 ]);
 const SETTING_SEPARATOR = " · ";
+// An experiment saved before approaches ran the answer prompt as it was: Direct.
+const DIRECT_APPROACH_NAME = "Direct";
 
 export type SetupCellTone = "same" | "changed" | "absent";
 
@@ -243,7 +245,12 @@ function enrichmentGroup(
 
 function parameterText(contender: Contender, spec: ParameterSpec): CellText {
 	const parameterValue = parameterValueOf(contender, spec.name);
-	if (parameterValue === undefined) return null;
+	const condition = spec.shown_when;
+	const isHiddenByCondition =
+		condition !== null &&
+		condition !== undefined &&
+		parameterValueOf(contender, condition.parameter) !== condition.equals;
+	if (parameterValue === undefined || isHiddenByCondition) return null;
 	if (!TEMPERATURE_PARAMETERS.has(spec.name))
 		return formatParameterValue(spec, parameterValue);
 	if (!contender.temperatures) return NOT_RECORDED;
@@ -354,19 +361,30 @@ function promptGroup(
 			),
 		),
 	].sort();
+	const approachRow = rowOf(
+		"answer_approach",
+		"Answer approach",
+		contenders.map(
+			(contender) => contender.answer_approach?.name ?? DIRECT_APPROACH_NAME,
+		),
+		baselinePosition,
+	);
 	return {
 		id: "prompts",
 		label: "Prompts",
-		rows: promptNames.map((promptName) =>
-			rowOf(
-				promptName,
-				promptName,
-				contenders.map(
-					(contender) => contender.prompt_versions?.[promptName] ?? null,
+		rows: [
+			approachRow,
+			...promptNames.map((promptName) =>
+				rowOf(
+					promptName,
+					promptName,
+					contenders.map(
+						(contender) => contender.prompt_versions?.[promptName] ?? null,
+					),
+					baselinePosition,
 				),
-				baselinePosition,
 			),
-		),
+		],
 	};
 }
 

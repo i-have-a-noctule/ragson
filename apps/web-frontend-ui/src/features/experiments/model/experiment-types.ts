@@ -31,6 +31,11 @@ export type EvaluationCase = Schemas["EvaluationCase"];
 export type EvaluationCaseResult = Schemas["EvaluationCaseResult"];
 export type StrategyRun = Schemas["StrategyRun"];
 export type RAGResult = Schemas["RAGResult"];
+export type RunAudit = Schemas["RunAudit"];
+export type AuditStage = Schemas["AuditStage"];
+export type AuditStageKind = AuditStage["kind"];
+export type AuditDropReason = Schemas["AuditDrop"]["reason"];
+export type SentPrompt = Schemas["SentPrompt"];
 export type JobStatus = Schemas["JobStatus"];
 export type RunStatus = Schemas["RunStatus"];
 

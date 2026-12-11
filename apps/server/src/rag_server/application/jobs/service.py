@@ -123,6 +123,7 @@ def _contender_query(contender: Contender, question: str, knowledge_base_id: str
         index_id=contender.index_id,
         parameters=contender.parameters,
         query_enrichment=contender.query_enrichment,
+        answer_approach=contender.answer_approach,
     )
 
 

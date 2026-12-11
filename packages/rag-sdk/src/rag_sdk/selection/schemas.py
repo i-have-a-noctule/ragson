@@ -17,6 +17,7 @@ class SelectionResult(FrozenModel):
     selector: ContextSelectorName
     kept: tuple[RetrievedChunk, ...]
     dropped: int
+    rejected: tuple[RetrievedChunk, ...] = ()
 
 
 class MinimumScoreConfig(FrozenModel):

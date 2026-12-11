@@ -31,6 +31,7 @@ const contender: ContenderDraft = {
 	enrichmentModel: null,
 	embeddingModel: null,
 	vectorStore: null,
+	answerApproach: null,
 };
 
 const techniques = [

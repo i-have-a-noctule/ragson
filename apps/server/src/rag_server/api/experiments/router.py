@@ -34,6 +34,8 @@ from rag_server.application.experiment_reports.service import (
     build_experiment_report,
 )
 from rag_server.application.infrastructure.resolution import InfrastructureResolver
+from rag_server.application.jobs.audit import run_audit, without_audits
+from rag_server.application.jobs.contenders import ensure_tool_calling
 from rag_server.application.jobs.registry import JobRegistry
 from rag_server.application.jobs.runtime import ExperimentRuntime
 from rag_server.application.jobs.schemas import (
@@ -43,6 +45,7 @@ from rag_server.application.jobs.schemas import (
     ExperimentComparison,
     ExperimentExecution,
     ExperimentRequest,
+    RunAudit,
 )
 from rag_server.application.jobs.service import (
     build_experiment_comparison,
@@ -89,6 +92,10 @@ async def submit_experiment(
         [contender_execution.contender.strategy for contender_execution in execution.contenders],
         resolver,
     )
+    with experiment_errors_to_http():
+        ensure_tool_calling(
+            contender_execution.contender for contender_execution in execution.contenders
+        )
     for contender_execution in execution.contenders:
         ensure_query_enrichment_possible_or_http(
             contender_execution.contender.strategy,
@@ -203,7 +210,7 @@ def get_experiment(
     store: ExperimentStore = Depends(get_experiment_store),
 ) -> Experiment:
     with experiment_errors_to_http():
-        return load_experiment(experiments_registry, store, experiment_id)
+        return without_audits(load_experiment(experiments_registry, store, experiment_id))
 
 
 @router.patch("/{experiment_id}", response_model=Experiment)
@@ -301,3 +308,18 @@ async def get_experiment_duel(
             second_contender_id=second_contender_id,
             tie_break=tie_break,
         )
+
+
+@router.get("/{experiment_id}/cases/{case_id}/runs/{contender_id}/audit", response_model=RunAudit)
+async def get_run_audit(
+    experiment_id: str,
+    case_id: str,
+    contender_id: str,
+    experiments_registry: JobRegistry[Experiment] = Depends(get_experiments_registry),
+    store: ExperimentStore = Depends(get_experiment_store),
+) -> RunAudit:
+    with experiment_errors_to_http():
+        experiment = await asyncio.to_thread(
+            load_experiment, experiments_registry, store, experiment_id
+        )
+        return run_audit(experiment, case_id, contender_id)

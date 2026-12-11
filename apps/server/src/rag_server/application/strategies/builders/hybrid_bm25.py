@@ -25,5 +25,6 @@ class HybridBM25StrategyBuilder(StrategyBuilder):
             answer_generator=context.parts.answer_generator(parameters),
             top_k=parameters.top_k,
             context_selectors=context.parts.context_selectors(parameters),
+            search_tool=context.parts.search_tool(parameters, context.query.knowledge_base_ids),
             tracing=context.parts.tracing,
         )

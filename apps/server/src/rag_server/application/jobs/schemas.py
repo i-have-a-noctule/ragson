@@ -6,6 +6,7 @@ from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from rag_sdk.answering.schemas import AnswerApproach
 from rag_sdk.core.schemas import DEFAULT_INDEX_ID
 from rag_sdk.evaluation.evaluators.answer_evaluator import AnswerEvaluator
 from rag_sdk.evaluation.schemas import (
@@ -17,6 +18,7 @@ from rag_sdk.evaluation.schemas import (
 )
 from rag_sdk.query_enrichment.schemas import QueryEnrichmentConfig
 from rag_sdk.strategies.schemas import (
+    AuditStage,
     ProviderProvenance,
     RAGResult,
     StrategyName,
@@ -26,6 +28,7 @@ from rag_sdk.tracing.base import TracingRuntime
 from rag_server.application.execution.tuning import ExecutionTuning
 from rag_server.application.infrastructure.schemas import StoreProvenance
 from rag_server.application.jobs.runtime import ExperimentRuntime
+from rag_server.application.prompts.schemas import AnswerApproachChoice
 from rag_server.application.providers.role_schemas import ProviderSelections
 from rag_server.application.strategies.factory import StrategyFactory
 from rag_server.application.strategies.schemas import StrategyComponents
@@ -81,6 +84,7 @@ class ContenderRequest(BaseModel):
     query_enrichment: QueryEnrichmentConfig = QueryEnrichmentConfig()
     providers: ProviderSelections = ProviderSelections()
     vector_store_connection_id: str | None = Field(default=None, min_length=1)
+    answer_approach: AnswerApproachChoice | None = None
 
     @model_validator(mode="after")
     def correctness_judge_is_shared(self) -> Self:
@@ -144,6 +148,8 @@ class Contender(BaseModel):
     vector_store: StoreProvenance | None = None
     # None in experiments saved before temperatures were recorded.
     temperatures: dict[str, float | None] | None = None
+    # The approach the contender ran with, copied in full; None in experiments saved before.
+    answer_approach: AnswerApproach | None = None
 
 
 class EvaluationCaseResult(BaseModel):
@@ -184,6 +190,21 @@ class Experiment(BaseModel):
     rescore_error: str | None = None
 
 
+class RunAudit(BaseModel):
+    experiment_id: str
+    case_id: str
+    question: str
+    expected_answer: str
+    contender_id: str
+    contender_name: str
+    strategy: StrategyName
+    status: RunStatus
+    error: str | None
+    answer: str | None
+    correctness: float | None
+    stages: tuple[AuditStage, ...]
+
+
 class ScorecardDifference(BaseModel):
     contender_id: str
     baseline_contender_id: str
@@ -209,6 +230,8 @@ class BatchExecution:
     execution_tuning: ExecutionTuning
     vector_store: StoreProvenance | None = None
 
+
+ApproachResolver = Callable[[AnswerApproachChoice | None], AnswerApproach]
 
 # The vector store connection id is None for the active vector store.
 ExecutionForSelections = Callable[[ProviderSelections, str | None], BatchExecution]

@@ -30,5 +30,6 @@ class EvidenceJudgeStrategyBuilder(StrategyBuilder):
                 parameters, drops_judged_irrelevant=parameters.drop_irrelevant_passages
             ),
             rerank_temperature=parameters.judge_temperature,
+            search_tool=context.parts.search_tool(parameters, context.query.knowledge_base_ids),
             tracing=context.parts.tracing,
         )

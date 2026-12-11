@@ -1,5 +1,7 @@
+import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { formatCost, formatScore } from "@/shared/lib/format";
+import { Button } from "@/shared/ui/button";
 import {
 	Collapsible,
 	CollapsibleContent,
@@ -7,6 +9,7 @@ import {
 } from "@/shared/ui/collapsible";
 import {
 	AlertIcon,
+	ArrowRightIcon,
 	CheckIcon,
 	CircleHelpIcon,
 	ClockIcon,
@@ -14,12 +17,14 @@ import {
 	DocumentIcon,
 	GaugeIcon,
 	type IconComponent,
+	ListTreeIcon,
 	MessageSquareIcon,
 	ScaleIcon,
 	XIcon,
 } from "@/shared/ui/icons";
 import { Section } from "@/shared/ui/Section";
 import { SideDrawer } from "@/shared/ui/SideDrawer";
+import type { RunAuditSearch } from "../model/experiment-detail-search";
 import type {
 	Contender,
 	EvaluationCaseResult,
@@ -147,9 +152,15 @@ function RunDetails({ inspected }: { inspected: InspectedRun }) {
 function ContenderAnswer({
 	inspected,
 	title,
+	auditLink,
 }: {
 	inspected: InspectedRun | null;
 	title: string;
+	auditLink: {
+		experimentId: string;
+		caseId: string;
+		search: RunAuditSearch;
+	};
 }) {
 	const correctness = inspected?.judgeRows.find(
 		(row) => row.metric === "correctness_probability",
@@ -195,6 +206,20 @@ function ContenderAnswer({
 					{inspected.enrichment && (
 						<ContenderEnrichment enrichment={inspected.enrichment} />
 					)}
+					<Button asChild variant="text">
+						<Link
+							to="/experiments/$experimentId/cases/$caseId"
+							params={{
+								experimentId: auditLink.experimentId,
+								caseId: auditLink.caseId,
+							}}
+							search={auditLink.search}
+						>
+							<ListTreeIcon size={14} aria-hidden="true" />
+							Audit this answer
+							<ArrowRightIcon size={14} aria-hidden="true" />
+						</Link>
+					</Button>
 					{(inspected.judgeRows.length > 0 ||
 						inspected.metricRows.length > 0 ||
 						inspected.passages.length > 0) && (
@@ -214,6 +239,8 @@ function ContenderAnswer({
 }
 
 interface CompareAnswersDrawerProps {
+	experimentId: string;
+	auditSearch: RunAuditSearch;
 	caseResult: EvaluationCaseResult | null;
 	contenders: readonly Contender[];
 	names: ReadonlyMap<string, string>;
@@ -223,6 +250,8 @@ interface CompareAnswersDrawerProps {
 
 /** Level 3: one question, its expected answer and the answer of every contender, side by side. */
 export function CompareAnswersDrawer({
+	experimentId,
+	auditSearch,
 	caseResult,
 	contenders,
 	names,
@@ -268,6 +297,14 @@ export function CompareAnswersDrawer({
 								<ContenderAnswer
 									key={contender.contender_id}
 									title={names.get(contender.contender_id) ?? ""}
+									auditLink={{
+										experimentId,
+										caseId: evaluationCase.case_id,
+										search: {
+											...auditSearch,
+											contender: contender.contender_id,
+										},
+									}}
 									inspected={inspectedRun(
 										caseResult,
 										contender.contender_id,

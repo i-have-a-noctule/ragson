@@ -4,7 +4,7 @@ from pydantic import ValidationError
 
 from rag_sdk.chunks.schemas import RetrievedChunk
 from rag_sdk.language_models.schemas import ToolCall, ToolSpec
-from rag_sdk.strategies.agent_tools.base import AgentTool, AgentToolContext
+from rag_sdk.strategies.agent_tools.base import AgentTool, AgentToolContext, AgentToolOutput
 
 
 class AgenticToolbox:
@@ -27,14 +27,16 @@ class AgenticToolbox:
     def tool_specs(self) -> tuple[ToolSpec, ...]:
         return tuple(tool.spec() for tool in self._tools_by_name.values())
 
-    def execute(self, call: ToolCall) -> str:
+    def execute(self, call: ToolCall) -> AgentToolOutput:
         tool = self._tools_by_name.get(call.name)
         if tool is None:
-            return f"unknown tool: {call.name}"
+            return AgentToolOutput(text=f"unknown tool: {call.name}")
         try:
             tool_output = tool.run(call.arguments, self._context)
         except ValidationError as error:
-            return f"invalid arguments for {call.name}: {error}"
+            return AgentToolOutput(text=f"invalid arguments for {call.name}: {error}")
         for chunk in tool_output.touched_chunks:
             self._touched_chunks.setdefault(chunk.chunk_id, chunk)
-        return tool_output.text[: self._max_tool_result_characters]
+        return tool_output.model_copy(
+            update={"text": tool_output.text[: self._max_tool_result_characters]}
+        )

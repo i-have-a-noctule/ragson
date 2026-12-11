@@ -3,6 +3,7 @@ import { experimentsQueryOptions } from "@/features/experiments";
 import { infrastructureConnectionsQueryOptions } from "@/features/infrastructure";
 import { knowledgeBasesQueryOptions } from "@/features/knowledge-bases";
 import { mcpStatusQueryOptions, mcpSummaryOf } from "@/features/mcp";
+import { promptsQueryOptions } from "@/features/prompts";
 import { providerConnectionsQueryOptions } from "@/features/providers";
 import { parameterCatalogQueryOptions } from "@/features/strategies";
 import { testsetsQueryOptions } from "@/features/testsets";
@@ -14,6 +15,7 @@ import {
 	knowledgeBasesSignal,
 	mcpHealth,
 	mcpSignal,
+	promptsSignal,
 	type SectionSignal,
 	testsetsSignal,
 } from "./console-signals";
@@ -36,6 +38,7 @@ export function useConsoleSignals() {
 	const stores = useQuery(infrastructureConnectionsQueryOptions());
 	const architectures = useQuery(parameterCatalogQueryOptions());
 	const mcp = useQuery(mcpStatusQueryOptions());
+	const prompts = useQuery(promptsQueryOptions());
 
 	const experimentStatuses = experiments.data?.map((item) => item.status);
 	const providerStates = providers.data?.map((item) => item.status.state);
@@ -52,6 +55,7 @@ export function useConsoleSignals() {
 	if (testsets.data) signals["/testsets"] = testsetsSignal(testsets.data);
 	if (providerStates) signals["/providers"] = connectionsSignal(providerStates);
 	if (storeStates) signals["/infrastructure"] = connectionsSignal(storeStates);
+	if (prompts.data) signals["/prompts"] = promptsSignal(prompts.data.prompts);
 	const mcpSummary = mcp.data ? mcpSummaryOf(mcp.data) : null;
 	if (mcpSummary) signals["/mcp"] = mcpSignal(mcpSummary);
 

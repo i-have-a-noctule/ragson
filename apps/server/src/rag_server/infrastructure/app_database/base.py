@@ -19,6 +19,7 @@ from rag_server.infrastructure.app_database.schemas import (
     ExperimentSummary,
     McpClientRecord,
     PendingIndexBuild,
+    SavedPromptRecord,
     StoredExperiment,
     Testset,
     TestsetCase,
@@ -295,6 +296,48 @@ class AppSettingStore(AppDatabaseRepository, ABC):
     def _save(self, setting: AppSettingRecord) -> None: ...
 
 
+class PromptStore(AppDatabaseRepository, ABC):
+    @final
+    def save(self, prompt: SavedPromptRecord) -> None:
+        with self._operation_errors_wrapped("save_prompt"):
+            self._save(prompt)
+
+    @final
+    def find(self, prompt_id: str) -> SavedPromptRecord | None:
+        with self._operation_errors_wrapped("get_prompt"):
+            return self._find(prompt_id)
+
+    @final
+    def find_by_name(self, name: str) -> SavedPromptRecord | None:
+        with self._operation_errors_wrapped("get_prompt_by_name"):
+            return self._find_by_name(name)
+
+    @final
+    def list_all(self) -> tuple[SavedPromptRecord, ...]:
+        with self._operation_errors_wrapped("list_prompts"):
+            return tuple(self._list_all())
+
+    @final
+    def delete(self, prompt_id: str) -> bool:
+        with self._operation_errors_wrapped("delete_prompt"):
+            return self._delete(prompt_id)
+
+    @abstractmethod
+    def _save(self, prompt: SavedPromptRecord) -> None: ...
+
+    @abstractmethod
+    def _find(self, prompt_id: str) -> SavedPromptRecord | None: ...
+
+    @abstractmethod
+    def _find_by_name(self, name: str) -> SavedPromptRecord | None: ...
+
+    @abstractmethod
+    def _list_all(self) -> Sequence[SavedPromptRecord]: ...
+
+    @abstractmethod
+    def _delete(self, prompt_id: str) -> bool: ...
+
+
 class AppDatabase(ManagedClient):
     family: ClassVar[str] = "app_database"
     name: ClassVar[AppDatabaseName]
@@ -318,3 +361,7 @@ class AppDatabase(ManagedClient):
     @property
     @abstractmethod
     def app_settings(self) -> AppSettingStore: ...
+
+    @property
+    @abstractmethod
+    def prompts(self) -> PromptStore: ...

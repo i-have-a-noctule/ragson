@@ -412,6 +412,12 @@ export function ExperimentDetail({
 						filter={search.questions}
 						order={search.order}
 						comparedQuestionId={search.question}
+						auditSearch={{
+							questions: search.questions,
+							order: search.order,
+							fromTestset: search.fromTestset,
+							knowledgeBase: search.knowledgeBase,
+						}}
 						onSearch={updateSearch}
 					/>
 				)}

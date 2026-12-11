@@ -1,5 +1,6 @@
 import type {
 	ParameterSpec,
+	ParameterValue,
 	PipelineStage,
 	StrategyParameterCatalog,
 } from "./strategy-types";
@@ -52,3 +53,21 @@ export const pipelineSummaryOf = (catalog: StrategyParameterCatalog) =>
 
 export const pipelineFlowOf = (catalog: StrategyParameterCatalog) =>
 	columnLabelsOf(catalog, " + ").join(" → ");
+
+/**
+ * The settings that apply with these values: a setting with a `shown_when` condition shows only
+ * while the parameter it names (its value, else its default) equals the expected value.
+ */
+export function visibleParameters(
+	specs: readonly ParameterSpec[],
+	values: Readonly<Record<string, ParameterValue>>,
+): ParameterSpec[] {
+	return specs.filter((spec) => {
+		const condition = spec.shown_when;
+		if (!condition) return true;
+		const owner = specs.find(
+			(candidate) => candidate.name === condition.parameter,
+		);
+		return (values[condition.parameter] ?? owner?.default) === condition.equals;
+	});
+}

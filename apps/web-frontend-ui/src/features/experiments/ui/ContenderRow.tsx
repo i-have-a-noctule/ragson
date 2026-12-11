@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { indexesOfEveryEmbeddingModelQueryOptions } from "@/features/knowledge-bases";
+import { AnswerApproachSelect } from "@/features/prompts";
 import type { ProviderSelection, ProvidersState } from "@/features/providers";
 import {
 	type EnrichmentTechnique,
@@ -45,7 +46,7 @@ import {
 	contenderTitle,
 	parameterValueOf,
 	withDefaults,
-	withParameter,
+	withShownParameter,
 } from "../model/contender-draft";
 import {
 	contenderEmbeddingModel,
@@ -80,6 +81,8 @@ interface ContenderRowProps {
 	onDuplicate: () => void;
 	onRemove: () => void;
 	onExplainEnrichment: (technique: EnrichmentTechnique) => void;
+	/** Why the language model can not run this contender, shown on the model field. */
+	toolCallingProblem: string | null;
 }
 
 /** The architecture as a select with its full name, the same name every other screen shows. */
@@ -257,6 +260,7 @@ export function ContenderRow({
 	onDuplicate,
 	onRemove,
 	onExplainEnrichment,
+	toolCallingProblem,
 }: ContenderRowProps) {
 	const number = position + 1;
 	const title = contenderTitle(contender, catalog);
@@ -280,6 +284,25 @@ export function ContenderRow({
 					onExplain={onExplainEnrichment}
 				/>
 			);
+		if (kind === "answerApproach")
+			return (
+				<AnswerApproachSelect
+					key={kind}
+					id={`${contender.contenderId}-${kind}`}
+					value={contender.answerApproach?.approachId ?? null}
+					valueName={contender.answerApproach?.name ?? null}
+					onChange={(approach) =>
+						onChange({
+							...contender,
+							answerApproach: approach && {
+								source: approach.source,
+								approachId: approach.prompt_id,
+								name: approach.name,
+							},
+						})
+					}
+				/>
+			);
 		if (kind === "index")
 			return (
 				<IndexControl
@@ -299,6 +322,7 @@ export function ContenderRow({
 				icon={CpuIcon}
 				guidance="The LLM for this contender's model calls. Shared uses the model chosen for the experiment."
 				isChanged={contender.languageModel !== null}
+				error={toolCallingProblem ?? undefined}
 			>
 				<ContenderModelPicker
 					id={`${contender.contenderId}-${kind}`}
@@ -403,7 +427,10 @@ export function ContenderRow({
 							{strategyLabelOf(directory, contender.strategy)} pipeline and
 							settings
 						</legend>
-						{(catalog ? contenderColumns(catalog) : []).map((column) => (
+						{(catalog
+							? contenderColumns(catalog, contender.parameters)
+							: []
+						).map((column) => (
 							<div
 								key={column.stages.map((stage) => stage.id).join("+")}
 								className="contender-stage"
@@ -430,7 +457,9 @@ export function ContenderRow({
 											isChanged={spec.name in contender.parameters}
 											error={errors[spec.name]}
 											onValueChange={(value) =>
-												onChange(withParameter(contender, spec, value))
+												onChange(
+													withShownParameter(contender, spec, value, catalog),
+												)
 											}
 										/>
 									))}

@@ -25,6 +25,13 @@ class ParameterOption(FrozenModel):
     description: str
 
 
+class ParameterCondition(FrozenModel):
+    """A parameter applies only while another parameter of the same strategy has this value."""
+
+    parameter: str
+    equals: ParameterValue
+
+
 class ParameterSpec(FrozenModel):
     name: str
     title: str
@@ -38,6 +45,7 @@ class ParameterSpec(FrozenModel):
     recommended_range: str
     sources: list[ParameterSource]
     options: tuple[ParameterOption, ...] = ()
+    shown_when: ParameterCondition | None = None
 
 
 def parameter_guidance(
@@ -45,6 +53,7 @@ def parameter_guidance(
     recommended_range: str,
     sources: tuple[ParameterSource, ...],
     at_least_parameter: str | None = None,
+    shown_when: ParameterCondition | None = None,
 ) -> JsonDict:
     guidance: JsonDict = {
         "recommended_range": recommended_range,
@@ -52,6 +61,8 @@ def parameter_guidance(
     }
     if at_least_parameter is not None:
         guidance["at_least_parameter"] = at_least_parameter
+    if shown_when is not None:
+        guidance["shown_when"] = shown_when.model_dump()
     return guidance
 
 

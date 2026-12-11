@@ -1,7 +1,7 @@
 # pyright: reportUnknownMemberType=false
 import threading
 from collections.abc import Sequence
-from typing import override
+from typing import ClassVar, LiteralString, override
 
 from neo4j import GraphDatabase, Session
 from neo4j.exceptions import DriverError, Neo4jError
@@ -89,6 +89,7 @@ RETURN DISTINCT c.knowledge_base_id AS knowledge_base_id
 class Neo4jGraphStore(GraphStore):
     name = GraphStoreName.NEO4J
     vendor_errors = (Neo4jError, DriverError)
+    concept_index_query: ClassVar[LiteralString] = CONCEPT_INDEX_QUERY
 
     def __init__(
         self,
@@ -100,7 +101,7 @@ class Neo4jGraphStore(GraphStore):
         tracing: TracingRuntime | None = None,
     ) -> None:
         super().__init__(tracing=tracing)
-        self._driver = GraphDatabase.driver(uri, auth=(user, password))
+        self._driver = GraphDatabase.driver(uri, auth=_auth_of(user, password))
         self._database = database
         self._concept_index_lock = threading.Lock()
         self._concept_index_attempted = False
@@ -245,7 +246,11 @@ class Neo4jGraphStore(GraphStore):
                 return
             try:
                 with self._driver.session(database=self._database) as session:
-                    session.run(CONCEPT_INDEX_QUERY).consume()
+                    session.run(self.concept_index_query).consume()
             except Neo4jError as error:
                 logger.warning("neo4j_concept_index_not_created", error=str(error))
             self._concept_index_attempted = True
+
+
+def _auth_of(user: str, password: str) -> tuple[str, str] | None:
+    return (user, password) if password else None

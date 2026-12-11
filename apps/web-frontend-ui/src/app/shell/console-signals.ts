@@ -112,6 +112,18 @@ export function architecturesSignal(architectureCount: number): SectionSignal {
 	};
 }
 
+export function promptsSignal(
+	prompts: readonly { source: "built_in" | "saved" }[],
+): SectionSignal {
+	const saved = countOf(prompts, (prompt) => prompt.source === "saved");
+	return {
+		line: `${saved} saved`,
+		level: saved > 0 ? "ok" : "idle",
+		count: String(prompts.length),
+		attention: false,
+	};
+}
+
 const stateWord = (state: ConnectionState) =>
 	CONNECTION_STATE_LABELS[state].toLowerCase();
 

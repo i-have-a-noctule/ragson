@@ -94,7 +94,7 @@ test("settings sit under the stage they tune", () => {
 		{
 			stages: ["answer"],
 			parameters: ["top_k", "added_by_backend"],
-			settings: ["languageModel"],
+			settings: ["languageModel", "answerApproach"],
 		},
 	]);
 });
@@ -121,7 +121,7 @@ test("the agent's model sits under its turn, the index under its tools", () => {
 	);
 	expect(
 		shape(contenderColumns(catalog)).map((column) => column.settings),
-	).toEqual([["languageModel"], ["index"], []]);
+	).toEqual([["languageModel", "answerApproach"], ["index"], []]);
 });
 
 test("an architecture with query techniques opens with the Query column", () => {
@@ -156,14 +156,14 @@ test("the enrichment temperature sits under Query, or is dropped without query t
 		{
 			stages: ["vector"],
 			parameters: ["top_k"],
-			settings: ["index", "languageModel"],
+			settings: ["index", "languageModel", "answerApproach"],
 		},
 	]);
 	expect(shape(contenderColumns(withoutTechniques))).toEqual([
 		{
 			stages: ["vector"],
 			parameters: ["top_k"],
-			settings: ["index", "languageModel"],
+			settings: ["index", "languageModel", "answerApproach"],
 		},
 	]);
 });

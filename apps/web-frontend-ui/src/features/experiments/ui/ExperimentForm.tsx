@@ -21,6 +21,7 @@ import {
 	modelCallsOf,
 	QueryEnrichmentExplainer,
 	type StrategyName,
+	searchRunsOf,
 	strategyNamesOf,
 	useStrategyDirectory,
 	useStrategyParameters,
@@ -83,6 +84,7 @@ import {
 	movedToFront,
 	newContender,
 	startingContenders,
+	toolCallingProblem,
 	withEnrichment,
 	withStrategy,
 } from "../model/contender-draft";
@@ -112,6 +114,7 @@ import { missingRunReasons, missingSetupReasons } from "../model/run-readiness";
 import { ContenderRow } from "./ContenderRow";
 import { ExperimentSetupSummary } from "./ExperimentSetupSummary";
 import { SweepBuilder } from "./SweepBuilder";
+import { useModelsWithoutTools } from "./useModelsWithoutTools";
 
 const EXPERIMENT_NAME_MAXIMUM_LENGTH = 120;
 const MAXIMUM_CONTENDERS = 12;
@@ -311,6 +314,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 				? callAttemptsOverride(callAttempts.value, loadedExecutionDefaults)
 				: null,
 	};
+	const modelsWithoutTools = useModelsWithoutTools(contenders);
 	const runPlan = { caseCount, contenderCount: contenders.length };
 	const callEstimate = modelCallEstimate(
 		caseCount,
@@ -327,7 +331,8 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 			return [
 				{
 					callsPerQuestion:
-						plan.total + Object.keys(contender.enrichment).length,
+						plan.total +
+						Object.keys(contender.enrichment).length * searchRunsOf(values),
 					isUpperBound: plan.isUpperBound,
 				},
 			];
@@ -348,7 +353,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 		testsetId,
 		contenderCount: contenders.length,
 		missingModel: null,
-		contenderProblems: contenderProblems(draft, catalogs),
+		contenderProblems: contenderProblems(draft, catalogs, modelsWithoutTools),
 		parallelRunsProblem:
 			parallelRuns && !parallelRuns.ok ? parallelRuns.message : null,
 		callAttemptsProblem,
@@ -375,7 +380,11 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 			if (setupReasons.length === 0) goToStep("contenders");
 			return;
 		}
-		const requestRead = readExperimentRequest(draft, catalogs);
+		const requestRead = readExperimentRequest(
+			draft,
+			catalogs,
+			modelsWithoutTools,
+		);
 		if (!requestRead.ok) {
 			setFailureMessage(requestRead.message);
 			return;
@@ -821,6 +830,10 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 											)
 										}
 										onChange={(next) => replaceAt(position, next)}
+										toolCallingProblem={toolCallingProblem(
+											contender,
+											modelsWithoutTools,
+										)}
 										onStrategyChange={(strategy) =>
 											replaceAt(
 												position,

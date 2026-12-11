@@ -1,9 +1,11 @@
 from abc import abstractmethod
 from collections.abc import Sequence
 from datetime import UTC, datetime
-from typing import ClassVar, final, override
+from functools import partial
+from typing import ClassVar, Protocol, final, override
 
 from rag_sdk.answering.base import AnswerGenerator
+from rag_sdk.chunks.schemas import ConceptFilter, RetrievedChunk
 from rag_sdk.core.component import ModelBackedComponent
 from rag_sdk.core.latency import recording_latency
 from rag_sdk.core.prompt_versions import recording_prompt_versions
@@ -12,8 +14,9 @@ from rag_sdk.query_enrichment.schemas import ENRICHMENT_ORDER, EnrichmentTechniq
 from rag_sdk.reranking.base import Reranker
 from rag_sdk.reranking.schemas import RerankRequest, RerankResult
 from rag_sdk.retrieval.base import Retriever
-from rag_sdk.retrieval.schemas import RetrievalRequest
+from rag_sdk.retrieval.schemas import RetrievalRequest, RetrievalResult
 from rag_sdk.selection.base import ContextSelector
+from rag_sdk.strategies.agent_tools.search_filters import search_scope
 from rag_sdk.strategies.answering_step import answer_with
 from rag_sdk.strategies.errors import StrategyMismatchError
 from rag_sdk.strategies.pipeline import PipelineColumns
@@ -26,6 +29,7 @@ from rag_sdk.strategies.schemas import (
     StrategyOutcome,
     StrategyRequirement,
 )
+from rag_sdk.strategies.search_tool_answering import SearchToolAnswering, answer_with_search_tool
 from rag_sdk.strategies.selection_step import record_selection, select_context
 from rag_sdk.tracing.base import TracingRuntime
 
@@ -62,6 +66,7 @@ class RAGStrategy(ModelBackedComponent):
             prompt_versions=prompts.versions(),
             enrichment=run.enrichment,
             created_at=datetime.now(UTC),
+            audit=run.audit_for(query.query),
         )
 
     @abstractmethod
@@ -76,6 +81,7 @@ class RetrieveAndAnswerStrategy(RAGStrategy):
         answer_generator: AnswerGenerator,
         top_k: int,
         context_selectors: Sequence[ContextSelector] = (),
+        search_tool: SearchToolAnswering | None = None,
         tracing: TracingRuntime | None = None,
     ) -> None:
         super().__init__(tracing=tracing)
@@ -83,6 +89,7 @@ class RetrieveAndAnswerStrategy(RAGStrategy):
         self._answer_generator = answer_generator
         self._top_k = top_k
         self._context_selectors = tuple(context_selectors)
+        self._search_tool = search_tool
 
     @property
     @override
@@ -91,19 +98,25 @@ class RetrieveAndAnswerStrategy(RAGStrategy):
 
     @override
     def _execute(self, query: RAGQuery, run: StrategyRun) -> StrategyOutcome:
-        retrieval = self._retriever.retrieve(
-            RetrievalRequest(
-                query=query.query,
-                knowledge_base_ids=query.knowledge_base_ids,
-                top_k=self._top_k,
-                index_id=query.index_id,
-                concept_filter=query.concept_filter,
-            )
+        return _delivered_answer(
+            self._search_tool, self._answer_generator, query, self._passages_for, run
+        )
+
+    def _passages_for(
+        self,
+        search_text: str,
+        requested_filter: ConceptFilter | None,
+        *,
+        query: RAGQuery,
+        run: StrategyRun,
+    ) -> tuple[RetrievedChunk, ...]:
+        retrieval = _retrieved(
+            self._retriever, search_text, requested_filter, query=query, top_k=self._top_k
         )
         run.record_retrieval(retrieval)
         selection = select_context(self._context_selectors, retrieval.chunks, self._top_k)
         record_selection(run, selection)
-        return answer_with(self._answer_generator, query, selection.passages, run)
+        return selection.passages
 
 
 class RerankAndAnswerStrategy(RAGStrategy):
@@ -121,6 +134,7 @@ class RerankAndAnswerStrategy(RAGStrategy):
         top_k: int,
         context_selectors: Sequence[ContextSelector] = (),
         rerank_temperature: float | None = None,
+        search_tool: SearchToolAnswering | None = None,
         tracing: TracingRuntime | None = None,
     ) -> None:
         super().__init__(tracing=tracing)
@@ -131,6 +145,7 @@ class RerankAndAnswerStrategy(RAGStrategy):
         self._candidate_count = candidate_count
         self._top_k = top_k
         self._context_selectors = tuple(context_selectors)
+        self._search_tool = search_tool
 
     @property
     @override
@@ -139,19 +154,29 @@ class RerankAndAnswerStrategy(RAGStrategy):
 
     @override
     def _execute(self, query: RAGQuery, run: StrategyRun) -> StrategyOutcome:
-        retrieval = self._retriever.retrieve(
-            RetrievalRequest(
-                query=query.query,
-                knowledge_base_ids=query.knowledge_base_ids,
-                top_k=self._candidate_count,
-                index_id=query.index_id,
-                concept_filter=query.concept_filter,
-            )
+        return _delivered_answer(
+            self._search_tool, self._answer_generator, query, self._passages_for, run
+        )
+
+    def _passages_for(
+        self,
+        search_text: str,
+        requested_filter: ConceptFilter | None,
+        *,
+        query: RAGQuery,
+        run: StrategyRun,
+    ) -> tuple[RetrievedChunk, ...]:
+        retrieval = _retrieved(
+            self._retriever,
+            search_text,
+            requested_filter,
+            query=query,
+            top_k=self._candidate_count,
         )
         run.record_retrieval(retrieval)
         reranking = self._reranker.rerank(
             RerankRequest(
-                query=query.query,
+                query=search_text,
                 chunks=retrieval.chunks,
                 top_k=self._top_k,
                 temperature=self._rerank_temperature,
@@ -165,7 +190,55 @@ class RerankAndAnswerStrategy(RAGStrategy):
             self._rerank_details(reranking, selection),
         )
         record_selection(run, selection)
-        return answer_with(self._answer_generator, query, selection.passages, run)
+        return selection.passages
 
     def _rerank_details(self, reranking: RerankResult, selection: ContextSelection) -> JsonObject:
         return {}
+
+
+class _PassagesFor(Protocol):
+    def __call__(
+        self,
+        search_text: str,
+        requested_filter: ConceptFilter | None,
+        *,
+        query: RAGQuery,
+        run: StrategyRun,
+    ) -> tuple[RetrievedChunk, ...]: ...
+
+
+def _delivered_answer(
+    search_tool: SearchToolAnswering | None,
+    answer_generator: AnswerGenerator,
+    query: RAGQuery,
+    passages_for: _PassagesFor,
+    run: StrategyRun,
+) -> StrategyOutcome:
+    """Inject mode retrieves once for the question; tool mode lets the answer model search."""
+    if search_tool is not None:
+        search = partial(passages_for, query=query, run=run)
+        return answer_with_search_tool(search_tool, query, search, run)
+    passages = passages_for(query.query, None, query=query, run=run)
+    return answer_with(answer_generator, query, passages, run)
+
+
+def _retrieved(
+    retriever: Retriever,
+    search_text: str,
+    requested_filter: ConceptFilter | None,
+    *,
+    query: RAGQuery,
+    top_k: int,
+) -> RetrievalResult:
+    scope = search_scope(requested_filter, query.concept_filter)
+    if scope.matches_nothing:
+        return RetrievalResult(retriever=retriever.name, top_k=top_k, chunks=(), candidates=())
+    return retriever.retrieve(
+        RetrievalRequest(
+            query=search_text,
+            knowledge_base_ids=query.knowledge_base_ids,
+            top_k=top_k,
+            index_id=query.index_id,
+            concept_filter=scope.concept_filter,
+        )
+    )

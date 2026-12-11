@@ -16,9 +16,10 @@ from pydantic import (
 from pydantic.json_schema import JsonSchemaValue
 from pydantic_core import CoreSchema, InitErrorDetails, PydanticUndefined, core_schema
 
-from rag_sdk.answering.schemas import AnswerGeneratorName
+from rag_sdk.answering.schemas import AnswerApproach, AnswerGeneratorName, SentPrompt
 from rag_sdk.chunks.schemas import ConceptFilter, RetrievedChunk
 from rag_sdk.core.parameters import (
+    ParameterCondition,
     ParameterOption,
     ParameterSource,
     ParameterSpec,
@@ -195,6 +196,33 @@ ANSWER_GENERATOR_OPTIONS = (
 )
 
 
+class ContextDeliveryName(StrEnum):
+    INJECT = "inject"
+    SEARCH_TOOL = "search_tool"
+
+
+DEFAULT_MAX_SEARCHES = 3
+MAXIMUM_SEARCHES = 10
+CONTEXT_DELIVERY_OPTIONS = (
+    ParameterOption(
+        value=ContextDeliveryName.INJECT,
+        label="Inject passages",
+        description="The pipeline retrieves first, then the passages go in the answer prompt.",
+    ),
+    ParameterOption(
+        value=ContextDeliveryName.SEARCH_TOOL,
+        label="Search tool",
+        description=(
+            "The answer model calls a search tool that runs this pipeline, with its own search "
+            "queries and metadata filters, then answers from what it found."
+        ),
+    ),
+)
+SEARCH_TOOL_ONLY = ParameterCondition(
+    parameter="context_delivery", equals=ContextDeliveryName.SEARCH_TOOL.value
+)
+
+
 class StrategyParameters(FrozenModel):
     enrichment_temperature: float = Field(
         default=DEFAULT_ENRICHMENT_TEMPERATURE,
@@ -268,6 +296,35 @@ class RankedRetrievalParameters(AnsweringParameters):
         ),
         json_schema_extra=parameter_guidance(
             recommended_range="0-0.3", sources=(CORRECTIVE_RAG_SOURCE,)
+        ),
+    )
+
+    context_delivery: ContextDeliveryName = Field(
+        default=ContextDeliveryName.INJECT,
+        title="Context",
+        description=(
+            "How the answer model gets the context. Search tool lets the model choose its "
+            "search queries and filter by type, tags, status, trust tier and folder."
+        ),
+        json_schema_extra=choice_guidance(
+            options=CONTEXT_DELIVERY_OPTIONS,
+            recommended_range="Inject passages",
+            sources=(AGENTIC_FAILURE_MODES_SOURCE,),
+        ),
+    )
+    max_searches: int = Field(
+        default=DEFAULT_MAX_SEARCHES,
+        ge=1,
+        le=MAXIMUM_SEARCHES,
+        title="Max searches",
+        description=(
+            "How many times the answer model may call the search tool. At the cap it answers "
+            "with the passages it found."
+        ),
+        json_schema_extra=parameter_guidance(
+            recommended_range="2-5",
+            sources=(LANGGRAPH_AGENT_LIMITS_SOURCE,),
+            shown_when=SEARCH_TOOL_ONLY,
         ),
     )
 
@@ -776,6 +833,7 @@ class RAGQuery(FrozenModel):
     parameters: StrategyParameterSet = StrategyParameterSet()
     query_enrichment: QueryEnrichmentConfig = QueryEnrichmentConfig()
     concept_filter: ConceptFilter | None = None
+    answer_approach: AnswerApproach | None = None
 
 
 class TraceStep(FrozenModel):
@@ -808,6 +866,47 @@ class EnrichmentSummary(FrozenModel):
         )
 
 
+AUDIT_TEXT_CHARACTERS = 400
+MAXIMUM_AUDIT_PASSAGES = 64
+
+AuditStageKind = Literal[
+    "query", "retrieve", "fuse", "graph", "rerank", "select", "tool_call", "prompt", "answer"
+]
+AuditDropReason = Literal["cut_by_top_k", "below_minimum_score", "judged_irrelevant"]
+
+
+class AuditPassage(FrozenModel):
+    chunk_id: str
+    concept_path: str
+    rank: int = Field(ge=1)
+    previous_rank: int | None = None
+    score: float | None = None
+    kept: bool
+    text: str
+
+
+class AuditDrop(FrozenModel):
+    chunk_id: str
+    concept_path: str
+    reason: AuditDropReason
+    score: float | None = None
+    detail: str | None = None
+
+
+class AuditStage(FrozenModel):
+    kind: AuditStageKind
+    step: str
+    latency_ms: float | None = None
+    search_queries: tuple[str, ...] = ()
+    root_folders: tuple[str, ...] = ()
+    passages: tuple[AuditPassage, ...] = ()
+    dropped: tuple[AuditDrop, ...] = ()
+    prompt: SentPrompt | None = None
+    tool_arguments: JsonObject | None = None
+    answer: str | None = None
+    note: str | None = None
+
+
 class RAGResult(FrozenModel):
     strategy: StrategyName
     query: str
@@ -827,11 +926,13 @@ class RAGResult(FrozenModel):
     providers_used: tuple[ProviderProvenance, ...] = ()
     created_at: datetime
     trace_id: str | None = None
+    audit: tuple[AuditStage, ...] = ()
 
 
 class ContextSelection(FrozenModel):
     passages: tuple[RetrievedChunk, ...]
     results: tuple[SelectionResult, ...]
+    cut_by_top_k: tuple[RetrievedChunk, ...] = ()
 
 
 class StrategyOutcome(FrozenModel):

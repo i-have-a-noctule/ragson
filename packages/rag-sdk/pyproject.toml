@@ -45,7 +45,7 @@ lettucedetect = [
     "lettucedetect>=0.2.3",
 ]
 all = [
-    "rag-sdk[anydoc,chroma,html,lettucedetect,litellm,local-models,neo4j,okf-validation,openrouter,pgvector,pinecone,pydantic-ai,qdrant,topic-clustering,vercel-ai-gateway,weaviate]",
+    "rag-sdk[anydoc,chroma,html,lettucedetect,litellm,local-models,memgraph,neo4j,okf-validation,openrouter,pgvector,pinecone,pydantic-ai,qdrant,topic-clustering,vercel-ai-gateway,weaviate]",
 ]
 anydoc = [
     "firecrawl-anydoc==0.2.4",
@@ -68,6 +68,9 @@ openrouter = [
 ]
 vercel-ai-gateway = [
     "httpx>=0.28.1",
+]
+memgraph = [
+    "neo4j>=5.26.0",
 ]
 
 [build-system]

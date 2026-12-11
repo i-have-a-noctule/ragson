@@ -40,3 +40,9 @@ class UnknownExperimentError(AppDatabaseError, KeyError):
     @override
     def __str__(self) -> str:
         return f"experiment not found: {self.experiment_id}"
+
+
+class SavedPromptNameTakenError(AppDatabaseError, ValueError):
+    def __init__(self, *, name: str) -> None:
+        self.name = name
+        super().__init__(f"a prompt named {name!r} already exists")

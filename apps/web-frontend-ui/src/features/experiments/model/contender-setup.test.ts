@@ -360,3 +360,65 @@ describe("temperature rows", () => {
 		]);
 	});
 });
+
+it("starts the prompts group with each answer approach by name", () => {
+	const quoteFirst = contender({
+		contender_id: "quote",
+		answer_approach: {
+			source: "built_in",
+			approach_id: "quote_first",
+			name: "Quote first",
+			text: "Before you answer, find the sentences.",
+		},
+	});
+
+	const approachRow = rowOf(
+		groupsFor([baseline, quoteFirst]),
+		"prompts",
+		"answer_approach",
+	);
+
+	expect(approachRow?.cells).toEqual([
+		{ text: "Direct", tone: "same" },
+		{ text: "Quote first", tone: "changed" },
+	]);
+});
+
+describe("conditional settings", () => {
+	it("read Not used for a contender whose condition hides them", () => {
+		const maxSearches: ParameterSpec = {
+			...integerSpec("max_searches", "Max searches"),
+			shown_when: { parameter: "context_delivery", equals: "search_tool" },
+		};
+		const withSimpleParameters = (
+			contenderId: string,
+			simple: Record<string, string | number>,
+		) =>
+			contender({
+				contender_id: contenderId,
+				// The fixture fills only the architecture this test uses.
+				parameters: { simple } as unknown as Contender["parameters"],
+			});
+		const groups = contenderSetupGroups({
+			contenders: [
+				withSimpleParameters("baseline", { max_searches: 3 }),
+				withSimpleParameters("tool", {
+					max_searches: 3,
+					context_delivery: "search_tool",
+				}),
+			],
+			baselineContenderId: "baseline",
+			enrichmentCatalog,
+			indexes: [],
+			directory: new Map([
+				["simple" as const, catalog("simple", "Simple", [maxSearches])],
+			]),
+		});
+
+		expect(
+			rowOf(groups, "parameters", "max_searches")?.cells.map(
+				(cell) => cell.text,
+			),
+		).toEqual(["Not used", "3"]);
+	});
+});

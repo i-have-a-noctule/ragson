@@ -25,6 +25,8 @@ import { Route as KnowledgeBasesIndexRouteImport } from './routes/knowledge-base
 import { Route as KnowledgeBasesKnowledgeBaseIdRouteImport } from './routes/knowledge-bases/$knowledgeBaseId'
 import { Route as KnowledgeBasesNewRouteImport } from './routes/knowledge-bases/new'
 import { Route as KnowledgeBasesNewIndexRouteImport } from './routes/knowledge-bases/new-index'
+import { Route as PromptsIndexRouteImport } from './routes/prompts/index'
+import { Route as PromptsNewRouteImport } from './routes/prompts/new'
 import { Route as ProvidersIndexRouteImport } from './routes/providers/index'
 import { Route as TestsetsIndexRouteImport } from './routes/testsets/index'
 import { Route as TestsetsTestsetIdRouteImport } from './routes/testsets/$testsetId'
@@ -32,8 +34,11 @@ import { Route as TestsetsGenerateRouteImport } from './routes/testsets/generate
 import { Route as TestsetsNewRouteImport } from './routes/testsets/new'
 import { Route as InfrastructureConnectionsNewRouteImport } from './routes/infrastructure/connections/new'
 import { Route as InfrastructureStoresKindRouteImport } from './routes/infrastructure/stores/$kind'
+import { Route as PromptsPromptIdIndexRouteImport } from './routes/prompts/$promptId/index'
+import { Route as PromptsPromptIdEditRouteImport } from './routes/prompts/$promptId/edit'
 import { Route as ProvidersConnectionsNewRouteImport } from './routes/providers/connections/new'
 import { Route as ProvidersRolesRoleRouteImport } from './routes/providers/roles/$role'
+import { Route as ExperimentsExperimentIdCasesCaseIdRouteImport } from './routes/experiments/$experimentId_.cases.$caseId'
 import { Route as InfrastructureConnectionsConnectionIdIndexRouteImport } from './routes/infrastructure/connections/$connectionId/index'
 import { Route as InfrastructureConnectionsConnectionIdEditRouteImport } from './routes/infrastructure/connections/$connectionId/edit'
 import { Route as ProvidersConnectionsConnectionIdIndexRouteImport } from './routes/providers/connections/$connectionId/index'
@@ -120,6 +125,16 @@ const KnowledgeBasesNewIndexRoute = KnowledgeBasesNewIndexRouteImport.update({
   path: '/knowledge-bases/new-index',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PromptsIndexRoute = PromptsIndexRouteImport.update({
+  id: '/prompts/',
+  path: '/prompts/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PromptsNewRoute = PromptsNewRouteImport.update({
+  id: '/prompts/new',
+  path: '/prompts/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProvidersIndexRoute = ProvidersIndexRouteImport.update({
   id: '/providers/',
   path: '/providers/',
@@ -157,6 +172,16 @@ const InfrastructureStoresKindRoute =
     path: '/infrastructure/stores/$kind',
     getParentRoute: () => rootRouteImport,
   } as any)
+const PromptsPromptIdIndexRoute = PromptsPromptIdIndexRouteImport.update({
+  id: '/prompts/$promptId/',
+  path: '/prompts/$promptId/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PromptsPromptIdEditRoute = PromptsPromptIdEditRouteImport.update({
+  id: '/prompts/$promptId/edit',
+  path: '/prompts/$promptId/edit',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProvidersConnectionsNewRoute = ProvidersConnectionsNewRouteImport.update({
   id: '/providers/connections/new',
   path: '/providers/connections/new',
@@ -167,6 +192,12 @@ const ProvidersRolesRoleRoute = ProvidersRolesRoleRouteImport.update({
   path: '/providers/roles/$role',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ExperimentsExperimentIdCasesCaseIdRoute =
+  ExperimentsExperimentIdCasesCaseIdRouteImport.update({
+    id: '/experiments/$experimentId_/cases/$caseId',
+    path: '/experiments/$experimentId/cases/$caseId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const InfrastructureConnectionsConnectionIdIndexRoute =
   InfrastructureConnectionsConnectionIdIndexRouteImport.update({
     id: '/infrastructure/connections/$connectionId/',
@@ -205,6 +236,7 @@ export interface FileRoutesByFullPath {
   '/knowledge-bases/$knowledgeBaseId': typeof KnowledgeBasesKnowledgeBaseIdRoute
   '/knowledge-bases/new': typeof KnowledgeBasesNewRoute
   '/knowledge-bases/new-index': typeof KnowledgeBasesNewIndexRoute
+  '/prompts/new': typeof PromptsNewRoute
   '/testsets/$testsetId': typeof TestsetsTestsetIdRoute
   '/testsets/generate': typeof TestsetsGenerateRoute
   '/testsets/new': typeof TestsetsNewRoute
@@ -212,12 +244,16 @@ export interface FileRoutesByFullPath {
   '/experiments/': typeof ExperimentsIndexRoute
   '/infrastructure/': typeof InfrastructureIndexRoute
   '/knowledge-bases/': typeof KnowledgeBasesIndexRoute
+  '/prompts/': typeof PromptsIndexRoute
   '/providers/': typeof ProvidersIndexRoute
   '/testsets/': typeof TestsetsIndexRoute
   '/infrastructure/connections/new': typeof InfrastructureConnectionsNewRoute
   '/infrastructure/stores/$kind': typeof InfrastructureStoresKindRoute
+  '/prompts/$promptId/edit': typeof PromptsPromptIdEditRoute
   '/providers/connections/new': typeof ProvidersConnectionsNewRoute
   '/providers/roles/$role': typeof ProvidersRolesRoleRoute
+  '/prompts/$promptId/': typeof PromptsPromptIdIndexRoute
+  '/experiments/$experimentId/cases/$caseId': typeof ExperimentsExperimentIdCasesCaseIdRoute
   '/infrastructure/connections/$connectionId/edit': typeof InfrastructureConnectionsConnectionIdEditRoute
   '/providers/connections/$connectionId/edit': typeof ProvidersConnectionsConnectionIdEditRoute
   '/infrastructure/connections/$connectionId/': typeof InfrastructureConnectionsConnectionIdIndexRoute
@@ -236,6 +272,7 @@ export interface FileRoutesByTo {
   '/knowledge-bases/$knowledgeBaseId': typeof KnowledgeBasesKnowledgeBaseIdRoute
   '/knowledge-bases/new': typeof KnowledgeBasesNewRoute
   '/knowledge-bases/new-index': typeof KnowledgeBasesNewIndexRoute
+  '/prompts/new': typeof PromptsNewRoute
   '/testsets/$testsetId': typeof TestsetsTestsetIdRoute
   '/testsets/generate': typeof TestsetsGenerateRoute
   '/testsets/new': typeof TestsetsNewRoute
@@ -243,12 +280,16 @@ export interface FileRoutesByTo {
   '/experiments': typeof ExperimentsIndexRoute
   '/infrastructure': typeof InfrastructureIndexRoute
   '/knowledge-bases': typeof KnowledgeBasesIndexRoute
+  '/prompts': typeof PromptsIndexRoute
   '/providers': typeof ProvidersIndexRoute
   '/testsets': typeof TestsetsIndexRoute
   '/infrastructure/connections/new': typeof InfrastructureConnectionsNewRoute
   '/infrastructure/stores/$kind': typeof InfrastructureStoresKindRoute
+  '/prompts/$promptId/edit': typeof PromptsPromptIdEditRoute
   '/providers/connections/new': typeof ProvidersConnectionsNewRoute
   '/providers/roles/$role': typeof ProvidersRolesRoleRoute
+  '/prompts/$promptId': typeof PromptsPromptIdIndexRoute
+  '/experiments/$experimentId/cases/$caseId': typeof ExperimentsExperimentIdCasesCaseIdRoute
   '/infrastructure/connections/$connectionId/edit': typeof InfrastructureConnectionsConnectionIdEditRoute
   '/providers/connections/$connectionId/edit': typeof ProvidersConnectionsConnectionIdEditRoute
   '/infrastructure/connections/$connectionId': typeof InfrastructureConnectionsConnectionIdIndexRoute
@@ -268,6 +309,7 @@ export interface FileRoutesById {
   '/knowledge-bases/$knowledgeBaseId': typeof KnowledgeBasesKnowledgeBaseIdRoute
   '/knowledge-bases/new': typeof KnowledgeBasesNewRoute
   '/knowledge-bases/new-index': typeof KnowledgeBasesNewIndexRoute
+  '/prompts/new': typeof PromptsNewRoute
   '/testsets/$testsetId': typeof TestsetsTestsetIdRoute
   '/testsets/generate': typeof TestsetsGenerateRoute
   '/testsets/new': typeof TestsetsNewRoute
@@ -275,12 +317,16 @@ export interface FileRoutesById {
   '/experiments/': typeof ExperimentsIndexRoute
   '/infrastructure/': typeof InfrastructureIndexRoute
   '/knowledge-bases/': typeof KnowledgeBasesIndexRoute
+  '/prompts/': typeof PromptsIndexRoute
   '/providers/': typeof ProvidersIndexRoute
   '/testsets/': typeof TestsetsIndexRoute
   '/infrastructure/connections/new': typeof InfrastructureConnectionsNewRoute
   '/infrastructure/stores/$kind': typeof InfrastructureStoresKindRoute
+  '/prompts/$promptId/edit': typeof PromptsPromptIdEditRoute
   '/providers/connections/new': typeof ProvidersConnectionsNewRoute
   '/providers/roles/$role': typeof ProvidersRolesRoleRoute
+  '/prompts/$promptId/': typeof PromptsPromptIdIndexRoute
+  '/experiments/$experimentId_/cases/$caseId': typeof ExperimentsExperimentIdCasesCaseIdRoute
   '/infrastructure/connections/$connectionId/edit': typeof InfrastructureConnectionsConnectionIdEditRoute
   '/providers/connections/$connectionId/edit': typeof ProvidersConnectionsConnectionIdEditRoute
   '/infrastructure/connections/$connectionId/': typeof InfrastructureConnectionsConnectionIdIndexRoute
@@ -301,6 +347,7 @@ export interface FileRouteTypes {
     | '/knowledge-bases/$knowledgeBaseId'
     | '/knowledge-bases/new'
     | '/knowledge-bases/new-index'
+    | '/prompts/new'
     | '/testsets/$testsetId'
     | '/testsets/generate'
     | '/testsets/new'
@@ -308,12 +355,16 @@ export interface FileRouteTypes {
     | '/experiments/'
     | '/infrastructure/'
     | '/knowledge-bases/'
+    | '/prompts/'
     | '/providers/'
     | '/testsets/'
     | '/infrastructure/connections/new'
     | '/infrastructure/stores/$kind'
+    | '/prompts/$promptId/edit'
     | '/providers/connections/new'
     | '/providers/roles/$role'
+    | '/prompts/$promptId/'
+    | '/experiments/$experimentId/cases/$caseId'
     | '/infrastructure/connections/$connectionId/edit'
     | '/providers/connections/$connectionId/edit'
     | '/infrastructure/connections/$connectionId/'
@@ -332,6 +383,7 @@ export interface FileRouteTypes {
     | '/knowledge-bases/$knowledgeBaseId'
     | '/knowledge-bases/new'
     | '/knowledge-bases/new-index'
+    | '/prompts/new'
     | '/testsets/$testsetId'
     | '/testsets/generate'
     | '/testsets/new'
@@ -339,12 +391,16 @@ export interface FileRouteTypes {
     | '/experiments'
     | '/infrastructure'
     | '/knowledge-bases'
+    | '/prompts'
     | '/providers'
     | '/testsets'
     | '/infrastructure/connections/new'
     | '/infrastructure/stores/$kind'
+    | '/prompts/$promptId/edit'
     | '/providers/connections/new'
     | '/providers/roles/$role'
+    | '/prompts/$promptId'
+    | '/experiments/$experimentId/cases/$caseId'
     | '/infrastructure/connections/$connectionId/edit'
     | '/providers/connections/$connectionId/edit'
     | '/infrastructure/connections/$connectionId'
@@ -363,6 +419,7 @@ export interface FileRouteTypes {
     | '/knowledge-bases/$knowledgeBaseId'
     | '/knowledge-bases/new'
     | '/knowledge-bases/new-index'
+    | '/prompts/new'
     | '/testsets/$testsetId'
     | '/testsets/generate'
     | '/testsets/new'
@@ -370,12 +427,16 @@ export interface FileRouteTypes {
     | '/experiments/'
     | '/infrastructure/'
     | '/knowledge-bases/'
+    | '/prompts/'
     | '/providers/'
     | '/testsets/'
     | '/infrastructure/connections/new'
     | '/infrastructure/stores/$kind'
+    | '/prompts/$promptId/edit'
     | '/providers/connections/new'
     | '/providers/roles/$role'
+    | '/prompts/$promptId/'
+    | '/experiments/$experimentId_/cases/$caseId'
     | '/infrastructure/connections/$connectionId/edit'
     | '/providers/connections/$connectionId/edit'
     | '/infrastructure/connections/$connectionId/'
@@ -395,6 +456,7 @@ export interface RootRouteChildren {
   KnowledgeBasesKnowledgeBaseIdRoute: typeof KnowledgeBasesKnowledgeBaseIdRoute
   KnowledgeBasesNewRoute: typeof KnowledgeBasesNewRoute
   KnowledgeBasesNewIndexRoute: typeof KnowledgeBasesNewIndexRoute
+  PromptsNewRoute: typeof PromptsNewRoute
   TestsetsTestsetIdRoute: typeof TestsetsTestsetIdRoute
   TestsetsGenerateRoute: typeof TestsetsGenerateRoute
   TestsetsNewRoute: typeof TestsetsNewRoute
@@ -402,12 +464,16 @@ export interface RootRouteChildren {
   ExperimentsIndexRoute: typeof ExperimentsIndexRoute
   InfrastructureIndexRoute: typeof InfrastructureIndexRoute
   KnowledgeBasesIndexRoute: typeof KnowledgeBasesIndexRoute
+  PromptsIndexRoute: typeof PromptsIndexRoute
   ProvidersIndexRoute: typeof ProvidersIndexRoute
   TestsetsIndexRoute: typeof TestsetsIndexRoute
   InfrastructureConnectionsNewRoute: typeof InfrastructureConnectionsNewRoute
   InfrastructureStoresKindRoute: typeof InfrastructureStoresKindRoute
+  PromptsPromptIdEditRoute: typeof PromptsPromptIdEditRoute
   ProvidersConnectionsNewRoute: typeof ProvidersConnectionsNewRoute
   ProvidersRolesRoleRoute: typeof ProvidersRolesRoleRoute
+  PromptsPromptIdIndexRoute: typeof PromptsPromptIdIndexRoute
+  ExperimentsExperimentIdCasesCaseIdRoute: typeof ExperimentsExperimentIdCasesCaseIdRoute
   InfrastructureConnectionsConnectionIdEditRoute: typeof InfrastructureConnectionsConnectionIdEditRoute
   ProvidersConnectionsConnectionIdEditRoute: typeof ProvidersConnectionsConnectionIdEditRoute
   InfrastructureConnectionsConnectionIdIndexRoute: typeof InfrastructureConnectionsConnectionIdIndexRoute
@@ -528,6 +594,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof KnowledgeBasesNewIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/prompts/': {
+      id: '/prompts/'
+      path: '/prompts'
+      fullPath: '/prompts/'
+      preLoaderRoute: typeof PromptsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/prompts/new': {
+      id: '/prompts/new'
+      path: '/prompts/new'
+      fullPath: '/prompts/new'
+      preLoaderRoute: typeof PromptsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/providers/': {
       id: '/providers/'
       path: '/providers'
@@ -577,6 +657,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InfrastructureStoresKindRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/prompts/$promptId/': {
+      id: '/prompts/$promptId/'
+      path: '/prompts/$promptId'
+      fullPath: '/prompts/$promptId/'
+      preLoaderRoute: typeof PromptsPromptIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/prompts/$promptId/edit': {
+      id: '/prompts/$promptId/edit'
+      path: '/prompts/$promptId/edit'
+      fullPath: '/prompts/$promptId/edit'
+      preLoaderRoute: typeof PromptsPromptIdEditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/providers/connections/new': {
       id: '/providers/connections/new'
       path: '/providers/connections/new'
@@ -589,6 +683,13 @@ declare module '@tanstack/react-router' {
       path: '/providers/roles/$role'
       fullPath: '/providers/roles/$role'
       preLoaderRoute: typeof ProvidersRolesRoleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/experiments/$experimentId_/cases/$caseId': {
+      id: '/experiments/$experimentId_/cases/$caseId'
+      path: '/experiments/$experimentId/cases/$caseId'
+      fullPath: '/experiments/$experimentId/cases/$caseId'
+      preLoaderRoute: typeof ExperimentsExperimentIdCasesCaseIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/infrastructure/connections/$connectionId/': {
@@ -635,6 +736,7 @@ const rootRouteChildren: RootRouteChildren = {
   KnowledgeBasesKnowledgeBaseIdRoute: KnowledgeBasesKnowledgeBaseIdRoute,
   KnowledgeBasesNewRoute: KnowledgeBasesNewRoute,
   KnowledgeBasesNewIndexRoute: KnowledgeBasesNewIndexRoute,
+  PromptsNewRoute: PromptsNewRoute,
   TestsetsTestsetIdRoute: TestsetsTestsetIdRoute,
   TestsetsGenerateRoute: TestsetsGenerateRoute,
   TestsetsNewRoute: TestsetsNewRoute,
@@ -642,12 +744,17 @@ const rootRouteChildren: RootRouteChildren = {
   ExperimentsIndexRoute: ExperimentsIndexRoute,
   InfrastructureIndexRoute: InfrastructureIndexRoute,
   KnowledgeBasesIndexRoute: KnowledgeBasesIndexRoute,
+  PromptsIndexRoute: PromptsIndexRoute,
   ProvidersIndexRoute: ProvidersIndexRoute,
   TestsetsIndexRoute: TestsetsIndexRoute,
   InfrastructureConnectionsNewRoute: InfrastructureConnectionsNewRoute,
   InfrastructureStoresKindRoute: InfrastructureStoresKindRoute,
+  PromptsPromptIdEditRoute: PromptsPromptIdEditRoute,
   ProvidersConnectionsNewRoute: ProvidersConnectionsNewRoute,
   ProvidersRolesRoleRoute: ProvidersRolesRoleRoute,
+  PromptsPromptIdIndexRoute: PromptsPromptIdIndexRoute,
+  ExperimentsExperimentIdCasesCaseIdRoute:
+    ExperimentsExperimentIdCasesCaseIdRoute,
   InfrastructureConnectionsConnectionIdEditRoute:
     InfrastructureConnectionsConnectionIdEditRoute,
   ProvidersConnectionsConnectionIdEditRoute:

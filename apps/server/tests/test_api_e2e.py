@@ -1418,3 +1418,103 @@ def test_the_first_missing_index_in_index_order_is_the_one_reported(tmp_path):
 
     assert response.status_code == 409
     assert "alpha-missing" in response.json()["detail"]
+
+
+def test_the_audit_of_one_run_lists_its_stages_and_unknown_runs_are_not_found(tmp_path):
+    client, _ = make_experiment_client(tmp_path)
+    with client:
+        client.post("/knowledge-bases/demo_kb/ingest")
+        experiment_id = client.post(
+            "/experiments",
+            json=demo_experiment_request(contenders=[contender("hybrid", strategy="hybrid_bm25")]),
+        ).json()["experiment_id"]
+        experiment = wait_for_experiment(client, experiment_id)
+        case_id = experiment["cases"][0]["case"]["case_id"]
+        audit = client.get(f"/experiments/{experiment_id}/cases/{case_id}/runs/hybrid/audit")
+        detail_run = client.get(f"/experiments/{experiment_id}").json()["cases"][0]["runs"][0]
+        unknown_contender = client.get(
+            f"/experiments/{experiment_id}/cases/{case_id}/runs/missing/audit"
+        )
+        unknown_case = client.get(f"/experiments/{experiment_id}/cases/missing/runs/hybrid/audit")
+
+    assert audit.status_code == 200, audit.text
+    body = audit.json()
+    assert body["contender_name"]
+    assert [stage["kind"] for stage in body["stages"]] == [
+        "query",
+        "retrieve",
+        "retrieve",
+        "fuse",
+        "prompt",
+        "answer",
+    ]
+    assert detail_run["result"]["audit"] == []
+    assert unknown_contender.status_code == 404
+    assert unknown_case.status_code == 404
+
+
+def test_a_contender_in_search_tool_mode_answers_through_the_tool_prompt(tmp_path):
+    client, _ = make_experiment_client(tmp_path)
+    with client:
+        client.post("/knowledge-bases/demo_kb/ingest")
+        experiment_id = client.post(
+            "/experiments",
+            json=demo_experiment_request(
+                contenders=[
+                    contender(
+                        "tool",
+                        strategy="simple",
+                        parameters={"simple": {"context_delivery": "search_tool"}},
+                    )
+                ]
+            ),
+        ).json()["experiment_id"]
+        experiment = wait_for_experiment(client, experiment_id)
+        case_id = experiment["cases"][0]["case"]["case_id"]
+        audit = client.get(f"/experiments/{experiment_id}/cases/{case_id}/runs/tool/audit")
+
+    assert experiment["status"] == "completed", experiment
+    prompts = [
+        stage["prompt"]["prompt_name"] for stage in audit.json()["stages"] if stage["prompt"]
+    ]
+    assert prompts == ["answer.search_tool"]
+
+
+def test_a_contender_keeps_its_answer_approach_after_the_prompt_is_deleted(tmp_path):
+    client, _ = make_experiment_client(tmp_path)
+    with client:
+        client.post("/knowledge-bases/demo_kb/ingest")
+        prompt_id = client.post(
+            "/prompts", json={"name": "Legal tone", "text": "Answer like a contract clerk."}
+        ).json()["prompt_id"]
+        experiment_id = client.post(
+            "/experiments",
+            json=demo_experiment_request(
+                contenders=[
+                    contender(
+                        "simple",
+                        answer_approach={"source": "saved", "approach_id": prompt_id},
+                    ),
+                    contender("direct", strategy="simple"),
+                ]
+            ),
+        ).json()["experiment_id"]
+        wait_for_experiment(client, experiment_id)
+        client.delete(f"/prompts/{prompt_id}")
+        experiment = client.get(f"/experiments/{experiment_id}").json()
+        refused = client.post(
+            "/experiments",
+            json=demo_experiment_request(
+                contenders=[
+                    contender(
+                        "simple", answer_approach={"source": "saved", "approach_id": prompt_id}
+                    )
+                ]
+            ),
+        )
+
+    saved_contender, direct_contender = experiment["contenders"]
+    assert saved_contender["answer_approach"]["text"] == "Answer like a contract clerk."
+    assert direct_contender["answer_approach"]["approach_id"] == "direct"
+    assert refused.status_code == 422
+    assert "pick another one in Prompts" in refused.json()["detail"]

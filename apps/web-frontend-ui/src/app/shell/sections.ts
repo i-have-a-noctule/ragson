@@ -5,6 +5,7 @@ import {
 	type IconComponent,
 	LayersIcon,
 	PlugIcon,
+	ScrollTextIcon,
 	ServerIcon,
 	SlidersIcon,
 } from "@/shared/ui/icons";
@@ -16,6 +17,7 @@ export type SectionPath =
 	| "/strategies"
 	| "/providers"
 	| "/infrastructure"
+	| "/prompts"
 	| "/mcp";
 
 export type SectionGroup = "Run" | "Data" | "Configure" | "Agents";
@@ -77,6 +79,14 @@ export const SECTIONS: SectionInfo[] = [
 		group: "Configure",
 		shortcutKey: "6",
 		Icon: ServerIcon,
+	},
+	{
+		path: "/prompts",
+		label: "Prompts",
+		description: "Answer approaches",
+		group: "Configure",
+		shortcutKey: "8",
+		Icon: ScrollTextIcon,
 	},
 	{
 		path: "/mcp",

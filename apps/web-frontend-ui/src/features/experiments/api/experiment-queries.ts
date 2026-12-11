@@ -18,6 +18,14 @@ export const experimentKeys = {
 			experimentId,
 			baselineExperimentId,
 		] as const,
+	runAudit: (experimentId: string, caseId: string, contenderId: string) =>
+		[
+			...experimentKeys.all,
+			"run-audit",
+			experimentId,
+			caseId,
+			contenderId,
+		] as const,
 	report: (experimentId: string, tieBreak: TieBreak) =>
 		[...experimentKeys.all, "report", experimentId, tieBreak] as const,
 	duel: (experimentId: string, pairing: DuelPairing, tieBreak: TieBreak) =>
@@ -115,6 +123,30 @@ export const experimentDuelQueryOptions = (
 				}),
 			),
 		refetchInterval: isExperimentLive ? POLL_INTERVAL_MS : false,
+	});
+
+export const runAuditQueryOptions = (
+	experimentId: string,
+	caseId: string,
+	contenderId: string,
+) =>
+	queryOptions({
+		queryKey: experimentKeys.runAudit(experimentId, caseId, contenderId),
+		queryFn: async () =>
+			dataOf(
+				await api.GET(
+					"/experiments/{experiment_id}/cases/{case_id}/runs/{contender_id}/audit",
+					{
+						params: {
+							path: {
+								experiment_id: experimentId,
+								case_id: caseId,
+								contender_id: contenderId,
+							},
+						},
+					},
+				),
+			),
 	});
 
 export function useExperiments() {

@@ -95,6 +95,17 @@ APP_SETTINGS = Table(
     Column("updated_at", Text, nullable=False),
 )
 
+SAVED_PROMPTS = Table(
+    "saved_prompts",
+    METADATA,
+    Column("prompt_id", Text, primary_key=True),
+    Column("name", Text, nullable=False, unique=True),
+    Column("description", Text, nullable=False),
+    Column("text", Text, nullable=False),
+    Column("created_at", Text, nullable=False),
+    Column("updated_at", Text, nullable=False),
+)
+
 LEGACY_METADATA = MetaData()
 
 LEGACY_EVALUATION_DATASETS = Table(
