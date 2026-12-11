@@ -1776,4 +1776,5 @@
 
 .audit-contender-trigger {
 	min-width: 220px;
+	gap: var(--spacing-8);
 }

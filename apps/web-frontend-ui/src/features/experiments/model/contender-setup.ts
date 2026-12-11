@@ -245,7 +245,12 @@ function enrichmentGroup(
 
 function parameterText(contender: Contender, spec: ParameterSpec): CellText {
 	const parameterValue = parameterValueOf(contender, spec.name);
-	if (parameterValue === undefined) return null;
+	const condition = spec.shown_when;
+	const isHiddenByCondition =
+		condition !== null &&
+		condition !== undefined &&
+		parameterValueOf(contender, condition.parameter) !== condition.equals;
+	if (parameterValue === undefined || isHiddenByCondition) return null;
 	if (!TEMPERATURE_PARAMETERS.has(spec.name))
 		return formatParameterValue(spec, parameterValue);
 	if (!contender.temperatures) return NOT_RECORDED;
