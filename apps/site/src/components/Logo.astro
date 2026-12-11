@@ -1,0 +1,12 @@
+---
+import { type LogoKey, logoHtml } from "../data/logos";
+
+interface Props {
+	logo: LogoKey;
+	class?: string;
+}
+
+const { logo, class: className } = Astro.props;
+---
+
+<Fragment set:html={logoHtml(logo, className)} />
