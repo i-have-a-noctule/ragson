@@ -5,6 +5,8 @@ import type { ContenderDraft } from "./contender-draft";
 import {
 	contenderEmbeddingModel,
 	contenderIndexChoices,
+	contenderIndexValue,
+	indexChoiceLabel,
 	withIndexChoice,
 } from "./contender-index";
 
@@ -44,6 +46,7 @@ const contender: ContenderDraft = {
 	languageModel: null,
 	enrichmentModel: null,
 	embeddingModel: null,
+	vectorStore: null,
 };
 
 test("each ready index is one choice with its embedding model, the shared model first", () => {
@@ -96,4 +99,48 @@ test("picking an index sets the index and its embedding model together", () => {
 	expect(picked.indexId).toBe("default");
 	expect(contenderEmbeddingModel(picked, SHARED)).toBe(LARGE);
 	expect(contenderEmbeddingModel(contender, SHARED)).toBe(SMALL);
+});
+
+test("the same index in two vector stores is two choices, and the default store is no change", () => {
+	const choices = contenderIndexChoices(
+		[
+			index({}),
+			index({
+				vector_store_connection_id: "env:pgvector",
+				vector_store_name: "pgvector local",
+				vector_store_type: "pgvector",
+				in_default_vector_store: false,
+			}),
+		],
+		SHARED,
+		[connection("env:openrouter", "openrouter")],
+	);
+	expect(
+		choices.map((choice) =>
+			indexChoiceLabel(
+				choice.indexId,
+				choice.embeddingModel,
+				choice.vectorStoreName,
+			),
+		),
+	).toEqual([
+		`default · ${SMALL} · Chroma`,
+		`default · ${SMALL} · pgvector local`,
+	]);
+	const [inChroma, inPgvector] = choices;
+
+	const pickedPgvector = withIndexChoice(contender, inPgvector);
+	expect(pickedPgvector.vectorStore).toEqual({
+		connectionId: "env:pgvector",
+		name: "pgvector local",
+	});
+	expect(contenderIndexValue(pickedPgvector, SMALL, choices)).toBe(
+		inPgvector.value,
+	);
+
+	const pickedChroma = withIndexChoice(pickedPgvector, inChroma);
+	expect(pickedChroma.vectorStore).toBeNull();
+	expect(contenderIndexValue(pickedChroma, SMALL, choices)).toBe(
+		inChroma.value,
+	);
 });

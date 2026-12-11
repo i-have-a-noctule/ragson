@@ -42,6 +42,9 @@ const contenderRequest = (
 		: {},
 	query_enrichment: contender.enrichment,
 	providers: contenderOverrides(contender),
+	...(contender.vectorStore && {
+		vector_store_connection_id: contender.vectorStore.connectionId,
+	}),
 });
 
 /** The first problem of each contender, named by its row number. */

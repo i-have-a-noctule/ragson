@@ -33,6 +33,13 @@ export interface ContenderDraft {
 	languageModel: ProviderSelection | null;
 	enrichmentModel: ProviderSelection | null;
 	embeddingModel: ProviderSelection | null;
+	/** The store of the index; null searches the default vector store. */
+	vectorStore: ContenderVectorStore | null;
+}
+
+export interface ContenderVectorStore {
+	connectionId: string;
+	name: string;
 }
 
 /** The index setting also holds the embedding model, because an index is searched only with its own model. */
@@ -77,6 +84,7 @@ export function newContender(
 		languageModel: null,
 		enrichmentModel: null,
 		embeddingModel: null,
+		vectorStore: null,
 	};
 }
 
@@ -152,11 +160,18 @@ export const withDefaults = (contender: ContenderDraft): ContenderDraft => ({
 	languageModel: null,
 	enrichmentModel: null,
 	embeddingModel: null,
+	vectorStore: null,
 });
+
+/** The index setting is one choice of index, embedding model and vector store. */
+export const changesIndex = (contender: ContenderDraft): boolean =>
+	contender.indexId !== DEFAULT_INDEX_ID ||
+	contender.embeddingModel !== null ||
+	contender.vectorStore !== null;
 
 export function changedSettingCount(contender: ContenderDraft): number {
 	const changedOthers = [
-		contender.indexId !== DEFAULT_INDEX_ID || contender.embeddingModel !== null,
+		changesIndex(contender),
 		contender.languageModel !== null,
 		contender.enrichmentModel !== null,
 	].filter(Boolean).length;
@@ -169,7 +184,8 @@ export function changedSettingCount(contender: ContenderDraft): number {
 
 /**
  * A readable name: the architecture with its query techniques, then each changed value, for
- * example "Hybrid BM25 + Rewrite · Top k 8".
+ * example "Hybrid BM25 + Rewrite · Top k 8". An index in another vector store adds the store
+ * name, so two contenders that differ only by store read "Simple" and "Simple · pgvector local".
  */
 export function contenderName(
 	contender: ContenderDraft,
@@ -191,6 +207,7 @@ export function contenderName(
 		const modelName = model?.model.trim();
 		if (modelName) changes.push(modelName);
 	}
+	if (contender.vectorStore) changes.push(contender.vectorStore.name);
 	const architecture = [
 		catalog?.label ?? contender.strategy,
 		...enabledTechniques(contender.enrichment).map(

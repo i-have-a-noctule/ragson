@@ -85,6 +85,7 @@ test("new contenders take the next free id and the saved values that differ", ()
 		languageModel: null,
 		enrichmentModel: null,
 		embeddingModel: null,
+		vectorStore: null,
 	});
 	const copy = duplicatedContender([first], first);
 	expect(copy.contenderId).toBe("contender-2");
@@ -136,6 +137,28 @@ test("the name lists each changed value after the architecture", () => {
 	expect(contenderName(contender, hybrid)).toBe(
 		"Hybrid BM25 · Top k 8 · gpt-4.1",
 	);
+});
+
+test("an index in another vector store adds the store to the name and the request", () => {
+	const inQdrant = newContender([], "simple", simple);
+	const inPgvector = {
+		...newContender([inQdrant], "simple", simple),
+		vectorStore: { connectionId: "env:pgvector", name: "pgvector local" },
+	};
+	expect(contenderName(inQdrant, simple)).toBe("Simple");
+	expect(contenderName(inPgvector, simple)).toBe("Simple · pgvector local");
+	expect(changedSettingCount(inPgvector)).toBe(1);
+	expect(withDefaults(inPgvector).vectorStore).toBeNull();
+	const read = readExperimentRequest(
+		draft({ contenders: [inQdrant, inPgvector] }),
+		[simple],
+	);
+	expect(
+		read.ok &&
+			read.request.contenders.map(
+				(contender) => contender.vector_store_connection_id,
+			),
+	).toEqual([undefined, "env:pgvector"]);
 });
 
 test("a candidate pool smaller than the answer passages is an error", () => {
