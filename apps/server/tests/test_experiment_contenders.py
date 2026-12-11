@@ -1,5 +1,13 @@
-from rag_sdk.strategies.schemas import StrategyParameterSet
-from rag_server.application.jobs.contenders import matching_baseline_contender, merged_selections
+import pytest
+
+import rag_server.application.jobs.contenders as contenders_module
+from rag_sdk.strategies.schemas import ProviderProvenance, StrategyParameterSet
+from rag_server.application.jobs.contenders import (
+    ensure_tool_calling,
+    matching_baseline_contender,
+    merged_selections,
+)
+from rag_server.application.jobs.errors import ContenderCannotCallToolsError
 from rag_server.application.jobs.schemas import Contender
 from rag_server.application.providers.role_schemas import ProviderSelection, ProviderSelections
 
@@ -46,3 +54,39 @@ def test_a_comparison_contender_prefers_the_baseline_with_the_same_configuration
         )
         is None
     )
+
+
+def tool_mode_contender(context_delivery: str) -> Contender:
+    return Contender(
+        contender_id="tool",
+        name="Tool search",
+        strategy="simple",
+        index_id="default",
+        parameters=StrategyParameterSet.model_validate(
+            {"simple": {"context_delivery": context_delivery}}
+        ),
+        provider_selections=ProviderSelections(llm=SHARED_LLM),
+        providers_used=[
+            ProviderProvenance(
+                role="llm", connection_id="usr_1", provider_type="openai", model="no-tools-chat"
+            )
+        ],
+    )
+
+
+def test_search_tool_mode_needs_a_model_that_can_call_tools(monkeypatch):
+    monkeypatch.setattr(contenders_module, "tool_calling_support", lambda *_: False)
+
+    with pytest.raises(ContenderCannotCallToolsError) as refusal:
+        ensure_tool_calling([tool_mode_contender("search_tool")])
+
+    assert str(refusal.value).startswith(
+        "Tool search answers through the search tool, but no-tools-chat cannot call tools"
+    )
+    ensure_tool_calling([tool_mode_contender("inject")])
+
+
+def test_an_unknown_tool_calling_support_is_allowed(monkeypatch):
+    monkeypatch.setattr(contenders_module, "tool_calling_support", lambda *_: None)
+
+    ensure_tool_calling([tool_mode_contender("search_tool")])

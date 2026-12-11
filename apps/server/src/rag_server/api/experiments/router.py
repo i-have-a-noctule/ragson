@@ -35,6 +35,7 @@ from rag_server.application.experiment_reports.service import (
 )
 from rag_server.application.infrastructure.resolution import InfrastructureResolver
 from rag_server.application.jobs.audit import run_audit
+from rag_server.application.jobs.contenders import ensure_tool_calling
 from rag_server.application.jobs.registry import JobRegistry
 from rag_server.application.jobs.runtime import ExperimentRuntime
 from rag_server.application.jobs.schemas import (
@@ -91,6 +92,10 @@ async def submit_experiment(
         [contender_execution.contender.strategy for contender_execution in execution.contenders],
         resolver,
     )
+    with experiment_errors_to_http():
+        ensure_tool_calling(
+            contender_execution.contender for contender_execution in execution.contenders
+        )
     for contender_execution in execution.contenders:
         ensure_query_enrichment_possible_or_http(
             contender_execution.contender.strategy,

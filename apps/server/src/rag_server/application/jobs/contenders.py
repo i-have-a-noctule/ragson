@@ -1,8 +1,14 @@
 from collections.abc import Iterable
 
 from rag_sdk.strategies.catalog import STRATEGY_CLASSES
-from rag_sdk.strategies.schemas import ProviderProvenance, StrategyName
+from rag_sdk.strategies.schemas import (
+    ContextDeliveryName,
+    ProviderProvenance,
+    RankedRetrievalParameters,
+    StrategyName,
+)
 from rag_server.application.infrastructure.schemas import StoreProvenance
+from rag_server.application.jobs.errors import ContenderCannotCallToolsError
 from rag_server.application.jobs.runtime import ExperimentRuntime
 from rag_server.application.jobs.schemas import (
     BatchExecution,
@@ -14,12 +20,14 @@ from rag_server.application.jobs.schemas import (
     ExperimentExecution,
     ExperimentRequest,
 )
-from rag_server.application.providers.role_schemas import ProviderSelections
+from rag_server.application.providers.model_listing import tool_calling_support
+from rag_server.application.providers.role_schemas import ProviderRole, ProviderSelections
 from rag_server.application.providers.schemas import DefaultTemperatures
 from rag_server.application.strategies.temperatures import (
     applied_temperatures,
     with_default_temperatures,
 )
+from rag_server.infrastructure.catalogs.schemas import ProviderType
 
 
 def merged_selections(
@@ -104,6 +112,36 @@ def plan_experiment_execution(
         runtime=runtime,
         stores_used=stores_used,
     )
+
+
+def ensure_tool_calling(contenders: Iterable[Contender]) -> None:
+    """A contender that answers through the search tool needs a model that can call tools."""
+    for contender in contenders:
+        parameters = contender.parameters.parameters_of(contender.strategy)
+        answers_with_search_tool = (
+            isinstance(parameters, RankedRetrievalParameters)
+            and parameters.context_delivery is ContextDeliveryName.SEARCH_TOOL
+        )
+        if not answers_with_search_tool:
+            continue
+        answer_model = next(
+            (
+                provenance
+                for provenance in contender.providers_used
+                if provenance.role == ProviderRole.LLM
+            ),
+            None,
+        )
+        if answer_model is None:
+            continue
+        cannot_call_tools = (
+            tool_calling_support(ProviderType(answer_model.provider_type), answer_model.model)
+            is False
+        )
+        if cannot_call_tools:
+            raise ContenderCannotCallToolsError(
+                contender_name=contender_name(contender), model=answer_model.model
+            )
 
 
 def plan_rescore_execution(

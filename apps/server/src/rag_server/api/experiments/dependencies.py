@@ -13,6 +13,7 @@ from rag_server.application.indexes.stores import VectorStoreTargets
 from rag_server.application.infrastructure.schemas import StoreProvenance
 from rag_server.application.jobs.contenders import plan_experiment_execution
 from rag_server.application.jobs.errors import (
+    ContenderCannotCallToolsError,
     ExperimentNotRescorableError,
     ExperimentStillRunningError,
     UnknownExperimentRunError,
@@ -57,6 +58,7 @@ CONFLICT_ERRORS = (
     ExperimentStillRunningError,
 )
 GONE_ERRORS = (UnreadableExperimentError,)
+UNPROCESSABLE_ERRORS = (ContenderCannotCallToolsError,)
 UNAVAILABLE_ERRORS = (AppDatabaseOperationError,)
 
 logger = get_logger(__name__)
@@ -107,6 +109,10 @@ def experiment_errors_to_http() -> Generator[None, None, None]:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
     except GONE_ERRORS as error:
         raise HTTPException(status_code=status.HTTP_410_GONE, detail=str(error)) from error
+    except UNPROCESSABLE_ERRORS as error:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)
+        ) from error
     except UNAVAILABLE_ERRORS as error:
         logger.error("experiment_store_unavailable", error=str(error))
         raise HTTPException(

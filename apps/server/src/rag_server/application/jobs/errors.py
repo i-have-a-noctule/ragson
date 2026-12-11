@@ -33,3 +33,13 @@ class UnknownExperimentRunError(LookupError):
         super().__init__(
             f"experiment {experiment_id} has no run of contender {contender_id} on case {case_id}"
         )
+
+
+class ContenderCannotCallToolsError(ValueError):
+    def __init__(self, *, contender_name: str, model: str) -> None:
+        self.contender_name = contender_name
+        self.model = model
+        super().__init__(
+            f"{contender_name} answers through the search tool, but {model} cannot call tools. "
+            "Pick another language model for it, or inject the passages."
+        )
