@@ -1,6 +1,7 @@
 /* Import order is the cascade order: keep it. */
 @import "./tokens.css";
 @import "./base.css";
+@import "./markdown.css";
 @import "./shell.css";
 @import "./controls.css";
 @import "./sections/composer.css";

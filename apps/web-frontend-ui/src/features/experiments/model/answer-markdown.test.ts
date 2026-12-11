@@ -1,38 +1,32 @@
-import { expect, test } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { answerBlocks, inlineSegments } from "./answer-markdown";
+import { citationPathOf, withCitationLinks } from "./answer-markdown";
 
-test("splits bold text and source citations out of a line", () => {
-	expect(
-		inlineSegments("**Leave** is 16 weeks [parental/leave-policy.md]."),
-	).toEqual([
-		{ kind: "bold", text: "Leave" },
-		{ kind: "text", text: " is 16 weeks " },
-		{ kind: "citation", text: "parental/leave-policy.md" },
-		{ kind: "text", text: "." },
-	]);
+const LEAVE_POLICY = "parental-vacation/14-parental-leave-policy.md.md";
+
+describe("withCitationLinks", () => {
+	it("turns every bracketed source path into a citation link", () => {
+		const answer = `**Paid parental leave** gives 16 weeks [${LEAVE_POLICY}].\r\n- Eligibility after 3 months [benefits/eligibility.md]`;
+
+		expect(withCitationLinks(answer)).toBe(
+			`**Paid parental leave** gives 16 weeks [${LEAVE_POLICY}](citation:${encodeURIComponent(LEAVE_POLICY)}).\n- Eligibility after 3 months [benefits/eligibility.md](citation:${encodeURIComponent("benefits/eligibility.md")})`,
+		);
+	});
+
+	it("leaves brackets without a file extension, links and code alone", () => {
+		const answer =
+			"See [note] and [the guide](https://example.com/guide.md). Run `cat [config.yaml]`.\n```\n[data.csv]\n```";
+
+		expect(withCitationLinks(answer)).toBe(answer);
+	});
 });
 
-test("keeps brackets that are not a file citation as text", () => {
-	expect(inlineSegments("see [note] here")).toEqual([
-		{ kind: "text", text: "see [note] here" },
-	]);
-});
-
-test("groups paragraphs and lists", () => {
-	expect(
-		answerBlocks("Intro line\nstill intro\n\n- one\n- **two**\n1. first\nEnd"),
-	).toEqual([
-		{
-			kind: "paragraph",
-			segments: [{ kind: "text", text: "Intro line still intro" }],
-		},
-		{
-			kind: "list",
-			ordered: false,
-			items: [[{ kind: "text", text: "one" }], [{ kind: "bold", text: "two" }]],
-		},
-		{ kind: "list", ordered: true, items: [[{ kind: "text", text: "first" }]] },
-		{ kind: "paragraph", segments: [{ kind: "text", text: "End" }] },
-	]);
+describe("citationPathOf", () => {
+	it("reads the full path back from a citation link only", () => {
+		expect(
+			citationPathOf(`citation:${encodeURIComponent("hr/leave (2026).md")}`),
+		).toBe("hr/leave (2026).md");
+		expect(citationPathOf("https://example.com")).toBeNull();
+		expect(citationPathOf(undefined)).toBeNull();
+	});
 });

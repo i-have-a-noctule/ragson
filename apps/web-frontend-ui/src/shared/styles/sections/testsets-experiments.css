@@ -1431,30 +1431,7 @@
 	}
 }
 
-/* An answer as written: paragraphs, lists, bold text and its sources as small chips. */
-.answer-text {
-	display: grid;
-	gap: var(--spacing-8);
-}
-
-.answer-text p,
-.answer-text ul,
-.answer-text ol {
-	margin: 0;
-}
-
-.answer-text ul,
-.answer-text ol {
-	display: grid;
-	gap: var(--spacing-4);
-	padding-left: var(--spacing-20);
-}
-
-.answer-text strong {
-	color: var(--text-strong);
-	font-weight: var(--font-weight-medium);
-}
-
+/* A source an answer cites, as a small chip. */
 .answer-citation {
 	display: inline-flex;
 	align-items: center;
@@ -1547,7 +1524,6 @@
 .inspector-answer,
 .inspector-passage-text {
 	margin: 0;
-	white-space: pre-wrap;
 	overflow-wrap: anywhere;
 	color: var(--text-body);
 }
