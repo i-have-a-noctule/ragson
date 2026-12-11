@@ -39,7 +39,7 @@ src/
     main.tsx                      mounts the app, imports the global stylesheet
     router.ts                     createRouter + router context; AppShell wraps the matched routes (InnerWrap)
     query-client.ts               the single QueryClient
-    shell/                        AppShell, SectionRail (+ rail-state.ts), CommandPalette, WorkspaceBar, sections.ts, useConsoleSignals (+ console-signals.ts: the sidebar status lines and top bar health LEDs)
+    shell/                        AppShell, SectionRail (+ rail-state.ts, RailTooltip), CommandPalette, WorkspaceBar, sections.ts, useConsoleSignals (+ console-signals.ts: the sidebar status lines and top bar health LEDs), OnboardingBlock (+ useOnboarding, onboarding-steps.ts, onboarding-state.ts: the Get started steps of the rail, done from live data)
   routes/
     __root.tsx                    router context type, the session guard (beforeLoad), devtools in development
     index.tsx                     redirects to /experiments
@@ -142,7 +142,7 @@ features/experiments/
 7. **Generated wire types.** Wire types are aliases in `model/*-types.ts`, e.g. `type Experiment = components["schemas"]["Experiment"]`. Never hand-write an interface that mirrors a backend model. After a backend API change, run `pnpm generate:api` and fix the type errors it produces.
 8. **Zod for input the backend does not type.** Use zod for route search params, form values, imported files (testset import) and anything read from `localStorage`. Do not wrap generated wire types in zod.
 9. **State placement.** Server state lives in TanStack Query. State that should survive a reload or be shareable by link (selected experiment, baseline, active tab, filters) lives in route search params. Ephemeral UI state lives in `useState`. Do not add a global store unless one of these three cannot hold the state. Current cases that needed more:
-   - Choices saved in this browser (parameter overrides, whether the section rail is expanded) use `storedValue` from `shared/lib/stored-value.ts`: localStorage, read through a zod schema, shared by every component through `useSyncExternalStore`. Models are never saved in the browser: a job that names no model uses the role default of the Models screen (`useRoleDefault` in `providers`), and an experiment contender may pick its own.
+   - Choices saved in this browser (parameter overrides, whether the section rail is expanded, whether the Get started block is hidden) use `storedValue` from `shared/lib/stored-value.ts`: localStorage, read through a zod schema, shared by every component through `useSyncExternalStore`. Models are never saved in the browser: a job that names no model uses the role default of the Models screen (`useRoleDefault` in `providers`), and an experiment contender may pick its own.
 10. **Query keys.** Each feature has one key factory rooted at its name: `['experiments']`, `['experiments', 'list']`, `['experiments', 'detail', experimentId]`. Mutations invalidate their feature's root key, plus any other feature key they change.
 11. **No manual polling.** No `setTimeout` or `setInterval` loops for server data. Use `refetchInterval` with a terminal-status predicate. Timers that only animate the UI (the rotating progress messages in `useRotatingMessage`) are not polling.
 12. **Pure logic in `model/`, tested next to it.** `ui/` renders only. Non-trivial logic (a branch, a loop, a parser) in `model/` has a Vitest test beside it.
