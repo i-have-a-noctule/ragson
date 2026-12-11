@@ -30,6 +30,20 @@ export type ExperimentDetailSearch = z.infer<
 	typeof experimentDetailSearchSchema
 >;
 
+/** The audit of one answer keeps the Questions filters and the origin of the experiment, for Back. */
+export const runAuditSearchSchema = experimentDetailSearchSchema
+	.pick({
+		fromTestset: true,
+		knowledgeBase: true,
+		questions: true,
+		order: true,
+	})
+	.extend({
+		contender: z.string().min(1).optional().catch(undefined),
+	});
+
+export type RunAuditSearch = z.infer<typeof runAuditSearchSchema>;
+
 export const duelKey = (firstId: string, secondId: string) =>
 	`${firstId}${DUEL_SEPARATOR}${secondId}`;
 

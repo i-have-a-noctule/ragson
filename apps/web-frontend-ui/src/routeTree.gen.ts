@@ -34,6 +34,7 @@ import { Route as InfrastructureConnectionsNewRouteImport } from './routes/infra
 import { Route as InfrastructureStoresKindRouteImport } from './routes/infrastructure/stores/$kind'
 import { Route as ProvidersConnectionsNewRouteImport } from './routes/providers/connections/new'
 import { Route as ProvidersRolesRoleRouteImport } from './routes/providers/roles/$role'
+import { Route as ExperimentsExperimentIdCasesCaseIdRouteImport } from './routes/experiments/$experimentId_.cases.$caseId'
 import { Route as InfrastructureConnectionsConnectionIdIndexRouteImport } from './routes/infrastructure/connections/$connectionId/index'
 import { Route as InfrastructureConnectionsConnectionIdEditRouteImport } from './routes/infrastructure/connections/$connectionId/edit'
 import { Route as ProvidersConnectionsConnectionIdIndexRouteImport } from './routes/providers/connections/$connectionId/index'
@@ -167,6 +168,12 @@ const ProvidersRolesRoleRoute = ProvidersRolesRoleRouteImport.update({
   path: '/providers/roles/$role',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ExperimentsExperimentIdCasesCaseIdRoute =
+  ExperimentsExperimentIdCasesCaseIdRouteImport.update({
+    id: '/experiments/$experimentId_/cases/$caseId',
+    path: '/experiments/$experimentId/cases/$caseId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const InfrastructureConnectionsConnectionIdIndexRoute =
   InfrastructureConnectionsConnectionIdIndexRouteImport.update({
     id: '/infrastructure/connections/$connectionId/',
@@ -218,6 +225,7 @@ export interface FileRoutesByFullPath {
   '/infrastructure/stores/$kind': typeof InfrastructureStoresKindRoute
   '/providers/connections/new': typeof ProvidersConnectionsNewRoute
   '/providers/roles/$role': typeof ProvidersRolesRoleRoute
+  '/experiments/$experimentId/cases/$caseId': typeof ExperimentsExperimentIdCasesCaseIdRoute
   '/infrastructure/connections/$connectionId/edit': typeof InfrastructureConnectionsConnectionIdEditRoute
   '/providers/connections/$connectionId/edit': typeof ProvidersConnectionsConnectionIdEditRoute
   '/infrastructure/connections/$connectionId/': typeof InfrastructureConnectionsConnectionIdIndexRoute
@@ -249,6 +257,7 @@ export interface FileRoutesByTo {
   '/infrastructure/stores/$kind': typeof InfrastructureStoresKindRoute
   '/providers/connections/new': typeof ProvidersConnectionsNewRoute
   '/providers/roles/$role': typeof ProvidersRolesRoleRoute
+  '/experiments/$experimentId/cases/$caseId': typeof ExperimentsExperimentIdCasesCaseIdRoute
   '/infrastructure/connections/$connectionId/edit': typeof InfrastructureConnectionsConnectionIdEditRoute
   '/providers/connections/$connectionId/edit': typeof ProvidersConnectionsConnectionIdEditRoute
   '/infrastructure/connections/$connectionId': typeof InfrastructureConnectionsConnectionIdIndexRoute
@@ -281,6 +290,7 @@ export interface FileRoutesById {
   '/infrastructure/stores/$kind': typeof InfrastructureStoresKindRoute
   '/providers/connections/new': typeof ProvidersConnectionsNewRoute
   '/providers/roles/$role': typeof ProvidersRolesRoleRoute
+  '/experiments/$experimentId_/cases/$caseId': typeof ExperimentsExperimentIdCasesCaseIdRoute
   '/infrastructure/connections/$connectionId/edit': typeof InfrastructureConnectionsConnectionIdEditRoute
   '/providers/connections/$connectionId/edit': typeof ProvidersConnectionsConnectionIdEditRoute
   '/infrastructure/connections/$connectionId/': typeof InfrastructureConnectionsConnectionIdIndexRoute
@@ -314,6 +324,7 @@ export interface FileRouteTypes {
     | '/infrastructure/stores/$kind'
     | '/providers/connections/new'
     | '/providers/roles/$role'
+    | '/experiments/$experimentId/cases/$caseId'
     | '/infrastructure/connections/$connectionId/edit'
     | '/providers/connections/$connectionId/edit'
     | '/infrastructure/connections/$connectionId/'
@@ -345,6 +356,7 @@ export interface FileRouteTypes {
     | '/infrastructure/stores/$kind'
     | '/providers/connections/new'
     | '/providers/roles/$role'
+    | '/experiments/$experimentId/cases/$caseId'
     | '/infrastructure/connections/$connectionId/edit'
     | '/providers/connections/$connectionId/edit'
     | '/infrastructure/connections/$connectionId'
@@ -376,6 +388,7 @@ export interface FileRouteTypes {
     | '/infrastructure/stores/$kind'
     | '/providers/connections/new'
     | '/providers/roles/$role'
+    | '/experiments/$experimentId_/cases/$caseId'
     | '/infrastructure/connections/$connectionId/edit'
     | '/providers/connections/$connectionId/edit'
     | '/infrastructure/connections/$connectionId/'
@@ -408,6 +421,7 @@ export interface RootRouteChildren {
   InfrastructureStoresKindRoute: typeof InfrastructureStoresKindRoute
   ProvidersConnectionsNewRoute: typeof ProvidersConnectionsNewRoute
   ProvidersRolesRoleRoute: typeof ProvidersRolesRoleRoute
+  ExperimentsExperimentIdCasesCaseIdRoute: typeof ExperimentsExperimentIdCasesCaseIdRoute
   InfrastructureConnectionsConnectionIdEditRoute: typeof InfrastructureConnectionsConnectionIdEditRoute
   ProvidersConnectionsConnectionIdEditRoute: typeof ProvidersConnectionsConnectionIdEditRoute
   InfrastructureConnectionsConnectionIdIndexRoute: typeof InfrastructureConnectionsConnectionIdIndexRoute
@@ -591,6 +605,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProvidersRolesRoleRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/experiments/$experimentId_/cases/$caseId': {
+      id: '/experiments/$experimentId_/cases/$caseId'
+      path: '/experiments/$experimentId/cases/$caseId'
+      fullPath: '/experiments/$experimentId/cases/$caseId'
+      preLoaderRoute: typeof ExperimentsExperimentIdCasesCaseIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/infrastructure/connections/$connectionId/': {
       id: '/infrastructure/connections/$connectionId/'
       path: '/infrastructure/connections/$connectionId'
@@ -648,6 +669,8 @@ const rootRouteChildren: RootRouteChildren = {
   InfrastructureStoresKindRoute: InfrastructureStoresKindRoute,
   ProvidersConnectionsNewRoute: ProvidersConnectionsNewRoute,
   ProvidersRolesRoleRoute: ProvidersRolesRoleRoute,
+  ExperimentsExperimentIdCasesCaseIdRoute:
+    ExperimentsExperimentIdCasesCaseIdRoute,
   InfrastructureConnectionsConnectionIdEditRoute:
     InfrastructureConnectionsConnectionIdEditRoute,
   ProvidersConnectionsConnectionIdEditRoute:
