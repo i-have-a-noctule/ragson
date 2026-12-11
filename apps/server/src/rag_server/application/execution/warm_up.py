@@ -15,6 +15,7 @@ SENTENCE_TRANSFORMERS_MODULES = (
     "rag_sdk.integrations.sentence_transformers.cross_encoder_reranker",
 )
 WARM_UP_THREAD_NAME = "heavy-import-warm-up"
+SHARED_NUMERIC_PACKAGE = "numpy"
 
 
 def warm_up_heavy_imports(
@@ -40,6 +41,9 @@ def warm_up_heavy_imports(
 def start_heavy_import_warm_up(
     build_hallucination_detector: Callable[[], HallucinationDetector],
 ) -> None:
+    # numpy breaks with RecursionError when two threads start its import at once: the warm-up
+    # (through torch) and the first request that builds the Chroma client. One import here first.
+    importlib.import_module(SHARED_NUMERIC_PACKAGE)
     threading.Thread(
         target=warm_up_heavy_imports,
         args=(build_hallucination_detector,),
