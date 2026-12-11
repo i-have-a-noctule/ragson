@@ -310,11 +310,19 @@ def test_decision_judge_failures_become_metric_errors_not_crashes(tmp_path):
     assert evaluation.judge_usage is None
 
 
-def test_shipped_noctule_testset_is_valid():
+def test_shipped_demo_testset_is_valid():
     testsets_by_id = {
         testset.testset_id: testset for testset in read_testset_files(SHIPPED_TESTSETS_DIRECTORY)
     }
-    testset = testsets_by_id["noctule_corp"]
+    testset = testsets_by_id["demo_noctule_corp"]
+    knowledge_base_root = SHIPPED_TESTSETS_DIRECTORY.parent / "data" / "knowledge_bases"
 
-    assert len(testset.cases) == 27
-    assert testset.knowledge_base_ids == ("noctule_corp",)
+    assert testset.name == "Demo · Noctule Corp"
+    assert len(testset.cases) == 40
+    assert testset.knowledge_base_ids == ("demo_noctule_corp",)
+    assert all(case.category for case in testset.cases)
+    assert all(
+        (knowledge_base_root / "demo_noctule_corp" / source_path).is_file()
+        for case in testset.cases
+        for source_path in case.expected_source_paths
+    )

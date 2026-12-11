@@ -1,5 +1,6 @@
 ---
 okf_version: "0.2"
+title: "Demo · Noctule Corp"
 ---
 
 # Noctule Corp — Internal Knowledge Base

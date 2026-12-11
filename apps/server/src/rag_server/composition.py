@@ -103,7 +103,7 @@ from rag_server.application.strategies.factory import StrategyFactory
 from rag_server.application.strategies.optional_agent_tools import build_optional_agent_tools
 from rag_server.application.strategies.schemas import StrategyComponents
 from rag_server.application.testset_generation.schemas import TestsetGeneration
-from rag_server.application.testsets.service import seed_testsets
+from rag_server.application.testsets.service import retire_seed_testsets, seed_testsets
 from rag_server.config import Settings, read_provider_environment
 from rag_server.infrastructure.app_database.base import (
     AppDatabase,
@@ -736,10 +736,9 @@ def _prepare_infrastructure(app: FastAPI, settings: Settings) -> None:
     )
     if connections.active_connection_id(InfrastructureKind.GRAPH_STORE) is None:
         logger.info("graph_store_disabled")
-    seeded_testsets = seed_testsets(
-        overridden_provider(app, get_app_database)().testsets,
-        settings.evaluation_testsets_directory,
-    )
+    testsets = overridden_provider(app, get_app_database)().testsets
+    retire_seed_testsets(testsets, settings.knowledge_bases_directory)
+    seeded_testsets = seed_testsets(testsets, settings.evaluation_testsets_directory)
     logger.info("testsets_seeded", count=seeded_testsets)
 
 

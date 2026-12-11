@@ -137,8 +137,8 @@ modelo en `JEV_MODEL`), `token_recall`,
 ```bash
 curl -X POST localhost:8000/experiments -H 'content-type: application/json' -d '{
   "name": "top_k sweep",
-  "testset_id": "noctule_corp",
-  "knowledge_base_id": "noctule_corp",
+  "testset_id": "demo_noctule_corp",
+  "knowledge_base_id": "demo_noctule_corp",
   "contenders": [
     {"contender_id": "simple-top-k-3", "strategy": "simple", "parameters": {"simple": {"top_k": 3}}},
     {"contender_id": "simple-top-k-8", "strategy": "simple", "parameters": {"simple": {"top_k": 8}}},
@@ -222,6 +222,6 @@ uv run okf-check   # ejecuta ambos y resume (exit 1 en error)
 Individualmente:
 
 ```bash
-uv run okf-schema validate --path knowledge_bases/noctule_corp --strict   # esquema frontmatter
+uv run okf-schema validate --path knowledge_bases/demo_noctule_corp --strict   # esquema frontmatter
 uv run okflint validate                                              # gate de convenciones (exit 1 en error)
 ```

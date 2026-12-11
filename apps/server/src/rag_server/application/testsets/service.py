@@ -38,6 +38,7 @@ from rag_server.logging_config import get_logger
 
 USER_TESTSET_SOURCE: TestsetSource = "user"
 SEED_TESTSET_SOURCE: TestsetSource = "seed"
+RETIRED_SEED_TESTSET_IDS = ("noctule_corp",)
 GENERATED_TESTSET_SOURCE: TestsetSource = "generated"
 
 logger = get_logger(__name__)
@@ -272,6 +273,21 @@ class TestsetService:
         )
         if unknown_knowledge_base_id is not None:
             raise UnknownKnowledgeBaseError(knowledge_base_id=unknown_knowledge_base_id)
+
+
+def retire_seed_testsets(store: TestsetStore, knowledge_bases_directory: Path) -> None:
+    """Removes a seed testset the repo no longer ships once its knowledge base is gone."""
+    for testset_id in RETIRED_SEED_TESTSET_IDS:
+        if not store.contains(testset_id):
+            continue
+        testset = store.get(testset_id)
+        knowledge_base_is_gone = not any(
+            (knowledge_bases_directory / knowledge_base_id).is_dir()
+            for knowledge_base_id in testset.knowledge_base_ids
+        )
+        if testset.source == SEED_TESTSET_SOURCE and knowledge_base_is_gone:
+            store.delete(testset_id)
+            logger.info("retired_seed_testset_removed", testset_id=testset_id)
 
 
 def seed_testsets(store: TestsetStore, testsets_directory: Path) -> int:
