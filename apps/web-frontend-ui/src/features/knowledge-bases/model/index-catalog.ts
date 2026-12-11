@@ -81,6 +81,10 @@ export const isCurrentDefault = (index: IndexInfo) =>
 	index.uses_current_embedding_model &&
 	index.in_default_vector_store;
 
+/** The default index of the active vector store: another store keeps its own default after a switch. */
+export const defaultIndexOfActiveStore = (indexes: readonly IndexInfo[]) =>
+	indexes.find((index) => index.is_default && index.in_default_vector_store);
+
 export const canMakeDefault = (index: IndexInfo) =>
 	index.uses_current_embedding_model &&
 	index.in_default_vector_store &&

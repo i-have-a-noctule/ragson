@@ -15,6 +15,7 @@ import {
 	useKnowledgeBases,
 } from "../api/knowledge-base-queries";
 import { DEFAULT_EMBEDDING } from "../model/default-embedding";
+import { defaultIndexOfActiveStore } from "../model/index-catalog";
 import type { IndexBuildSearch } from "../model/knowledge-base-detail-tabs";
 import { displayNameOf } from "../model/knowledge-base-details";
 import { IndexBuildForm, type IndexBuildStart } from "./IndexBuildForm";
@@ -93,7 +94,7 @@ export function IndexBuildPage({ knowledgeBaseId, from }: IndexBuildPageProps) {
 			{knowledgeBase && indexes.isSuccess && !started && (
 				<IndexBuildForm
 					knowledgeBase={knowledgeBase}
-					defaultIndex={indexes.data.find((index) => index.is_default)}
+					defaultIndex={defaultIndexOfActiveStore(indexes.data)}
 					onStarted={setStarted}
 				/>
 			)}

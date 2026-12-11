@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 
 import {
 	canMakeDefault,
+	defaultIndexOfActiveStore,
 	indexDescriptionsFor,
 	indexRowKey,
 	isAnyIndexBuilding,
@@ -91,4 +92,21 @@ test("the current default is the default of the current model", () => {
 		isCurrentDefault({ ...defaultIndex, uses_current_embedding_model: true }),
 	).toBe(true);
 	expect(isCurrentDefault(defaultIndex)).toBe(false);
+});
+
+test("the index builder replaces the default of the active store, not of another store", () => {
+	const otherStoreDefault = {
+		...index("docs", "default"),
+		vector_store_connection_id: "env:qdrant",
+		in_default_vector_store: false,
+	};
+	const activeStoreVariant = index("docs", "whole-doc");
+
+	expect(
+		defaultIndexOfActiveStore([otherStoreDefault, activeStoreVariant]),
+	).toBeUndefined();
+	expect(
+		defaultIndexOfActiveStore([otherStoreDefault, index("docs", "default")])
+			?.vector_store_connection_id,
+	).toBe("builtin:chroma");
 });
