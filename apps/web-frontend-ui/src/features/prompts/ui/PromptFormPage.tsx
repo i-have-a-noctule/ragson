@@ -29,6 +29,7 @@ import {
 	EMPTY_PROMPT_FORM,
 	formValuesOf,
 	isFormChanged,
+	type PromptFormErrors,
 	type PromptFormSearch,
 	type PromptFormValues,
 	promptFormReturn,
@@ -76,9 +77,7 @@ function PromptForm({
 	const create = useCreatePrompt();
 	const update = useUpdatePrompt(promptId ?? "");
 	const [values, setValues] = useState(initial);
-	const [errors, setErrors] = useState<
-		Partial<Record<keyof PromptFormValues, string>>
-	>({});
+	const [errors, setErrors] = useState<PromptFormErrors>({});
 	const [failureMessage, setFailureMessage] = useState<string | null>(null);
 	const hasSaved = useRef(false);
 	const isDirty = isFormChanged(initial, values);

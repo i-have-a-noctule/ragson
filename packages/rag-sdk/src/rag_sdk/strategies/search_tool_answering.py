@@ -118,6 +118,10 @@ class _SearchToolConversation:
     def found_passages(self) -> tuple[RetrievedChunk, ...]:
         return tuple(self._found.values())
 
+    @property
+    def _has_searches_left(self) -> bool:
+        return self.searches_made < self._answering.max_searches
+
     def run_until_answered(self) -> str:
         self._run.audit_stage(
             prompt_stage(
@@ -128,8 +132,8 @@ class _SearchToolConversation:
                 )
             )
         )
-        for _ in range(self._answering.max_searches):
-            if self.searches_made >= self._answering.max_searches:
+        for _turn in range(self._answering.max_searches):
+            if not self._has_searches_left:
                 break
             turn_started = perf_counter()
             completion = self._answering.language_model.complete(
@@ -164,7 +168,7 @@ class _SearchToolConversation:
         """Only a search counts against the cap; a call to another tool gets an error text."""
         if call.name != SEARCH_TOOL_NAME:
             return f"unknown tool: {call.name}"
-        if self.searches_made >= self._answering.max_searches:
+        if not self._has_searches_left:
             return NO_SEARCH_LEFT
         return self._search_reply(call)
 

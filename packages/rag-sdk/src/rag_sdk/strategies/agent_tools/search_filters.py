@@ -53,14 +53,7 @@ class SearchFilterArguments(FrozenModel):
         }
 
     def concept_filter(self) -> ConceptFilter | None:
-        filters_anything = bool(
-            self.concept_types
-            or self.tags
-            or self.statuses
-            or self.trust_tiers
-            or self.root_folders
-            or self.exclude_stale
-        )
+        filters_anything = self.exclude_stale or any(self.values_by_field().values())
         if not filters_anything:
             return None
         return ConceptFilter(

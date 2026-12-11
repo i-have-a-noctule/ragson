@@ -48,14 +48,16 @@ const promptFormSchema = z.object({
 		),
 });
 
+export type PromptFormErrors = Partial<Record<keyof PromptFormValues, string>>;
+
 export type PromptFormRead =
 	| { ok: true; write: PromptWrite }
-	| { ok: false; errors: Partial<Record<keyof PromptFormValues, string>> };
+	| { ok: false; errors: PromptFormErrors };
 
 export function readPromptForm(values: PromptFormValues): PromptFormRead {
 	const parsed = promptFormSchema.safeParse(values);
 	if (parsed.success) return { ok: true, write: parsed.data };
-	const errors: Partial<Record<keyof PromptFormValues, string>> = {};
+	const errors: PromptFormErrors = {};
 	for (const issue of parsed.error.issues) {
 		const field = issue.path[0];
 		if (field === "name" || field === "description" || field === "text")
