@@ -14,6 +14,8 @@ from rag_server.infrastructure.app_database.errors import (
 )
 from rag_server.infrastructure.app_database.schemas import (
     AppDatabaseName,
+    AppSettingName,
+    AppSettingRecord,
     ExperimentSummary,
     McpClientRecord,
     PendingIndexBuild,
@@ -275,6 +277,24 @@ class McpClientStore(AppDatabaseRepository, ABC):
     def _list_all(self) -> Sequence[McpClientRecord]: ...
 
 
+class AppSettingStore(AppDatabaseRepository, ABC):
+    @final
+    def get(self, name: AppSettingName) -> AppSettingRecord | None:
+        with self._operation_errors_wrapped("get_app_setting"):
+            return self._get(name)
+
+    @final
+    def save(self, setting: AppSettingRecord) -> None:
+        with self._operation_errors_wrapped("save_app_setting"):
+            self._save(setting)
+
+    @abstractmethod
+    def _get(self, name: AppSettingName) -> AppSettingRecord | None: ...
+
+    @abstractmethod
+    def _save(self, setting: AppSettingRecord) -> None: ...
+
+
 class AppDatabase(ManagedClient):
     family: ClassVar[str] = "app_database"
     name: ClassVar[AppDatabaseName]
@@ -294,3 +314,7 @@ class AppDatabase(ManagedClient):
     @property
     @abstractmethod
     def mcp_clients(self) -> McpClientStore: ...
+
+    @property
+    @abstractmethod
+    def app_settings(self) -> AppSettingStore: ...

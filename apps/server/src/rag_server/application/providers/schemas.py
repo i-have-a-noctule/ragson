@@ -16,6 +16,7 @@ from rag_server.application.connections.schemas import (
     CredentialFieldView,
 )
 from rag_server.application.providers.role_schemas import ProviderRole, ProviderSelection
+from rag_server.config import MAXIMUM_PROVIDER_ATTEMPTS
 from rag_server.infrastructure.catalogs.schemas import (
     LocalModelHardware,
     ModelBenchmark,
@@ -185,3 +186,13 @@ class ConnectionTestRequest(FrozenModel):
 
 class UpdateRoleDefaultsRequest(FrozenModel):
     defaults: dict[ProviderRole, ProviderSelection | None]
+
+
+class ModelCallSettings(FrozenModel):
+    attempts_per_call: int
+    default_attempts_per_call: int
+    maximum_attempts_per_call: int = MAXIMUM_PROVIDER_ATTEMPTS
+
+
+class ModelCallSettingsUpdate(FrozenModel):
+    attempts_per_call: int = Field(ge=1, le=MAXIMUM_PROVIDER_ATTEMPTS)

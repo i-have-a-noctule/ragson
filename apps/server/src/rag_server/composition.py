@@ -79,6 +79,7 @@ from rag_server.application.knowledge_bases.registry import KnowledgeBaseBootstr
 from rag_server.application.knowledge_bases.service import text_language_of
 from rag_server.application.knowledge_bases.tables import KnowledgeBaseTables
 from rag_server.application.providers.adapters.registry import provider_adapter_for
+from rag_server.application.providers.call_settings import ModelCallSettingsService
 from rag_server.application.providers.connection_testing import (
     probe_read_only_provider_connections,
 )
@@ -106,6 +107,7 @@ from rag_server.application.testsets.service import seed_testsets
 from rag_server.config import Settings, read_provider_environment
 from rag_server.infrastructure.app_database.base import (
     AppDatabase,
+    AppSettingStore,
     ExperimentStore,
     IndexBuildResumeStore,
 )
@@ -264,13 +266,25 @@ def get_provider_connection_service() -> ProviderConnectionService:
 
 
 @lru_cache
+def get_model_call_settings_service() -> ModelCallSettingsService:
+    return ModelCallSettingsService(
+        setting_store=_app_setting_store,
+        default_attempts_per_call=get_settings().provider_max_attempts,
+    )
+
+
+def _app_setting_store() -> AppSettingStore:
+    return get_app_database().app_settings
+
+
+@lru_cache
 def get_provider_factory() -> ProviderFactory:
     return ProviderFactory(
         connections=get_provider_connection_service(),
         local_models=get_local_model_manager(),
         tracing=get_tracing(),
         settings=get_settings(),
-        call_attempts=CallAttempts.fixed(get_settings().provider_max_attempts),
+        call_attempts=CallAttempts(default=get_model_call_settings_service().attempts_per_call),
     )
 
 
@@ -360,12 +374,11 @@ def get_index_build_resume_store() -> IndexBuildResumeStore:
     return get_app_database().index_builds
 
 
-@lru_cache
 def get_execution_tuning() -> ExecutionTuning:
     settings = get_settings()
     return ExecutionTuning(
         request_timeout_seconds=settings.provider_request_timeout_seconds,
-        provider_max_attempts=settings.provider_max_attempts,
+        provider_max_attempts=get_model_call_settings_service().attempts_per_call(),
         max_concurrent_runs=settings.evaluation_max_concurrent_runs,
         random_seed=settings.execution_random_seed,
     )

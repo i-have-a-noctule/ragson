@@ -87,6 +87,14 @@ MCP_CLIENTS = Table(
     Column("last_seen_at", Text, nullable=False),
 )
 
+APP_SETTINGS = Table(
+    "app_settings",
+    METADATA,
+    Column("name", Text, primary_key=True),
+    Column("value", Text, nullable=False),
+    Column("updated_at", Text, nullable=False),
+)
+
 LEGACY_METADATA = MetaData()
 
 LEGACY_EVALUATION_DATASETS = Table(

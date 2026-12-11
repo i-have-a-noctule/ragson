@@ -42,6 +42,7 @@ from rag_server.application.jobs.schemas import BatchExecution, ExecutionForSele
 from rag_server.application.knowledge_bases import service
 from rag_server.application.knowledge_bases.service import text_language_of
 from rag_server.application.knowledge_bases.tables import KnowledgeBaseTables
+from rag_server.application.providers.call_settings import ModelCallSettingsService
 from rag_server.application.providers.role_schemas import ProviderSelection, ProviderSelections
 from rag_server.application.providers.schemas import (
     ResolvedProviders,
@@ -67,6 +68,7 @@ from rag_server.composition import (
     get_infrastructure_resolver,
     get_knowledge_base_loader,
     get_lexical_store,
+    get_model_call_settings_service,
     get_provider_selection_resolver,
     get_settings,
     get_stores_used,
@@ -425,7 +427,12 @@ def install_app_overrides(
         connections=harness.infrastructure_connections, tracing=harness.tracing
     )
     admin_auth_service = build_admin_auth_service(harness.settings)
+    model_call_settings = ModelCallSettingsService(
+        setting_store=lambda: harness.app_database.app_settings,
+        default_attempts_per_call=harness.settings.provider_max_attempts,
+    )
     app.dependency_overrides[get_admin_auth_service] = lambda: admin_auth_service
+    app.dependency_overrides[get_model_call_settings_service] = lambda: model_call_settings
     app.dependency_overrides[require_admin] = lambda: None
     app.dependency_overrides[get_app_database] = lambda: harness.app_database
     app.dependency_overrides[get_experiment_store] = lambda: harness.app_database.experiments

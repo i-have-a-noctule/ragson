@@ -1,0 +1,74 @@
+from rag_sdk.core.call_attempts import CallAttempts
+from rag_server import composition
+from rag_server.application.providers.call_settings import ModelCallSettingsService
+from rag_server.application.providers.schemas import ModelCallSettingsUpdate
+from rag_server.config import MAXIMUM_PROVIDER_ATTEMPTS
+from rag_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
+from tests.test_api_e2e import make_client
+
+ENVIRONMENT_ATTEMPTS = 3
+
+
+def make_service(app_database: SqlAppDatabase) -> ModelCallSettingsService:
+    return ModelCallSettingsService(
+        setting_store=lambda: app_database.app_settings,
+        default_attempts_per_call=ENVIRONMENT_ATTEMPTS,
+    )
+
+
+def test_the_saved_attempts_survive_a_new_service_on_the_same_database(tmp_path):
+    database_path = tmp_path / "app.sqlite3"
+    make_service(SqlAppDatabase.for_sqlite(database_path=database_path)).update(
+        ModelCallSettingsUpdate(attempts_per_call=5)
+    )
+
+    reopened = make_service(SqlAppDatabase.for_sqlite(database_path=database_path))
+
+    assert reopened.attempts_per_call() == 5
+
+
+def test_an_empty_database_uses_the_environment_attempts(tmp_path):
+    service = make_service(SqlAppDatabase.for_sqlite(database_path=tmp_path / "app.sqlite3"))
+
+    assert service.settings_view().model_dump() == {
+        "attempts_per_call": ENVIRONMENT_ATTEMPTS,
+        "default_attempts_per_call": ENVIRONMENT_ATTEMPTS,
+        "maximum_attempts_per_call": MAXIMUM_PROVIDER_ATTEMPTS,
+    }
+
+
+def test_a_saved_value_reaches_the_next_model_call_without_a_restart(tmp_path):
+    service = make_service(SqlAppDatabase.for_sqlite(database_path=tmp_path / "app.sqlite3"))
+    call_attempts = CallAttempts(default=service.attempts_per_call)
+    before = call_attempts.current()
+
+    service.update(ModelCallSettingsUpdate(attempts_per_call=5))
+
+    assert (before, call_attempts.current()) == (ENVIRONMENT_ATTEMPTS, 5)
+
+
+def test_new_experiments_record_the_saved_attempts(tmp_path, monkeypatch):
+    service = make_service(SqlAppDatabase.for_sqlite(database_path=tmp_path / "app.sqlite3"))
+    service.update(ModelCallSettingsUpdate(attempts_per_call=7))
+    monkeypatch.setattr(composition, "get_model_call_settings_service", lambda: service)
+
+    assert composition.get_execution_tuning().provider_max_attempts == 7
+
+
+def test_the_api_reads_saves_and_bounds_the_attempts(tmp_path):
+    client, harness = make_client(tmp_path)
+    with client:
+        before = client.get("/providers/call-settings").json()
+        saved = client.put("/providers/call-settings", json={"attempts_per_call": 5})
+        too_many = client.put(
+            "/providers/call-settings",
+            json={"attempts_per_call": MAXIMUM_PROVIDER_ATTEMPTS + 1},
+        )
+        none = client.put("/providers/call-settings", json={"attempts_per_call": 0})
+        after = client.get("/providers/call-settings").json()
+
+    assert before["attempts_per_call"] == harness.settings.provider_max_attempts
+    assert saved.status_code == 200, saved.text
+    assert too_many.status_code == 422
+    assert none.status_code == 422
+    assert after["attempts_per_call"] == 5
