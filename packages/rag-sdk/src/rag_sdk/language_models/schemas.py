@@ -46,6 +46,7 @@ class CompletionRequest(FrozenModel):
     prompt_name: str | None = None
     prompt_version: str | None = None
     tool_choice: ToolChoice | None = None
+    temperature: float | None = Field(default=None, ge=0, le=2)
 
 
 class CompletionResult(FrozenModel):

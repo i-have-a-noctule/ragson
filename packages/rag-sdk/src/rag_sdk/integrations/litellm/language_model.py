@@ -91,6 +91,7 @@ class LiteLLMLanguageModel(LanguageModel):
         call_attempts: CallAttempts,
         random_seed: int = DEFAULT_RANDOM_SEED,
         generation_options: JsonObject | None = None,
+        accepts_temperature: bool = True,
         tracing: TracingRuntime | None = None,
     ) -> None:
         super().__init__(tracing=tracing)
@@ -99,6 +100,7 @@ class LiteLLMLanguageModel(LanguageModel):
         self._call_attempts = call_attempts
         self._random_seed = random_seed
         self._generation_options = dict(generation_options or {})
+        self._accepts_temperature = accepts_temperature
 
     @property
     @override
@@ -115,6 +117,8 @@ class LiteLLMLanguageModel(LanguageModel):
             **self._generation_options,
             **self._call_arguments.keyword_arguments,
         }
+        if request.temperature is not None and self._accepts_temperature:
+            completion_arguments["temperature"] = request.temperature
         if request.tools:
             completion_arguments["tools"] = [to_tool_spec(tool) for tool in request.tools]
             if request.tool_choice is not None:

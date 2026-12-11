@@ -61,7 +61,7 @@ class LanguageModelAgentModel(Model):
         model_settings: ModelSettings | None,
         model_request_parameters: ModelRequestParameters,
     ) -> ModelResponse:
-        _, parameters = self.prepare_request(model_settings, model_request_parameters)
+        merged_settings, parameters = self.prepare_request(model_settings, model_request_parameters)
         instruction_parts = self._get_instruction_parts(messages, parameters) or []
         tools = tool_specs(parameters)
         completion_request = CompletionRequest(
@@ -70,6 +70,7 @@ class LanguageModelAgentModel(Model):
             prompt_name=self._prompt_name,
             prompt_version=self._prompt_version,
             tool_choice=_tool_choice(parameters, has_tools=bool(tools)),
+            temperature=(merged_settings or {}).get("temperature"),
         )
         try:
             completion = await asyncio.to_thread(self._language_model.complete, completion_request)

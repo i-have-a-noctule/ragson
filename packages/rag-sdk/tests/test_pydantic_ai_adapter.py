@@ -75,6 +75,17 @@ def test_structured_output_comes_from_the_output_tool_call():
     assert request.messages[1].content == "RAG"
 
 
+def test_the_agent_temperature_reaches_the_completion_request():
+    language_model = FakeLanguageModel()
+    language_model.tool_script = [output_call()]
+
+    GLOSSARY_AGENT.run_sync(
+        "RAG", model=adapter_for(language_model), model_settings={"temperature": 0.2}
+    )
+
+    assert language_model.requests[0].temperature == 0.2
+
+
 def test_function_tool_results_are_sent_back_and_usage_is_summed():
     language_model = FakeLanguageModel()
     lookup = ToolCall(call_id="lookup-1", name="define", arguments={"term": "RAG"})
