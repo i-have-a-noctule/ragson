@@ -36,6 +36,14 @@ export interface ContenderDraft {
 	embeddingModel: ProviderSelection | null;
 	/** The store of the index; null searches the default vector store. */
 	vectorStore: ContenderVectorStore | null;
+	/** How the answer model works toward its answer; null runs Direct, the answer prompt as it was. */
+	answerApproach: ContenderAnswerApproach | null;
+}
+
+export interface ContenderAnswerApproach {
+	source: "built_in" | "saved";
+	approachId: string;
+	name: string;
 }
 
 export interface ContenderVectorStore {
@@ -44,7 +52,11 @@ export interface ContenderVectorStore {
 }
 
 /** The index setting also holds the embedding model, because an index is searched only with its own model. */
-export type ContenderSetting = "queryEnrichment" | "index" | "languageModel";
+export type ContenderSetting =
+	| "queryEnrichment"
+	| "index"
+	| "languageModel"
+	| "answerApproach";
 
 const CONTENDER_ID_PREFIX = "contender-";
 
@@ -87,6 +99,7 @@ export function newContender(
 		enrichmentModel: null,
 		embeddingModel: null,
 		vectorStore: null,
+		answerApproach: null,
 	};
 }
 
@@ -199,6 +212,7 @@ export const withDefaults = (contender: ContenderDraft): ContenderDraft => ({
 	enrichmentModel: null,
 	embeddingModel: null,
 	vectorStore: null,
+	answerApproach: null,
 });
 
 /** The index setting is one choice of index, embedding model and vector store. */
@@ -212,6 +226,7 @@ export function changedSettingCount(contender: ContenderDraft): number {
 		changesIndex(contender),
 		contender.languageModel !== null,
 		contender.enrichmentModel !== null,
+		contender.answerApproach !== null,
 	].filter(Boolean).length;
 	return (
 		Object.keys(contender.parameters).length +
@@ -246,6 +261,7 @@ export function contenderName(
 		if (modelName) changes.push(modelName);
 	}
 	if (contender.vectorStore) changes.push(contender.vectorStore.name);
+	if (contender.answerApproach) changes.push(contender.answerApproach.name);
 	const architecture = [
 		catalog?.label ?? contender.strategy,
 		...enabledTechniques(contender.enrichment).map(

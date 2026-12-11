@@ -46,6 +46,12 @@ const contenderRequest = (
 	...(contender.vectorStore && {
 		vector_store_connection_id: contender.vectorStore.connectionId,
 	}),
+	...(contender.answerApproach && {
+		answer_approach: {
+			source: contender.answerApproach.source,
+			approach_id: contender.answerApproach.approachId,
+		},
+	}),
 });
 
 /** The first problem of each contender, named by its row number. */

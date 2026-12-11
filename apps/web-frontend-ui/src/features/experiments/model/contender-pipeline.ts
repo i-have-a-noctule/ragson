@@ -80,7 +80,8 @@ export function contenderColumns(
 	const pipelineColumns = columns.map((stages, position) => {
 		const settings: ContenderSetting[] = [];
 		if (position === retrievalColumn) settings.push("index");
-		if (position === languageModelColumn) settings.push("languageModel");
+		if (position === languageModelColumn)
+			settings.push("languageModel", "answerApproach");
 		return {
 			stages,
 			parameters: [

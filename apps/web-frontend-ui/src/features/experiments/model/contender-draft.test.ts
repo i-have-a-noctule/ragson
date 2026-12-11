@@ -89,6 +89,7 @@ test("new contenders take the next free id and the saved values that differ", ()
 		enrichmentModel: null,
 		embeddingModel: null,
 		vectorStore: null,
+		answerApproach: null,
 	});
 	const copy = duplicatedContender([first], first);
 	expect(copy.contenderId).toBe("contender-2");
@@ -559,4 +560,32 @@ test("a search tool contender with a model that can not call tools blocks the st
 		message:
 			"Contender 1: llama-3 can not call tools. Pick another model, or inject the passages.",
 	});
+});
+
+test("an approach other than Direct is named and sent as a choice", () => {
+	const quoteFirst = {
+		...newContender([], "simple", simple),
+		answerApproach: {
+			source: "built_in" as const,
+			approachId: "quote_first",
+			name: "Quote first",
+		},
+	};
+
+	expect(contenderName(quoteFirst, simple)).toBe("Simple · Quote first");
+	expect(changedSettingCount(quoteFirst)).toBe(1);
+	const read = readExperimentRequest(draft({ contenders: [quoteFirst] }), [
+		simple,
+	]);
+	expect(read.ok && read.request.contenders[0]?.answer_approach).toEqual({
+		source: "built_in",
+		approach_id: "quote_first",
+	});
+	const direct = readExperimentRequest(
+		draft({ contenders: [newContender([], "simple", simple)] }),
+		[simple],
+	);
+	expect(direct.ok && "answer_approach" in direct.request.contenders[0]).toBe(
+		false,
+	);
 });

@@ -360,3 +360,26 @@ describe("temperature rows", () => {
 		]);
 	});
 });
+
+it("starts the prompts group with each answer approach by name", () => {
+	const quoteFirst = contender({
+		contender_id: "quote",
+		answer_approach: {
+			source: "built_in",
+			approach_id: "quote_first",
+			name: "Quote first",
+			text: "Before you answer, find the sentences.",
+		},
+	});
+
+	const approachRow = rowOf(
+		groupsFor([baseline, quoteFirst]),
+		"prompts",
+		"answer_approach",
+	);
+
+	expect(approachRow?.cells).toEqual([
+		{ text: "Direct", tone: "same" },
+		{ text: "Quote first", tone: "changed" },
+	]);
+});

@@ -47,6 +47,7 @@ const contender: ContenderDraft = {
 	enrichmentModel: null,
 	embeddingModel: null,
 	vectorStore: null,
+	answerApproach: null,
 };
 
 test("each ready index is one choice with its embedding model, the shared model first", () => {

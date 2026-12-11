@@ -13,6 +13,7 @@ import {
 	X,
 } from "lucide-react";
 import { indexesOfEveryEmbeddingModelQueryOptions } from "@/features/knowledge-bases";
+import { AnswerApproachSelect } from "@/features/prompts";
 import type { ProviderSelection, ProvidersState } from "@/features/providers";
 import {
 	type EnrichmentTechnique,
@@ -281,6 +282,25 @@ export function ContenderRow({
 					sharedEnrichmentModel={sharedEnrichmentModel}
 					onChange={onChange}
 					onExplain={onExplainEnrichment}
+				/>
+			);
+		if (kind === "answerApproach")
+			return (
+				<AnswerApproachSelect
+					key={kind}
+					id={`${contender.contenderId}-${kind}`}
+					value={contender.answerApproach?.approachId ?? null}
+					valueName={contender.answerApproach?.name ?? null}
+					onChange={(approach) =>
+						onChange({
+							...contender,
+							answerApproach: approach && {
+								source: approach.source,
+								approachId: approach.prompt_id,
+								name: approach.name,
+							},
+						})
+					}
 				/>
 			);
 		if (kind === "index")

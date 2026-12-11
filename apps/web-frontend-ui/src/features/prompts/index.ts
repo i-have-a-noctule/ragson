@@ -13,6 +13,7 @@ export type {
 	AnswerApproachChoice,
 	PromptEntry,
 } from "./model/prompt-types";
+export { AnswerApproachSelect } from "./ui/AnswerApproachSelect";
 export { PromptDetailPage } from "./ui/PromptDetailPage";
 export { PromptFormPage } from "./ui/PromptFormPage";
 export { PromptsPage } from "./ui/PromptsPage";
