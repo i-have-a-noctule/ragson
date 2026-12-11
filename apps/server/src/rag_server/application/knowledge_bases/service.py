@@ -12,7 +12,7 @@ from rag_sdk.ingestion.pipeline import IngestionPipeline
 from rag_sdk.ingestion.schemas import IngestionReport, IngestionRequest
 from rag_sdk.knowledge.base import KnowledgeBaseLoader
 from rag_sdk.knowledge.errors import UnknownKnowledgeBaseError
-from rag_sdk.knowledge.okf_loader import count_concept_files
+from rag_sdk.knowledge.okf_loader import bundle_title, count_concept_files
 from rag_sdk.knowledge.schemas import KnowledgeBaseSource, KnowledgeBundle
 from rag_sdk.lexical.schemas import TextLanguage
 from rag_sdk.vector_stores.base import VectorStore
@@ -149,13 +149,14 @@ def _knowledge_base_info(
     upload_manifest = read_upload_manifest(upload_paths(knowledge_base_id, settings))
     origin = origin_of(upload_manifest)
     uploaded = upload_manifest if origin is KnowledgeBaseOrigin.UPLOADED else None
+    knowledge_base_root = settings.knowledge_bases_directory / knowledge_base_id
     return KnowledgeBaseInfo(
         id=knowledge_base_id,
-        name=upload_manifest.title if upload_manifest else None,
+        name=upload_manifest.title if upload_manifest else bundle_title(knowledge_base_root),
         description=upload_manifest.description if upload_manifest else None,
         origin=origin,
         ingested=manifest is not None,
-        documents=count_concept_files(settings.knowledge_bases_directory / knowledge_base_id),
+        documents=count_concept_files(knowledge_base_root),
         chunks=collection.chunk_count if collection else 0,
         last_ingested_at=manifest.last_ingested_at if manifest else None,
         embedding_model=manifest.embedding_model if manifest else None,

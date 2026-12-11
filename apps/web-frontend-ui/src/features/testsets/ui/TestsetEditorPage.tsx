@@ -27,6 +27,7 @@ import { Alert } from "@/shared/ui/Alert";
 import { BackLink } from "@/shared/ui/BackLink";
 import { Button } from "@/shared/ui/button";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
+import { DemoTag } from "@/shared/ui/DemoTag";
 import { Input } from "@/shared/ui/input";
 import { Loader } from "@/shared/ui/Loader";
 import { Label } from "@/shared/ui/label";
@@ -354,7 +355,11 @@ export function TestsetEditorPage({
 				{testset && (
 					<PageHeader
 						icon={Database}
-						title={testset.name}
+						title={
+							<>
+								{testset.name} <DemoTag recordId={testset.testset_id} />
+							</>
+						}
 						titleId="testset-editor-title"
 						description={
 							<span className="testset-editor-facts">

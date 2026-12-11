@@ -22,6 +22,7 @@ import {
 	CollapsibleContent,
 	CollapsibleTrigger,
 } from "@/shared/ui/collapsible";
+import { DemoTag } from "@/shared/ui/DemoTag";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { Loader } from "@/shared/ui/Loader";
 import { PageHeader } from "@/shared/ui/PageHeader";
@@ -185,7 +186,12 @@ export function KnowledgeBaseDetailsPage({
 				/>
 				<PageHeader
 					icon={Layers}
-					title={knowledgeBase ? displayNameOf(knowledgeBase) : knowledgeBaseId}
+					title={
+						<>
+							{knowledgeBase ? displayNameOf(knowledgeBase) : knowledgeBaseId}{" "}
+							<DemoTag recordId={knowledgeBaseId} />
+						</>
+					}
 					titleId="knowledge-base-details-title"
 					actions={
 						isReady &&

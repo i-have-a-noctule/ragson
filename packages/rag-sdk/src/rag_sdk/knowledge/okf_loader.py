@@ -57,6 +57,16 @@ def _title_text(raw_value: object) -> str | None:
     return None
 
 
+def bundle_title(bundle_root: Path) -> str | None:
+    """The `title` in the front matter of the bundle's root index.md, when it sets one."""
+    root_index = bundle_root / ROOT_INDEX_FILENAME
+    if not root_index.is_file():
+        return None
+    return _title_text(
+        frontmatter.loads(root_index.read_text(encoding="utf-8")).metadata.get("title")
+    )
+
+
 def _concept_type(raw_value: object) -> str:
     return str(raw_value or UNKNOWN_TYPE)
 

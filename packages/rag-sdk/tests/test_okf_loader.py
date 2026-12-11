@@ -5,7 +5,11 @@ import pytest
 
 from rag_sdk.knowledge.assets import asset_path_of, metadata_path_of, parse_path_of
 from rag_sdk.knowledge.errors import InvalidSourceReferenceError
-from rag_sdk.knowledge.okf_loader import OKFKnowledgeBaseLoader, count_concept_files
+from rag_sdk.knowledge.okf_loader import (
+    OKFKnowledgeBaseLoader,
+    bundle_title,
+    count_concept_files,
+)
 from rag_sdk.knowledge.schemas import KnowledgeBaseSource, KnowledgeBundle
 
 NOW = datetime.now(UTC)
@@ -254,3 +258,19 @@ def test_a_markdown_original_is_counted_once(tmp_path: Path) -> None:
         '---\ntype: guide\ntitle: Notes\nresource: "notes.md"\n---\n', encoding="utf-8"
     )
     assert count_concept_files(tmp_path) == 1
+
+
+def test_a_bundle_takes_its_title_from_the_front_matter_of_its_root_index(tmp_path):
+    titled = tmp_path / "titled"
+    titled.mkdir()
+    (titled / "index.md").write_text(
+        '---\nokf_version: "0.2"\ntitle: "Demo · Noctule Corp"\n---\n\n# Noctule\n',
+        encoding="utf-8",
+    )
+    untitled = tmp_path / "untitled"
+    untitled.mkdir()
+    (untitled / "index.md").write_text('---\nokf_version: "0.2"\n---\n', encoding="utf-8")
+
+    assert bundle_title(titled) == "Demo · Noctule Corp"
+    assert bundle_title(untitled) is None
+    assert bundle_title(tmp_path / "missing") is None

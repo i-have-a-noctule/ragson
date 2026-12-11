@@ -26,6 +26,7 @@ import {
 	type DataTableColumn,
 	DataTableRowLink,
 } from "@/shared/ui/DataTable";
+import { DemoTag } from "@/shared/ui/DemoTag";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { StatusPill } from "@/shared/ui/StatusPill";
 import {
@@ -107,6 +108,7 @@ function columnsFor(
 							>
 								{testset.name}
 							</DataTableRowLink>
+							<DemoTag recordId={testset.testset_id} />
 							{attention && <TestsetAttentionMark attention={attention} />}
 						</span>
 						<p className="data-table-meta testset-row-meta">

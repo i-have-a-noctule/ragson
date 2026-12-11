@@ -28,6 +28,7 @@ import {
 	type DataTableColumn,
 	DataTableRowLink,
 } from "@/shared/ui/DataTable";
+import { DemoTag } from "@/shared/ui/DemoTag";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import {
 	Select,
@@ -136,6 +137,7 @@ function NameCell({
 				{knowledgeBase.origin === "built_in" && (
 					<span className="tag">Built in</span>
 				)}
+				<DemoTag recordId={knowledgeBase.id} />
 			</span>
 			{stage === "in_progress" && <ProgressNote staged={staged} />}
 			{stage === "attention" && <ProblemNote staged={staged} />}

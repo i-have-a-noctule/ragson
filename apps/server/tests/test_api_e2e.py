@@ -184,6 +184,20 @@ class UnreachableVectorStore(FakeVectorStore):
         raise ConnectionError("Connection refused")
 
 
+def test_a_built_in_knowledge_base_is_named_by_its_bundle_title(tmp_path):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    (tmp_path / DEMO_KNOWLEDGE_BASE_ID / "index.md").write_text(
+        '---\nokf_version: "0.2"\ntitle: "Demo · Hybrid search"\n---\n', encoding="utf-8"
+    )
+    client, _ = make_client(tmp_path)
+
+    with client:
+        (listed,) = client.get("/knowledge-bases").json()
+
+    assert listed["id"] == DEMO_KNOWLEDGE_BASE_ID
+    assert listed["name"] == "Demo · Hybrid search"
+
+
 def test_a_store_outage_after_connecting_is_service_unavailable(tmp_path):
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
     harness = build_harness(tmp_path, vector_store=UnreachableVectorStore())
