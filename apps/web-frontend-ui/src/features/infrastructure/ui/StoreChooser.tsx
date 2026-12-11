@@ -42,7 +42,7 @@ interface StoreChooserProps {
 const isDeletable = (connection: InfrastructureConnectionView) =>
 	connection.editable && !connection.active;
 
-// The active store first, then the standby ones; a vector store switch asks for a second click.
+// The active store first, then the failing standby ones, then the rest; a vector store switch asks for a second click.
 export function StoreChooser({
 	bay,
 	onAdd,
@@ -52,7 +52,13 @@ export function StoreChooser({
 	const activeChange = useActiveConnectionChange(bay.kind);
 	const deleteConnections = useDeleteInfrastructureConnections();
 	const [failureMessage, setFailureMessage] = useState<string | null>(null);
-	const connections = [...(bay.active ? [bay.active] : []), ...bay.standby];
+	const connections = [
+		...(bay.active ? [bay.active] : []),
+		...bay.standbyProblems,
+		...bay.standby.filter(
+			(connection) => !bay.standbyProblems.includes(connection),
+		),
+	];
 	const kindLabel = KIND_LABELS[bay.kind].toLowerCase();
 	const remove = async (connectionIds: string[]) => {
 		setFailureMessage(null);
