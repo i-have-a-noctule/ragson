@@ -126,6 +126,7 @@ const index = (
 	knowledge_base_id: "kb",
 	chunks,
 	is_default: indexId === "default",
+	uses_current_embedding_model: true,
 	status: "ready",
 	chunker: "whole_doc",
 	chunking: null,

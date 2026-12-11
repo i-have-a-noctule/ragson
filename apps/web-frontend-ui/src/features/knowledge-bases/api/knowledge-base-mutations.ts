@@ -4,6 +4,7 @@ import type { ProviderSelection } from "@/features/providers";
 import { api, dataOf } from "@/shared/api/client";
 import type {
 	IndexBuildRequest,
+	IndexReference,
 	KnowledgeBaseDetails,
 } from "../model/knowledge-base-types";
 import { knowledgeBaseKeys } from "./knowledge-base-queries";
@@ -94,19 +95,17 @@ export function useDeleteIndexes() {
 	return useMutation({
 		mutationFn: async ({
 			knowledgeBaseId,
-			indexIds,
-			embedding,
+			indexes,
 		}: {
 			knowledgeBaseId: string;
-			indexIds: string[];
-			embedding: ProviderSelection | null;
+			indexes: IndexReference[];
 		}) =>
 			dataOf(
 				await api.POST(
 					"/knowledge-bases/{knowledge_base_id}/indexes/batch-delete",
 					{
 						params: { path: { knowledge_base_id: knowledgeBaseId } },
-						body: { index_ids: indexIds, ...embeddingQuery(embedding) },
+						body: { indexes },
 					},
 				),
 			),

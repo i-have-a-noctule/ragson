@@ -253,12 +253,6 @@ export function IndexBuildForm({
 					selection={embedding}
 					onSelectionChange={setEmbedding}
 				/>
-				{chosenEmbedding && (
-					<p className="hint">
-						Indexes built with another embedding model show up in Experiments
-						once that model is picked for the Embedding role.
-					</p>
-				)}
 			</fieldset>
 		</form>
 	);

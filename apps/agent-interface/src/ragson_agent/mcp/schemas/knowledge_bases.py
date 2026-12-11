@@ -1,4 +1,4 @@
-from pydantic import Field, JsonValue
+from pydantic import BaseModel, Field, JsonValue
 
 from ragson_agent.mcp.schemas.common import ApiReadModel, ProgressView, ToolOutput
 
@@ -29,6 +29,13 @@ class IndexRow(ApiReadModel):
     embedding_model: str | None = None
     error: str | None = None
     progress: ProgressView | None = None
+
+
+class IndexToDelete(BaseModel):
+    index_id: str = Field(min_length=1, description="An index id from list_indexes.")
+    embedding_model: str = Field(
+        min_length=1, description="The embedding model of that index, from list_indexes."
+    )
 
 
 class FileRow(ApiReadModel):

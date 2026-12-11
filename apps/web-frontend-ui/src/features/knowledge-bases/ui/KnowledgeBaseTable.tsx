@@ -37,6 +37,7 @@ import {
 	SelectValue,
 } from "@/shared/ui/select";
 import { chunkerLabelOf } from "../model/chunkers";
+import { isCurrentDefault } from "../model/index-catalog";
 import { displayNameOf } from "../model/knowledge-base-details";
 import {
 	countOfStage,
@@ -150,7 +151,7 @@ function DefaultIndexPicker({
 	onOpenDefaultIndex: OpenKnowledgeBase;
 }) {
 	const { knowledgeBase, indexes } = staged;
-	const defaultIndex = indexes.find((index) => index.is_default);
+	const defaultIndex = indexes.find(isCurrentDefault);
 	return (
 		<button
 			type="button"
@@ -236,7 +237,7 @@ function columnsOf(
 			header: "Default index",
 			icon: LayoutGrid,
 			sortValue: (staged) =>
-				staged.indexes.find((index) => index.is_default)?.index_id ?? null,
+				staged.indexes.find(isCurrentDefault)?.index_id ?? null,
 			cell: (staged) =>
 				stageOf(staged) === "ready" && (
 					<DefaultIndexPicker

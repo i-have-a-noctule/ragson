@@ -43,6 +43,7 @@ const indexes: IndexInfo[] = [
 		index_id: "default",
 		knowledge_base_id: "support-tickets",
 		is_default: true,
+		uses_current_embedding_model: true,
 		status: "ready",
 		chunks: 9120,
 		chunker: "fixed_size",
@@ -52,6 +53,7 @@ const indexes: IndexInfo[] = [
 		index_id: "semantic-p95",
 		knowledge_base_id: "support-tickets",
 		is_default: false,
+		uses_current_embedding_model: true,
 		status: "failed",
 		chunks: 0,
 		chunker: "semantic",
@@ -61,6 +63,7 @@ const indexes: IndexInfo[] = [
 		index_id: "recursive-800-100",
 		knowledge_base_id: "support-tickets",
 		is_default: false,
+		uses_current_embedding_model: true,
 		status: "ready",
 		chunks: 4100,
 		chunker: "recursive",
@@ -162,10 +165,10 @@ test("makes a ready index the default and leaves failed ones alone", async () =>
 	const props = renderIndexesTab();
 
 	expect(
-		within(rowOf("semantic-p95")).getByRole("button", {
+		within(rowOf("semantic-p95")).queryByRole("button", {
 			name: "Make default",
 		}),
-	).toBeDisabled();
+	).not.toBeInTheDocument();
 	await userEvent.click(
 		within(rowOf("recursive-800-100")).getByRole("button", {
 			name: "Make default",

@@ -2736,12 +2736,8 @@ export interface components {
         };
         /** IndexBatchDeleteRequest */
         IndexBatchDeleteRequest: {
-            /** Embedding Connection Id */
-            embedding_connection_id?: string | null;
-            /** Embedding Model */
-            embedding_model?: string | null;
-            /** Index Ids */
-            index_ids: string[];
+            /** Indexes */
+            indexes: components["schemas"]["IndexReference"][];
         };
         /** IndexBuildRequest */
         IndexBuildRequest: {
@@ -2790,6 +2786,18 @@ export interface components {
             last_ingested_at?: string | null;
             progress?: components["schemas"]["ProgressUpdate"] | null;
             status: components["schemas"]["IndexStatus"];
+            /**
+             * Uses Current Embedding Model
+             * @default false
+             */
+            uses_current_embedding_model: boolean;
+        };
+        /** IndexReference */
+        IndexReference: {
+            /** Embedding Model */
+            embedding_model: string;
+            /** Index Id */
+            index_id: string;
         };
         /**
          * IndexStatus

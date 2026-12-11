@@ -46,7 +46,7 @@ def test_the_listing_of_every_embedding_model_names_each_index_with_its_model():
     store_index(vector_store, "handbook_archive", LARGE_MODEL, DEFAULT_INDEX_ID)
 
     indexes = index_service.list_indexes_of_every_embedding_model(
-        KNOWLEDGE_BASE_ID, vector_store, IndexBuildRegistry()
+        KNOWLEDGE_BASE_ID, vector_store, IndexBuildRegistry(), current_embedding_model=SMALL_MODEL
     )
 
     assert [(index.embedding_model, index.index_id) for index in indexes] == [
@@ -55,3 +55,4 @@ def test_the_listing_of_every_embedding_model_names_each_index_with_its_model():
         (SMALL_MODEL, "recursive-120-20"),
     ]
     assert {index.embedding_provider_type for index in indexes} == {"openai"}
+    assert [index.uses_current_embedding_model for index in indexes] == [False, True, True]

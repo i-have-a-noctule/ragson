@@ -11,6 +11,7 @@ from ragson_agent.mcp.schemas.knowledge_bases import (
     IndexBuildView,
     IndexListing,
     IndexRow,
+    IndexToDelete,
 )
 from ragson_agent.mcp.services import AgentServices, services_of
 from ragson_agent.mcp.tool_errors import api_errors_to_tool_errors
@@ -123,16 +124,12 @@ async def set_default_index(
 
 async def delete_indexes(
     knowledge_base_id: KnowledgeBaseId,
-    index_ids: Annotated[list[str], Field(min_length=1)],
+    indexes: Annotated[list[IndexToDelete], Field(min_length=1)],
     ctx: Context,
-    embedding: ProviderSelection | None = None,
 ) -> ApiPayload:
     """Delete indexes of a knowledge base. This cannot be undone: confirm with the user."""
     services = services_of(ctx)
-    body: dict[str, JsonValue] = {"index_ids": list(index_ids)}
-    if embedding is not None:
-        body["embedding_connection_id"] = embedding.connection_id
-        body["embedding_model"] = embedding.model
+    body: dict[str, JsonValue] = {"indexes": [index.model_dump() for index in indexes]}
     with api_errors_to_tool_errors():
         outcome = await services.api.post(
             f"/knowledge-bases/{segment(knowledge_base_id)}/indexes/batch-delete", json=body

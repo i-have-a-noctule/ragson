@@ -69,7 +69,6 @@ export function KnowledgeBasesPage({
 	const knowledgeBaseList = knowledgeBases.data ?? [];
 	const { catalog, isLoaded: isCatalogLoaded } = useIndexCatalog(
 		knowledgeBases.data?.map((knowledgeBase) => knowledgeBase.id),
-		catalogEmbedding,
 	);
 	const makeDefaultIndex = useMakeDefaultIndex();
 	const deleteKnowledgeBases = useDeleteKnowledgeBases();

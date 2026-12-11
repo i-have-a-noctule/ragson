@@ -266,14 +266,14 @@ export function useKnowledgeBaseStatus(
 	return useQuery(knowledgeBaseStatusQueryOptions(knowledgeBaseId, embedding));
 }
 
-export function useIndexCatalog(
-	knowledgeBaseIds: string[] | undefined,
-	embedding: ProviderSelection | null,
-): { catalog: IndexCatalog; isLoaded: boolean } {
+export function useIndexCatalog(knowledgeBaseIds: string[] | undefined): {
+	catalog: IndexCatalog;
+	isLoaded: boolean;
+} {
 	const ids = knowledgeBaseIds ?? [];
 	return useQueries({
 		queries: ids.map((knowledgeBaseId) =>
-			indexesQueryOptions(knowledgeBaseId, embedding),
+			indexesOfEveryEmbeddingModelQueryOptions(knowledgeBaseId),
 		),
 		combine: (results) => {
 			const indexesByKnowledgeBase = new Map<string, IndexInfo[]>();

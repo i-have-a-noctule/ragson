@@ -38,6 +38,7 @@ const indexOf = (
 	index_id: "default",
 	knowledge_base_id: knowledgeBaseId,
 	is_default: true,
+	uses_current_embedding_model: true,
 	status,
 	chunks: 12,
 	chunker: "fixed_size",

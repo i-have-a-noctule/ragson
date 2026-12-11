@@ -32,7 +32,6 @@ from rag_server.api.knowledge_bases.dependencies import (
     knowledge_base_contents_errors_to_http,
     knowledge_base_draft_errors_to_http,
     requested_embedding_model_name,
-    requested_embedding_selection,
     requested_language_model_selection,
 )
 from rag_server.api.knowledge_bases.schemas import (
@@ -91,7 +90,6 @@ from rag_server.application.knowledge_bases.service import (
     run_ingestion,
 )
 from rag_server.application.knowledge_bases.tables import KnowledgeBaseTables
-from rag_server.application.providers.resolution import ProviderSelectionResolver
 from rag_server.application.providers.role_schemas import ProviderSelection
 from rag_server.application.testsets.service import TestsetService
 from rag_server.composition import (
@@ -99,7 +97,6 @@ from rag_server.composition import (
     get_index_build_registry,
     get_knowledge_base_loader,
     get_lexical_store,
-    get_provider_selection_resolver,
     get_reindex_lock,
     get_settings,
     get_vector_store,
@@ -238,7 +235,12 @@ def list_knowledge_base_indexes(
 ) -> list[IndexInfo]:
     ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
     if every_embedding_model:
-        return list_indexes_of_every_embedding_model(knowledge_base_id, vector_store, registry)
+        return list_indexes_of_every_embedding_model(
+            knowledge_base_id,
+            vector_store,
+            registry,
+            current_embedding_model=embedding_model_name,
+        )
     return list_indexes(knowledge_base_id, vector_store, embedding_model_name, registry)
 
 
@@ -293,27 +295,21 @@ def delete_knowledge_base_index(
 def batch_delete_knowledge_base_indexes(
     knowledge_base_id: str,
     request: IndexBatchDeleteRequest,
-    resolver: ProviderSelectionResolver = Depends(get_provider_selection_resolver),
     settings: Settings = Depends(get_settings),
     vector_store: VectorStore = Depends(get_vector_store),
     lexical_store: LexicalStore = Depends(get_lexical_store),
     registry: IndexBuildRegistry = Depends(get_index_build_registry),
 ) -> BatchDeleteResult:
-    embedding_model_name = requested_embedding_model_name(
-        requested_embedding_selection(request.embedding_connection_id, request.embedding_model),
-        resolver,
-        settings,
-    )
     ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
     batch = BatchDeletion()
-    for index_id in request.index_ids:
-        with batch.deleting(index_id), index_deletion_errors_to_http():
+    for reference in request.indexes:
+        with batch.deleting(reference.record_id), index_deletion_errors_to_http():
             delete_index(
                 knowledge_base_id,
-                index_id,
+                reference.index_id,
                 vector_store,
                 lexical_store,
-                embedding_model_name,
+                reference.embedding_model,
                 registry,
             )
     result = batch.result()

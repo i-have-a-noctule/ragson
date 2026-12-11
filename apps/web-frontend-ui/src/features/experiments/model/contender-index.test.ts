@@ -16,6 +16,7 @@ const index = (overrides: Partial<IndexInfo>): IndexInfo => ({
 	knowledge_base_id: "handbook",
 	index_id: "default",
 	is_default: true,
+	uses_current_embedding_model: true,
 	status: "ready",
 	chunks: 150,
 	embedding_model: SMALL,

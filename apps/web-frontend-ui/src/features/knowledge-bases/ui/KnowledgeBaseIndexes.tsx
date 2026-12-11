@@ -15,6 +15,11 @@ import { ConfirmButton } from "@/shared/ui/ConfirmButton";
 import { DataTable, type DataTableColumn } from "@/shared/ui/DataTable";
 import { StatusPill } from "@/shared/ui/StatusPill";
 import { describeIndex } from "../model/chunkers";
+import {
+	canMakeDefault,
+	indexRowKey,
+	isCurrentDefault,
+} from "../model/index-catalog";
 import type { IndexInfo } from "../model/knowledge-base-types";
 import { IndexBuildProgress } from "./IndexBuildProgress";
 
@@ -123,7 +128,9 @@ export function KnowledgeBaseIndexes({
 				<>
 					<span className="data-table-name">
 						<span className="mc-mono">{index.index_id}</span>
-						{index.is_default && <span className="index-chip">default</span>}
+						{isCurrentDefault(index) && (
+							<span className="index-chip">default</span>
+						)}
 					</span>
 					<p className="data-table-meta">{describeIndex(index)}</p>
 					{index.error && <p className="row-error">{index.error}</p>}
@@ -136,13 +143,18 @@ export function KnowledgeBaseIndexes({
 			icon: Cpu,
 			sortValue: (index) => index.embedding_model ?? null,
 			cell: (index) => (
-				<code className="index-embedding">
-					{index.embedding_model ? (
-						<ModelName model={index.embedding_model} />
-					) : (
-						"Server default"
+				<span className="data-table-name">
+					<code className="index-embedding">
+						{index.embedding_model ? (
+							<ModelName model={index.embedding_model} />
+						) : (
+							"Server default"
+						)}
+					</code>
+					{index.uses_current_embedding_model && (
+						<span className="index-chip">current model</span>
 					)}
-				</code>
+				</span>
 			),
 		},
 		{
@@ -198,13 +210,13 @@ export function KnowledgeBaseIndexes({
 			label={`Indexes of ${knowledgeBaseId}`}
 			columns={columns}
 			rows={indexes}
-			rowKey={(index) => index.index_id}
+			rowKey={indexRowKey}
 			rowLabel={(index) => index.index_id}
 			status="success"
 			empty={null}
 			rowActions={(index) => (
 				<span className="data-table-row-actions">
-					{!index.is_default && (
+					{canMakeDefault(index) && (
 						<MakeDefaultButton index={index} onMakeDefault={onMakeDefault} />
 					)}
 					<ConfirmButton

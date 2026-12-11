@@ -210,13 +210,19 @@ def _stored_embedding_models(knowledge_base_id: str, vector_store: VectorStore) 
 
 
 def list_indexes_of_every_embedding_model(
-    knowledge_base_id: str, vector_store: VectorStore, registry: IndexBuildRegistry
+    knowledge_base_id: str,
+    vector_store: VectorStore,
+    registry: IndexBuildRegistry,
+    *,
+    current_embedding_model: str,
 ) -> list[IndexInfo]:
     embedding_models = _stored_embedding_models(
         knowledge_base_id, vector_store
     ) | registry.embedding_models_for(knowledge_base_id)
     return [
-        index
+        index.model_copy(
+            update={"uses_current_embedding_model": embedding_model == current_embedding_model}
+        )
         for embedding_model in sorted(embedding_models)
         for index in list_indexes(knowledge_base_id, vector_store, embedding_model, registry)
     ]

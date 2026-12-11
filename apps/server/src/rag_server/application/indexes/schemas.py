@@ -45,6 +45,7 @@ class IndexInfo(FrozenModel):
     last_ingested_at: datetime | None = None
     progress: ProgressUpdate | None = None
     error: str | None = None
+    uses_current_embedding_model: bool = False
 
 
 class IndexBuildRequest(BaseModel):

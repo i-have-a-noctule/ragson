@@ -2,6 +2,7 @@ import { describeIndex } from "./chunkers";
 import type {
 	IndexCatalog,
 	IndexInfo,
+	IndexReference,
 	SelectableIndex,
 } from "./knowledge-base-types";
 
@@ -63,6 +64,24 @@ export function indexDescriptionsFor(
 		indexes.map((index) => [index.indexId, index.description]),
 	);
 }
+
+/** One index: the same index id can exist once per embedding model. Mirrors the server's batch delete record id. */
+export const indexRowKey = (index: IndexInfo) =>
+	`${index.embedding_model ?? ""}#${index.index_id}`;
+
+export const indexReferenceOf = (index: IndexInfo): IndexReference => ({
+	index_id: index.index_id,
+	embedding_model: index.embedding_model ?? "",
+});
+
+/** The default index that searches use: the default of the current Embedding role model. */
+export const isCurrentDefault = (index: IndexInfo) =>
+	index.is_default && index.uses_current_embedding_model;
+
+export const canMakeDefault = (index: IndexInfo) =>
+	index.uses_current_embedding_model &&
+	!index.is_default &&
+	index.status === "ready";
 
 export const readyIndexCount = (indexes: readonly IndexInfo[]) =>
 	indexes.filter((index) => index.status === "ready").length;

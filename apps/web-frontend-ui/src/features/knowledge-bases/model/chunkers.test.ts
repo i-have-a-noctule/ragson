@@ -6,6 +6,7 @@ const index = {
 	knowledge_base_id: "handbook",
 	index_id: "default",
 	is_default: true,
+	uses_current_embedding_model: true,
 	status: "ready",
 	chunks: 0,
 } as const;

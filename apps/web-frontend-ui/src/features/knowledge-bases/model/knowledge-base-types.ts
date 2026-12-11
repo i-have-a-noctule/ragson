@@ -8,6 +8,7 @@ export type TextLanguage = Schemas["TextLanguage"];
 export type KnowledgeBaseStatus = Schemas["KnowledgeBaseStatus"];
 export type IngestionReport = Schemas["IngestionReport"];
 export type IndexInfo = Schemas["IndexInfo"];
+export type IndexReference = Schemas["IndexReference"];
 export type IndexStatus = Schemas["IndexStatus"];
 export type IndexBuildRequest = Schemas["IndexBuildRequest"];
 export type ChunkerName = Schemas["ChunkerName"];

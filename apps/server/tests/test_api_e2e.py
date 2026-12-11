@@ -665,6 +665,17 @@ def build_index_variants(client: TestClient, *chunkings: dict) -> list[str]:
     return index_ids
 
 
+def index_references(index_ids: list[str]) -> list[dict[str, str]]:
+    return [
+        {"index_id": index_id, "embedding_model": FAKE_EMBEDDINGS_MODEL_NAME}
+        for index_id in index_ids
+    ]
+
+
+def index_record_ids(index_ids: list[str]) -> list[str]:
+    return [f"{FAKE_EMBEDDINGS_MODEL_NAME}#{index_id}" for index_id in index_ids]
+
+
 def test_batch_delete_removes_every_index_variant(tmp_path):
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
     client, _ = make_client(tmp_path)
@@ -672,12 +683,12 @@ def test_batch_delete_removes_every_index_variant(tmp_path):
         index_ids = build_index_variants(client, SENTENCE_CHUNKING, WHOLE_DOCUMENT_CHUNKING)
         response = client.post(
             f"/knowledge-bases/{DEMO_KNOWLEDGE_BASE_ID}/indexes/batch-delete",
-            json={"index_ids": index_ids},
+            json={"indexes": index_references(index_ids)},
         )
         remaining = client.get(f"/knowledge-bases/{DEMO_KNOWLEDGE_BASE_ID}/indexes").json()
 
     assert response.status_code == 200, response.text
-    assert response.json() == {"deleted": index_ids, "failures": []}
+    assert response.json() == {"deleted": index_record_ids(index_ids), "failures": []}
     assert [index["index_id"] for index in remaining] == ["default"]
 
 
@@ -691,37 +702,64 @@ def test_batch_delete_refuses_the_default_and_unknown_indexes(tmp_path):
         single_missing = client.delete(f"{indexes_path}/missing")
         response = client.post(
             f"{indexes_path}/batch-delete",
-            json={"index_ids": ["default", "missing", sentence_index_id]},
+            json={"indexes": index_references(["default", "missing", sentence_index_id])},
         )
         remaining = client.get(indexes_path).json()
 
+    default_record_id, missing_record_id = index_record_ids(["default", "missing"])
     assert response.status_code == 200, response.text
     assert response.json() == {
-        "deleted": [sentence_index_id],
+        "deleted": index_record_ids([sentence_index_id]),
         "failures": [
-            {"id": "default", "detail": single_default.json()["detail"]},
-            {"id": "missing", "detail": single_missing.json()["detail"]},
+            {"id": default_record_id, "detail": single_default.json()["detail"]},
+            {"id": missing_record_id, "detail": single_missing.json()["detail"]},
         ],
     }
     assert [index["index_id"] for index in remaining] == ["default"]
 
 
-def test_batch_delete_rejects_an_empty_index_list_or_a_partial_embedding(tmp_path):
+def test_batch_delete_rejects_an_empty_list_a_repeated_index_or_a_missing_model(tmp_path):
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
     client, _ = make_client(tmp_path)
     batch_delete_path = f"/knowledge-bases/{DEMO_KNOWLEDGE_BASE_ID}/indexes/batch-delete"
     with client:
-        empty = client.post(batch_delete_path, json={"index_ids": []})
-        partial_embedding = client.post(
-            batch_delete_path, json={"index_ids": ["default"], "embedding_model": "fake"}
+        empty = client.post(batch_delete_path, json={"indexes": []})
+        repeated = client.post(
+            batch_delete_path, json={"indexes": index_references(["default", "default"])}
         )
+        missing_model = client.post(batch_delete_path, json={"indexes": [{"index_id": "default"}]})
         unknown_knowledge_base = client.post(
-            "/knowledge-bases/unknown_kb/indexes/batch-delete", json={"index_ids": ["default"]}
+            "/knowledge-bases/unknown_kb/indexes/batch-delete",
+            json={"indexes": index_references(["default"])},
         )
 
     assert empty.status_code == 422
-    assert partial_embedding.status_code == 422
+    assert repeated.status_code == 422
+    assert missing_model.status_code == 422
     assert unknown_knowledge_base.status_code == 404
+
+
+def test_batch_delete_removes_the_index_of_each_named_embedding_model(tmp_path):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    client, _ = make_client(tmp_path)
+    indexes_path = f"/knowledge-bases/{DEMO_KNOWLEDGE_BASE_ID}/indexes"
+    with client:
+        [sentence_index_id] = build_index_variants(client, SENTENCE_CHUNKING)
+        response = client.post(
+            f"{indexes_path}/batch-delete",
+            json={
+                "indexes": [
+                    {"index_id": sentence_index_id, "embedding_model": "another-model"},
+                    {"index_id": sentence_index_id, "embedding_model": FAKE_EMBEDDINGS_MODEL_NAME},
+                ]
+            },
+        )
+        remaining = client.get(indexes_path, params={"every_embedding_model": True}).json()
+
+    assert response.status_code == 200, response.text
+    assert response.json()["deleted"] == index_record_ids([sentence_index_id])
+    assert [index["index_id"] for index in remaining] == ["default"]
+    assert remaining[0]["uses_current_embedding_model"] is True
 
 
 def test_replacing_default_index_survives_incremental_reingest(tmp_path):

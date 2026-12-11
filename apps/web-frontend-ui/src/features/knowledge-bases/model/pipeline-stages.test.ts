@@ -24,6 +24,7 @@ const index = (overrides: Partial<IndexInfo> = {}): IndexInfo => ({
 	index_id: "default",
 	knowledge_base_id: "product-docs",
 	is_default: true,
+	uses_current_embedding_model: true,
 	status: "ready",
 	chunks: 120,
 	chunker: "recursive",
@@ -121,6 +122,7 @@ describe("attentionReasons", () => {
 			index({
 				index_id: "a",
 				is_default: false,
+				uses_current_embedding_model: true,
 				status: "failed",
 				error: "disk full",
 			}),
