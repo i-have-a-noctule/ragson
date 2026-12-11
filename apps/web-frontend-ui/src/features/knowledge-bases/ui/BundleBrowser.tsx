@@ -16,6 +16,7 @@ import { toggled } from "@/shared/lib/set-membership";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { Loader } from "@/shared/ui/Loader";
+import { Markdown } from "@/shared/ui/Markdown";
 import { assetFileView } from "../model/asset-file-view";
 import { bundleFileSections } from "../model/bundle-file-sections";
 import { type DraftTreeNode, draftTreeOf } from "../model/draft-tree";
@@ -138,7 +139,9 @@ function AssetContent({
 					</div>
 				))}
 			</dl>
-			{view.summary && <p className="bundle-asset-summary">{view.summary}</p>}
+			{view.summary && (
+				<Markdown className="bundle-asset-summary" text={view.summary} />
+			)}
 			{view.related.length > 0 && (
 				<ul className="bundle-asset-related" aria-label="Related files">
 					{view.related.map((related) => (
@@ -157,7 +160,7 @@ function AssetContent({
 			)}
 			<h4 className="bundle-asset-preview-title">Preview</h4>
 			{content.preview ? (
-				<pre className="bundle-file-text">{content.preview}</pre>
+				<Markdown className="bundle-asset-preview" text={content.preview} />
 			) : (
 				<p className="hint">
 					This file has no text preview. It is kept, but no index reads it.

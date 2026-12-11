@@ -1,5 +1,6 @@
 import { Sparkles } from "lucide-react";
 import { formatCost, formatDateTime, formatInt } from "@/shared/lib/format";
+import { Markdown } from "@/shared/ui/Markdown";
 import { GENERATION_DEPTHS } from "../model/generation-depths";
 import type { TestsetGenerationSummary } from "../model/testset-types";
 import { TestPlanTable } from "./TestPlanTable";
@@ -26,7 +27,7 @@ export function TestsetGenerationBlock({
 						` Depth: ${GENERATION_DEPTHS[generation.depth].title}.`}
 				</p>
 			</div>
-			<p className="subhead">{generation.plan.summary}</p>
+			<Markdown className="subhead" text={generation.plan.summary} />
 			<TestPlanTable plan={generation.plan} />
 		</section>
 	);

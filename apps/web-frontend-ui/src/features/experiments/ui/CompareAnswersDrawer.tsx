@@ -119,7 +119,7 @@ function RunDetails({ inspected }: { inspected: InspectedRun }) {
 								<span className="mc-mono mc-sub">
 									{passage.sourcePath} · score {formatScore(passage.score)}
 								</span>
-								<p className="inspector-passage-text">{passage.text}</p>
+								<AnswerText text={passage.text} />
 							</li>
 						))}
 					</ol>

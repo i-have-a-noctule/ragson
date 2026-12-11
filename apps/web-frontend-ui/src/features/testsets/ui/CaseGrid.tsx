@@ -24,6 +24,7 @@ import { Alert } from "@/shared/ui/Alert";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
 import { IconButton } from "@/shared/ui/IconButton";
 import { Label } from "@/shared/ui/label";
+import { Markdown } from "@/shared/ui/Markdown";
 import {
 	Select,
 	SelectContent,
@@ -79,6 +80,11 @@ const CELL_CLASSES: Record<CaseTextField, string> = {
 	expected_source_paths: "case-cell is-paths",
 };
 
+function CellText({ field, text }: { field: CaseTextField; text: string }) {
+	if (!text) return <span className="muted">None</span>;
+	return field === "expected_source_paths" ? text : <Markdown text={text} />;
+}
+
 function CaseCell({
 	testsetCase,
 	field,
@@ -121,17 +127,20 @@ function CaseCell({
 		if (isSaved) stopEditing();
 	};
 
+	// The edit button covers the cell beside the text: a button may hold only phrasing content,
+	// and Markdown renders blocks.
 	if (!isEditing)
 		return (
-			<button
-				ref={cellRef}
-				type="button"
-				className={CELL_CLASSES[field]}
-				aria-label={`${label}: ${text || "none"}`}
-				onClick={() => setDraft(text)}
-			>
-				{text || <span className="muted">None</span>}
-			</button>
+			<div className={CELL_CLASSES[field]}>
+				<CellText field={field} text={text} />
+				<button
+					ref={cellRef}
+					type="button"
+					className="case-cell-edit"
+					aria-label={`${label}: ${text || "none"}`}
+					onClick={() => setDraft(text)}
+				/>
+			</div>
 		);
 	return (
 		<>
