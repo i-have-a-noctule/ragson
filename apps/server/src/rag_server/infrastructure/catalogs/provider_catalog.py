@@ -207,6 +207,15 @@ _PROVIDER_SPECS: tuple[ProviderTypeSpec, ...] = (
         openrouter_creator="deepseek",
     ),
     _api_key_provider(
+        ProviderType.ZAI,
+        "Z.ai",
+        frozenset({LLM}),
+        "ZAI_API_KEY",
+        "https://docs.z.ai",
+        supports_live_model_listing=False,
+        openrouter_creator="z-ai",
+    ),
+    _api_key_provider(
         ProviderType.TOGETHER_AI,
         "Together AI",
         frozenset({LLM, EMBEDDING, RERANK}),
