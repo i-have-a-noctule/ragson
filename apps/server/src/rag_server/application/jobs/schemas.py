@@ -29,7 +29,7 @@ from rag_server.application.jobs.runtime import ExperimentRuntime
 from rag_server.application.providers.role_schemas import ProviderSelections
 from rag_server.application.strategies.factory import StrategyFactory
 from rag_server.application.strategies.schemas import StrategyComponents
-from rag_server.config import MAXIMUM_CONCURRENT_RUNS
+from rag_server.config import MAXIMUM_CONCURRENT_RUNS, MAXIMUM_PROVIDER_ATTEMPTS
 from rag_server.infrastructure.app_database.schemas import (
     TESTSET_ID_KEYS,
     TESTSET_NAME_KEYS,
@@ -103,6 +103,7 @@ class ExperimentRequest(BaseModel):
     baseline_contender_id: str | None = None
     case_ids: list[str] | None = Field(default=None, min_length=1)
     max_concurrent_runs: int | None = Field(default=None, ge=1, le=MAXIMUM_CONCURRENT_RUNS)
+    provider_max_attempts: int | None = Field(default=None, ge=1, le=MAXIMUM_PROVIDER_ATTEMPTS)
 
     @model_validator(mode="after")
     def contender_ids_are_unique(self) -> Self:

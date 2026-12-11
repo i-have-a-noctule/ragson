@@ -66,11 +66,13 @@ def plan_experiment_execution(
                 components=execution.components,
             )
         )
-    execution_tuning = shared_execution.execution_tuning
-    if request.max_concurrent_runs is not None:
-        execution_tuning = execution_tuning.model_copy(
-            update={"max_concurrent_runs": request.max_concurrent_runs}
-        )
+    tuning_overrides = {
+        "max_concurrent_runs": request.max_concurrent_runs,
+        "provider_max_attempts": request.provider_max_attempts,
+    }
+    execution_tuning = shared_execution.execution_tuning.model_copy(
+        update={name: value for name, value in tuning_overrides.items() if value is not None}
+    )
     return ExperimentExecution(
         strategy_factory=shared_execution.strategy_factory,
         evaluator=shared_execution.evaluator,

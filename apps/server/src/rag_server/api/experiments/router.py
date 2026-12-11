@@ -51,16 +51,18 @@ from rag_server.application.jobs.service import (
     submit_experiment_job,
     submit_rescore_job,
 )
+from rag_server.application.providers.call_settings import ModelCallSettingsService
 from rag_server.application.testsets.service import TestsetService
 from rag_server.composition import (
     get_experiment_runtime,
     get_experiment_store,
     get_experiments_registry,
     get_infrastructure_resolver,
+    get_model_call_settings_service,
     get_settings,
     get_vector_store,
 )
-from rag_server.config import MAXIMUM_CONCURRENT_RUNS, Settings
+from rag_server.config import MAXIMUM_CONCURRENT_RUNS, MAXIMUM_PROVIDER_ATTEMPTS, Settings
 from rag_server.infrastructure.app_database.base import ExperimentStore
 from rag_server.infrastructure.app_database.schemas import ExperimentSummary
 from rag_server.logging_config import get_logger
@@ -142,10 +144,15 @@ def list_experiments(
 
 
 @router.get("/execution-defaults", response_model=ExecutionDefaults)
-def get_execution_defaults(settings: Settings = Depends(get_settings)) -> ExecutionDefaults:
+def get_execution_defaults(
+    settings: Settings = Depends(get_settings),
+    call_settings: ModelCallSettingsService = Depends(get_model_call_settings_service),
+) -> ExecutionDefaults:
     return ExecutionDefaults(
         max_concurrent_runs=settings.evaluation_max_concurrent_runs,
         maximum_concurrent_runs=MAXIMUM_CONCURRENT_RUNS,
+        provider_max_attempts=call_settings.attempts_per_call(),
+        maximum_provider_max_attempts=MAXIMUM_PROVIDER_ATTEMPTS,
     )
 
 

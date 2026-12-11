@@ -1246,10 +1246,32 @@ def test_an_experiment_stores_its_own_parallel_runs(tmp_path):
         )
         experiment = wait_for_experiment(client, submission.json()["experiment_id"])
 
-    assert defaults == {"max_concurrent_runs": 8, "maximum_concurrent_runs": 16}
+    assert defaults == {
+        "max_concurrent_runs": 8,
+        "maximum_concurrent_runs": 16,
+        "provider_max_attempts": 3,
+        "maximum_provider_max_attempts": 10,
+    }
     assert rejected_counts == [422, 422]
     assert experiment["status"] == "completed", experiment
     assert experiment["execution_tuning"]["max_concurrent_runs"] == 3
+
+
+def test_an_experiment_stores_its_own_attempts_per_model_call(tmp_path):
+    client, _ = make_experiment_client(tmp_path)
+    with client:
+        client.post("/knowledge-bases/demo_kb/ingest")
+        rejected = client.post(
+            "/experiments", json=demo_experiment_request(provider_max_attempts=0)
+        )
+        submission = client.post(
+            "/experiments", json=demo_experiment_request(provider_max_attempts=1)
+        )
+        experiment = wait_for_experiment(client, submission.json()["experiment_id"])
+
+    assert rejected.status_code == 422
+    assert experiment["status"] == "completed", experiment
+    assert experiment["execution_tuning"]["provider_max_attempts"] == 1
 
 
 class FailingAnswerJudge(FakeAnswerJudge):
