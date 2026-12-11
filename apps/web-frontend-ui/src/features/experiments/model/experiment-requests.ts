@@ -101,6 +101,9 @@ export function readExperimentRequest(
 			...(draft.maxConcurrentRuns !== null && {
 				max_concurrent_runs: draft.maxConcurrentRuns,
 			}),
+			...(draft.providerMaxAttempts !== null && {
+				provider_max_attempts: draft.providerMaxAttempts,
+			}),
 		},
 	};
 }

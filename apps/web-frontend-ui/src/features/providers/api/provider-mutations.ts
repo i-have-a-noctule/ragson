@@ -129,6 +129,19 @@ export function useUpdateRoleDefault() {
 	});
 }
 
+export function useUpdateModelCallSettings() {
+	const invalidateProviders = useInvalidateProviders();
+	return useMutation({
+		mutationFn: async (attemptsPerCall: number) =>
+			dataOf(
+				await api.PUT("/providers/call-settings", {
+					body: { attempts_per_call: attemptsPerCall },
+				}),
+			),
+		onSuccess: invalidateProviders,
+	});
+}
+
 export function useDownloadLocalModel() {
 	const invalidateProviders = useInvalidateProviders();
 	return useMutation({

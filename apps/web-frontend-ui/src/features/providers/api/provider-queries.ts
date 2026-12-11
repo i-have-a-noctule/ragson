@@ -20,6 +20,7 @@ export const providerKeys = {
 	catalog: () => [...providerKeys.all, "types"] as const,
 	connections: () => [...providerKeys.all, "connections"] as const,
 	defaults: () => [...providerKeys.all, "defaults"] as const,
+	callSettings: () => [...providerKeys.all, "call-settings"] as const,
 	localModels: () => [...providerKeys.all, "local-models"] as const,
 	localModelInspection: (modelId: string, capability: ProviderCapability) =>
 		[...providerKeys.localModels(), "inspect", modelId, capability] as const,
@@ -53,6 +54,12 @@ export const roleDefaultsQueryOptions = () =>
 	queryOptions({
 		queryKey: providerKeys.defaults(),
 		queryFn: async () => dataOf(await api.GET("/providers/defaults")),
+	});
+
+export const modelCallSettingsQueryOptions = () =>
+	queryOptions({
+		queryKey: providerKeys.callSettings(),
+		queryFn: async () => dataOf(await api.GET("/providers/call-settings")),
 	});
 
 export const localModelsQueryOptions = () =>

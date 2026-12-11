@@ -1,6 +1,11 @@
 import { expect, test } from "vitest";
 
-import { clampToRange, percentAlong, steppedValue } from "./number-range";
+import {
+	clampToRange,
+	percentAlong,
+	readWholeNumber,
+	steppedValue,
+} from "./number-range";
 
 const candidates = { minimum: 1, maximum: 100, step: 1 };
 const decay = { minimum: 0.05, maximum: 1, step: 0.05 };
@@ -24,4 +29,18 @@ test("snaps an off-grid value before stepping and stops at the bounds", () => {
 	expect(steppedValue(candidates, 100, 1)).toBe(100);
 	expect(steppedValue(candidates, 1, -1)).toBe(1);
 	expect(clampToRange(candidates, -3)).toBe(1);
+});
+
+test("reads a whole number inside the range, or names the allowed numbers", () => {
+	const range = { minimum: 1, maximum: 10, step: 1 };
+	expect(readWholeNumber(" 4 ", range, "Attempts")).toEqual({
+		ok: true,
+		value: 4,
+	});
+	for (const text of ["", "0", "11", "2.5", "1e1", "four"]) {
+		expect(readWholeNumber(text, range, "Attempts")).toEqual({
+			ok: false,
+			message: "Attempts must be a whole number from 1 to 10.",
+		});
+	}
 });

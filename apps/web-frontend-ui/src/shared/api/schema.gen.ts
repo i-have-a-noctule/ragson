@@ -746,6 +746,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/providers/call-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Model Call Settings */
+        get: operations["get_model_call_settings_providers_call_settings_get"];
+        /** Update Model Call Settings */
+        put: operations["update_model_call_settings_providers_call_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/providers/connections": {
         parameters: {
             query?: never;
@@ -2267,6 +2285,10 @@ export interface components {
             max_concurrent_runs: number;
             /** Maximum Concurrent Runs */
             maximum_concurrent_runs: number;
+            /** Maximum Provider Max Attempts */
+            maximum_provider_max_attempts: number;
+            /** Provider Max Attempts */
+            provider_max_attempts: number;
         };
         /** ExecutionTuning */
         ExecutionTuning: {
@@ -2396,6 +2418,8 @@ export interface components {
             max_concurrent_runs?: number | null;
             /** Name */
             name: string;
+            /** Provider Max Attempts */
+            provider_max_attempts?: number | null;
             providers?: components["schemas"]["ProviderSelections"];
             /** Testset Id */
             testset_id: string;
@@ -3366,6 +3390,23 @@ export interface components {
             source_url: string;
             /** Value */
             value: number;
+        };
+        /** ModelCallSettings */
+        ModelCallSettings: {
+            /** Attempts Per Call */
+            attempts_per_call: number;
+            /** Default Attempts Per Call */
+            default_attempts_per_call: number;
+            /**
+             * Maximum Attempts Per Call
+             * @default 10
+             */
+            maximum_attempts_per_call: number;
+        };
+        /** ModelCallSettingsUpdate */
+        ModelCallSettingsUpdate: {
+            /** Attempts Per Call */
+            attempts_per_call: number;
         };
         /** ModelCallSpec */
         ModelCallSpec: {
@@ -6269,6 +6310,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["McpStatus"];
+                };
+            };
+        };
+    };
+    get_model_call_settings_providers_call_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelCallSettings"];
+                };
+            };
+        };
+    };
+    update_model_call_settings_providers_call_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelCallSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelCallSettings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

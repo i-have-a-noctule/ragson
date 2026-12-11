@@ -164,6 +164,7 @@ const draft = (overrides: Partial<ExperimentDraft> = {}): ExperimentDraft => ({
 	unavailableStrategies: new Map(),
 	providers: {},
 	maxConcurrentRuns: null,
+	providerMaxAttempts: null,
 	...overrides,
 });
 
@@ -208,6 +209,19 @@ test("the request sends parallel runs only when they differ from the default", (
 
 	expect(withOverride.ok && withOverride.request.max_concurrent_runs).toBe(3);
 	expect(withDefault.ok && "max_concurrent_runs" in withDefault.request).toBe(
+		false,
+	);
+});
+
+test("the request sends the attempts per model call only when they differ", () => {
+	const withOverride = readExperimentRequest(
+		draft({ providerMaxAttempts: 1 }),
+		[hybrid],
+	);
+	const withDefault = readExperimentRequest(draft(), [hybrid]);
+
+	expect(withOverride.ok && withOverride.request.provider_max_attempts).toBe(1);
+	expect(withDefault.ok && "provider_max_attempts" in withDefault.request).toBe(
 		false,
 	);
 });

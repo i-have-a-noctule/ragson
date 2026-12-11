@@ -47,6 +47,7 @@ import {
 } from "@/features/testsets";
 import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
+import type { WholeNumberRead } from "@/shared/lib/number-range";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import {
@@ -69,6 +70,11 @@ import {
 } from "@/shared/ui/select";
 import { useSubmitExperiment } from "../api/experiment-mutations";
 import { executionDefaultsQueryOptions } from "../api/experiment-queries";
+import {
+	callAttemptsOverride,
+	callAttemptsRange,
+	readCallAttempts,
+} from "../model/call-attempts";
 import {
 	type ContenderDraft,
 	contenderTitle,
@@ -277,6 +283,16 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 	const parallelRuns: ParallelRunsRead | null = loadedExecutionDefaults
 		? readParallelRuns(parallelRunsDraft, loadedExecutionDefaults)
 		: null;
+	const [callAttemptsText, setCallAttemptsText] = useState<string | null>(null);
+	const defaultCallAttemptsText = loadedExecutionDefaults
+		? String(loadedExecutionDefaults.provider_max_attempts)
+		: "";
+	const callAttemptsDraft = callAttemptsText ?? defaultCallAttemptsText;
+	const callAttempts: WholeNumberRead | null = loadedExecutionDefaults
+		? readCallAttempts(callAttemptsDraft, loadedExecutionDefaults)
+		: null;
+	const callAttemptsProblem =
+		callAttempts && !callAttempts.ok ? callAttempts.message : null;
 
 	const draft: ExperimentDraft = {
 		name,
@@ -288,6 +304,10 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 		maxConcurrentRuns:
 			loadedExecutionDefaults && parallelRuns?.ok
 				? parallelRunsOverride(parallelRuns.value, loadedExecutionDefaults)
+				: null,
+		providerMaxAttempts:
+			loadedExecutionDefaults && callAttempts?.ok
+				? callAttemptsOverride(callAttempts.value, loadedExecutionDefaults)
 				: null,
 	};
 	const runPlan = { caseCount, contenderCount: contenders.length };
@@ -319,6 +339,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 		testsetId,
 		parallelRunsProblem:
 			parallelRuns && !parallelRuns.ok ? parallelRuns.message : null,
+		callAttemptsProblem,
 	});
 	const missingReasons = missingRunReasons({
 		name,
@@ -329,6 +350,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 		contenderProblems: contenderProblems(draft, catalogs),
 		parallelRunsProblem:
 			parallelRuns && !parallelRuns.ok ? parallelRuns.message : null,
+		callAttemptsProblem,
 	});
 	const [failureMessage, setFailureMessage] = useState<string | null>(null);
 	// The draft is not saved, so leaving it asks first; starting the experiment leaves freely.
@@ -647,10 +669,10 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 										</p>
 									)}
 								</div>
-								{loadedExecutionDefaults && parallelRuns && (
+								{loadedExecutionDefaults && parallelRuns && callAttempts && (
 									<Collapsible className="experiment-setup-wide">
 										<CollapsibleTrigger>
-											Advanced: parallel runs
+											Advanced: parallel runs and retries
 										</CollapsibleTrigger>
 										<CollapsibleContent>
 											<NumberSetting
@@ -679,6 +701,33 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 												}
 												onDraftChange={setParallelRunsText}
 												onRestore={() => setParallelRunsText(null)}
+											/>
+											<NumberSetting
+												id="experiment-call-attempts"
+												title="Attempts per model call"
+												hint="1 means no retry. Rate limits wait up to 30 s between attempts."
+												recommendation={`From 1 to ${loadedExecutionDefaults.maximum_provider_max_attempts}. Default from Models.`}
+												defaultText={defaultCallAttemptsText}
+												draft={callAttemptsDraft}
+												value={
+													callAttempts.ok
+														? callAttempts.value
+														: loadedExecutionDefaults.provider_max_attempts
+												}
+												defaultValue={
+													loadedExecutionDefaults.provider_max_attempts
+												}
+												range={callAttemptsRange(loadedExecutionDefaults)}
+												invalid={!callAttempts.ok}
+												error={
+													callAttempts.ok ? undefined : callAttempts.message
+												}
+												isChanged={
+													callAttemptsText !== null &&
+													callAttemptsText !== defaultCallAttemptsText
+												}
+												onDraftChange={setCallAttemptsText}
+												onRestore={() => setCallAttemptsText(null)}
 											/>
 										</CollapsibleContent>
 									</Collapsible>

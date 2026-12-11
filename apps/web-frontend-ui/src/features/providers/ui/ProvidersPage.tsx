@@ -19,6 +19,7 @@ import type {
 import type { RoleTab } from "../model/role-tabs";
 import { ConnectionsPanel } from "./ConnectionsPanel";
 import { DefaultModelsPanel } from "./DefaultModelsPanel";
+import { ModelCallsSection } from "./ModelCallsSection";
 
 const KEY_GENERATION_COMMAND =
 	'uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"';
@@ -107,6 +108,7 @@ function ReadyProviders({
 						onFixConnection={fixConnection}
 						onAddConnection={() => onAdd(null)}
 					/>
+					<ModelCallsSection />
 				</TabsPrimitive.Content>
 				<TabsPrimitive.Content value="connections" className="models-tab">
 					<ConnectionsPanel
