@@ -6,27 +6,19 @@ services:
   # RAG stores
   # ---------------------------------------------------------------------------
   # The default graph store, for the knowledge graph architecture and agentic link following.
-  neo4j:
-    image: neo4j:5.26-community
-    container_name: rag-neo4j
-    environment:
-      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:-ragpassword123}
-      # Without caps Neo4j sizes itself from the whole Docker VM and gets killed beside the other containers.
-      NEO4J_server_memory_heap_initial__size: 256m
-      NEO4J_server_memory_heap_max__size: 512m
-      NEO4J_server_memory_pagecache_size: 256m
+  memgraph:
+    image: memgraph/memgraph:3.2.0
+    container_name: rag-memgraph
+    command: ["--memory-limit=512", "--log-level=WARNING"]
     ports:
-      - "127.0.0.1:7474:7474"
       - "127.0.0.1:7687:7687"
     volumes:
-      - neo4j_data:/data
+      - memgraph_data:/var/lib/memgraph
     healthcheck:
-      test: ["CMD-SHELL", "wget --no-verbose --spider http://localhost:7474 || exit 1"]
+      test: ["CMD-SHELL", "echo 'RETURN 1;' | mgconsole || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 10
-      # A cold start takes about 90s, which would otherwise exhaust the retries and fail `make infra-up`.
-      start_period: 120s
 
   # The default vector store before Qdrant: docker compose --profile chroma up -d
   chroma:
@@ -118,8 +110,7 @@ services:
       # value leaves its connection out, so a new install shows no store that is not running.
       CHROMA_HOST: ${CHROMA_HOST:+chroma}
       CHROMA_PORT: ${CHROMA_HOST:+8000}
-      NEO4J_URI: bolt://neo4j:7687
-      NEO4J_PASSWORD: ${NEO4J_PASSWORD:-ragpassword123}
+      MEMGRAPH_URI: bolt://memgraph:7687
       WEAVIATE_URL: ${WEAVIATE_URL:+http://weaviate:8080}
       # The first origin is the one the setup banner prints.
       TRUSTED_ORIGINS: '["http://localhost:8080","http://127.0.0.1:8080"]'
@@ -132,7 +123,7 @@ services:
     depends_on:
       qdrant:
         condition: service_healthy
-      neo4j:
+      memgraph:
         condition: service_healthy
 
   web:
@@ -169,7 +160,7 @@ services:
         condition: service_healthy
 
 volumes:
-  neo4j_data:
+  memgraph_data:
   chroma_data:
   qdrant_data:
   weaviate_data:

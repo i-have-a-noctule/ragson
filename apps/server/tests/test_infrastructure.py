@@ -209,6 +209,14 @@ def test_environment_discovery_needs_every_activation_variable_and_hides_secrets
     assert NEO4J_ENVIRONMENT["NEO4J_PASSWORD"] not in repr(neo4j)
 
 
+def test_memgraph_activates_from_its_uri_alone():
+    (memgraph,) = discover({"MEMGRAPH_URI": "bolt://memgraph:7687"})
+
+    assert memgraph.connection_id == "env:memgraph"
+    assert memgraph.connection_type == InfrastructureType.MEMGRAPH.value
+    assert memgraph.settings == {"uri": "bolt://memgraph:7687"}
+
+
 def test_defaults_fall_back_to_builtins_and_vector_and_graph_stay_disabled(tmp_path):
     service = make_service(tmp_path)
 
