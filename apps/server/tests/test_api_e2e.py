@@ -1418,3 +1418,34 @@ def test_the_first_missing_index_in_index_order_is_the_one_reported(tmp_path):
 
     assert response.status_code == 409
     assert "alpha-missing" in response.json()["detail"]
+
+
+def test_the_audit_of_one_run_lists_its_stages_and_unknown_runs_are_not_found(tmp_path):
+    client, _ = make_experiment_client(tmp_path)
+    with client:
+        client.post("/knowledge-bases/demo_kb/ingest")
+        experiment_id = client.post(
+            "/experiments",
+            json=demo_experiment_request(contenders=[contender("hybrid", strategy="hybrid_bm25")]),
+        ).json()["experiment_id"]
+        experiment = wait_for_experiment(client, experiment_id)
+        case_id = experiment["cases"][0]["case"]["case_id"]
+        audit = client.get(f"/experiments/{experiment_id}/cases/{case_id}/runs/hybrid/audit")
+        unknown_contender = client.get(
+            f"/experiments/{experiment_id}/cases/{case_id}/runs/missing/audit"
+        )
+        unknown_case = client.get(f"/experiments/{experiment_id}/cases/missing/runs/hybrid/audit")
+
+    assert audit.status_code == 200, audit.text
+    body = audit.json()
+    assert body["contender_name"]
+    assert [stage["kind"] for stage in body["stages"]] == [
+        "query",
+        "retrieve",
+        "retrieve",
+        "fuse",
+        "prompt",
+        "answer",
+    ]
+    assert unknown_contender.status_code == 404
+    assert unknown_case.status_code == 404

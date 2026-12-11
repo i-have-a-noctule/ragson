@@ -34,6 +34,7 @@ from rag_server.application.experiment_reports.service import (
     build_experiment_report,
 )
 from rag_server.application.infrastructure.resolution import InfrastructureResolver
+from rag_server.application.jobs.audit import run_audit
 from rag_server.application.jobs.registry import JobRegistry
 from rag_server.application.jobs.runtime import ExperimentRuntime
 from rag_server.application.jobs.schemas import (
@@ -43,6 +44,7 @@ from rag_server.application.jobs.schemas import (
     ExperimentComparison,
     ExperimentExecution,
     ExperimentRequest,
+    RunAudit,
 )
 from rag_server.application.jobs.service import (
     build_experiment_comparison,
@@ -301,3 +303,18 @@ async def get_experiment_duel(
             second_contender_id=second_contender_id,
             tie_break=tie_break,
         )
+
+
+@router.get("/{experiment_id}/cases/{case_id}/runs/{contender_id}/audit", response_model=RunAudit)
+async def get_run_audit(
+    experiment_id: str,
+    case_id: str,
+    contender_id: str,
+    experiments_registry: JobRegistry[Experiment] = Depends(get_experiments_registry),
+    store: ExperimentStore = Depends(get_experiment_store),
+) -> RunAudit:
+    with experiment_errors_to_http():
+        experiment = await asyncio.to_thread(
+            load_experiment, experiments_registry, store, experiment_id
+        )
+        return run_audit(experiment, case_id, contender_id)

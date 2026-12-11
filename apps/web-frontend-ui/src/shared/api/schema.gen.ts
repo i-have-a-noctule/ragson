@@ -160,6 +160,23 @@ export interface paths {
         patch: operations["update_experiment_experiments__experiment_id__patch"];
         trace?: never;
     };
+    "/experiments/{experiment_id}/cases/{case_id}/runs/{contender_id}/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Run Audit */
+        get: operations["get_run_audit_experiments__experiment_id__cases__case_id__runs__contender_id__audit_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/experiments/{experiment_id}/comparison": {
         parameters: {
             query?: never;
@@ -1321,6 +1338,80 @@ export interface components {
          * @enum {string}
          */
         AnswerGeneratorName: "single_prompt" | "cite_first";
+        /** AuditDrop */
+        AuditDrop: {
+            /** Chunk Id */
+            chunk_id: string;
+            /** Concept Path */
+            concept_path: string;
+            /** Detail */
+            detail?: string | null;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "cut_by_top_k" | "below_minimum_score" | "judged_irrelevant";
+            /** Score */
+            score?: number | null;
+        };
+        /** AuditPassage */
+        AuditPassage: {
+            /** Chunk Id */
+            chunk_id: string;
+            /** Concept Path */
+            concept_path: string;
+            /** Kept */
+            kept: boolean;
+            /** Previous Rank */
+            previous_rank?: number | null;
+            /** Rank */
+            rank: number;
+            /** Score */
+            score?: number | null;
+            /** Text */
+            text: string;
+        };
+        /** AuditStage */
+        AuditStage: {
+            /** Answer */
+            answer?: string | null;
+            /**
+             * Dropped
+             * @default []
+             */
+            dropped: components["schemas"]["AuditDrop"][];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "query" | "retrieve" | "fuse" | "graph" | "rerank" | "select" | "tool_call" | "prompt" | "answer";
+            /** Latency Ms */
+            latency_ms?: number | null;
+            /** Note */
+            note?: string | null;
+            /**
+             * Passages
+             * @default []
+             */
+            passages: components["schemas"]["AuditPassage"][];
+            prompt?: components["schemas"]["SentPrompt"] | null;
+            /**
+             * Root Folders
+             * @default []
+             */
+            root_folders: string[];
+            /**
+             * Search Queries
+             * @default []
+             */
+            search_queries: string[];
+            /** Step */
+            step: string;
+            /** Tool Arguments */
+            tool_arguments?: {
+                [key: string]: components["schemas"]["JsonValue"];
+            } | null;
+        };
         /** AuthSessionResponse */
         AuthSessionResponse: {
             /** Remember Device Days */
@@ -3887,6 +3978,11 @@ export interface components {
         RAGResult: {
             /** Answer */
             answer: string;
+            /**
+             * Audit
+             * @default []
+             */
+            audit: components["schemas"]["AuditStage"][];
             /** Chunks */
             chunks: components["schemas"]["RetrievedChunk"][];
             /**
@@ -4066,6 +4162,35 @@ export interface components {
              */
             minimum_probability: number;
         };
+        /** RunAudit */
+        RunAudit: {
+            /** Answer */
+            answer: string | null;
+            /** Case Id */
+            case_id: string;
+            /** Contender Id */
+            contender_id: string;
+            /** Contender Name */
+            contender_name: string;
+            /** Correctness */
+            correctness: number | null;
+            /** Error */
+            error: string | null;
+            /** Expected Answer */
+            expected_answer: string;
+            /** Experiment Id */
+            experiment_id: string;
+            /** Question */
+            question: string;
+            /** Stages */
+            stages: components["schemas"]["AuditStage"][];
+            status: components["schemas"]["RunStatus"];
+            /**
+             * Strategy
+             * @enum {string}
+             */
+            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "agentic";
+        };
         /** RunProgress */
         RunProgress: {
             /** Failed Runs */
@@ -4135,6 +4260,15 @@ export interface components {
             sentence_buffer_size: number;
             /** @default table_profiles */
             tabular_strategy: components["schemas"]["TabularStrategy"];
+        };
+        /** SentPrompt */
+        SentPrompt: {
+            /** Data */
+            data: string;
+            /** Prompt Name */
+            prompt_name: string;
+            /** Prompt Version */
+            prompt_version: string;
         };
         /** SentenceChunking */
         SentenceChunking: {
@@ -5234,6 +5368,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Experiment"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_run_audit_experiments__experiment_id__cases__case_id__runs__contender_id__audit_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                experiment_id: string;
+                case_id: string;
+                contender_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunAudit"];
                 };
             };
             /** @description Validation Error */

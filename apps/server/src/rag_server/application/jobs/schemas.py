@@ -17,6 +17,7 @@ from rag_sdk.evaluation.schemas import (
 )
 from rag_sdk.query_enrichment.schemas import QueryEnrichmentConfig
 from rag_sdk.strategies.schemas import (
+    AuditStage,
     ProviderProvenance,
     RAGResult,
     StrategyName,
@@ -182,6 +183,21 @@ class Experiment(BaseModel):
     finished_at: datetime | None = None
     rescored_at: datetime | None = None
     rescore_error: str | None = None
+
+
+class RunAudit(BaseModel):
+    experiment_id: str
+    case_id: str
+    question: str
+    expected_answer: str
+    contender_id: str
+    contender_name: str
+    strategy: StrategyName
+    status: RunStatus
+    error: str | None
+    answer: str | None
+    correctness: float | None
+    stages: tuple[AuditStage, ...]
 
 
 class ScorecardDifference(BaseModel):

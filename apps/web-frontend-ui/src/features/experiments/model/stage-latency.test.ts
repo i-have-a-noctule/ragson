@@ -20,6 +20,7 @@ const result = (
 	breakdown: Record<string, number>,
 ): RAGResult => ({
 	answer: "",
+	audit: [],
 	chunks: [],
 	created_at: "2026-12-01T10:00:00Z",
 	index_id: "default",

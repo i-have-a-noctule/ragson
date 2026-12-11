@@ -23,3 +23,13 @@ class ExperimentStillRunningError(Exception):
     def __init__(self, *, experiment_id: str) -> None:
         self.experiment_id = experiment_id
         super().__init__(f"experiment {experiment_id} is still running; wait for it to finish")
+
+
+class UnknownExperimentRunError(LookupError):
+    def __init__(self, *, experiment_id: str, case_id: str, contender_id: str) -> None:
+        self.experiment_id = experiment_id
+        self.case_id = case_id
+        self.contender_id = contender_id
+        super().__init__(
+            f"experiment {experiment_id} has no run of contender {contender_id} on case {case_id}"
+        )

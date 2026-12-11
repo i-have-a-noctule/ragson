@@ -18,6 +18,7 @@ const JUDGE_ERROR = "decision request failed: HTTP 429";
 
 const result: RAGResult = {
 	answer: "Annual plans can be refunded within 30 days.",
+	audit: [],
 	chunks: [
 		{
 			chunk_id: "refunds::0",

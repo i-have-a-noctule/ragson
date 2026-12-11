@@ -15,6 +15,7 @@ from rag_server.application.jobs.contenders import plan_experiment_execution
 from rag_server.application.jobs.errors import (
     ExperimentNotRescorableError,
     ExperimentStillRunningError,
+    UnknownExperimentRunError,
     UnreadableExperimentError,
 )
 from rag_server.application.jobs.runtime import ExperimentRuntime
@@ -48,7 +49,7 @@ from rag_server.infrastructure.app_database.errors import (
 from rag_server.logging_config import get_logger
 
 BAD_REQUEST_ERRORS = (UnknownExperimentCasesError, ExperimentReportError)
-NOT_FOUND_ERRORS = (UnknownTestsetError, UnknownExperimentError)
+NOT_FOUND_ERRORS = (UnknownTestsetError, UnknownExperimentError, UnknownExperimentRunError)
 CONFLICT_ERRORS = (
     TestsetNotAssignedError,
     EmptyTestsetSelectionError,

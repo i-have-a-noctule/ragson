@@ -133,11 +133,12 @@ def unique_strategies(contenders: Iterable[Contender]) -> tuple[StrategyName, ..
     return tuple(dict.fromkeys(contender.strategy for contender in contenders))
 
 
+def contender_name(contender: Contender) -> str:
+    return contender.name or f"{STRATEGY_CLASSES[contender.strategy].label} · {contender.index_id}"
+
+
 def contender_names(contenders: Iterable[Contender]) -> tuple[str, ...]:
-    return tuple(
-        contender.name or f"{STRATEGY_CLASSES[contender.strategy].label} · {contender.index_id}"
-        for contender in contenders
-    )
+    return tuple(contender_name(contender) for contender in contenders)
 
 
 def _runs_the_same_configuration(contender: Contender, candidate: Contender) -> bool:
