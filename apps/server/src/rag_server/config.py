@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     )
 
     environment: Literal["development", "production"] = "development"
+    startup_banner: bool = True
 
     default_connection_id: str = "env:openrouter"
     chat_connection_id: str | None = None

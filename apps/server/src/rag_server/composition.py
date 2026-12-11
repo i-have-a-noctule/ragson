@@ -146,6 +146,7 @@ from rag_server.infrastructure.connections.sqlite.connection_store import SQLite
 from rag_server.infrastructure.key_files import read_or_create_key
 from rag_server.infrastructure.local_models.local_model_manager import LocalModelManager
 from rag_server.logging_config import configure_logging, get_logger
+from rag_server.startup_banner import write_startup_banner
 
 logger = get_logger(__name__)
 
@@ -926,11 +927,17 @@ async def _stop_bootstrap(
         await bootstrap_task
 
 
+def _configure_output(settings: Settings) -> None:
+    configure_logging(settings.environment)
+    if settings.startup_banner:
+        write_startup_banner(sys.stderr)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     configure_litellm_runtime(LiteLLMRuntimeConfig())
     settings = overridden_provider(app, get_settings)()
-    configure_logging(settings.environment)
+    _configure_output(settings)
     ensure_registries_agree()
     app.state.tracing = overridden_provider(app, get_tracing)()
     app.state.experiments = JobRegistry()
