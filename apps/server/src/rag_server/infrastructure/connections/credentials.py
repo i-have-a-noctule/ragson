@@ -45,7 +45,7 @@ MODEL_PRICE_LINE = re.compile(
     r"^(?P<model>.+?)\s*:\s*(?P<input>\d+(?:\.\d+)?)\s*/\s*(?P<output>\d+(?:\.\d+)?)$"
 )
 TOKENS_PER_MILLION = 1_000_000
-UNPRICED_ENTRY_MESSAGE = (
+MALFORMED_PRICE_ENTRY_MESSAGE = (
     "model_prices entry {entry_number} must read 'model-id: input / output', "
     "in USD per million tokens"
 )
@@ -105,14 +105,14 @@ def parse_model_prices(raw_model_prices: str) -> dict[str, ModelPrice]:
     """Entries 'model-id: input / output', in USD per million tokens, split by commas or lines."""
     prices: dict[str, ModelPrice] = {}
     for entry_number, entry in enumerate(_price_entries(raw_model_prices), start=1):
-        price_entry = MODEL_PRICE_LINE.match(entry)
-        if price_entry is None:
+        price_match = MODEL_PRICE_LINE.match(entry)
+        if price_match is None:
             raise InvalidConnectionConfigurationError(
-                UNPRICED_ENTRY_MESSAGE.format(entry_number=entry_number)
+                MALFORMED_PRICE_ENTRY_MESSAGE.format(entry_number=entry_number)
             )
-        prices[price_entry["model"]] = ModelPrice(
-            input_cost_per_token=float(price_entry["input"]) / TOKENS_PER_MILLION,
-            output_cost_per_token=float(price_entry["output"]) / TOKENS_PER_MILLION,
+        prices[price_match["model"]] = ModelPrice(
+            input_cost_per_token=float(price_match["input"]) / TOKENS_PER_MILLION,
+            output_cost_per_token=float(price_match["output"]) / TOKENS_PER_MILLION,
         )
     return prices
 

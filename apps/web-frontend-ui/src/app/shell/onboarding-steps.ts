@@ -74,6 +74,9 @@ const USABLE_ROLE_SOURCES: ReadonlySet<string> = new Set([
 	"environment",
 ]);
 
+export const isUserKnowledgeBase = (knowledgeBase: KnowledgeBase) =>
+	knowledgeBase.origin !== "built_in";
+
 function isRoleUsable(
 	data: OnboardingData,
 	role: (typeof REQUIRED_ROLES)[number],
@@ -137,9 +140,7 @@ function experimentLinkOf(
  * seeded test sets never count, because a fresh install already has them.
  */
 export function onboardingStepsOf(data: OnboardingData): OnboardingStep[] {
-	const userKnowledgeBases = data.knowledgeBases.filter(
-		(knowledgeBase) => knowledgeBase.origin !== "built_in",
-	);
+	const userKnowledgeBases = data.knowledgeBases.filter(isUserKnowledgeBase);
 	const userKnowledgeBaseIds = new Set(userKnowledgeBases.map(({ id }) => id));
 	const indexedIds = new Set(
 		userKnowledgeBases

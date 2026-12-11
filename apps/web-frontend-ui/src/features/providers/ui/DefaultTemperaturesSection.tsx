@@ -44,29 +44,28 @@ function TemperatureSettings({ saved }: { saved: DefaultTemperatures }) {
 		updateTemperatures.mutate(edited, { onSuccess: () => setDrafts({}) });
 	return (
 		<>
-			{reads.map(({ step, draft, read }) => (
-				<NumberSetting
-					key={step.name}
-					id={`default-${step.name}`}
-					title={step.label}
-					hint={step.hint}
-					recommendation={`From ${TEMPERATURE_RANGE.minimum} to ${TEMPERATURE_RANGE.maximum}`}
-					defaultText={String(BUILT_IN_TEMPERATURES[step.name])}
-					draft={draft}
-					value={read.ok ? read.value : BUILT_IN_TEMPERATURES[step.name]}
-					defaultValue={BUILT_IN_TEMPERATURES[step.name]}
-					range={TEMPERATURE_RANGE}
-					invalid={!read.ok}
-					error={read.ok ? undefined : read.message}
-					isChanged={
-						!read.ok || read.value !== BUILT_IN_TEMPERATURES[step.name]
-					}
-					onDraftChange={(nextDraft) => setDraft(step.name, nextDraft)}
-					onRestore={() =>
-						setDraft(step.name, String(BUILT_IN_TEMPERATURES[step.name]))
-					}
-				/>
-			))}
+			{reads.map(({ step, draft, read }) => {
+				const builtInTemperature = BUILT_IN_TEMPERATURES[step.name];
+				return (
+					<NumberSetting
+						key={step.name}
+						id={`default-${step.name}`}
+						title={step.label}
+						hint={step.hint}
+						recommendation={`From ${TEMPERATURE_RANGE.minimum} to ${TEMPERATURE_RANGE.maximum}`}
+						defaultText={String(builtInTemperature)}
+						draft={draft}
+						value={read.ok ? read.value : builtInTemperature}
+						defaultValue={builtInTemperature}
+						range={TEMPERATURE_RANGE}
+						invalid={!read.ok}
+						error={read.ok ? undefined : read.message}
+						isChanged={!read.ok || read.value !== builtInTemperature}
+						onDraftChange={(nextDraft) => setDraft(step.name, nextDraft)}
+						onRestore={() => setDraft(step.name, String(builtInTemperature))}
+					/>
+				);
+			})}
 			<div className="model-calls-actions">
 				<Button
 					type="button"
@@ -91,7 +90,6 @@ function TemperatureSettings({ saved }: { saved: DefaultTemperatures }) {
 	);
 }
 
-/** The temperature of each model step that a contender does not set itself. */
 export function DefaultTemperaturesSection() {
 	const temperatures = useQuery(defaultTemperaturesQueryOptions());
 	return (

@@ -11,7 +11,11 @@ import {
 	roleDefaultsQueryOptions,
 } from "@/features/providers";
 import { testsetsQueryOptions } from "@/features/testsets";
-import { type OnboardingStep, onboardingStepsOf } from "./onboarding-steps";
+import {
+	isUserKnowledgeBase,
+	type OnboardingStep,
+	onboardingStepsOf,
+} from "./onboarding-steps";
 
 export interface OnboardingProgress {
 	steps: OnboardingStep[];
@@ -30,19 +34,18 @@ export function useOnboarding(): OnboardingProgress | null {
 	const testsets = useQuery(testsetsQueryOptions());
 	const experiments = useQuery(experimentsQueryOptions());
 	const userKnowledgeBaseIds = (knowledgeBases.data ?? [])
-		.filter((knowledgeBase) => knowledgeBase.origin !== "built_in")
+		.filter(isUserKnowledgeBase)
 		.map((knowledgeBase) => knowledgeBase.id);
 	const readyIndexCounts = useReadyIndexCounts(userKnowledgeBaseIds);
 
-	if (
-		!roleDefaults.data ||
-		!connections.data ||
-		!mcpStatus.data ||
-		!knowledgeBases.data ||
-		!testsets.data ||
-		!experiments.data
-	)
-		return null;
+	const isEveryListLoaded =
+		roleDefaults.data &&
+		connections.data &&
+		mcpStatus.data &&
+		knowledgeBases.data &&
+		testsets.data &&
+		experiments.data;
+	if (!isEveryListLoaded) return null;
 	const steps = onboardingStepsOf({
 		roleDefaults: roleDefaults.data,
 		connections: connections.data,

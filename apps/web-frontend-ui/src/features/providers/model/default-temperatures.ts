@@ -52,7 +52,6 @@ export type TemperatureRead =
 
 const DECIMAL_PATTERN = /^\d+(\.\d+)?$/;
 
-/** Reads a typed temperature, or says which values are allowed. */
 export function readTemperature(text: string, label: string): TemperatureRead {
 	const trimmedText = text.trim();
 	const value = Number(trimmedText);
