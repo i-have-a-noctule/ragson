@@ -1,0 +1,679 @@
+---
+/*
+ * The Ragson landing, option 7 "The pipeline" with hero 4 "Marble stage": the pipeline blocks
+ * render fills the hero and the nine stages sit on its floor line. Below, one teal spine runs down
+ * the page and every stage node opens into the feature that serves it. Teal is used only for the
+ * diagram. Every icon is a Ragson drawing (src/icons) and every vendor shows its official mark.
+ */
+import Icon from "../components/Icon.astro";
+import Logo from "../components/Logo.astro";
+import { AGENT_PAIRS, MCP_PORT, setupHtml } from "../data/agent-pairs";
+import { type LogoKey, PROVIDERS, STORES } from "../data/logos";
+import type { IconName } from "../icons/icon-drawings";
+import "../styles/landing.css";
+
+const REPOSITORY = "https://github.com/i-have-a-noctule/ragson";
+
+const STAGES: readonly { id: string; label: string; icon: IconName; llm?: boolean }[] = [
+	{ id: "documents", label: "Documents", icon: "document" },
+	{ id: "index", label: "Chunk and index", icon: "chunks" },
+	{ id: "enrich", label: "Query enrichment", icon: "sparkles", llm: true },
+	{ id: "retrieve", label: "Retrieve", icon: "search" },
+	{ id: "rerank", label: "Rerank", icon: "rank" },
+	{ id: "answer", label: "Answer", icon: "answer", llm: true },
+	{ id: "judge", label: "Judge", icon: "scale", llm: true },
+	{ id: "audit", label: "Audit", icon: "eye" },
+	{ id: "verdict", label: "Verdict", icon: "trophy" },
+];
+
+/** The marble render cut into layers (public/img/marble): each block in percent of the 1360 x 768 render. */
+const MARBLE_BLOCKS: readonly { x: number; y: number; w: number; h: number }[] = [
+	{ x: 15.882, y: 41.016, w: 13.309, h: 22.526 },
+	{ x: 29.191, y: 41.016, w: 13.897, h: 22.526 },
+	{ x: 43.088, y: 41.016, w: 14.559, h: 22.526 },
+	{ x: 57.647, y: 32.552, w: 14.044, h: 22.917 },
+	{ x: 71.691, y: 41.016, w: 14.485, h: 22.526 },
+];
+const MARBLE_SWAPPED_BLOCK = 4;
+const layerBox = (box: { x: number; y: number; w: number; h: number }) => `--x:${box.x};--y:${box.y};--w:${box.w};--h:${box.h}`;
+
+/** Every store type of the server's infrastructure catalog: the index stores and the app databases. */
+const HERO_STORES: readonly { key: LogoKey; label: string; role: string }[] = [
+	...STORES,
+	{ key: "sqlite", label: "SQLite", role: "App database" },
+	{ key: "postgresql", label: "PostgreSQL", role: "App database" },
+];
+
+const EMBEDDINGS: readonly { label: string; logo: LogoKey }[] = [
+	{ label: "BGE-M3", logo: "baai" },
+	{ label: "Qwen3 Embedding 0.6B", logo: "qwen" },
+	{ label: "nomic-embed-text v1.5", logo: "huggingFace" },
+	{ label: "multilingual-e5-large", logo: "microsoft" },
+	{ label: "mxbai-embed-large v1", logo: "huggingFace" },
+];
+
+const LOCAL_RERANKERS: readonly { label: string; logo: LogoKey }[] = [
+	{ label: "BGE reranker v2 M3", logo: "baai" },
+	{ label: "ms-marco MiniLM L-6 v2", logo: "huggingFace" },
+	{ label: "mxbai-rerank base v1", logo: "huggingFace" },
+];
+
+/** Hosted rerankers of the provider catalog (Cohere, Voyage AI, Jina AI), billed by the provider. */
+const HOSTED_RERANKERS: readonly { label: string; logo: LogoKey }[] = [
+	{ label: "Cohere rerank-v4.0-pro", logo: "cohere" },
+	{ label: "Cohere rerank-v4.0-fast", logo: "cohere" },
+	{ label: "Cohere rerank-v3.5", logo: "cohere" },
+	{ label: "Voyage rerank-2.5", logo: "voyage" },
+	{ label: "Voyage rerank-2.5-lite", logo: "voyage" },
+	{ label: "Jina reranker v2 multilingual", logo: "jina" },
+];
+
+/*
+ * Query enrichment: what each technique does to one sample question, as retrieval receives it.
+ * Routing asks the shared decision model; the other techniques ask the enrichment model, which
+ * falls back to the answer model. The step names are the trace steps of the server.
+ */
+const ENRICHMENT_QUESTION = "What did the Lisbon office spend on travel in Q3, and who approved it?";
+
+type EnrichmentOutput =
+	| { kind: "folders"; folders: readonly { path: string; kept: boolean }[] }
+	| { kind: "searches"; searches: readonly string[] }
+	| { kind: "terms"; terms: readonly string[] }
+	| { kind: "draft"; draft: string };
+
+const ENRICHMENT: readonly {
+	id: string;
+	label: string;
+	detail: string;
+	icon: IconName;
+	model: "decision" | "enrichment";
+	output: EnrichmentOutput;
+	result: string;
+}[] = [
+	{
+		id: "routing",
+		label: "Routing",
+		detail: "Sends the question to the root folders that can answer it.",
+		icon: "route",
+		model: "decision",
+		output: {
+			kind: "folders",
+			folders: [
+				{ path: "finance/", kept: true },
+				{ path: "people/", kept: false },
+				{ path: "legal/", kept: false },
+				{ path: "engineering/", kept: false },
+			],
+		},
+		result: "1 search, inside finance/",
+	},
+	{
+		id: "rewriting",
+		label: "Rewriting",
+		detail: "Rewrites the question in the words of your documents.",
+		icon: "refresh",
+		model: "enrichment",
+		output: { kind: "searches", searches: ["Lisbon office Q3 travel expense report and approver"] },
+		result: "1 search, in the words of the documents",
+	},
+	{
+		id: "decomposition",
+		label: "Decomposition",
+		detail: "Splits a question with two parts into two searches.",
+		icon: "split",
+		model: "enrichment",
+		output: { kind: "searches", searches: ["Lisbon office travel spend in Q3", "Who approves travel expenses for the Lisbon office"] },
+		result: "2 searches, one for each part",
+	},
+	{
+		id: "expansion",
+		label: "Expansion",
+		detail: "Adds the synonyms and related terms to the search.",
+		icon: "plus",
+		model: "enrichment",
+		output: { kind: "terms", terms: ["travel expenses", "trip costs", "per diem", "expense report", "sign-off", "budget owner"] },
+		result: "1 search, with 6 related terms",
+	},
+	{
+		id: "hypothetical_answer",
+		label: "Hypothetical answer",
+		detail: "Writes a draft answer and searches with it.",
+		icon: "answer",
+		model: "enrichment",
+		output: {
+			kind: "draft",
+			draft: "In Q3 the Lisbon office spent its travel budget on client visits and two conferences. The regional finance lead approved each expense report.",
+		},
+		result: "1 search, with the draft as its embedding",
+	},
+];
+
+const ENRICHMENT_MODELS = {
+	decision: { role: "Decision model", name: "JEV by TypeSafe" },
+	enrichment: { role: "Enrichment model", name: "Claude Haiku 5.5" },
+} as const;
+
+/* Each word becomes a span with its index, so the output writes in word by word. */
+const words = (sentence: string) => sentence.split(" ").map((word, index) => ({ word, index }));
+
+const DETERMINISTIC_METRICS: readonly { name: string; detail: string }[] = [
+	{ name: "Source recall", detail: "Expected sources that retrieval found" },
+	{ name: "Hit rate@k", detail: "A right passage in the top k" },
+	{ name: "Precision@k", detail: "Right passages among the top k" },
+	{ name: "MRR", detail: "How high the first right passage ranks" },
+	{ name: "nDCG", detail: "The whole ranking, weighted by position" },
+	{ name: "ROUGE-L", detail: "Overlap with the expected answer" },
+	{ name: "Unsupported figures", detail: "Numbers that no passage contains" },
+	{ name: "Hallucinated characters", detail: "Text that a local LettuceDetect model flags" },
+];
+
+const JUDGE_CRITERIA: readonly { name: string; detail: string }[] = [
+	{ name: "Correctness", detail: "Does the answer match the expected answer?" },
+	{ name: "Completeness", detail: "Does it cover every part of the expected answer?" },
+	{ name: "Faithfulness", detail: "Does every claim come from the retrieved passages?" },
+	{ name: "Relevance", detail: "Does it answer the question that was asked?" },
+];
+
+/* One sample answer, scored: JEV returns a probability for each criterion. */
+const SAMPLE_JUDGEMENT: readonly { name: string; value: number }[] = [
+	{ name: "Correctness", value: 0.97 },
+	{ name: "Completeness", value: 0.84 },
+];
+const SAMPLE_METRICS: readonly { name: string; value: string }[] = [
+	{ name: "Source recall", value: "1.00" },
+	{ name: "MRR", value: "0.50" },
+	{ name: "nDCG", value: "0.81" },
+	{ name: "Unsupported figures", value: "0" },
+];
+
+---
+
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Ragson: compare RAG pipelines on one test set</title>
+		<meta name="description" content="Follow one RAG pipeline from your documents to a verdict. Every stage is swappable, scored and audited." />
+		<link rel="icon" href="/brand/favicon.svg" type="image/svg+xml" />
+		<meta property="og:title" content="Ragson" />
+		<meta property="og:description" content="Compare RAG pipelines on one test set." />
+		<meta property="og:image" content="/brand/og-image.png" />
+	</head>
+	<body>
+		<header class="nav" data-nav>
+			<div class="wrap nav-inner">
+				<a class="nav-logo" href="#top" aria-label="Ragson home"><img src="/brand/ragson-logo-horizontal-on-dark.svg" alt="Ragson" /></a>
+				<nav class="nav-links" aria-label="Stages">
+					<span class="nav-indicator" aria-hidden="true"></span>
+					<a href="#documents" data-nav-link>Documents</a>
+					<a href="#enrich" data-nav-link>Enrichment</a>
+					<a href="#retrieve" data-nav-link>Retrieve</a>
+					<a href="#rerank" data-nav-link>Rerank</a>
+					<a href="#judge" data-nav-link>Judge</a>
+					<a href="#audit" data-nav-link>Audit</a>
+					<a href="#verdict" data-nav-link>Start</a>
+				</nav>
+				<a class="btn btn-quiet btn-sm nav-github" href={REPOSITORY}><Logo logo="github" />GitHub<Icon name="external-link" /></a>
+			</div>
+		</header>
+
+		<main id="top">
+			<section class="hero hero-marble" aria-labelledby="hero-title">
+				<div class="marble" aria-hidden="true">
+					<div class="marble-scene">
+						<img class="marble-stage" src="/img/marble/stage.webp" alt="" />
+						<img class="marble-layer marble-slot" src="/img/marble/slot.webp" alt="" style={layerBox({ x: 57.647, y: 55.469, w: 14.044, h: 8.073 })} />
+						{
+							MARBLE_BLOCKS.map((block, index) => (
+								<img
+									class:list={["marble-layer marble-block", { "is-swapped": index + 1 === MARBLE_SWAPPED_BLOCK }]}
+									src={`/img/marble/block-${index + 1}.webp`}
+									alt=""
+									style={`${layerBox(block)};--i:${index}`}
+								/>
+							))
+						}
+					</div>
+				</div>
+				<div class="wrap marble-copy">
+					<span class="eyebrow"><Icon name="activity" />From documents to verdict</span>
+					<h1 class="display" id="hero-title">
+						Test RAG pipelines for your documents <span class="nowrap"><span class="minutes">in minutes</span>,</span> <span class="days">not days</span>.
+					</h1>
+					<p class="lede">Spend your tokens on tests, not on rebuilding the wheel.</p>
+					<div class="cta-row">
+						<a class="btn btn-primary" href="#install"><Icon name="play" />Get started</a>
+						<a class="btn btn-quiet" href={REPOSITORY}><Logo logo="github" />Star on GitHub<Icon name="external-link" /></a>
+					</div>
+				</div>
+				<nav class="flow rail" aria-label="Pipeline stages">
+					<ol>
+						{
+							STAGES.map((stage, index) => (
+								<li style={`--i:${index}`}>
+									<a href={`#${stage.id}`} class={stage.llm ? "llm" : undefined} data-stage={stage.id}>
+										<span class="station-tile"><Icon name={stage.icon} size={24} /></span>
+										{stage.label}
+									</a>
+								</li>
+							))
+						}
+					</ol>
+					<p class="flow-caption">Nine stages, one test set. Violet stages call a language model.</p>
+				</nav>
+			</section>
+
+			<div class="stack-band">
+				<p class="stack-label wrap">Works with the providers and stores you already use<span class="stack-count">{PROVIDERS.length} model providers · {HERO_STORES.length} stores</span></p>
+				<div class="marquee">
+					<ul class="marquee-track" aria-label="Model providers">
+						{
+							[0, 1].map((copy) =>
+								PROVIDERS.map((provider) => (
+									<li aria-hidden={copy === 1 ? "true" : undefined}>
+										{provider.logo ? <Logo logo={provider.logo} /> : <Icon name={provider.icon ?? "cloud"} />}
+										{provider.label}
+									</li>
+								)),
+							)
+						}
+					</ul>
+				</div>
+				<div class="marquee marquee-reverse">
+					<ul class="marquee-track" aria-label="Stores">
+						{
+							[0, 1, 2, 3].map((copy) =>
+								HERO_STORES.map((store) => (
+									<li aria-hidden={copy > 0 ? "true" : undefined}>
+										<Logo logo={store.key} />
+										{store.label}
+										<span class="role">{store.role}</span>
+									</li>
+								)),
+							)
+						}
+					</ul>
+				</div>
+			</div>
+
+			<div class="spine">
+				<section class="wrap stage" id="documents">
+					<span class="stage-marker"><Icon name="document" /></span>
+					<div>
+						<div class="stage-head">01 <b>Documents</b> and the agent that brings them</div>
+						<div class="stage-body">
+							<div class="stack-16" data-reveal>
+								<h2 class="h2">Let your coding agent feed the pipeline.</h2>
+								<p class="body">Ragson ships an MCP server. Your agent uploads documents, builds indexes, writes a test set and starts the experiment from the editor or the terminal you already use, with the model provider you already use.</p>
+								<ul class="logo-row host-row" aria-label="Agents that connect to the Ragson MCP server">
+									{AGENT_PAIRS.map((pair, index) => <li class={index === 0 ? "is-current" : undefined} data-host-index={index}><Logo logo={pair.host.logo} />{pair.host.label}</li>)}
+								</ul>
+								<div class="canvas terminal mcp-connect" id="mcp-cmd" data-copy-text={AGENT_PAIRS[0].setup.code} data-mcp-connect>
+									<div class="canvas-head">
+										<span class="host-mark" data-host-mark><Logo logo={AGENT_PAIRS[0].host.logo} /></span><span data-host-label>Connect {AGENT_PAIRS[0].host.label}</span><button class="btn btn-quiet btn-sm copy-btn" data-copy data-copy-target="#mcp-cmd" aria-label="Copy"><Icon name="copy" /><span data-copy-label>Copy</span></button>
+									</div>
+									<pre data-host-setup set:html={setupHtml(AGENT_PAIRS[0])} />
+								</div>
+								<p class="footnote"><Icon name="terminal" />Replace <span class="mono">{MCP_PORT}</span> with the port of your Ragson MCP server.</p>
+							</div>
+							<div class="canvas agent-chat" data-reveal>
+								<div class="canvas-head">
+									<span class="provider-cycle" data-provider-cycle aria-hidden="true"></span>
+									<span>Your agent, with Ragson</span>
+									<span class="meta provider-name" data-provider-name>Any AI provider</span>
+								</div>
+								<div class="canvas-body"><div data-chat></div></div>
+							</div>
+						</div>
+					</div>
+				</section>
+
+				<section class="wrap stage" id="index">
+					<span class="stage-marker"><Icon name="chunks" /></span>
+					<div>
+						<div class="stage-head">02 <b>Chunk and index</b></div>
+						<div class="stage-body">
+							<div class="stack-16" data-reveal>
+								<h2 class="h2">Index it six ways, in the store you already run.</h2>
+								<p class="body">Pick a chunker, an embedding model and a store. Local embedding models run on your machine with no key. One index can live in two stores, so the store is a contender too.</p>
+								<div>
+									<h3 class="stack-label"><Icon name="chunks" />Chunkers</h3>
+									<ul class="list-dash">
+										{["Whole document", "Fixed size", "Recursive", "Sentence", "Markdown headings", "Semantic"].map((name) => <li><Icon name="check" />{name}</li>)}
+									</ul>
+								</div>
+							</div>
+							<div class="stack-16" data-reveal>
+								<img src="/img/infra-local-cloud.webp" alt="A server rack and a glass cloud on marble pedestals, linked by a thin line" style="border-radius:12px" />
+								<h3 class="stack-label"><Icon name="database" />Stores</h3>
+								<ul class="logo-wall" aria-label="Vector, graph and BM25 stores">
+									{
+										STORES.map((store) => (
+											<li>
+												<Logo logo={store.key} />
+												{store.label}
+												<span class="role">{store.role}</span>
+											</li>
+										))
+									}
+								</ul>
+								<p class="body" style="font-size:14px">Docker starts Qdrant, Memgraph and PostgreSQL locally. Point a connection at your cloud instance when you are ready.</p>
+								<div class="chips">
+									{EMBEDDINGS.map((model) => <span class="chip chip-mono"><Logo logo={model.logo} />{model.label}</span>)}
+									<span class="chip chip-brand">11 local embedding models</span>
+								</div>
+							</div>
+						</div>
+					</div>
+				</section>
+
+				<section class="wrap stage" id="enrich">
+					<span class="stage-marker llm"><Icon name="sparkles" /></span>
+					<div>
+						<div class="stage-head">03 <b>Query enrichment</b></div>
+						<div class="stage-body single">
+							<div class="stack-16" data-reveal>
+								<h2 class="h2">Turn a technique on. See if it earns its call.</h2>
+								<p class="body">Routing to root folders, rewriting, decomposition, expansion and hypothetical answer change only what retrieval searches. The answer and the judge keep the original question, so the comparison stays honest.</p>
+								<div class="enrich-lab" data-enrich>
+									<div class="enrich-tabs" role="tablist" aria-label="Query enrichment techniques" aria-orientation="vertical">
+										{
+											ENRICHMENT.map((technique, index) => (
+												<button
+													class:list={["enrich-tab", { "is-current": index === 0 }]}
+													type="button"
+													role="tab"
+													id={`enrich-tab-${technique.id}`}
+													aria-controls={`enrich-panel-${technique.id}`}
+													aria-selected={index === 0 ? "true" : "false"}
+													tabindex={index === 0 ? 0 : -1}
+													data-enrich-tab={index}
+												>
+													<span class="enrich-tab-icon"><Icon name={technique.icon} /></span>
+													<span class="enrich-tab-text">
+														<b>{technique.label}</b>
+														<span>{technique.detail}</span>
+													</span>
+													<span class="enrich-tab-step mono">{String(index + 1).padStart(2, "0")}</span>
+													<span class="enrich-tab-progress" aria-hidden="true"></span>
+												</button>
+											))
+										}
+									</div>
+									<div class="canvas enrich-canvas">
+										{
+											ENRICHMENT.map((technique, index) => {
+												const model = ENRICHMENT_MODELS[technique.model];
+												const output = technique.output;
+												return (
+													<div
+														class:list={["enrich-panel", `enrich-${technique.id}`, { "is-current": index === 0 }]}
+														role="tabpanel"
+														id={`enrich-panel-${technique.id}`}
+														aria-labelledby={`enrich-tab-${technique.id}`}
+														hidden={index !== 0}
+														data-enrich-panel={index}
+													>
+														<div class="canvas-head">
+															<Icon name={technique.icon} />
+															{technique.label}
+															<span class="meta">enrich.{technique.id}</span>
+														</div>
+														<div class="enrich-flow">
+															<div class="enrich-row">
+																<span class="enrich-label">Question</span>
+																<p class="enrich-question">{ENRICHMENT_QUESTION}</p>
+															</div>
+															<div class="enrich-wire" aria-hidden="true">
+																<span class="enrich-wire-line"></span>
+																<span class="enrich-model">
+																	{technique.model === "decision" ? <Icon name="scale" /> : <Logo logo="claude" />}
+																	<span>{model.role}</span>
+																	<span class="mono">{model.name}</span>
+																</span>
+															</div>
+															<div class="enrich-row">
+																<span class="enrich-label">Retrieval searches</span>
+																{output.kind === "folders" && (
+																	<ul class="enrich-folders">
+																		{output.folders.map((folder, row) => (
+																			<li class:list={{ "is-kept": folder.kept }} style={`--i:${row}`}>
+																				<Icon name={folder.kept ? "check" : "x"} />
+																				<span class="mono">{folder.path}</span>
+																				<span class="enrich-note">{folder.kept ? "Searched" : "Skipped"}</span>
+																			</li>
+																		))}
+																	</ul>
+																)}
+																{output.kind === "searches" && (
+																	<ol class="enrich-searches">
+																		{output.searches.map((search, row) => (
+																			<li style={`--i:${row}`}>
+																				<span class="enrich-index mono">{row + 1}</span>
+																				<span class="enrich-words">
+																					{words(search).map((part) => (
+																						<span style={`--w:${part.index + row * 8}`}>{part.word} </span>
+																					))}
+																				</span>
+																			</li>
+																		))}
+																	</ol>
+																)}
+																{output.kind === "terms" && (
+																	<ol class="enrich-searches">
+																		<li style="--i:0">
+																			<span class="enrich-index mono">1</span>
+																			<div class="enrich-terms">
+																				<p class="enrich-question is-quiet">{ENRICHMENT_QUESTION}</p>
+																				<ul>
+																					{output.terms.map((term, row) => (
+																						<li class="chip chip-brand" style={`--i:${row}`}>
+																							<Icon name="plus" />
+																							{term}
+																						</li>
+																					))}
+																				</ul>
+																			</div>
+																		</li>
+																	</ol>
+																)}
+																{output.kind === "draft" && (
+																	<p class="enrich-draft">
+																		<span class="enrich-draft-tag">Draft answer</span>
+																		<span class="enrich-words">
+																			{words(output.draft).map((part) => (
+																				<span style={`--w:${part.index}`}>{part.word} </span>
+																			))}
+																		</span>
+																	</p>
+																)}
+															</div>
+														</div>
+														<dl class="enrich-facts">
+															<div>
+																<dt><Icon name="search" />Retrieval</dt>
+																<dd>{technique.result}</dd>
+															</div>
+															<div>
+																<dt><Icon name="eye" />Answer and judge</dt>
+																<dd>The original question</dd>
+															</div>
+														</dl>
+													</div>
+												);
+											})
+										}
+									</div>
+								</div>
+							</div>
+						</div>
+					</div>
+				</section>
+
+				<section class="wrap stage" id="retrieve">
+					<span class="stage-marker"><Icon name="search" /></span>
+					<div>
+						<div class="stage-head">04 <b>Retrieve</b> with a prebuilt architecture</div>
+						<div class="stage-body single">
+							<div class="stack-16" data-reveal>
+								<h2 class="h2">Six architectures, ready to compare.</h2>
+								<p class="body">Six architectures are ready: Simple, Hybrid BM25, Hybrid BM25 + rerank, Evidence judge, Knowledge graph and Agentic. Every stage is a setting of a contender. Build an experiment below: change the architecture, toggle enrichment, step <span class="mono">top_k</span>, add a contender or sweep one value.</p>
+							</div>
+							<div data-builder data-reveal></div>
+						</div>
+					</div>
+				</section>
+
+				<section class="wrap stage" id="rerank">
+					<span class="stage-marker"><Icon name="rank" /></span>
+					<div>
+						<div class="stage-head">05 <b>Rerank</b></div>
+						<div class="stage-body">
+							<div class="stack-16" data-reveal>
+								<h2 class="h2">Rerank locally, or with the model you pay for.</h2>
+								<p class="body">Three rerankers download from the console and run on your machine at no cost. Compare them with a hosted reranker from Cohere, Voyage AI or Jina AI on the same candidates, and see if the paid one earns its price.</p>
+							</div>
+							<div class="reranker-groups" data-reveal>
+								<div>
+									<h3 class="stack-label"><Icon name="download" />Local, no key</h3>
+									<ul class="list-dash mono">
+										{LOCAL_RERANKERS.map((model) => <li><Logo logo={model.logo} />{model.label}</li>)}
+									</ul>
+								</div>
+								<div>
+									<h3 class="stack-label"><Icon name="coins" />Hosted, with your API key</h3>
+									<ul class="list-dash mono">
+										{HOSTED_RERANKERS.map((model) => <li><Logo logo={model.logo} />{model.label}</li>)}
+									</ul>
+								</div>
+							</div>
+						</div>
+					</div>
+				</section>
+
+				<section class="wrap stage" id="answer">
+					<span class="stage-marker llm"><Icon name="answer" /></span>
+					<div>
+						<div class="stage-head">06 <b>Answer</b> with your own keys</div>
+						<div class="stage-body">
+							<div class="stack-16" data-reveal>
+								<h2 class="h2">Use the providers you already pay for.</h2>
+								<p class="body">Connect any provider below. Keys stay encrypted on your machine.</p>
+							</div>
+							<div class="stack-16" data-reveal>
+								<p class="body" style="font-size:14px">Choose a default model for each role. A contender can override any of them.</p>
+								<div class="cols">
+									<ul class="list-dash"><li><Icon name="answer" />LLM</li><li><Icon name="chunks" />Embedding</li><li><Icon name="rank" />Rerank</li></ul>
+									<ul class="list-dash"><li><Icon name="scale" />Judge</li><li><Icon name="sparkles" />Enrichment LLM</li><li><Icon name="shield" />Evidence judge LLM</li></ul>
+								</div>
+							</div>
+							<ul class="logo-wall provider-wall" aria-label="Model providers" data-reveal>
+								{PROVIDERS.map((provider) => <li>{provider.logo ? <Logo logo={provider.logo} /> : <Icon name={provider.icon ?? "cloud"} />}{provider.label}</li>)}
+							</ul>
+						</div>
+					</div>
+				</section>
+
+				<section class="wrap stage" id="judge">
+					<span class="stage-marker llm"><Icon name="scale" /></span>
+					<div>
+						<div class="stage-head">07 <b>Judge</b> with evals out of the box</div>
+						<div class="stage-body">
+							<div class="stack-16" data-reveal>
+								<h2 class="h2">Two kinds of evidence on every answer.</h2>
+								<p class="body">Free metrics from the passages first. Then one call per answer to <b class="strong">JEV</b>, the decision model by TypeSafe: it returns a probability for each criterion, not a paragraph. One judge scores every contender.</p>
+							</div>
+							<div class="judge-card canvas" data-reveal>
+								<div class="canvas-head"><Icon name="scale" /><span>One answer, judged</span><span class="chip" style="height:22px;margin-left:8px">Sample data</span><span class="meta">case 17</span></div>
+								<div class="canvas-body judge-body">
+									<div class="judge-block">
+										<p class="judge-label"><Icon name="scale" />JEV by TypeSafe<span class="subtle">probability</span></p>
+										{
+											SAMPLE_JUDGEMENT.map((row) => (
+												<div class="judge-row">
+													<span>{row.name}</span>
+													<span class="meter best"><i style={`--value:${row.value * 100}%`} /></span>
+													<span class="score best">{row.value.toFixed(2)}</span>
+												</div>
+											))
+										}
+									</div>
+									<div class="judge-block">
+										<p class="judge-label"><Icon name="hash" />Deterministic<span class="subtle">no model call</span></p>
+										<dl class="judge-figures">
+											{SAMPLE_METRICS.map((metric) => <div><dt>{metric.name}</dt><dd>{metric.value}</dd></div>)}
+										</dl>
+									</div>
+								</div>
+							</div>
+							<div class="metric-columns" data-reveal>
+								<div>
+									<h3 class="stack-label"><Icon name="hash" />Deterministic, no model call</h3>
+									<dl class="metric-list">
+										{DETERMINISTIC_METRICS.map((metric) => <div><dt>{metric.name}</dt><dd>{metric.detail}</dd></div>)}
+									</dl>
+								</div>
+								<div>
+									<h3 class="stack-label"><Icon name="scale" />JEV judge, one call per answer</h3>
+									<dl class="metric-list">
+										{JUDGE_CRITERIA.map((criterion) => <div><dt>{criterion.name}</dt><dd>{criterion.detail}</dd></div>)}
+									</dl>
+									<p class="footnote"><Icon name="answer" />With an expected answer, JEV scores correctness and completeness. Without one, it scores faithfulness and relevance.</p>
+								</div>
+							</div>
+						</div>
+					</div>
+				</section>
+
+				<section class="wrap stage" id="audit">
+					<span class="stage-marker"><Icon name="eye" /></span>
+					<div>
+						<div class="stage-head">08 <b>Audit</b> every execution</div>
+						<div class="stage-body">
+							<div class="stack-16" data-reveal>
+								<h2 class="h2">Open any answer and walk back up the pipeline.</h2>
+								<p class="body">Ragson keeps the search queries, the passages with score and rank, what each stage dropped and why, the prompt sent to the model, the answer and the time of every stage. You read it in the console; your agent reads it with <span class="mono violet">get_run_audit</span>.</p>
+							</div>
+							<div data-trace data-reveal></div>
+						</div>
+					</div>
+				</section>
+
+				<section class="wrap stage" id="verdict">
+					<span class="stage-marker"><Icon name="trophy" /></span>
+					<div>
+						<div class="stage-head">09 <b>Verdict</b> and how to get there</div>
+						<div class="stage-body">
+							<div class="stack-16" data-reveal>
+								<h2 class="h2">One verdict. Five commands away.</h2>
+								<p class="body">Who answers best and by how much over the baseline, the fastest, the cheapest, and the win rate of every pairing. You need Python 3.12+, uv, Node 22.12+, pnpm 10 and Docker. Or run everything in containers with <span class="mono">make up</span>.</p>
+								<div data-verdict></div>
+							</div>
+							<div class="stack-16" data-reveal>
+								<div class="canvas terminal" id="install" data-terminal>
+									<div class="canvas-head">
+										<span class="window-dots"><i></i><i></i><i></i></span><span class="meta">~/ragson</span><button class="btn btn-quiet btn-sm" data-copy data-copy-target="#install" aria-label="Copy" style="margin-left:12px"><Icon name="copy" /><span data-copy-label>Copy</span></button>
+									</div>
+								</div>
+								<div class="cta-row" style="justify-content:flex-start;margin:0">
+									<a class="btn btn-secondary" href={REPOSITORY}><Logo logo="github" />Clone Ragson on GitHub<Icon name="external-link" /></a>
+								</div>
+							</div>
+						</div>
+					</div>
+				</section>
+			</div>
+		</main>
+
+		<footer class="footer">
+			<div class="wrap footer-inner">
+				<img src="/brand/ragson-logo-horizontal-on-dark.svg" alt="Ragson" />
+				<span>Compare RAG pipelines on one test set.</span>
+				<a href={REPOSITORY} style="margin-left:auto;display:inline-flex;gap:6px;align-items:center"><Logo logo="github" />GitHub<Icon name="external-link" /></a>
+			</div>
+		</footer>
+
+		<script src="../scripts/landing.js"></script>
+	</body>
+</html>

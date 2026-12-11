@@ -20,6 +20,7 @@ Monorepo: a uv workspace (root `pyproject.toml`) for Python and a pnpm workspace
 | `packages/rag-sdk` | `rag-sdk` | `rag_sdk` | Open-source, framework-free RAG primitives: contracts (ABCs), schemas, vendor integrations behind optional extras, and test fakes |
 | `apps/server` | `rag-server` | `rag_server` | FastAPI app: HTTP API, composition root, orchestration, persistence, connection management |
 | `apps/web-frontend-ui` | `web-frontend-ui` | — | Vite + TanStack Router/Query UI; see `apps/web-frontend-ui/project-architecture.md` and the root `DESIGN.md` (tokens and roles in `apps/web-frontend-ui/src/shared/styles/tokens.css`). Brand assets (logos, icons, favicon, social card, loaders) live in `apps/web-frontend-ui/public/brand/`, described in its `README.md` |
+| `apps/site` | `site` | — | Astro + Starlight public site: the landing page at `/` (Starlight is set up for the documentation, which has no pages yet), static for Cloudflare Pages; see `apps/site/README.md`. Its icons follow `ICONS.md` and its vendor marks come from `apps/web-frontend-ui/public/logos` |
 
 **Every change in `apps/web-frontend-ui` must follow @apps/web-frontend-ui/project-architecture.md** (layers, feature folders, backend connection, rules, and the change checklist). Check a change against it before calling it done. If a change needs to break a rule, update that document in the same change and explain why.
 

@@ -76,6 +76,19 @@
         "docs/plans/feat-experiments-runs-ui-options-061226-X"
       ],
       "port": 5181
+    },
+    {
+      "name": "site",
+      "runtimeExecutable": "/opt/homebrew/opt/node@26/bin/node",
+      "runtimeArgs": [
+        "apps/site/node_modules/astro/bin/astro.mjs",
+        "dev",
+        "--root",
+        "apps/site",
+        "--port",
+        "4321"
+      ],
+      "port": 4321
     }
   ]
 }
