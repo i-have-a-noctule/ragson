@@ -60,6 +60,13 @@ class ContenderInput(ToolOutput):
         description='A key turns a technique on, with its settings: {"expansion": {}}.',
     )
     models: ContenderModels = ContenderModels()
+    vector_store_connection_id: str | None = Field(
+        default=None,
+        description=(
+            "The vector store of the index, from list_indexes. Leave it out for the default "
+            "vector store."
+        ),
+    )
 
 
 class ExperimentInput(ToolOutput):

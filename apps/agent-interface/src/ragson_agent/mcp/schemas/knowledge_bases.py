@@ -27,6 +27,9 @@ class IndexRow(ApiReadModel):
     chunker: str | None = None
     chunks: int = 0
     embedding_model: str | None = None
+    vector_store_connection_id: str | None = None
+    vector_store_name: str | None = None
+    in_default_vector_store: bool | None = None
     error: str | None = None
     progress: ProgressView | None = None
 
@@ -35,6 +38,9 @@ class IndexToDelete(BaseModel):
     index_id: str = Field(min_length=1, description="An index id from list_indexes.")
     embedding_model: str = Field(
         min_length=1, description="The embedding model of that index, from list_indexes."
+    )
+    vector_store_connection_id: str = Field(
+        min_length=1, description="The vector store of that index, from list_indexes."
     )
 
 
@@ -97,11 +103,13 @@ class IndexBuildView(ApiReadModel):
     knowledge_base_id: str
     index_id: str
     status: str
+    vector_store_connection_id: str | None = None
 
 
 class IndexBuildState(ToolOutput):
     knowledge_base_id: str
     index_id: str
+    vector_store_connection_id: str | None
     status: str
     progress: ProgressView | None
     error: str | None

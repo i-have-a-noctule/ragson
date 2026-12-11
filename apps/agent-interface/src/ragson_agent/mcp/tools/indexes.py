@@ -21,6 +21,15 @@ MAXIMUM_PREVIEW_DOCUMENTS_PER_PAGE = 10
 
 KnowledgeBaseId = Annotated[str, Field(min_length=1, description="The knowledge base id.")]
 IndexId = Annotated[str, Field(min_length=1, description="An index id from list_indexes.")]
+VectorStoreConnectionId = Annotated[
+    str | None,
+    Field(
+        description=(
+            "A vector store connection id from list_connections or list_indexes. Leave it out "
+            "for the default vector store."
+        )
+    ),
+]
 Chunking = Annotated[
     dict[str, JsonValue],
     Field(
@@ -58,16 +67,21 @@ async def build_index(
     *,
     replace_default: bool = False,
     embedding: ProviderSelection | None = None,
+    vector_store_connection_id: VectorStoreConnectionId = None,
 ) -> IndexBuildState:
     """Build an index of a published knowledge base. Returns at once.
 
     Poll get_index_build until status is ready. A contender searches one index with the
-    embedding model it was built with. Leave embedding out to use the default embedding model.
+    embedding model it was built with, in the vector store it was built in. Leave embedding out
+    to use the default embedding model. Build the same chunking in two vector stores to compare
+    the stores; replace_default works only in the default vector store.
     """
     services = services_of(ctx)
     body: dict[str, JsonValue] = {"chunking": chunking, "replace_default": replace_default}
     if embedding is not None:
         body["embedding"] = embedding.model_dump()
+    if vector_store_connection_id is not None:
+        body["vector_store_connection_id"] = vector_store_connection_id
     with api_errors_to_tool_errors():
         submission = IndexBuildView.model_validate(
             await services.api.post(
@@ -76,13 +90,18 @@ async def build_index(
         )
     return _build_state(
         services,
-        IndexRow(index_id=submission.index_id, is_default=False, status=submission.status),
+        IndexRow(
+            index_id=submission.index_id,
+            is_default=False,
+            status=submission.status,
+            vector_store_connection_id=submission.vector_store_connection_id,
+        ),
         knowledge_base_id,
     )
 
 
 async def list_indexes(knowledge_base_id: KnowledgeBaseId, ctx: Context) -> IndexListing:
-    """List every index of a knowledge base, over every embedding model."""
+    """List every index of a knowledge base, over every embedding model and vector store."""
     services = services_of(ctx)
     return IndexListing(
         knowledge_base_id=knowledge_base_id,
@@ -92,12 +111,27 @@ async def list_indexes(knowledge_base_id: KnowledgeBaseId, ctx: Context) -> Inde
 
 
 async def get_index_build(
-    knowledge_base_id: KnowledgeBaseId, index_id: IndexId, ctx: Context
+    knowledge_base_id: KnowledgeBaseId,
+    index_id: IndexId,
+    ctx: Context,
+    vector_store_connection_id: VectorStoreConnectionId = None,
 ) -> IndexBuildState:
     """Read the state of one index build: status, progress step and error."""
     services = services_of(ctx)
     indexes = await _indexes_of(services, knowledge_base_id)
-    index = next((row for row in indexes if row.index_id == index_id), None)
+    index = next(
+        (
+            row
+            for row in indexes
+            if row.index_id == index_id
+            and (
+                row.vector_store_connection_id == vector_store_connection_id
+                if vector_store_connection_id is not None
+                else row.in_default_vector_store is not False
+            )
+        ),
+        None,
+    )
     if index is None:
         index = IndexRow(index_id=index_id, is_default=False, status="unknown")
     return _build_state(services, index, knowledge_base_id)
@@ -127,7 +161,8 @@ async def delete_indexes(
     indexes: Annotated[list[IndexToDelete], Field(min_length=1)],
     ctx: Context,
 ) -> ApiPayload:
-    """Delete indexes of a knowledge base. This cannot be undone: confirm with the user."""
+    """Delete indexes of a knowledge base, each in its vector store. This cannot be undone:
+    confirm with the user."""
     services = services_of(ctx)
     body: dict[str, JsonValue] = {"indexes": [index.model_dump() for index in indexes]}
     with api_errors_to_tool_errors():
@@ -160,12 +195,16 @@ def _build_state(
 ) -> IndexBuildState:
     next_steps = {
         "building": "Call get_index_build again until status is ready.",
-        "ready": "Ready. Use this index_id in a contender of create_experiment.",
+        "ready": (
+            "Ready. Use this index_id and vector_store_connection_id in a contender of "
+            "create_experiment."
+        ),
         "failed": f"The build failed: {index.error}.",
     }
     return IndexBuildState(
         knowledge_base_id=knowledge_base_id,
         index_id=index.index_id,
+        vector_store_connection_id=index.vector_store_connection_id,
         status=index.status,
         progress=index.progress,
         error=index.error,

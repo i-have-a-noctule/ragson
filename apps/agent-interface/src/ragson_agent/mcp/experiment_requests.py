@@ -32,4 +32,6 @@ def _contender_body(contender: ContenderInput) -> dict[str, JsonValue]:
     }
     if contender.name:
         body["name"] = contender.name
+    if contender.vector_store_connection_id:
+        body["vector_store_connection_id"] = contender.vector_store_connection_id
     return body
