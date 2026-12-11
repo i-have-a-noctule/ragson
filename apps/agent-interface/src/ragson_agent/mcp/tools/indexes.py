@@ -115,8 +115,13 @@ async def get_index_build(
     index_id: IndexId,
     ctx: Context,
     vector_store_connection_id: VectorStoreConnectionId = None,
+    embedding_model: str | None = None,
 ) -> IndexBuildState:
-    """Read the state of one index build: status, progress step and error."""
+    """Read the state of one index build: status, progress step and error.
+
+    Pass the embedding_model from list_indexes when the same index id exists under two
+    embedding models.
+    """
     services = services_of(ctx)
     indexes = await _indexes_of(services, knowledge_base_id)
     index = next(
@@ -124,6 +129,7 @@ async def get_index_build(
             row
             for row in indexes
             if row.index_id == index_id
+            and (embedding_model is None or row.embedding_model == embedding_model)
             and (
                 row.vector_store_connection_id == vector_store_connection_id
                 if vector_store_connection_id is not None

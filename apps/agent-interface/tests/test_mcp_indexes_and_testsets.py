@@ -182,3 +182,38 @@ async def test_indexes_are_built_listed_and_deleted_per_vector_store(fake_api, m
             }
         ]
     }
+
+
+async def test_an_index_build_is_read_for_the_embedding_model_it_names(fake_api, mcp_client):
+    fake_api.answer(
+        "GET",
+        "/knowledge-bases/docs/indexes",
+        [
+            {
+                "index_id": "recursive-1000-200",
+                "is_default": True,
+                "status": "ready",
+                "embedding_model": "small",
+                "in_default_vector_store": True,
+            },
+            {
+                "index_id": "recursive-1000-200",
+                "is_default": False,
+                "status": "building",
+                "embedding_model": "large",
+                "in_default_vector_store": True,
+            },
+        ],
+    )
+
+    async with mcp_client as client:
+        build = await client.call_tool(
+            "get_index_build",
+            {
+                "knowledge_base_id": "docs",
+                "index_id": "recursive-1000-200",
+                "embedding_model": "large",
+            },
+        )
+
+    assert build.structured_content["status"] == "building"
