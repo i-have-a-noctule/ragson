@@ -42,8 +42,11 @@ def collection_name_for(
     return f"{index_collections_prefix_for(default_collection)}_{index_digest}"
 
 
+# The cut can drop the index digest of a long vector name, so the digest covers the whole name too.
 def lexical_collection_name_for(vector_collection: str, vector_store_connection_id: str) -> str:
-    store_digest = short_digest(vector_store_connection_id, STORE_DIGEST_LENGTH)
+    store_digest = short_digest(
+        f"{vector_collection}@{vector_store_connection_id}", STORE_DIGEST_LENGTH
+    )
     return f"{vector_collection[:LEXICAL_COLLECTION_BASE_LENGTH]}_{store_digest}"
 
 

@@ -37,3 +37,14 @@ def test_only_lexical_names_carry_a_store_digest():
     assert not has_store_digest(variant_collection)
     assert has_store_digest(lexical_collection_name_for(default_collection, "qdrant"))
     assert has_store_digest(lexical_collection_name_for(variant_collection, "qdrant"))
+
+
+def test_every_index_of_a_long_knowledge_base_gets_its_own_lexical_name_in_one_store():
+    namer = CollectionNamer(embedding_model_name="model", vector_store_connection_id="qdrant")
+    index_ids = [f"recursive-{chunk_size}-0" for chunk_size in range(100, 2000, 100)]
+
+    lexical_collections = {
+        namer.lexical_collection_for(LONG_KNOWLEDGE_BASE_ID, index_id) for index_id in index_ids
+    }
+
+    assert len(lexical_collections) == len(index_ids)
