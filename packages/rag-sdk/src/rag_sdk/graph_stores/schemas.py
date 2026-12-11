@@ -8,6 +8,7 @@ from rag_sdk.knowledge.schemas import ConceptDoc, ConceptLink
 
 class GraphStoreName(StrEnum):
     NEO4J = "neo4j"
+    MEMGRAPH = "memgraph"
 
 
 class GraphNode(FrozenModel):

@@ -22,7 +22,7 @@ from rag_sdk.strategies.schemas import (
 
 REQUIREMENT_UNAVAILABLE_REASONS: Mapping[StrategyRequirement, str] = {
     StrategyRequirement.GRAPH_STORE: (
-        "no graph store configured; add a Neo4j connection in Infrastructure"
+        "no graph store configured; add a graph store connection in Storage"
     ),
     StrategyRequirement.RERANKER: (
         "no rerank model ready; choose one for the Rerank role in Models, or wait for its download"
