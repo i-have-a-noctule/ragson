@@ -31,6 +31,7 @@ from rag_server.application.infrastructure import factory as factory_module
 from rag_server.application.infrastructure.app_data import copy_app_data
 from rag_server.application.infrastructure.connection_testing import (
     probe_read_only_infrastructure_connections,
+    run_and_store_infrastructure_connection_test,
     run_infrastructure_connection_test,
 )
 from rag_server.application.infrastructure.errors import (
@@ -86,6 +87,7 @@ from rag_server.infrastructure.connections.environment_connections import (
 from rag_server.infrastructure.connections.errors import (
     InvalidConnectionConfigurationError,
     ReadOnlyConnectionError,
+    SecretDecryptionError,
 )
 from rag_server.infrastructure.connections.schemas import (
     ConnectionDefault,
@@ -731,6 +733,27 @@ def test_older_servers_are_rejected_and_cannot_be_activated(tmp_path, monkeypatc
         factory.vector_store(old_key)
     with pytest.raises(InfrastructureVersionNotSupportedError):
         service.update_defaults({InfrastructureKind.VECTOR_STORE: created.connection_id})
+
+
+def _fail_before_the_checks(connection_id: str, **_: object) -> None:
+    raise SecretDecryptionError(f"The saved secret of {connection_id} cannot be read.")
+
+
+def test_a_failed_connection_test_keeps_its_cause(tmp_path, monkeypatch):
+    service = make_service(tmp_path, environment={"QDRANT_URL": "http://qdrant:6333"})
+    monkeypatch.setattr(
+        connection_testing_module, "run_infrastructure_connection_test", _fail_before_the_checks
+    )
+
+    run_and_store_infrastructure_connection_test(
+        "env:qdrant", connections=service, factory=make_factory(service)
+    )
+
+    status = service.connection_status("env:qdrant")
+    (check,) = status.checks
+    assert status.state is ConnectionState.FAILING
+    assert check.succeeded is False
+    assert check.error == "The saved secret of env:qdrant cannot be read."
 
 
 def test_startup_probes_only_environment_and_builtin_connections(tmp_path, monkeypatch):
