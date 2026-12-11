@@ -1,5 +1,6 @@
 import {
 	Boxes,
+	Coins,
 	Eraser,
 	Globe,
 	KeyRound,
@@ -20,9 +21,11 @@ const FIELD_ICONS: Record<CredentialFieldView["kind"], LucideIcon> = {
 	secret: KeyRound,
 	json_secret: KeyRound,
 	model_list: Boxes,
+	model_prices: Coins,
 };
 
 const SERVICE_ACCOUNT_TEXTAREA_ROWS = 5;
+const MODEL_PRICES_TEXTAREA_ROWS = 3;
 
 interface CredentialInputProps {
 	field: CredentialFieldView;
@@ -57,6 +60,28 @@ export function CredentialInput({
 	const inputId = `credential-${field.name}`;
 	const canClear = Boolean(secretHint) && !field.required && !isCleared;
 	const label = `${field.label}${field.required ? "" : " (optional)"}`;
+
+	if (field.kind === "model_prices") {
+		return (
+			<div className="field">
+				<Label htmlFor={inputId} icon={FIELD_ICONS[field.kind]}>
+					{label}
+				</Label>
+				<Textarea
+					id={inputId}
+					rows={MODEL_PRICES_TEXTAREA_ROWS}
+					spellCheck={false}
+					value={settingValue}
+					placeholder={field.placeholder ?? undefined}
+					onChange={(event) => onSettingChange(field.name, event.target.value)}
+				/>
+				<p className="hint">
+					USD per million tokens, input / output, one model per line. Leave a
+					model out and its cost stays unknown.
+				</p>
+			</div>
+		);
+	}
 
 	if (!isSecretField(field)) {
 		return (

@@ -34,7 +34,10 @@ from rag_server.infrastructure.catalogs.schemas import (
     ProviderCredentials,
     ProviderTypeSpec,
 )
-from rag_server.infrastructure.connections.credentials import configured_model_ids
+from rag_server.infrastructure.connections.credentials import (
+    configured_model_ids,
+    configured_model_price,
+)
 from rag_server.infrastructure.connections.schemas import OpenRouterModelInfo
 
 # Direct providers name versions with dashes (claude-opus-5-5); OpenRouter uses dots (5.5).
@@ -100,11 +103,15 @@ class ProviderAdapter(ABC):
             if lists_live_models
             else []
         )
+        connection_settings = request.credentials.connection.settings
         configured_options = [
-            configured_option(spec, request.capability, model_id)
-            for model_id in configured_model_ids(
-                request.credentials.connection.settings, request.capability
+            configured_option(
+                spec,
+                request.capability,
+                model_id,
+                connection_price=configured_model_price(connection_settings, model_id),
             )
+            for model_id in configured_model_ids(connection_settings, request.capability)
         ]
         catalog_options = [] if configured_options else self.catalog_options(request)
         return deduplicated([*configured_options, *live_options, *catalog_options])

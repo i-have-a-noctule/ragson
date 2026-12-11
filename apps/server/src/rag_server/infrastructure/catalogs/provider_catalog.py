@@ -62,6 +62,17 @@ def model_ids_field(environment_variable: str) -> CredentialFieldSpec:
     )
 
 
+def model_prices_field(environment_variable: str) -> CredentialFieldSpec:
+    return CredentialFieldSpec(
+        name="model_prices",
+        label="Model prices",
+        kind=CredentialFieldKind.MODEL_PRICES,
+        required=False,
+        environment_variable=environment_variable,
+        placeholder="glm-5.3-flash: 0.15 / 0.50",
+    )
+
+
 def _api_key_provider(
     provider_type: ProviderType,
     display_name: str,
@@ -405,6 +416,7 @@ _PROVIDER_SPECS: tuple[ProviderTypeSpec, ...] = (
             ),
             api_key_field("OPENAI_COMPATIBLE_API_KEY", required=False),
             model_ids_field("OPENAI_COMPATIBLE_MODELS"),
+            model_prices_field("OPENAI_COMPATIBLE_MODEL_PRICES"),
         ),
         environment_activation_variable_sets=(("OPENAI_COMPATIBLE_API_BASE",),),
         documentation_url="https://docs.litellm.ai/docs/providers/openai_compatible",
@@ -421,6 +433,7 @@ _PROVIDER_SPECS: tuple[ProviderTypeSpec, ...] = (
             api_base_field("ANTHROPIC_COMPATIBLE_API_BASE", required=True),
             api_key_field("ANTHROPIC_COMPATIBLE_API_KEY"),
             model_ids_field("ANTHROPIC_COMPATIBLE_MODELS"),
+            model_prices_field("ANTHROPIC_COMPATIBLE_MODEL_PRICES"),
         ),
         environment_activation_variable_sets=(
             ("ANTHROPIC_COMPATIBLE_API_BASE", "ANTHROPIC_COMPATIBLE_API_KEY"),

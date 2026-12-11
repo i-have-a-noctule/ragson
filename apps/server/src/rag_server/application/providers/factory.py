@@ -21,6 +21,7 @@ from rag_server.application.providers.schemas import ResolvedRoleKey
 from rag_server.application.providers.service import ProviderConnectionService
 from rag_server.config import Settings
 from rag_server.infrastructure.catalogs.schemas import ProviderCapability, ProviderCredentials
+from rag_server.infrastructure.connections.credentials import configured_model_price
 from rag_server.infrastructure.connections.errors import UnknownConnectionError
 from rag_server.infrastructure.local_models.local_model_manager import LocalModelManager
 
@@ -107,6 +108,7 @@ class ProviderFactory:
             random_seed=self._settings.execution_random_seed,
             generation_options=generation_options,
             accepts_temperature=accepts_temperature(call_arguments.model),
+            connection_price=configured_model_price(credentials.connection.settings, model),
             tracing=tracing,
         )
 

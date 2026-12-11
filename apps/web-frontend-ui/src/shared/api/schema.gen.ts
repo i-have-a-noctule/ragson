@@ -1893,7 +1893,7 @@ export interface components {
          * CredentialFieldKind
          * @enum {string}
          */
-        CredentialFieldKind: "text" | "secret" | "url" | "json_secret" | "model_list";
+        CredentialFieldKind: "text" | "secret" | "url" | "json_secret" | "model_list" | "model_prices";
         /** CredentialFieldView */
         CredentialFieldView: {
             /** Environment Variable */

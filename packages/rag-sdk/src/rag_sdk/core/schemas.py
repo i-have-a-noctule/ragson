@@ -46,6 +46,17 @@ class ModelUsage(FrozenModel):
         )
 
 
+class ModelPrice(FrozenModel):
+    input_cost_per_token: float = Field(ge=0)
+    output_cost_per_token: float = Field(ge=0)
+
+    def cost_usd(self, *, prompt_tokens: int, completion_tokens: int) -> float:
+        return (
+            prompt_tokens * self.input_cost_per_token
+            + completion_tokens * self.output_cost_per_token
+        )
+
+
 class TokenUsage(FrozenModel):
     prompt_tokens: int = 0
     completion_tokens: int = 0

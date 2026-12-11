@@ -4,7 +4,7 @@ from urllib.parse import urlsplit
 
 from pydantic import JsonValue, TypeAdapter, ValidationError
 
-from rag_sdk.core.schemas import JsonObject
+from rag_sdk.core.schemas import JsonObject, ModelPrice
 from rag_server.infrastructure.catalogs.provider_catalog import PROVIDER_CATALOG
 from rag_server.infrastructure.catalogs.schemas import (
     LANGUAGE_MODEL_CAPABILITIES,
@@ -39,6 +39,15 @@ VERTEX_CREDENTIALS_PATH_SETTING = "vertex_credentials_path"
 MODEL_IDS_FIELD = "models"
 MODEL_ID_SEPARATORS = re.compile(r"[,\n]")
 MODEL_ID_JOINER = ", "
+MODEL_PRICES_FIELD = "model_prices"
+MODEL_PRICE_LINE = re.compile(
+    r"^(?P<model>.+?)\s*:\s*(?P<input>\d+(?:\.\d+)?)\s*/\s*(?P<output>\d+(?:\.\d+)?)$"
+)
+TOKENS_PER_MILLION = 1_000_000
+UNPRICED_LINE_MESSAGE = (
+    "model_prices line {line_number} must read 'model-id: input / output', "
+    "in USD per million tokens"
+)
 
 service_account_adapter = TypeAdapter(dict[str, JsonValue])
 AWS_ACCESS_KEY_ID_FIELD = "aws_access_key_id"
@@ -84,6 +93,33 @@ def normalized_model_ids(raw_model_ids: str) -> str:
     return MODEL_ID_JOINER.join(parse_model_ids(raw_model_ids))
 
 
+def parse_model_prices(raw_model_prices: str) -> dict[str, ModelPrice]:
+    """Each line is 'model-id: input / output', in USD per million tokens."""
+    prices: dict[str, ModelPrice] = {}
+    for line_number, line in enumerate(raw_model_prices.splitlines(), start=1):
+        if not line.strip():
+            continue
+        price_line = MODEL_PRICE_LINE.match(line.strip())
+        if price_line is None:
+            raise InvalidConnectionConfigurationError(
+                UNPRICED_LINE_MESSAGE.format(line_number=line_number)
+            )
+        prices[price_line["model"]] = ModelPrice(
+            input_cost_per_token=float(price_line["input"]) / TOKENS_PER_MILLION,
+            output_cost_per_token=float(price_line["output"]) / TOKENS_PER_MILLION,
+        )
+    return prices
+
+
+def normalized_model_prices(raw_model_prices: str) -> str:
+    parse_model_prices(raw_model_prices)
+    return "\n".join(line.strip() for line in raw_model_prices.splitlines() if line.strip())
+
+
+def configured_model_price(settings: Mapping[str, str], model: str) -> ModelPrice | None:
+    return parse_model_prices(settings.get(MODEL_PRICES_FIELD, "")).get(model)
+
+
 def configured_model_ids(
     settings: Mapping[str, str], capability: ProviderCapability
 ) -> tuple[str, ...]:
@@ -102,7 +138,11 @@ def credential_field_arguments(
             if field_spec.is_secret
             else credentials.connection.settings.get(field_spec.name)
         )
-        if not field_value or field_spec.kind is CredentialFieldKind.MODEL_LIST:
+        is_ragson_only_field = field_spec.kind in (
+            CredentialFieldKind.MODEL_LIST,
+            CredentialFieldKind.MODEL_PRICES,
+        )
+        if not field_value or is_ragson_only_field:
             continue
         if field_spec.kind is CredentialFieldKind.URL:
             field_value = validate_api_base(field_value)
