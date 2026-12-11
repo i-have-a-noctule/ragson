@@ -3,6 +3,7 @@ from pathlib import Path
 
 from rag_sdk.answering.base import AnswerGenerator
 from rag_sdk.answering.factory import build_answer_generator
+from rag_sdk.chunks.schemas import KnowledgeBaseVocabulary
 from rag_sdk.fusion.base import RankFusion
 from rag_sdk.fusion.factory import build_rank_fusion
 from rag_sdk.fusion.schemas import RankFusionConfig, RankFusionName
@@ -23,13 +24,16 @@ from rag_sdk.selection.selectors.minimum_score import MinimumScoreContextSelecto
 from rag_sdk.strategies.catalog import REQUIREMENT_UNAVAILABLE_REASONS
 from rag_sdk.strategies.errors import StrategyUnavailableError
 from rag_sdk.strategies.schemas import (
+    ContextDeliveryName,
     HybridRetrievalParameters,
     KnowledgeGraphParameters,
     RankedRetrievalParameters,
     StrategyRequirement,
 )
+from rag_sdk.strategies.search_tool_answering import SearchToolAnswering
 from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.vector_stores.naming import CollectionNamer
+from rag_server.application.knowledge_bases.vocabulary import knowledge_base_vocabulary
 from rag_server.application.strategies.optional_agent_tools import OptionalAgentTools
 from rag_server.application.strategies.schemas import StrategyComponents
 
@@ -75,6 +79,26 @@ class StrategyParts:
             language_model=self.components.language_model,
             temperature=parameters.answer_temperature,
             tracing=self.tracing,
+        )
+
+    def search_tool(
+        self, parameters: RankedRetrievalParameters, knowledge_base_ids: tuple[str, ...]
+    ) -> SearchToolAnswering | None:
+        """The search tool of the answer model in tool mode; None when the passages are injected."""
+        if parameters.context_delivery is not ContextDeliveryName.SEARCH_TOOL:
+            return None
+        return SearchToolAnswering(
+            language_model=self.components.language_model,
+            vocabulary=self.vocabulary(knowledge_base_ids),
+            max_searches=parameters.max_searches,
+            temperature=parameters.answer_temperature,
+        )
+
+    def vocabulary(self, knowledge_base_ids: tuple[str, ...]) -> KnowledgeBaseVocabulary:
+        return knowledge_base_vocabulary(
+            self.resources.knowledge_base_loader,
+            self.resources.knowledge_bases_directory,
+            knowledge_base_ids,
         )
 
     def vector_retriever(self) -> VectorRetriever:

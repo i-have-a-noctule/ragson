@@ -26,6 +26,7 @@ class AgenticStrategyBuilder(StrategyBuilder):
             SearchTool(
                 search_retriever=parts.hybrid_retriever(),
                 search_result_count=parameters.search_result_count,
+                vocabulary=parts.vocabulary(context.query.knowledge_base_ids),
             ),
             ReadConceptTool(concept_lookup=concept_lookup),
         ]

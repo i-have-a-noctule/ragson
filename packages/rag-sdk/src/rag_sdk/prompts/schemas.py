@@ -9,6 +9,7 @@ class PromptName(StrEnum):
     ANSWER_GENERATE = "answer.generate"
     ANSWER_CITE_FIRST = "answer.cite_first"
     ANSWER_FORCED = "answer.forced"
+    ANSWER_SEARCH_TOOL = "answer.search_tool"
     AGENTIC_NAVIGATE = "agent.navigate"
     AGENTIC_NAVIGATE_WITHOUT_GRAPH = "agent.navigate_without_graph"
     ENRICH_REWRITE = "enrich.rewrite"

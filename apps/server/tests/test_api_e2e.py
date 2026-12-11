@@ -1449,3 +1449,30 @@ def test_the_audit_of_one_run_lists_its_stages_and_unknown_runs_are_not_found(tm
     ]
     assert unknown_contender.status_code == 404
     assert unknown_case.status_code == 404
+
+
+def test_a_contender_in_search_tool_mode_answers_through_the_tool_prompt(tmp_path):
+    client, _ = make_experiment_client(tmp_path)
+    with client:
+        client.post("/knowledge-bases/demo_kb/ingest")
+        experiment_id = client.post(
+            "/experiments",
+            json=demo_experiment_request(
+                contenders=[
+                    contender(
+                        "tool",
+                        strategy="simple",
+                        parameters={"simple": {"context_delivery": "search_tool"}},
+                    )
+                ]
+            ),
+        ).json()["experiment_id"]
+        experiment = wait_for_experiment(client, experiment_id)
+        case_id = experiment["cases"][0]["case"]["case_id"]
+        audit = client.get(f"/experiments/{experiment_id}/cases/{case_id}/runs/tool/audit")
+
+    assert experiment["status"] == "completed", experiment
+    prompts = [
+        stage["prompt"]["prompt_name"] for stage in audit.json()["stages"] if stage["prompt"]
+    ]
+    assert prompts == ["answer.search_tool"]

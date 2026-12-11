@@ -24,6 +24,17 @@ helps. Then write the answer from those passages only.
 {ANSWER_CONTRACT}"""
 
 
+SEARCH_TOOL_INSTRUCTION = f"""You answer a question from a knowledge base that you search with \
+the search tool. Each search runs the retrieval pipeline and returns passages with their path, \
+title, trust tier and status.
+Search with the names, codes and key words of one topic, not the full question. Search each \
+topic of the question on its own. Add a filter only when the question names a document type, \
+tag, status, trust tier or folder.
+Stop rule: stop when each part of the question has a cited passage, or when two searches with \
+different words find nothing new. Then answer directly, WITHOUT calling the tool again.
+{ANSWER_CONTRACT}"""
+
+
 class AnswerPassage(FrozenModel):
     passage_number: int
     concept_path: str
@@ -77,3 +88,25 @@ class AnswerPrompt(Prompt):
 class CiteFirstAnswerPrompt(AnswerPrompt):
     name = PromptName.ANSWER_CITE_FIRST
     fixed_instruction: ClassVar[str] = CITE_FIRST_INSTRUCTION
+
+
+class SearchToolPromptRequest(FrozenModel):
+    question: str
+    max_searches: int
+
+
+class SearchToolAnswerPrompt(Prompt):
+    name = PromptName.ANSWER_SEARCH_TOOL
+    shows_date = True
+
+    @override
+    def _instruction(self, request: FrozenModel) -> str:
+        return SEARCH_TOOL_INSTRUCTION
+
+    @override
+    def _data(self, request: FrozenModel) -> str:
+        prompt_request = SearchToolPromptRequest.model_validate(request)
+        return (
+            f"Question: {prompt_request.question}\n\n"
+            f"Searches: at most {prompt_request.max_searches}."
+        )
