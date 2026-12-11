@@ -13,7 +13,7 @@ from rag_sdk.tables.base import TableStore
 from rag_sdk.tables.schemas import TabularStrategy
 from rag_sdk.tables.stores.sqlite import SqliteTableStore
 from rag_sdk.tracing.base import TracingRuntime
-from rag_sdk.vector_stores.naming import CollectionNamer
+from rag_sdk.vector_stores.naming import collection_name_for
 from rag_sdk.vector_stores.schemas import CollectionManifest
 from rag_server.application.knowledge_base_drafts.storage import upload_paths
 from rag_server.application.knowledge_bases.tables import knowledge_base_tables_path
@@ -75,13 +75,12 @@ class OptionalAgentTools:
     def _index_manifests(
         self, query: RAGQuery, components: StrategyComponents
     ) -> dict[str, CollectionManifest]:
-        collection_namer = CollectionNamer(
-            embedding_model_name=components.embedding_model.model_name
-        )
         manifests: dict[str, CollectionManifest] = {}
         for knowledge_base_id in query.knowledge_base_ids:
             collection = components.vector_store.describe_collection(
-                collection_namer.collection_for(knowledge_base_id, query.index_id)
+                collection_name_for(
+                    knowledge_base_id, components.embedding_model.model_name, query.index_id
+                )
             )
             if collection is not None and collection.manifest is not None:
                 manifests[knowledge_base_id] = collection.manifest

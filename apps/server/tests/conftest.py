@@ -27,6 +27,7 @@ from rag_sdk.testing.reranking import FakeReranker
 from rag_sdk.testing.vector_stores import FakeVectorStore
 from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.tracing.noop import NoopTracingRuntime
+from rag_sdk.vector_stores.naming import lexical_collection_name_for
 from rag_server.api.auth.dependencies import require_admin
 from rag_server.application.connections.schemas import ConnectionKey
 from rag_server.application.evaluation.factory import AnswerEvaluatorFactory
@@ -175,6 +176,10 @@ class TestHarness:
     app_database: SqlAppDatabase
     infrastructure_connections: InfrastructureConnectionService
     knowledge_base_loader: OKFKnowledgeBaseLoader = field(default_factory=OKFKnowledgeBaseLoader)
+    vector_store_connection_id: str = FAKE_CONNECTION_ID
+
+    def lexical_collection_for(self, vector_collection: str) -> str:
+        return lexical_collection_name_for(vector_collection, self.vector_store_connection_id)
 
     @property
     def knowledge_base_tables(self) -> KnowledgeBaseTables:
@@ -198,6 +203,7 @@ class TestHarness:
             vector_store=self.vector_store,
             graph_store=self.graph_store,
             lexical_store=self.lexical_store,
+            vector_store_connection_id=self.vector_store_connection_id,
             decision_model=FakeDecisionModel(probabilities=FAKE_PASSAGE_PROBABILITIES),
         )
 
@@ -275,6 +281,7 @@ class TestHarness:
             config=config,
             embedding_batch_client=embedding_batch_client,
             checkpoints=checkpoints,
+            vector_store_connection_id=self.vector_store_connection_id,
             tracing=self.tracing,
         )
 

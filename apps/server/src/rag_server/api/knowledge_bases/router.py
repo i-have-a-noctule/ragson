@@ -60,6 +60,7 @@ from rag_server.application.indexes.service import (
     make_default_index,
     start_index_build,
 )
+from rag_server.application.infrastructure.schemas import ResolvedInfrastructureKey
 from rag_server.application.ingestion.schemas import ChunkingPreview, ChunkingPreviewRequest
 from rag_server.application.ingestion.service import preview_chunking
 from rag_server.application.knowledge_base_drafts.file_routes import file_handling
@@ -93,6 +94,7 @@ from rag_server.application.knowledge_bases.tables import KnowledgeBaseTables
 from rag_server.application.providers.role_schemas import ProviderSelection
 from rag_server.application.testsets.service import TestsetService
 from rag_server.composition import (
+    get_active_infrastructure_key,
     get_graph_store,
     get_index_build_registry,
     get_knowledge_base_loader,
@@ -277,6 +279,7 @@ def delete_knowledge_base_index(
     vector_store: VectorStore = Depends(get_vector_store),
     lexical_store: LexicalStore = Depends(get_lexical_store),
     registry: IndexBuildRegistry = Depends(get_index_build_registry),
+    infrastructure_key: ResolvedInfrastructureKey = Depends(get_active_infrastructure_key),
 ) -> Response:
     ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
     with index_deletion_errors_to_http():
@@ -287,6 +290,7 @@ def delete_knowledge_base_index(
             lexical_store,
             embedding_model_name,
             registry,
+            vector_store_connection_id=infrastructure_key.vector_store.connection_id,
         )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -299,6 +303,7 @@ def batch_delete_knowledge_base_indexes(
     vector_store: VectorStore = Depends(get_vector_store),
     lexical_store: LexicalStore = Depends(get_lexical_store),
     registry: IndexBuildRegistry = Depends(get_index_build_registry),
+    infrastructure_key: ResolvedInfrastructureKey = Depends(get_active_infrastructure_key),
 ) -> BatchDeleteResult:
     ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
     batch = BatchDeletion()
@@ -311,6 +316,7 @@ def batch_delete_knowledge_base_indexes(
                 lexical_store,
                 reference.embedding_model,
                 registry,
+                vector_store_connection_id=infrastructure_key.vector_store.connection_id,
             )
     result = batch.result()
     logger.info(
@@ -333,6 +339,7 @@ async def make_knowledge_base_index_default(
     vector_store: VectorStore = Depends(get_vector_store),
     lexical_store: LexicalStore = Depends(get_lexical_store),
     registry: IndexBuildRegistry = Depends(get_index_build_registry),
+    infrastructure_key: ResolvedInfrastructureKey = Depends(get_active_infrastructure_key),
 ) -> Response:
     ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
     try:
@@ -343,6 +350,7 @@ async def make_knowledge_base_index_default(
             lexical_store,
             embedding_model_name,
             registry,
+            vector_store_connection_id=infrastructure_key.vector_store.connection_id,
         )
     except UnknownIndexError as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error

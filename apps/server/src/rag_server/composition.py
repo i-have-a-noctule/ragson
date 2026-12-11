@@ -22,6 +22,7 @@ from rag_sdk.conversion.converters.passthrough import PassthroughConverter
 from rag_sdk.conversion.converters.routing import RoutingDocumentConverter
 from rag_sdk.conversion.schemas import DocumentFormat
 from rag_sdk.core.call_attempts import CallAttempts
+from rag_sdk.core.errors import RagSdkError
 from rag_sdk.core.progress import ProgressUpdate
 from rag_sdk.evaluation.base import AnswerJudge, HallucinationDetector
 from rag_sdk.evaluation.evaluators.answer_evaluator import AnswerEvaluator
@@ -54,6 +55,7 @@ from rag_server.application.indexes.schemas import IndexBuildBatching
 from rag_server.application.infrastructure.connection_testing import (
     probe_read_only_infrastructure_connections,
 )
+from rag_server.application.infrastructure.errors import InfrastructureError
 from rag_server.application.infrastructure.factory import InfrastructureFactory
 from rag_server.application.infrastructure.registry import DatabaseCopyTracker
 from rag_server.application.infrastructure.resolution import InfrastructureResolver
@@ -75,6 +77,7 @@ from rag_server.application.knowledge_base_drafts.registry import KnowledgeBaseD
 from rag_server.application.knowledge_base_drafts.service import discard_stale_drafts
 from rag_server.application.knowledge_bases.bootstrap import bootstrap_knowledge_bases
 from rag_server.application.knowledge_bases.errors import KnowledgeBaseBootstrapStoppedError
+from rag_server.application.knowledge_bases.lexical_migration import migrate_lexical_collections
 from rag_server.application.knowledge_bases.registry import KnowledgeBaseBootstrapTracker
 from rag_server.application.knowledge_bases.service import text_language_of
 from rag_server.application.knowledge_bases.tables import KnowledgeBaseTables
@@ -475,6 +478,7 @@ def _strategy_components_for_key(
         vector_store=infrastructure_factory.vector_store(infrastructure_key.vector_store),
         graph_store=infrastructure_factory.graph_store(infrastructure_key.graph_store),
         lexical_store=infrastructure_factory.lexical_store(infrastructure_key.lexical_store),
+        vector_store_connection_id=infrastructure_key.vector_store.connection_id,
         decision_model=(
             provider_factory.decision_model(providers_key.decision)
             if providers_key.decision is not None
@@ -575,6 +579,7 @@ def get_ingestion_pipeline(
         ),
         embedding_batch_client=provider_factory.embedding_batch_client(embedding_key),
         checkpoints=AppDatabaseEmbeddingBatchCheckpoints(resume_store=get_index_build_resume_store),
+        vector_store_connection_id=infrastructure_key.vector_store.connection_id,
         tracing=get_tracing(),
     )
 
@@ -862,9 +867,25 @@ async def _resume_index_builds(
         logger.exception("index_build_resume_failed")
 
 
+# Runs before bootstrap, which would otherwise re-embed every index whose lexical copy it misses.
+async def _migrate_lexical_collections(app: FastAPI) -> None:
+    try:
+        async with app.state.reindex_lock:
+            infrastructure_key = overridden_provider(app, get_active_infrastructure_key)()
+            lexical_store = await asyncio.to_thread(overridden_provider(app, get_lexical_store))
+            await asyncio.to_thread(
+                migrate_lexical_collections,
+                lexical_store,
+                infrastructure_key.vector_store.connection_id,
+            )
+    except (RagSdkError, InfrastructureError):
+        logger.exception("lexical_collection_migration_failed")
+
+
 async def _run_startup_ingestion(
     app: FastAPI, settings: Settings, stop_requested: threading.Event
 ) -> None:
+    await _migrate_lexical_collections(app)
     if settings.bootstrap_on_startup:
         await _run_bootstrap(app, settings, stop_requested)
     if not stop_requested.is_set():

@@ -35,7 +35,10 @@ def build_retrievers(harness: TestHarness) -> tuple[VectorRetriever, GraphRetrie
         seed_retriever=vector_retriever,
         vector_store=harness.vector_store,
         graph_store=harness.graph_store,
-        collection_namer=CollectionNamer(embedding_model_name=harness.embedding_model.model_name),
+        collection_namer=CollectionNamer(
+            embedding_model_name=harness.embedding_model.model_name,
+            vector_store_connection_id=harness.vector_store_connection_id,
+        ),
     )
     return vector_retriever, graph_retriever
 
@@ -98,7 +101,10 @@ def test_unmatched_chunks_of_seed_concepts_rank_below_the_best_seed(tmp_path):
     write_two_section_concept(bundle, "alpha", "Relocation")
     harness = build_harness(tmp_path)
     harness.pipeline().ingest(IngestionRequest(knowledge_base_id=DEMO_KNOWLEDGE_BASE_ID))
-    namer = CollectionNamer(embedding_model_name=harness.embedding_model.model_name)
+    namer = CollectionNamer(
+        embedding_model_name=harness.embedding_model.model_name,
+        vector_store_connection_id=harness.vector_store_connection_id,
+    )
     stored = harness.vector_store.fetch(
         ChunkFetchRequest(
             collection=namer.collection_for(DEMO_KNOWLEDGE_BASE_ID, DEFAULT_INDEX_ID),

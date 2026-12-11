@@ -27,6 +27,7 @@ from rag_sdk.vector_stores.naming import (
     collection_name_for,
     collection_name_prefix_for,
     index_collections_prefix_for,
+    lexical_collection_name_for,
 )
 from rag_sdk.vector_stores.schemas import CollectionCopyRequest, VectorCollection
 from rag_server.application.indexes.errors import (
@@ -373,6 +374,8 @@ def delete_index(
     lexical_store: LexicalStore,
     embedding_model: str,
     registry: IndexBuildRegistry,
+    *,
+    vector_store_connection_id: str,
 ) -> None:
     if index_id == DEFAULT_INDEX_ID:
         raise DefaultIndexDeletionError(knowledge_base_id=knowledge_base_id)
@@ -385,7 +388,9 @@ def delete_index(
         raise UnknownIndexError(knowledge_base_id=knowledge_base_id, index_id=index_id)
     if has_collection:
         vector_store.delete_collection(collection)
-    lexical_store.delete_collection(collection)
+    lexical_store.delete_collection(
+        lexical_collection_name_for(collection, vector_store_connection_id)
+    )
     registry.forget(knowledge_base_id, embedding_model, index_id)
     logger.info("index_deleted", knowledge_base_id=knowledge_base_id, index_id=index_id)
 
@@ -397,6 +402,8 @@ async def make_default_index(
     lexical_store: LexicalStore,
     embedding_model: str,
     registry: IndexBuildRegistry,
+    *,
+    vector_store_connection_id: str,
 ) -> None:
     if index_id == DEFAULT_INDEX_ID:
         raise IndexAlreadyDefaultError(knowledge_base_id=knowledge_base_id)
@@ -410,6 +417,7 @@ async def make_default_index(
             vector_store,
             lexical_store,
             embedding_model,
+            vector_store_connection_id,
         )
     registry.forget(knowledge_base_id, embedding_model, index_id)
     logger.info("index_made_default", knowledge_base_id=knowledge_base_id, index_id=index_id)
@@ -421,7 +429,11 @@ def _swap_default_index(
     vector_store: VectorStore,
     lexical_store: LexicalStore,
     embedding_model: str,
+    vector_store_connection_id: str,
 ) -> None:
+    lexical_name = partial(
+        lexical_collection_name_for, vector_store_connection_id=vector_store_connection_id
+    )
     promoted_collection = collection_name_for(knowledge_base_id, embedding_model, index_id)
     promoted = vector_store.describe_collection(promoted_collection)
     if promoted is None or promoted.manifest is None:
@@ -442,15 +454,19 @@ def _swap_default_index(
                     index_id=demoted_index_id,
                 )
             )
-            _copy_lexical_collection(lexical_store, default_collection, demoted_collection)
+            _copy_lexical_collection(
+                lexical_store, lexical_name(default_collection), lexical_name(demoted_collection)
+            )
     vector_store.copy_collection(
         CollectionCopyRequest(
             source=promoted_collection, target=default_collection, index_id=DEFAULT_INDEX_ID
         )
     )
-    _copy_lexical_collection(lexical_store, promoted_collection, default_collection)
+    _copy_lexical_collection(
+        lexical_store, lexical_name(promoted_collection), lexical_name(default_collection)
+    )
     vector_store.delete_collection(promoted_collection)
-    lexical_store.delete_collection(promoted_collection)
+    lexical_store.delete_collection(lexical_name(promoted_collection))
 
 
 # A lexical collection missing at the source leaves none at the target either: the next ingest

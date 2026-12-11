@@ -16,7 +16,7 @@ from rag_sdk.knowledge.okf_loader import bundle_title, count_concept_files
 from rag_sdk.knowledge.schemas import KnowledgeBaseSource, KnowledgeBundle
 from rag_sdk.lexical.schemas import TextLanguage
 from rag_sdk.vector_stores.base import VectorStore
-from rag_sdk.vector_stores.naming import CollectionNamer
+from rag_sdk.vector_stores.naming import collection_name_for
 from rag_sdk.vector_stores.schemas import VectorCollection
 from rag_server.application.knowledge_base_drafts.storage import (
     origin_of,
@@ -92,12 +92,11 @@ def ensure_knowledge_bases_ready(
     embedding_model_name: str,
     index_ids: Sequence[str],
 ) -> None:
-    collection_namer = CollectionNamer(embedding_model_name=embedding_model_name)
     for knowledge_base_id in knowledge_base_ids:
         ensure_knowledge_base_exists(knowledge_base_id, settings)
         for index_id in index_ids:
             collection = vector_store.describe_collection(
-                collection_namer.collection_for(knowledge_base_id, index_id)
+                collection_name_for(knowledge_base_id, embedding_model_name, index_id)
             )
             is_not_ingested = collection is None or collection.manifest is None
             if is_not_ingested:
@@ -185,11 +184,12 @@ def text_language_of(knowledge_base_id: str, *, settings: Settings) -> TextLangu
 def knowledge_base_infos(
     settings: Settings, vector_store: VectorStore, embedding_model_name: str
 ) -> list[KnowledgeBaseInfo]:
-    collection_namer = CollectionNamer(embedding_model_name=embedding_model_name)
     return [
         _knowledge_base_info(
             knowledge_base_id,
-            vector_store.describe_collection(collection_namer.collection_for(knowledge_base_id)),
+            vector_store.describe_collection(
+                collection_name_for(knowledge_base_id, embedding_model_name)
+            ),
             settings,
         )
         for knowledge_base_id in available_knowledge_bases(settings.knowledge_bases_directory)
@@ -202,9 +202,8 @@ def knowledge_base_status(
     vector_store: VectorStore,
     embedding_model_name: str,
 ) -> KnowledgeBaseStatus:
-    collection_namer = CollectionNamer(embedding_model_name=embedding_model_name)
     collection = vector_store.describe_collection(
-        collection_namer.collection_for(knowledge_base_id)
+        collection_name_for(knowledge_base_id, embedding_model_name)
     )
     manifest = collection.manifest if collection else None
     return KnowledgeBaseStatus(

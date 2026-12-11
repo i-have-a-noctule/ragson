@@ -381,7 +381,9 @@ def test_ingest_writes_every_chunk_and_the_manifest_to_the_lexical_store(tmp_pat
     harness.pipeline().ingest(DEMO_INGESTION)
 
     vector_collection = harness.vector_store.describe_collection(DEMO_COLLECTION)
-    lexical_collection = harness.lexical_store.describe_collection(DEMO_COLLECTION)
+    lexical_collection = harness.lexical_store.describe_collection(
+        harness.lexical_collection_for(DEMO_COLLECTION)
+    )
     assert vector_collection is not None and vector_collection.manifest is not None
     assert lexical_collection is not None and lexical_collection.manifest is not None
     assert lexical_collection.chunk_count == vector_collection.chunk_count
@@ -400,7 +402,7 @@ def test_an_empty_lexical_store_forces_a_rebuild(tmp_path):
 
     assert report.rebuilt is True
     assert report.chunks_upserted == report.chunks_total
-    assert harness.lexical_store.chunks_in(DEMO_COLLECTION)
+    assert harness.lexical_store.chunks_in(harness.lexical_collection_for(DEMO_COLLECTION))
 
 
 def test_a_lexical_store_in_step_keeps_the_unchanged_shortcut(tmp_path):
@@ -417,15 +419,24 @@ def test_a_lexical_collection_without_a_vector_collection_is_rebuilt(tmp_path):
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
     harness = build_harness(tmp_path)
     harness.pipeline().ingest(DEMO_INGESTION)
-    lexical_chunk_ids = set(harness.lexical_store.collections[DEMO_COLLECTION].chunks)
-    harness.lexical_store.collections[DEMO_COLLECTION].chunks["ghost"] = next(
-        iter(harness.lexical_store.chunks_in(DEMO_COLLECTION))
+    lexical_chunk_ids = set(
+        harness.lexical_store.collections[harness.lexical_collection_for(DEMO_COLLECTION)].chunks
     )
+    harness.lexical_store.collections[harness.lexical_collection_for(DEMO_COLLECTION)].chunks[
+        "ghost"
+    ] = next(iter(harness.lexical_store.chunks_in(harness.lexical_collection_for(DEMO_COLLECTION))))
     harness.vector_store.delete_collection(DEMO_COLLECTION)
 
     harness.pipeline().ingest(DEMO_INGESTION)
 
-    assert set(harness.lexical_store.collections[DEMO_COLLECTION].chunks) == lexical_chunk_ids
+    assert (
+        set(
+            harness.lexical_store.collections[
+                harness.lexical_collection_for(DEMO_COLLECTION)
+            ].chunks
+        )
+        == lexical_chunk_ids
+    )
 
 
 def test_a_failed_lexical_write_forces_a_rebuild_on_the_next_ingest(tmp_path):
@@ -451,5 +462,8 @@ def test_a_failed_lexical_write_forces_a_rebuild_on_the_next_ingest(tmp_path):
 
     assert report.rebuilt is True
     assert any(
-        "Edited text." in chunk.text for chunk in harness.lexical_store.chunks_in(DEMO_COLLECTION)
+        "Edited text." in chunk.text
+        for chunk in harness.lexical_store.chunks_in(
+            harness.lexical_collection_for(DEMO_COLLECTION)
+        )
     )

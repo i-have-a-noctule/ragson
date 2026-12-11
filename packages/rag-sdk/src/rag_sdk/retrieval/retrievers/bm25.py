@@ -33,7 +33,7 @@ class BM25Retriever(Retriever):
                 for knowledge_base_id in request.knowledge_base_ids
                 for chunk in self._lexical_store.search(
                     LexicalSearchRequest(
-                        collection=self._collection_namer.collection_for(
+                        collection=self._collection_namer.lexical_collection_for(
                             knowledge_base_id, request.index_id
                         ),
                         query=request.query,
