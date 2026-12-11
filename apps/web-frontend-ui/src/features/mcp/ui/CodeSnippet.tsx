@@ -1,4 +1,4 @@
-import { Check, Copy } from "lucide-react";
+import { Check, CircleAlert, Copy } from "lucide-react";
 import { IconButton } from "@/shared/ui/IconButton";
 import { useCopyText } from "./useCopyText";
 
@@ -8,15 +8,23 @@ interface CodeSnippetProps {
 }
 
 export function CodeSnippet({ code, label }: CodeSnippetProps) {
-	const { copied, copy } = useCopyText();
+	const { outcome, copy } = useCopyText();
+	const buttonLabel = {
+		idle: `Copy ${label.toLowerCase()}`,
+		copied: "Copied",
+		failed: "Copy failed, select the text",
+	}[outcome];
+	const buttonIcon = { idle: Copy, copied: Check, failed: CircleAlert }[
+		outcome
+	];
 	return (
 		<div className="code-snippet">
 			<pre>
 				<code>{code}</code>
 			</pre>
 			<IconButton
-				icon={copied ? Check : Copy}
-				label={copied ? "Copied" : `Copy ${label.toLowerCase()}`}
+				icon={buttonIcon}
+				label={buttonLabel}
 				onClick={() => void copy(code)}
 			/>
 		</div>

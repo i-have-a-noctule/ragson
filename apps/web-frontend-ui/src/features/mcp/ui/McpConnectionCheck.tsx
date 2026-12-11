@@ -10,6 +10,16 @@ import { CopyPromptButton } from "./CopyPromptButton";
 
 const CLOCK_TICK_MS = 30_000;
 
+type ConnectionLedLevel = "ok" | "busy" | "idle";
+
+function ledLevelOf(
+	state: HostConnection["state"],
+	lastCallAt: string | null,
+): ConnectionLedLevel {
+	if (lastCallAt === null) return "busy";
+	return state === "active" ? "ok" : "idle";
+}
+
 export function McpConnectionCheck({
 	connection,
 }: {
@@ -24,28 +34,28 @@ export function McpConnectionCheck({
 			<p className="mcp-step-text">Ask {host.label}:</p>
 			<blockquote className="mcp-test-prompt">{TEST_PROMPT}</blockquote>
 			<CopyPromptButton prompt={TEST_PROMPT} />
-			{lastCallAt === null ? (
-				<p className="mcp-connection-state" aria-live="polite">
-					<span className="signal-led" data-level="busy" aria-hidden="true" />
-					Waiting for {host.label}
-				</p>
-			) : (
-				<p className="mcp-connection-state" aria-live="polite">
-					<span
-						className="signal-led"
-						data-level={state === "active" ? "ok" : "idle"}
-						aria-hidden="true"
-					/>
+			<p className="mcp-connection-state">
+				<span
+					className="signal-led"
+					data-level={ledLevelOf(state, lastCallAt)}
+					aria-hidden="true"
+				/>
+				<span aria-live="polite">
+					{lastCallAt === null
+						? `Waiting for ${host.label}`
+						: `${HOST_CONNECTION_LABELS[state]}.`}
+				</span>
+				{lastCallAt !== null && (
 					<span>
-						{HOST_CONNECTION_LABELS[state]}. Last call{" "}
+						Last call{" "}
 						<time dateTime={lastCallAt} title={formatDateTime(lastCallAt)}>
 							{formatTimeAgo(lastCallAt, now)}
 						</time>
 						{latestClient?.client_version &&
 							`, version ${latestClient.client_version}`}
 					</span>
-				</p>
-			)}
+				)}
+			</p>
 		</>
 	);
 }

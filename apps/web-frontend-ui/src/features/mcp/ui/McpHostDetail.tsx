@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { BookOpen, Download, ExternalLink } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Button } from "@/shared/ui/button";
 import { mcpStatusQueryOptions } from "../api/mcp-queries";
 import type { HostConnection } from "../model/host-connection";
@@ -12,6 +13,21 @@ interface McpHostDetailProps {
 	connection: HostConnection;
 	mcpUrl: string;
 	isServerRunning: boolean;
+}
+
+const FAST_POLL_WINDOW_MS = 120_000;
+
+// A host that never calls must not keep the 2 s poll for as long as the screen stays open.
+function useFastPollWindow() {
+	const [isOpen, setIsOpen] = useState(true);
+	useEffect(() => {
+		const closeTimer = window.setTimeout(
+			() => setIsOpen(false),
+			FAST_POLL_WINDOW_MS,
+		);
+		return () => window.clearTimeout(closeTimer);
+	}, []);
+	return isOpen;
 }
 
 interface SetupStepProps {
@@ -47,8 +63,9 @@ export function McpHostDetail({
 	isServerRunning,
 }: McpHostDetailProps) {
 	const { host } = connection;
+	const isFastPollWindowOpen = useFastPollWindow();
 	const isWaitingForFirstCall =
-		isServerRunning && connection.lastCallAt === null;
+		isServerRunning && connection.lastCallAt === null && isFastPollWindowOpen;
 	useQuery(mcpStatusQueryOptions({ waitingForHost: isWaitingForFirstCall }));
 	return (
 		<article className="mcp-host-detail" aria-labelledby="mcp-host-title">
