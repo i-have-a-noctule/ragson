@@ -183,3 +183,12 @@ class AppSettingRecord(FrozenModel):
     name: AppSettingName
     value: str
     updated_at: datetime
+
+
+class SavedPromptRecord(FrozenModel):
+    prompt_id: str
+    name: str
+    description: str
+    text: str
+    created_at: datetime
+    updated_at: datetime
