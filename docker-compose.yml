@@ -73,12 +73,10 @@ services:
       timeout: 5s
       retries: 10
 
-  # Optional stores, started on demand: docker compose --profile <name> up -d
-  # App database and pgvector store on port 5433.
+  # The default app database, and the pgvector store, on port 5433.
   postgres-app:
     image: pgvector/pgvector:pg17
     container_name: rag-postgres-app
-    profiles: ["postgres"]
     environment:
       POSTGRES_USER: rag
       POSTGRES_PASSWORD: ragpassword123
@@ -111,6 +109,8 @@ services:
       CHROMA_HOST: ${CHROMA_HOST:+chroma}
       CHROMA_PORT: ${CHROMA_HOST:+8000}
       MEMGRAPH_URI: bolt://memgraph:7687
+      POSTGRES_DATABASE_URL: postgresql://rag:ragpassword123@postgres-app:5432/rag
+      DATABASE_CONNECTION_ID: env:postgres
       WEAVIATE_URL: ${WEAVIATE_URL:+http://weaviate:8080}
       # The first origin is the one the setup banner prints.
       TRUSTED_ORIGINS: '["http://localhost:8080","http://127.0.0.1:8080"]'
@@ -124,6 +124,8 @@ services:
       qdrant:
         condition: service_healthy
       memgraph:
+        condition: service_healthy
+      postgres-app:
         condition: service_healthy
 
   web:
