@@ -1,5 +1,5 @@
 // One question against the Noctule Corp sample knowledge base, shared by every architecture's
-// explainer so learners can compare them. Paths and texts come from data/knowledge_bases/noctule_corp;
+// explainer so learners can compare them. Paths and texts come from data/knowledge_bases/demo_noctule_corp;
 // scores and rankings are illustrative.
 
 export const SAMPLE_QUESTION =

@@ -10,6 +10,8 @@ from rag_server.application.indexes.errors import IndexBuildInProgressError
 from rag_server.application.indexes.registry import IndexBuildRegistry
 from rag_server.application.indexes.schemas import IndexBuildBatching, IndexBuildRequest
 from rag_server.application.indexes.service import index_id_for, start_index_build
+from rag_server.application.indexes.stores import VectorStoreTarget
+from rag_server.application.infrastructure.errors import InfrastructureError
 from rag_server.application.knowledge_bases.registry import available_knowledge_bases
 from rag_server.application.knowledge_bases.tables import KnowledgeBaseTables
 from rag_server.application.providers.errors import (
@@ -50,6 +52,7 @@ RESUME_POSTPONING_ERRORS = (
     LocalModelNotDownloadedError,
     RagSdkError,
     AppDatabaseError,
+    InfrastructureError,
 )
 
 
@@ -62,6 +65,7 @@ class IndexBuildResumption:
     registry: IndexBuildRegistry
     tables: KnowledgeBaseTables
     batching_for: Callable[[ResolvedRoleKey], IndexBuildBatching]
+    active_vector_store: Callable[[], VectorStoreTarget]
 
 
 def _skip_reason(pending: PendingIndexBuild, resumption: IndexBuildResumption) -> str | None:
@@ -97,6 +101,7 @@ class _PreparedResume:
     selection: ProviderSelection
     embedding_key: ResolvedRoleKey
     pipeline: IngestionPipeline
+    target: VectorStoreTarget
 
 
 def _prepared_resume(
@@ -120,7 +125,11 @@ def _prepared_resume(
         _forget(pending, store, "the embedding model has no provider batch client")
         return None
     return _PreparedResume(
-        pending=pending, selection=selection, embedding_key=embedding_key, pipeline=pipeline
+        pending=pending,
+        selection=selection,
+        embedding_key=embedding_key,
+        pipeline=pipeline,
+        target=resumption.active_vector_store(),
     )
 
 
@@ -137,6 +146,7 @@ def _start(prepared: _PreparedResume, resumption: IndexBuildResumption) -> None:
         resumption.registry,
         resumption.tables,
         resumption.batching_for(prepared.embedding_key),
+        target=prepared.target,
     )
     logger.info(
         "index_build_resumed",

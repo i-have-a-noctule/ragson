@@ -10,6 +10,7 @@ from rag_sdk.tracing.base import TracingRuntime
 from rag_server.infrastructure.app_database.base import AppDatabase
 from rag_server.infrastructure.app_database.errors import AppDatabaseOperationError
 from rag_server.infrastructure.app_database.schemas import AppDatabaseName
+from rag_server.infrastructure.app_database.sql.app_settings import SqlAppSettingStore
 from rag_server.infrastructure.app_database.sql.experiments import SqlExperimentStore
 from rag_server.infrastructure.app_database.sql.index_builds import SqlIndexBuildResumeStore
 from rag_server.infrastructure.app_database.sql.mcp_clients import SqlMcpClientStore
@@ -53,6 +54,7 @@ class SqlAppDatabase(AppDatabase):
         self._experiments = SqlExperimentStore(engine=engine)
         self._index_builds = SqlIndexBuildResumeStore(engine=engine)
         self._mcp_clients = SqlMcpClientStore(engine=engine)
+        self._app_settings = SqlAppSettingStore(engine=engine)
 
     @classmethod
     def for_sqlite(
@@ -102,6 +104,11 @@ class SqlAppDatabase(AppDatabase):
     @override
     def mcp_clients(self) -> SqlMcpClientStore:
         return self._mcp_clients
+
+    @property
+    @override
+    def app_settings(self) -> SqlAppSettingStore:
+        return self._app_settings
 
     @override
     def _ping(self) -> bool:

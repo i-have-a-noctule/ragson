@@ -1,6 +1,11 @@
 import { expect, test } from "vitest";
 
-import { describeCopy, describeReadOnlySource } from "./infrastructure-catalog";
+import {
+	describeCopy,
+	describeReadOnlySource,
+	failingVectorStoresOf,
+	vectorStoreConnectionsOf,
+} from "./infrastructure-catalog";
 import type { InfrastructureConnectionView } from "./infrastructure-types";
 
 const chroma: InfrastructureConnectionView = {
@@ -39,4 +44,41 @@ test("describes a database copy", () => {
 	expect(describeCopy({ ...copy, state: "failed" })).toBe(
 		"Copy failed: unknown error",
 	);
+});
+
+test("lists the vector stores an index can be built in, the active one first", () => {
+	const qdrant = {
+		...chroma,
+		connection_id: "env:qdrant",
+		infrastructure_type: "qdrant" as const,
+		active: true,
+	};
+	const standby = { ...chroma, active: false };
+	const failing = {
+		...chroma,
+		connection_id: "user:weaviate",
+		active: false,
+		status: { state: "failing" as const, checks: [] },
+	};
+	const database = {
+		...chroma,
+		connection_id: "builtin:sqlite",
+		kind: "database" as const,
+	};
+	expect(
+		vectorStoreConnectionsOf([standby, failing, database, qdrant]).map(
+			(connection) => connection.connection_id,
+		),
+	).toEqual(["env:qdrant", "builtin:chroma"]);
+});
+
+test("names the failing vector stores, whose indexes are not listed", () => {
+	const failing = {
+		...chroma,
+		status: { state: "failing" as const, checks: [] },
+	};
+	const failingDatabase = { ...failing, kind: "database" as const };
+	expect(failingVectorStoresOf([chroma, failing, failingDatabase])).toEqual([
+		failing,
+	]);
 });

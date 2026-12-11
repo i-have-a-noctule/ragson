@@ -4,6 +4,7 @@ from typing import override
 
 from pydantic import TypeAdapter
 
+from rag_sdk.core.call_attempts import CallAttempts
 from rag_sdk.core.schemas import ModelUsage
 from rag_sdk.embeddings.base import EmbeddingModel
 from rag_sdk.embeddings.errors import (
@@ -39,14 +40,14 @@ class LiteLLMEmbeddingModel(EmbeddingModel):
         call_arguments: LiteLLMCallArguments,
         display_model_name: str,
         batch_size: int,
-        max_attempts: int,
+        call_attempts: CallAttempts,
         random_seed: int = DEFAULT_RANDOM_SEED,
         tracing: TracingRuntime | None = None,
     ) -> None:
         super().__init__(batch_size=batch_size, tracing=tracing)
         self._call_arguments = call_arguments
         self._display_model_name = display_model_name
-        self._max_attempts = max_attempts
+        self._call_attempts = call_attempts
         self._random_seed = random_seed
 
     @property
@@ -74,7 +75,7 @@ class LiteLLMEmbeddingModel(EmbeddingModel):
                     num_retries=0,
                     **self._call_arguments.keyword_arguments,
                 ),
-                max_attempts=self._max_attempts,
+                call_attempts=self._call_attempts,
                 random_seed=self._random_seed,
             )
         embeddings = embedding_payloads_adapter.validate_python(response.data, from_attributes=True)

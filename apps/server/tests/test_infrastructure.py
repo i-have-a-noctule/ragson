@@ -31,6 +31,7 @@ from rag_server.application.infrastructure import factory as factory_module
 from rag_server.application.infrastructure.app_data import copy_app_data
 from rag_server.application.infrastructure.connection_testing import (
     probe_read_only_infrastructure_connections,
+    run_and_store_infrastructure_connection_test,
     run_infrastructure_connection_test,
 )
 from rag_server.application.infrastructure.errors import (
@@ -59,7 +60,11 @@ from rag_server.application.knowledge_bases.bootstrap import bootstrap_knowledge
 from rag_server.application.strategies.schemas import (
     REQUIREMENTS_GUARANTEED_BY_PROVIDERS,
 )
-from rag_server.application.testsets.service import seed_testsets
+from rag_server.application.testsets.service import (
+    retire_seed_testsets,
+    seed_testsets,
+    testset_from_file,
+)
 from rag_server.composition import (
     builtin_infrastructure_connections,
     get_graph_store,
@@ -86,6 +91,7 @@ from rag_server.infrastructure.connections.environment_connections import (
 from rag_server.infrastructure.connections.errors import (
     InvalidConnectionConfigurationError,
     ReadOnlyConnectionError,
+    SecretDecryptionError,
 )
 from rag_server.infrastructure.connections.schemas import (
     ConnectionDefault,
@@ -657,6 +663,16 @@ def test_switching_the_lexical_store_reindexes():
     assert plan_infrastructure_side_effects([switch]).reindexes_knowledge_bases is True
 
 
+def test_switching_the_vector_store_keeps_every_index_where_it_is():
+    switch = ActiveConnectionChange(
+        kind=InfrastructureKind.VECTOR_STORE,
+        previous_connection_id="env:chroma",
+        current_connection_id="env:qdrant",
+    )
+
+    assert plan_infrastructure_side_effects([switch]).reindexes_knowledge_bases is False
+
+
 def test_seed_keeps_user_edits_and_skips_invalid_files(tmp_path):
     testsets = SqlAppDatabase.for_sqlite(database_path=tmp_path / "rag.sqlite3").testsets
     shipped_directory = build_harness(tmp_path / "kbs").settings.evaluation_testsets_directory
@@ -733,6 +749,27 @@ def test_older_servers_are_rejected_and_cannot_be_activated(tmp_path, monkeypatc
         service.update_defaults({InfrastructureKind.VECTOR_STORE: created.connection_id})
 
 
+def _fail_before_the_checks(connection_id: str, **_: object) -> None:
+    raise SecretDecryptionError(f"The saved secret of {connection_id} cannot be read.")
+
+
+def test_a_failed_connection_test_keeps_its_cause(tmp_path, monkeypatch):
+    service = make_service(tmp_path, environment={"QDRANT_URL": "http://qdrant:6333"})
+    monkeypatch.setattr(
+        connection_testing_module, "run_infrastructure_connection_test", _fail_before_the_checks
+    )
+
+    run_and_store_infrastructure_connection_test(
+        "env:qdrant", connections=service, factory=make_factory(service)
+    )
+
+    status = service.connection_status("env:qdrant")
+    (check,) = status.checks
+    assert status.state is ConnectionState.FAILING
+    assert check.succeeded is False
+    assert check.error == "The saved secret of env:qdrant cannot be read."
+
+
 def test_startup_probes_only_environment_and_builtin_connections(tmp_path, monkeypatch):
     service = make_service(
         tmp_path,
@@ -806,3 +843,26 @@ def test_saved_mongodb_connections_are_removed_and_the_database_falls_back(tmp_p
     assert removed == ("usr_mongodb",)
     assert "usr_mongodb" not in {view.connection_id for view in service.list_connections()}
     assert service.kind_default(InfrastructureKind.DATABASE).source == "fallback"
+
+
+def test_boot_removes_the_retired_seed_testset_once_its_knowledge_base_is_gone(tmp_path):
+    testsets = SqlAppDatabase.for_sqlite(database_path=tmp_path / "rag.sqlite3").testsets
+    shipped_directory = build_harness(tmp_path / "kbs").settings.evaluation_testsets_directory
+    (shipped,) = read_testset_files(shipped_directory)
+    retired = testset_from_file(
+        shipped.model_copy(update={"knowledge_base_ids": ["noctule_corp"]}),
+        testset_id="noctule_corp",
+        source="seed",
+        recorded_at=datetime.now(UTC),
+    )
+    testsets.save(retired)
+    knowledge_bases_directory = tmp_path / "knowledge_bases"
+    (knowledge_bases_directory / "noctule_corp").mkdir(parents=True)
+
+    retire_seed_testsets(testsets, knowledge_bases_directory)
+    kept_while_present = testsets.contains("noctule_corp")
+    (knowledge_bases_directory / "noctule_corp").rmdir()
+    retire_seed_testsets(testsets, knowledge_bases_directory)
+
+    assert kept_while_present is True
+    assert testsets.contains("noctule_corp") is False

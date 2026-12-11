@@ -1,6 +1,7 @@
 import {
 	Activity,
 	ArrowLeftRight,
+	ArrowRight,
 	Boxes,
 	ChevronRight,
 	CircleAlert,
@@ -30,6 +31,7 @@ import {
 	connectionAddress,
 	EMPTY_KIND_NOTES,
 	KIND_CONTENTS,
+	otherConnectionsLabel,
 	SOURCE_LABELS,
 	type StorageBay,
 } from "../model/infrastructure-inventory";
@@ -56,9 +58,11 @@ export const kindWithArticle = (kind: InfrastructureKind) =>
 export function StoreProblem({
 	connection,
 	onEdit,
+	onDetails,
 }: {
 	connection: InfrastructureConnectionView;
 	onEdit: (connection: InfrastructureConnectionView) => void;
+	onDetails?: () => void;
 }) {
 	const problem = problemOf(connection.status);
 	if (!problem) return null;
@@ -79,6 +83,12 @@ export function StoreProblem({
 						>
 							<Pencil size={14} aria-hidden="true" />
 							Edit connection
+						</Button>
+					)}
+					{!connection.editable && onDetails && (
+						<Button type="button" variant="text" onClick={onDetails}>
+							View details
+							<ArrowRight size={14} aria-hidden="true" />
 						</Button>
 					)}
 				</p>
@@ -180,6 +190,30 @@ function ActiveStore({
 	);
 }
 
+function StandbyProblem({
+	connection,
+	onDetails,
+	onEdit,
+}: {
+	connection: InfrastructureConnectionView;
+	onDetails: () => void;
+	onEdit: (connection: InfrastructureConnectionView) => void;
+}) {
+	return (
+		<div className="standby-problem">
+			<span className="mc-sub">
+				<span className="mc-name">{connection.display_name}</span> is not active
+				and its last test failed.
+			</span>
+			<StoreProblem
+				connection={connection}
+				onEdit={onEdit}
+				onDetails={onDetails}
+			/>
+		</div>
+	);
+}
+
 interface StorageSlotProps {
 	bay: StorageBay;
 	infrastructureTypes: InfrastructureTypeView[];
@@ -197,7 +231,7 @@ export function StorageSlot({
 	onDetails,
 	onEdit,
 }: StorageSlotProps) {
-	const { kind, active, standby } = bay;
+	const { kind, active, standby, standbyProblems } = bay;
 	const label = KIND_LABELS[kind];
 	const titleId = `storage-slot-${kind}`;
 	return (
@@ -208,11 +242,22 @@ export function StorageSlot({
 			className="storage-slot"
 			aside={
 				standby.length > 0 && (
-					<span className="mc-sub">
-						{standby.length === 1
-							? "1 other connection"
-							: `${standby.length} other connections`}
-					</span>
+					<Button
+						type="button"
+						variant="text"
+						aria-describedby={titleId}
+						onClick={() => onChoose(kind)}
+					>
+						{standbyProblems.length > 0 && (
+							<span
+								className="status-light"
+								data-state="failing"
+								aria-hidden="true"
+							/>
+						)}
+						{otherConnectionsLabel(standby.length, standbyProblems.length)}
+						<ArrowRight size={14} aria-hidden="true" />
+					</Button>
 				)
 			}
 		>
@@ -254,6 +299,14 @@ export function StorageSlot({
 					{EMPTY_KIND_NOTES[kind]}
 				</EmptyState>
 			)}
+			{standbyProblems.map((connection) => (
+				<StandbyProblem
+					key={connection.connection_id}
+					connection={connection}
+					onEdit={onEdit}
+					onDetails={() => onDetails(connection.connection_id)}
+				/>
+			))}
 			<SupportedVersions
 				kind={kind}
 				infrastructureTypes={infrastructureTypes}

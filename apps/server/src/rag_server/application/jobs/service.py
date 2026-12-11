@@ -10,6 +10,7 @@ from uuid import uuid4
 
 from pydantic import ValidationError
 
+from rag_sdk.core.call_attempts import overridden_call_attempts
 from rag_sdk.core.errors import RagSdkError
 from rag_sdk.core.latency import LATENCY_DECIMAL_PLACES, elapsed_milliseconds_since
 from rag_sdk.core.schemas import summed_usage
@@ -190,19 +191,23 @@ async def _run_and_evaluate(
         provenance.connection_id for provenance in contender_execution.components.provenance
     ]
     async with run_slots, execution.runtime.connection_gates.hold(connection_ids):
-        try:
-            await _execute_run(run, run_query, contender_execution, execution, scope, experiment_id)
-            if run.result is not None:
-                await _evaluate_run(run, run.result, case, execution, experiment_id)
-        except Exception as error:  # run boundary: one broken run must not cancel the other cases
-            _record_unexpected_failure(run, error)
-            logger.exception(
-                "experiment_run_crashed",
-                experiment_id=experiment_id,
-                contender_id=run.contender_id,
-                strategy=run.strategy,
-                index_id=run.index_id,
-            )
+        with overridden_call_attempts(execution.execution_tuning.provider_max_attempts):
+            try:
+                await _execute_run(
+                    run, run_query, contender_execution, execution, scope, experiment_id
+                )
+                if run.result is not None:
+                    await _evaluate_run(run, run.result, case, execution, experiment_id)
+            # Run boundary: one broken run must not cancel the other cases.
+            except Exception as error:
+                _record_unexpected_failure(run, error)
+                logger.exception(
+                    "experiment_run_crashed",
+                    experiment_id=experiment_id,
+                    contender_id=run.contender_id,
+                    strategy=run.strategy,
+                    index_id=run.index_id,
+                )
 
 
 def _distinct_embedding_models(execution: ExperimentExecution) -> list[EmbeddingModel]:
@@ -604,15 +609,16 @@ async def _reevaluate_run(
     async with run_slots:
         run.evaluation = None
         run.evaluation_error = None
-        try:
-            await _evaluate_run(run, result, case, execution, experiment_id)
-        except Exception as error:  # re-score boundary: the failure becomes the rescore reason
-            run.evaluation_error = str(error) or type(error).__name__
-            logger.exception(
-                "run_reevaluation_failed",
-                experiment_id=experiment_id,
-                contender_id=run.contender_id,
-            )
+        with overridden_call_attempts(execution.execution_tuning.provider_max_attempts):
+            try:
+                await _evaluate_run(run, result, case, execution, experiment_id)
+            except Exception as error:  # re-score boundary: the failure becomes the rescore reason
+                run.evaluation_error = str(error) or type(error).__name__
+                logger.exception(
+                    "run_reevaluation_failed",
+                    experiment_id=experiment_id,
+                    contender_id=run.contender_id,
+                )
 
 
 async def _reevaluate_stored_answers(
@@ -702,7 +708,7 @@ def submit_rescore_job(
 ) -> Experiment:
     _ensure_rescorable(experiment, experiments_registry)
     execution = plan_rescore_execution(
-        experiment, execution_for(experiment.provider_selections), runtime
+        experiment, execution_for(experiment.provider_selections, None), runtime
     )
     rescoring = experiment.model_copy(update={"status": JobStatus.RUNNING, "rescore_error": None})
     logger.info("experiment_rescore_submitted", experiment_id=rescoring.experiment_id)

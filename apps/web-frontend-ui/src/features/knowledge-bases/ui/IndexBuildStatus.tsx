@@ -15,6 +15,8 @@ interface IndexBuildStatusProps {
 	knowledgeBaseId: string;
 	indexId: string;
 	embedding: ProviderSelection | null;
+	/** The store the build writes to, when the caller chose one: the same index id can live in another store. */
+	vectorStoreConnectionId?: string;
 	/** How its tables were handled, when the caller knows. */
 	tableHandling?: TabularStrategy | null;
 }
@@ -23,13 +25,19 @@ export function IndexBuildStatus({
 	knowledgeBaseId,
 	indexId,
 	embedding,
+	vectorStoreConnectionId,
 	tableHandling = null,
 }: IndexBuildStatusProps) {
 	const tablesNote = tableHandling
 		? TABULAR_STRATEGY_COPY[tableHandling].readyNote
 		: null;
 	const indexes = useQuery(indexesQueryOptions(knowledgeBaseId, embedding));
-	const index = indexes.data?.find((each) => each.index_id === indexId);
+	const index = indexes.data?.find(
+		(each) =>
+			each.index_id === indexId &&
+			(vectorStoreConnectionId === undefined ||
+				each.vector_store_connection_id === vectorStoreConnectionId),
+	);
 	if (indexes.isError)
 		return (
 			<Alert>

@@ -42,6 +42,8 @@ def _contender(
         query_enrichment=request.query_enrichment,
         provider_selections=selections,
         providers_used=list(execution.components.provenance),
+        vector_store_connection_id=execution.components.vector_store_connection_id,
+        vector_store=execution.vector_store,
     )
 
 
@@ -51,26 +53,30 @@ def plan_experiment_execution(
     runtime: ExperimentRuntime,
     stores_used: tuple[StoreProvenance, ...] = (),
 ) -> ExperimentExecution:
-    shared_execution = execution_for(request.providers)
-    executions_by_selections = {request.providers.model_dump_json(): shared_execution}
+    shared_execution = execution_for(request.providers, None)
+    active_store = shared_execution.components.vector_store_connection_id
+    executions_by_key = {(request.providers.model_dump_json(), active_store): shared_execution}
     contender_executions: list[ContenderExecution] = []
     for contender_request in request.contenders:
         selections = merged_selections(request.providers, contender_request.providers)
-        selections_key = selections.model_dump_json()
-        if selections_key not in executions_by_selections:
-            executions_by_selections[selections_key] = execution_for(selections)
-        execution = executions_by_selections[selections_key]
+        store = contender_request.vector_store_connection_id or active_store
+        execution_key = (selections.model_dump_json(), store)
+        if execution_key not in executions_by_key:
+            executions_by_key[execution_key] = execution_for(selections, store)
+        execution = executions_by_key[execution_key]
         contender_executions.append(
             ContenderExecution(
                 contender=_contender(contender_request, selections, execution),
                 components=execution.components,
             )
         )
-    execution_tuning = shared_execution.execution_tuning
-    if request.max_concurrent_runs is not None:
-        execution_tuning = execution_tuning.model_copy(
-            update={"max_concurrent_runs": request.max_concurrent_runs}
-        )
+    tuning_overrides = {
+        "max_concurrent_runs": request.max_concurrent_runs,
+        "provider_max_attempts": request.provider_max_attempts,
+    }
+    execution_tuning = shared_execution.execution_tuning.model_copy(
+        update={name: value for name, value in tuning_overrides.items() if value is not None}
+    )
     return ExperimentExecution(
         strategy_factory=shared_execution.strategy_factory,
         evaluator=shared_execution.evaluator,

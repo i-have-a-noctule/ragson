@@ -24,6 +24,7 @@ export const NOT_USED = "Not used";
 const OFF = "Off";
 const NO_TECHNIQUE = "None";
 const INDEX_NOT_FOUND = "No longer in the knowledge base";
+export const NOT_RECORDED = "Not recorded";
 const SETTING_SEPARATOR = " · ";
 
 export type SetupCellTone = "same" | "changed" | "absent";
@@ -75,15 +76,25 @@ const hasStage = (
 		column.some((stage) => stage.id === stageId),
 	) ?? false;
 
+/** The store an index was searched in; an experiment saved before stores per index has none, so it reads the default store. */
+const vectorStoreIdOf = (contender: Contender): string | null =>
+	contender.vector_store?.connection_id ??
+	contender.vector_store_connection_id ??
+	null;
+
 function indexOf(
 	indexes: readonly IndexInfo[],
 	contender: Contender,
 ): IndexInfo | undefined {
 	const embeddingModel = usedModelOf(contender, "embedding");
+	const vectorStoreId = vectorStoreIdOf(contender);
 	return indexes.find(
 		(index) =>
 			index.index_id === contender.index_id &&
-			index.embedding_model === embeddingModel,
+			index.embedding_model === embeddingModel &&
+			(vectorStoreId === null
+				? index.in_default_vector_store
+				: index.vector_store_connection_id === vectorStoreId),
 	);
 }
 
@@ -157,6 +168,14 @@ function indexGroup(
 				"embedding-model",
 				"Embedding model",
 				contenders.map((contender) => usedModelOf(contender, "embedding")),
+				baselinePosition,
+			),
+			rowOf(
+				"vector-store",
+				"Vector store",
+				contenders.map(
+					(contender) => contender.vector_store?.display_name ?? NOT_RECORDED,
+				),
 				baselinePosition,
 			),
 			rowOf(

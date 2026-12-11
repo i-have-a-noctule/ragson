@@ -1,0 +1,131 @@
+from dataclasses import dataclass
+
+from rag_sdk.vector_stores.base import VectorStore
+from rag_sdk.vector_stores.naming import lexical_collection_name_for
+from rag_server.application.connections.schemas import ConnectionKey
+from rag_server.application.infrastructure.errors import (
+    InfrastructureKindMismatchError,
+    InfrastructureUnavailableError,
+    MissingInfrastructureConnectionError,
+)
+from rag_server.application.infrastructure.factory import InfrastructureFactory
+from rag_server.application.infrastructure.resolution import InfrastructureResolver
+from rag_server.application.infrastructure.schemas import (
+    ResolvedInfrastructureKey,
+    StoreProvenance,
+)
+from rag_server.application.infrastructure.service import InfrastructureConnectionService
+from rag_server.infrastructure.catalogs.schemas import (
+    InfrastructureConnection,
+    InfrastructureKind,
+    InfrastructureType,
+)
+from rag_server.infrastructure.connections.schemas import ConnectionState
+from rag_server.logging_config import get_logger
+
+logger = get_logger(__name__)
+
+SKIPPED_CONNECTION_STATES = frozenset(
+    {ConnectionState.FAILING, ConnectionState.LOCKED, ConnectionState.UNSUPPORTED}
+)
+
+
+@dataclass(frozen=True)
+class VectorStoreTarget:
+    connection_id: str
+    display_name: str
+    infrastructure_type: InfrastructureType
+    is_active: bool
+    store: VectorStore
+
+    def lexical_collection_for(self, vector_collection: str) -> str:
+        return lexical_collection_name_for(vector_collection, self.connection_id)
+
+    @property
+    def provenance(self) -> StoreProvenance:
+        return StoreProvenance(
+            kind=InfrastructureKind.VECTOR_STORE,
+            connection_id=self.connection_id,
+            store_type=self.infrastructure_type,
+            display_name=self.display_name,
+            server_version=self.store.server_version(),
+        )
+
+
+class VectorStoreTargets:
+    """Every vector store connection an index can live in; the active one is only the default."""
+
+    def __init__(
+        self,
+        *,
+        connections: InfrastructureConnectionService,
+        factory: InfrastructureFactory,
+        resolver: InfrastructureResolver,
+    ) -> None:
+        self._connections = connections
+        self._factory = factory
+        self._resolver = resolver
+
+    def every_target(self) -> list[VectorStoreTarget]:
+        """Every vector store that is not failing, the active one first."""
+        active_connection_id = self._connections.active_connection_id(
+            InfrastructureKind.VECTOR_STORE
+        )
+        views = sorted(
+            (
+                view
+                for view in self._connections.list_connections()
+                if view.kind is InfrastructureKind.VECTOR_STORE
+            ),
+            key=lambda view: view.connection_id != active_connection_id,
+        )
+        targets: list[VectorStoreTarget] = []
+        for view in views:
+            if view.status.state in SKIPPED_CONNECTION_STATES:
+                self._log_skipped(view.connection_id, f"the connection is {view.status.state}")
+                continue
+            try:
+                targets.append(
+                    self._target(
+                        self._connections.get_connection(view.connection_id),
+                        is_active=view.connection_id == active_connection_id,
+                    )
+                )
+            except InfrastructureUnavailableError as error:
+                self._log_skipped(view.connection_id, str(error))
+        return targets
+
+    def target(self, connection_id: str | None) -> VectorStoreTarget:
+        """The named vector store, or the active one for None."""
+        active_connection_id = self._connections.active_connection_id(
+            InfrastructureKind.VECTOR_STORE
+        )
+        chosen_connection_id = connection_id or active_connection_id
+        if chosen_connection_id is None:
+            raise MissingInfrastructureConnectionError(kind=InfrastructureKind.VECTOR_STORE)
+        connection = self._connections.get_connection(chosen_connection_id)
+        if connection.kind is not InfrastructureKind.VECTOR_STORE:
+            raise InfrastructureKindMismatchError(
+                connection_id=chosen_connection_id, kind=InfrastructureKind.VECTOR_STORE
+            )
+        return self._target(connection, is_active=chosen_connection_id == active_connection_id)
+
+    def infrastructure_key(self, target: VectorStoreTarget) -> ResolvedInfrastructureKey:
+        return self._resolver.strategy_key_with_vector_store(target.connection_id)
+
+    def _target(
+        self, connection: InfrastructureConnection, *, is_active: bool
+    ) -> VectorStoreTarget:
+        key = ConnectionKey(connection_id=connection.connection_id, revision=connection.revision)
+        return VectorStoreTarget(
+            connection_id=connection.connection_id,
+            display_name=connection.display_name,
+            infrastructure_type=connection.infrastructure_type,
+            is_active=is_active,
+            store=self._factory.vector_store(key),
+        )
+
+    def _log_skipped(self, connection_id: str, reason: str) -> None:
+        logger.warning(
+            "vector_store_skipped_in_index_listing", connection_id=connection_id, reason=reason
+        )

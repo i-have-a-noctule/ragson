@@ -9,6 +9,8 @@ COLLECTION_NAME_MAX_LENGTH = 63
 EMBEDDING_MODEL_DIGEST_LENGTH = 10
 INDEX_DIGEST_LENGTH = 8
 INDEX_COLLECTION_BASE_LENGTH = COLLECTION_NAME_MAX_LENGTH - INDEX_DIGEST_LENGTH - 1
+STORE_DIGEST_LENGTH = 6
+LEXICAL_COLLECTION_BASE_LENGTH = COLLECTION_NAME_MAX_LENGTH - STORE_DIGEST_LENGTH - 1
 
 
 def short_digest(text: str, length: int) -> str:
@@ -40,9 +42,30 @@ def collection_name_for(
     return f"{index_collections_prefix_for(default_collection)}_{index_digest}"
 
 
+# The cut can drop the index digest of a long vector name, so the digest covers the whole name too.
+def lexical_collection_name_for(vector_collection: str, vector_store_connection_id: str) -> str:
+    store_digest = short_digest(
+        f"{vector_collection}@{vector_store_connection_id}", STORE_DIGEST_LENGTH
+    )
+    return f"{vector_collection[:LEXICAL_COLLECTION_BASE_LENGTH]}_{store_digest}"
+
+
+# A vector collection name ends with a model or index digest; a lexical one with a store digest.
+def has_store_digest(collection: str) -> bool:
+    return len(collection.rsplit("_", 1)[-1]) == STORE_DIGEST_LENGTH
+
+
 class CollectionNamer:
-    def __init__(self, *, embedding_model_name: str) -> None:
+    def __init__(self, *, embedding_model_name: str, vector_store_connection_id: str) -> None:
         self._embedding_model_name = embedding_model_name
+        self._vector_store_connection_id = vector_store_connection_id
 
     def collection_for(self, knowledge_base_id: str, index_id: str = DEFAULT_INDEX_ID) -> str:
         return collection_name_for(knowledge_base_id, self._embedding_model_name, index_id)
+
+    def lexical_collection_for(
+        self, knowledge_base_id: str, index_id: str = DEFAULT_INDEX_ID
+    ) -> str:
+        return lexical_collection_name_for(
+            self.collection_for(knowledge_base_id, index_id), self._vector_store_connection_id
+        )

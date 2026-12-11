@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from dataclasses import replace
 
 from rag_sdk.strategies.schemas import StrategyRequirement
 from rag_server.application.connections.schemas import ConnectionKey
@@ -40,6 +41,14 @@ class InfrastructureResolver:
             vector_store=self.resolve_required(InfrastructureKind.VECTOR_STORE),
             graph_store=self.resolve(InfrastructureKind.GRAPH_STORE),
             lexical_store=self.resolve_required(InfrastructureKind.LEXICAL_STORE),
+        )
+
+    def strategy_key_with_vector_store(self, connection_id: str) -> ResolvedInfrastructureKey:
+        return replace(
+            self.resolve_strategy_key(),
+            vector_store=ConnectionKey(
+                connection_id=connection_id, revision=self._connections.revision_of(connection_id)
+            ),
         )
 
     def stores_used(self, server_version_of: ServerVersionReader) -> tuple[StoreProvenance, ...]:

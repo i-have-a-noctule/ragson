@@ -153,4 +153,7 @@ class StrategyParts:
         )
 
     def _collection_namer(self) -> CollectionNamer:
-        return CollectionNamer(embedding_model_name=self.components.embedding_model.model_name)
+        return CollectionNamer(
+            embedding_model_name=self.components.embedding_model.model_name,
+            vector_store_connection_id=self.components.vector_store_connection_id,
+        )

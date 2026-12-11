@@ -2,6 +2,7 @@ import httpx
 import pytest
 from pydantic import SecretStr
 
+from rag_sdk.core.call_attempts import CallAttempts
 from rag_sdk.embedding_batches.errors import (
     EmbeddingBatchAuthenticationError,
     EmbeddingBatchRejectedError,
@@ -26,7 +27,7 @@ def client() -> OpenRouterEmbeddingBatchClient:
         model=MODEL,
         texts_per_request=2,
         timeout_seconds=5.0,
-        max_attempts=2,
+        call_attempts=CallAttempts.fixed(2),
     )
 
 

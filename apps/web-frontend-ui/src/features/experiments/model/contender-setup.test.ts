@@ -8,6 +8,7 @@ import type {
 import {
 	changedCountsOf,
 	contenderSetupGroups,
+	NOT_RECORDED,
 	NOT_USED,
 	type SetupGroup,
 } from "./contender-setup";
@@ -126,6 +127,11 @@ const index = (
 	knowledge_base_id: "kb",
 	chunks,
 	is_default: indexId === "default",
+	uses_current_embedding_model: true,
+	vector_store_connection_id: "builtin:chroma",
+	vector_store_name: "Chroma",
+	vector_store_type: "chroma",
+	in_default_vector_store: true,
 	status: "ready",
 	chunker: "whole_doc",
 	chunking: null,
@@ -212,6 +218,57 @@ describe("contenderSetupGroups", () => {
 		expect(rowOf(groups, "index", "chunking")?.cells[1].text).toBe(
 			"No longer in the knowledge base",
 		);
+	});
+
+	it("shows the vector store of each index, and finds the index in that store", () => {
+		const chroma = {
+			kind: "vector_store" as const,
+			connection_id: "builtin:chroma",
+			store_type: "chroma" as const,
+			display_name: "Chroma",
+		};
+		const pgvector = {
+			kind: "vector_store" as const,
+			connection_id: "env:pgvector",
+			store_type: "pgvector" as const,
+			display_name: "pgvector local",
+		};
+		const groups = contenderSetupGroups({
+			contenders: [
+				contender({ contender_id: "baseline", vector_store: chroma }),
+				contender({
+					contender_id: "elsewhere",
+					vector_store_connection_id: "env:pgvector",
+					vector_store: pgvector,
+				}),
+			],
+			baselineContenderId: "baseline",
+			enrichmentCatalog,
+			indexes: [
+				index("default", "embed-fast", 120),
+				{
+					...index("default", "embed-fast", 90),
+					vector_store_connection_id: "env:pgvector",
+					in_default_vector_store: false,
+				},
+			],
+			directory,
+		});
+		expect(rowOf(groups, "index", "vector-store")?.cells).toEqual([
+			{ text: "Chroma", tone: "same" },
+			{ text: "pgvector local", tone: "changed" },
+		]);
+		expect(
+			rowOf(groups, "index", "chunks")?.cells.map((cell) => cell.text),
+		).toEqual(["120", "90"]);
+	});
+
+	it("says an experiment saved before stores per index did not record its store", () => {
+		const groups = groupsFor([baseline, proContender]);
+		expect(rowOf(groups, "index", "vector-store")?.cells).toEqual([
+			{ text: NOT_RECORDED, tone: "same" },
+			{ text: NOT_RECORDED, tone: "same" },
+		]);
 	});
 
 	it("shows a parameter as not used by an architecture that has none", () => {

@@ -1,4 +1,5 @@
-from dataclasses import dataclass, field
+from collections.abc import Sequence
+from dataclasses import dataclass, field, replace
 from functools import partial
 from pathlib import Path
 
@@ -27,11 +28,13 @@ from rag_sdk.testing.reranking import FakeReranker
 from rag_sdk.testing.vector_stores import FakeVectorStore
 from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.tracing.noop import NoopTracingRuntime
+from rag_sdk.vector_stores.naming import lexical_collection_name_for
 from rag_server.api.auth.dependencies import require_admin
 from rag_server.application.connections.schemas import ConnectionKey
 from rag_server.application.evaluation.factory import AnswerEvaluatorFactory
 from rag_server.application.execution.service import execute_query
 from rag_server.application.execution.tuning import ExecutionTuning
+from rag_server.application.indexes.stores import VectorStoreTarget
 from rag_server.application.infrastructure.factory import InfrastructureFactory
 from rag_server.application.infrastructure.schemas import (
     ResolvedInfrastructureKey,
@@ -42,6 +45,7 @@ from rag_server.application.jobs.schemas import BatchExecution, ExecutionForSele
 from rag_server.application.knowledge_bases import service
 from rag_server.application.knowledge_bases.service import text_language_of
 from rag_server.application.knowledge_bases.tables import KnowledgeBaseTables
+from rag_server.application.providers.call_settings import ModelCallSettingsService
 from rag_server.application.providers.role_schemas import ProviderSelection, ProviderSelections
 from rag_server.application.providers.schemas import (
     ResolvedProviders,
@@ -67,15 +71,19 @@ from rag_server.composition import (
     get_infrastructure_resolver,
     get_knowledge_base_loader,
     get_lexical_store,
+    get_model_call_settings_service,
     get_provider_selection_resolver,
     get_settings,
     get_stores_used,
     get_strategy_factory,
     get_tracing,
+    get_vector_store_targets,
 )
 from rag_server.config import Settings
 from rag_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
 from rag_server.infrastructure.catalogs.schemas import InfrastructureKind, InfrastructureType
+from rag_server.infrastructure.connections.errors import UnknownConnectionError
+from rag_server.infrastructure.connections.schemas import ConnectionDomain
 from rag_server.infrastructure.connections.sqlite.connection_store import SQLiteConnectionStore
 
 FAKE_EMBEDDING_PROVIDER_TYPE = "openrouter"
@@ -99,6 +107,9 @@ FAKE_STORES_USED = (
         server_version="3.54.1",
     ),
 )
+FAKE_VECTOR_STORE_NAME = "Fake vector store"
+SECOND_VECTOR_STORE_CONNECTION_ID = "env:qdrant"
+SECOND_VECTOR_STORE_NAME = "Qdrant (fake)"
 FAKE_INFRASTRUCTURE_KEY = ResolvedInfrastructureKey(
     vector_store=ConnectionKey(connection_id=FAKE_CONNECTION_ID, revision=FAKE_REVISION),
     graph_store=None,
@@ -173,6 +184,20 @@ class TestHarness:
     app_database: SqlAppDatabase
     infrastructure_connections: InfrastructureConnectionService
     knowledge_base_loader: OKFKnowledgeBaseLoader = field(default_factory=OKFKnowledgeBaseLoader)
+    vector_store_connection_id: str = FAKE_CONNECTION_ID
+    vector_store_name: str = FAKE_VECTOR_STORE_NAME
+
+    def lexical_collection_for(self, vector_collection: str) -> str:
+        return lexical_collection_name_for(vector_collection, self.vector_store_connection_id)
+
+    @property
+    def vector_store_target(self) -> VectorStoreTarget:
+        return replace(
+            fake_vector_store_target(self.vector_store),
+            connection_id=self.vector_store_connection_id,
+            display_name=self.vector_store_name,
+            is_active=self.vector_store_connection_id == FAKE_CONNECTION_ID,
+        )
 
     @property
     def knowledge_base_tables(self) -> KnowledgeBaseTables:
@@ -196,6 +221,7 @@ class TestHarness:
             vector_store=self.vector_store,
             graph_store=self.graph_store,
             lexical_store=self.lexical_store,
+            vector_store_connection_id=self.vector_store_connection_id,
             decision_model=FakeDecisionModel(probabilities=FAKE_PASSAGE_PROBABILITIES),
         )
 
@@ -225,12 +251,13 @@ class TestHarness:
             tracing=self.tracing,
             correctness_judge_configured=True,
             execution_tuning=execution_tuning_from_settings(self.settings),
+            vector_store=self.vector_store_target.provenance,
         )
 
     @property
     def execution_for_selections(self) -> ExecutionForSelections:
         batch_execution = self.batch_execution
-        return lambda _selections: batch_execution
+        return lambda _selections, _vector_store_connection_id: batch_execution
 
     def execute(self, query: RAGQuery) -> RAGResult:
         return execute_query(
@@ -273,6 +300,7 @@ class TestHarness:
             config=config,
             embedding_batch_client=embedding_batch_client,
             checkpoints=checkpoints,
+            vector_store_connection_id=self.vector_store_connection_id,
             tracing=self.tracing,
         )
 
@@ -405,6 +433,58 @@ def execution_tuning_from_settings(settings: Settings) -> ExecutionTuning:
     )
 
 
+def fake_vector_store_target(vector_store: FakeVectorStore | None = None) -> VectorStoreTarget:
+    return VectorStoreTarget(
+        connection_id=FAKE_CONNECTION_ID,
+        display_name=FAKE_VECTOR_STORE_NAME,
+        infrastructure_type=InfrastructureType.CHROMA,
+        is_active=True,
+        store=vector_store or FakeVectorStore(),
+    )
+
+
+class FakeVectorStoreTargets:
+    """Vector store targets over fake stores; the first target is the active one."""
+
+    def __init__(self, targets: Sequence[VectorStoreTarget]) -> None:
+        self._targets = {target.connection_id: target for target in targets}
+        self._active_connection_id = targets[0].connection_id
+
+    def every_target(self) -> list[VectorStoreTarget]:
+        return list(self._targets.values())
+
+    def target(self, connection_id: str | None) -> VectorStoreTarget:
+        chosen_connection_id = connection_id or self._active_connection_id
+        if chosen_connection_id not in self._targets:
+            raise UnknownConnectionError(
+                connection_id=chosen_connection_id, domain=ConnectionDomain.INFRASTRUCTURE
+            )
+        return self._targets[chosen_connection_id]
+
+    def infrastructure_key(self, target: VectorStoreTarget) -> ResolvedInfrastructureKey:
+        return replace(
+            FAKE_INFRASTRUCTURE_KEY,
+            vector_store=ConnectionKey(connection_id=target.connection_id, revision=FAKE_REVISION),
+        )
+
+
+def two_store_targets(
+    harness: "TestHarness", second_store: FakeVectorStore
+) -> FakeVectorStoreTargets:
+    return FakeVectorStoreTargets(
+        [
+            harness.vector_store_target,
+            VectorStoreTarget(
+                connection_id=SECOND_VECTOR_STORE_CONNECTION_ID,
+                display_name=SECOND_VECTOR_STORE_NAME,
+                infrastructure_type=InfrastructureType.QDRANT,
+                is_active=False,
+                store=second_store,
+            ),
+        ]
+    )
+
+
 class FakeInfrastructureResolver:
     def __init__(self, *, graph_store_configured: bool = True) -> None:
         self._graph_store_configured = graph_store_configured
@@ -425,7 +505,12 @@ def install_app_overrides(
         connections=harness.infrastructure_connections, tracing=harness.tracing
     )
     admin_auth_service = build_admin_auth_service(harness.settings)
+    model_call_settings = ModelCallSettingsService(
+        setting_store=lambda: harness.app_database.app_settings,
+        default_attempts_per_call=harness.settings.provider_max_attempts,
+    )
     app.dependency_overrides[get_admin_auth_service] = lambda: admin_auth_service
+    app.dependency_overrides[get_model_call_settings_service] = lambda: model_call_settings
     app.dependency_overrides[require_admin] = lambda: None
     app.dependency_overrides[get_app_database] = lambda: harness.app_database
     app.dependency_overrides[get_experiment_store] = lambda: harness.app_database.experiments
@@ -439,6 +524,9 @@ def install_app_overrides(
         harness.infrastructure_connections
     )
     app.dependency_overrides[get_infrastructure_factory] = lambda: infrastructure_factory
+    app.dependency_overrides[get_vector_store_targets] = lambda: FakeVectorStoreTargets(
+        [harness.vector_store_target]
+    )
     app.dependency_overrides[get_infrastructure_resolver] = lambda: FakeInfrastructureResolver(
         graph_store_configured=graph_store_configured
     )

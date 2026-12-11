@@ -42,7 +42,6 @@ export const executionDefaultsQueryOptions = () =>
 		queryKey: experimentKeys.executionDefaults(),
 		queryFn: async () =>
 			dataOf(await api.GET("/experiments/execution-defaults")),
-		staleTime: Number.POSITIVE_INFINITY,
 	});
 
 export const experimentQueryOptions = (experimentId: string) =>

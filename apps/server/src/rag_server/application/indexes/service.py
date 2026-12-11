@@ -1,4 +1,5 @@
 import asyncio
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from functools import partial
 from typing import assert_never
@@ -34,6 +35,7 @@ from rag_server.application.indexes.errors import (
     IndexAlreadyDefaultError,
     IndexBuildInProgressError,
     UnknownIndexError,
+    VectorStoreNotDefaultError,
 )
 from rag_server.application.indexes.registry import IndexBuildRegistry
 from rag_server.application.indexes.schemas import (
@@ -43,6 +45,7 @@ from rag_server.application.indexes.schemas import (
     IndexInfo,
     IndexStatus,
 )
+from rag_server.application.indexes.stores import VectorStoreTarget
 from rag_server.application.knowledge_bases.service import ingest_lock_for, run_ingestion
 from rag_server.application.knowledge_bases.tables import KnowledgeBaseTables
 from rag_server.infrastructure.app_database.errors import AppDatabaseError
@@ -106,7 +109,11 @@ def _index_collections(
 
 
 def _stored_index_info(
-    knowledge_base_id: str, collection: VectorCollection, *, is_default_collection: bool
+    knowledge_base_id: str,
+    target: VectorStoreTarget,
+    collection: VectorCollection,
+    *,
+    is_default_collection: bool,
 ) -> IndexInfo | None:
     manifest = collection.manifest
     fallback_index_id = DEFAULT_INDEX_ID if is_default_collection else None
@@ -117,6 +124,10 @@ def _stored_index_info(
         knowledge_base_id=knowledge_base_id,
         index_id=index_id,
         is_default=index_id == DEFAULT_INDEX_ID,
+        vector_store_connection_id=target.connection_id,
+        vector_store_name=target.display_name,
+        vector_store_type=target.infrastructure_type,
+        in_default_vector_store=target.is_active,
         # Ingestion writes the manifest last; until then queries refuse the collection.
         status=IndexStatus.READY if manifest else IndexStatus.BUILDING,
         chunker=manifest.chunking.chunker if manifest else None,
@@ -133,12 +144,18 @@ def _stored_index_info(
     )
 
 
-def _with_build_state(stored: IndexInfo | None, build: IndexBuild) -> IndexInfo:
+def _with_build_state(
+    stored: IndexInfo | None, build: IndexBuild, target: VectorStoreTarget
+) -> IndexInfo:
     base = stored or IndexInfo(
         knowledge_base_id=build.knowledge_base_id,
         index_id=build.index_id,
         is_default=build.index_id == DEFAULT_INDEX_ID,
         status=build.status,
+        vector_store_connection_id=target.connection_id,
+        vector_store_name=target.display_name,
+        vector_store_type=target.infrastructure_type,
+        in_default_vector_store=target.is_active,
         embedding_model=build.embedding_model,
     )
     return base.model_copy(
@@ -157,16 +174,17 @@ def _index_order(index: IndexInfo) -> tuple[bool, str]:
 
 
 def _stored_indexes_by_id(
-    knowledge_base_id: str, vector_store: VectorStore, embedding_model: str
+    knowledge_base_id: str, target: VectorStoreTarget, embedding_model: str
 ) -> dict[str, IndexInfo]:
     default_collection = collection_name_for(knowledge_base_id, embedding_model)
     stored_by_index_id: dict[str, IndexInfo] = {}
-    for collection in _index_collections(vector_store, knowledge_base_id, embedding_model):
-        described_collection = vector_store.describe_collection(collection)
+    for collection in _index_collections(target.store, knowledge_base_id, embedding_model):
+        described_collection = target.store.describe_collection(collection)
         if described_collection is None:
             continue
         stored = _stored_index_info(
             knowledge_base_id,
+            target,
             described_collection,
             is_default_collection=collection == default_collection,
         )
@@ -177,20 +195,33 @@ def _stored_indexes_by_id(
 
 def list_indexes(
     knowledge_base_id: str,
-    vector_store: VectorStore,
+    target: VectorStoreTarget,
     embedding_model: str,
     registry: IndexBuildRegistry,
 ) -> list[IndexInfo]:
-    stored_by_index_id = _stored_indexes_by_id(knowledge_base_id, vector_store, embedding_model)
+    stored_by_index_id = _stored_indexes_by_id(knowledge_base_id, target, embedding_model)
     indexes_by_id = dict(stored_by_index_id)
-    for build in registry.builds_for(knowledge_base_id, embedding_model):
+    for build in registry.builds_for(knowledge_base_id, embedding_model, target.connection_id):
         build_is_settled = build.status is IndexStatus.READY
         if build_is_settled:
             continue
         indexes_by_id[build.index_id] = _with_build_state(
-            stored_by_index_id.get(build.index_id), build
+            stored_by_index_id.get(build.index_id), build, target
         )
     return sorted(indexes_by_id.values(), key=_index_order)
+
+
+def list_indexes_in_every_store(
+    knowledge_base_id: str,
+    targets: Sequence[VectorStoreTarget],
+    embedding_model: str,
+    registry: IndexBuildRegistry,
+) -> list[IndexInfo]:
+    return [
+        index
+        for target in targets
+        for index in list_indexes(knowledge_base_id, target, embedding_model, registry)
+    ]
 
 
 def _stored_embedding_models(knowledge_base_id: str, vector_store: VectorStore) -> set[str]:
@@ -210,15 +241,22 @@ def _stored_embedding_models(knowledge_base_id: str, vector_store: VectorStore) 
 
 
 def list_indexes_of_every_embedding_model(
-    knowledge_base_id: str, vector_store: VectorStore, registry: IndexBuildRegistry
+    knowledge_base_id: str,
+    targets: Sequence[VectorStoreTarget],
+    registry: IndexBuildRegistry,
+    *,
+    current_embedding_model: str,
 ) -> list[IndexInfo]:
-    embedding_models = _stored_embedding_models(
-        knowledge_base_id, vector_store
-    ) | registry.embedding_models_for(knowledge_base_id)
     return [
-        index
-        for embedding_model in sorted(embedding_models)
-        for index in list_indexes(knowledge_base_id, vector_store, embedding_model, registry)
+        index.model_copy(
+            update={"uses_current_embedding_model": embedding_model == current_embedding_model}
+        )
+        for target in targets
+        for embedding_model in sorted(
+            _stored_embedding_models(knowledge_base_id, target.store)
+            | registry.embedding_models_for(knowledge_base_id, target.connection_id)
+        )
+        for index in list_indexes(knowledge_base_id, target, embedding_model, registry)
     ]
 
 
@@ -323,18 +361,25 @@ def start_index_build(
     registry: IndexBuildRegistry,
     tables: KnowledgeBaseTables,
     batching: IndexBuildBatching,
+    *,
+    target: VectorStoreTarget,
 ) -> IndexBuild:
+    if request.replace_default and not target.is_active:
+        raise VectorStoreNotDefaultError(connection_id=target.connection_id)
     embedding_model = pipeline.embedding_model_name
     index_id = DEFAULT_INDEX_ID if request.replace_default else index_id_for(request.chunking)
+    # The build key leaves the store out, so one index id builds in one store at a time.
     if registry.is_building(knowledge_base_id, embedding_model, index_id):
         raise IndexBuildInProgressError(knowledge_base_id=knowledge_base_id, index_id=index_id)
     build = IndexBuild(
         knowledge_base_id=knowledge_base_id,
         index_id=index_id,
         embedding_model=embedding_model,
+        vector_store_connection_id=target.connection_id,
         chunking=request.chunking,
     )
-    use_provider_batch = pipeline.supports_provider_batch
+    # A pending build resumes into the active store after a restart, so only it batches.
+    use_provider_batch = pipeline.supports_provider_batch and target.is_active
     if use_provider_batch:
         batching.resume_store().save_pending(
             PendingIndexBuild(
@@ -355,6 +400,7 @@ def start_index_build(
         knowledge_base_id=knowledge_base_id,
         index_id=index_id,
         chunker=str(request.chunking.chunker),
+        vector_store_connection_id=target.connection_id,
         use_provider_batch=use_provider_batch,
     )
     return build
@@ -363,35 +409,44 @@ def start_index_build(
 def delete_index(
     knowledge_base_id: str,
     index_id: str,
-    vector_store: VectorStore,
+    target: VectorStoreTarget,
     lexical_store: LexicalStore,
     embedding_model: str,
     registry: IndexBuildRegistry,
 ) -> None:
     if index_id == DEFAULT_INDEX_ID:
         raise DefaultIndexDeletionError(knowledge_base_id=knowledge_base_id)
-    if registry.is_building(knowledge_base_id, embedding_model, index_id):
+    build = registry.get(knowledge_base_id, embedding_model, index_id)
+    build_in_target = build is not None and build.vector_store_connection_id == target.connection_id
+    if build_in_target and registry.is_building(knowledge_base_id, embedding_model, index_id):
         raise IndexBuildInProgressError(knowledge_base_id=knowledge_base_id, index_id=index_id)
     collection = collection_name_for(knowledge_base_id, embedding_model, index_id)
-    has_collection = vector_store.describe_collection(collection) is not None
-    has_build_record = registry.get(knowledge_base_id, embedding_model, index_id) is not None
-    if not has_collection and not has_build_record:
+    has_collection = target.store.describe_collection(collection) is not None
+    if not has_collection and not build_in_target:
         raise UnknownIndexError(knowledge_base_id=knowledge_base_id, index_id=index_id)
     if has_collection:
-        vector_store.delete_collection(collection)
-    lexical_store.delete_collection(collection)
-    registry.forget(knowledge_base_id, embedding_model, index_id)
-    logger.info("index_deleted", knowledge_base_id=knowledge_base_id, index_id=index_id)
+        target.store.delete_collection(collection)
+    lexical_store.delete_collection(target.lexical_collection_for(collection))
+    if build_in_target:
+        registry.forget(knowledge_base_id, embedding_model, index_id)
+    logger.info(
+        "index_deleted",
+        knowledge_base_id=knowledge_base_id,
+        index_id=index_id,
+        vector_store_connection_id=target.connection_id,
+    )
 
 
 async def make_default_index(
     knowledge_base_id: str,
     index_id: str,
-    vector_store: VectorStore,
+    target: VectorStoreTarget,
     lexical_store: LexicalStore,
     embedding_model: str,
     registry: IndexBuildRegistry,
 ) -> None:
+    if not target.is_active:
+        raise VectorStoreNotDefaultError(connection_id=target.connection_id)
     if index_id == DEFAULT_INDEX_ID:
         raise IndexAlreadyDefaultError(knowledge_base_id=knowledge_base_id)
     async with ingest_lock_for(knowledge_base_id):
@@ -401,7 +456,7 @@ async def make_default_index(
             _swap_default_index,
             knowledge_base_id,
             index_id,
-            vector_store,
+            target,
             lexical_store,
             embedding_model,
         )
@@ -412,10 +467,12 @@ async def make_default_index(
 def _swap_default_index(
     knowledge_base_id: str,
     index_id: str,
-    vector_store: VectorStore,
+    target: VectorStoreTarget,
     lexical_store: LexicalStore,
     embedding_model: str,
 ) -> None:
+    vector_store = target.store
+    lexical_name = target.lexical_collection_for
     promoted_collection = collection_name_for(knowledge_base_id, embedding_model, index_id)
     promoted = vector_store.describe_collection(promoted_collection)
     if promoted is None or promoted.manifest is None:
@@ -436,15 +493,19 @@ def _swap_default_index(
                     index_id=demoted_index_id,
                 )
             )
-            _copy_lexical_collection(lexical_store, default_collection, demoted_collection)
+            _copy_lexical_collection(
+                lexical_store, lexical_name(default_collection), lexical_name(demoted_collection)
+            )
     vector_store.copy_collection(
         CollectionCopyRequest(
             source=promoted_collection, target=default_collection, index_id=DEFAULT_INDEX_ID
         )
     )
-    _copy_lexical_collection(lexical_store, promoted_collection, default_collection)
+    _copy_lexical_collection(
+        lexical_store, lexical_name(promoted_collection), lexical_name(default_collection)
+    )
     vector_store.delete_collection(promoted_collection)
-    lexical_store.delete_collection(promoted_collection)
+    lexical_store.delete_collection(lexical_name(promoted_collection))
 
 
 # A lexical collection missing at the source leaves none at the target either: the next ingest

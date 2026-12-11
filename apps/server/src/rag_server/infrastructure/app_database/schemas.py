@@ -172,3 +172,13 @@ class McpClientRecord(FrozenModel):
     client_version: str | None
     first_seen_at: datetime
     last_seen_at: datetime
+
+
+class AppSettingName(StrEnum):
+    MODEL_CALL_ATTEMPTS = "model_call_attempts"
+
+
+class AppSettingRecord(FrozenModel):
+    name: AppSettingName
+    value: str
+    updated_at: datetime

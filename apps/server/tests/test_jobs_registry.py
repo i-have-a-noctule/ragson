@@ -1,6 +1,7 @@
 import asyncio
 import threading
 import time
+from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from datetime import UTC, datetime
 from typing import override
@@ -8,6 +9,7 @@ from uuid import uuid4
 
 import pytest
 
+from rag_sdk.core.call_attempts import CallAttempts
 from rag_sdk.language_models.errors import LanguageModelRequestError
 from rag_sdk.language_models.schemas import CompletionRequest, CompletionResult
 from rag_sdk.testing.language_models import FakeLanguageModel
@@ -38,6 +40,8 @@ from rag_server.infrastructure.app_database.base import ExperimentStore
 from rag_server.infrastructure.app_database.errors import UnknownExperimentError
 from rag_server.infrastructure.app_database.schemas import StoredExperiment, Testset, TestsetCase
 from tests.conftest import DEMO_KNOWLEDGE_BASE_ID, TestHarness, build_harness
+
+APP_DEFAULT_ATTEMPTS = 3
 
 TESTSET = Testset(
     testset_id="demo",
@@ -103,7 +107,9 @@ def experiment_execution(
     request: ExperimentRequest, execution: BatchExecution
 ) -> ExperimentExecution:
     runtime = ExperimentRuntime.build(worker_threads=8, runs_per_connection=8)
-    return plan_experiment_execution(request, lambda _selections: execution, runtime)
+    return plan_experiment_execution(
+        request, lambda _selections, _vector_store_connection_id: execution, runtime
+    )
 
 
 def submit(
@@ -404,3 +410,28 @@ async def test_a_second_rescore_of_the_same_experiment_is_refused(tmp_path):
             store=harness.app_database.experiments,
         )
     release.set()
+
+
+class AttemptsRecordingRun:
+    def __init__(self, execute_run: Callable[..., Awaitable[None]]) -> None:
+        self._execute_run = execute_run
+        self.attempts_seen: list[int] = []
+
+    async def __call__(self, *arguments: object, **keyword_arguments: object) -> None:
+        self.attempts_seen.append(CallAttempts.fixed(APP_DEFAULT_ATTEMPTS).current())
+        await self._execute_run(*arguments, **keyword_arguments)
+
+
+async def test_every_run_of_an_experiment_uses_its_attempts_per_model_call(tmp_path, monkeypatch):
+    recording_run = AttemptsRecordingRun(jobs_service._execute_run)  # pyright: ignore[reportPrivateUsage]
+    monkeypatch.setattr(jobs_service, "_execute_run", recording_run)
+    harness = build_harness(tmp_path)
+    request = experiment_request("only", provider_max_attempts=1)
+
+    experiment = await wait_for_experiment(
+        submit(harness, request, experiment_execution(request, harness.batch_execution))
+    )
+
+    assert experiment.execution_tuning.provider_max_attempts == 1
+    assert recording_run.attempts_seen == [1] * len(TESTSET.cases)
+    assert CallAttempts.fixed(APP_DEFAULT_ATTEMPTS).current() == APP_DEFAULT_ATTEMPTS

@@ -19,6 +19,8 @@ class ExperimentSubmission(BaseModel):
 class ExecutionDefaults(BaseModel):
     max_concurrent_runs: int
     maximum_concurrent_runs: int
+    provider_max_attempts: int
+    maximum_provider_max_attempts: int
 
 
 class ExperimentBatchDeleteRequest(FrozenModel):

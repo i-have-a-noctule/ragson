@@ -5,6 +5,7 @@ import pytest
 from openai.types import Batch
 from openai.types.batch_request_counts import BatchRequestCounts
 
+from rag_sdk.core.call_attempts import CallAttempts
 from rag_sdk.embedding_batches.errors import (
     EmbeddingBatchAuthenticationError,
     EmbeddingBatchRejectedError,
@@ -28,7 +29,7 @@ def client(model: str = "openai/text-embedding-3-small") -> LiteLLMEmbeddingBatc
         display_model_name="text-embedding-3-small",
         batch_provider="openai",
         texts_per_request=2,
-        max_attempts=1,
+        call_attempts=CallAttempts.fixed(1),
     )
 
 

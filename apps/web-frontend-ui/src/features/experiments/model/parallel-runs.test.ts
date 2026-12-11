@@ -6,7 +6,12 @@ import {
 	readParallelRuns,
 } from "./parallel-runs";
 
-const defaults = { max_concurrent_runs: 8, maximum_concurrent_runs: 16 };
+const defaults = {
+	max_concurrent_runs: 8,
+	maximum_concurrent_runs: 16,
+	provider_max_attempts: 3,
+	maximum_provider_max_attempts: 10,
+};
 
 test("the server default sends no override", () => {
 	expect(parallelRunsOverride(8, defaults)).toBeNull();

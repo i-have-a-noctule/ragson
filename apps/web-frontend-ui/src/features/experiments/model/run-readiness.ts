@@ -3,6 +3,7 @@ interface SetupReadiness {
 	knowledgeBaseId: string | null;
 	testsetId: string | null;
 	parallelRunsProblem: string | null;
+	callAttemptsProblem: string | null;
 }
 
 interface RunReadiness extends SetupReadiness {
@@ -22,6 +23,9 @@ export function missingSetupReasons(readiness: SetupReadiness): string[] {
 	}
 	if (readiness.parallelRunsProblem) {
 		reasons.push(readiness.parallelRunsProblem);
+	}
+	if (readiness.callAttemptsProblem) {
+		reasons.push(readiness.callAttemptsProblem);
 	}
 	return reasons;
 }

@@ -255,7 +255,9 @@ def with_one_provider_connection(batch: BatchExecution) -> BatchExecution:
 
 
 def same_batch_for_every_selection(
-    batch: BatchExecution, _selections: ProviderSelections
+    batch: BatchExecution,
+    _selections: ProviderSelections,
+    _vector_store_connection_id: str | None,
 ) -> BatchExecution:
     return batch
 

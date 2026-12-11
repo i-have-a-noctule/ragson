@@ -27,16 +27,16 @@ import type {
 import {
 	DeleteConnectionButton,
 	MakeActiveButton,
-	REINDEX_NOTE,
 	useActiveConnectionChange,
 	useConnectionActions,
+	VECTOR_STORE_SWITCH_NOTE,
 } from "./ConnectionControls";
 
 const DATABASE_RESET_NOTE =
 	"Test sets and experiments are not copied to the default app database.";
 
 const RESET_CONFIRMATIONS: Partial<Record<InfrastructureKind, string>> = {
-	vector_store: REINDEX_NOTE,
+	vector_store: VECTOR_STORE_SWITCH_NOTE,
 	database: DATABASE_RESET_NOTE,
 };
 

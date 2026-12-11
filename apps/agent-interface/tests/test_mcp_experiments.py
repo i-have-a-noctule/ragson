@@ -62,6 +62,7 @@ async def test_an_experiment_starts_with_its_baseline_and_both_urls(fake_api, mc
                 "strategy": "hybrid_bm25",
                 "query_enrichment": {"expansion": {}},
                 "models": {"llm": {"connection_id": "openai", "model": "gpt-5-mini"}},
+                "vector_store_connection_id": "env:qdrant",
             },
         ],
     }
@@ -78,6 +79,8 @@ async def test_an_experiment_starts_with_its_baseline_and_both_urls(fake_api, mc
     assert body["contenders"][1]["providers"] == {
         "llm": {"connection_id": "openai", "model": "gpt-5-mini"}
     }
+    assert "vector_store_connection_id" not in body["contenders"][0]
+    assert body["contenders"][1]["vector_store_connection_id"] == "env:qdrant"
     assert started["run_count"] == 4
     assert started["tracking_url"] == "http://ui.test/experiments/e1?view=questions"
     assert started["results_url"] == "http://ui.test/experiments/e1?view=overview"

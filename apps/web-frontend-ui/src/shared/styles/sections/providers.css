@@ -741,6 +741,12 @@
 	margin-top: 0;
 }
 
+.model-calls-actions {
+	display: flex;
+	justify-content: flex-end;
+	margin-top: var(--spacing-12);
+}
+
 .models-tab:focus-visible {
 	outline: var(--focus-ring);
 	outline-offset: 4px;

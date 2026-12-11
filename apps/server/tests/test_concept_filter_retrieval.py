@@ -37,7 +37,10 @@ def vector_retriever(harness: TestHarness) -> VectorRetriever:
 
 
 def collection_namer(harness: TestHarness) -> CollectionNamer:
-    return CollectionNamer(embedding_model_name=harness.embedding_model.model_name)
+    return CollectionNamer(
+        embedding_model_name=harness.embedding_model.model_name,
+        vector_store_connection_id=harness.vector_store_connection_id,
+    )
 
 
 def retrieved_paths(chunks: Iterable[RetrievedChunk]) -> set[str]:

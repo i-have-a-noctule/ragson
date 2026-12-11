@@ -9,20 +9,33 @@ interface EmbeddingConnection {
 }
 
 /**
- * One ready index of the knowledge base with the embedding model it was built with: an index is
- * searched only with its own model, so a contender picks both as one value.
+ * One ready index of the knowledge base with the embedding model it was built with and the vector
+ * store that holds it: an index is searched only with its own model in its own store, so a
+ * contender picks all three as one value.
  */
 export interface ContenderIndexChoice {
 	value: string;
 	indexId: string;
 	embeddingModel: string;
+	vectorStoreConnectionId: string;
+	vectorStoreName: string;
+	inDefaultVectorStore: boolean;
 	chunks: number;
 	/** The embedding the contender sends: null keeps the shared model, undefined means no connection serves it. */
 	embedding: ProviderSelection | null | undefined;
 }
 
-export const indexChoiceValue = (indexId: string, embeddingModel: string) =>
-	JSON.stringify([embeddingModel, indexId]);
+export const indexChoiceValue = (
+	indexId: string,
+	embeddingModel: string,
+	vectorStoreConnectionId: string,
+) => JSON.stringify([embeddingModel, indexId, vectorStoreConnectionId]);
+
+export const indexChoiceLabel = (
+	indexId: string,
+	embeddingModel: string,
+	vectorStoreName: string,
+) => [indexId, embeddingModel, vectorStoreName].join(" · ");
 
 /** The embedding model a contender searches with: its own pick, else the shared one. */
 export const contenderEmbeddingModel = (
@@ -62,9 +75,16 @@ export function contenderIndexChoices(
 		index.status === "ready" && index.embedding_model
 			? [
 					{
-						value: indexChoiceValue(index.index_id, index.embedding_model),
+						value: indexChoiceValue(
+							index.index_id,
+							index.embedding_model,
+							index.vector_store_connection_id,
+						),
 						indexId: index.index_id,
 						embeddingModel: index.embedding_model,
+						vectorStoreConnectionId: index.vector_store_connection_id,
+						vectorStoreName: index.vector_store_name,
+						inDefaultVectorStore: index.in_default_vector_store,
 						chunks: index.chunks,
 						embedding: embeddingSelectionFor(
 							index.embedding_model,
@@ -84,6 +104,22 @@ export function contenderIndexChoices(
 	];
 }
 
+/** The choice a contender holds: no store of its own means the default vector store. */
+export function contenderIndexValue(
+	contender: ContenderDraft,
+	embeddingModel: string,
+	choices: readonly ContenderIndexChoice[],
+): string {
+	const defaultStoreId =
+		choices.find((choice) => choice.inDefaultVectorStore)
+			?.vectorStoreConnectionId ?? "";
+	return indexChoiceValue(
+		contender.indexId,
+		embeddingModel,
+		contender.vectorStore?.connectionId ?? defaultStoreId,
+	);
+}
+
 export const withIndexChoice = (
 	contender: ContenderDraft,
 	choice: ContenderIndexChoice,
@@ -91,4 +127,10 @@ export const withIndexChoice = (
 	...contender,
 	indexId: choice.indexId,
 	embeddingModel: choice.embedding ?? null,
+	vectorStore: choice.inDefaultVectorStore
+		? null
+		: {
+				connectionId: choice.vectorStoreConnectionId,
+				name: choice.vectorStoreName,
+			},
 });

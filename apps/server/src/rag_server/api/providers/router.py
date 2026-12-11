@@ -11,6 +11,7 @@ from rag_server.api.schemas import (
     ConnectionBatchDeleteRequest,
     ConnectionCatalogResponse,
 )
+from rag_server.application.providers.call_settings import ModelCallSettingsService
 from rag_server.application.providers.catalog_views import provider_type_views
 from rag_server.application.providers.connection_testing import (
     run_and_store_connection_test,
@@ -30,6 +31,8 @@ from rag_server.application.providers.schemas import (
     ConnectionTestRequest,
     CreateProviderConnectionRequest,
     DraftConnectionTestRequest,
+    ModelCallSettings,
+    ModelCallSettingsUpdate,
     ProviderConnectionView,
     ProviderModelOption,
     ProviderTypeView,
@@ -44,6 +47,7 @@ from rag_server.application.providers.vercel_ai_gateway_catalog import (
 from rag_server.composition import (
     get_local_model_downloads,
     get_local_model_manager,
+    get_model_call_settings_service,
     get_openrouter_catalog_cache,
     get_provider_connection_service,
     get_provider_factory,
@@ -230,6 +234,21 @@ def update_role_defaults(
 ) -> RoleDefaultsView:
     with provider_errors_to_http():
         return connections.update_role_defaults(request)
+
+
+@router.get("/call-settings", response_model=ModelCallSettings)
+def get_model_call_settings(
+    call_settings: ModelCallSettingsService = Depends(get_model_call_settings_service),
+) -> ModelCallSettings:
+    return call_settings.settings_view()
+
+
+@router.put("/call-settings", response_model=ModelCallSettings)
+def update_model_call_settings(
+    request: ModelCallSettingsUpdate,
+    call_settings: ModelCallSettingsService = Depends(get_model_call_settings_service),
+) -> ModelCallSettings:
+    return call_settings.update(request)
 
 
 @router.get("/local-models", response_model=list[LocalModelInfo])

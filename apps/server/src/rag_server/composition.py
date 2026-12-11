@@ -21,6 +21,8 @@ from rag_sdk.conversion.converters.image_notice import ImageNoticeConverter
 from rag_sdk.conversion.converters.passthrough import PassthroughConverter
 from rag_sdk.conversion.converters.routing import RoutingDocumentConverter
 from rag_sdk.conversion.schemas import DocumentFormat
+from rag_sdk.core.call_attempts import CallAttempts
+from rag_sdk.core.errors import RagSdkError
 from rag_sdk.core.progress import ProgressUpdate
 from rag_sdk.evaluation.base import AnswerJudge, HallucinationDetector
 from rag_sdk.evaluation.evaluators.answer_evaluator import AnswerEvaluator
@@ -50,9 +52,11 @@ from rag_server.application.indexes.checkpoints import AppDatabaseEmbeddingBatch
 from rag_server.application.indexes.registry import IndexBuildRegistry
 from rag_server.application.indexes.resume import IndexBuildResumption, resume_index_builds
 from rag_server.application.indexes.schemas import IndexBuildBatching
+from rag_server.application.indexes.stores import VectorStoreTargets
 from rag_server.application.infrastructure.connection_testing import (
     probe_read_only_infrastructure_connections,
 )
+from rag_server.application.infrastructure.errors import InfrastructureError
 from rag_server.application.infrastructure.factory import InfrastructureFactory
 from rag_server.application.infrastructure.registry import DatabaseCopyTracker
 from rag_server.application.infrastructure.resolution import InfrastructureResolver
@@ -74,10 +78,12 @@ from rag_server.application.knowledge_base_drafts.registry import KnowledgeBaseD
 from rag_server.application.knowledge_base_drafts.service import discard_stale_drafts
 from rag_server.application.knowledge_bases.bootstrap import bootstrap_knowledge_bases
 from rag_server.application.knowledge_bases.errors import KnowledgeBaseBootstrapStoppedError
+from rag_server.application.knowledge_bases.lexical_migration import migrate_lexical_collections
 from rag_server.application.knowledge_bases.registry import KnowledgeBaseBootstrapTracker
 from rag_server.application.knowledge_bases.service import text_language_of
 from rag_server.application.knowledge_bases.tables import KnowledgeBaseTables
 from rag_server.application.providers.adapters.registry import provider_adapter_for
+from rag_server.application.providers.call_settings import ModelCallSettingsService
 from rag_server.application.providers.connection_testing import (
     probe_read_only_provider_connections,
 )
@@ -101,10 +107,11 @@ from rag_server.application.strategies.factory import StrategyFactory
 from rag_server.application.strategies.optional_agent_tools import build_optional_agent_tools
 from rag_server.application.strategies.schemas import StrategyComponents
 from rag_server.application.testset_generation.schemas import TestsetGeneration
-from rag_server.application.testsets.service import seed_testsets
+from rag_server.application.testsets.service import retire_seed_testsets, seed_testsets
 from rag_server.config import Settings, read_provider_environment
 from rag_server.infrastructure.app_database.base import (
     AppDatabase,
+    AppSettingStore,
     ExperimentStore,
     IndexBuildResumeStore,
 )
@@ -263,12 +270,25 @@ def get_provider_connection_service() -> ProviderConnectionService:
 
 
 @lru_cache
+def get_model_call_settings_service() -> ModelCallSettingsService:
+    return ModelCallSettingsService(
+        setting_store=_app_setting_store,
+        default_attempts_per_call=get_settings().provider_max_attempts,
+    )
+
+
+def _app_setting_store() -> AppSettingStore:
+    return get_app_database().app_settings
+
+
+@lru_cache
 def get_provider_factory() -> ProviderFactory:
     return ProviderFactory(
         connections=get_provider_connection_service(),
         local_models=get_local_model_manager(),
         tracing=get_tracing(),
         settings=get_settings(),
+        call_attempts=CallAttempts(default=get_model_call_settings_service().attempts_per_call),
     )
 
 
@@ -333,6 +353,14 @@ def get_vector_store() -> VectorStore:
     return get_infrastructure_factory().vector_store(vector_store_key)
 
 
+def get_vector_store_targets() -> VectorStoreTargets:
+    return VectorStoreTargets(
+        connections=get_infrastructure_connection_service(),
+        factory=get_infrastructure_factory(),
+        resolver=get_infrastructure_resolver(),
+    )
+
+
 def get_graph_store() -> GraphStore | None:
     graph_store_key = get_infrastructure_resolver().resolve(InfrastructureKind.GRAPH_STORE)
     return get_infrastructure_factory().graph_store(graph_store_key)
@@ -358,12 +386,11 @@ def get_index_build_resume_store() -> IndexBuildResumeStore:
     return get_app_database().index_builds
 
 
-@lru_cache
 def get_execution_tuning() -> ExecutionTuning:
     settings = get_settings()
     return ExecutionTuning(
         request_timeout_seconds=settings.provider_request_timeout_seconds,
-        provider_max_attempts=settings.provider_max_attempts,
+        provider_max_attempts=get_model_call_settings_service().attempts_per_call(),
         max_concurrent_runs=settings.evaluation_max_concurrent_runs,
         random_seed=settings.execution_random_seed,
     )
@@ -460,6 +487,7 @@ def _strategy_components_for_key(
         vector_store=infrastructure_factory.vector_store(infrastructure_key.vector_store),
         graph_store=infrastructure_factory.graph_store(infrastructure_key.graph_store),
         lexical_store=infrastructure_factory.lexical_store(infrastructure_key.lexical_store),
+        vector_store_connection_id=infrastructure_key.vector_store.connection_id,
         decision_model=(
             provider_factory.decision_model(providers_key.decision)
             if providers_key.decision is not None
@@ -468,8 +496,12 @@ def _strategy_components_for_key(
     )
 
 
-def get_strategy_components(resolved: ResolvedProviders) -> StrategyComponents:
-    components = _strategy_components_for_key(resolved.key, get_active_infrastructure_key())
+def get_strategy_components(
+    resolved: ResolvedProviders, infrastructure_key: ResolvedInfrastructureKey | None = None
+) -> StrategyComponents:
+    components = _strategy_components_for_key(
+        resolved.key, infrastructure_key or get_active_infrastructure_key()
+    )
     return replace(components, provenance=resolved.provenance)
 
 
@@ -519,14 +551,19 @@ def get_answer_evaluator(resolved: ResolvedProviders) -> AnswerEvaluator:
     return _answer_evaluator_for_keys(resolved.key.embedding, resolved.key.decision)
 
 
-def get_batch_execution(resolved: ResolvedProviders) -> BatchExecution:
+def get_batch_execution(
+    resolved: ResolvedProviders,
+    infrastructure_key: ResolvedInfrastructureKey | None = None,
+    vector_store: StoreProvenance | None = None,
+) -> BatchExecution:
     return BatchExecution(
         strategy_factory=get_strategy_factory(),
-        components=get_strategy_components(resolved),
+        components=get_strategy_components(resolved, infrastructure_key),
         evaluator=get_answer_evaluator(resolved),
         tracing=get_tracing(),
         correctness_judge_configured=resolved.key.decision is not None,
         execution_tuning=get_execution_tuning(),
+        vector_store=vector_store,
     )
 
 
@@ -560,6 +597,7 @@ def get_ingestion_pipeline(
         ),
         embedding_batch_client=provider_factory.embedding_batch_client(embedding_key),
         checkpoints=AppDatabaseEmbeddingBatchCheckpoints(resume_store=get_index_build_resume_store),
+        vector_store_connection_id=infrastructure_key.vector_store.connection_id,
         tracing=get_tracing(),
     )
 
@@ -721,10 +759,9 @@ def _prepare_infrastructure(app: FastAPI, settings: Settings) -> None:
     )
     if connections.active_connection_id(InfrastructureKind.GRAPH_STORE) is None:
         logger.info("graph_store_disabled")
-    seeded_testsets = seed_testsets(
-        overridden_provider(app, get_app_database)().testsets,
-        settings.evaluation_testsets_directory,
-    )
+    testsets = overridden_provider(app, get_app_database)().testsets
+    retire_seed_testsets(testsets, settings.knowledge_bases_directory)
+    seeded_testsets = seed_testsets(testsets, settings.evaluation_testsets_directory)
     logger.info("testsets_seeded", count=seeded_testsets)
 
 
@@ -840,6 +877,9 @@ async def _resume_index_builds(
             settings=settings, converter_of=overridden_provider(app, get_document_converter)
         ),
         batching_for=partial(_index_build_batching, app, stop_requested),
+        active_vector_store=partial(
+            overridden_provider(app, get_vector_store_targets)().target, None
+        ),
     )
     try:
         await resume_index_builds(resumption)
@@ -848,9 +888,25 @@ async def _resume_index_builds(
         logger.exception("index_build_resume_failed")
 
 
+# Runs before bootstrap, which would otherwise re-embed every index whose lexical copy it misses.
+async def _migrate_lexical_collections(app: FastAPI) -> None:
+    try:
+        async with app.state.reindex_lock:
+            infrastructure_key = overridden_provider(app, get_active_infrastructure_key)()
+            lexical_store = await asyncio.to_thread(overridden_provider(app, get_lexical_store))
+            await asyncio.to_thread(
+                migrate_lexical_collections,
+                lexical_store,
+                infrastructure_key.vector_store.connection_id,
+            )
+    except (RagSdkError, InfrastructureError):
+        logger.exception("lexical_collection_migration_failed")
+
+
 async def _run_startup_ingestion(
     app: FastAPI, settings: Settings, stop_requested: threading.Event
 ) -> None:
+    await _migrate_lexical_collections(app)
     if settings.bootstrap_on_startup:
         await _run_bootstrap(app, settings, stop_requested)
     if not stop_requested.is_set():

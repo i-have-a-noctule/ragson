@@ -2,6 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Database, Hammer, Plus, Replace } from "lucide-react";
 import { type SyntheticEvent, useId, useState } from "react";
+import {
+	infrastructureConnectionsQueryOptions,
+	vectorStoreConnectionsOf,
+} from "@/features/infrastructure";
 import { type ProviderSelection, useProviders } from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
@@ -35,6 +39,7 @@ import {
 	chunkingReadiness,
 	embeddingReadiness,
 	firstUnready,
+	vectorStoreReadiness,
 } from "../model/step-readiness";
 import { DEFAULT_TABULAR_STRATEGY } from "../model/tabular-strategy";
 import { ChunkingPreviewDrawer } from "./ChunkingPreviewDrawer";
@@ -45,6 +50,7 @@ import {
 import { EmbeddingPicker } from "./EmbeddingPicker";
 import { ReadinessHint } from "./ReadinessHint";
 import { TabularStrategyField } from "./TabularStrategyField";
+import { VectorStorePicker } from "./VectorStorePicker";
 
 type IndexTarget = "new" | "replace";
 
@@ -54,9 +60,13 @@ const TARGET_HINTS: Record<IndexTarget, string> = {
 		"Re-chunks and re-embeds the default index in place. Every run that uses the default index will use this chunking from now on.",
 };
 
+const OTHER_STORE_HINT =
+	"The default index lives in the default vector store, so an index in another store is always a new index.";
+
 export interface IndexBuildStart {
 	indexId: string;
 	embedding: ProviderSelection | null;
+	vectorStoreConnectionId: string;
 }
 
 interface IndexBuildFormProps {
@@ -77,6 +87,22 @@ export function IndexBuildForm({
 	const [target, setTarget] = useState<IndexTarget>("new");
 	const [embedding, setEmbedding] = useState<ProviderSelection | null>(null);
 	const [failureMessage, setFailureMessage] = useState<string | null>(null);
+	const infrastructureConnections = useQuery(
+		infrastructureConnectionsQueryOptions(),
+	);
+	const vectorStoreConnections = vectorStoreConnectionsOf(
+		infrastructureConnections.data ?? [],
+	);
+	const [chosenVectorStoreId, setChosenVectorStoreId] = useState<string | null>(
+		null,
+	);
+	const vectorStore =
+		vectorStoreConnections.find(
+			(connection) => connection.connection_id === chosenVectorStoreId,
+		) ??
+		vectorStoreConnections[0] ??
+		null;
+	const isDefaultStore = vectorStore?.active ?? true;
 	const chosenEmbedding = embedding?.model.trim()
 		? { ...embedding, model: embedding.model.trim() }
 		: null;
@@ -101,14 +127,21 @@ export function IndexBuildForm({
 	);
 	const invalidKey = draft.ok ? null : draft.invalidKey;
 	const isStarting = buildIndex.isPending;
+	const hasDefaultIndex = defaultIndex !== undefined;
+	const isReplacingDefault = !hasDefaultIndex || target === "replace";
 	const readiness = firstUnready(
 		chunkingReadiness(draft),
 		embeddingReadiness(embedding),
+		vectorStoreReadiness({
+			workingStoreCount: infrastructureConnections.data
+				? vectorStoreConnections.length
+				: null,
+			isDefaultStore,
+			isReplacingDefault,
+		}),
 	);
 	const readinessHintId = useId();
 	const isBlocked = !isStarting && !readiness.ready;
-	const hasDefaultIndex = defaultIndex !== undefined;
-	const isReplacingDefault = !hasDefaultIndex || target === "replace";
 	const indexIdPreview = isReplacingDefault
 		? DEFAULT_INDEX_ID
 		: draft.ok
@@ -126,9 +159,14 @@ export function IndexBuildForm({
 					chunking: draft.chunking,
 					replace_default: isReplacingDefault,
 					embedding: chosenEmbedding,
+					vector_store_connection_id: vectorStore?.connection_id ?? null,
 				},
 			});
-			onStarted({ indexId: submission.index_id, embedding: chosenEmbedding });
+			onStarted({
+				indexId: submission.index_id,
+				embedding: chosenEmbedding,
+				vectorStoreConnectionId: submission.vector_store_connection_id,
+			});
 		} catch (error) {
 			setFailureMessage(messageOf(error, "The build could not start."));
 		}
@@ -239,26 +277,35 @@ export function IndexBuildForm({
 									name="index_target"
 									value="replace"
 									checked={target === "replace"}
+									disabled={!isDefaultStore}
 									onChange={() => setTarget("replace")}
 								/>
 								<Replace size={14} aria-hidden="true" />
 								Replace the default index
 							</label>
 						</div>
-						<p className="hint">{TARGET_HINTS[target]}</p>
+						<p className="hint">
+							{isDefaultStore ? TARGET_HINTS[target] : OTHER_STORE_HINT}
+						</p>
 					</>
 				)}
+				<VectorStorePicker
+					connections={vectorStoreConnections}
+					value={vectorStore?.connection_id ?? ""}
+					onValueChange={(connectionId) => {
+						setChosenVectorStoreId(connectionId);
+						const isChoosingDefault = vectorStoreConnections.some(
+							(connection) =>
+								connection.connection_id === connectionId && connection.active,
+						);
+						if (!isChoosingDefault) setTarget("new");
+					}}
+				/>
 				<EmbeddingPicker
 					providers={providers}
 					selection={embedding}
 					onSelectionChange={setEmbedding}
 				/>
-				{chosenEmbedding && (
-					<p className="hint">
-						Indexes built with another embedding model show up in Experiments
-						once that model is picked for the Embedding role.
-					</p>
-				)}
 			</fieldset>
 		</form>
 	);

@@ -25,6 +25,14 @@
 	color: var(--text-strong);
 }
 
+.tag-demo {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-4);
+	background: var(--tint-brand);
+	color: var(--accent-brand);
+}
+
 .disclosure-trigger {
 	display: inline-flex;
 	align-items: center;

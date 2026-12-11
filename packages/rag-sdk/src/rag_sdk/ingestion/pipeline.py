@@ -148,6 +148,7 @@ class _ChunkWriter:
         vector_store: VectorStore,
         lexical_store: LexicalStore,
         collection: str,
+        lexical_collection: str,
         language: TextLanguage,
         progress: ProgressListener,
         chunk_count: int,
@@ -156,6 +157,7 @@ class _ChunkWriter:
         self._vector_store = vector_store
         self._lexical_store = lexical_store
         self.collection = collection
+        self._lexical_collection = lexical_collection
         self._language = language
         self._progress = progress
         self._chunk_count = chunk_count
@@ -175,7 +177,9 @@ class _ChunkWriter:
             VectorUpsertRequest(collection=self.collection, chunks=chunks, vectors=vectors)
         )
         self._lexical_store.upsert(
-            LexicalUpsertRequest(collection=self.collection, language=self._language, chunks=chunks)
+            LexicalUpsertRequest(
+                collection=self._lexical_collection, language=self._language, chunks=chunks
+            )
         )
         self.written_ids.update(chunk.chunk_id for chunk in chunks)
         self._progress(
@@ -200,6 +204,7 @@ class IngestionPipeline:
         config: IngestionConfig,
         embedding_batch_client: EmbeddingBatchClient | None = None,
         checkpoints: EmbeddingBatchCheckpoints | None = None,
+        vector_store_connection_id: str,
         tracing: TracingRuntime | None = None,
     ) -> None:
         self._loader = loader
@@ -210,7 +215,10 @@ class IngestionPipeline:
         self._text_language_of = text_language_of
         self._config = config
         self._tracing = tracing if tracing is not None else NoopTracingRuntime()
-        self._collection_namer = CollectionNamer(embedding_model_name=embedding_model.model_name)
+        self._collection_namer = CollectionNamer(
+            embedding_model_name=embedding_model.model_name,
+            vector_store_connection_id=vector_store_connection_id,
+        )
         self._provider_batch_embedding = (
             ProviderBatchEmbedding(
                 client=embedding_batch_client,
@@ -318,11 +326,13 @@ class IngestionPipeline:
         collection = self._collection_namer.collection_for(
             request.knowledge_base_id, request.index_id
         )
+        lexical_collection = self._collection_namer.lexical_collection_for(
+            request.knowledge_base_id, request.index_id
+        )
         existing = self._vector_store.describe_collection(collection)
         language = self._text_language_of(request.knowledge_base_id)
-        lexical_collection = self._lexical_store.describe_collection(collection)
         requires_rebuild = _requires_rebuild(request, existing) or not _lexical_in_sync(
-            existing, lexical_collection, language
+            existing, self._lexical_store.describe_collection(lexical_collection), language
         )
         resolved_chunking = self._resolved_chunking(request, existing)
         logger.info(
@@ -334,7 +344,9 @@ class IngestionPipeline:
         )
         bundle = self._loaded_bundle(request.knowledge_base_id)
         if requires_rebuild:
-            self._delete_existing(collection, request.knowledge_base_id, request.index_id)
+            self._delete_existing(
+                collection, lexical_collection, request.knowledge_base_id, request.index_id
+            )
         else:
             self._guard_embedding_model_change(collection, existing)
         fingerprint = source_fingerprint(
@@ -371,9 +383,10 @@ class IngestionPipeline:
         )
         if not requires_rebuild:
             self._clear_source_fingerprint(collection, existing)
-            self._lexical_store.clear_manifest(collection)
+            self._lexical_store.clear_manifest(lexical_collection)
         embedded = self._embed_and_upsert(
             collection,
+            lexical_collection,
             chunk_diff.changed_chunks,
             stored_dimensions,
             language,
@@ -385,7 +398,9 @@ class IngestionPipeline:
             ChunkDeletionRequest(collection=collection, chunk_ids=chunk_diff.stale_chunk_ids)
         )
         self._lexical_store.delete_chunks(
-            LexicalDeletionRequest(collection=collection, chunk_ids=chunk_diff.stale_chunk_ids)
+            LexicalDeletionRequest(
+                collection=lexical_collection, chunk_ids=chunk_diff.stale_chunk_ids
+            )
         )
         graph_sync = self._sync_graph(bundle, progress)
         report = IngestionReport(
@@ -409,7 +424,12 @@ class IngestionPipeline:
             usage=chunk_diff.usage.plus(embedded.usage),
         )
         self._persist_manifests(
-            collection, report, embedded.dimensions or stored_dimensions, fingerprint, language
+            collection,
+            lexical_collection,
+            report,
+            embedded.dimensions or stored_dimensions,
+            fingerprint,
+            language,
         )
         logger.info(
             "ingestion_completed",
@@ -560,12 +580,14 @@ class IngestionPipeline:
             )
         return tuple(chunking_results)
 
-    def _delete_existing(self, collection: str, knowledge_base_id: str, index_id: str) -> None:
+    def _delete_existing(
+        self, collection: str, lexical_collection: str, knowledge_base_id: str, index_id: str
+    ) -> None:
         owns_knowledge_graph = index_id == DEFAULT_INDEX_ID
         if owns_knowledge_graph and self._graph_store is not None:
             self._graph_store.delete_knowledge_base(knowledge_base_id)
         self._vector_store.delete_collection(collection)
-        self._lexical_store.delete_collection(collection)
+        self._lexical_store.delete_collection(lexical_collection)
 
     def _guard_embedding_model_change(
         self, collection: str, existing: VectorCollection | None
@@ -583,6 +605,7 @@ class IngestionPipeline:
     def _embed_and_upsert(
         self,
         collection: str,
+        lexical_collection: str,
         chunks: Sequence[Chunk],
         stored_dimensions: int | None,
         language: TextLanguage,
@@ -595,6 +618,7 @@ class IngestionPipeline:
             vector_store=self._vector_store,
             lexical_store=self._lexical_store,
             collection=collection,
+            lexical_collection=lexical_collection,
             language=language,
             progress=progress,
             chunk_count=len(chunks),
@@ -733,6 +757,7 @@ class IngestionPipeline:
     def _persist_manifests(
         self,
         collection: str,
+        lexical_collection: str,
         report: IngestionReport,
         embedding_dimensions: int | None,
         fingerprint: SourceFingerprint,
@@ -750,7 +775,7 @@ class IngestionPipeline:
         # out of step and the next ingest rebuilds the collection.
         self._lexical_store.upsert(
             LexicalUpsertRequest(
-                collection=collection,
+                collection=lexical_collection,
                 language=language,
                 manifest=LexicalCollectionManifest(
                     last_ingested_at=report.ingested_at, language=language

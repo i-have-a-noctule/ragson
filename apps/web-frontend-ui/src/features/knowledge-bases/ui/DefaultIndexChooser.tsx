@@ -3,6 +3,7 @@ import { useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
 import { describeIndex } from "../model/chunkers";
+import { indexRowKey } from "../model/index-catalog";
 import { displayNameOf } from "../model/knowledge-base-details";
 import type { StagedKnowledgeBase } from "../model/knowledge-base-stages";
 import type { IndexInfo } from "../model/knowledge-base-types";
@@ -20,9 +21,14 @@ export function DefaultIndexChooser({
 }: DefaultIndexChooserProps) {
 	const { knowledgeBase, indexes } = staged;
 	const [failureMessage, setFailureMessage] = useState<string | null>(null);
-	const ordered = [...indexes].sort(
-		(first, second) => Number(second.is_default) - Number(first.is_default),
-	);
+	const ordered = indexes
+		.filter(
+			(index) =>
+				index.uses_current_embedding_model && index.in_default_vector_store,
+		)
+		.sort(
+			(first, second) => Number(second.is_default) - Number(first.is_default),
+		);
 
 	const makeDefault = async (index: IndexInfo) => {
 		setFailureMessage(null);
@@ -44,7 +50,7 @@ export function DefaultIndexChooser({
 			<ul className="store-choices">
 				{ordered.map((index) => (
 					<li
-						key={index.index_id}
+						key={indexRowKey(index)}
 						className="store-choice"
 						data-active={index.is_default || undefined}
 					>

@@ -2,6 +2,7 @@ import { describeIndex } from "./chunkers";
 import type {
 	IndexCatalog,
 	IndexInfo,
+	IndexReference,
 	SelectableIndex,
 } from "./knowledge-base-types";
 
@@ -63,6 +64,32 @@ export function indexDescriptionsFor(
 		indexes.map((index) => [index.indexId, index.description]),
 	);
 }
+
+/** One index: the same index id can exist once per embedding model and vector store. Mirrors the server's batch delete record id. */
+export const indexRowKey = (index: IndexInfo) =>
+	`${index.embedding_model ?? ""}#${index.index_id}@${index.vector_store_connection_id}`;
+
+export const indexReferenceOf = (index: IndexInfo): IndexReference => ({
+	index_id: index.index_id,
+	embedding_model: index.embedding_model ?? "",
+	vector_store_connection_id: index.vector_store_connection_id,
+});
+
+/** The default index that searches use: the default of the current Embedding role model. */
+export const isCurrentDefault = (index: IndexInfo) =>
+	index.is_default &&
+	index.uses_current_embedding_model &&
+	index.in_default_vector_store;
+
+/** The default index of the active vector store: another store keeps its own default after a switch. */
+export const defaultIndexOfActiveStore = (indexes: readonly IndexInfo[]) =>
+	indexes.find((index) => index.is_default && index.in_default_vector_store);
+
+export const canMakeDefault = (index: IndexInfo) =>
+	index.uses_current_embedding_model &&
+	index.in_default_vector_store &&
+	!index.is_default &&
+	index.status === "ready";
 
 export const readyIndexCount = (indexes: readonly IndexInfo[]) =>
 	indexes.filter((index) => index.status === "ready").length;

@@ -12,10 +12,7 @@ import {
 	Tag,
 	X,
 } from "lucide-react";
-import {
-	DEFAULT_INDEX_ID,
-	indexesOfEveryEmbeddingModelQueryOptions,
-} from "@/features/knowledge-bases";
+import { indexesOfEveryEmbeddingModelQueryOptions } from "@/features/knowledge-bases";
 import type { ProviderSelection, ProvidersState } from "@/features/providers";
 import {
 	type EnrichmentTechnique,
@@ -42,6 +39,7 @@ import {
 	type ContenderDraft,
 	type ContenderSetting,
 	changedSettingCount,
+	changesIndex,
 	contenderName,
 	contenderParameterErrors,
 	contenderTitle,
@@ -52,7 +50,8 @@ import {
 import {
 	contenderEmbeddingModel,
 	contenderIndexChoices,
-	indexChoiceValue,
+	contenderIndexValue,
+	indexChoiceLabel,
 	withIndexChoice,
 } from "../model/contender-index";
 import { contenderColumns } from "../model/contender-pipeline";
@@ -167,7 +166,7 @@ function IndexControl({
 		providers.status === "ready" ? providers.connections : [],
 	);
 	const embeddingModel = contenderEmbeddingModel(contender, sharedEmbedding);
-	const value = indexChoiceValue(contender.indexId, embeddingModel ?? "");
+	const value = contenderIndexValue(contender, embeddingModel ?? "", choices);
 	const isKnown = choices.some((choice) => choice.value === value);
 	const id = `${contender.contenderId}-index`;
 	return (
@@ -176,13 +175,10 @@ function IndexControl({
 			label="Index"
 			icon={LayoutGrid}
 			guidance="The chunking and index this contender searches. Each index belongs to the embedding model it was built with, so the contender searches with that model."
-			isChanged={
-				contender.indexId !== DEFAULT_INDEX_ID ||
-				contender.embeddingModel !== null
-			}
+			isChanged={changesIndex(contender)}
 			error={
 				indexes.isSuccess && !isKnown
-					? "No ready index with this name for this embedding model."
+					? "No ready index with this name for this embedding model and vector store."
 					: undefined
 			}
 		>
@@ -200,7 +196,11 @@ function IndexControl({
 				<SelectContent>
 					{!isKnown && (
 						<SelectItem value={value} disabled>
-							{contender.indexId} · {embeddingModel ?? "Server default"}
+							{indexChoiceLabel(
+								contender.indexId,
+								embeddingModel ?? "Server default",
+								contender.vectorStore?.name ?? "default vector store",
+							)}
 						</SelectItem>
 					)}
 					{choices.map((choice) => (
@@ -219,7 +219,11 @@ function IndexControl({
 								)
 							}
 						>
-							{choice.indexId} · {choice.embeddingModel}
+							{indexChoiceLabel(
+								choice.indexId,
+								choice.embeddingModel,
+								choice.vectorStoreName,
+							)}
 						</SelectItem>
 					))}
 				</SelectContent>

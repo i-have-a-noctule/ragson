@@ -5,6 +5,7 @@ import httpx
 import pytest
 from pydantic import SecretStr
 
+from rag_sdk.core.call_attempts import CallAttempts
 from rag_sdk.tracing.noop import NoopTracingRuntime
 from rag_server.application.providers.benchmark_matching import openrouter_model_ids
 from rag_server.application.providers.call_arguments import build_litellm_arguments
@@ -129,6 +130,7 @@ def gateway_factory() -> ProviderFactory:
         local_models=MagicMock(),
         tracing=NoopTracingRuntime(),
         settings=Settings(),
+        call_attempts=CallAttempts.fixed(1),
     )
 
 

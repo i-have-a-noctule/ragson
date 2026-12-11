@@ -18,6 +18,11 @@ from rag_sdk.strategies.schemas import StrategyName
 from rag_sdk.vector_stores.base import VectorStore
 from rag_sdk.vector_stores.errors import VectorStoreError
 from rag_server.application.execution.service import ensure_strategies_available
+from rag_server.application.infrastructure.errors import (
+    InfrastructureKindMismatchError,
+    InfrastructureUnavailableError,
+    MissingInfrastructureConnectionError,
+)
 from rag_server.application.infrastructure.resolution import InfrastructureResolver
 from rag_server.application.knowledge_bases.errors import KnowledgeBaseNotIngestedError
 from rag_server.application.knowledge_bases.service import ensure_knowledge_bases_ready
@@ -115,10 +120,17 @@ def ensure_knowledge_bases_ready_or_http(
     vector_store: VectorStore,
     embedding_model_name: str,
     index_ids: Sequence[str],
+    *,
+    vector_store_name: str | None = None,
 ) -> None:
     try:
         ensure_knowledge_bases_ready(
-            knowledge_base_ids, settings, vector_store, embedding_model_name, index_ids
+            knowledge_base_ids,
+            settings,
+            vector_store,
+            embedding_model_name,
+            index_ids,
+            vector_store_name=vector_store_name,
         )
     except UnknownKnowledgeBaseError as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
@@ -152,3 +164,17 @@ def ensure_strategies_available_or_http(
         )
     except StrategyUnavailableError as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
+
+
+@contextmanager
+def vector_store_target_errors_to_http() -> Iterator[None]:
+    try:
+        yield
+    except (UnknownConnectionError, InfrastructureKindMismatchError) as error:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)
+        ) from error
+    except (MissingInfrastructureConnectionError, InfrastructureUnavailableError) as error:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(error)
+        ) from error

@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import {
+	modelCallSettingsQueryOptions,
 	ProvidersPage,
 	providerCatalogQueryOptions,
 	providerConnectionsQueryOptions,
@@ -14,6 +15,7 @@ export const Route = createFileRoute("/providers/")({
 		void queryClient.prefetchQuery(providerCatalogQueryOptions());
 		void queryClient.prefetchQuery(providerConnectionsQueryOptions());
 		void queryClient.prefetchQuery(roleDefaultsQueryOptions());
+		void queryClient.prefetchQuery(modelCallSettingsQueryOptions());
 	},
 	component: ProvidersRoute,
 });

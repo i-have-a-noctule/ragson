@@ -84,6 +84,8 @@ export interface ExperimentDraft {
 	providers: ProviderSelections;
 	/** Runs at the same time; null keeps the server default. */
 	maxConcurrentRuns: number | null;
+	/** Attempts per model call; null keeps the default of the Models screen. */
+	providerMaxAttempts: number | null;
 }
 
 export type ExperimentRequestRead =

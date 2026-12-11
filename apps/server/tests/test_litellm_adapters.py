@@ -4,6 +4,7 @@ import httpx
 import pytest
 from openai import APIError
 
+from rag_sdk.core.call_attempts import CallAttempts
 from rag_sdk.embeddings.errors import EmbeddingCountMismatchError, EmbeddingRequestError
 from rag_sdk.embeddings.schemas import EmbeddingRequest
 from rag_sdk.evaluation.errors import AnswerJudgeError
@@ -49,7 +50,9 @@ def make_api_error() -> APIError:
 def test_vendor_errors_are_wrapped_and_secrets_redacted(mocker):
     mocker.patch("litellm.completion", side_effect=make_api_error())
     language_model = LiteLLMLanguageModel(
-        call_arguments=CALL_ARGUMENTS, display_model_name="test-model", max_attempts=1
+        call_arguments=CALL_ARGUMENTS,
+        display_model_name="test-model",
+        call_attempts=CallAttempts.fixed(1),
     )
 
     with pytest.raises(LanguageModelRequestError, match="chat request failed") as raised:
@@ -61,7 +64,7 @@ def test_vendor_errors_are_wrapped_and_secrets_redacted(mocker):
         call_arguments=CALL_ARGUMENTS,
         display_model_name="test-model",
         batch_size=8,
-        max_attempts=1,
+        call_attempts=CallAttempts.fixed(1),
     )
 
     with pytest.raises(EmbeddingRequestError, match="embedding request failed"):
@@ -82,7 +85,9 @@ def completion_response() -> SimpleNamespace:
 def test_tool_choice_is_forwarded_only_with_tools(mocker):
     completion = mocker.patch("litellm.completion", return_value=completion_response())
     language_model = LiteLLMLanguageModel(
-        call_arguments=CALL_ARGUMENTS, display_model_name="test-model", max_attempts=1
+        call_arguments=CALL_ARGUMENTS,
+        display_model_name="test-model",
+        call_attempts=CallAttempts.fixed(1),
     )
     search_tool = ToolSpec(name="search", description="Search", parameters_schema={})
 
@@ -118,7 +123,7 @@ def test_embeddings_rejects_partial_vector_count(mocker):
         call_arguments=CALL_ARGUMENTS,
         display_model_name="test-model",
         batch_size=8,
-        max_attempts=1,
+        call_attempts=CallAttempts.fixed(1),
     )
 
     with pytest.raises(EmbeddingCountMismatchError, match="1 vectors"):
@@ -164,7 +169,9 @@ def test_a_retry_waits_the_time_the_provider_asks_for(mocker):
         side_effect=[make_rate_limit_error("3"), completion_response()],
     )
     language_model = LiteLLMLanguageModel(
-        call_arguments=CALL_ARGUMENTS, display_model_name="test-model", max_attempts=2
+        call_arguments=CALL_ARGUMENTS,
+        display_model_name="test-model",
+        call_attempts=CallAttempts.fixed(2),
     )
 
     language_model.complete(CompletionRequest(messages=(ChatMessage.user("hola"),)))
@@ -175,7 +182,9 @@ def test_a_retry_waits_the_time_the_provider_asks_for(mocker):
 def test_the_last_rate_limit_response_raises_a_rate_limit_error(mocker):
     mocker.patch("litellm.completion", side_effect=make_rate_limit_error("1"))
     language_model = LiteLLMLanguageModel(
-        call_arguments=CALL_ARGUMENTS, display_model_name="test-model", max_attempts=1
+        call_arguments=CALL_ARGUMENTS,
+        display_model_name="test-model",
+        call_attempts=CallAttempts.fixed(1),
     )
 
     with pytest.raises(LanguageModelRateLimitError, match="rate limit") as raised:
@@ -198,7 +207,9 @@ def test_an_out_of_range_decision_probability_fails_the_judgment_not_the_case(mo
     )
     judge = DecisionAnswerJudge(
         decision_model=LiteLLMDecisionModel(
-            call_arguments=CALL_ARGUMENTS, display_model_name="test-model", max_attempts=1
+            call_arguments=CALL_ARGUMENTS,
+            display_model_name="test-model",
+            call_attempts=CallAttempts.fixed(1),
         )
     )
 

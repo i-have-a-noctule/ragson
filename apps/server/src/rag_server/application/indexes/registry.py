@@ -22,19 +22,25 @@ class IndexBuildRegistry:
     def get(self, knowledge_base_id: str, embedding_model: str, index_id: str) -> IndexBuild | None:
         return self._builds.get(build_key(knowledge_base_id, embedding_model, index_id))
 
-    def builds_for(self, knowledge_base_id: str, embedding_model: str) -> list[IndexBuild]:
+    def builds_for(
+        self, knowledge_base_id: str, embedding_model: str, vector_store_connection_id: str
+    ) -> list[IndexBuild]:
         return [
             build
             for (build_knowledge_base_id, build_embedding_model, _), build in self._builds.items()
             if build_knowledge_base_id == knowledge_base_id
             and build_embedding_model == embedding_model
+            and build.vector_store_connection_id == vector_store_connection_id
         ]
 
-    def embedding_models_for(self, knowledge_base_id: str) -> set[str]:
+    def embedding_models_for(
+        self, knowledge_base_id: str, vector_store_connection_id: str
+    ) -> set[str]:
         return {
-            build_embedding_model
-            for (build_knowledge_base_id, build_embedding_model, _) in self._builds
+            build.embedding_model
+            for (build_knowledge_base_id, _, _), build in self._builds.items()
             if build_knowledge_base_id == knowledge_base_id
+            and build.vector_store_connection_id == vector_store_connection_id
         }
 
     def is_building(self, knowledge_base_id: str, embedding_model: str, index_id: str) -> bool:

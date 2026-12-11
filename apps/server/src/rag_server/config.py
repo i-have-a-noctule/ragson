@@ -13,6 +13,7 @@ from rag_sdk.tables.schemas import TabularStrategy
 ENV_FILE = Path(".env")
 MEBIBYTE = 1024 * 1024
 MAXIMUM_CONCURRENT_RUNS = 16
+MAXIMUM_PROVIDER_ATTEMPTS = 10
 
 
 class Settings(BaseSettings):
@@ -60,7 +61,7 @@ class Settings(BaseSettings):
     session_unremembered_hours: int = Field(default=24, ge=1, le=168)
     trusted_origins: tuple[str, ...] = ("http://localhost:5174", "http://127.0.0.1:5174")
     provider_request_timeout_seconds: float = Field(default=120.0, gt=0)
-    provider_max_attempts: int = Field(default=3, ge=1, le=10)
+    provider_max_attempts: int = Field(default=3, ge=1, le=MAXIMUM_PROVIDER_ATTEMPTS)
     execution_random_seed: int = 20261016
 
     vector_store_connection_id: str | None = None

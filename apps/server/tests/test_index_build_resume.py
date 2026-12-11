@@ -78,6 +78,7 @@ class ResumeSetup:
             registry=self.registry,
             tables=self.harness.knowledge_base_tables,
             batching_for=self.batching,
+            active_vector_store=lambda: self.harness.vector_store_target,
         )
 
 
@@ -95,6 +96,7 @@ async def test_a_batch_build_keeps_its_row_until_it_settles(tmp_path):
         setup.registry,
         setup.harness.knowledge_base_tables,
         setup.batching(EMBEDDING_KEY),
+        target=setup.harness.vector_store_target,
     )
 
     assert setup.store.list_pending() == (
@@ -117,6 +119,7 @@ async def test_a_shutdown_during_the_wait_keeps_the_row_and_the_checkpoint(tmp_p
         setup.registry,
         setup.harness.knowledge_base_tables,
         setup.batching(EMBEDDING_KEY),
+        target=setup.harness.vector_store_target,
     )
     await settle(setup.registry)
 
@@ -135,6 +138,7 @@ async def test_a_restart_resumes_the_build_without_a_new_batch(tmp_path):
         setup.registry,
         setup.harness.knowledge_base_tables,
         setup.batching(EMBEDDING_KEY),
+        target=setup.harness.vector_store_target,
     )
     await settle(setup.registry)
     setup.stop_requested.clear()

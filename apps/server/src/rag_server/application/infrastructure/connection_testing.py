@@ -25,6 +25,7 @@ from rag_server.logging_config import get_logger
 logger = get_logger(__name__)
 
 UNREACHABLE_ERROR = "unreachable"
+CONNECTION_TEST_CHECK_NAME = "connection_test"
 PROBE_FAILURES = (InfrastructureUnavailableError, InvalidConnectionConfigurationError)
 
 
@@ -98,11 +99,21 @@ def run_and_store_infrastructure_connection_test(
 ) -> None:
     try:
         run_infrastructure_connection_test(connection_id, connections=connections, factory=factory)
-    except ConnectionManagementError:
+    except ConnectionManagementError as error:
         logger.exception("infrastructure_connection_test_failed", connection_id=connection_id)
         connections.save_status(
             connection_id,
-            ConnectionStatus(state=ConnectionState.FAILING, checked_at=datetime.now(UTC)),
+            ConnectionStatus(
+                state=ConnectionState.FAILING,
+                checked_at=datetime.now(UTC),
+                checks=(
+                    ConnectionCheck(
+                        check_name=CONNECTION_TEST_CHECK_NAME,
+                        succeeded=False,
+                        error=str(error),
+                    ),
+                ),
+            ),
         )
 
 

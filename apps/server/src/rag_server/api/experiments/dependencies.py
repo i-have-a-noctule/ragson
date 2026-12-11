@@ -3,8 +3,13 @@ from contextlib import contextmanager
 
 from fastapi import Depends, HTTPException, status
 
-from rag_server.api.dependencies import provider_selection_errors_to_http, resolve_providers_or_http
+from rag_server.api.dependencies import (
+    provider_selection_errors_to_http,
+    resolve_providers_or_http,
+    vector_store_target_errors_to_http,
+)
 from rag_server.application.experiment_reports.errors import ExperimentReportError
+from rag_server.application.indexes.stores import VectorStoreTargets
 from rag_server.application.infrastructure.schemas import StoreProvenance
 from rag_server.application.jobs.contenders import plan_experiment_execution
 from rag_server.application.jobs.errors import (
@@ -31,6 +36,7 @@ from rag_server.composition import (
     get_experiment_runtime,
     get_provider_selection_resolver,
     get_stores_used,
+    get_vector_store_targets,
 )
 from rag_server.infrastructure.app_database.errors import (
     AppDatabaseOperationError,
@@ -55,11 +61,17 @@ logger = get_logger(__name__)
 
 def get_execution_for_selections(
     resolver: ProviderSelectionResolver = Depends(get_provider_selection_resolver),
+    targets: VectorStoreTargets = Depends(get_vector_store_targets),
 ) -> ExecutionForSelections:
-    def execution_for(selections: ProviderSelections) -> BatchExecution:
+    def execution_for(
+        selections: ProviderSelections, vector_store_connection_id: str | None
+    ) -> BatchExecution:
         providers = resolve_providers_or_http(selections, resolver)
+        with vector_store_target_errors_to_http():
+            target = targets.target(vector_store_connection_id)
+            infrastructure_key = targets.infrastructure_key(target)
         with provider_selection_errors_to_http():
-            return get_batch_execution(providers)
+            return get_batch_execution(providers, infrastructure_key, target.provenance)
 
     return execution_for
 

@@ -746,6 +746,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/providers/call-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Model Call Settings */
+        get: operations["get_model_call_settings_providers_call_settings_get"];
+        /** Update Model Call Settings */
+        put: operations["update_model_call_settings_providers_call_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/providers/connections": {
         parameters: {
             query?: never;
@@ -1659,6 +1677,9 @@ export interface components {
              * @enum {string}
              */
             strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "agentic";
+            vector_store?: components["schemas"]["StoreProvenance"] | null;
+            /** Vector Store Connection Id */
+            vector_store_connection_id?: string | null;
         };
         /** ContenderOutcome */
         ContenderOutcome: {
@@ -1771,6 +1792,8 @@ export interface components {
              * @enum {string}
              */
             strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "agentic";
+            /** Vector Store Connection Id */
+            vector_store_connection_id?: string | null;
         };
         /**
          * ConversionLimitation
@@ -2267,6 +2290,10 @@ export interface components {
             max_concurrent_runs: number;
             /** Maximum Concurrent Runs */
             maximum_concurrent_runs: number;
+            /** Maximum Provider Max Attempts */
+            maximum_provider_max_attempts: number;
+            /** Provider Max Attempts */
+            provider_max_attempts: number;
         };
         /** ExecutionTuning */
         ExecutionTuning: {
@@ -2396,6 +2423,8 @@ export interface components {
             max_concurrent_runs?: number | null;
             /** Name */
             name: string;
+            /** Provider Max Attempts */
+            provider_max_attempts?: number | null;
             providers?: components["schemas"]["ProviderSelections"];
             /** Testset Id */
             testset_id: string;
@@ -2736,12 +2765,8 @@ export interface components {
         };
         /** IndexBatchDeleteRequest */
         IndexBatchDeleteRequest: {
-            /** Embedding Connection Id */
-            embedding_connection_id?: string | null;
-            /** Embedding Model */
-            embedding_model?: string | null;
-            /** Index Ids */
-            index_ids: string[];
+            /** Indexes */
+            indexes: components["schemas"]["IndexReference"][];
         };
         /** IndexBuildRequest */
         IndexBuildRequest: {
@@ -2753,6 +2778,8 @@ export interface components {
              * @default false
              */
             replace_default: boolean;
+            /** Vector Store Connection Id */
+            vector_store_connection_id?: string | null;
         };
         /** IndexBuildSubmission */
         IndexBuildSubmission: {
@@ -2761,6 +2788,8 @@ export interface components {
             /** Knowledge Base Id */
             knowledge_base_id: string;
             status: components["schemas"]["IndexStatus"];
+            /** Vector Store Connection Id */
+            vector_store_connection_id: string;
         };
         /** IndexInfo */
         IndexInfo: {
@@ -2780,6 +2809,8 @@ export interface components {
             embedding_provider_type?: string | null;
             /** Error */
             error?: string | null;
+            /** In Default Vector Store */
+            in_default_vector_store: boolean;
             /** Index Id */
             index_id: string;
             /** Is Default */
@@ -2790,6 +2821,25 @@ export interface components {
             last_ingested_at?: string | null;
             progress?: components["schemas"]["ProgressUpdate"] | null;
             status: components["schemas"]["IndexStatus"];
+            /**
+             * Uses Current Embedding Model
+             * @default false
+             */
+            uses_current_embedding_model: boolean;
+            /** Vector Store Connection Id */
+            vector_store_connection_id: string;
+            /** Vector Store Name */
+            vector_store_name: string;
+            vector_store_type: components["schemas"]["InfrastructureType"];
+        };
+        /** IndexReference */
+        IndexReference: {
+            /** Embedding Model */
+            embedding_model: string;
+            /** Index Id */
+            index_id: string;
+            /** Vector Store Connection Id */
+            vector_store_connection_id: string;
         };
         /**
          * IndexStatus
@@ -3358,6 +3408,23 @@ export interface components {
             source_url: string;
             /** Value */
             value: number;
+        };
+        /** ModelCallSettings */
+        ModelCallSettings: {
+            /** Attempts Per Call */
+            attempts_per_call: number;
+            /** Default Attempts Per Call */
+            default_attempts_per_call: number;
+            /**
+             * Maximum Attempts Per Call
+             * @default 10
+             */
+            maximum_attempts_per_call: number;
+        };
+        /** ModelCallSettingsUpdate */
+        ModelCallSettingsUpdate: {
+            /** Attempts Per Call */
+            attempts_per_call: number;
         };
         /** ModelCallSpec */
         ModelCallSpec: {
@@ -6113,6 +6180,7 @@ export interface operations {
             query?: {
                 embedding_connection_id?: string | null;
                 embedding_model?: string | null;
+                vector_store_connection_id?: string | null;
             };
             header?: never;
             path: {
@@ -6146,6 +6214,7 @@ export interface operations {
             query?: {
                 embedding_connection_id?: string | null;
                 embedding_model?: string | null;
+                vector_store_connection_id?: string | null;
             };
             header?: never;
             path: {
@@ -6261,6 +6330,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["McpStatus"];
+                };
+            };
+        };
+    };
+    get_model_call_settings_providers_call_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelCallSettings"];
+                };
+            };
+        };
+    };
+    update_model_call_settings_providers_call_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelCallSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelCallSettings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

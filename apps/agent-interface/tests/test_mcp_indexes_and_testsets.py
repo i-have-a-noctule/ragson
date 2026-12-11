@@ -95,3 +95,125 @@ async def test_cases_without_an_id_are_added_and_with_an_id_are_changed(fake_api
         "expected_answer": "30 days",
     }
     assert fake_api.json_sent("PATCH", "/testsets/t1/cases/c1") == {"category": "refunds"}
+
+
+async def test_indexes_are_built_listed_and_deleted_per_vector_store(fake_api, mcp_client):
+    fake_api.answer(
+        "POST",
+        "/knowledge-bases/docs/indexes",
+        {
+            "knowledge_base_id": "docs",
+            "index_id": "recursive-1000-200",
+            "status": "building",
+            "vector_store_connection_id": "env:qdrant",
+        },
+    )
+    fake_api.answer(
+        "GET",
+        "/knowledge-bases/docs/indexes",
+        [
+            {
+                "index_id": "recursive-1000-200",
+                "is_default": False,
+                "status": "ready",
+                "vector_store_connection_id": "env:chroma",
+                "vector_store_name": "Chroma",
+                "in_default_vector_store": True,
+            },
+            {
+                "index_id": "recursive-1000-200",
+                "is_default": False,
+                "status": "building",
+                "vector_store_connection_id": "env:qdrant",
+                "vector_store_name": "Qdrant",
+                "in_default_vector_store": False,
+            },
+        ],
+    )
+    fake_api.answer(
+        "POST", "/knowledge-bases/docs/indexes/batch-delete", {"deleted": [], "failures": []}
+    )
+    chunking = {"chunker": "recursive", "chunk_size": 1000, "chunk_overlap": 200}
+    qdrant_index = {"knowledge_base_id": "docs", "index_id": "recursive-1000-200"}
+
+    async with mcp_client as client:
+        started = await client.call_tool(
+            "build_index",
+            {
+                "knowledge_base_id": "docs",
+                "chunking": chunking,
+                "vector_store_connection_id": "env:qdrant",
+            },
+        )
+        listing = await client.call_tool("list_indexes", {"knowledge_base_id": "docs"})
+        build = await client.call_tool(
+            "get_index_build", {**qdrant_index, "vector_store_connection_id": "env:qdrant"}
+        )
+        await client.call_tool(
+            "delete_indexes",
+            {
+                "knowledge_base_id": "docs",
+                "indexes": [
+                    {
+                        "index_id": "recursive-1000-200",
+                        "embedding_model": "small",
+                        "vector_store_connection_id": "env:qdrant",
+                    }
+                ],
+            },
+        )
+
+    assert (
+        fake_api.json_sent("POST", "/knowledge-bases/docs/indexes")["vector_store_connection_id"]
+        == "env:qdrant"
+    )
+    assert started.structured_content["vector_store_connection_id"] == "env:qdrant"
+    assert [row["vector_store_name"] for row in listing.structured_content["indexes"]] == [
+        "Chroma",
+        "Qdrant",
+    ]
+    assert build.structured_content["status"] == "building"
+    assert fake_api.json_sent("POST", "/knowledge-bases/docs/indexes/batch-delete") == {
+        "indexes": [
+            {
+                "index_id": "recursive-1000-200",
+                "embedding_model": "small",
+                "vector_store_connection_id": "env:qdrant",
+            }
+        ]
+    }
+
+
+async def test_an_index_build_is_read_for_the_embedding_model_it_names(fake_api, mcp_client):
+    fake_api.answer(
+        "GET",
+        "/knowledge-bases/docs/indexes",
+        [
+            {
+                "index_id": "recursive-1000-200",
+                "is_default": True,
+                "status": "ready",
+                "embedding_model": "small",
+                "in_default_vector_store": True,
+            },
+            {
+                "index_id": "recursive-1000-200",
+                "is_default": False,
+                "status": "building",
+                "embedding_model": "large",
+                "in_default_vector_store": True,
+            },
+        ],
+    )
+
+    async with mcp_client as client:
+        build = await client.call_tool(
+            "get_index_build",
+            {
+                "knowledge_base_id": "docs",
+                "index_id": "recursive-1000-200",
+                "embedding_model": "large",
+            },
+        )
+
+    assert build.structured_content["status"] == "building"

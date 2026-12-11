@@ -10,6 +10,7 @@ const ready = {
 	missingModel: null,
 	contenderProblems: [],
 	parallelRunsProblem: null,
+	callAttemptsProblem: null,
 };
 
 test("a complete screen has no reasons", () => {

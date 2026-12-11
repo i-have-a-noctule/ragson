@@ -7,8 +7,9 @@ from typing import ClassVar, override
 import httpx
 from pydantic import BaseModel, SecretStr, ValidationError
 
+from rag_sdk.core.backoff import response_wait_seconds
+from rag_sdk.core.call_attempts import CallAttempts
 from rag_sdk.core.redaction import redact_secrets
-from rag_sdk.core.retry_after import retry_after_seconds_from
 from rag_sdk.core.schemas import JsonObject, ModelUsage
 from rag_sdk.embedding_batches.base import EmbeddingBatchClient
 from rag_sdk.embedding_batches.errors import (
@@ -33,7 +34,7 @@ from rag_sdk.embedding_batches.schemas import (
     EmbeddingBatchStatus,
     EmbeddingBatchSubmission,
 )
-from rag_sdk.integrations.openrouter.retries import backoff_seconds, is_transient
+from rag_sdk.integrations.openrouter.retries import is_transient
 from rag_sdk.integrations.openrouter.schemas import OpenRouterBatch, OpenRouterBatchResultsPage
 from rag_sdk.tracing.base import TracingRuntime
 
@@ -55,7 +56,7 @@ class OpenRouterEmbeddingBatchClient(EmbeddingBatchClient):
         model: str,
         texts_per_request: int,
         timeout_seconds: float,
-        max_attempts: int,
+        call_attempts: CallAttempts,
         api_base: str = OPENROUTER_API_BASE,
         random_seed: int = 0,
         tracing: TracingRuntime | None = None,
@@ -65,7 +66,7 @@ class OpenRouterEmbeddingBatchClient(EmbeddingBatchClient):
         self._model = model
         self._texts_per_request = texts_per_request
         self._timeout_seconds = timeout_seconds
-        self._max_attempts = max_attempts
+        self._call_attempts = call_attempts
         self._batches_url = f"{api_base.rstrip('/')}{BATCHES_PATH}"
         self._random_seed = random_seed
 
@@ -88,7 +89,7 @@ class OpenRouterEmbeddingBatchClient(EmbeddingBatchClient):
             ],
         }
         # One attempt only: a retry after a lost response can create a second paid batch.
-        response = self._send("POST", self._batches_url, json=payload, max_attempts=1)
+        response = self._send("POST", self._batches_url, json=payload, retries_failures=False)
         if response.status_code == HTTPStatus.TOO_MANY_REQUESTS:
             raise EmbeddingBatchRateLimitError(self._failure_message("submit", response))
         self._raise_for_failure("submit", response, failure_type=EmbeddingBatchRejectedError)
@@ -156,18 +157,21 @@ class OpenRouterEmbeddingBatchClient(EmbeddingBatchClient):
         *,
         json: JsonObject | None = None,
         params: dict[str, str | int] | None = None,
-        max_attempts: int | None = None,
+        retries_failures: bool = True,
     ) -> httpx.Response:
         jitter = random.Random(self._random_seed)
         response = self._send_once(method, url, json=json, params=params)
-        for attempt in range(1, max_attempts or self._max_attempts):
+        attempts = self._call_attempts.current() if retries_failures else 1
+        for attempt in range(1, attempts):
             if response.is_success or not is_transient(response.status_code):
                 break
-            requested_wait_seconds = retry_after_seconds_from(response.headers)
             time.sleep(
-                requested_wait_seconds
-                if requested_wait_seconds is not None
-                else backoff_seconds(attempt, jitter)
+                response_wait_seconds(
+                    status_code=response.status_code,
+                    headers=response.headers,
+                    attempt=attempt,
+                    jitter=jitter,
+                )
             )
             response = self._send_once(method, url, json=json, params=params)
         return response

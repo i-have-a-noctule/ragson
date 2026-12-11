@@ -20,14 +20,17 @@ from rag_server.api.dependencies import (
     UNAVAILABLE_PROVIDER_ERRORS,
     provider_selection_errors_to_http,
     resolve_embedding_or_http,
+    vector_store_target_errors_to_http,
 )
 from rag_server.api.knowledge_bases.schemas import IngestRequestBody
 from rag_server.application.indexes.errors import (
     DefaultIndexDeletionError,
     IndexBuildInProgressError,
     UnknownIndexError,
+    VectorStoreNotDefaultError,
 )
 from rag_server.application.indexes.schemas import IndexBuildBatching, IndexBuildRequest
+from rag_server.application.indexes.stores import VectorStoreTarget, VectorStoreTargets
 from rag_server.application.ingestion.schemas import ChunkingPreviewRequest
 from rag_server.application.knowledge_base_drafts.errors import (
     BuiltInKnowledgeBaseError,
@@ -64,6 +67,7 @@ from rag_server.composition import (
     get_provider_selection_resolver,
     get_settings,
     get_tracing,
+    get_vector_store_targets,
 )
 from rag_server.config import Settings
 from rag_server.infrastructure.connections.errors import SecretDecryptionError
@@ -127,11 +131,34 @@ def get_index_build_embedding_key(
     return resolve_embedding_or_http(request.embedding, resolver)
 
 
+def requested_vector_store_target(
+    vector_store_connection_id: str | None = None,
+    targets: VectorStoreTargets = Depends(get_vector_store_targets),
+) -> VectorStoreTarget:
+    with vector_store_target_errors_to_http():
+        return targets.target(vector_store_connection_id)
+
+
+def get_every_vector_store_target(
+    targets: VectorStoreTargets = Depends(get_vector_store_targets),
+) -> list[VectorStoreTarget]:
+    return targets.every_target()
+
+
+def get_index_build_target(
+    request: IndexBuildRequest, targets: VectorStoreTargets = Depends(get_vector_store_targets)
+) -> VectorStoreTarget:
+    with vector_store_target_errors_to_http():
+        return targets.target(request.vector_store_connection_id)
+
+
 def get_index_build_pipeline(
     embedding_key: ResolvedRoleKey = Depends(get_index_build_embedding_key),
+    target: VectorStoreTarget = Depends(get_index_build_target),
+    targets: VectorStoreTargets = Depends(get_vector_store_targets),
 ) -> IngestionPipeline:
-    with provider_selection_errors_to_http():
-        return get_ingestion_pipeline(embedding_key, get_active_infrastructure_key())
+    with provider_selection_errors_to_http(), vector_store_target_errors_to_http():
+        return get_ingestion_pipeline(embedding_key, targets.infrastructure_key(target))
 
 
 def get_index_build_batching(
@@ -257,7 +284,11 @@ def index_deletion_errors_to_http() -> Generator[None, None, None]:
         yield
     except UnknownIndexError as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
-    except (DefaultIndexDeletionError, IndexBuildInProgressError) as error:
+    except (
+        DefaultIndexDeletionError,
+        IndexBuildInProgressError,
+        VectorStoreNotDefaultError,
+    ) as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
 
 

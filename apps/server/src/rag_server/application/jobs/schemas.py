@@ -29,7 +29,7 @@ from rag_server.application.jobs.runtime import ExperimentRuntime
 from rag_server.application.providers.role_schemas import ProviderSelections
 from rag_server.application.strategies.factory import StrategyFactory
 from rag_server.application.strategies.schemas import StrategyComponents
-from rag_server.config import MAXIMUM_CONCURRENT_RUNS
+from rag_server.config import MAXIMUM_CONCURRENT_RUNS, MAXIMUM_PROVIDER_ATTEMPTS
 from rag_server.infrastructure.app_database.schemas import (
     TESTSET_ID_KEYS,
     TESTSET_NAME_KEYS,
@@ -80,6 +80,7 @@ class ContenderRequest(BaseModel):
     parameters: StrategyParameterSet = StrategyParameterSet()
     query_enrichment: QueryEnrichmentConfig = QueryEnrichmentConfig()
     providers: ProviderSelections = ProviderSelections()
+    vector_store_connection_id: str | None = Field(default=None, min_length=1)
 
     @model_validator(mode="after")
     def correctness_judge_is_shared(self) -> Self:
@@ -103,6 +104,7 @@ class ExperimentRequest(BaseModel):
     baseline_contender_id: str | None = None
     case_ids: list[str] | None = Field(default=None, min_length=1)
     max_concurrent_runs: int | None = Field(default=None, ge=1, le=MAXIMUM_CONCURRENT_RUNS)
+    provider_max_attempts: int | None = Field(default=None, ge=1, le=MAXIMUM_PROVIDER_ATTEMPTS)
 
     @model_validator(mode="after")
     def contender_ids_are_unique(self) -> Self:
@@ -137,6 +139,9 @@ class Contender(BaseModel):
     provider_selections: ProviderSelections
     providers_used: list[ProviderProvenance] = Field(default_factory=list)
     prompt_versions: dict[str, str] = Field(default_factory=dict)
+    # None in experiments saved before an index could live in any vector store.
+    vector_store_connection_id: str | None = None
+    vector_store: StoreProvenance | None = None
 
 
 class EvaluationCaseResult(BaseModel):
@@ -200,9 +205,11 @@ class BatchExecution:
     tracing: TracingRuntime
     correctness_judge_configured: bool
     execution_tuning: ExecutionTuning
+    vector_store: StoreProvenance | None = None
 
 
-ExecutionForSelections = Callable[[ProviderSelections], BatchExecution]
+# The vector store connection id is None for the active vector store.
+ExecutionForSelections = Callable[[ProviderSelections, str | None], BatchExecution]
 
 
 @dataclass(frozen=True)

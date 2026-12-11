@@ -4,6 +4,7 @@ from typing import override
 
 from pydantic import JsonValue
 
+from rag_sdk.core.call_attempts import CallAttempts
 from rag_sdk.core.schemas import JsonObject, ModelUsage
 from rag_sdk.integrations.litellm.costs import reported_cost_usd
 from rag_sdk.integrations.litellm.error_translation import translated_litellm_errors
@@ -87,7 +88,7 @@ class LiteLLMLanguageModel(LanguageModel):
         *,
         call_arguments: LiteLLMCallArguments,
         display_model_name: str,
-        max_attempts: int,
+        call_attempts: CallAttempts,
         random_seed: int = DEFAULT_RANDOM_SEED,
         generation_options: JsonObject | None = None,
         tracing: TracingRuntime | None = None,
@@ -95,7 +96,7 @@ class LiteLLMLanguageModel(LanguageModel):
         super().__init__(tracing=tracing)
         self._call_arguments = call_arguments
         self._display_model_name = display_model_name
-        self._max_attempts = max_attempts
+        self._call_attempts = call_attempts
         self._random_seed = random_seed
         self._generation_options = dict(generation_options or {})
 
@@ -127,7 +128,7 @@ class LiteLLMLanguageModel(LanguageModel):
         ):
             completion = call_with_retries(
                 partial(litellm.completion, **completion_arguments),
-                max_attempts=self._max_attempts,
+                call_attempts=self._call_attempts,
                 random_seed=self._random_seed,
             )
         choice = completion.choices[0]

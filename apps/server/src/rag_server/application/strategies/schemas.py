@@ -26,6 +26,7 @@ class StrategyComponents:
     vector_store: VectorStore
     graph_store: GraphStore | None
     lexical_store: LexicalStore
+    vector_store_connection_id: str
     decision_model: DecisionModel | None = None
     provenance: tuple[ProviderProvenance, ...] = ()
 

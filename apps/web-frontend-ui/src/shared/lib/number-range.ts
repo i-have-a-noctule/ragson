@@ -30,3 +30,29 @@ export function steppedValue(
 	const next = clampToRange(range, snapped + direction * range.step);
 	return Number(next.toFixed(decimalsOf(range.step)));
 }
+
+export type WholeNumberRead =
+	| { ok: true; value: number }
+	| { ok: false; message: string };
+
+const WHOLE_NUMBER_PATTERN = /^\d+$/;
+
+/** Reads typed text as a whole number inside the range, or says which numbers are allowed. */
+export function readWholeNumber(
+	text: string,
+	range: NumberRange,
+	label: string,
+): WholeNumberRead {
+	const trimmedText = text.trim();
+	const value = Number(trimmedText);
+	const isWholeNumberInRange =
+		WHOLE_NUMBER_PATTERN.test(trimmedText) &&
+		value >= range.minimum &&
+		value <= range.maximum;
+	return isWholeNumberInRange
+		? { ok: true, value }
+		: {
+				ok: false,
+				message: `${label} must be a whole number from ${range.minimum} to ${range.maximum}.`,
+			};
+}

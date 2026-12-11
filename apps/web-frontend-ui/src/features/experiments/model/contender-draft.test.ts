@@ -85,6 +85,7 @@ test("new contenders take the next free id and the saved values that differ", ()
 		languageModel: null,
 		enrichmentModel: null,
 		embeddingModel: null,
+		vectorStore: null,
 	});
 	const copy = duplicatedContender([first], first);
 	expect(copy.contenderId).toBe("contender-2");
@@ -138,6 +139,28 @@ test("the name lists each changed value after the architecture", () => {
 	);
 });
 
+test("an index in another vector store adds the store to the name and the request", () => {
+	const inQdrant = newContender([], "simple", simple);
+	const inPgvector = {
+		...newContender([inQdrant], "simple", simple),
+		vectorStore: { connectionId: "env:pgvector", name: "pgvector local" },
+	};
+	expect(contenderName(inQdrant, simple)).toBe("Simple");
+	expect(contenderName(inPgvector, simple)).toBe("Simple · pgvector local");
+	expect(changedSettingCount(inPgvector)).toBe(1);
+	expect(withDefaults(inPgvector).vectorStore).toBeNull();
+	const read = readExperimentRequest(
+		draft({ contenders: [inQdrant, inPgvector] }),
+		[simple],
+	);
+	expect(
+		read.ok &&
+			read.request.contenders.map(
+				(contender) => contender.vector_store_connection_id,
+			),
+	).toEqual([undefined, "env:pgvector"]);
+});
+
 test("a candidate pool smaller than the answer passages is an error", () => {
 	const contender = withParameter(
 		newContender([], "hybrid_bm25", hybrid),
@@ -164,6 +187,7 @@ const draft = (overrides: Partial<ExperimentDraft> = {}): ExperimentDraft => ({
 	unavailableStrategies: new Map(),
 	providers: {},
 	maxConcurrentRuns: null,
+	providerMaxAttempts: null,
 	...overrides,
 });
 
@@ -208,6 +232,19 @@ test("the request sends parallel runs only when they differ from the default", (
 
 	expect(withOverride.ok && withOverride.request.max_concurrent_runs).toBe(3);
 	expect(withDefault.ok && "max_concurrent_runs" in withDefault.request).toBe(
+		false,
+	);
+});
+
+test("the request sends the attempts per model call only when they differ", () => {
+	const withOverride = readExperimentRequest(
+		draft({ providerMaxAttempts: 1 }),
+		[hybrid],
+	);
+	const withDefault = readExperimentRequest(draft(), [hybrid]);
+
+	expect(withOverride.ok && withOverride.request.provider_max_attempts).toBe(1);
+	expect(withDefault.ok && "provider_max_attempts" in withDefault.request).toBe(
 		false,
 	);
 });

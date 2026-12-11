@@ -11,6 +11,7 @@ from rag_sdk.core.progress import ProgressUpdate
 from rag_sdk.core.schemas import FrozenModel
 from rag_server.application.providers.role_schemas import ProviderSelection
 from rag_server.infrastructure.app_database.base import IndexBuildResumeStore
+from rag_server.infrastructure.catalogs.schemas import InfrastructureType
 
 
 class IndexStatus(StrEnum):
@@ -23,6 +24,7 @@ class IndexBuild(BaseModel):
     knowledge_base_id: str
     index_id: str
     embedding_model: str
+    vector_store_connection_id: str
     chunking: ChunkingConfig
     status: IndexStatus = IndexStatus.BUILDING
     progress: ProgressUpdate | None = None
@@ -36,6 +38,10 @@ class IndexInfo(FrozenModel):
     index_id: str
     is_default: bool
     status: IndexStatus
+    vector_store_connection_id: str
+    vector_store_name: str
+    vector_store_type: InfrastructureType
+    in_default_vector_store: bool
     chunker: ChunkerName | None = None
     chunking: ChunkingConfig | None = None
     chunks: int = 0
@@ -45,18 +51,21 @@ class IndexInfo(FrozenModel):
     last_ingested_at: datetime | None = None
     progress: ProgressUpdate | None = None
     error: str | None = None
+    uses_current_embedding_model: bool = False
 
 
 class IndexBuildRequest(BaseModel):
     chunking: ChunkingConfig
     replace_default: bool = False
     embedding: ProviderSelection | None = None
+    vector_store_connection_id: str | None = None
 
 
 class IndexBuildSubmission(BaseModel):
     knowledge_base_id: str
     index_id: str
     status: IndexStatus
+    vector_store_connection_id: str
 
 
 @dataclass(frozen=True, slots=True)

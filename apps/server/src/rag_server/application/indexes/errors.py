@@ -28,3 +28,11 @@ class IndexBuildInProgressError(IndexManagementError):
         super().__init__(f"index {index_id} of {knowledge_base_id} is still building")
         self.knowledge_base_id = knowledge_base_id
         self.index_id = index_id
+
+
+class VectorStoreNotDefaultError(IndexManagementError):
+    def __init__(self, *, connection_id: str) -> None:
+        super().__init__(
+            f"only the active vector store holds default indexes; {connection_id} is not active"
+        )
+        self.connection_id = connection_id

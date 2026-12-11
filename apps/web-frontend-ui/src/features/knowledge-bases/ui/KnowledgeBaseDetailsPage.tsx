@@ -22,6 +22,7 @@ import {
 	CollapsibleContent,
 	CollapsibleTrigger,
 } from "@/shared/ui/collapsible";
+import { DemoTag } from "@/shared/ui/DemoTag";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { Loader } from "@/shared/ui/Loader";
 import { PageHeader } from "@/shared/ui/PageHeader";
@@ -31,10 +32,11 @@ import {
 	useMakeDefaultIndex,
 } from "../api/knowledge-base-mutations";
 import {
-	indexesQueryOptions,
+	indexesOfEveryEmbeddingModelQueryOptions,
 	useKnowledgeBases,
 } from "../api/knowledge-base-queries";
 import { DEFAULT_EMBEDDING } from "../model/default-embedding";
+import { indexReferenceOf, indexRowKey } from "../model/index-catalog";
 import {
 	DEFAULT_KNOWLEDGE_BASE_DETAIL_TAB,
 	isKnowledgeBaseDetailTab,
@@ -125,8 +127,9 @@ export function KnowledgeBaseDetailsPage({
 }: KnowledgeBaseDetailsPageProps) {
 	const navigate = useNavigate();
 	const knowledgeBases = useKnowledgeBases();
-	const embedding = DEFAULT_EMBEDDING;
-	const indexes = useQuery(indexesQueryOptions(knowledgeBaseId, embedding));
+	const indexes = useQuery(
+		indexesOfEveryEmbeddingModelQueryOptions(knowledgeBaseId),
+	);
 	const deleteIndexes = useDeleteIndexes();
 	const makeDefaultIndex = useMakeDefaultIndex();
 	const knowledgeBase = knowledgeBases.data?.find(
@@ -155,10 +158,14 @@ export function KnowledgeBaseDetailsPage({
 	const removeIndexes = async (removed: IndexInfo[]) => {
 		const outcome = await deleteIndexes.mutateAsync({
 			knowledgeBaseId,
-			indexIds: removed.map((index) => index.index_id),
-			embedding,
+			indexes: removed.map(indexReferenceOf),
 		});
-		const failure = batchFailureMessage(outcome, (indexId) => indexId);
+		const failure = batchFailureMessage(
+			outcome,
+			(recordId) =>
+				removed.find((index) => indexRowKey(index) === recordId)?.index_id ??
+				recordId,
+		);
 		if (failure) throw new Error(failure);
 	};
 
@@ -166,7 +173,8 @@ export function KnowledgeBaseDetailsPage({
 		makeDefaultIndex.mutateAsync({
 			knowledgeBaseId: index.knowledge_base_id,
 			indexId: index.index_id,
-			embedding,
+			embedding: DEFAULT_EMBEDDING,
+			vectorStoreConnectionId: index.vector_store_connection_id,
 		});
 
 	return (
@@ -179,7 +187,12 @@ export function KnowledgeBaseDetailsPage({
 				/>
 				<PageHeader
 					icon={Layers}
-					title={knowledgeBase ? displayNameOf(knowledgeBase) : knowledgeBaseId}
+					title={
+						<>
+							{knowledgeBase ? displayNameOf(knowledgeBase) : knowledgeBaseId}{" "}
+							<DemoTag recordId={knowledgeBaseId} />
+						</>
+					}
 					titleId="knowledge-base-details-title"
 					actions={
 						isReady &&

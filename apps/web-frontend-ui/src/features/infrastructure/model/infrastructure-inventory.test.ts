@@ -4,6 +4,7 @@ import {
 	connectionAddress,
 	infrastructureConnectionSearchSchema,
 	makeActiveBlockReason,
+	otherConnectionsLabel,
 	storageBays,
 } from "./infrastructure-inventory";
 import type { InfrastructureConnectionView } from "./infrastructure-types";
@@ -55,6 +56,29 @@ test("each bay holds its active store and the standby ones", () => {
 	expect(graphBay.standby).toEqual([]);
 	expect(lexicalBay.kind).toBe("lexical_store");
 	expect(lexicalBay.active).toBeNull();
+});
+
+test("a bay lists its failing standby connections apart", () => {
+	const failingChroma: InfrastructureConnectionView = {
+		...standbyChroma,
+		connection_id: "user:chroma-local",
+		status: { state: "failing", checks: [] },
+	};
+	const [vectorBay, databaseBay] = storageBays([
+		sqlite,
+		chroma,
+		standbyChroma,
+		failingChroma,
+	]);
+	expect(vectorBay.standby).toEqual([standbyChroma, failingChroma]);
+	expect(vectorBay.standbyProblems).toEqual([failingChroma]);
+	expect(databaseBay.standbyProblems).toEqual([]);
+});
+
+test("counts the other connections and names the failing ones", () => {
+	expect(otherConnectionsLabel(1, 0)).toBe("1 other connection");
+	expect(otherConnectionsLabel(2, 0)).toBe("2 other connections");
+	expect(otherConnectionsLabel(2, 1)).toBe("2 other connections, 1 failing");
 });
 
 test("keeps a known kind in the URL and drops anything else", () => {

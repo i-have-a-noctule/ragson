@@ -64,6 +64,7 @@ export interface StorageBay {
 	kind: InfrastructureKind;
 	active: InfrastructureConnectionView | null;
 	standby: InfrastructureConnectionView[];
+	standbyProblems: InfrastructureConnectionView[];
 }
 
 export function storageBays(
@@ -71,14 +72,31 @@ export function storageBays(
 ): StorageBay[] {
 	return INFRASTRUCTURE_KINDS.map((kind) => {
 		const active = activeConnectionOf(connections, kind);
+		const standby = connectionsForKind(connections, kind).filter(
+			(connection) => connection !== active,
+		);
 		return {
 			kind,
 			active,
-			standby: connectionsForKind(connections, kind).filter(
-				(connection) => connection !== active,
+			standby,
+			standbyProblems: standby.filter((connection) =>
+				isProblemState(connection.status.state),
 			),
 		};
 	});
+}
+
+export function otherConnectionsLabel(
+	standbyCount: number,
+	failingCount: number,
+): string {
+	const connectionsLabel =
+		standbyCount === 1
+			? "1 other connection"
+			: `${standbyCount} other connections`;
+	return failingCount > 0
+		? `${connectionsLabel}, ${failingCount} failing`
+		: connectionsLabel;
 }
 
 const ADDRESS_SETTINGS = ["url", "uri", "database_url", "path"] as const;
