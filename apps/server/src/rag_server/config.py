@@ -83,6 +83,7 @@ class Settings(BaseSettings):
     okf_import_max_files: int = Field(default=5000, ge=1)
     bootstrap_on_startup: bool = True
     test_connections_on_startup: bool = True
+    warm_up_on_startup: bool = True
     fetch_live_model_benchmarks: bool = True
     fetch_vercel_ai_gateway_catalog: bool = True
     model_catalog_refresh_hours: int = Field(default=24, ge=1)

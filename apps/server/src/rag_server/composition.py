@@ -48,6 +48,7 @@ from rag_server.application.auth.setup_token import (
 from rag_server.application.connections.schemas import SecretRotationReport
 from rag_server.application.evaluation.factory import AnswerEvaluatorFactory
 from rag_server.application.execution.tuning import ExecutionTuning
+from rag_server.application.execution.warm_up import start_heavy_import_warm_up
 from rag_server.application.indexes.checkpoints import AppDatabaseEmbeddingBatchCheckpoints
 from rag_server.application.indexes.registry import IndexBuildRegistry
 from rag_server.application.indexes.resume import IndexBuildResumption, resume_index_builds
@@ -933,6 +934,13 @@ async def _stop_bootstrap(
         await bootstrap_task
 
 
+def _warm_up(app: FastAPI, settings: Settings) -> None:
+    app.state.openrouter_catalog.warm_up()
+    app.state.vercel_ai_gateway_catalog.warm_up()
+    if settings.warm_up_on_startup:
+        start_heavy_import_warm_up(overridden_provider(app, get_hallucination_detector))
+
+
 def _configure_output(settings: Settings) -> None:
     configure_logging(settings.environment)
     if settings.startup_banner:
@@ -981,8 +989,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     startup_ingestion_task = asyncio.create_task(
         _run_startup_ingestion(app, settings, stop_requested)
     )
-    app.state.openrouter_catalog.warm_up()
-    app.state.vercel_ai_gateway_catalog.warm_up()
+    _warm_up(app, settings)
     stop_connection_tests = threading.Event()
     startup_connection_tests = (
         asyncio.create_task(_test_read_only_connections(app, stop_connection_tests))
