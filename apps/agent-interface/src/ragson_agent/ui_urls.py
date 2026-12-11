@@ -26,6 +26,12 @@ class UiUrls:
             {"knowledgeBaseId": knowledge_base_id, "testsetId": testset_id, "strategy": strategy},
         )
 
+    def run_audit(self, experiment_id: str, case_id: str, contender_id: str) -> str:
+        return self._url(
+            f"/experiments/{_segment(experiment_id)}/cases/{_segment(case_id)}",
+            {"contender": contender_id},
+        )
+
     def experiment(
         self,
         experiment_id: str,

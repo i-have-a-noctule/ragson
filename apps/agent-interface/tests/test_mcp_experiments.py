@@ -186,7 +186,15 @@ async def test_a_question_returns_the_answer_and_its_stage_times(fake_api, mcp_c
     fake_api.answer(
         "POST",
         "/rag/execute",
-        run("a", 0.9)["result"] | {"model": "gpt-5-mini", "enrichment": None},
+        run("a", 0.9)["result"]
+        | {
+            "model": "gpt-5-mini",
+            "enrichment": None,
+            "audit": [
+                {"kind": "query", "step": "query", "search_queries": ["refund window"]},
+                {"kind": "answer", "step": "answer.synthesize", "answer": "answer of a"},
+            ],
+        },
     )
 
     async with mcp_client as client:
@@ -205,3 +213,85 @@ async def test_a_question_returns_the_answer_and_its_stage_times(fake_api, mcp_c
     assert fake_api.json_sent("POST", "/rag/execute")["parameters"] == {"simple": {"top_k": 3}}
     assert answer["stage_latency_ms"] == {"vector_search": 20.0}
     assert answer["cost_usd"] == 0.001
+    assert [stage["stage"] for stage in answer["stages"]] == ["query", "answer"]
+
+
+AUDIT = {
+    "experiment_id": "e1",
+    "case_id": "c0",
+    "question": "Q0",
+    "expected_answer": "x",
+    "contender_id": "a",
+    "contender_name": "Simple",
+    "strategy": "simple",
+    "status": "done",
+    "error": None,
+    "answer": "answer of a",
+    "correctness": 0.9,
+    "stages": [
+        {"kind": "query", "step": "query", "search_queries": ["Q0"]},
+        {
+            "kind": "rerank",
+            "step": "rerank.cross_encoder",
+            "latency_ms": 84.0,
+            "passages": [
+                {
+                    "chunk_id": f"chunk{rank}",
+                    "concept_path": f"policies/doc{rank}.md",
+                    "rank": rank,
+                    "previous_rank": rank + 1,
+                    "score": 0.5,
+                    "kept": rank <= 5,
+                    "text": "x" * 400,
+                }
+                for rank in range(1, 21)
+            ],
+            "dropped": [
+                {
+                    "chunk_id": "blog",
+                    "concept_path": "blog/2021.md",
+                    "reason": "below_minimum_score",
+                    "score": 0.12,
+                }
+            ],
+        },
+        {
+            "kind": "prompt",
+            "step": "answer.generate",
+            "prompt": {"prompt_name": "answer.generate", "prompt_version": "3f9a", "data": "Q"},
+        },
+        {"kind": "answer", "step": "answer.synthesize", "answer": "answer of a"},
+    ],
+}
+
+
+async def test_the_audit_of_a_run_finds_the_contender_by_name_and_stays_small(fake_api, mcp_client):
+    fake_api.answer("GET", "/experiments/e1", experiment_payload(1))
+    fake_api.answer("GET", "/experiments/e1/cases/c0/runs/a/audit", AUDIT)
+
+    async with mcp_client as client:
+        result = await client.call_tool(
+            "get_run_audit", {"experiment_id": "e1", "case_id": "c0", "contender": "Simple"}
+        )
+
+    audit = result.structured_content
+    rerank = audit["stages"][1]
+    assert [stage["stage"] for stage in audit["stages"]] == ["query", "rerank", "prompt", "answer"]
+    assert rerank["passages"][0].startswith("#1 (was #2) policies/doc1.md score 0.50 kept: ")
+    assert rerank["dropped"] == ["blog/2021.md below_minimum_score score 0.12"]
+    assert len(result.content[0].text.encode()) < 8 * 1024
+    assert audit["ui_url"] == "http://ui.test/experiments/e1/cases/c0?contender=a"
+
+
+async def test_an_unknown_contender_lists_the_contenders(fake_api, mcp_client):
+    fake_api.answer("GET", "/experiments/e1", experiment_payload(1))
+
+    async with mcp_client as client:
+        result = await client.call_tool(
+            "get_run_audit",
+            {"experiment_id": "e1", "case_id": "c0", "contender": "Missing"},
+            raise_on_error=False,
+        )
+
+    assert result.is_error
+    assert "Simple, b" in result.content[0].text
