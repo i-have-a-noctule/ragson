@@ -18,11 +18,13 @@ class AnswerGenerator(ModelBackedComponent):
         *,
         language_model: LanguageModel,
         temperature: float | None = None,
+        approach_text: str = "",
         tracing: TracingRuntime | None = None,
     ) -> None:
         super().__init__(tracing=tracing)
         self._language_model = language_model
         self._temperature = temperature
+        self._approach_text = approach_text
 
     @property
     @override

@@ -54,12 +54,14 @@ class StrategyParts:
         resources: StrategyResources,
         enrichment: QueryEnrichmentChain | None = None,
         available_root_folders: tuple[str, ...] = (),
+        approach_text: str = "",
     ) -> None:
         self.components = components
         self.resources = resources
         self.tracing = resources.tracing
         self.enrichment = enrichment
         self.available_root_folders = available_root_folders
+        self.approach_text = approach_text
 
     def enriched(self, retriever: Retriever) -> Retriever:
         """The retriever itself when every technique is off; else it searches the enriched plan."""
@@ -78,6 +80,7 @@ class StrategyParts:
             parameters.answer_generator,
             language_model=self.components.language_model,
             temperature=parameters.answer_temperature,
+            approach_text=self.approach_text,
             tracing=self.tracing,
         )
 
@@ -92,6 +95,7 @@ class StrategyParts:
             vocabulary=self.vocabulary(knowledge_base_ids),
             max_searches=parameters.max_searches,
             temperature=parameters.answer_temperature,
+            approach_text=self.approach_text,
         )
 
     def vocabulary(self, knowledge_base_ids: tuple[str, ...]) -> KnowledgeBaseVocabulary:

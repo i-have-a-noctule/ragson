@@ -88,6 +88,7 @@ class AgenticRAGStrategy(RAGStrategy):
         tools: Sequence[AgentTool],
         parameters: AgenticParameters,
         question_enrichment: QueryEnrichmentChain | None = None,
+        approach_text: str = "",
         tracing: TracingRuntime | None = None,
     ) -> None:
         super().__init__(tracing=tracing)
@@ -96,10 +97,11 @@ class AgenticRAGStrategy(RAGStrategy):
         self._parameters = parameters
         self._question_enrichment = question_enrichment
         can_follow_links = any(tool.name == FOLLOW_LINKS_TOOL_NAME for tool in self._tools)
-        self._navigation_prompt = (
-            AgentNavigationPrompt() if can_follow_links else AgentNavigationWithoutGraphPrompt()
+        navigation_prompt_class = (
+            AgentNavigationPrompt if can_follow_links else AgentNavigationWithoutGraphPrompt
         )
-        self._forced_answer_prompt = ForcedAnswerPrompt()
+        self._navigation_prompt = navigation_prompt_class(approach_text=approach_text)
+        self._forced_answer_prompt = ForcedAnswerPrompt(approach_text=approach_text)
 
     @property
     @override

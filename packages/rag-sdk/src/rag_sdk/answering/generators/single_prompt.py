@@ -8,17 +8,17 @@ from rag_sdk.answering.schemas import (
     GeneratedAnswer,
     SentPrompt,
 )
-from rag_sdk.prompts.base import Prompt
 
 
 class SinglePromptAnswerGenerator(AnswerGenerator):
     name: ClassVar[AnswerGeneratorName] = AnswerGeneratorName.SINGLE_PROMPT
-    prompt: ClassVar[Prompt] = AnswerPrompt()
+    prompt_class: ClassVar[type[AnswerPrompt]] = AnswerPrompt
 
     @override
     def _generate(self, request: AnswerRequest) -> GeneratedAnswer:
+        prompt = self.prompt_class(approach_text=self._approach_text)
         prompt_request = answer_prompt_request(request.question, request.chunks)
-        completion_request = self.prompt.completion_request(
+        completion_request = prompt.completion_request(
             prompt_request, temperature=self._temperature
         )
         completion = self._language_model.complete(completion_request)

@@ -16,7 +16,7 @@ from pydantic import (
 from pydantic.json_schema import JsonSchemaValue
 from pydantic_core import CoreSchema, InitErrorDetails, PydanticUndefined, core_schema
 
-from rag_sdk.answering.schemas import AnswerGeneratorName, SentPrompt
+from rag_sdk.answering.schemas import AnswerApproach, AnswerGeneratorName, SentPrompt
 from rag_sdk.chunks.schemas import ConceptFilter, RetrievedChunk
 from rag_sdk.core.parameters import (
     ParameterCondition,
@@ -833,6 +833,7 @@ class RAGQuery(FrozenModel):
     parameters: StrategyParameterSet = StrategyParameterSet()
     query_enrichment: QueryEnrichmentConfig = QueryEnrichmentConfig()
     concept_filter: ConceptFilter | None = None
+    answer_approach: AnswerApproach | None = None
 
 
 class TraceStep(FrozenModel):

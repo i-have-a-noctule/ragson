@@ -7,7 +7,6 @@ from rag_sdk.strategies.agent_tools.query_table import QueryTableTool
 from rag_sdk.strategies.agent_tools.read_document import ReadDocumentTool, stored_table_answer
 from rag_sdk.strategies.agentic_toolbox import AgenticToolbox
 from rag_sdk.strategies.rag_strategies.agentic_prompts import (
-    NAVIGATION_INSTRUCTION,
     AgentNavigationPrompt,
     NavigationRequest,
 )
@@ -33,7 +32,8 @@ def test_navigation_prompt_keeps_the_question_out_of_the_system_message():
     request = NavigationRequest(question="What grew?", max_tool_turns=6)
     system, user = prompt.messages(request)
     assert system.role == "system"
-    assert system.content == NAVIGATION_INSTRUCTION
+    assert system.content == prompt.instruction(request)
+    assert "What grew?" not in system.content
     assert user.content is not None
     assert user.content.endswith("Question: What grew?\n\nTool turns: at most 6.")
 

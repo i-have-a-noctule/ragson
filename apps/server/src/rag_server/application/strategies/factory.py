@@ -49,5 +49,6 @@ class StrategyFactory:
             available_root_folders=routing_targets(
                 query, self._resources.knowledge_bases_directory
             ),
+            approach_text=query.answer_approach.text if query.answer_approach else "",
         )
         return builder.build(StrategyBuildContext(query=query, parts=parts))

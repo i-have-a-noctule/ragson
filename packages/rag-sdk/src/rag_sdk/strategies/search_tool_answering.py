@@ -49,6 +49,7 @@ class SearchToolAnswering:
     vocabulary: KnowledgeBaseVocabulary
     max_searches: int
     temperature: float | None
+    approach_text: str = ""
 
 
 class PipelineSearchArguments(FrozenModel):
@@ -103,7 +104,7 @@ class _SearchToolConversation:
         self._question = query.query
         self._search = search
         self._run = run
-        self._prompt = SearchToolAnswerPrompt()
+        self._prompt = SearchToolAnswerPrompt(approach_text=answering.approach_text)
         prompt_request = SearchToolPromptRequest(
             question=query.query, max_searches=answering.max_searches
         )
@@ -184,7 +185,7 @@ class _SearchToolConversation:
         return passages, PASSAGE_SEPARATOR.join(_passage_text(passage) for passage in passages)
 
     def _forced_answer(self) -> str:
-        forced_prompt = ForcedAnswerPrompt()
+        forced_prompt = ForcedAnswerPrompt(approach_text=self._answering.approach_text)
         completion_request = forced_prompt.completion_request(
             ForcedAnswerRequest(
                 question=self._question,
