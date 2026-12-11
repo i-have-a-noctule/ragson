@@ -6,6 +6,7 @@ from rag_sdk.strategies.catalog import unavailable_reason
 from rag_sdk.strategies.errors import StrategyUnavailableError, UnknownStrategyError
 from rag_sdk.strategies.schemas import RAGQuery
 from rag_sdk.tracing.base import TracingRuntime
+from rag_server.application.knowledge_bases.vocabulary import KnowledgeBaseVocabularies
 from rag_server.application.strategies.builders.base import StrategyBuildContext
 from rag_server.application.strategies.builders.parts import StrategyParts, StrategyResources
 from rag_server.application.strategies.builders.registry import STRATEGY_BUILDERS
@@ -30,6 +31,9 @@ class StrategyFactory:
             knowledge_base_loader=knowledge_base_loader,
             knowledge_bases_directory=knowledge_bases_directory,
             optional_agent_tools=optional_agent_tools,
+            vocabularies=KnowledgeBaseVocabularies(
+                loader=knowledge_base_loader, knowledge_bases_directory=knowledge_bases_directory
+            ),
             tracing=tracing,
         )
 
@@ -49,5 +53,6 @@ class StrategyFactory:
             available_root_folders=routing_targets(
                 query, self._resources.knowledge_bases_directory
             ),
+            approach_text=query.answer_approach.text if query.answer_approach else "",
         )
         return builder.build(StrategyBuildContext(query=query, parts=parts))

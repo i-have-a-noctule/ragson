@@ -4,11 +4,14 @@ export {
 	experimentKeys,
 	experimentQueryOptions,
 	experimentsQueryOptions,
+	runAuditQueryOptions,
 	useExperiments,
 } from "./api/experiment-queries";
 export {
 	type ExperimentDetailSearch,
 	experimentDetailSearchSchema,
+	type RunAuditSearch,
+	runAuditSearchSchema,
 } from "./model/experiment-detail-search";
 export {
 	type ExperimentsSearch,
@@ -25,4 +28,5 @@ export {
 } from "./ui/ExperimentDetailPage";
 export { ExperimentList } from "./ui/ExperimentList";
 export { ExperimentsPage } from "./ui/ExperimentsPage";
+export { RunAuditPage } from "./ui/RunAuditPage";
 export { TestsetExperiments } from "./ui/TestsetExperiments";

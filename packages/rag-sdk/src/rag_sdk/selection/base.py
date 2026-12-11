@@ -17,8 +17,12 @@ class ContextSelector(Component):
     def select(self, request: SelectionRequest) -> SelectionResult:
         with self._tracing.span(SpanRequest(name=self.span_name(self.name))):
             kept = tuple(passage for passage in request.passages if self._keeps(passage))
+        kept_chunk_ids = {passage.chunk_id for passage in kept}
+        rejected = tuple(
+            passage for passage in request.passages if passage.chunk_id not in kept_chunk_ids
+        )
         return SelectionResult(
-            selector=self.name, kept=kept, dropped=len(request.passages) - len(kept)
+            selector=self.name, kept=kept, dropped=len(rejected), rejected=rejected
         )
 
     @abstractmethod

@@ -160,6 +160,23 @@ export interface paths {
         patch: operations["update_experiment_experiments__experiment_id__patch"];
         trace?: never;
     };
+    "/experiments/{experiment_id}/cases/{case_id}/runs/{contender_id}/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Run Audit */
+        get: operations["get_run_audit_experiments__experiment_id__cases__case_id__runs__contender_id__audit_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/experiments/{experiment_id}/comparison": {
         parameters: {
             query?: never;
@@ -746,6 +763,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/prompts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Prompts */
+        get: operations["list_prompts_prompts_get"];
+        put?: never;
+        /** Create Prompt */
+        post: operations["create_prompt_prompts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/prompts/batch-delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Batch Delete Prompts */
+        post: operations["batch_delete_prompts_prompts_batch_delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/prompts/{prompt_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Prompt */
+        get: operations["get_prompt_prompts__prompt_id__get"];
+        /** Update Prompt */
+        put: operations["update_prompt_prompts__prompt_id__put"];
+        post?: never;
+        /** Delete Prompt */
+        delete: operations["delete_prompt_prompts__prompt_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/providers/call-settings": {
         parameters: {
             query?: never;
@@ -1277,6 +1348,39 @@ export interface components {
              */
             search_result_count: number;
         };
+        /**
+         * AnswerApproach
+         * @description How the answer model works toward its answer; it never changes the answer rules.
+         */
+        AnswerApproach: {
+            /** Approach Id */
+            approach_id: string;
+            /** Name */
+            name: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "built_in" | "saved";
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+        };
+        /**
+         * AnswerApproachChoice
+         * @description The approach a contender asks for; the server stores a full copy of it on the contender.
+         */
+        AnswerApproachChoice: {
+            /** Approach Id */
+            approach_id: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "built_in" | "saved";
+        };
         /** AnswerEvaluation */
         AnswerEvaluation: {
             /**
@@ -1321,6 +1425,80 @@ export interface components {
          * @enum {string}
          */
         AnswerGeneratorName: "single_prompt" | "cite_first";
+        /** AuditDrop */
+        AuditDrop: {
+            /** Chunk Id */
+            chunk_id: string;
+            /** Concept Path */
+            concept_path: string;
+            /** Detail */
+            detail?: string | null;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "cut_by_top_k" | "below_minimum_score" | "judged_irrelevant";
+            /** Score */
+            score?: number | null;
+        };
+        /** AuditPassage */
+        AuditPassage: {
+            /** Chunk Id */
+            chunk_id: string;
+            /** Concept Path */
+            concept_path: string;
+            /** Kept */
+            kept: boolean;
+            /** Previous Rank */
+            previous_rank?: number | null;
+            /** Rank */
+            rank: number;
+            /** Score */
+            score?: number | null;
+            /** Text */
+            text: string;
+        };
+        /** AuditStage */
+        AuditStage: {
+            /** Answer */
+            answer?: string | null;
+            /**
+             * Dropped
+             * @default []
+             */
+            dropped: components["schemas"]["AuditDrop"][];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "query" | "retrieve" | "fuse" | "graph" | "rerank" | "select" | "tool_call" | "prompt" | "answer";
+            /** Latency Ms */
+            latency_ms?: number | null;
+            /** Note */
+            note?: string | null;
+            /**
+             * Passages
+             * @default []
+             */
+            passages: components["schemas"]["AuditPassage"][];
+            prompt?: components["schemas"]["SentPrompt"] | null;
+            /**
+             * Root Folders
+             * @default []
+             */
+            root_folders: string[];
+            /**
+             * Search Queries
+             * @default []
+             */
+            search_queries: string[];
+            /** Step */
+            step: string;
+            /** Tool Arguments */
+            tool_arguments?: {
+                [key: string]: components["schemas"]["JsonValue"];
+            } | null;
+        };
         /** AuthSessionResponse */
         AuthSessionResponse: {
             /** Remember Device Days */
@@ -1692,6 +1870,7 @@ export interface components {
         };
         /** Contender */
         Contender: {
+            answer_approach?: components["schemas"]["AnswerApproach"] | null;
             /** Contender Id */
             contender_id: string;
             /** Index Id */
@@ -1747,6 +1926,7 @@ export interface components {
         };
         /** ContenderRequest */
         ContenderRequest: {
+            answer_approach?: components["schemas"]["AnswerApproachChoice"] | null;
             /** Contender Id */
             contender_id: string;
             /**
@@ -1772,6 +1952,7 @@ export interface components {
              *       "evidence_judge": {
              *         "answer_generator": "single_prompt",
              *         "answer_temperature": 0.1,
+             *         "context_delivery": "inject",
              *         "drop_irrelevant_passages": true,
              *         "enrichment_temperature": 0.3,
              *         "judge_candidate_count": 20,
@@ -1780,6 +1961,7 @@ export interface components {
              *         "lexical_heading_weight": 1,
              *         "lexical_text_weight": 1,
              *         "lexical_title_weight": 1,
+             *         "max_searches": 3,
              *         "minimum_passage_score": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
@@ -1789,11 +1971,13 @@ export interface components {
              *       "hybrid_bm25": {
              *         "answer_generator": "single_prompt",
              *         "answer_temperature": 0.1,
+             *         "context_delivery": "inject",
              *         "enrichment_temperature": 0.3,
              *         "lexical_fusion_weight": 1,
              *         "lexical_heading_weight": 1,
              *         "lexical_text_weight": 1,
              *         "lexical_title_weight": 1,
+             *         "max_searches": 3,
              *         "minimum_passage_score": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
@@ -1804,11 +1988,13 @@ export interface components {
              *       "hybrid_bm25_rerank": {
              *         "answer_generator": "single_prompt",
              *         "answer_temperature": 0.1,
+             *         "context_delivery": "inject",
              *         "enrichment_temperature": 0.3,
              *         "lexical_fusion_weight": 1,
              *         "lexical_heading_weight": 1,
              *         "lexical_text_weight": 1,
              *         "lexical_title_weight": 1,
+             *         "max_searches": 3,
              *         "minimum_passage_score": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
@@ -1820,8 +2006,10 @@ export interface components {
              *       "knowledge_graph": {
              *         "answer_generator": "single_prompt",
              *         "answer_temperature": 0.1,
+             *         "context_delivery": "inject",
              *         "enrichment_temperature": 0.3,
              *         "max_hops": 1,
+             *         "max_searches": 3,
              *         "minimum_passage_score": 0,
              *         "neighbor_score_decay": 0.5,
              *         "seed_chunk_count": 5,
@@ -1830,7 +2018,9 @@ export interface components {
              *       "simple": {
              *         "answer_generator": "single_prompt",
              *         "answer_temperature": 0.1,
+             *         "context_delivery": "inject",
              *         "enrichment_temperature": 0.3,
+             *         "max_searches": 3,
              *         "minimum_passage_score": 0,
              *         "top_k": 5
              *       }
@@ -1849,6 +2039,11 @@ export interface components {
             /** Vector Store Connection Id */
             vector_store_connection_id?: string | null;
         };
+        /**
+         * ContextDeliveryName
+         * @enum {string}
+         */
+        ContextDeliveryName: "inject" | "search_tool";
         /**
          * ConversionLimitation
          * @enum {string}
@@ -1919,6 +2114,11 @@ export interface components {
             experiments_copied: number;
             /** Finished At */
             finished_at?: string | null;
+            /**
+             * Prompts Copied
+             * @default 0
+             */
+            prompts_copied: number;
             /** Source Connection Id */
             source_connection_id: string;
             /**
@@ -2215,6 +2415,12 @@ export interface components {
              */
             answer_temperature: number;
             /**
+             * Context
+             * @description How the answer model gets the context. Search tool lets the model choose its search queries and filter by type, tags, status, trust tier and folder.
+             * @default inject
+             */
+            context_delivery: components["schemas"]["ContextDeliveryName"];
+            /**
              * Drop passages judged irrelevant
              * @description Keep only passages the judge did not reject, even if fewer than the passages per answer remain. Corrective RAG discards retrievals its evaluator marks incorrect.
              * @default true
@@ -2262,6 +2468,12 @@ export interface components {
              * @default 1
              */
             lexical_title_weight: number;
+            /**
+             * Max searches
+             * @description How many times the answer model may call the search tool. At the cap it answers with the passages it found.
+             * @default 3
+             */
+            max_searches: number;
             /**
              * Minimum passage score
              * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. 0 keeps every passage.
@@ -2319,6 +2531,7 @@ export interface components {
              *       "evidence_judge": {
              *         "answer_generator": "single_prompt",
              *         "answer_temperature": 0.1,
+             *         "context_delivery": "inject",
              *         "drop_irrelevant_passages": true,
              *         "enrichment_temperature": 0.3,
              *         "judge_candidate_count": 20,
@@ -2327,6 +2540,7 @@ export interface components {
              *         "lexical_heading_weight": 1,
              *         "lexical_text_weight": 1,
              *         "lexical_title_weight": 1,
+             *         "max_searches": 3,
              *         "minimum_passage_score": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
@@ -2336,11 +2550,13 @@ export interface components {
              *       "hybrid_bm25": {
              *         "answer_generator": "single_prompt",
              *         "answer_temperature": 0.1,
+             *         "context_delivery": "inject",
              *         "enrichment_temperature": 0.3,
              *         "lexical_fusion_weight": 1,
              *         "lexical_heading_weight": 1,
              *         "lexical_text_weight": 1,
              *         "lexical_title_weight": 1,
+             *         "max_searches": 3,
              *         "minimum_passage_score": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
@@ -2351,11 +2567,13 @@ export interface components {
              *       "hybrid_bm25_rerank": {
              *         "answer_generator": "single_prompt",
              *         "answer_temperature": 0.1,
+             *         "context_delivery": "inject",
              *         "enrichment_temperature": 0.3,
              *         "lexical_fusion_weight": 1,
              *         "lexical_heading_weight": 1,
              *         "lexical_text_weight": 1,
              *         "lexical_title_weight": 1,
+             *         "max_searches": 3,
              *         "minimum_passage_score": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
@@ -2367,8 +2585,10 @@ export interface components {
              *       "knowledge_graph": {
              *         "answer_generator": "single_prompt",
              *         "answer_temperature": 0.1,
+             *         "context_delivery": "inject",
              *         "enrichment_temperature": 0.3,
              *         "max_hops": 1,
+             *         "max_searches": 3,
              *         "minimum_passage_score": 0,
              *         "neighbor_score_decay": 0.5,
              *         "seed_chunk_count": 5,
@@ -2377,7 +2597,9 @@ export interface components {
              *       "simple": {
              *         "answer_generator": "single_prompt",
              *         "answer_temperature": 0.1,
+             *         "context_delivery": "inject",
              *         "enrichment_temperature": 0.3,
+             *         "max_searches": 3,
              *         "minimum_passage_score": 0,
              *         "top_k": 5
              *       }
@@ -2737,6 +2959,12 @@ export interface components {
              */
             answer_temperature: number;
             /**
+             * Context
+             * @description How the answer model gets the context. Search tool lets the model choose its search queries and filter by type, tags, status, trust tier and folder.
+             * @default inject
+             */
+            context_delivery: components["schemas"]["ContextDeliveryName"];
+            /**
              * Enrichment temperature
              * @description Sampling temperature of the query enrichment calls. A higher value gives more varied search queries, expansions and hypothetical answers.
              * @default 0.3
@@ -2766,6 +2994,12 @@ export interface components {
              * @default 1
              */
             lexical_title_weight: number;
+            /**
+             * Max searches
+             * @description How many times the answer model may call the search tool. At the cap it answers with the passages it found.
+             * @default 3
+             */
+            max_searches: number;
             /**
              * Minimum passage score
              * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. 0 keeps every passage.
@@ -2818,6 +3052,12 @@ export interface components {
              */
             answer_temperature: number;
             /**
+             * Context
+             * @description How the answer model gets the context. Search tool lets the model choose its search queries and filter by type, tags, status, trust tier and folder.
+             * @default inject
+             */
+            context_delivery: components["schemas"]["ContextDeliveryName"];
+            /**
              * Enrichment temperature
              * @description Sampling temperature of the query enrichment calls. A higher value gives more varied search queries, expansions and hypothetical answers.
              * @default 0.3
@@ -2847,6 +3087,12 @@ export interface components {
              * @default 1
              */
             lexical_title_weight: number;
+            /**
+             * Max searches
+             * @description How many times the answer model may call the search tool. At the cap it answers with the passages it found.
+             * @default 3
+             */
+            max_searches: number;
             /**
              * Minimum passage score
              * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. 0 keeps every passage.
@@ -3039,7 +3285,7 @@ export interface components {
          * InfrastructureType
          * @enum {string}
          */
-        InfrastructureType: "chroma" | "qdrant" | "pgvector" | "weaviate" | "pinecone" | "sqlite" | "postgres" | "neo4j" | "sqlite_fts5";
+        InfrastructureType: "chroma" | "qdrant" | "pgvector" | "weaviate" | "pinecone" | "sqlite" | "postgres" | "neo4j" | "memgraph" | "sqlite_fts5";
         /** InfrastructureTypeView */
         InfrastructureTypeView: {
             /** Credential Fields */
@@ -3313,6 +3559,12 @@ export interface components {
              */
             answer_temperature: number;
             /**
+             * Context
+             * @description How the answer model gets the context. Search tool lets the model choose its search queries and filter by type, tags, status, trust tier and folder.
+             * @default inject
+             */
+            context_delivery: components["schemas"]["ContextDeliveryName"];
+            /**
              * Enrichment temperature
              * @description Sampling temperature of the query enrichment calls. A higher value gives more varied search queries, expansions and hypothetical answers.
              * @default 0.3
@@ -3324,6 +3576,12 @@ export interface components {
              * @default 1
              */
             max_hops: number;
+            /**
+             * Max searches
+             * @description How many times the answer model may call the search tool. At the cap it answers with the passages it found.
+             * @default 3
+             */
+            max_searches: number;
             /**
              * Minimum passage score
              * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. 0 keeps every passage.
@@ -3617,6 +3875,16 @@ export interface components {
          * @enum {string}
          */
         ModelVerificationStatus: "verified" | "not_found" | "unverified";
+        /**
+         * ParameterCondition
+         * @description A parameter applies only while another parameter of the same strategy has this value.
+         */
+        ParameterCondition: {
+            /** Equals */
+            equals: number | boolean | string;
+            /** Parameter */
+            parameter: string;
+        };
         /** ParameterOption */
         ParameterOption: {
             /** Description */
@@ -3656,6 +3924,7 @@ export interface components {
             options: components["schemas"]["ParameterOption"][];
             /** Recommended Range */
             recommended_range: string;
+            shown_when?: components["schemas"]["ParameterCondition"] | null;
             /** Sources */
             sources: components["schemas"]["ParameterSource"][];
             /** Title */
@@ -3715,6 +3984,73 @@ export interface components {
             step: string;
             /** Total */
             total: number;
+        };
+        /** PromptBatchDeleteRequest */
+        PromptBatchDeleteRequest: {
+            /** Prompt Ids */
+            prompt_ids: string[];
+        };
+        /** PromptDetail */
+        PromptDetail: {
+            /** Description */
+            description: string;
+            /** Name */
+            name: string;
+            /** Prompt Id */
+            prompt_id: string;
+            /** Rendered */
+            rendered: components["schemas"]["RenderedPrompt"][];
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "built_in" | "saved";
+            /** Text */
+            text: string;
+            /** Updated At */
+            updated_at: string | null;
+        };
+        /** PromptEntry */
+        PromptEntry: {
+            /** Description */
+            description: string;
+            /** Name */
+            name: string;
+            /** Prompt Id */
+            prompt_id: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "built_in" | "saved";
+            /** Text */
+            text: string;
+            /** Updated At */
+            updated_at: string | null;
+        };
+        /** PromptList */
+        PromptList: {
+            /** Contract */
+            contract: string;
+            /** Prompts */
+            prompts: components["schemas"]["PromptEntry"][];
+        };
+        /**
+         * PromptName
+         * @enum {string}
+         */
+        PromptName: "rerank.llm_listwise" | "rerank.evidence_judge" | "answer.generate" | "answer.cite_first" | "answer.forced" | "answer.search_tool" | "agent.navigate" | "agent.navigate_without_graph" | "enrich.rewrite" | "enrich.decompose" | "enrich.expand" | "enrich.hypothetical_answer" | "authoring.folder_plan" | "authoring.file_catalogue" | "testset.test_plan" | "testset.case_writing";
+        /** PromptWrite */
+        PromptWrite: {
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Name */
+            name: string;
+            /** Text */
+            text: string;
         };
         /**
          * ProviderCapability
@@ -3887,6 +4223,11 @@ export interface components {
         RAGResult: {
             /** Answer */
             answer: string;
+            /**
+             * Audit
+             * @default []
+             */
+            audit: components["schemas"]["AuditStage"][];
             /** Chunks */
             chunks: components["schemas"]["RetrievedChunk"][];
             /**
@@ -3963,6 +4304,16 @@ export interface components {
             include_breadcrumb: boolean;
             /** @default table_profiles */
             tabular_strategy: components["schemas"]["TabularStrategy"];
+        };
+        /** RenderedPrompt */
+        RenderedPrompt: {
+            /** Instruction */
+            instruction: string;
+            prompt_name: components["schemas"]["PromptName"];
+            /** Used By */
+            used_by: string;
+            /** Version */
+            version: string;
         };
         /**
          * RerankerKind
@@ -4066,6 +4417,35 @@ export interface components {
              */
             minimum_probability: number;
         };
+        /** RunAudit */
+        RunAudit: {
+            /** Answer */
+            answer: string | null;
+            /** Case Id */
+            case_id: string;
+            /** Contender Id */
+            contender_id: string;
+            /** Contender Name */
+            contender_name: string;
+            /** Correctness */
+            correctness: number | null;
+            /** Error */
+            error: string | null;
+            /** Expected Answer */
+            expected_answer: string;
+            /** Experiment Id */
+            experiment_id: string;
+            /** Question */
+            question: string;
+            /** Stages */
+            stages: components["schemas"]["AuditStage"][];
+            status: components["schemas"]["RunStatus"];
+            /**
+             * Strategy
+             * @enum {string}
+             */
+            strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "agentic";
+        };
         /** RunProgress */
         RunProgress: {
             /** Failed Runs */
@@ -4135,6 +4515,15 @@ export interface components {
             sentence_buffer_size: number;
             /** @default table_profiles */
             tabular_strategy: components["schemas"]["TabularStrategy"];
+        };
+        /** SentPrompt */
+        SentPrompt: {
+            /** Data */
+            data: string;
+            /** Prompt Name */
+            prompt_name: string;
+            /** Prompt Version */
+            prompt_version: string;
         };
         /** SentenceChunking */
         SentenceChunking: {
@@ -4227,11 +4616,23 @@ export interface components {
              */
             answer_temperature: number;
             /**
+             * Context
+             * @description How the answer model gets the context. Search tool lets the model choose its search queries and filter by type, tags, status, trust tier and folder.
+             * @default inject
+             */
+            context_delivery: components["schemas"]["ContextDeliveryName"];
+            /**
              * Enrichment temperature
              * @description Sampling temperature of the query enrichment calls. A higher value gives more varied search queries, expansions and hypothetical answers.
              * @default 0.3
              */
             enrichment_temperature: number;
+            /**
+             * Max searches
+             * @description How many times the answer model may call the search tool. At the cap it answers with the passages it found.
+             * @default 3
+             */
+            max_searches: number;
             /**
              * Minimum passage score
              * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. 0 keeps every passage.
@@ -4318,6 +4719,7 @@ export interface components {
              * @default {
              *       "answer_generator": "single_prompt",
              *       "answer_temperature": 0.1,
+             *       "context_delivery": "inject",
              *       "drop_irrelevant_passages": true,
              *       "enrichment_temperature": 0.3,
              *       "judge_candidate_count": 20,
@@ -4326,6 +4728,7 @@ export interface components {
              *       "lexical_heading_weight": 1,
              *       "lexical_text_weight": 1,
              *       "lexical_title_weight": 1,
+             *       "max_searches": 3,
              *       "minimum_passage_score": 0,
              *       "rank_fusion": "reciprocal_rank_fusion",
              *       "rank_fusion_smoothing_constant": 60,
@@ -4338,11 +4741,13 @@ export interface components {
              * @default {
              *       "answer_generator": "single_prompt",
              *       "answer_temperature": 0.1,
+             *       "context_delivery": "inject",
              *       "enrichment_temperature": 0.3,
              *       "lexical_fusion_weight": 1,
              *       "lexical_heading_weight": 1,
              *       "lexical_text_weight": 1,
              *       "lexical_title_weight": 1,
+             *       "max_searches": 3,
              *       "minimum_passage_score": 0,
              *       "rank_fusion": "reciprocal_rank_fusion",
              *       "rank_fusion_smoothing_constant": 60,
@@ -4356,11 +4761,13 @@ export interface components {
              * @default {
              *       "answer_generator": "single_prompt",
              *       "answer_temperature": 0.1,
+             *       "context_delivery": "inject",
              *       "enrichment_temperature": 0.3,
              *       "lexical_fusion_weight": 1,
              *       "lexical_heading_weight": 1,
              *       "lexical_text_weight": 1,
              *       "lexical_title_weight": 1,
+             *       "max_searches": 3,
              *       "minimum_passage_score": 0,
              *       "rank_fusion": "reciprocal_rank_fusion",
              *       "rank_fusion_smoothing_constant": 60,
@@ -4375,8 +4782,10 @@ export interface components {
              * @default {
              *       "answer_generator": "single_prompt",
              *       "answer_temperature": 0.1,
+             *       "context_delivery": "inject",
              *       "enrichment_temperature": 0.3,
              *       "max_hops": 1,
+             *       "max_searches": 3,
              *       "minimum_passage_score": 0,
              *       "neighbor_score_decay": 0.5,
              *       "seed_chunk_count": 5,
@@ -4388,7 +4797,9 @@ export interface components {
              * @default {
              *       "answer_generator": "single_prompt",
              *       "answer_temperature": 0.1,
+             *       "context_delivery": "inject",
              *       "enrichment_temperature": 0.3,
+             *       "max_searches": 3,
              *       "minimum_passage_score": 0,
              *       "top_k": 5
              *     }
@@ -5234,6 +5645,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Experiment"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_run_audit_experiments__experiment_id__cases__case_id__runs__contender_id__audit_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                experiment_id: string;
+                case_id: string;
+                contender_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunAudit"];
                 };
             };
             /** @description Validation Error */
@@ -6511,6 +6955,187 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["McpStatus"];
+                };
+            };
+        };
+    };
+    list_prompts_prompts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptList"];
+                };
+            };
+        };
+    };
+    create_prompt_prompts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromptWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptEntry"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    batch_delete_prompts_prompts_batch_delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromptBatchDeleteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchDeleteResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_prompt_prompts__prompt_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                prompt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_prompt_prompts__prompt_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                prompt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromptWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptEntry"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_prompt_prompts__prompt_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                prompt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

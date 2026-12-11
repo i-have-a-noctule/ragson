@@ -8,13 +8,16 @@ from rag_server.api.dependencies import (
     resolve_providers_or_http,
     vector_store_target_errors_to_http,
 )
+from rag_server.api.prompts.dependencies import get_prompt_library
 from rag_server.application.experiment_reports.errors import ExperimentReportError
 from rag_server.application.indexes.stores import VectorStoreTargets
 from rag_server.application.infrastructure.schemas import StoreProvenance
 from rag_server.application.jobs.contenders import plan_experiment_execution
 from rag_server.application.jobs.errors import (
+    ContenderCannotCallToolsError,
     ExperimentNotRescorableError,
     ExperimentStillRunningError,
+    UnknownExperimentRunError,
     UnreadableExperimentError,
 )
 from rag_server.application.jobs.runtime import ExperimentRuntime
@@ -24,6 +27,8 @@ from rag_server.application.jobs.schemas import (
     ExperimentExecution,
     ExperimentRequest,
 )
+from rag_server.application.prompts.errors import UnknownAnswerApproachError
+from rag_server.application.prompts.service import PromptLibraryService
 from rag_server.application.providers.generation_settings import GenerationSettingsService
 from rag_server.application.providers.resolution import ProviderSelectionResolver
 from rag_server.application.providers.role_schemas import ProviderSelections
@@ -48,7 +53,7 @@ from rag_server.infrastructure.app_database.errors import (
 from rag_server.logging_config import get_logger
 
 BAD_REQUEST_ERRORS = (UnknownExperimentCasesError, ExperimentReportError)
-NOT_FOUND_ERRORS = (UnknownTestsetError, UnknownExperimentError)
+NOT_FOUND_ERRORS = (UnknownTestsetError, UnknownExperimentError, UnknownExperimentRunError)
 CONFLICT_ERRORS = (
     TestsetNotAssignedError,
     EmptyTestsetSelectionError,
@@ -56,6 +61,7 @@ CONFLICT_ERRORS = (
     ExperimentStillRunningError,
 )
 GONE_ERRORS = (UnreadableExperimentError,)
+UNPROCESSABLE_ERRORS = (ContenderCannotCallToolsError,)
 UNAVAILABLE_ERRORS = (AppDatabaseOperationError,)
 
 logger = get_logger(__name__)
@@ -84,14 +90,27 @@ def get_experiment_execution(
     runtime: ExperimentRuntime = Depends(get_experiment_runtime),
     stores_used: tuple[StoreProvenance, ...] = Depends(get_stores_used),
     generation_settings: GenerationSettingsService = Depends(get_generation_settings_service),
+    approaches: PromptLibraryService = Depends(get_prompt_library),
 ) -> ExperimentExecution:
-    return plan_experiment_execution(
-        request,
-        execution_for,
-        runtime,
-        stores_used,
-        default_temperatures=generation_settings.default_temperatures(),
-    )
+    with approach_errors_to_http():
+        return plan_experiment_execution(
+            request,
+            execution_for,
+            runtime,
+            stores_used,
+            resolve_approach=approaches.resolve,
+            default_temperatures=generation_settings.default_temperatures(),
+        )
+
+
+@contextmanager
+def approach_errors_to_http() -> Generator[None, None, None]:
+    try:
+        yield
+    except UnknownAnswerApproachError as error:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)
+        ) from error
 
 
 @contextmanager
@@ -106,6 +125,10 @@ def experiment_errors_to_http() -> Generator[None, None, None]:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
     except GONE_ERRORS as error:
         raise HTTPException(status_code=status.HTTP_410_GONE, detail=str(error)) from error
+    except UNPROCESSABLE_ERRORS as error:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)
+        ) from error
     except UNAVAILABLE_ERRORS as error:
         logger.error("experiment_store_unavailable", error=str(error))
         raise HTTPException(

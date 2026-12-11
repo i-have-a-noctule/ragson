@@ -1,9 +1,17 @@
-import { Columns2, FileText, ListChecks, ListFilter } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
+import {
+	Columns2,
+	FileText,
+	ListChecks,
+	ListFilter,
+	ListTree,
+} from "lucide-react";
 import { Fragment } from "react";
 import { categoryLabel } from "@/features/testsets";
 import { formatPercent } from "@/shared/lib/format";
 import { Button } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/EmptyState";
+import { IconButton } from "@/shared/ui/IconButton";
 import { Panel, PanelGrid } from "@/shared/ui/Panel";
 import {
 	Table,
@@ -13,7 +21,10 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/shared/ui/table";
-import type { ExperimentDetailSearch } from "../model/experiment-detail-search";
+import type {
+	ExperimentDetailSearch,
+	RunAuditSearch,
+} from "../model/experiment-detail-search";
 import type { Experiment, ScoringRule } from "../model/experiment-types";
 import {
 	filterQuestionRows,
@@ -76,6 +87,7 @@ interface QuestionsViewProps {
 	filter: QuestionFilter | undefined;
 	order: QuestionOrder | undefined;
 	comparedQuestionId: string | undefined;
+	auditSearch: RunAuditSearch;
 	onSearch: (next: Partial<ExperimentDetailSearch>) => void;
 }
 
@@ -87,9 +99,17 @@ export function QuestionsView({
 	filter = DEFAULT_FILTER,
 	order = DEFAULT_ORDER,
 	comparedQuestionId,
+	auditSearch,
 	onSearch,
 }: QuestionsViewProps) {
+	const navigate = useNavigate();
 	const { contenders, cases } = experiment;
+	const openAudit = (caseId: string) =>
+		void navigate({
+			to: "/experiments/$experimentId/cases/$caseId",
+			params: { experimentId: experiment.experiment_id, caseId },
+			search: auditSearch,
+		});
 	const nameOf = (contenderId: string) => names.get(contenderId) ?? "";
 	const baselineId =
 		contenders.find(
@@ -241,6 +261,11 @@ export function QuestionsView({
 														<Columns2 size={14} aria-hidden="true" />
 														Compare
 													</Button>
+													<IconButton
+														icon={ListTree}
+														label="Audit the baseline answer"
+														onClick={() => openAudit(row.caseId)}
+													/>
 												</TableCell>
 											</TableRow>
 										</Fragment>
@@ -253,11 +278,14 @@ export function QuestionsView({
 						{rule === "judge"
 							? "Each cell is Correct, the judge score of that answer. Violet: right, grey: wrong, coral: the run failed, hatched: not judged."
 							: "Violet: every check passed, grey: a check failed, coral: the run failed."}{" "}
-						Compare opens the expected answer beside every answer.
+						Compare opens the expected answer beside every answer, and Audit
+						shows each stage of the baseline answer.
 					</p>
 				</Panel>
 			</PanelGrid>
 			<CompareAnswersDrawer
+				experimentId={experiment.experiment_id}
+				auditSearch={auditSearch}
 				caseResult={comparedCase}
 				contenders={contenders}
 				names={names}

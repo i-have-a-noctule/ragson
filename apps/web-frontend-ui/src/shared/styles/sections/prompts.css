@@ -1,0 +1,22 @@
+/* A prompt or an approach as the model reads it: a code block, the one frame of its section. */
+.prompt-text {
+	max-height: 420px;
+	margin: 0;
+	padding: var(--spacing-16);
+	overflow: auto;
+	border-radius: var(--radius-buttons);
+	background: var(--surface-card);
+	box-shadow: var(--elevation-hairline);
+	font-family: var(--font-code);
+	font-size: var(--text-label);
+	line-height: 1.6;
+	color: var(--text-body);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.prompt-fields {
+	display: grid;
+	gap: var(--spacing-16);
+	max-width: 760px;
+}

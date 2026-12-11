@@ -1,4 +1,4 @@
-import { pipelineStagesOf } from "./pipeline-stages";
+import { ANSWER_STAGE_ID, pipelineStagesOf } from "./pipeline-stages";
 import type {
 	ParameterValue,
 	StrategyParameterCatalog,
@@ -6,6 +6,8 @@ import type {
 } from "./strategy-types";
 
 const SINGLE_REPEAT = 1;
+const FINAL_ANSWER_CALLS = 1;
+const SEARCH_TOOL_DELIVERY = "search_tool";
 
 export interface ModelCall {
 	stageId: string;
@@ -46,6 +48,27 @@ const repeatCountOf = (
 		? Number(values[repeatsParameter] ?? SINGLE_REPEAT)
 		: SINGLE_REPEAT;
 
+/**
+ * How many times the pipeline before the answer runs for one question: once, or once per search
+ * when the answer model searches with it as a tool.
+ */
+export const searchRunsOf = (values: ParameterValues): number =>
+	values.context_delivery === SEARCH_TOOL_DELIVERY
+		? Number(values.max_searches ?? SINGLE_REPEAT)
+		: SINGLE_REPEAT;
+
+/** In tool mode the answer model calls once per search, then once more to answer. */
+const callsOfStage = (
+	stageId: string,
+	repeatsParameter: string | null | undefined,
+	values: ParameterValues,
+): number => {
+	const searchRuns = searchRunsOf(values);
+	if (stageId === ANSWER_STAGE_ID && searchRuns !== SINGLE_REPEAT)
+		return searchRuns + FINAL_ANSWER_CALLS;
+	return repeatCountOf(repeatsParameter, values) * searchRuns;
+};
+
 export function modelCallsOf(
 	catalog: StrategyParameterCatalog,
 	values: ParameterValues,
@@ -55,8 +78,16 @@ export function modelCallsOf(
 	let isUpperBound = false;
 	for (const stage of pipelineStagesOf(catalog)) {
 		if (!stage.model_call) continue;
-		const count = repeatCountOf(stage.model_call.repeats_parameter, values);
-		if (stage.model_call.role !== "once") isUpperBound = true;
+		const count = callsOfStage(
+			stage.id,
+			stage.model_call.repeats_parameter,
+			values,
+		);
+		if (
+			stage.model_call.role !== "once" ||
+			searchRunsOf(values) > SINGLE_REPEAT
+		)
+			isUpperBound = true;
 		calls.push({
 			stageId: stage.id,
 			stageLabel: stage.label,

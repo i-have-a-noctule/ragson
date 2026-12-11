@@ -173,6 +173,17 @@ def _build_graph_store(
                 database=credentials.value("database"),
                 tracing=tracing,
             )
+        case InfrastructureType.MEMGRAPH:
+            from rag_sdk.integrations.memgraph.graph_store import (  # noqa: PLC0415
+                MemgraphGraphStore,
+            )
+
+            return MemgraphGraphStore(
+                uri=_required_value(credentials, "uri"),
+                user=credentials.value("user") or "",
+                password=credentials.value("password") or "",
+                tracing=tracing,
+            )
         case _:
             raise _unsupported_kind(credentials, InfrastructureKind.GRAPH_STORE)
 

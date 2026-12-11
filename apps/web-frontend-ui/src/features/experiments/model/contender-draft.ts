@@ -7,6 +7,7 @@ import {
 	type ParameterValue,
 	type StrategyName,
 	type StrategyParameterCatalog,
+	visibleParameters,
 } from "@/features/strategies";
 import {
 	changedEnrichmentSettingCount,
@@ -35,6 +36,14 @@ export interface ContenderDraft {
 	embeddingModel: ProviderSelection | null;
 	/** The store of the index; null searches the default vector store. */
 	vectorStore: ContenderVectorStore | null;
+	/** How the answer model works toward its answer; null runs Direct, the answer prompt as it was. */
+	answerApproach: ContenderAnswerApproach | null;
+}
+
+export interface ContenderAnswerApproach {
+	source: "built_in" | "saved";
+	approachId: string;
+	name: string;
 }
 
 export interface ContenderVectorStore {
@@ -43,7 +52,11 @@ export interface ContenderVectorStore {
 }
 
 /** The index setting also holds the embedding model, because an index is searched only with its own model. */
-export type ContenderSetting = "queryEnrichment" | "index" | "languageModel";
+export type ContenderSetting =
+	| "queryEnrichment"
+	| "index"
+	| "languageModel"
+	| "answerApproach";
 
 const CONTENDER_ID_PREFIX = "contender-";
 
@@ -55,12 +68,13 @@ export function nextContenderId(contenders: readonly ContenderDraft[]): string {
 	return `${CONTENDER_ID_PREFIX}${position}`;
 }
 
+/** The changed values that apply: a value of a setting its condition hides is never sent. */
 const meaningfulParameters = (
 	catalog: StrategyParameterCatalog | undefined,
 	values: Readonly<Record<string, ParameterValue>>,
 ): Record<string, ParameterValue> =>
 	Object.fromEntries(
-		(catalog?.parameters ?? [])
+		visibleParameters(catalog?.parameters ?? [], values)
 			.filter(
 				(spec) => spec.name in values && values[spec.name] !== spec.default,
 			)
@@ -85,6 +99,7 @@ export function newContender(
 		enrichmentModel: null,
 		embeddingModel: null,
 		vectorStore: null,
+		answerApproach: null,
 	};
 }
 
@@ -147,6 +162,42 @@ export function withParameter(
 	};
 }
 
+/** A changed value, without the values of the settings it hides, so they leave the count and the request. */
+export const withShownParameter = (
+	contender: ContenderDraft,
+	spec: ParameterSpec,
+	value: ParameterValue,
+	catalog: StrategyParameterCatalog | undefined,
+): ContenderDraft => {
+	const changed = withParameter(contender, spec, value);
+	return {
+		...changed,
+		parameters: meaningfulParameters(catalog, changed.parameters),
+	};
+};
+
+const CONTEXT_DELIVERY = "context_delivery";
+const SEARCH_TOOL_DELIVERY = "search_tool";
+
+export const answersWithSearchTool = (contender: ContenderDraft): boolean =>
+	contender.parameters[CONTEXT_DELIVERY] === SEARCH_TOOL_DELIVERY;
+
+/** The key of one model of one connection. */
+export const modelKeyOf = (selection: ProviderSelection): string =>
+	`${selection.connection_id}/${selection.model}`;
+
+/** Why the contender can not run: it answers through the search tool with a model that can not call tools. */
+export function toolCallingProblem(
+	contender: ContenderDraft,
+	modelsWithoutTools: ReadonlySet<string>,
+): string | null {
+	const model = contender.languageModel;
+	if (model === null || !answersWithSearchTool(contender)) return null;
+	return modelsWithoutTools.has(modelKeyOf(model))
+		? `${model.model} can not call tools. Pick another model, or inject the passages.`
+		: null;
+}
+
 export const parameterValueOf = (
 	contender: ContenderDraft,
 	spec: ParameterSpec,
@@ -161,6 +212,7 @@ export const withDefaults = (contender: ContenderDraft): ContenderDraft => ({
 	enrichmentModel: null,
 	embeddingModel: null,
 	vectorStore: null,
+	answerApproach: null,
 });
 
 /** The index setting is one choice of index, embedding model and vector store. */
@@ -174,6 +226,7 @@ export function changedSettingCount(contender: ContenderDraft): number {
 		changesIndex(contender),
 		contender.languageModel !== null,
 		contender.enrichmentModel !== null,
+		contender.answerApproach !== null,
 	].filter(Boolean).length;
 	return (
 		Object.keys(contender.parameters).length +
@@ -208,6 +261,7 @@ export function contenderName(
 		if (modelName) changes.push(modelName);
 	}
 	if (contender.vectorStore) changes.push(contender.vectorStore.name);
+	if (contender.answerApproach) changes.push(contender.answerApproach.name);
 	const architecture = [
 		catalog?.label ?? contender.strategy,
 		...enabledTechniques(contender.enrichment).map(
@@ -233,11 +287,12 @@ export const movedToFront = (
 	return [moved, ...contenders.filter((_, index) => index !== position)];
 };
 
-/** The numeric settings a sweep can vary, in catalog order. */
+/** The numeric settings a sweep can vary, in catalog order; a setting its condition hides is left out. */
 export const sweepableParameters = (
 	catalog: StrategyParameterCatalog | undefined,
+	values: Readonly<Record<string, ParameterValue>> = {},
 ): ParameterSpec[] =>
-	(catalog?.parameters ?? []).filter(
+	visibleParameters(catalog?.parameters ?? [], values).filter(
 		(spec) => spec.type === "integer" || spec.type === "number",
 	);
 

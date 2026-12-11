@@ -61,6 +61,25 @@ class ConceptFilter(FrozenModel):
         )
 
 
+class KnowledgeBaseVocabulary(FrozenModel):
+    """The metadata values a knowledge base holds, so a model can filter by real values only."""
+
+    concept_types: tuple[str, ...] = ()
+    tags: tuple[str, ...] = ()
+    statuses: tuple[str, ...] = ()
+    trust_tiers: tuple[TrustTier, ...] = ()
+    root_folders: tuple[str, ...] = ()
+
+    def values_by_field(self) -> dict[str, tuple[str, ...]]:
+        return {
+            "concept_types": self.concept_types,
+            "tags": self.tags,
+            "statuses": self.statuses,
+            "trust_tiers": self.trust_tiers,
+            "root_folders": self.root_folders,
+        }
+
+
 def _is_stale_at(concept: ConceptAttributes, *, now: datetime) -> bool:
     return concept.stale_after is not None and now >= concept.stale_after
 

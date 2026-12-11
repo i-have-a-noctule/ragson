@@ -18,8 +18,12 @@ def build_answer_generator(
     *,
     language_model: LanguageModel,
     temperature: float | None = None,
+    approach_text: str = "",
     tracing: TracingRuntime | None = None,
 ) -> AnswerGenerator:
     return ANSWER_GENERATOR_CLASSES[name](
-        language_model=language_model, temperature=temperature, tracing=tracing
+        language_model=language_model,
+        temperature=temperature,
+        approach_text=approach_text,
+        tracing=tracing,
     )

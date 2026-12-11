@@ -2,34 +2,38 @@ import json
 from collections.abc import Sequence
 from typing import override
 
-from rag_sdk.answering.contract import ANSWER_CONTRACT, REFUSAL_SENTENCE
+from rag_sdk.answering.contract import REFUSAL_SENTENCE
+from rag_sdk.answering.prompts import AnswerInstructionPrompt
 from rag_sdk.core.schemas import FrozenModel
 from rag_sdk.language_models.schemas import ChatMessage
-from rag_sdk.prompts.base import Prompt
 from rag_sdk.prompts.schemas import PromptName
 
-AGENT_RULES = f"""Stop rule: stop when each part of the question has a cited passage, or when two \
+AGENT_RULES = """Stop rule: stop when each part of the question has a cited passage, or when two \
 searches with different words find nothing new. Then answer directly, WITHOUT calling any more \
 tools.
-Budget: the user message gives the maximum number of tool turns. Answer before you reach the limit.
-{ANSWER_CONTRACT}"""
+Budget: the user message gives the maximum number of tool turns. Answer before you reach the \
+limit."""
 
-NAVIGATION_INSTRUCTION = f"""You are a research agent navigating an OKF knowledge base.
-You have tools: hybrid search over chunks, reading a full concept, and following
-knowledge-graph links between concepts.
-Strategy: search first, then read the most promising concepts and follow links
-to related ones when the snippets are not enough.
-{AGENT_RULES}"""
+NAVIGATION_ROLE_LINE = "You are a research agent navigating an OKF knowledge base."
 
-NAVIGATION_INSTRUCTION_NO_GRAPH = f"""You are a research agent navigating an OKF knowledge base.
-You have tools: hybrid search over chunks and reading a full concept.
-Strategy: search first, then read the most promising concepts when the snippets are not enough.
-{AGENT_RULES}"""
+NAVIGATION_MECHANICS = (
+    "You have tools: hybrid search over chunks, reading a full concept, and following\n"
+    "knowledge-graph links between concepts.\n"
+    "Strategy: search first, then read the most promising concepts and follow links\n"
+    "to related ones when the snippets are not enough.\n"
+    f"{AGENT_RULES}"
+)
 
-FORCED_ANSWER_INSTRUCTION = f"""Answer the question with the evidence already gathered in the \
+NAVIGATION_MECHANICS_NO_GRAPH = (
+    "You have tools: hybrid search over chunks and reading a full concept.\n"
+    "Strategy: search first, then read the most promising concepts when the snippets are not "
+    "enough.\n"
+    f"{AGENT_RULES}"
+)
+
+FORCED_ANSWER_ROLE_LINE = f"""Answer the question with the evidence already gathered in the \
 conversation. If the evidence does not answer the question, write the refusal sentence \
-"{REFUSAL_SENTENCE}" Do not guess.
-{ANSWER_CONTRACT}"""
+"{REFUSAL_SENTENCE}" Do not guess."""
 
 CONVERSATION_SEPARATOR = "\n\n"
 MORE_TOOLS_HEADER = "More tools:"
@@ -68,15 +72,16 @@ def _message_text(message: ChatMessage) -> str:
     return "\n".join(lines)
 
 
-class AgentNavigationPrompt(Prompt):
+class AgentNavigationPrompt(AnswerInstructionPrompt):
     name = PromptName.AGENTIC_NAVIGATE
     shows_date = True
-    navigation_instruction = NAVIGATION_INSTRUCTION
+    role_line = NAVIGATION_ROLE_LINE
+    mechanics = NAVIGATION_MECHANICS
 
     @override
     def _instruction(self, request: FrozenModel) -> str:
         prompt_request = NavigationRequest.model_validate(request)
-        return _with_tool_guidance(self.navigation_instruction, prompt_request.tool_guidance)
+        return _with_tool_guidance(super()._instruction(request), prompt_request.tool_guidance)
 
     @override
     def _data(self, request: FrozenModel) -> str:
@@ -89,16 +94,13 @@ class AgentNavigationPrompt(Prompt):
 
 class AgentNavigationWithoutGraphPrompt(AgentNavigationPrompt):
     name = PromptName.AGENTIC_NAVIGATE_WITHOUT_GRAPH
-    navigation_instruction = NAVIGATION_INSTRUCTION_NO_GRAPH
+    mechanics = NAVIGATION_MECHANICS_NO_GRAPH
 
 
-class ForcedAnswerPrompt(Prompt):
+class ForcedAnswerPrompt(AnswerInstructionPrompt):
     name = PromptName.ANSWER_FORCED
     shows_date = True
-
-    @override
-    def _instruction(self, request: FrozenModel) -> str:
-        return FORCED_ANSWER_INSTRUCTION
+    role_line = FORCED_ANSWER_ROLE_LINE
 
     @override
     def _data(self, request: FrozenModel) -> str:

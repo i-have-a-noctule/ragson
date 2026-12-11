@@ -4,6 +4,7 @@ from fastmcp import Context, FastMCP
 from pydantic import Field, JsonValue
 
 from ragson_agent.mcp.annotations import READ_ONLY
+from ragson_agent.mcp.audit_views import audit_stage_view
 from ragson_agent.mcp.experiment_views import PASSAGE_CHARACTERS
 from ragson_agent.mcp.schemas.experiments import ContenderModels, PassageView, StrategyName
 from ragson_agent.mcp.schemas.query import QueryAnswer, QueryResultView
@@ -23,7 +24,8 @@ async def ask_question(
 ) -> QueryAnswer:
     """Answer one question with one architecture, to try a configuration before an experiment.
 
-    Nothing is saved. Returns the answer, the passages, the latency of each stage and the cost.
+    Nothing is saved. Returns the answer, the passages, the latency of each stage, the cost and
+    the stages: what each step searched, ranked, dropped and sent to the answer model.
     """
     services = services_of(ctx)
     body: dict[str, JsonValue] = {
@@ -58,6 +60,7 @@ def _answer_of(result: QueryResultView) -> QueryAnswer:
         cost_usd=result.token_usage.cost_usd,
         model=result.model,
         enrichment=result.enrichment,
+        stages=[audit_stage_view(stage) for stage in result.audit],
     )
 
 

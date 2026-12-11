@@ -214,6 +214,33 @@ _INFRASTRUCTURE_SPECS = (
         minimum_server_version="10",
     ),
     InfrastructureTypeSpec(
+        infrastructure_type=InfrastructureType.MEMGRAPH,
+        kind=InfrastructureKind.GRAPH_STORE,
+        display_name="Memgraph",
+        credential_fields=(
+            _field(
+                "uri",
+                "URI",
+                TEXT,
+                required=True,
+                environment_variable="MEMGRAPH_URI",
+                placeholder="bolt://localhost:7687",
+            ),
+            _field("user", "User", TEXT, required=False, environment_variable="MEMGRAPH_USER"),
+            _field(
+                "password",
+                "Password",
+                SECRET,
+                required=False,
+                environment_variable="MEMGRAPH_PASSWORD",
+            ),
+        ),
+        environment_activation_variable_sets=(("MEMGRAPH_URI",),),
+        documentation_url="https://memgraph.com/docs",
+        server_product="Memgraph",
+        minimum_server_version="2.16",
+    ),
+    InfrastructureTypeSpec(
         infrastructure_type=InfrastructureType.NEO4J,
         kind=InfrastructureKind.GRAPH_STORE,
         display_name="Neo4j",

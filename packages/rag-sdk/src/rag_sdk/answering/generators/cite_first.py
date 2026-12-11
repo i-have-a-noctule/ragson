@@ -1,9 +1,8 @@
 from typing import ClassVar, override
 
 from rag_sdk.answering.generators.single_prompt import SinglePromptAnswerGenerator
-from rag_sdk.answering.prompts import CITED_PASSAGES_PREFIX, CiteFirstAnswerPrompt
+from rag_sdk.answering.prompts import CITED_PASSAGES_PREFIX, AnswerPrompt, CiteFirstAnswerPrompt
 from rag_sdk.answering.schemas import AnswerGeneratorName
-from rag_sdk.prompts.base import Prompt
 
 
 def _without_cited_passages_line(completion_text: str) -> str:
@@ -17,7 +16,7 @@ def _without_cited_passages_line(completion_text: str) -> str:
 
 class CiteFirstAnswerGenerator(SinglePromptAnswerGenerator):
     name: ClassVar[AnswerGeneratorName] = AnswerGeneratorName.CITE_FIRST
-    prompt: ClassVar[Prompt] = CiteFirstAnswerPrompt()
+    prompt_class: ClassVar[type[AnswerPrompt]] = CiteFirstAnswerPrompt
 
     @override
     def _answer_text(self, completion_text: str) -> str:

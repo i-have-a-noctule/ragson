@@ -59,6 +59,7 @@ class InfrastructureType(StrEnum):
     SQLITE = "sqlite"
     POSTGRES = "postgres"
     NEO4J = "neo4j"
+    MEMGRAPH = "memgraph"
     SQLITE_FTS5 = "sqlite_fts5"
 
 

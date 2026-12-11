@@ -1712,3 +1712,69 @@
 .setup-cell[data-tone="absent"] {
 	color: var(--text-subtle);
 }
+
+/* The audit of one answer (level 2): the stage flow on its canvas, then one unframed section per stage. */
+.audit-flow {
+	padding: var(--spacing-16) var(--spacing-20);
+	border-radius: var(--radius-cards);
+	background: var(--surface-card);
+	box-shadow: var(--elevation-card);
+}
+
+.audit-stage-meta {
+	font-size: var(--text-label-sm);
+	color: var(--text-subtle);
+}
+
+.audit-stage-line {
+	margin: 0 0 var(--spacing-8);
+	font-size: var(--text-label);
+	color: var(--text-muted);
+}
+
+.audit-passages .audit-passage-text {
+	display: -webkit-box;
+	max-width: 72ch;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	font-size: var(--text-label-sm);
+	color: var(--text-subtle);
+}
+
+.audit-rank-move {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-4);
+}
+
+.audit-status {
+	color: var(--text-muted);
+}
+
+.audit-status[data-kept][data-deciding] {
+	color: var(--accent-brand);
+}
+
+.audit-drops {
+	display: grid;
+	gap: var(--spacing-8);
+	margin: var(--spacing-12) 0 0;
+	padding: 0;
+	list-style: none;
+	font-size: var(--text-label);
+}
+
+.audit-drops li {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--spacing-4) var(--spacing-12);
+	padding-bottom: var(--spacing-8);
+	border-bottom: 1px solid var(--border-hairline);
+	color: var(--text-muted);
+}
+
+.audit-contender-trigger {
+	min-width: 220px;
+	gap: var(--spacing-8);
+}

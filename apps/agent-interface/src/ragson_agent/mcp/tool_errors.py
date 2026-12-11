@@ -13,7 +13,7 @@ from ragson_agent.errors import (
     UnexpectedResponseError,
     UnknownConnectionTypeError,
 )
-from ragson_agent.mcp.errors import InvalidSweepError, UnknownCaseError
+from ragson_agent.mcp.errors import InvalidSweepError, UnknownCaseError, UnknownContenderError
 
 START_RAGSON_HINT = "Start Ragson with `make up` (or `make dev`), then call get_status."
 TOKEN_MISMATCH_HINT = (
@@ -39,6 +39,7 @@ def api_errors_to_tool_errors() -> Generator[None]:
         UnexpectedResponseError,
         InvalidSweepError,
         UnknownConnectionTypeError,
+        UnknownContenderError,
     ) as error:
         raise ToolError(str(error)) from error
 

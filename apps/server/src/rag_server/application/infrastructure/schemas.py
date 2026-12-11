@@ -81,6 +81,7 @@ class InfrastructureDefaultsView(FrozenModel):
 class AppDataCopyCounts(FrozenModel):
     testsets_copied: int = 0
     experiments_copied: int = 0
+    prompts_copied: int = 0
 
 
 class DatabaseCopyStatus(FrozenModel):
@@ -89,6 +90,7 @@ class DatabaseCopyStatus(FrozenModel):
     state: DatabaseCopyState
     testsets_copied: int = 0
     experiments_copied: int = 0
+    prompts_copied: int = 0
     error: str | None = None
     started_at: datetime
     finished_at: datetime | None = None

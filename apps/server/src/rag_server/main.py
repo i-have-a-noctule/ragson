@@ -11,6 +11,7 @@ from rag_server.api.infrastructure.router import router as infrastructure_router
 from rag_server.api.knowledge_bases.router import router as knowledge_base_router
 from rag_server.api.knowledge_bases.upload_limits import DraftUploadSizeLimitMiddleware
 from rag_server.api.mcp.router import router as mcp_router
+from rag_server.api.prompts.router import router as prompts_router
 from rag_server.api.providers.router import router as providers_router
 from rag_server.api.rag.router import router as rag_router
 from rag_server.api.testsets.router import router as testsets_router
@@ -30,6 +31,7 @@ CONSOLE_ROUTERS = (
     experiments_router,
     providers_router,
     infrastructure_router,
+    prompts_router,
     mcp_router,
 )
 

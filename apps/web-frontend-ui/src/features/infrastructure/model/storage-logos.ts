@@ -20,5 +20,6 @@ export const STORAGE_LOGOS: Record<InfrastructureType, BrandLogoAsset> = {
 	sqlite: mono("sqlite"),
 	postgres: color("postgresql"),
 	neo4j: color("neo4j"),
+	memgraph: color("memgraph"),
 	sqlite_fts5: mono("sqlite"),
 };

@@ -36,6 +36,20 @@ def contender_labels(experiment: ExperimentPayload) -> list[ContenderLabel]:
     ]
 
 
+def contender_id_of(experiment: ExperimentPayload, contender: str) -> str | None:
+    """The id of the contender named `contender`, by name first, then by id."""
+    by_name = next(
+        (label for label in experiment.contenders if label.name == contender),
+        None,
+    )
+    by_id = next(
+        (label for label in experiment.contenders if label.contender_id == contender),
+        None,
+    )
+    match = by_name or by_id
+    return match.contender_id if match else None
+
+
 def run_quality(run: RunView, *, judged: bool) -> float | None:
     if run.status == "failed":
         return FAILED_QUALITY
