@@ -33,7 +33,7 @@ def test_a_collection_still_being_ingested_is_reported_as_not_ready(tmp_path):
     )
     (default_index,) = list_indexes(
         DEMO_KNOWLEDGE_BASE_ID,
-        harness.vector_store,
+        harness.vector_store_target,
         FAKE_EMBEDDINGS_MODEL_NAME,
         IndexBuildRegistry(),
     )

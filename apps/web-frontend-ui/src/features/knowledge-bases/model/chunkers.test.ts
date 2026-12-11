@@ -7,6 +7,10 @@ const index = {
 	index_id: "default",
 	is_default: true,
 	uses_current_embedding_model: true,
+	vector_store_connection_id: "builtin:chroma",
+	vector_store_name: "Chroma",
+	vector_store_type: "chroma",
+	in_default_vector_store: true,
 	status: "ready",
 	chunks: 0,
 } as const;

@@ -2773,6 +2773,8 @@ export interface components {
              * @default false
              */
             replace_default: boolean;
+            /** Vector Store Connection Id */
+            vector_store_connection_id?: string | null;
         };
         /** IndexBuildSubmission */
         IndexBuildSubmission: {
@@ -2781,6 +2783,8 @@ export interface components {
             /** Knowledge Base Id */
             knowledge_base_id: string;
             status: components["schemas"]["IndexStatus"];
+            /** Vector Store Connection Id */
+            vector_store_connection_id: string;
         };
         /** IndexInfo */
         IndexInfo: {
@@ -2800,6 +2804,8 @@ export interface components {
             embedding_provider_type?: string | null;
             /** Error */
             error?: string | null;
+            /** In Default Vector Store */
+            in_default_vector_store: boolean;
             /** Index Id */
             index_id: string;
             /** Is Default */
@@ -2815,6 +2821,11 @@ export interface components {
              * @default false
              */
             uses_current_embedding_model: boolean;
+            /** Vector Store Connection Id */
+            vector_store_connection_id: string;
+            /** Vector Store Name */
+            vector_store_name: string;
+            vector_store_type: components["schemas"]["InfrastructureType"];
         };
         /** IndexReference */
         IndexReference: {
@@ -2822,6 +2833,8 @@ export interface components {
             embedding_model: string;
             /** Index Id */
             index_id: string;
+            /** Vector Store Connection Id */
+            vector_store_connection_id: string;
         };
         /**
          * IndexStatus
@@ -6162,6 +6175,7 @@ export interface operations {
             query?: {
                 embedding_connection_id?: string | null;
                 embedding_model?: string | null;
+                vector_store_connection_id?: string | null;
             };
             header?: never;
             path: {
@@ -6195,6 +6209,7 @@ export interface operations {
             query?: {
                 embedding_connection_id?: string | null;
                 embedding_model?: string | null;
+                vector_store_connection_id?: string | null;
             };
             header?: never;
             path: {

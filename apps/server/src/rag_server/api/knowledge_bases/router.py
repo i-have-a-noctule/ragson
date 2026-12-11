@@ -21,8 +21,10 @@ from rag_sdk.vector_stores.errors import VectorStoreOperationError
 from rag_server.api.batch_deletion import BatchDeletion
 from rag_server.api.dependencies import provider_selection_errors_to_http
 from rag_server.api.knowledge_bases.dependencies import (
+    get_every_vector_store_target,
     get_index_build_batching,
     get_index_build_pipeline,
+    get_index_build_target,
     get_knowledge_base_draft_service,
     get_knowledge_base_tables,
     get_organiser_model_resolver,
@@ -33,6 +35,8 @@ from rag_server.api.knowledge_bases.dependencies import (
     knowledge_base_draft_errors_to_http,
     requested_embedding_model_name,
     requested_language_model_selection,
+    requested_vector_store_target,
+    vector_store_target_errors_to_http,
 )
 from rag_server.api.knowledge_bases.schemas import (
     IndexBatchDeleteRequest,
@@ -45,6 +49,7 @@ from rag_server.application.indexes.errors import (
     IndexAlreadyDefaultError,
     IndexBuildInProgressError,
     UnknownIndexError,
+    VectorStoreNotDefaultError,
 )
 from rag_server.application.indexes.registry import IndexBuildRegistry
 from rag_server.application.indexes.schemas import (
@@ -55,12 +60,12 @@ from rag_server.application.indexes.schemas import (
 )
 from rag_server.application.indexes.service import (
     delete_index,
-    list_indexes,
+    list_indexes_in_every_store,
     list_indexes_of_every_embedding_model,
     make_default_index,
     start_index_build,
 )
-from rag_server.application.infrastructure.schemas import ResolvedInfrastructureKey
+from rag_server.application.indexes.stores import VectorStoreTarget, VectorStoreTargets
 from rag_server.application.ingestion.schemas import ChunkingPreview, ChunkingPreviewRequest
 from rag_server.application.ingestion.service import preview_chunking
 from rag_server.application.knowledge_base_drafts.file_routes import file_handling
@@ -94,7 +99,6 @@ from rag_server.application.knowledge_bases.tables import KnowledgeBaseTables
 from rag_server.application.providers.role_schemas import ProviderSelection
 from rag_server.application.testsets.service import TestsetService
 from rag_server.composition import (
-    get_active_infrastructure_key,
     get_graph_store,
     get_index_build_registry,
     get_knowledge_base_loader,
@@ -102,6 +106,7 @@ from rag_server.composition import (
     get_reindex_lock,
     get_settings,
     get_vector_store,
+    get_vector_store_targets,
 )
 from rag_server.config import Settings
 from rag_server.infrastructure.local_models.errors import LocalModelNotDownloadedError
@@ -232,18 +237,18 @@ def list_knowledge_base_indexes(
     every_embedding_model: bool = False,
     embedding_model_name: str = Depends(requested_embedding_model_name),
     settings: Settings = Depends(get_settings),
-    vector_store: VectorStore = Depends(get_vector_store),
+    targets: list[VectorStoreTarget] = Depends(get_every_vector_store_target),
     registry: IndexBuildRegistry = Depends(get_index_build_registry),
 ) -> list[IndexInfo]:
     ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
     if every_embedding_model:
         return list_indexes_of_every_embedding_model(
             knowledge_base_id,
-            vector_store,
+            targets,
             registry,
             current_embedding_model=embedding_model_name,
         )
-    return list_indexes(knowledge_base_id, vector_store, embedding_model_name, registry)
+    return list_indexes_in_every_store(knowledge_base_id, targets, embedding_model_name, registry)
 
 
 @router.post(
@@ -254,6 +259,7 @@ def list_knowledge_base_indexes(
 async def build_knowledge_base_index(
     knowledge_base_id: str,
     request: IndexBuildRequest,
+    target: VectorStoreTarget = Depends(get_index_build_target),
     pipeline: IngestionPipeline = Depends(get_index_build_pipeline),
     registry: IndexBuildRegistry = Depends(get_index_build_registry),
     settings: Settings = Depends(get_settings),
@@ -262,11 +268,16 @@ async def build_knowledge_base_index(
 ) -> IndexBuildSubmission:
     ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
     try:
-        build = start_index_build(knowledge_base_id, request, pipeline, registry, tables, batching)
-    except IndexBuildInProgressError as error:
+        build = start_index_build(
+            knowledge_base_id, request, pipeline, registry, tables, batching, target=target
+        )
+    except (IndexBuildInProgressError, VectorStoreNotDefaultError) as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
     return IndexBuildSubmission(
-        knowledge_base_id=knowledge_base_id, index_id=build.index_id, status=build.status
+        knowledge_base_id=knowledge_base_id,
+        index_id=build.index_id,
+        status=build.status,
+        vector_store_connection_id=build.vector_store_connection_id,
     )
 
 
@@ -276,21 +287,14 @@ def delete_knowledge_base_index(
     index_id: str,
     embedding_model_name: str = Depends(requested_embedding_model_name),
     settings: Settings = Depends(get_settings),
-    vector_store: VectorStore = Depends(get_vector_store),
+    target: VectorStoreTarget = Depends(requested_vector_store_target),
     lexical_store: LexicalStore = Depends(get_lexical_store),
     registry: IndexBuildRegistry = Depends(get_index_build_registry),
-    infrastructure_key: ResolvedInfrastructureKey = Depends(get_active_infrastructure_key),
 ) -> Response:
     ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
     with index_deletion_errors_to_http():
         delete_index(
-            knowledge_base_id,
-            index_id,
-            vector_store,
-            lexical_store,
-            embedding_model_name,
-            registry,
-            vector_store_connection_id=infrastructure_key.vector_store.connection_id,
+            knowledge_base_id, index_id, target, lexical_store, embedding_model_name, registry
         )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -300,23 +304,25 @@ def batch_delete_knowledge_base_indexes(
     knowledge_base_id: str,
     request: IndexBatchDeleteRequest,
     settings: Settings = Depends(get_settings),
-    vector_store: VectorStore = Depends(get_vector_store),
+    targets: VectorStoreTargets = Depends(get_vector_store_targets),
     lexical_store: LexicalStore = Depends(get_lexical_store),
     registry: IndexBuildRegistry = Depends(get_index_build_registry),
-    infrastructure_key: ResolvedInfrastructureKey = Depends(get_active_infrastructure_key),
 ) -> BatchDeleteResult:
     ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
     batch = BatchDeletion()
     for reference in request.indexes:
-        with batch.deleting(reference.record_id), index_deletion_errors_to_http():
+        with (
+            batch.deleting(reference.record_id),
+            vector_store_target_errors_to_http(),
+            index_deletion_errors_to_http(),
+        ):
             delete_index(
                 knowledge_base_id,
                 reference.index_id,
-                vector_store,
+                targets.target(reference.vector_store_connection_id),
                 lexical_store,
                 reference.embedding_model,
                 registry,
-                vector_store_connection_id=infrastructure_key.vector_store.connection_id,
             )
     result = batch.result()
     logger.info(
@@ -336,25 +342,22 @@ async def make_knowledge_base_index_default(
     index_id: str,
     embedding_model_name: str = Depends(requested_embedding_model_name),
     settings: Settings = Depends(get_settings),
-    vector_store: VectorStore = Depends(get_vector_store),
+    target: VectorStoreTarget = Depends(requested_vector_store_target),
     lexical_store: LexicalStore = Depends(get_lexical_store),
     registry: IndexBuildRegistry = Depends(get_index_build_registry),
-    infrastructure_key: ResolvedInfrastructureKey = Depends(get_active_infrastructure_key),
 ) -> Response:
     ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
     try:
         await make_default_index(
-            knowledge_base_id,
-            index_id,
-            vector_store,
-            lexical_store,
-            embedding_model_name,
-            registry,
-            vector_store_connection_id=infrastructure_key.vector_store.connection_id,
+            knowledge_base_id, index_id, target, lexical_store, embedding_model_name, registry
         )
     except UnknownIndexError as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
-    except (IndexAlreadyDefaultError, IndexBuildInProgressError) as error:
+    except (
+        IndexAlreadyDefaultError,
+        IndexBuildInProgressError,
+        VectorStoreNotDefaultError,
+    ) as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
     except (VectorStoreOperationError, LexicalStoreOperationError) as error:
         logger.error(

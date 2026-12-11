@@ -681,13 +681,19 @@ def build_index_variants(client: TestClient, *chunkings: dict) -> list[str]:
 
 def index_references(index_ids: list[str]) -> list[dict[str, str]]:
     return [
-        {"index_id": index_id, "embedding_model": FAKE_EMBEDDINGS_MODEL_NAME}
+        {
+            "index_id": index_id,
+            "embedding_model": FAKE_EMBEDDINGS_MODEL_NAME,
+            "vector_store_connection_id": FAKE_CONNECTION_ID,
+        }
         for index_id in index_ids
     ]
 
 
 def index_record_ids(index_ids: list[str]) -> list[str]:
-    return [f"{FAKE_EMBEDDINGS_MODEL_NAME}#{index_id}" for index_id in index_ids]
+    return [
+        f"{FAKE_EMBEDDINGS_MODEL_NAME}#{index_id}@{FAKE_CONNECTION_ID}" for index_id in index_ids
+    ]
 
 
 def test_batch_delete_removes_every_index_variant(tmp_path):
@@ -763,8 +769,12 @@ def test_batch_delete_removes_the_index_of_each_named_embedding_model(tmp_path):
             f"{indexes_path}/batch-delete",
             json={
                 "indexes": [
-                    {"index_id": sentence_index_id, "embedding_model": "another-model"},
-                    {"index_id": sentence_index_id, "embedding_model": FAKE_EMBEDDINGS_MODEL_NAME},
+                    {
+                        "index_id": sentence_index_id,
+                        "embedding_model": "another-model",
+                        "vector_store_connection_id": FAKE_CONNECTION_ID,
+                    },
+                    *index_references([sentence_index_id]),
                 ]
             },
         )

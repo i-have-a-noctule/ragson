@@ -19,6 +19,10 @@ const index = (
 	index_id: indexId,
 	is_default: indexId === "default",
 	uses_current_embedding_model: false,
+	vector_store_connection_id: "builtin:chroma",
+	vector_store_name: "Chroma",
+	vector_store_type: "chroma",
+	in_default_vector_store: true,
 	status,
 	chunks: 10,
 	chunker: "whole_doc",
@@ -64,7 +68,7 @@ test("describes indexes and notices a build in progress", () => {
 test("keys the same index id apart per embedding model", () => {
 	const small = { ...index("handbook", "default"), embedding_model: "small" };
 	const large = { ...index("handbook", "default"), embedding_model: "large" };
-	expect(indexRowKey(small)).toBe("small#default");
+	expect(indexRowKey(small)).toBe("small#default@builtin:chroma");
 	expect(indexRowKey(small)).not.toBe(indexRowKey(large));
 });
 

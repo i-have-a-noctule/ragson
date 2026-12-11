@@ -7,6 +7,7 @@ from rag_sdk.vector_stores.naming import collection_name_for
 from rag_sdk.vector_stores.schemas import CollectionManifest, VectorUpsertRequest
 from rag_server.application.indexes import service as index_service
 from rag_server.application.indexes.registry import IndexBuildRegistry
+from tests.conftest import fake_vector_store_target
 
 KNOWLEDGE_BASE_ID = "handbook"
 SMALL_MODEL = "text-embedding-3-small"
@@ -46,7 +47,10 @@ def test_the_listing_of_every_embedding_model_names_each_index_with_its_model():
     store_index(vector_store, "handbook_archive", LARGE_MODEL, DEFAULT_INDEX_ID)
 
     indexes = index_service.list_indexes_of_every_embedding_model(
-        KNOWLEDGE_BASE_ID, vector_store, IndexBuildRegistry(), current_embedding_model=SMALL_MODEL
+        KNOWLEDGE_BASE_ID,
+        [fake_vector_store_target(vector_store)],
+        IndexBuildRegistry(),
+        current_embedding_model=SMALL_MODEL,
     )
 
     assert [(index.embedding_model, index.index_id) for index in indexes] == [

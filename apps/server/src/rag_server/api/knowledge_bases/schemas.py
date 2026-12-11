@@ -20,10 +20,11 @@ class KnowledgeBaseBatchDeleteRequest(FrozenModel):
 class IndexReference(FrozenModel):
     index_id: str = Field(min_length=1)
     embedding_model: str = Field(min_length=1)
+    vector_store_connection_id: str = Field(min_length=1)
 
     @property
     def record_id(self) -> str:
-        return f"{self.embedding_model}#{self.index_id}"
+        return f"{self.embedding_model}#{self.index_id}@{self.vector_store_connection_id}"
 
 
 def _without_duplicate_references(references: list[IndexReference]) -> list[IndexReference]:

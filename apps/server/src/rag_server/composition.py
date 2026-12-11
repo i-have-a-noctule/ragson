@@ -52,6 +52,7 @@ from rag_server.application.indexes.checkpoints import AppDatabaseEmbeddingBatch
 from rag_server.application.indexes.registry import IndexBuildRegistry
 from rag_server.application.indexes.resume import IndexBuildResumption, resume_index_builds
 from rag_server.application.indexes.schemas import IndexBuildBatching
+from rag_server.application.indexes.stores import VectorStoreTargets
 from rag_server.application.infrastructure.connection_testing import (
     probe_read_only_infrastructure_connections,
 )
@@ -350,6 +351,14 @@ def get_vector_store() -> VectorStore:
         InfrastructureKind.VECTOR_STORE
     )
     return get_infrastructure_factory().vector_store(vector_store_key)
+
+
+def get_vector_store_targets() -> VectorStoreTargets:
+    return VectorStoreTargets(
+        connections=get_infrastructure_connection_service(),
+        factory=get_infrastructure_factory(),
+        resolver=get_infrastructure_resolver(),
+    )
 
 
 def get_graph_store() -> GraphStore | None:
@@ -859,6 +868,9 @@ async def _resume_index_builds(
             settings=settings, converter_of=overridden_provider(app, get_document_converter)
         ),
         batching_for=partial(_index_build_batching, app, stop_requested),
+        active_vector_store=partial(
+            overridden_provider(app, get_vector_store_targets)().target, None
+        ),
     )
     try:
         await resume_index_builds(resumption)

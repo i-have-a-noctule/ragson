@@ -65,21 +65,25 @@ export function indexDescriptionsFor(
 	);
 }
 
-/** One index: the same index id can exist once per embedding model. Mirrors the server's batch delete record id. */
+/** One index: the same index id can exist once per embedding model and vector store. Mirrors the server's batch delete record id. */
 export const indexRowKey = (index: IndexInfo) =>
-	`${index.embedding_model ?? ""}#${index.index_id}`;
+	`${index.embedding_model ?? ""}#${index.index_id}@${index.vector_store_connection_id}`;
 
 export const indexReferenceOf = (index: IndexInfo): IndexReference => ({
 	index_id: index.index_id,
 	embedding_model: index.embedding_model ?? "",
+	vector_store_connection_id: index.vector_store_connection_id,
 });
 
 /** The default index that searches use: the default of the current Embedding role model. */
 export const isCurrentDefault = (index: IndexInfo) =>
-	index.is_default && index.uses_current_embedding_model;
+	index.is_default &&
+	index.uses_current_embedding_model &&
+	index.in_default_vector_store;
 
 export const canMakeDefault = (index: IndexInfo) =>
 	index.uses_current_embedding_model &&
+	index.in_default_vector_store &&
 	!index.is_default &&
 	index.status === "ready";
 
