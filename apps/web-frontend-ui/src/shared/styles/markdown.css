@@ -27,6 +27,14 @@
 	padding-left: var(--spacing-20);
 }
 
+.markdown ul {
+	list-style: disc;
+}
+
+.markdown ol {
+	list-style: decimal;
+}
+
 .markdown li > :is(ul, ol) {
 	margin-top: var(--spacing-4);
 }
