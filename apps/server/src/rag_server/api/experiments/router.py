@@ -37,6 +37,7 @@ from rag_server.application.infrastructure.resolution import InfrastructureResol
 from rag_server.application.jobs.registry import JobRegistry
 from rag_server.application.jobs.runtime import ExperimentRuntime
 from rag_server.application.jobs.schemas import (
+    ContenderExecution,
     ExecutionForSelections,
     Experiment,
     ExperimentComparison,
@@ -102,18 +103,11 @@ async def submit_experiment(
         ): contender_execution
         for contender_execution in execution.contenders
     }
-    for (embedding_model_name, index_id, _), contender_execution in sorted(
-        required_indexes.items(), key=itemgetter(0)
-    ):
-        vector_store = contender_execution.contender.vector_store
-        await asyncio.to_thread(
+    readiness_checks = [
+        asyncio.to_thread(
             partial(
                 ensure_knowledge_bases_ready_or_http,
-                vector_store_name=(
-                    vector_store.display_name
-                    if vector_store
-                    else contender_execution.contender.vector_store_connection_id
-                ),
+                vector_store_name=_vector_store_name_of(contender_execution),
             ),
             [request.knowledge_base_id],
             settings,
@@ -121,6 +115,14 @@ async def submit_experiment(
             embedding_model_name,
             [index_id],
         )
+        for (embedding_model_name, index_id, _), contender_execution in sorted(
+            required_indexes.items(), key=itemgetter(0)
+        )
+    ]
+    # The first failure in index order, not the first to finish, so the message never varies.
+    for readiness in await asyncio.gather(*readiness_checks, return_exceptions=True):
+        if isinstance(readiness, BaseException):
+            raise readiness
     with experiment_errors_to_http():
         testset = await asyncio.to_thread(testsets.get_testset, request.testset_id)
         experiment = submit_experiment_job(
@@ -132,6 +134,15 @@ async def submit_experiment(
             store=store,
         )
     return _submission(experiment)
+
+
+def _vector_store_name_of(contender_execution: ContenderExecution) -> str | None:
+    vector_store = contender_execution.contender.vector_store
+    return (
+        vector_store.display_name
+        if vector_store
+        else contender_execution.contender.vector_store_connection_id
+    )
 
 
 def _submission(experiment: Experiment) -> ExperimentSubmission:
