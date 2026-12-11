@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Annotated, override
 
 import frontmatter
+import yaml
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, TypeAdapter, ValidationError
 
 from rag_sdk.knowledge.assets import asset_path_of, read_parse
@@ -62,9 +63,11 @@ def bundle_title(bundle_root: Path) -> str | None:
     root_index = bundle_root / ROOT_INDEX_FILENAME
     if not root_index.is_file():
         return None
-    return _title_text(
-        frontmatter.loads(root_index.read_text(encoding="utf-8")).metadata.get("title")
-    )
+    try:
+        parsed = frontmatter.loads(root_index.read_text(encoding="utf-8"))
+    except yaml.YAMLError:
+        return None
+    return _title_text(parsed.metadata.get("title"))
 
 
 def _concept_type(raw_value: object) -> str:

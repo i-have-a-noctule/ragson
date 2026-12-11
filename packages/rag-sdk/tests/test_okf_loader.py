@@ -274,3 +274,9 @@ def test_a_bundle_takes_its_title_from_the_front_matter_of_its_root_index(tmp_pa
     assert bundle_title(titled) == "Demo · Noctule Corp"
     assert bundle_title(untitled) is None
     assert bundle_title(tmp_path / "missing") is None
+
+
+def test_a_bundle_whose_root_index_has_malformed_front_matter_has_no_title(tmp_path):
+    (tmp_path / "index.md").write_text('---\ntitle: "unclosed\n  - [\n---\n', encoding="utf-8")
+
+    assert bundle_title(tmp_path) is None
