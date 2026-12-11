@@ -100,3 +100,14 @@ test("reads overrides over defaults", () => {
 		effectiveValuesOf(agentic, { agentic: { max_iterations: 3 } }),
 	).toEqual({ max_iterations: 3 });
 });
+
+test("the answer of a search tool contender is one call per search and one to answer", () => {
+	const plan = modelCallsOf(simple, {
+		context_delivery: "search_tool",
+		max_searches: 3,
+	});
+
+	expect(plan.total).toBe(4);
+	expect(plan.isUpperBound).toBe(true);
+	expect(modelCallsOf(simple, { context_delivery: "inject" }).total).toBe(1);
+});

@@ -5,6 +5,7 @@ import {
 	pipelineFlowOf,
 	pipelineSummaryOf,
 	unstagedParameters,
+	visibleParameters,
 } from "./pipeline-stages";
 import type {
 	ParameterSpec,
@@ -83,4 +84,27 @@ test("reads a pipeline as columns joined by then, side-by-side stages by and", (
 	expect(pipelineFlowOf(hybrid)).toBe(
 		"Vector search + BM25 → Rank fusion → Answer",
 	);
+});
+
+test("a setting with a condition shows only while its owner has the expected value", () => {
+	const contextDelivery: ParameterSpec = {
+		...spec("context_delivery"),
+		type: "choice",
+		default: "inject",
+	};
+	const maxSearches: ParameterSpec = {
+		...spec("max_searches"),
+		shown_when: { parameter: "context_delivery", equals: "search_tool" },
+	};
+	const specs = [contextDelivery, maxSearches, spec("top_k")];
+	const namesOf = (shown: readonly ParameterSpec[]) =>
+		shown.map((shownSpec) => shownSpec.name);
+
+	expect(namesOf(visibleParameters(specs, {}))).toEqual([
+		"context_delivery",
+		"top_k",
+	]);
+	expect(
+		namesOf(visibleParameters(specs, { context_delivery: "search_tool" })),
+	).toEqual(["context_delivery", "max_searches", "top_k"]);
 });

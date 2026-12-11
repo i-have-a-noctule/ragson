@@ -15,6 +15,7 @@ export {
 	columnParameters,
 	type StageKind,
 	unstagedParameters,
+	visibleParameters,
 } from "./model/pipeline-stages";
 export {
 	ENRICHMENT_COPY,

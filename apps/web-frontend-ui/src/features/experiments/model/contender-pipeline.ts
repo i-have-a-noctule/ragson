@@ -2,9 +2,11 @@ import {
 	ANSWER_STAGE_ID,
 	columnParameters,
 	type ParameterSpec,
+	type ParameterValue,
 	type PipelineStage,
 	type StrategyParameterCatalog,
 	unstagedParameters,
+	visibleParameters,
 } from "@/features/strategies";
 import type { ContenderSetting } from "./contender-draft";
 
@@ -37,13 +39,20 @@ const indexOfColumn = (
  * temperature has nothing to tune and is dropped), the index (with its embedding
  * model) under the first retrieval, the language model under the answer call (or the first model
  * call when the answer runs only at the agent's turn cap), and a parameter no stage names under
- * the last column, so it is never hidden.
+ * the last column, so it is never hidden. A setting whose condition fails with these values is left
+ * out (Max searches while the passages are injected).
  */
 export function contenderColumns(
 	catalog: StrategyParameterCatalog,
+	values: Readonly<Record<string, ParameterValue>> = {},
 ): ContenderStageColumn[] {
 	const columns = catalog.pipeline;
-	const parametersByColumn = columnParameters(catalog);
+	const shownNames = new Set(
+		visibleParameters(catalog.parameters, values).map((spec) => spec.name),
+	);
+	const parametersByColumn = columnParameters(catalog).map((specs) =>
+		specs.filter((spec) => shownNames.has(spec.name)),
+	);
 	const unstagedSpecs = unstagedParameters(catalog);
 	const enrichmentTemperature = unstagedSpecs.filter(
 		(spec) => spec.name === ENRICHMENT_TEMPERATURE,

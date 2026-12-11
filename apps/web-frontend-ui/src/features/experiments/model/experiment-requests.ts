@@ -8,6 +8,7 @@ import {
 	type ContenderDraft,
 	contenderParameterErrors,
 	contenderTitle,
+	toolCallingProblem,
 } from "./contender-draft";
 import type {
 	ContenderRequest,
@@ -51,6 +52,7 @@ const contenderRequest = (
 export function contenderProblems(
 	draft: ExperimentDraft,
 	catalogs: readonly StrategyParameterCatalog[],
+	modelsWithoutTools: ReadonlySet<string> = new Set(),
 ): string[] {
 	return draft.contenders.flatMap((contender, position) => {
 		const row = `Contender ${position + 1}`;
@@ -61,6 +63,8 @@ export function contenderProblems(
 			];
 		const missingModel = missingModelMessage(contenderOverrides(contender));
 		if (missingModel) return [`${row}: ${missingModel}`];
+		const toolProblem = toolCallingProblem(contender, modelsWithoutTools);
+		if (toolProblem) return [`${row}: ${toolProblem}`];
 		const firstError = Object.values(
 			contenderParameterErrors(contender, catalogOf(catalogs, contender)),
 		)[0];
@@ -71,6 +75,7 @@ export function contenderProblems(
 export function readExperimentRequest(
 	draft: ExperimentDraft,
 	catalogs: readonly StrategyParameterCatalog[],
+	modelsWithoutTools: ReadonlySet<string> = new Set(),
 ): ExperimentRequestRead {
 	const name = draft.name.trim();
 	if (!name) return { ok: false, message: "Name the experiment first." };
@@ -88,7 +93,7 @@ export function readExperimentRequest(
 	}
 	const missingModel = missingModelMessage(draft.providers);
 	if (missingModel) return { ok: false, message: missingModel };
-	const [firstProblem] = contenderProblems(draft, catalogs);
+	const [firstProblem] = contenderProblems(draft, catalogs, modelsWithoutTools);
 	if (firstProblem) return { ok: false, message: firstProblem };
 	return {
 		ok: true,

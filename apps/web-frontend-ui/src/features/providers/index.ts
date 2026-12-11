@@ -1,5 +1,6 @@
 export { useDownloadLocalModel } from "./api/provider-mutations";
 export {
+	connectionModelsQueryOptions,
 	localModelsQueryOptions,
 	modelCallSettingsQueryOptions,
 	type ProvidersState,

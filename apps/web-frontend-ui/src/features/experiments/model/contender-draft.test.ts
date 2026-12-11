@@ -12,15 +12,18 @@ import {
 	contenderParameterErrors,
 	contenderTitle,
 	duplicatedContender,
+	modelKeyOf,
 	movedToFront,
 	newContender,
 	nextContenderId,
 	readSweepValues,
 	startingContenders,
 	sweepContenders,
+	toolCallingProblem,
 	withDefaults,
 	withEnrichment,
 	withParameter,
+	withShownParameter,
 	withStrategy,
 } from "./contender-draft";
 import { readExperimentRequest } from "./experiment-requests";
@@ -472,4 +475,88 @@ test("a sweep adds one copy of the base contender per value", () => {
 		{},
 		{ top_k: 8 },
 	]);
+});
+
+const contextDelivery = spec({
+	name: "context_delivery",
+	title: "Context",
+	type: "choice",
+	default: "inject",
+	options: [
+		{ value: "inject", label: "Inject passages", description: "" },
+		{ value: "search_tool", label: "Search tool", description: "" },
+	],
+});
+const maxSearches = spec({
+	name: "max_searches",
+	title: "Max searches",
+	default: 3,
+	shown_when: { parameter: "context_delivery", equals: "search_tool" },
+});
+const toolSimple: StrategyParameterCatalog = {
+	...simple,
+	parameters: [topK, contextDelivery, maxSearches],
+};
+
+test("switching back to injected passages drops the max searches from the request", () => {
+	const toolMode = withShownParameter(
+		withShownParameter(
+			newContender([], "simple", toolSimple),
+			contextDelivery,
+			"search_tool",
+			toolSimple,
+		),
+		maxSearches,
+		5,
+		toolSimple,
+	);
+	const injected = withShownParameter(
+		toolMode,
+		contextDelivery,
+		"inject",
+		toolSimple,
+	);
+
+	expect(toolMode.parameters).toEqual({
+		context_delivery: "search_tool",
+		max_searches: 5,
+	});
+	expect(changedSettingCount(toolMode)).toBe(2);
+	expect(injected.parameters).toEqual({});
+	expect(changedSettingCount(injected)).toBe(0);
+});
+
+test("a search tool contender with a model that can not call tools blocks the start", () => {
+	const ownModel = { connection_id: "local", model: "llama-3" };
+	const toolContender = {
+		...withShownParameter(
+			newContender([], "simple", toolSimple),
+			contextDelivery,
+			"search_tool",
+			toolSimple,
+		),
+		languageModel: ownModel,
+	};
+	const modelsWithoutTools = new Set([modelKeyOf(ownModel)]);
+
+	expect(toolCallingProblem(toolContender, modelsWithoutTools)).toBe(
+		"llama-3 can not call tools. Pick another model, or inject the passages.",
+	);
+	expect(
+		toolCallingProblem(
+			{ ...toolContender, parameters: {} },
+			modelsWithoutTools,
+		),
+	).toBeNull();
+	expect(
+		readExperimentRequest(
+			draft({ contenders: [toolContender] }),
+			[toolSimple],
+			modelsWithoutTools,
+		),
+	).toEqual({
+		ok: false,
+		message:
+			"Contender 1: llama-3 can not call tools. Pick another model, or inject the passages.",
+	});
 });

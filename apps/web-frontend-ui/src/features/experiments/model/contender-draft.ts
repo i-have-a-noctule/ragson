@@ -7,6 +7,7 @@ import {
 	type ParameterValue,
 	type StrategyName,
 	type StrategyParameterCatalog,
+	visibleParameters,
 } from "@/features/strategies";
 import {
 	changedEnrichmentSettingCount,
@@ -55,12 +56,13 @@ export function nextContenderId(contenders: readonly ContenderDraft[]): string {
 	return `${CONTENDER_ID_PREFIX}${position}`;
 }
 
+/** The changed values that apply: a value of a setting its condition hides is never sent. */
 const meaningfulParameters = (
 	catalog: StrategyParameterCatalog | undefined,
 	values: Readonly<Record<string, ParameterValue>>,
 ): Record<string, ParameterValue> =>
 	Object.fromEntries(
-		(catalog?.parameters ?? [])
+		visibleParameters(catalog?.parameters ?? [], values)
 			.filter(
 				(spec) => spec.name in values && values[spec.name] !== spec.default,
 			)
@@ -145,6 +147,42 @@ export function withParameter(
 		parameters:
 			value === spec.default ? others : { ...others, [spec.name]: value },
 	};
+}
+
+/** A changed value, without the values of the settings it hides, so they leave the count and the request. */
+export const withShownParameter = (
+	contender: ContenderDraft,
+	spec: ParameterSpec,
+	value: ParameterValue,
+	catalog: StrategyParameterCatalog | undefined,
+): ContenderDraft => {
+	const changed = withParameter(contender, spec, value);
+	return {
+		...changed,
+		parameters: meaningfulParameters(catalog, changed.parameters),
+	};
+};
+
+const CONTEXT_DELIVERY = "context_delivery";
+const SEARCH_TOOL_DELIVERY = "search_tool";
+
+export const answersWithSearchTool = (contender: ContenderDraft): boolean =>
+	contender.parameters[CONTEXT_DELIVERY] === SEARCH_TOOL_DELIVERY;
+
+/** The key of one model of one connection. */
+export const modelKeyOf = (selection: ProviderSelection): string =>
+	`${selection.connection_id}/${selection.model}`;
+
+/** Why the contender can not run: it answers through the search tool with a model that can not call tools. */
+export function toolCallingProblem(
+	contender: ContenderDraft,
+	modelsWithoutTools: ReadonlySet<string>,
+): string | null {
+	const model = contender.languageModel;
+	if (model === null || !answersWithSearchTool(contender)) return null;
+	return modelsWithoutTools.has(modelKeyOf(model))
+		? `${model.model} can not call tools. Pick another model, or inject the passages.`
+		: null;
 }
 
 export const parameterValueOf = (
