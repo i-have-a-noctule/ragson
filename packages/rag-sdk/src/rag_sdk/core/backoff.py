@@ -1,4 +1,8 @@
 import random
+from collections.abc import Mapping
+from http import HTTPStatus
+
+from rag_sdk.core.retry_after import retry_after_seconds_from
 
 MAXIMUM_BACKOFF_SECONDS = 8
 MAXIMUM_RATE_LIMIT_BACKOFF_SECONDS = 30
@@ -27,3 +31,15 @@ def wait_seconds_before_retry(
     if is_rate_limited:
         return rate_limit_backoff_seconds(attempt, jitter)
     return backoff_seconds(attempt, jitter)
+
+
+def response_wait_seconds(
+    *, status_code: int, headers: Mapping[str, str], attempt: int, jitter: random.Random
+) -> float:
+    """The wait before retrying a failed HTTP response: its Retry-After, else the backoff."""
+    return wait_seconds_before_retry(
+        requested_wait_seconds=retry_after_seconds_from(headers),
+        is_rate_limited=status_code == HTTPStatus.TOO_MANY_REQUESTS,
+        attempt=attempt,
+        jitter=jitter,
+    )

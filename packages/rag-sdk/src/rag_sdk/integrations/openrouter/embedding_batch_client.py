@@ -7,6 +7,7 @@ from typing import ClassVar, override
 import httpx
 from pydantic import BaseModel, SecretStr, ValidationError
 
+from rag_sdk.core.backoff import response_wait_seconds
 from rag_sdk.core.call_attempts import CallAttempts
 from rag_sdk.core.redaction import redact_secrets
 from rag_sdk.core.schemas import JsonObject, ModelUsage
@@ -33,7 +34,7 @@ from rag_sdk.embedding_batches.schemas import (
     EmbeddingBatchStatus,
     EmbeddingBatchSubmission,
 )
-from rag_sdk.integrations.openrouter.retries import is_transient, response_wait_seconds
+from rag_sdk.integrations.openrouter.retries import is_transient
 from rag_sdk.integrations.openrouter.schemas import OpenRouterBatch, OpenRouterBatchResultsPage
 from rag_sdk.tracing.base import TracingRuntime
 
@@ -164,7 +165,14 @@ class OpenRouterEmbeddingBatchClient(EmbeddingBatchClient):
         for attempt in range(1, attempts):
             if response.is_success or not is_transient(response.status_code):
                 break
-            time.sleep(response_wait_seconds(response, attempt, jitter))
+            time.sleep(
+                response_wait_seconds(
+                    status_code=response.status_code,
+                    headers=response.headers,
+                    attempt=attempt,
+                    jitter=jitter,
+                )
+            )
             response = self._send_once(method, url, json=json, params=params)
         return response
 

@@ -6,11 +6,12 @@ from typing import override
 import httpx
 from pydantic import SecretStr, ValidationError
 
+from rag_sdk.core.backoff import response_wait_seconds
 from rag_sdk.core.call_attempts import CallAttempts
 from rag_sdk.core.ranking import unit_interval
 from rag_sdk.core.redaction import redact_secrets
 from rag_sdk.core.schemas import JsonObject, ModelUsage
-from rag_sdk.integrations.openrouter.retries import is_transient, response_wait_seconds
+from rag_sdk.integrations.openrouter.retries import is_transient
 from rag_sdk.integrations.openrouter.schemas import OpenRouterRerankResponse
 from rag_sdk.reranking.base import Reranker
 from rag_sdk.reranking.errors import (
@@ -87,7 +88,14 @@ class OpenRouterReranker(Reranker):
         for attempt in range(1, self._call_attempts.current()):
             if response.is_success or not is_transient(response.status_code):
                 break
-            time.sleep(response_wait_seconds(response, attempt, jitter))
+            time.sleep(
+                response_wait_seconds(
+                    status_code=response.status_code,
+                    headers=response.headers,
+                    attempt=attempt,
+                    jitter=jitter,
+                )
+            )
             response = self._post(payload)
         if response.status_code in AUTHENTICATION_FAILURES:
             raise RerankingAuthenticationError(self._failure_message(response))
