@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { FlaskConical, RotateCcw, Users } from "lucide-react";
 import { Fragment } from "react";
 import { indexesOfEveryEmbeddingModelQueryOptions } from "@/features/knowledge-bases";
 import {
@@ -14,6 +13,7 @@ import {
 } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { FlaskIcon, RotateCcwIcon, UsersIcon } from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import { Section } from "@/shared/ui/Section";
 import {
@@ -50,7 +50,7 @@ function SharedSetup({
 		)?.model;
 	return (
 		<Section
-			icon={FlaskConical}
+			icon={FlaskIcon}
 			title="Shared by every contender"
 			titleId="experiment-shared-setup-title"
 		>
@@ -184,7 +184,7 @@ export function SetupView({
 				names={names}
 			/>
 			<Section
-				icon={Users}
+				icon={UsersIcon}
 				title="Contenders"
 				titleId="experiment-contender-setup-title"
 				aside={
@@ -207,7 +207,7 @@ export function SetupView({
 							variant="quiet"
 							onClick={() => void failedQuery.refetch()}
 						>
-							<RotateCcw size={14} aria-hidden="true" />
+							<RotateCcwIcon size={14} aria-hidden="true" />
 							Try again
 						</Button>
 					</Alert>

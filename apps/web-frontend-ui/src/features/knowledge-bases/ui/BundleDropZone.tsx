@@ -1,6 +1,6 @@
-import { X } from "lucide-react";
 import { type DragEvent, useCallback, useRef, useState } from "react";
 import { Button } from "@/shared/ui/button";
+import { XIcon } from "@/shared/ui/icons";
 import {
 	BUNDLE_ARCHIVE_ACCEPT,
 	bundleSelectionLabel,
@@ -121,7 +121,7 @@ export function BundleDropZone({
 							disabled={isDisabled}
 							onClick={() => onFilesChange([])}
 						>
-							<X size={14} aria-hidden="true" />
+							<XIcon size={14} aria-hidden="true" />
 							Remove
 						</Button>
 					</li>

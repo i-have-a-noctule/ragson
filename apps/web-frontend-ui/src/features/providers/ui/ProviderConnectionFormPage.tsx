@@ -1,9 +1,9 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Plug } from "lucide-react";
 import { Alert } from "@/shared/ui/Alert";
 import { BackLink } from "@/shared/ui/BackLink";
 import { Button } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/EmptyState";
+import { PlugIcon } from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { useProviders } from "../api/provider-queries";
@@ -83,7 +83,7 @@ export function ProviderConnectionFormPage({
 			<section className="intro" aria-labelledby="connection-form-page-title">
 				<ReturnLink target={target} />
 				<PageHeader
-					icon={Plug}
+					icon={PlugIcon}
 					title={
 						connectionId
 							? `Edit ${connection?.display_name ?? "connection"}`
@@ -106,7 +106,7 @@ export function ProviderConnectionFormPage({
 			)}
 			{isMissing && (
 				<EmptyState
-					icon={Plug}
+					icon={PlugIcon}
 					title="Connection not found"
 					action={
 						<Button asChild variant="secondary">

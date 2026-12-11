@@ -1,20 +1,20 @@
 import { useQuery } from "@tanstack/react-query";
 import { useBlocker, useNavigate } from "@tanstack/react-router";
-import {
-	ArrowLeft,
-	ArrowRight,
-	Check,
-	FileText,
-	Lock,
-	ScrollText,
-	Tag,
-	X,
-} from "lucide-react";
 import { type SyntheticEvent, useRef, useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { BackLink } from "@/shared/ui/BackLink";
 import { Button } from "@/shared/ui/button";
+import {
+	ArrowLeftIcon,
+	ArrowRightIcon,
+	CheckIcon,
+	DocumentIcon,
+	LockIcon,
+	ScrollTextIcon,
+	TagIcon,
+	XIcon,
+} from "@/shared/ui/icons";
 import { Input } from "@/shared/ui/input";
 import { Loader } from "@/shared/ui/Loader";
 import { Label } from "@/shared/ui/label";
@@ -134,7 +134,7 @@ function PromptForm({
 			<div className="history-detail">
 				{back}
 				<PageHeader
-					icon={ScrollText}
+					icon={ScrollTextIcon}
 					title={promptId ? `Edit ${initial.name}` : "New prompt"}
 					titleId="prompt-form-page-title"
 					description="Write how the answer model works toward its answer. The answer rules stay the same."
@@ -147,18 +147,18 @@ function PromptForm({
 					<StepBar
 						heading={
 							<h2 className="panel-title" id="prompt-form-title">
-								<ScrollText className="title-icon" aria-hidden="true" />
+								<ScrollTextIcon className="title-icon" aria-hidden="true" />
 								Name and approach
 							</h2>
 						}
 						actions={
 							<>
 								<Button type="button" variant="quiet" onClick={goBack}>
-									<X size={14} aria-hidden="true" />
+									<XIcon size={14} aria-hidden="true" />
 									Cancel
 								</Button>
 								<Button type="submit" variant="primary" disabled={isSaving}>
-									<Check size={14} aria-hidden="true" />
+									<CheckIcon size={14} aria-hidden="true" />
 									Save
 								</Button>
 							</>
@@ -175,7 +175,7 @@ function PromptForm({
 									variant="quiet"
 									onClick={() => leaveBlocker.reset()}
 								>
-									<ArrowLeft size={14} aria-hidden="true" />
+									<ArrowLeftIcon size={14} aria-hidden="true" />
 									Stay here
 								</Button>
 								<Button
@@ -184,7 +184,7 @@ function PromptForm({
 									tone="danger"
 									onClick={() => leaveBlocker.proceed()}
 								>
-									<ArrowRight size={14} aria-hidden="true" />
+									<ArrowRightIcon size={14} aria-hidden="true" />
 									Leave without saving
 								</Button>
 							</span>
@@ -192,10 +192,14 @@ function PromptForm({
 					)}
 					{failureMessage && <Alert>{failureMessage}</Alert>}
 					<div className="section-stack">
-						<Section icon={Tag} title="Approach" titleId="prompt-fields-title">
+						<Section
+							icon={TagIcon}
+							title="Approach"
+							titleId="prompt-fields-title"
+						>
 							<div className="prompt-fields">
 								<div className="field">
-									<Label htmlFor="prompt-name" icon={Tag}>
+									<Label htmlFor="prompt-name" icon={TagIcon}>
 										Name
 									</Label>
 									<Input
@@ -207,7 +211,7 @@ function PromptForm({
 									{errors.name && <p className="field-error">{errors.name}</p>}
 								</div>
 								<div className="field">
-									<Label htmlFor="prompt-description" icon={FileText}>
+									<Label htmlFor="prompt-description" icon={DocumentIcon}>
 										Description
 									</Label>
 									<Input
@@ -221,7 +225,7 @@ function PromptForm({
 									)}
 								</div>
 								<div className="field">
-									<Label htmlFor="prompt-text" icon={ScrollText}>
+									<Label htmlFor="prompt-text" icon={ScrollTextIcon}>
 										Approach
 									</Label>
 									<Textarea
@@ -242,7 +246,7 @@ function PromptForm({
 						</Section>
 						{list.data && (
 							<Section
-								icon={Lock}
+								icon={LockIcon}
 								title="Answer rules"
 								titleId="prompt-form-contract-title"
 								aside={<span className="mc-sub">Locked</span>}

@@ -1,6 +1,4 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Check } from "lucide-react";
-
 import {
 	describeKnowledgeBaseChoice,
 	displayNameOf,
@@ -9,6 +7,7 @@ import {
 } from "@/features/knowledge-bases";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
+import { ArrowRightIcon, CheckIcon } from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import {
 	Select,
@@ -69,7 +68,7 @@ export function KnowledgeBaseSelect({
 				No knowledge bases yet.{" "}
 				<Link to="/knowledge-bases/new">
 					Create one
-					<ArrowRight size={12} aria-hidden="true" />
+					<ArrowRightIcon size={12} aria-hidden="true" />
 				</Link>{" "}
 				first.
 			</p>
@@ -108,7 +107,7 @@ export function KnowledgeBaseSelect({
 						onChange={() => onChange(knowledgeBaseId)}
 					/>
 					<span className="option-box" aria-hidden="true">
-						<Check />
+						<CheckIcon />
 					</span>
 					<span className="option-text">
 						<span className="option-title">

@@ -1,4 +1,3 @@
-import { Cpu, Info, Split } from "lucide-react";
 import type { ProvidersState } from "@/features/providers";
 import {
 	ENRICHMENT_COPY,
@@ -7,6 +6,7 @@ import {
 } from "@/features/strategies";
 import { CompactField } from "@/shared/ui/CompactSetting";
 import { IconButton } from "@/shared/ui/IconButton";
+import { CpuIcon, InfoIcon, SplitIcon } from "@/shared/ui/icons";
 import { type ContenderDraft, withEnrichment } from "../model/contender-draft";
 import {
 	enrichmentSettingOf,
@@ -77,7 +77,7 @@ export function QueryEnrichmentControl({
 								<span className="enrichment-switch" aria-hidden="true" />
 							</button>
 							<IconButton
-								icon={Info}
+								icon={InfoIcon}
 								label={`How ${copy.label.toLowerCase()} works`}
 								onClick={() => onExplain(entry.technique)}
 							/>
@@ -112,7 +112,7 @@ export function QueryEnrichmentControl({
 				<CompactField
 					id={modelId}
 					label="Enrichment model"
-					icon={Cpu}
+					icon={CpuIcon}
 					guidance="The LLM that rewrites, splits, expands or answers the question before search. Shared uses the Enrichment LLM default, else the LLM."
 					isChanged={contender.enrichmentModel !== null}
 				>
@@ -130,7 +130,7 @@ export function QueryEnrichmentControl({
 			)}
 			{enrichment.routing !== undefined && (
 				<p className="enrichment-note">
-					<Split size={12} aria-hidden="true" />
+					<SplitIcon size={12} aria-hidden="true" />
 					Routes with the experiment's decision model
 				</p>
 			)}

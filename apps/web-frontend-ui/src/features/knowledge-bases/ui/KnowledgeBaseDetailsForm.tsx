@@ -1,8 +1,13 @@
-import { AlignLeft, Check, Languages, Tag } from "lucide-react";
 import { type SyntheticEvent, useId, useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import {
+	AlignLeftIcon,
+	CheckIcon,
+	LanguagesIcon,
+	TagIcon,
+} from "@/shared/ui/icons";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import {
@@ -78,7 +83,7 @@ export function KnowledgeBaseDetailsForm({
 				Details of {knowledgeBase.id}
 			</h3>
 			<div className="field">
-				<Label htmlFor={`${fieldId}-name`} icon={Tag}>
+				<Label htmlFor={`${fieldId}-name`} icon={TagIcon}>
 					Name
 				</Label>
 				<Input
@@ -95,7 +100,7 @@ export function KnowledgeBaseDetailsForm({
 				</p>
 			</div>
 			<div className="field">
-				<Label htmlFor={`${fieldId}-description`} icon={AlignLeft}>
+				<Label htmlFor={`${fieldId}-description`} icon={AlignLeftIcon}>
 					Description
 				</Label>
 				<Textarea
@@ -106,7 +111,7 @@ export function KnowledgeBaseDetailsForm({
 				/>
 			</div>
 			<div className="field">
-				<Label htmlFor={`${fieldId}-language`} icon={Languages}>
+				<Label htmlFor={`${fieldId}-language`} icon={LanguagesIcon}>
 					Text language
 				</Label>
 				<Select
@@ -150,7 +155,7 @@ export function KnowledgeBaseDetailsForm({
 					aria-busy={isSaving || undefined}
 					aria-describedby={isBlocked ? readinessHintId : undefined}
 				>
-					<Check size={14} aria-hidden="true" />
+					<CheckIcon size={14} aria-hidden="true" />
 					{isSaving ? "Saving details" : "Save details"}
 				</Button>
 			</div>

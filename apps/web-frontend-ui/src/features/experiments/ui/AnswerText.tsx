@@ -1,5 +1,5 @@
-import { ExternalLink, FileText } from "lucide-react";
 import type { Components } from "react-markdown";
+import { DocumentIcon, ExternalLinkIcon } from "@/shared/ui/icons";
 
 import { Markdown } from "@/shared/ui/Markdown";
 import { citationPathOf, withCitationLinks } from "../model/answer-markdown";
@@ -10,14 +10,14 @@ const ANSWER_COMPONENTS: Components = {
 		if (citationPath)
 			return (
 				<span className="answer-citation" title={citationPath}>
-					<FileText size={12} aria-hidden="true" />
+					<DocumentIcon size={12} aria-hidden="true" />
 					{citationPath.split("/").at(-1)}
 				</span>
 			);
 		return (
 			<a href={href} target="_blank" rel="noreferrer">
 				{children}
-				<ExternalLink size={12} aria-hidden="true" />
+				<ExternalLinkIcon size={12} aria-hidden="true" />
 			</a>
 		);
 	},

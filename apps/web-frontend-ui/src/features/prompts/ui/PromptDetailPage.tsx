@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Lock, Pencil, RotateCcw, ScrollText, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { isRetryable, messageOf } from "@/shared/api/api-error";
 import { batchFailureMessage } from "@/shared/lib/batch-delete";
@@ -8,6 +7,13 @@ import { Alert } from "@/shared/ui/Alert";
 import { BackLink } from "@/shared/ui/BackLink";
 import { Button } from "@/shared/ui/button";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
+import {
+	LockIcon,
+	PencilIcon,
+	RotateCcwIcon,
+	ScrollTextIcon,
+	TrashIcon,
+} from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { Section } from "@/shared/ui/Section";
@@ -41,7 +47,7 @@ export function PromptDetailPage({ promptId }: { promptId: string }) {
 			<div className="history-detail">
 				<BackLink to="/prompts" label="Prompts" />
 				<PageHeader
-					icon={ScrollText}
+					icon={ScrollTextIcon}
 					title={prompt?.name ?? "Prompt"}
 					titleId="prompt-detail-title"
 					description={prompt?.description || undefined}
@@ -55,14 +61,14 @@ export function PromptDetailPage({ promptId }: { promptId: string }) {
 										params={{ promptId }}
 										search={{ from: "details" }}
 									>
-										<Pencil size={14} aria-hidden="true" />
+										<PencilIcon size={14} aria-hidden="true" />
 										Edit
 									</Link>
 								</Button>
 								<ConfirmButton
 									variant="quiet"
 									tone="danger"
-									labelIcon={Trash2}
+									labelIcon={TrashIcon}
 									label="Delete"
 									confirmLabel="Delete for good"
 									confirmNote="Experiments that ran with it keep their copy."
@@ -87,7 +93,7 @@ export function PromptDetailPage({ promptId }: { promptId: string }) {
 								variant="quiet"
 								onClick={() => void detail.refetch()}
 							>
-								<RotateCcw size={14} aria-hidden="true" />
+								<RotateCcwIcon size={14} aria-hidden="true" />
 								Try again
 							</Button>
 						)}
@@ -96,7 +102,7 @@ export function PromptDetailPage({ promptId }: { promptId: string }) {
 				{prompt && (
 					<div className="section-stack">
 						<Section
-							icon={ScrollText}
+							icon={ScrollTextIcon}
 							title="Approach"
 							titleId="prompt-approach-title"
 						>
@@ -111,7 +117,7 @@ export function PromptDetailPage({ promptId }: { promptId: string }) {
 						</Section>
 						{list.data && (
 							<Section
-								icon={Lock}
+								icon={LockIcon}
 								title="Answer rules"
 								titleId="prompt-contract-title"
 								aside={<span className="mc-sub">Locked</span>}
@@ -129,7 +135,7 @@ export function PromptDetailPage({ promptId }: { promptId: string }) {
 						{prompt.rendered.map((rendered) => (
 							<Section
 								key={rendered.prompt_name}
-								icon={ScrollText}
+								icon={ScrollTextIcon}
 								title={rendered.used_by}
 								titleId={`prompt-rendered-${rendered.prompt_name}`}
 								aside={

@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { LogIn, UserRound } from "lucide-react";
 import { type SyntheticEvent, useState } from "react";
 import { Button } from "@/shared/ui/button";
+import { LogInIcon, UserRoundIcon } from "@/shared/ui/icons";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { OptionCheckbox } from "@/shared/ui/OptionCheckbox";
@@ -56,7 +56,7 @@ export function SignInPage({ redirect }: { redirect?: string }) {
 				onSubmit={(event) => void submit(event)}
 			>
 				<div className="field">
-					<Label htmlFor="sign-in-username" icon={UserRound}>
+					<Label htmlFor="sign-in-username" icon={UserRoundIcon}>
 						Username
 					</Label>
 					<Input
@@ -86,7 +86,7 @@ export function SignInPage({ redirect }: { redirect?: string }) {
 					disabled={signIn.isPending}
 					aria-busy={signIn.isPending || undefined}
 				>
-					<LogIn size={16} aria-hidden="true" />
+					<LogInIcon size={16} aria-hidden="true" />
 					{signIn.isPending ? "Signing in" : "Sign in"}
 				</Button>
 			</form>

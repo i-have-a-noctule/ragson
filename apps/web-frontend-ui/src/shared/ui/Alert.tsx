@@ -1,5 +1,5 @@
-import { CircleAlert, Info } from "lucide-react";
 import type { ReactNode } from "react";
+import { AlertIcon, InfoIcon } from "@/shared/ui/icons";
 
 interface AlertProps {
 	children: ReactNode;
@@ -15,7 +15,7 @@ export function Alert({
 	showsIcon = true,
 	tone = "error",
 }: AlertProps) {
-	const Icon = tone === "notice" ? Info : CircleAlert;
+	const Icon = tone === "notice" ? InfoIcon : AlertIcon;
 	return (
 		<div
 			className="alert"

@@ -1,4 +1,4 @@
-import { Clock, Coins } from "lucide-react";
+import { ClockIcon, CoinsIcon } from "@/shared/ui/icons";
 import type { TieBreak } from "../model/experiment-types";
 import { TIE_BREAKS } from "../model/tie-break";
 
@@ -25,9 +25,9 @@ export function TieBreakSwitch({
 						onChange={() => onChange(option.id)}
 					/>
 					{option.id === "latency" ? (
-						<Clock size={14} aria-hidden="true" />
+						<ClockIcon size={14} aria-hidden="true" />
 					) : (
-						<Coins size={14} aria-hidden="true" />
+						<CoinsIcon size={14} aria-hidden="true" />
 					)}
 					{option.label}
 				</label>

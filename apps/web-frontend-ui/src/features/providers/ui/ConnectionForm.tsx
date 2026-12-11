@@ -1,18 +1,17 @@
-import {
-	Activity,
-	Check,
-	ExternalLink,
-	Plug,
-	Plus,
-	ShieldCheck,
-	Tag,
-} from "lucide-react";
 import { type SyntheticEvent, useState } from "react";
-
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { BrandLogo } from "@/shared/ui/BrandLogo";
 import { Button } from "@/shared/ui/button";
+import {
+	ActivityIcon,
+	CheckIcon,
+	ExternalLinkIcon,
+	PlugIcon,
+	PlusIcon,
+	ShieldCheckIcon,
+	TagIcon,
+} from "@/shared/ui/icons";
 import { Input } from "@/shared/ui/input";
 import { Loader } from "@/shared/ui/Loader";
 import { Label } from "@/shared/ui/label";
@@ -83,7 +82,7 @@ function CapabilityChecks({
 	return (
 		<fieldset className="field">
 			<legend className="field-label">
-				<ShieldCheck className="field-label-icon" aria-hidden="true" />
+				<ShieldCheckIcon className="field-label-icon" aria-hidden="true" />
 				Capabilities
 			</legend>
 			<div className="capability-checks">
@@ -95,7 +94,7 @@ function CapabilityChecks({
 							onChange={(event) => onToggle(capability, event.target.checked)}
 						/>
 						<span className="check-box" aria-hidden="true">
-							<Check strokeWidth={3} />
+							<CheckIcon strokeWidth={3} />
 						</span>
 						<span className="check-row-text">
 							<span className="check-row-title is-large">
@@ -127,7 +126,7 @@ function ProviderTypeField({
 }) {
 	return (
 		<div className="field">
-			<Label htmlFor="provider-type" icon={Plug}>
+			<Label htmlFor="provider-type" icon={PlugIcon}>
 				Provider
 			</Label>
 			<Select
@@ -165,7 +164,7 @@ function ProviderTypeField({
 						rel="noreferrer"
 					>
 						{providerType.display_name} documentation
-						<ExternalLink size={14} aria-hidden="true" />
+						<ExternalLinkIcon size={14} aria-hidden="true" />
 					</a>
 				</Button>
 			)}
@@ -260,7 +259,7 @@ export function ConnectionForm({
 			<StepBar
 				heading={
 					<h2 className="panel-title" id="connection-form-title">
-						<Plug className="title-icon" aria-hidden="true" />
+						<PlugIcon className="title-icon" aria-hidden="true" />
 						{connection ? "Change the connection" : "Connect a provider"}
 					</h2>
 				}
@@ -276,7 +275,7 @@ export function ConnectionForm({
 							aria-busy={isTesting || undefined}
 							onClick={() => void runTest()}
 						>
-							<Activity size={14} aria-hidden="true" />
+							<ActivityIcon size={14} aria-hidden="true" />
 							{isTesting ? "Testing" : "Test connection"}
 						</Button>
 						<Button
@@ -286,9 +285,9 @@ export function ConnectionForm({
 							aria-busy={isSaving || undefined}
 						>
 							{connection ? (
-								<Check size={14} aria-hidden="true" />
+								<CheckIcon size={14} aria-hidden="true" />
 							) : (
-								<Plus size={14} aria-hidden="true" />
+								<PlusIcon size={14} aria-hidden="true" />
 							)}
 							{isSaving
 								? "Saving"
@@ -311,7 +310,7 @@ export function ConnectionForm({
 				/>
 			)}
 			<div className="field">
-				<Label htmlFor="connection-name" icon={Tag}>
+				<Label htmlFor="connection-name" icon={TagIcon}>
 					Name
 				</Label>
 				<Input
@@ -364,7 +363,7 @@ export function ConnectionForm({
 			)}
 			{(isTesting || testStatus) && (
 				<Section
-					icon={Activity}
+					icon={ActivityIcon}
 					title="Test result"
 					titleId="connection-test-title"
 					aside={testStatus && <StatusBadge state={testStatus.state} />}

@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { FlaskConical } from "lucide-react";
 import type { ProviderSelection } from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { FlaskIcon } from "@/shared/ui/icons";
 import { StatusPill } from "@/shared/ui/StatusPill";
 import { indexesQueryOptions } from "../api/knowledge-base-queries";
 import type { TabularStrategy } from "../model/knowledge-base-draft-types";
@@ -76,7 +76,7 @@ export function IndexBuildStatus({
 				</Button>
 				<Button asChild variant="secondary">
 					<Link to="/experiments/new">
-						<FlaskConical size={14} aria-hidden="true" />
+						<FlaskIcon size={14} aria-hidden="true" />
 						Run an experiment on it
 					</Link>
 				</Button>

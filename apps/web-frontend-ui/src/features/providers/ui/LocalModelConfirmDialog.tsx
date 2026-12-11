@@ -1,11 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { Check, Download, ExternalLink } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { type ReactNode, useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { CheckIcon, DownloadIcon, ExternalLinkIcon } from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import { SideDrawer } from "@/shared/ui/SideDrawer";
 import { useDownloadLocalModel } from "../api/provider-mutations";
@@ -130,7 +130,7 @@ function DialogBody({
 			<p className="subhead">
 				<a href={model.huggingface_url} target="_blank" rel="noreferrer">
 					{model.model_id}
-					<ExternalLink size={12} aria-hidden="true" />
+					<ExternalLinkIcon size={12} aria-hidden="true" />
 				</a>
 			</p>
 			{model.description && <p className="hint">{model.description}</p>}
@@ -148,7 +148,7 @@ function DialogBody({
 							onChange={(event) => setAcceptsRemoteCode(event.target.checked)}
 						/>
 						<span className="check-box" aria-hidden="true">
-							<Check strokeWidth={3} />
+							<CheckIcon strokeWidth={3} />
 						</span>
 						<span className="check-row-text">
 							<span className="check-row-title is-large">
@@ -181,7 +181,7 @@ function DialogBody({
 					aria-busy={isStarting || undefined}
 					onClick={() => void start(model)}
 				>
-					<Download size={14} aria-hidden="true" />
+					<DownloadIcon size={14} aria-hidden="true" />
 					{isStarting ? "Starting download" : "Download"}
 				</Button>
 			</div>

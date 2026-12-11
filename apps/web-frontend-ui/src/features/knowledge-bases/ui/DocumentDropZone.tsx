@@ -1,8 +1,7 @@
-import { X } from "lucide-react";
 import { type DragEvent, useRef, useState } from "react";
-
 import { Button } from "@/shared/ui/button";
 import { IconButton } from "@/shared/ui/IconButton";
+import { XIcon } from "@/shared/ui/icons";
 import { UPLOAD_LIMITATION_NOTE } from "../model/conversion-limitations";
 import {
 	countLabel,
@@ -169,7 +168,7 @@ function SelectedFiles({
 					)}
 					<span className="selected-file-size">{fileSizeLabel(file.size)}</span>
 					<IconButton
-						icon={X}
+						icon={XIcon}
 						label={`Remove ${file.name}`}
 						disabled={isDisabled}
 						onClick={() => onRemove(file)}

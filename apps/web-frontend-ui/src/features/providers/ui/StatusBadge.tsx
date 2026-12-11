@@ -1,7 +1,7 @@
-import { Check, CircleAlert, Lock } from "lucide-react";
 import type { ReactNode } from "react";
 import type { components } from "@/shared/api/schema.gen";
 import { CONNECTION_STATE_LABELS } from "@/shared/lib/connection-status";
+import { AlertIcon, CheckIcon, LockIcon } from "@/shared/ui/icons";
 import type { ConnectionState } from "../model/provider-types";
 
 type RunStatus = components["schemas"]["RunStatus"];
@@ -17,11 +17,11 @@ const STATE_PILL_STATUS: Record<ConnectionState, RunStatus> = {
 
 const STATE_MARKERS: Record<ConnectionState, ReactNode> = {
 	unverified: null,
-	ok: <Check aria-hidden="true" />,
-	degraded: <CircleAlert aria-hidden="true" />,
-	failing: <CircleAlert aria-hidden="true" />,
-	locked: <Lock aria-hidden="true" />,
-	unsupported: <CircleAlert aria-hidden="true" />,
+	ok: <CheckIcon aria-hidden="true" />,
+	degraded: <AlertIcon aria-hidden="true" />,
+	failing: <AlertIcon aria-hidden="true" />,
+	locked: <LockIcon aria-hidden="true" />,
+	unsupported: <AlertIcon aria-hidden="true" />,
 };
 
 export function StatusLight({ state }: { state: ConnectionState }) {

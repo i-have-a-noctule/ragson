@@ -1,12 +1,12 @@
-import {
-	ListTree,
-	type LucideIcon,
-	MessageSquareText,
-	PenLine,
-	Split,
-	Tags,
-} from "lucide-react";
 import type { components } from "@/shared/api/schema.gen";
+import {
+	type IconComponent,
+	ListTreeIcon,
+	MessageSquareTextIcon,
+	PenLineIcon,
+	SplitIcon,
+	TagsIcon,
+} from "@/shared/ui/icons";
 
 export type EnrichmentTechnique = components["schemas"]["EnrichmentTechnique"];
 export type EnrichmentTechniqueCatalog =
@@ -28,7 +28,7 @@ export const ENRICHMENT_ORDER: readonly EnrichmentTechnique[] = [
 
 export interface EnrichmentCopy {
 	label: string;
-	icon: LucideIcon;
+	icon: IconComponent;
 	summary: string;
 	goodFor: readonly string[];
 	watchOutFor: readonly string[];
@@ -39,7 +39,7 @@ export const ENRICHMENT_COPY: Readonly<
 > = {
 	routing: {
 		label: "Route",
-		icon: Split,
+		icon: SplitIcon,
 		summary: "Search only the folders the question needs.",
 		goodFor: [
 			"Large knowledge bases with clear top-level folders",
@@ -52,7 +52,7 @@ export const ENRICHMENT_COPY: Readonly<
 	},
 	rewriting: {
 		label: "Rewrite",
-		icon: PenLine,
+		icon: PenLineIcon,
 		summary: "Turn the question into a clear search query.",
 		goodFor: [
 			"Chatty or vague questions",
@@ -65,7 +65,7 @@ export const ENRICHMENT_COPY: Readonly<
 	},
 	decomposition: {
 		label: "Decompose",
-		icon: ListTree,
+		icon: ListTreeIcon,
 		summary: "Search each part of a question on its own.",
 		goodFor: [
 			"Questions that ask two or more things at once",
@@ -78,7 +78,7 @@ export const ENRICHMENT_COPY: Readonly<
 	},
 	expansion: {
 		label: "Expand",
-		icon: Tags,
+		icon: TagsIcon,
 		summary: "Add the related terms a document would use.",
 		goodFor: [
 			"Short keyword questions",
@@ -91,7 +91,7 @@ export const ENRICHMENT_COPY: Readonly<
 	},
 	hypothetical_answer: {
 		label: "Hypothetical answer",
-		icon: MessageSquareText,
+		icon: MessageSquareTextIcon,
 		summary: "Search with a short answer the model writes.",
 		goodFor: [
 			"Vector search, where an answer reads like the documents",

@@ -1,9 +1,9 @@
-import { ArrowLeftRight, Check } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { ArrowLeftRightIcon, CheckIcon } from "@/shared/ui/icons";
 import { SideDrawer } from "@/shared/ui/SideDrawer";
 import { useUpdateInfrastructureDefaults } from "../api/infrastructure-mutations";
 import type {
@@ -56,7 +56,7 @@ function DialogBody({
 					onChange={(event) => setCopiesData(event.target.checked)}
 				/>
 				<span className="check-box" aria-hidden="true">
-					<Check strokeWidth={3} />
+					<CheckIcon strokeWidth={3} />
 				</span>
 				<span className="check-row-text">
 					<span className="check-row-title is-large">
@@ -80,7 +80,7 @@ function DialogBody({
 					aria-busy={isSwitching || undefined}
 					onClick={() => void switchDatabase()}
 				>
-					<ArrowLeftRight size={14} aria-hidden="true" />
+					<ArrowLeftRightIcon size={14} aria-hidden="true" />
 					{isSwitching ? "Switching" : "Switch database"}
 				</Button>
 			</div>

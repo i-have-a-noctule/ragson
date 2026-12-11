@@ -1,4 +1,4 @@
-import { ExternalLink } from "lucide-react";
+import { ExternalLinkIcon } from "@/shared/ui/icons";
 import {
 	describeBenchmarkSource,
 	formatBenchmark,
@@ -22,7 +22,7 @@ export function BenchmarkLink({
 			title={`${describeBenchmarkSource(benchmark)}. Opens the ranking.`}
 		>
 			{formatBenchmark(benchmark)}
-			<ExternalLink size={11} aria-hidden="true" />
+			<ExternalLinkIcon size={11} aria-hidden="true" />
 		</a>
 	);
 }

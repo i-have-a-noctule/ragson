@@ -1,4 +1,3 @@
-import { ChevronDown } from "lucide-react";
 import {
 	LanguageModelPicker,
 	ModelName,
@@ -6,6 +5,7 @@ import {
 	type ProvidersState,
 } from "@/features/providers";
 import { Button } from "@/shared/ui/button";
+import { ChevronDownIcon } from "@/shared/ui/icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 
 interface ContenderModelPickerProps {
@@ -53,7 +53,7 @@ export function ContenderModelPicker({
 					) : (
 						<span className="contender-model-name">Server default</span>
 					)}
-					<ChevronDown size={14} aria-hidden="true" />
+					<ChevronDownIcon size={14} aria-hidden="true" />
 				</Button>
 			</PopoverTrigger>
 			<PopoverContent className="contender-model-popover">

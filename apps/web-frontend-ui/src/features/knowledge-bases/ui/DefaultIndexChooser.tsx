@@ -1,7 +1,7 @@
-import { CircleAlert, LayoutGrid } from "lucide-react";
 import { useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
+import { AlertIcon, LayoutGridIcon } from "@/shared/ui/icons";
 import { describeIndex } from "../model/chunkers";
 import { indexRowKey } from "../model/index-catalog";
 import { displayNameOf } from "../model/knowledge-base-details";
@@ -55,7 +55,7 @@ export function DefaultIndexChooser({
 						data-active={index.is_default || undefined}
 					>
 						<span className="store-mark" aria-hidden="true">
-							<LayoutGrid size={16} />
+							<LayoutGridIcon size={16} />
 						</span>
 						<div className="store-row-text">
 							<span className="store-row-name">
@@ -80,7 +80,7 @@ export function DefaultIndexChooser({
 			</ul>
 			{failureMessage && (
 				<div className="row-problem" role="alert">
-					<CircleAlert aria-hidden="true" />
+					<AlertIcon aria-hidden="true" />
 					<p>{failureMessage}</p>
 				</div>
 			)}

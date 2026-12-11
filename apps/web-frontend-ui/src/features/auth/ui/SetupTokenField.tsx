@@ -1,5 +1,5 @@
-import { KeyRound } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
+import { KeyRoundIcon } from "@/shared/ui/icons";
 
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
@@ -29,7 +29,7 @@ export function SetupTokenField({
 	}, [caret]);
 	return (
 		<div className="field">
-			<Label htmlFor={id} icon={KeyRound}>
+			<Label htmlFor={id} icon={KeyRoundIcon}>
 				Setup token
 			</Label>
 			<Input

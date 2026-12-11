@@ -1,11 +1,11 @@
 import { useNavigate } from "@tanstack/react-router";
-import { Layers } from "lucide-react";
 import { useState } from "react";
 import { useRoleDefault } from "@/features/providers";
 import { isNotFound, messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { BackLink } from "@/shared/ui/BackLink";
 import { Button } from "@/shared/ui/button";
+import { LayersIcon } from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import {
@@ -215,7 +215,7 @@ export function KnowledgeBaseCreatePage({
 				<BackLink to="/knowledge-bases" label="Knowledge bases" />
 			)}
 			<PageHeader
-				icon={Layers}
+				icon={LayersIcon}
 				title={title}
 				titleId="knowledge-base-create-title"
 				description="5 steps. After you publish, you can leave and continue later from Knowledge bases."

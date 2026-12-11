@@ -1,7 +1,7 @@
 import type { UseQueryResult } from "@tanstack/react-query";
-import { Grid3x3, Info } from "lucide-react";
 import { formatPercent } from "@/shared/lib/format";
 import { IconButton } from "@/shared/ui/IconButton";
+import { Grid3x3Icon, InfoIcon } from "@/shared/ui/icons";
 import { Panel, PanelGrid } from "@/shared/ui/Panel";
 import {
 	duelKey,
@@ -88,12 +88,12 @@ function ReportPanels({
 			/>
 			{contenders.length > 1 && (
 				<Panel
-					icon={Grid3x3}
+					icon={Grid3x3Icon}
 					title="Head to head: share of cases the row wins"
 					titleId="experiment-head-to-head-title"
 					aside={
 						<IconButton
-							icon={Info}
+							icon={InfoIcon}
 							label={WINNER_EXPLAINER_LABEL}
 							onClick={onExplainWinner}
 						/>

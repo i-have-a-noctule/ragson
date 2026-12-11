@@ -1,27 +1,27 @@
-import {
-	Boxes,
-	Coins,
-	Eraser,
-	Globe,
-	KeyRound,
-	type LucideIcon,
-	TextCursorInput,
-} from "lucide-react";
 import type { ChangeEvent } from "react";
 import { Button } from "@/shared/ui/button";
+import {
+	BoxesIcon,
+	CoinsIcon,
+	EraserIcon,
+	GlobeIcon,
+	type IconComponent,
+	KeyRoundIcon,
+	TextCursorInputIcon,
+} from "@/shared/ui/icons";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { Textarea } from "@/shared/ui/textarea";
 import { isSecretField, secretPlaceholderFor } from "../model/connection-form";
 import type { CredentialFieldView } from "../model/provider-types";
 
-const FIELD_ICONS: Record<CredentialFieldView["kind"], LucideIcon> = {
-	text: TextCursorInput,
-	url: Globe,
-	secret: KeyRound,
-	json_secret: KeyRound,
-	model_list: Boxes,
-	model_prices: Coins,
+const FIELD_ICONS: Record<CredentialFieldView["kind"], IconComponent> = {
+	text: TextCursorInputIcon,
+	url: GlobeIcon,
+	secret: KeyRoundIcon,
+	json_secret: KeyRoundIcon,
+	model_list: BoxesIcon,
+	model_prices: CoinsIcon,
 };
 
 const SERVICE_ACCOUNT_TEXTAREA_ROWS = 5;
@@ -154,7 +154,7 @@ export function CredentialInput({
 					variant="text"
 					onClick={() => onSecretClear(field.name)}
 				>
-					<Eraser size={14} aria-hidden="true" />
+					<EraserIcon size={14} aria-hidden="true" />
 					Clear saved value
 				</Button>
 			)}

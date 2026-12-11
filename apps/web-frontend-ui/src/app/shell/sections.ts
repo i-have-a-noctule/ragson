@@ -1,14 +1,14 @@
 import {
-	Bot,
-	Database,
-	FlaskConical,
-	Layers,
-	type LucideIcon,
-	Plug,
-	ScrollText,
-	Server,
-	SlidersHorizontal,
-} from "lucide-react";
+	AgentIcon,
+	DatabaseIcon,
+	FlaskIcon,
+	type IconComponent,
+	LayersIcon,
+	PlugIcon,
+	ScrollTextIcon,
+	ServerIcon,
+	SlidersIcon,
+} from "@/shared/ui/icons";
 
 export type SectionPath =
 	| "/experiments"
@@ -28,7 +28,7 @@ export interface SectionInfo {
 	description: string;
 	group: SectionGroup;
 	shortcutKey: string;
-	Icon: LucideIcon;
+	Icon: IconComponent;
 }
 
 export const SECTIONS: SectionInfo[] = [
@@ -38,7 +38,7 @@ export const SECTIONS: SectionInfo[] = [
 		description: "Compare architectures",
 		group: "Run",
 		shortcutKey: "1",
-		Icon: FlaskConical,
+		Icon: FlaskIcon,
 	},
 	{
 		path: "/knowledge-bases",
@@ -46,7 +46,7 @@ export const SECTIONS: SectionInfo[] = [
 		description: "Indexed documents",
 		group: "Data",
 		shortcutKey: "2",
-		Icon: Layers,
+		Icon: LayersIcon,
 	},
 	{
 		path: "/testsets",
@@ -54,7 +54,7 @@ export const SECTIONS: SectionInfo[] = [
 		description: "Test cases to score",
 		group: "Data",
 		shortcutKey: "3",
-		Icon: Database,
+		Icon: DatabaseIcon,
 	},
 	{
 		path: "/strategies",
@@ -62,7 +62,7 @@ export const SECTIONS: SectionInfo[] = [
 		description: "RAG pipelines to tune",
 		group: "Configure",
 		shortcutKey: "4",
-		Icon: SlidersHorizontal,
+		Icon: SlidersIcon,
 	},
 	{
 		path: "/providers",
@@ -70,7 +70,7 @@ export const SECTIONS: SectionInfo[] = [
 		description: "LLMs & embeddings",
 		group: "Configure",
 		shortcutKey: "5",
-		Icon: Plug,
+		Icon: PlugIcon,
 	},
 	{
 		path: "/infrastructure",
@@ -78,7 +78,7 @@ export const SECTIONS: SectionInfo[] = [
 		description: "Vector, lexical & graph stores",
 		group: "Configure",
 		shortcutKey: "6",
-		Icon: Server,
+		Icon: ServerIcon,
 	},
 	{
 		path: "/prompts",
@@ -86,7 +86,7 @@ export const SECTIONS: SectionInfo[] = [
 		description: "Answer approaches",
 		group: "Configure",
 		shortcutKey: "8",
-		Icon: ScrollText,
+		Icon: ScrollTextIcon,
 	},
 	{
 		path: "/mcp",
@@ -94,7 +94,7 @@ export const SECTIONS: SectionInfo[] = [
 		description: "Connect coding agents",
 		group: "Agents",
 		shortcutKey: "7",
-		Icon: Bot,
+		Icon: AgentIcon,
 	},
 ];
 

@@ -31,7 +31,17 @@
 	"linter": {
 		"enabled": true,
 		"rules": {
-			"preset": "recommended"
+			"preset": "recommended",
+			"style": {
+				"noRestrictedImports": {
+					"level": "error",
+					"options": {
+						"paths": {
+							"lucide-react": "Import icons from @/shared/ui/icons. It is the one place that owns every icon (ICONS.md)."
+						}
+					}
+				}
+			}
 		}
 	},
 	"javascript": {
@@ -56,9 +66,23 @@
 			}
 		},
 		{
-			"includes": ["**/src/shared/styles/**"],
+			"includes": [
+				"**/src/shared/styles/**"
+			],
 			"linter": {
 				"enabled": false
+			}
+		},
+		{
+			"includes": [
+				"**/src/shared/ui/icons/**"
+			],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": "off"
+					}
+				}
 			}
 		}
 	]

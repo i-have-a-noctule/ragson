@@ -1,7 +1,11 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Check, Rocket, X } from "lucide-react";
-
 import { IconButton } from "@/shared/ui/IconButton";
+import {
+	ArrowRightIcon,
+	CheckIcon,
+	RocketIcon,
+	XIcon,
+} from "@/shared/ui/icons";
 import { Meter } from "@/shared/ui/Panel";
 import { useOnboardingHidden } from "./onboarding-state";
 import type { OnboardingStep } from "./onboarding-steps";
@@ -24,13 +28,13 @@ function OnboardingStepLink({
 			aria-current={isCurrent ? "step" : undefined}
 		>
 			<span className="rail-onboarding-marker" aria-hidden="true">
-				{step.state === "done" ? <Check /> : position}
+				{step.state === "done" ? <CheckIcon /> : position}
 			</span>
 			<span className="rail-onboarding-label">
 				{step.label}
 				{step.state === "done" && <span className="sr-only">, done</span>}
 			</span>
-			{isCurrent && <ArrowRight aria-hidden="true" />}
+			{isCurrent && <ArrowRightIcon aria-hidden="true" />}
 		</Link>
 	);
 }
@@ -57,7 +61,7 @@ function OnboardingSteps({
 					isLabelVisible={false}
 				>
 					<Link {...currentStep.link} className="rail-item">
-						<Rocket aria-hidden="true" />
+						<RocketIcon aria-hidden="true" />
 						<span className="sr-only">
 							Get started, {countLabel}: {currentStep.label}
 						</span>
@@ -73,11 +77,11 @@ function OnboardingSteps({
 		>
 			<div className="rail-onboarding-head">
 				<h2 className="rail-group-label" id="rail-onboarding-title">
-					<Rocket aria-hidden="true" />
+					<RocketIcon aria-hidden="true" />
 					Get started
 					<span className="rail-onboarding-count">{countLabel}</span>
 				</h2>
-				<IconButton icon={X} label="Hide get started" onClick={hide} />
+				<IconButton icon={XIcon} label="Hide get started" onClick={hide} />
 			</div>
 			<Meter
 				fraction={doneCount / steps.length}

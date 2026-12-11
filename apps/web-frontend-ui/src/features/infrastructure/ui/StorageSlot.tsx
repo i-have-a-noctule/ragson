@@ -1,18 +1,3 @@
-import {
-	Activity,
-	ArrowLeftRight,
-	ArrowRight,
-	Boxes,
-	ChevronRight,
-	CircleAlert,
-	Database,
-	type LucideIcon,
-	Network,
-	Pencil,
-	Plus,
-	TextSearch,
-} from "lucide-react";
-
 import { StatusBadge } from "@/features/providers";
 import { problemOf } from "@/shared/lib/connection-status";
 import { formatMs } from "@/shared/lib/format";
@@ -25,6 +10,20 @@ import {
 } from "@/shared/ui/collapsible";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { IconButton } from "@/shared/ui/IconButton";
+import {
+	ActivityIcon,
+	AlertIcon,
+	ArrowLeftRightIcon,
+	ArrowRightIcon,
+	BoxesIcon,
+	ChevronRightIcon,
+	DatabaseIcon,
+	type IconComponent,
+	NetworkIcon,
+	PencilIcon,
+	PlusIcon,
+	TextSearchIcon,
+} from "@/shared/ui/icons";
 import { Section } from "@/shared/ui/Section";
 import { KIND_LABELS } from "../model/infrastructure-catalog";
 import {
@@ -44,11 +43,11 @@ import { STORAGE_LOGOS } from "../model/storage-logos";
 import { useConnectionActions } from "./ConnectionControls";
 import { SupportedVersions } from "./SupportedVersions";
 
-export const KIND_ICONS: Record<InfrastructureKind, LucideIcon> = {
-	vector_store: Boxes,
-	database: Database,
-	graph_store: Network,
-	lexical_store: TextSearch,
+export const KIND_ICONS: Record<InfrastructureKind, IconComponent> = {
+	vector_store: BoxesIcon,
+	database: DatabaseIcon,
+	graph_store: NetworkIcon,
+	lexical_store: TextSearchIcon,
 };
 
 export const kindWithArticle = (kind: InfrastructureKind) =>
@@ -72,7 +71,7 @@ export function StoreProblem({
 	return (
 		<div className="store-problem">
 			<div className="row-problem">
-				<CircleAlert aria-hidden="true" />
+				<AlertIcon aria-hidden="true" />
 				<p>
 					<span className="row-problem-text">{problem.summary}</span>
 					{connection.editable && (
@@ -81,14 +80,14 @@ export function StoreProblem({
 							variant="text"
 							onClick={() => onEdit(connection)}
 						>
-							<Pencil size={14} aria-hidden="true" />
+							<PencilIcon size={14} aria-hidden="true" />
 							Edit connection
 						</Button>
 					)}
 					{!connection.editable && onDetails && (
 						<Button type="button" variant="text" onClick={onDetails}>
 							View details
-							<ArrowRight size={14} aria-hidden="true" />
+							<ArrowRightIcon size={14} aria-hidden="true" />
 						</Button>
 					)}
 				</p>
@@ -161,11 +160,11 @@ function ActiveStore({
 					aria-describedby={slotTitleId}
 					onClick={onChange}
 				>
-					<ArrowLeftRight size={14} aria-hidden="true" />
+					<ArrowLeftRightIcon size={14} aria-hidden="true" />
 					Change
 				</Button>
 				<IconButton
-					icon={Activity}
+					icon={ActivityIcon}
 					label={actions.isTesting ? "Testing connection" : "Test connection"}
 					disabled={actions.isTesting || isLocked}
 					aria-busy={actions.isTesting || undefined}
@@ -173,7 +172,7 @@ function ActiveStore({
 					onClick={() => void actions.test()}
 				/>
 				<IconButton
-					icon={ChevronRight}
+					icon={ChevronRightIcon}
 					label="Details"
 					aria-describedby={slotTitleId}
 					onClick={onDetails}
@@ -182,7 +181,7 @@ function ActiveStore({
 			<StoreProblem connection={connection} onEdit={onEdit} />
 			{actions.error && (
 				<div className="row-problem" role="alert">
-					<CircleAlert aria-hidden="true" />
+					<AlertIcon aria-hidden="true" />
 					<p>{actions.error}</p>
 				</div>
 			)}
@@ -256,7 +255,7 @@ export function StorageSlot({
 							/>
 						)}
 						{otherConnectionsLabel(standby.length, standbyProblems.length)}
-						<ArrowRight size={14} aria-hidden="true" />
+						<ArrowRightIcon size={14} aria-hidden="true" />
 					</Button>
 				)
 			}
@@ -281,7 +280,7 @@ export function StorageSlot({
 								variant="secondary"
 								onClick={() => onChoose(kind)}
 							>
-								<ArrowLeftRight size={14} aria-hidden="true" />
+								<ArrowLeftRightIcon size={14} aria-hidden="true" />
 								Choose {kindWithArticle(kind)}
 							</Button>
 						) : (
@@ -290,7 +289,7 @@ export function StorageSlot({
 								variant="secondary"
 								onClick={() => onAdd(kind)}
 							>
-								<Plus size={14} aria-hidden="true" />
+								<PlusIcon size={14} aria-hidden="true" />
 								Add {kindWithArticle(kind)}
 							</Button>
 						)

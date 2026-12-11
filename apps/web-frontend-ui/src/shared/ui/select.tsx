@@ -1,7 +1,7 @@
-import { CheckIcon, ChevronDownIcon } from "lucide-react";
 import { Select as SelectPrimitive } from "radix-ui";
 import type * as React from "react";
 import { cn } from "@/shared/lib/cn";
+import { CheckIcon, ChevronDownIcon } from "@/shared/ui/icons";
 
 const SELECT_GAP_PX = 4;
 

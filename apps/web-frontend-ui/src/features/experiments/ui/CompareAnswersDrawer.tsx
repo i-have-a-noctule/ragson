@@ -1,19 +1,4 @@
 import { Link } from "@tanstack/react-router";
-import {
-	ArrowRight,
-	Check,
-	CircleAlert,
-	CircleHelp,
-	Clock,
-	Coins,
-	FileText,
-	ListTree,
-	type LucideIcon,
-	MessageSquare,
-	Scale,
-	Target,
-	X,
-} from "lucide-react";
 import type { ReactNode } from "react";
 import { formatCost, formatScore } from "@/shared/lib/format";
 import { Button } from "@/shared/ui/button";
@@ -22,6 +7,21 @@ import {
 	CollapsibleContent,
 	CollapsibleTrigger,
 } from "@/shared/ui/collapsible";
+import {
+	AlertIcon,
+	ArrowRightIcon,
+	CheckIcon,
+	CircleHelpIcon,
+	ClockIcon,
+	CoinsIcon,
+	DocumentIcon,
+	GaugeIcon,
+	type IconComponent,
+	ListTreeIcon,
+	MessageSquareIcon,
+	ScaleIcon,
+	XIcon,
+} from "@/shared/ui/icons";
 import { Section } from "@/shared/ui/Section";
 import { SideDrawer } from "@/shared/ui/SideDrawer";
 import type { RunAuditSearch } from "../model/experiment-detail-search";
@@ -41,12 +41,12 @@ import { formatStageTime } from "../model/stage-latency";
 import { AnswerText } from "./AnswerText";
 import { ContenderEnrichment } from "./ContenderEnrichment";
 
-const VERDICT_ICONS: Record<QuestionVerdict, LucideIcon> = {
-	correct: Check,
-	wrong: X,
-	not_judged: CircleHelp,
-	failed: CircleAlert,
-	pending: Clock,
+const VERDICT_ICONS: Record<QuestionVerdict, IconComponent> = {
+	correct: CheckIcon,
+	wrong: XIcon,
+	not_judged: CircleHelpIcon,
+	failed: AlertIcon,
+	pending: ClockIcon,
 };
 
 function VerdictTag({ verdict }: { verdict: QuestionVerdict }) {
@@ -68,7 +68,7 @@ function ScoreRows({ rows }: { rows: readonly ScoreRow[] }) {
 					<dd className="mc-mono" data-error={row.error ? true : undefined}>
 						{row.error ? (
 							<>
-								<CircleAlert size={12} aria-hidden="true" />
+								<AlertIcon size={12} aria-hidden="true" />
 								{row.error}
 							</>
 						) : (
@@ -85,7 +85,7 @@ function DetailHeading({
 	icon: Icon,
 	children,
 }: {
-	icon: LucideIcon;
+	icon: IconComponent;
 	children: ReactNode;
 }) {
 	return (
@@ -102,20 +102,20 @@ function RunDetails({ inspected }: { inspected: InspectedRun }) {
 		<div className="question-inspector">
 			{inspected.judgeRows.length > 0 && (
 				<div className="inspector-part">
-					<DetailHeading icon={Scale}>Judge</DetailHeading>
+					<DetailHeading icon={ScaleIcon}>Judge</DetailHeading>
 					<ScoreRows rows={inspected.judgeRows} />
 				</div>
 			)}
 			{inspected.metricRows.length > 0 && (
 				<div className="inspector-part">
-					<DetailHeading icon={Target}>Metrics</DetailHeading>
+					<DetailHeading icon={GaugeIcon}>Metrics</DetailHeading>
 					<ScoreRows rows={inspected.metricRows} />
 					<p className="hint">Hover a metric for the reason of its value.</p>
 				</div>
 			)}
 			{inspected.passages.length > 0 && (
 				<div className="inspector-part">
-					<DetailHeading icon={FileText}>
+					<DetailHeading icon={DocumentIcon}>
 						{`${inspected.passages.length} passages sent to the model`}
 					</DetailHeading>
 					<ol className="inspector-passages scroll-visible">
@@ -132,7 +132,7 @@ function RunDetails({ inspected }: { inspected: InspectedRun }) {
 			)}
 			{inspected.stageTimes.length > 0 && (
 				<div className="inspector-part">
-					<DetailHeading icon={Clock}>Stage times</DetailHeading>
+					<DetailHeading icon={ClockIcon}>Stage times</DetailHeading>
 					<dl className="inspector-scores">
 						{inspected.stageTimes.map((stage) => (
 							<div key={stage.component}>
@@ -190,15 +190,15 @@ function ContenderAnswer({
 					{inspected.latencyMs !== null && (
 						<p className="compared-answer-meta">
 							<span>
-								<Clock size={12} aria-hidden="true" />
+								<ClockIcon size={12} aria-hidden="true" />
 								{formatStageTime(inspected.latencyMs)}
 							</span>
 							<span>
-								<Coins size={12} aria-hidden="true" />
+								<CoinsIcon size={12} aria-hidden="true" />
 								{formatCost(inspected.costUsd)}
 							</span>
 							<span>
-								<FileText size={12} aria-hidden="true" />
+								<DocumentIcon size={12} aria-hidden="true" />
 								{inspected.passages.length} passages
 							</span>
 						</p>
@@ -215,9 +215,9 @@ function ContenderAnswer({
 							}}
 							search={auditLink.search}
 						>
-							<ListTree size={14} aria-hidden="true" />
+							<ListTreeIcon size={14} aria-hidden="true" />
 							Audit this answer
-							<ArrowRight size={14} aria-hidden="true" />
+							<ArrowRightIcon size={14} aria-hidden="true" />
 						</Link>
 					</Button>
 					{(inspected.judgeRows.length > 0 ||
@@ -271,14 +271,14 @@ export function CompareAnswersDrawer({
 			{caseResult && evaluationCase && (
 				<>
 					<Section
-						icon={MessageSquare}
+						icon={MessageSquareIcon}
 						title="Question"
 						titleId="compare-question-title"
 					>
 						<p className="inspector-question">{evaluationCase.question}</p>
 					</Section>
 					<Section
-						icon={Target}
+						icon={GaugeIcon}
 						title="Expected answer"
 						titleId="compare-expected-title"
 					>
@@ -287,7 +287,11 @@ export function CompareAnswersDrawer({
 							<p className="hint mc-mono">{expectedSourcePaths.join(" · ")}</p>
 						)}
 					</Section>
-					<Section icon={Scale} title="Answers" titleId="compare-answers-title">
+					<Section
+						icon={ScaleIcon}
+						title="Answers"
+						titleId="compare-answers-title"
+					>
 						<div className="compared-answers">
 							{contenders.map((contender) => (
 								<ContenderAnswer

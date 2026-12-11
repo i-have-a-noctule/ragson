@@ -1,9 +1,9 @@
-import { Database, Hammer } from "lucide-react";
 import { type SyntheticEvent, useId, useState } from "react";
 import { type ProviderSelection, useProviders } from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { DatabaseIcon, HammerIcon } from "@/shared/ui/icons";
 import { StepBar } from "@/shared/ui/StepBar";
 import { useBuildIndex } from "../api/knowledge-base-mutations";
 import { useHoldsSpreadsheet } from "../api/knowledge-base-queries";
@@ -68,7 +68,7 @@ export function IndexStep({
 					<CreationStepHeading
 						step="index"
 						titleId="index-step-title"
-						icon={Database}
+						icon={DatabaseIcon}
 					>
 						Build the default index
 					</CreationStepHeading>
@@ -94,7 +94,7 @@ export function IndexStep({
 								aria-busy={isStarting || undefined}
 								aria-describedby={isBlocked ? readinessHintId : undefined}
 							>
-								<Hammer size={14} aria-hidden="true" />
+								<HammerIcon size={14} aria-hidden="true" />
 								{isStarting ? "Starting build" : "Build index"}
 							</Button>
 						</>

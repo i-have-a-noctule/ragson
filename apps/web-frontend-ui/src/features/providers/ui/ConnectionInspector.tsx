@@ -1,11 +1,3 @@
-import {
-	Boxes,
-	LayoutDashboard,
-	Link,
-	ShieldCheck,
-	Trash2,
-	Users,
-} from "lucide-react";
 import { Tabs as TabsPrimitive } from "radix-ui";
 import { Fragment, useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
@@ -13,6 +5,14 @@ import { formatDateTime } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
+import {
+	BoxesIcon,
+	LayoutDashboardIcon,
+	LinkIcon,
+	ShieldCheckIcon,
+	TrashIcon,
+	UsersIcon,
+} from "@/shared/ui/icons";
 import {
 	useDeleteProviderConnection,
 	useTestProviderConnection,
@@ -38,7 +38,10 @@ const VIEW_LABELS: Record<ProviderView, string> = {
 	models: "Models",
 };
 
-const VIEW_ICONS = { overview: LayoutDashboard, models: Boxes } as const;
+const VIEW_ICONS = {
+	overview: LayoutDashboardIcon,
+	models: BoxesIcon,
+} as const;
 
 const isProviderView = (value: string): value is ProviderView =>
 	PROVIDER_VIEWS.some((candidate) => candidate === value);
@@ -146,7 +149,7 @@ export function ConnectionInspector({
 					{connection.editable && (
 						<>
 							<ConfirmButton
-								labelIcon={Trash2}
+								labelIcon={TrashIcon}
 								label="Delete"
 								confirmLabel="Delete for good"
 								confirmNote="Role defaults that use it are cleared."
@@ -213,7 +216,7 @@ export function ConnectionInspector({
 				<div className="inspector-grid">
 					<section className="inspector-card" aria-labelledby="checks-title">
 						<h2 className="inspector-card-title" id="checks-title">
-							<ShieldCheck className="title-icon" aria-hidden="true" />
+							<ShieldCheckIcon className="title-icon" aria-hidden="true" />
 							Capabilities
 						</h2>
 						<ConnectionCheckList
@@ -223,7 +226,7 @@ export function ConnectionInspector({
 					</section>
 					<section className="inspector-card" aria-labelledby="roles-title">
 						<h2 className="inspector-card-title" id="roles-title">
-							<Users className="title-icon" aria-hidden="true" />
+							<UsersIcon className="title-icon" aria-hidden="true" />
 							Default for
 						</h2>
 						{connection.default_for_roles.length > 0 ? (
@@ -246,7 +249,7 @@ export function ConnectionInspector({
 						aria-labelledby="connection-title"
 					>
 						<h2 className="inspector-card-title" id="connection-title">
-							<Link className="title-icon" aria-hidden="true" />
+							<LinkIcon className="title-icon" aria-hidden="true" />
 							Connection
 						</h2>
 						<ConnectionFacts

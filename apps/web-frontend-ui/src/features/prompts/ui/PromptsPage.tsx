@@ -1,13 +1,4 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import {
-	Calendar,
-	FileText,
-	Pencil,
-	Plus,
-	ScrollText,
-	Tag,
-	Trash2,
-} from "lucide-react";
 import { useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { batchFailureMessage } from "@/shared/lib/batch-delete";
@@ -22,6 +13,15 @@ import {
 } from "@/shared/ui/DataTable";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { IconButton } from "@/shared/ui/IconButton";
+import {
+	CalendarIcon,
+	DocumentIcon,
+	PencilIcon,
+	PlusIcon,
+	ScrollTextIcon,
+	TagIcon,
+	TrashIcon,
+} from "@/shared/ui/icons";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { StatTile, StatTiles } from "@/shared/ui/StatTile";
 import { useDeletePrompts } from "../api/prompt-mutations";
@@ -39,7 +39,7 @@ const PROMPT_COLUMNS: DataTableColumn<PromptEntry>[] = [
 	{
 		id: "name",
 		header: "Name",
-		icon: Tag,
+		icon: TagIcon,
 		fill: true,
 		sortValue: (prompt) => prompt.name,
 		cell: (prompt) => (
@@ -61,14 +61,14 @@ const PROMPT_COLUMNS: DataTableColumn<PromptEntry>[] = [
 	{
 		id: "source",
 		header: "Source",
-		icon: FileText,
+		icon: DocumentIcon,
 		sortValue: (prompt) => SOURCE_LABELS[prompt.source],
 		cell: (prompt) => SOURCE_LABELS[prompt.source],
 	},
 	{
 		id: "updated",
 		header: "Updated",
-		icon: Calendar,
+		icon: CalendarIcon,
 		align: "end",
 		firstDirection: "descending",
 		sortValue: (prompt) => prompt.updated_at ?? "",
@@ -110,14 +110,14 @@ export function PromptsPage() {
 	return (
 		<div className="workspace-section">
 			<PageHeader
-				icon={ScrollText}
+				icon={ScrollTextIcon}
 				title="Prompts"
 				titleId="prompts-title"
 				description="How the answer model is told to work toward its answer. The answer rules stay the same for every approach."
 				actions={
 					<Button asChild variant="primary">
 						<Link to="/prompts/new">
-							<Plus size={14} aria-hidden="true" />
+							<PlusIcon size={14} aria-hidden="true" />
 							New prompt
 						</Link>
 					</Button>
@@ -126,11 +126,15 @@ export function PromptsPage() {
 			{entries && (
 				<StatTiles label="Prompt totals">
 					<StatTile
-						icon={ScrollText}
+						icon={ScrollTextIcon}
 						label="Approaches"
 						value={formatInt(entries.length)}
 					/>
-					<StatTile icon={Tag} label="Saved" value={formatInt(savedCount)} />
+					<StatTile
+						icon={TagIcon}
+						label="Saved"
+						value={formatInt(savedCount)}
+					/>
 				</StatTiles>
 			)}
 			{failureMessage && <Alert>{failureMessage}</Alert>}
@@ -148,7 +152,7 @@ export function PromptsPage() {
 				}
 				onRetry={() => void prompts.refetch()}
 				empty={
-					<EmptyState icon={ScrollText} title="No prompts">
+					<EmptyState icon={ScrollTextIcon} title="No prompts">
 						The built-in approaches show here once the server answers.
 					</EmptyState>
 				}
@@ -157,7 +161,7 @@ export function PromptsPage() {
 					isSavedPrompt(prompt) ? (
 						<span className="data-table-row-actions">
 							<IconButton
-								icon={Pencil}
+								icon={PencilIcon}
 								label={`Edit ${prompt.name}`}
 								onClick={() =>
 									void navigate({
@@ -167,7 +171,7 @@ export function PromptsPage() {
 								}
 							/>
 							<ConfirmButton
-								icon={Trash2}
+								icon={TrashIcon}
 								variant="text"
 								tone="danger"
 								label={`Delete ${prompt.name}`}
@@ -185,7 +189,7 @@ export function PromptsPage() {
 						<ConfirmButton
 							variant="quiet"
 							tone="danger"
-							labelIcon={Trash2}
+							labelIcon={TrashIcon}
 							label={`Delete ${formatInt(selected.length)}`}
 							confirmLabel={`Delete ${formatInt(selected.length)} for good`}
 							onConfirm={async () => {

@@ -1,9 +1,14 @@
 import type { UseQueryResult } from "@tanstack/react-query";
-import { Grid3x3, Info, LayoutGrid, Target } from "lucide-react";
 import { categoryLabel } from "@/features/testsets";
 import { formatPercent } from "@/shared/lib/format";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { IconButton } from "@/shared/ui/IconButton";
+import {
+	GaugeIcon,
+	Grid3x3Icon,
+	InfoIcon,
+	LayoutGridIcon,
+} from "@/shared/ui/icons";
 import { Label } from "@/shared/ui/label";
 import { Meter, Panel, PanelGrid } from "@/shared/ui/Panel";
 import {
@@ -60,7 +65,7 @@ function CategoryMatrix({
 			<caption className="sr-only">{label}</caption>
 			<TableHeader>
 				<TableRow>
-					<TableHead scope="col" icon={LayoutGrid}>
+					<TableHead scope="col" icon={LayoutGridIcon}>
 						Category
 					</TableHead>
 					{experiment.contenders.map((contender) => (
@@ -140,7 +145,7 @@ export function CategoriesView({
 	const metricRows = categoryMatrix(experiment, metricColumn.metric);
 	if (metricRows.length === 0)
 		return (
-			<EmptyState icon={LayoutGrid} title="This test set has no categories">
+			<EmptyState icon={LayoutGridIcon} title="This test set has no categories">
 				Give the test set cases a category to compare the contenders per
 				category.
 			</EmptyState>
@@ -149,12 +154,12 @@ export function CategoriesView({
 	return (
 		<PanelGrid label="Categories">
 			<Panel
-				icon={Target}
+				icon={GaugeIcon}
 				title={`${metricColumn.label} per category`}
 				titleId="experiment-category-metric-title"
 				aside={
 					<span className="category-metric-picker">
-						<Label htmlFor="experiment-category-metric" icon={Target}>
+						<Label htmlFor="experiment-category-metric" icon={GaugeIcon}>
 							Metric
 						</Label>
 						<Select
@@ -173,7 +178,7 @@ export function CategoriesView({
 							</SelectContent>
 						</Select>
 						<IconButton
-							icon={Info}
+							icon={InfoIcon}
 							label={`How ${metricColumn.label} works`}
 							onClick={() => onExplain(metricColumn.metric)}
 						/>
@@ -195,7 +200,7 @@ export function CategoriesView({
 			</Panel>
 			{isTournament && (
 				<Panel
-					icon={Grid3x3}
+					icon={Grid3x3Icon}
 					title="Win rate per category"
 					titleId="experiment-category-win-rate-title"
 				>

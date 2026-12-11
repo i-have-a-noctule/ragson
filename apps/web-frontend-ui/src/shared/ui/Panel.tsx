@@ -1,10 +1,10 @@
-import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import type { IconComponent } from "@/shared/ui/icons";
 
 export type PanelSpan = 3 | 4 | 5 | 6 | 7 | 8 | 9 | 12;
 
 interface PanelProps {
-	icon: LucideIcon;
+	icon: IconComponent;
 	title: ReactNode;
 	titleId?: string;
 	span?: PanelSpan;

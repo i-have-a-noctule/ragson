@@ -1,9 +1,8 @@
-import { Play, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { Tabs as TabsPrimitive } from "radix-ui";
 import { useState } from "react";
-
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { PlayIcon, RotateCcwIcon, SlidersIcon } from "@/shared/ui/icons";
 import { Section } from "@/shared/ui/Section";
 import type { ModelCall, ModelCallPlan } from "../model/model-calls";
 import {
@@ -140,7 +139,7 @@ export function ArchitectureDetail({
 
 	return (
 		<Section
-			icon={SlidersHorizontal}
+			icon={SlidersIcon}
 			title={catalog.label}
 			titleId="architecture-detail-title"
 			className="architecture-detail"
@@ -151,7 +150,7 @@ export function ArchitectureDetail({
 							{changedCount} changed for new contenders
 						</span>
 						<Button type="button" variant="quiet" onClick={restoreDefaults}>
-							<RotateCcw size={14} aria-hidden="true" />
+							<RotateCcwIcon size={14} aria-hidden="true" />
 							Restore defaults
 						</Button>
 					</div>
@@ -203,11 +202,11 @@ export function ArchitectureDetail({
 					aria-label={`${catalog.label} views`}
 				>
 					<TabsPrimitive.Trigger value="settings" className="view-tab">
-						<SlidersHorizontal size={14} aria-hidden="true" />
+						<SlidersIcon size={14} aria-hidden="true" />
 						Settings
 					</TabsPrimitive.Trigger>
 					<TabsPrimitive.Trigger value="explain" className="view-tab">
-						<Play size={14} aria-hidden="true" />
+						<PlayIcon size={14} aria-hidden="true" />
 						How it works
 					</TabsPrimitive.Trigger>
 				</TabsPrimitive.List>

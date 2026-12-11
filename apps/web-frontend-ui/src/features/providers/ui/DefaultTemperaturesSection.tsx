@@ -1,10 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { Check, Thermometer } from "lucide-react";
 import { useState } from "react";
-
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { CheckIcon, ThermometerIcon } from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import { Section } from "@/shared/ui/Section";
 import { NumberSetting } from "@/shared/ui/SettingCard";
@@ -74,7 +73,7 @@ function TemperatureSettings({ saved }: { saved: DefaultTemperatures }) {
 					aria-busy={updateTemperatures.isPending || undefined}
 					onClick={save}
 				>
-					<Check size={14} aria-hidden="true" />
+					<CheckIcon size={14} aria-hidden="true" />
 					{updateTemperatures.isPending ? "Saving" : "Save temperatures"}
 				</Button>
 			</div>
@@ -94,7 +93,7 @@ export function DefaultTemperaturesSection() {
 	const temperatures = useQuery(defaultTemperaturesQueryOptions());
 	return (
 		<Section
-			icon={Thermometer}
+			icon={ThermometerIcon}
 			title="Default temperatures"
 			titleId="default-temperatures-title"
 		>

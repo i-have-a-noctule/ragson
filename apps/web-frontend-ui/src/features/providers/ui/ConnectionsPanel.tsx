@@ -1,13 +1,3 @@
-import {
-	Activity,
-	ArrowRight,
-	CircleAlert,
-	Pencil,
-	Plug,
-	Plus,
-	Trash2,
-	Users,
-} from "lucide-react";
 import { useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { batchFailureMessage } from "@/shared/lib/batch-delete";
@@ -27,6 +17,16 @@ import {
 } from "@/shared/ui/DataTable";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { IconButton } from "@/shared/ui/IconButton";
+import {
+	ActivityIcon,
+	AlertIcon,
+	ArrowRightIcon,
+	PencilIcon,
+	PlugIcon,
+	PlusIcon,
+	TrashIcon,
+	UsersIcon,
+} from "@/shared/ui/icons";
 import { Section } from "@/shared/ui/Section";
 import {
 	useDeleteProviderConnections,
@@ -48,7 +48,7 @@ function TestButton({ connection }: { connection: ProviderConnectionView }) {
 	const isTesting = testConnection.isPending;
 	return (
 		<IconButton
-			icon={Activity}
+			icon={ActivityIcon}
 			label={
 				isTesting
 					? `Testing ${connection.display_name}`
@@ -74,7 +74,7 @@ function StatusCell({
 			<StatusBadge state={connection.status.state} />
 			{problem && (
 				<span className="row-problem">
-					<CircleAlert aria-hidden="true" />
+					<AlertIcon aria-hidden="true" />
 					<span>
 						<span className="row-problem-text" title={problem.summary}>
 							{problem.summary}
@@ -86,13 +86,13 @@ function StatusCell({
 						>
 							{connection.editable ? (
 								<>
-									<Pencil size={14} aria-hidden="true" />
+									<PencilIcon size={14} aria-hidden="true" />
 									Edit connection
 								</>
 							) : (
 								<>
 									View details
-									<ArrowRight size={14} aria-hidden="true" />
+									<ArrowRightIcon size={14} aria-hidden="true" />
 								</>
 							)}
 						</Button>
@@ -144,7 +144,7 @@ export function ConnectionsPanel({
 		{
 			id: "name",
 			header: "Connection",
-			icon: Plug,
+			icon: PlugIcon,
 			sortValue: (connection) => connection.display_name,
 			cell: (connection) => (
 				<span className="data-table-name">
@@ -170,7 +170,7 @@ export function ConnectionsPanel({
 		{
 			id: "usage",
 			header: "Used by",
-			icon: Users,
+			icon: UsersIcon,
 			sortValue: connectionUsage,
 			cell: (connection) => (
 				<span className="data-table-muted">{connectionUsage(connection)}</span>
@@ -179,7 +179,7 @@ export function ConnectionsPanel({
 		{
 			id: "status",
 			header: "Status",
-			icon: Activity,
+			icon: ActivityIcon,
 			sortValue: (connection) =>
 				CONNECTION_STATE_LABELS[connection.status.state],
 			cell: (connection) => (
@@ -189,7 +189,7 @@ export function ConnectionsPanel({
 	];
 	return (
 		<Section
-			icon={Plug}
+			icon={PlugIcon}
 			title={count === 1 ? "1 connection" : `${count} connections`}
 			titleId="connections-title"
 			aside={
@@ -224,7 +224,7 @@ export function ConnectionsPanel({
 				}
 				empty={
 					<EmptyState
-						icon={Plug}
+						icon={PlugIcon}
 						title="No connection yet"
 						action={
 							<Button
@@ -232,7 +232,7 @@ export function ConnectionsPanel({
 								variant="secondary"
 								onClick={onAddConnection}
 							>
-								<Plus size={14} aria-hidden="true" />
+								<PlusIcon size={14} aria-hidden="true" />
 								Add connection
 							</Button>
 						}
@@ -246,7 +246,7 @@ export function ConnectionsPanel({
 						<TestButton connection={connection} />
 						{connection.editable && (
 							<ConfirmButton
-								icon={Trash2}
+								icon={TrashIcon}
 								variant="text"
 								tone="danger"
 								label={`Delete ${connection.display_name}`}
@@ -270,7 +270,7 @@ export function ConnectionsPanel({
 								<ConfirmButton
 									variant="quiet"
 									tone="danger"
-									labelIcon={Trash2}
+									labelIcon={TrashIcon}
 									label={`Delete ${formatInt(selected.length)}`}
 									confirmLabel={`Delete ${formatInt(selected.length)} for good`}
 									confirmNote="Role defaults that use them are cleared."
@@ -286,7 +286,7 @@ export function ConnectionsPanel({
 									aria-busy={testConnections.isPending || undefined}
 									onClick={() => void test(connectionIds)}
 								>
-									<Activity size={14} aria-hidden="true" />
+									<ActivityIcon size={14} aria-hidden="true" />
 									{testConnections.isPending
 										? "Testing"
 										: `Test ${formatInt(selected.length)}`}

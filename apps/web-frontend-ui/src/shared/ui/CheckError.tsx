@@ -1,10 +1,10 @@
-import { CircleAlert } from "lucide-react";
 import { summarizeCheckError } from "@/shared/lib/connection-status";
 import {
 	Collapsible,
 	CollapsibleContent,
 	CollapsibleTrigger,
 } from "@/shared/ui/collapsible";
+import { AlertIcon } from "@/shared/ui/icons";
 
 interface CheckErrorProps {
 	error: string;
@@ -18,7 +18,7 @@ export function CheckError({ error, cause }: CheckErrorProps) {
 	return (
 		<div className="store-problem check-error">
 			<div className="row-problem">
-				<CircleAlert aria-hidden="true" />
+				<AlertIcon aria-hidden="true" />
 				<p>
 					<span className="row-problem-text">{cause?.title ?? summary}</span>
 				</p>

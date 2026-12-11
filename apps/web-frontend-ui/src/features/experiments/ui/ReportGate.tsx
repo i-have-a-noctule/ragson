@@ -1,9 +1,9 @@
 import type { UseQueryResult } from "@tanstack/react-query";
-import { RotateCcw } from "lucide-react";
 import type { ReactNode } from "react";
 import { isRetryable, messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { RotateCcwIcon } from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 
 /** Renders its children with the loaded data, else the brand loader or the error with Try again. */
@@ -27,7 +27,7 @@ export function ReportGate<Report>({
 					variant="quiet"
 					onClick={() => void query.refetch()}
 				>
-					<RotateCcw size={14} aria-hidden="true" />
+					<RotateCcwIcon size={14} aria-hidden="true" />
 					Try again
 				</Button>
 			)}

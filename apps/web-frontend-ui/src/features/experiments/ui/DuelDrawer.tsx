@@ -1,7 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import type { LucideIcon } from "lucide-react";
-import { CircleHelp, Equal, Trophy } from "lucide-react";
 import { formatCost, formatPercent } from "@/shared/lib/format";
+import {
+	CircleHelpIcon,
+	EqualIcon,
+	type IconComponent,
+	TrophyIcon,
+} from "@/shared/ui/icons";
 import { Section } from "@/shared/ui/Section";
 import { SideDrawer } from "@/shared/ui/SideDrawer";
 import {
@@ -134,7 +138,7 @@ function OutcomeSection({
 	titleId,
 	...table
 }: {
-	icon: LucideIcon;
+	icon: IconComponent;
 	title: string;
 	titleId: string;
 	outcomes: readonly DuelCase[];
@@ -189,7 +193,7 @@ function OpenDuelDrawer({
 					groups && (
 						<div className="section-stack">
 							<OutcomeSection
-								icon={Trophy}
+								icon={TrophyIcon}
 								title={`Won by ${firstName}`}
 								titleId="duel-first-wins"
 								outcomes={groups.firstWins}
@@ -197,7 +201,7 @@ function OpenDuelDrawer({
 								label={`Cases ${firstName} won`}
 							/>
 							<OutcomeSection
-								icon={Trophy}
+								icon={TrophyIcon}
 								title={`Won by ${secondName}`}
 								titleId="duel-second-wins"
 								outcomes={groups.secondWins}
@@ -205,7 +209,7 @@ function OpenDuelDrawer({
 								label={`Cases ${secondName} won`}
 							/>
 							<OutcomeSection
-								icon={Equal}
+								icon={EqualIcon}
 								title="Even"
 								titleId="duel-even"
 								outcomes={groups.even}
@@ -213,7 +217,7 @@ function OpenDuelDrawer({
 								label="Cases neither contender won"
 							/>
 							<OutcomeSection
-								icon={CircleHelp}
+								icon={CircleHelpIcon}
 								title="Not judged"
 								titleId="duel-not-judged"
 								outcomes={groups.notJudged}

@@ -1,6 +1,6 @@
-import { MessageSquareText } from "lucide-react";
 import { formatMs } from "@/shared/lib/format";
 import { CheckError } from "@/shared/ui/CheckError";
+import { MessageSquareTextIcon } from "@/shared/ui/icons";
 import { CONNECTION_FAILURE_COPY } from "../model/connection-failures";
 import { CAPABILITY_LABELS } from "../model/provider-roles";
 import type {
@@ -43,7 +43,7 @@ export function ConnectionCheckList({
 						)}
 						{check?.succeeded && check.answer != null && (
 							<p className="check-answer">
-								<MessageSquareText size={14} aria-hidden="true" />
+								<MessageSquareTextIcon size={14} aria-hidden="true" />
 								<span>
 									Answer: <q>{check.answer || "(empty)"}</q>
 								</span>

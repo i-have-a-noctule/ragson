@@ -1,9 +1,9 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Server } from "lucide-react";
 import { Alert } from "@/shared/ui/Alert";
 import { BackLink } from "@/shared/ui/BackLink";
 import { Button } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/EmptyState";
+import { ServerIcon } from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { useInfrastructure } from "../api/infrastructure-queries";
@@ -85,7 +85,7 @@ export function InfrastructureConnectionFormPage({
 			>
 				<ReturnLink target={target} />
 				<PageHeader
-					icon={Server}
+					icon={ServerIcon}
 					title={
 						connectionId
 							? `Edit ${connection?.display_name ?? "connection"}`
@@ -108,7 +108,7 @@ export function InfrastructureConnectionFormPage({
 			)}
 			{isMissing && (
 				<EmptyState
-					icon={Server}
+					icon={ServerIcon}
 					title="Connection not found"
 					action={
 						<Button asChild variant="secondary">

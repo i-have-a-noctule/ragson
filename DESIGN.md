@@ -69,12 +69,12 @@ Components read role tokens only, never palette names:
 
 One mapping, used everywhere (sidebar LEDs, top bar LEDs, status pills, KPI accents):
 
-| State | LED | Pill icon (lucide) | Color |
+| State | LED | Pill icon | Color |
 |---|---|---|---|
-| Healthy, completed, connected | Filled dot with a soft ring | `Check` | Signal Violet |
-| Running, building, syncing | Filled dot that pulses | `RefreshCw`, turning | Paper White |
-| Failed, unreachable, key rejected | Filled dot | `CircleAlert` | Signal Coral on `--tint-error` |
-| Queued, idle, not configured | Hollow ring | `Clock` | Smoke |
+| Healthy, completed, connected | Filled dot with a soft ring | `CheckIcon` | Signal Violet |
+| Running, building, syncing | Filled dot that pulses | `RefreshIcon`, turning | Paper White |
+| Failed, unreachable, key rejected | Filled dot | `AlertIcon` | Signal Coral on `--tint-error` |
+| Queued, idle, not configured | Hollow ring | `ClockIcon` | Smoke |
 
 Live Wire is never a status color.
 
@@ -146,23 +146,24 @@ Elevation tokens:
 
 ## 5. Iconography
 
-- Library: `lucide-react` only, at stroke 1.5 (set globally on `.lucide`).
+- Library: the Ragson icons in `shared/ui/icons` (`@/shared/ui/icons`), drawn from the bowler: a 1.5px line, the brim and the crown, and one signal part. **`ICONS.md` holds their rules, the full set and how to draw a new one; read it before you add or draw an icon.** Every icon comes from that one module: an icon that is not drawn yet is a `lucide-react` icon (stroke 1.5, set globally on `.lucide`) re-exported there, and no screen imports `lucide-react` itself.
+- Signal: the one signal part of a Ragson icon turns Signal Violet (Coral on a failure icon) at 20px and larger, such as the page-header tile. Smaller icons are one colour.
 - Sizes: 18px in navigation, 20px in the page-header icon tile, 16px in buttons and panel titles, 14px in labels, stats and pills, 12px inside chips.
 - Color: icons in labels use `--text-subtle`. The current section icon and healthy icons use `--accent-brand`. Error icons use `--status-error`.
 - Each section has one icon and uses it everywhere (sidebar, breadcrumb, page header, command palette):
 
 | Section | Icon |
 |---|---|
-| Experiments | `FlaskConical` |
-| Knowledge bases | `Layers` |
-| Testsets | `Database` |
-| Architectures | `SlidersHorizontal` |
-| Models | `Plug` |
-| Storage | `Server` |
-| Prompts | `ScrollText` |
-| MCP | `Bot` |
+| Experiments | `FlaskIcon` |
+| Knowledge bases | `LayersIcon` |
+| Testsets | `DatabaseIcon` |
+| Architectures | `SlidersIcon` |
+| Models | `PlugIcon` |
+| Storage | `ServerIcon` |
+| Prompts | `ScrollTextIcon` |
+| MCP | `AgentIcon` |
 
-- Common label icons: `Target` (scores), `Clock` (time and latency), `Hash` (counts and tokens), `FileText` (documents, sources), `LayoutGrid` (chunks), `Cpu` (models), `Coins` (cost), `Activity` (status, live work), `CircleAlert` (failures).
+- Common label icons: `GaugeIcon` (scores), `ClockIcon` (time and latency), `HashIcon` (counts and tokens), `DocumentIcon` (documents, sources), `LayoutGrid` (chunks), `Cpu` (models), `CoinsIcon` (cost), `Activity` (status, live work), `AlertIcon` (failures).
 - Icon-only buttons need an `aria-label` and a tooltip.
 - Vendor marks (providers, stores) are the official SVGs in `public/logos/`, drawn with `BrandLogo`. A mono mark takes the current text color.
 
@@ -201,7 +202,7 @@ The Ragson brand files live in `apps/web-frontend-ui/public/brand/`, and the app
 - **Groups:** Run, Data, Configure, Agents, with 11px uppercase labels.
 - **Item:** 18px icon, label, a 12px status line under the label, and an LED on the right. The status line is live data from that section (for example "1 running", "2 failed", "1 not indexed"). Hide the status line when there is no data. The current item has a Graphite fill, a hairline, a violet icon and a 3px violet marker on the left edge.
 - **Running now:** a block that lists running experiments with a progress line. Hide it when nothing runs.
-- **Foot:** the account row, pinned to the bottom of the sidebar: a round avatar with the initial of the admin, the username in mono, and a `EllipsisVertical` mark. Collapsed, only the avatar shows, with an Account tooltip. The row opens a popover that names the admin and holds two `text` actions: Change password (`KeyRound`, `ArrowRight`) and, under a hairline, Sign out (`LogOut`, `tone="danger"`). Sign out ends every session of the admin, so it is Coral; it needs no confirm, because no data is lost.
+- **Foot:** the account row, pinned to the bottom of the sidebar: a round avatar with the initial of the admin, the username in mono, and a `EllipsisVertical` mark. Collapsed, only the avatar shows, with an Account tooltip. The row opens a popover that names the admin and holds two `text` actions: Change password (`KeyRound`, `ArrowRightIcon`) and, under a hairline, Sign out (`LogOut`, `tone="danger"`). Sign out ends every session of the admin, so it is Coral; it needs no confirm, because no data is lost.
 - Collapsed: icons only, with a tooltip that names the section and its status.
 
 ### Top bar (`app/shell/WorkspaceBar`)
@@ -264,7 +265,7 @@ The two screens before sign-in are outside the three levels: no sidebar, no top 
 ## 7. Components
 
 ### Page header (`shared/ui/PageHeader`)
-40px icon tile (Graphite, `--elevation-card`, violet icon), the `h1` at 24px, one line of subhead in Cloud, and the actions on the right. Actions are a neutral button and at most one Live Wire button. Every level 1 and level 2 screen starts with it. On a level 2 screen the `BackLink` sits above it.
+40px icon tile (Graphite, `--elevation-card`; a Ragson icon in Silver with its violet signal part, a lucide icon in violet), the `h1` at 24px, one line of subhead in Cloud, and the actions on the right. Actions are a neutral button and at most one Live Wire button. Every level 1 and level 2 screen starts with it. On a level 2 screen the `BackLink` sits above it.
 
 ### Figure strip (`shared/ui/StatTile`: `StatTiles` holding `StatTile`s)
 The totals under the page header, with no frame, so the table below stays the strongest object on the screen. Each figure is a 12px label with a 14px icon, a 20px mono value, and an optional 12px note under it. Figures sit in one row on the canvas, 28px apart, split by a 1px hairline; the first has no hairline. A failure count uses Coral for the value, a completed count may use violet. Show 2-4 figures, only real numbers from the API. Never invent a number. While loading, the strip shows an inline brand loader.
@@ -296,11 +297,11 @@ Keep the actions; rank them by weight. Every action takes the lightest rung that
 | 5 | `icon` (`IconButton`) | 36px square icon button, tooltip and `aria-label` | Routine actions repeated on items (Test, Details, Edit, Delete, Remove) | Any, always with a tooltip |
 
 - A row, card or table row never holds a `primary` or `secondary` button. Items use `text` and `icon` only.
-- Danger: `tone="danger"` turns any rung Coral. Destructive actions always go through `ConfirmButton`. On an item it rests as a trash icon (`icon={Trash2}`) and opens into its Coral confirm label on the first click; in a header it is a `quiet` danger button.
-- Every button that starts work has a leading icon (`Plus`, `Play`, `Check`, `RefreshCw`, `Upload`, `Download`).
+- Danger: `tone="danger"` turns any rung Coral. Destructive actions always go through `ConfirmButton`. On an item it rests as a trash icon (`icon={TrashIcon}`) and opens into its Coral confirm label on the first click; in a header it is a `quiet` danger button.
+- Every button that starts work has a leading icon (`PlusIcon`, `PlayIcon`, `CheckIcon`, `RefreshIcon`, `Upload`, `Download`).
 - **A text link that does something always shows an icon**, so it reads as an action and not as plain text. This covers `text` buttons and links inside sentences:
-    - An action puts the icon of its verb first: `Play` Run experiment, `Pencil` Edit, `Check` Make default, `RotateCcw` Restore, `X` Clear, `Download`, `Sparkles` Generate.
-    - A link that goes to another screen ends with `ArrowRight` (Manage, Open Models, Continue setup).
+    - An action puts the icon of its verb first: `PlayIcon` Run experiment, `Pencil` Edit, `CheckIcon` Make default, `RotateCcw` Restore, `X` Clear, `Download`, `SparklesIcon` Generate.
+    - A link that goes to another screen ends with `ArrowRightIcon` (Manage, Open Models, Continue setup).
     - A link to another site ends with `ExternalLink`.
     - Use 14px in buttons and 12px inside a sentence.
 - The name of a table row that opens its screen ends with a `ChevronRight` (`DataTableRowLink`). Buttons have an 8px radius; `primary` is 44px high, `secondary` and `quiet` 40px, `icon` 36px.
@@ -312,7 +313,7 @@ Every list of records people open or act on (testsets, knowledge bases, experime
 
 - **One data canvas.** Obsidian, 12px radius, `--elevation-card`. Nothing inside it gets a second frame, and on a dashboard grid it spans all 12 columns instead of sitting in a `Panel`.
 - **Toolbar.** The top band holds a one-line hint (or a search and filters) on the left and the real count on the right ("6 testsets").
-- **Selection bar.** When rows are selected, the toolbar turns Graphite and shows "N selected", a quiet Clear and the bulk actions. Heavier actions go last, the region action is `secondary`, and a delete is a quiet danger `ConfirmButton` with a `Trash2` label icon.
+- **Selection bar.** When rows are selected, the toolbar turns Graphite and shows "N selected", a quiet Clear and the bulk actions. Heavier actions go last, the region action is `secondary`, and a delete is a quiet danger `ConfirmButton` with a `TrashIcon` label icon.
 - **Checkboxes only where a real bulk action exists.** Examples: delete, test, or compare two. A row that cannot take the action (built in, active, default) shows a disabled box with a tooltip that says why. Shift-click selects a range. The header box selects every selectable row and shows a dash when only some are selected.
 - **Real column headers.** 11px uppercase Smoke labels, each with its 13px icon, sticky while the body scrolls. Every column that holds data people compare sorts. The sorted column shows a violet arrow and sets `aria-sort`. Names sort ascending first; counts and dates descending first.
 - **Rows.**
@@ -345,7 +346,7 @@ The brand loader of the job above a 4px track on Graphite, white fill, a caption
 Every loading state shows one of the brand loaders in `public/brand/motion/` (section 5, "Brand"), never a grey skeleton or a spinner. Pick the motion by the work: `merge` for an experiment run and the app start, `duel` for comparing contenders, `swap` for a re-score, `fill` for long work (an index build, a draft, a testset generation), `trace` inline in a picker, a row or a busy button, and `pulse` for anything else. Pick the size by the slot: `page` for a whole screen body (72px), `block` for a panel, a section or a drawer (48px), `inline` inside a line (20px, label for screen readers only). A block or page loader names what loads under it ("Loading the experiment"). The loaders have no frame and stop moving when the system asks for reduced motion.
 
 ### Errors and empty states
-Errors are inline, near what failed, with `role="alert"`, a `CircleAlert` icon, a Coral title, and a Silver sentence that says how to fix it. Something the user should know that is not a failure (a repeated name that becomes "Name (2)") is a notice: `Alert tone="notice"`, with `role="status"`, the violet `--tint-brand` fill and an `Info` icon. Never Coral, and never a reason to stop the user. An empty state says what will appear there and has the action that creates the first item. It has no frame: a 40px icon tile, a title, one sentence and the action, centred on the parent surface.
+Errors are inline, near what failed, with `role="alert"`, an `AlertIcon`, a Coral title, and a Silver sentence that says how to fix it. Something the user should know that is not a failure (a repeated name that becomes "Name (2)") is a notice: `Alert tone="notice"`, with `role="status"`, the violet `--tint-brand` fill and an `Info` icon. Never Coral, and never a reason to stop the user. An empty state says what will appear there and has the action that creates the first item. It has no frame: a 40px icon tile, a title, one sentence and the action, centred on the parent surface.
 
 ### Diagrams
 Pipeline stages are 8px-radius nodes on Carbon with a teal 1px inset, joined by 1.5px teal connectors. LLM stages use the violet tint. Scoring stages use the teal tint. Teal is for diagrams only. An animated or drawn diagram sits on one Obsidian canvas with no stroke; the lists inside it are Carbon rows with no stroke, and its groups are labels, not boxes.
@@ -398,7 +399,7 @@ Self-check before a UI change is done: for each label, number, action and colour
 - Separate surfaces with tone and hairlines.
 - Group content with a heading, space and one hairline before you reach for a box.
 - Show a list of records as a `DataTable`: real column headers, sortable columns, checkboxes only where a bulk action exists, and the selected row in Graphite.
-- Give every text action and link an icon: the verb icon first, `ArrowRight` last for another screen, `ExternalLink` last for another site.
+- Give every text action and link an icon: the verb icon first, `ArrowRightIcon` last for another screen, `ExternalLink` last for another site.
 - Open a detail, an editor or a chooser with its own actions as a level 2 screen, with a Back arrow above its page header.
 
 ### Do not
@@ -433,5 +434,6 @@ Self-check before a UI change is done: for each label, number, action and colour
 - Radii: 12px panels, 8px buttons and inputs, 6px pills and chips, fully round only for dots and bars.
 - Frames: only floating layers, controls, the current selection and data canvases. No frame inside a frame.
 - Fonts: Inter 400/500, JetBrains Mono for data.
+- Icons: Ragson icons from `@/shared/ui/icons` (rules and recipe in `ICONS.md`), 1.5px line, one signal part that turns violet at 20px and larger; every icon imported from that module, never from `lucide-react`.
 - Navigation: level 1 is the sidebar section, level 2 is a child route in the same section with a `BackLink`, level 3 is one drawer or dialog. No drawer on a drawer. The primary action of a section opens a level 2 screen.
 - Predictability: one name, one format and one place per thing; names, never numbers; one verdict per screen; coral only for failures; paid work shows its size first (section 8).

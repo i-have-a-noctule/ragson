@@ -1,11 +1,11 @@
 import {
-	Bot,
-	CircleCheck,
-	FileText,
-	HardDrive,
-	LayoutGrid,
-	Route,
-} from "lucide-react";
+	AgentIcon,
+	CircleCheckIcon,
+	DocumentIcon,
+	HardDriveIcon,
+	LayoutGridIcon,
+	RouteIcon,
+} from "@/shared/ui/icons";
 import { StatusPill } from "@/shared/ui/StatusPill";
 import {
 	Table,
@@ -59,7 +59,7 @@ export function DraftFileOutcomes({
 	return (
 		<section className="block" aria-labelledby="draft-files-title">
 			<h2 className="panel-title" id="draft-files-title">
-				<FileText className="title-icon" aria-hidden="true" />
+				<DocumentIcon className="title-icon" aria-hidden="true" />
 				Documents
 			</h2>
 			<p className="table-summary">
@@ -76,25 +76,25 @@ export function DraftFileOutcomes({
 				</caption>
 				<TableHeader>
 					<TableRow>
-						<TableHead scope="col" className="sticky-col" icon={FileText}>
+						<TableHead scope="col" className="sticky-col" icon={DocumentIcon}>
 							File
 						</TableHead>
-						<TableHead scope="col" icon={HardDrive}>
+						<TableHead scope="col" icon={HardDriveIcon}>
 							Size
 						</TableHead>
 						{routes && (
-							<TableHead scope="col" icon={Route}>
+							<TableHead scope="col" icon={RouteIcon}>
 								Route
 							</TableHead>
 						)}
-						<TableHead scope="col" icon={CircleCheck}>
+						<TableHead scope="col" icon={CircleCheckIcon}>
 							Result
 						</TableHead>
-						<TableHead scope="col" icon={LayoutGrid}>
+						<TableHead scope="col" icon={LayoutGridIcon}>
 							What it became
 						</TableHead>
 						{routes && (
-							<TableHead scope="col" icon={Bot}>
+							<TableHead scope="col" icon={AgentIcon}>
 								Agent reads it with
 							</TableHead>
 						)}

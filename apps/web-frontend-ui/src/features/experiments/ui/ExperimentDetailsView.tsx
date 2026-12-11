@@ -1,11 +1,19 @@
 import { useNavigate } from "@tanstack/react-router";
-import { Check, Cpu, Pencil, Scale, Server, Tag, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { formatCost, formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
+import {
+	CheckIcon,
+	CpuIcon,
+	PencilIcon,
+	ScaleIcon,
+	ServerIcon,
+	TagIcon,
+	TrashIcon,
+} from "@/shared/ui/icons";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { Section } from "@/shared/ui/Section";
@@ -64,7 +72,7 @@ function RenameForm({ experiment }: { experiment: Experiment }) {
 				if (trimmed && !isUnchanged) rename.mutate(trimmed);
 			}}
 		>
-			<Label htmlFor="experiment-name" icon={Tag}>
+			<Label htmlFor="experiment-name" icon={TagIcon}>
 				Name
 			</Label>
 			<div className="run-actions">
@@ -78,13 +86,13 @@ function RenameForm({ experiment }: { experiment: Experiment }) {
 					variant="secondary"
 					disabled={!trimmed || isUnchanged || rename.isPending}
 				>
-					<Pencil size={14} aria-hidden="true" />
+					<PencilIcon size={14} aria-hidden="true" />
 					Rename
 				</Button>
 			</div>
 			{rename.isSuccess && isUnchanged && (
 				<p className="hint" role="status">
-					<Check size={12} aria-hidden="true" /> Saved.
+					<CheckIcon size={12} aria-hidden="true" /> Saved.
 				</p>
 			)}
 			{rename.isError && (
@@ -111,14 +119,14 @@ export function ExperimentDetailsView({
 	const isActive = isExperimentActive(experiment.status);
 	return (
 		<div className="experiment-details">
-			<Section icon={Tag} title="Rename">
+			<Section icon={TagIcon} title="Rename">
 				<RenameForm key={experiment.name} experiment={experiment} />
 			</Section>
-			<Section icon={Scale} title="Judge">
+			<Section icon={ScaleIcon} title="Judge">
 				<JudgeRecord experiment={experiment} rule={rule} />
 			</Section>
 			{models.length > 0 && (
-				<Section icon={Cpu} title="Models used">
+				<Section icon={CpuIcon} title="Models used">
 					<Table>
 						<caption className="sr-only">Models this experiment used</caption>
 						<TableHeader>
@@ -145,7 +153,7 @@ export function ExperimentDetailsView({
 				</Section>
 			)}
 			{stores.length > 0 && (
-				<Section icon={Server} title="Stores used">
+				<Section icon={ServerIcon} title="Stores used">
 					<Table>
 						<caption className="sr-only">Stores this experiment used</caption>
 						<TableHeader>
@@ -169,7 +177,7 @@ export function ExperimentDetailsView({
 					</Table>
 				</Section>
 			)}
-			<Section icon={Trash2} title="Delete">
+			<Section icon={TrashIcon} title="Delete">
 				<p className="hint">
 					{isActive
 						? "Wait for the experiment to finish before you delete it."
@@ -178,7 +186,7 @@ export function ExperimentDetailsView({
 				<div className="run-actions">
 					<ConfirmButton
 						tone="danger"
-						labelIcon={Trash2}
+						labelIcon={TrashIcon}
 						label="Delete experiment"
 						confirmLabel="Delete it for good"
 						disabled={isActive}

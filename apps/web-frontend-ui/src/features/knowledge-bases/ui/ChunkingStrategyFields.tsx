@@ -1,19 +1,19 @@
-import {
-	BrainCircuit,
-	FileText,
-	Heading,
-	ListTree,
-	type LucideIcon,
-	Play,
-	RefreshCw,
-	Ruler,
-	TextQuote,
-} from "lucide-react";
 import { useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import {
+	BrainCircuitIcon,
+	DocumentIcon,
+	HeadingIcon,
+	type IconComponent,
+	ListTreeIcon,
+	PlayIcon,
+	RefreshIcon,
+	RulerIcon,
+	TextQuoteIcon,
+} from "@/shared/ui/icons";
 import { BooleanSetting, NumberSetting } from "@/shared/ui/SettingCard";
 import { CHUNKERS } from "../model/chunkers";
 import {
@@ -27,13 +27,13 @@ import {
 import type { ChunkerName } from "../model/knowledge-base-types";
 import { ChunkerExplainer } from "./ChunkerExplainer";
 
-const CHUNKER_ICONS: Record<ChunkerName, LucideIcon> = {
-	recursive: ListTree,
-	fixed_size: Ruler,
-	sentence: TextQuote,
-	markdown_headings: Heading,
-	semantic: BrainCircuit,
-	whole_doc: FileText,
+const CHUNKER_ICONS: Record<ChunkerName, IconComponent> = {
+	recursive: ListTreeIcon,
+	fixed_size: RulerIcon,
+	sentence: TextQuoteIcon,
+	markdown_headings: HeadingIcon,
+	semantic: BrainCircuitIcon,
+	whole_doc: DocumentIcon,
 };
 
 const PARAMETERS_FAILURE_FALLBACK =
@@ -130,7 +130,7 @@ export function ChunkingStrategyFields({
 								aria-label={`Play how ${chunkerOption.label.toLowerCase()} works`}
 								onClick={() => setExplainedChunker(chunkerOption.id)}
 							>
-								<Play size={14} aria-hidden="true" />
+								<PlayIcon size={14} aria-hidden="true" />
 								Play how it works
 							</Button>
 						</div>
@@ -145,7 +145,7 @@ export function ChunkingStrategyFields({
 						<Alert>
 							<span>{parametersFailure}</span>
 							<Button type="button" variant="quiet" onClick={onRetryParameters}>
-								<RefreshCw size={14} aria-hidden="true" />
+								<RefreshIcon size={14} aria-hidden="true" />
 								Try again
 							</Button>
 						</Alert>

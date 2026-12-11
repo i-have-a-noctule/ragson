@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Sparkles } from "lucide-react";
 import { messageOf } from "@/shared/api/api-error";
 import { ApiError, HTTP_NOT_FOUND } from "@/shared/api/errors";
 import { useRotatingMessage } from "@/shared/hooks/useRotatingMessage";
@@ -8,6 +7,7 @@ import { formatCost, formatInt } from "@/shared/lib/format";
 import { progressPercent } from "@/shared/lib/progress";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { SparklesIcon } from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import { ProgressBar } from "@/shared/ui/ProgressBar";
 import { StatusPill } from "@/shared/ui/StatusPill";
@@ -101,7 +101,7 @@ export function GenerationProgress({ generationId }: { generationId: string }) {
 		<section className="block" aria-labelledby="generation-progress-title">
 			<div className="block-head">
 				<h2 className="panel-title" id="generation-progress-title">
-					<Sparkles className="title-icon" aria-hidden="true" />
+					<SparklesIcon className="title-icon" aria-hidden="true" />
 					{isRunning ? "Writing a test set for" : "Test set for"}{" "}
 					{generation.knowledge_base_id}
 				</h2>

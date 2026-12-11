@@ -1,10 +1,15 @@
-import { Info, ListOrdered, Play, SlidersHorizontal } from "lucide-react";
 import { Fragment } from "react";
 import { useStrategyDirectory } from "@/features/strategies";
 import { formatInt } from "@/shared/lib/format";
 import { Button } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { IconButton } from "@/shared/ui/IconButton";
+import {
+	InfoIcon,
+	ListOrderedIcon,
+	PlayIcon,
+	SlidersIcon,
+} from "@/shared/ui/icons";
 import { Meter, Panel, PanelGrid } from "@/shared/ui/Panel";
 import {
 	Table,
@@ -91,7 +96,7 @@ export function ScoreboardView({
 	const groups = visibleGroups(scorecards);
 	if (groups.length === 0)
 		return (
-			<EmptyState icon={ListOrdered} title="No scores yet">
+			<EmptyState icon={ListOrderedIcon} title="No scores yet">
 				The scoreboard fills in when the first answers are scored.
 			</EmptyState>
 		);
@@ -105,7 +110,7 @@ export function ScoreboardView({
 	return (
 		<PanelGrid label="Scoreboard">
 			<Panel
-				icon={ListOrdered}
+				icon={ListOrderedIcon}
 				title="Scoreboard"
 				titleId="experiment-scorecards-title"
 				aside={
@@ -119,7 +124,7 @@ export function ScoreboardView({
 							variant="text"
 							onClick={() => onExplain(FIRST_EXPLAINED_METRIC)}
 						>
-							<Play size={14} aria-hidden="true" />
+							<PlayIcon size={14} aria-hidden="true" />
 							{METRIC_EXPLAINER_TITLE}
 						</Button>
 					</span>
@@ -131,7 +136,7 @@ export function ScoreboardView({
 						<TableRow>
 							<TableHead scope="col" rowSpan={2} className="sticky-col">
 								<span className="th-label">
-									<SlidersHorizontal aria-hidden="true" />
+									<SlidersIcon aria-hidden="true" />
 									Contender
 								</span>
 							</TableHead>
@@ -158,7 +163,7 @@ export function ScoreboardView({
 											<span className="metric-head">
 												{scoreColumn.label}
 												<IconButton
-													icon={Info}
+													icon={InfoIcon}
 													label={`How ${scoreColumn.label} works`}
 													className="metric-info-button"
 													onClick={() => onExplain(scoreColumn.metric)}

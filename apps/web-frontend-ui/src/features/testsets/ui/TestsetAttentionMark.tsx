@@ -1,4 +1,4 @@
-import { CircleAlert } from "lucide-react";
+import { AlertIcon } from "@/shared/ui/icons";
 import {
 	Tooltip,
 	TooltipContent,
@@ -26,7 +26,7 @@ export function TestsetAttentionMark({
 						role="img"
 						aria-label={`Needs attention: ${message}`}
 					>
-						<CircleAlert aria-hidden="true" />
+						<AlertIcon aria-hidden="true" />
 					</span>
 				</TooltipTrigger>
 				<TooltipContent>{message}</TooltipContent>

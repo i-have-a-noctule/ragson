@@ -1,11 +1,16 @@
-import { Box, type LucideIcon, PenLine, Sparkles } from "lucide-react";
+import {
+	BoxIcon,
+	type IconComponent,
+	PenLineIcon,
+	SparklesIcon,
+} from "@/shared/ui/icons";
 import { TESTSET_SOURCE_TITLES } from "../model/testset-filters";
 import type { TestsetSource } from "../model/testset-types";
 
-const SOURCE_ICONS: Record<TestsetSource, LucideIcon> = {
-	generated: Sparkles,
-	user: PenLine,
-	seed: Box,
+const SOURCE_ICONS: Record<TestsetSource, IconComponent> = {
+	generated: SparklesIcon,
+	user: PenLineIcon,
+	seed: BoxIcon,
 };
 
 /** Who wrote a testset: a fact, so it is an icon and a label, never a framed pill. */

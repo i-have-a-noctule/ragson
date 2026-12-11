@@ -1,7 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { BookOpen, Download, ExternalLink } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/shared/ui/button";
+import {
+	BookOpenIcon,
+	DownloadIcon,
+	ExternalLinkIcon,
+} from "@/shared/ui/icons";
 import { mcpStatusQueryOptions } from "../api/mcp-queries";
 import type { HostConnection } from "../model/host-connection";
 import type { McpSetupStep } from "../model/mcp-hosts";
@@ -79,9 +83,9 @@ export function McpHostDetail({
 						<h3>Add Ragson in one click</h3>
 						<Button asChild variant="text">
 							<a href={host.installLink(mcpUrl)}>
-								<Download size={14} aria-hidden="true" />
+								<DownloadIcon size={14} aria-hidden="true" />
 								{host.installLabel}
-								<ExternalLink size={14} aria-hidden="true" />
+								<ExternalLinkIcon size={14} aria-hidden="true" />
 							</a>
 						</Button>
 					</li>
@@ -97,9 +101,9 @@ export function McpHostDetail({
 			</ol>
 			<Button asChild variant="text">
 				<a href={host.docsUrl} target="_blank" rel="noreferrer">
-					<BookOpen size={14} aria-hidden="true" />
+					<BookOpenIcon size={14} aria-hidden="true" />
 					{host.label} MCP docs
-					<ExternalLink size={14} aria-hidden="true" />
+					<ExternalLinkIcon size={14} aria-hidden="true" />
 				</a>
 			</Button>
 		</article>

@@ -1,16 +1,16 @@
-import {
-	CircleCheck,
-	FileText,
-	List,
-	MessageSquare,
-	Plus,
-	Tag,
-	X,
-} from "lucide-react";
 import { useId } from "react";
 import { formatInt } from "@/shared/lib/format";
 import { Button } from "@/shared/ui/button";
 import { IconButton } from "@/shared/ui/IconButton";
+import {
+	CircleCheckIcon,
+	DocumentIcon,
+	ListIcon,
+	MessageSquareIcon,
+	PlusIcon,
+	TagIcon,
+	XIcon,
+} from "@/shared/ui/icons";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { Textarea } from "@/shared/ui/textarea";
@@ -60,7 +60,7 @@ export function CaseDraftRows({
 	return (
 		<section className="case-drafts" aria-labelledby={titleId}>
 			<h3 className="field-label" id={titleId}>
-				<List className="field-label-icon" aria-hidden="true" />
+				<ListIcon className="field-label-icon" aria-hidden="true" />
 				Cases
 				<span className="tag">{formatInt(filledCount)}</span>
 			</h3>
@@ -80,7 +80,7 @@ export function CaseDraftRows({
 								<div className="field">
 									<Label
 										htmlFor={questionFieldId(row.key)}
-										icon={MessageSquare}
+										icon={MessageSquareIcon}
 									>
 										Question
 									</Label>
@@ -99,7 +99,7 @@ export function CaseDraftRows({
 								<div className="field">
 									<Label
 										htmlFor={`case-draft-answer-${row.key}`}
-										icon={CircleCheck}
+										icon={CircleCheckIcon}
 									>
 										Expected answer
 									</Label>
@@ -121,7 +121,7 @@ export function CaseDraftRows({
 									<div className="field">
 										<Label
 											htmlFor={`case-draft-category-${row.key}`}
-											icon={Tag}
+											icon={TagIcon}
 										>
 											Category
 										</Label>
@@ -136,7 +136,7 @@ export function CaseDraftRows({
 									<div className="field">
 										<Label
 											htmlFor={`case-draft-sources-${row.key}`}
-											icon={FileText}
+											icon={DocumentIcon}
 										>
 											Source paths
 										</Label>
@@ -153,7 +153,7 @@ export function CaseDraftRows({
 								</div>
 							</div>
 							<IconButton
-								icon={X}
+								icon={XIcon}
 								label={`Remove case ${caseNumber}`}
 								disabled={disabled || rows.length === 1}
 								onClick={() =>
@@ -171,7 +171,7 @@ export function CaseDraftRows({
 				disabled={disabled}
 				onClick={addRow}
 			>
-				<Plus size={14} aria-hidden="true" />
+				<PlusIcon size={14} aria-hidden="true" />
 				Add case
 			</Button>
 		</section>

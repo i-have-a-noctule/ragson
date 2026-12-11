@@ -1,16 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "@tanstack/react-router";
-import {
-	ArrowRight,
-	CircleAlert,
-	EllipsisVertical,
-	KeyRound,
-	LogOut,
-} from "lucide-react";
 import { type ReactNode, useState } from "react";
-
 import { messageOf } from "@/shared/api/api-error";
 import { Button } from "@/shared/ui/button";
+import {
+	AlertIcon,
+	ArrowRightIcon,
+	EllipsisVerticalIcon,
+	KeyRoundIcon,
+	LogOutIcon,
+} from "@/shared/ui/icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 import { useSidebar } from "@/shared/ui/sidebar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
@@ -76,7 +75,7 @@ export function AccountMenu({ isLabelVisible }: { isLabelVisible: boolean }) {
 					>
 						<AccountAvatar username={username} />
 						<span className="rail-label account-trigger-name">{username}</span>
-						<EllipsisVertical
+						<EllipsisVerticalIcon
 							className="rail-label account-trigger-more"
 							aria-hidden="true"
 						/>
@@ -98,9 +97,9 @@ export function AccountMenu({ isLabelVisible }: { isLabelVisible: boolean }) {
 						search={{ from: href }}
 						onClick={() => setIsOpen(false)}
 					>
-						<KeyRound size={14} aria-hidden="true" />
+						<KeyRoundIcon size={14} aria-hidden="true" />
 						Change password
-						<ArrowRight size={14} aria-hidden="true" />
+						<ArrowRightIcon size={14} aria-hidden="true" />
 					</Link>
 				</Button>
 				<Button
@@ -111,12 +110,12 @@ export function AccountMenu({ isLabelVisible }: { isLabelVisible: boolean }) {
 					disabled={signOut.isPending}
 					onClick={signOutEverywhere}
 				>
-					<LogOut size={14} aria-hidden="true" />
+					<LogOutIcon size={14} aria-hidden="true" />
 					{signOut.isPending ? "Signing out" : "Sign out"}
 				</Button>
 				{signOut.isError && (
 					<p className="account-menu-error" role="alert">
-						<CircleAlert size={14} aria-hidden="true" />
+						<AlertIcon size={14} aria-hidden="true" />
 						{messageOf(signOut.error, SIGN_OUT_FAILED_MESSAGE)}
 					</p>
 				)}

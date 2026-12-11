@@ -1,13 +1,3 @@
-import {
-	Activity,
-	Check,
-	Cpu,
-	Database,
-	LayoutGrid,
-	Ruler,
-	Server,
-	Trash2,
-} from "lucide-react";
 import { useState } from "react";
 import { STORAGE_LOGOS } from "@/features/infrastructure";
 import { ModelName } from "@/features/providers";
@@ -16,6 +6,16 @@ import { BrandLogo } from "@/shared/ui/BrandLogo";
 import { Button } from "@/shared/ui/button";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
 import { DataTable, type DataTableColumn } from "@/shared/ui/DataTable";
+import {
+	ActivityIcon,
+	CheckIcon,
+	CpuIcon,
+	DatabaseIcon,
+	LayoutGridIcon,
+	RulerIcon,
+	ServerIcon,
+	TrashIcon,
+} from "@/shared/ui/icons";
 import { StatusPill } from "@/shared/ui/StatusPill";
 import { describeIndex } from "../model/chunkers";
 import {
@@ -83,7 +83,7 @@ export function MakeDefaultButton({
 			aria-busy={isWorking || undefined}
 			onClick={() => void makeDefault()}
 		>
-			<Check size={14} aria-hidden="true" />
+			<CheckIcon size={14} aria-hidden="true" />
 			{isWorking ? "Making default" : "Make default"}
 		</Button>
 	);
@@ -125,7 +125,7 @@ export function KnowledgeBaseIndexes({
 		{
 			id: "index",
 			header: "Index",
-			icon: Database,
+			icon: DatabaseIcon,
 			sortValue: (index) => index.index_id,
 			cell: (index) => (
 				<>
@@ -143,7 +143,7 @@ export function KnowledgeBaseIndexes({
 		{
 			id: "embedding",
 			header: "Embedding",
-			icon: Cpu,
+			icon: CpuIcon,
 			sortValue: (index) => index.embedding_model ?? null,
 			cell: (index) => (
 				<span className="data-table-name">
@@ -163,7 +163,7 @@ export function KnowledgeBaseIndexes({
 		{
 			id: "vector-store",
 			header: "Vector store",
-			icon: Server,
+			icon: ServerIcon,
 			sortValue: (index) => index.vector_store_name,
 			cell: (index) => (
 				<span className="logo-option">
@@ -175,7 +175,7 @@ export function KnowledgeBaseIndexes({
 		{
 			id: "status",
 			header: "Status",
-			icon: Activity,
+			icon: ActivityIcon,
 			sortValue: (index) => index.status,
 			cell: (index) => (
 				<span className="data-table-progress">
@@ -189,7 +189,7 @@ export function KnowledgeBaseIndexes({
 		{
 			id: "chunks",
 			header: "Chunks",
-			icon: LayoutGrid,
+			icon: LayoutGridIcon,
 			align: "end",
 			sortValue: (index) => index.chunks,
 			cell: (index) => (
@@ -202,7 +202,7 @@ export function KnowledgeBaseIndexes({
 		{
 			id: "average",
 			header: "Average chunk",
-			icon: Ruler,
+			icon: RulerIcon,
 			align: "end",
 			sortValue: (index) => index.average_chunk_characters ?? null,
 			cell: (index) => (
@@ -236,7 +236,7 @@ export function KnowledgeBaseIndexes({
 					)}
 					<ConfirmButton
 						label={`Delete ${index.index_id}`}
-						icon={Trash2}
+						icon={TrashIcon}
 						variant="text"
 						tone="danger"
 						confirmLabel="Delete for good"
@@ -254,7 +254,7 @@ export function KnowledgeBaseIndexes({
 					<ConfirmButton
 						variant="quiet"
 						tone="danger"
-						labelIcon={Trash2}
+						labelIcon={TrashIcon}
 						label={`Delete ${formatInt(selected.length)}`}
 						confirmLabel={`Delete ${formatInt(selected.length)} for good`}
 						onConfirm={async () => {

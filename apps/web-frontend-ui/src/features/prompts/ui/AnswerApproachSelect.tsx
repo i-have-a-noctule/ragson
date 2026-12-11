@@ -1,5 +1,5 @@
-import { ScrollText } from "lucide-react";
 import { CompactField } from "@/shared/ui/CompactSetting";
+import { ScrollTextIcon } from "@/shared/ui/icons";
 import {
 	Select,
 	SelectContent,
@@ -43,7 +43,7 @@ export function AnswerApproachSelect({
 		<CompactField
 			id={id}
 			label="Answer approach"
-			icon={ScrollText}
+			icon={ScrollTextIcon}
 			guidance="How the answer model works toward its answer. Direct keeps the answer prompt as it was; the answer rules never change. Edit approaches in Prompts."
 			isChanged={value !== null}
 		>

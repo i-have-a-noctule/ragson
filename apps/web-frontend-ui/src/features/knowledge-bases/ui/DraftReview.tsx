@@ -1,11 +1,11 @@
 import { Link } from "@tanstack/react-router";
-import { ListChecks, Upload, X } from "lucide-react";
 import { useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
+import { ListChecksIcon, UploadIcon, XIcon } from "@/shared/ui/icons";
 import { StepBar } from "@/shared/ui/StepBar";
 import {
 	useDiscardDraft,
@@ -109,7 +109,7 @@ export function DraftReview({
 					<CreationStepHeading
 						step="review"
 						titleId="draft-review-title"
-						icon={ListChecks}
+						icon={ListChecksIcon}
 					>
 						{STEP_HEADINGS[step]}
 					</CreationStepHeading>
@@ -118,7 +118,7 @@ export function DraftReview({
 					isProcessed && (
 						<>
 							<ConfirmButton
-								labelIcon={X}
+								labelIcon={XIcon}
 								tone="danger"
 								variant="quiet"
 								label={
@@ -136,7 +136,7 @@ export function DraftReview({
 									aria-busy={isPublishing || undefined}
 									onClick={() => void publish()}
 								>
-									<Upload size={14} aria-hidden="true" />
+									<UploadIcon size={14} aria-hidden="true" />
 									{isPublishing ? "Publishing" : "Publish and choose chunking"}
 								</Button>
 							)}

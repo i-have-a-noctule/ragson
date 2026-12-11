@@ -1,11 +1,16 @@
 import { Link } from "@tanstack/react-router";
-import { FileText, FolderOpen, History, Plus } from "lucide-react";
 import { Fragment, useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/EmptyState";
+import {
+	DocumentIcon,
+	FolderOpenIcon,
+	HistoryIcon,
+	PlusIcon,
+} from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import { Section } from "@/shared/ui/Section";
 import {
@@ -38,7 +43,7 @@ function AddDocumentsLink({ knowledgeBaseId }: { knowledgeBaseId: string }) {
 	return (
 		<Button asChild variant="secondary">
 			<Link to="/knowledge-bases/new" search={{ knowledgeBaseId }}>
-				<Plus size={14} aria-hidden="true" />
+				<PlusIcon size={14} aria-hidden="true" />
 				Add documents
 			</Link>
 		</Button>
@@ -126,7 +131,7 @@ export function KnowledgeBaseFilesTab({
 	if (knowledgeBase.documents === 0)
 		return (
 			<EmptyState
-				icon={FileText}
+				icon={DocumentIcon}
 				title="No documents yet"
 				action={
 					canAddDocuments && (
@@ -140,7 +145,7 @@ export function KnowledgeBaseFilesTab({
 	return (
 		<div className="section-stack">
 			<Section
-				icon={FolderOpen}
+				icon={FolderOpenIcon}
 				title="Files"
 				titleId="knowledge-base-files-title"
 				aside={
@@ -154,7 +159,7 @@ export function KnowledgeBaseFilesTab({
 				<KnowledgeBaseFileRoutes knowledgeBase={knowledgeBase} />
 			</Section>
 			<Section
-				icon={History}
+				icon={HistoryIcon}
 				title="Last ingestion"
 				titleId="knowledge-base-ingestion-title"
 			>

@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { ListTree, RotateCcw, Users } from "lucide-react";
 import { useStrategyDirectory } from "@/features/strategies";
 import { isRetryable, messageOf } from "@/shared/api/api-error";
 import { formatPercent } from "@/shared/lib/format";
@@ -8,6 +7,7 @@ import { Alert } from "@/shared/ui/Alert";
 import { BackLink } from "@/shared/ui/BackLink";
 import { Button } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/EmptyState";
+import { ListTreeIcon, RotateCcwIcon, UsersIcon } from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import {
@@ -82,7 +82,7 @@ function RunAuditBody({
 						variant="quiet"
 						onClick={() => void auditQuery.refetch()}
 					>
-						<RotateCcw size={14} aria-hidden="true" />
+						<RotateCcwIcon size={14} aria-hidden="true" />
 						Try again
 					</Button>
 				)}
@@ -94,14 +94,14 @@ function RunAuditBody({
 		audit.status === "pending" || audit.status === "running";
 	if (isRunUnfinished)
 		return (
-			<EmptyState icon={ListTree} title="This answer is still running">
+			<EmptyState icon={ListTreeIcon} title="This answer is still running">
 				The audit shows once the run of this contender finishes. Open it again
 				then.
 			</EmptyState>
 		);
 	if (views.length === 0)
 		return (
-			<EmptyState icon={ListTree} title="No audit for this answer">
+			<EmptyState icon={ListTreeIcon} title="No audit for this answer">
 				{audit.error
 					? `The run failed before it recorded a stage: ${audit.error}`
 					: "This answer was saved before runs recorded their stages. Run the experiment again to audit it."}
@@ -165,7 +165,7 @@ export function RunAuditPage({
 					label="Experiment"
 				/>
 				<PageHeader
-					icon={ListTree}
+					icon={ListTreeIcon}
 					title="Question audit"
 					titleId="run-audit-title"
 					description={question ?? undefined}
@@ -176,7 +176,7 @@ export function RunAuditPage({
 									className="audit-contender-trigger"
 									aria-label="Contender"
 								>
-									<Users size={14} aria-hidden="true" />
+									<UsersIcon size={14} aria-hidden="true" />
 									<SelectValue />
 								</SelectTrigger>
 								<SelectContent>

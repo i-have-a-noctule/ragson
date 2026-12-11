@@ -1,13 +1,13 @@
 import {
-	Clock,
-	FileText,
-	Info,
-	LayoutGrid,
-	type LucideIcon,
-	Settings2,
-	Target,
-	Trophy,
-} from "lucide-react";
+	ClockIcon,
+	DocumentIcon,
+	GaugeIcon,
+	type IconComponent,
+	InfoIcon,
+	LayoutGridIcon,
+	Settings2Icon,
+	TrophyIcon,
+} from "@/shared/ui/icons";
 
 export const RESULT_VIEW_IDS = [
 	"overview",
@@ -33,15 +33,15 @@ export const TIE_BREAK_VIEWS: ReadonlySet<ResultView> = new Set([
 export const RESULT_VIEWS: readonly {
 	id: ResultView;
 	label: string;
-	icon: LucideIcon;
+	icon: IconComponent;
 }[] = [
-	{ id: "overview", label: "Overview", icon: Trophy },
-	{ id: "scoreboard", label: "Scoreboard", icon: Target },
-	{ id: "latency", label: "Latency", icon: Clock },
-	{ id: "categories", label: "Categories", icon: LayoutGrid },
-	{ id: "questions", label: "Questions", icon: FileText },
-	{ id: "setup", label: "Setup", icon: Settings2 },
-	{ id: "details", label: "Details", icon: Info },
+	{ id: "overview", label: "Overview", icon: TrophyIcon },
+	{ id: "scoreboard", label: "Scoreboard", icon: GaugeIcon },
+	{ id: "latency", label: "Latency", icon: ClockIcon },
+	{ id: "categories", label: "Categories", icon: LayoutGridIcon },
+	{ id: "questions", label: "Questions", icon: DocumentIcon },
+	{ id: "setup", label: "Setup", icon: Settings2Icon },
+	{ id: "details", label: "Details", icon: InfoIcon },
 ];
 
 export const isResultView = (value: string): value is ResultView =>

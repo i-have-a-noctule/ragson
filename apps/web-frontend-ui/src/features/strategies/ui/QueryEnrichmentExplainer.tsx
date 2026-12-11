@@ -1,7 +1,7 @@
-import { Check } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { Button } from "@/shared/ui/button";
 import { ExplainerPlayer } from "@/shared/ui/explainer/ExplainerPlayer";
+import { CheckIcon } from "@/shared/ui/icons";
 import { SideDrawer } from "@/shared/ui/SideDrawer";
 import {
 	ENRICHMENT_COPY,
@@ -125,7 +125,7 @@ export function QueryEnrichmentExplainer({
 								variant="primary"
 								onClick={() => onTurnOn(technique)}
 							>
-								<Check size={14} aria-hidden="true" />
+								<CheckIcon size={14} aria-hidden="true" />
 								{turnOnLabel}
 							</Button>
 						)}

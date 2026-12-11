@@ -1,15 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import {
-	Database,
-	FileText,
-	FolderOpen,
-	Layers,
-	LayoutGrid,
-	type LucideIcon,
-	Play,
-	Tag,
-} from "lucide-react";
 import { Tabs as TabsPrimitive } from "radix-ui";
 import { messageOf } from "@/shared/api/api-error";
 import { batchFailureMessage } from "@/shared/lib/batch-delete";
@@ -24,6 +14,16 @@ import {
 } from "@/shared/ui/collapsible";
 import { DemoTag } from "@/shared/ui/DemoTag";
 import { EmptyState } from "@/shared/ui/EmptyState";
+import {
+	DatabaseIcon,
+	DocumentIcon,
+	FolderOpenIcon,
+	type IconComponent,
+	LayersIcon,
+	LayoutGridIcon,
+	PlayIcon,
+	TagIcon,
+} from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { StatTile, StatTiles } from "@/shared/ui/StatTile";
@@ -61,10 +61,10 @@ import { KnowledgeBaseFilesTab } from "./KnowledgeBaseFilesTab";
 import { KnowledgeBaseIndexesTab } from "./KnowledgeBaseIndexesTab";
 import { KnowledgeBaseStatePill } from "./KnowledgeBaseStatePill";
 
-const TAB_ICONS: Record<KnowledgeBaseDetailTab, LucideIcon> = {
-	files: FolderOpen,
-	indexes: Database,
-	details: Tag,
+const TAB_ICONS: Record<KnowledgeBaseDetailTab, IconComponent> = {
+	files: FolderOpenIcon,
+	indexes: DatabaseIcon,
+	details: TagIcon,
 };
 
 interface KnowledgeBaseDetailsPageProps {
@@ -186,7 +186,7 @@ export function KnowledgeBaseDetailsPage({
 					label="Knowledge bases"
 				/>
 				<PageHeader
-					icon={Layers}
+					icon={LayersIcon}
 					title={
 						<>
 							{knowledgeBase ? displayNameOf(knowledgeBase) : knowledgeBaseId}{" "}
@@ -202,7 +202,7 @@ export function KnowledgeBaseDetailsPage({
 									to="/experiments/new"
 									search={{ knowledgeBaseId: knowledgeBase.id }}
 								>
-									<Play size={14} aria-hidden="true" />
+									<PlayIcon size={14} aria-hidden="true" />
 									Run experiment
 								</Link>
 							</Button>
@@ -247,7 +247,7 @@ export function KnowledgeBaseDetailsPage({
 				)}
 				{knowledgeBases.isSuccess && !knowledgeBase && (
 					<EmptyState
-						icon={Layers}
+						icon={LayersIcon}
 						title="Knowledge base not found"
 						action={
 							<Button asChild variant="secondary">
@@ -268,18 +268,18 @@ export function KnowledgeBaseDetailsPage({
 							isLoading={indexes.isPending}
 						>
 							<StatTile
-								icon={FileText}
+								icon={DocumentIcon}
 								label="Documents"
 								value={formatInt(knowledgeBase.documents)}
 							/>
 							<StatTile
-								icon={LayoutGrid}
+								icon={LayoutGridIcon}
 								label="Chunks"
 								value={formatInt(knowledgeBase.chunks)}
 							/>
 							{indexes.isSuccess && (
 								<StatTile
-									icon={Database}
+									icon={DatabaseIcon}
 									label="Indexes"
 									value={formatInt(indexList.length)}
 								/>

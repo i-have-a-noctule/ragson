@@ -1,4 +1,4 @@
-import { ChevronRight, List } from "lucide-react";
+import { ChevronRightIcon, ListIcon } from "@/shared/ui/icons";
 
 import { Section } from "@/shared/ui/Section";
 import {
@@ -29,7 +29,7 @@ export function ArchitectureList({
 }: ArchitectureListProps) {
 	return (
 		<Section
-			icon={List}
+			icon={ListIcon}
 			title="Architectures"
 			titleId="architecture-list-title"
 			aside={<span className="mc-sub mc-mono">{catalogs.length}</span>}
@@ -74,7 +74,7 @@ export function ArchitectureList({
 							<span className="architecture-option-calls">
 								{callCountText(plan)}
 							</span>
-							<ChevronRight
+							<ChevronRightIcon
 								className="architecture-option-chevron"
 								aria-hidden="true"
 							/>

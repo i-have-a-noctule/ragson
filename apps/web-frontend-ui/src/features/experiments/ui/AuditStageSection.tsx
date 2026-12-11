@@ -1,21 +1,21 @@
 import {
-	ArrowDown,
-	ArrowUp,
-	ArrowUpDown,
-	FileText,
-	Filter,
-	Hash,
-	Layers,
-	ListOrdered,
-	type LucideIcon,
-	Merge,
-	MessageSquare,
-	ScrollText,
-	Search,
-	Share2,
-	Target,
-	Wrench,
-} from "lucide-react";
+	ArrowDownIcon,
+	ArrowUpDownIcon,
+	ArrowUpIcon,
+	DocumentIcon,
+	FilterIcon,
+	GaugeIcon,
+	HashIcon,
+	type IconComponent,
+	LayersIcon,
+	ListOrderedIcon,
+	MergeIcon,
+	MessageSquareIcon,
+	ScrollTextIcon,
+	SearchIcon,
+	Share2Icon,
+	WrenchIcon,
+} from "@/shared/ui/icons";
 import { Section } from "@/shared/ui/Section";
 import {
 	Table,
@@ -33,16 +33,16 @@ import {
 } from "../model/run-audit";
 import { AnswerText } from "./AnswerText";
 
-const STAGE_ICONS: Record<AuditStageKind, LucideIcon> = {
-	query: Search,
-	retrieve: ListOrdered,
-	fuse: Merge,
-	graph: Share2,
-	rerank: ArrowUpDown,
-	select: Filter,
-	tool_call: Wrench,
-	prompt: ScrollText,
-	answer: MessageSquare,
+const STAGE_ICONS: Record<AuditStageKind, IconComponent> = {
+	query: SearchIcon,
+	retrieve: ListOrderedIcon,
+	fuse: MergeIcon,
+	graph: Share2Icon,
+	rerank: ArrowUpDownIcon,
+	select: FilterIcon,
+	tool_call: WrenchIcon,
+	prompt: ScrollTextIcon,
+	answer: MessageSquareIcon,
 };
 
 function PreviousRank({ row }: { row: AuditPassageRow }) {
@@ -50,8 +50,8 @@ function PreviousRank({ row }: { row: AuditPassageRow }) {
 	if (move === "new") return <span className="mc-sub">new</span>;
 	return (
 		<span className="audit-rank-move" data-move={move}>
-			{move === "up" && <ArrowUp size={12} aria-label="moved up" />}
-			{move === "down" && <ArrowDown size={12} aria-label="moved down" />}
+			{move === "up" && <ArrowUpIcon size={12} aria-label="moved up" />}
+			{move === "down" && <ArrowDownIcon size={12} aria-label="moved down" />}
 			{row.previousRank}
 		</span>
 	);
@@ -69,19 +69,19 @@ function PassageTable({
 			<caption className="sr-only">{`Passages of the ${view.label} stage`}</caption>
 			<TableHeader>
 				<TableRow>
-					<TableHead scope="col" icon={Hash}>
+					<TableHead scope="col" icon={HashIcon}>
 						Rank
 					</TableHead>
-					<TableHead scope="col" icon={FileText}>
+					<TableHead scope="col" icon={DocumentIcon}>
 						Source
 					</TableHead>
-					<TableHead scope="col" icon={Target}>
+					<TableHead scope="col" icon={GaugeIcon}>
 						Score
 					</TableHead>
-					<TableHead scope="col" icon={ArrowUpDown}>
+					<TableHead scope="col" icon={ArrowUpDownIcon}>
 						Was
 					</TableHead>
-					<TableHead scope="col" icon={Layers}>
+					<TableHead scope="col" icon={LayersIcon}>
 						Status
 					</TableHead>
 				</TableRow>

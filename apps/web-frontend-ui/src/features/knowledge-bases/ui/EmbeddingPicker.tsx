@@ -1,4 +1,3 @@
-import { Cpu } from "lucide-react";
 import {
 	ConnectionName,
 	ModelCombobox,
@@ -7,6 +6,7 @@ import {
 	type ProvidersState,
 	useRoleDefault,
 } from "@/features/providers";
+import { CpuIcon } from "@/shared/ui/icons";
 import { Label } from "@/shared/ui/label";
 import {
 	Select,
@@ -51,7 +51,7 @@ export function EmbeddingPicker({
 	return (
 		<div className="parameter-grid">
 			<div className="field">
-				<Label htmlFor="index-embedding-connection" icon={Cpu}>
+				<Label htmlFor="index-embedding-connection" icon={CpuIcon}>
 					Embedding
 				</Label>
 				<Select

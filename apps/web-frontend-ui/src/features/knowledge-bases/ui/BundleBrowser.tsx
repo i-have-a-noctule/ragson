@@ -1,20 +1,20 @@
 import type { UseQueryResult } from "@tanstack/react-query";
-import {
-	ChevronRight,
-	Download,
-	File,
-	FileText,
-	Folder,
-	FolderOpen,
-	ListTree,
-	ScrollText,
-} from "lucide-react";
 import { useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
 import { toggled } from "@/shared/lib/set-membership";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import {
+	ChevronRightIcon,
+	DocumentIcon,
+	DownloadIcon,
+	FileIcon,
+	FolderIcon,
+	FolderOpenIcon,
+	ListTreeIcon,
+	ScrollTextIcon,
+} from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import { Markdown } from "@/shared/ui/Markdown";
 import { assetFileView } from "../model/asset-file-view";
@@ -26,11 +26,11 @@ import type {
 } from "../model/knowledge-base-draft-types";
 import { fileSizeLabel } from "../model/upload-limits";
 
-const FILE_ICONS: Record<DraftTreeEntry["kind"], typeof FileText> = {
-	asset: File,
-	concept: FileText,
-	index: ListTree,
-	log: ScrollText,
+const FILE_ICONS: Record<DraftTreeEntry["kind"], typeof DocumentIcon> = {
+	asset: FileIcon,
+	concept: DocumentIcon,
+	index: ListTreeIcon,
+	log: ScrollTextIcon,
 };
 
 interface TreeProps {
@@ -51,7 +51,7 @@ function TreeLevel({
 	return nodes.map((node) => {
 		if (node.kind === "folder") {
 			const isCollapsed = collapsedPaths.includes(node.path);
-			const FolderIcon = isCollapsed ? Folder : FolderOpen;
+			const BranchIcon = isCollapsed ? FolderIcon : FolderOpenIcon;
 			return (
 				<li key={`folder:${node.path}`} className="bundle-tree-branch">
 					<button
@@ -60,8 +60,11 @@ function TreeLevel({
 						aria-expanded={!isCollapsed}
 						onClick={() => onToggle(node.path, !isCollapsed)}
 					>
-						<ChevronRight className="bundle-tree-chevron" aria-hidden="true" />
-						<FolderIcon className="bundle-tree-icon" aria-hidden="true" />
+						<ChevronRightIcon
+							className="bundle-tree-chevron"
+							aria-hidden="true"
+						/>
+						<BranchIcon className="bundle-tree-icon" aria-hidden="true" />
 						<span className="bundle-tree-name">{node.name}</span>
 						<span className="bundle-tree-count">
 							{formatInt(node.fileCount)}
@@ -81,7 +84,7 @@ function TreeLevel({
 				</li>
 			);
 		}
-		const FileIcon = FILE_ICONS[node.entry.kind];
+		const EntryIcon = FILE_ICONS[node.entry.kind];
 		return (
 			<li key={node.entry.path}>
 				<button
@@ -92,7 +95,7 @@ function TreeLevel({
 					title={node.entry.path}
 					onClick={() => onSelect(node.entry.path)}
 				>
-					<FileIcon className="bundle-tree-icon" aria-hidden="true" />
+					<EntryIcon className="bundle-tree-icon" aria-hidden="true" />
 					<span className="bundle-tree-name">
 						{node.entry.kind === "asset" ? node.name : node.entry.title}
 					</span>
@@ -125,7 +128,7 @@ function AssetContent({
 				<h3 className="bundle-asset-title">{view.title}</h3>
 				<Button asChild variant="text">
 					<a href={originalUrl} download>
-						<Download size={14} aria-hidden="true" />
+						<DownloadIcon size={14} aria-hidden="true" />
 						Download original
 					</a>
 				</Button>
@@ -151,7 +154,7 @@ function AssetContent({
 								variant="text"
 								onClick={() => onSelect(related.path)}
 							>
-								<FileText size={14} aria-hidden="true" />
+								<DocumentIcon size={14} aria-hidden="true" />
 								{related.title}
 							</Button>
 						</li>

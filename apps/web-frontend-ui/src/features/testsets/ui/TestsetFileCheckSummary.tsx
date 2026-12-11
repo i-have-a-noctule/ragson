@@ -1,6 +1,6 @@
-import { Check } from "lucide-react";
 import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
+import { CheckIcon } from "@/shared/ui/icons";
 import type { FileIssue, TestsetFileCheck } from "../model/testset-file-check";
 
 const countOf = (count: number, singular: string, plural: string) =>
@@ -52,7 +52,7 @@ export function TestsetFileCheckSummary({
 	return (
 		<div className="file-check" role="status">
 			<p className="file-check-ready">
-				<Check aria-hidden="true" />
+				<CheckIcon aria-hidden="true" />
 				{countOf(check.caseCount, "case", "cases")} ready to import
 			</p>
 			{check.warnings.length > 0 && (

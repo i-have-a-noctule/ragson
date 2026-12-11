@@ -1,4 +1,3 @@
-import { ArrowLeft, ArrowRight } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
 	type ExplainerStep,
@@ -10,6 +9,7 @@ import {
 	type ExplainerScene,
 	ExplainerTimeline,
 } from "@/shared/ui/explainer/explainer-drawing";
+import { ArrowLeftIcon, ArrowRightIcon } from "@/shared/ui/icons";
 import {
 	PlaybackLabel,
 	playbackLabelOf,
@@ -204,7 +204,7 @@ export function ExplainerPlayer({
 					aria-label="Previous step"
 					onClick={showPrevious}
 				>
-					<ArrowLeft aria-hidden="true" />
+					<ArrowLeftIcon aria-hidden="true" />
 				</button>
 				<button
 					type="button"
@@ -220,7 +220,7 @@ export function ExplainerPlayer({
 					aria-label="Next step"
 					onClick={() => showStep(stepIndex + 1)}
 				>
-					<ArrowRight aria-hidden="true" />
+					<ArrowRightIcon aria-hidden="true" />
 				</button>
 				<div className="step-dots">
 					{steps.map((dotStep, dotIndex) => (

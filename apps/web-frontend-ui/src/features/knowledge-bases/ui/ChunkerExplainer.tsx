@@ -1,10 +1,10 @@
-import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { type CSSProperties, Fragment, useEffect, useState } from "react";
 import { formatInt } from "@/shared/lib/format";
 import { prefersReducedMotion } from "@/shared/lib/motion";
 import { type VectorBarShape, vectorBars } from "@/shared/lib/vector-bars";
 import { Button } from "@/shared/ui/button";
+import { ArrowLeftIcon, ArrowRightIcon, CheckIcon } from "@/shared/ui/icons";
 import {
 	PlaybackLabel,
 	playbackLabelOf,
@@ -388,7 +388,7 @@ function ExplainerBody({
 						aria-label="Previous step"
 						onClick={() => showStep(stepIndex - 1, false)}
 					>
-						<ArrowLeft aria-hidden="true" />
+						<ArrowLeftIcon aria-hidden="true" />
 					</button>
 					<button
 						type="button"
@@ -404,7 +404,7 @@ function ExplainerBody({
 						aria-label="Next step"
 						onClick={() => showStep(stepIndex + 1, false)}
 					>
-						<ArrowRight aria-hidden="true" />
+						<ArrowRightIcon aria-hidden="true" />
 					</button>
 					<div
 						className="step-dots"
@@ -465,7 +465,7 @@ function ExplainerBody({
 					variant="primary"
 					onClick={() => onUseChunker(explainer.chunker)}
 				>
-					<Check size={14} aria-hidden="true" />
+					<CheckIcon size={14} aria-hidden="true" />
 					Use {info.label.toLowerCase()}
 				</Button>
 				<Button asChild variant="quiet">

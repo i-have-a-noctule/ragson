@@ -1,4 +1,3 @@
-import { Clock, Hash, SlidersHorizontal, Timer } from "lucide-react";
 import { formatInt } from "@/shared/lib/format";
 import {
 	Collapsible,
@@ -6,6 +5,7 @@ import {
 	CollapsibleTrigger,
 } from "@/shared/ui/collapsible";
 import { EmptyState } from "@/shared/ui/EmptyState";
+import { ClockIcon, HashIcon, SlidersIcon, TimerIcon } from "@/shared/ui/icons";
 import { Panel, PanelGrid } from "@/shared/ui/Panel";
 import {
 	Table,
@@ -79,22 +79,22 @@ function StatisticCells({ row }: { row: LatencyStatisticsRow }) {
 function StatisticHeads({ firstLabel }: { firstLabel: string }) {
 	return (
 		<TableRow>
-			<TableHead scope="col" icon={SlidersHorizontal}>
+			<TableHead scope="col" icon={SlidersIcon}>
 				{firstLabel}
 			</TableHead>
-			<TableHead scope="col" icon={Clock}>
+			<TableHead scope="col" icon={ClockIcon}>
 				Mean
 			</TableHead>
-			<TableHead scope="col" icon={Timer}>
+			<TableHead scope="col" icon={TimerIcon}>
 				p50
 			</TableHead>
-			<TableHead scope="col" icon={Timer}>
+			<TableHead scope="col" icon={TimerIcon}>
 				p90
 			</TableHead>
-			<TableHead scope="col" icon={Timer}>
+			<TableHead scope="col" icon={TimerIcon}>
 				p99
 			</TableHead>
-			<TableHead scope="col" icon={Hash}>
+			<TableHead scope="col" icon={HashIcon}>
 				Answers
 			</TableHead>
 		</TableRow>
@@ -126,7 +126,7 @@ export function LatencyView({
 	const hasLatency = contenderRows.some((row) => row.stages.length > 0);
 	if (!hasLatency)
 		return (
-			<EmptyState icon={Clock} title="No latency yet">
+			<EmptyState icon={ClockIcon} title="No latency yet">
 				The chart fills in when the first answers finish.
 			</EmptyState>
 		);
@@ -135,7 +135,7 @@ export function LatencyView({
 	return (
 		<PanelGrid label="Latency">
 			<Panel
-				icon={Clock}
+				icon={ClockIcon}
 				title="Latency by stage"
 				titleId="experiment-latency-title"
 				aside={
@@ -154,7 +154,7 @@ export function LatencyView({
 			</Panel>
 			{statisticRows.length > 0 && (
 				<Panel
-					icon={Timer}
+					icon={TimerIcon}
 					title="Mean and tail latency"
 					titleId="experiment-latency-percentiles-title"
 					aside={

@@ -1,11 +1,11 @@
 import { type UseQueryResult, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, CircleAlert, RefreshCw } from "lucide-react";
 import { isRetryable, messageOf } from "@/shared/api/api-error";
 import { formatDateTime, formatInt } from "@/shared/lib/format";
 import { PERCENT_MAX } from "@/shared/lib/progress";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
+import { AlertIcon, ArrowRightIcon, RefreshIcon } from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import { Panel } from "@/shared/ui/Panel";
 import { ProgressBar } from "@/shared/ui/ProgressBar";
@@ -39,7 +39,7 @@ function OpenExperimentLink({
 		<Button asChild variant="text">
 			<Link to="/experiments/$experimentId" params={{ experimentId }}>
 				{label}
-				<ArrowRight size={14} aria-hidden="true" />
+				<ArrowRightIcon size={14} aria-hidden="true" />
 			</Link>
 		</Button>
 	);
@@ -81,7 +81,7 @@ function RunningNowPanel({
 	const statusPill = EXPERIMENT_STATUS_PILLS[summary.status];
 	return (
 		<Panel
-			icon={RefreshCw}
+			icon={RefreshIcon}
 			title="Running now"
 			titleId="experiment-overview-running"
 			aside={<StatusPill status={statusPill.status} label={statusPill.label} />}
@@ -150,7 +150,7 @@ function AttentionPanel({
 	const error = query.data ? firstRunError(query.data) : null;
 	return (
 		<Panel
-			icon={CircleAlert}
+			icon={AlertIcon}
 			title="Attention"
 			titleId="experiment-overview-attention"
 			tone="alert"

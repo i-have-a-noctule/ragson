@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { Terminal, UserPlus, UserRound } from "lucide-react";
 import { type SyntheticEvent, useState } from "react";
 import { Button } from "@/shared/ui/button";
+import { TerminalIcon, UserPlusIcon, UserRoundIcon } from "@/shared/ui/icons";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { OptionCheckbox } from "@/shared/ui/OptionCheckbox";
@@ -80,7 +80,7 @@ export function SetupPage() {
 					onTokenChange={setSetupToken}
 				/>
 				<div className="field">
-					<Label htmlFor="setup-username" icon={UserRound}>
+					<Label htmlFor="setup-username" icon={UserRoundIcon}>
 						Username
 					</Label>
 					<Input
@@ -117,12 +117,12 @@ export function SetupPage() {
 					disabled={setUpAdmin.isPending}
 					aria-busy={setUpAdmin.isPending || undefined}
 				>
-					<UserPlus size={16} aria-hidden="true" />
+					<UserPlusIcon size={16} aria-hidden="true" />
 					{setUpAdmin.isPending ? "Creating" : "Create admin account"}
 				</Button>
 			</form>
 			<p className="auth-footnote">
-				<Terminal size={14} aria-hidden="true" />
+				<TerminalIcon size={14} aria-hidden="true" />
 				<span>
 					The server prints the setup token in its terminal when it starts. A
 					restart prints a new token.

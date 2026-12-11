@@ -1,8 +1,8 @@
-import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import type { IconComponent } from "@/shared/ui/icons";
 
 interface PageHeaderProps {
-	icon: LucideIcon;
+	icon: IconComponent;
 	title: ReactNode;
 	titleId?: string;
 	description?: ReactNode;

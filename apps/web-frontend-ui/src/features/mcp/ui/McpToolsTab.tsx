@@ -1,8 +1,8 @@
-import { FileText, ShieldCheck, Wrench } from "lucide-react";
 import { useState } from "react";
 import { formatInt } from "@/shared/lib/format";
 import { DataTable, type DataTableColumn } from "@/shared/ui/DataTable";
 import { EmptyState } from "@/shared/ui/EmptyState";
+import { DocumentIcon, ShieldCheckIcon, WrenchIcon } from "@/shared/ui/icons";
 import { Input } from "@/shared/ui/input";
 import type { McpToolStatus } from "../model/mcp-types";
 import {
@@ -15,14 +15,14 @@ const TOOL_COLUMNS: DataTableColumn<McpToolStatus>[] = [
 	{
 		id: "name",
 		header: "Tool",
-		icon: Wrench,
+		icon: WrenchIcon,
 		sortValue: (tool) => tool.name,
 		cell: (tool) => <span className="mc-mono">{tool.name}</span>,
 	},
 	{
 		id: "effect",
 		header: "Effect",
-		icon: ShieldCheck,
+		icon: ShieldCheckIcon,
 		sortValue: (tool) => toolEffectRank(tool.effect),
 		cell: (tool) => (
 			<span className="tag">{TOOL_EFFECT_LABELS[tool.effect]}</span>
@@ -31,7 +31,7 @@ const TOOL_COLUMNS: DataTableColumn<McpToolStatus>[] = [
 	{
 		id: "description",
 		header: "Description",
-		icon: FileText,
+		icon: DocumentIcon,
 		fill: true,
 		cell: (tool) => tool.description,
 	},
@@ -66,7 +66,7 @@ export function McpToolsTab({ tools }: { tools: McpToolStatus[] }) {
 			}
 			summary={toolCountLabel(shownTools.length)}
 			empty={
-				<EmptyState icon={Wrench} title="No tools">
+				<EmptyState icon={WrenchIcon} title="No tools">
 					{tools.length === 0
 						? "The tools of the MCP server show here when it runs."
 						: "No tool matches the search."}

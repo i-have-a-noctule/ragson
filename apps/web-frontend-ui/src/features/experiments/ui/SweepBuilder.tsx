@@ -1,7 +1,12 @@
-import { Hash, ListPlus, SlidersHorizontal, Users } from "lucide-react";
 import { useState } from "react";
 import type { StrategyParameterCatalog } from "@/features/strategies";
 import { Button } from "@/shared/ui/button";
+import {
+	HashIcon,
+	ListPlusIcon,
+	SlidersIcon,
+	UsersIcon,
+} from "@/shared/ui/icons";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import {
@@ -63,7 +68,7 @@ export function SweepBuilder({
 	return (
 		<div className="sweep-builder">
 			<div className="field">
-				<Label htmlFor="sweep-base" icon={Users}>
+				<Label htmlFor="sweep-base" icon={UsersIcon}>
 					Copy of
 				</Label>
 				<Select
@@ -89,7 +94,7 @@ export function SweepBuilder({
 				</Select>
 			</div>
 			<div className="field">
-				<Label htmlFor="sweep-setting" icon={SlidersHorizontal}>
+				<Label htmlFor="sweep-setting" icon={SlidersIcon}>
 					Setting
 				</Label>
 				<Select
@@ -110,7 +115,7 @@ export function SweepBuilder({
 				</Select>
 			</div>
 			<div className="field">
-				<Label htmlFor="sweep-values" icon={Hash}>
+				<Label htmlFor="sweep-values" icon={HashIcon}>
 					Values
 				</Label>
 				<Input
@@ -132,7 +137,7 @@ export function SweepBuilder({
 					setValuesText("");
 				}}
 			>
-				<ListPlus size={14} aria-hidden="true" />
+				<ListPlusIcon size={14} aria-hidden="true" />
 				Add the sweep
 			</Button>
 		</div>

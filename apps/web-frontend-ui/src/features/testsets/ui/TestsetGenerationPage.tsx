@@ -1,5 +1,4 @@
 import { useNavigate } from "@tanstack/react-router";
-import { Check, Database, Gauge, Layers, Sparkles, Tag } from "lucide-react";
 import { type SyntheticEvent, useState } from "react";
 import {
 	LanguageModelPicker,
@@ -10,6 +9,14 @@ import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { BackLink } from "@/shared/ui/BackLink";
 import { Button } from "@/shared/ui/button";
+import {
+	CheckIcon,
+	DatabaseIcon,
+	GaugeIcon,
+	LayersIcon,
+	SparklesIcon,
+	TagIcon,
+} from "@/shared/ui/icons";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { PageHeader } from "@/shared/ui/PageHeader";
@@ -95,7 +102,7 @@ function GenerationForm({
 							<span className="form-step-number">Step 2 of 2</span>
 						)}
 						<h2 className="panel-title" id="testset-generation-title">
-							<Sparkles className="title-icon" aria-hidden="true" />
+							<SparklesIcon className="title-icon" aria-hidden="true" />
 							What should the agent write about?
 						</h2>
 					</div>
@@ -107,7 +114,7 @@ function GenerationForm({
 						disabled={isStarting}
 						aria-busy={isStarting || undefined}
 					>
-						<Sparkles size={14} aria-hidden="true" />
+						<SparklesIcon size={14} aria-hidden="true" />
 						{isStarting ? "Starting" : "Generate test set"}
 					</Button>
 				}
@@ -120,7 +127,7 @@ function GenerationForm({
 			</p>
 			<fieldset className="field">
 				<legend className="field-label">
-					<Layers className="field-label-icon" aria-hidden="true" />
+					<LayersIcon className="field-label-icon" aria-hidden="true" />
 					Knowledge base
 				</legend>
 				<KnowledgeBaseSelect
@@ -137,7 +144,7 @@ function GenerationForm({
 			/>
 			<fieldset className="field">
 				<legend className="field-label">
-					<Gauge className="field-label-icon" aria-hidden="true" />
+					<GaugeIcon className="field-label-icon" aria-hidden="true" />
 					Depth
 				</legend>
 				<div className="options">
@@ -152,7 +159,7 @@ function GenerationForm({
 								onChange={() => setDepth(choice)}
 							/>
 							<span className="option-box" aria-hidden="true">
-								<Check />
+								<CheckIcon />
 							</span>
 							<span className="option-text">
 								<span className="option-title">
@@ -167,7 +174,7 @@ function GenerationForm({
 				</div>
 			</fieldset>
 			<div className="field">
-				<Label htmlFor="generation-name" icon={Tag}>
+				<Label htmlFor="generation-name" icon={TagIcon}>
 					Name
 				</Label>
 				<Input
@@ -201,7 +208,7 @@ export function TestsetGenerationPage({
 					<BackLink to="/testsets" label="Test sets" />
 				)}
 				<PageHeader
-					icon={Database}
+					icon={DatabaseIcon}
 					title="Generate a test set"
 					titleId="generate-testset-title"
 					description="An agent writes test cases from one knowledge base, using the language model you pick."

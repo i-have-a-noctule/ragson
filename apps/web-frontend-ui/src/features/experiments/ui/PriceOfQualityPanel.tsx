@@ -1,5 +1,10 @@
-import { Clock, Coins, ScatterChart, TrendingUp } from "lucide-react";
 import { formatCost, formatSeconds } from "@/shared/lib/format";
+import {
+	ClockIcon,
+	CoinsIcon,
+	ScatterChartIcon,
+	TrendingUpIcon,
+} from "@/shared/ui/icons";
 import { Panel } from "@/shared/ui/Panel";
 import {
 	Table,
@@ -235,7 +240,7 @@ export function PriceOfQualityPanel({
 	const priceWord = axis === "cost" ? "cost" : "time";
 	return (
 		<Panel
-			icon={ScatterChart}
+			icon={ScatterChartIcon}
 			title="Evidence: the price of quality"
 			titleId="experiment-price-of-quality-title"
 			aside={
@@ -253,9 +258,9 @@ export function PriceOfQualityPanel({
 								onChange={() => onAxisChange(option.id)}
 							/>
 							{option.id === "cost" ? (
-								<Coins size={14} aria-hidden="true" />
+								<CoinsIcon size={14} aria-hidden="true" />
 							) : (
-								<Clock size={14} aria-hidden="true" />
+								<ClockIcon size={14} aria-hidden="true" />
 							)}
 							{option.label}
 						</label>
@@ -296,7 +301,7 @@ export function PriceOfQualityPanel({
 					{steps.length > 0 && (
 						<>
 							<h3 className="inspector-heading">
-								<TrendingUp size={14} aria-hidden="true" />
+								<TrendingUpIcon size={14} aria-hidden="true" />
 								Price of each step up the frontier
 							</h3>
 							<Table className="verdict-table price-steps-table">

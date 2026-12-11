@@ -1,4 +1,3 @@
-import { Activity, Clock, FlaskConical, Users } from "lucide-react";
 import {
 	type StrategyDirectory,
 	strategyLabelOf,
@@ -12,6 +11,12 @@ import {
 	DataTableRowLink,
 } from "@/shared/ui/DataTable";
 import { EmptyState } from "@/shared/ui/EmptyState";
+import {
+	ActivityIcon,
+	ClockIcon,
+	FlaskIcon,
+	UsersIcon,
+} from "@/shared/ui/icons";
 import { StatusPill } from "@/shared/ui/StatusPill";
 import { useExperiments } from "../api/experiment-queries";
 import { contendersSummary } from "../model/contender-summary";
@@ -25,7 +30,7 @@ const columnsFor = (
 	{
 		id: "name",
 		header: "Experiment",
-		icon: FlaskConical,
+		icon: FlaskIcon,
 		fill: true,
 		sortValue: (experiment) => experiment.name,
 		cell: (experiment) => (
@@ -43,7 +48,7 @@ const columnsFor = (
 	{
 		id: "contenders",
 		header: "Contenders",
-		icon: Users,
+		icon: UsersIcon,
 		cell: (experiment) => {
 			const summary = contendersSummary(experiment, (strategy) =>
 				strategyLabelOf(directory, strategy),
@@ -58,7 +63,7 @@ const columnsFor = (
 	{
 		id: "status",
 		header: "Status",
-		icon: Activity,
+		icon: ActivityIcon,
 		sortValue: (experiment) => EXPERIMENT_STATUS_PILLS[experiment.status].label,
 		cell: (experiment) => {
 			const statusPill = EXPERIMENT_STATUS_PILLS[experiment.status];
@@ -68,7 +73,7 @@ const columnsFor = (
 	{
 		id: "created",
 		header: "Created",
-		icon: Clock,
+		icon: ClockIcon,
 		align: "end",
 		sortValue: (experiment) => experiment.created_at,
 		cell: (experiment) => (
@@ -111,10 +116,7 @@ export function TestsetExperiments({ testsetId }: { testsetId: string }) {
 				`${formatInt(experiments.length)} ${experiments.length === 1 ? "experiment" : "experiments"}`
 			}
 			empty={
-				<EmptyState
-					icon={FlaskConical}
-					title="No experiment on this test set yet"
-				>
+				<EmptyState icon={FlaskIcon} title="No experiment on this test set yet">
 					An experiment compares architectures on these cases. Start one with
 					Run experiment above.
 				</EmptyState>

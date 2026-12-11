@@ -1,14 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import {
-	Activity,
-	Clock,
-	Coins,
-	FlaskConical,
-	RefreshCw,
-	RotateCcw,
-	Target,
-} from "lucide-react";
 import { displayNameOf, useKnowledgeBases } from "@/features/knowledge-bases";
 import { useStrategyDirectory } from "@/features/strategies";
 import { useTestsets } from "@/features/testsets";
@@ -23,6 +14,15 @@ import { PERCENT_MAX } from "@/shared/lib/progress";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
+import {
+	ActivityIcon,
+	ClockIcon,
+	CoinsIcon,
+	FlaskIcon,
+	GaugeIcon,
+	RefreshIcon,
+	RotateCcwIcon,
+} from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { ProgressBar } from "@/shared/ui/ProgressBar";
@@ -105,7 +105,7 @@ function VerdictTiles({
 	return (
 		<StatTiles label="Verdict in numbers">
 			<StatTile
-				icon={Target}
+				icon={GaugeIcon}
 				label={rule === "judge" ? "Best correct" : "Best passed"}
 				tone={best ? "brand" : undefined}
 				value={best?.quality != null ? formatQuality(best.quality) : "None yet"}
@@ -117,7 +117,7 @@ function VerdictTiles({
 			/>
 			{fastest?.latency_ms != null && isComparison && (
 				<StatTile
-					icon={Clock}
+					icon={ClockIcon}
 					label="Fastest"
 					value={formatSeconds(fastest.latency_ms)}
 					note={nameOf(fastest.contender_id)}
@@ -125,14 +125,14 @@ function VerdictTiles({
 			)}
 			{cheapest?.cost_usd != null && isComparison && (
 				<StatTile
-					icon={Coins}
+					icon={CoinsIcon}
 					label="Cheapest per 100 questions"
 					value={formatCostPer100(cheapest.cost_usd)}
 					note={nameOf(cheapest.contender_id)}
 				/>
 			)}
 			<StatTile
-				icon={Activity}
+				icon={ActivityIcon}
 				label="Answers scored"
 				value={`${formatInt(progress.finished_runs)} / ${formatInt(progress.total_runs)}`}
 				note={
@@ -262,7 +262,7 @@ export function ExperimentDetail({
 						variant="quiet"
 						onClick={() => void experimentQuery.refetch()}
 					>
-						<RotateCcw size={14} aria-hidden="true" />
+						<RotateCcwIcon size={14} aria-hidden="true" />
 						Try again
 					</Button>
 				)}
@@ -302,7 +302,7 @@ export function ExperimentDetail({
 	return (
 		<>
 			<PageHeader
-				icon={FlaskConical}
+				icon={FlaskIcon}
 				title={experiment.name}
 				titleId="experiment-detail-title"
 				description={
@@ -322,7 +322,7 @@ export function ExperimentDetail({
 						)}
 						<ConfirmButton
 							variant="secondary"
-							labelIcon={RefreshCw}
+							labelIcon={RefreshIcon}
 							label="Re-score"
 							confirmLabel={`Re-score ${counted(scoredAnswers, "answer", "answers")}`}
 							confirmNote={`The judge${experiment.judge ? ` ${experiment.judge.model}` : ""} scores every stored answer again, at its usual cost.`}

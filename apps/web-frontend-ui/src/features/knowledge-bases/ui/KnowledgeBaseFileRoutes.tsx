@@ -1,4 +1,10 @@
-import { Bot, Database, FileText, Route, Settings2 } from "lucide-react";
+import {
+	AgentIcon,
+	DatabaseIcon,
+	DocumentIcon,
+	RouteIcon,
+	Settings2Icon,
+} from "@/shared/ui/icons";
 import {
 	Table,
 	TableBody,
@@ -28,7 +34,7 @@ export function KnowledgeBaseFileRoutes({
 	return (
 		<div className="knowledge-base-file-routes">
 			<h3 className="file-route-title">
-				<Route aria-hidden="true" />
+				<RouteIcon aria-hidden="true" />
 				How each kind of file was read
 			</h3>
 			<Table>
@@ -37,19 +43,19 @@ export function KnowledgeBaseFileRoutes({
 				</caption>
 				<TableHeader>
 					<TableRow>
-						<TableHead scope="col" icon={Route}>
+						<TableHead scope="col" icon={RouteIcon}>
 							Route
 						</TableHead>
-						<TableHead scope="col" icon={FileText}>
+						<TableHead scope="col" icon={DocumentIcon}>
 							Files
 						</TableHead>
-						<TableHead scope="col" icon={Settings2}>
+						<TableHead scope="col" icon={Settings2Icon}>
 							Handled as
 						</TableHead>
-						<TableHead scope="col" icon={Database}>
+						<TableHead scope="col" icon={DatabaseIcon}>
 							Stored as
 						</TableHead>
-						<TableHead scope="col" icon={Bot}>
+						<TableHead scope="col" icon={AgentIcon}>
 							The agent
 						</TableHead>
 					</TableRow>

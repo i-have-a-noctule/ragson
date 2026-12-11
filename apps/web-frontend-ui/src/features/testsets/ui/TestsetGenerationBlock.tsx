@@ -1,5 +1,5 @@
-import { Sparkles } from "lucide-react";
 import { formatCost, formatDateTime, formatInt } from "@/shared/lib/format";
+import { SparklesIcon } from "@/shared/ui/icons";
 import { Markdown } from "@/shared/ui/Markdown";
 import { GENERATION_DEPTHS } from "../model/generation-depths";
 import type { TestsetGenerationSummary } from "../model/testset-types";
@@ -14,7 +14,7 @@ export function TestsetGenerationBlock({
 		<section className="block" aria-labelledby="testset-generation-title">
 			<div className="block-head">
 				<h2 className="panel-title" id="testset-generation-title">
-					<Sparkles className="title-icon" aria-hidden="true" />
+					<SparklesIcon className="title-icon" aria-hidden="true" />
 					How an agent wrote this test set
 				</h2>
 				<p className="hint">

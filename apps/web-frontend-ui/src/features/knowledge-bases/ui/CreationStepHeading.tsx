@@ -1,5 +1,5 @@
-import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import type { IconComponent } from "@/shared/ui/icons";
 import {
 	CREATION_STEP_ORDER,
 	type CreationStepId,
@@ -8,7 +8,7 @@ import {
 interface CreationStepHeadingProps {
 	step: CreationStepId;
 	titleId: string;
-	icon: LucideIcon;
+	icon: IconComponent;
 	children: ReactNode;
 }
 

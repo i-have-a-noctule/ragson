@@ -41,6 +41,11 @@
 	height: 20px;
 }
 
+/* A Ragson icon draws its body in the text colour, so its violet signal part stands out. */
+.page-head-icon .ragson-icon {
+	color: var(--text-body);
+}
+
 /* Top-aligned, so the title sits at the same height with or without a subhead. */
 .page-head-text {
 	display: grid;

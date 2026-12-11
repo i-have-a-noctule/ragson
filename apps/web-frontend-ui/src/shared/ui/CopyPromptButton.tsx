@@ -1,10 +1,12 @@
-import { Check, CircleAlert, Copy } from "lucide-react";
 import { useCopyText } from "@/shared/hooks/useCopyText";
 import { Button } from "@/shared/ui/button";
+import { AlertIcon, CheckIcon, CopyIcon } from "@/shared/ui/icons";
 
 export function CopyPromptButton({ prompt }: { prompt: string }) {
 	const { outcome, copy } = useCopyText();
-	const Icon = { idle: Copy, copied: Check, failed: CircleAlert }[outcome];
+	const Icon = { idle: CopyIcon, copied: CheckIcon, failed: AlertIcon }[
+		outcome
+	];
 	const buttonText = {
 		idle: "Copy prompt",
 		copied: "Copied",

@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, Layers } from "lucide-react";
 import { useRef, useState } from "react";
 import type { ProviderSelection } from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
@@ -7,6 +6,7 @@ import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
 import { formatInt } from "@/shared/lib/format";
 import { scrollBehavior } from "@/shared/lib/motion";
 import { Alert } from "@/shared/ui/Alert";
+import { ArrowLeftIcon, ArrowRightIcon, LayersIcon } from "@/shared/ui/icons";
 import { Loader } from "@/shared/ui/Loader";
 import { Label } from "@/shared/ui/label";
 import {
@@ -249,7 +249,7 @@ function PageNavigation({
 					aria-label="Previous page"
 					onClick={() => onPage(page - 1)}
 				>
-					<ArrowLeft size={16} aria-hidden="true" />
+					<ArrowLeftIcon size={16} aria-hidden="true" />
 				</button>
 				<div className="preview-page-list">
 					{pageSlots(page, pageCount).map((slot) =>
@@ -282,7 +282,7 @@ function PageNavigation({
 					aria-label="Next page"
 					onClick={() => onPage(page + 1)}
 				>
-					<ArrowRight size={16} aria-hidden="true" />
+					<ArrowRightIcon size={16} aria-hidden="true" />
 				</button>
 			</div>
 		</nav>
@@ -338,7 +338,7 @@ export function ChunkingPreview({
 		<div className="chunking-preview" aria-busy={isWorking}>
 			<div className="preview-toolbar">
 				<div className="field preview-knowledge-base-field">
-					<Label htmlFor="preview-knowledge-base" icon={Layers}>
+					<Label htmlFor="preview-knowledge-base" icon={LayersIcon}>
 						Knowledge base
 					</Label>
 					<Select

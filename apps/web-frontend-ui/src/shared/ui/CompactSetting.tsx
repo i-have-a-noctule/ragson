@@ -1,12 +1,11 @@
-import { type LucideIcon, Minus, Plus } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
-
 import {
 	clampToRange,
 	type NumberRange,
 	steppedValue,
 } from "@/shared/lib/number-range";
 import { Button } from "@/shared/ui/button";
+import { type IconComponent, MinusIcon, PlusIcon } from "@/shared/ui/icons";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import {
@@ -20,7 +19,7 @@ import {
 interface CompactFrameProps {
 	id: string;
 	label: string;
-	icon: LucideIcon;
+	icon: IconComponent;
 	/** The tooltip: the default, the recommended band and the bounds. */
 	guidance: string;
 	isChanged: boolean;
@@ -97,7 +96,7 @@ export function CompactNumberSetting({
 					disabled={value <= range.minimum}
 					onClick={() => onValueChange(steppedValue(range, value, -1))}
 				>
-					<Minus aria-hidden="true" />
+					<MinusIcon aria-hidden="true" />
 				</Button>
 				<Input
 					className="compact-setting-input"
@@ -127,7 +126,7 @@ export function CompactNumberSetting({
 					disabled={value >= range.maximum}
 					onClick={() => onValueChange(steppedValue(range, value, 1))}
 				>
-					<Plus aria-hidden="true" />
+					<PlusIcon aria-hidden="true" />
 				</Button>
 			</span>
 		</CompactFrame>

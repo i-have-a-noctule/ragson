@@ -1,6 +1,6 @@
-import type { LucideIcon } from "lucide-react";
 import type * as React from "react";
 import { cn } from "@/shared/lib/cn";
+import type { IconComponent } from "@/shared/ui/icons";
 
 type TableVariant = "scoreboard" | "funnel" | "matrix";
 
@@ -40,7 +40,7 @@ function TableHead({
 	icon: Icon,
 	children,
 	...props
-}: React.ComponentProps<"th"> & { icon?: LucideIcon }) {
+}: React.ComponentProps<"th"> & { icon?: IconComponent }) {
 	return (
 		<th data-slot="table-head" {...props}>
 			{Icon ? (

@@ -1,12 +1,12 @@
 import {
-	Activity,
-	Database,
-	FlaskConical,
-	Layers,
-	type LucideIcon,
-	Plug,
-	Target,
-} from "lucide-react";
+	ActivityIcon,
+	DatabaseIcon,
+	FlaskIcon,
+	GaugeIcon,
+	type IconComponent,
+	LayersIcon,
+	PlugIcon,
+} from "@/shared/ui/icons";
 
 export interface ExamplePrompt {
 	text: string;
@@ -16,7 +16,7 @@ export interface ExamplePrompt {
 export interface ExamplePromptGroup {
 	id: string;
 	title: string;
-	icon: LucideIcon;
+	icon: IconComponent;
 	prompts: readonly ExamplePrompt[];
 }
 
@@ -26,7 +26,7 @@ export const EXAMPLE_PROMPT_GROUPS: readonly ExamplePromptGroup[] = [
 	{
 		id: "get-started",
 		title: "Get started",
-		icon: Activity,
+		icon: ActivityIcon,
 		prompts: [
 			{
 				text: "Check that Ragson is ready and tell me what is missing.",
@@ -37,7 +37,7 @@ export const EXAMPLE_PROMPT_GROUPS: readonly ExamplePromptGroup[] = [
 	{
 		id: "knowledge-base",
 		title: "Build a knowledge base",
-		icon: Layers,
+		icon: LayersIcon,
 		prompts: [
 			{
 				text: "Create a knowledge base from the files in my inbox and build its default index.",
@@ -53,7 +53,7 @@ export const EXAMPLE_PROMPT_GROUPS: readonly ExamplePromptGroup[] = [
 	{
 		id: "testset",
 		title: "Make a testset",
-		icon: Database,
+		icon: DatabaseIcon,
 		prompts: [
 			{
 				text: "Generate a 20-question testset for the Support docs knowledge base.",
@@ -64,7 +64,7 @@ export const EXAMPLE_PROMPT_GROUPS: readonly ExamplePromptGroup[] = [
 	{
 		id: "compare",
 		title: "Compare architectures",
-		icon: FlaskConical,
+		icon: FlaskIcon,
 		prompts: [
 			{
 				text: "Compare simple, hybrid BM25 and hybrid with rerank on my latest testset.",
@@ -79,7 +79,7 @@ export const EXAMPLE_PROMPT_GROUPS: readonly ExamplePromptGroup[] = [
 	{
 		id: "results",
 		title: "Read results",
-		icon: Target,
+		icon: GaugeIcon,
 		prompts: [
 			{
 				text: "Which contender won my last experiment, and why did it lose cases?",
@@ -90,7 +90,7 @@ export const EXAMPLE_PROMPT_GROUPS: readonly ExamplePromptGroup[] = [
 	{
 		id: "models",
 		title: "Tune models",
-		icon: Plug,
+		icon: PlugIcon,
 		prompts: [
 			{
 				text: "Which models does each role use, and which local models are downloaded?",

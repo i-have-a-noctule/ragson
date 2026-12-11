@@ -1,5 +1,5 @@
-import { Cpu } from "lucide-react";
 import { useId } from "react";
+import { CpuIcon } from "@/shared/ui/icons";
 import { Label } from "@/shared/ui/label";
 import {
 	Select,
@@ -56,7 +56,7 @@ export function LanguageModelPicker({
 	return (
 		<div className="parameter-grid">
 			<div className="field">
-				<Label htmlFor={connectionFieldId} icon={Cpu}>
+				<Label htmlFor={connectionFieldId} icon={CpuIcon}>
 					{label}
 				</Label>
 				<Select
