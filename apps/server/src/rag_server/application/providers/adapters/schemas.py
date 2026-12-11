@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+from rag_sdk.core.call_attempts import CallAttempts
 from rag_server.application.providers.schemas import OpenRouterCatalog, VercelAIGatewayCatalog
 from rag_server.config import Settings
 from rag_server.infrastructure.catalogs.provider_catalog import provider_type_spec
@@ -15,6 +16,7 @@ from rag_server.infrastructure.local_models.local_model_manager import LocalMode
 class ProviderBuildDependencies:
     settings: Settings
     local_models: LocalModelManager
+    call_attempts: CallAttempts
 
 
 @dataclass(frozen=True, slots=True)

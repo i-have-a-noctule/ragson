@@ -8,6 +8,7 @@ from openai.types import Batch
 from openai.types.batch import Errors
 from pydantic import ValidationError
 
+from rag_sdk.core.call_attempts import CallAttempts
 from rag_sdk.core.schemas import ModelUsage
 from rag_sdk.embedding_batches.base import EmbeddingBatchClient
 from rag_sdk.embedding_batches.errors import (
@@ -61,7 +62,7 @@ class LiteLLMEmbeddingBatchClient(EmbeddingBatchClient):
         display_model_name: str,
         batch_provider: BatchProvider,
         texts_per_request: int,
-        max_attempts: int,
+        call_attempts: CallAttempts,
         random_seed: int = DEFAULT_RANDOM_SEED,
         tracing: TracingRuntime | None = None,
     ) -> None:
@@ -70,7 +71,7 @@ class LiteLLMEmbeddingBatchClient(EmbeddingBatchClient):
         self._display_model_name = display_model_name
         self._batch_provider: BatchProvider = batch_provider
         self._texts_per_request = texts_per_request
-        self._max_attempts = max_attempts
+        self._call_attempts = call_attempts
         self._random_seed = random_seed
 
     @property
@@ -215,7 +216,7 @@ class LiteLLMEmbeddingBatchClient(EmbeddingBatchClient):
 
     def _with_retries[ResultT](self, operation: Callable[[], ResultT]) -> ResultT:
         return call_with_retries(
-            operation, max_attempts=self._max_attempts, random_seed=self._random_seed
+            operation, call_attempts=self._call_attempts, random_seed=self._random_seed
         )
 
 

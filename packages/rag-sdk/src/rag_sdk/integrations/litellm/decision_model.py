@@ -3,6 +3,7 @@ from typing import override
 
 from pydantic import ValidationError
 
+from rag_sdk.core.call_attempts import CallAttempts
 from rag_sdk.core.schemas import JsonObject, ModelUsage
 from rag_sdk.decisions.base import DecisionModel
 from rag_sdk.decisions.errors import (
@@ -45,14 +46,14 @@ class LiteLLMDecisionModel(DecisionModel):
         *,
         call_arguments: LiteLLMCallArguments,
         display_model_name: str,
-        max_attempts: int,
+        call_attempts: CallAttempts,
         random_seed: int = DEFAULT_RANDOM_SEED,
         tracing: TracingRuntime | None = None,
     ) -> None:
         super().__init__(tracing=tracing)
         self._call_arguments = call_arguments
         self._display_model_name = display_model_name
-        self._max_attempts = max_attempts
+        self._call_attempts = call_attempts
         self._random_seed = random_seed
 
     @property
@@ -93,7 +94,7 @@ class LiteLLMDecisionModel(DecisionModel):
                         TIMEOUT_ARGUMENT: self._timeout_seconds(),
                     },
                 ),
-                max_attempts=self._max_attempts,
+                call_attempts=self._call_attempts,
                 random_seed=self._random_seed,
             )
         probabilities = {

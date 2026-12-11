@@ -1,5 +1,6 @@
 from functools import partial
 
+from rag_sdk.core.call_attempts import CallAttempts
 from rag_sdk.core.schemas import JsonObject
 from rag_sdk.decisions.base import DecisionModel
 from rag_sdk.embedding_batches.base import EmbeddingBatchClient
@@ -33,12 +34,15 @@ class ProviderFactory:
         local_models: LocalModelManager,
         tracing: TracingRuntime,
         settings: Settings,
+        call_attempts: CallAttempts,
     ) -> None:
         self._connections = connections
         self._local_models = local_models
         self._tracing = tracing
         self._settings = settings
-        self._dependencies = ProviderBuildDependencies(settings=settings, local_models=local_models)
+        self._dependencies = ProviderBuildDependencies(
+            settings=settings, local_models=local_models, call_attempts=call_attempts
+        )
         self._language_models: ClientCache[ResolvedRoleKey, LanguageModel] = ClientCache(
             maximum_entries=MAXIMUM_CACHED_CLIENTS_PER_CAPABILITY
         )
@@ -97,7 +101,7 @@ class ProviderFactory:
                 credentials, ProviderCapability.LLM, model, self._settings
             ),
             display_model_name=model,
-            max_attempts=self._settings.provider_max_attempts,
+            call_attempts=self._dependencies.call_attempts,
             random_seed=self._settings.execution_random_seed,
             generation_options=generation_options,
             tracing=tracing,

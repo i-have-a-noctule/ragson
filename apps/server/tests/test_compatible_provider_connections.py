@@ -3,6 +3,7 @@ from typing import override
 
 import pytest
 
+from rag_sdk.core.call_attempts import CallAttempts
 from rag_sdk.core.errors import ProviderAuthenticationError
 from rag_sdk.core.schemas import JsonObject
 from rag_sdk.language_models.base import LanguageModel
@@ -46,6 +47,7 @@ class AnsweringProviderFactory(ProviderFactory):
             local_models=LocalModelManager(marker_directory=tmp_path / "local_models"),
             tracing=NoopTracingRuntime(),
             settings=connections._settings,  # pyright: ignore[reportPrivateUsage]
+            call_attempts=CallAttempts.fixed(1),
         )
         self.tested_models: list[str] = []
 

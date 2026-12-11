@@ -21,6 +21,7 @@ from rag_sdk.conversion.converters.image_notice import ImageNoticeConverter
 from rag_sdk.conversion.converters.passthrough import PassthroughConverter
 from rag_sdk.conversion.converters.routing import RoutingDocumentConverter
 from rag_sdk.conversion.schemas import DocumentFormat
+from rag_sdk.core.call_attempts import CallAttempts
 from rag_sdk.core.progress import ProgressUpdate
 from rag_sdk.evaluation.base import AnswerJudge, HallucinationDetector
 from rag_sdk.evaluation.evaluators.answer_evaluator import AnswerEvaluator
@@ -269,6 +270,7 @@ def get_provider_factory() -> ProviderFactory:
         local_models=get_local_model_manager(),
         tracing=get_tracing(),
         settings=get_settings(),
+        call_attempts=CallAttempts.fixed(get_settings().provider_max_attempts),
     )
 
 

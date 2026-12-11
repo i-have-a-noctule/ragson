@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from typing import override
 
 from rag_sdk.chunks.schemas import Chunk, RetrievedChunk
+from rag_sdk.core.call_attempts import CallAttempts
 from rag_sdk.integrations.litellm.reranker import LiteLLMReranker
 from rag_sdk.integrations.litellm.schemas import LiteLLMCallArguments
 from rag_sdk.reranking.schemas import RerankRequest, RerankStatus
@@ -103,7 +104,7 @@ def test_unreadable_provider_rerank_response_falls_back(mocker):
             model="cohere/rerank", keyword_arguments={}, secret_values=()
         ),
         display_model_name="rerank",
-        max_attempts=1,
+        call_attempts=CallAttempts.fixed(1),
     )
     chunk = RetrievedChunk(**CHUNK.model_dump(), score=0.5)
 
@@ -125,7 +126,7 @@ def test_provider_rerank_records_the_reported_cost(mocker):
             model="cohere/rerank-v3.5", keyword_arguments={}, secret_values=()
         ),
         display_model_name="rerank",
-        max_attempts=1,
+        call_attempts=CallAttempts.fixed(1),
     )
     chunk = RetrievedChunk(**CHUNK.model_dump(), score=0.5)
 

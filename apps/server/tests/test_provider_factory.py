@@ -2,6 +2,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from rag_sdk.core.call_attempts import CallAttempts
 from rag_sdk.integrations.litellm.embedding_batch_client import LiteLLMEmbeddingBatchClient
 from rag_sdk.integrations.litellm.embedding_model import LiteLLMEmbeddingModel
 from rag_sdk.integrations.openrouter.embedding_batch_client import OpenRouterEmbeddingBatchClient
@@ -31,6 +32,7 @@ def make_factory(tmp_path) -> ProviderFactory:
         local_models=LocalModelManager(marker_directory=tmp_path / "local_models"),
         tracing=NoopTracingRuntime(),
         settings=Settings(embedding_batch_size=EMBEDDING_BATCH_SIZE),
+        call_attempts=CallAttempts.fixed(1),
     )
 
 
@@ -136,6 +138,7 @@ def test_disabled_embedding_batches_give_no_client(tmp_path):
         local_models=LocalModelManager(marker_directory=tmp_path / "local_models"),
         tracing=NoopTracingRuntime(),
         settings=Settings(embedding_batches_enabled=False),
+        call_attempts=CallAttempts.fixed(1),
     )
     key = ResolvedRoleKey(connection_id="env:openai", revision="1", model="text-embedding-3-small")
 

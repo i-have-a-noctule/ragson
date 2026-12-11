@@ -115,7 +115,7 @@ class OpenRouterProviderAdapter(LiteLLMProviderAdapter):
             model=model.removeprefix(OPENROUTER_ROUTING_PREFIX),
             texts_per_request=settings.embedding_batch_size,
             timeout_seconds=settings.provider_request_timeout_seconds,
-            max_attempts=settings.provider_max_attempts,
+            call_attempts=dependencies.call_attempts,
             random_seed=settings.execution_random_seed,
             tracing=tracing,
         )
@@ -134,7 +134,7 @@ class OpenRouterProviderAdapter(LiteLLMProviderAdapter):
             api_key=_api_key(credentials),
             model=model,
             timeout_seconds=settings.provider_request_timeout_seconds,
-            max_attempts=settings.provider_max_attempts,
+            call_attempts=dependencies.call_attempts,
             random_seed=settings.execution_random_seed,
             tracing=tracing,
         )

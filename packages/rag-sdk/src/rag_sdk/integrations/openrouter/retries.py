@@ -1,8 +1,10 @@
 import random
 from http import HTTPStatus
 
-MAXIMUM_BACKOFF_SECONDS = 8
-MAXIMUM_JITTER_SECONDS = 0.25
+import httpx
+
+from rag_sdk.core.backoff import wait_seconds_before_retry
+from rag_sdk.core.retry_after import retry_after_seconds_from
 
 
 def is_transient(status_code: int) -> bool:
@@ -12,6 +14,10 @@ def is_transient(status_code: int) -> bool:
     )
 
 
-def backoff_seconds(attempt: int, jitter: random.Random) -> float:
-    exponential_backoff = min(2 ** (attempt - 1), MAXIMUM_BACKOFF_SECONDS)
-    return exponential_backoff + jitter.uniform(0, MAXIMUM_JITTER_SECONDS)
+def response_wait_seconds(response: httpx.Response, attempt: int, jitter: random.Random) -> float:
+    return wait_seconds_before_retry(
+        requested_wait_seconds=retry_after_seconds_from(response.headers),
+        is_rate_limited=response.status_code == HTTPStatus.TOO_MANY_REQUESTS,
+        attempt=attempt,
+        jitter=jitter,
+    )

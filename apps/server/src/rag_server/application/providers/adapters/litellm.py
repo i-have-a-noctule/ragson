@@ -51,7 +51,7 @@ class LiteLLMProviderAdapter(ProviderAdapter):
             ),
             display_model_name=model,
             batch_size=settings.embedding_batch_size,
-            max_attempts=settings.provider_max_attempts,
+            call_attempts=dependencies.call_attempts,
             random_seed=settings.execution_random_seed,
             tracing=tracing,
         )
@@ -78,7 +78,7 @@ class LiteLLMProviderAdapter(ProviderAdapter):
             display_model_name=model,
             batch_provider=batch_provider,
             texts_per_request=settings.embedding_batch_size,
-            max_attempts=settings.provider_max_attempts,
+            call_attempts=dependencies.call_attempts,
             random_seed=settings.execution_random_seed,
             tracing=tracing,
         )
@@ -98,7 +98,7 @@ class LiteLLMProviderAdapter(ProviderAdapter):
                 credentials, ProviderCapability.RERANK, model, settings
             ),
             display_model_name=model,
-            max_attempts=settings.provider_max_attempts,
+            call_attempts=dependencies.call_attempts,
             random_seed=settings.execution_random_seed,
             tracing=tracing,
         )
@@ -118,7 +118,7 @@ class LiteLLMProviderAdapter(ProviderAdapter):
                 credentials, ProviderCapability.DECISION, model, settings
             ),
             display_model_name=model,
-            max_attempts=settings.provider_max_attempts,
+            call_attempts=dependencies.call_attempts,
             random_seed=settings.execution_random_seed,
             tracing=tracing,
         )

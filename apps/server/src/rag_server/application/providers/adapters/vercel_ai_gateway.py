@@ -145,7 +145,7 @@ class VercelAIGatewayProviderAdapter(LiteLLMProviderAdapter):
             model=model,
             api_base=validate_api_base(api_base) if api_base else VERCEL_AI_GATEWAY_API_BASE,
             timeout_seconds=settings.provider_request_timeout_seconds,
-            max_attempts=settings.provider_max_attempts,
+            call_attempts=dependencies.call_attempts,
             random_seed=settings.execution_random_seed,
             tracing=tracing,
         )

@@ -6,11 +6,11 @@ from typing import override
 import httpx
 from pydantic import SecretStr, ValidationError
 
+from rag_sdk.core.call_attempts import CallAttempts
 from rag_sdk.core.ranking import unit_interval
 from rag_sdk.core.redaction import redact_secrets
-from rag_sdk.core.retry_after import retry_after_seconds_from
 from rag_sdk.core.schemas import JsonObject, ModelUsage
-from rag_sdk.integrations.openrouter.retries import backoff_seconds, is_transient
+from rag_sdk.integrations.openrouter.retries import is_transient, response_wait_seconds
 from rag_sdk.integrations.openrouter.schemas import OpenRouterRerankResponse
 from rag_sdk.reranking.base import Reranker
 from rag_sdk.reranking.errors import (
@@ -36,7 +36,7 @@ class OpenRouterReranker(Reranker):
         api_key: SecretStr,
         model: str,
         timeout_seconds: float,
-        max_attempts: int,
+        call_attempts: CallAttempts,
         api_base: str = OPENROUTER_API_BASE,
         random_seed: int = 0,
         tracing: TracingRuntime | None = None,
@@ -45,7 +45,7 @@ class OpenRouterReranker(Reranker):
         self._api_key = api_key
         self._model = model
         self._timeout_seconds = timeout_seconds
-        self._max_attempts = max_attempts
+        self._call_attempts = call_attempts
         self._rerank_url = f"{api_base.rstrip('/')}{RERANK_PATH}"
         self._random_seed = random_seed
 
@@ -84,15 +84,10 @@ class OpenRouterReranker(Reranker):
     def _post_with_retries(self, payload: JsonObject) -> httpx.Response:
         jitter = random.Random(self._random_seed)
         response = self._post(payload)
-        for attempt in range(1, self._max_attempts):
+        for attempt in range(1, self._call_attempts.current()):
             if response.is_success or not is_transient(response.status_code):
                 break
-            requested_wait_seconds = retry_after_seconds_from(response.headers)
-            time.sleep(
-                requested_wait_seconds
-                if requested_wait_seconds is not None
-                else backoff_seconds(attempt, jitter)
-            )
+            time.sleep(response_wait_seconds(response, attempt, jitter))
             response = self._post(payload)
         if response.status_code in AUTHENTICATION_FAILURES:
             raise RerankingAuthenticationError(self._failure_message(response))

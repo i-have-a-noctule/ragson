@@ -3,6 +3,7 @@ import pytest
 from pydantic import SecretStr
 
 from rag_sdk.chunks.schemas import RetrievedChunk
+from rag_sdk.core.call_attempts import CallAttempts
 from rag_sdk.integrations.vercel_ai_gateway import reranker as reranker_module
 from rag_sdk.integrations.vercel_ai_gateway.reranker import VercelAIGatewayReranker, rerank_url
 from rag_sdk.reranking.errors import RerankingAuthenticationError
@@ -29,7 +30,7 @@ def reranker() -> VercelAIGatewayReranker:
         api_key=SecretStr(API_KEY),
         model="cohere/rerank-v3.5",
         timeout_seconds=5.0,
-        max_attempts=2,
+        call_attempts=CallAttempts.fixed(2),
     )
 
 
