@@ -7,13 +7,16 @@ import {
 	CHOOSE_LANGUAGE_MODEL_MESSAGE,
 	CHOOSE_ORGANISER_MESSAGE,
 	chunkingReadiness,
+	DEFAULT_INDEX_NEEDS_DEFAULT_STORE_MESSAGE,
 	detailsReadiness,
 	embeddingReadiness,
 	firstUnready,
 	NAME_FIRST_MESSAGE,
+	NO_VECTOR_STORE_MESSAGE,
 	organiseReadiness,
 	READY,
 	sourceReadiness,
+	vectorStoreReadiness,
 } from "./step-readiness";
 
 const document = new File(["# Leave"], "leave.md", { type: "text/markdown" });
@@ -184,4 +187,39 @@ test("the first unready check wins", () => {
 		firstUnready(READY, organiseReadiness(null), detailsReadiness("")),
 	).toEqual({ ready: false, reason: CHOOSE_ORGANISER_MESSAGE });
 	expect(firstUnready(READY, READY)).toEqual(READY);
+});
+
+test("a new index needs a working vector store, and the default index the default store", () => {
+	const newIndexIn = (isDefaultStore: boolean) =>
+		vectorStoreReadiness({
+			workingStoreCount: 2,
+			isDefaultStore,
+			isReplacingDefault: false,
+		});
+	expect(newIndexIn(false)).toEqual(READY);
+	expect(newIndexIn(true)).toEqual(READY);
+	expect(
+		vectorStoreReadiness({
+			workingStoreCount: 2,
+			isDefaultStore: false,
+			isReplacingDefault: true,
+		}),
+	).toEqual({
+		ready: false,
+		reason: DEFAULT_INDEX_NEEDS_DEFAULT_STORE_MESSAGE,
+	});
+	expect(
+		vectorStoreReadiness({
+			workingStoreCount: 0,
+			isDefaultStore: true,
+			isReplacingDefault: false,
+		}),
+	).toEqual({ ready: false, reason: NO_VECTOR_STORE_MESSAGE });
+	expect(
+		vectorStoreReadiness({
+			workingStoreCount: null,
+			isDefaultStore: true,
+			isReplacingDefault: true,
+		}),
+	).toEqual(READY);
 });

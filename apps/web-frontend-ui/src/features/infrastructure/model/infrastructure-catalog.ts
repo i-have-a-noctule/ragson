@@ -1,3 +1,4 @@
+import { isProblemState } from "@/shared/lib/connection-status";
 import type {
 	DatabaseCopyStatus,
 	InfrastructureConnectionView,
@@ -49,6 +50,18 @@ export const activeConnectionOf = (
 	connectionsForKind(connections, kind).find(
 		(connection) => connection.active,
 	) ?? null;
+
+/** The vector stores an index can be built in: every one that is not failing or locked, the active one first. */
+export const vectorStoreConnectionsOf = (
+	connections: InfrastructureConnectionView[],
+) =>
+	connectionsForKind(connections, "vector_store")
+		.filter(
+			(connection) =>
+				!isProblemState(connection.status.state) &&
+				connection.status.state !== "locked",
+		)
+		.sort((first, second) => Number(second.active) - Number(first.active));
 
 export const selectableConnectionsFor = (
 	connections: InfrastructureConnectionView[],

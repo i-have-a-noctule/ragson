@@ -103,6 +103,7 @@ export function IndexBuildPage({ knowledgeBaseId, from }: IndexBuildPageProps) {
 						knowledgeBaseId={knowledgeBase.id}
 						indexId={started.indexId}
 						embedding={started.embedding}
+						vectorStoreConnectionId={started.vectorStoreConnectionId}
 					/>
 				</Section>
 			)}

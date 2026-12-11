@@ -65,6 +65,27 @@ export function embeddingReadiness(
 	return isModelMissing ? notReady(CHOOSE_EMBEDDING_MODEL_MESSAGE) : READY;
 }
 
+export const NO_VECTOR_STORE_MESSAGE =
+	"Connect a working vector store in Storage first.";
+export const DEFAULT_INDEX_NEEDS_DEFAULT_STORE_MESSAGE =
+	"Build the default index in the default vector store.";
+
+export function vectorStoreReadiness({
+	workingStoreCount,
+	isDefaultStore,
+	isReplacingDefault,
+}: {
+	/** `null` while the connections load: the server then uses the default store. */
+	workingStoreCount: number | null;
+	isDefaultStore: boolean;
+	isReplacingDefault: boolean;
+}): Readiness {
+	if (workingStoreCount === 0) return notReady(NO_VECTOR_STORE_MESSAGE);
+	return isReplacingDefault && !isDefaultStore
+		? notReady(DEFAULT_INDEX_NEEDS_DEFAULT_STORE_MESSAGE)
+		: READY;
+}
+
 export const detailsReadiness = (name: string): Readiness =>
 	name.trim() ? READY : notReady(NAME_FIRST_MESSAGE);
 
