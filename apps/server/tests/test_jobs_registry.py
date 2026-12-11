@@ -107,7 +107,9 @@ def experiment_execution(
     request: ExperimentRequest, execution: BatchExecution
 ) -> ExperimentExecution:
     runtime = ExperimentRuntime.build(worker_threads=8, runs_per_connection=8)
-    return plan_experiment_execution(request, lambda _selections: execution, runtime)
+    return plan_experiment_execution(
+        request, lambda _selections, _vector_store_connection_id: execution, runtime
+    )
 
 
 def submit(

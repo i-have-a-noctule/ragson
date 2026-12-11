@@ -708,7 +708,7 @@ def submit_rescore_job(
 ) -> Experiment:
     _ensure_rescorable(experiment, experiments_registry)
     execution = plan_rescore_execution(
-        experiment, execution_for(experiment.provider_selections), runtime
+        experiment, execution_for(experiment.provider_selections, None), runtime
     )
     rescoring = experiment.model_copy(update={"status": JobStatus.RUNNING, "rescore_error": None})
     logger.info("experiment_rescore_submitted", experiment_id=rescoring.experiment_id)

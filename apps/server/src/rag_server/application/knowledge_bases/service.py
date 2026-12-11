@@ -91,6 +91,8 @@ def ensure_knowledge_bases_ready(
     vector_store: VectorStore,
     embedding_model_name: str,
     index_ids: Sequence[str],
+    *,
+    vector_store_name: str | None = None,
 ) -> None:
     for knowledge_base_id in knowledge_base_ids:
         ensure_knowledge_base_exists(knowledge_base_id, settings)
@@ -101,7 +103,9 @@ def ensure_knowledge_bases_ready(
             is_not_ingested = collection is None or collection.manifest is None
             if is_not_ingested:
                 raise KnowledgeBaseNotIngestedError(
-                    knowledge_base_id=knowledge_base_id, index_id=index_id
+                    knowledge_base_id=knowledge_base_id,
+                    index_id=index_id,
+                    vector_store_name=vector_store_name,
                 )
 
 

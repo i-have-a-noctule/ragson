@@ -1048,7 +1048,9 @@ def test_a_contender_override_falls_back_to_the_shared_selection_role_by_role(tm
     client, harness = make_experiment_client(tmp_path)
     requested_selections: list[ProviderSelections] = []
 
-    def execution_for(selections: ProviderSelections) -> BatchExecution:
+    def execution_for(
+        selections: ProviderSelections, _vector_store_connection_id: str | None
+    ) -> BatchExecution:
         requested_selections.append(selections)
         return harness.batch_execution
 

@@ -80,6 +80,7 @@ class ContenderRequest(BaseModel):
     parameters: StrategyParameterSet = StrategyParameterSet()
     query_enrichment: QueryEnrichmentConfig = QueryEnrichmentConfig()
     providers: ProviderSelections = ProviderSelections()
+    vector_store_connection_id: str | None = Field(default=None, min_length=1)
 
     @model_validator(mode="after")
     def correctness_judge_is_shared(self) -> Self:
@@ -138,6 +139,9 @@ class Contender(BaseModel):
     provider_selections: ProviderSelections
     providers_used: list[ProviderProvenance] = Field(default_factory=list)
     prompt_versions: dict[str, str] = Field(default_factory=dict)
+    # None in experiments saved before an index could live in any vector store.
+    vector_store_connection_id: str | None = None
+    vector_store: StoreProvenance | None = None
 
 
 class EvaluationCaseResult(BaseModel):
@@ -201,9 +205,11 @@ class BatchExecution:
     tracing: TracingRuntime
     correctness_judge_configured: bool
     execution_tuning: ExecutionTuning
+    vector_store: StoreProvenance | None = None
 
 
-ExecutionForSelections = Callable[[ProviderSelections], BatchExecution]
+# The vector store connection id is None for the active vector store.
+ExecutionForSelections = Callable[[ProviderSelections, str | None], BatchExecution]
 
 
 @dataclass(frozen=True)

@@ -19,7 +19,10 @@ from rag_sdk.lexical_stores.errors import LexicalStoreOperationError
 from rag_sdk.vector_stores.base import VectorStore
 from rag_sdk.vector_stores.errors import VectorStoreOperationError
 from rag_server.api.batch_deletion import BatchDeletion
-from rag_server.api.dependencies import provider_selection_errors_to_http
+from rag_server.api.dependencies import (
+    provider_selection_errors_to_http,
+    vector_store_target_errors_to_http,
+)
 from rag_server.api.knowledge_bases.dependencies import (
     get_every_vector_store_target,
     get_index_build_batching,
@@ -36,7 +39,6 @@ from rag_server.api.knowledge_bases.dependencies import (
     requested_embedding_model_name,
     requested_language_model_selection,
     requested_vector_store_target,
-    vector_store_target_errors_to_http,
 )
 from rag_server.api.knowledge_bases.schemas import (
     IndexBatchDeleteRequest,

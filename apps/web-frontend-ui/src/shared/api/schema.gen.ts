@@ -1677,6 +1677,9 @@ export interface components {
              * @enum {string}
              */
             strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "agentic";
+            vector_store?: components["schemas"]["StoreProvenance"] | null;
+            /** Vector Store Connection Id */
+            vector_store_connection_id?: string | null;
         };
         /** ContenderOutcome */
         ContenderOutcome: {
@@ -1789,6 +1792,8 @@ export interface components {
              * @enum {string}
              */
             strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "agentic";
+            /** Vector Store Connection Id */
+            vector_store_connection_id?: string | null;
         };
         /**
          * ConversionLimitation

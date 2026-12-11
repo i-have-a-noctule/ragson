@@ -10,6 +10,7 @@ from rag_sdk.chunking.schemas import RecursiveChunking
 from rag_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME
 from rag_sdk.testing.vector_stores import FakeVectorStore
 from rag_sdk.vector_stores.naming import collection_name_for
+from rag_server.api.experiments.dependencies import get_execution_for_selections
 from rag_server.api.knowledge_bases.dependencies import (
     get_index_build_pipeline,
     get_index_build_target,
@@ -34,7 +35,14 @@ from tests.conftest import (
     two_store_targets,
     write_demo_bundle,
 )
-from tests.test_api_e2e import make_client, wait_for_index_builds
+from tests.test_api_e2e import (
+    contender,
+    demo_experiment_request,
+    make_client,
+    wait_for_experiment,
+    wait_for_index_builds,
+    write_demo_testset,
+)
 
 RECURSIVE_CHUNKING = {"chunker": "recursive", "chunk_size": 120, "chunk_overlap": 20}
 INDEXES_PATH = f"/knowledge-bases/{DEMO_KNOWLEDGE_BASE_ID}/indexes"
@@ -42,11 +50,13 @@ INDEXES_PATH = f"/knowledge-bases/{DEMO_KNOWLEDGE_BASE_ID}/indexes"
 
 def make_two_store_client(tmp_path) -> tuple[TestClient, TestHarness, TestHarness]:
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
-    harness = build_harness(tmp_path)
+    write_demo_testset(tmp_path / "testsets")
+    harness = build_harness(tmp_path, evaluation_testsets_directory=tmp_path / "testsets")
     second_harness = replace(
         harness,
         vector_store=FakeVectorStore(),
         vector_store_connection_id=SECOND_VECTOR_STORE_CONNECTION_ID,
+        vector_store_name=SECOND_VECTOR_STORE_NAME,
     )
     pipelines = {
         FAKE_CONNECTION_ID: harness.pipeline(),
@@ -61,6 +71,14 @@ def make_two_store_client(tmp_path) -> tuple[TestClient, TestHarness, TestHarnes
         return pipelines[target.connection_id]
 
     overrides[get_index_build_pipeline] = pipeline_of_target
+    executions = {
+        None: harness.batch_execution,
+        FAKE_CONNECTION_ID: harness.batch_execution,
+        SECOND_VECTOR_STORE_CONNECTION_ID: second_harness.batch_execution,
+    }
+    overrides[get_execution_for_selections] = lambda: (
+        lambda _selections, vector_store_connection_id: executions[vector_store_connection_id]
+    )
     return client, harness, second_harness
 
 
@@ -170,7 +188,7 @@ def test_only_the_active_store_takes_a_default_index(tmp_path):
 
     assert promoted.status_code == 409
     assert replacing.status_code == 409
-    assert unknown_store.status_code == 404
+    assert unknown_store.status_code == 422
 
 
 async def test_an_index_building_in_one_store_refuses_a_build_in_another(tmp_path):
@@ -226,3 +244,72 @@ def test_a_failing_vector_store_connection_is_left_out_of_the_listing(tmp_path):
     assert every_target == []
     assert [log["event"] for log in logs] == ["vector_store_skipped_in_index_listing"]
     assert logs[0]["connection_id"] == failing.connection_id
+
+
+def counted_queries(store: FakeVectorStore) -> list[str]:
+    queried_collections: list[str] = []
+    original_query = store._query
+
+    def counting_query(request):
+        queried_collections.append(request.collection)
+        return original_query(request)
+
+    store._query = counting_query
+    return queried_collections
+
+
+def test_two_contenders_that_differ_only_by_store_query_their_own_store(tmp_path):
+    client, harness, second_harness = make_two_store_client(tmp_path)
+    with client:
+        index_id = build_index(client, None)["index_id"]
+        build_index(client, SECOND_VECTOR_STORE_CONNECTION_ID)
+        first_queries = counted_queries(harness.vector_store)
+        second_queries = counted_queries(second_harness.vector_store)
+        submission = client.post(
+            "/experiments",
+            json=demo_experiment_request(
+                contenders=[
+                    contender("simple", index_id=index_id),
+                    {
+                        **contender("simple", index_id=index_id),
+                        "contender_id": "simple-qdrant",
+                        "vector_store_connection_id": SECOND_VECTOR_STORE_CONNECTION_ID,
+                    },
+                ]
+            ),
+        )
+        assert submission.status_code == 202, submission.text
+        experiment = wait_for_experiment(client, submission.json()["experiment_id"])
+
+    assert experiment["status"] == "completed", experiment
+    assert [
+        (stored["vector_store_connection_id"], stored["vector_store"]["display_name"])
+        for stored in experiment["contenders"]
+    ] == [
+        (FAKE_CONNECTION_ID, "Fake vector store"),
+        (SECOND_VECTOR_STORE_CONNECTION_ID, SECOND_VECTOR_STORE_NAME),
+    ]
+    assert first_queries
+    assert second_queries
+
+
+def test_a_contender_whose_index_is_missing_in_its_store_names_the_store(tmp_path):
+    client, _, _ = make_two_store_client(tmp_path)
+    with client:
+        index_id = build_index(client, None)["index_id"]
+        submission = client.post(
+            "/experiments",
+            json=demo_experiment_request(
+                contenders=[
+                    contender("simple", index_id=index_id),
+                    {
+                        **contender("simple", index_id=index_id),
+                        "contender_id": "simple-qdrant",
+                        "vector_store_connection_id": SECOND_VECTOR_STORE_CONNECTION_ID,
+                    },
+                ]
+            ),
+        )
+
+    assert submission.status_code == 409
+    assert SECOND_VECTOR_STORE_NAME in submission.json()["detail"]

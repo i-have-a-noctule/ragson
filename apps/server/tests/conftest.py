@@ -185,13 +185,19 @@ class TestHarness:
     infrastructure_connections: InfrastructureConnectionService
     knowledge_base_loader: OKFKnowledgeBaseLoader = field(default_factory=OKFKnowledgeBaseLoader)
     vector_store_connection_id: str = FAKE_CONNECTION_ID
+    vector_store_name: str = FAKE_VECTOR_STORE_NAME
 
     def lexical_collection_for(self, vector_collection: str) -> str:
         return lexical_collection_name_for(vector_collection, self.vector_store_connection_id)
 
     @property
     def vector_store_target(self) -> VectorStoreTarget:
-        return fake_vector_store_target(self.vector_store)
+        return replace(
+            fake_vector_store_target(self.vector_store),
+            connection_id=self.vector_store_connection_id,
+            display_name=self.vector_store_name,
+            is_active=self.vector_store_connection_id == FAKE_CONNECTION_ID,
+        )
 
     @property
     def knowledge_base_tables(self) -> KnowledgeBaseTables:
@@ -245,12 +251,13 @@ class TestHarness:
             tracing=self.tracing,
             correctness_judge_configured=True,
             execution_tuning=execution_tuning_from_settings(self.settings),
+            vector_store=self.vector_store_target.provenance,
         )
 
     @property
     def execution_for_selections(self) -> ExecutionForSelections:
         batch_execution = self.batch_execution
-        return lambda _selections: batch_execution
+        return lambda _selections, _vector_store_connection_id: batch_execution
 
     def execute(self, query: RAGQuery) -> RAGResult:
         return execute_query(

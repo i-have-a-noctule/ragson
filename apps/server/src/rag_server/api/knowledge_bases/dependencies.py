@@ -20,6 +20,7 @@ from rag_server.api.dependencies import (
     UNAVAILABLE_PROVIDER_ERRORS,
     provider_selection_errors_to_http,
     resolve_embedding_or_http,
+    vector_store_target_errors_to_http,
 )
 from rag_server.api.knowledge_bases.schemas import IngestRequestBody
 from rag_server.application.indexes.errors import (
@@ -30,11 +31,6 @@ from rag_server.application.indexes.errors import (
 )
 from rag_server.application.indexes.schemas import IndexBuildBatching, IndexBuildRequest
 from rag_server.application.indexes.stores import VectorStoreTarget, VectorStoreTargets
-from rag_server.application.infrastructure.errors import (
-    InfrastructureKindMismatchError,
-    InfrastructureUnavailableError,
-    MissingInfrastructureConnectionError,
-)
 from rag_server.application.ingestion.schemas import ChunkingPreviewRequest
 from rag_server.application.knowledge_base_drafts.errors import (
     BuiltInKnowledgeBaseError,
@@ -74,10 +70,7 @@ from rag_server.composition import (
     get_vector_store_targets,
 )
 from rag_server.config import Settings
-from rag_server.infrastructure.connections.errors import (
-    SecretDecryptionError,
-    UnknownConnectionError,
-)
+from rag_server.infrastructure.connections.errors import SecretDecryptionError
 from rag_server.logging_config import get_logger
 
 logger = get_logger(__name__)
@@ -136,22 +129,6 @@ def get_index_build_embedding_key(
     resolver: ProviderSelectionResolver = Depends(get_provider_selection_resolver),
 ) -> ResolvedRoleKey:
     return resolve_embedding_or_http(request.embedding, resolver)
-
-
-@contextmanager
-def vector_store_target_errors_to_http() -> Generator[None, None, None]:
-    try:
-        yield
-    except UnknownConnectionError as error:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
-    except InfrastructureKindMismatchError as error:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)
-        ) from error
-    except (MissingInfrastructureConnectionError, InfrastructureUnavailableError) as error:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(error)
-        ) from error
 
 
 def requested_vector_store_target(

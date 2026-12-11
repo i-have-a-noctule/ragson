@@ -1,8 +1,14 @@
 class KnowledgeBaseNotIngestedError(Exception):
-    def __init__(self, *, knowledge_base_id: str, index_id: str) -> None:
+    def __init__(
+        self, *, knowledge_base_id: str, index_id: str, vector_store_name: str | None = None
+    ) -> None:
         self.knowledge_base_id = knowledge_base_id
         self.index_id = index_id
-        super().__init__(f"knowledge base not ingested: {knowledge_base_id} (index {index_id})")
+        self.vector_store_name = vector_store_name
+        location = f"index {index_id}" + (
+            f" in the vector store {vector_store_name}" if vector_store_name else ""
+        )
+        super().__init__(f"knowledge base not ingested: {knowledge_base_id} ({location})")
 
 
 class UnknownKnowledgeBaseFileError(Exception):

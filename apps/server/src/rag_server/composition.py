@@ -496,8 +496,12 @@ def _strategy_components_for_key(
     )
 
 
-def get_strategy_components(resolved: ResolvedProviders) -> StrategyComponents:
-    components = _strategy_components_for_key(resolved.key, get_active_infrastructure_key())
+def get_strategy_components(
+    resolved: ResolvedProviders, infrastructure_key: ResolvedInfrastructureKey | None = None
+) -> StrategyComponents:
+    components = _strategy_components_for_key(
+        resolved.key, infrastructure_key or get_active_infrastructure_key()
+    )
     return replace(components, provenance=resolved.provenance)
 
 
@@ -547,14 +551,19 @@ def get_answer_evaluator(resolved: ResolvedProviders) -> AnswerEvaluator:
     return _answer_evaluator_for_keys(resolved.key.embedding, resolved.key.decision)
 
 
-def get_batch_execution(resolved: ResolvedProviders) -> BatchExecution:
+def get_batch_execution(
+    resolved: ResolvedProviders,
+    infrastructure_key: ResolvedInfrastructureKey | None = None,
+    vector_store: StoreProvenance | None = None,
+) -> BatchExecution:
     return BatchExecution(
         strategy_factory=get_strategy_factory(),
-        components=get_strategy_components(resolved),
+        components=get_strategy_components(resolved, infrastructure_key),
         evaluator=get_answer_evaluator(resolved),
         tracing=get_tracing(),
         correctness_judge_configured=resolved.key.decision is not None,
         execution_tuning=get_execution_tuning(),
+        vector_store=vector_store,
     )
 
 

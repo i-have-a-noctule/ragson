@@ -1,8 +1,9 @@
 import asyncio
+from functools import partial
+from operator import itemgetter
 
 from fastapi import APIRouter, Depends, Query, Response, status
 
-from rag_sdk.vector_stores.base import VectorStore
 from rag_server.api.batch_deletion import BatchDeletion
 from rag_server.api.dependencies import (
     ensure_knowledge_bases_ready_or_http,
@@ -60,7 +61,6 @@ from rag_server.composition import (
     get_infrastructure_resolver,
     get_model_call_settings_service,
     get_settings,
-    get_vector_store,
 )
 from rag_server.config import MAXIMUM_CONCURRENT_RUNS, MAXIMUM_PROVIDER_ATTEMPTS, Settings
 from rag_server.infrastructure.app_database.base import ExperimentStore
@@ -78,7 +78,6 @@ MAXIMUM_EXPERIMENT_PAGE_SIZE = 200
 async def submit_experiment(
     request: ExperimentRequest,
     settings: Settings = Depends(get_settings),
-    vector_store: VectorStore = Depends(get_vector_store),
     execution: ExperimentExecution = Depends(get_experiment_execution),
     experiments_registry: JobRegistry[Experiment] = Depends(get_experiments_registry),
     testsets: TestsetService = Depends(get_testset_service),
@@ -99,15 +98,26 @@ async def submit_experiment(
         (
             contender_execution.components.embedding_model.model_name,
             contender_execution.contender.index_id,
-        )
+            contender_execution.components.vector_store_connection_id,
+        ): contender_execution
         for contender_execution in execution.contenders
     }
-    for embedding_model_name, index_id in sorted(required_indexes):
+    for (embedding_model_name, index_id, _), contender_execution in sorted(
+        required_indexes.items(), key=itemgetter(0)
+    ):
+        vector_store = contender_execution.contender.vector_store
         await asyncio.to_thread(
-            ensure_knowledge_bases_ready_or_http,
+            partial(
+                ensure_knowledge_bases_ready_or_http,
+                vector_store_name=(
+                    vector_store.display_name
+                    if vector_store
+                    else contender_execution.contender.vector_store_connection_id
+                ),
+            ),
             [request.knowledge_base_id],
             settings,
-            vector_store,
+            contender_execution.components.vector_store,
             embedding_model_name,
             [index_id],
         )
