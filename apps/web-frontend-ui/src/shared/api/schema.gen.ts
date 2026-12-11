@@ -1863,6 +1863,7 @@ export interface components {
              *       "evidence_judge": {
              *         "answer_generator": "single_prompt",
              *         "answer_temperature": 0.1,
+             *         "context_delivery": "inject",
              *         "drop_irrelevant_passages": true,
              *         "enrichment_temperature": 0.3,
              *         "judge_candidate_count": 20,
@@ -1871,6 +1872,7 @@ export interface components {
              *         "lexical_heading_weight": 1,
              *         "lexical_text_weight": 1,
              *         "lexical_title_weight": 1,
+             *         "max_searches": 3,
              *         "minimum_passage_score": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
@@ -1880,11 +1882,13 @@ export interface components {
              *       "hybrid_bm25": {
              *         "answer_generator": "single_prompt",
              *         "answer_temperature": 0.1,
+             *         "context_delivery": "inject",
              *         "enrichment_temperature": 0.3,
              *         "lexical_fusion_weight": 1,
              *         "lexical_heading_weight": 1,
              *         "lexical_text_weight": 1,
              *         "lexical_title_weight": 1,
+             *         "max_searches": 3,
              *         "minimum_passage_score": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
@@ -1895,11 +1899,13 @@ export interface components {
              *       "hybrid_bm25_rerank": {
              *         "answer_generator": "single_prompt",
              *         "answer_temperature": 0.1,
+             *         "context_delivery": "inject",
              *         "enrichment_temperature": 0.3,
              *         "lexical_fusion_weight": 1,
              *         "lexical_heading_weight": 1,
              *         "lexical_text_weight": 1,
              *         "lexical_title_weight": 1,
+             *         "max_searches": 3,
              *         "minimum_passage_score": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
@@ -1911,8 +1917,10 @@ export interface components {
              *       "knowledge_graph": {
              *         "answer_generator": "single_prompt",
              *         "answer_temperature": 0.1,
+             *         "context_delivery": "inject",
              *         "enrichment_temperature": 0.3,
              *         "max_hops": 1,
+             *         "max_searches": 3,
              *         "minimum_passage_score": 0,
              *         "neighbor_score_decay": 0.5,
              *         "seed_chunk_count": 5,
@@ -1921,7 +1929,9 @@ export interface components {
              *       "simple": {
              *         "answer_generator": "single_prompt",
              *         "answer_temperature": 0.1,
+             *         "context_delivery": "inject",
              *         "enrichment_temperature": 0.3,
+             *         "max_searches": 3,
              *         "minimum_passage_score": 0,
              *         "top_k": 5
              *       }
@@ -1940,6 +1950,11 @@ export interface components {
             /** Vector Store Connection Id */
             vector_store_connection_id?: string | null;
         };
+        /**
+         * ContextDeliveryName
+         * @enum {string}
+         */
+        ContextDeliveryName: "inject" | "search_tool";
         /**
          * ConversionLimitation
          * @enum {string}
@@ -2306,6 +2321,12 @@ export interface components {
              */
             answer_temperature: number;
             /**
+             * Context
+             * @description How the answer model gets the context. Search tool lets the model choose its search queries and filter by type, tags, status, trust tier and folder.
+             * @default inject
+             */
+            context_delivery: components["schemas"]["ContextDeliveryName"];
+            /**
              * Drop passages judged irrelevant
              * @description Keep only passages the judge did not reject, even if fewer than the passages per answer remain. Corrective RAG discards retrievals its evaluator marks incorrect.
              * @default true
@@ -2353,6 +2374,12 @@ export interface components {
              * @default 1
              */
             lexical_title_weight: number;
+            /**
+             * Max searches
+             * @description How many times the answer model may call the search tool. At the cap it answers with the passages it found.
+             * @default 3
+             */
+            max_searches: number;
             /**
              * Minimum passage score
              * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. 0 keeps every passage.
@@ -2410,6 +2437,7 @@ export interface components {
              *       "evidence_judge": {
              *         "answer_generator": "single_prompt",
              *         "answer_temperature": 0.1,
+             *         "context_delivery": "inject",
              *         "drop_irrelevant_passages": true,
              *         "enrichment_temperature": 0.3,
              *         "judge_candidate_count": 20,
@@ -2418,6 +2446,7 @@ export interface components {
              *         "lexical_heading_weight": 1,
              *         "lexical_text_weight": 1,
              *         "lexical_title_weight": 1,
+             *         "max_searches": 3,
              *         "minimum_passage_score": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
@@ -2427,11 +2456,13 @@ export interface components {
              *       "hybrid_bm25": {
              *         "answer_generator": "single_prompt",
              *         "answer_temperature": 0.1,
+             *         "context_delivery": "inject",
              *         "enrichment_temperature": 0.3,
              *         "lexical_fusion_weight": 1,
              *         "lexical_heading_weight": 1,
              *         "lexical_text_weight": 1,
              *         "lexical_title_weight": 1,
+             *         "max_searches": 3,
              *         "minimum_passage_score": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
@@ -2442,11 +2473,13 @@ export interface components {
              *       "hybrid_bm25_rerank": {
              *         "answer_generator": "single_prompt",
              *         "answer_temperature": 0.1,
+             *         "context_delivery": "inject",
              *         "enrichment_temperature": 0.3,
              *         "lexical_fusion_weight": 1,
              *         "lexical_heading_weight": 1,
              *         "lexical_text_weight": 1,
              *         "lexical_title_weight": 1,
+             *         "max_searches": 3,
              *         "minimum_passage_score": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
@@ -2458,8 +2491,10 @@ export interface components {
              *       "knowledge_graph": {
              *         "answer_generator": "single_prompt",
              *         "answer_temperature": 0.1,
+             *         "context_delivery": "inject",
              *         "enrichment_temperature": 0.3,
              *         "max_hops": 1,
+             *         "max_searches": 3,
              *         "minimum_passage_score": 0,
              *         "neighbor_score_decay": 0.5,
              *         "seed_chunk_count": 5,
@@ -2468,7 +2503,9 @@ export interface components {
              *       "simple": {
              *         "answer_generator": "single_prompt",
              *         "answer_temperature": 0.1,
+             *         "context_delivery": "inject",
              *         "enrichment_temperature": 0.3,
+             *         "max_searches": 3,
              *         "minimum_passage_score": 0,
              *         "top_k": 5
              *       }
@@ -2828,6 +2865,12 @@ export interface components {
              */
             answer_temperature: number;
             /**
+             * Context
+             * @description How the answer model gets the context. Search tool lets the model choose its search queries and filter by type, tags, status, trust tier and folder.
+             * @default inject
+             */
+            context_delivery: components["schemas"]["ContextDeliveryName"];
+            /**
              * Enrichment temperature
              * @description Sampling temperature of the query enrichment calls. A higher value gives more varied search queries, expansions and hypothetical answers.
              * @default 0.3
@@ -2857,6 +2900,12 @@ export interface components {
              * @default 1
              */
             lexical_title_weight: number;
+            /**
+             * Max searches
+             * @description How many times the answer model may call the search tool. At the cap it answers with the passages it found.
+             * @default 3
+             */
+            max_searches: number;
             /**
              * Minimum passage score
              * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. 0 keeps every passage.
@@ -2909,6 +2958,12 @@ export interface components {
              */
             answer_temperature: number;
             /**
+             * Context
+             * @description How the answer model gets the context. Search tool lets the model choose its search queries and filter by type, tags, status, trust tier and folder.
+             * @default inject
+             */
+            context_delivery: components["schemas"]["ContextDeliveryName"];
+            /**
              * Enrichment temperature
              * @description Sampling temperature of the query enrichment calls. A higher value gives more varied search queries, expansions and hypothetical answers.
              * @default 0.3
@@ -2938,6 +2993,12 @@ export interface components {
              * @default 1
              */
             lexical_title_weight: number;
+            /**
+             * Max searches
+             * @description How many times the answer model may call the search tool. At the cap it answers with the passages it found.
+             * @default 3
+             */
+            max_searches: number;
             /**
              * Minimum passage score
              * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. 0 keeps every passage.
@@ -3404,6 +3465,12 @@ export interface components {
              */
             answer_temperature: number;
             /**
+             * Context
+             * @description How the answer model gets the context. Search tool lets the model choose its search queries and filter by type, tags, status, trust tier and folder.
+             * @default inject
+             */
+            context_delivery: components["schemas"]["ContextDeliveryName"];
+            /**
              * Enrichment temperature
              * @description Sampling temperature of the query enrichment calls. A higher value gives more varied search queries, expansions and hypothetical answers.
              * @default 0.3
@@ -3415,6 +3482,12 @@ export interface components {
              * @default 1
              */
             max_hops: number;
+            /**
+             * Max searches
+             * @description How many times the answer model may call the search tool. At the cap it answers with the passages it found.
+             * @default 3
+             */
+            max_searches: number;
             /**
              * Minimum passage score
              * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. 0 keeps every passage.
@@ -3708,6 +3781,16 @@ export interface components {
          * @enum {string}
          */
         ModelVerificationStatus: "verified" | "not_found" | "unverified";
+        /**
+         * ParameterCondition
+         * @description A parameter applies only while another parameter of the same strategy has this value.
+         */
+        ParameterCondition: {
+            /** Equals */
+            equals: number | boolean | string;
+            /** Parameter */
+            parameter: string;
+        };
         /** ParameterOption */
         ParameterOption: {
             /** Description */
@@ -3747,6 +3830,7 @@ export interface components {
             options: components["schemas"]["ParameterOption"][];
             /** Recommended Range */
             recommended_range: string;
+            shown_when?: components["schemas"]["ParameterCondition"] | null;
             /** Sources */
             sources: components["schemas"]["ParameterSource"][];
             /** Title */
@@ -4361,11 +4445,23 @@ export interface components {
              */
             answer_temperature: number;
             /**
+             * Context
+             * @description How the answer model gets the context. Search tool lets the model choose its search queries and filter by type, tags, status, trust tier and folder.
+             * @default inject
+             */
+            context_delivery: components["schemas"]["ContextDeliveryName"];
+            /**
              * Enrichment temperature
              * @description Sampling temperature of the query enrichment calls. A higher value gives more varied search queries, expansions and hypothetical answers.
              * @default 0.3
              */
             enrichment_temperature: number;
+            /**
+             * Max searches
+             * @description How many times the answer model may call the search tool. At the cap it answers with the passages it found.
+             * @default 3
+             */
+            max_searches: number;
             /**
              * Minimum passage score
              * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. 0 keeps every passage.
@@ -4452,6 +4548,7 @@ export interface components {
              * @default {
              *       "answer_generator": "single_prompt",
              *       "answer_temperature": 0.1,
+             *       "context_delivery": "inject",
              *       "drop_irrelevant_passages": true,
              *       "enrichment_temperature": 0.3,
              *       "judge_candidate_count": 20,
@@ -4460,6 +4557,7 @@ export interface components {
              *       "lexical_heading_weight": 1,
              *       "lexical_text_weight": 1,
              *       "lexical_title_weight": 1,
+             *       "max_searches": 3,
              *       "minimum_passage_score": 0,
              *       "rank_fusion": "reciprocal_rank_fusion",
              *       "rank_fusion_smoothing_constant": 60,
@@ -4472,11 +4570,13 @@ export interface components {
              * @default {
              *       "answer_generator": "single_prompt",
              *       "answer_temperature": 0.1,
+             *       "context_delivery": "inject",
              *       "enrichment_temperature": 0.3,
              *       "lexical_fusion_weight": 1,
              *       "lexical_heading_weight": 1,
              *       "lexical_text_weight": 1,
              *       "lexical_title_weight": 1,
+             *       "max_searches": 3,
              *       "minimum_passage_score": 0,
              *       "rank_fusion": "reciprocal_rank_fusion",
              *       "rank_fusion_smoothing_constant": 60,
@@ -4490,11 +4590,13 @@ export interface components {
              * @default {
              *       "answer_generator": "single_prompt",
              *       "answer_temperature": 0.1,
+             *       "context_delivery": "inject",
              *       "enrichment_temperature": 0.3,
              *       "lexical_fusion_weight": 1,
              *       "lexical_heading_weight": 1,
              *       "lexical_text_weight": 1,
              *       "lexical_title_weight": 1,
+             *       "max_searches": 3,
              *       "minimum_passage_score": 0,
              *       "rank_fusion": "reciprocal_rank_fusion",
              *       "rank_fusion_smoothing_constant": 60,
@@ -4509,8 +4611,10 @@ export interface components {
              * @default {
              *       "answer_generator": "single_prompt",
              *       "answer_temperature": 0.1,
+             *       "context_delivery": "inject",
              *       "enrichment_temperature": 0.3,
              *       "max_hops": 1,
+             *       "max_searches": 3,
              *       "minimum_passage_score": 0,
              *       "neighbor_score_decay": 0.5,
              *       "seed_chunk_count": 5,
@@ -4522,7 +4626,9 @@ export interface components {
              * @default {
              *       "answer_generator": "single_prompt",
              *       "answer_temperature": 0.1,
+             *       "context_delivery": "inject",
              *       "enrichment_temperature": 0.3,
+             *       "max_searches": 3,
              *       "minimum_passage_score": 0,
              *       "top_k": 5
              *     }

@@ -3,6 +3,7 @@ from enum import StrEnum
 from pydantic import Field
 
 from rag_sdk.core.parameters import (
+    ParameterCondition,
     ParameterOption,
     ParameterSource,
     choice_guidance,
@@ -10,6 +11,7 @@ from rag_sdk.core.parameters import (
     parameter_guidance,
 )
 from rag_sdk.core.schemas import FrozenModel
+from rag_sdk.strategies.catalog import strategy_catalog
 
 SOURCE = ParameterSource(label="Reference", url="https://example.com")
 OPTIONS = (
@@ -58,3 +60,16 @@ def test_an_enum_field_becomes_a_choice_with_its_options():
     assert style.default == "plain"
     assert style.options == OPTIONS
     assert style.sources == [SOURCE]
+
+
+def test_only_max_searches_waits_for_the_search_tool_delivery():
+    for entry in strategy_catalog(satisfied_requirements=frozenset()):
+        conditional = {
+            spec.name: spec.shown_when for spec in entry.parameters if spec.shown_when is not None
+        }
+        if entry.strategy == "agentic":
+            assert conditional == {}
+            continue
+        assert conditional == {
+            "max_searches": ParameterCondition(parameter="context_delivery", equals="search_tool")
+        }
