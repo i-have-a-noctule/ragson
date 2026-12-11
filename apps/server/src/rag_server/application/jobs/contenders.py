@@ -15,6 +15,11 @@ from rag_server.application.jobs.schemas import (
     ExperimentRequest,
 )
 from rag_server.application.providers.role_schemas import ProviderSelections
+from rag_server.application.providers.schemas import DefaultTemperatures
+from rag_server.application.strategies.temperatures import (
+    applied_temperatures,
+    with_default_temperatures,
+)
 
 
 def merged_selections(
@@ -31,14 +36,21 @@ def merged_selections(
 
 
 def _contender(
-    request: ContenderRequest, selections: ProviderSelections, execution: BatchExecution
+    request: ContenderRequest,
+    selections: ProviderSelections,
+    execution: BatchExecution,
+    default_temperatures: DefaultTemperatures,
 ) -> Contender:
+    parameters = with_default_temperatures(request.parameters, default_temperatures)
     return Contender(
         contender_id=request.contender_id,
         name=request.name,
         strategy=request.strategy,
         index_id=request.index_id,
-        parameters=request.parameters,
+        parameters=parameters,
+        temperatures=applied_temperatures(
+            parameters.parameters_of(request.strategy), execution.components
+        ),
         query_enrichment=request.query_enrichment,
         provider_selections=selections,
         providers_used=list(execution.components.provenance),
@@ -52,6 +64,8 @@ def plan_experiment_execution(
     execution_for: ExecutionForSelections,
     runtime: ExperimentRuntime,
     stores_used: tuple[StoreProvenance, ...] = (),
+    *,
+    default_temperatures: DefaultTemperatures = DefaultTemperatures(),
 ) -> ExperimentExecution:
     shared_execution = execution_for(request.providers, None)
     active_store = shared_execution.components.vector_store_connection_id
@@ -66,7 +80,9 @@ def plan_experiment_execution(
         execution = executions_by_key[execution_key]
         contender_executions.append(
             ContenderExecution(
-                contender=_contender(contender_request, selections, execution),
+                contender=_contender(
+                    contender_request, selections, execution, default_temperatures
+                ),
                 components=execution.components,
             )
         )

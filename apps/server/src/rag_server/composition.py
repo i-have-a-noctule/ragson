@@ -89,6 +89,7 @@ from rag_server.application.providers.connection_testing import (
 )
 from rag_server.application.providers.default_reranker import ensure_default_reranker_downloaded
 from rag_server.application.providers.factory import ProviderFactory
+from rag_server.application.providers.generation_settings import GenerationSettingsService
 from rag_server.application.providers.model_verification import ModelVerifier
 from rag_server.application.providers.openrouter_catalog import OpenRouterCatalogCache
 from rag_server.application.providers.registry import LocalModelDownloadRegistry
@@ -276,6 +277,11 @@ def get_model_call_settings_service() -> ModelCallSettingsService:
         setting_store=_app_setting_store,
         default_attempts_per_call=get_settings().provider_max_attempts,
     )
+
+
+@lru_cache
+def get_generation_settings_service() -> GenerationSettingsService:
+    return GenerationSettingsService(setting_store=_app_setting_store)
 
 
 def _app_setting_store() -> AppSettingStore:

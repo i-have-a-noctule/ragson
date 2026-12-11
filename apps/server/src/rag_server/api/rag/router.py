@@ -21,10 +21,16 @@ from rag_server.api.rag.schemas import ExecuteQueryRequest
 from rag_server.application.execution.service import execute_query
 from rag_server.application.infrastructure.resolution import InfrastructureResolver
 from rag_server.application.jobs.post_execution import score_single_execution
+from rag_server.application.providers.generation_settings import GenerationSettingsService
 from rag_server.application.providers.resolution import ProviderSelectionResolver
 from rag_server.application.strategies.factory import StrategyFactory
 from rag_server.application.strategies.schemas import StrategyComponents
+from rag_server.application.strategies.temperatures import (
+    catalog_with_default_temperatures,
+    with_default_temperatures,
+)
 from rag_server.composition import (
+    get_generation_settings_service,
     get_infrastructure_resolver,
     get_provider_selection_resolver,
     get_settings,
@@ -40,8 +46,12 @@ router = APIRouter(prefix="/rag", tags=["rag"])
 @router.get("/strategies/parameters", response_model=list[StrategyParameterCatalog])
 def get_strategy_parameters(
     resolver: InfrastructureResolver = Depends(get_infrastructure_resolver),
+    generation_settings: GenerationSettingsService = Depends(get_generation_settings_service),
 ) -> list[StrategyParameterCatalog]:
-    return strategy_catalog(satisfied_requirements=resolver.satisfied_strategy_requirements())
+    return catalog_with_default_temperatures(
+        strategy_catalog(satisfied_requirements=resolver.satisfied_strategy_requirements()),
+        generation_settings.default_temperatures(),
+    )
 
 
 @router.get("/query-enrichment", response_model=list[EnrichmentTechniqueCatalog])
@@ -62,8 +72,15 @@ def execute_rag(
     strategy_factory: StrategyFactory = Depends(get_strategy_factory),
     tracing: TracingRuntime = Depends(get_tracing),
     resolver: InfrastructureResolver = Depends(get_infrastructure_resolver),
+    generation_settings: GenerationSettingsService = Depends(get_generation_settings_service),
 ) -> RAGResult:
-    query = request.rag_query
+    query = request.rag_query.model_copy(
+        update={
+            "parameters": with_default_temperatures(
+                request.parameters, generation_settings.default_temperatures()
+            )
+        }
+    )
     ensure_strategies_available_or_http([query.strategy], resolver)
     ensure_query_enrichment_possible_or_http(query.strategy, query.query_enrichment, components)
     ensure_knowledge_bases_ready_or_http(

@@ -19,6 +19,7 @@ from rag_server.application.providers.connection_testing import (
     run_draft_connection_test,
 )
 from rag_server.application.providers.factory import ProviderFactory
+from rag_server.application.providers.generation_settings import GenerationSettingsService
 from rag_server.application.providers.local_model_operations import (
     delete_local_model,
     list_local_models,
@@ -30,6 +31,7 @@ from rag_server.application.providers.registry import LocalModelDownloadRegistry
 from rag_server.application.providers.schemas import (
     ConnectionTestRequest,
     CreateProviderConnectionRequest,
+    DefaultTemperatures,
     DraftConnectionTestRequest,
     ModelCallSettings,
     ModelCallSettingsUpdate,
@@ -45,6 +47,7 @@ from rag_server.application.providers.vercel_ai_gateway_catalog import (
     VercelAIGatewayCatalogCache,
 )
 from rag_server.composition import (
+    get_generation_settings_service,
     get_local_model_downloads,
     get_local_model_manager,
     get_model_call_settings_service,
@@ -249,6 +252,21 @@ def update_model_call_settings(
     call_settings: ModelCallSettingsService = Depends(get_model_call_settings_service),
 ) -> ModelCallSettings:
     return call_settings.update(request)
+
+
+@router.get("/default-temperatures", response_model=DefaultTemperatures)
+def get_default_temperatures(
+    generation_settings: GenerationSettingsService = Depends(get_generation_settings_service),
+) -> DefaultTemperatures:
+    return generation_settings.default_temperatures()
+
+
+@router.put("/default-temperatures", response_model=DefaultTemperatures)
+def update_default_temperatures(
+    request: DefaultTemperatures,
+    generation_settings: GenerationSettingsService = Depends(get_generation_settings_service),
+) -> DefaultTemperatures:
+    return generation_settings.update(request)
 
 
 @router.get("/local-models", response_model=list[LocalModelInfo])

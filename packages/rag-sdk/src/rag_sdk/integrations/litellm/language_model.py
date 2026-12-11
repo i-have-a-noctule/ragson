@@ -107,6 +107,11 @@ class LiteLLMLanguageModel(LanguageModel):
     def model_name(self) -> str:
         return self._display_model_name
 
+    @property
+    @override
+    def accepts_temperature(self) -> bool:
+        return self._accepts_temperature
+
     @override
     def _complete(self, request: CompletionRequest) -> CompletionResult:
         litellm = get_litellm()

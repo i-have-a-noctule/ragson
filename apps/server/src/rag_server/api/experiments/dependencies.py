@@ -24,6 +24,7 @@ from rag_server.application.jobs.schemas import (
     ExperimentExecution,
     ExperimentRequest,
 )
+from rag_server.application.providers.generation_settings import GenerationSettingsService
 from rag_server.application.providers.resolution import ProviderSelectionResolver
 from rag_server.application.providers.role_schemas import ProviderSelections
 from rag_server.application.testsets.errors import (
@@ -34,6 +35,7 @@ from rag_server.application.testsets.errors import (
 from rag_server.composition import (
     get_batch_execution,
     get_experiment_runtime,
+    get_generation_settings_service,
     get_provider_selection_resolver,
     get_stores_used,
     get_vector_store_targets,
@@ -81,8 +83,15 @@ def get_experiment_execution(
     execution_for: ExecutionForSelections = Depends(get_execution_for_selections),
     runtime: ExperimentRuntime = Depends(get_experiment_runtime),
     stores_used: tuple[StoreProvenance, ...] = Depends(get_stores_used),
+    generation_settings: GenerationSettingsService = Depends(get_generation_settings_service),
 ) -> ExperimentExecution:
-    return plan_experiment_execution(request, execution_for, runtime, stores_used)
+    return plan_experiment_execution(
+        request,
+        execution_for,
+        runtime,
+        stores_used,
+        default_temperatures=generation_settings.default_temperatures(),
+    )
 
 
 @contextmanager

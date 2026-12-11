@@ -17,6 +17,10 @@ class LanguageModel(ModelBackedComponent):
     family: ClassVar[str] = "language_model"
     name: ClassVar[LanguageModelName]
 
+    @property
+    def accepts_temperature(self) -> bool:
+        return True
+
     @final
     def complete(self, request: CompletionRequest) -> CompletionResult:
         metadata: JsonObject = {
