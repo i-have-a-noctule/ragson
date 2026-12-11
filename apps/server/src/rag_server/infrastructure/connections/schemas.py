@@ -38,6 +38,7 @@ class CredentialFieldKind(StrEnum):
     URL = "url"
     JSON_SECRET = "json_secret"
     MODEL_LIST = "model_list"
+    MODEL_PRICES = "model_prices"
 
 
 SECRET_FIELD_KINDS = frozenset({CredentialFieldKind.SECRET, CredentialFieldKind.JSON_SECRET})

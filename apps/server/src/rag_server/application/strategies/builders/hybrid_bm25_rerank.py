@@ -50,7 +50,7 @@ class HybridBM25RerankStrategyBuilder(StrategyBuilder):
                 )
             ),
             reranker=chosen_reranker(parameters.reranker, context.parts.components),
-            answer_generator=context.parts.answer_generator(parameters.answer_generator),
+            answer_generator=context.parts.answer_generator(parameters),
             candidate_count=parameters.rerank_candidate_count,
             top_k=parameters.top_k,
             context_selectors=context.parts.context_selectors(parameters),

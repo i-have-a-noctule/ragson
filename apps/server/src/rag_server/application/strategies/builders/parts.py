@@ -3,7 +3,6 @@ from pathlib import Path
 
 from rag_sdk.answering.base import AnswerGenerator
 from rag_sdk.answering.factory import build_answer_generator
-from rag_sdk.answering.schemas import AnswerGeneratorName
 from rag_sdk.fusion.base import RankFusion
 from rag_sdk.fusion.factory import build_rank_fusion
 from rag_sdk.fusion.schemas import RankFusionConfig, RankFusionName
@@ -70,9 +69,12 @@ class StrategyParts:
             tracing=self.tracing,
         )
 
-    def answer_generator(self, name: AnswerGeneratorName) -> AnswerGenerator:
+    def answer_generator(self, parameters: RankedRetrievalParameters) -> AnswerGenerator:
         return build_answer_generator(
-            name, language_model=self.components.language_model, tracing=self.tracing
+            parameters.answer_generator,
+            language_model=self.components.language_model,
+            temperature=parameters.answer_temperature,
+            tracing=self.tracing,
         )
 
     def vector_retriever(self) -> VectorRetriever:

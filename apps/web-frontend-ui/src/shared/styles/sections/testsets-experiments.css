@@ -126,6 +126,7 @@
 
 /* A cell is a bespoke surface, not a basic button: it reads as table text until it is edited. */
 .case-cell {
+	position: relative;
 	display: block;
 	width: calc(100% + 2 * var(--spacing-12));
 	min-width: 20ch;
@@ -141,31 +142,38 @@
 	line-height: var(--leading-body-sm);
 	color: var(--text-body);
 	text-align: left;
-	white-space: pre-wrap;
 	overflow-wrap: anywhere;
 	cursor: text;
 	transition: background-color 150ms ease;
 }
 
-.case-cell:hover:not(:disabled) {
+.case-cell:hover {
 	background: var(--surface-raised);
 }
 
-.case-cell:disabled {
-	cursor: progress;
+.case-cell-edit {
+	position: absolute;
+	inset: 0;
+	padding: 0;
+	border: 0;
+	border-radius: inherit;
+	background: transparent;
+	cursor: text;
 }
 
-.case-cell:focus-visible {
+.case-cell-edit:focus-visible {
 	outline: var(--focus-ring);
 	outline-offset: 0;
 }
 
-.case-cell.is-question {
+.case-cell.is-question,
+.case-cell.is-question .markdown {
 	color: var(--text-strong);
 	font-weight: var(--font-weight-medium);
 }
 
 .case-cell.is-paths {
+	white-space: pre-wrap;
 	font-family: var(--font-code);
 	font-size: var(--text-label);
 }
@@ -1431,30 +1439,7 @@
 	}
 }
 
-/* An answer as written: paragraphs, lists, bold text and its sources as small chips. */
-.answer-text {
-	display: grid;
-	gap: var(--spacing-8);
-}
-
-.answer-text p,
-.answer-text ul,
-.answer-text ol {
-	margin: 0;
-}
-
-.answer-text ul,
-.answer-text ol {
-	display: grid;
-	gap: var(--spacing-4);
-	padding-left: var(--spacing-20);
-}
-
-.answer-text strong {
-	color: var(--text-strong);
-	font-weight: var(--font-weight-medium);
-}
-
+/* A source an answer cites, as a small chip. */
 .answer-citation {
 	display: inline-flex;
 	align-items: center;
@@ -1544,10 +1529,8 @@
 	color: var(--text-strong);
 }
 
-.inspector-answer,
-.inspector-passage-text {
+.inspector-answer {
 	margin: 0;
-	white-space: pre-wrap;
 	overflow-wrap: anywhere;
 	color: var(--text-body);
 }

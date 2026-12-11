@@ -137,3 +137,33 @@ test("an architecture with query techniques opens with the Query column", () => 
 	});
 	expect(contenderColumns(catalog)).toHaveLength(2);
 });
+
+test("the enrichment temperature sits under Query, or is dropped without query techniques", () => {
+	const names = ["top_k", "enrichment_temperature"];
+	const pipeline = [[stage("vector", "retrieval", ["top_k"])]];
+	const withTechniques = {
+		...catalogOf("agentic", names, pipeline),
+		enrichment_techniques: ["rewriting" as const],
+	};
+	const withoutTechniques = catalogOf("simple", names, pipeline);
+
+	expect(shape(contenderColumns(withTechniques))).toEqual([
+		{
+			stages: ["query_enrichment"],
+			parameters: ["enrichment_temperature"],
+			settings: ["queryEnrichment"],
+		},
+		{
+			stages: ["vector"],
+			parameters: ["top_k"],
+			settings: ["index", "languageModel"],
+		},
+	]);
+	expect(shape(contenderColumns(withoutTechniques))).toEqual([
+		{
+			stages: ["vector"],
+			parameters: ["top_k"],
+			settings: ["index", "languageModel"],
+		},
+	]);
+});

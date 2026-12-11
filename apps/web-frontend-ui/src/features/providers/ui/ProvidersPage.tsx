@@ -19,6 +19,7 @@ import type {
 import type { RoleTab } from "../model/role-tabs";
 import { ConnectionsPanel } from "./ConnectionsPanel";
 import { DefaultModelsPanel } from "./DefaultModelsPanel";
+import { DefaultTemperaturesSection } from "./DefaultTemperaturesSection";
 import { ModelCallsSection } from "./ModelCallsSection";
 
 const KEY_GENERATION_COMMAND =
@@ -109,6 +110,7 @@ function ReadyProviders({
 						onAddConnection={() => onAdd(null)}
 					/>
 					<ModelCallsSection />
+					<DefaultTemperaturesSection />
 				</TabsPrimitive.Content>
 				<TabsPrimitive.Content value="connections" className="models-tab">
 					<ConnectionsPanel

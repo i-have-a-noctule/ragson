@@ -1,3 +1,5 @@
+import sys
+
 import httpx
 from fastmcp import FastMCP
 
@@ -15,6 +17,7 @@ from ragson_agent.mcp.tools.query import register_query_tools
 from ragson_agent.mcp.tools.status import register_status_tools
 from ragson_agent.mcp.tools.testsets import register_testset_tools
 from ragson_agent.settings import AgentSettings
+from ragson_agent.startup_banner import write_startup_banner
 
 SERVER_NAME = "ragson"
 INSTRUCTIONS = """Ragson compares RAG pipeline configurations on the same testset.
@@ -52,6 +55,8 @@ def build_server(
 
 def main() -> None:
     settings = AgentSettings()
+    if settings.startup_banner:
+        write_startup_banner(sys.stderr)
     build_server(settings).run(
         transport="http", host=settings.mcp_host, port=settings.mcp_port, path="/mcp"
     )

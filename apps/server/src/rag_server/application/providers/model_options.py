@@ -1,7 +1,7 @@
 from collections.abc import Mapping
 from operator import attrgetter
 
-from rag_sdk.core.schemas import JsonObject
+from rag_sdk.core.schemas import JsonObject, ModelPrice
 from rag_sdk.integrations.litellm.runtime import get_litellm
 from rag_server.application.providers.call_arguments import build_litellm_arguments
 from rag_server.application.providers.schemas import ProviderModelOption
@@ -138,9 +138,22 @@ def live_option(
 
 
 def configured_option(
-    spec: ProviderTypeSpec, capability: ProviderCapability, model_id: str
+    spec: ProviderTypeSpec,
+    capability: ProviderCapability,
+    model_id: str,
+    *,
+    connection_price: ModelPrice | None,
 ) -> ProviderModelOption:
-    return live_option(spec, capability, model_id).model_copy(update={"source": "configured"})
+    """A model id the connection names; the prices it gives win over the LiteLLM catalog."""
+    option = live_option(spec, capability, model_id).model_copy(update={"source": "configured"})
+    if connection_price is None:
+        return option
+    return option.model_copy(
+        update={
+            "input_cost_per_million_tokens": _per_million(connection_price.input_cost_per_token),
+            "output_cost_per_million_tokens": _per_million(connection_price.output_cost_per_token),
+        }
+    )
 
 
 def deduplicated(options: list[ProviderModelOption]) -> list[ProviderModelOption]:

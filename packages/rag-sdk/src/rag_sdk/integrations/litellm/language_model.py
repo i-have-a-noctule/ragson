@@ -5,8 +5,8 @@ from typing import override
 from pydantic import JsonValue
 
 from rag_sdk.core.call_attempts import CallAttempts
-from rag_sdk.core.schemas import JsonObject, ModelUsage
-from rag_sdk.integrations.litellm.costs import reported_cost_usd
+from rag_sdk.core.schemas import JsonObject, ModelPrice, ModelUsage
+from rag_sdk.integrations.litellm.costs import completion_cost_usd
 from rag_sdk.integrations.litellm.error_translation import translated_litellm_errors
 from rag_sdk.integrations.litellm.retries import call_with_retries
 from rag_sdk.integrations.litellm.runtime import get_litellm
@@ -91,6 +91,8 @@ class LiteLLMLanguageModel(LanguageModel):
         call_attempts: CallAttempts,
         random_seed: int = DEFAULT_RANDOM_SEED,
         generation_options: JsonObject | None = None,
+        accepts_temperature: bool = True,
+        connection_price: ModelPrice | None = None,
         tracing: TracingRuntime | None = None,
     ) -> None:
         super().__init__(tracing=tracing)
@@ -99,11 +101,18 @@ class LiteLLMLanguageModel(LanguageModel):
         self._call_attempts = call_attempts
         self._random_seed = random_seed
         self._generation_options = dict(generation_options or {})
+        self._accepts_temperature = accepts_temperature
+        self._connection_price = connection_price
 
     @property
     @override
     def model_name(self) -> str:
         return self._display_model_name
+
+    @property
+    @override
+    def accepts_temperature(self) -> bool:
+        return self._accepts_temperature
 
     @override
     def _complete(self, request: CompletionRequest) -> CompletionResult:
@@ -115,6 +124,8 @@ class LiteLLMLanguageModel(LanguageModel):
             **self._generation_options,
             **self._call_arguments.keyword_arguments,
         }
+        if request.temperature is not None and self._accepts_temperature:
+            completion_arguments["temperature"] = request.temperature
         if request.tools:
             completion_arguments["tools"] = [to_tool_spec(tool) for tool in request.tools]
             if request.tool_choice is not None:
@@ -133,16 +144,22 @@ class LiteLLMLanguageModel(LanguageModel):
             )
         choice = completion.choices[0]
         usage = getattr(completion, "usage", None)
+        prompt_tokens = usage.prompt_tokens if usage else 0
+        completion_tokens = usage.completion_tokens if usage else 0
         return CompletionResult(
             content=choice.message.content,
             tool_calls=tuple(to_tool_call(call) for call in choice.message.tool_calls or ()),
             finish_reason=choice.finish_reason or "",
             usage=ModelUsage(
-                prompt_tokens=usage.prompt_tokens if usage else 0,
-                completion_tokens=usage.completion_tokens if usage else 0,
+                prompt_tokens=prompt_tokens,
+                completion_tokens=completion_tokens,
                 cached_prompt_tokens=cached_prompt_tokens(usage),
-                cost_usd=reported_cost_usd(
-                    getattr(completion, "_hidden_params", None), self._call_arguments.model
+                cost_usd=completion_cost_usd(
+                    getattr(completion, "_hidden_params", None),
+                    self._call_arguments.model,
+                    prompt_tokens=prompt_tokens,
+                    completion_tokens=completion_tokens,
+                    connection_price=self._connection_price,
                 ),
             ),
         )

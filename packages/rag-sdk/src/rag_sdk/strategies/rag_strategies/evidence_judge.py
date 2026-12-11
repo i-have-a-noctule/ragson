@@ -23,7 +23,7 @@ EVIDENCE_JUDGE = PipelineStageSpec(
         role="once",
         does="Judges each candidate for relevance, trust tier, status and staleness.",
     ),
-    parameter_names=("judge_candidate_count", "drop_irrelevant_passages"),
+    parameter_names=("judge_candidate_count", "drop_irrelevant_passages", "judge_temperature"),
 )
 
 

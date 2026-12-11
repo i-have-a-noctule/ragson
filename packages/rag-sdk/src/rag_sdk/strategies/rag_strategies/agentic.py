@@ -39,7 +39,7 @@ AGENT_TURN = PipelineStageSpec(
         does="Reads the evidence so far and calls a tool, or answers.",
         repeats_parameter="max_iterations",
     ),
-    parameter_names=("max_iterations",),
+    parameter_names=("max_iterations", "agent_turn_temperature"),
 )
 AGENT_TOOLS = PipelineStageSpec(
     id="tools",
@@ -61,6 +61,7 @@ FORCED_ANSWER = PipelineStageSpec(
         role="at_turn_cap",
         does="Only when the turn cap is reached: answers with the evidence gathered.",
     ),
+    parameter_names=("answer_temperature",),
 )
 
 
@@ -153,6 +154,7 @@ class AgenticRAGStrategy(RAGStrategy):
                     tools=toolbox.tool_specs(),
                     prompt_name=self._navigation_prompt.name.value,
                     prompt_version=prompt_version,
+                    temperature=self._parameters.agent_turn_temperature,
                 )
             )
             run.add_usage(completion.usage)
@@ -199,7 +201,9 @@ class AgenticRAGStrategy(RAGStrategy):
         )
         with measure_latency("answer_generation"):
             completion = self._language_model.complete(
-                self._forced_answer_prompt.completion_request(forced_request)
+                self._forced_answer_prompt.completion_request(
+                    forced_request, temperature=self._parameters.answer_temperature
+                )
             )
         run.add_usage(completion.usage)
         return completion.text

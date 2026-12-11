@@ -8,6 +8,7 @@ import type {
 import {
 	changedCountsOf,
 	contenderSetupGroups,
+	MODEL_DEFAULT,
 	NOT_RECORDED,
 	NOT_USED,
 	type SetupGroup,
@@ -304,6 +305,58 @@ describe("contenderSetupGroups", () => {
 	it("counts the changed settings of each contender", () => {
 		expect(changedCountsOf(groupsFor([baseline, proContender]))).toEqual([
 			0, 3,
+		]);
+	});
+});
+
+describe("temperature rows", () => {
+	const temperatureSpec: ParameterSpec = {
+		...integerSpec("answer_temperature", "Answer temperature"),
+		type: "number",
+		default: 0.1,
+	};
+	const temperatureDirectory = new Map([
+		[
+			"simple" as const,
+			catalog("simple", "Simple", [
+				integerSpec("top_k", "Top k"),
+				temperatureSpec,
+			]),
+		],
+	]);
+	// The fixture fills only the architecture this test uses.
+	const parameters = {
+		simple: { ...SIMPLE_PARAMETERS, answer_temperature: 0.1 },
+	} as unknown as Contender["parameters"];
+
+	it("shows the applied value, the model default or that an old run has no record", () => {
+		const groups = contenderSetupGroups({
+			contenders: [
+				contender({
+					contender_id: "applied",
+					parameters,
+					temperatures: { answer_temperature: 0.1 },
+				}),
+				contender({
+					contender_id: "refused",
+					parameters,
+					temperatures: { answer_temperature: null },
+				}),
+				contender({ contender_id: "old", parameters }),
+			],
+			baselineContenderId: "applied",
+			enrichmentCatalog: [],
+			indexes: [],
+			directory: temperatureDirectory,
+		});
+
+		const temperatureRow = groups
+			.find((group) => group.id === "parameters")
+			?.rows.find((row) => row.id === "answer_temperature");
+		expect(temperatureRow?.cells.map((cell) => cell.text)).toEqual([
+			"0.1",
+			MODEL_DEFAULT,
+			NOT_RECORDED,
 		]);
 	});
 });

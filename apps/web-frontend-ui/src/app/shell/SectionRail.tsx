@@ -1,13 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { Activity, FlaskConical, Search } from "lucide-react";
-import type { ReactNode } from "react";
 
 import { AccountMenu } from "@/features/auth";
 import { useBackendHealth } from "@/features/health";
 import { searchShortcutLabel } from "@/shared/lib/platform";
-import { useSidebar } from "@/shared/ui/sidebar";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 import type { SectionSignal } from "./console-signals";
+import { OnboardingBlock } from "./OnboardingBlock";
+import { RailTooltip } from "./RailTooltip";
 import {
 	groupedSections,
 	SECTIONS,
@@ -25,28 +24,6 @@ interface SectionRailProps {
 	running: RunningExperiment[];
 	onSectionChange: (section: SectionInfo) => void;
 	onOpenSearch: () => void;
-}
-
-// Labels are visible while the rail is expanded, so the tooltip only names icons shown on their own.
-function RailTooltip({
-	label,
-	isLabelVisible,
-	children,
-}: {
-	label: string;
-	isLabelVisible: boolean;
-	children: ReactNode;
-}) {
-	const { isMobile } = useSidebar();
-	if (isLabelVisible && !isMobile) return children;
-	return (
-		<Tooltip>
-			<TooltipTrigger asChild>{children}</TooltipTrigger>
-			<TooltipContent side={isMobile ? "bottom" : "right"}>
-				{label}
-			</TooltipContent>
-		</Tooltip>
-	);
 }
 
 export function SectionRail({
@@ -186,6 +163,7 @@ export function SectionRail({
 					})}
 				</section>
 			))}
+			<OnboardingBlock isExpanded={isExpanded} />
 			{running.length > 0 && (
 				<section className="rail-running" aria-labelledby="rail-running-title">
 					<h2 className="rail-group-label" id="rail-running-title">

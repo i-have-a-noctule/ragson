@@ -25,6 +25,15 @@ const OFF = "Off";
 const NO_TECHNIQUE = "None";
 const INDEX_NOT_FOUND = "No longer in the knowledge base";
 export const NOT_RECORDED = "Not recorded";
+export const MODEL_DEFAULT = "Model default";
+// Mirrors TEMPERATURE_PARAMETER_NAMES of rag_sdk.strategies.schemas: the values a contender records
+// as it ran them, because a model that refuses a temperature uses its own.
+const TEMPERATURE_PARAMETERS: ReadonlySet<string> = new Set([
+	"answer_temperature",
+	"agent_turn_temperature",
+	"enrichment_temperature",
+	"judge_temperature",
+]);
 const SETTING_SEPARATOR = " · ";
 
 export type SetupCellTone = "same" | "changed" | "absent";
@@ -232,6 +241,18 @@ function enrichmentGroup(
 	return { id: "query-enrichment", label: "Query enrichment", rows };
 }
 
+function parameterText(contender: Contender, spec: ParameterSpec): CellText {
+	const parameterValue = parameterValueOf(contender, spec.name);
+	if (parameterValue === undefined) return null;
+	if (!TEMPERATURE_PARAMETERS.has(spec.name))
+		return formatParameterValue(spec, parameterValue);
+	if (!contender.temperatures) return NOT_RECORDED;
+	const appliedTemperature = contender.temperatures[spec.name];
+	return appliedTemperature === null || appliedTemperature === undefined
+		? MODEL_DEFAULT
+		: formatParameterValue(spec, appliedTemperature);
+}
+
 function parameterGroup(
 	input: ContenderSetupInput,
 	baselinePosition: number,
@@ -251,12 +272,7 @@ function parameterGroup(
 			rowOf(
 				spec.name,
 				spec.title,
-				contenders.map((contender) => {
-					const parameterValue = parameterValueOf(contender, spec.name);
-					return parameterValue === undefined
-						? null
-						: formatParameterValue(spec, parameterValue);
-				}),
+				contenders.map((contender) => parameterText(contender, spec)),
 				baselinePosition,
 			),
 		),

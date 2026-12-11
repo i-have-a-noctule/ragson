@@ -24,10 +24,11 @@ class DecompositionEnricher(LanguageModelEnricher):
         self,
         *,
         language_model: LanguageModel,
+        temperature: float | None = None,
         settings: DecompositionSettings,
         tracing: TracingRuntime | None = None,
     ) -> None:
-        super().__init__(language_model=language_model, tracing=tracing)
+        super().__init__(language_model=language_model, temperature=temperature, tracing=tracing)
         self._settings = settings
 
     @override
@@ -36,7 +37,8 @@ class DecompositionEnricher(LanguageModelEnricher):
         maximum_sub_questions = self._settings.maximum_sub_questions
         completion = self._language_model.complete(
             self.prompt.completion_request(
-                DecomposeRequest(query=primary_query, maximum_sub_questions=maximum_sub_questions)
+                DecomposeRequest(query=primary_query, maximum_sub_questions=maximum_sub_questions),
+                temperature=self._temperature,
             )
         )
         sub_questions = self._strings_of(completion)[:maximum_sub_questions]

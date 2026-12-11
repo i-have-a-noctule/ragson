@@ -6,6 +6,7 @@ from rag_sdk.decisions.base import DecisionModel
 from rag_sdk.embedding_batches.base import EmbeddingBatchClient
 from rag_sdk.embeddings.base import EmbeddingModel
 from rag_sdk.integrations.litellm.language_model import LiteLLMLanguageModel
+from rag_sdk.integrations.litellm.temperature_support import accepts_temperature
 from rag_sdk.language_models.base import LanguageModel
 from rag_sdk.reranking.base import Reranker
 from rag_sdk.reranking.rerankers.decision import DecisionReranker
@@ -20,6 +21,7 @@ from rag_server.application.providers.schemas import ResolvedRoleKey
 from rag_server.application.providers.service import ProviderConnectionService
 from rag_server.config import Settings
 from rag_server.infrastructure.catalogs.schemas import ProviderCapability, ProviderCredentials
+from rag_server.infrastructure.connections.credentials import configured_model_price
 from rag_server.infrastructure.connections.errors import UnknownConnectionError
 from rag_server.infrastructure.local_models.local_model_manager import LocalModelManager
 
@@ -96,14 +98,17 @@ class ProviderFactory:
         tracing: TracingRuntime | None,
         generation_options: JsonObject | None = None,
     ) -> LanguageModel:
+        call_arguments = litellm_arguments(
+            credentials, ProviderCapability.LLM, model, self._settings
+        )
         return LiteLLMLanguageModel(
-            call_arguments=litellm_arguments(
-                credentials, ProviderCapability.LLM, model, self._settings
-            ),
+            call_arguments=call_arguments,
             display_model_name=model,
             call_attempts=self._dependencies.call_attempts,
             random_seed=self._settings.execution_random_seed,
             generation_options=generation_options,
+            accepts_temperature=accepts_temperature(call_arguments.model),
+            connection_price=configured_model_price(credentials.connection.settings, model),
             tracing=tracing,
         )
 

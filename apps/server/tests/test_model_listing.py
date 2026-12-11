@@ -5,8 +5,10 @@ import pytest
 
 from rag_server.application.providers.errors import LiveModelListingError
 from rag_server.application.providers.model_listing import fetch_live_model_ids, list_models
+from rag_server.application.providers.model_options import cost_map_catalog_options
 from rag_server.application.providers.schemas import OpenRouterCatalog, VercelAIGatewayCatalog
 from rag_server.config import Settings
+from rag_server.infrastructure.catalogs.provider_catalog import provider_type_spec
 from rag_server.infrastructure.catalogs.schemas import (
     ProviderCapability,
     ProviderConnection,
@@ -87,3 +89,11 @@ def test_openrouter_embedding_listing_failure_is_a_redacted_listing_error(mocker
         fetch_live_model_ids(openrouter_credentials(), ProviderCapability.EMBEDDING)
 
     assert OPENROUTER_API_KEY not in str(raised.value)
+
+
+def test_zai_lists_its_models_with_catalog_prices():
+    options = cost_map_catalog_options(provider_type_spec(ProviderType.ZAI), ProviderCapability.LLM)
+
+    flash = next(option for option in options if option.model == "glm-5.3-flash")
+    assert flash.input_cost_per_million_tokens == pytest.approx(0.15)
+    assert flash.output_cost_per_million_tokens == pytest.approx(0.50)

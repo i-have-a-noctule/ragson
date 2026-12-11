@@ -424,6 +424,10 @@
 	color: var(--text-subtle);
 }
 
+.bundle-asset-preview {
+	max-width: 96ch;
+}
+
 .bundle-file-text {
 	max-width: 96ch;
 	margin: 0;

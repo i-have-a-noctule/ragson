@@ -6,6 +6,7 @@ export type ProviderCapability = Schemas["ProviderCapability"];
 export type ProviderRole = Schemas["ProviderRole"];
 export type ProviderSelection = Schemas["ProviderSelection"];
 export type ModelCallSettings = Schemas["ModelCallSettings"];
+export type DefaultTemperatures = Schemas["DefaultTemperatures"];
 export type ProviderProvenance = Schemas["ProviderProvenance"];
 export type CredentialFieldView = Schemas["CredentialFieldView"];
 export type ProviderTypeView = Schemas["ProviderTypeView"];

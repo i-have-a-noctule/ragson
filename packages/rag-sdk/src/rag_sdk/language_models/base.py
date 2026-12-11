@@ -17,6 +17,10 @@ class LanguageModel(ModelBackedComponent):
     family: ClassVar[str] = "language_model"
     name: ClassVar[LanguageModelName]
 
+    @property
+    def accepts_temperature(self) -> bool:
+        return True
+
     @final
     def complete(self, request: CompletionRequest) -> CompletionResult:
         metadata: JsonObject = {
@@ -30,6 +34,8 @@ class LanguageModel(ModelBackedComponent):
             record_prompt_version(request.prompt_name, request.prompt_version)
         if request.tool_choice is not None:
             metadata["tool_choice"] = request.tool_choice
+        if request.temperature is not None:
+            metadata["temperature"] = request.temperature
         generation = GenerationRequest(
             name=self.span_name("complete"),
             model=self.model_name,

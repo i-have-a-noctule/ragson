@@ -1,8 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
+import { strategyKeys } from "@/features/strategies";
 import { api, dataOf } from "@/shared/api/client";
 import type {
 	CreateProviderConnectionRequest,
+	DefaultTemperatures,
 	DraftConnectionTestRequest,
 	ProviderCapability,
 	ProviderRole,
@@ -139,6 +141,23 @@ export function useUpdateModelCallSettings() {
 				}),
 			),
 		onSuccess: invalidateProviders,
+	});
+}
+
+export function useUpdateDefaultTemperatures() {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: async (temperatures: DefaultTemperatures) =>
+			dataOf(
+				await api.PUT("/providers/default-temperatures", {
+					body: temperatures,
+				}),
+			),
+		onSuccess: () =>
+			Promise.all([
+				queryClient.invalidateQueries({ queryKey: providerKeys.all }),
+				queryClient.invalidateQueries({ queryKey: strategyKeys.all }),
+			]),
 	});
 }
 

@@ -18,11 +18,7 @@ export const QUERY_STAGE: PipelineStage = {
 	parameter_names: [],
 };
 
-const QUERY_COLUMN: ContenderStageColumn = {
-	stages: [QUERY_STAGE],
-	parameters: [],
-	settings: ["queryEnrichment"],
-};
+const ENRICHMENT_TEMPERATURE = "enrichment_temperature";
 
 export interface ContenderStageColumn {
 	stages: readonly PipelineStage[];
@@ -37,7 +33,8 @@ const indexOfColumn = (
 
 /**
  * The pipeline of one contender, column by column, with every setting under the stage it tunes:
- * the query techniques first when the architecture supports any, the index (with its embedding
+ * the query techniques and their temperature first when the architecture supports any (else the
+ * temperature has nothing to tune and is dropped), the index (with its embedding
  * model) under the first retrieval, the language model under the answer call (or the first model
  * call when the answer runs only at the agent's turn cap), and a parameter no stage names under
  * the last column, so it is never hidden.
@@ -47,7 +44,13 @@ export function contenderColumns(
 ): ContenderStageColumn[] {
 	const columns = catalog.pipeline;
 	const parametersByColumn = columnParameters(catalog);
-	const unstaged = unstagedParameters(catalog);
+	const unstagedSpecs = unstagedParameters(catalog);
+	const enrichmentTemperature = unstagedSpecs.filter(
+		(spec) => spec.name === ENRICHMENT_TEMPERATURE,
+	);
+	const unstaged = unstagedSpecs.filter(
+		(spec) => spec.name !== ENRICHMENT_TEMPERATURE,
+	);
 	const retrievalColumn = Math.max(
 		0,
 		indexOfColumn(columns, (stage) => stage.kind === "retrieval"),
@@ -78,7 +81,12 @@ export function contenderColumns(
 			settings,
 		};
 	});
+	const queryColumn: ContenderStageColumn = {
+		stages: [QUERY_STAGE],
+		parameters: enrichmentTemperature,
+		settings: ["queryEnrichment"],
+	};
 	return (catalog.enrichment_techniques ?? []).length > 0
-		? [QUERY_COLUMN, ...pipelineColumns]
+		? [queryColumn, ...pipelineColumns]
 		: pipelineColumns;
 }

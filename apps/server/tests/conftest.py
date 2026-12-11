@@ -46,6 +46,7 @@ from rag_server.application.knowledge_bases import service
 from rag_server.application.knowledge_bases.service import text_language_of
 from rag_server.application.knowledge_bases.tables import KnowledgeBaseTables
 from rag_server.application.providers.call_settings import ModelCallSettingsService
+from rag_server.application.providers.generation_settings import GenerationSettingsService
 from rag_server.application.providers.role_schemas import ProviderSelection, ProviderSelections
 from rag_server.application.providers.schemas import (
     ResolvedProviders,
@@ -66,6 +67,7 @@ from rag_server.composition import (
     get_app_database,
     get_document_converter,
     get_experiment_store,
+    get_generation_settings_service,
     get_infrastructure_connection_service,
     get_infrastructure_factory,
     get_infrastructure_resolver,
@@ -338,6 +340,7 @@ def build_harness(
         ),
         "bootstrap_on_startup": False,
         "test_connections_on_startup": False,
+        "warm_up_on_startup": False,
         "fetch_live_model_benchmarks": False,
         "fetch_vercel_ai_gateway_catalog": False,
         "default_chunker": ChunkerName.MARKDOWN_HEADINGS,
@@ -505,12 +508,16 @@ def install_app_overrides(
         connections=harness.infrastructure_connections, tracing=harness.tracing
     )
     admin_auth_service = build_admin_auth_service(harness.settings)
+    generation_settings = GenerationSettingsService(
+        setting_store=lambda: harness.app_database.app_settings
+    )
     model_call_settings = ModelCallSettingsService(
         setting_store=lambda: harness.app_database.app_settings,
         default_attempts_per_call=harness.settings.provider_max_attempts,
     )
     app.dependency_overrides[get_admin_auth_service] = lambda: admin_auth_service
     app.dependency_overrides[get_model_call_settings_service] = lambda: model_call_settings
+    app.dependency_overrides[get_generation_settings_service] = lambda: generation_settings
     app.dependency_overrides[require_admin] = lambda: None
     app.dependency_overrides[get_app_database] = lambda: harness.app_database
     app.dependency_overrides[get_experiment_store] = lambda: harness.app_database.experiments

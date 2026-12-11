@@ -25,6 +25,7 @@ class RerankRequest(FrozenModel):
     query: str = Field(min_length=1)
     chunks: tuple[RetrievedChunk, ...]
     top_k: int = Field(gt=0)
+    temperature: float | None = Field(default=None, ge=0, le=2)
 
 
 class PassageJudgment(FrozenModel):

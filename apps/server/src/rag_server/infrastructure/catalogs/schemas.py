@@ -23,6 +23,7 @@ class ProviderType(StrEnum):
     GROQ = "groq"
     MISTRAL = "mistral"
     DEEPSEEK = "deepseek"
+    ZAI = "zai"
     TOGETHER_AI = "together_ai"
     FIREWORKS_AI = "fireworks_ai"
     COHERE = "cohere"

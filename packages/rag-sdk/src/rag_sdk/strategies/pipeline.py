@@ -52,7 +52,7 @@ ANSWER = PipelineStageSpec(
     model_call=ModelCallSpec(
         role="once", does="Writes the answer from the top passages and cites them."
     ),
-    parameter_names=("top_k", "answer_generator"),
+    parameter_names=("top_k", "answer_generator", "answer_temperature"),
 )
 
 

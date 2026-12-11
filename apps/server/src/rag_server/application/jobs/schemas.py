@@ -142,6 +142,8 @@ class Contender(BaseModel):
     # None in experiments saved before an index could live in any vector store.
     vector_store_connection_id: str | None = None
     vector_store: StoreProvenance | None = None
+    # None in experiments saved before temperatures were recorded.
+    temperatures: dict[str, float | None] | None = None
 
 
 class EvaluationCaseResult(BaseModel):

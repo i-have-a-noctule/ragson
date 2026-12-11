@@ -1,5 +1,6 @@
 import { Info, List, Tags } from "lucide-react";
 import { formatInt } from "@/shared/lib/format";
+import { Markdown } from "@/shared/ui/Markdown";
 import {
 	Table,
 	TableBody,
@@ -45,7 +46,9 @@ export function TestPlanTable({ plan }: { plan: TestPlan }) {
 								className="case-text test-plan-why"
 								title={quota.rationale || undefined}
 							>
-								{quota.rationale || (
+								{quota.rationale ? (
+									<Markdown text={quota.rationale} isInline />
+								) : (
 									<span className="muted">No reason given</span>
 								)}
 							</span>

@@ -64,12 +64,17 @@ class Prompt(ABC):
 
     @final
     def completion_request(
-        self, request: FrozenModel, *, now: datetime | None = None
+        self,
+        request: FrozenModel,
+        *,
+        now: datetime | None = None,
+        temperature: float | None = None,
     ) -> CompletionRequest:
         return CompletionRequest(
             messages=self.messages(request, now=now),
             prompt_name=self.name.value,
             prompt_version=self.version(request),
+            temperature=temperature,
         )
 
     @abstractmethod

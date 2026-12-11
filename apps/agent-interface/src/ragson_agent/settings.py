@@ -25,6 +25,7 @@ class AgentSettings(BaseSettings):
     mcp_host: str = DEFAULT_MCP_HOST
     mcp_port: int = Field(default=DEFAULT_MCP_PORT, ge=1, le=65535)
     request_timeout_seconds: float = Field(default=DEFAULT_REQUEST_TIMEOUT_SECONDS, gt=0)
+    startup_banner: bool = True
 
     @field_validator("web_url", "api_url_override")
     @classmethod

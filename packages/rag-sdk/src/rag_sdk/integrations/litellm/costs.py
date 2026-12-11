@@ -1,5 +1,6 @@
 from collections.abc import Mapping
 
+from rag_sdk.core.schemas import ModelPrice
 from rag_sdk.integrations.litellm.runtime import get_litellm
 
 RESPONSE_COST_HIDDEN_PARAM = "response_cost"
@@ -22,6 +23,23 @@ def reported_cost_usd(
     if is_unpriced_model:
         return None
     return float(raw_cost)
+
+
+def completion_cost_usd(
+    hidden_params: Mapping[str, object] | None,
+    routed_model: str,
+    *,
+    prompt_tokens: int,
+    completion_tokens: int,
+    connection_price: ModelPrice | None,
+) -> float | None:
+    """LiteLLM's cost first, so a mapped model keeps its cached-token rate."""
+    litellm_cost = reported_cost_usd(hidden_params, routed_model)
+    if litellm_cost is not None or connection_price is None:
+        return litellm_cost
+    return connection_price.cost_usd(
+        prompt_tokens=prompt_tokens, completion_tokens=completion_tokens
+    )
 
 
 def batch_input_cost_per_token(routed_model: str) -> float | None:

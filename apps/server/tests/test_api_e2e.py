@@ -1400,3 +1400,21 @@ def test_an_experiment_report_and_duel_read_the_stored_runs(tmp_path):
     assert self_duel.status_code == 400
     assert unknown_contender.status_code == 400
     assert unknown_experiment.status_code == 404
+
+
+def test_the_first_missing_index_in_index_order_is_the_one_reported(tmp_path):
+    client, _ = make_experiment_client(tmp_path)
+    with client:
+        client.post("/knowledge-bases/demo_kb/ingest")
+        response = client.post(
+            "/experiments",
+            json=demo_experiment_request(
+                contenders=[
+                    contender("simple", index_id="zeta-missing"),
+                    contender("hybrid_bm25", index_id="alpha-missing"),
+                ]
+            ),
+        )
+
+    assert response.status_code == 409
+    assert "alpha-missing" in response.json()["detail"]

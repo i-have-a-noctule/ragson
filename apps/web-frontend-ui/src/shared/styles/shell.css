@@ -361,6 +361,132 @@
 	display: none;
 }
 
+/* Get started: the setup steps of a new install. Unframed rows, like Running now. */
+.rail-onboarding {
+	display: flex;
+	flex-direction: column;
+	gap: var(--spacing-4);
+}
+
+.rail-onboarding-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--spacing-4);
+	margin-top: var(--spacing-12);
+}
+
+.rail-onboarding-head .rail-group-label {
+	flex: 1;
+	min-width: 0;
+	margin: 0;
+}
+
+.rail-onboarding-count {
+	margin-left: auto;
+	font-family: var(--font-code);
+	font-variant-numeric: tabular-nums;
+	letter-spacing: 0;
+	text-transform: none;
+}
+
+.rail-onboarding-head .btn-icon {
+	width: 28px;
+	height: 28px;
+}
+
+.rail-onboarding .meter {
+	width: auto;
+	height: 4px;
+	margin: 0 var(--rail-icon-inset) var(--spacing-4);
+}
+
+.rail-onboarding-steps {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.rail-onboarding-step {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	min-height: 32px;
+	padding: var(--spacing-4) var(--rail-icon-inset);
+	border-radius: var(--radius-inputs);
+	color: var(--text-subtle);
+	font-size: var(--text-label);
+	text-decoration: none;
+	transition:
+		color 150ms ease,
+		background-color 150ms ease;
+}
+
+.rail-onboarding-step:hover {
+	background: var(--surface-raised);
+	color: var(--text-strong);
+}
+
+.rail-onboarding-step:focus-visible {
+	outline: var(--focus-ring);
+	outline-offset: 2px;
+}
+
+.rail-onboarding-step[data-state="done"] {
+	color: var(--text-muted);
+}
+
+.rail-onboarding-step[data-state="current"] {
+	color: var(--text-strong);
+	font-weight: var(--font-weight-medium);
+}
+
+.rail-onboarding-marker {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 18px;
+	height: 18px;
+	border-radius: var(--radius-round);
+	background: var(--surface-raised);
+	font-family: var(--font-code);
+	font-size: var(--text-caption);
+	font-variant-numeric: tabular-nums;
+}
+
+.rail-onboarding-step[data-state="done"] .rail-onboarding-marker {
+	background: var(--tint-brand);
+	color: var(--accent-brand);
+}
+
+.rail-onboarding-step[data-state="current"] .rail-onboarding-marker {
+	background: var(--text-strong);
+	color: var(--surface-canvas);
+}
+
+.rail-onboarding-marker svg {
+	width: 12px;
+	height: 12px;
+}
+
+.rail-onboarding-label {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.rail-onboarding-step > svg {
+	width: 14px;
+	height: 14px;
+	flex: none;
+	color: var(--accent-brand);
+}
+
 .rail-label {
 	flex: 1;
 	min-width: 0;
@@ -584,6 +710,7 @@
 
 	.health-leds,
 	.rail-running,
+	.rail-onboarding,
 	.rail-search .rail-shortcut {
 		display: none;
 	}

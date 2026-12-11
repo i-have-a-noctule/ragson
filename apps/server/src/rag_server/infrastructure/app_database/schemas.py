@@ -176,6 +176,7 @@ class McpClientRecord(FrozenModel):
 
 class AppSettingName(StrEnum):
     MODEL_CALL_ATTEMPTS = "model_call_attempts"
+    DEFAULT_TEMPERATURES = "default_temperatures"
 
 
 class AppSettingRecord(FrozenModel):

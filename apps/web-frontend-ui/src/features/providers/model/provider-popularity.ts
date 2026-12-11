@@ -13,6 +13,7 @@ export const PROVIDER_POPULARITY: readonly ProviderType[] = [
 	"mistral",
 	"xai",
 	"deepseek",
+	"zai",
 	"groq",
 	"typesafe",
 	"cohere",

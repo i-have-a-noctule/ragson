@@ -27,6 +27,7 @@ export const PROVIDER_LOGOS: Record<ProviderType, BrandLogoAsset> = {
 	groq: mono("groq"),
 	mistral: color("mistral"),
 	deepseek: color("deepseek"),
+	zai: mono("z-ai"),
 	together_ai: color("together"),
 	fireworks_ai: mono("fireworks"),
 	cohere: color("cohere"),

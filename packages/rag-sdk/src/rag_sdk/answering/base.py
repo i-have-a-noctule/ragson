@@ -14,10 +14,15 @@ class AnswerGenerator(ModelBackedComponent):
     name: ClassVar[AnswerGeneratorName]
 
     def __init__(
-        self, *, language_model: LanguageModel, tracing: TracingRuntime | None = None
+        self,
+        *,
+        language_model: LanguageModel,
+        temperature: float | None = None,
+        tracing: TracingRuntime | None = None,
     ) -> None:
         super().__init__(tracing=tracing)
         self._language_model = language_model
+        self._temperature = temperature
 
     @property
     @override

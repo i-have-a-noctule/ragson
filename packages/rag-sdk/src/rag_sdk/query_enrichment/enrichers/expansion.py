@@ -40,10 +40,11 @@ class ExpansionEnricher(LanguageModelEnricher):
         self,
         *,
         language_model: LanguageModel,
+        temperature: float | None = None,
         settings: ExpansionSettings,
         tracing: TracingRuntime | None = None,
     ) -> None:
-        super().__init__(language_model=language_model, tracing=tracing)
+        super().__init__(language_model=language_model, temperature=temperature, tracing=tracing)
         self._settings = settings
 
     @override
@@ -51,7 +52,8 @@ class ExpansionEnricher(LanguageModelEnricher):
         search_queries = request.plan.search_queries
         completion = self._language_model.complete(
             self.prompt.completion_request(
-                ExpandRequest(queries=search_queries, maximum_terms=self._settings.maximum_terms)
+                ExpandRequest(queries=search_queries, maximum_terms=self._settings.maximum_terms),
+                temperature=self._temperature,
             )
         )
         expansions = self._expansion_terms_of(completion)

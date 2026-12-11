@@ -22,7 +22,7 @@ class HybridBM25StrategyBuilder(StrategyBuilder):
                     parameters=parameters, candidate_count=parameters.retriever_candidate_count
                 )
             ),
-            answer_generator=context.parts.answer_generator(parameters.answer_generator),
+            answer_generator=context.parts.answer_generator(parameters),
             top_k=parameters.top_k,
             context_selectors=context.parts.context_selectors(parameters),
             tracing=context.parts.tracing,

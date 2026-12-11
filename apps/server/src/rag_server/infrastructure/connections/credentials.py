@@ -4,7 +4,7 @@ from urllib.parse import urlsplit
 
 from pydantic import JsonValue, TypeAdapter, ValidationError
 
-from rag_sdk.core.schemas import JsonObject
+from rag_sdk.core.schemas import JsonObject, ModelPrice
 from rag_server.infrastructure.catalogs.provider_catalog import PROVIDER_CATALOG
 from rag_server.infrastructure.catalogs.schemas import (
     LANGUAGE_MODEL_CAPABILITIES,
@@ -25,6 +25,7 @@ from rag_server.infrastructure.connections.schemas import (
     CredentialFieldKind,
     DiscoveredConnection,
 )
+from rag_server.logging_config import get_logger
 
 ALLOWED_API_BASE_SCHEMES = frozenset({"http", "https"})
 SERVICE_ACCOUNT_CREDENTIALS_TYPE = "service_account"
@@ -39,6 +40,17 @@ VERTEX_CREDENTIALS_PATH_SETTING = "vertex_credentials_path"
 MODEL_IDS_FIELD = "models"
 MODEL_ID_SEPARATORS = re.compile(r"[,\n]")
 MODEL_ID_JOINER = ", "
+MODEL_PRICES_FIELD = "model_prices"
+MODEL_PRICE_LINE = re.compile(
+    r"^(?P<model>.+?)\s*:\s*(?P<input>\d+(?:\.\d+)?)\s*/\s*(?P<output>\d+(?:\.\d+)?)$"
+)
+TOKENS_PER_MILLION = 1_000_000
+MALFORMED_PRICE_ENTRY_MESSAGE = (
+    "model_prices entry {entry_number} must read 'model-id: input / output', "
+    "in USD per million tokens"
+)
+
+logger = get_logger(__name__)
 
 service_account_adapter = TypeAdapter(dict[str, JsonValue])
 AWS_ACCESS_KEY_ID_FIELD = "aws_access_key_id"
@@ -84,6 +96,41 @@ def normalized_model_ids(raw_model_ids: str) -> str:
     return MODEL_ID_JOINER.join(parse_model_ids(raw_model_ids))
 
 
+def _price_entries(raw_model_prices: str) -> list[str]:
+    entries = (entry.strip() for entry in MODEL_ID_SEPARATORS.split(raw_model_prices))
+    return [entry for entry in entries if entry]
+
+
+def parse_model_prices(raw_model_prices: str) -> dict[str, ModelPrice]:
+    """Entries 'model-id: input / output', in USD per million tokens, split by commas or lines."""
+    prices: dict[str, ModelPrice] = {}
+    for entry_number, entry in enumerate(_price_entries(raw_model_prices), start=1):
+        price_match = MODEL_PRICE_LINE.match(entry)
+        if price_match is None:
+            raise InvalidConnectionConfigurationError(
+                MALFORMED_PRICE_ENTRY_MESSAGE.format(entry_number=entry_number)
+            )
+        prices[price_match["model"]] = ModelPrice(
+            input_cost_per_token=float(price_match["input"]) / TOKENS_PER_MILLION,
+            output_cost_per_token=float(price_match["output"]) / TOKENS_PER_MILLION,
+        )
+    return prices
+
+
+def normalized_model_prices(raw_model_prices: str) -> str:
+    parse_model_prices(raw_model_prices)
+    return "\n".join(_price_entries(raw_model_prices))
+
+
+def configured_model_price(settings: Mapping[str, str], model: str) -> ModelPrice | None:
+    """An unreadable value (from an environment variable, never validated) prices nothing."""
+    try:
+        return parse_model_prices(settings.get(MODEL_PRICES_FIELD, "")).get(model)
+    except InvalidConnectionConfigurationError as error:
+        logger.warning("model_prices_unreadable", error=str(error))
+        return None
+
+
 def configured_model_ids(
     settings: Mapping[str, str], capability: ProviderCapability
 ) -> tuple[str, ...]:
@@ -102,7 +149,11 @@ def credential_field_arguments(
             if field_spec.is_secret
             else credentials.connection.settings.get(field_spec.name)
         )
-        if not field_value or field_spec.kind is CredentialFieldKind.MODEL_LIST:
+        is_ragson_only_field = field_spec.kind in (
+            CredentialFieldKind.MODEL_LIST,
+            CredentialFieldKind.MODEL_PRICES,
+        )
+        if not field_value or is_ragson_only_field:
             continue
         if field_spec.kind is CredentialFieldKind.URL:
             field_value = validate_api_base(field_value)

@@ -48,6 +48,7 @@ from rag_server.application.auth.setup_token import (
 from rag_server.application.connections.schemas import SecretRotationReport
 from rag_server.application.evaluation.factory import AnswerEvaluatorFactory
 from rag_server.application.execution.tuning import ExecutionTuning
+from rag_server.application.execution.warm_up import start_heavy_import_warm_up
 from rag_server.application.indexes.checkpoints import AppDatabaseEmbeddingBatchCheckpoints
 from rag_server.application.indexes.registry import IndexBuildRegistry
 from rag_server.application.indexes.resume import IndexBuildResumption, resume_index_builds
@@ -89,6 +90,7 @@ from rag_server.application.providers.connection_testing import (
 )
 from rag_server.application.providers.default_reranker import ensure_default_reranker_downloaded
 from rag_server.application.providers.factory import ProviderFactory
+from rag_server.application.providers.generation_settings import GenerationSettingsService
 from rag_server.application.providers.model_verification import ModelVerifier
 from rag_server.application.providers.openrouter_catalog import OpenRouterCatalogCache
 from rag_server.application.providers.registry import LocalModelDownloadRegistry
@@ -146,6 +148,7 @@ from rag_server.infrastructure.connections.sqlite.connection_store import SQLite
 from rag_server.infrastructure.key_files import read_or_create_key
 from rag_server.infrastructure.local_models.local_model_manager import LocalModelManager
 from rag_server.logging_config import configure_logging, get_logger
+from rag_server.startup_banner import write_startup_banner
 
 logger = get_logger(__name__)
 
@@ -275,6 +278,11 @@ def get_model_call_settings_service() -> ModelCallSettingsService:
         setting_store=_app_setting_store,
         default_attempts_per_call=get_settings().provider_max_attempts,
     )
+
+
+@lru_cache
+def get_generation_settings_service() -> GenerationSettingsService:
+    return GenerationSettingsService(setting_store=_app_setting_store)
 
 
 def _app_setting_store() -> AppSettingStore:
@@ -926,11 +934,24 @@ async def _stop_bootstrap(
         await bootstrap_task
 
 
+def _warm_up(app: FastAPI, settings: Settings) -> None:
+    app.state.openrouter_catalog.warm_up()
+    app.state.vercel_ai_gateway_catalog.warm_up()
+    if settings.warm_up_on_startup:
+        start_heavy_import_warm_up(overridden_provider(app, get_hallucination_detector))
+
+
+def _configure_output(settings: Settings) -> None:
+    configure_logging(settings.environment)
+    if settings.startup_banner:
+        write_startup_banner(sys.stderr)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     configure_litellm_runtime(LiteLLMRuntimeConfig())
     settings = overridden_provider(app, get_settings)()
-    configure_logging(settings.environment)
+    _configure_output(settings)
     ensure_registries_agree()
     app.state.tracing = overridden_provider(app, get_tracing)()
     app.state.experiments = JobRegistry()
@@ -968,8 +989,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     startup_ingestion_task = asyncio.create_task(
         _run_startup_ingestion(app, settings, stop_requested)
     )
-    app.state.openrouter_catalog.warm_up()
-    app.state.vercel_ai_gateway_catalog.warm_up()
+    _warm_up(app, settings)
     stop_connection_tests = threading.Event()
     startup_connection_tests = (
         asyncio.create_task(_test_read_only_connections(app, stop_connection_tests))

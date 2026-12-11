@@ -39,6 +39,7 @@ def query_enrichment_chain(
         query.query_enrichment,
         language_model=components.enrichment_language_model,
         decision_model=components.decision_model,
+        temperature=query.parameters.parameters_of(query.strategy).enrichment_temperature,
         tracing=tracing,
     )
 

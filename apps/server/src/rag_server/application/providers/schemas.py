@@ -6,7 +6,14 @@ from typing import Literal
 from pydantic import BaseModel, Field, SecretStr
 
 from rag_sdk.core.schemas import FrozenModel
-from rag_sdk.strategies.schemas import ProviderProvenance
+from rag_sdk.strategies.schemas import (
+    DEFAULT_AGENT_TURN_TEMPERATURE,
+    DEFAULT_ANSWER_TEMPERATURE,
+    DEFAULT_ENRICHMENT_TEMPERATURE,
+    DEFAULT_JUDGE_TEMPERATURE,
+    MAXIMUM_TEMPERATURE,
+    ProviderProvenance,
+)
 from rag_server.application.connections.schemas import (
     DISPLAY_NAME_MAX_LENGTH,
     ConnectionDraft,
@@ -196,3 +203,20 @@ class ModelCallSettings(FrozenModel):
 
 class ModelCallSettingsUpdate(FrozenModel):
     attempts_per_call: int = Field(ge=1, le=MAXIMUM_PROVIDER_ATTEMPTS)
+
+
+class DefaultTemperatures(FrozenModel):
+    """The temperature of each model step that a contender does not set itself."""
+
+    answer_temperature: float = Field(
+        default=DEFAULT_ANSWER_TEMPERATURE, ge=0, le=MAXIMUM_TEMPERATURE
+    )
+    agent_turn_temperature: float = Field(
+        default=DEFAULT_AGENT_TURN_TEMPERATURE, ge=0, le=MAXIMUM_TEMPERATURE
+    )
+    enrichment_temperature: float = Field(
+        default=DEFAULT_ENRICHMENT_TEMPERATURE, ge=0, le=MAXIMUM_TEMPERATURE
+    )
+    judge_temperature: float = Field(
+        default=DEFAULT_JUDGE_TEMPERATURE, ge=0, le=MAXIMUM_TEMPERATURE
+    )

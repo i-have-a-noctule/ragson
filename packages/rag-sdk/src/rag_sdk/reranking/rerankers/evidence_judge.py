@@ -44,7 +44,7 @@ class EvidenceJudgeReranker(Reranker):
         prompt_request = passage_prompt_request(request.query, request.chunks)
         try:
             completion = self._judge_language_model.complete(
-                self._prompt.completion_request(prompt_request)
+                self._prompt.completion_request(prompt_request, temperature=request.temperature)
             )
         except LanguageModelRequestError as error:
             raise RerankingFailedError(f"evidence judge request failed: {error}") from error

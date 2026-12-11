@@ -869,6 +869,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/providers/default-temperatures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Default Temperatures */
+        get: operations["get_default_temperatures_providers_default_temperatures_get"];
+        /** Update Default Temperatures */
+        put: operations["update_default_temperatures_providers_default_temperatures_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/providers/defaults": {
         parameters: {
             query?: never;
@@ -1204,6 +1222,24 @@ export interface components {
     schemas: {
         /** AgenticParameters */
         AgenticParameters: {
+            /**
+             * Agent turn temperature
+             * @description Sampling temperature of each agent turn. A low value makes the agent pick the same tools for the same evidence.
+             * @default 0.1
+             */
+            agent_turn_temperature: number;
+            /**
+             * Answer temperature
+             * @description Sampling temperature of the answer. A low value keeps answers stable between runs, so contenders differ by retrieval, not by chance.
+             * @default 0.1
+             */
+            answer_temperature: number;
+            /**
+             * Enrichment temperature
+             * @description Sampling temperature of the query enrichment calls. A higher value gives more varied search queries, expansions and hypothetical answers.
+             * @default 0.3
+             */
+            enrichment_temperature: number;
             /**
              * Maximum agent turns
              * @description Model turns before the agent is forced to answer. Low caps stop retrieval thrash; each turn may run several tools.
@@ -1677,6 +1713,10 @@ export interface components {
              * @enum {string}
              */
             strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "agentic";
+            /** Temperatures */
+            temperatures?: {
+                [key: string]: number | null;
+            } | null;
             vector_store?: components["schemas"]["StoreProvenance"] | null;
             /** Vector Store Connection Id */
             vector_store_connection_id?: string | null;
@@ -1719,6 +1759,9 @@ export interface components {
             /**
              * @default {
              *       "agentic": {
+             *         "agent_turn_temperature": 0.1,
+             *         "answer_temperature": 0.1,
+             *         "enrichment_temperature": 0.3,
              *         "max_iterations": 5,
              *         "max_query_rows": 50,
              *         "max_tool_result_characters": 4000,
@@ -1728,8 +1771,11 @@ export interface components {
              *       },
              *       "evidence_judge": {
              *         "answer_generator": "single_prompt",
+             *         "answer_temperature": 0.1,
              *         "drop_irrelevant_passages": true,
+             *         "enrichment_temperature": 0.3,
              *         "judge_candidate_count": 20,
+             *         "judge_temperature": 0.1,
              *         "lexical_fusion_weight": 1,
              *         "lexical_heading_weight": 1,
              *         "lexical_text_weight": 1,
@@ -1742,6 +1788,8 @@ export interface components {
              *       },
              *       "hybrid_bm25": {
              *         "answer_generator": "single_prompt",
+             *         "answer_temperature": 0.1,
+             *         "enrichment_temperature": 0.3,
              *         "lexical_fusion_weight": 1,
              *         "lexical_heading_weight": 1,
              *         "lexical_text_weight": 1,
@@ -1755,6 +1803,8 @@ export interface components {
              *       },
              *       "hybrid_bm25_rerank": {
              *         "answer_generator": "single_prompt",
+             *         "answer_temperature": 0.1,
+             *         "enrichment_temperature": 0.3,
              *         "lexical_fusion_weight": 1,
              *         "lexical_heading_weight": 1,
              *         "lexical_text_weight": 1,
@@ -1769,6 +1819,8 @@ export interface components {
              *       },
              *       "knowledge_graph": {
              *         "answer_generator": "single_prompt",
+             *         "answer_temperature": 0.1,
+             *         "enrichment_temperature": 0.3,
              *         "max_hops": 1,
              *         "minimum_passage_score": 0,
              *         "neighbor_score_decay": 0.5,
@@ -1777,6 +1829,8 @@ export interface components {
              *       },
              *       "simple": {
              *         "answer_generator": "single_prompt",
+             *         "answer_temperature": 0.1,
+             *         "enrichment_temperature": 0.3,
              *         "minimum_passage_score": 0,
              *         "top_k": 5
              *       }
@@ -1839,7 +1893,7 @@ export interface components {
          * CredentialFieldKind
          * @enum {string}
          */
-        CredentialFieldKind: "text" | "secret" | "url" | "json_secret" | "model_list";
+        CredentialFieldKind: "text" | "secret" | "url" | "json_secret" | "model_list" | "model_prices";
         /** CredentialFieldView */
         CredentialFieldView: {
             /** Environment Variable */
@@ -1893,6 +1947,32 @@ export interface components {
              * @default 3
              */
             maximum_sub_questions: number;
+        };
+        /**
+         * DefaultTemperatures
+         * @description The temperature of each model step that a contender does not set itself.
+         */
+        DefaultTemperatures: {
+            /**
+             * Agent Turn Temperature
+             * @default 0.1
+             */
+            agent_turn_temperature: number;
+            /**
+             * Answer Temperature
+             * @default 0.1
+             */
+            answer_temperature: number;
+            /**
+             * Enrichment Temperature
+             * @default 0.3
+             */
+            enrichment_temperature: number;
+            /**
+             * Judge Temperature
+             * @default 0.1
+             */
+            judge_temperature: number;
         };
         /** DocumentChunkingPreview */
         DocumentChunkingPreview: {
@@ -2129,17 +2209,35 @@ export interface components {
              */
             answer_generator: components["schemas"]["AnswerGeneratorName"];
             /**
+             * Answer temperature
+             * @description Sampling temperature of the answer. A low value keeps answers stable between runs, so contenders differ by retrieval, not by chance.
+             * @default 0.1
+             */
+            answer_temperature: number;
+            /**
              * Drop passages judged irrelevant
              * @description Keep only passages the judge did not reject, even if fewer than the passages per answer remain. Corrective RAG discards retrievals its evaluator marks incorrect.
              * @default true
              */
             drop_irrelevant_passages: boolean;
             /**
+             * Enrichment temperature
+             * @description Sampling temperature of the query enrichment calls. A higher value gives more varied search queries, expansions and hypothetical answers.
+             * @default 0.3
+             */
+            enrichment_temperature: number;
+            /**
              * Candidates to judge
              * @description Size of the hybrid pool the judge reads in one prompt. Every passage costs judge tokens, so stay near a single 20-passage window.
              * @default 20
              */
             judge_candidate_count: number;
+            /**
+             * Evidence judge temperature
+             * @description Sampling temperature of the evidence judge. A low value gives the same verdicts for the same passages.
+             * @default 0.1
+             */
+            judge_temperature: number;
             /**
              * Lexical weight
              * @description How much the BM25 (keyword) ranking counts in the fusion, against the semantic weight. 0 ignores it.
@@ -2208,6 +2306,9 @@ export interface components {
             /**
              * @default {
              *       "agentic": {
+             *         "agent_turn_temperature": 0.1,
+             *         "answer_temperature": 0.1,
+             *         "enrichment_temperature": 0.3,
              *         "max_iterations": 5,
              *         "max_query_rows": 50,
              *         "max_tool_result_characters": 4000,
@@ -2217,8 +2318,11 @@ export interface components {
              *       },
              *       "evidence_judge": {
              *         "answer_generator": "single_prompt",
+             *         "answer_temperature": 0.1,
              *         "drop_irrelevant_passages": true,
+             *         "enrichment_temperature": 0.3,
              *         "judge_candidate_count": 20,
+             *         "judge_temperature": 0.1,
              *         "lexical_fusion_weight": 1,
              *         "lexical_heading_weight": 1,
              *         "lexical_text_weight": 1,
@@ -2231,6 +2335,8 @@ export interface components {
              *       },
              *       "hybrid_bm25": {
              *         "answer_generator": "single_prompt",
+             *         "answer_temperature": 0.1,
+             *         "enrichment_temperature": 0.3,
              *         "lexical_fusion_weight": 1,
              *         "lexical_heading_weight": 1,
              *         "lexical_text_weight": 1,
@@ -2244,6 +2350,8 @@ export interface components {
              *       },
              *       "hybrid_bm25_rerank": {
              *         "answer_generator": "single_prompt",
+             *         "answer_temperature": 0.1,
+             *         "enrichment_temperature": 0.3,
              *         "lexical_fusion_weight": 1,
              *         "lexical_heading_weight": 1,
              *         "lexical_text_weight": 1,
@@ -2258,6 +2366,8 @@ export interface components {
              *       },
              *       "knowledge_graph": {
              *         "answer_generator": "single_prompt",
+             *         "answer_temperature": 0.1,
+             *         "enrichment_temperature": 0.3,
              *         "max_hops": 1,
              *         "minimum_passage_score": 0,
              *         "neighbor_score_decay": 0.5,
@@ -2266,6 +2376,8 @@ export interface components {
              *       },
              *       "simple": {
              *         "answer_generator": "single_prompt",
+             *         "answer_temperature": 0.1,
+             *         "enrichment_temperature": 0.3,
              *         "minimum_passage_score": 0,
              *         "top_k": 5
              *       }
@@ -2619,6 +2731,18 @@ export interface components {
              */
             answer_generator: components["schemas"]["AnswerGeneratorName"];
             /**
+             * Answer temperature
+             * @description Sampling temperature of the answer. A low value keeps answers stable between runs, so contenders differ by retrieval, not by chance.
+             * @default 0.1
+             */
+            answer_temperature: number;
+            /**
+             * Enrichment temperature
+             * @description Sampling temperature of the query enrichment calls. A higher value gives more varied search queries, expansions and hypothetical answers.
+             * @default 0.3
+             */
+            enrichment_temperature: number;
+            /**
              * Lexical weight
              * @description How much the BM25 (keyword) ranking counts in the fusion, against the semantic weight. 0 ignores it.
              * @default 1
@@ -2687,6 +2811,18 @@ export interface components {
              * @default single_prompt
              */
             answer_generator: components["schemas"]["AnswerGeneratorName"];
+            /**
+             * Answer temperature
+             * @description Sampling temperature of the answer. A low value keeps answers stable between runs, so contenders differ by retrieval, not by chance.
+             * @default 0.1
+             */
+            answer_temperature: number;
+            /**
+             * Enrichment temperature
+             * @description Sampling temperature of the query enrichment calls. A higher value gives more varied search queries, expansions and hypothetical answers.
+             * @default 0.3
+             */
+            enrichment_temperature: number;
             /**
              * Lexical weight
              * @description How much the BM25 (keyword) ranking counts in the fusion, against the semantic weight. 0 ignores it.
@@ -3170,6 +3306,18 @@ export interface components {
              * @default single_prompt
              */
             answer_generator: components["schemas"]["AnswerGeneratorName"];
+            /**
+             * Answer temperature
+             * @description Sampling temperature of the answer. A low value keeps answers stable between runs, so contenders differ by retrieval, not by chance.
+             * @default 0.1
+             */
+            answer_temperature: number;
+            /**
+             * Enrichment temperature
+             * @description Sampling temperature of the query enrichment calls. A higher value gives more varied search queries, expansions and hypothetical answers.
+             * @default 0.3
+             */
+            enrichment_temperature: number;
             /**
              * Maximum hops
              * @description How far the walk follows links from a seed. One hop is the common default; every extra hop multiplies the neighborhood and the noise.
@@ -3671,7 +3819,7 @@ export interface components {
          * ProviderType
          * @enum {string}
          */
-        ProviderType: "openrouter" | "vercel_ai_gateway" | "openai" | "anthropic" | "gemini" | "xai" | "cerebras" | "groq" | "mistral" | "deepseek" | "together_ai" | "fireworks_ai" | "cohere" | "jina_ai" | "voyage" | "typesafe" | "azure_openai" | "azure_ai" | "bedrock" | "vertex_ai" | "ollama" | "openai_compatible" | "anthropic_compatible" | "local";
+        ProviderType: "openrouter" | "vercel_ai_gateway" | "openai" | "anthropic" | "gemini" | "xai" | "cerebras" | "groq" | "mistral" | "deepseek" | "zai" | "together_ai" | "fireworks_ai" | "cohere" | "jina_ai" | "voyage" | "typesafe" | "azure_openai" | "azure_ai" | "bedrock" | "vertex_ai" | "ollama" | "openai_compatible" | "anthropic_compatible" | "local";
         /** ProviderTypeView */
         ProviderTypeView: {
             /** Capabilities */
@@ -4073,6 +4221,18 @@ export interface components {
              */
             answer_generator: components["schemas"]["AnswerGeneratorName"];
             /**
+             * Answer temperature
+             * @description Sampling temperature of the answer. A low value keeps answers stable between runs, so contenders differ by retrieval, not by chance.
+             * @default 0.1
+             */
+            answer_temperature: number;
+            /**
+             * Enrichment temperature
+             * @description Sampling temperature of the query enrichment calls. A higher value gives more varied search queries, expansions and hypothetical answers.
+             * @default 0.3
+             */
+            enrichment_temperature: number;
+            /**
              * Minimum passage score
              * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. 0 keeps every passage.
              * @default 0
@@ -4142,6 +4302,9 @@ export interface components {
         StrategyParameterSet: {
             /**
              * @default {
+             *       "agent_turn_temperature": 0.1,
+             *       "answer_temperature": 0.1,
+             *       "enrichment_temperature": 0.3,
              *       "max_iterations": 5,
              *       "max_query_rows": 50,
              *       "max_tool_result_characters": 4000,
@@ -4154,8 +4317,11 @@ export interface components {
             /**
              * @default {
              *       "answer_generator": "single_prompt",
+             *       "answer_temperature": 0.1,
              *       "drop_irrelevant_passages": true,
+             *       "enrichment_temperature": 0.3,
              *       "judge_candidate_count": 20,
+             *       "judge_temperature": 0.1,
              *       "lexical_fusion_weight": 1,
              *       "lexical_heading_weight": 1,
              *       "lexical_text_weight": 1,
@@ -4171,6 +4337,8 @@ export interface components {
             /**
              * @default {
              *       "answer_generator": "single_prompt",
+             *       "answer_temperature": 0.1,
+             *       "enrichment_temperature": 0.3,
              *       "lexical_fusion_weight": 1,
              *       "lexical_heading_weight": 1,
              *       "lexical_text_weight": 1,
@@ -4187,6 +4355,8 @@ export interface components {
             /**
              * @default {
              *       "answer_generator": "single_prompt",
+             *       "answer_temperature": 0.1,
+             *       "enrichment_temperature": 0.3,
              *       "lexical_fusion_weight": 1,
              *       "lexical_heading_weight": 1,
              *       "lexical_text_weight": 1,
@@ -4204,6 +4374,8 @@ export interface components {
             /**
              * @default {
              *       "answer_generator": "single_prompt",
+             *       "answer_temperature": 0.1,
+             *       "enrichment_temperature": 0.3,
              *       "max_hops": 1,
              *       "minimum_passage_score": 0,
              *       "neighbor_score_decay": 0.5,
@@ -4215,6 +4387,8 @@ export interface components {
             /**
              * @default {
              *       "answer_generator": "single_prompt",
+             *       "answer_temperature": 0.1,
+             *       "enrichment_temperature": 0.3,
              *       "minimum_passage_score": 0,
              *       "top_k": 5
              *     }
@@ -4222,7 +4396,14 @@ export interface components {
             simple: components["schemas"]["SimpleParameters"];
         };
         /** StrategyParameters */
-        StrategyParameters: Record<string, never>;
+        StrategyParameters: {
+            /**
+             * Enrichment temperature
+             * @description Sampling temperature of the query enrichment calls. A higher value gives more varied search queries, expansions and hypothetical answers.
+             * @default 0.3
+             */
+            enrichment_temperature: number;
+        };
         /** StrategyRun */
         StrategyRun: {
             /** Contender Id */
@@ -6657,6 +6838,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConnectionStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_default_temperatures_providers_default_temperatures_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DefaultTemperatures"];
+                };
+            };
+        };
+    };
+    update_default_temperatures_providers_default_temperatures_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DefaultTemperatures"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DefaultTemperatures"];
                 };
             };
             /** @description Validation Error */
