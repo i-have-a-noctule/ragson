@@ -80,6 +80,17 @@ DEFAULT_TOP_K = 5
 DEFAULT_AGENT_SEARCH_RESULT_COUNT = 5
 DEFAULT_AGENT_MAX_TOOL_RESULT_CHARACTERS = 4000
 DEFAULT_AGENT_MAX_QUERY_ROWS = 50
+MAXIMUM_TEMPERATURE = 2.0
+DEFAULT_ANSWER_TEMPERATURE = 0.1
+DEFAULT_AGENT_TURN_TEMPERATURE = 0.1
+DEFAULT_ENRICHMENT_TEMPERATURE = 0.3
+DEFAULT_JUDGE_TEMPERATURE = 0.1
+TEMPERATURE_PARAMETER_NAMES = (
+    "answer_temperature",
+    "agent_turn_temperature",
+    "enrichment_temperature",
+    "judge_temperature",
+)
 
 LOST_IN_THE_MIDDLE_SOURCE = ParameterSource(
     label="Liu et al. 2023, Lost in the Middle",
@@ -134,6 +145,10 @@ CITATION_GENERATION_SOURCE = ParameterSource(
     label="Gao et al. 2023, Enabling LLMs to generate text with citations",
     url="https://arxiv.org/abs/2305.14627",
 )
+TEMPERATURE_SOURCE = ParameterSource(
+    label="OpenAI API reference, sampling temperature",
+    url="https://platform.openai.com/docs/api-reference/chat/create",
+)
 WEAVIATE_FUSION_SOURCE = ParameterSource(
     label="Weaviate, hybrid search fusion algorithms",
     url="https://weaviate.io/blog/hybrid-search-fusion-algorithms",
@@ -181,10 +196,38 @@ ANSWER_GENERATOR_OPTIONS = (
 
 
 class StrategyParameters(FrozenModel):
-    pass
+    enrichment_temperature: float = Field(
+        default=DEFAULT_ENRICHMENT_TEMPERATURE,
+        ge=0,
+        le=MAXIMUM_TEMPERATURE,
+        title="Enrichment temperature",
+        description=(
+            "Sampling temperature of the query enrichment calls. A higher value gives more "
+            "varied search queries, expansions and hypothetical answers."
+        ),
+        json_schema_extra=parameter_guidance(
+            recommended_range="0-0.5", sources=(TEMPERATURE_SOURCE,)
+        ),
+    )
 
 
-class RankedRetrievalParameters(StrategyParameters):
+class AnsweringParameters(StrategyParameters):
+    answer_temperature: float = Field(
+        default=DEFAULT_ANSWER_TEMPERATURE,
+        ge=0,
+        le=MAXIMUM_TEMPERATURE,
+        title="Answer temperature",
+        description=(
+            "Sampling temperature of the answer. A low value keeps answers stable between runs, "
+            "so contenders differ by retrieval, not by chance."
+        ),
+        json_schema_extra=parameter_guidance(
+            recommended_range="0-0.3", sources=(TEMPERATURE_SOURCE,)
+        ),
+    )
+
+
+class RankedRetrievalParameters(AnsweringParameters):
     top_k: int = Field(
         default=DEFAULT_TOP_K,
         ge=1,
@@ -457,6 +500,19 @@ class EvidenceJudgeParameters(HybridRetrievalParameters):
             recommended_range="on", sources=(CORRECTIVE_RAG_SOURCE,)
         ),
     )
+    judge_temperature: float = Field(
+        default=DEFAULT_JUDGE_TEMPERATURE,
+        ge=0,
+        le=MAXIMUM_TEMPERATURE,
+        title="Evidence judge temperature",
+        description=(
+            "Sampling temperature of the evidence judge. A low value gives the same verdicts "
+            "for the same passages."
+        ),
+        json_schema_extra=parameter_guidance(
+            recommended_range="0-0.3", sources=(TEMPERATURE_SOURCE,)
+        ),
+    )
 
     @model_validator(mode="after")
     def candidates_cover_answer(self) -> Self:
@@ -513,7 +569,20 @@ class KnowledgeGraphParameters(RankedRetrievalParameters):
         )
 
 
-class AgenticParameters(StrategyParameters):
+class AgenticParameters(AnsweringParameters):
+    agent_turn_temperature: float = Field(
+        default=DEFAULT_AGENT_TURN_TEMPERATURE,
+        ge=0,
+        le=MAXIMUM_TEMPERATURE,
+        title="Agent turn temperature",
+        description=(
+            "Sampling temperature of each agent turn. A low value makes the agent pick the same "
+            "tools for the same evidence."
+        ),
+        json_schema_extra=parameter_guidance(
+            recommended_range="0-0.3", sources=(TEMPERATURE_SOURCE,)
+        ),
+    )
     max_iterations: int = Field(
         default=5,
         ge=1,

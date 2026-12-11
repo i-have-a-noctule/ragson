@@ -18,7 +18,7 @@ class SimpleStrategyBuilder(StrategyBuilder):
         parameters = strategy_parameters(context.query, SimpleParameters)
         return SimpleRAGStrategy(
             retriever=context.parts.enriched(context.parts.vector_retriever()),
-            answer_generator=context.parts.answer_generator(parameters.answer_generator),
+            answer_generator=context.parts.answer_generator(parameters),
             top_k=parameters.top_k,
             context_selectors=context.parts.context_selectors(parameters),
             tracing=context.parts.tracing,

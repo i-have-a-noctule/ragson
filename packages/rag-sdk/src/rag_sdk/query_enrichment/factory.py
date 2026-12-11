@@ -21,6 +21,7 @@ def build_query_enrichment(
     *,
     language_model: LanguageModel,
     decision_model: DecisionModel | None,
+    temperature: float | None = None,
     tracing: TracingRuntime | None = None,
 ) -> QueryEnrichmentChain | None:
     """The chain of the enabled techniques, or None when every technique is off."""
@@ -38,19 +39,28 @@ def build_query_enrichment(
     if config.rewriting is not None:
         enrichers.append(
             RewritingEnricher(
-                language_model=language_model, settings=config.rewriting, tracing=tracing
+                language_model=language_model,
+                settings=config.rewriting,
+                temperature=temperature,
+                tracing=tracing,
             )
         )
     if config.decomposition is not None:
         enrichers.append(
             DecompositionEnricher(
-                language_model=language_model, settings=config.decomposition, tracing=tracing
+                language_model=language_model,
+                settings=config.decomposition,
+                temperature=temperature,
+                tracing=tracing,
             )
         )
     if config.expansion is not None:
         enrichers.append(
             ExpansionEnricher(
-                language_model=language_model, settings=config.expansion, tracing=tracing
+                language_model=language_model,
+                settings=config.expansion,
+                temperature=temperature,
+                tracing=tracing,
             )
         )
     if config.hypothetical_answer is not None:
@@ -58,6 +68,7 @@ def build_query_enrichment(
             HypotheticalAnswerEnricher(
                 language_model=language_model,
                 settings=config.hypothetical_answer,
+                temperature=temperature,
                 tracing=tracing,
             )
         )

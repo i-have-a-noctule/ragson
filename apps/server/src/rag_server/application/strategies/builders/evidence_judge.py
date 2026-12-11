@@ -23,11 +23,12 @@ class EvidenceJudgeStrategyBuilder(StrategyBuilder):
                 )
             ),
             reranker=context.parts.components.evidence_judge_reranker,
-            answer_generator=context.parts.answer_generator(parameters.answer_generator),
+            answer_generator=context.parts.answer_generator(parameters),
             candidate_count=parameters.judge_candidate_count,
             top_k=parameters.top_k,
             context_selectors=context.parts.context_selectors(
                 parameters, drops_judged_irrelevant=parameters.drop_irrelevant_passages
             ),
+            rerank_temperature=parameters.judge_temperature,
             tracing=context.parts.tracing,
         )

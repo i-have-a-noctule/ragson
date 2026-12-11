@@ -24,17 +24,20 @@ class HypotheticalAnswerEnricher(LanguageModelEnricher):
         self,
         *,
         language_model: LanguageModel,
+        temperature: float | None = None,
         settings: HypotheticalAnswerSettings,
         tracing: TracingRuntime | None = None,
     ) -> None:
-        super().__init__(language_model=language_model, tracing=tracing)
+        super().__init__(language_model=language_model, temperature=temperature, tracing=tracing)
         self._settings = settings
 
     @override
     def _enrich(self, request: EnrichmentRequest) -> EnrichmentResult:
         search_queries = request.plan.search_queries
         completion = self._language_model.complete(
-            self.prompt.completion_request(HypotheticalAnswersRequest(queries=search_queries))
+            self.prompt.completion_request(
+                HypotheticalAnswersRequest(queries=search_queries), temperature=self._temperature
+            )
         )
         hypothetical_answers = self._strings_of(completion)[: len(search_queries)]
         unanswered_queries = search_queries[len(hypothetical_answers) :]

@@ -24,17 +24,20 @@ class RewritingEnricher(LanguageModelEnricher):
         self,
         *,
         language_model: LanguageModel,
+        temperature: float | None = None,
         settings: RewritingSettings,
         tracing: TracingRuntime | None = None,
     ) -> None:
-        super().__init__(language_model=language_model, tracing=tracing)
+        super().__init__(language_model=language_model, temperature=temperature, tracing=tracing)
         self._settings = settings
 
     @override
     def _enrich(self, request: EnrichmentRequest) -> EnrichmentResult:
         primary_query, *other_queries = request.plan.search_queries
         completion = self._language_model.complete(
-            self.prompt.completion_request(RewriteRequest(query=primary_query))
+            self.prompt.completion_request(
+                RewriteRequest(query=primary_query), temperature=self._temperature
+            )
         )
         rewritten_query = self._strings_of(completion)[0]
         kept_original = (primary_query,) if self._settings.keep_original_query else ()

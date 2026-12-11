@@ -120,11 +120,13 @@ class RerankAndAnswerStrategy(RAGStrategy):
         candidate_count: int,
         top_k: int,
         context_selectors: Sequence[ContextSelector] = (),
+        rerank_temperature: float | None = None,
         tracing: TracingRuntime | None = None,
     ) -> None:
         super().__init__(tracing=tracing)
         self._retriever = retriever
         self._reranker = reranker
+        self._rerank_temperature = rerank_temperature
         self._answer_generator = answer_generator
         self._candidate_count = candidate_count
         self._top_k = top_k
@@ -148,7 +150,12 @@ class RerankAndAnswerStrategy(RAGStrategy):
         )
         run.record_retrieval(retrieval)
         reranking = self._reranker.rerank(
-            RerankRequest(query=query.query, chunks=retrieval.chunks, top_k=self._top_k)
+            RerankRequest(
+                query=query.query,
+                chunks=retrieval.chunks,
+                top_k=self._top_k,
+                temperature=self._rerank_temperature,
+            )
         )
         selection = select_context(self._context_selectors, reranking.candidates, self._top_k)
         run.record_reranking(

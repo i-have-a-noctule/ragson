@@ -13,7 +13,9 @@ class SinglePromptAnswerGenerator(AnswerGenerator):
     @override
     def _generate(self, request: AnswerRequest) -> GeneratedAnswer:
         prompt_request = answer_prompt_request(request.question, request.chunks)
-        completion = self._language_model.complete(self.prompt.completion_request(prompt_request))
+        completion = self._language_model.complete(
+            self.prompt.completion_request(prompt_request, temperature=self._temperature)
+        )
         return GeneratedAnswer(text=self._answer_text(completion.text), usage=completion.usage)
 
     def _answer_text(self, completion_text: str) -> str:
