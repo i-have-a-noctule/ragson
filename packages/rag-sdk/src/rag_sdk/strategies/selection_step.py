@@ -3,6 +3,7 @@ from collections.abc import Sequence
 from rag_sdk.chunks.schemas import RetrievedChunk
 from rag_sdk.selection.base import ContextSelector
 from rag_sdk.selection.schemas import SelectionRequest, SelectionResult
+from rag_sdk.strategies.audit import selection_drops
 from rag_sdk.strategies.run import StrategyRun
 from rag_sdk.strategies.schemas import ContextSelection
 
@@ -19,7 +20,11 @@ def select_context(
         selection_result = selector.select(SelectionRequest(passages=remaining))
         selection_results.append(selection_result)
         remaining = selection_result.kept
-    return ContextSelection(passages=remaining[:top_k], results=tuple(selection_results))
+    return ContextSelection(
+        passages=remaining[:top_k],
+        results=tuple(selection_results),
+        cut_by_top_k=remaining[top_k:],
+    )
 
 
 def record_selection(run: StrategyRun, selection: ContextSelection) -> None:
@@ -38,4 +43,7 @@ def record_selection(run: StrategyRun, selection: ContextSelection) -> None:
             ],
             "selected": len(selection.passages),
         },
+    )
+    run.audit_ranked_stage(
+        "select", selection.passages, kept=selection.passages, dropped=selection_drops(selection)
     )

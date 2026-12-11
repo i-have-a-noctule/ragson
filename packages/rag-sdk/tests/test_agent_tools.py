@@ -22,7 +22,7 @@ CONTEXT = AgentToolContext(knowledge_base_ids=("sales",), index_id="default")
 
 def test_toolbox_reports_unknown_tools_and_bad_arguments():
     toolbox = AgenticToolbox(tools=(), context=CONTEXT, max_tool_result_characters=100)
-    assert toolbox.execute(ToolCall(call_id="1", name="drop_tables", arguments={})) == (
+    assert toolbox.execute(ToolCall(call_id="1", name="drop_tables", arguments={})).text == (
         "unknown tool: drop_tables"
     )
     assert toolbox.tool_specs() == ()
@@ -81,8 +81,8 @@ def test_query_table_returns_exact_totals_and_records_each_query(table_toolbox):
             "SELECT SUM(amount_usd) AS total FROM travel_expenses "
             "WHERE category = 'Hotel' AND status = 'Approved'"
         )
-    )
-    rows = table_toolbox.execute(_query_call("SELECT category FROM travel_expenses"))
+    ).text
+    rows = table_toolbox.execute(_query_call("SELECT category FROM travel_expenses")).text
     assert total == "| total |\n| --- |\n| 500.0 |"
     assert rows.endswith("(only the first 2 rows are shown)")
     assert [chunk.signals.found_by for chunk in table_toolbox.touched_chunks] == [
@@ -92,10 +92,10 @@ def test_query_table_returns_exact_totals_and_records_each_query(table_toolbox):
 
 
 def test_query_table_turns_refusals_into_text(table_toolbox):
-    assert table_toolbox.execute(_query_call("DELETE FROM travel_expenses")).startswith(
+    assert table_toolbox.execute(_query_call("DELETE FROM travel_expenses")).text.startswith(
         "the query was refused"
     )
-    assert table_toolbox.execute(_query_call("SELECT 1", table_id="other")) == (
+    assert table_toolbox.execute(_query_call("SELECT 1", table_id="other")).text == (
         "table not found: other"
     )
     assert table_toolbox.touched_chunks == ()
@@ -129,7 +129,7 @@ def _document_reading(document_reader, queryable_table_ids):
     def read(file_name):
         return toolbox.execute(
             ToolCall(call_id="r", name="read_document", arguments={"file_name": file_name})
-        )
+        ).text
 
     return toolbox, read
 
@@ -162,13 +162,13 @@ def test_read_document_names_the_stored_tables_of_a_queryable_file(document_read
 
 def test_query_table_accepts_any_case_and_returns_binary_cells_as_hex(table_toolbox):
     assert (
-        table_toolbox.execute(_query_call("SELECT x'ff' AS raw", table_id="Travel_Expenses"))
+        table_toolbox.execute(_query_call("SELECT x'ff' AS raw", table_id="Travel_Expenses")).text
         == "| raw |\n| --- |\n| ff |"
     )
 
 
 def test_query_table_reports_sql_errors_and_oversized_values(table_toolbox):
-    assert table_toolbox.execute(_query_call("SELECT ?")).startswith("the query failed")
-    assert table_toolbox.execute(_query_call("SELECT length(randomblob(500000000))")).startswith(
-        "the query failed"
-    )
+    assert table_toolbox.execute(_query_call("SELECT ?")).text.startswith("the query failed")
+    assert table_toolbox.execute(
+        _query_call("SELECT length(randomblob(500000000))")
+    ).text.startswith("the query failed")

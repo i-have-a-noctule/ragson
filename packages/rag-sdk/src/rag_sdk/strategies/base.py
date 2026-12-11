@@ -62,6 +62,7 @@ class RAGStrategy(ModelBackedComponent):
             prompt_versions=prompts.versions(),
             enrichment=run.enrichment,
             created_at=datetime.now(UTC),
+            audit=run.audit_for(query.query),
         )
 
     @abstractmethod

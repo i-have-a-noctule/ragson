@@ -15,7 +15,20 @@ from rag_sdk.retrieval.schemas import (
     GraphExpansionDetails,
     RetrievalResult,
 )
-from rag_sdk.strategies.schemas import EnrichmentSummary, TraceStep
+from rag_sdk.strategies.audit import (
+    audit_passages,
+    chunk_ids_of,
+    enrichment_stage,
+    query_stage,
+    ranks_of,
+)
+from rag_sdk.strategies.schemas import (
+    AuditDrop,
+    AuditStage,
+    AuditStageKind,
+    EnrichmentSummary,
+    TraceStep,
+)
 from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.tracing.payloads import candidates_payload, chunk_score_stats, chunks_payload
 from rag_sdk.tracing.schemas import ObservationUpdate, SpanRequest
@@ -46,6 +59,8 @@ class StrategyRun:
         self._started = perf_counter()
         self._last_mark = self._started
         self._enrichment: EnrichmentSummary | None = None
+        self._audit: list[AuditStage] = []
+        self._ranks_before: dict[str, int] = {}
 
     @contextmanager
     def stage(self, step_name: str, *, input: JsonValue = None) -> Generator[RunStage, None, None]:
@@ -83,11 +98,12 @@ class StrategyRun:
             case EnrichmentDetails():
                 self._record_enriched_search(result.details, result)
             case FusionDetails():
-                self._record_fusion(result.details, result.chunks)
+                self._record_fusion(result.details, result)
             case GraphExpansionDetails():
                 self._record_graph_expansion(result.details, result)
             case None:
                 self._record_ranked_list("retrieve.vector", result.top_k, result.chunks)
+                self.audit_ranked_stage("retrieve", result.candidates, kept=result.chunks)
         self.add_usage(result.usage)
 
     def record_reranking(
@@ -110,7 +126,26 @@ class StrategyRun:
                 "score_stats": chunk_score_stats(selected),
             },
         )
+        self.audit_ranked_stage("rerank", result.candidates, kept=selected, note=result.error)
         self.add_usage(result.usage)
+
+    def audit_stage(self, stage: AuditStage) -> None:
+        self._audit.append(stage)
+
+    def audit_tool_call(
+        self, arguments: JsonObject, touched_chunks: Sequence[RetrievedChunk]
+    ) -> None:
+        self._audit.append(
+            AuditStage(
+                kind="tool_call",
+                step=self._steps[-1].step,
+                latency_ms=self.last_step_latency_ms,
+                tool_arguments=arguments,
+                passages=audit_passages(
+                    touched_chunks, kept_chunk_ids=chunk_ids_of(touched_chunks), previous_ranks={}
+                ),
+            )
+        )
 
     def record_enrichment(self, outcome: EnrichmentOutcome, *, route_widened: bool) -> None:
         for enrichment_step in outcome.steps:
@@ -124,6 +159,7 @@ class StrategyRun:
             )
             self.add_usage(enrichment_step.usage)
         self._enrichment = EnrichmentSummary.of(outcome, route_widened=route_widened)
+        self._audit.append(enrichment_stage(outcome, route_widened=route_widened))
 
     @property
     def enrichment(self) -> EnrichmentSummary | None:
@@ -132,6 +168,16 @@ class StrategyRun:
     @property
     def steps(self) -> tuple[TraceStep, ...]:
         return tuple(self._steps)
+
+    @property
+    def last_step_latency_ms(self) -> float | None:
+        return self._steps[-1].latency_ms if self._steps else None
+
+    def audit_for(self, question: str) -> tuple[AuditStage, ...]:
+        has_query_stage = any(stage.kind == "query" for stage in self._audit)
+        if has_query_stage:
+            return tuple(self._audit)
+        return (query_stage(question), *self._audit)
 
     @property
     def token_usage(self) -> TokenUsage:
@@ -159,12 +205,13 @@ class StrategyRun:
             },
         )
 
-    def _record_fusion(self, details: FusionDetails, fused: Sequence[RetrievedChunk]) -> None:
+    def _record_fusion(self, details: FusionDetails, result: RetrievalResult) -> None:
         for ranked_list in details.ranked_lists:
             self._record_ranked_list(
                 f"retrieve.{ranked_list.label}", ranked_list.top_k, ranked_list.chunks
             )
-        self._record_fusion_step(details, fused)
+            self._audit_input_list(ranked_list.chunks, fused=result.chunks)
+        self._record_fusion_step(details, result)
 
     def _record_enriched_search(self, details: EnrichmentDetails, result: RetrievalResult) -> None:
         self.record_enrichment(details.outcome, route_widened=details.route_widened)
@@ -178,14 +225,15 @@ class StrategyRun:
                 ranked_list.chunks,
                 query=ranked_list.label,
             )
-        self._record_fusion_step(
-            details.fusion, result.chunks, lists=len(details.fusion.ranked_lists)
-        )
+            self._audit_input_list(
+                ranked_list.chunks, fused=result.chunks, search_queries=(ranked_list.label,)
+            )
+        self._record_fusion_step(details.fusion, result, lists=len(details.fusion.ranked_lists))
 
     def _record_single_search(self, details: EnrichmentDetails, result: RetrievalResult) -> None:
         match details.base:
             case FusionDetails():
-                self._record_fusion(details.base, result.chunks)
+                self._record_fusion(details.base, result)
             case GraphExpansionDetails():
                 self._record_graph_expansion(details.base, result)
             case None:
@@ -195,10 +243,17 @@ class StrategyRun:
                     result.chunks,
                     query=details.outcome.plan.search_queries[0],
                 )
+                self.audit_ranked_stage(
+                    "retrieve",
+                    result.candidates,
+                    kept=result.chunks,
+                    search_queries=details.outcome.plan.search_queries[:1],
+                )
 
     def _record_fusion_step(
-        self, details: FusionDetails, fused: Sequence[RetrievedChunk], **extra: JsonValue
+        self, details: FusionDetails, result: RetrievalResult, **extra: JsonValue
     ) -> None:
+        fused = result.chunks
         smoothing_details: JsonObject = (
             {}
             if details.smoothing_constant is None
@@ -221,6 +276,7 @@ class StrategyRun:
                 "score_stats": chunk_score_stats(fused),
             },
         )
+        self.audit_ranked_stage("fuse", result.candidates, kept=fused)
 
     def _record_graph_expansion(
         self, details: GraphExpansionDetails, result: RetrievalResult
@@ -242,4 +298,56 @@ class StrategyRun:
                 "selected": len(result.chunks),
                 "chunks": candidates_payload(result.candidates),
             },
+        )
+        self.audit_ranked_stage(
+            "graph",
+            result.candidates,
+            kept=result.chunks,
+            note=f"Seeds: {', '.join(details.seed_paths)}" if details.seed_paths else None,
+        )
+
+    def audit_ranked_stage(
+        self,
+        kind: AuditStageKind,
+        chunks: Sequence[RetrievedChunk],
+        *,
+        kept: Sequence[RetrievedChunk],
+        dropped: tuple[AuditDrop, ...] = (),
+        search_queries: tuple[str, ...] = (),
+        note: str | None = None,
+    ) -> None:
+        """Audits the trace step just recorded; its ranks become the previous ranks of the next."""
+        passages = audit_passages(
+            chunks, kept_chunk_ids=chunk_ids_of(kept), previous_ranks=self._ranks_before
+        )
+        self._audit.append(
+            AuditStage(
+                kind=kind,
+                step=self._steps[-1].step,
+                latency_ms=self.last_step_latency_ms,
+                search_queries=search_queries,
+                passages=passages,
+                dropped=dropped,
+                note=note,
+            )
+        )
+        self._ranks_before = ranks_of(passages)
+
+    def _audit_input_list(
+        self,
+        chunks: Sequence[RetrievedChunk],
+        *,
+        fused: Sequence[RetrievedChunk],
+        search_queries: tuple[str, ...] = (),
+    ) -> None:
+        self._audit.append(
+            AuditStage(
+                kind="retrieve",
+                step=self._steps[-1].step,
+                latency_ms=self.last_step_latency_ms,
+                search_queries=search_queries,
+                passages=audit_passages(
+                    chunks, kept_chunk_ids=chunk_ids_of(fused), previous_ranks={}
+                ),
+            )
         )

@@ -2,6 +2,7 @@ from collections.abc import Sequence
 from time import perf_counter
 from typing import ClassVar, Literal, override
 
+from rag_sdk.answering.schemas import SentPrompt
 from rag_sdk.core.latency import elapsed_milliseconds_since, measure_latency, record_latency
 from rag_sdk.language_models.base import LanguageModel
 from rag_sdk.language_models.schemas import ChatMessage, CompletionRequest, ToolCall
@@ -10,6 +11,7 @@ from rag_sdk.query_enrichment.schemas import EnrichmentTechnique
 from rag_sdk.strategies.agent_tools.base import NO_EXTRA_GUIDANCE, AgentTool, AgentToolContext
 from rag_sdk.strategies.agent_tools.follow_links import FOLLOW_LINKS_TOOL_NAME
 from rag_sdk.strategies.agentic_toolbox import AgenticToolbox
+from rag_sdk.strategies.audit import answer_stage, prompt_stage
 from rag_sdk.strategies.base import RAGStrategy
 from rag_sdk.strategies.pipeline import ModelCallSpec, PipelineStageSpec
 from rag_sdk.strategies.rag_strategies.agentic_prompts import (
@@ -29,6 +31,7 @@ AgentStopReason = Literal["iteration_cap", "model_answered"]
 STOP_REASON_ITERATION_CAP: AgentStopReason = "iteration_cap"
 STOP_REASON_MODEL_ANSWERED: AgentStopReason = "model_answered"
 NAVIGATION_MESSAGE_COUNT = 2
+AGENT_DONE_STEP_NAME = "agent.done"
 
 AGENT_TURN = PipelineStageSpec(
     id="agent",
@@ -124,11 +127,21 @@ class AgenticRAGStrategy(RAGStrategy):
         )
         messages = list(self._navigation_prompt.messages(navigation_prompt_request))
         prompt_version = self._navigation_prompt.version(navigation_prompt_request)
+        run.audit_stage(
+            prompt_stage(
+                SentPrompt(
+                    prompt_name=self._navigation_prompt.name.value,
+                    prompt_version=prompt_version,
+                    data=messages[-1].content or "",
+                )
+            )
+        )
         stop_reason, answer = self._run_agent_loop(messages, toolbox, run, prompt_version)
         if stop_reason == STOP_REASON_ITERATION_CAP:
             answer = self._force_final_answer(agent_question, messages, run)
-        with run.stage("agent.done") as stage:
+        with run.stage(AGENT_DONE_STEP_NAME) as stage:
             stage.detail({"stop_reason": stop_reason, "touched": len(toolbox.touched_chunks)})
+        run.audit_stage(answer_stage(AGENT_DONE_STEP_NAME, answer, latency_ms=None))
         return StrategyOutcome(answer=answer, chunks=toolbox.touched_chunks)
 
     def _agent_question(self, question: str, run: StrategyRun) -> str:
@@ -184,12 +197,13 @@ class AgenticRAGStrategy(RAGStrategy):
                     {
                         "arguments": call.arguments,
                         "result": clip_text(
-                            tool_output, self._parameters.max_tool_result_characters
+                            tool_output.text, self._parameters.max_tool_result_characters
                         ),
                     }
                 )
+            run.audit_tool_call(call.arguments, tool_output.touched_chunks)
             messages.append(
-                ChatMessage(role="tool", tool_call_id=call.call_id, content=tool_output)
+                ChatMessage(role="tool", tool_call_id=call.call_id, content=tool_output.text)
             )
 
     def _force_final_answer(
@@ -199,11 +213,11 @@ class AgenticRAGStrategy(RAGStrategy):
         forced_request = ForcedAnswerRequest(
             question=question, messages=conversation_after_the_question
         )
+        completion_request = self._forced_answer_prompt.completion_request(
+            forced_request, temperature=self._parameters.answer_temperature
+        )
+        run.audit_stage(prompt_stage(SentPrompt.of(completion_request)))
         with measure_latency("answer_generation"):
-            completion = self._language_model.complete(
-                self._forced_answer_prompt.completion_request(
-                    forced_request, temperature=self._parameters.answer_temperature
-                )
-            )
+            completion = self._language_model.complete(completion_request)
         run.add_usage(completion.usage)
         return completion.text
