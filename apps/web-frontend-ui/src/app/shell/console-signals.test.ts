@@ -8,6 +8,7 @@ import {
 	knowledgeBasesSignal,
 	mcpHealth,
 	mcpSignal,
+	promptsSignal,
 	testsetsSignal,
 } from "./console-signals";
 
@@ -144,4 +145,15 @@ test("the MCP LED counts the active agents and stays hollow without one", () => 
 	expect(mcpHealth(quiet, 15).detail).toBe(
 		"MCP server running, no agent in the last 15 min",
 	);
+});
+
+test("the prompts line counts the saved approaches beside the built-in ones", () => {
+	expect(
+		promptsSignal([
+			{ source: "built_in" },
+			{ source: "built_in" },
+			{ source: "saved" },
+		]),
+	).toEqual({ line: "1 saved", level: "ok", count: "3", attention: false });
+	expect(promptsSignal([{ source: "built_in" }]).level).toBe("idle");
 });

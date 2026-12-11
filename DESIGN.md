@@ -159,6 +159,7 @@ Elevation tokens:
 | Architectures | `SlidersHorizontal` |
 | Models | `Plug` |
 | Storage | `Server` |
+| Prompts | `ScrollText` |
 | MCP | `Bot` |
 
 - Common label icons: `Target` (scores), `Clock` (time and latency), `Hash` (counts and tokens), `FileText` (documents, sources), `LayoutGrid` (chunks), `Cpu` (models), `Coins` (cost), `Activity` (status, live work), `CircleAlert` (failures).
@@ -217,13 +218,13 @@ The console has three levels of navigation. Every screen, drawer and dialog belo
 
 | Level | What it is | How the user opens it | How the user goes back |
 |---|---|---|---|
-| 1. Section | The one main screen of a sidebar item: Experiments, Knowledge bases, Testsets, Architectures, Models, Storage, MCP | The sidebar, the command palette, or its shortcut | Not applicable: it is the top |
+| 1. Section | The one main screen of a sidebar item: Experiments, Knowledge bases, Testsets, Architectures, Models, Storage, Prompts, MCP | The sidebar, the command palette, or its shortcut | Not applicable: it is the top |
 | 2. Child screen | A screen inside the same section: a detail, an editor, a create flow or a chooser with its own actions. It has its own route under the section path (`/testsets/$testsetId`, `/providers/connections/$connectionId`) | A link or a row action on a level 1 or level 2 screen | The `BackLink` (`ArrowLeft` and the name of the screen it returns to) above its `PageHeader` |
 | 3. Overlay | A `SideDrawer` or a dialog for one short task: a form, a confirm step, a picker, an explainer, a preview, a file browser | A button on a level 1 or level 2 screen | Close, Escape, Cancel or the backdrop. It closes back to the screen under it |
 
 Rules:
 
-1. **Level 1 is the sidebar.** Only the seven sections are level 1. Tabs, filters and the selected item of a list on a section screen stay on level 1, in its search params.
+1. **Level 1 is the sidebar.** Only the eight sections are level 1. Tabs, filters and the selected item of a list on a section screen stay on level 1, in its search params.
 2. **Level 2 opens in place, never in a drawer or a dialog.** It replaces the section screen in the workspace. The sidebar item and the breadcrumb of its section stay current, because its route starts with the section path.
 3. **Every level 2 screen has a Back arrow, and nothing moves.** `shared/ui/BackLink` sits above the `PageHeader`, as a compact 24px `quiet` link with the `ArrowLeft` icon. It is out of the page flow, in the workspace's top padding, so the icon tile and the title of a level 2 screen are at the same position as on its section screen. Do not put anything else above the `PageHeader` (no eyebrow that repeats the section name, no wrapper padding), and keep the title top-aligned with the icon tile. Back goes to the screen that opened it: the section screen, or the level 2 screen that linked to it (the link sends that origin in a search param). Back keeps the tab and the filters of the screen it returns to.
 4. **Level 3 opens only from a level 1 or level 2 screen.** A drawer or a dialog never opens another drawer or dialog, and a drawer has no Back button. When a task in a drawer needs a next step with its own overlay, that content is a level 2 screen instead: the drawer closes and the app goes to the level 2 screen, or the content moves to one.
@@ -238,12 +239,13 @@ Current map:
 
 | Section | Level 2 screens | Level 3 overlays |
 |---|---|---|
-| Experiments | New experiment (primary), experiment detail (tabs: Overview, Scoreboard, Latency, Categories, Questions, Setup, Details), the comparison of two experiments | The cases of one pairing (from a head to head cell), the answers to one question (Compare on a row of the Questions tab), the query enrichment techniques (from an info button in the Query column of New experiment, or its Contenders heading), how a metric works (an info button on a Scoreboard header, the Categories metric or the Head to head heading, or How metrics work and How we pick a winner) |
+| Experiments | New experiment (primary), experiment detail (tabs: Overview, Scoreboard, Latency, Categories, Questions, Setup, Details), the comparison of two experiments, the audit of one answer (Audit on a Questions row or on an answer of the Compare answers drawer) | The cases of one pairing (from a head to head cell), the answers to one question (Compare on a row of the Questions tab), the query enrichment techniques (from an info button in the Query column of New experiment, or its Contenders heading), how a metric works (an info button on a Scoreboard header, the Categories metric or the Head to head heading, or How metrics work and How we pick a winner) |
 | Knowledge bases | New knowledge base (primary), build an index (a Build index action on each ready row, or the Indexes tab of the details), knowledge base details (tabs: Files, Indexes, Details) | Default index chooser, file handling explainer, chunking explainer, chunking preview |
 | Testsets | New testset (primary), generate a testset, testset editor (tabs: Cases, How it was made, Experiments, Details) | None (a testset keeps the knowledge base it was written for) |
 | Architectures | None (the selected architecture is a level 1 selection) | None |
 | Models | Add connection (primary), edit a connection, role default, connection details | Local model download confirm |
 | Storage | Add connection (primary), edit a connection, store chooser, connection details | Database switch confirm |
+| Prompts | New prompt (primary), prompt details (the approach, the locked answer rules and every answer prompt it renders), edit a saved prompt | None |
 | MCP | None (the selected host is a level 1 selection, in `?host=`; the screen has no primary action because it creates nothing) | None |
 | Account (sidebar foot, not a section) | Change password | None (the account menu is a popover, part of its control) |
 
