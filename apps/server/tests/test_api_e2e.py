@@ -1431,6 +1431,7 @@ def test_the_audit_of_one_run_lists_its_stages_and_unknown_runs_are_not_found(tm
         experiment = wait_for_experiment(client, experiment_id)
         case_id = experiment["cases"][0]["case"]["case_id"]
         audit = client.get(f"/experiments/{experiment_id}/cases/{case_id}/runs/hybrid/audit")
+        detail_run = client.get(f"/experiments/{experiment_id}").json()["cases"][0]["runs"][0]
         unknown_contender = client.get(
             f"/experiments/{experiment_id}/cases/{case_id}/runs/missing/audit"
         )
@@ -1447,6 +1448,7 @@ def test_the_audit_of_one_run_lists_its_stages_and_unknown_runs_are_not_found(tm
         "prompt",
         "answer",
     ]
+    assert detail_run["result"]["audit"] == []
     assert unknown_contender.status_code == 404
     assert unknown_case.status_code == 404
 

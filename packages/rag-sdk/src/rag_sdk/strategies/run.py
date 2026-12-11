@@ -33,6 +33,8 @@ from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.tracing.payloads import candidates_payload, chunk_score_stats, chunks_payload
 from rag_sdk.tracing.schemas import ObservationUpdate, SpanRequest
 
+SEARCH_KINDS: frozenset[AuditStageKind] = frozenset({"retrieve", "fuse", "graph"})
+
 
 def _rounded_milliseconds(seconds: float) -> float:
     return round(seconds * MILLISECONDS_PER_SECOND, LATENCY_DECIMAL_PLACES)
@@ -94,6 +96,7 @@ class StrategyRun:
         self._model_calls += 1
 
     def record_retrieval(self, result: RetrievalResult) -> None:
+        self._ranks_before = {}
         match result.details:
             case EnrichmentDetails():
                 self._record_enriched_search(result.details, result)
@@ -133,9 +136,15 @@ class StrategyRun:
         self._audit.append(stage)
 
     def audit_tool_call(
-        self, arguments: JsonObject, touched_chunks: Sequence[RetrievedChunk]
+        self,
+        arguments: JsonObject,
+        touched_chunks: Sequence[RetrievedChunk],
+        *,
+        position: int | None = None,
     ) -> None:
-        self._audit.append(
+        """Audits the tool step just recorded, before the stages its search recorded when given."""
+        self._audit.insert(
+            len(self._audit) if position is None else position,
             AuditStage(
                 kind="tool_call",
                 step=self._steps[-1].step,
@@ -144,7 +153,7 @@ class StrategyRun:
                 passages=audit_passages(
                     touched_chunks, kept_chunk_ids=chunk_ids_of(touched_chunks), previous_ranks={}
                 ),
-            )
+            ),
         )
 
     def record_enrichment(self, outcome: EnrichmentOutcome, *, route_widened: bool) -> None:
@@ -174,10 +183,15 @@ class StrategyRun:
         return self._steps[-1].latency_ms if self._steps else None
 
     def audit_for(self, question: str) -> tuple[AuditStage, ...]:
-        has_query_stage = any(stage.kind == "query" for stage in self._audit)
-        if has_query_stage:
+        """The audit, led by the question as the search query when the run searched it first."""
+        searched_the_question_first = bool(self._audit) and self._audit[0].kind in SEARCH_KINDS
+        if not searched_the_question_first:
             return tuple(self._audit)
         return (query_stage(question), *self._audit)
+
+    @property
+    def audit_position(self) -> int:
+        return len(self._audit)
 
     @property
     def token_usage(self) -> TokenUsage:

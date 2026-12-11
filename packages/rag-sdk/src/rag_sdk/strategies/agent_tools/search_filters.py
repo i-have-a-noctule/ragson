@@ -1,10 +1,9 @@
-from collections.abc import Sequence
-from datetime import UTC, datetime
+from dataclasses import dataclass
 from typing import Self
 
 from pydantic import ValidationInfo, model_validator
 
-from rag_sdk.chunks.schemas import ConceptFilter, KnowledgeBaseVocabulary, RetrievedChunk
+from rag_sdk.chunks.schemas import ConceptFilter, KnowledgeBaseVocabulary
 from rag_sdk.core.schemas import FrozenModel, JsonObject
 from rag_sdk.knowledge.schemas import TrustTier
 
@@ -94,21 +93,42 @@ def search_filters_schema(vocabulary: KnowledgeBaseVocabulary) -> JsonObject:
     }
 
 
-def request_filter(
-    requested: ConceptFilter | None, run_filter: ConceptFilter | None
-) -> ConceptFilter | None:
-    """The filter the search sends to the stores: the model's, else the filter of the run."""
-    return requested or run_filter
+@dataclass(frozen=True, slots=True)
+class SearchScope:
+    """The filter of a search; no search at all when the two filters exclude each other."""
+
+    concept_filter: ConceptFilter | None
+    matches_nothing: bool = False
 
 
-def within_run_filter(
-    chunks: Sequence[RetrievedChunk],
-    *,
-    requested: ConceptFilter | None,
-    run_filter: ConceptFilter | None,
-) -> tuple[RetrievedChunk, ...]:
-    """When the model filters too, the filter of the run still applies: both must match."""
+def search_scope(requested: ConceptFilter | None, run_filter: ConceptFilter | None) -> SearchScope:
+    """Both filters apply: each field keeps the values both allow (tags too, a strict reading)."""
     if requested is None or run_filter is None:
-        return tuple(chunks)
-    now = datetime.now(UTC)
-    return tuple(chunk for chunk in chunks if run_filter.matches(chunk, now=now))
+        return SearchScope(concept_filter=requested or run_filter)
+    narrowed_fields = {
+        "concept_types": _narrowed(requested.concept_types, run_filter.concept_types),
+        "tags": _narrowed(requested.tags, run_filter.tags),
+        "statuses": _narrowed(requested.statuses, run_filter.statuses),
+        "trust_tiers": _narrowed(requested.trust_tiers, run_filter.trust_tiers),
+        "root_folders": _narrowed(requested.root_folders, run_filter.root_folders),
+    }
+    if any(values is None for values in narrowed_fields.values()):
+        return SearchScope(concept_filter=None, matches_nothing=True)
+    return SearchScope(
+        concept_filter=ConceptFilter.model_validate(
+            {
+                **narrowed_fields,
+                "exclude_stale": requested.exclude_stale or run_filter.exclude_stale,
+            }
+        )
+    )
+
+
+def _narrowed[Value: str](
+    requested: tuple[Value, ...], allowed: tuple[Value, ...]
+) -> tuple[Value, ...] | None:
+    """The values both allow; an empty side allows every value; None when nothing is left."""
+    if not requested or not allowed:
+        return requested or allowed
+    kept = tuple(value for value in requested if value in allowed)
+    return kept or None

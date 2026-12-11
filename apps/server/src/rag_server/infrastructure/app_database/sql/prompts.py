@@ -2,11 +2,12 @@ from collections.abc import Sequence
 from datetime import datetime
 from typing import override
 
-from sqlalchemy import ColumnElement, Engine, RowMapping, delete, select
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy import ColumnElement, Engine, RowMapping, delete, func, select
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from rag_sdk.core.schemas import JsonObject
 from rag_server.infrastructure.app_database.base import PromptStore
+from rag_server.infrastructure.app_database.errors import SavedPromptNameTakenError
 from rag_server.infrastructure.app_database.schemas import SavedPromptRecord
 from rag_server.infrastructure.app_database.sql.tables import SAVED_PROMPTS
 from rag_server.infrastructure.app_database.sql.upsert import upsert_rows
@@ -20,8 +21,11 @@ class SqlPromptStore(PromptStore):
 
     @override
     def _save(self, prompt: SavedPromptRecord) -> None:
-        with self._engine.begin() as connection:
-            upsert_rows(connection, SAVED_PROMPTS, [_row_of(prompt)])
+        try:
+            with self._engine.begin() as connection:
+                upsert_rows(connection, SAVED_PROMPTS, [_row_of(prompt)])
+        except IntegrityError as error:
+            raise SavedPromptNameTakenError(name=prompt.name) from error
 
     @override
     def _find(self, prompt_id: str) -> SavedPromptRecord | None:
@@ -29,7 +33,7 @@ class SqlPromptStore(PromptStore):
 
     @override
     def _find_by_name(self, name: str) -> SavedPromptRecord | None:
-        return self._first_where(SAVED_PROMPTS.c.name == name)
+        return self._first_where(func.lower(SAVED_PROMPTS.c.name) == name.lower())
 
     @override
     def _list_all(self) -> Sequence[SavedPromptRecord]:

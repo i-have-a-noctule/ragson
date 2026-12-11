@@ -3,7 +3,11 @@ export {
 	parameterCatalogQueryOptions,
 	strategyKeys,
 } from "./api/strategy-queries";
-export { type ModelCallPlan, modelCallsOf } from "./model/model-calls";
+export {
+	type ModelCallPlan,
+	modelCallsOf,
+	searchRunsOf,
+} from "./model/model-calls";
 export { formatParameterValue } from "./model/parameter-fields";
 export {
 	parseRecommendedRange,

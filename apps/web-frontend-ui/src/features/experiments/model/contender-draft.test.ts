@@ -18,6 +18,7 @@ import {
 	nextContenderId,
 	readSweepValues,
 	startingContenders,
+	sweepableParameters,
 	sweepContenders,
 	toolCallingProblem,
 	withDefaults,
@@ -588,4 +589,25 @@ test("an approach other than Direct is named and sent as a choice", () => {
 	expect(direct.ok && "answer_approach" in direct.request.contenders[0]).toBe(
 		false,
 	);
+});
+
+test("a sweep never offers a setting its condition hides", () => {
+	const injected = newContender([], "simple", toolSimple);
+	const toolMode = withShownParameter(
+		injected,
+		contextDelivery,
+		"search_tool",
+		toolSimple,
+	);
+
+	expect(
+		sweepableParameters(toolSimple, injected.parameters).map(
+			(spec) => spec.name,
+		),
+	).toEqual(["top_k"]);
+	expect(
+		sweepableParameters(toolSimple, toolMode.parameters).map(
+			(spec) => spec.name,
+		),
+	).toEqual(["top_k", "max_searches"]);
 });

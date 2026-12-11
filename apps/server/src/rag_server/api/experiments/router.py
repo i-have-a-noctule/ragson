@@ -34,7 +34,7 @@ from rag_server.application.experiment_reports.service import (
     build_experiment_report,
 )
 from rag_server.application.infrastructure.resolution import InfrastructureResolver
-from rag_server.application.jobs.audit import run_audit
+from rag_server.application.jobs.audit import run_audit, without_audits
 from rag_server.application.jobs.contenders import ensure_tool_calling
 from rag_server.application.jobs.registry import JobRegistry
 from rag_server.application.jobs.runtime import ExperimentRuntime
@@ -210,7 +210,7 @@ def get_experiment(
     store: ExperimentStore = Depends(get_experiment_store),
 ) -> Experiment:
     with experiment_errors_to_http():
-        return load_experiment(experiments_registry, store, experiment_id)
+        return without_audits(load_experiment(experiments_registry, store, experiment_id))
 
 
 @router.patch("/{experiment_id}", response_model=Experiment)

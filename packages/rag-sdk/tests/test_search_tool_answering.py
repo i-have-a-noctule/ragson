@@ -2,12 +2,18 @@ from dataclasses import dataclass, field
 from typing import override
 
 from rag_sdk.answering.generators.single_prompt import SinglePromptAnswerGenerator
-from rag_sdk.chunks.schemas import ConceptAttributes, KnowledgeBaseVocabulary, RetrievedChunk
+from rag_sdk.chunks.schemas import (
+    ConceptAttributes,
+    ConceptFilter,
+    KnowledgeBaseVocabulary,
+    RetrievedChunk,
+)
 from rag_sdk.language_models.schemas import CompletionResult, ToolCall
 from rag_sdk.retrieval.base import Retriever
 from rag_sdk.retrieval.schemas import Ranking, RetrievalRequest, RetrieverName
 from rag_sdk.strategies.agent_tools.base import AgentToolContext
 from rag_sdk.strategies.agent_tools.search import SearchTool
+from rag_sdk.strategies.agent_tools.search_filters import search_scope
 from rag_sdk.strategies.agentic_toolbox import AgenticToolbox
 from rag_sdk.strategies.rag_strategies.simple import SimpleRAGStrategy
 from rag_sdk.strategies.schemas import RAGQuery
@@ -91,6 +97,7 @@ def test_the_answer_model_searches_twice_then_answers_from_what_it_found():
     assert result.answer == "Ten days [policies/refund.md]."
     assert {chunk.chunk_id for chunk in result.chunks} == {"refund", "vacation"}
     assert result.audit[-1].kind == "answer"
+    assert [stage.kind for stage in result.audit[:3]] == ["prompt", "tool_call", "retrieve"]
 
 
 def test_at_the_search_cap_the_forced_prompt_answers():
@@ -130,3 +137,33 @@ def test_an_unknown_tag_is_a_tool_error_text_and_a_known_tag_filters_the_search(
     assert unknown.text.startswith("invalid arguments for search")
     assert "unknown tags: sales" in unknown.text
     assert [found.chunk_id for found in billing.touched_chunks] == ["refund"]
+
+
+def test_the_model_filter_narrows_the_run_filter_at_the_store():
+    run_filter = ConceptFilter(root_folders=("policies",))
+
+    narrowed = search_scope(ConceptFilter(tags=("hr",)), run_filter)
+    excluded = search_scope(ConceptFilter(root_folders=("blog",)), run_filter)
+
+    assert narrowed.concept_filter == ConceptFilter(root_folders=("policies",), tags=("hr",))
+    assert excluded.matches_nothing
+    assert search_scope(None, run_filter).concept_filter == run_filter
+
+
+def test_a_call_to_an_unknown_tool_does_not_use_a_search():
+    language_model = FakeLanguageModel()
+    language_model.tool_script = [
+        CompletionResult(
+            content=None, tool_calls=(ToolCall(call_id="1", name="read_file", arguments={}),)
+        ),
+        search_call("2", {"query": "refund"}),
+        CompletionResult(content="Ten days."),
+    ]
+    strategy = tool_mode_strategy(language_model, TaggedRetriever())
+
+    result = strategy.execute(
+        RAGQuery(query=QUESTION, strategy="simple", knowledge_base_ids=("docs",))
+    )
+
+    assert result.answer == "Ten days."
+    assert sum(1 for stage in result.audit if stage.kind == "tool_call") == 1

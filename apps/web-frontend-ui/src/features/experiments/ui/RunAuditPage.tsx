@@ -90,6 +90,15 @@ function RunAuditBody({
 		);
 	const audit = auditQuery.data;
 	const views = auditStageViews(audit.stages);
+	const isRunUnfinished =
+		audit.status === "pending" || audit.status === "running";
+	if (isRunUnfinished)
+		return (
+			<EmptyState icon={ListTree} title="This answer is still running">
+				The audit shows once the run of this contender finishes. Open it again
+				then.
+			</EmptyState>
+		);
 	if (views.length === 0)
 		return (
 			<EmptyState icon={ListTree} title="No audit for this answer">

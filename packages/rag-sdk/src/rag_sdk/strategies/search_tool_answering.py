@@ -128,7 +128,9 @@ class _SearchToolConversation:
                 )
             )
         )
-        while self.searches_made < self._answering.max_searches:
+        for _ in range(self._answering.max_searches):
+            if self.searches_made >= self._answering.max_searches:
+                break
             turn_started = perf_counter()
             completion = self._answering.language_model.complete(
                 CompletionRequest(
@@ -154,25 +156,30 @@ class _SearchToolConversation:
 
     def _answer_tool_calls(self, tool_calls: Sequence[ToolCall]) -> None:
         for call in tool_calls:
-            has_search_left = self.searches_made < self._answering.max_searches
-            reply = self._search_reply(call) if has_search_left else NO_SEARCH_LEFT
             self._messages.append(
-                ChatMessage(role="tool", tool_call_id=call.call_id, content=reply)
+                ChatMessage(role="tool", tool_call_id=call.call_id, content=self._reply_to(call))
             )
+
+    def _reply_to(self, call: ToolCall) -> str:
+        """Only a search counts against the cap; a call to another tool gets an error text."""
+        if call.name != SEARCH_TOOL_NAME:
+            return f"unknown tool: {call.name}"
+        if self.searches_made >= self._answering.max_searches:
+            return NO_SEARCH_LEFT
+        return self._search_reply(call)
 
     def _search_reply(self, call: ToolCall) -> str:
         self.searches_made += 1
+        tool_call_position = self._run.audit_position
         with self._run.stage(SEARCH_TOOL_STEP_NAME, input=call.arguments) as stage:
             passages, reply = self._searched(call)
             stage.detail({"arguments": call.arguments, "passages": len(passages)})
-        self._run.audit_tool_call(call.arguments, passages)
+        self._run.audit_tool_call(call.arguments, passages, position=tool_call_position)
         for passage in passages:
             self._found.setdefault(passage.chunk_id, passage)
         return reply
 
     def _searched(self, call: ToolCall) -> tuple[tuple[RetrievedChunk, ...], str]:
-        if call.name != SEARCH_TOOL_NAME:
-            return (), f"unknown tool: {call.name}"
         try:
             arguments = PipelineSearchArguments.model_validate(
                 call.arguments, context=self._answering.vocabulary

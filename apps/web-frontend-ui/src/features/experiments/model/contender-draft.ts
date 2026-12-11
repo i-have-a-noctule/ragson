@@ -287,11 +287,12 @@ export const movedToFront = (
 	return [moved, ...contenders.filter((_, index) => index !== position)];
 };
 
-/** The numeric settings a sweep can vary, in catalog order. */
+/** The numeric settings a sweep can vary, in catalog order; a setting its condition hides is left out. */
 export const sweepableParameters = (
 	catalog: StrategyParameterCatalog | undefined,
+	values: Readonly<Record<string, ParameterValue>> = {},
 ): ParameterSpec[] =>
-	(catalog?.parameters ?? []).filter(
+	visibleParameters(catalog?.parameters ?? [], values).filter(
 		(spec) => spec.type === "integer" || spec.type === "number",
 	);
 

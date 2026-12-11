@@ -16,7 +16,7 @@ from rag_sdk.reranking.schemas import RerankRequest, RerankResult
 from rag_sdk.retrieval.base import Retriever
 from rag_sdk.retrieval.schemas import RetrievalRequest, RetrievalResult
 from rag_sdk.selection.base import ContextSelector
-from rag_sdk.strategies.agent_tools.search_filters import request_filter, within_run_filter
+from rag_sdk.strategies.agent_tools.search_filters import search_scope
 from rag_sdk.strategies.answering_step import answer_with
 from rag_sdk.strategies.errors import StrategyMismatchError
 from rag_sdk.strategies.pipeline import PipelineColumns
@@ -230,25 +230,15 @@ def _retrieved(
     query: RAGQuery,
     top_k: int,
 ) -> RetrievalResult:
-    retrieval = retriever.retrieve(
+    scope = search_scope(requested_filter, query.concept_filter)
+    if scope.matches_nothing:
+        return RetrievalResult(retriever=retriever.name, top_k=top_k, chunks=(), candidates=())
+    return retriever.retrieve(
         RetrievalRequest(
             query=search_text,
             knowledge_base_ids=query.knowledge_base_ids,
             top_k=top_k,
             index_id=query.index_id,
-            concept_filter=request_filter(requested_filter, query.concept_filter),
+            concept_filter=scope.concept_filter,
         )
-    )
-    filtered_chunks = within_run_filter(
-        retrieval.chunks, requested=requested_filter, run_filter=query.concept_filter
-    )
-    if filtered_chunks == retrieval.chunks:
-        return retrieval
-    return retrieval.model_copy(
-        update={
-            "chunks": filtered_chunks,
-            "candidates": within_run_filter(
-                retrieval.candidates, requested=requested_filter, run_filter=query.concept_filter
-            ),
-        }
     )

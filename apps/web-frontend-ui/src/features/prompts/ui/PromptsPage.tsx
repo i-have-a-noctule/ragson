@@ -40,14 +40,22 @@ const PROMPT_COLUMNS: DataTableColumn<PromptEntry>[] = [
 		id: "name",
 		header: "Name",
 		icon: Tag,
+		fill: true,
 		sortValue: (prompt) => prompt.name,
 		cell: (prompt) => (
-			<DataTableRowLink
-				to="/prompts/$promptId"
-				params={{ promptId: prompt.prompt_id }}
-			>
-				{prompt.name}
-			</DataTableRowLink>
+			<>
+				<span className="data-table-name" title={prompt.name}>
+					<DataTableRowLink
+						to="/prompts/$promptId"
+						params={{ promptId: prompt.prompt_id }}
+					>
+						{prompt.name}
+					</DataTableRowLink>
+				</span>
+				<p className="data-table-meta" title={prompt.text || NO_APPROACH}>
+					{prompt.text || NO_APPROACH}
+				</p>
+			</>
 		),
 	},
 	{
@@ -70,17 +78,6 @@ const PROMPT_COLUMNS: DataTableColumn<PromptEntry>[] = [
 					{formatDate(prompt.updated_at)}
 				</span>
 			) : null,
-	},
-	{
-		id: "approach",
-		header: "Approach",
-		icon: ScrollText,
-		fill: true,
-		cell: (prompt) => (
-			<span className="mc-sub" title={prompt.text || NO_APPROACH}>
-				{prompt.text || NO_APPROACH}
-			</span>
-		),
 	},
 ];
 

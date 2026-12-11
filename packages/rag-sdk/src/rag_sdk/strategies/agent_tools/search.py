@@ -11,15 +11,15 @@ from rag_sdk.retrieval.schemas import RetrievalRequest
 from rag_sdk.strategies.agent_tools.base import AgentTool, AgentToolContext, AgentToolOutput
 from rag_sdk.strategies.agent_tools.search_filters import (
     SearchFilterArguments,
-    request_filter,
     search_filters_schema,
-    within_run_filter,
+    search_scope,
 )
 
 SEARCH_TOOL_NAME: AgentToolName = "search"
 SEARCH_SNIPPET_CHARACTERS = 500
 RESULT_LINE_SEPARATOR = "\n"
 NO_RESULTS = "no results"
+NO_RESULTS_IN_RUN_FILTER = "no results: these filters exclude everything this run may search"
 MINIMUM_SEARCH_TOP_K = 1
 MAXIMUM_SEARCH_TOP_K = 20
 
@@ -94,19 +94,19 @@ class SearchTool(AgentTool):
     @override
     def run(self, arguments: Mapping[str, JsonValue], context: AgentToolContext) -> AgentToolOutput:
         search_arguments = SearchToolArguments.model_validate(arguments, context=self._vocabulary)
-        requested_filter = search_arguments.filters.concept_filter()
+        scope = search_scope(search_arguments.filters.concept_filter(), context.concept_filter)
+        if scope.matches_nothing:
+            return AgentToolOutput(text=NO_RESULTS_IN_RUN_FILTER)
         retrieval = self._search_retriever.retrieve(
             RetrievalRequest(
                 query=search_arguments.query,
                 knowledge_base_ids=context.knowledge_base_ids,
                 top_k=search_arguments.top_k or self._search_result_count,
                 index_id=context.index_id,
-                concept_filter=request_filter(requested_filter, context.concept_filter),
+                concept_filter=scope.concept_filter,
             )
         )
-        found_chunks = within_run_filter(
-            retrieval.chunks, requested=requested_filter, run_filter=context.concept_filter
-        )
+        found_chunks = retrieval.chunks
         result_lines = [_result_line(chunk) for chunk in found_chunks]
         return AgentToolOutput(
             text=RESULT_LINE_SEPARATOR.join(result_lines) if result_lines else NO_RESULTS,

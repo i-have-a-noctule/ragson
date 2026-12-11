@@ -61,7 +61,8 @@ def test_a_hybrid_run_audits_each_list_and_every_fused_candidate():
 
     run.record_retrieval(hybrid_retrieval())
 
-    retrieve_vector, retrieve_bm25, fuse = run.audit_for(QUESTION)[1:]
+    query, retrieve_vector, retrieve_bm25, fuse = run.audit_for(QUESTION)
+    assert query.search_queries == (QUESTION,)
     assert [retrieve_vector.kind, retrieve_bm25.kind, fuse.kind] == ["retrieve", "retrieve", "fuse"]
     assert retrieve_vector.step == "retrieve.vector"
     assert [(item.chunk_id, item.kept) for item in fuse.passages] == [
@@ -117,7 +118,7 @@ def test_selection_names_what_each_step_dropped_and_why():
     assert [item.chunk_id for item in select.passages] == ["a"]
 
 
-def test_an_answer_records_the_prompt_sent_and_starts_with_the_question():
+def test_an_answer_records_the_prompt_sent_and_the_answer():
     run = fresh_run()
     generator = SinglePromptAnswerGenerator(language_model=FakeLanguageModel())
     long_passage = passage("refund", 0.9)
@@ -125,8 +126,7 @@ def test_an_answer_records_the_prompt_sent_and_starts_with_the_question():
 
     outcome = answer_with(generator, query, (long_passage,), run)
 
-    query_stage, prompt, answer = run.audit_for(QUESTION)
-    assert query_stage.search_queries == (QUESTION,)
+    prompt, answer = run.audit_for(QUESTION)
     assert prompt.prompt is not None
     assert prompt.prompt.prompt_name == "answer.generate"
     assert "Passages:" in prompt.prompt.data
@@ -167,7 +167,6 @@ def test_an_agentic_run_lists_its_tool_calls_in_order():
     )
 
     assert [stage.kind for stage in result.audit] == [
-        "query",
         "prompt",
         "tool_call",
         "tool_call",

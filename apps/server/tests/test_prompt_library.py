@@ -120,3 +120,10 @@ def test_a_database_copy_keeps_the_saved_prompts(tmp_path):
 
     assert counts.prompts_copied == 1
     assert [prompt.name for prompt in target.prompts.list_all()] == ["Legal tone"]
+
+
+def test_a_name_differing_only_in_case_is_taken(library):
+    library.create(LEGAL_TONE)
+
+    with pytest.raises(PromptNameTakenError):
+        library.create(PromptWrite(name="LEGAL TONE", text="x"))

@@ -1,6 +1,11 @@
 import { expect, test } from "vitest";
 
-import { callCountText, effectiveValuesOf, modelCallsOf } from "./model-calls";
+import {
+	callCountText,
+	effectiveValuesOf,
+	modelCallsOf,
+	searchRunsOf,
+} from "./model-calls";
 import type {
 	ParameterSpec,
 	PipelineStage,
@@ -110,4 +115,14 @@ test("the answer of a search tool contender is one call per search and one to an
 	expect(plan.total).toBe(4);
 	expect(plan.isUpperBound).toBe(true);
 	expect(modelCallsOf(simple, { context_delivery: "inject" }).total).toBe(1);
+});
+
+test("in tool mode each search repeats the model calls before the answer", () => {
+	const plan = modelCallsOf(rerank, {
+		context_delivery: "search_tool",
+		max_searches: 3,
+	});
+
+	expect(plan.total).toBe(3 + 4);
+	expect(searchRunsOf({ context_delivery: "inject", max_searches: 3 })).toBe(1);
 });

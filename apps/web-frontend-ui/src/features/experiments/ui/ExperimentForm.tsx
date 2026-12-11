@@ -36,6 +36,7 @@ import {
 	modelCallsOf,
 	QueryEnrichmentExplainer,
 	type StrategyName,
+	searchRunsOf,
 	strategyNamesOf,
 	useStrategyDirectory,
 	useStrategyParameters,
@@ -330,7 +331,8 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 			return [
 				{
 					callsPerQuestion:
-						plan.total + Object.keys(contender.enrichment).length,
+						plan.total +
+						Object.keys(contender.enrichment).length * searchRunsOf(values),
 					isUpperBound: plan.isUpperBound,
 				},
 			];

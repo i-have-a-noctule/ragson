@@ -40,6 +40,7 @@ from rag_server.application.prompts.schemas import (
     RenderedPrompt,
 )
 from rag_server.infrastructure.app_database.base import PromptStore
+from rag_server.infrastructure.app_database.errors import SavedPromptNameTakenError
 from rag_server.infrastructure.app_database.schemas import SavedPromptRecord
 
 SAVED_PROMPT_ID_PREFIX = "prm_"
@@ -114,7 +115,7 @@ class PromptLibraryService:
             created_at=now,
             updated_at=now,
         )
-        self._store.save(prompt)
+        self._saved_with_free_name(prompt)
         return _saved_entry(prompt)
 
     def update(self, prompt_id: str, write: PromptWrite) -> PromptEntry:
@@ -128,7 +129,7 @@ class PromptLibraryService:
                 "updated_at": datetime.now(UTC),
             }
         )
-        self._store.save(prompt)
+        self._saved_with_free_name(prompt)
         return _saved_entry(prompt)
 
     def delete(self, prompt_id: str) -> None:
@@ -164,6 +165,13 @@ class PromptLibraryService:
         if saved is None:
             raise PromptNotFoundError(prompt_id=prompt_id)
         return saved
+
+    def _saved_with_free_name(self, prompt: SavedPromptRecord) -> None:
+        """The store refuses a name another save took after the check: the same error."""
+        try:
+            self._store.save(prompt)
+        except SavedPromptNameTakenError as error:
+            raise PromptNameTakenError(name=prompt.name) from error
 
     def _ensure_name_free(self, name: str, *, prompt_id: str | None) -> None:
         names_a_built_in = any(

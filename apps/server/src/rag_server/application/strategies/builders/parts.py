@@ -33,7 +33,7 @@ from rag_sdk.strategies.schemas import (
 from rag_sdk.strategies.search_tool_answering import SearchToolAnswering
 from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.vector_stores.naming import CollectionNamer
-from rag_server.application.knowledge_bases.vocabulary import knowledge_base_vocabulary
+from rag_server.application.knowledge_bases.vocabulary import KnowledgeBaseVocabularies
 from rag_server.application.strategies.optional_agent_tools import OptionalAgentTools
 from rag_server.application.strategies.schemas import StrategyComponents
 
@@ -43,6 +43,7 @@ class StrategyResources:
     knowledge_base_loader: KnowledgeBaseLoader
     knowledge_bases_directory: Path
     optional_agent_tools: OptionalAgentTools
+    vocabularies: KnowledgeBaseVocabularies
     tracing: TracingRuntime
 
 
@@ -99,11 +100,7 @@ class StrategyParts:
         )
 
     def vocabulary(self, knowledge_base_ids: tuple[str, ...]) -> KnowledgeBaseVocabulary:
-        return knowledge_base_vocabulary(
-            self.resources.knowledge_base_loader,
-            self.resources.knowledge_bases_directory,
-            knowledge_base_ids,
-        )
+        return self.resources.vocabularies.vocabulary(knowledge_base_ids)
 
     def vector_retriever(self) -> VectorRetriever:
         return VectorRetriever(
