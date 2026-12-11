@@ -115,6 +115,7 @@ export function KnowledgeBasesPage({
 			knowledgeBaseId: index.knowledge_base_id,
 			indexId: index.index_id,
 			embedding: catalogEmbedding,
+			vectorStoreConnectionId: index.vector_store_connection_id,
 		});
 
 	return (

@@ -14,8 +14,8 @@ import type {
 	InfrastructureKind,
 } from "../model/infrastructure-types";
 
-export const REINDEX_NOTE =
-	"Knowledge bases will be re-ingested in the new store.";
+export const VECTOR_STORE_SWITCH_NOTE =
+	"New indexes go to this store. Existing indexes stay where they are, and experiments can still use them.";
 const REINDEX_STARTED_HINT =
 	"Re-ingesting knowledge bases in the background. Check Knowledge bases for progress.";
 const ACTIVE_DELETE_REASON = "Activate another connection first";
@@ -77,7 +77,7 @@ interface MakeActiveButtonProps {
 	variant: "secondary" | "text";
 }
 
-// A vector store switch re-ingests every knowledge base, and a database switch offers to copy history first.
+// A vector store switch changes where new indexes go, and a database switch offers to copy history first.
 export function MakeActiveButton({
 	connection,
 	disabled,
@@ -92,8 +92,8 @@ export function MakeActiveButton({
 			<ConfirmButton
 				labelIcon={Power}
 				label="Make active"
-				confirmLabel="Re-ingest and switch"
-				confirmNote={REINDEX_NOTE}
+				confirmLabel="Make default for new indexes"
+				confirmNote={VECTOR_STORE_SWITCH_NOTE}
 				variant={variant}
 				disabled={isDisabled}
 				onConfirm={() => onApply(connection.connection_id)}

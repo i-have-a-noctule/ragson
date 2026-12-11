@@ -174,6 +174,7 @@ export function KnowledgeBaseDetailsPage({
 			knowledgeBaseId: index.knowledge_base_id,
 			indexId: index.index_id,
 			embedding: DEFAULT_EMBEDDING,
+			vectorStoreConnectionId: index.vector_store_connection_id,
 		});
 
 	return (

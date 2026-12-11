@@ -1,6 +1,11 @@
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Database, Hammer } from "lucide-react";
+import { ArrowRight, Database, Hammer } from "lucide-react";
 import { useState } from "react";
+import {
+	failingVectorStoresOf,
+	infrastructureConnectionsQueryOptions,
+} from "@/features/infrastructure";
 import { messageOf } from "@/shared/api/api-error";
 import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
@@ -41,6 +46,30 @@ function BuildIndexLink({
 			</Link>
 		</Button>
 	);
+}
+
+/** The server skips a failing vector store when it lists indexes, so its indexes would vanish without a word. */
+function SkippedVectorStores() {
+	const connections = useQuery(infrastructureConnectionsQueryOptions());
+	const failing = failingVectorStoresOf(connections.data ?? []);
+	return failing.map((connection) => (
+		<Alert key={connection.connection_id} tone="notice" announces={false}>
+			<span>
+				Indexes in <strong>{connection.display_name}</strong> are not listed:{" "}
+				{connection.display_name} is failing.
+			</span>
+			<Button asChild variant="text">
+				<Link
+					to="/infrastructure/connections/$connectionId"
+					params={{ connectionId: connection.connection_id }}
+					search={{ kind: "vector_store" }}
+				>
+					Open {connection.display_name}
+					<ArrowRight size={14} aria-hidden="true" />
+				</Link>
+			</Button>
+		</Alert>
+	));
 }
 
 /** Every index of one knowledge base: compare, promote, delete, or build another one. */
@@ -90,22 +119,25 @@ export function KnowledgeBaseIndexesTab({
 	if (loadError) return <Alert>{loadError}</Alert>;
 	if (indexes.length === 0)
 		return (
-			<EmptyState
-				icon={Database}
-				title="No index yet"
-				action={
-					!isBuiltIn && (
-						<BuildIndexLink
-							knowledgeBaseId={knowledgeBase.id}
-							label="Build first index"
-						/>
-					)
-				}
-			>
-				{isBuiltIn
-					? "The backend builds the default index on startup."
-					: "An index splits the documents into chunks and embeds them, so experiments can search them."}
-			</EmptyState>
+			<>
+				<SkippedVectorStores />
+				<EmptyState
+					icon={Database}
+					title="No index yet"
+					action={
+						!isBuiltIn && (
+							<BuildIndexLink
+								knowledgeBaseId={knowledgeBase.id}
+								label="Build first index"
+							/>
+						)
+					}
+				>
+					{isBuiltIn
+						? "The backend builds the default index on startup."
+						: "An index splits the documents into chunks and embeds them, so experiments can search them."}
+				</EmptyState>
+			</>
 		);
 	return (
 		<Section
@@ -123,6 +155,7 @@ export function KnowledgeBaseIndexesTab({
 				Each index chunks and embeds the same documents in its own way, so
 				experiments can compare them.
 			</p>
+			<SkippedVectorStores />
 			<div role="status">
 				{notice &&
 					(notice.isError ? (

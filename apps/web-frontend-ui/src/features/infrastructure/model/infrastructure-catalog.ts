@@ -63,6 +63,14 @@ export const vectorStoreConnectionsOf = (
 		)
 		.sort((first, second) => Number(second.active) - Number(first.active));
 
+/** A failing vector store gives no index rows, so the screens that list indexes name it instead. */
+export const failingVectorStoresOf = (
+	connections: InfrastructureConnectionView[],
+) =>
+	connectionsForKind(connections, "vector_store").filter(
+		(connection) => connection.status.state === "failing",
+	);
+
 export const selectableConnectionsFor = (
 	connections: InfrastructureConnectionView[],
 	kind: InfrastructureKind,

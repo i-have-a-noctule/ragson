@@ -22,7 +22,10 @@ export function DefaultIndexChooser({
 	const { knowledgeBase, indexes } = staged;
 	const [failureMessage, setFailureMessage] = useState<string | null>(null);
 	const ordered = indexes
-		.filter((index) => index.uses_current_embedding_model)
+		.filter(
+			(index) =>
+				index.uses_current_embedding_model && index.in_default_vector_store,
+		)
 		.sort(
 			(first, second) => Number(second.is_default) - Number(first.is_default),
 		);

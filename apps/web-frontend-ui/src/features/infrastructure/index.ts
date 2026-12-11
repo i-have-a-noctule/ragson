@@ -5,6 +5,7 @@ export {
 } from "./api/infrastructure-queries";
 export { storeConnectionFormSearchSchema } from "./model/connection-form-return";
 export {
+	failingVectorStoresOf,
 	KIND_LABELS,
 	vectorStoreConnectionsOf,
 } from "./model/infrastructure-catalog";

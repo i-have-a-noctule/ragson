@@ -5,11 +5,14 @@ import {
 	Database,
 	LayoutGrid,
 	Ruler,
+	Server,
 	Trash2,
 } from "lucide-react";
 import { useState } from "react";
+import { STORAGE_LOGOS } from "@/features/infrastructure";
 import { ModelName } from "@/features/providers";
 import { formatInt } from "@/shared/lib/format";
+import { BrandLogo } from "@/shared/ui/BrandLogo";
 import { Button } from "@/shared/ui/button";
 import { ConfirmButton } from "@/shared/ui/ConfirmButton";
 import { DataTable, type DataTableColumn } from "@/shared/ui/DataTable";
@@ -158,6 +161,18 @@ export function KnowledgeBaseIndexes({
 			),
 		},
 		{
+			id: "vector-store",
+			header: "Vector store",
+			icon: Server,
+			sortValue: (index) => index.vector_store_name,
+			cell: (index) => (
+				<span className="logo-option">
+					<BrandLogo logo={STORAGE_LOGOS[index.vector_store_type]} />
+					{index.vector_store_name}
+				</span>
+			),
+		},
+		{
 			id: "status",
 			header: "Status",
 			icon: Activity,
@@ -211,7 +226,7 @@ export function KnowledgeBaseIndexes({
 			columns={columns}
 			rows={indexes}
 			rowKey={indexRowKey}
-			rowLabel={(index) => index.index_id}
+			rowLabel={(index) => `${index.index_id} in ${index.vector_store_name}`}
 			status="success"
 			empty={null}
 			rowActions={(index) => (

@@ -71,17 +71,22 @@ export function useMakeDefaultIndex() {
 			knowledgeBaseId,
 			indexId,
 			embedding,
+			vectorStoreConnectionId,
 		}: {
 			knowledgeBaseId: string;
 			indexId: string;
 			embedding: ProviderSelection | null;
+			vectorStoreConnectionId: string;
 		}) => {
 			await api.POST(
 				"/knowledge-bases/{knowledge_base_id}/indexes/{index_id}/default",
 				{
 					params: {
 						path: { knowledge_base_id: knowledgeBaseId, index_id: indexId },
-						query: embeddingQuery(embedding),
+						query: {
+							...embeddingQuery(embedding),
+							vector_store_connection_id: vectorStoreConnectionId,
+						},
 					},
 				},
 			);
