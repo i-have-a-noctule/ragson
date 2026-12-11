@@ -71,6 +71,7 @@ import {
 import { useSubmitExperiment } from "../api/experiment-mutations";
 import { executionDefaultsQueryOptions } from "../api/experiment-queries";
 import {
+	CALL_ATTEMPTS_LABEL,
 	callAttemptsOverride,
 	callAttemptsRange,
 	readCallAttempts,
@@ -704,9 +705,9 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 											/>
 											<NumberSetting
 												id="experiment-call-attempts"
-												title="Attempts per model call"
+												title={CALL_ATTEMPTS_LABEL}
 												hint="1 means no retry. Rate limits wait up to 30 s between attempts."
-												recommendation={`From 1 to ${loadedExecutionDefaults.maximum_provider_max_attempts}. Default from Models.`}
+												recommendation={`From ${callAttemptsRange(loadedExecutionDefaults).minimum} to ${loadedExecutionDefaults.maximum_provider_max_attempts}. Default from Models.`}
 												defaultText={defaultCallAttemptsText}
 												draft={callAttemptsDraft}
 												value={

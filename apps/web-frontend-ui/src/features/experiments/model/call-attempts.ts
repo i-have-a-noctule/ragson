@@ -6,7 +6,7 @@ import {
 import type { ExecutionDefaults } from "./experiment-types";
 
 const CALL_ATTEMPTS_MINIMUM = 1;
-const CALL_ATTEMPTS_LABEL = "Attempts per model call";
+export const CALL_ATTEMPTS_LABEL = "Attempts per model call";
 
 export const callAttemptsRange = (
 	defaults: ExecutionDefaults,
