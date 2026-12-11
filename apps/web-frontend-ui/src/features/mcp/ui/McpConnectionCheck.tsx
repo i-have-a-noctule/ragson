@@ -1,12 +1,12 @@
 import { useNow } from "@/shared/hooks/useNow";
 import { formatDateTime } from "@/shared/lib/format";
+import { CopyPromptButton } from "@/shared/ui/CopyPromptButton";
 import { TEST_PROMPT } from "../model/example-prompts";
 import {
 	HOST_CONNECTION_LABELS,
 	type HostConnection,
 } from "../model/host-connection";
 import { formatTimeAgo } from "../model/time-ago";
-import { CopyPromptButton } from "./CopyPromptButton";
 
 const CLOCK_TICK_MS = 30_000;
 

@@ -1,6 +1,6 @@
 import { Check, CircleAlert, Copy } from "lucide-react";
+import { useCopyText } from "@/shared/hooks/useCopyText";
 import { Button } from "@/shared/ui/button";
-import { useCopyText } from "./useCopyText";
 
 export function CopyPromptButton({ prompt }: { prompt: string }) {
 	const { outcome, copy } = useCopyText();

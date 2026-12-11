@@ -1,6 +1,6 @@
+import { CopyPromptButton } from "@/shared/ui/CopyPromptButton";
 import { Section } from "@/shared/ui/Section";
 import { EXAMPLE_PROMPT_GROUPS } from "../model/example-prompts";
-import { CopyPromptButton } from "./CopyPromptButton";
 
 export function McpExamplesTab() {
 	return (

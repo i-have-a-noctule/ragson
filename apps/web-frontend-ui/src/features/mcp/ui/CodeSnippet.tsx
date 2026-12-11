@@ -1,6 +1,6 @@
 import { Check, CircleAlert, Copy } from "lucide-react";
+import { useCopyText } from "@/shared/hooks/useCopyText";
 import { IconButton } from "@/shared/ui/IconButton";
-import { useCopyText } from "./useCopyText";
 
 interface CodeSnippetProps {
 	code: string;
