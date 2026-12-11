@@ -8,6 +8,7 @@ from rag_server.api.dependencies import (
     resolve_providers_or_http,
     vector_store_target_errors_to_http,
 )
+from rag_server.api.prompts.dependencies import get_prompt_library
 from rag_server.application.experiment_reports.errors import ExperimentReportError
 from rag_server.application.indexes.stores import VectorStoreTargets
 from rag_server.application.infrastructure.schemas import StoreProvenance
@@ -26,6 +27,8 @@ from rag_server.application.jobs.schemas import (
     ExperimentExecution,
     ExperimentRequest,
 )
+from rag_server.application.prompts.errors import UnknownAnswerApproachError
+from rag_server.application.prompts.service import PromptLibraryService
 from rag_server.application.providers.generation_settings import GenerationSettingsService
 from rag_server.application.providers.resolution import ProviderSelectionResolver
 from rag_server.application.providers.role_schemas import ProviderSelections
@@ -87,14 +90,27 @@ def get_experiment_execution(
     runtime: ExperimentRuntime = Depends(get_experiment_runtime),
     stores_used: tuple[StoreProvenance, ...] = Depends(get_stores_used),
     generation_settings: GenerationSettingsService = Depends(get_generation_settings_service),
+    approaches: PromptLibraryService = Depends(get_prompt_library),
 ) -> ExperimentExecution:
-    return plan_experiment_execution(
-        request,
-        execution_for,
-        runtime,
-        stores_used,
-        default_temperatures=generation_settings.default_temperatures(),
-    )
+    with approach_errors_to_http():
+        return plan_experiment_execution(
+            request,
+            execution_for,
+            runtime,
+            stores_used,
+            resolve_approach=approaches.resolve,
+            default_temperatures=generation_settings.default_temperatures(),
+        )
+
+
+@contextmanager
+def approach_errors_to_http() -> Generator[None, None, None]:
+    try:
+        yield
+    except UnknownAnswerApproachError as error:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)
+        ) from error
 
 
 @contextmanager

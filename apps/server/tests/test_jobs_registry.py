@@ -9,6 +9,7 @@ from uuid import uuid4
 
 import pytest
 
+from rag_sdk.answering.approaches import DIRECT_APPROACH
 from rag_sdk.core.call_attempts import CallAttempts
 from rag_sdk.language_models.errors import LanguageModelRequestError
 from rag_sdk.language_models.schemas import CompletionRequest, CompletionResult
@@ -108,7 +109,10 @@ def experiment_execution(
 ) -> ExperimentExecution:
     runtime = ExperimentRuntime.build(worker_threads=8, runs_per_connection=8)
     return plan_experiment_execution(
-        request, lambda _selections, _vector_store_connection_id: execution, runtime
+        request,
+        lambda _selections, _vector_store_connection_id: execution,
+        runtime,
+        resolve_approach=lambda _choice: DIRECT_APPROACH,
     )
 
 

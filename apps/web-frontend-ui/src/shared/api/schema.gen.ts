@@ -1348,6 +1348,39 @@ export interface components {
              */
             search_result_count: number;
         };
+        /**
+         * AnswerApproach
+         * @description How the answer model works toward its answer; it never changes the answer rules.
+         */
+        AnswerApproach: {
+            /** Approach Id */
+            approach_id: string;
+            /** Name */
+            name: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "built_in" | "saved";
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+        };
+        /**
+         * AnswerApproachChoice
+         * @description The approach a contender asks for; the server stores a full copy of it on the contender.
+         */
+        AnswerApproachChoice: {
+            /** Approach Id */
+            approach_id: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "built_in" | "saved";
+        };
         /** AnswerEvaluation */
         AnswerEvaluation: {
             /**
@@ -1837,6 +1870,7 @@ export interface components {
         };
         /** Contender */
         Contender: {
+            answer_approach?: components["schemas"]["AnswerApproach"] | null;
             /** Contender Id */
             contender_id: string;
             /** Index Id */
@@ -1892,6 +1926,7 @@ export interface components {
         };
         /** ContenderRequest */
         ContenderRequest: {
+            answer_approach?: components["schemas"]["AnswerApproachChoice"] | null;
             /** Contender Id */
             contender_id: string;
             /**
