@@ -3,6 +3,7 @@ from rag_server import composition
 from rag_server.application.providers.call_settings import ModelCallSettingsService
 from rag_server.application.providers.schemas import ModelCallSettingsUpdate
 from rag_server.config import MAXIMUM_PROVIDER_ATTEMPTS
+from rag_server.infrastructure.app_database.errors import AppDatabaseError
 from rag_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
 from tests.test_api_e2e import make_client
 
@@ -72,3 +73,19 @@ def test_the_api_reads_saves_and_bounds_the_attempts(tmp_path):
     assert too_many.status_code == 422
     assert none.status_code == 422
     assert after["attempts_per_call"] == 5
+
+
+def test_a_failed_read_does_not_hide_the_saved_attempts_until_a_restart(tmp_path, monkeypatch):
+    app_database = SqlAppDatabase.for_sqlite(database_path=tmp_path / "app.sqlite3")
+    make_service(app_database).update(ModelCallSettingsUpdate(attempts_per_call=5))
+    service = make_service(app_database)
+    saved_read = type(app_database.app_settings)._get
+
+    def unavailable(*_arguments: object) -> None:
+        raise AppDatabaseError("database is locked")
+
+    monkeypatch.setattr(type(app_database.app_settings), "_get", unavailable)
+    during_outage = service.attempts_per_call()
+    monkeypatch.setattr(type(app_database.app_settings), "_get", saved_read)
+
+    assert (during_outage, service.attempts_per_call()) == (ENVIRONMENT_ATTEMPTS, 5)

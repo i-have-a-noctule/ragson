@@ -35,7 +35,11 @@ class ModelCallSettingsService:
             return self._default_attempts_per_call
         with self._lock:
             if store is not self._cached_store:
-                self._cached_attempts_per_call = self._stored_attempts_per_call(store)
+                stored_attempts_per_call = self._stored_attempts_per_call(store)
+                # A failed read is not cached, so the next call reads the saved value again.
+                if stored_attempts_per_call is None:
+                    return self._default_attempts_per_call
+                self._cached_attempts_per_call = stored_attempts_per_call
                 self._cached_store = store
             return self._cached_attempts_per_call
 
@@ -60,12 +64,12 @@ class ModelCallSettingsService:
         logger.info("model_call_settings_saved", attempts_per_call=update.attempts_per_call)
         return self.settings_view()
 
-    def _stored_attempts_per_call(self, store: AppSettingStore) -> int:
+    def _stored_attempts_per_call(self, store: AppSettingStore) -> int | None:
         try:
             stored = store.get(AppSettingName.MODEL_CALL_ATTEMPTS)
         except SETTING_STORE_FAILURES as error:
             logger.warning("model_call_settings_unavailable", error=str(error))
-            return self._default_attempts_per_call
+            return None
         if stored is None:
             return self._default_attempts_per_call
         return int(stored.value)
