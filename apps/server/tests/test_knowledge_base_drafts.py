@@ -23,7 +23,9 @@ from rag_sdk.tables.schemas import TabularStrategy
 from rag_sdk.testing.embeddings import FakeEmbeddingModel
 from rag_sdk.testing.graph_stores import FakeGraphStore
 from rag_sdk.testing.language_models import FakeLanguageModel
-from rag_sdk.vector_stores.naming import collection_name_prefix_for
+from rag_sdk.testing.schemas import StoredCollection
+from rag_sdk.testing.vector_stores import FakeVectorStore
+from rag_sdk.vector_stores.naming import collection_name_for, collection_name_prefix_for
 from rag_server.api.knowledge_bases.dependencies import get_organiser_model_resolver
 from rag_server.application.knowledge_base_drafts import service as draft_service
 from rag_server.application.knowledge_base_drafts.errors import (
@@ -50,9 +52,15 @@ from rag_server.application.knowledge_base_drafts.storage import (
 )
 from rag_server.application.providers.role_schemas import ProviderSelection
 from rag_server.application.providers.schemas import ResolvedRoleKey
-from rag_server.composition import get_bundle_validators
+from rag_server.composition import get_bundle_validators, get_vector_store_targets
 from rag_server.infrastructure.local_models.errors import LocalModelNotDownloadedError
-from tests.conftest import DEMO_KNOWLEDGE_BASE_ID, TestHarness, build_harness, write_demo_bundle
+from tests.conftest import (
+    DEMO_KNOWLEDGE_BASE_ID,
+    TestHarness,
+    build_harness,
+    two_store_targets,
+    write_demo_bundle,
+)
 from tests.test_api_e2e import make_client
 
 DRAFT_POLL_INTERVAL_SECONDS = 0.05
@@ -298,6 +306,29 @@ def test_a_draft_of_only_images_keeps_them_and_can_be_discarded(tmp_path):
         assert client.delete("/knowledge-bases/pictures/draft").status_code == 204
         assert client.get("/knowledge-bases/pictures/draft").status_code == 404
     assert not _upload_paths(harness, "pictures").root.exists()
+
+
+def test_deleting_a_knowledge_base_removes_its_collections_from_every_vector_store(tmp_path):
+    client, harness = _client(tmp_path)
+    second_store = FakeVectorStore()
+    second_store.collections[
+        collection_name_for(UPLOADED_ID, "another-model", "recursive-120-20")
+    ] = StoredCollection()
+    client.app.dependency_overrides[get_vector_store_targets] = lambda: two_store_targets(  # pyright: ignore[reportAttributeAccessIssue]
+        harness, second_store
+    )
+    with client:
+        _create_published_knowledge_base(client)
+        assert client.post(f"/knowledge-bases/{UPLOADED_ID}/ingest").status_code == 200
+        assert client.delete(f"/knowledge-bases/{UPLOADED_ID}").status_code == 204
+
+    collection_prefix = f"{collection_name_prefix_for(UPLOADED_ID)}_"
+    for store in (harness.vector_store, second_store):
+        assert not [
+            collection
+            for collection in store.list_collections()
+            if collection.startswith(collection_prefix)
+        ]
 
 
 def test_deleting_an_uploaded_knowledge_base_removes_every_trace(tmp_path):

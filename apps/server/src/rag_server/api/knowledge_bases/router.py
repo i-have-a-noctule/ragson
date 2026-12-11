@@ -139,7 +139,7 @@ def list_knowledge_bases(
 async def batch_delete_knowledge_bases(
     request: KnowledgeBaseBatchDeleteRequest,
     service: KnowledgeBaseDraftService = Depends(get_knowledge_base_draft_service),
-    vector_store: VectorStore = Depends(get_vector_store),
+    targets: list[VectorStoreTarget] = Depends(get_every_vector_store_target),
     graph_store: GraphStore | None = Depends(get_graph_store),
     lexical_store: LexicalStore = Depends(get_lexical_store),
     index_builds: IndexBuildRegistry = Depends(get_index_build_registry),
@@ -151,7 +151,7 @@ async def batch_delete_knowledge_bases(
         with batch.deleting(knowledge_base_id), knowledge_base_draft_errors_to_http():
             await service.delete_knowledge_base(
                 knowledge_base_id,
-                vector_store=vector_store,
+                vector_stores=[target.store for target in targets],
                 graph_store=graph_store,
                 lexical_store=lexical_store,
                 index_builds=index_builds,
@@ -525,7 +525,7 @@ def update_knowledge_base_details(
 async def delete_knowledge_base(
     knowledge_base_id: str,
     service: KnowledgeBaseDraftService = Depends(get_knowledge_base_draft_service),
-    vector_store: VectorStore = Depends(get_vector_store),
+    targets: list[VectorStoreTarget] = Depends(get_every_vector_store_target),
     graph_store: GraphStore | None = Depends(get_graph_store),
     lexical_store: LexicalStore = Depends(get_lexical_store),
     index_builds: IndexBuildRegistry = Depends(get_index_build_registry),
@@ -535,7 +535,7 @@ async def delete_knowledge_base(
     with knowledge_base_draft_errors_to_http():
         await service.delete_knowledge_base(
             knowledge_base_id,
-            vector_store=vector_store,
+            vector_stores=[target.store for target in targets],
             graph_store=graph_store,
             lexical_store=lexical_store,
             index_builds=index_builds,

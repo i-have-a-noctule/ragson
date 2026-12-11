@@ -298,7 +298,7 @@ class KnowledgeBaseDraftService:
         self,
         knowledge_base_id: str,
         *,
-        vector_store: VectorStore,
+        vector_stores: Sequence[VectorStore],
         graph_store: GraphStore | None,
         lexical_store: LexicalStore,
         index_builds: IndexBuildRegistry,
@@ -312,7 +312,7 @@ class KnowledgeBaseDraftService:
             await asyncio.to_thread(
                 self._delete_stored_data,
                 knowledge_base_id,
-                vector_store,
+                vector_stores,
                 graph_store,
                 lexical_store,
                 testset_service,
@@ -548,15 +548,16 @@ class KnowledgeBaseDraftService:
     def _delete_stored_data(
         self,
         knowledge_base_id: str,
-        vector_store: VectorStore,
+        vector_stores: Sequence[VectorStore],
         graph_store: GraphStore | None,
         lexical_store: LexicalStore,
         testset_service: TestsetService,
     ) -> None:
         collection_prefix = f"{collection_name_prefix_for(knowledge_base_id)}_"
-        for collection in vector_store.list_collections():
-            if collection.startswith(collection_prefix):
-                vector_store.delete_collection(collection)
+        for vector_store in vector_stores:
+            for collection in vector_store.list_collections():
+                if collection.startswith(collection_prefix):
+                    vector_store.delete_collection(collection)
         for collection in lexical_store.list_collections():
             if collection.startswith(collection_prefix):
                 lexical_store.delete_collection(collection)

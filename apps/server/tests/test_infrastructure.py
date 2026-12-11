@@ -663,6 +663,16 @@ def test_switching_the_lexical_store_reindexes():
     assert plan_infrastructure_side_effects([switch]).reindexes_knowledge_bases is True
 
 
+def test_switching_the_vector_store_keeps_every_index_where_it_is():
+    switch = ActiveConnectionChange(
+        kind=InfrastructureKind.VECTOR_STORE,
+        previous_connection_id="env:chroma",
+        current_connection_id="env:qdrant",
+    )
+
+    assert plan_infrastructure_side_effects([switch]).reindexes_knowledge_bases is False
+
+
 def test_seed_keeps_user_edits_and_skips_invalid_files(tmp_path):
     testsets = SqlAppDatabase.for_sqlite(database_path=tmp_path / "rag.sqlite3").testsets
     shipped_directory = build_harness(tmp_path / "kbs").settings.evaluation_testsets_directory

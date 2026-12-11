@@ -49,13 +49,8 @@ BOOTSTRAP_SKIPPING_ERRORS = (
 DATABASE_COPY_FAILURES = (RagSdkError, AppDatabaseError, InfrastructureUnavailableError)
 
 COPY_ERROR_MAX_CHARACTERS = 200
-REINDEXING_KINDS = frozenset(
-    {
-        InfrastructureKind.VECTOR_STORE,
-        InfrastructureKind.GRAPH_STORE,
-        InfrastructureKind.LEXICAL_STORE,
-    }
-)
+# The active vector store is only the default for new indexes: existing indexes stay where they are.
+REINDEXING_KINDS = frozenset({InfrastructureKind.GRAPH_STORE, InfrastructureKind.LEXICAL_STORE})
 DEFAULTS_SWITCH_LOCK = threading.Lock()
 
 KnowledgeBaseReindex = Callable[[], Awaitable[None]]
