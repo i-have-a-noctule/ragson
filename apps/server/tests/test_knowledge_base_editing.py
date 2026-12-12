@@ -1,8 +1,8 @@
 import pytest
 
-from rag_sdk.embeddings.schemas import EmbeddingBatch, EmbeddingInputType
-from rag_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME, FakeEmbeddingModel
-from rag_sdk.vector_stores.naming import collection_name_for
+from ragson_sdk.embeddings.schemas import EmbeddingBatch, EmbeddingInputType
+from ragson_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME, FakeEmbeddingModel
+from ragson_sdk.vector_stores.naming import collection_name_for
 from tests.conftest import DEMO_KNOWLEDGE_BASE_ID, write_demo_bundle
 from tests.test_api_e2e import make_client, wait_for_index_builds
 from tests.test_knowledge_base_drafts import (

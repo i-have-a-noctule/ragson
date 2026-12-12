@@ -1,8 +1,9 @@
 <p align="center">
-  <img src="docs/readme/banner.webp" alt="Ragson: compare RAG pipelines on your documents. Two contenders, Agentic at 78% and Hybrid BM25 + rerank at 81%." width="100%">
+  <img src=".github/assets/banner.webp" alt="Ragson: compare RAG pipelines on your documents. Two contenders, Agentic at 78% and Hybrid BM25 + rerank at 81%." width="100%">
 </p>
 
 <p align="center">
+  <a href="https://github.com/i-have-a-noctule/ragson/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/i-have-a-noctule/ragson/ci.yml?branch=develop&style=flat-square&label=CI&color=b6abff" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-b6abff?style=flat-square" alt="License: AGPL-3.0"></a>
   <img src="https://img.shields.io/badge/python-3.12%2B-b6abff?style=flat-square" alt="Python 3.12+">
   <img src="https://img.shields.io/badge/runs%20with-Docker-b6abff?style=flat-square" alt="Runs with Docker">
@@ -33,7 +34,7 @@ You give it your documents and a set of test questions. You choose two or more p
 No spreadsheets, no notebooks, no guessing. It runs on your machine, and your documents and keys stay there.
 
 <p align="center">
-  <img src="docs/readme/results.webp" alt="The result of an experiment: a verdict that ranks four contenders by correct answers, a head to head win-rate matrix, and the latency and cost of each contender by stage." width="100%">
+  <img src=".github/assets/results.webp" alt="The result of an experiment: a verdict that ranks four contenders by correct answers, a head to head win-rate matrix, and the latency and cost of each contender by stage." width="100%">
   <br><sub>The result of one experiment: 4 contenders, 40 test questions. <i>Sample data.</i></sub>
 </p>
 
@@ -59,7 +60,7 @@ You need [Docker](https://docs.docker.com/get-docker/), `make`, and an API key f
 4. Create the admin account. This step needs [uv](https://docs.astral.sh/uv/):
 
    ```bash
-   uv run --project apps/agent-interface ragson setup
+   uv run --project apps/cli ragson setup
    ```
 
 5. Open **http://localhost:8080** and sign in.
@@ -83,13 +84,13 @@ The console guides each step. A step that is not done shows in the sidebar under
 ## How it works
 
 <p align="center">
-  <img src="docs/readme/pipeline.webp" alt="The nine stages: documents, chunk and index, query enrichment, retrieve, rerank, answer, judge, audit, verdict." width="100%">
+  <img src=".github/assets/pipeline.webp" alt="The nine stages: documents, chunk and index, query enrichment, retrieve, rerank, answer, judge, audit, verdict." width="100%">
 </p>
 
 Every contender is a pipeline built from these stages. Ragson runs all contenders on the same test set and records each stage, so a difference in the result always has a cause you can see.
 
 <p align="center">
-  <img src="docs/readme/builder.webp" alt="The New experiment screen: four contenders, the pipeline of the open contender stage by stage, and the estimate of about 480 model calls before you start." width="100%">
+  <img src=".github/assets/builder.webp" alt="The New experiment screen: four contenders, the pipeline of the open contender stage by stage, and the estimate of about 480 model calls before you start." width="100%">
   <br><sub>Each contender says what it changes. Before you start, Ragson shows how many model calls the run will make. <i>Sample data.</i></sub>
 </p>
 
@@ -113,8 +114,8 @@ Each answer gets two kinds of scores. One judge model scores every contender, so
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/readme/judge.webp" alt="One answer, judged: correctness 97%, completeness 84%, source recall 100%, MRR 50%, nDCG 81%, unsupported figures 0."></td>
-    <td width="50%"><img src="docs/readme/failed.webp" alt="Why a case failed: the expected source ranked 14th, below top_k 5, so the answer model never read it."></td>
+    <td width="50%"><img src=".github/assets/judge.webp" alt="One answer, judged: correctness 97%, completeness 84%, source recall 100%, MRR 50%, nDCG 81%, unsupported figures 0."></td>
+    <td width="50%"><img src=".github/assets/failed.webp" alt="Why a case failed: the expected source ranked 14th, below top_k 5, so the answer model never read it."></td>
   </tr>
   <tr>
     <td><sub>Every answer shows its judge scores and its retrieval metrics.</sub></td>
@@ -146,13 +147,13 @@ Run the server and the console on your machine, with only the stores in Docker. 
 
 ```bash
 cp .env.example .env
-cp apps/web-frontend-ui/.env.example apps/web-frontend-ui/.env
+cp apps/console/.env.example apps/console/.env
 make install      # uv sync + pnpm install
 make infra-up     # Qdrant, Memgraph and PostgreSQL in Docker
 make dev          # API on :8000, console on :5174
 ```
 
-On the first start, the server prints a one-time setup token. Open http://localhost:5174/setup and paste it. The [admin account guide](docs/admin-account.md) explains the token, the sign-in, a forgotten password and where the keys are stored.
+On the first start, the server prints a one-time setup token. Open http://localhost:5174/setup and paste it. The [admin account guide](apps/site/src/content/docs/running-locally/admin-account.md) explains the token, the sign-in, a forgotten password and where the keys are stored.
 
 | Command | What it does |
 |---|---|
@@ -167,15 +168,16 @@ On the first start, the server prints a one-time setup token. Open http://localh
 
 | Path | What it is |
 |---|---|
-| [`packages/rag-sdk`](packages/rag-sdk) | `rag_sdk`: the open RAG primitives (chunkers, retrievers, rerankers, stores, models, strategies, evaluation) and test fakes. It has no web framework. |
-| [`apps/server`](apps/server) | `rag_server`: the FastAPI API that runs and scores the experiments |
-| [`apps/web-frontend-ui`](apps/web-frontend-ui) | The console (Vite, React, TanStack Router and Query) |
-| [`apps/agent-interface`](apps/agent-interface) | The `ragson` CLI and the MCP server |
-| [`apps/site`](apps/site) | The public landing page (Astro) |
+| [`packages/sdk`](packages/sdk) | `ragson_sdk`: the open RAG primitives (chunkers, retrievers, rerankers, stores, models, strategies, evaluation) and test fakes. It has no web framework. |
+| [`apps/server`](apps/server) | `ragson_server`: the FastAPI API that runs and scores the experiments |
+| [`apps/console`](apps/console) | The console (Vite, React, TanStack Router and Query) |
+| [`apps/cli`](apps/cli) | The `ragson` CLI and the MCP server |
+| [`apps/site`](apps/site) | The public landing page and the documentation (Astro, Starlight) |
+| [`examples`](examples) | The demo knowledge base and its testset |
 
 ## Contributing
 
-Issues and pull requests are welcome. Before you change code, read [`AGENTS.md`](AGENTS.md) for the architecture and the rules, and [`DESIGN.md`](DESIGN.md) for a change in the console. Run `make check` before you open a pull request.
+Issues and pull requests are welcome. Read [`CONTRIBUTING.md`](CONTRIBUTING.md) first: it explains the setup, the rules and the checks. Report security problems as [`SECURITY.md`](SECURITY.md) describes, and follow the [code of conduct](CODE_OF_CONDUCT.md). The changes of each release are in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## License
 

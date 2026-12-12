@@ -2,18 +2,18 @@ import io
 from collections import Counter
 from typing import ClassVar, get_args, override
 
-from rag_sdk.decisions.base import DecisionModel
-from rag_sdk.decisions.schemas import DecisionModelName, DecisionRequest, DecisionResult
-from rag_sdk.evaluation.evaluators.decision_answer_judge import DecisionAnswerJudge
-from rag_server.judge_check.__main__ import main
-from rag_server.judge_check.check import (
+from ragson_sdk.decisions.base import DecisionModel
+from ragson_sdk.decisions.schemas import DecisionModelName, DecisionRequest, DecisionResult
+from ragson_sdk.evaluation.evaluators.decision_answer_judge import DecisionAnswerJudge
+from ragson_server.judge_check.__main__ import main
+from ragson_server.judge_check.check import (
     EXIT_CODE_AGREES,
     EXIT_CODE_BELOW_MINIMUM,
     EXIT_CODE_NO_JUDGE,
     golden_cases,
     run_check,
 )
-from rag_server.judge_check.schemas import GoldenCase, GoldenLabel
+from ragson_server.judge_check.schemas import GoldenCase, GoldenLabel
 
 MINIMUM_CASES_PER_LABEL = 4
 INVERTED_CASE_ID = "partial-es-01"
@@ -77,7 +77,7 @@ def test_one_inverted_answer_shows_as_one_disagreement():
 
 
 def test_no_decision_model_exits_with_the_configuration_hint(mocker, capsys):
-    mocker.patch("rag_server.judge_check.__main__.get_default_answer_judge", return_value=None)
+    mocker.patch("ragson_server.judge_check.__main__.get_default_answer_judge", return_value=None)
 
     exit_code = main([])
 

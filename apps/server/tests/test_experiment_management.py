@@ -6,23 +6,23 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 
-from rag_server.application.jobs.errors import ExperimentStillRunningError
-from rag_server.application.jobs.registry import JobRegistry
-from rag_server.application.jobs.schemas import (
+from ragson_server.application.jobs.errors import ExperimentStillRunningError
+from ragson_server.application.jobs.registry import JobRegistry
+from ragson_server.application.jobs.schemas import (
     EXPERIMENT_NAME_MAXIMUM_LENGTH,
     Experiment,
     JobStatus,
 )
-from rag_server.application.jobs.service import (
+from ragson_server.application.jobs.service import (
     delete_experiment,
     list_experiment_summaries,
     load_experiment,
     rename_experiment,
     stored_experiment,
 )
-from rag_server.composition import get_experiments_registry
-from rag_server.infrastructure.app_database.errors import UnknownExperimentError
-from rag_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
+from ragson_server.composition import get_experiments_registry
+from ragson_server.infrastructure.app_database.errors import UnknownExperimentError
+from ragson_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
 from tests.conftest import TestHarness, build_harness
 from tests.test_api_e2e import make_client
 from tests.test_jobs_registry import finished_experiment

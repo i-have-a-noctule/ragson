@@ -2,14 +2,14 @@ import os
 from pathlib import Path
 from typing import override
 
-from rag_sdk.knowledge.base import KnowledgeBaseLoader
-from rag_sdk.knowledge.schemas import (
+from ragson_sdk.knowledge.base import KnowledgeBaseLoader
+from ragson_sdk.knowledge.schemas import (
     ConceptDoc,
     KnowledgeBaseLoaderName,
     KnowledgeBaseSource,
     KnowledgeBundle,
 )
-from rag_server.application.knowledge_bases.vocabulary import KnowledgeBaseVocabularies
+from ragson_server.application.knowledge_bases.vocabulary import KnowledgeBaseVocabularies
 
 LATER_MODIFICATION = 10.0
 

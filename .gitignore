@@ -36,9 +36,8 @@ coverage.xml
 # uv
 # uv.lock is committed for applications
 
-# Data & local artifacts (the OKF knowledge bases are versioned)
-/data/*
-!/data/knowledge_bases/
+# Local data: your knowledge bases, databases and indexes (the demo ships in examples/)
+/data/
 
 # Generated sample-document corpus (local test data, kept out of the repo)
 /file-examples/
@@ -47,7 +46,7 @@ coverage.xml
 .DS_Store
 Thumbs.db
 
-# Editors (apps/web-frontend-ui/.vscode is shared)
+# Editors (apps/console/.vscode is shared)
 .idea/
 /.vscode/
 *.swp
@@ -58,3 +57,10 @@ node_modules/
 # Tool caches
 .hypothesis/
 .import_linter_cache/
+
+# Local working notes of the maintainers (agent plans and audits), kept out of the repo
+/docs/plans/
+/docs/reports/
+
+# TypeScript incremental build info
+*.tsbuildinfo

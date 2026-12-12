@@ -12,7 +12,7 @@ const icon = (name) => iconSvg(name);
 const HAT =
 	'<svg class="hat" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 15c0-5 1.6-9 5-9s5 4 5 9H7Z"/><rect fill="currentColor" x="2.5" y="15.5" width="19" height="2.4" rx="1.2"/></svg>';
 
-// The startup banner of `make up`: the hat of rag_server/startup_banner.py beside the facts.
+// The startup banner of `make up`: the hat of ragson_server/startup_banner.py beside the facts.
 const BANNER_HAT = [
 	"     ▗▄▟█████▄▄",
 	"    ▗███████████▄",
@@ -467,7 +467,7 @@ const renderTrace = (node) => {
 /* ---------- Agent chat ---------- */
 
 // The link the MCP server returns for an experiment ({web_url}/experiments/{experiment_id}?view=overview,
-// apps/agent-interface/src/ragson_agent/ui_urls.py), with a sample id and the console port of `make up`.
+// apps/cli/src/ragson_cli/ui_urls.py), with a sample id and the console port of `make up`.
 const RESULTS_URL = "http://localhost:8080/experiments/3f9c2a71d84e4b0f9a6c15e2b7d0c843?view=overview";
 
 // One request, the whole process: knowledge base, index, test set, experiment, then the result.

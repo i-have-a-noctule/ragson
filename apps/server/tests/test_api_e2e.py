@@ -9,43 +9,43 @@ from typing import override
 
 from fastapi.testclient import TestClient
 
-from rag_sdk.chunking.schemas import RecursiveChunking
-from rag_sdk.core.progress import ProgressListener, ProgressUpdate, ignore_progress
-from rag_sdk.evaluation.errors import AnswerJudgeError
-from rag_sdk.evaluation.schemas import AnswerJudgment, AnswerJudgmentRequest
-from rag_sdk.ingestion.errors import IngestionError
-from rag_sdk.ingestion.pipeline import IngestionPipeline
-from rag_sdk.ingestion.schemas import IngestionReport, IngestionRequest
-from rag_sdk.language_models.errors import LanguageModelRequestError
-from rag_sdk.language_models.schemas import CompletionRequest, CompletionResult
-from rag_sdk.tables.schemas import TabularStrategy
-from rag_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME, FakeEmbeddingModel
-from rag_sdk.testing.evaluation import FakeAnswerJudge
-from rag_sdk.testing.language_models import FakeLanguageModel
-from rag_sdk.testing.vector_stores import FakeVectorStore
-from rag_sdk.tracing.noop import NoopTracingRuntime
-from rag_sdk.vector_stores.naming import collection_name_for
-from rag_sdk.vector_stores.schemas import VectorCollection
-from rag_server.api.experiments.dependencies import get_execution_for_selections
-from rag_server.api.knowledge_bases.dependencies import (
+from ragson_sdk.chunking.schemas import RecursiveChunking
+from ragson_sdk.core.progress import ProgressListener, ProgressUpdate, ignore_progress
+from ragson_sdk.evaluation.errors import AnswerJudgeError
+from ragson_sdk.evaluation.schemas import AnswerJudgment, AnswerJudgmentRequest
+from ragson_sdk.ingestion.errors import IngestionError
+from ragson_sdk.ingestion.pipeline import IngestionPipeline
+from ragson_sdk.ingestion.schemas import IngestionReport, IngestionRequest
+from ragson_sdk.language_models.errors import LanguageModelRequestError
+from ragson_sdk.language_models.schemas import CompletionRequest, CompletionResult
+from ragson_sdk.tables.schemas import TabularStrategy
+from ragson_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME, FakeEmbeddingModel
+from ragson_sdk.testing.evaluation import FakeAnswerJudge
+from ragson_sdk.testing.language_models import FakeLanguageModel
+from ragson_sdk.testing.vector_stores import FakeVectorStore
+from ragson_sdk.tracing.noop import NoopTracingRuntime
+from ragson_sdk.vector_stores.naming import collection_name_for
+from ragson_sdk.vector_stores.schemas import VectorCollection
+from ragson_server.api.experiments.dependencies import get_execution_for_selections
+from ragson_server.api.knowledge_bases.dependencies import (
     get_index_build_pipeline,
     get_preview_embedding_model,
     get_requested_ingestion_pipeline,
 )
-from rag_server.api.rag.dependencies import get_execution_components, get_execution_evaluator
-from rag_server.application.indexes.service import index_id_for
-from rag_server.application.jobs.schemas import BatchExecution
-from rag_server.application.providers.role_schemas import ProviderSelections
-from rag_server.application.providers.schemas import ResolvedProviders
-from rag_server.composition import (
+from ragson_server.api.rag.dependencies import get_execution_components, get_execution_evaluator
+from ragson_server.application.indexes.service import index_id_for
+from ragson_server.application.jobs.schemas import BatchExecution
+from ragson_server.application.providers.role_schemas import ProviderSelections
+from ragson_server.application.providers.schemas import ResolvedProviders
+from ragson_server.composition import (
     get_graph_store,
     get_ingestion_pipeline,
     get_settings,
     get_tracing,
     get_vector_store,
 )
-from rag_server.infrastructure.app_database.schemas import ExperimentSummary, StoredExperiment
-from rag_server.main import create_app
+from ragson_server.infrastructure.app_database.schemas import ExperimentSummary, StoredExperiment
+from ragson_server.main import create_app
 from tests.conftest import (
     DEMO_KNOWLEDGE_BASE_ID,
     FAKE_CONNECTION_ID,
@@ -517,18 +517,18 @@ def make_embedding_aware_client(
         return harnesses[resolved.key.embedding.model]
 
     mocker.patch(
-        "rag_server.api.rag.dependencies.get_strategy_components",
+        "ragson_server.api.rag.dependencies.get_strategy_components",
         side_effect=lambda resolved: harness_for(resolved).components,
     )
     mocker.patch(
-        "rag_server.api.rag.dependencies.get_answer_evaluator",
+        "ragson_server.api.rag.dependencies.get_answer_evaluator",
         side_effect=lambda resolved: harness_for(resolved).evaluator,
     )
     mocker.patch(
-        "rag_server.api.knowledge_bases.dependencies.get_ingestion_pipeline",
+        "ragson_server.api.knowledge_bases.dependencies.get_ingestion_pipeline",
         side_effect=lambda embedding_key, infrastructure_key: pipelines[embedding_key.model],
     )
-    mocker.patch("rag_server.api.knowledge_bases.dependencies.get_active_infrastructure_key")
+    mocker.patch("ragson_server.api.knowledge_bases.dependencies.get_active_infrastructure_key")
     return TestClient(app), harnesses
 
 

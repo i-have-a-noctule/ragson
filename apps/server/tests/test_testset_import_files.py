@@ -2,7 +2,7 @@ import json
 
 from fastapi.testclient import TestClient
 
-from rag_server.composition import get_settings
+from ragson_server.composition import get_settings
 from tests.conftest import DEMO_KNOWLEDGE_BASE_ID, write_demo_bundle
 from tests.test_api_e2e import make_client
 

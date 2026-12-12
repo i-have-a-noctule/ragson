@@ -5,18 +5,18 @@ from typing import ClassVar, override
 
 import pytest
 
-from rag_sdk.chunks.schemas import RetrievedChunk
-from rag_sdk.decisions.base import DecisionModel
-from rag_sdk.decisions.errors import DecisionRequestError
-from rag_sdk.decisions.schemas import DecisionModelName, DecisionRequest, DecisionResult
-from rag_sdk.evaluation.base import AnswerJudge, HallucinationDetector
-from rag_sdk.evaluation.errors import AnswerJudgeError, HallucinationDetectorError
-from rag_sdk.evaluation.evaluators.answer_evaluator import AnswerEvaluator
-from rag_sdk.evaluation.evaluators.decision_answer_judge import (
+from ragson_sdk.chunks.schemas import RetrievedChunk
+from ragson_sdk.decisions.base import DecisionModel
+from ragson_sdk.decisions.errors import DecisionRequestError
+from ragson_sdk.decisions.schemas import DecisionModelName, DecisionRequest, DecisionResult
+from ragson_sdk.evaluation.base import AnswerJudge, HallucinationDetector
+from ragson_sdk.evaluation.errors import AnswerJudgeError, HallucinationDetectorError
+from ragson_sdk.evaluation.evaluators.answer_evaluator import AnswerEvaluator
+from ragson_sdk.evaluation.evaluators.decision_answer_judge import (
     PROMPT_VERSION,
     DecisionAnswerJudge,
 )
-from rag_sdk.evaluation.schemas import (
+from ragson_sdk.evaluation.schemas import (
     AnswerEvaluation,
     AnswerEvaluationRequest,
     AnswerJudgmentRequest,
@@ -24,14 +24,15 @@ from rag_sdk.evaluation.schemas import (
     FlaggedSpan,
     HallucinationDetectionRequest,
 )
-from rag_sdk.evaluation.text_analysis import strip_citations
-from rag_sdk.strategies.schemas import RAGResult, TokenUsage
-from rag_sdk.testing.evaluation import INVENTED_CLAIM_MARKER, FakeHallucinationDetector
-from rag_server.application.evaluation.factory import AnswerEvaluatorFactory
-from rag_server.infrastructure.testsets.testset_files import read_testset_files
+from ragson_sdk.evaluation.text_analysis import strip_citations
+from ragson_sdk.strategies.schemas import RAGResult, TokenUsage
+from ragson_sdk.testing.evaluation import INVENTED_CLAIM_MARKER, FakeHallucinationDetector
+from ragson_server.application.evaluation.factory import AnswerEvaluatorFactory
+from ragson_server.infrastructure.testsets.testset_files import read_testset_files
 from tests.conftest import TestHarness, build_harness
 
-SHIPPED_TESTSETS_DIRECTORY = Path(__file__).resolve().parents[3] / "evaluation_testsets"
+EXAMPLES_DIRECTORY = Path(__file__).resolve().parents[3] / "examples"
+SHIPPED_TESTSETS_DIRECTORY = EXAMPLES_DIRECTORY / "testsets"
 PTO_POLICY_TEXT = "Full-time employees receive 26 vacation days per year plus 2 personal days."
 PTO_CASE = EvaluationCase(
     case_id="pto",
@@ -315,7 +316,7 @@ def test_shipped_demo_testset_is_valid():
         testset.testset_id: testset for testset in read_testset_files(SHIPPED_TESTSETS_DIRECTORY)
     }
     testset = testsets_by_id["demo_noctule_corp"]
-    knowledge_base_root = SHIPPED_TESTSETS_DIRECTORY.parent / "data" / "knowledge_bases"
+    knowledge_base_root = EXAMPLES_DIRECTORY / "knowledge_bases"
 
     assert testset.name == "Demo · Noctule Corp"
     assert len(testset.cases) == 40

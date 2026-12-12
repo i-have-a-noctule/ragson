@@ -3,14 +3,14 @@ from typing import override
 
 import pytest
 
-from rag_sdk.core.progress import ProgressUpdate
-from rag_sdk.embedding_batches.errors import EmbeddingBatchUnavailableError
-from rag_sdk.embedding_batches.schemas import EmbeddingBatchHandle, EmbeddingBatchStatus
-from rag_sdk.ingestion.checkpoints import InMemoryEmbeddingBatchCheckpoints
-from rag_sdk.ingestion.errors import IngestionInterruptedError
-from rag_sdk.ingestion.pipeline import IngestionPipeline
-from rag_sdk.ingestion.provider_batch_embedding import chunk_digest
-from rag_sdk.ingestion.schemas import (
+from ragson_sdk.core.progress import ProgressUpdate
+from ragson_sdk.embedding_batches.errors import EmbeddingBatchUnavailableError
+from ragson_sdk.embedding_batches.schemas import EmbeddingBatchHandle, EmbeddingBatchStatus
+from ragson_sdk.ingestion.checkpoints import InMemoryEmbeddingBatchCheckpoints
+from ragson_sdk.ingestion.errors import IngestionInterruptedError
+from ragson_sdk.ingestion.pipeline import IngestionPipeline
+from ragson_sdk.ingestion.provider_batch_embedding import chunk_digest
+from ragson_sdk.ingestion.schemas import (
     INGESTION_STEP_CHUNKING,
     INGESTION_STEP_EMBEDDING,
     INGESTION_STEP_EMBEDDING_BATCH,
@@ -18,10 +18,10 @@ from rag_sdk.ingestion.schemas import (
     IngestionReport,
     IngestionRequest,
 )
-from rag_sdk.testing.embedding_batches import FakeEmbeddingBatchClient
-from rag_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME
-from rag_sdk.testing.vector_stores import FakeVectorStore
-from rag_sdk.vector_stores.naming import collection_name_for
+from ragson_sdk.testing.embedding_batches import FakeEmbeddingBatchClient
+from ragson_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME
+from ragson_sdk.testing.vector_stores import FakeVectorStore
+from ragson_sdk.vector_stores.naming import collection_name_for
 from tests.conftest import DEMO_KNOWLEDGE_BASE_ID, build_harness, write_demo_bundle
 from tests.test_ingestion_pipeline import CountingEmbeddingModel
 

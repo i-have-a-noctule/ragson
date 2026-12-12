@@ -5,32 +5,32 @@ from pathlib import Path
 
 import pytest
 
-from rag_sdk.authoring.composers.agentic import AgenticComposer
-from rag_sdk.authoring.errors import AgentPlanError
-from rag_sdk.authoring.file_preparation import files_for_composition
-from rag_sdk.authoring.schemas import (
+from ragson_sdk.authoring.composers.agentic import AgenticComposer
+from ragson_sdk.authoring.errors import AgentPlanError
+from ragson_sdk.authoring.file_preparation import files_for_composition
+from ragson_sdk.authoring.schemas import (
     AgenticComposerConfig,
     BundleComposerName,
     CompositionRequest,
     CompositionResult,
 )
-from rag_sdk.conversion.markdown_blocks import blocks_from_markdown, first_heading_title
-from rag_sdk.conversion.schemas import (
+from ragson_sdk.conversion.markdown_blocks import blocks_from_markdown, first_heading_title
+from ragson_sdk.conversion.schemas import (
     ConversionResult,
     ConversionStatus,
     DocumentConverterName,
     DocumentFormat,
     SourceDocument,
 )
-from rag_sdk.core.schemas import JsonObject
-from rag_sdk.language_models.schemas import CompletionResult, ToolCall
-from rag_sdk.testing.language_models import FAKE_USAGE, FakeLanguageModel
-from rag_server.agents.bundle_authoring.planner import AgentConceptPlanner
-from rag_server.application.knowledge_base_drafts.organisers import OrganiserModelResolver
-from rag_server.application.providers.errors import ModelCannotCallToolsError
-from rag_server.application.providers.model_listing import tool_calling_support
-from rag_server.application.providers.schemas import ResolvedRoleKey
-from rag_server.infrastructure.catalogs.schemas import ProviderType
+from ragson_sdk.core.schemas import JsonObject
+from ragson_sdk.language_models.schemas import CompletionResult, ToolCall
+from ragson_sdk.testing.language_models import FAKE_USAGE, FakeLanguageModel
+from ragson_server.agents.bundle_authoring.planner import AgentConceptPlanner
+from ragson_server.application.knowledge_base_drafts.organisers import OrganiserModelResolver
+from ragson_server.application.providers.errors import ModelCannotCallToolsError
+from ragson_server.application.providers.model_listing import tool_calling_support
+from ragson_server.application.providers.schemas import ResolvedRoleKey
+from ragson_server.infrastructure.catalogs.schemas import ProviderType
 from tests.conftest import build_harness
 
 OUTPUT_TOOL = "final_result"

@@ -1,13 +1,13 @@
 from types import SimpleNamespace
 
-from rag_server.application.jobs.contenders import merged_selections
-from rag_server.application.providers.resolution import ProviderSelectionResolver
-from rag_server.application.providers.role_schemas import (
+from ragson_server.application.jobs.contenders import merged_selections
+from ragson_server.application.providers.resolution import ProviderSelectionResolver
+from ragson_server.application.providers.role_schemas import (
     ProviderRole,
     ProviderSelection,
     ProviderSelections,
 )
-from rag_server.application.providers.schemas import ResolvedRoleKey, RoleDefault
+from ragson_server.application.providers.schemas import ResolvedRoleKey, RoleDefault
 from tests.conftest import build_harness
 
 CONNECTION_ID = "openai"

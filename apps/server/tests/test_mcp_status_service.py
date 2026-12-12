@@ -1,14 +1,14 @@
 from datetime import UTC, datetime, timedelta
 from typing import override
 
-from rag_server.application.mcp.service import McpStatusService, activity_of
-from rag_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
-from rag_server.infrastructure.mcp.schemas import (
+from ragson_server.application.mcp.service import McpStatusService, activity_of
+from ragson_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
+from ragson_server.infrastructure.mcp.schemas import (
     McpServerStatusReport,
     ReportedMcpClient,
     ReportedMcpTool,
 )
-from rag_server.infrastructure.mcp.status_client import McpStatusClient
+from ragson_server.infrastructure.mcp.status_client import McpStatusClient
 
 CHECKED_AT = datetime(2026, 12, 10, 12, tzinfo=UTC)
 CLOSED_PORT_URL = "http://127.0.0.1:1"

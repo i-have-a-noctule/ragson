@@ -1,12 +1,12 @@
 from datetime import UTC, datetime
 
-from rag_sdk.chunking.schemas import RecursiveChunking, WholeDocumentChunking
-from rag_sdk.core.schemas import DEFAULT_INDEX_ID
-from rag_sdk.testing.vector_stores import FakeVectorStore
-from rag_sdk.vector_stores.naming import collection_name_for
-from rag_sdk.vector_stores.schemas import CollectionManifest, VectorUpsertRequest
-from rag_server.application.indexes import service as index_service
-from rag_server.application.indexes.registry import IndexBuildRegistry
+from ragson_sdk.chunking.schemas import RecursiveChunking, WholeDocumentChunking
+from ragson_sdk.core.schemas import DEFAULT_INDEX_ID
+from ragson_sdk.testing.vector_stores import FakeVectorStore
+from ragson_sdk.vector_stores.naming import collection_name_for
+from ragson_sdk.vector_stores.schemas import CollectionManifest, VectorUpsertRequest
+from ragson_server.application.indexes import service as index_service
+from ragson_server.application.indexes.registry import IndexBuildRegistry
 from tests.conftest import fake_vector_store_target
 
 KNOWLEDGE_BASE_ID = "handbook"

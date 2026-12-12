@@ -2,24 +2,24 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from rag_sdk.core.call_attempts import CallAttempts
-from rag_sdk.integrations.litellm.embedding_batch_client import LiteLLMEmbeddingBatchClient
-from rag_sdk.integrations.litellm.embedding_model import LiteLLMEmbeddingModel
-from rag_sdk.integrations.openrouter.embedding_batch_client import OpenRouterEmbeddingBatchClient
-from rag_sdk.tracing.noop import NoopTracingRuntime
-from rag_server.application.providers.factory import ProviderFactory
-from rag_server.application.providers.schemas import ResolvedRoleKey
-from rag_server.application.providers.service import LOCAL_CONNECTION_ID
-from rag_server.config import Settings
-from rag_server.infrastructure.catalogs.provider_catalog import provider_type_spec
-from rag_server.infrastructure.catalogs.schemas import (
+from ragson_sdk.core.call_attempts import CallAttempts
+from ragson_sdk.integrations.litellm.embedding_batch_client import LiteLLMEmbeddingBatchClient
+from ragson_sdk.integrations.litellm.embedding_model import LiteLLMEmbeddingModel
+from ragson_sdk.integrations.openrouter.embedding_batch_client import OpenRouterEmbeddingBatchClient
+from ragson_sdk.tracing.noop import NoopTracingRuntime
+from ragson_server.application.providers.factory import ProviderFactory
+from ragson_server.application.providers.schemas import ResolvedRoleKey
+from ragson_server.application.providers.service import LOCAL_CONNECTION_ID
+from ragson_server.config import Settings
+from ragson_server.infrastructure.catalogs.provider_catalog import provider_type_spec
+from ragson_server.infrastructure.catalogs.schemas import (
     ProviderCapability,
     ProviderConnection,
     ProviderCredentials,
     ProviderType,
 )
-from rag_server.infrastructure.connections.schemas import ConnectionSource
-from rag_server.infrastructure.local_models.local_model_manager import LocalModelManager
+from ragson_server.infrastructure.connections.schemas import ConnectionSource
+from ragson_server.infrastructure.local_models.local_model_manager import LocalModelManager
 
 BGE_M3_MODEL_ID = "BAAI/bge-m3"
 QWEN3_EMBEDDING_MODEL_ID = "Qwen/Qwen3-Embedding-0.6B"
@@ -51,7 +51,7 @@ def credentials_for(provider_type: ProviderType, connection_id: str) -> Provider
 
 def test_local_embedding_models_wire_model_specific_options(tmp_path, mocker):
     sentence_transformers_cls = mocker.patch(
-        "rag_sdk.integrations.sentence_transformers.embedding_model.SentenceTransformersEmbeddingModel"
+        "ragson_sdk.integrations.sentence_transformers.embedding_model.SentenceTransformersEmbeddingModel"
     )
     factory = make_factory(tmp_path)
     local_credentials = credentials_for(ProviderType.LOCAL, LOCAL_CONNECTION_ID)

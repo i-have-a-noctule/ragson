@@ -8,35 +8,35 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from rag_sdk.authoring.schemas import (
+from ragson_sdk.authoring.schemas import (
     COMPOSITION_STEP_CLUSTERING,
     DRAFT_STEP_WRITING,
     BundleComposerName,
 )
-from rag_sdk.conversion.formats import EXTENSION_FORMATS
-from rag_sdk.core.progress import ProgressUpdate
-from rag_sdk.graph_stores.errors import GraphStoreOperationError
-from rag_sdk.integrations.okf_schema.bundle_validator import OKFSchemaBundleValidator
-from rag_sdk.knowledge.okf_loader import OKFKnowledgeBaseLoader
-from rag_sdk.knowledge.schemas import KnowledgeBaseSource
-from rag_sdk.tables.schemas import TabularStrategy
-from rag_sdk.testing.embeddings import FakeEmbeddingModel
-from rag_sdk.testing.graph_stores import FakeGraphStore
-from rag_sdk.testing.language_models import FakeLanguageModel
-from rag_sdk.testing.schemas import StoredCollection
-from rag_sdk.testing.vector_stores import FakeVectorStore
-from rag_sdk.vector_stores.naming import collection_name_for, collection_name_prefix_for
-from rag_server.api.knowledge_bases.dependencies import get_organiser_model_resolver
-from rag_server.application.knowledge_base_drafts import service as draft_service
-from rag_server.application.knowledge_base_drafts.errors import (
+from ragson_sdk.conversion.formats import EXTENSION_FORMATS
+from ragson_sdk.core.progress import ProgressUpdate
+from ragson_sdk.graph_stores.errors import GraphStoreOperationError
+from ragson_sdk.integrations.okf_schema.bundle_validator import OKFSchemaBundleValidator
+from ragson_sdk.knowledge.okf_loader import OKFKnowledgeBaseLoader
+from ragson_sdk.knowledge.schemas import KnowledgeBaseSource
+from ragson_sdk.tables.schemas import TabularStrategy
+from ragson_sdk.testing.embeddings import FakeEmbeddingModel
+from ragson_sdk.testing.graph_stores import FakeGraphStore
+from ragson_sdk.testing.language_models import FakeLanguageModel
+from ragson_sdk.testing.schemas import StoredCollection
+from ragson_sdk.testing.vector_stores import FakeVectorStore
+from ragson_sdk.vector_stores.naming import collection_name_for, collection_name_prefix_for
+from ragson_server.api.knowledge_bases.dependencies import get_organiser_model_resolver
+from ragson_server.application.knowledge_base_drafts import service as draft_service
+from ragson_server.application.knowledge_base_drafts.errors import (
     InvalidKnowledgeBaseIdError,
     KnowledgeBaseIdConflictError,
 )
-from rag_server.application.knowledge_base_drafts.organisers import (
+from ragson_server.application.knowledge_base_drafts.organisers import (
     ComposerModels,
     OrganiserModelResolver,
 )
-from rag_server.application.knowledge_base_drafts.schemas import (
+from ragson_server.application.knowledge_base_drafts.schemas import (
     DRAFT_STEP_CONVERTING,
     DRAFT_STEP_VALIDATING,
     DraftOrganiser,
@@ -44,16 +44,16 @@ from rag_server.application.knowledge_base_drafts.schemas import (
     KnowledgeBaseUploadPaths,
     UploadManifest,
 )
-from rag_server.application.knowledge_base_drafts.service import discard_stale_drafts
-from rag_server.application.knowledge_base_drafts.storage import (
+from ragson_server.application.knowledge_base_drafts.service import discard_stale_drafts
+from ragson_server.application.knowledge_base_drafts.storage import (
     ensure_valid_knowledge_base_id,
     read_upload_manifest,
     sanitize_file_name,
 )
-from rag_server.application.providers.role_schemas import ProviderSelection
-from rag_server.application.providers.schemas import ResolvedRoleKey
-from rag_server.composition import get_bundle_validators, get_vector_store_targets
-from rag_server.infrastructure.local_models.errors import LocalModelNotDownloadedError
+from ragson_server.application.providers.role_schemas import ProviderSelection
+from ragson_server.application.providers.schemas import ResolvedRoleKey
+from ragson_server.composition import get_bundle_validators, get_vector_store_targets
+from ragson_server.infrastructure.local_models.errors import LocalModelNotDownloadedError
 from tests.conftest import (
     DEMO_KNOWLEDGE_BASE_ID,
     TestHarness,

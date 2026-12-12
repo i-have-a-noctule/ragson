@@ -13,59 +13,59 @@ from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
-from rag_sdk.ingestion.schemas import IngestionRequest
-from rag_sdk.integrations.pgvector.database_url import psycopg_url
-from rag_sdk.strategies.agent_tools.follow_links import FOLLOW_LINKS_TOOL_NAME
-from rag_sdk.strategies.agent_tools.read_concept import READ_CONCEPT_TOOL_NAME
-from rag_sdk.strategies.agent_tools.search import SEARCH_TOOL_NAME
-from rag_sdk.strategies.catalog import strategy_catalog
-from rag_sdk.strategies.errors import StrategyUnavailableError
-from rag_sdk.strategies.schemas import RAGQuery
-from rag_sdk.testing.vector_stores import FakeVectorStore
-from rag_sdk.tracing.base import TracingRuntime
-from rag_sdk.tracing.noop import NoopTracingRuntime
-from rag_server.application.connections.schemas import ConnectionKey
-from rag_server.application.execution.service import ensure_strategies_available
-from rag_server.application.infrastructure import connection_testing as connection_testing_module
-from rag_server.application.infrastructure import factory as factory_module
-from rag_server.application.infrastructure.app_data import copy_app_data
-from rag_server.application.infrastructure.connection_testing import (
+from ragson_sdk.ingestion.schemas import IngestionRequest
+from ragson_sdk.integrations.pgvector.database_url import psycopg_url
+from ragson_sdk.strategies.agent_tools.follow_links import FOLLOW_LINKS_TOOL_NAME
+from ragson_sdk.strategies.agent_tools.read_concept import READ_CONCEPT_TOOL_NAME
+from ragson_sdk.strategies.agent_tools.search import SEARCH_TOOL_NAME
+from ragson_sdk.strategies.catalog import strategy_catalog
+from ragson_sdk.strategies.errors import StrategyUnavailableError
+from ragson_sdk.strategies.schemas import RAGQuery
+from ragson_sdk.testing.vector_stores import FakeVectorStore
+from ragson_sdk.tracing.base import TracingRuntime
+from ragson_sdk.tracing.noop import NoopTracingRuntime
+from ragson_server.application.connections.schemas import ConnectionKey
+from ragson_server.application.execution.service import ensure_strategies_available
+from ragson_server.application.infrastructure import connection_testing as connection_testing_module
+from ragson_server.application.infrastructure import factory as factory_module
+from ragson_server.application.infrastructure.app_data import copy_app_data
+from ragson_server.application.infrastructure.connection_testing import (
     probe_read_only_infrastructure_connections,
     run_and_store_infrastructure_connection_test,
     run_infrastructure_connection_test,
 )
-from rag_server.application.infrastructure.errors import (
+from ragson_server.application.infrastructure.errors import (
     ActiveInfrastructureConnectionError,
     DatabaseCopyInProgressError,
     InfrastructureKindMismatchError,
     InfrastructureUnavailableError,
     InfrastructureVersionNotSupportedError,
 )
-from rag_server.application.infrastructure.factory import InfrastructureFactory
-from rag_server.application.infrastructure.registry import DatabaseCopyTracker
-from rag_server.application.infrastructure.resolution import InfrastructureResolver
-from rag_server.application.infrastructure.schemas import (
+from ragson_server.application.infrastructure.factory import InfrastructureFactory
+from ragson_server.application.infrastructure.registry import DatabaseCopyTracker
+from ragson_server.application.infrastructure.resolution import InfrastructureResolver
+from ragson_server.application.infrastructure.schemas import (
     ActiveConnectionChange,
     AppDataCopyCounts,
     CreateInfrastructureConnectionRequest,
     UpdateInfrastructureConnectionRequest,
 )
-from rag_server.application.infrastructure.service import (
+from ragson_server.application.infrastructure.service import (
     SQLITE_CONNECTION_ID,
     SQLITE_FTS5_CONNECTION_ID,
     InfrastructureConnectionService,
 )
-from rag_server.application.infrastructure.switching import plan_infrastructure_side_effects
-from rag_server.application.knowledge_bases.bootstrap import bootstrap_knowledge_bases
-from rag_server.application.strategies.schemas import (
+from ragson_server.application.infrastructure.switching import plan_infrastructure_side_effects
+from ragson_server.application.knowledge_bases.bootstrap import bootstrap_knowledge_bases
+from ragson_server.application.strategies.schemas import (
     REQUIREMENTS_GUARANTEED_BY_PROVIDERS,
 )
-from rag_server.application.testsets.service import (
+from ragson_server.application.testsets.service import (
     retire_seed_testsets,
     seed_testsets,
     testset_from_file,
 )
-from rag_server.composition import (
+from ragson_server.composition import (
     builtin_infrastructure_connections,
     get_graph_store,
     get_infrastructure_resolver,
@@ -73,27 +73,27 @@ from rag_server.composition import (
     get_tracing,
     get_vector_store,
 )
-from rag_server.infrastructure.app_database.schemas import (
+from ragson_server.infrastructure.app_database.schemas import (
     ExperimentSummary,
     StoredExperiment,
     TestsetSummaryQuery,
 )
-from rag_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
-from rag_server.infrastructure.catalogs.infrastructure_catalog import INFRASTRUCTURE_CATALOG
-from rag_server.infrastructure.catalogs.schemas import (
+from ragson_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
+from ragson_server.infrastructure.catalogs.infrastructure_catalog import INFRASTRUCTURE_CATALOG
+from ragson_server.infrastructure.catalogs.schemas import (
     InfrastructureCredentials,
     InfrastructureKind,
     InfrastructureType,
 )
-from rag_server.infrastructure.connections.environment_connections import (
+from ragson_server.infrastructure.connections.environment_connections import (
     discover_environment_connections,
 )
-from rag_server.infrastructure.connections.errors import (
+from ragson_server.infrastructure.connections.errors import (
     InvalidConnectionConfigurationError,
     ReadOnlyConnectionError,
     SecretDecryptionError,
 )
-from rag_server.infrastructure.connections.schemas import (
+from ragson_server.infrastructure.connections.schemas import (
     ConnectionDefault,
     ConnectionDomain,
     ConnectionSource,
@@ -101,11 +101,11 @@ from rag_server.infrastructure.connections.schemas import (
     DiscoveredConnection,
     StoredConnection,
 )
-from rag_server.infrastructure.connections.secret_cipher import SecretCipher
-from rag_server.infrastructure.connections.sqlite.connection_store import SQLiteConnectionStore
-from rag_server.infrastructure.connections.versions import is_older_than, parse_version
-from rag_server.infrastructure.testsets.testset_files import read_testset_files
-from rag_server.main import create_app
+from ragson_server.infrastructure.connections.secret_cipher import SecretCipher
+from ragson_server.infrastructure.connections.sqlite.connection_store import SQLiteConnectionStore
+from ragson_server.infrastructure.connections.versions import is_older_than, parse_version
+from ragson_server.infrastructure.testsets.testset_files import read_testset_files
+from ragson_server.main import create_app
 from tests.conftest import (
     DEMO_KNOWLEDGE_BASE_ID,
     TestHarness,

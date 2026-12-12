@@ -1,5 +1,5 @@
 /*
- * Ragson landing kit. Tokens copied from apps/web-frontend-ui/src/shared/styles/tokens.css (DESIGN.md).
+ * Ragson landing kit. Tokens copied from apps/console/src/shared/styles/tokens.css (DESIGN.md).
  * The console bans landing patterns; this kit is for the public site only, so it allows display type
  * above 32px. Everything else follows DESIGN.md: tonal depth, hairlines, one Live Wire action,
  * violet for brand and wins, teal for diagrams only, coral for failures only, no em dashes.

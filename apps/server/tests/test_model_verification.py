@@ -1,13 +1,13 @@
 import pytest
 
-from rag_server.application.providers.model_verification import verify_catalog_model
-from rag_server.application.providers.schemas import (
+from ragson_server.application.providers.model_verification import verify_catalog_model
+from ragson_server.application.providers.schemas import (
     ModelVerificationStatus,
     OpenRouterCatalog,
     VercelAIGatewayCatalog,
 )
-from rag_server.infrastructure.catalogs.schemas import ProviderCapability, ProviderType
-from rag_server.infrastructure.connections.schemas import (
+from ragson_server.infrastructure.catalogs.schemas import ProviderCapability, ProviderType
+from ragson_server.infrastructure.connections.schemas import (
     OpenRouterModelInfo,
     VercelAIGatewayCatalogEntry,
 )

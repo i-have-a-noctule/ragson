@@ -1,0 +1,298 @@
+import threading
+from collections.abc import Mapping
+from datetime import UTC, datetime
+from time import perf_counter
+from typing import assert_never
+
+from ragson_sdk.chunks.schemas import RetrievedChunk
+from ragson_sdk.core.errors import RagSdkError
+from ragson_sdk.core.latency import LATENCY_DECIMAL_PLACES, elapsed_milliseconds_since
+from ragson_sdk.core.redaction import redact_secrets
+from ragson_sdk.core.schemas import JsonObject
+from ragson_sdk.decisions.schemas import DecisionQuestion, DecisionRequest
+from ragson_sdk.embeddings.schemas import EmbeddingRequest
+from ragson_sdk.language_models.schemas import ChatMessage, CompletionRequest
+from ragson_sdk.reranking.schemas import RerankRequest, RerankStatus
+from ragson_server.application.providers.connection_failures import failure_cause_of
+from ragson_server.application.providers.errors import (
+    LiveModelListingError,
+    ProviderError,
+    RerankProbeFallbackError,
+)
+from ragson_server.application.providers.factory import ProviderFactory
+from ragson_server.application.providers.model_listing import fetch_live_model_ids
+from ragson_server.application.providers.schemas import (
+    DraftConnectionTestRequest,
+    ProviderConnectionView,
+)
+from ragson_server.application.providers.service import (
+    LOCAL_CONNECTION_ID,
+    ProviderConnectionService,
+)
+from ragson_server.infrastructure.catalogs.provider_catalog import provider_type_spec
+from ragson_server.infrastructure.catalogs.schemas import ProviderCapability, ProviderCredentials
+from ragson_server.infrastructure.connections.credentials import (
+    configured_model_ids,
+    secret_values_for_redaction,
+)
+from ragson_server.infrastructure.connections.errors import ConnectionManagementError
+from ragson_server.infrastructure.connections.schemas import (
+    ConnectionCheck,
+    ConnectionFailureCause,
+    ConnectionState,
+    ConnectionStatus,
+)
+from ragson_server.infrastructure.local_models.errors import LocalModelError
+from ragson_server.logging_config import get_logger
+
+logger = get_logger(__name__)
+
+PROBE_TEXT = "ping"
+PROBE_QUESTION = "What is the capital of France? Answer with the name only."
+PROBE_GENERATION_OPTIONS: JsonObject = {"max_tokens": 64}
+PROBE_RERANK_TOP_K = 2
+NO_MODEL_TO_TEST_ERROR = "no model to test; add a model id to the connection or choose one"
+PROBE_DECISION_REQUEST = DecisionRequest(
+    context={"text": PROBE_TEXT},
+    questions=(
+        DecisionQuestion(
+            question_id="is_ping",
+            instructions="Is the text 'ping'?",
+            criteria={"true": "yes", "false": "no"},
+        ),
+    ),
+)
+PROBE_CHUNKS = tuple(
+    RetrievedChunk(
+        chunk_id=f"probe-{position}",
+        knowledge_base_id="probe",
+        concept_path=f"probe/{position}",
+        ordinal=position,
+        text=probe_text,
+        content_hash=probe_text,
+        score=0.0,
+    )
+    for position, probe_text in enumerate((PROBE_TEXT, "pong"))
+)
+PROBE_FAILURES = (RagSdkError, ConnectionManagementError, LocalModelError, ProviderError)
+
+
+def _run_probe(
+    factory: ProviderFactory,
+    credentials: ProviderCredentials,
+    capability: ProviderCapability,
+    model: str,
+) -> str | None:
+    match capability:
+        case ProviderCapability.LLM:
+            return (
+                factory.build_language_model(
+                    credentials, model, tracing=None, generation_options=PROBE_GENERATION_OPTIONS
+                )
+                .complete(CompletionRequest(messages=(ChatMessage.user(PROBE_QUESTION),)))
+                .text.strip()
+            )
+        case ProviderCapability.EMBEDDING:
+            factory.build_embedding_model(credentials, model, tracing=None).embed(
+                EmbeddingRequest(texts=(PROBE_TEXT,), input_type="query")
+            )
+        case ProviderCapability.RERANK:
+            rerank_result = factory.build_reranker(credentials, model, tracing=None).rerank(
+                RerankRequest(query=PROBE_TEXT, chunks=PROBE_CHUNKS, top_k=PROBE_RERANK_TOP_K)
+            )
+            if rerank_result.status is RerankStatus.FALLBACK:
+                raise RerankProbeFallbackError(rerank_result.error or "rerank fell back")
+        case ProviderCapability.DECISION:
+            factory.build_decision_model(credentials, model, tracing=None).decide(
+                PROBE_DECISION_REQUEST
+            )
+        case _:
+            assert_never(capability)
+    return None
+
+
+def _model_probe_check(
+    factory: ProviderFactory,
+    credentials: ProviderCredentials,
+    capability: ProviderCapability,
+    model: str,
+) -> ConnectionCheck:
+    started = perf_counter()
+    try:
+        answer = _run_probe(factory, credentials, capability, model)
+    except PROBE_FAILURES as error:
+        return ConnectionCheck(
+            check_name=capability.value,
+            succeeded=False,
+            model=model,
+            error=redact_secrets(str(error), secret_values_for_redaction(credentials)),
+            failure_cause=failure_cause_of(error),
+        )
+    return ConnectionCheck(
+        check_name=capability.value,
+        succeeded=True,
+        model=model,
+        latency_ms=round(elapsed_milliseconds_since(started), LATENCY_DECIMAL_PLACES),
+        answer=answer,
+    )
+
+
+def _live_listing_check(
+    credentials: ProviderCredentials, capability: ProviderCapability
+) -> ConnectionCheck:
+    started = perf_counter()
+    try:
+        fetch_live_model_ids(credentials, capability)
+    except LiveModelListingError as error:
+        return ConnectionCheck(
+            check_name=capability.value,
+            succeeded=False,
+            error=str(error),
+            failure_cause=failure_cause_of(error),
+        )
+    return ConnectionCheck(
+        check_name=capability.value,
+        succeeded=True,
+        latency_ms=round(elapsed_milliseconds_since(started), LATENCY_DECIMAL_PLACES),
+    )
+
+
+def _capability_check(
+    factory: ProviderFactory,
+    credentials: ProviderCredentials,
+    capability: ProviderCapability,
+    model: str | None,
+) -> ConnectionCheck:
+    if model:
+        return _model_probe_check(factory, credentials, capability, model)
+    spec = provider_type_spec(credentials.connection.provider_type)
+    if spec.supports_live_model_listing:
+        return _live_listing_check(credentials, capability)
+    return ConnectionCheck(
+        check_name=capability.value,
+        succeeded=False,
+        error=NO_MODEL_TO_TEST_ERROR,
+        failure_cause=ConnectionFailureCause.NO_MODEL,
+    )
+
+
+def _aggregate_state(checks: tuple[ConnectionCheck, ...]) -> ConnectionState:
+    succeeded_checks = [check for check in checks if check.succeeded]
+    if len(succeeded_checks) == len(checks):
+        return ConnectionState.OK
+    if not succeeded_checks:
+        return ConnectionState.FAILING
+    return ConnectionState.DEGRADED
+
+
+def _model_to_test(
+    credentials: ProviderCredentials,
+    capability: ProviderCapability,
+    models: Mapping[ProviderCapability, str],
+) -> str | None:
+    chosen_model = models.get(capability)
+    if chosen_model:
+        return chosen_model
+    return next(iter(configured_model_ids(credentials.connection.settings, capability)), None)
+
+
+def probe_connection(
+    credentials: ProviderCredentials,
+    factory: ProviderFactory,
+    models: Mapping[ProviderCapability, str],
+) -> ConnectionStatus:
+    checks = tuple(
+        _capability_check(
+            factory, credentials, capability, _model_to_test(credentials, capability, models)
+        )
+        for capability in sorted(credentials.connection.enabled_capabilities)
+    )
+    return ConnectionStatus(
+        state=_aggregate_state(checks), checked_at=datetime.now(UTC), checks=checks
+    )
+
+
+def run_connection_test(
+    connection_id: str,
+    requested_models: Mapping[ProviderCapability, str],
+    *,
+    connections: ProviderConnectionService,
+    factory: ProviderFactory,
+) -> ConnectionStatus:
+    credentials = connections.get_credentials(connection_id)
+    models = {**connections.default_models_for_connection(connection_id), **requested_models}
+    status = probe_connection(credentials, factory, models)
+    connections.save_status(connection_id, status)
+    logger.info("provider_connection_tested", connection_id=connection_id, state=status.state.value)
+    return status
+
+
+def run_draft_connection_test(
+    request: DraftConnectionTestRequest,
+    *,
+    connections: ProviderConnectionService,
+    factory: ProviderFactory,
+) -> ConnectionStatus:
+    edited_connection_id = request.edited_connection_id
+    credentials = connections.draft_credentials(
+        request.draft, edited_connection_id=edited_connection_id
+    )
+    models = (
+        connections.default_models_for_connection(edited_connection_id)
+        if edited_connection_id is not None
+        else {}
+    )
+    status = probe_connection(credentials, factory, models)
+    logger.info(
+        "provider_draft_connection_tested",
+        provider_type=request.provider_type.value,
+        state=status.state.value,
+    )
+    return status
+
+
+def run_and_store_connection_test(
+    connection_id: str, *, connections: ProviderConnectionService, factory: ProviderFactory
+) -> None:
+    try:
+        run_connection_test(connection_id, {}, connections=connections, factory=factory)
+    except PROBE_FAILURES:
+        logger.exception("provider_connection_test_failed", connection_id=connection_id)
+        connections.save_status(
+            connection_id,
+            ConnectionStatus(state=ConnectionState.FAILING, checked_at=datetime.now(UTC)),
+        )
+
+
+def _is_testable_without_input(
+    view: ProviderConnectionView, connections: ProviderConnectionService
+) -> bool:
+    if provider_type_spec(view.provider_type).supports_live_model_listing:
+        return True
+    default_models = connections.default_models_for_connection(view.connection_id)
+    return all(
+        capability in default_models or configured_model_ids(view.settings, capability)
+        for capability in view.enabled_capabilities
+    )
+
+
+def probe_read_only_provider_connections(
+    *,
+    connections: ProviderConnectionService,
+    factory: ProviderFactory,
+    stop_requested: threading.Event,
+) -> int:
+    tested_connection_ids = [
+        view.connection_id
+        for view in connections.list_connections()
+        if not view.editable
+        and view.connection_id != LOCAL_CONNECTION_ID
+        and _is_testable_without_input(view, connections)
+    ]
+    tested_count = 0
+    for connection_id in tested_connection_ids:
+        if stop_requested.is_set():
+            break
+        run_and_store_connection_test(connection_id, connections=connections, factory=factory)
+        tested_count += 1
+    return tested_count

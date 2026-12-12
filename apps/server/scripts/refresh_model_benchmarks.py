@@ -1,4 +1,4 @@
-"""Regenerate rag_server's bundled model benchmark snapshot.
+"""Regenerate ragson_server's bundled model benchmark snapshot.
 
 Run with `make refresh-model-benchmarks`. LLM scores are never written here: the Artificial
 Analysis terms forbid storing them, so the server reads them live from OpenRouter instead.
@@ -11,14 +11,14 @@ from urllib.parse import quote
 import httpx
 from pydantic import BaseModel, ConfigDict, Field
 
-from rag_server.infrastructure.catalogs.schemas import ModelBenchmark, ModelBenchmarkSnapshot
-from rag_server.logging_config import configure_logging, get_logger
+from ragson_server.infrastructure.catalogs.schemas import ModelBenchmark, ModelBenchmarkSnapshot
+from ragson_server.logging_config import configure_logging, get_logger
 
 logger = get_logger(__name__)
 
 SNAPSHOT_PATH = (
     Path(__file__).resolve().parents[1]
-    / "src/rag_server/infrastructure/catalogs/model_benchmark_snapshot.json"
+    / "src/ragson_server/infrastructure/catalogs/model_benchmark_snapshot.json"
 )
 REQUEST_TIMEOUT_SECONDS = 60.0
 PERCENT = 100

@@ -1,19 +1,19 @@
 import pytest
 
-from rag_server.application.connections.schemas import ConnectionDraft
-from rag_server.application.providers.call_arguments import build_litellm_arguments
-from rag_server.application.providers.model_listing import list_connection_models
-from rag_server.application.providers.openrouter_catalog import OpenRouterCatalog
-from rag_server.application.providers.vercel_ai_gateway_catalog import (
+from ragson_server.application.connections.schemas import ConnectionDraft
+from ragson_server.application.providers.call_arguments import build_litellm_arguments
+from ragson_server.application.providers.model_listing import list_connection_models
+from ragson_server.application.providers.openrouter_catalog import OpenRouterCatalog
+from ragson_server.application.providers.vercel_ai_gateway_catalog import (
     VercelAIGatewayCatalogCache,
 )
-from rag_server.infrastructure.catalogs.schemas import ProviderCapability, ProviderType
-from rag_server.infrastructure.connections.credentials import (
+from ragson_server.infrastructure.catalogs.schemas import ProviderCapability, ProviderType
+from ragson_server.infrastructure.connections.credentials import (
     configured_model_price,
     parse_model_prices,
 )
-from rag_server.infrastructure.connections.errors import InvalidConnectionConfigurationError
-from rag_server.infrastructure.local_models.local_model_manager import LocalModelManager
+from ragson_server.infrastructure.connections.errors import InvalidConnectionConfigurationError
+from ragson_server.infrastructure.local_models.local_model_manager import LocalModelManager
 from tests.test_compatible_provider_connections import ZAI_API_BASE
 from tests.test_provider_connections import CATALOG_REFRESH, make_provider_client
 

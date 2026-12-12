@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from rag_sdk.strategies.catalog import (
+from ragson_sdk.strategies.catalog import (
     ALL_STRATEGY_REQUIREMENTS,
     REQUIREMENT_UNAVAILABLE_REASONS,
     STRATEGY_CLASSES,
@@ -10,7 +10,7 @@ from rag_sdk.strategies.catalog import (
     unavailable_reason,
     unmet_requirements,
 )
-from rag_sdk.strategies.schemas import (
+from ragson_sdk.strategies.schemas import (
     STRATEGY_PARAMETER_MODELS,
     HybridBM25Parameters,
     RAGResult,
@@ -18,13 +18,13 @@ from rag_sdk.strategies.schemas import (
     StrategyParameterSet,
     StrategyRequirement,
 )
-from rag_sdk.testing.language_models import RELEVANT_VERDICT_COUNT
-from rag_server.application.strategies.builders import registry as strategy_registry
-from rag_server.application.strategies.builders.registry import (
+from ragson_sdk.testing.language_models import RELEVANT_VERDICT_COUNT
+from ragson_server.application.strategies.builders import registry as strategy_registry
+from ragson_server.application.strategies.builders.registry import (
     STRATEGY_BUILDERS,
     ensure_registries_agree,
 )
-from rag_server.application.strategies.errors import StrategyRegistriesDisagreeError
+from ragson_server.application.strategies.errors import StrategyRegistriesDisagreeError
 from tests.conftest import build_ingested_harness
 from tests.test_api_e2e import (
     contender,

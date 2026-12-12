@@ -4,32 +4,32 @@ import httpx
 import pytest
 from openai import APIError
 
-from rag_sdk.core.call_attempts import CallAttempts
-from rag_sdk.embeddings.errors import EmbeddingCountMismatchError, EmbeddingRequestError
-from rag_sdk.embeddings.schemas import EmbeddingRequest
-from rag_sdk.evaluation.errors import AnswerJudgeError
-from rag_sdk.evaluation.evaluators.decision_answer_judge import DecisionAnswerJudge
-from rag_sdk.evaluation.schemas import AnswerJudgmentRequest
-from rag_sdk.integrations.litellm.decision_model import LiteLLMDecisionModel
-from rag_sdk.integrations.litellm.embedding_model import LiteLLMEmbeddingModel
-from rag_sdk.integrations.litellm.language_model import LiteLLMLanguageModel, to_tool_call
-from rag_sdk.integrations.litellm.runtime import get_litellm
-from rag_sdk.integrations.litellm.schemas import LiteLLMCallArguments
-from rag_sdk.language_models.errors import (
+from ragson_sdk.core.call_attempts import CallAttempts
+from ragson_sdk.embeddings.errors import EmbeddingCountMismatchError, EmbeddingRequestError
+from ragson_sdk.embeddings.schemas import EmbeddingRequest
+from ragson_sdk.evaluation.errors import AnswerJudgeError
+from ragson_sdk.evaluation.evaluators.decision_answer_judge import DecisionAnswerJudge
+from ragson_sdk.evaluation.schemas import AnswerJudgmentRequest
+from ragson_sdk.integrations.litellm.decision_model import LiteLLMDecisionModel
+from ragson_sdk.integrations.litellm.embedding_model import LiteLLMEmbeddingModel
+from ragson_sdk.integrations.litellm.language_model import LiteLLMLanguageModel, to_tool_call
+from ragson_sdk.integrations.litellm.runtime import get_litellm
+from ragson_sdk.integrations.litellm.schemas import LiteLLMCallArguments
+from ragson_sdk.language_models.errors import (
     LanguageModelRateLimitError,
     LanguageModelRequestError,
     MalformedToolArgumentsError,
 )
-from rag_sdk.language_models.schemas import ChatMessage, CompletionRequest, ToolSpec
-from rag_server.application.providers.call_arguments import build_litellm_arguments
-from rag_server.infrastructure.catalogs.schemas import (
+from ragson_sdk.language_models.schemas import ChatMessage, CompletionRequest, ToolSpec
+from ragson_server.application.providers.call_arguments import build_litellm_arguments
+from ragson_server.infrastructure.catalogs.schemas import (
     ProviderCapability,
     ProviderConnection,
     ProviderCredentials,
     ProviderType,
 )
-from rag_server.infrastructure.connections.errors import MissingApiKeyError
-from rag_server.infrastructure.connections.schemas import ConnectionSource
+from ragson_server.infrastructure.connections.errors import MissingApiKeyError
+from ragson_server.infrastructure.connections.schemas import ConnectionSource
 
 SECRET_API_KEY = "sk-test-secret"
 CALL_ARGUMENTS = LiteLLMCallArguments(
@@ -163,7 +163,7 @@ def make_rate_limit_error(retry_after: str) -> Exception:
 
 
 def test_a_retry_waits_the_time_the_provider_asks_for(mocker):
-    sleep = mocker.patch("rag_sdk.integrations.litellm.retries.time.sleep")
+    sleep = mocker.patch("ragson_sdk.integrations.litellm.retries.time.sleep")
     mocker.patch(
         "litellm.completion",
         side_effect=[make_rate_limit_error("3"), completion_response()],

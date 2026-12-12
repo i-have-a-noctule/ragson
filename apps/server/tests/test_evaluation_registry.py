@@ -1,4 +1,4 @@
-from rag_server.application.evaluation.registry import (
+from ragson_server.application.evaluation.registry import (
     GATE_BUILDERS,
     METRIC_BUILDERS,
     EvaluationBuildContext,

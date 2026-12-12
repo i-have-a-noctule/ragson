@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 
-from rag_server.infrastructure.app_database.schemas import McpClientRecord
-from rag_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
+from ragson_server.infrastructure.app_database.schemas import McpClientRecord
+from ragson_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
 
 FIRST_CALL = datetime(2026, 12, 8, 9, tzinfo=UTC)
 LATEST_CALL = datetime(2026, 12, 10, 9, tzinfo=UTC)

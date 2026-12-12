@@ -2,7 +2,7 @@
 import starlight from "@astrojs/starlight";
 import { defineConfig } from "astro/config";
 
-// The landing is src/pages/index.astro. Starlight stays set up for the documentation, which has no pages yet.
+// The landing is src/pages/index.astro. Starlight renders the documentation in src/content/docs/.
 export default defineConfig({
 	integrations: [
 		starlight({

@@ -5,25 +5,25 @@ from pathlib import Path
 import pytest
 from sqlalchemy import create_engine, inspect, text
 
-from rag_sdk.knowledge.errors import UnknownKnowledgeBaseError
-from rag_server.application.knowledge_bases.service import existing_concept_paths
-from rag_server.application.testsets.errors import (
+from ragson_sdk.knowledge.errors import UnknownKnowledgeBaseError
+from ragson_server.application.knowledge_bases.service import existing_concept_paths
+from ragson_server.application.testsets.errors import (
     EmptyTestsetSelectionError,
     TestsetNotAssignedError,
     UnknownExperimentCasesError,
 )
-from rag_server.application.testsets.schemas import KnowledgeBaseAssignment
-from rag_server.application.testsets.service import TestsetService, select_experiment_cases
-from rag_server.infrastructure.app_database.errors import (
+from ragson_server.application.testsets.schemas import KnowledgeBaseAssignment
+from ragson_server.application.testsets.service import TestsetService, select_experiment_cases
+from ragson_server.infrastructure.app_database.errors import (
     UnknownTestsetCaseError,
     UnknownTestsetError,
 )
-from rag_server.infrastructure.app_database.schemas import (
+from ragson_server.infrastructure.app_database.schemas import (
     Testset,
     TestsetCase,
     TestsetSummaryQuery,
 )
-from rag_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
+from ragson_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
 from tests.conftest import DEMO_KNOWLEDGE_BASE_ID, write_demo_bundle
 from tests.test_api_e2e import make_client
 

@@ -1,6 +1,6 @@
 /*
  * The vendor marks of the site: the official SVGs in public/logos, copied from the console
- * (apps/web-frontend-ui/public/logos). A "mono" mark is drawn in the current text colour, so black
+ * (apps/console/public/logos). A "mono" mark is drawn in the current text colour, so black
  * ink stays visible on the dark page; a "color" mark keeps its own colours. The tones match the
  * console's provider-logos.ts, storage-logos.ts and mcp-hosts.ts.
  */
@@ -78,7 +78,7 @@ export function logoHtml(key: LogoKey, className = ""): string {
 }
 
 /**
- * The provider types of the server's provider catalog (apps/server/src/rag_server/infrastructure/
+ * The provider types of the server's provider catalog (apps/server/src/ragson_server/infrastructure/
  * catalogs/provider_catalog.py), with its display names and in its order. A type with no official
  * mark in public/logos shows a Ragson icon instead.
  */

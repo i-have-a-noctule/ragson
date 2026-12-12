@@ -4,21 +4,21 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from rag_server.api.auth.cookies import SESSION_COOKIE_NAME
-from rag_server.api.auth.dependencies import require_admin
-from rag_server.application.auth.service import AdminAuthService, utc_now
-from rag_server.application.auth.setup_token import SetupTokenHolder
-from rag_server.application.jobs.registry import JobRegistry
-from rag_server.composition import (
+from ragson_server.api.auth.cookies import SESSION_COOKIE_NAME
+from ragson_server.api.auth.dependencies import require_admin
+from ragson_server.application.auth.service import AdminAuthService, utc_now
+from ragson_server.application.auth.setup_token import SetupTokenHolder
+from ragson_server.application.jobs.registry import JobRegistry
+from ragson_server.composition import (
     get_admin_auth_service,
     get_admin_setup,
     get_experiments_registry,
     get_settings,
 )
-from rag_server.infrastructure.auth.password_hasher import BcryptPasswordHasher
-from rag_server.infrastructure.auth.session_tokens import SessionTokenCodec
-from rag_server.infrastructure.auth.sqlite.admin_account_store import SQLiteAdminAccountStore
-from rag_server.main import create_app
+from ragson_server.infrastructure.auth.password_hasher import BcryptPasswordHasher
+from ragson_server.infrastructure.auth.session_tokens import SessionTokenCodec
+from ragson_server.infrastructure.auth.sqlite.admin_account_store import SQLiteAdminAccountStore
+from ragson_server.main import create_app
 from tests.conftest import build_harness, install_app_overrides
 
 FAST_BCRYPT_COST = 4

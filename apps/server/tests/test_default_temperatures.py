@@ -1,13 +1,13 @@
 import pytest
 
-from rag_sdk.integrations.litellm.temperature_support import accepts_temperature
-from rag_sdk.strategies.schemas import (
+from ragson_sdk.integrations.litellm.temperature_support import accepts_temperature
+from ragson_sdk.strategies.schemas import (
     DEFAULT_ANSWER_TEMPERATURE,
     DEFAULT_ENRICHMENT_TEMPERATURE,
     StrategyParameterSet,
 )
-from rag_server.application.providers.schemas import DefaultTemperatures
-from rag_server.application.strategies.temperatures import with_default_temperatures
+from ragson_server.application.providers.schemas import DefaultTemperatures
+from ragson_server.application.strategies.temperatures import with_default_temperatures
 from tests.test_api_e2e import (
     contender,
     demo_experiment_request,

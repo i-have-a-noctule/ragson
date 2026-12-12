@@ -1,22 +1,22 @@
 from pathlib import Path
 from typing import override
 
-from rag_sdk.chunks.building import retrieved
-from rag_sdk.chunks.schemas import RetrievedChunk
-from rag_sdk.core.schemas import DEFAULT_INDEX_ID
-from rag_sdk.ingestion.schemas import IngestionRequest
-from rag_sdk.retrieval.base import Retriever
-from rag_sdk.retrieval.retrievers.graph import GraphRetriever
-from rag_sdk.retrieval.retrievers.vector import VectorRetriever
-from rag_sdk.retrieval.schemas import (
+from ragson_sdk.chunks.building import retrieved
+from ragson_sdk.chunks.schemas import RetrievedChunk
+from ragson_sdk.core.schemas import DEFAULT_INDEX_ID
+from ragson_sdk.ingestion.schemas import IngestionRequest
+from ragson_sdk.retrieval.base import Retriever
+from ragson_sdk.retrieval.retrievers.graph import GraphRetriever
+from ragson_sdk.retrieval.retrievers.vector import VectorRetriever
+from ragson_sdk.retrieval.schemas import (
     DEFAULT_GRAPH_SEED_CHUNK_COUNT,
     GraphExpansionDetails,
     Ranking,
     RetrievalRequest,
     RetrieverName,
 )
-from rag_sdk.vector_stores.naming import CollectionNamer
-from rag_sdk.vector_stores.schemas import ChunkFetchRequest
+from ragson_sdk.vector_stores.naming import CollectionNamer
+from ragson_sdk.vector_stores.schemas import ChunkFetchRequest
 from tests.conftest import (
     DEMO_KNOWLEDGE_BASE_ID,
     TestHarness,

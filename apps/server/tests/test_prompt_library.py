@@ -3,15 +3,15 @@ from pathlib import Path
 
 import pytest
 
-from rag_server.application.infrastructure.app_data import copy_app_data
-from rag_server.application.prompts.errors import (
+from ragson_server.application.infrastructure.app_data import copy_app_data
+from ragson_server.application.prompts.errors import (
     BuiltInPromptReadOnlyError,
     PromptNameTakenError,
     UnknownAnswerApproachError,
 )
-from rag_server.application.prompts.schemas import AnswerApproachChoice, PromptWrite
-from rag_server.application.prompts.service import PromptLibraryService
-from rag_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
+from ragson_server.application.prompts.schemas import AnswerApproachChoice, PromptWrite
+from ragson_server.application.prompts.service import PromptLibraryService
+from ragson_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
 from tests.test_api_e2e import make_experiment_client
 
 LEGAL_TONE = PromptWrite(

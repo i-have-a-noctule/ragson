@@ -1,10 +1,10 @@
 from datetime import UTC, datetime
 
-from rag_sdk.chunking.schemas import FixedSizeChunking
-from rag_sdk.embedding_batches.schemas import EmbeddingBatchClientName, EmbeddingBatchHandle
-from rag_sdk.ingestion.schemas import EmbeddingBatchCheckpoint
-from rag_server.infrastructure.app_database.schemas import PendingIndexBuild
-from rag_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
+from ragson_sdk.chunking.schemas import FixedSizeChunking
+from ragson_sdk.embedding_batches.schemas import EmbeddingBatchClientName, EmbeddingBatchHandle
+from ragson_sdk.ingestion.schemas import EmbeddingBatchCheckpoint
+from ragson_server.infrastructure.app_database.schemas import PendingIndexBuild
+from ragson_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
 
 PENDING_BUILD = PendingIndexBuild(
     knowledge_base_id="demo_kb",

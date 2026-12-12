@@ -15,9 +15,9 @@ resolution-markers = [
 
 [manifest]
 members = [
-    "rag-architectures",
-    "rag-sdk",
-    "rag-server",
+    "ragson",
+    "ragson-sdk",
+    "ragson-server",
 ]
 
 [[package]]
@@ -3376,11 +3376,25 @@ wheels = [
 ]
 
 [[package]]
-name = "rag-architectures"
+name = "rag-fact-checker"
+version = "0.1.5"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "easydict" },
+    { name = "openai" },
+    { name = "python-dotenv" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/bd/a8/070a4dd49a3d8b919f84d691f5528ce75bd7db2ad57149e58ecf9e2a7913/rag_fact_checker-0.1.5.tar.gz", hash = "sha256:b4c449ef73751b71aec00cfa09141980dad9e7e828fd42429a4d4c51863c8ecf", size = 67405 }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/e1/65/f26e6c04b0e90edc6d39ea3cdfaff09c63db0d61126cd62bb70cfef91499/rag_fact_checker-0.1.5-py3-none-any.whl", hash = "sha256:b9ac38616756e009fc4129948c20059db10132fe2632c859434bcdd6731455ed", size = 87439 },
+]
+
+[[package]]
+name = "ragson"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
-    { name = "rag-server" },
+    { name = "ragson-server" },
 ]
 
 [package.dev-dependencies]
@@ -3396,7 +3410,7 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "rag-server", editable = "apps/server" }]
+requires-dist = [{ name = "ragson-server", editable = "apps/server" }]
 
 [package.metadata.requires-dev]
 dev = [
@@ -3411,23 +3425,9 @@ dev = [
 ]
 
 [[package]]
-name = "rag-fact-checker"
-version = "0.1.5"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "easydict" },
-    { name = "openai" },
-    { name = "python-dotenv" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/bd/a8/070a4dd49a3d8b919f84d691f5528ce75bd7db2ad57149e58ecf9e2a7913/rag_fact_checker-0.1.5.tar.gz", hash = "sha256:b4c449ef73751b71aec00cfa09141980dad9e7e828fd42429a4d4c51863c8ecf", size = 67405 }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/e1/65/f26e6c04b0e90edc6d39ea3cdfaff09c63db0d61126cd62bb70cfef91499/rag_fact_checker-0.1.5-py3-none-any.whl", hash = "sha256:b9ac38616756e009fc4129948c20059db10132fe2632c859434bcdd6731455ed", size = 87439 },
-]
-
-[[package]]
-name = "rag-sdk"
+name = "ragson-sdk"
 version = "0.1.0"
-source = { editable = "packages/rag-sdk" }
+source = { editable = "packages/sdk" }
 dependencies = [
     { name = "markdown-it-py" },
     { name = "pydantic" },
@@ -3540,7 +3540,7 @@ requires-dist = [
     { name = "python-frontmatter", specifier = ">=1.1.0" },
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "qdrant-client", marker = "extra == 'qdrant'", specifier = ">=1.19.1" },
-    { name = "rag-sdk", extras = ["anydoc", "chroma", "html", "lettucedetect", "litellm", "local-models", "memgraph", "neo4j", "okf-validation", "openrouter", "pgvector", "pinecone", "pydantic-ai", "qdrant", "topic-clustering", "vercel-ai-gateway", "weaviate"], marker = "extra == 'all'", editable = "packages/rag-sdk" },
+    { name = "ragson-sdk", extras = ["anydoc", "chroma", "html", "lettucedetect", "litellm", "local-models", "memgraph", "neo4j", "okf-validation", "openrouter", "pgvector", "pinecone", "pydantic-ai", "qdrant", "topic-clustering", "vercel-ai-gateway", "weaviate"], marker = "extra == 'all'", editable = "packages/sdk" },
     { name = "scikit-learn", marker = "extra == 'topic-clustering'", specifier = ">=1.9.1,<2" },
     { name = "sentence-transformers", marker = "extra == 'local-models'", specifier = ">=6.1.0" },
     { name = "sqlalchemy", marker = "extra == 'pgvector'", specifier = ">=2.1.5" },
@@ -3551,7 +3551,7 @@ requires-dist = [
 provides-extras = ["chroma", "qdrant", "pgvector", "pinecone", "weaviate", "neo4j", "litellm", "local-models", "lettucedetect", "all", "anydoc", "html", "topic-clustering", "okf-validation", "pydantic-ai", "openrouter", "vercel-ai-gateway", "memgraph"]
 
 [[package]]
-name = "rag-server"
+name = "ragson-server"
 version = "0.1.0"
 source = { editable = "apps/server" }
 dependencies = [
@@ -3564,7 +3564,7 @@ dependencies = [
     { name = "pydantic-settings" },
     { name = "pyjwt" },
     { name = "python-multipart" },
-    { name = "rag-sdk", extra = ["all"] },
+    { name = "ragson-sdk", extra = ["all"] },
     { name = "sqlalchemy" },
     { name = "torch", version = "2.14.1", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'linux'" },
     { name = "torch", version = "2.14.1+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform == 'linux'" },
@@ -3582,7 +3582,7 @@ requires-dist = [
     { name = "pydantic-settings", specifier = ">=2.7.0" },
     { name = "pyjwt", specifier = ">=2.15.1" },
     { name = "python-multipart", specifier = ">=0.0.20" },
-    { name = "rag-sdk", extras = ["all"], editable = "packages/rag-sdk" },
+    { name = "ragson-sdk", extras = ["all"], editable = "packages/sdk" },
     { name = "sqlalchemy", specifier = ">=2.1.5" },
     { name = "torch", marker = "sys_platform != 'linux'", specifier = "==2.14.1" },
     { name = "torch", marker = "sys_platform == 'linux'", specifier = "==2.14.1", index = "https://download.pytorch.org/whl/cpu" },

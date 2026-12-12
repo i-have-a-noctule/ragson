@@ -2,16 +2,16 @@ from collections.abc import Iterable
 
 import pytest
 
-from rag_sdk.chunks.schemas import ConceptFilter, RetrievedChunk
-from rag_sdk.lexical_stores.schemas import LexicalColumnWeights
-from rag_sdk.retrieval.errors import ConceptFilterUnsupportedError
-from rag_sdk.retrieval.retrievers.bm25 import BM25Retriever
-from rag_sdk.retrieval.retrievers.graph import GraphRetriever
-from rag_sdk.retrieval.retrievers.vector import VectorRetriever
-from rag_sdk.retrieval.schemas import RetrievalRequest
-from rag_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME
-from rag_sdk.vector_stores.naming import CollectionNamer, collection_name_for
-from rag_sdk.vector_stores.schemas import LEGACY_RECORD_FORMAT_VERSION
+from ragson_sdk.chunks.schemas import ConceptFilter, RetrievedChunk
+from ragson_sdk.lexical_stores.schemas import LexicalColumnWeights
+from ragson_sdk.retrieval.errors import ConceptFilterUnsupportedError
+from ragson_sdk.retrieval.retrievers.bm25 import BM25Retriever
+from ragson_sdk.retrieval.retrievers.graph import GraphRetriever
+from ragson_sdk.retrieval.retrievers.vector import VectorRetriever
+from ragson_sdk.retrieval.schemas import RetrievalRequest
+from ragson_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME
+from ragson_sdk.vector_stores.naming import CollectionNamer, collection_name_for
+from ragson_sdk.vector_stores.schemas import LEGACY_RECORD_FORMAT_VERSION
 from tests.conftest import (
     DEMO_HYBRID_CONCEPT_PATH,
     DEMO_KNOWLEDGE_BASE_ID,

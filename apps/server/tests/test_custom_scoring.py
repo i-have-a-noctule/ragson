@@ -3,24 +3,24 @@ from typing import override
 
 import pytest
 
-from rag_sdk.evaluation.base import CustomEvaluator
-from rag_sdk.evaluation.errors import CustomEvaluatorError
-from rag_sdk.evaluation.evaluators.decision_custom_evaluator import DecisionCustomEvaluator
-from rag_sdk.evaluation.schemas import (
+from ragson_sdk.evaluation.base import CustomEvaluator
+from ragson_sdk.evaluation.errors import CustomEvaluatorError
+from ragson_sdk.evaluation.evaluators.decision_custom_evaluator import DecisionCustomEvaluator
+from ragson_sdk.evaluation.schemas import (
     AnswerEvaluation,
     CustomEvaluationRequest,
     CustomEvaluationResult,
     CustomEvaluatorName,
     EvaluationCase,
 )
-from rag_server.application.evaluation.custom_scoring import (
+from ragson_server.application.evaluation.custom_scoring import (
     NO_CUSTOM_SCORING,
     CustomScoring,
     CustomScoringRequest,
 )
-from rag_server.application.evaluators.schemas import StoredEvaluator
-from rag_server.application.jobs.contenders import custom_scoring_for
-from rag_server.application.jobs.errors import CustomEvaluatorsNeedDecisionModelError
+from ragson_server.application.evaluators.schemas import StoredEvaluator
+from ragson_server.application.jobs.contenders import custom_scoring_for
+from ragson_server.application.jobs.errors import CustomEvaluatorsNeedDecisionModelError
 from tests.conftest import build_harness
 from tests.test_api_e2e import (
     contender,

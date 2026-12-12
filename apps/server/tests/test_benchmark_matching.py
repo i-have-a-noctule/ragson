@@ -3,21 +3,21 @@ from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
-from rag_server.application.providers import connection_testing
-from rag_server.application.providers.benchmark_matching import openrouter_model_ids
-from rag_server.application.providers.model_listing import list_models
-from rag_server.application.providers.openrouter_catalog import OpenRouterCatalogCache
-from rag_server.application.providers.schemas import OpenRouterCatalog, VercelAIGatewayCatalog
-from rag_server.config import Settings
-from rag_server.infrastructure.catalogs.provider_catalog import provider_type_spec
-from rag_server.infrastructure.catalogs.schemas import (
+from ragson_server.application.providers import connection_testing
+from ragson_server.application.providers.benchmark_matching import openrouter_model_ids
+from ragson_server.application.providers.model_listing import list_models
+from ragson_server.application.providers.openrouter_catalog import OpenRouterCatalogCache
+from ragson_server.application.providers.schemas import OpenRouterCatalog, VercelAIGatewayCatalog
+from ragson_server.config import Settings
+from ragson_server.infrastructure.catalogs.provider_catalog import provider_type_spec
+from ragson_server.infrastructure.catalogs.schemas import (
     ProviderCapability,
     ProviderConnection,
     ProviderCredentials,
     ProviderType,
 )
-from rag_server.infrastructure.connections.errors import ModelCatalogUnavailableError
-from rag_server.infrastructure.connections.schemas import ConnectionSource, OpenRouterModelInfo
+from ragson_server.infrastructure.connections.errors import ModelCatalogUnavailableError
+from ragson_server.infrastructure.connections.schemas import ConnectionSource, OpenRouterModelInfo
 
 CATALOG_DAY = date(2026, 10, 23)
 OPUS = OpenRouterModelInfo(

@@ -1,0 +1,13 @@
+from typing import override
+
+from ragson_sdk.chunking.base import Chunker
+from ragson_sdk.chunking.schemas import ChunkerName, TextSection, TextSplit
+from ragson_sdk.knowledge.schemas import ConceptDoc
+
+
+class WholeDocumentChunker(Chunker):
+    name = ChunkerName.WHOLE_DOC
+
+    @override
+    def _split(self, concept: ConceptDoc) -> TextSplit:
+        return TextSplit(sections=(TextSection(text=concept.body),))

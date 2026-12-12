@@ -1,0 +1,266 @@
+import sqlite3
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import pytest
+
+from ragson_sdk.chunks.schemas import Chunk, ConceptAttributes, ConceptFilter
+from ragson_sdk.integrations.sqlite_fts5.lexical_store import SqliteFts5LexicalStore
+from ragson_sdk.integrations.sqlite_fts5.schema import match_expression
+from ragson_sdk.lexical.schemas import TextLanguage
+from ragson_sdk.lexical_stores.schemas import (
+    LexicalCollectionManifest,
+    LexicalColumnWeights,
+    LexicalCopyRequest,
+    LexicalDeletionRequest,
+    LexicalSearchRequest,
+    LexicalUpsertRequest,
+)
+
+COLLECTION = "knowledge_base_demo_0123456789"
+LEGACY_RECORDS_TABLE = """
+CREATE TABLE lexical_records (
+    row_id INTEGER PRIMARY KEY,
+    collection TEXT NOT NULL,
+    chunk_id TEXT NOT NULL,
+    concept_type TEXT,
+    status TEXT NOT NULL,
+    trust_tier TEXT NOT NULL,
+    tags_json TEXT NOT NULL,
+    stale_after_timestamp REAL NOT NULL,
+    chunk_json TEXT NOT NULL,
+    UNIQUE (collection, chunk_id)
+)"""
+
+
+def _chunk(
+    chunk_id: str,
+    text: str,
+    *,
+    heading_path: str | None = None,
+    concept: ConceptAttributes | None = None,
+    concept_path: str | None = None,
+) -> Chunk:
+    return Chunk(
+        chunk_id=chunk_id,
+        knowledge_base_id="demo",
+        concept_path=concept_path or f"concepts/{chunk_id}.md",
+        ordinal=0,
+        heading_path=heading_path,
+        text=text,
+        content_hash=chunk_id,
+        concept=concept or ConceptAttributes(),
+    )
+
+
+@pytest.fixture
+def store(tmp_path: Path):
+    lexical_store = SqliteFts5LexicalStore(database_path=tmp_path / "lexical.sqlite3")
+    yield lexical_store
+    lexical_store.close()
+
+
+def _upsert(
+    store: SqliteFts5LexicalStore,
+    *chunks: Chunk,
+    language: TextLanguage = TextLanguage.ENGLISH,
+) -> None:
+    store.upsert(LexicalUpsertRequest(collection=COLLECTION, language=language, chunks=chunks))
+
+
+def _search_ids(store: SqliteFts5LexicalStore, query: str, **options: object) -> list[str]:
+    request = LexicalSearchRequest.model_validate(
+        {"collection": COLLECTION, "query": query, "top_k": 10, **options}
+    )
+    return [chunk.chunk_id for chunk in store.search(request)]
+
+
+def test_reports_reachable_and_its_sqlite_version(store: SqliteFts5LexicalStore):
+    assert store.is_reachable()
+    assert store.server_version()
+
+
+def test_upsert_of_the_same_chunk_twice_keeps_one_row(store: SqliteFts5LexicalStore):
+    _upsert(store, _chunk("a", "solar panels"))
+    _upsert(store, _chunk("a", "wind turbines"))
+
+    described = store.describe_collection(COLLECTION)
+    assert described is not None
+    assert described.chunk_count == 1
+    assert _search_ids(store, "wind") == ["a"]
+    assert _search_ids(store, "solar") == []
+
+
+def test_search_ranks_by_bm25_with_scores_in_the_unit_interval(store: SqliteFts5LexicalStore):
+    _upsert(
+        store,
+        _chunk("strong", "solar solar solar energy"),
+        _chunk("weak", "solar energy is one of many energy sources among others"),
+        _chunk("none", "coal mining"),
+    )
+
+    results = store.search(LexicalSearchRequest(collection=COLLECTION, query="solar", top_k=10))
+
+    assert [chunk.chunk_id for chunk in results] == ["strong", "weak"]
+    assert results[0].score == 1.0
+    assert 0 < results[1].score < 1
+
+
+def test_english_collections_stem_words(store: SqliteFts5LexicalStore):
+    _upsert(store, _chunk("a", "running the panels"))
+
+    assert _search_ids(store, "run panel") == ["a"]
+
+
+def test_fts5_syntax_in_the_query_is_plain_text(store: SqliteFts5LexicalStore):
+    _upsert(store, _chunk("a", "solar near wind"))
+
+    assert _search_ids(store, 'solar* NEAR("wind" OR) -"coal') == ["a"]
+    assert _search_ids(store, '"*") (') == []
+
+
+def test_match_expression_quotes_each_word():
+    assert match_expression('solar "wind"*') == '"solar" OR "wind"'
+    assert match_expression("?!") is None
+
+
+def test_column_weights_change_the_order(store: SqliteFts5LexicalStore):
+    _upsert(
+        store,
+        _chunk("in_text", "battery storage"),
+        _chunk("in_heading", "other words here", heading_path="Battery"),
+    )
+
+    heading_first = _search_ids(
+        store, "battery", column_weights=LexicalColumnWeights(text=0.1, heading=10)
+    )
+    text_only = _search_ids(store, "battery", column_weights=LexicalColumnWeights(heading=0))
+
+    assert heading_first == ["in_heading", "in_text"]
+    assert text_only == ["in_text"]
+
+
+def test_concept_filter_runs_in_sql(store: SqliteFts5LexicalStore):
+    yesterday = datetime.now(UTC) - timedelta(days=1)
+    _upsert(
+        store,
+        _chunk("guide", "solar", concept=ConceptAttributes(concept_type="guide", tags=("pv",))),
+        _chunk("faq", "solar", concept=ConceptAttributes(concept_type="faq", tags=("wind",))),
+        _chunk("stale", "solar", concept=ConceptAttributes(stale_after=yesterday)),
+    )
+
+    by_type = _search_ids(store, "solar", concept_filter=ConceptFilter(concept_types=("faq",)))
+    by_tag = _search_ids(store, "solar", concept_filter=ConceptFilter(tags=("pv",)))
+    fresh = _search_ids(store, "solar", concept_filter=ConceptFilter(exclude_stale=True))
+
+    assert by_type == ["faq"]
+    assert by_tag == ["guide"]
+    assert sorted(fresh) == ["faq", "guide"]
+
+
+def test_root_folder_filter_runs_in_sql(store: SqliteFts5LexicalStore):
+    _upsert(
+        store,
+        _chunk("policy", "refund", concept_path="policies/refunds.md"),
+        _chunk("deal", "refund", concept_path="sales/deal.md"),
+        _chunk("readme", "refund", concept_path="readme.md"),
+    )
+
+    routed = _search_ids(store, "refund", concept_filter=ConceptFilter(root_folders=("policies",)))
+
+    assert routed == ["policy"]
+
+
+def test_a_store_without_the_root_folder_column_gets_it_filled(tmp_path: Path):
+    database_path = tmp_path / "lexical.sqlite3"
+    chunk = _chunk("policy", "refund", concept_path="policies/refunds.md")
+    with sqlite3.connect(database_path) as connection:
+        connection.execute(LEGACY_RECORDS_TABLE)
+        connection.execute(
+            "INSERT INTO lexical_records (collection, chunk_id, status, trust_tier, tags_json, "
+            "stale_after_timestamp, chunk_json) VALUES (?, ?, 'stable', 'unverified', '[]', 0, ?)",
+            (COLLECTION, chunk.chunk_id, chunk.model_dump_json()),
+        )
+    connection.close()
+
+    SqliteFts5LexicalStore(database_path=database_path).close()
+
+    with sqlite3.connect(database_path) as connection:
+        stored_folders = connection.execute("SELECT root_folder FROM lexical_records").fetchall()
+    connection.close()
+    assert stored_folders == [("policies",)]
+
+
+def test_delete_chunks_removes_them_from_the_index(store: SqliteFts5LexicalStore):
+    _upsert(store, _chunk("a", "solar"), _chunk("b", "solar wind"))
+
+    store.delete_chunks(LexicalDeletionRequest(collection=COLLECTION, chunk_ids=("a",)))
+
+    assert _search_ids(store, "solar") == ["b"]
+
+
+def test_delete_collection_leaves_nothing(store: SqliteFts5LexicalStore):
+    _upsert(store, _chunk("a", "solar"))
+
+    store.delete_collection(COLLECTION)
+
+    assert store.list_collections() == ()
+    assert store.describe_collection(COLLECTION) is None
+    assert _search_ids(store, "solar") == []
+
+
+def test_manifest_and_data_survive_a_reopen(tmp_path: Path):
+    database_path = tmp_path / "lexical.sqlite3"
+    manifest = LexicalCollectionManifest(
+        last_ingested_at=datetime(2026, 12, 8, tzinfo=UTC), language=TextLanguage.SPANISH
+    )
+    first = SqliteFts5LexicalStore(database_path=database_path)
+    first.upsert(
+        LexicalUpsertRequest(
+            collection=COLLECTION,
+            language=TextLanguage.SPANISH,
+            chunks=(_chunk("a", "energía solar"),),
+            manifest=manifest,
+        )
+    )
+    first.close()
+
+    reopened = SqliteFts5LexicalStore(database_path=database_path)
+    described = reopened.describe_collection(COLLECTION)
+    found = reopened.search(LexicalSearchRequest(collection=COLLECTION, query="energia", top_k=5))
+    reopened.close()
+
+    assert described is not None
+    assert described.manifest == manifest
+    assert described.language is TextLanguage.SPANISH
+    assert [chunk.chunk_id for chunk in found] == ["a"]
+
+
+def test_copy_collection_builds_a_searchable_copy(store: SqliteFts5LexicalStore):
+    _upsert(store, _chunk("a", "solar"))
+
+    store.copy_collection(LexicalCopyRequest(source=COLLECTION, target="copy"))
+
+    copied = store.search(LexicalSearchRequest(collection="copy", query="solar", top_k=5))
+    assert [chunk.chunk_id for chunk in copied] == ["a"]
+    assert store.list_collections() == ("copy", COLLECTION)
+
+
+def test_clear_manifest_keeps_the_chunks(store: SqliteFts5LexicalStore):
+    store.upsert(
+        LexicalUpsertRequest(
+            collection=COLLECTION,
+            language=TextLanguage.ENGLISH,
+            chunks=(_chunk("a", "solar"),),
+            manifest=LexicalCollectionManifest(
+                last_ingested_at=datetime(2026, 12, 8, tzinfo=UTC), language=TextLanguage.ENGLISH
+            ),
+        )
+    )
+
+    store.clear_manifest(COLLECTION)
+
+    described = store.describe_collection(COLLECTION)
+    assert described is not None
+    assert described.manifest is None
+    assert described.chunk_count == 1

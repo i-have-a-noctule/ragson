@@ -1,6 +1,0 @@
-Order,Select,Año fiscal,Year end,2026 target,Zip code,Big id,Note
-A-1,yes,2025,2026,1200,02139,123456789012345678901234,plain
-A-2,no,2025,2026,980.5,10001,223456789012345678901234,pipe | inside
-
-A-3,yes,2026,2027,1500,94105,323456789012345678901234,This supplier note is deliberately very long so that the profile template has to cut it. This supplier note is deliberately very long so that the profile template has to cut it. This supplier note is deliberately very long so that the profile template has to cut it. 
-A-4,no,2026

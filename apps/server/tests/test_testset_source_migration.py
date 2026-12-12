@@ -1,7 +1,7 @@
 import sqlite3
 from datetime import UTC, datetime
 
-from rag_server.infrastructure.app_database.schemas import (
+from ragson_server.infrastructure.app_database.schemas import (
     QueryType,
     QueryTypeQuota,
     TestPlan,
@@ -10,7 +10,7 @@ from rag_server.infrastructure.app_database.schemas import (
     TestsetGenerationSummary,
     TestsetSummaryQuery,
 )
-from rag_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
+from ragson_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
 
 RECORDED_AT = "2026-10-01T09:00:00+00:00"
 LEGACY_SCHEMA = """

@@ -1,7 +1,7 @@
 /*
  * The agent section pairs each MCP host with a model provider it can run on, so the connect
  * command on the left and the chat on the right change together. The host labels and their setup
- * (a command or a config file) copy the console's apps/web-frontend-ui/src/features/mcp/model/
+ * (a command or a config file) copy the console's apps/console/src/features/mcp/model/
  * mcp-hosts.ts. The port is the default of `make up` and `make dev` (docker-compose.yml, Makefile).
  */
 import type { LogoKey } from "./logos";

@@ -6,25 +6,25 @@ from fastapi import Depends
 from fastapi.testclient import TestClient
 from structlog.testing import capture_logs
 
-from rag_sdk.chunking.schemas import RecursiveChunking
-from rag_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME
-from rag_sdk.testing.vector_stores import FakeVectorStore
-from rag_sdk.vector_stores.naming import collection_name_for
-from rag_server.api.experiments.dependencies import get_execution_for_selections
-from rag_server.api.knowledge_bases.dependencies import (
+from ragson_sdk.chunking.schemas import RecursiveChunking
+from ragson_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME
+from ragson_sdk.testing.vector_stores import FakeVectorStore
+from ragson_sdk.vector_stores.naming import collection_name_for
+from ragson_server.api.experiments.dependencies import get_execution_for_selections
+from ragson_server.api.knowledge_bases.dependencies import (
     get_index_build_pipeline,
     get_index_build_target,
 )
-from rag_server.application.connections.schemas import ConnectionDraft
-from rag_server.application.indexes.errors import IndexBuildInProgressError
-from rag_server.application.indexes.registry import IndexBuildRegistry
-from rag_server.application.indexes.schemas import IndexBuild, IndexBuildRequest
-from rag_server.application.indexes.service import start_index_build
-from rag_server.application.indexes.stores import VectorStoreTarget, VectorStoreTargets
-from rag_server.application.infrastructure.factory import InfrastructureFactory
-from rag_server.application.infrastructure.resolution import InfrastructureResolver
-from rag_server.composition import get_vector_store_targets
-from rag_server.infrastructure.connections.schemas import ConnectionState, ConnectionStatus
+from ragson_server.application.connections.schemas import ConnectionDraft
+from ragson_server.application.indexes.errors import IndexBuildInProgressError
+from ragson_server.application.indexes.registry import IndexBuildRegistry
+from ragson_server.application.indexes.schemas import IndexBuild, IndexBuildRequest
+from ragson_server.application.indexes.service import start_index_build
+from ragson_server.application.indexes.stores import VectorStoreTarget, VectorStoreTargets
+from ragson_server.application.infrastructure.factory import InfrastructureFactory
+from ragson_server.application.infrastructure.resolution import InfrastructureResolver
+from ragson_server.composition import get_vector_store_targets
+from ragson_server.infrastructure.connections.schemas import ConnectionState, ConnectionStatus
 from tests.conftest import (
     DEMO_KNOWLEDGE_BASE_ID,
     FAKE_CONNECTION_ID,

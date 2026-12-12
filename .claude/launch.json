@@ -2,58 +2,58 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "rag-server",
+      "name": "ragson-server",
       "runtimeExecutable": "uv",
       "runtimeArgs": [
         "run",
         "uvicorn",
-        "rag_server.main:app",
+        "ragson_server.main:app",
         "--reload",
         "--reload-dir",
         "apps/server/src",
         "--reload-dir",
-        "packages/rag-sdk/src"
+        "packages/sdk/src"
       ],
       "env": {
-        "PYTHONPATH": "packages/rag-sdk/src:apps/server/src"
+        "PYTHONPATH": "packages/sdk/src:apps/server/src"
       },
       "port": 8000
     },
     {
-      "name": "rag-server-browse",
+      "name": "ragson-server-browse",
       "runtimeExecutable": "uv",
       "runtimeArgs": [
         "run",
         "uvicorn",
-        "rag_server.main:app",
+        "ragson_server.main:app",
         "--reload",
         "--reload-dir",
         "apps/server/src",
         "--reload-dir",
-        "packages/rag-sdk/src"
+        "packages/sdk/src"
       ],
       "env": {
-        "PYTHONPATH": "packages/rag-sdk/src:apps/server/src",
+        "PYTHONPATH": "packages/sdk/src:apps/server/src",
         "BOOTSTRAP_ON_STARTUP": "false"
       },
       "port": 8000
     },
     {
-      "name": "web-frontend-ui",
+      "name": "console",
       "runtimeExecutable": "pnpm",
       "runtimeArgs": [
         "--filter",
-        "web-frontend-ui",
+        "console",
         "dev"
       ],
       "port": 5174
     },
     {
-      "name": "web-frontend-ui-5175",
+      "name": "console-5175",
       "runtimeExecutable": "pnpm",
       "runtimeArgs": [
         "--filter",
-        "web-frontend-ui",
+        "console",
         "exec",
         "vite",
         "dev",
@@ -64,27 +64,12 @@
       "port": 5175
     },
     {
-      "name": "ui-options-prototype",
-      "runtimeExecutable": "python3",
-      "runtimeArgs": [
-        "-m",
-        "http.server",
-        "5181",
-        "--bind",
-        "127.0.0.1",
-        "--directory",
-        "docs/plans/feat-experiments-runs-ui-options-061226-X"
-      ],
-      "port": 5181
-    },
-    {
       "name": "site",
-      "runtimeExecutable": "/opt/homebrew/opt/node@26/bin/node",
+      "runtimeExecutable": "pnpm",
       "runtimeArgs": [
-        "apps/site/node_modules/astro/bin/astro.mjs",
+        "--filter",
+        "site",
         "dev",
-        "--root",
-        "apps/site",
         "--port",
         "4321"
       ],
