@@ -292,6 +292,16 @@ export function ExperimentDetail({
 	const scoredAnswers = cases
 		.flatMap((caseResult) => caseResult.runs)
 		.filter((run) => run.status === "done").length;
+	const evaluators = evaluatorsOf(experiment);
+	const explainedCustomMetric =
+		search.explain !== undefined &&
+		!isOtherDrawerOpen &&
+		isCustomMetric(search.explain)
+			? {
+					label: customMetricLabel(search.explain, evaluators),
+					evaluator: evaluatorOfMetric(search.explain, evaluators),
+				}
+			: null;
 	const facts = [
 		knowledgeBase
 			? displayNameOf(knowledgeBase)
@@ -453,22 +463,7 @@ export function ExperimentDetail({
 						? null
 						: explainedTopicOf(search.explain)
 				}
-				customMetric={
-					search.explain !== undefined &&
-					!isOtherDrawerOpen &&
-					isCustomMetric(search.explain)
-						? {
-								label: customMetricLabel(
-									search.explain,
-									evaluatorsOf(experiment),
-								),
-								evaluator: evaluatorOfMetric(
-									search.explain,
-									evaluatorsOf(experiment),
-								),
-							}
-						: null
-				}
+				customMetric={explainedCustomMetric}
 				onTopicChange={openExplainer}
 				onClose={() => updateSearch({ explain: undefined })}
 			/>

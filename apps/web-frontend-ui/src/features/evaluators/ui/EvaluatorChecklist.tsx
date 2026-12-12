@@ -12,7 +12,10 @@ import {
 	MAXIMUM_EVALUATORS,
 	withChoiceToggled,
 } from "../model/evaluator-choices";
-import { EVALUATOR_SOURCE_LABELS } from "../model/evaluator-form";
+import {
+	EVALUATOR_SOURCE_LABELS,
+	evaluatorSummaryOf,
+} from "../model/evaluator-form";
 import type { EvaluatorChoice } from "../model/evaluator-types";
 
 interface EvaluatorChecklistProps {
@@ -52,7 +55,7 @@ export function EvaluatorChecklist({
 						key={`${evaluator.source}:${evaluator.evaluator_id}`}
 						isLight
 						title={evaluator.name}
-						meta={`${EVALUATOR_SOURCE_LABELS[evaluator.source]} · ${evaluator.description || evaluator.pass_criterion}`}
+						meta={`${EVALUATOR_SOURCE_LABELS[evaluator.source]} · ${evaluatorSummaryOf(evaluator)}`}
 						checked={isChecked}
 						disabled={isBlocked}
 						tooltip={

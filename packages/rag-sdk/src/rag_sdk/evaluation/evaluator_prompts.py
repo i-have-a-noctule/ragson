@@ -28,8 +28,10 @@ def unknown_placeholders(instruction: str) -> frozenset[str]:
 
 
 def missing_values(instruction: str, variables: EvaluatorVariables) -> frozenset[str]:
-    values = variables.model_dump()
-    return frozenset(name for name in placeholders_of(instruction) if values.get(name) is None)
+    values_by_name = variables.model_dump()
+    return frozenset(
+        name for name in placeholders_of(instruction) if values_by_name.get(name) is None
+    )
 
 
 def instruction_with_references(instruction: str) -> str:
@@ -41,11 +43,11 @@ def instruction_with_references(instruction: str) -> str:
 
 
 def referenced_values(instruction: str, variables: EvaluatorVariables) -> dict[str, str]:
-    values = variables.model_dump()
+    values_by_name = variables.model_dump()
     return {
         name: value
         for name in sorted(placeholders_of(instruction))
-        if isinstance(value := values.get(name), str)
+        if isinstance(value := values_by_name.get(name), str)
     }
 
 

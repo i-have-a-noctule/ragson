@@ -113,19 +113,18 @@ async def _index_build_report(
         and index.vector_store_connection_id == reference.vector_store_connection_id
     ]
     building = next((index for index in matches if index.status == INDEX_BUILDING), None)
-    index = building or (matches[0] if matches else None)
-    if index is None:
-        missing = IndexRow(
-            index_id=reference.index_id,
-            is_default=False,
-            status=INDEX_NOT_LISTED,
-            vector_store_connection_id=reference.vector_store_connection_id,
-        )
-        return index_build_report(
-            services, knowledge_base_id=knowledge_base_id, index=missing, status=INDEX_NOT_LISTED
-        )
+    index = building or next(iter(matches), None) or _unlisted_index(reference)
     return index_build_report(
         services, knowledge_base_id=knowledge_base_id, index=index, status=index.status
+    )
+
+
+def _unlisted_index(reference: IndexBuildReference) -> IndexRow:
+    return IndexRow(
+        index_id=reference.index_id,
+        is_default=False,
+        status=INDEX_NOT_LISTED,
+        vector_store_connection_id=reference.vector_store_connection_id,
     )
 
 

@@ -17,16 +17,15 @@ export const isChosen = (
 ): boolean => chosen.some((candidate) => isSameChoice(candidate, choice));
 
 /** Checks or unchecks one evaluator, in the order the user picks them. */
-export const withChoiceToggled = (
+export function withChoiceToggled(
 	chosen: readonly EvaluatorChoice[],
 	choice: EvaluatorChoice,
 	isChecked: boolean,
-): EvaluatorChoice[] =>
-	isChecked
-		? isChosen(chosen, choice)
-			? [...chosen]
-			: [...chosen, choice]
-		: chosen.filter((candidate) => !isSameChoice(candidate, choice));
+): EvaluatorChoice[] {
+	if (!isChecked)
+		return chosen.filter((candidate) => !isSameChoice(candidate, choice));
+	return isChosen(chosen, choice) ? [...chosen] : [...chosen, choice];
+}
 
 /** Two sets are the same when they hold the same evaluators, in any order. */
 export const isSameChoiceSet = (

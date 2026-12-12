@@ -25,6 +25,7 @@ import { useDeleteEvaluators } from "../api/evaluator-mutations";
 import { useEvaluators } from "../api/evaluator-queries";
 import {
 	EVALUATOR_SOURCE_LABELS,
+	evaluatorSummaryOf,
 	isSavedEvaluator,
 } from "../model/evaluator-form";
 import type { EvaluatorEntry } from "../model/evaluator-types";
@@ -46,11 +47,8 @@ const EVALUATOR_COLUMNS: DataTableColumn<EvaluatorEntry>[] = [
 						{evaluator.name}
 					</DataTableRowLink>
 				</span>
-				<p
-					className="data-table-meta"
-					title={evaluator.description || evaluator.pass_criterion}
-				>
-					{evaluator.description || evaluator.pass_criterion}
+				<p className="data-table-meta" title={evaluatorSummaryOf(evaluator)}>
+					{evaluatorSummaryOf(evaluator)}
 				</p>
 			</>
 		),

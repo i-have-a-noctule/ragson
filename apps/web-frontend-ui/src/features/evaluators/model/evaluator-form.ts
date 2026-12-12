@@ -149,3 +149,7 @@ export function evaluatorFormReturn(
 
 export const isSavedEvaluator = (evaluator: EvaluatorEntry): boolean =>
 	evaluator.source !== BUILT_IN_EVALUATOR_SOURCE;
+
+/** The description, or the pass criterion of an evaluator saved without one. */
+export const evaluatorSummaryOf = (evaluator: EvaluatorEntry): string =>
+	evaluator.description || evaluator.pass_criterion;
