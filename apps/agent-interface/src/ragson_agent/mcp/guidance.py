@@ -19,8 +19,8 @@ def compare_rag_configurations(
         if knowledge_base_id
         else (
             "2. Call get_knowledge_base. If none fits, read the inbox files in get_status, "
-            "then create_knowledge_base_draft, get_knowledge_base until the draft is ready, "
-            "give the user review_url, and publish_knowledge_base_draft."
+            "then upload_documents, get_knowledge_base until the draft is ready, give the user "
+            "review_url, and finish_draft with publish."
         )
     )
     return "\n".join(
@@ -32,11 +32,11 @@ def compare_rag_configurations(
             knowledge_base_step,
             "3. Call get_catalog, then build_index and get_job until ready. Build one index per "
             "chunking you want to compare.",
-            "4. Call get_testset. If none fits, create_testset, import_testset_file or "
-            "generate_testset (then get_job until completed).",
+            "4. Call get_testset. If none fits, create_testset with written cases, a file or "
+            "generate (then get_job until completed).",
             "5. Call get_catalog for the architectures and query enrichment. Choose the "
-            "contenders that answer the goal. To isolate one parameter, use "
-            "create_parameter_sweep; else create_experiment.",
+            "contenders that answer the goal, and call create_experiment. To isolate one "
+            "parameter, give one baseline contender and a sweep.",
             "6. Give the user tracking_url at once, then call get_job until the experiment "
             "finishes.",
             "7. Read the verdict, the standings and the price of quality in the report. Use "

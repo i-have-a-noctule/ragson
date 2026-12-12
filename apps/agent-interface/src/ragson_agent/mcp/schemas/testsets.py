@@ -1,6 +1,13 @@
+from typing import Annotated, Literal
+
 from pydantic import Field
 
-from ragson_agent.mcp.schemas.common import ApiReadModel, ProgressView, ToolOutput
+from ragson_agent.mcp.schemas.common import (
+    ApiReadModel,
+    ProgressView,
+    ProviderSelection,
+    ToolOutput,
+)
 
 
 class TestsetRow(ApiReadModel):
@@ -76,3 +83,47 @@ class TestsetGenerationView(ApiReadModel):
     cases_dropped: int = 0
     testset_id: str | None = None
     error: str | None = None
+
+
+TestsetDepth = Literal["quick", "balanced", "extensive"]
+
+
+class WrittenCases(ToolOutput):
+    """Questions and expected answers written for the knowledge base."""
+
+    kind: Literal["cases"] = "cases"
+    cases: list[TestsetCaseInput] = Field(min_length=1)
+    description: str = ""
+
+
+class TestsetFile(ToolOutput):
+    """A testset file (CSV or JSON) in the inbox."""
+
+    kind: Literal["file"] = "file"
+    inbox_path: str = Field(min_length=1, description="A CSV or JSON file in the inbox.")
+
+
+class GeneratedCases(ToolOutput):
+    """Cases a language model writes from the knowledge base. It runs as a job."""
+
+    kind: Literal["generate"] = "generate"
+    depth: TestsetDepth = "balanced"
+    language_model: ProviderSelection | None = None
+
+
+TestsetSource = Annotated[WrittenCases | TestsetFile | GeneratedCases, Field(discriminator="kind")]
+
+
+class TestsetEdit(ToolOutput):
+    name: str | None = Field(default=None, min_length=1)
+    description: str | None = None
+    knowledge_base_ids: list[str] | None = Field(
+        default=None, min_length=1, description="Assign the testset to these knowledge bases."
+    )
+    upsert_cases: list[TestsetCaseChange] = Field(
+        default_factory=list[TestsetCaseChange],
+        description="Cases without case_id are added; cases with case_id are changed.",
+    )
+    delete_case_ids: list[str] = Field(
+        default_factory=list[str], description="Cases to delete. This can not be undone."
+    )

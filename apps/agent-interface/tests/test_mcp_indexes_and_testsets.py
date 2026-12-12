@@ -74,9 +74,14 @@ async def test_a_completed_generation_links_its_testset(fake_api, mcp_client):
     async with mcp_client as client:
         generation = (
             await client.call_tool(
-                "generate_testset", {"knowledge_base_id": "docs", "depth": "quick"}
+                "create_testset",
+                {
+                    "name": "Generated",
+                    "knowledge_base_id": "docs",
+                    "source": {"kind": "generate", "depth": "quick"},
+                },
             )
-        ).structured_content
+        ).structured_content["result"]
 
     assert generation["testset_id"] == "t1"
     assert generation["is_finished"] is True
@@ -84,24 +89,38 @@ async def test_a_completed_generation_links_its_testset(fake_api, mcp_client):
     assert fake_api.json_sent("POST", "/testsets/generations") == {
         "knowledge_base_id": "docs",
         "depth": "quick",
+        "name": "Generated",
     }
 
 
 async def test_cases_without_an_id_are_added_and_with_an_id_are_changed(fake_api, mcp_client):
     fake_api.answer("POST", "/testsets/t1/cases", {"case_id": "c9"})
     fake_api.answer("PATCH", "/testsets/t1/cases/c1", {"case_id": "c1"})
+    fake_api.answer("DELETE", "/testsets/t1/cases/c2", None)
+    fake_api.answer(
+        "GET", "/testsets/t1", {"testset_id": "t1", "name": "Refunds", "source": "manual"}
+    )
 
     async with mcp_client as client:
-        await client.call_tool(
-            "upsert_testset_cases",
-            {
-                "testset_id": "t1",
-                "cases": [
-                    {"question": "Refund window?", "expected_answer": "30 days"},
-                    {"case_id": "c1", "category": "refunds"},
-                ],
-            },
-        )
+        detail = (
+            await client.call_tool(
+                "edit_testset",
+                {
+                    "testset_id": "t1",
+                    "edit": {
+                        "upsert_cases": [
+                            {"question": "Refund window?", "expected_answer": "30 days"},
+                            {"case_id": "c1", "category": "refunds"},
+                        ],
+                        "delete_case_ids": ["c2"],
+                    },
+                },
+            )
+        ).structured_content
+
+    assert detail["url"] == "http://ui.test/testsets/t1?tab=cases"
+    assert len(fake_api.sent("DELETE", "/testsets/t1/cases/c2")) == 1
+    assert fake_api.sent("PATCH", "/testsets/t1") == []
 
     assert fake_api.json_sent("POST", "/testsets/t1/cases") == {
         "question": "Refund window?",
@@ -166,16 +185,11 @@ async def test_indexes_are_built_read_and_deleted_per_vector_store(fake_api, mcp
             },
         )
         await client.call_tool(
-            "delete_indexes",
+            "delete",
             {
+                "kind": "indexes",
                 "knowledge_base_id": "docs",
-                "indexes": [
-                    {
-                        "index_id": "recursive-1000-200",
-                        "embedding_model": "small",
-                        "vector_store_connection_id": "env:qdrant",
-                    }
-                ],
+                "ids": ["small#recursive-1000-200@env:qdrant"],
             },
         )
 
@@ -271,3 +285,38 @@ async def test_a_testset_is_listed_read_or_exported(fake_api, mcp_client):
     assert listing["urls"] == {"t1": "http://ui.test/testsets/t1?tab=cases"}
     assert detail["case_count"] == 1
     assert exported["result"] == {"cases": []}
+
+
+async def test_a_testset_is_written_or_imported_for_one_knowledge_base(
+    fake_api, mcp_client, inbox_directory
+):
+    (inbox_directory / "cases.csv").write_text("question,expected_answer\nQ,A\n")
+    created = {"testset_id": "t1", "name": "Refunds", "source": "manual"}
+    fake_api.answer("POST", "/testsets", created, 201)
+    fake_api.answer("POST", "/testsets/import-file", created, 201)
+
+    async with mcp_client as client:
+        await client.call_tool(
+            "create_testset",
+            {
+                "name": "Refunds",
+                "knowledge_base_id": "docs",
+                "source": {
+                    "kind": "cases",
+                    "cases": [{"question": "Window?", "expected_answer": "30 days"}],
+                },
+            },
+        )
+        await client.call_tool(
+            "create_testset",
+            {
+                "name": "Refunds",
+                "knowledge_base_id": "docs",
+                "source": {"kind": "file", "inbox_path": "cases.csv"},
+            },
+        )
+
+    assert fake_api.json_sent("POST", "/testsets")["knowledge_base_ids"] == ["docs"]
+    upload = fake_api.sent("POST", "/testsets/import-file")[0].read()
+    assert b'filename="cases.csv"' in upload
+    assert b'name="knowledge_base_id"' in upload

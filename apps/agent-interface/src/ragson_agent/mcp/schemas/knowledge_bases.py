@@ -1,7 +1,14 @@
-from pydantic import BaseModel, Field, JsonValue, computed_field
+from typing import Annotated, Literal
+
+from pydantic import Field, JsonValue, computed_field
 
 from ragson_agent.mcp.index_references import IndexReference, index_delete_id
-from ragson_agent.mcp.schemas.common import ApiReadModel, ProgressView, ToolOutput
+from ragson_agent.mcp.schemas.common import (
+    ApiReadModel,
+    ProgressView,
+    ProviderSelection,
+    ToolOutput,
+)
 
 
 class KnowledgeBaseRow(ApiReadModel):
@@ -42,16 +49,6 @@ class IndexRow(ApiReadModel):
         return index_delete_id(
             IndexReference(self.index_id, self.embedding_model, self.vector_store_connection_id)
         )
-
-
-class IndexToDelete(BaseModel):
-    index_id: str = Field(min_length=1, description="An index id from list_indexes.")
-    embedding_model: str = Field(
-        min_length=1, description="The embedding model of that index, from list_indexes."
-    )
-    vector_store_connection_id: str = Field(
-        min_length=1, description="The vector store of that index, from list_indexes."
-    )
 
 
 class FileRow(ApiReadModel):
@@ -117,3 +114,42 @@ class IndexBuildView(ApiReadModel):
     index_id: str
     status: str
     vector_store_connection_id: str
+
+
+InboxPaths = Annotated[
+    list[str], Field(min_length=1, description="Paths relative to the inbox folder.")
+]
+
+
+class NewDocuments(ToolOutput):
+    """Inbox files that start a new knowledge base."""
+
+    kind: Literal["new"] = "new"
+    inbox_paths: InboxPaths
+    title: str | None = None
+    composer: str | None = Field(
+        default=None,
+        description="An organiser from get_catalog (index_options); none keeps files flat.",
+    )
+    language_model: ProviderSelection | None = Field(
+        default=None, description="The model the organiser uses."
+    )
+
+
+class AddedDocuments(ToolOutput):
+    """Inbox files added to an uploaded knowledge base."""
+
+    kind: Literal["add"] = "add"
+    inbox_paths: InboxPaths
+
+
+class OkfBundle(ToolOutput):
+    """An OKF bundle folder in the inbox, imported as it is."""
+
+    kind: Literal["okf_bundle"] = "okf_bundle"
+    inbox_folder: str = Field(min_length=1, description="A folder inside the inbox.")
+    title: str | None = None
+
+
+UploadSource = Annotated[NewDocuments | AddedDocuments | OkfBundle, Field(discriminator="kind")]
+DraftAction = Literal["publish", "discard"]

@@ -8,11 +8,13 @@ from fastmcp import Context, FastMCP
 from pydantic import Field, JsonValue
 
 from ragson_agent.errors import RagsonApiError
-from ragson_agent.mcp.annotations import CHANGES, CREATES, DESTRUCTIVE, READ_ONLY
+from ragson_agent.mcp.annotations import CHANGES, CREATES, READ_ONLY
 from ragson_agent.mcp.errors import UnknownKnowledgeBaseError
 from ragson_agent.mcp.payloads import items_of, segment
-from ragson_agent.mcp.schemas.common import ApiPayload, ProviderSelection
+from ragson_agent.mcp.schemas.common import ApiPayload
 from ragson_agent.mcp.schemas.knowledge_bases import (
+    AddedDocuments,
+    DraftAction,
     DraftState,
     DraftView,
     FileContent,
@@ -22,6 +24,9 @@ from ragson_agent.mcp.schemas.knowledge_bases import (
     KnowledgeBaseDetail,
     KnowledgeBaseListing,
     KnowledgeBaseRow,
+    NewDocuments,
+    OkfBundle,
+    UploadSource,
 )
 from ragson_agent.mcp.services import AgentServices, services_of
 from ragson_agent.mcp.tool_errors import api_errors_to_tool_errors
@@ -33,9 +38,6 @@ DEFAULT_CONTENT_TYPE = "application/octet-stream"
 ACTIVE_DRAFT_STATUSES = frozenset({"pending", "converting", "composing", "validating"})
 
 KnowledgeBaseId = Annotated[str, Field(min_length=1, description="The knowledge base id.")]
-InboxPaths = Annotated[
-    list[str], Field(min_length=1, description="Paths relative to the inbox folder.")
-]
 
 
 async def get_knowledge_base(
@@ -107,95 +109,72 @@ async def _read_if_found(services: AgentServices, path: str) -> JsonValue:
         raise
 
 
-async def create_knowledge_base_draft(
-    knowledge_base_id: KnowledgeBaseId,
-    inbox_paths: InboxPaths,
-    ctx: Context,
-    title: str | None = None,
-    composer: Annotated[
-        str | None, Field(description="An organiser from get_catalog; none keeps files flat.")
-    ] = None,
-    language_model: ProviderSelection | None = None,
+async def upload_documents(
+    knowledge_base_id: KnowledgeBaseId, source: UploadSource, ctx: Context
 ) -> DraftState:
-    """Upload inbox files as a new knowledge base draft. Returns at once.
+    """Upload inbox files as a knowledge base draft. Returns the draft at once.
 
-    Call get_knowledge_base until its draft status is ready, then give the user review_url and call
-    publish_knowledge_base_draft.
+    source.kind new starts a knowledge base, add adds files to an uploaded one, and okf_bundle
+    imports an OKF bundle folder. Call get_knowledge_base until the draft status is ready, give
+    the user review_url, then call finish_draft.
     """
     services = services_of(ctx)
+    path = _knowledge_base_path(knowledge_base_id)
+    with api_errors_to_tool_errors():
+        if isinstance(source, OkfBundle):
+            draft = await _import_bundle(services, path, source)
+        else:
+            uploads = _uploads_of(services, source.inbox_paths, field_name="files")
+            draft = await services.api.upload(
+                f"{path}/draft", files=uploads, form=_draft_form(source)
+            )
+    return _draft_state(services, DraftView.model_validate(draft))
+
+
+async def finish_draft(
+    knowledge_base_id: KnowledgeBaseId, action: DraftAction, ctx: Context
+) -> DraftState | ApiPayload:
+    """Publish a ready draft, or discard a draft and its uploaded files.
+
+    Discard keeps the published knowledge base. After publish, build an index with build_index.
+    """
+    services = services_of(ctx)
+    path = f"{_knowledge_base_path(knowledge_base_id)}/draft"
+    with api_errors_to_tool_errors():
+        if action == "discard":
+            await services.api.delete(path)
+            return ApiPayload(result={"discarded": knowledge_base_id})
+        draft = await services.api.post(f"{path}/publish")
+    return _draft_state(services, DraftView.model_validate(draft))
+
+
+def _draft_form(source: NewDocuments | AddedDocuments) -> dict[str, str]:
+    if isinstance(source, AddedDocuments):
+        return {}
     form: dict[str, str] = {}
-    if title:
-        form["title"] = title
-    if composer:
-        form["composer"] = composer
-    if language_model:
-        form["llm_connection_id"] = language_model.connection_id
-        form["llm_model"] = language_model.model
-    with api_errors_to_tool_errors():
-        uploads = _uploads_of(services, inbox_paths, field_name="files")
-        draft = await services.api.upload(
-            f"{_knowledge_base_path(knowledge_base_id)}/draft", files=uploads, form=form
-        )
-    return _draft_state(services, DraftView.model_validate(draft))
+    if source.title:
+        form["title"] = source.title
+    if source.composer:
+        form["composer"] = source.composer
+    if source.language_model:
+        form["llm_connection_id"] = source.language_model.connection_id
+        form["llm_model"] = source.language_model.model
+    return form
 
 
-async def add_documents(
-    knowledge_base_id: KnowledgeBaseId, inbox_paths: InboxPaths, ctx: Context
-) -> DraftState:
-    """Add inbox files to an uploaded knowledge base. The server opens a draft with them.
-
-    Call get_knowledge_base until its draft is ready, then publish_knowledge_base_draft.
-    """
-    services = services_of(ctx)
-    with api_errors_to_tool_errors():
-        uploads = _uploads_of(services, inbox_paths, field_name="files")
-        draft = await services.api.upload(
-            f"{_knowledge_base_path(knowledge_base_id)}/draft", files=uploads
-        )
-    return _draft_state(services, DraftView.model_validate(draft))
-
-
-async def import_okf_bundle(
-    knowledge_base_id: KnowledgeBaseId,
-    inbox_folder: Annotated[str, Field(min_length=1, description="A folder inside the inbox.")],
-    ctx: Context,
-    title: str | None = None,
-) -> DraftState:
-    """Import an OKF bundle folder from the inbox as a knowledge base draft."""
-    services = services_of(ctx)
-    with api_errors_to_tool_errors():
-        folder = services.inbox.resolve_folder(inbox_folder)
-        bundle_files = services.inbox.files_under(inbox_folder)
-        uploads = [_upload_of(path, "files") for path in bundle_files]
-        form: dict[str, str | list[str]] = {
-            "relative_paths": [path.relative_to(folder).as_posix() for path in bundle_files]
-        }
-        if title:
-            form["title"] = title
-        draft = await services.api.upload(
-            f"{_knowledge_base_path(knowledge_base_id)}/draft/import", files=uploads, form=form
-        )
-    return _draft_state(services, DraftView.model_validate(draft))
-
-
-async def publish_knowledge_base_draft(
-    knowledge_base_id: KnowledgeBaseId, ctx: Context
-) -> DraftState:
-    """Publish a ready draft. Then build its first index with build_index."""
-    services = services_of(ctx)
-    with api_errors_to_tool_errors():
-        draft = await services.api.post(f"{_knowledge_base_path(knowledge_base_id)}/draft/publish")
-    return _draft_state(services, DraftView.model_validate(draft))
-
-
-async def discard_knowledge_base_draft(
-    knowledge_base_id: KnowledgeBaseId, ctx: Context
-) -> ApiPayload:
-    """Discard a draft and its uploaded files. The published knowledge base stays."""
-    services = services_of(ctx)
-    with api_errors_to_tool_errors():
-        await services.api.delete(f"{_knowledge_base_path(knowledge_base_id)}/draft")
-    return ApiPayload(result={"discarded": knowledge_base_id})
+async def _import_bundle(services: AgentServices, path: str, bundle: OkfBundle) -> JsonValue:
+    folder = services.inbox.resolve_folder(bundle.inbox_folder)
+    bundle_files = services.inbox.files_under(bundle.inbox_folder)
+    form: dict[str, str | list[str]] = {
+        "relative_paths": [file.relative_to(folder).as_posix() for file in bundle_files]
+    }
+    if bundle.title:
+        form["title"] = bundle.title
+    return await services.api.upload(
+        f"{path}/draft/import",
+        files=[_upload_of(file, "files") for file in bundle_files],
+        form=form,
+    )
 
 
 async def read_knowledge_base_file(
@@ -218,37 +197,6 @@ async def read_knowledge_base_file(
         content=text[:FILE_CONTENT_CHARACTERS],
         truncated=len(text) > FILE_CONTENT_CHARACTERS,
     )
-
-
-async def update_knowledge_base(
-    knowledge_base_id: KnowledgeBaseId,
-    name: Annotated[str, Field(min_length=1)],
-    ctx: Context,
-    description: str | None = None,
-    text_language: str | None = None,
-) -> ApiPayload:
-    """Rename a knowledge base, or change its description or text language."""
-    services = services_of(ctx)
-    with api_errors_to_tool_errors():
-        status = await services.api.patch(
-            _knowledge_base_path(knowledge_base_id),
-            json={"name": name, "description": description, "text_language": text_language},
-        )
-    return ApiPayload(
-        result=status, ui_url=services.urls.knowledge_base(knowledge_base_id, tab="details")
-    )
-
-
-async def delete_knowledge_bases(
-    knowledge_base_ids: Annotated[list[str], Field(min_length=1)], ctx: Context
-) -> ApiPayload:
-    """Delete knowledge bases with their indexes. This cannot be undone: confirm with the user."""
-    services = services_of(ctx)
-    with api_errors_to_tool_errors():
-        outcome = await services.api.post(
-            "/knowledge-bases/batch-delete", json={"knowledge_base_ids": knowledge_base_ids}
-        )
-    return ApiPayload(result=outcome)
 
 
 def _knowledge_base_path(knowledge_base_id: str) -> str:
@@ -292,7 +240,7 @@ def _draft_next_step(services: AgentServices, draft: DraftView) -> str:
     if draft.status in ACTIVE_DRAFT_STATUSES:
         return "Call get_knowledge_base again until the draft status is ready."
     if draft.status == "ready":
-        return "Give the user review_url. When they agree, call publish_knowledge_base_draft."
+        return "Give the user review_url. When they agree, call finish_draft with publish."
     if draft.status == "published":
         chunking_url = services.urls.knowledge_base_chunking(draft.knowledge_base_id)
         return (
@@ -300,17 +248,15 @@ def _draft_next_step(services: AgentServices, draft: DraftView) -> str:
             f"also choose the chunking at {chunking_url}"
         )
     if draft.status == "failed":
-        return f"The draft failed: {draft.error}. Fix the files, then discard and start again."
+        return (
+            f"The draft failed: {draft.error}. Fix the files, call finish_draft with discard, "
+            "then upload again."
+        )
     return "Call get_knowledge_base again."
 
 
 def register_knowledge_base_tools(mcp: FastMCP) -> None:
     mcp.tool(get_knowledge_base, annotations=READ_ONLY)
-    mcp.tool(create_knowledge_base_draft, annotations=CREATES)
-    mcp.tool(add_documents, annotations=CREATES)
-    mcp.tool(import_okf_bundle, annotations=CREATES)
-    mcp.tool(publish_knowledge_base_draft, annotations=CHANGES)
-    mcp.tool(discard_knowledge_base_draft, annotations=DESTRUCTIVE)
+    mcp.tool(upload_documents, annotations=CREATES)
+    mcp.tool(finish_draft, annotations=CHANGES)
     mcp.tool(read_knowledge_base_file, annotations=READ_ONLY)
-    mcp.tool(update_knowledge_base, annotations=CHANGES)
-    mcp.tool(delete_knowledge_bases, annotations=DESTRUCTIVE)

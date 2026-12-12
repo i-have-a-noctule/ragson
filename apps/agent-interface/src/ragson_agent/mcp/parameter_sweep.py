@@ -4,11 +4,31 @@ import re
 from pydantic import JsonValue
 
 from ragson_agent.mcp.errors import InvalidSweepError
-from ragson_agent.mcp.schemas.experiments import CONTENDER_ID_MAXIMUM_LENGTH, ContenderInput
+from ragson_agent.mcp.schemas.experiments import (
+    CONTENDER_ID_MAXIMUM_LENGTH,
+    ContenderInput,
+    ExperimentInput,
+    SweepInput,
+)
 
 QUERY_ENRICHMENT_PREFIX = "query_enrichment"
 ENRICHMENT_PARAMETER_PARTS = 3
 NOT_AN_IDENTIFIER_CHARACTER = re.compile(r"[^A-Za-z0-9_-]+")
+
+
+def swept_experiment(experiment: ExperimentInput, sweep: SweepInput) -> ExperimentInput:
+    """The experiment with its one baseline contender replaced by one contender per value."""
+    if len(experiment.contenders) != 1:
+        raise InvalidSweepError(
+            parameter=sweep.parameter,
+            reason="a sweep starts from exactly one baseline contender in experiment.contenders",
+        )
+    return experiment.model_copy(
+        update={
+            "contenders": sweep_contenders(experiment.contenders[0], sweep.parameter, sweep.values),
+            "baseline_contender_id": None,
+        }
+    )
 
 
 def sweep_contenders(

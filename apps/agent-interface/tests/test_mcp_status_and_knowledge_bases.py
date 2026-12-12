@@ -63,8 +63,11 @@ async def test_a_draft_uploads_inbox_files_and_returns_the_review_url(
     async with mcp_client as client:
         draft = (
             await client.call_tool(
-                "create_knowledge_base_draft",
-                {"knowledge_base_id": "policies", "inbox_paths": ["refunds.md", "returns.md"]},
+                "upload_documents",
+                {
+                    "knowledge_base_id": "policies",
+                    "source": {"kind": "new", "inbox_paths": ["refunds.md", "returns.md"]},
+                },
             )
         ).structured_content
 
@@ -78,8 +81,11 @@ async def test_a_draft_uploads_inbox_files_and_returns_the_review_url(
 async def test_a_draft_refuses_a_path_outside_the_inbox(fake_api, mcp_client):
     async with mcp_client as client:
         outcome = await client.call_tool(
-            "create_knowledge_base_draft",
-            {"knowledge_base_id": "policies", "inbox_paths": ["../secret.txt"]},
+            "upload_documents",
+            {
+                "knowledge_base_id": "policies",
+                "source": {"kind": "add", "inbox_paths": ["../secret.txt"]},
+            },
             raise_on_error=False,
         )
 
@@ -175,3 +181,58 @@ async def test_a_new_draft_is_read_before_its_knowledge_base_is_published(fake_a
     assert detail["draft"]["status"] == "ready"
     assert missing.is_error
     assert "get_knowledge_base without an id" in missing.content[0].text
+
+
+async def test_a_bundle_folder_is_imported_with_its_relative_paths(
+    fake_api, mcp_client, inbox_directory
+):
+    bundle = inbox_directory / "bundle" / "policies"
+    bundle.mkdir(parents=True)
+    (bundle / "refunds.md").write_text("# Refunds")
+    fake_api.answer(
+        "POST",
+        "/knowledge-bases/policies/draft/import",
+        {"knowledge_base_id": "policies", "title": "Policies", "mode": "import", "status": "ready"},
+    )
+
+    async with mcp_client as client:
+        draft = (
+            await client.call_tool(
+                "upload_documents",
+                {
+                    "knowledge_base_id": "policies",
+                    "source": {"kind": "okf_bundle", "inbox_folder": "bundle"},
+                },
+            )
+        ).structured_content
+
+    upload = fake_api.sent("POST", "/knowledge-bases/policies/draft/import")[0].read()
+    assert draft["next_step"].endswith("call finish_draft with publish.")
+    assert b"policies/refunds.md" in upload
+
+
+async def test_a_draft_is_published_or_discarded(fake_api, mcp_client):
+    fake_api.answer(
+        "POST",
+        "/knowledge-bases/policies/draft/publish",
+        {
+            "knowledge_base_id": "policies",
+            "title": "Policies",
+            "mode": "create",
+            "status": "published",
+        },
+    )
+    fake_api.answer("DELETE", "/knowledge-bases/policies/draft", None)
+
+    async with mcp_client as client:
+        published = (
+            await client.call_tool(
+                "finish_draft", {"knowledge_base_id": "policies", "action": "publish"}
+            )
+        ).structured_content["result"]
+        await client.call_tool(
+            "finish_draft", {"knowledge_base_id": "policies", "action": "discard"}
+        )
+
+    assert published["status"] == "published"
+    assert len(fake_api.sent("DELETE", "/knowledge-bases/policies/draft")) == 1

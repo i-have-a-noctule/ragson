@@ -3,11 +3,11 @@ from typing import Annotated
 from fastmcp import Context, FastMCP
 from pydantic import Field, JsonValue
 
-from ragson_agent.mcp.annotations import CHANGES, CREATES, DESTRUCTIVE, READ_ONLY
+from ragson_agent.mcp.annotations import CREATES, READ_ONLY
 from ragson_agent.mcp.payloads import segment
 from ragson_agent.mcp.schemas.common import ApiPayload, ProviderSelection
 from ragson_agent.mcp.schemas.jobs import JobReport
-from ragson_agent.mcp.schemas.knowledge_bases import IndexBuildView, IndexRow, IndexToDelete
+from ragson_agent.mcp.schemas.knowledge_bases import IndexBuildView, IndexRow
 from ragson_agent.mcp.services import services_of
 from ragson_agent.mcp.tool_errors import api_errors_to_tool_errors
 from ragson_agent.mcp.tools.jobs import index_build_report
@@ -16,7 +16,6 @@ PREVIEW_DOCUMENTS_PER_PAGE = 3
 MAXIMUM_PREVIEW_DOCUMENTS_PER_PAGE = 10
 
 KnowledgeBaseId = Annotated[str, Field(min_length=1, description="The knowledge base id.")]
-IndexId = Annotated[str, Field(min_length=1, description="An index id from get_knowledge_base.")]
 VectorStoreConnectionId = Annotated[
     str | None,
     Field(
@@ -97,52 +96,6 @@ async def build_index(
     )
 
 
-async def set_default_index(
-    knowledge_base_id: KnowledgeBaseId,
-    index_id: IndexId,
-    ctx: Context,
-    embedding: ProviderSelection | None = None,
-) -> ApiPayload:
-    """Make an index the default one of its knowledge base for its embedding model."""
-    services = services_of(ctx)
-    with api_errors_to_tool_errors():
-        await services.api.post(
-            f"/knowledge-bases/{segment(knowledge_base_id)}/indexes/{segment(index_id)}/default",
-            params=_embedding_params(embedding),
-        )
-    return ApiPayload(
-        result={"default_index_id": index_id},
-        ui_url=services.urls.knowledge_base(knowledge_base_id, tab="indexes"),
-    )
-
-
-async def delete_indexes(
-    knowledge_base_id: KnowledgeBaseId,
-    indexes: Annotated[list[IndexToDelete], Field(min_length=1)],
-    ctx: Context,
-) -> ApiPayload:
-    """Delete indexes of a knowledge base, each in its vector store. This cannot be undone:
-    confirm with the user."""
-    services = services_of(ctx)
-    body: dict[str, JsonValue] = {"indexes": [index.model_dump() for index in indexes]}
-    with api_errors_to_tool_errors():
-        outcome = await services.api.post(
-            f"/knowledge-bases/{segment(knowledge_base_id)}/indexes/batch-delete", json=body
-        )
-    return ApiPayload(result=outcome)
-
-
-def _embedding_params(embedding: ProviderSelection | None) -> dict[str, str | None]:
-    if embedding is None:
-        return {}
-    return {
-        "embedding_connection_id": embedding.connection_id,
-        "embedding_model": embedding.model,
-    }
-
-
 def register_index_tools(mcp: FastMCP) -> None:
     mcp.tool(preview_chunking, annotations=READ_ONLY)
     mcp.tool(build_index, annotations=CREATES)
-    mcp.tool(set_default_index, annotations=CHANGES)
-    mcp.tool(delete_indexes, annotations=DESTRUCTIVE)

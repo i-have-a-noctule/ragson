@@ -1,7 +1,7 @@
 from typing import Annotated
 
 from fastmcp import Context, FastMCP
-from pydantic import Field, JsonValue
+from pydantic import Field
 
 from ragson_agent.mcp.annotations import CHANGES, CREATES, READ_ONLY
 from ragson_agent.mcp.audit_views import run_audit_view
@@ -18,17 +18,15 @@ from ragson_agent.mcp.experiment_views import (
     contender_id_of,
     contender_labels,
 )
-from ragson_agent.mcp.parameter_sweep import sweep_contenders
+from ragson_agent.mcp.parameter_sweep import swept_experiment
 from ragson_agent.mcp.payloads import items_of, segment
 from ragson_agent.mcp.schemas.audit import RunAuditApi, RunAuditView
-from ragson_agent.mcp.schemas.common import ApiPayload, ProviderSelection
+from ragson_agent.mcp.schemas.common import ApiPayload
 from ragson_agent.mcp.schemas.experiments import (
-    MAXIMUM_CONTENDERS,
     CaseDetail,
     CaseFilter,
     CaseOrder,
     CasePage,
-    ContenderInput,
     ExperimentInput,
     ExperimentListing,
     ExperimentPayload,
@@ -37,6 +35,7 @@ from ragson_agent.mcp.schemas.experiments import (
     ExperimentSubmissionView,
     ExperimentSummaryView,
     ReportProgressView,
+    SweepInput,
     TieBreak,
 )
 from ragson_agent.mcp.services import AgentServices, services_of
@@ -44,7 +43,6 @@ from ragson_agent.mcp.tool_errors import api_errors_to_tool_errors
 
 CASE_PAGE_SIZE = 20
 MAXIMUM_CASE_PAGE_SIZE = 100
-MINIMUM_SWEEP_VALUES = 2
 # The server maximum: the knowledge base filter runs here, after the page is read.
 LISTED_EXPERIMENTS = 200
 ACTIVE_STATUSES = frozenset({"pending", "running"})
@@ -52,52 +50,30 @@ ACTIVE_STATUSES = frozenset({"pending", "running"})
 ExperimentId = Annotated[str, Field(min_length=1, description="An experiment id.")]
 
 
-async def create_experiment(experiment: ExperimentInput, ctx: Context) -> ExperimentStarted:
+async def create_experiment(
+    experiment: ExperimentInput,
+    ctx: Context,
+    sweep: Annotated[
+        SweepInput | None,
+        Field(
+            description=(
+                "Change exactly one parameter of one baseline contender: give one contender in "
+                "experiment.contenders, and get one contender per value, so the effect of that "
+                "parameter is isolated."
+            )
+        ),
+    ] = None,
+) -> ExperimentStarted:
     """Start a tournament of 1-12 contenders on one testset. Returns at once.
 
     Each contender is an architecture with its own index, changed parameters, query
     enrichment and models. Read it with get_job (kind experiment). Give the user
     results_url: the UI is the best place to read the results.
     """
-    return await _start_experiment(services_of(ctx), experiment)
-
-
-async def create_parameter_sweep(
-    name: Annotated[str, Field(min_length=1)],
-    knowledge_base_id: Annotated[str, Field(min_length=1)],
-    testset_id: Annotated[str, Field(min_length=1)],
-    baseline: ContenderInput,
-    parameter: Annotated[
-        str,
-        Field(
-            min_length=1,
-            description=(
-                "A parameter of the baseline strategy (top_k), or "
-                "query_enrichment.<technique>.<setting>."
-            ),
-        ),
-    ],
-    sweep_values: Annotated[
-        list[JsonValue], Field(min_length=MINIMUM_SWEEP_VALUES, max_length=MAXIMUM_CONTENDERS)
-    ],
-    ctx: Context,
-    judge_model: ProviderSelection | None = None,
-) -> ExperimentStarted:
-    """Start an experiment that changes exactly one parameter of one baseline contender.
-
-    One contender per value, so the effect of that parameter is isolated.
-    """
     services = services_of(ctx)
     with api_errors_to_tool_errors():
-        contenders = sweep_contenders(baseline, parameter, sweep_values)
-    experiment = ExperimentInput(
-        name=name,
-        knowledge_base_id=knowledge_base_id,
-        testset_id=testset_id,
-        contenders=contenders,
-        judge_model=judge_model,
-    )
-    return await _start_experiment(services, experiment)
+        planned = experiment if sweep is None else swept_experiment(experiment, sweep)
+    return await _start_experiment(services, planned)
 
 
 async def get_experiment(
@@ -319,7 +295,6 @@ async def _experiment_payload(services: AgentServices, experiment_id: str) -> Ex
 
 def register_experiment_tools(mcp: FastMCP) -> None:
     mcp.tool(create_experiment, annotations=CREATES)
-    mcp.tool(create_parameter_sweep, annotations=CREATES)
     mcp.tool(get_experiment, annotations=READ_ONLY)
     mcp.tool(get_experiment_case, annotations=READ_ONLY)
     mcp.tool(compare, annotations=READ_ONLY)

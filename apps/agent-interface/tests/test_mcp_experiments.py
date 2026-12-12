@@ -143,18 +143,41 @@ async def test_a_sweep_makes_one_contender_per_value(fake_api, mcp_client):
 
     async with mcp_client as client:
         await client.call_tool(
-            "create_parameter_sweep",
+            "create_experiment",
             {
-                "name": "Top k",
-                "knowledge_base_id": "docs",
-                "testset_id": "t1",
-                "baseline": {"contender_id": "base", "strategy": "simple"},
-                "parameter": "top_k",
-                "sweep_values": [3, 5, 8],
+                "experiment": {
+                    "name": "Top k",
+                    "knowledge_base_id": "docs",
+                    "testset_id": "t1",
+                    "contenders": [{"contender_id": "base", "strategy": "simple"}],
+                    "baseline_contender_id": "base",
+                },
+                "sweep": {"parameter": "top_k", "values": [3, 5, 8]},
             },
         )
+        two_baselines = await client.call_tool(
+            "create_experiment",
+            {
+                "experiment": {
+                    "name": "Top k",
+                    "knowledge_base_id": "docs",
+                    "testset_id": "t1",
+                    "contenders": [
+                        {"contender_id": "a", "strategy": "simple"},
+                        {"contender_id": "b", "strategy": "agentic"},
+                    ],
+                },
+                "sweep": {"parameter": "top_k", "values": [3, 5]},
+            },
+            raise_on_error=False,
+        )
 
-    contenders = fake_api.json_sent("POST", "/experiments")["contenders"]
+    body = fake_api.json_sent("POST", "/experiments")
+    contenders = body["contenders"]
+    assert body["baseline_contender_id"] == contenders[0]["contender_id"]
+    assert two_baselines.is_error
+    assert "exactly one baseline contender" in two_baselines.content[0].text
+    assert len(fake_api.sent("POST", "/experiments")) == 1
     assert [contender["name"] for contender in contenders] == [
         "top_k = 3",
         "top_k = 5",
