@@ -7,6 +7,7 @@ from pinecone import Index, NotFoundError, Pinecone, PineconeError, ServerlessSp
 from pydantic import JsonValue
 
 from ragson_sdk.chunks.schemas import Chunk, ConceptFilter
+from ragson_sdk.core.batching import batched
 from ragson_sdk.core.schemas import JsonObject
 from ragson_sdk.tracing.base import TracingRuntime
 from ragson_sdk.vector_stores.base import VectorStore
@@ -32,6 +33,7 @@ from ragson_sdk.vector_stores.records import (
 from ragson_sdk.vector_stores.schemas import (
     ChunkDeletionRequest,
     ChunkFetchRequest,
+    ChunkVectorsRequest,
     CollectionManifest,
     StoredVector,
     VectorCollection,
@@ -204,6 +206,20 @@ class PineconeVectorStore(VectorStore):
             for chunk_id, stored_vector in chunk_index.fetch(
                 ids=[listed.id for listed in page.vectors if listed.id is not None],
                 namespace=collection,
+            ).vectors.items()
+        )
+
+    @override
+    def _vectors_of(self, request: ChunkVectorsRequest) -> tuple[StoredVector, ...]:
+        chunk_index = self._collection_index(request.collection)
+        return tuple(
+            StoredVector(
+                chunk=_chunk_from_metadata(chunk_id, stored_vector.metadata),
+                vector=tuple(stored_vector.values),
+            )
+            for id_batch in batched(request.chunk_ids, FETCH_BATCH_SIZE)
+            for chunk_id, stored_vector in chunk_index.fetch(
+                ids=list(id_batch), namespace=request.collection
             ).vectors.items()
         )
 

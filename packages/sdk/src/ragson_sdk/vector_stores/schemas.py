@@ -98,6 +98,11 @@ class VectorMatch(FrozenModel):
     cosine_similarity: float
 
 
+class ChunkVectorsRequest(FrozenModel):
+    collection: str
+    chunk_ids: tuple[str, ...]
+
+
 class ChunkFetchRequest(FrozenModel):
     collection: str
     concept_paths: tuple[str, ...] | None = None

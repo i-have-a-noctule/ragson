@@ -48,6 +48,7 @@ from ragson_sdk.vector_stores.records import (
 from ragson_sdk.vector_stores.schemas import (
     ChunkDeletionRequest,
     ChunkFetchRequest,
+    ChunkVectorsRequest,
     CollectionManifest,
     StoredVector,
     VectorCollection,
@@ -242,8 +243,19 @@ class PgvectorVectorStore(VectorStore):
 
     @override
     def _fetch_vectors(self, collection: str) -> tuple[StoredVector, ...]:
+        return self._vectors_where(collection)
+
+    @override
+    def _vectors_of(self, request: ChunkVectorsRequest) -> tuple[StoredVector, ...]:
+        return self._vectors_where(
+            request.collection, VECTOR_CHUNKS.c.chunk_id.in_(request.chunk_ids)
+        )
+
+    def _vectors_where(
+        self, collection: str, *conditions: ColumnElement[bool]
+    ) -> tuple[StoredVector, ...]:
         statement = select(*CHUNK_RECORD_COLUMNS, VECTOR_CHUNKS.c.embedding).where(
-            VECTOR_CHUNKS.c.collection == collection
+            VECTOR_CHUNKS.c.collection == collection, *conditions
         )
         with self._engine.connect() as connection:
             self._ensure_collection_exists(connection, collection)

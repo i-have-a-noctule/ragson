@@ -50,6 +50,7 @@ from ragson_sdk.vector_stores.records import (
 from ragson_sdk.vector_stores.schemas import (
     ChunkDeletionRequest,
     ChunkFetchRequest,
+    ChunkVectorsRequest,
     CollectionManifest,
     StoredVector,
     VectorCollection,
@@ -289,6 +290,17 @@ class WeaviateVectorStore(VectorStore):
             _stored_vector(stored_object)
             for stored_object in self._existing_collection(collection).iterator(include_vector=True)
         )
+
+    @override
+    def _vectors_of(self, request: ChunkVectorsRequest) -> tuple[StoredVector, ...]:
+        found = self._existing_collection(request.collection).query.fetch_objects(
+            filters=Filter.by_id().contains_any(
+                [generate_uuid5(chunk_id) for chunk_id in request.chunk_ids]
+            ),
+            limit=len(request.chunk_ids),
+            include_vector=True,
+        )
+        return tuple(_stored_vector(stored_object) for stored_object in found.objects)
 
     @override
     def _delete_chunks(self, request: ChunkDeletionRequest) -> None:

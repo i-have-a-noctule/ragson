@@ -36,6 +36,7 @@ from ragson_sdk.vector_stores.records import (
 from ragson_sdk.vector_stores.schemas import (
     ChunkDeletionRequest,
     ChunkFetchRequest,
+    ChunkVectorsRequest,
     CollectionManifest,
     StoredVector,
     VectorCollection,
@@ -166,6 +167,13 @@ def _existing_collection(collection: str) -> Generator[None, None, None]:
         raise
 
 
+def _stored_vector(row: Mapping[str, Any]) -> StoredVector:
+    return StoredVector(
+        chunk=_chunk_from_row(row),
+        vector=tuple(float(component) for component in row[VECTOR_FIELD]),
+    )
+
+
 class MilvusVectorStore(VectorStore):
     name: ClassVar[VectorStoreName] = VectorStoreName.MILVUS
     vendor_errors: ClassVar[tuple[type[Exception], ...]] = (MilvusException, grpc.RpcError)
@@ -251,11 +259,21 @@ class MilvusVectorStore(VectorStore):
     @override
     def _fetch_vectors(self, collection: str) -> tuple[StoredVector, ...]:
         return tuple(
-            StoredVector(
-                chunk=_chunk_from_row(row),
-                vector=tuple(float(component) for component in row[VECTOR_FIELD]),
+            _stored_vector(row) for row in self._rows(collection, [CHUNK_FIELD, VECTOR_FIELD])
+        )
+
+    @override
+    def _vectors_of(self, request: ChunkVectorsRequest) -> tuple[StoredVector, ...]:
+        return tuple(
+            _stored_vector(row)
+            for row in self._rows(
+                request.collection,
+                [CHUNK_FIELD, VECTOR_FIELD],
+                expression=f"{ID_FIELD} in {{{ID_FIELD}}}",
+                parameters={
+                    ID_FIELD: [stable_point_id(chunk_id) for chunk_id in request.chunk_ids]
+                },
             )
-            for row in self._rows(collection, [CHUNK_FIELD, VECTOR_FIELD])
         )
 
     @override

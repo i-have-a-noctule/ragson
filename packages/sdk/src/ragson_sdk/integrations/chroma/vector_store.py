@@ -38,6 +38,7 @@ from ragson_sdk.vector_stores.records import (
 from ragson_sdk.vector_stores.schemas import (
     ChunkDeletionRequest,
     ChunkFetchRequest,
+    ChunkVectorsRequest,
     CollectionManifest,
     StoredVector,
     VectorCollection,
@@ -240,6 +241,14 @@ class ChromaVectorStore(VectorStore):
     def _fetch_vectors(self, collection: str) -> tuple[StoredVector, ...]:
         return _stored_vectors(
             self._existing_collection(collection).get(include=INCLUDE_STORED_VECTORS)
+        )
+
+    @override
+    def _vectors_of(self, request: ChunkVectorsRequest) -> tuple[StoredVector, ...]:
+        return _stored_vectors(
+            self._existing_collection(request.collection).get(
+                ids=list(request.chunk_ids), include=INCLUDE_STORED_VECTORS
+            )
         )
 
     @override
