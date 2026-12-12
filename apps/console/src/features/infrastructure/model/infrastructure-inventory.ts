@@ -105,6 +105,7 @@ const ADDRESS_SETTINGS = [
 	"database_url",
 	"path",
 	"folder",
+	"bucket",
 ] as const;
 
 export function connectionAddress(

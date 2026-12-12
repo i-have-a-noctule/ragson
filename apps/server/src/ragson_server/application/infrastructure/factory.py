@@ -26,6 +26,10 @@ from ragson_server.infrastructure.catalogs.schemas import (
     InfrastructureKind,
     InfrastructureType,
 )
+from ragson_server.infrastructure.connections.credentials import (
+    AWS_ACCESS_KEY_ID_FIELD,
+    AWS_PROFILE_SETTING,
+)
 from ragson_server.infrastructure.connections.embedded_folders import (
     EMBEDDED_FOLDER_FIELD,
     embedded_store_path,
@@ -88,6 +92,30 @@ def _unsupported_kind(
 ) -> InvalidConnectionConfigurationError:
     return InvalidConnectionConfigurationError(
         f"{credentials.connection.infrastructure_type} is not a {kind.value} connection"
+    )
+
+
+def _build_s3_vectors_store(
+    credentials: InfrastructureCredentials, tracing: TracingRuntime | None
+) -> VectorStore:
+    from ragson_sdk.integrations.s3_vectors.vector_store import (  # noqa: PLC0415
+        S3VectorsVectorStore,
+    )
+
+    access_key_id = credentials.value(AWS_ACCESS_KEY_ID_FIELD)
+    profile_name = credentials.value(AWS_PROFILE_SETTING)
+    if not access_key_id and not profile_name:
+        raise InvalidConnectionConfigurationError(
+            f"{credentials.connection.connection_id} has no access key and no AWS profile"
+        )
+    return S3VectorsVectorStore(
+        bucket=_required_value(credentials, "bucket"),
+        region_name=_required_value(credentials, "aws_region_name"),
+        access_key_id=access_key_id,
+        secret_access_key=credentials.value("aws_secret_access_key"),
+        session_token=credentials.value("aws_session_token"),
+        profile_name=None if access_key_id else profile_name,
+        tracing=tracing,
     )
 
 
@@ -185,6 +213,8 @@ def _build_vector_store(
             )
 
             return LanceDbVectorStore(directory=_embedded_store_path(credentials), tracing=tracing)
+        case InfrastructureType.S3_VECTORS:
+            return _build_s3_vectors_store(credentials, tracing)
         case _:
             raise _unsupported_kind(credentials, InfrastructureKind.VECTOR_STORE)
 

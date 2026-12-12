@@ -722,7 +722,7 @@ def test_every_versioned_type_declares_a_minimum():
         if spec.minimum_server_version is None
     }
 
-    assert unversioned_types == {InfrastructureType.PINECONE}
+    assert unversioned_types == {InfrastructureType.PINECONE, InfrastructureType.S3_VECTORS}
     assert INFRASTRUCTURE_CATALOG[InfrastructureType.POSTGRES].minimum_server_version == "10"
     assert INFRASTRUCTURE_CATALOG[InfrastructureType.PGVECTOR].minimum_server_version == "13"
 

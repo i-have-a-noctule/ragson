@@ -125,6 +125,7 @@ export const STORES: readonly { key: LogoKey; label: string; role: string }[] = 
 	{ key: "opensearch", label: "OpenSearch", role: "Vector" },
 	{ key: "milvus", label: "Milvus", role: "Vector" },
 	{ key: "lancedb", label: "LanceDB", role: "Vector" },
+	{ key: "aws", label: "AWS S3 Vectors", role: "Vector" },
 	{ key: "memgraph", label: "Memgraph", role: "Graph" },
 	{ key: "neo4j", label: "Neo4j", role: "Graph" },
 	{ key: "sqlite", label: "SQLite FTS5", role: "BM25" },
