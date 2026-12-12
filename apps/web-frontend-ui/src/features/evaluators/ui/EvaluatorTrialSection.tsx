@@ -45,6 +45,7 @@ export function EvaluatorTrialSection({
 	const trial = useEvaluatorTrial();
 	const [kind, setKind] = useState<TrialTargetKind>("samples");
 	const [answer, setAnswer] = useState<EvaluatorTrialAnswer | null>(null);
+	const [pickedQuestion, setPickedQuestion] = useState<string | null>(null);
 	const [isPicking, setIsPicking] = useState(false);
 	const [formError, setFormError] = useState<string | null>(null);
 	const target: TrialTarget = kind === "samples" ? { kind } : { kind, answer };
@@ -121,7 +122,7 @@ export function EvaluatorTrialSection({
 			{kind === "answer" && (
 				<p className="hint">
 					{answer
-						? `Question ${answer.case_id} of the chosen experiment. `
+						? `${pickedQuestion ?? answer.case_id} `
 						: "No answer chosen yet. "}
 					<Button
 						type="button"
@@ -143,8 +144,9 @@ export function EvaluatorTrialSection({
 			<AnswerPickerDrawer
 				isOpen={isPicking}
 				onClose={() => setIsPicking(false)}
-				onPick={(picked) => {
+				onPick={(picked, question) => {
 					setAnswer(picked);
+					setPickedQuestion(question);
 					setIsPicking(false);
 				}}
 			/>

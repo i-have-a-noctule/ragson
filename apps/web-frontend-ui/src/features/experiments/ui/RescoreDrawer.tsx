@@ -4,11 +4,12 @@ import {
 	EvaluatorChecklist,
 	type EvaluatorChoice,
 } from "@/features/evaluators";
-import { useRoleDefault } from "@/features/providers";
+import { useProviders, useRoleDefault } from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { RefreshIcon } from "@/shared/ui/icons";
+import { Loader } from "@/shared/ui/Loader";
 import { SideDrawer } from "@/shared/ui/SideDrawer";
 import { useRescoreExperiment } from "../api/experiment-mutations";
 import { evaluatorsOf } from "../model/custom-metrics";
@@ -57,6 +58,7 @@ function RescoreBody({
 	answerCount,
 	onClose,
 }: Omit<RescoreDrawerProps, "isOpen">) {
+	const providers = useProviders();
 	const decisionModel = useRoleDefault("decision");
 	const rescore = useRescoreExperiment(experiment.experiment_id);
 	const storedChoices = choicesOfStored(evaluatorsOf(experiment));
@@ -66,10 +68,13 @@ function RescoreBody({
 		chosen.length,
 	);
 
-	const start = async () => {
-		await rescore.mutateAsync(rescoreEvaluatorsOf(chosen, storedChoices));
-		onClose();
-	};
+	const start = () =>
+		rescore.mutate(rescoreEvaluatorsOf(chosen, storedChoices), {
+			onSuccess: onClose,
+		});
+
+	if (providers.status === "loading")
+		return <Loader size="block" label="Loading the decision model" />;
 
 	return (
 		<div className="drawer-body scroll-visible">
@@ -99,7 +104,7 @@ function RescoreBody({
 					variant="primary"
 					disabled={rescore.isPending || callsPerAnswer === 0}
 					aria-busy={rescore.isPending || undefined}
-					onClick={() => void start()}
+					onClick={start}
 				>
 					<RefreshIcon size={14} aria-hidden="true" />
 					{`Re-score ${answerCount} ${answerCount === 1 ? "answer" : "answers"}`}

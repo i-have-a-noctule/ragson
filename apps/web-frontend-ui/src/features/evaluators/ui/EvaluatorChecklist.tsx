@@ -18,7 +18,7 @@ import type { EvaluatorChoice } from "../model/evaluator-types";
 interface EvaluatorChecklistProps {
 	chosen: readonly EvaluatorChoice[];
 	onChange: (chosen: EvaluatorChoice[]) => void;
-	/** Why no evaluator can be chosen, such as a missing decision model; null when they can. */
+	/** Why no evaluator can be added, such as a missing decision model; a chosen one can still be removed. */
 	disabledReason: string | null;
 }
 
@@ -46,7 +46,7 @@ export function EvaluatorChecklist({
 			{evaluators.data.evaluators.map((evaluator) => {
 				const choice = choiceOf(evaluator);
 				const isChecked = isChosen(chosen, choice);
-				const isBlocked = disabledReason !== null || (isFull && !isChecked);
+				const isBlocked = !isChecked && (disabledReason !== null || isFull);
 				return (
 					<OptionCheckbox
 						key={`${evaluator.source}:${evaluator.evaluator_id}`}

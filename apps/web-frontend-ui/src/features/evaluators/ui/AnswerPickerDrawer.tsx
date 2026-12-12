@@ -35,7 +35,7 @@ import type { EvaluatorTrialAnswer } from "../model/evaluator-types";
 interface AnswerPickerDrawerProps {
 	isOpen: boolean;
 	onClose: () => void;
-	onPick: (answer: EvaluatorTrialAnswer) => void;
+	onPick: (answer: EvaluatorTrialAnswer, question: string) => void;
 }
 
 /** Level 3: pick one stored answer of a saved experiment for an evaluator trial. */
@@ -159,12 +159,16 @@ function AnswerPickerBody({ onPick }: Pick<AnswerPickerDrawerProps, "onPick">) {
 					disabled={!isPicked}
 					onClick={() => {
 						if (experimentId && contenderId && caseId)
-							onPick({
-								kind: "answer",
-								experiment_id: experimentId,
-								case_id: caseId,
-								contender_id: contenderId,
-							});
+							onPick(
+								{
+									kind: "answer",
+									experiment_id: experimentId,
+									case_id: caseId,
+									contender_id: contenderId,
+								},
+								questionOptions.find((option) => option.value === caseId)
+									?.label ?? caseId,
+							);
 					}}
 				>
 					<CheckIcon size={14} aria-hidden="true" />
