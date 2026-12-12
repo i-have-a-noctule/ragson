@@ -142,6 +142,10 @@ LANGGRAPH_AGENT_LIMITS_SOURCE = ParameterSource(
     url="https://docs.langchain.com/oss/python/run-an-agent",
 )
 
+MAXIMAL_MARGINAL_RELEVANCE_SOURCE = ParameterSource(
+    label="Carbonell and Goldstein 1998, Maximal Marginal Relevance",
+    url="https://dl.acm.org/doi/10.1145/290941.291025",
+)
 CITATION_GENERATION_SOURCE = ParameterSource(
     label="Gao et al. 2023, Enabling LLMs to generate text with citations",
     url="https://arxiv.org/abs/2305.14627",
@@ -296,6 +300,19 @@ class RankedRetrievalParameters(AnsweringParameters):
         ),
         json_schema_extra=parameter_guidance(
             recommended_range="0-0.3", sources=(CORRECTIVE_RAG_SOURCE,)
+        ),
+    )
+    passage_diversity: float = Field(
+        default=0.0,
+        ge=0,
+        le=1,
+        title="Passage diversity",
+        description=(
+            "How much a passage loses when it repeats one already chosen (MMR). 0 keeps the order "
+            "of relevance; a higher value moves near-duplicates below the passages per answer."
+        ),
+        json_schema_extra=parameter_guidance(
+            recommended_range="0.2-0.5", sources=(MAXIMAL_MARGINAL_RELEVANCE_SOURCE,)
         ),
     )
 
@@ -934,6 +951,8 @@ class ContextSelection(FrozenModel):
     results: tuple[SelectionResult, ...]
     cut_by_top_k: tuple[RetrievedChunk, ...] = ()
     same_parent: tuple[RetrievedChunk, ...] = ()
+    # Every survivor in the order of the diversifier; empty when the contender has none.
+    diversified: tuple[RetrievedChunk, ...] = ()
 
 
 class StrategyOutcome(FrozenModel):

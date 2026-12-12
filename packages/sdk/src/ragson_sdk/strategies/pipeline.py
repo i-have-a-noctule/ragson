@@ -43,7 +43,7 @@ SELECT = PipelineStageSpec(
     id="select",
     label="Select passages",
     kind="scoring",
-    parameter_names=("minimum_passage_score",),
+    parameter_names=("minimum_passage_score", "passage_diversity"),
 )
 ANSWER = PipelineStageSpec(
     id="answer",

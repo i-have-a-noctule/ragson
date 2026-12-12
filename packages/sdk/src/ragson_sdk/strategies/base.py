@@ -16,6 +16,7 @@ from ragson_sdk.reranking.schemas import RerankRequest, RerankResult
 from ragson_sdk.retrieval.base import Retriever
 from ragson_sdk.retrieval.schemas import RetrievalRequest, RetrievalResult
 from ragson_sdk.selection.base import ContextSelector
+from ragson_sdk.selection.diversity import PassageDiversifier
 from ragson_sdk.strategies.agent_tools.search_filters import search_scope
 from ragson_sdk.strategies.answering_step import answer_with
 from ragson_sdk.strategies.errors import StrategyMismatchError
@@ -82,6 +83,7 @@ class RetrieveAndAnswerStrategy(RAGStrategy):
         top_k: int,
         passage_pool: int | None = None,
         context_selectors: Sequence[ContextSelector] = (),
+        diversifier: PassageDiversifier | None = None,
         search_tool: SearchToolAnswering | None = None,
         tracing: TracingRuntime | None = None,
     ) -> None:
@@ -92,6 +94,7 @@ class RetrieveAndAnswerStrategy(RAGStrategy):
         # Matches that share a parent collapse into one, so such an index retrieves more than top_k.
         self._passage_pool = top_k if passage_pool is None else passage_pool
         self._context_selectors = tuple(context_selectors)
+        self._diversifier = diversifier
         self._search_tool = search_tool
 
     @property
@@ -117,7 +120,9 @@ class RetrieveAndAnswerStrategy(RAGStrategy):
             self._retriever, search_text, requested_filter, query=query, top_k=self._passage_pool
         )
         run.record_retrieval(retrieval)
-        selection = select_context(self._context_selectors, retrieval.chunks, self._top_k)
+        selection = select_context(
+            self._context_selectors, retrieval.chunks, self._top_k, self._diversifier
+        )
         record_selection(run, selection)
         return selection.passages
 
@@ -136,6 +141,7 @@ class RerankAndAnswerStrategy(RAGStrategy):
         candidate_count: int,
         top_k: int,
         context_selectors: Sequence[ContextSelector] = (),
+        diversifier: PassageDiversifier | None = None,
         rerank_temperature: float | None = None,
         search_tool: SearchToolAnswering | None = None,
         tracing: TracingRuntime | None = None,
@@ -148,6 +154,7 @@ class RerankAndAnswerStrategy(RAGStrategy):
         self._candidate_count = candidate_count
         self._top_k = top_k
         self._context_selectors = tuple(context_selectors)
+        self._diversifier = diversifier
         self._search_tool = search_tool
 
     @property
@@ -185,7 +192,9 @@ class RerankAndAnswerStrategy(RAGStrategy):
                 temperature=self._rerank_temperature,
             )
         )
-        selection = select_context(self._context_selectors, reranking.candidates, self._top_k)
+        selection = select_context(
+            self._context_selectors, reranking.candidates, self._top_k, self._diversifier
+        )
         run.record_reranking(
             f"rerank.{reranking.reranker}",
             reranking,
