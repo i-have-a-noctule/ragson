@@ -11,6 +11,7 @@ from ragson_agent.mcp.errors import (
     UnknownCaseError,
     UnknownContenderError,
 )
+from ragson_agent.mcp.evaluator_choices import evaluator_choices
 from ragson_agent.mcp.experiment_requests import experiment_request_body
 from ragson_agent.mcp.experiment_views import (
     case_detail,
@@ -24,6 +25,7 @@ from ragson_agent.mcp.parameter_sweep import swept_experiment
 from ragson_agent.mcp.payloads import items_of, segment
 from ragson_agent.mcp.schemas.audit import RunAuditApi, RunAuditView
 from ragson_agent.mcp.schemas.common import ApiPayload
+from ragson_agent.mcp.schemas.evaluators import MAXIMUM_EXPERIMENT_EVALUATORS
 from ragson_agent.mcp.schemas.experiments import (
     CaseDetail,
     CaseFilter,
@@ -50,6 +52,16 @@ LISTED_EXPERIMENTS = 200
 ACTIVE_STATUSES = frozenset({"pending", "running"})
 
 ExperimentId = Annotated[str, Field(min_length=1, description="An experiment id.")]
+EvaluatorIds = Annotated[
+    list[str] | None,
+    Field(
+        max_length=MAXIMUM_EXPERIMENT_EVALUATORS,
+        description=(
+            "Custom evaluators from get_catalog (evaluators) that score every answer, one "
+            "decision call each per answer."
+        ),
+    ),
+]
 
 
 async def create_experiment(
@@ -65,9 +77,10 @@ async def create_experiment(
             )
         ),
     ] = None,
+    evaluator_ids: EvaluatorIds = None,
 ) -> JobReport:
     """Start a tournament of 1-12 contenders on one testset. It spends money: tell the user
-    the number of answers (contenders times cases) first.
+    the number of answers (contenders times cases) and of evaluator calls first.
 
     Each contender is an architecture with its own index, changed parameters, query
     enrichment and models. Runs as an MCP task when the client asks for one, and returns the
@@ -77,8 +90,11 @@ async def create_experiment(
     services = services_of(ctx)
     with api_errors_to_tool_errors():
         planned = experiment if sweep is None else swept_experiment(experiment, sweep)
+        evaluators = await evaluator_choices(services.api, evaluator_ids or [])
         submission = ExperimentSubmissionView.model_validate(
-            await services.api.post("/experiments", json=experiment_request_body(planned))
+            await services.api.post(
+                "/experiments", json=experiment_request_body(planned, evaluators)
+            )
         )
         return await _experiment_job(ctx, services, submission.experiment_id)
 
@@ -261,15 +277,36 @@ async def compare(
     )
 
 
-async def rescore_experiment(experiment_id: ExperimentId, ctx: Context) -> JobReport:
-    """Evaluate the stored answers again with the current judge and metrics. It spends money.
+async def rescore_experiment(
+    experiment_id: ExperimentId,
+    ctx: Context,
+    evaluator_ids: Annotated[
+        list[str] | None,
+        Field(
+            max_length=MAXIMUM_EXPERIMENT_EVALUATORS,
+            description=(
+                "Leave it out to keep the evaluators of the experiment; a list, even empty, "
+                "replaces them."
+            ),
+        ),
+    ] = None,
+) -> JobReport:
+    """Evaluate the stored answers again with the current judge, metrics and evaluators. It
+    spends money.
 
     Runs as an MCP task when the client asks for one; otherwise returns the job at once: read
     it with get_job (kind experiment).
     """
     services = services_of(ctx)
+    path = f"/experiments/{segment(experiment_id)}/rescore"
     with api_errors_to_tool_errors():
-        await services.api.post(f"/experiments/{segment(experiment_id)}/rescore")
+        if evaluator_ids is None:
+            await services.api.post(path)
+        else:
+            evaluators = await evaluator_choices(services.api, evaluator_ids)
+            await services.api.post(
+                path, json={"evaluators": [evaluator.model_dump() for evaluator in evaluators]}
+            )
         return await _experiment_job(ctx, services, experiment_id)
 
 

@@ -18,6 +18,7 @@ from ragson_agent.mcp.errors import (
     MissingArgumentError,
     UnknownCaseError,
     UnknownContenderError,
+    UnknownEvaluatorError,
     UnknownKnowledgeBaseError,
 )
 
@@ -44,6 +45,10 @@ def api_errors_to_tool_errors() -> Generator[None]:
         ) from error
     except UnknownKnowledgeBaseError as error:
         raise ToolError(f"{error}. Call get_knowledge_base without an id to list them.") from error
+    except UnknownEvaluatorError as error:
+        raise ToolError(
+            f"{error}. Call get_catalog with sections evaluators, or save_evaluator."
+        ) from error
     except InvalidIndexReferenceError as error:
         raise ToolError(f"{error}. Copy the id from get_knowledge_base.") from error
     except (

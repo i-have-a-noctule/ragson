@@ -4,7 +4,7 @@ from pydantic import Field
 
 from ragson_agent.mcp.schemas.common import ApiReadModel
 
-RecordKind = Literal["knowledge_bases", "indexes", "testsets", "experiments"]
+RecordKind = Literal["knowledge_bases", "indexes", "testsets", "experiments", "evaluators"]
 
 
 class DeleteFailure(ApiReadModel):

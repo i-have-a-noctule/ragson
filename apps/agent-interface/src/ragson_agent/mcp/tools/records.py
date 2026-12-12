@@ -28,6 +28,7 @@ BATCH_DELETES: Final[dict[RecordKind, BatchDelete]] = {
     ),
     "testsets": BatchDelete(path="/testsets/batch-delete", ids_field="testset_ids"),
     "experiments": BatchDelete(path="/experiments/batch-delete", ids_field="experiment_ids"),
+    "evaluators": BatchDelete(path="/evaluators/batch-delete", ids_field="evaluator_ids"),
 }
 
 
@@ -41,9 +42,9 @@ async def delete(
 ) -> DeleteResult:
     """Delete records of one kind. This can not be undone: confirm with the user first.
 
-    A knowledge base goes with its indexes. For indexes, pass knowledge_base_id and the
-    delete_id of each index from get_knowledge_base. Returns what was deleted and why each
-    other record stayed.
+    A knowledge base goes with its indexes, and built-in evaluators can not be deleted. For
+    indexes, pass knowledge_base_id and the delete_id of each index from get_knowledge_base.
+    Returns what was deleted and why each other record stayed.
     """
     services = services_of(ctx)
     with api_errors_to_tool_errors():

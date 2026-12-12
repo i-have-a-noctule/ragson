@@ -13,8 +13,9 @@ A comparison is an experiment: contenders that answer the same testset cases, ju
 4. Pick a testset with `get_testset(knowledge_base_id=...)`. If none can run, follow the `make-testset` skill.
 5. Read the options with `get_catalog`: `architectures` for the strategies and their parameters, `query_enrichment` for the techniques. Try one question with `ask_question` when you are not sure a configuration works.
 6. Build the contenders. The first one is the baseline. To isolate one numeric setting, give one baseline contender and a `sweep` (`parameter`, `values`): you get one contender per value.
-7. Tell the user the size of the run before you start it: contenders times cases answers, plus one judge call per answer. It spends money. Then call `create_experiment`.
-8. Give the user `ui_url` at once. If the call returned a job that is not finished, read it with `get_job` (kind `experiment`) until it is.
-9. Read the result with the `read-experiment-result` skill. End with the experiment URL and a short answer: who wins on quality, latency and cost, and by how much over the baseline.
+7. When the user names a rule that correctness does not measure ("answers in Spanish", "names the policy number"), offer a custom evaluator: pick one from `get_catalog` (`evaluators`), or write one with `save_evaluator`, and pass up to 8 ids in `evaluator_ids`. Its score is evidence; the verdict stays on correctness.
+8. Tell the user the size of the run before you start it: contenders times cases answers, one judge call per answer, and one decision call per evaluator per answer. It spends money. Then call `create_experiment`.
+9. Give the user `ui_url` at once. If the call returned a job that is not finished, read it with `get_job` (kind `experiment`) until it is.
+10. Read the result with the `read-experiment-result` skill. End with the experiment URL and a short answer: who wins on quality, latency and cost, and by how much over the baseline.
 
 Never ask the user for a secret in the chat.

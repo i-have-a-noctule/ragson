@@ -44,3 +44,12 @@ class InvalidIndexReferenceError(RagsonAgentError):
         self.reference = reference
         self.expected_form = expected_form
         super().__init__(f"{reference!r} is not an index reference of the form {expected_form}")
+
+
+class UnknownEvaluatorError(RagsonAgentError):
+    def __init__(self, *, evaluator_ids: list[str], known_ids: list[str]) -> None:
+        self.evaluator_ids = evaluator_ids
+        self.known_ids = known_ids
+        super().__init__(
+            f"no evaluator {', '.join(evaluator_ids)}; the evaluators are {', '.join(known_ids)}"
+        )

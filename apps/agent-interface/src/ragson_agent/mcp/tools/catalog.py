@@ -17,7 +17,8 @@ async def get_catalog(ctx: Context, sections: list[CatalogSection] | None = None
     architectures: the RAG architectures and their parameters, for the contenders of
     create_experiment. query_enrichment: the techniques a contender turns on with a key in its
     query_enrichment object. index_options: the chunkers, how each file type is read and the
-    organisers, for build_index and uploads.
+    organisers, for build_index and uploads. evaluators: the custom evaluators an experiment
+    can add, and the placeholders their instructions hold.
     """
     api = services_of(ctx).api
     asked = CATALOG_SECTIONS if sections is None else tuple(sections)
@@ -42,10 +43,15 @@ async def _index_options(api: RagsonApi) -> JsonValue:
     }
 
 
+async def _evaluators(api: RagsonApi) -> JsonValue:
+    return await api.get("/evaluators")
+
+
 SECTION_READERS: Final[dict[CatalogSection, Callable[[RagsonApi], Awaitable[JsonValue]]]] = {
     "architectures": _architectures,
     "query_enrichment": _query_enrichment,
     "index_options": _index_options,
+    "evaluators": _evaluators,
 }
 
 

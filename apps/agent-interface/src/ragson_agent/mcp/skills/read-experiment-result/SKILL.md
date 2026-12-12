@@ -13,6 +13,6 @@ One experiment gives one verdict: who answers best on quality. Latency, cost and
 4. Read one question with `get_experiment_case(experiment_id=..., case_id=...)`: every answer, its judge scores and its passages.
 5. Find where an answer went wrong with `get_experiment_case(experiment_id=..., case_id=..., contender=...)`: the audit shows each stage, what it ranked and what it dropped.
 6. Compare two contenders case by case with `compare(experiment_id=..., first_contender_id=..., second_contender_id=...)`, or compare with an earlier experiment with `compare(experiment_id=..., with_experiment_id=...)`.
-7. If the judge changed, `rescore_experiment` scores the stored answers again. It spends money: ask the user first.
+7. If the judge changed, `rescore_experiment` scores the stored answers again; `evaluator_ids` changes the custom evaluators (an empty list removes them). It spends money: ask the user first.
 
 Name contenders by name, never by number. End with the experiment URL and the answer to the user's question.

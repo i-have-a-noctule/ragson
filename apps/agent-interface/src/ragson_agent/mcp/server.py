@@ -11,6 +11,7 @@ from ragson_agent.mcp.client_activity import ClientActivity, ClientActivityMiddl
 from ragson_agent.mcp.services import ServicesLifespan
 from ragson_agent.mcp.status_route import register_status_route
 from ragson_agent.mcp.tools.catalog import register_catalog_tools
+from ragson_agent.mcp.tools.evaluators import register_evaluator_tools
 from ragson_agent.mcp.tools.experiments import register_experiment_tools
 from ragson_agent.mcp.tools.indexes import register_index_tools
 from ragson_agent.mcp.tools.jobs import register_job_tools
@@ -58,6 +59,7 @@ def build_server(
     register_query_tools(mcp)
     register_job_tools(mcp)
     register_record_tools(mcp)
+    register_evaluator_tools(mcp)
     return mcp
 
 
