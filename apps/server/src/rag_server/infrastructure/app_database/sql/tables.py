@@ -106,6 +106,19 @@ SAVED_PROMPTS = Table(
     Column("updated_at", Text, nullable=False),
 )
 
+SAVED_EVALUATORS = Table(
+    "saved_evaluators",
+    METADATA,
+    Column("evaluator_id", Text, primary_key=True),
+    Column("name", Text, nullable=False, unique=True),
+    Column("description", Text, nullable=False),
+    Column("instruction", Text, nullable=False),
+    Column("pass_criterion", Text, nullable=False),
+    Column("fail_criterion", Text, nullable=False),
+    Column("created_at", Text, nullable=False),
+    Column("updated_at", Text, nullable=False),
+)
+
 LEGACY_METADATA = MetaData()
 
 LEGACY_EVALUATION_DATASETS = Table(

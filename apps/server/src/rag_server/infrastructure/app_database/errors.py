@@ -46,3 +46,9 @@ class SavedPromptNameTakenError(AppDatabaseError, ValueError):
     def __init__(self, *, name: str) -> None:
         self.name = name
         super().__init__(f"a prompt named {name!r} already exists")
+
+
+class SavedEvaluatorNameTakenError(AppDatabaseError, ValueError):
+    def __init__(self, *, name: str) -> None:
+        self.name = name
+        super().__init__(f"an evaluator named {name!r} already exists")

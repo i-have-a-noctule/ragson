@@ -11,6 +11,7 @@ from rag_server.infrastructure.app_database.base import AppDatabase
 from rag_server.infrastructure.app_database.errors import AppDatabaseOperationError
 from rag_server.infrastructure.app_database.schemas import AppDatabaseName
 from rag_server.infrastructure.app_database.sql.app_settings import SqlAppSettingStore
+from rag_server.infrastructure.app_database.sql.evaluators import SqlEvaluatorStore
 from rag_server.infrastructure.app_database.sql.experiments import SqlExperimentStore
 from rag_server.infrastructure.app_database.sql.index_builds import SqlIndexBuildResumeStore
 from rag_server.infrastructure.app_database.sql.mcp_clients import SqlMcpClientStore
@@ -57,6 +58,7 @@ class SqlAppDatabase(AppDatabase):
         self._mcp_clients = SqlMcpClientStore(engine=engine)
         self._app_settings = SqlAppSettingStore(engine=engine)
         self._prompts = SqlPromptStore(engine=engine)
+        self._evaluators = SqlEvaluatorStore(engine=engine)
 
     @classmethod
     def for_sqlite(
@@ -116,6 +118,11 @@ class SqlAppDatabase(AppDatabase):
     @override
     def prompts(self) -> SqlPromptStore:
         return self._prompts
+
+    @property
+    @override
+    def evaluators(self) -> SqlEvaluatorStore:
+        return self._evaluators
 
     @override
     def _ping(self) -> bool:
