@@ -1004,6 +1004,7 @@ def test_experiment_scores_every_case_and_builds_scorecards(tmp_path):
         "prompt_version": "fake-prompt",
         "judged_answer_count": 4,
         "cost_usd": None,
+        "evaluator_cost_usd": None,
     }
     assert experiment["scorecards"][0]["metrics"]["latency_ms"]["total_count"] == 2
     (summary,) = summaries

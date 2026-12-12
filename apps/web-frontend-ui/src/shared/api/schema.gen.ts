@@ -2496,6 +2496,19 @@ export interface components {
             /** Evaluator Ids */
             evaluator_ids: string[];
         };
+        /**
+         * EvaluatorChoice
+         * @description The evaluator an experiment asks for; the server stores a full copy of it.
+         */
+        EvaluatorChoice: {
+            /** Evaluator Id */
+            evaluator_id: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "built_in" | "saved";
+        };
         /** EvaluatorEntry */
         EvaluatorEntry: {
             /** Description */
@@ -2866,6 +2879,8 @@ export interface components {
              * Format: date-time
              */
             created_at?: string;
+            /** Evaluators */
+            evaluators?: components["schemas"]["StoredEvaluator"][];
             execution_tuning: components["schemas"]["ExecutionTuning"];
             /** Experiment Id */
             experiment_id: string;
@@ -2949,6 +2964,8 @@ export interface components {
             case_ids?: string[] | null;
             /** Contenders */
             contenders: components["schemas"]["ContenderRequest"][];
+            /** Evaluators */
+            evaluators?: components["schemas"]["EvaluatorChoice"][];
             /** Knowledge Base Id */
             knowledge_base_id: string;
             /** Max Concurrent Runs */
@@ -3574,6 +3591,8 @@ export interface components {
         JudgeProvenance: {
             /** Cost Usd */
             cost_usd: number | null;
+            /** Evaluator Cost Usd */
+            evaluator_cost_usd?: number | null;
             /** Judged Answer Count */
             judged_answer_count: number;
             /** Model */
@@ -4869,6 +4888,31 @@ export interface components {
             /** Server Version */
             server_version?: string | null;
             store_type: components["schemas"]["InfrastructureType"];
+        };
+        /** StoredEvaluator */
+        StoredEvaluator: {
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Evaluator Id */
+            evaluator_id: string;
+            /** Fail Criterion */
+            fail_criterion: string;
+            /** Instruction */
+            instruction: string;
+            /** Name */
+            name: string;
+            /** Pass Criterion */
+            pass_criterion: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "built_in" | "saved";
+            /** Version */
+            version: string;
         };
         /** StrategyParameterCatalog */
         StrategyParameterCatalog: {

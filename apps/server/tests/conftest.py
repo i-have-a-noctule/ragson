@@ -263,6 +263,7 @@ class TestHarness:
             correctness_judge_configured=True,
             execution_tuning=execution_tuning_from_settings(self.settings),
             vector_store=self.vector_store_target.provenance,
+            custom_evaluator=self.custom_evaluator,
         )
 
     @property

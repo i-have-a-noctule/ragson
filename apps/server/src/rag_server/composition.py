@@ -581,6 +581,7 @@ def get_batch_execution(
         correctness_judge_configured=resolved.key.decision is not None,
         execution_tuning=get_execution_tuning(),
         vector_store=vector_store,
+        custom_evaluator=get_custom_evaluator(resolved.key.decision),
     )
 
 

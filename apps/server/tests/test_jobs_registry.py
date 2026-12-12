@@ -113,6 +113,7 @@ def experiment_execution(
         lambda _selections, _vector_store_connection_id: execution,
         runtime,
         resolve_approach=lambda _choice: DIRECT_APPROACH,
+        resolve_evaluators=lambda _choices: (),
     )
 
 
