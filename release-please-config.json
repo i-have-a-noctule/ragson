@@ -1,0 +1,30 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "release-type": "python",
+  "bootstrap-sha": "3ec20b0ea754a6243cf05ad0acea363d86cd91b7",
+  "include-component-in-tag": false,
+  "packages": {
+    ".": {
+      "package-name": "ragson",
+      "changelog-path": "CHANGELOG.md",
+      "extra-files": [
+        {
+          "type": "toml",
+          "path": "packages/sdk/pyproject.toml",
+          "jsonpath": "$.project.version"
+        },
+        {
+          "type": "toml",
+          "path": "apps/server/pyproject.toml",
+          "jsonpath": "$.project.version"
+        },
+        {
+          "type": "toml",
+          "path": "apps/cli/pyproject.toml",
+          "jsonpath": "$.project.version"
+        },
+        "CITATION.cff"
+      ]
+    }
+  }
+}

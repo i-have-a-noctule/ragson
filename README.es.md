@@ -3,6 +3,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/i-have-a-noctule/ragson/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/i-have-a-noctule/ragson/ci.yml?branch=develop&style=flat-square&label=CI&color=b6abff" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-b6abff?style=flat-square" alt="Licencia: AGPL-3.0"></a>
   <img src="https://img.shields.io/badge/python-3.12%2B-b6abff?style=flat-square" alt="Python 3.12+">
   <img src="https://img.shields.io/badge/runs%20with-Docker-b6abff?style=flat-square" alt="Funciona con Docker">
@@ -171,11 +172,12 @@ En el primer inicio, el servidor imprime un token de configuración de un solo u
 | [`apps/server`](apps/server) | `ragson_server`: la API FastAPI que ejecuta y puntúa los experimentos |
 | [`apps/console`](apps/console) | La consola (Vite, React, TanStack Router y Query) |
 | [`apps/cli`](apps/cli) | El CLI `ragson` y el servidor MCP |
-| [`apps/site`](apps/site) | La página pública (Astro) |
+| [`apps/site`](apps/site) | La página pública y la documentación (Astro, Starlight) |
+| [`examples`](examples) | La base de conocimiento de demostración y su testset |
 
 ## Contribuir
 
-Los issues y pull requests son bienvenidos. Antes de cambiar código, lee [`AGENTS.md`](AGENTS.md) para la arquitectura y las reglas, y [`DESIGN.md`](DESIGN.md) para un cambio en la consola. Ejecuta `make check` antes de abrir un pull request.
+Los issues y pull requests son bienvenidos. Lee primero [`CONTRIBUTING.md`](CONTRIBUTING.md) (en inglés): explica la instalación, las reglas y las verificaciones. Reporta los problemas de seguridad como indica [`SECURITY.md`](SECURITY.md) y sigue el [código de conducta](CODE_OF_CONDUCT.md). Los cambios de cada versión están en [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Licencia
 
