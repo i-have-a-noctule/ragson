@@ -72,7 +72,7 @@ async def test_models_and_stores_are_left_to_the_console(mcp_client):
     async with mcp_client as client:
         tool_names = {tool.name for tool in await client.list_tools()}
 
-    assert len(tool_names) == 20
+    assert len(tool_names) == 14
     assert not {name for name in tool_names if "provider" in name or "infrastructure" in name}
 
 

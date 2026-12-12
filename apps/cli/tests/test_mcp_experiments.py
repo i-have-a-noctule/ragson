@@ -106,14 +106,16 @@ async def test_cases_come_in_pages_with_the_next_offset(fake_api, mcp_client):
 
     async with mcp_client as client:
         first = (
-            await client.call_tool("get_experiment_case", {"experiment_id": "e1"})
+            await client.call_tool("get_experiment", {"experiment_id": "e1", "case_filter": "all"})
         ).structured_content["result"]
         last = (
-            await client.call_tool("get_experiment_case", {"experiment_id": "e1", "offset": 180})
+            await client.call_tool(
+                "get_experiment", {"experiment_id": "e1", "case_filter": "all", "offset": 180}
+            )
         ).structured_content["result"]
         disagreeing = (
             await client.call_tool(
-                "get_experiment_case", {"experiment_id": "e1", "case_filter": "disagree"}
+                "get_experiment", {"experiment_id": "e1", "case_filter": "disagree"}
             )
         ).structured_content["result"]
 
@@ -129,7 +131,7 @@ async def test_a_case_cuts_long_passages(fake_api, mcp_client):
 
     async with mcp_client as client:
         detail = (
-            await client.call_tool("get_experiment_case", {"experiment_id": "e1", "case_id": "c0"})
+            await client.call_tool("get_experiment", {"experiment_id": "e1", "case_id": "c0"})
         ).structured_content["result"]
 
     passage = detail["answers"][0]["passages"][0]
@@ -295,7 +297,7 @@ async def test_the_audit_of_a_run_finds_the_contender_by_name_and_stays_small(fa
 
     async with mcp_client as client:
         result = await client.call_tool(
-            "get_experiment_case", {"experiment_id": "e1", "case_id": "c0", "contender": "Simple"}
+            "get_experiment", {"experiment_id": "e1", "case_id": "c0", "contender": "Simple"}
         )
 
     audit = result.structured_content["result"]
@@ -312,7 +314,7 @@ async def test_an_unknown_contender_lists_the_contenders(fake_api, mcp_client):
 
     async with mcp_client as client:
         result = await client.call_tool(
-            "get_experiment_case",
+            "get_experiment",
             {"experiment_id": "e1", "case_id": "c0", "contender": "Missing"},
             raise_on_error=False,
         )
@@ -326,7 +328,7 @@ async def test_an_audit_without_a_case_names_the_missing_argument(fake_api, mcp_
 
     async with mcp_client as client:
         result = await client.call_tool(
-            "get_experiment_case",
+            "get_experiment",
             {"experiment_id": "e1", "contender": "Simple"},
             raise_on_error=False,
         )
@@ -335,22 +337,26 @@ async def test_an_audit_without_a_case_names_the_missing_argument(fake_api, mcp_
     assert "pass case_id" in result.content[0].text
 
 
-async def test_compare_reads_a_duel_or_a_second_experiment(fake_api, mcp_client):
+async def test_an_experiment_is_read_as_a_duel_or_beside_a_second_one(fake_api, mcp_client):
     fake_api.answer("GET", "/experiments/e1/duel", {"cases": []})
     fake_api.answer("GET", "/experiments/e1/comparison", {"scorecards": []})
 
     async with mcp_client as client:
         duel = (
-            await client.call_tool(
-                "compare",
-                {"experiment_id": "e1", "first_contender_id": "a", "second_contender_id": "b"},
-            )
-        ).structured_content
+            await client.call_tool("get_experiment", {"experiment_id": "e1", "duel": ["a", "b"]})
+        ).structured_content["result"]
         comparison = (
-            await client.call_tool("compare", {"experiment_id": "e1", "with_experiment_id": "e0"})
-        ).structured_content
+            await client.call_tool(
+                "get_experiment", {"experiment_id": "e1", "with_experiment_id": "e0"}
+            )
+        ).structured_content["result"]
         incomplete = await client.call_tool(
-            "compare", {"experiment_id": "e1", "first_contender_id": "a"}, raise_on_error=False
+            "get_experiment", {"experiment_id": "e1", "duel": ["a"]}, raise_on_error=False
+        )
+        two_views = await client.call_tool(
+            "get_experiment",
+            {"experiment_id": "e1", "duel": ["a", "b"], "with_experiment_id": "e0"},
+            raise_on_error=False,
         )
 
     duel_request = fake_api.sent("GET", "/experiments/e1/duel")[0]
@@ -362,19 +368,29 @@ async def test_compare_reads_a_duel_or_a_second_experiment(fake_api, mcp_client)
         == "e0"
     )
     assert incomplete.is_error
+    assert two_views.is_error
+    assert "choose one view per call" in two_views.content[0].text
 
 
-async def test_a_running_experiment_is_a_job_with_its_run_progress(fake_api, mcp_client):
+async def test_a_running_experiment_is_a_job_with_its_run_progress(fake_api, legacy_client):
+    fake_api.answer("POST", "/experiments", {"experiment_id": "e1", "status": "running"}, 202)
     fake_api.answer("GET", "/experiments/e1/report", REPORT)
+    experiment = {
+        "name": "Top k",
+        "knowledge_base_id": "docs",
+        "testset_id": "t1",
+        "contenders": [{"contender_id": "a", "strategy": "simple"}],
+    }
 
-    async with mcp_client as client:
+    async with legacy_client as client:
         job = (
-            await client.call_tool("get_job", {"kind": "experiment", "job_id": "e1"})
+            await client.call_tool("create_experiment", {"experiment": experiment})
         ).structured_content
 
     assert (job["status"], job["is_finished"]) == ("running", False)
     assert job["progress"] == {"step": "runs", "done": 1, "total": 4}
     assert job["ui_url"] == "http://ui.test/experiments/e1?view=questions"
+    assert job["next_step"].startswith("Call get_experiment with this experiment_id")
 
 
 async def test_an_experiment_in_a_task_waits_for_the_finished_job(fake_api, mcp_client):

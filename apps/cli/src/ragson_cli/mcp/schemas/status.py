@@ -1,5 +1,6 @@
 from pydantic import Field, JsonValue
 
+from ragson_cli.mcp.schemas.catalog import CatalogReport
 from ragson_cli.mcp.schemas.common import ApiReadModel, ToolOutput
 from ragson_cli.schemas import InboxFile
 
@@ -31,4 +32,7 @@ class RagsonStatus(ToolOutput):
         description="The files uploads can read: pass their paths to upload_documents."
     )
     web_url: str
+    catalog: CatalogReport | None = Field(
+        default=None, description="The catalog sections that the call asked for."
+    )
     next_steps: list[str]

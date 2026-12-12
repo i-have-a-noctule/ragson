@@ -7,6 +7,7 @@ from pydantic import Field
 from ragson_cli.mcp.annotations import CHANGES, CREATES, READ_ONLY
 from ragson_cli.mcp.audit_views import run_audit_view
 from ragson_cli.mcp.errors import (
+    ConflictingArgumentsError,
     MissingArgumentError,
     UnknownCaseError,
     UnknownContenderError,
@@ -20,6 +21,7 @@ from ragson_cli.mcp.experiment_views import (
     contender_id_of,
     contender_labels,
 )
+from ragson_cli.mcp.job_reports import read_job
 from ragson_cli.mcp.job_waiting import LONG_JOB_TASK, finished_in_task
 from ragson_cli.mcp.parameter_sweep import swept_experiment
 from ragson_cli.mcp.payloads import items_of, segment
@@ -43,7 +45,6 @@ from ragson_cli.mcp.schemas.experiments import (
 from ragson_cli.mcp.schemas.jobs import JobReport
 from ragson_cli.mcp.services import AgentServices, services_of
 from ragson_cli.mcp.tool_errors import api_errors_to_tool_errors
-from ragson_cli.mcp.tools.jobs import read_job
 
 CASE_PAGE_SIZE = 20
 MAXIMUM_CASE_PAGE_SIZE = 100
@@ -57,8 +58,8 @@ EvaluatorIds = Annotated[
     Field(
         max_length=MAXIMUM_EXPERIMENT_EVALUATORS,
         description=(
-            "Custom evaluators from get_catalog (evaluators) that score every answer, one "
-            "decision call each per answer."
+            "Custom evaluators from the evaluators catalog of get_status that score every "
+            "answer, one decision call each per answer."
         ),
     ),
 ]
@@ -84,8 +85,8 @@ async def create_experiment(
 
     Each contender is an architecture with its own index, changed parameters, query
     enrichment and models. Runs as an MCP task when the client asks for one, and returns the
-    finished experiment; otherwise returns the job at once: read it with get_job (kind
-    experiment). Give the user ui_url: the UI is the best place to read the results.
+    finished experiment; otherwise returns the job at once: read it with get_experiment.
+    Give the user ui_url: the UI is the best place to read the results.
     """
     services = services_of(ctx)
     with api_errors_to_tool_errors():
@@ -108,17 +109,99 @@ async def get_experiment(
         str | None, Field(description="Without experiment_id, list only this one's experiments.")
     ] = None,
     tie_break: TieBreak = "latency",
-) -> ExperimentListing | ExperimentState:
-    """List the saved experiments, or read one: status, progress and, when finished, the
-    verdict, standings, win rates and price of quality."""
+    *,
+    case_filter: Annotated[
+        CaseFilter | None,
+        Field(description="Set it (all for every question) to page the questions."),
+    ] = None,
+    order: CaseOrder = CaseOrder.TESTSET,
+    offset: Annotated[int, Field(ge=0)] = 0,
+    limit: Annotated[int, Field(ge=1, le=MAXIMUM_CASE_PAGE_SIZE)] = CASE_PAGE_SIZE,
+    case_id: Annotated[str | None, Field(description="Read one question.")] = None,
+    contender: Annotated[
+        str | None,
+        Field(description="A contender name or id: with case_id, the audit of its answer."),
+    ] = None,
+    with_experiment_id: Annotated[
+        str | None,
+        Field(
+            description="An earlier experiment on the same knowledge base, read as the baseline "
+            "of a comparison of two experiments."
+        ),
+    ] = None,
+    duel: Annotated[
+        list[str] | None,
+        Field(
+            min_length=2,
+            max_length=2,
+            description="Two contender ids of this experiment: the cases of that pairing.",
+        ),
+    ] = None,
+) -> ExperimentListing | ExperimentState | CasePage | CaseDetail | RunAuditView | ApiPayload:
+    """List the saved experiments, or read one experiment in one of these views.
+
+    experiment_id alone: status, progress and, when finished, the verdict, standings, win rates
+    and price of quality. Call it again until a running experiment finishes.
+    case_filter: a page of questions with each contender's verdict and quality; the filters
+    match the Questions tab (disagree, baseline_not_right, nobody_right).
+    case_id: every contender's answer, judge scores, passages (cut to 1,500 characters) and
+    stage latency. Add contender for each pipeline stage of that answer (the search queries,
+    the ranked candidates, what each step dropped and why, the prompt and the answer), to find
+    the stage where a contender lost the right passage.
+    with_experiment_id: the scorecards of both experiments side by side.
+    duel: the cases of two contenders, who won each case, and whether the answer or the
+    tie-break decided it.
+    """
     services = services_of(ctx)
+    views = [
+        name
+        for name, value in (
+            ("case_filter", case_filter),
+            ("case_id", case_id),
+            ("with_experiment_id", with_experiment_id),
+            ("duel", duel),
+        )
+        if value is not None
+    ]
     with api_errors_to_tool_errors():
         if experiment_id is None:
+            if views or contender is not None:
+                raise MissingArgumentError(
+                    argument="experiment_id", reason="these views read one experiment"
+                )
             return await _experiment_listing(services, knowledge_base_id)
-        report = await services.api.get(
-            f"/experiments/{segment(experiment_id)}/report", params={"tie_break": tie_break}
-        )
-        experiment = await _experiment_payload(services, experiment_id)
+        if len(views) > 1:
+            raise ConflictingArgumentsError(arguments=views, reason="choose one view per call")
+        if contender is not None and case_id is None:
+            raise MissingArgumentError(
+                argument="case_id", reason="an audit reads one answer of one question"
+            )
+        if with_experiment_id is not None:
+            return await _two_experiments(services, experiment_id, with_experiment_id)
+        if duel is not None:
+            return await _duel(services, experiment_id, duel, tie_break)
+        if case_filter is not None:
+            experiment = await _experiment_payload(services, experiment_id)
+            rows = case_rows(experiment, case_filter=case_filter, order=order)
+            return case_page(
+                rows,
+                offset=offset,
+                limit=limit,
+                questions_url=services.urls.experiment(experiment_id, view="questions"),
+            )
+        if case_id is not None:
+            experiment = await _experiment_payload(services, experiment_id)
+            return await _case(services, experiment, case_id, contender)
+        return await _experiment_state(services, experiment_id, tie_break)
+
+
+async def _experiment_state(
+    services: AgentServices, experiment_id: str, tie_break: TieBreak
+) -> ExperimentState:
+    report = await services.api.get(
+        f"/experiments/{segment(experiment_id)}/report", params={"tie_break": tie_break}
+    )
+    experiment = await _experiment_payload(services, experiment_id)
     is_active = experiment.status in ACTIVE_STATUSES
     return ExperimentState(
         experiment_id=experiment_id,
@@ -129,7 +212,7 @@ async def get_experiment(
         tracking_url=services.urls.experiment(experiment_id, view="questions"),
         results_url=services.urls.experiment(experiment_id, view="overview"),
         next_step=(
-            "Call get_job with kind experiment until it finishes, then get_experiment again."
+            "Call get_experiment with this experiment_id again until it finishes."
             if is_active
             else None
         ),
@@ -155,52 +238,19 @@ async def _experiment_listing(
     )
 
 
-async def get_experiment_case(
-    experiment_id: ExperimentId,
-    ctx: Context,
-    case_id: Annotated[str | None, Field(description="Leave it out to page the questions.")] = None,
-    contender: Annotated[
-        str | None,
-        Field(description="A contender name or id: with case_id, the audit of its answer."),
-    ] = None,
-    case_filter: CaseFilter = CaseFilter.ALL,
-    order: CaseOrder = CaseOrder.TESTSET,
-    offset: Annotated[int, Field(ge=0)] = 0,
-    limit: Annotated[int, Field(ge=1, le=MAXIMUM_CASE_PAGE_SIZE)] = CASE_PAGE_SIZE,
-) -> CasePage | CaseDetail | RunAuditView:
-    """Read the questions of an experiment at three depths.
-
-    Without case_id: a page of questions with each contender's verdict and quality; the
-    filters match the Questions tab (disagree, baseline_not_right, nobody_right). With case_id:
-    every contender's answer, judge scores, passages (cut to 1,500 characters) and stage
-    latency. With case_id and contender: each pipeline stage of that answer (the search
-    queries, the ranked candidates, what each step dropped and why, the prompt and the answer),
-    to find the stage where a contender lost the right passage.
-    """
-    services = services_of(ctx)
-    with api_errors_to_tool_errors():
-        experiment = await _experiment_payload(services, experiment_id)
-        if case_id is None:
-            if contender is not None:
-                raise MissingArgumentError(
-                    argument="case_id", reason="an audit reads one answer of one question"
-                )
-            rows = case_rows(experiment, case_filter=case_filter, order=order)
-            return case_page(
-                rows,
-                offset=offset,
-                limit=limit,
-                questions_url=services.urls.experiment(experiment_id, view="questions"),
-            )
-        if contender is not None:
-            return await _run_audit(services, experiment, case_id, contender)
-        detail = case_detail(
-            experiment,
-            case_id,
-            ui_url=services.urls.experiment(experiment_id, view="questions", question=case_id),
-        )
-        if detail is None:
-            raise UnknownCaseError(experiment_id=experiment_id, case_id=case_id)
+async def _case(
+    services: AgentServices, experiment: ExperimentPayload, case_id: str, contender: str | None
+) -> CaseDetail | RunAuditView:
+    experiment_id = experiment.experiment_id
+    if contender is not None:
+        return await _run_audit(services, experiment, case_id, contender)
+    detail = case_detail(
+        experiment,
+        case_id,
+        ui_url=services.urls.experiment(experiment_id, view="questions", question=case_id),
+    )
+    if detail is None:
+        raise UnknownCaseError(experiment_id=experiment_id, case_id=case_id)
     return detail
 
 
@@ -226,51 +276,30 @@ async def _run_audit(
     )
 
 
-async def compare(
-    experiment_id: ExperimentId,
-    ctx: Context,
-    with_experiment_id: Annotated[
-        str | None,
-        Field(
-            description="An earlier experiment on the same knowledge base, read as the baseline "
-            "of a comparison of two experiments."
-        ),
-    ] = None,
-    first_contender_id: Annotated[
-        str | None, Field(description="With second_contender_id: the duel of two contenders.")
-    ] = None,
-    second_contender_id: str | None = None,
-    tie_break: TieBreak = "latency",
+async def _two_experiments(
+    services: AgentServices, experiment_id: str, with_experiment_id: str
 ) -> ApiPayload:
-    """Compare two experiments, or two contenders of one experiment.
+    comparison = await services.api.get(
+        f"/experiments/{segment(experiment_id)}/comparison",
+        params={"baseline_experiment_id": with_experiment_id},
+    )
+    return ApiPayload(result=comparison)
 
-    With with_experiment_id: the scorecards of both experiments side by side. With
-    first_contender_id and second_contender_id: the cases of that pairing, who won each case,
-    and whether the answer or the tie-break decided it.
-    """
-    services = services_of(ctx)
-    path = f"/experiments/{segment(experiment_id)}"
-    with api_errors_to_tool_errors():
-        if with_experiment_id is not None:
-            comparison = await services.api.get(
-                f"{path}/comparison", params={"baseline_experiment_id": with_experiment_id}
-            )
-            return ApiPayload(result=comparison)
-        if first_contender_id is None or second_contender_id is None:
-            raise MissingArgumentError(
-                argument="with_experiment_id, or first_contender_id and second_contender_id",
-                reason="compare reads two experiments or two contenders of one experiment",
-            )
-        duel = await services.api.get(
-            f"{path}/duel",
-            params={
-                "first_contender_id": first_contender_id,
-                "second_contender_id": second_contender_id,
-                "tie_break": tie_break,
-            },
-        )
+
+async def _duel(
+    services: AgentServices, experiment_id: str, duel: list[str], tie_break: TieBreak
+) -> ApiPayload:
+    first_contender_id, second_contender_id = duel
+    pairing = await services.api.get(
+        f"/experiments/{segment(experiment_id)}/duel",
+        params={
+            "first_contender_id": first_contender_id,
+            "second_contender_id": second_contender_id,
+            "tie_break": tie_break,
+        },
+    )
     return ApiPayload(
-        result=duel,
+        result=pairing,
         ui_url=services.urls.experiment(
             experiment_id, view="overview", duel=(first_contender_id, second_contender_id)
         ),
@@ -295,7 +324,7 @@ async def rescore_experiment(
     spends money.
 
     Runs as an MCP task when the client asks for one; otherwise returns the job at once: read
-    it with get_job (kind experiment).
+    it with get_experiment.
     """
     services = services_of(ctx)
     path = f"/experiments/{segment(experiment_id)}/rescore"
@@ -331,6 +360,4 @@ async def _experiment_payload(services: AgentServices, experiment_id: str) -> Ex
 def register_experiment_tools(mcp: FastMCP) -> None:
     mcp.tool(create_experiment, annotations=CREATES, task=LONG_JOB_TASK)
     mcp.tool(get_experiment, annotations=READ_ONLY)
-    mcp.tool(get_experiment_case, annotations=READ_ONLY)
-    mcp.tool(compare, annotations=READ_ONLY)
     mcp.tool(rescore_experiment, annotations=CHANGES, task=LONG_JOB_TASK)

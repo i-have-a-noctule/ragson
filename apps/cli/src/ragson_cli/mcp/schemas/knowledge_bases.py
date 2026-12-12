@@ -129,7 +129,9 @@ class NewDocuments(ToolOutput):
     title: str | None = None
     composer: str | None = Field(
         default=None,
-        description="An organiser from get_catalog (index_options); none keeps files flat.",
+        description=(
+            "An organiser from the index_options catalog of get_status; none keeps files flat."
+        ),
     )
     language_model: ProviderSelection | None = Field(
         default=None, description="The model the organiser uses."
@@ -152,4 +154,4 @@ class OkfBundle(ToolOutput):
 
 
 UploadSource = Annotated[NewDocuments | AddedDocuments | OkfBundle, Field(discriminator="kind")]
-DraftAction = Literal["publish", "discard"]
+DraftAction = Literal["upload", "publish", "discard"]

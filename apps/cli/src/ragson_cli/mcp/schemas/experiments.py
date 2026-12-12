@@ -54,7 +54,10 @@ class ContenderInput(ToolOutput):
     index_id: str = "default"
     parameters: dict[str, JsonValue] = Field(
         default_factory=dict[str, JsonValue],
-        description="Only the changed parameters of this strategy, from get_catalog.",
+        description=(
+            "Only the changed parameters of this strategy, from the architectures catalog of "
+            "get_status."
+        ),
     )
     query_enrichment: dict[str, dict[str, JsonValue]] = Field(
         default_factory=dict[str, dict[str, JsonValue]],

@@ -13,6 +13,7 @@ from ragson_cli.errors import (
     UnexpectedResponseError,
 )
 from ragson_cli.mcp.errors import (
+    ConflictingArgumentsError,
     InvalidIndexReferenceError,
     InvalidSweepError,
     MissingArgumentError,
@@ -41,13 +42,13 @@ def api_errors_to_tool_errors() -> Generator[None]:
         raise ToolError(f"{error}. Call get_status for the inbox files you can use.") from error
     except UnknownCaseError as error:
         raise ToolError(
-            f"{error}. Call get_experiment_case without case_id for the case ids."
+            f"{error}. Call get_experiment with case_filter all for the case ids."
         ) from error
     except UnknownKnowledgeBaseError as error:
         raise ToolError(f"{error}. Call get_knowledge_base without an id to list them.") from error
     except UnknownEvaluatorError as error:
         raise ToolError(
-            f"{error}. Call get_catalog with sections evaluators, or save_evaluator."
+            f"{error}. Call get_status with catalog evaluators, or save_evaluator."
         ) from error
     except InvalidIndexReferenceError as error:
         raise ToolError(f"{error}. Copy the id from get_knowledge_base.") from error
@@ -55,6 +56,7 @@ def api_errors_to_tool_errors() -> Generator[None]:
         MissingAdminTokenError,
         UnexpectedResponseError,
         InvalidSweepError,
+        ConflictingArgumentsError,
         MissingArgumentError,
         UnknownContenderError,
     ) as error:

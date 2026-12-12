@@ -33,6 +33,13 @@ class MissingArgumentError(RagsonAgentError):
         super().__init__(f"pass {argument}: {reason}")
 
 
+class ConflictingArgumentsError(RagsonAgentError):
+    def __init__(self, *, arguments: list[str], reason: str) -> None:
+        self.arguments = arguments
+        self.reason = reason
+        super().__init__(f"do not pass {' with '.join(arguments)}: {reason}")
+
+
 class UnknownKnowledgeBaseError(RagsonAgentError):
     def __init__(self, *, knowledge_base_id: str) -> None:
         self.knowledge_base_id = knowledge_base_id
