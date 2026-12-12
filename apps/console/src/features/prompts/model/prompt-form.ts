@@ -80,25 +80,5 @@ export const isFormChanged = (
 	initial.description !== current.description ||
 	initial.text !== current.text;
 
-/** The new and edit screens remember the screen that opened them, so Back, Cancel and Save return there. */
-export const promptFormSearchSchema = z.object({
-	from: z.enum(["details"]).optional().catch(undefined),
-});
-
-export type PromptFormSearch = z.infer<typeof promptFormSearchSchema>;
-
-export type PromptFormReturn =
-	| { screen: "details"; promptId: string }
-	| { screen: "section" };
-
-export function promptFormReturn(
-	search: PromptFormSearch,
-	promptId: string | null,
-): PromptFormReturn {
-	return search.from === "details" && promptId
-		? { screen: "details", promptId }
-		: { screen: "section" };
-}
-
 export const isSavedPrompt = (prompt: PromptEntry): boolean =>
 	prompt.source !== BUILT_IN_SOURCE;

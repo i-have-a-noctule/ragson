@@ -4,7 +4,7 @@ import {
 	evaluatorQueryOptions,
 } from "@/features/evaluators";
 
-export const Route = createFileRoute("/prompts/evaluators/$evaluatorId/")({
+export const Route = createFileRoute("/evals/$evaluatorId/")({
 	loader: ({ context: { queryClient }, params: { evaluatorId } }) => {
 		void queryClient.prefetchQuery(evaluatorQueryOptions(evaluatorId));
 	},

@@ -41,7 +41,7 @@ const EVALUATOR_COLUMNS: DataTableColumn<EvaluatorEntry>[] = [
 			<>
 				<span className="data-table-name" title={evaluator.name}>
 					<DataTableRowLink
-						to="/prompts/evaluators/$evaluatorId"
+						to="/evals/$evaluatorId"
 						params={{ evaluatorId: evaluator.evaluator_id }}
 					>
 						{evaluator.name}
@@ -76,7 +76,7 @@ const EVALUATOR_COLUMNS: DataTableColumn<EvaluatorEntry>[] = [
 	},
 ];
 
-/** The Evaluators tab of Prompts: built-in and saved evaluators, with their row actions. */
+/** The Evaluators tab of Evals: built-in and saved evaluators, with their row actions. */
 export function EvaluatorsTab() {
 	const navigate = useNavigate();
 	const evaluators = useEvaluators();
@@ -153,7 +153,7 @@ export function EvaluatorsTab() {
 								label={`Edit ${evaluator.name}`}
 								onClick={() =>
 									void navigate({
-										to: "/prompts/evaluators/$evaluatorId/edit",
+										to: "/evals/$evaluatorId/edit",
 										params: { evaluatorId: evaluator.evaluator_id },
 									})
 								}

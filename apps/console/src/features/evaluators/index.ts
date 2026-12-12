@@ -17,7 +17,7 @@ export type {
 	EvaluatorEntry,
 	StoredEvaluator,
 } from "./model/evaluator-types";
+export { EvalsPage } from "./ui/EvalsPage";
 export { EvaluatorChecklist } from "./ui/EvaluatorChecklist";
 export { EvaluatorDetailPage } from "./ui/EvaluatorDetailPage";
 export { EvaluatorFormPage } from "./ui/EvaluatorFormPage";
-export { EvaluatorsTab } from "./ui/EvaluatorsTab";

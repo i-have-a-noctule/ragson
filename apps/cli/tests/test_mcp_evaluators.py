@@ -59,7 +59,7 @@ async def test_an_evaluator_is_created_without_an_id_and_updated_with_one(fake_a
 
     assert fake_api.json_sent("POST", "/evaluators") == EVALUATOR | {"description": ""}
     assert fake_api.json_sent("PUT", "/evaluators/evl_0123456789ab")["name"] == "Names the policy"
-    assert created["ui_url"] == "http://ui.test/prompts/evaluators/evl_0123456789ab"
+    assert created["ui_url"] == "http://ui.test/evals/evl_0123456789ab"
     assert "evaluator_ids" in created["next_step"]
 
 

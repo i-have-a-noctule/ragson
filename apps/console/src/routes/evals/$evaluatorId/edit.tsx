@@ -6,7 +6,7 @@ import {
 	evaluatorsQueryOptions,
 } from "@/features/evaluators";
 
-export const Route = createFileRoute("/prompts/evaluators/$evaluatorId/edit")({
+export const Route = createFileRoute("/evals/$evaluatorId/edit")({
 	validateSearch: evaluatorFormSearchSchema,
 	loader: ({ context: { queryClient }, params: { evaluatorId } }) => {
 		void queryClient.prefetchQuery(evaluatorQueryOptions(evaluatorId));

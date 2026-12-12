@@ -1563,4 +1563,4 @@ def test_a_contender_keeps_its_answer_approach_after_the_prompt_is_deleted(tmp_p
     assert saved_contender["answer_approach"]["text"] == "Answer like a contract clerk."
     assert direct_contender["answer_approach"]["approach_id"] == "direct"
     assert refused.status_code == 422
-    assert "pick another one in Prompts" in refused.json()["detail"]
+    assert "pick another answer approach" in refused.json()["detail"]

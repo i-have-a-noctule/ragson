@@ -47,8 +47,6 @@ import {
 import type { EvaluatorVariable } from "../model/evaluator-types";
 import { EvaluatorTrialSection } from "./EvaluatorTrialSection";
 
-const EVALUATORS_TAB_SEARCH = { tab: "evaluators" } as const;
-
 interface EvaluatorFormPageProps {
 	/** None on the new screen; the saved evaluator on the edit screen. */
 	evaluatorId: string | null;
@@ -122,20 +120,20 @@ function EvaluatorForm({
 	const back =
 		formReturn.screen === "details" ? (
 			<BackLink
-				to="/prompts/evaluators/$evaluatorId"
+				to="/evals/$evaluatorId"
 				params={{ evaluatorId: formReturn.evaluatorId }}
 				label="Evaluator"
 			/>
 		) : (
-			<BackLink to="/prompts" search={EVALUATORS_TAB_SEARCH} label="Prompts" />
+			<BackLink to="/evals" label="Evals" />
 		);
 	const goBack = () => {
 		if (formReturn.screen === "details")
 			void navigate({
-				to: "/prompts/evaluators/$evaluatorId",
+				to: "/evals/$evaluatorId",
 				params: { evaluatorId: formReturn.evaluatorId },
 			});
-		else void navigate({ to: "/prompts", search: EVALUATORS_TAB_SEARCH });
+		else void navigate({ to: "/evals" });
 	};
 	const isSaving = create.isPending || update.isPending;
 	const change =
@@ -185,7 +183,7 @@ function EvaluatorForm({
 			const created = await create.mutateAsync(read.write);
 			hasSaved.current = true;
 			void navigate({
-				to: "/prompts/evaluators/$evaluatorId",
+				to: "/evals/$evaluatorId",
 				params: { evaluatorId: created.evaluator_id },
 			});
 		} catch (error) {

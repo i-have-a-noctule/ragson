@@ -21,7 +21,7 @@ class UnknownEvaluatorError(ValueError):
         self.evaluator_id = evaluator_id
         super().__init__(
             f"no evaluator {evaluator_id}; it was deleted or never existed, "
-            "so pick another one in Prompts"
+            "so pick another one in Evals"
         )
 
 
