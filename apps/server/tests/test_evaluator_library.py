@@ -98,3 +98,28 @@ def test_the_evaluator_routes_create_read_and_batch_delete(tmp_path):
     assert deleted.json()["deleted"] == [evaluator_id]
     assert [failure["id"] for failure in deleted.json()["failures"]] == ["concise", "evl_missing"]
     assert missing.status_code == 404
+
+
+def test_the_trial_route_scores_samples_and_refuses_a_missing_experiment(tmp_path):
+    client, _ = make_experiment_client(tmp_path)
+    with client:
+        samples = client.post(
+            "/evaluators/trial",
+            json={"evaluator": POLICY_NUMBER.model_dump(), "target": {"kind": "samples"}},
+        )
+        missing = client.post(
+            "/evaluators/trial",
+            json={
+                "evaluator": POLICY_NUMBER.model_dump(),
+                "target": {
+                    "kind": "answer",
+                    "experiment_id": "missing",
+                    "case_id": "1",
+                    "contender_id": "a",
+                },
+            },
+        )
+
+    assert samples.status_code == 200, samples.text
+    assert len(samples.json()["results"]) == 2
+    assert missing.status_code == 404, missing.text

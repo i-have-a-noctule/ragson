@@ -103,3 +103,38 @@ class StoredEvaluator(BaseModel):
             pass_criterion=self.pass_criterion,
             fail_criterion=self.fail_criterion,
         )
+
+
+class EvaluatorTrialSamples(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["samples"] = "samples"
+
+
+class EvaluatorTrialAnswer(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["answer"] = "answer"
+    experiment_id: str = Field(min_length=1)
+    case_id: str = Field(min_length=1)
+    contender_id: str = Field(min_length=1)
+
+
+class EvaluatorTrialRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    evaluator: EvaluatorWrite
+    target: Annotated[EvaluatorTrialSamples | EvaluatorTrialAnswer, Field(discriminator="kind")]
+
+
+class EvaluatorTrialResult(BaseModel):
+    label: str
+    question: str
+    answer: str
+    score: float | None
+    reason: str
+
+
+class EvaluatorTrial(BaseModel):
+    results: list[EvaluatorTrialResult]
+    cost_usd: float | None

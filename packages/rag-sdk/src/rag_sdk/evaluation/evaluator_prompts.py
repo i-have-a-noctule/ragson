@@ -4,7 +4,13 @@ from collections.abc import Sequence
 from hashlib import sha256
 from typing import Final
 
-from rag_sdk.evaluation.schemas import CustomEvaluatorDefinition, EvaluatorVariables
+from rag_sdk.evaluation.schemas import (
+    CustomEvaluatorDefinition,
+    EvaluationCase,
+    EvaluatorVariables,
+)
+from rag_sdk.evaluation.text_analysis import strip_citations
+from rag_sdk.strategies.schemas import RAGResult
 
 PLACEHOLDER_PATTERN: Final = re.compile(r"\{\{\s*([a-z_]+)\s*\}\}")
 EVALUATOR_VERSION_LENGTH: Final = 12
@@ -64,4 +70,15 @@ def evaluator_variables(
         expected_answer=expected_answer,
         category=category,
         expected_sources="\n".join(expected_source_paths) or None,
+    )
+
+
+def answer_variables(result: RAGResult, case: EvaluationCase | None) -> EvaluatorVariables:
+    return evaluator_variables(
+        question=result.query,
+        answer=strip_citations(result.answer),
+        context_texts=tuple(chunk.text for chunk in result.chunks),
+        expected_answer=case.expected_answer if case else None,
+        category=case.category if case else None,
+        expected_source_paths=case.expected_source_paths if case else (),
     )

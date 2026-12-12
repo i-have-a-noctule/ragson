@@ -124,6 +124,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/evaluators/trial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Try Evaluator */
+        post: operations["try_evaluator_evaluators_trial_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/evaluators/{evaluator_id}": {
         parameters: {
             query?: never;
@@ -2509,6 +2526,54 @@ export interface components {
             evaluators: components["schemas"]["EvaluatorEntry"][];
             /** Variables */
             variables: components["schemas"]["EvaluatorVariable"][];
+        };
+        /** EvaluatorTrial */
+        EvaluatorTrial: {
+            /** Cost Usd */
+            cost_usd: number | null;
+            /** Results */
+            results: components["schemas"]["EvaluatorTrialResult"][];
+        };
+        /** EvaluatorTrialAnswer */
+        EvaluatorTrialAnswer: {
+            /** Case Id */
+            case_id: string;
+            /** Contender Id */
+            contender_id: string;
+            /** Experiment Id */
+            experiment_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "answer";
+        };
+        /** EvaluatorTrialRequest */
+        EvaluatorTrialRequest: {
+            evaluator: components["schemas"]["EvaluatorWrite"];
+            /** Target */
+            target: components["schemas"]["EvaluatorTrialSamples"] | components["schemas"]["EvaluatorTrialAnswer"];
+        };
+        /** EvaluatorTrialResult */
+        EvaluatorTrialResult: {
+            /** Answer */
+            answer: string;
+            /** Label */
+            label: string;
+            /** Question */
+            question: string;
+            /** Reason */
+            reason: string;
+            /** Score */
+            score: number | null;
+        };
+        /** EvaluatorTrialSamples */
+        EvaluatorTrialSamples: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "samples";
         };
         /** EvaluatorVariable */
         EvaluatorVariable: {
@@ -5652,6 +5717,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BatchDeleteResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    try_evaluator_evaluators_trial_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvaluatorTrialRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluatorTrial"];
                 };
             };
             /** @description Validation Error */

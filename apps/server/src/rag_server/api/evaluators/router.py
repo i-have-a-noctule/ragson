@@ -3,27 +3,35 @@ from contextlib import contextmanager
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
+from rag_sdk.evaluation.errors import CustomEvaluatorError
 from rag_server.api.batch_deletion import BatchDeletion
-from rag_server.api.evaluators.dependencies import get_evaluator_library
+from rag_server.api.evaluators.dependencies import get_evaluator_library, get_evaluator_trial
 from rag_server.api.evaluators.schemas import EvaluatorBatchDeleteRequest
+from rag_server.api.experiments.dependencies import experiment_errors_to_http
 from rag_server.api.schemas import BatchDeleteResult
 from rag_server.application.evaluators.errors import (
     BuiltInEvaluatorReadOnlyError,
     EvaluatorNameTakenError,
     EvaluatorNotFoundError,
+    EvaluatorTrialNeedsDecisionModelError,
+    TrialAnswerMissingError,
 )
 from rag_server.application.evaluators.schemas import (
     EvaluatorEntry,
     EvaluatorList,
+    EvaluatorTrial,
+    EvaluatorTrialRequest,
     EvaluatorWrite,
 )
 from rag_server.application.evaluators.service import EvaluatorLibraryService
+from rag_server.application.evaluators.trial import EvaluatorTrialService
 from rag_server.logging_config import get_logger
 
 router = APIRouter(prefix="/evaluators", tags=["evaluators"])
 logger = get_logger(__name__)
 
 CONFLICT_ERRORS = (EvaluatorNameTakenError, BuiltInEvaluatorReadOnlyError)
+TRIAL_UNPROCESSABLE_ERRORS = (EvaluatorTrialNeedsDecisionModelError, TrialAnswerMissingError)
 
 
 @contextmanager
@@ -34,6 +42,18 @@ def evaluator_errors_to_http() -> Generator[None, None, None]:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
     except CONFLICT_ERRORS as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
+
+
+@contextmanager
+def trial_errors_to_http() -> Generator[None, None, None]:
+    try:
+        yield
+    except TRIAL_UNPROCESSABLE_ERRORS as error:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)
+        ) from error
+    except CustomEvaluatorError as error:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(error)) from error
 
 
 @router.get("", response_model=EvaluatorList)
@@ -69,6 +89,14 @@ def batch_delete_evaluators(
         failed=[failure.id for failure in result.failures],
     )
     return result
+
+
+@router.post("/trial", response_model=EvaluatorTrial)
+def try_evaluator(
+    request: EvaluatorTrialRequest, trial: EvaluatorTrialService = Depends(get_evaluator_trial)
+) -> EvaluatorTrial:
+    with trial_errors_to_http(), experiment_errors_to_http():
+        return trial.trial(request)
 
 
 @router.get("/{evaluator_id}", response_model=EvaluatorEntry)

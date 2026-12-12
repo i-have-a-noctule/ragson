@@ -23,3 +23,21 @@ class UnknownEvaluatorError(ValueError):
             f"no evaluator {evaluator_id}; it was deleted or never existed, "
             "so pick another one in Prompts"
         )
+
+
+class EvaluatorTrialNeedsDecisionModelError(ValueError):
+    def __init__(self) -> None:
+        super().__init__(
+            "a trial needs a decision model; choose one for the decision role in Models"
+        )
+
+
+class TrialAnswerMissingError(ValueError):
+    def __init__(self, *, experiment_id: str, case_id: str, contender_id: str) -> None:
+        self.experiment_id = experiment_id
+        self.case_id = case_id
+        self.contender_id = contender_id
+        super().__init__(
+            f"contender {contender_id} has no stored answer for case {case_id} of experiment "
+            f"{experiment_id}; pick an answer of a finished run"
+        )
