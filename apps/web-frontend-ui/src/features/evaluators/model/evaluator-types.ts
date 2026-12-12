@@ -12,3 +12,5 @@ export type EvaluatorTrialRequest = Schemas["EvaluatorTrialRequest"];
 export type EvaluatorTrial = Schemas["EvaluatorTrial"];
 export type EvaluatorTrialResult = Schemas["EvaluatorTrialResult"];
 export type EvaluatorTrialAnswer = Schemas["EvaluatorTrialAnswer"];
+export type TrialExperimentSummary = Schemas["ExperimentSummary"];
+export type TrialExperiment = Schemas["Experiment"];

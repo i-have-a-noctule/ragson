@@ -45,6 +45,7 @@ import {
 	withPlaceholderAt,
 } from "../model/evaluator-placeholders";
 import type { EvaluatorVariable } from "../model/evaluator-types";
+import { EvaluatorTrialSection } from "./EvaluatorTrialSection";
 
 const EVALUATORS_TAB_SEARCH = { tab: "evaluators" } as const;
 
@@ -348,6 +349,10 @@ function EvaluatorForm({
 								</div>
 							</div>
 						</Section>
+						<EvaluatorTrialSection
+							values={values}
+							variableNames={variableNames}
+						/>
 					</div>
 				</form>
 			</div>
