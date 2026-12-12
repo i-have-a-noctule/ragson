@@ -20,6 +20,7 @@ from ragson_sdk.lexical_stores.errors import LexicalStoreOperationError
 from ragson_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME, FakeEmbeddingModel
 from ragson_sdk.testing.graph_stores import FakeGraphStore
 from ragson_sdk.testing.vector_stores import FakeVectorStore
+from ragson_sdk.vector_stores.errors import ChunkTooLargeError
 from ragson_sdk.vector_stores.naming import collection_name_for
 from ragson_sdk.vector_stores.schemas import (
     CURRENT_RECORD_FORMAT_VERSION,
@@ -171,6 +172,29 @@ def test_reingest_without_changes_skips_embedding(tmp_path):
     assert counting_embedding_model.document_batches == batches_after_first_ingest
     assert second_report.chunks_upserted == 0
     assert second_report.chunks_unchanged > 0
+
+
+class RefusingVectorStore(FakeVectorStore):
+    @override
+    def _ensure_accepts(self, chunk: Chunk) -> None:
+        raise ChunkTooLargeError(
+            store="Refusing store",
+            chunk_id=chunk.chunk_id,
+            concept_path=chunk.concept_path,
+            size_bytes=2,
+            limit_bytes=1,
+        )
+
+
+def test_a_chunk_over_a_store_limit_fails_before_any_embedding_is_paid(tmp_path):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    embedding_model = CountingEmbeddingModel()
+    harness = build_harness(tmp_path, vector_store=RefusingVectorStore())
+
+    with pytest.raises(ChunkTooLargeError):
+        harness.pipeline(embedding_model).ingest(DEMO_INGESTION)
+
+    assert embedding_model.document_batches == 0
 
 
 def test_ingest_deletes_chunks_of_removed_concepts(tmp_path):

@@ -1,4 +1,5 @@
 # pyright: reportMissingTypeStubs=false, reportUnknownMemberType=false
+import json
 from collections.abc import Generator, Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from typing import Any, ClassVar, override
@@ -18,7 +19,12 @@ from ragson_sdk.vector_stores.catalog import (
     manifest_from_json,
     stable_point_id,
 )
-from ragson_sdk.vector_stores.errors import CollectionNotFoundError, VectorStoreOperationError
+from ragson_sdk.vector_stores.errors import (
+    ChunkTooLargeError,
+    CollectionNotFoundError,
+    FilterableMetadataTooLargeError,
+    VectorStoreOperationError,
+)
 from ragson_sdk.vector_stores.records import (
     CONCEPT_TYPE_FIELD,
     ROOT_FOLDER_FIELD,
@@ -43,6 +49,9 @@ from ragson_sdk.vector_stores.schemas import (
 )
 
 SERVICE_NAME = "s3vectors"
+STORE_LABEL = "AWS S3 Vectors"
+MAXIMUM_METADATA_BYTES = 40 * 1024
+MAXIMUM_FILTERABLE_METADATA_BYTES = 2 * 1024
 CLIENT_CONFIG = Config(
     connect_timeout=10, read_timeout=30, retries={"mode": "standard", "total_max_attempts": 5}
 )
@@ -92,6 +101,35 @@ def _chunk_metadata(chunk: Chunk) -> JsonObject:
     if concept.tags:
         metadata[TAGS_FIELD] = list(concept.tags)
     return metadata
+
+
+def _size_in_bytes(metadata: JsonObject) -> int:
+    """AWS counts the compact JSON of the metadata."""
+    return len(json.dumps(metadata, ensure_ascii=False, separators=(",", ":")).encode())
+
+
+def ensure_within_limits(chunk: Chunk) -> None:
+    metadata = _chunk_metadata(chunk)
+    filterable_size = _size_in_bytes(
+        {field_name: value for field_name, value in metadata.items() if field_name != CHUNK_FIELD}
+    )
+    if filterable_size > MAXIMUM_FILTERABLE_METADATA_BYTES:
+        raise FilterableMetadataTooLargeError(
+            store=STORE_LABEL,
+            chunk_id=chunk.chunk_id,
+            concept_path=chunk.concept_path,
+            size_bytes=filterable_size,
+            limit_bytes=MAXIMUM_FILTERABLE_METADATA_BYTES,
+        )
+    total_size = _size_in_bytes(metadata)
+    if total_size > MAXIMUM_METADATA_BYTES:
+        raise ChunkTooLargeError(
+            store=STORE_LABEL,
+            chunk_id=chunk.chunk_id,
+            concept_path=chunk.concept_path,
+            size_bytes=total_size,
+            limit_bytes=MAXIMUM_METADATA_BYTES,
+        )
 
 
 def _chunk_from_vector(stored_vector: Mapping[str, Any]) -> Chunk:
@@ -159,6 +197,10 @@ class S3VectorsVectorStore(VectorStore):
     @override
     def _close(self) -> None:
         self._client.close()
+
+    @override
+    def _ensure_accepts(self, chunk: Chunk) -> None:
+        ensure_within_limits(chunk)
 
     @override
     def _upsert(self, request: VectorUpsertRequest) -> None:

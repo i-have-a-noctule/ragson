@@ -343,11 +343,7 @@ class IngestionPipeline:
             rebuild=requires_rebuild,
         )
         bundle = self._loaded_bundle(request.knowledge_base_id)
-        if requires_rebuild:
-            self._delete_existing(
-                collection, lexical_collection, request.knowledge_base_id, request.index_id
-            )
-        else:
+        if not requires_rebuild:
             self._guard_embedding_model_change(collection, existing)
         fingerprint = source_fingerprint(
             bundle,
@@ -372,14 +368,22 @@ class IngestionPipeline:
         chunker = build_chunker_router(
             resolved_chunking, embedding_model=self._embedding_model, tracing=self._tracing
         )
-        chunk_diff = self._chunk_diff(
+        chunking_results = self._chunking_results(
             bundle,
             chunker,
-            collection,
-            rewrites_every_chunk=_has_outdated_record_format(existing),
             include_breadcrumb=resolved_chunking.include_breadcrumb,
             progress=progress,
             preparation_key=f"{collection}:{fingerprint.digest}",
+        )
+        if requires_rebuild:
+            # After the chunking, so a chunk that the store refuses leaves the old index in place.
+            self._delete_existing(
+                collection, lexical_collection, request.knowledge_base_id, request.index_id
+            )
+        chunk_diff = self._chunk_diff(
+            chunking_results,
+            collection,
+            rewrites_every_chunk=_has_outdated_record_format(existing),
         )
         if not requires_rebuild:
             self._clear_source_fingerprint(collection, existing)
@@ -496,23 +500,12 @@ class IngestionPipeline:
 
     def _chunk_diff(
         self,
-        bundle: KnowledgeBundle,
-        chunker: ChunkerRouter,
+        chunking_results: tuple[ChunkingResult, ...],
         collection: str,
         *,
         rewrites_every_chunk: bool,
-        include_breadcrumb: bool,
-        progress: ProgressListener,
-        preparation_key: str,
     ) -> ChunkDiff:
         with self._tracing.span(SpanRequest(name="ingest.chunk_diff")) as observation:
-            chunking_results = self._chunking_results(
-                bundle,
-                chunker,
-                include_breadcrumb=include_breadcrumb,
-                progress=progress,
-                preparation_key=preparation_key,
-            )
             fresh_chunks = tuple(chunk for result in chunking_results for chunk in result.chunks)
             stored_chunks = {
                 chunk.chunk_id: chunk
@@ -578,6 +571,9 @@ class IngestionPipeline:
                     total=concept_count,
                 )
             )
+        self._vector_store.ensure_accepts(
+            tuple(chunk for result in chunking_results for chunk in result.chunks)
+        )
         return tuple(chunking_results)
 
     def _delete_existing(

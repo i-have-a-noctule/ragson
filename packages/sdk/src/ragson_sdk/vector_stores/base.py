@@ -34,7 +34,17 @@ class VectorStore(ManagedClient):
     name: ClassVar[VectorStoreName]
 
     @final
+    def ensure_accepts(self, chunks: Sequence[Chunk]) -> None:
+        """Raises ChunkLimitExceededError for a chunk over a limit of the store.
+
+        It makes no call, so the ingestion runs it before it deletes or pays for anything.
+        """
+        for chunk in chunks:
+            self._ensure_accepts(chunk)
+
+    @final
     def upsert(self, request: VectorUpsertRequest) -> None:
+        self.ensure_accepts(request.chunks)
         span = SpanRequest(
             name=self.span_name("upsert"),
             metadata={
@@ -155,6 +165,10 @@ class VectorStore(ManagedClient):
                 return self._query(request)
             except CollectionNotFoundError:
                 return ()
+
+    def _ensure_accepts(self, chunk: Chunk) -> None:
+        """Override it in a store that limits the size of a chunk. Most stores do not."""
+        return
 
     @abstractmethod
     def _upsert(self, request: VectorUpsertRequest) -> None: ...

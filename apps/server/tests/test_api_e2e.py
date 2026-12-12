@@ -10,6 +10,7 @@ from typing import override
 from fastapi.testclient import TestClient
 
 from ragson_sdk.chunking.schemas import RecursiveChunking
+from ragson_sdk.chunks.schemas import Chunk
 from ragson_sdk.core.progress import ProgressListener, ProgressUpdate, ignore_progress
 from ragson_sdk.evaluation.errors import AnswerJudgeError
 from ragson_sdk.evaluation.schemas import AnswerJudgment, AnswerJudgmentRequest
@@ -24,6 +25,7 @@ from ragson_sdk.testing.evaluation import FakeAnswerJudge
 from ragson_sdk.testing.language_models import FakeLanguageModel
 from ragson_sdk.testing.vector_stores import FakeVectorStore
 from ragson_sdk.tracing.noop import NoopTracingRuntime
+from ragson_sdk.vector_stores.errors import ChunkTooLargeError
 from ragson_sdk.vector_stores.naming import collection_name_for
 from ragson_sdk.vector_stores.schemas import CollectionManifest, VectorCollection
 from ragson_server.api.experiments.dependencies import get_execution_for_selections
@@ -222,6 +224,45 @@ def test_a_store_outage_after_connecting_is_service_unavailable(tmp_path):
     assert execution.status_code == 503
     assert "the store is unavailable" in execution.json()["detail"]
     assert "Connection refused" not in execution.json()["detail"]
+
+
+class SizeLimitedVectorStore(FakeVectorStore):
+    limit_bytes = 1_000_000
+
+    @override
+    def _ensure_accepts(self, chunk: Chunk) -> None:
+        size_bytes = len(chunk.text.encode())
+        if size_bytes > self.limit_bytes:
+            raise ChunkTooLargeError(
+                store="Limited store",
+                chunk_id=chunk.chunk_id,
+                concept_path=chunk.concept_path,
+                size_bytes=size_bytes,
+                limit_bytes=self.limit_bytes,
+            )
+
+
+def test_a_chunk_over_a_store_limit_is_explained_and_keeps_the_old_index(tmp_path):
+    write_demo_bundle(tmp_path / "demo_kb")
+    vector_store = SizeLimitedVectorStore()
+    client, _ = make_client(tmp_path, harness=build_harness(tmp_path, vector_store=vector_store))
+
+    with client:
+        chunks = client.post("/knowledge-bases/demo_kb/ingest").json()["chunks_total"]
+        vector_store.limit_bytes = 10
+        rebuild = client.post("/knowledge-bases/demo_kb/ingest", params={"rebuild": True})
+        status = client.get("/knowledge-bases/demo_kb/status").json()
+        client.post("/knowledge-bases/demo_kb/indexes", json={"chunking": {"chunker": "whole_doc"}})
+        failed_build = next(
+            index for index in wait_for_index_builds(client, "demo_kb") if not index["is_default"]
+        )
+
+    assert rebuild.status_code == 409
+    assert "Limited store stores at most 10 bytes per chunk" in rebuild.json()["detail"]
+    assert status["last_ingestion_error"] == rebuild.json()["detail"]
+    assert status["chunks"] == chunks
+    assert failed_build["status"] == "failed"
+    assert "Limited store stores at most 10 bytes per chunk" in failed_build["error"]
 
 
 def test_ingest_then_listing_status_and_incremental_reingest(tmp_path):
