@@ -59,7 +59,7 @@ You need [Docker](https://docs.docker.com/get-docker/), `make`, and an API key f
 4. Create the admin account. This step needs [uv](https://docs.astral.sh/uv/):
 
    ```bash
-   uv run --project apps/agent-interface ragson setup
+   uv run --project apps/cli ragson setup
    ```
 
 5. Open **http://localhost:8080** and sign in.
@@ -146,7 +146,7 @@ Run the server and the console on your machine, with only the stores in Docker. 
 
 ```bash
 cp .env.example .env
-cp apps/web-frontend-ui/.env.example apps/web-frontend-ui/.env
+cp apps/console/.env.example apps/console/.env
 make install      # uv sync + pnpm install
 make infra-up     # Qdrant, Memgraph and PostgreSQL in Docker
 make dev          # API on :8000, console on :5174
@@ -167,10 +167,10 @@ On the first start, the server prints a one-time setup token. Open http://localh
 
 | Path | What it is |
 |---|---|
-| [`packages/rag-sdk`](packages/rag-sdk) | `rag_sdk`: the open RAG primitives (chunkers, retrievers, rerankers, stores, models, strategies, evaluation) and test fakes. It has no web framework. |
-| [`apps/server`](apps/server) | `rag_server`: the FastAPI API that runs and scores the experiments |
-| [`apps/web-frontend-ui`](apps/web-frontend-ui) | The console (Vite, React, TanStack Router and Query) |
-| [`apps/agent-interface`](apps/agent-interface) | The `ragson` CLI and the MCP server |
+| [`packages/sdk`](packages/sdk) | `ragson_sdk`: the open RAG primitives (chunkers, retrievers, rerankers, stores, models, strategies, evaluation) and test fakes. It has no web framework. |
+| [`apps/server`](apps/server) | `ragson_server`: the FastAPI API that runs and scores the experiments |
+| [`apps/console`](apps/console) | The console (Vite, React, TanStack Router and Query) |
+| [`apps/cli`](apps/cli) | The `ragson` CLI and the MCP server |
 | [`apps/site`](apps/site) | The public landing page (Astro) |
 
 ## Contributing

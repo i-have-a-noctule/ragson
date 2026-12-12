@@ -1,7 +1,7 @@
 /*
  * The Ragson icons of the site. They follow the root ICONS.md: a 1.5px line on a 24px grid, a brim
  * under what stands, a crown on what is grabbed, and one signal part that turns violet at 20px and
- * larger. The drawings marked "console" are copies of apps/web-frontend-ui/src/shared/ui/icons, so
+ * larger. The drawings marked "console" are copies of apps/console/src/shared/ui/icons, so
  * the site and the console show the same picture for the same meaning.
  */
 

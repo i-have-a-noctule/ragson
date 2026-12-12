@@ -1,4 +1,4 @@
-# rag-architectures
+# ragson
 
 ## Purpose
 
@@ -17,25 +17,26 @@ Monorepo: a uv workspace (root `pyproject.toml`) for Python and a pnpm workspace
 
 | Path | Package | Import name | Role |
 |---|---|---|---|
-| `packages/rag-sdk` | `rag-sdk` | `rag_sdk` | Open-source, framework-free RAG primitives: contracts (ABCs), schemas, vendor integrations behind optional extras, and test fakes |
-| `apps/server` | `rag-server` | `rag_server` | FastAPI app: HTTP API, composition root, orchestration, persistence, connection management |
-| `apps/web-frontend-ui` | `web-frontend-ui` | — | Vite + TanStack Router/Query UI; see `apps/web-frontend-ui/project-architecture.md` and the root `DESIGN.md` (tokens and roles in `apps/web-frontend-ui/src/shared/styles/tokens.css`). Brand assets (logos, icons, favicon, social card, loaders) live in `apps/web-frontend-ui/public/brand/`, described in its `README.md` |
-| `apps/site` | `site` | — | Astro + Starlight public site: the landing page at `/` and the documentation in `src/content/docs/` (Starlight; `running-locally/` holds the admin account and the upgrade notes), static files; see `apps/site/README.md`. Its icons follow `ICONS.md` and its vendor marks come from `apps/web-frontend-ui/public/logos` |
+| `packages/sdk` | `ragson-sdk` | `ragson_sdk` | Open-source, framework-free RAG primitives: contracts (ABCs), schemas, vendor integrations behind optional extras, and test fakes |
+| `apps/server` | `ragson-server` | `ragson_server` | FastAPI app: HTTP API, composition root, orchestration, persistence, connection management |
+| `apps/console` | `console` | — | Vite + TanStack Router/Query UI; see `apps/console/project-architecture.md` and the root `DESIGN.md` (tokens and roles in `apps/console/src/shared/styles/tokens.css`). Brand assets (logos, icons, favicon, social card, loaders) live in `apps/console/public/brand/`, described in its `README.md` |
+| `apps/cli` | `ragson-cli` | `ragson_cli` | The `ragson` CLI (`setup`, `providers`, `infrastructure`) and the MCP server (`ragson mcp`). It reaches the server only over HTTP (its own `.importlinter`) and keeps its own `uv.lock`, because `fastmcp` needs a newer `python-dotenv` than `ragson-sdk[all]` pins |
+| `apps/site` | `site` | — | Astro + Starlight public site: the landing page at `/` and the documentation in `src/content/docs/` (Starlight; `running-locally/` holds the admin account and the upgrade notes), static files; see `apps/site/README.md`. Its icons follow `ICONS.md` and its vendor marks come from `apps/console/public/logos` |
 
-**Every change in `apps/web-frontend-ui` must follow @apps/web-frontend-ui/project-architecture.md** (layers, feature folders, backend connection, rules, and the change checklist). Check a change against it before calling it done. If a change needs to break a rule, update that document in the same change and explain why.
+**Every change in `apps/console` must follow @apps/console/project-architecture.md** (layers, feature folders, backend connection, rules, and the change checklist). Check a change against it before calling it done. If a change needs to break a rule, update that document in the same change and explain why.
 
-`rag_sdk` families: `core`, `tracing`, `knowledge`, `chunks`, `chunking`, `language_models`, `prompts`, `embeddings`, `embedding_batches`, `decisions`, `vector_stores`, `graph_stores`, `lexical_stores`, `retrieval`, `reranking`, `strategies`, `evaluation`, `ingestion`, `testing`, `integrations/<vendor>` (`chroma`, `qdrant`, `pgvector`, `pinecone`, `weaviate`, `neo4j`, `sqlite_fts5`, `litellm`, `sentence_transformers`, `lettucedetect`, `pydantic_ai`).
+`ragson_sdk` families: `core`, `tracing`, `knowledge`, `chunks`, `chunking`, `language_models`, `prompts`, `embeddings`, `embedding_batches`, `decisions`, `vector_stores`, `graph_stores`, `lexical_stores`, `retrieval`, `reranking`, `strategies`, `evaluation`, `ingestion`, `testing`, `integrations/<vendor>` (`chroma`, `qdrant`, `pgvector`, `pinecone`, `weaviate`, `neo4j`, `sqlite_fts5`, `litellm`, `sentence_transformers`, `lettucedetect`, `pydantic_ai`).
 
-`rag_server` layers, top to bottom: `main` → `api` → `composition` → `application` → `agents` → `infrastructure` → `config`. A layer imports only the layers below it.
+`ragson_server` layers, top to bottom: `main` → `api` → `composition` → `application` → `agents` → `infrastructure` → `config`. A layer imports only the layers below it.
 
-Tests live next to their package: `packages/rag-sdk/tests` (never import `rag_server`) and `apps/server/tests`. Fakes that subclass the SDK ABCs live in `rag_sdk.testing` (one module per family); the server test harness (`TestHarness`, `build_harness`, dependency overrides) lives in `apps/server/tests/conftest.py`.
+Tests live next to their package: `packages/sdk/tests` (never import `ragson_server`) and `apps/server/tests`. Fakes that subclass the SDK ABCs live in `ragson_sdk.testing` (one module per family); the server test harness (`TestHarness`, `build_harness`, dependency overrides) lives in `apps/server/tests/conftest.py`.
 
 ## Dependency rules (enforced by `uv run lint-imports`)
 
-- `rag_sdk` never imports `rag_server`.
-- SDK families never import `rag_sdk.integrations`; integrations import families, never the reverse.
-- Vendor SDKs (`chromadb`, `qdrant_client`, `pinecone`, `weaviate`, `neo4j`, `litellm`, `sentence_transformers`, `lettucedetect`, `pydantic_ai`, …) are imported only inside their `rag_sdk/integrations/<vendor>/` package. The one exception is `pydantic_ai` in `rag_server/agents`, which builds agents on it.
-- `rag_server` layers follow the order above.
+- `ragson_sdk` never imports `ragson_server`.
+- SDK families never import `ragson_sdk.integrations`; integrations import families, never the reverse.
+- Vendor SDKs (`chromadb`, `qdrant_client`, `pinecone`, `weaviate`, `neo4j`, `litellm`, `sentence_transformers`, `lettucedetect`, `pydantic_ai`, …) are imported only inside their `ragson_sdk/integrations/<vendor>/` package. The one exception is `pydantic_ai` in `ragson_server/agents`, which builds agents on it.
+- `ragson_server` layers follow the order above.
 
 ## Family contract pattern
 
@@ -54,7 +55,7 @@ Rules:
 - Constructors are keyword-only. Tuning lives in a frozen `*Config`.
 - Tracing is injected through `Component(tracing=...)`; the base opens the span, so hooks never trace.
 - Clients that own a connection extend `ManagedClient`: `is_reachable` / `server_version` / `close` are final; implement `_ping` / `_server_version` / `_close`; declare `vendor_errors`.
-- Long operations report progress through a keyword-only `progress: ProgressListener` (`rag_sdk/core/progress.py`): `BundleComposer.compose` and `IngestionPipeline.ingest`. It is the one exception to "one request DTO", because a callback isn't request data. Step names (`segmenting`, `cataloguing`, `chunking`, `embedding`, …) are a wire contract with `apps/web-frontend-ui` (`features/knowledge-bases/model/progress-steps.ts`).
+- Long operations report progress through a keyword-only `progress: ProgressListener` (`ragson_sdk/core/progress.py`): `BundleComposer.compose` and `IngestionPipeline.ingest`. It is the one exception to "one request DTO", because a callback isn't request data. Step names (`segmenting`, `cataloguing`, `chunking`, `embedding`, …) are a wire contract with `apps/console` (`features/knowledge-bases/model/progress-steps.ts`).
 
 Canonical example:
 
@@ -77,16 +78,16 @@ class Retriever(Component):
 
 ## Agents
 
-- Agents live in `rag_server/agents/<agent_name>/`, one folder per agent. Layer order: `application` → `agents` → `infrastructure`. Agents never import `application`, `api` or `composition`; application resolves models, loads data and passes them in.
+- Agents live in `ragson_server/agents/<agent_name>/`, one folder per agent. Layer order: `application` → `agents` → `infrastructure`. Agents never import `application`, `api` or `composition`; application resolves models, loads data and passes them in.
 - Anatomy:
   - `schemas.py`: frozen output and input models.
-  - `prompts.py`: `rag_sdk.prompts.base.Prompt` subclasses, one per `PromptName`.
+  - `prompts.py`: `ragson_sdk.prompts.base.Prompt` subclasses, one per `PromptName`.
   - `agents.py`: functions that build a fresh `pydantic_ai.Agent` per run.
   - `tools.py`: the deps dataclass and the tool functions, which read only deps.
   - `errors.py`: the agent's errors. Pydantic AI's `AgentRunError` is translated here, so application never imports `pydantic_ai`.
   - One entry module (`pipeline.py` or `planner.py`) that application calls.
   - Pure helpers next to them, each with a test.
-- Models: an agent's model is always `LanguageModelAgentModel(language_model=..., prompt_name=...)` from `rag_sdk.integrations.pydantic_ai`, wrapping a `LanguageModel` that application resolved through `ProviderSelectionResolver` and `ProviderFactory`. There is one LLM configuration for single calls and agents. Never construct `pydantic_ai` providers or read credentials. Use one adapter per agent run, never shared between concurrent runs.
+- Models: an agent's model is always `LanguageModelAgentModel(language_model=..., prompt_name=...)` from `ragson_sdk.integrations.pydantic_ai`, wrapping a `LanguageModel` that application resolved through `ProviderSelectionResolver` and `ProviderFactory`. There is one LLM configuration for single calls and agents. Never construct `pydantic_ai` providers or read credentials. Use one adapter per agent run, never shared between concurrent runs.
 - Every run passes `usage_limits=UsageLimits(request_limit=settings.agent_request_limit)` and the agent is built with `retries={"output": settings.agent_output_retries}`. Results report usage from `adapter.usage` (SDK `ModelUsage`, with cost), not Pydantic AI's `RunUsage`.
 - Structured output uses Pydantic AI's output tool; the adapter sends `tool_choice="required"` when the agent allows no text output. Models whose litellm catalog entry says `supports_function_calling: false` are refused before the run (`tool_calling_support` in `application/providers/model_listing.py`); an unknown value is allowed.
 
@@ -100,24 +101,24 @@ class Retriever(Component):
 - Every result that consumed a model carries `usage: ModelUsage`. Strategies sum it into `TokenUsage.model_calls`.
 - Chunk data is typed: concept attributes go in `Chunk.concept`; retrieval/rerank/agent annotations go in `RetrievedChunk.signals`. No free-form metadata dicts.
 - `ConceptFilter` (on `RAGQuery`, `RetrievalRequest`, `VectorQueryRequest`) restricts retrieval by concept type, tags, status, trust tier and root folder (the first folder of `concept_path`; any-of within a field, all fields combined), and can exclude chunks whose `stale_after` has passed at query time. Vector stores filter natively before `top_k`; the `Retriever` base drops anything outside the filter, so every retriever honours it. Stores keep these attributes as flat record fields (`vector_stores/records.py`); Chroma stores each tag as a `tag:<name>` boolean key because servers before 1.5 reject list metadata. The agentic strategy's `read_concept`, `follow_links`, `read_document` and `query_table` tools are not filtered.
-- Trace step names (`retrieve.vector`, `fuse.reciprocal_rank_fusion`, `rerank.cross_encoder`, …) and span names (`<family>.<operation>`) name the stages in traces. The latency component names in `RAGResult.latency_breakdown` (`query_embedding`, `vector_search`, `answer_generation`, …) are a wire contract with `apps/web-frontend-ui` (`features/experiments/model/stage-latency.ts`), which groups them into the stages of the Latency by stage chart.
+- Trace step names (`retrieve.vector`, `fuse.reciprocal_rank_fusion`, `rerank.cross_encoder`, …) and span names (`<family>.<operation>`) name the stages in traces. The latency component names in `RAGResult.latency_breakdown` (`query_embedding`, `vector_search`, `answer_generation`, …) are a wire contract with `apps/console` (`features/experiments/model/stage-latency.ts`), which groups them into the stages of the Latency by stage chart.
 - RAG strategies declare the components they need as `requirements: ClassVar[frozenset[StrategyRequirement]]`. The server derives availability from those declarations everywhere: the factory refuses to build a strategy whose requirements are unmet (`StrategyUnavailableError`), and the strategy catalog endpoint marks it unavailable with the matching `REQUIREMENT_UNAVAILABLE_REASONS` entry.
-- Query enrichment (`rag_sdk.query_enrichment`) changes only what retrieval searches. A contender's `query_enrichment` turns techniques on, and `QueryEnrichmentChain` runs them in `ENRICHMENT_ORDER` (routing, rewriting, decomposition, expansion, hypothetical answer). `EnrichedRetriever` wraps the retriever of every architecture except agentic, which supports only rewriting (`supported_enrichments`). Rerank, the answer and the judge keep the original question, so `RAGResult.query` is never enriched; `RAGResult.enrichment` holds the search queries and folders. LLM techniques use the `enrichment_llm` role, which falls back to `llm`; routing uses the shared `decision` role and asks it about the root folders of the knowledge base. An enrichment failure fails the run. `GET /rag/query-enrichment` lists the techniques, and the trace step names `enrich.<technique>` and the latency component `query_enrichment` are wire contracts with `apps/web-frontend-ui`.
+- Query enrichment (`ragson_sdk.query_enrichment`) changes only what retrieval searches. A contender's `query_enrichment` turns techniques on, and `QueryEnrichmentChain` runs them in `ENRICHMENT_ORDER` (routing, rewriting, decomposition, expansion, hypothetical answer). `EnrichedRetriever` wraps the retriever of every architecture except agentic, which supports only rewriting (`supported_enrichments`). Rerank, the answer and the judge keep the original question, so `RAGResult.query` is never enriched; `RAGResult.enrichment` holds the search queries and folders. LLM techniques use the `enrichment_llm` role, which falls back to `llm`; routing uses the shared `decision` role and asks it about the root folders of the knowledge base. An enrichment failure fails the run. `GET /rag/query-enrichment` lists the techniques, and the trace step names `enrich.<technique>` and the latency component `query_enrichment` are wire contracts with `apps/console`.
 - `MetricValue` carries a `reason` (deterministic template from the metric's evidence); `AnswerEvaluation.metric_reasons` surfaces them per answer.
 - An `Experiment` (named evaluation) is a list of **contenders** run over the same testset cases. Each `Contender` has its own `contender_id`, strategy, `index_id`, `vector_store_connection_id` (the vector store that holds its index; none means the active one), `parameters` and effective `provider_selections` (the experiment's shared `provider_selections` merged role by role with the contender's overrides), so one strategy can appear twice with one value changed. The `decision` role (the correctness judge) is chosen only in the shared selections, so every contender is judged by the same model. The experiment persists its contenders, shared selections, `execution_tuning`, `baseline_contender_id` and full results via the `ExperimentStore`, and is addressable/comparable by `experiment_id`. Scorecards are one per contender (`StrategyScorecard.contender_id`). Experiments saved before contenders are converted on read (`application/jobs/legacy_experiments.py`). The word "experiment" never refers to a single run — a run is a `StrategyRun`, and it names its contender.
-- The judge is an `AnswerJudge`: one decision call per answer asks correctness, completeness, faithfulness to the retrieved passages and relevance (the last two only without a case). Each criterion is its own metric, and `correctness_probability` keeps its name because stored experiments read it. A finished experiment records its judge in `Experiment.judge` (model, prompt version, judged answers, cost), and `POST /experiments/{id}/rescore` evaluates its stored answers again; the stored payload changes only when every answer was evaluated and judged. Never remove or rename a metric literal: stored experiments validate their keys against them. `make check-judge` measures the judge against `rag_server/judge_check/golden_set.json` with the real decision model, so it stays out of `make check`.
-- Index builds embed through the provider Batch API when the embedding provider type has `supports_embedding_batches` (OpenAI, Azure OpenAI, OpenRouter), `EMBEDDING_BATCHES_ENABLED` is on and the build has at least `EMBEDDING_BATCH_MIN_CHUNKS` chunks. `IngestionPipeline.wait_for_provider_batch` chunks, submits and waits outside the knowledge base lock and leaves the live index in place; the `ingest` that follows takes the lock, deletes the old collection, reads the finished batch from its checkpoint page by page (`EmbeddingBatchClient.outcome_pages`), writes each page before it reads the next, and embeds every chunk the batch did not return with the synchronous API. Queries, previews, bootstrap and Add documents stay synchronous. The pending build and its `EmbeddingBatchCheckpoint` live in the app database (`pending_index_builds`, `embedding_batch_checkpoints`), so a restart resumes the build and polls the paid batch instead of submitting a new one; a resume whose connection or knowledge base is gone forgets the row, and a transient failure keeps it for the next boot. A transient poll error keeps the batch open; a batch submit is never retried, because a retry after a lost response can pay twice. The progress step `embedding_batch` is a wire contract with `apps/web-frontend-ui` (`features/knowledge-bases/model/progress-steps.ts`).
+- The judge is an `AnswerJudge`: one decision call per answer asks correctness, completeness, faithfulness to the retrieved passages and relevance (the last two only without a case). Each criterion is its own metric, and `correctness_probability` keeps its name because stored experiments read it. A finished experiment records its judge in `Experiment.judge` (model, prompt version, judged answers, cost), and `POST /experiments/{id}/rescore` evaluates its stored answers again; the stored payload changes only when every answer was evaluated and judged. Never remove or rename a metric literal: stored experiments validate their keys against them. `make check-judge` measures the judge against `ragson_server/judge_check/golden_set.json` with the real decision model, so it stays out of `make check`.
+- Index builds embed through the provider Batch API when the embedding provider type has `supports_embedding_batches` (OpenAI, Azure OpenAI, OpenRouter), `EMBEDDING_BATCHES_ENABLED` is on and the build has at least `EMBEDDING_BATCH_MIN_CHUNKS` chunks. `IngestionPipeline.wait_for_provider_batch` chunks, submits and waits outside the knowledge base lock and leaves the live index in place; the `ingest` that follows takes the lock, deletes the old collection, reads the finished batch from its checkpoint page by page (`EmbeddingBatchClient.outcome_pages`), writes each page before it reads the next, and embeds every chunk the batch did not return with the synchronous API. Queries, previews, bootstrap and Add documents stay synchronous. The pending build and its `EmbeddingBatchCheckpoint` live in the app database (`pending_index_builds`, `embedding_batch_checkpoints`), so a restart resumes the build and polls the paid batch instead of submitting a new one; a resume whose connection or knowledge base is gone forgets the row, and a transient failure keeps it for the next boot. A transient poll error keeps the batch open; a batch submit is never retried, because a retry after a lost response can pay twice. The progress step `embedding_batch` is a wire contract with `apps/console` (`features/knowledge-bases/model/progress-steps.ts`).
 - There is no execution history: `/rag/execute` answers one question and scores its trace in the background, and experiments are the only saved runs. The old `executions` table/collection is no longer read or written, and nothing drops it.
 
 ## Adding a new implementation
 
-1. Subclass the family ABC in `rag_sdk/<family>/<role>s/<name>.py`, or in `rag_sdk/integrations/<vendor>/` if it needs a vendor SDK.
+1. Subclass the family ABC in `ragson_sdk/<family>/<role>s/<name>.py`, or in `ragson_sdk/integrations/<vendor>/` if it needs a vendor SDK.
 2. Add the member to `<Family>Name` and set `name`.
 3. Implement the hooks with `@override`. Clients also declare `vendor_errors`.
-4. New vendor dependency: `uv add --package rag-sdk --optional <extra> <dependency>`, then add it to the `all` extra.
-5. Wire it in the matching server factory (`rag_server/application/providers/factory.py` or `rag_server/application/infrastructure/factory.py`), plus the catalog entry in `rag_server/infrastructure/catalogs/`.
+4. New vendor dependency: `uv add --package ragson-sdk --optional <extra> <dependency>`, then add it to the `all` extra.
+5. Wire it in the matching server factory (`ragson_server/application/providers/factory.py` or `ragson_server/application/infrastructure/factory.py`), plus the catalog entry in `ragson_server/infrastructure/catalogs/`.
 6. New vendor SDK: add it to the forbidden modules of the "vendor SDKs only inside their integration" contract in `.importlinter`.
-7. Add a fake to `rag_sdk/testing/<family>.py` or a test under the owning package's `tests/`; run `make check`.
+7. Add a fake to `ragson_sdk/testing/<family>.py` or a test under the owning package's `tests/`; run `make check`.
 
 ## Where things go
 
@@ -126,28 +127,28 @@ class Retriever(Component):
 | DTO / config / name enum | `<family>/schemas.py` (server: `<domain>/schemas.py`) |
 | Domain error | `<family>/errors.py` (server: `<domain>/errors.py`) |
 | Port (ABC) | `<family>/base.py` |
-| Static catalog (provider / infrastructure / local model types) | `rag_server/infrastructure/catalogs/*_catalog.py` |
-| Runtime tracker (jobs, downloads, index builds, database copy) | `rag_server/application/<domain>/registry.py` |
-| Orchestration / use case | `rag_server/application/<domain>/service.py` |
-| Object construction | `rag_server/application/<domain>/factory.py`, `rag_server/composition.py` |
-| HTTP request/response models | `rag_server/api/<area>/schemas.py` |
-| Persistence | `rag_server/infrastructure/app_database/`, `rag_server/infrastructure/connections/` |
+| Static catalog (provider / infrastructure / local model types) | `ragson_server/infrastructure/catalogs/*_catalog.py` |
+| Runtime tracker (jobs, downloads, index builds, database copy) | `ragson_server/application/<domain>/registry.py` |
+| Orchestration / use case | `ragson_server/application/<domain>/service.py` |
+| Object construction | `ragson_server/application/<domain>/factory.py`, `ragson_server/composition.py` |
+| HTTP request/response models | `ragson_server/api/<area>/schemas.py` |
+| Persistence | `ragson_server/infrastructure/app_database/`, `ragson_server/infrastructure/connections/` |
 
 ## Commands
 
 ```bash
 make install            # uv sync + pnpm install
 make dev                # dev-server + dev-web in one terminal; Ctrl+C stops both
-make dev-server         # uvicorn rag_server.main:app --reload
+make dev-server         # uvicorn ragson_server.main:app --reload
 make dev-web            # vite dev
 make test               # or test-sdk / test-server
-make lint               # ruff, ruff format --check, pyright (strict on rag_sdk), lint-imports
+make lint               # ruff, ruff format --check, pyright (strict on ragson_sdk), lint-imports
 make format
 make check              # lint + test + build-web
 ```
 
-- Add or remove dependencies only through the CLIs: `uv add --package <rag-sdk|rag-server> ...` and `pnpm --filter web-frontend-ui add ...`; never by editing `pyproject.toml` or `package.json`.
-- If imports of `rag_sdk` / `rag_server` fail with `ModuleNotFoundError`, macOS may have hidden the editable-install `.pth` files. The Makefile already exports `PYTHONPATH=packages/rag-sdk/src:apps/server/src`; prefix raw `uv run` commands with it.
+- Add or remove dependencies only through the CLIs: `uv add --package <ragson-sdk|ragson-server> ...` and `pnpm --filter console add ...`; never by editing `pyproject.toml` or `package.json`.
+- If imports of `ragson_sdk` / `ragson_server` fail with `ModuleNotFoundError`, macOS may have hidden the editable-install `.pth` files. The Makefile already exports `PYTHONPATH=packages/sdk/src:apps/server/src`; prefix raw `uv run` commands with it.
 
 ## Data migrations (automatic, on boot)
 

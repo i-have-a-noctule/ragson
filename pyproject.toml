@@ -1,17 +1,17 @@
 [project]
-name = "rag-architectures"
+name = "ragson"
 version = "0.1.0"
 requires-python = ">=3.12"
-dependencies = ["rag-server"]
+dependencies = ["ragson-server"]
 
 [tool.uv.workspace]
 members = ["packages/*", "apps/server"]
-# ragson-agent keeps its own lock: fastmcp needs python-dotenv>=1.1 and rag-sdk[all] pins 1.0.1.
-exclude = ["apps/agent-interface"]
+# ragson-cli keeps its own lock: fastmcp needs python-dotenv>=1.1 and ragson-sdk[all] pins 1.0.1.
+exclude = ["apps/cli"]
 
 [tool.uv.sources]
-rag-sdk = { workspace = true }
-rag-server = { workspace = true }
+ragson-sdk = { workspace = true }
+ragson-server = { workspace = true }
 
 [dependency-groups]
 dev = [
@@ -26,7 +26,7 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
-testpaths = ["packages/rag-sdk/tests", "apps/server/tests"]
+testpaths = ["packages/sdk/tests", "apps/server/tests"]
 addopts = "--import-mode=importlib"
 # "Testset" starts like a test name: only test_ functions are tests, and classes never are.
 python_functions = ["test_*"]
@@ -37,12 +37,12 @@ asyncio_mode = "auto"
 target-version = "py312"
 line-length = 100
 src = [
-    "packages/rag-sdk/src",
+    "packages/sdk/src",
     "apps/server/src",
-    "apps/agent-interface/src",
-    "packages/rag-sdk/tests",
+    "apps/cli/src",
+    "packages/sdk/tests",
     "apps/server/tests",
-    "apps/agent-interface/tests",
+    "apps/cli/tests",
 ]
 
 [tool.ruff.lint]
@@ -86,27 +86,27 @@ ban-relative-imports = "all"
     "ANN",     # fixtures and fakes stay unannotated
     "FBT",     # test helpers take boolean flags positionally
 ]
-"apps/server/src/rag_server/okf_check.py" = [
+"apps/server/src/ragson_server/okf_check.py" = [
     "T201", # console command: stdout is its user interface, not application logging
 ]
-"packages/rag-sdk/src/rag_sdk/retrieval/stopwords.py" = [
+"packages/sdk/src/ragson_sdk/retrieval/stopwords.py" = [
     "SIM905", # the stopword lists as split strings read far better than huge list literals
 ]
-"packages/rag-sdk/src/rag_sdk/tracing/*" = [
+"packages/sdk/src/ragson_sdk/tracing/*" = [
     "A002", # `input` mirrors the tracing observation kwarg
 ]
-"packages/rag-sdk/src/rag_sdk/strategies/*" = [
+"packages/sdk/src/ragson_sdk/strategies/*" = [
     "A002", # StrategyRun.stage(input=...) mirrors the tracing runtime kwarg
 ]
-"packages/rag-sdk/src/rag_sdk/strategies/catalog.py" = [
+"packages/sdk/src/ragson_sdk/strategies/catalog.py" = [
     "PLR0911", # one return per strategy in an exhaustive match
 ]
-"apps/server/src/rag_server/application/strategies/factory.py" = [
+"apps/server/src/ragson_server/application/strategies/factory.py" = [
     "PLR0911", # one return per strategy in an exhaustive match
 ]
 
 [tool.ruff.lint.isort]
-known-first-party = ["rag_sdk", "rag_server", "ragson_agent"]
+known-first-party = ["ragson_sdk", "ragson_server", "ragson_cli"]
 
 [tool.ruff.lint.mccabe]
 max-complexity = 10

@@ -3,13 +3,13 @@ from datetime import timedelta
 import pytest
 from pydantic import SecretStr
 
-from rag_server import admin_cli
-from rag_server.application.auth.schemas import AdminCredentials
-from rag_server.application.auth.service import AdminAuthService
-from rag_server.application.auth.setup_token import SetupTokenHolder
-from rag_server.infrastructure.auth.password_hasher import BcryptPasswordHasher
-from rag_server.infrastructure.auth.session_tokens import SessionTokenCodec
-from rag_server.infrastructure.auth.sqlite.admin_account_store import SQLiteAdminAccountStore
+from ragson_server import admin_cli
+from ragson_server.application.auth.schemas import AdminCredentials
+from ragson_server.application.auth.service import AdminAuthService
+from ragson_server.application.auth.setup_token import SetupTokenHolder
+from ragson_server.infrastructure.auth.password_hasher import BcryptPasswordHasher
+from ragson_server.infrastructure.auth.session_tokens import SessionTokenCodec
+from ragson_server.infrastructure.auth.sqlite.admin_account_store import SQLiteAdminAccountStore
 
 FAST_BCRYPT_COST = 4
 PASSWORD = "correct horse battery"

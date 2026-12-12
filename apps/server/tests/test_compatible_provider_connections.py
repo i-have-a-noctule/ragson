@@ -3,33 +3,33 @@ from typing import override
 
 import pytest
 
-from rag_sdk.core.call_attempts import CallAttempts
-from rag_sdk.core.errors import ProviderAuthenticationError
-from rag_sdk.core.schemas import JsonObject
-from rag_sdk.language_models.base import LanguageModel
-from rag_sdk.language_models.errors import LanguageModelRequestError
-from rag_sdk.testing.language_models import FAKE_ANSWER, FakeLanguageModel
-from rag_sdk.tracing.base import TracingRuntime
-from rag_sdk.tracing.noop import NoopTracingRuntime
-from rag_server.application.connections.schemas import ConnectionDraft
-from rag_server.application.providers.call_arguments import build_litellm_arguments
-from rag_server.application.providers.connection_failures import failure_cause_of
-from rag_server.application.providers.factory import ProviderFactory
-from rag_server.application.providers.model_listing import list_connection_models
-from rag_server.application.providers.openrouter_catalog import OpenRouterCatalog
-from rag_server.application.providers.service import ProviderConnectionService
-from rag_server.application.providers.vercel_ai_gateway_catalog import (
+from ragson_sdk.core.call_attempts import CallAttempts
+from ragson_sdk.core.errors import ProviderAuthenticationError
+from ragson_sdk.core.schemas import JsonObject
+from ragson_sdk.language_models.base import LanguageModel
+from ragson_sdk.language_models.errors import LanguageModelRequestError
+from ragson_sdk.testing.language_models import FAKE_ANSWER, FakeLanguageModel
+from ragson_sdk.tracing.base import TracingRuntime
+from ragson_sdk.tracing.noop import NoopTracingRuntime
+from ragson_server.application.connections.schemas import ConnectionDraft
+from ragson_server.application.providers.call_arguments import build_litellm_arguments
+from ragson_server.application.providers.connection_failures import failure_cause_of
+from ragson_server.application.providers.factory import ProviderFactory
+from ragson_server.application.providers.model_listing import list_connection_models
+from ragson_server.application.providers.openrouter_catalog import OpenRouterCatalog
+from ragson_server.application.providers.service import ProviderConnectionService
+from ragson_server.application.providers.vercel_ai_gateway_catalog import (
     VercelAIGatewayCatalogCache,
 )
-from rag_server.composition import get_provider_factory
-from rag_server.infrastructure.catalogs.schemas import (
+from ragson_server.composition import get_provider_factory
+from ragson_server.infrastructure.catalogs.schemas import (
     ProviderCapability,
     ProviderCredentials,
     ProviderType,
 )
-from rag_server.infrastructure.connections.credentials import parse_model_ids
-from rag_server.infrastructure.connections.schemas import ConnectionFailureCause
-from rag_server.infrastructure.local_models.local_model_manager import LocalModelManager
+from ragson_server.infrastructure.connections.credentials import parse_model_ids
+from ragson_server.infrastructure.connections.schemas import ConnectionFailureCause
+from ragson_server.infrastructure.local_models.local_model_manager import LocalModelManager
 from tests.test_provider_connections import (
     ADMIN_HEADERS,
     CATALOG_REFRESH,

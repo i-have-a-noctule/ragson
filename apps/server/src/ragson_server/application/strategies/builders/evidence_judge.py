@@ -1,0 +1,35 @@
+from typing import override
+
+from ragson_sdk.strategies.base import RAGStrategy
+from ragson_sdk.strategies.rag_strategies.evidence_judge import EvidenceJudgeRAGStrategy
+from ragson_sdk.strategies.schemas import EvidenceJudgeParameters
+from ragson_server.application.strategies.builders.base import (
+    StrategyBuildContext,
+    StrategyBuilder,
+    strategy_parameters,
+)
+
+
+class EvidenceJudgeStrategyBuilder(StrategyBuilder):
+    strategy = "evidence_judge"
+
+    @override
+    def build(self, context: StrategyBuildContext) -> RAGStrategy:
+        parameters = strategy_parameters(context.query, EvidenceJudgeParameters)
+        return EvidenceJudgeRAGStrategy(
+            retriever=context.parts.enriched(
+                context.parts.hybrid_retriever(
+                    parameters=parameters, candidate_count=parameters.judge_candidate_count
+                )
+            ),
+            reranker=context.parts.components.evidence_judge_reranker,
+            answer_generator=context.parts.answer_generator(parameters),
+            candidate_count=parameters.judge_candidate_count,
+            top_k=parameters.top_k,
+            context_selectors=context.parts.context_selectors(
+                parameters, drops_judged_irrelevant=parameters.drop_irrelevant_passages
+            ),
+            rerank_temperature=parameters.judge_temperature,
+            search_tool=context.parts.search_tool(parameters, context.query.knowledge_base_ids),
+            tracing=context.parts.tracing,
+        )

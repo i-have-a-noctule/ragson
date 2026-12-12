@@ -2,9 +2,9 @@
 
 > **Direction: Mission Control.** A dark operations console for people who build, run and compare RAG architectures. A left sidebar shows the live state of every section. A breadcrumb bar shows system health. Every screen opens with an icon header, then numbers, then the detail. Color is a signal, not decoration.
 
-**Theme:** dark only. **Product:** an internal user console (`apps/web-frontend-ui`). There are no marketing pages. Do not use landing-page patterns: hero headlines, testimonial cards, logo strips, or display type larger than 32px.
+**Theme:** dark only. **Product:** an internal user console (`apps/console`). There are no marketing pages. Do not use landing-page patterns: hero headlines, testimonial cards, logo strips, or display type larger than 32px.
 
-The token values below are the ones in `apps/web-frontend-ui/src/shared/styles/tokens.css`. If this guide and that file disagree, the code is correct and this guide must be updated.
+The token values below are the ones in `apps/console/src/shared/styles/tokens.css`. If this guide and that file disagree, the code is correct and this guide must be updated.
 
 ---
 
@@ -169,7 +169,7 @@ Elevation tokens:
 
 ### Brand
 
-The Ragson brand files live in `apps/web-frontend-ui/public/brand/`, and the app loads them at `/brand/...`. Its `README.md` lists every file and its use. Take a logo, an icon or a loader from that folder; never redraw the hat or set the name in live text as a logo.
+The Ragson brand files live in `apps/console/public/brand/`, and the app loads them at `/brand/...`. Its `README.md` lists every file and its use. Take a logo, an icon or a loader from that folder; never redraw the hat or set the name in live text as a logo.
 
 - **The logo** is one Signal Violet bowler and the word `ragson` in Poppins SemiBold. The brim stands on the baseline, the hat is two x-heights tall, and the gap is half an x-height.
 - **Versions:** horizontal (the full-width logo), stacked, square, the mark (the hat alone), the wordmark, app icons, the favicon and the social card. On a light ground use the `on-light` files (Deep Violet `#4b3fb0` and Obsidian).

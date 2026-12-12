@@ -2,15 +2,15 @@ from types import SimpleNamespace
 
 import pytest
 
-from rag_server.application.providers.errors import CapabilityNotEnabledError
-from rag_server.application.providers.resolution import ProviderSelectionResolver
-from rag_server.application.providers.role_schemas import (
+from ragson_server.application.providers.errors import CapabilityNotEnabledError
+from ragson_server.application.providers.resolution import ProviderSelectionResolver
+from ragson_server.application.providers.role_schemas import (
     ProviderRole,
     ProviderSelection,
     ProviderSelections,
 )
-from rag_server.application.providers.schemas import ResolvedRoleKey, RoleDefault
-from rag_server.infrastructure.catalogs.schemas import ProviderCapability
+from ragson_server.application.providers.schemas import ResolvedRoleKey, RoleDefault
+from ragson_server.infrastructure.catalogs.schemas import ProviderCapability
 from tests.conftest import build_harness
 
 LLM_ONLY_CONNECTION_ID = "openai"

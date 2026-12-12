@@ -3,8 +3,8 @@ import importlib.util
 import pytest
 from structlog.testing import capture_logs
 
-from rag_sdk.testing.evaluation import FakeHallucinationDetector
-from rag_server.application.execution.warm_up import warm_up_heavy_imports
+from ragson_sdk.testing.evaluation import FakeHallucinationDetector
+from ragson_server.application.execution.warm_up import warm_up_heavy_imports
 
 
 class RecordingDetectorFactory:

@@ -5,52 +5,52 @@ import httpx
 import pytest
 from pydantic import SecretStr
 
-from rag_sdk.core.call_attempts import CallAttempts
-from rag_sdk.tracing.noop import NoopTracingRuntime
-from rag_server.application.providers.benchmark_matching import openrouter_model_ids
-from rag_server.application.providers.call_arguments import build_litellm_arguments
-from rag_server.application.providers.errors import LiveModelListingError
-from rag_server.application.providers.factory import ProviderFactory
-from rag_server.application.providers.model_listing import (
+from ragson_sdk.core.call_attempts import CallAttempts
+from ragson_sdk.tracing.noop import NoopTracingRuntime
+from ragson_server.application.providers.benchmark_matching import openrouter_model_ids
+from ragson_server.application.providers.call_arguments import build_litellm_arguments
+from ragson_server.application.providers.errors import LiveModelListingError
+from ragson_server.application.providers.factory import ProviderFactory
+from ragson_server.application.providers.model_listing import (
     fetch_live_model_ids,
     list_connection_models,
     list_models,
 )
-from rag_server.application.providers.schemas import (
+from ragson_server.application.providers.schemas import (
     OpenRouterCatalog,
     ProviderModelOption,
     VercelAIGatewayCatalog,
 )
-from rag_server.config import Settings
-from rag_server.infrastructure.catalogs.provider_catalog import provider_type_spec
-from rag_server.infrastructure.catalogs.schemas import (
+from ragson_server.config import Settings
+from ragson_server.infrastructure.catalogs.provider_catalog import provider_type_spec
+from ragson_server.infrastructure.catalogs.schemas import (
     ProviderCapability,
     ProviderConnection,
     ProviderCredentials,
     ProviderType,
 )
-from rag_server.infrastructure.connections.credentials import (
+from ragson_server.infrastructure.connections.credentials import (
     discover_provider_environment_connections,
 )
-from rag_server.infrastructure.connections.errors import (
+from ragson_server.infrastructure.connections.errors import (
     InvalidConnectionConfigurationError,
     ModelCatalogUnavailableError,
 )
-from rag_server.infrastructure.connections.schemas import (
+from ragson_server.infrastructure.connections.schemas import (
     ConnectionSource,
     VercelAIGatewayCatalogEntry,
 )
-from rag_server.infrastructure.connections.vercel_ai_gateway_models import (
+from ragson_server.infrastructure.connections.vercel_ai_gateway_models import (
     VERCEL_AI_GATEWAY_MODEL_CATALOG_URL,
     fetch_vercel_ai_gateway_model_catalog,
 )
 
 API_KEY = "vck-test-secret-key"
-HTTPX_GET_TARGET = "rag_server.infrastructure.connections.vercel_ai_gateway_models.httpx.get"
+HTTPX_GET_TARGET = "ragson_server.infrastructure.connections.vercel_ai_gateway_models.httpx.get"
 GATEWAY_RERANKER_TARGET = (
-    "rag_server.application.providers.adapters.vercel_ai_gateway.VercelAIGatewayReranker"
+    "ragson_server.application.providers.adapters.vercel_ai_gateway.VercelAIGatewayReranker"
 )
-LITELLM_COST_DETAILS_TARGET = "rag_server.application.providers.model_options.model_cost_details"
+LITELLM_COST_DETAILS_TARGET = "ragson_server.application.providers.model_options.model_cost_details"
 ENVIRONMENT_CONNECTION_ID = "env:vercel_ai_gateway"
 SONNET = VercelAIGatewayCatalogEntry(
     model_id="anthropic/claude-sonnet-5",

@@ -2,9 +2,9 @@ from dataclasses import replace
 
 import pytest
 
-from rag_sdk.strategies.errors import StrategyUnavailableError
-from rag_sdk.strategies.schemas import RerankerKind
-from rag_server.application.strategies.builders.hybrid_bm25_rerank import chosen_reranker
+from ragson_sdk.strategies.errors import StrategyUnavailableError
+from ragson_sdk.strategies.schemas import RerankerKind
+from ragson_server.application.strategies.builders.hybrid_bm25_rerank import chosen_reranker
 from tests.conftest import build_harness
 
 

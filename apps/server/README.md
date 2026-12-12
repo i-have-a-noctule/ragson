@@ -1,4 +1,4 @@
-# rag-server
+# ragson-server
 
 API para ejecutar y **comparar arquitecturas RAG** sobre bases de conocimiento en formato
 OKF (Open Knowledge Format v0.2). Siete estrategias RAG intercambiables tras una interfaz

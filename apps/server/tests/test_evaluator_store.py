@@ -3,10 +3,10 @@ from pathlib import Path
 
 import pytest
 
-from rag_server.application.infrastructure.app_data import copy_app_data
-from rag_server.infrastructure.app_database.errors import SavedEvaluatorNameTakenError
-from rag_server.infrastructure.app_database.schemas import SavedEvaluatorRecord
-from rag_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
+from ragson_server.application.infrastructure.app_data import copy_app_data
+from ragson_server.infrastructure.app_database.errors import SavedEvaluatorNameTakenError
+from ragson_server.infrastructure.app_database.schemas import SavedEvaluatorRecord
+from ragson_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
 
 NOW = datetime(2026, 12, 11, tzinfo=UTC)
 POLICY_NUMBER = SavedEvaluatorRecord(

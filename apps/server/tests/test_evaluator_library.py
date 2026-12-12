@@ -3,14 +3,14 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from rag_server.application.evaluators.errors import (
+from ragson_server.application.evaluators.errors import (
     BuiltInEvaluatorReadOnlyError,
     EvaluatorNameTakenError,
     UnknownEvaluatorError,
 )
-from rag_server.application.evaluators.schemas import EvaluatorChoice, EvaluatorWrite
-from rag_server.application.evaluators.service import EvaluatorLibraryService
-from rag_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
+from ragson_server.application.evaluators.schemas import EvaluatorChoice, EvaluatorWrite
+from ragson_server.application.evaluators.service import EvaluatorLibraryService
+from ragson_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
 from tests.test_api_e2e import make_experiment_client
 
 POLICY_NUMBER = EvaluatorWrite(

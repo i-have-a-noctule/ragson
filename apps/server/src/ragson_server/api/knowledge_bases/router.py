@@ -1,0 +1,545 @@
+import asyncio
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile, status
+from fastapi.responses import FileResponse
+
+from ragson_sdk.authoring.schemas import BundleComposerName
+from ragson_sdk.chunking.catalog import chunker_catalog
+from ragson_sdk.chunking.schemas import ChunkerCatalog
+from ragson_sdk.embeddings.base import EmbeddingModel
+from ragson_sdk.graph_stores.base import GraphStore
+from ragson_sdk.ingestion.errors import IngestionError
+from ragson_sdk.ingestion.pipeline import IngestionPipeline
+from ragson_sdk.ingestion.schemas import IngestionReport
+from ragson_sdk.knowledge.base import KnowledgeBaseLoader
+from ragson_sdk.knowledge.errors import UnknownKnowledgeBaseError
+from ragson_sdk.knowledge.schemas import KnowledgeBundle
+from ragson_sdk.lexical_stores.base import LexicalStore
+from ragson_sdk.lexical_stores.errors import LexicalStoreOperationError
+from ragson_sdk.vector_stores.base import VectorStore
+from ragson_sdk.vector_stores.errors import VectorStoreOperationError
+from ragson_server.api.batch_deletion import BatchDeletion
+from ragson_server.api.dependencies import (
+    provider_selection_errors_to_http,
+    vector_store_target_errors_to_http,
+)
+from ragson_server.api.knowledge_bases.dependencies import (
+    get_every_vector_store_target,
+    get_index_build_batching,
+    get_index_build_pipeline,
+    get_index_build_target,
+    get_knowledge_base_draft_service,
+    get_knowledge_base_tables,
+    get_organiser_model_resolver,
+    get_preview_embedding_model,
+    get_requested_ingestion_pipeline,
+    index_deletion_errors_to_http,
+    knowledge_base_contents_errors_to_http,
+    knowledge_base_draft_errors_to_http,
+    requested_embedding_model_name,
+    requested_language_model_selection,
+    requested_vector_store_target,
+)
+from ragson_server.api.knowledge_bases.schemas import (
+    IndexBatchDeleteRequest,
+    IngestRequestBody,
+    KnowledgeBaseBatchDeleteRequest,
+)
+from ragson_server.api.schemas import BatchDeleteResult
+from ragson_server.api.testsets.dependencies import get_testset_service
+from ragson_server.application.indexes.errors import (
+    IndexAlreadyDefaultError,
+    IndexBuildInProgressError,
+    UnknownIndexError,
+    VectorStoreNotDefaultError,
+)
+from ragson_server.application.indexes.registry import IndexBuildRegistry
+from ragson_server.application.indexes.schemas import (
+    IndexBuildBatching,
+    IndexBuildRequest,
+    IndexBuildSubmission,
+    IndexInfo,
+)
+from ragson_server.application.indexes.service import (
+    delete_index,
+    list_indexes_in_every_store,
+    list_indexes_of_every_embedding_model,
+    make_default_index,
+    start_index_build,
+)
+from ragson_server.application.indexes.stores import VectorStoreTarget, VectorStoreTargets
+from ragson_server.application.ingestion.schemas import ChunkingPreview, ChunkingPreviewRequest
+from ragson_server.application.ingestion.service import preview_chunking
+from ragson_server.application.knowledge_base_drafts.file_routes import file_handling
+from ragson_server.application.knowledge_base_drafts.organisers import OrganiserModelResolver
+from ragson_server.application.knowledge_base_drafts.schemas import (
+    DraftFileContent,
+    DraftOrganiserInfo,
+    DraftTreeEntry,
+    FileHandling,
+    KnowledgeBaseDraft,
+)
+from ragson_server.application.knowledge_base_drafts.service import KnowledgeBaseDraftService
+from ragson_server.application.knowledge_bases.contents import (
+    knowledge_base_original,
+    knowledge_base_tree,
+    read_knowledge_base_file,
+)
+from ragson_server.application.knowledge_bases.schemas import (
+    KnowledgeBaseDetails,
+    KnowledgeBaseInfo,
+    KnowledgeBaseStatus,
+)
+from ragson_server.application.knowledge_bases.service import (
+    ensure_knowledge_base_exists,
+    knowledge_base_infos,
+    knowledge_base_status,
+    load_knowledge_base_bundle,
+    run_ingestion,
+)
+from ragson_server.application.knowledge_bases.tables import KnowledgeBaseTables
+from ragson_server.application.providers.role_schemas import ProviderSelection
+from ragson_server.application.testsets.service import TestsetService
+from ragson_server.composition import (
+    get_graph_store,
+    get_index_build_registry,
+    get_knowledge_base_loader,
+    get_lexical_store,
+    get_reindex_lock,
+    get_settings,
+    get_vector_store,
+    get_vector_store_targets,
+)
+from ragson_server.config import Settings
+from ragson_server.infrastructure.local_models.errors import LocalModelNotDownloadedError
+from ragson_server.logging_config import get_logger
+
+router = APIRouter(prefix="/knowledge-bases", tags=["knowledge-bases"])
+
+logger = get_logger(__name__)
+
+
+def ensure_known_knowledge_base_or_404(knowledge_base_id: str, settings: Settings) -> None:
+    try:
+        ensure_knowledge_base_exists(knowledge_base_id, settings)
+    except UnknownKnowledgeBaseError as error:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
+
+
+@router.get("", response_model=list[KnowledgeBaseInfo])
+def list_knowledge_bases(
+    embedding_model_name: str = Depends(requested_embedding_model_name),
+    settings: Settings = Depends(get_settings),
+    vector_store: VectorStore = Depends(get_vector_store),
+) -> list[KnowledgeBaseInfo]:
+    return knowledge_base_infos(settings, vector_store, embedding_model_name)
+
+
+@router.post("/batch-delete", response_model=BatchDeleteResult)
+async def batch_delete_knowledge_bases(
+    request: KnowledgeBaseBatchDeleteRequest,
+    service: KnowledgeBaseDraftService = Depends(get_knowledge_base_draft_service),
+    targets: list[VectorStoreTarget] = Depends(get_every_vector_store_target),
+    graph_store: GraphStore | None = Depends(get_graph_store),
+    lexical_store: LexicalStore = Depends(get_lexical_store),
+    index_builds: IndexBuildRegistry = Depends(get_index_build_registry),
+    testset_service: TestsetService = Depends(get_testset_service),
+    reindex_lock: asyncio.Lock = Depends(get_reindex_lock),
+) -> BatchDeleteResult:
+    batch = BatchDeletion()
+    for knowledge_base_id in request.knowledge_base_ids:
+        with batch.deleting(knowledge_base_id), knowledge_base_draft_errors_to_http():
+            await service.delete_knowledge_base(
+                knowledge_base_id,
+                vector_stores=[target.store for target in targets],
+                graph_store=graph_store,
+                lexical_store=lexical_store,
+                index_builds=index_builds,
+                testset_service=testset_service,
+                reindex_lock=reindex_lock,
+            )
+    result = batch.result()
+    logger.info(
+        "knowledge_bases_batch_deleted",
+        deleted=result.deleted,
+        failed=[failure.id for failure in result.failures],
+    )
+    return result
+
+
+@router.post("/{knowledge_base_id}/ingest", response_model=IngestionReport)
+async def ingest_knowledge_base(
+    knowledge_base_id: str,
+    body: IngestRequestBody | None = None,
+    *,
+    rebuild: bool = False,
+    pipeline: IngestionPipeline = Depends(get_requested_ingestion_pipeline),
+    settings: Settings = Depends(get_settings),
+    tables: KnowledgeBaseTables = Depends(get_knowledge_base_tables),
+) -> IngestionReport:
+    ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
+    chunking = body.chunking if body else None
+    try:
+        return await run_ingestion(
+            pipeline, knowledge_base_id, chunking=chunking, rebuild=rebuild, tables=tables
+        )
+    except UnknownKnowledgeBaseError as error:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
+    except IngestionError as error:
+        logger.warning("ingestion_failed", knowledge_base_id=knowledge_base_id, error=str(error))
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
+    except LocalModelNotDownloadedError as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
+
+
+@router.get("/{knowledge_base_id}/status", response_model=KnowledgeBaseStatus)
+def get_knowledge_base_status(
+    knowledge_base_id: str,
+    embedding_model_name: str = Depends(requested_embedding_model_name),
+    settings: Settings = Depends(get_settings),
+    vector_store: VectorStore = Depends(get_vector_store),
+) -> KnowledgeBaseStatus:
+    ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
+    return knowledge_base_status(knowledge_base_id, settings, vector_store, embedding_model_name)
+
+
+@router.get("/{knowledge_base_id}/files", response_model=list[DraftTreeEntry])
+def list_knowledge_base_files(
+    knowledge_base_id: str, settings: Settings = Depends(get_settings)
+) -> list[DraftTreeEntry]:
+    with knowledge_base_contents_errors_to_http():
+        return knowledge_base_tree(knowledge_base_id, settings)
+
+
+@router.get(
+    "/{knowledge_base_id}/files/{file_path:path}/original",
+    response_class=FileResponse,
+    responses={status.HTTP_200_OK: {"content": {"application/octet-stream": {}}}},
+)
+def download_knowledge_base_original(
+    knowledge_base_id: str, file_path: str, settings: Settings = Depends(get_settings)
+) -> FileResponse:
+    with knowledge_base_contents_errors_to_http():
+        original = knowledge_base_original(knowledge_base_id, file_path, settings)
+    return FileResponse(original, filename=original.name)
+
+
+@router.get("/{knowledge_base_id}/files/{file_path:path}", response_model=DraftFileContent)
+def get_knowledge_base_file(
+    knowledge_base_id: str, file_path: str, settings: Settings = Depends(get_settings)
+) -> DraftFileContent:
+    with knowledge_base_contents_errors_to_http():
+        return read_knowledge_base_file(knowledge_base_id, file_path, settings)
+
+
+@router.get("/{knowledge_base_id}/indexes", response_model=list[IndexInfo])
+def list_knowledge_base_indexes(
+    knowledge_base_id: str,
+    *,
+    every_embedding_model: bool = False,
+    embedding_model_name: str = Depends(requested_embedding_model_name),
+    settings: Settings = Depends(get_settings),
+    targets: list[VectorStoreTarget] = Depends(get_every_vector_store_target),
+    registry: IndexBuildRegistry = Depends(get_index_build_registry),
+) -> list[IndexInfo]:
+    ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
+    if every_embedding_model:
+        return list_indexes_of_every_embedding_model(
+            knowledge_base_id,
+            targets,
+            registry,
+            current_embedding_model=embedding_model_name,
+        )
+    return list_indexes_in_every_store(knowledge_base_id, targets, embedding_model_name, registry)
+
+
+@router.post(
+    "/{knowledge_base_id}/indexes",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=IndexBuildSubmission,
+)
+async def build_knowledge_base_index(
+    knowledge_base_id: str,
+    request: IndexBuildRequest,
+    target: VectorStoreTarget = Depends(get_index_build_target),
+    pipeline: IngestionPipeline = Depends(get_index_build_pipeline),
+    registry: IndexBuildRegistry = Depends(get_index_build_registry),
+    settings: Settings = Depends(get_settings),
+    tables: KnowledgeBaseTables = Depends(get_knowledge_base_tables),
+    batching: IndexBuildBatching = Depends(get_index_build_batching),
+) -> IndexBuildSubmission:
+    ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
+    try:
+        build = start_index_build(
+            knowledge_base_id, request, pipeline, registry, tables, batching, target=target
+        )
+    except (IndexBuildInProgressError, VectorStoreNotDefaultError) as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
+    return IndexBuildSubmission(
+        knowledge_base_id=knowledge_base_id,
+        index_id=build.index_id,
+        status=build.status,
+        vector_store_connection_id=build.vector_store_connection_id,
+    )
+
+
+@router.delete("/{knowledge_base_id}/indexes/{index_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_knowledge_base_index(
+    knowledge_base_id: str,
+    index_id: str,
+    embedding_model_name: str = Depends(requested_embedding_model_name),
+    settings: Settings = Depends(get_settings),
+    target: VectorStoreTarget = Depends(requested_vector_store_target),
+    lexical_store: LexicalStore = Depends(get_lexical_store),
+    registry: IndexBuildRegistry = Depends(get_index_build_registry),
+) -> Response:
+    ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
+    with index_deletion_errors_to_http():
+        delete_index(
+            knowledge_base_id, index_id, target, lexical_store, embedding_model_name, registry
+        )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/{knowledge_base_id}/indexes/batch-delete", response_model=BatchDeleteResult)
+def batch_delete_knowledge_base_indexes(
+    knowledge_base_id: str,
+    request: IndexBatchDeleteRequest,
+    settings: Settings = Depends(get_settings),
+    targets: VectorStoreTargets = Depends(get_vector_store_targets),
+    lexical_store: LexicalStore = Depends(get_lexical_store),
+    registry: IndexBuildRegistry = Depends(get_index_build_registry),
+) -> BatchDeleteResult:
+    ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
+    batch = BatchDeletion()
+    for reference in request.indexes:
+        with (
+            batch.deleting(reference.record_id),
+            vector_store_target_errors_to_http(),
+            index_deletion_errors_to_http(),
+        ):
+            delete_index(
+                knowledge_base_id,
+                reference.index_id,
+                targets.target(reference.vector_store_connection_id),
+                lexical_store,
+                reference.embedding_model,
+                registry,
+            )
+    result = batch.result()
+    logger.info(
+        "knowledge_base_indexes_batch_deleted",
+        knowledge_base_id=knowledge_base_id,
+        deleted=result.deleted,
+        failed=[failure.id for failure in result.failures],
+    )
+    return result
+
+
+@router.post(
+    "/{knowledge_base_id}/indexes/{index_id}/default", status_code=status.HTTP_204_NO_CONTENT
+)
+async def make_knowledge_base_index_default(
+    knowledge_base_id: str,
+    index_id: str,
+    embedding_model_name: str = Depends(requested_embedding_model_name),
+    settings: Settings = Depends(get_settings),
+    target: VectorStoreTarget = Depends(requested_vector_store_target),
+    lexical_store: LexicalStore = Depends(get_lexical_store),
+    registry: IndexBuildRegistry = Depends(get_index_build_registry),
+) -> Response:
+    ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
+    try:
+        await make_default_index(
+            knowledge_base_id, index_id, target, lexical_store, embedding_model_name, registry
+        )
+    except UnknownIndexError as error:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
+    except (
+        IndexAlreadyDefaultError,
+        IndexBuildInProgressError,
+        VectorStoreNotDefaultError,
+    ) as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
+    except (VectorStoreOperationError, LexicalStoreOperationError) as error:
+        logger.error(
+            "index_make_default_failed",
+            knowledge_base_id=knowledge_base_id,
+            index_id=index_id,
+            error=str(error),
+        )
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(error)
+        ) from error
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+def load_bundle_or_404(
+    knowledge_base_id: str, loader: KnowledgeBaseLoader, settings: Settings
+) -> KnowledgeBundle:
+    try:
+        return load_knowledge_base_bundle(knowledge_base_id, loader, settings)
+    except UnknownKnowledgeBaseError as error:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
+
+
+@router.post("/{knowledge_base_id}/chunking-preview", response_model=ChunkingPreview)
+def preview_knowledge_base_chunking(
+    knowledge_base_id: str,
+    request: ChunkingPreviewRequest,
+    settings: Settings = Depends(get_settings),
+    loader: KnowledgeBaseLoader = Depends(get_knowledge_base_loader),
+    embedding_model: EmbeddingModel = Depends(get_preview_embedding_model),
+) -> ChunkingPreview:
+    bundle = load_bundle_or_404(knowledge_base_id, loader, settings)
+    return preview_chunking(bundle, request, embedding_model)
+
+
+@router.post(
+    "/{knowledge_base_id}/draft",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=KnowledgeBaseDraft,
+)
+async def create_knowledge_base_draft(
+    knowledge_base_id: str,
+    files: list[UploadFile] = File(...),
+    title: str | None = Form(default=None),
+    composer: BundleComposerName | None = Form(default=None),
+    language_model: ProviderSelection | None = Depends(requested_language_model_selection),
+    service: KnowledgeBaseDraftService = Depends(get_knowledge_base_draft_service),
+) -> KnowledgeBaseDraft:
+    with provider_selection_errors_to_http(), knowledge_base_draft_errors_to_http():
+        return await service.start_draft(
+            knowledge_base_id,
+            title=title,
+            uploads=files,
+            composer=composer,
+            language_model=language_model,
+        )
+
+
+@router.get("/organisers", response_model=list[DraftOrganiserInfo])
+def list_draft_organisers(
+    organisers: OrganiserModelResolver = Depends(get_organiser_model_resolver),
+) -> list[DraftOrganiserInfo]:
+    return organisers.organisers()
+
+
+@router.get("/file-handling", response_model=FileHandling)
+def get_file_handling(settings: Settings = Depends(get_settings)) -> FileHandling:
+    return file_handling(settings.default_tabular_strategy)
+
+
+@router.get("/chunkers", response_model=list[ChunkerCatalog])
+def get_chunker_catalog() -> list[ChunkerCatalog]:
+    return chunker_catalog()
+
+
+@router.post(
+    "/{knowledge_base_id}/draft/import",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=KnowledgeBaseDraft,
+)
+async def import_knowledge_base_bundle(
+    knowledge_base_id: str,
+    files: list[UploadFile] = File(...),
+    relative_paths: list[str] = Form(default=[]),
+    title: str | None = Form(default=None),
+    service: KnowledgeBaseDraftService = Depends(get_knowledge_base_draft_service),
+) -> KnowledgeBaseDraft:
+    with knowledge_base_draft_errors_to_http():
+        return await service.start_import(
+            knowledge_base_id, title=title, uploads=files, relative_paths=relative_paths
+        )
+
+
+@router.get("/{knowledge_base_id}/draft", response_model=KnowledgeBaseDraft)
+def get_knowledge_base_draft(
+    knowledge_base_id: str,
+    service: KnowledgeBaseDraftService = Depends(get_knowledge_base_draft_service),
+) -> KnowledgeBaseDraft:
+    with knowledge_base_draft_errors_to_http():
+        return service.get_draft(knowledge_base_id)
+
+
+@router.get(
+    "/{knowledge_base_id}/draft/files/{file_path:path}/original",
+    response_class=FileResponse,
+    responses={status.HTTP_200_OK: {"content": {"application/octet-stream": {}}}},
+)
+def download_knowledge_base_draft_original(
+    knowledge_base_id: str,
+    file_path: str,
+    service: KnowledgeBaseDraftService = Depends(get_knowledge_base_draft_service),
+) -> FileResponse:
+    with knowledge_base_draft_errors_to_http():
+        original = service.draft_original(knowledge_base_id, file_path)
+    return FileResponse(original, filename=original.name)
+
+
+@router.get("/{knowledge_base_id}/draft/files/{file_path:path}", response_model=DraftFileContent)
+def get_knowledge_base_draft_file(
+    knowledge_base_id: str,
+    file_path: str,
+    service: KnowledgeBaseDraftService = Depends(get_knowledge_base_draft_service),
+) -> DraftFileContent:
+    with knowledge_base_draft_errors_to_http():
+        return service.read_draft_file(knowledge_base_id, file_path)
+
+
+@router.post("/{knowledge_base_id}/draft/publish", response_model=KnowledgeBaseDraft)
+async def publish_knowledge_base_draft(
+    knowledge_base_id: str,
+    service: KnowledgeBaseDraftService = Depends(get_knowledge_base_draft_service),
+    reindex_lock: asyncio.Lock = Depends(get_reindex_lock),
+) -> KnowledgeBaseDraft:
+    with knowledge_base_draft_errors_to_http():
+        return await service.publish_draft(knowledge_base_id, reindex_lock=reindex_lock)
+
+
+@router.delete("/{knowledge_base_id}/draft", status_code=status.HTTP_204_NO_CONTENT)
+def discard_knowledge_base_draft(
+    knowledge_base_id: str,
+    service: KnowledgeBaseDraftService = Depends(get_knowledge_base_draft_service),
+) -> Response:
+    with knowledge_base_draft_errors_to_http():
+        service.discard_draft(knowledge_base_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.patch("/{knowledge_base_id}", response_model=KnowledgeBaseStatus)
+def update_knowledge_base_details(
+    knowledge_base_id: str,
+    details: KnowledgeBaseDetails,
+    embedding_model_name: str = Depends(requested_embedding_model_name),
+    settings: Settings = Depends(get_settings),
+    vector_store: VectorStore = Depends(get_vector_store),
+    service: KnowledgeBaseDraftService = Depends(get_knowledge_base_draft_service),
+) -> KnowledgeBaseStatus:
+    with knowledge_base_draft_errors_to_http():
+        service.update_details(knowledge_base_id, details)
+    return knowledge_base_status(knowledge_base_id, settings, vector_store, embedding_model_name)
+
+
+@router.delete("/{knowledge_base_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_knowledge_base(
+    knowledge_base_id: str,
+    service: KnowledgeBaseDraftService = Depends(get_knowledge_base_draft_service),
+    targets: list[VectorStoreTarget] = Depends(get_every_vector_store_target),
+    graph_store: GraphStore | None = Depends(get_graph_store),
+    lexical_store: LexicalStore = Depends(get_lexical_store),
+    index_builds: IndexBuildRegistry = Depends(get_index_build_registry),
+    testset_service: TestsetService = Depends(get_testset_service),
+    reindex_lock: asyncio.Lock = Depends(get_reindex_lock),
+) -> Response:
+    with knowledge_base_draft_errors_to_http():
+        await service.delete_knowledge_base(
+            knowledge_base_id,
+            vector_stores=[target.store for target in targets],
+            graph_store=graph_store,
+            lexical_store=lexical_store,
+            index_builds=index_builds,
+            testset_service=testset_service,
+            reindex_lock=reindex_lock,
+        )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

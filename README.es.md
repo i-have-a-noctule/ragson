@@ -59,7 +59,7 @@ Necesitas [Docker](https://docs.docker.com/get-docker/), `make` y una clave de A
 4. Crea la cuenta de administrador. Este paso necesita [uv](https://docs.astral.sh/uv/):
 
    ```bash
-   uv run --project apps/agent-interface ragson setup
+   uv run --project apps/cli ragson setup
    ```
 
 5. Abre **http://localhost:8080** e inicia sesión.
@@ -146,7 +146,7 @@ Ejecuta el servidor y la consola en tu máquina, con solo los almacenes en Docke
 
 ```bash
 cp .env.example .env
-cp apps/web-frontend-ui/.env.example apps/web-frontend-ui/.env
+cp apps/console/.env.example apps/console/.env
 make install      # uv sync + pnpm install
 make infra-up     # Qdrant, Memgraph y PostgreSQL en Docker
 make dev          # API en :8000, consola en :5174
@@ -167,10 +167,10 @@ En el primer inicio, el servidor imprime un token de configuración de un solo u
 
 | Ruta | Qué es |
 |---|---|
-| [`packages/rag-sdk`](packages/rag-sdk) | `rag_sdk`: las primitivas RAG abiertas (fragmentadores, recuperadores, rerankers, almacenes, modelos, estrategias, evaluación) y fakes de prueba. No tiene framework web. |
-| [`apps/server`](apps/server) | `rag_server`: la API FastAPI que ejecuta y puntúa los experimentos |
-| [`apps/web-frontend-ui`](apps/web-frontend-ui) | La consola (Vite, React, TanStack Router y Query) |
-| [`apps/agent-interface`](apps/agent-interface) | El CLI `ragson` y el servidor MCP |
+| [`packages/sdk`](packages/sdk) | `ragson_sdk`: las primitivas RAG abiertas (fragmentadores, recuperadores, rerankers, almacenes, modelos, estrategias, evaluación) y fakes de prueba. No tiene framework web. |
+| [`apps/server`](apps/server) | `ragson_server`: la API FastAPI que ejecuta y puntúa los experimentos |
+| [`apps/console`](apps/console) | La consola (Vite, React, TanStack Router y Query) |
+| [`apps/cli`](apps/cli) | El CLI `ragson` y el servidor MCP |
 | [`apps/site`](apps/site) | La página pública (Astro) |
 
 ## Contribuir

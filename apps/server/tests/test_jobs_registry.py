@@ -9,18 +9,18 @@ from uuid import uuid4
 
 import pytest
 
-from rag_sdk.answering.approaches import DIRECT_APPROACH
-from rag_sdk.core.call_attempts import CallAttempts
-from rag_sdk.language_models.errors import LanguageModelRequestError
-from rag_sdk.language_models.schemas import CompletionRequest, CompletionResult
-from rag_sdk.testing.language_models import FakeLanguageModel
-from rag_sdk.testing.tracing import RecordingTracingRuntime
-from rag_server.application.jobs import service as jobs_service
-from rag_server.application.jobs.contenders import plan_experiment_execution
-from rag_server.application.jobs.errors import ExperimentNotRescorableError, UnknownJobError
-from rag_server.application.jobs.registry import MAX_COMPLETED_JOBS, JobRegistry
-from rag_server.application.jobs.runtime import ExperimentRuntime
-from rag_server.application.jobs.schemas import (
+from ragson_sdk.answering.approaches import DIRECT_APPROACH
+from ragson_sdk.core.call_attempts import CallAttempts
+from ragson_sdk.language_models.errors import LanguageModelRequestError
+from ragson_sdk.language_models.schemas import CompletionRequest, CompletionResult
+from ragson_sdk.testing.language_models import FakeLanguageModel
+from ragson_sdk.testing.tracing import RecordingTracingRuntime
+from ragson_server.application.jobs import service as jobs_service
+from ragson_server.application.jobs.contenders import plan_experiment_execution
+from ragson_server.application.jobs.errors import ExperimentNotRescorableError, UnknownJobError
+from ragson_server.application.jobs.registry import MAX_COMPLETED_JOBS, JobRegistry
+from ragson_server.application.jobs.runtime import ExperimentRuntime
+from ragson_server.application.jobs.schemas import (
     BatchExecution,
     Experiment,
     ExperimentExecution,
@@ -29,7 +29,7 @@ from rag_server.application.jobs.schemas import (
     JudgeProvenance,
     RunStatus,
 )
-from rag_server.application.jobs.service import (
+from ragson_server.application.jobs.service import (
     build_experiment_comparison,
     list_experiment_summaries,
     load_experiment,
@@ -37,9 +37,9 @@ from rag_server.application.jobs.service import (
     submit_experiment_job,
     submit_rescore_job,
 )
-from rag_server.infrastructure.app_database.base import ExperimentStore
-from rag_server.infrastructure.app_database.errors import UnknownExperimentError
-from rag_server.infrastructure.app_database.schemas import StoredExperiment, Testset, TestsetCase
+from ragson_server.infrastructure.app_database.base import ExperimentStore
+from ragson_server.infrastructure.app_database.errors import UnknownExperimentError
+from ragson_server.infrastructure.app_database.schemas import StoredExperiment, Testset, TestsetCase
 from tests.conftest import DEMO_KNOWLEDGE_BASE_ID, TestHarness, build_harness
 
 APP_DEFAULT_ATTEMPTS = 3

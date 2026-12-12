@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from rag_server.startup_banner import (
+from ragson_server.startup_banner import (
     PACKAGE_VERSION,
     RAGSON_HAT,
     SIGNAL_VIOLET,
@@ -8,9 +8,7 @@ from rag_server.startup_banner import (
     startup_banner,
 )
 
-AGENT_BANNER_MODULE = (
-    Path(__file__).parents[2] / "agent-interface/src/ragson_agent/startup_banner.py"
-)
+AGENT_BANNER_MODULE = Path(__file__).parents[2] / "cli/src/ragson_cli/startup_banner.py"
 
 
 def test_plain_banner_holds_the_hat_the_name_and_the_tagline_without_color() -> None:

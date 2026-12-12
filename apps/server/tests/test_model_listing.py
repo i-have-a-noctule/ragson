@@ -3,26 +3,26 @@ from unittest.mock import MagicMock
 import httpx
 import pytest
 
-from rag_server.application.providers.errors import LiveModelListingError
-from rag_server.application.providers.model_listing import fetch_live_model_ids, list_models
-from rag_server.application.providers.model_options import cost_map_catalog_options
-from rag_server.application.providers.schemas import OpenRouterCatalog, VercelAIGatewayCatalog
-from rag_server.config import Settings
-from rag_server.infrastructure.catalogs.provider_catalog import provider_type_spec
-from rag_server.infrastructure.catalogs.schemas import (
+from ragson_server.application.providers.errors import LiveModelListingError
+from ragson_server.application.providers.model_listing import fetch_live_model_ids, list_models
+from ragson_server.application.providers.model_options import cost_map_catalog_options
+from ragson_server.application.providers.schemas import OpenRouterCatalog, VercelAIGatewayCatalog
+from ragson_server.config import Settings
+from ragson_server.infrastructure.catalogs.provider_catalog import provider_type_spec
+from ragson_server.infrastructure.catalogs.schemas import (
     ProviderCapability,
     ProviderConnection,
     ProviderCredentials,
     ProviderType,
 )
-from rag_server.infrastructure.connections.openrouter_models import (
+from ragson_server.infrastructure.connections.openrouter_models import (
     OPENROUTER_MODEL_CATALOG_URL,
 )
-from rag_server.infrastructure.connections.schemas import ConnectionSource
+from ragson_server.infrastructure.connections.schemas import ConnectionSource
 
 EMBEDDING_MODEL = "openai/text-embedding-3-small"
 OPENROUTER_API_KEY = "sk-or-test-key"
-HTTPX_GET_TARGET = "rag_server.infrastructure.connections.openrouter_models.httpx.get"
+HTTPX_GET_TARGET = "ragson_server.infrastructure.connections.openrouter_models.httpx.get"
 
 
 def openrouter_credentials() -> ProviderCredentials:
@@ -67,7 +67,7 @@ def test_openrouter_embedding_listing_asks_for_embedding_models_only(mocker):
         return_value=embedding_models_response("qwen/qwen3-embedding-8b", EMBEDDING_MODEL),
     )
     chat_listing = mocker.patch(
-        "rag_server.application.providers.adapters.base.get_litellm"
+        "ragson_server.application.providers.adapters.base.get_litellm"
     ).return_value.get_valid_models
 
     model_ids = fetch_live_model_ids(openrouter_credentials(), ProviderCapability.EMBEDDING)

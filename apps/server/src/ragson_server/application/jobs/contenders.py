@@ -1,0 +1,244 @@
+from collections.abc import Iterable
+
+from ragson_sdk.strategies.catalog import STRATEGY_CLASSES
+from ragson_sdk.strategies.schemas import (
+    ContextDeliveryName,
+    ProviderProvenance,
+    RankedRetrievalParameters,
+    StrategyName,
+)
+from ragson_server.application.evaluation.custom_scoring import CustomScoring
+from ragson_server.application.evaluators.schemas import StoredEvaluator
+from ragson_server.application.infrastructure.schemas import StoreProvenance
+from ragson_server.application.jobs.errors import (
+    ContenderCannotCallToolsError,
+    CustomEvaluatorsNeedDecisionModelError,
+)
+from ragson_server.application.jobs.runtime import ExperimentRuntime
+from ragson_server.application.jobs.schemas import (
+    ApproachResolver,
+    BatchExecution,
+    Contender,
+    ContenderExecution,
+    ContenderRequest,
+    EvaluatorResolver,
+    ExecutionForSelections,
+    Experiment,
+    ExperimentExecution,
+    ExperimentRequest,
+)
+from ragson_server.application.providers.model_listing import tool_calling_support
+from ragson_server.application.providers.role_schemas import ProviderRole, ProviderSelections
+from ragson_server.application.providers.schemas import DefaultTemperatures
+from ragson_server.application.strategies.temperatures import (
+    applied_temperatures,
+    with_default_temperatures,
+)
+from ragson_server.infrastructure.catalogs.schemas import ProviderType
+
+
+def merged_selections(
+    shared: ProviderSelections, overrides: ProviderSelections
+) -> ProviderSelections:
+    return ProviderSelections(
+        llm=overrides.llm or shared.llm,
+        judge_llm=overrides.judge_llm or shared.judge_llm,
+        enrichment_llm=overrides.enrichment_llm or shared.enrichment_llm,
+        embedding=overrides.embedding or shared.embedding,
+        decision=overrides.decision or shared.decision,
+        rerank=overrides.rerank or shared.rerank,
+    )
+
+
+def _contender(
+    request: ContenderRequest,
+    selections: ProviderSelections,
+    execution: BatchExecution,
+    default_temperatures: DefaultTemperatures,
+    resolve_approach: ApproachResolver,
+) -> Contender:
+    parameters = with_default_temperatures(request.parameters, default_temperatures)
+    return Contender(
+        contender_id=request.contender_id,
+        name=request.name,
+        strategy=request.strategy,
+        index_id=request.index_id,
+        parameters=parameters,
+        temperatures=applied_temperatures(
+            parameters.parameters_of(request.strategy), execution.components
+        ),
+        query_enrichment=request.query_enrichment,
+        provider_selections=selections,
+        providers_used=list(execution.components.provenance),
+        vector_store_connection_id=execution.components.vector_store_connection_id,
+        vector_store=execution.vector_store,
+        answer_approach=resolve_approach(request.answer_approach),
+    )
+
+
+def plan_experiment_execution(
+    request: ExperimentRequest,
+    execution_for: ExecutionForSelections,
+    runtime: ExperimentRuntime,
+    stores_used: tuple[StoreProvenance, ...] = (),
+    *,
+    resolve_approach: ApproachResolver,
+    resolve_evaluators: EvaluatorResolver,
+    default_temperatures: DefaultTemperatures = DefaultTemperatures(),
+) -> ExperimentExecution:
+    shared_execution = execution_for(request.providers, None)
+    custom_scoring = custom_scoring_for(resolve_evaluators(request.evaluators), shared_execution)
+    active_store = shared_execution.components.vector_store_connection_id
+    executions_by_key = {(request.providers.model_dump_json(), active_store): shared_execution}
+    contender_executions: list[ContenderExecution] = []
+    for contender_request in request.contenders:
+        selections = merged_selections(request.providers, contender_request.providers)
+        store = contender_request.vector_store_connection_id or active_store
+        execution_key = (selections.model_dump_json(), store)
+        if execution_key not in executions_by_key:
+            executions_by_key[execution_key] = execution_for(selections, store)
+        execution = executions_by_key[execution_key]
+        contender_executions.append(
+            ContenderExecution(
+                contender=_contender(
+                    contender_request,
+                    selections,
+                    execution,
+                    default_temperatures,
+                    resolve_approach,
+                ),
+                components=execution.components,
+            )
+        )
+    tuning_overrides = {
+        "max_concurrent_runs": request.max_concurrent_runs,
+        "provider_max_attempts": request.provider_max_attempts,
+    }
+    execution_tuning = shared_execution.execution_tuning.model_copy(
+        update={name: value for name, value in tuning_overrides.items() if value is not None}
+    )
+    return ExperimentExecution(
+        strategy_factory=shared_execution.strategy_factory,
+        evaluator=shared_execution.evaluator,
+        tracing=shared_execution.tracing,
+        correctness_judge_configured=shared_execution.correctness_judge_configured,
+        execution_tuning=execution_tuning,
+        provider_selections=request.providers,
+        contenders=tuple(contender_executions),
+        runtime=runtime,
+        stores_used=stores_used,
+        custom_scoring=custom_scoring,
+    )
+
+
+def custom_scoring_for(
+    evaluators: tuple[StoredEvaluator, ...], shared_execution: BatchExecution
+) -> CustomScoring:
+    lacks_decision_model = bool(evaluators) and shared_execution.custom_evaluator is None
+    if lacks_decision_model:
+        raise CustomEvaluatorsNeedDecisionModelError()
+    return CustomScoring(evaluators=evaluators, custom_evaluator=shared_execution.custom_evaluator)
+
+
+def ensure_tool_calling(contenders: Iterable[Contender]) -> None:
+    """A contender that answers through the search tool needs a model that can call tools."""
+    for contender in contenders:
+        parameters = contender.parameters.parameters_of(contender.strategy)
+        answers_with_search_tool = (
+            isinstance(parameters, RankedRetrievalParameters)
+            and parameters.context_delivery is ContextDeliveryName.SEARCH_TOOL
+        )
+        if not answers_with_search_tool:
+            continue
+        answer_model = next(
+            (
+                provenance
+                for provenance in contender.providers_used
+                if provenance.role == ProviderRole.LLM
+            ),
+            None,
+        )
+        if answer_model is None:
+            continue
+        cannot_call_tools = (
+            tool_calling_support(ProviderType(answer_model.provider_type), answer_model.model)
+            is False
+        )
+        if cannot_call_tools:
+            raise ContenderCannotCallToolsError(
+                contender_name=contender_name(contender), model=answer_model.model
+            )
+
+
+def plan_rescore_execution(
+    experiment: Experiment,
+    shared_execution: BatchExecution,
+    runtime: ExperimentRuntime,
+    *,
+    evaluators: tuple[StoredEvaluator, ...],
+) -> ExperimentExecution:
+    return ExperimentExecution(
+        strategy_factory=shared_execution.strategy_factory,
+        evaluator=shared_execution.evaluator,
+        tracing=shared_execution.tracing,
+        correctness_judge_configured=shared_execution.correctness_judge_configured,
+        execution_tuning=experiment.execution_tuning,
+        provider_selections=experiment.provider_selections,
+        contenders=(),
+        runtime=runtime,
+        custom_scoring=custom_scoring_for(evaluators, shared_execution),
+    )
+
+
+def providers_used_by(contenders: Iterable[Contender]) -> list[ProviderProvenance]:
+    return list(
+        dict.fromkeys(
+            provenance for contender in contenders for provenance in contender.providers_used
+        )
+    )
+
+
+def unique_strategies(contenders: Iterable[Contender]) -> tuple[StrategyName, ...]:
+    return tuple(dict.fromkeys(contender.strategy for contender in contenders))
+
+
+def contender_name(contender: Contender) -> str:
+    return contender.name or f"{STRATEGY_CLASSES[contender.strategy].label} · {contender.index_id}"
+
+
+def contender_names(contenders: Iterable[Contender]) -> tuple[str, ...]:
+    return tuple(contender_name(contender) for contender in contenders)
+
+
+def _runs_the_same_configuration(contender: Contender, candidate: Contender) -> bool:
+    return (
+        candidate.parameters.parameters_of(candidate.strategy)
+        == contender.parameters.parameters_of(contender.strategy)
+        and candidate.query_enrichment == contender.query_enrichment
+        and candidate.provider_selections == contender.provider_selections
+        and approach_text_of(candidate) == approach_text_of(contender)
+    )
+
+
+def approach_text_of(contender: Contender) -> str:
+    """The approach a contender ran with; one saved before approaches ran Direct, which is empty."""
+    return contender.answer_approach.text if contender.answer_approach else ""
+
+
+def matching_baseline_contender(
+    contender: Contender, baseline_contenders: Iterable[Contender]
+) -> Contender | None:
+    same_strategy_and_index = [
+        candidate
+        for candidate in baseline_contenders
+        if candidate.strategy == contender.strategy and candidate.index_id == contender.index_id
+    ]
+    exact_match = next(
+        (
+            candidate
+            for candidate in same_strategy_and_index
+            if _runs_the_same_configuration(contender, candidate)
+        ),
+        None,
+    )
+    return exact_match or next(iter(same_strategy_and_index), None)

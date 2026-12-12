@@ -1,0 +1,367 @@
+from collections.abc import Generator, Sequence
+from contextlib import contextmanager
+from time import perf_counter
+
+from pydantic import JsonValue
+
+from ragson_sdk.chunks.schemas import RetrievedChunk
+from ragson_sdk.core.latency import LATENCY_DECIMAL_PLACES, MILLISECONDS_PER_SECOND
+from ragson_sdk.core.schemas import JsonObject, ModelUsage, TokenUsage
+from ragson_sdk.query_enrichment.schemas import EnrichmentOutcome
+from ragson_sdk.reranking.schemas import RerankResult
+from ragson_sdk.retrieval.schemas import (
+    EnrichmentDetails,
+    FusionDetails,
+    GraphExpansionDetails,
+    RetrievalResult,
+)
+from ragson_sdk.strategies.audit import (
+    audit_passages,
+    chunk_ids_of,
+    enrichment_stage,
+    query_stage,
+    ranks_of,
+)
+from ragson_sdk.strategies.schemas import (
+    AuditDrop,
+    AuditStage,
+    AuditStageKind,
+    EnrichmentSummary,
+    TraceStep,
+)
+from ragson_sdk.tracing.base import TracingRuntime
+from ragson_sdk.tracing.payloads import candidates_payload, chunk_score_stats, chunks_payload
+from ragson_sdk.tracing.schemas import ObservationUpdate, SpanRequest
+
+SEARCH_KINDS: frozenset[AuditStageKind] = frozenset({"retrieve", "fuse", "graph"})
+
+
+def _rounded_milliseconds(seconds: float) -> float:
+    return round(seconds * MILLISECONDS_PER_SECOND, LATENCY_DECIMAL_PLACES)
+
+
+class RunStage:
+    def __init__(self) -> None:
+        self._details: JsonObject = {}
+
+    @property
+    def details(self) -> JsonObject:
+        return dict(self._details)
+
+    def detail(self, details: JsonObject) -> None:
+        self._details.update(details)
+
+
+class StrategyRun:
+    def __init__(self, *, tracing: TracingRuntime) -> None:
+        self._tracing = tracing
+        self._steps: list[TraceStep] = []
+        self._usage = ModelUsage()
+        self._model_calls = 0
+        self._started = perf_counter()
+        self._last_mark = self._started
+        self._enrichment: EnrichmentSummary | None = None
+        self._audit: list[AuditStage] = []
+        self._ranks_before: dict[str, int] = {}
+
+    @contextmanager
+    def stage(self, step_name: str, *, input: JsonValue = None) -> Generator[RunStage, None, None]:
+        with self._tracing.span(SpanRequest(name=step_name, input=input)) as observation:
+            stage = RunStage()
+            yield stage
+            self.step(step_name, stage.details)
+            observation.update(ObservationUpdate(metadata=stage.details))
+
+    def step(self, step_name: str, detail: JsonObject) -> None:
+        now = perf_counter()
+        latency_ms = _rounded_milliseconds(now - self._last_mark)
+        self._steps.append(TraceStep(step=step_name, detail=detail, latency_ms=latency_ms))
+        self._last_mark = now
+
+    def measured_step(self, step_name: str, detail: JsonObject, *, latency_ms: float) -> None:
+        """Records a step timed while it ran, and moves the mark past it for the next step."""
+        self._steps.append(
+            TraceStep(
+                step=step_name,
+                detail=detail,
+                latency_ms=round(latency_ms, LATENCY_DECIMAL_PLACES),
+            )
+        )
+        self._last_mark += latency_ms / MILLISECONDS_PER_SECOND
+
+    def add_usage(self, usage: ModelUsage) -> None:
+        if usage == ModelUsage():
+            return
+        self._usage = self._usage.plus(usage)
+        self._model_calls += 1
+
+    def record_retrieval(self, result: RetrievalResult) -> None:
+        self._ranks_before = {}
+        match result.details:
+            case EnrichmentDetails():
+                self._record_enriched_search(result.details, result)
+            case FusionDetails():
+                self._record_fusion(result.details, result)
+            case GraphExpansionDetails():
+                self._record_graph_expansion(result.details, result)
+            case None:
+                self._record_ranked_list("retrieve.vector", result.top_k, result.chunks)
+                self.audit_ranked_stage("retrieve", result.candidates, kept=result.chunks)
+        self.add_usage(result.usage)
+
+    def record_reranking(
+        self,
+        step_name: str,
+        result: RerankResult,
+        selected: Sequence[RetrievedChunk],
+        extra_details: JsonObject,
+    ) -> None:
+        self.step(
+            step_name,
+            {
+                "status": result.status.value,
+                "error": result.error,
+                "candidates": len(result.candidates),
+                "kept": len(selected),
+                **extra_details,
+                "scored_candidates": candidates_payload(result.candidates),
+                "chunks": chunks_payload(selected),
+                "score_stats": chunk_score_stats(selected),
+            },
+        )
+        self.audit_ranked_stage("rerank", result.candidates, kept=selected, note=result.error)
+        self.add_usage(result.usage)
+
+    def audit_stage(self, stage: AuditStage) -> None:
+        self._audit.append(stage)
+
+    def audit_tool_call(
+        self,
+        arguments: JsonObject,
+        touched_chunks: Sequence[RetrievedChunk],
+        *,
+        position: int | None = None,
+    ) -> None:
+        """Audits the tool step just recorded, before the stages its search recorded when given."""
+        self._audit.insert(
+            len(self._audit) if position is None else position,
+            AuditStage(
+                kind="tool_call",
+                step=self._steps[-1].step,
+                latency_ms=self.last_step_latency_ms,
+                tool_arguments=arguments,
+                passages=audit_passages(
+                    touched_chunks, kept_chunk_ids=chunk_ids_of(touched_chunks), previous_ranks={}
+                ),
+            ),
+        )
+
+    def record_enrichment(self, outcome: EnrichmentOutcome, *, route_widened: bool) -> None:
+        for enrichment_step in outcome.steps:
+            self.measured_step(
+                f"enrich.{enrichment_step.technique}",
+                {
+                    "search_queries": list(enrichment_step.search_queries),
+                    "root_folders": list(enrichment_step.root_folders),
+                },
+                latency_ms=enrichment_step.latency_ms,
+            )
+            self.add_usage(enrichment_step.usage)
+        self._enrichment = EnrichmentSummary.of(outcome, route_widened=route_widened)
+        self._audit.append(enrichment_stage(outcome, route_widened=route_widened))
+
+    @property
+    def enrichment(self) -> EnrichmentSummary | None:
+        return self._enrichment
+
+    @property
+    def steps(self) -> tuple[TraceStep, ...]:
+        return tuple(self._steps)
+
+    @property
+    def last_step_latency_ms(self) -> float | None:
+        return self._steps[-1].latency_ms if self._steps else None
+
+    def audit_for(self, question: str) -> tuple[AuditStage, ...]:
+        """The audit, led by the question as the search query when the run searched it first."""
+        searched_the_question_first = bool(self._audit) and self._audit[0].kind in SEARCH_KINDS
+        if not searched_the_question_first:
+            return tuple(self._audit)
+        return (query_stage(question), *self._audit)
+
+    @property
+    def audit_position(self) -> int:
+        return len(self._audit)
+
+    @property
+    def token_usage(self) -> TokenUsage:
+        return TokenUsage(
+            prompt_tokens=self._usage.prompt_tokens,
+            completion_tokens=self._usage.completion_tokens,
+            cached_prompt_tokens=self._usage.cached_prompt_tokens,
+            model_calls=self._model_calls,
+            cost_usd=self._usage.cost_usd if self._model_calls else None,
+        )
+
+    def elapsed_ms(self) -> float:
+        return _rounded_milliseconds(perf_counter() - self._started)
+
+    def _record_ranked_list(
+        self, step_name: str, top_k: int, chunks: Sequence[RetrievedChunk], **extra: JsonValue
+    ) -> None:
+        self.step(
+            step_name,
+            {
+                **extra,
+                "top_k": top_k,
+                "retrieved": len(chunks),
+                "chunks": candidates_payload(chunks),
+            },
+        )
+
+    def _record_fusion(self, details: FusionDetails, result: RetrievalResult) -> None:
+        for ranked_list in details.ranked_lists:
+            self._record_ranked_list(
+                f"retrieve.{ranked_list.label}", ranked_list.top_k, ranked_list.chunks
+            )
+            self._audit_input_list(ranked_list.chunks, fused=result.chunks)
+        self._record_fusion_step(details, result)
+
+    def _record_enriched_search(self, details: EnrichmentDetails, result: RetrievalResult) -> None:
+        self.record_enrichment(details.outcome, route_widened=details.route_widened)
+        if details.fusion is None:
+            self._record_single_search(details, result)
+            return
+        for list_index, ranked_list in enumerate(details.fusion.ranked_lists):
+            self._record_ranked_list(
+                f"retrieve.{details.base_retriever}:{list_index}",
+                ranked_list.top_k,
+                ranked_list.chunks,
+                query=ranked_list.label,
+            )
+            self._audit_input_list(
+                ranked_list.chunks, fused=result.chunks, search_queries=(ranked_list.label,)
+            )
+        self._record_fusion_step(details.fusion, result, lists=len(details.fusion.ranked_lists))
+
+    def _record_single_search(self, details: EnrichmentDetails, result: RetrievalResult) -> None:
+        match details.base:
+            case FusionDetails():
+                self._record_fusion(details.base, result)
+            case GraphExpansionDetails():
+                self._record_graph_expansion(details.base, result)
+            case None:
+                self._record_ranked_list(
+                    f"retrieve.{details.base_retriever}",
+                    result.top_k,
+                    result.chunks,
+                    query=details.outcome.plan.search_queries[0],
+                )
+                self.audit_ranked_stage(
+                    "retrieve",
+                    result.candidates,
+                    kept=result.chunks,
+                    search_queries=details.outcome.plan.search_queries[:1],
+                )
+
+    def _record_fusion_step(
+        self, details: FusionDetails, result: RetrievalResult, **extra: JsonValue
+    ) -> None:
+        fused = result.chunks
+        smoothing_details: JsonObject = (
+            {}
+            if details.smoothing_constant is None
+            else {"smoothing_constant": details.smoothing_constant}
+        )
+        weights_by_label: JsonObject = {
+            ranked_list.label: ranked_list.weight
+            for ranked_list in details.ranked_lists
+            if ranked_list.weight is not None
+        }
+        weight_details: JsonObject = {"weights": weights_by_label} if weights_by_label else {}
+        self.step(
+            f"fuse.{details.method}",
+            {
+                **smoothing_details,
+                **weight_details,
+                **extra,
+                "fused": len(fused),
+                "chunks": chunks_payload(fused),
+                "score_stats": chunk_score_stats(fused),
+            },
+        )
+        self.audit_ranked_stage("fuse", result.candidates, kept=fused)
+
+    def _record_graph_expansion(
+        self, details: GraphExpansionDetails, result: RetrievalResult
+    ) -> None:
+        self.step("graph.seed", {"concepts": list(details.seed_paths)})
+        self.step(
+            "graph.expand",
+            {
+                "nodes": details.expanded_nodes,
+                "edges": details.links,
+                "max_hops": details.max_hops,
+                "neighbor_score_decay": details.neighbor_score_decay,
+            },
+        )
+        self.step(
+            "graph.rank",
+            {
+                "candidates": len(result.candidates),
+                "selected": len(result.chunks),
+                "chunks": candidates_payload(result.candidates),
+            },
+        )
+        self.audit_ranked_stage(
+            "graph",
+            result.candidates,
+            kept=result.chunks,
+            note=f"Seeds: {', '.join(details.seed_paths)}" if details.seed_paths else None,
+        )
+
+    def audit_ranked_stage(
+        self,
+        kind: AuditStageKind,
+        chunks: Sequence[RetrievedChunk],
+        *,
+        kept: Sequence[RetrievedChunk],
+        dropped: tuple[AuditDrop, ...] = (),
+        search_queries: tuple[str, ...] = (),
+        note: str | None = None,
+    ) -> None:
+        """Audits the trace step just recorded; its ranks become the previous ranks of the next."""
+        passages = audit_passages(
+            chunks, kept_chunk_ids=chunk_ids_of(kept), previous_ranks=self._ranks_before
+        )
+        self._audit.append(
+            AuditStage(
+                kind=kind,
+                step=self._steps[-1].step,
+                latency_ms=self.last_step_latency_ms,
+                search_queries=search_queries,
+                passages=passages,
+                dropped=dropped,
+                note=note,
+            )
+        )
+        self._ranks_before = ranks_of(passages)
+
+    def _audit_input_list(
+        self,
+        chunks: Sequence[RetrievedChunk],
+        *,
+        fused: Sequence[RetrievedChunk],
+        search_queries: tuple[str, ...] = (),
+    ) -> None:
+        self._audit.append(
+            AuditStage(
+                kind="retrieve",
+                step=self._steps[-1].step,
+                latency_ms=self.last_step_latency_ms,
+                search_queries=search_queries,
+                passages=audit_passages(
+                    chunks, kept_chunk_ids=chunk_ids_of(fused), previous_ranks={}
+                ),
+            )
+        )

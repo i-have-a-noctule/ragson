@@ -13,5 +13,5 @@ examples/
 **/.pytest_cache/
 **/.ruff_cache/
 **/.import_linter_cache/
-apps/web-frontend-ui/dist/
-apps/web-frontend-ui/tsconfig.tsbuildinfo
+apps/console/dist/
+apps/console/tsconfig.tsbuildinfo

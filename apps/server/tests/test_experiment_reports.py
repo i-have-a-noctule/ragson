@@ -3,46 +3,46 @@ from typing import Literal
 
 import pytest
 
-from rag_sdk.core.schemas import TokenUsage
-from rag_sdk.evaluation.schemas import (
+from ragson_sdk.core.schemas import TokenUsage
+from ragson_sdk.evaluation.schemas import (
     AnswerEvaluation,
     EvaluationCase,
     MetricSummary,
     ScorecardMetric,
     StrategyScorecard,
 )
-from rag_sdk.strategies.schemas import RAGResult, StrategyParameterSet
-from rag_server.application.execution.tuning import ExecutionTuning
-from rag_server.application.experiment_reports.errors import (
+from ragson_sdk.strategies.schemas import RAGResult, StrategyParameterSet
+from ragson_server.application.execution.tuning import ExecutionTuning
+from ragson_server.application.experiment_reports.errors import (
     SelfDuelError,
     UnknownContenderError,
 )
-from rag_server.application.experiment_reports.frontier import (
+from ragson_server.application.experiment_reports.frontier import (
     dominated_points,
     frontier_steps,
     quality_frontier,
 )
-from rag_server.application.experiment_reports.run_quality import is_right_answer, quality_of
-from rag_server.application.experiment_reports.schemas import (
+from ragson_server.application.experiment_reports.run_quality import is_right_answer, quality_of
+from ragson_server.application.experiment_reports.schemas import (
     CaseReason,
     FrontierPoint,
     PriceAxis,
     ScoringRule,
     TieBreak,
 )
-from rag_server.application.experiment_reports.service import (
+from ragson_server.application.experiment_reports.service import (
     build_duel_report,
     build_experiment_report,
 )
-from rag_server.application.experiment_reports.tournament import (
+from ragson_server.application.experiment_reports.tournament import (
     closest_rivalry,
     duel,
     rivalries,
     share_decided_by_answer,
     standings,
 )
-from rag_server.application.experiment_reports.verdict import verdict_of
-from rag_server.application.jobs.schemas import (
+from ragson_server.application.experiment_reports.verdict import verdict_of
+from ragson_server.application.jobs.schemas import (
     Contender,
     EvaluationCaseResult,
     Experiment,
@@ -50,7 +50,7 @@ from rag_server.application.jobs.schemas import (
     RunStatus,
     StrategyRun,
 )
-from rag_server.application.providers.role_schemas import ProviderSelections
+from ragson_server.application.providers.role_schemas import ProviderSelections
 
 RunAnswer = bool | Literal["failed", "pending"]
 JUDGE = ScoringRule.JUDGE

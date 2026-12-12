@@ -4,20 +4,20 @@ from typing import override
 
 import pytest
 
-from rag_sdk.chunking.schemas import WholeDocumentChunking
-from rag_sdk.core.progress import ProgressUpdate
-from rag_sdk.graph_stores.schemas import GraphConceptUpsertRequest
-from rag_sdk.knowledge.schemas import KnowledgeBaseSource
-from rag_sdk.lexical.schemas import TextLanguage
-from rag_sdk.lexical_stores.schemas import LexicalCollectionManifest, LexicalUpsertRequest
-from rag_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME
-from rag_sdk.testing.vector_stores import FakeVectorStore
-from rag_sdk.vector_stores.naming import collection_name_for
-from rag_sdk.vector_stores.schemas import CollectionManifest, VectorUpsertRequest
-from rag_server.application.knowledge_bases.bootstrap import bootstrap_knowledge_bases
-from rag_server.application.knowledge_bases.errors import KnowledgeBaseBootstrapStoppedError
-from rag_server.application.knowledge_bases.registry import KnowledgeBaseBootstrapTracker
-from rag_server.application.knowledge_bases.schemas import BootstrapSummary
+from ragson_sdk.chunking.schemas import WholeDocumentChunking
+from ragson_sdk.core.progress import ProgressUpdate
+from ragson_sdk.graph_stores.schemas import GraphConceptUpsertRequest
+from ragson_sdk.knowledge.schemas import KnowledgeBaseSource
+from ragson_sdk.lexical.schemas import TextLanguage
+from ragson_sdk.lexical_stores.schemas import LexicalCollectionManifest, LexicalUpsertRequest
+from ragson_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME
+from ragson_sdk.testing.vector_stores import FakeVectorStore
+from ragson_sdk.vector_stores.naming import collection_name_for
+from ragson_sdk.vector_stores.schemas import CollectionManifest, VectorUpsertRequest
+from ragson_server.application.knowledge_bases.bootstrap import bootstrap_knowledge_bases
+from ragson_server.application.knowledge_bases.errors import KnowledgeBaseBootstrapStoppedError
+from ragson_server.application.knowledge_bases.registry import KnowledgeBaseBootstrapTracker
+from ragson_server.application.knowledge_bases.schemas import BootstrapSummary
 from tests.conftest import DEMO_KNOWLEDGE_BASE_ID, build_harness, write_demo_bundle
 from tests.test_ingestion_pipeline import CountingEmbeddingModel
 

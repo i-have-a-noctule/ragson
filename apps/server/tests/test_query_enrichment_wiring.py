@@ -2,17 +2,17 @@ from pathlib import Path
 
 import pytest
 
-from rag_sdk.query_enrichment.schemas import (
+from ragson_sdk.query_enrichment.schemas import (
     QueryEnrichmentConfig,
     RewritingSettings,
     RoutingSettings,
 )
-from rag_sdk.strategies.errors import EnrichmentUnsupportedError
-from rag_sdk.strategies.schemas import RAGQuery, StrategyName
-from rag_sdk.testing.language_models import FAKE_REWRITTEN_QUERY
-from rag_server.application.jobs.schemas import Contender
-from rag_server.application.knowledge_bases.root_folders import knowledge_base_root_folders
-from rag_server.infrastructure.app_database.schemas import ExperimentSummary
+from ragson_sdk.strategies.errors import EnrichmentUnsupportedError
+from ragson_sdk.strategies.schemas import RAGQuery, StrategyName
+from ragson_sdk.testing.language_models import FAKE_REWRITTEN_QUERY
+from ragson_server.application.jobs.schemas import Contender
+from ragson_server.application.knowledge_bases.root_folders import knowledge_base_root_folders
+from ragson_server.infrastructure.app_database.schemas import ExperimentSummary
 from tests.conftest import DEMO_KNOWLEDGE_BASE_ID, TestHarness, build_ingested_harness
 from tests.test_api_e2e import contender, demo_experiment_request, make_experiment_client
 

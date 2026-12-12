@@ -2,16 +2,16 @@ from datetime import UTC, datetime
 
 from structlog.testing import capture_logs
 
-from rag_sdk.ingestion.schemas import IngestionRequest
-from rag_sdk.lexical.schemas import TextLanguage
-from rag_sdk.lexical_stores.schemas import (
+from ragson_sdk.ingestion.schemas import IngestionRequest
+from ragson_sdk.lexical.schemas import TextLanguage
+from ragson_sdk.lexical_stores.schemas import (
     LexicalCollectionManifest,
     LexicalCopyRequest,
     LexicalUpsertRequest,
 )
-from rag_sdk.testing.lexical_stores import FakeLexicalStore
-from rag_sdk.vector_stores.naming import collection_name_for, lexical_collection_name_for
-from rag_server.application.knowledge_bases.lexical_migration import migrate_lexical_collections
+from ragson_sdk.testing.lexical_stores import FakeLexicalStore
+from ragson_sdk.vector_stores.naming import collection_name_for, lexical_collection_name_for
+from ragson_server.application.knowledge_bases.lexical_migration import migrate_lexical_collections
 from tests.conftest import DEMO_KNOWLEDGE_BASE_ID, build_harness, write_demo_bundle
 
 ACTIVE_STORE = "env:qdrant"

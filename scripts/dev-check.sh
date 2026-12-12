@@ -7,7 +7,7 @@ MCP_PORT=8765
 STACK_WEB_PORT=8080
 READY_TIMEOUT_SECONDS=120
 STACK_READY_TIMEOUT_SECONDS=300
-SETUP_COMMAND='uv run --project apps/agent-interface ragson setup'
+SETUP_COMMAND='uv run --project apps/cli ragson setup'
 SYNC_POLL_INTERVAL_SECONDS=5
 
 if [ -t 1 ]; then

@@ -25,24 +25,24 @@ from fastapi.testclient import TestClient
 from tests.conftest import build_harness, write_demo_bundle
 from tests.test_api_e2e import make_client
 
-from rag_sdk.embeddings.schemas import EmbeddingBatch, EmbeddingInputType
-from rag_sdk.evaluation.schemas import (
+from ragson_sdk.embeddings.schemas import EmbeddingBatch, EmbeddingInputType
+from ragson_sdk.evaluation.schemas import (
     AnswerJudgment,
     AnswerJudgmentRequest,
     FlaggedSpan,
     HallucinationDetectionRequest,
 )
-from rag_sdk.language_models.schemas import CompletionRequest, CompletionResult
-from rag_sdk.strategies.schemas import ProviderProvenance
-from rag_sdk.testing import evaluation as fake_evaluation
-from rag_sdk.testing.embeddings import FakeEmbeddingModel
-from rag_sdk.testing.language_models import FakeLanguageModel
-from rag_sdk.testing.vector_stores import FakeVectorStore
-from rag_sdk.vector_stores.schemas import VectorMatch, VectorQueryRequest
-from rag_server.api.experiments.dependencies import get_execution_for_selections
-from rag_server.application.jobs import service
-from rag_server.application.jobs.schemas import BatchExecution, Experiment
-from rag_server.application.providers.role_schemas import ProviderSelections
+from ragson_sdk.language_models.schemas import CompletionRequest, CompletionResult
+from ragson_sdk.strategies.schemas import ProviderProvenance
+from ragson_sdk.testing import evaluation as fake_evaluation
+from ragson_sdk.testing.embeddings import FakeEmbeddingModel
+from ragson_sdk.testing.language_models import FakeLanguageModel
+from ragson_sdk.testing.vector_stores import FakeVectorStore
+from ragson_sdk.vector_stores.schemas import VectorMatch, VectorQueryRequest
+from ragson_server.api.experiments.dependencies import get_execution_for_selections
+from ragson_server.application.jobs import service
+from ragson_server.application.jobs.schemas import BatchExecution, Experiment
+from ragson_server.application.providers.role_schemas import ProviderSelections
 
 LANGUAGE_MODEL_MEDIAN_MS = 400.0
 LANGUAGE_MODEL_SIGMA = 0.5

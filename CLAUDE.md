@@ -1,4 +1,4 @@
-# rag-architectures
+# ragson
 
 The project rules live in `AGENTS.md`, the UI rules live in `DESIGN.md` and the icon rules live in `ICONS.md`. All three apply to every change; this file only imports them and names the four UI checks that every frontend change must pass.
 
@@ -14,4 +14,4 @@ The project rules live in `AGENTS.md`, the UI rules live in `DESIGN.md` and the 
 
 4. **Predictability** (`DESIGN.md` section 8). For every label, number, action and colour you added, check that the same thing has the same name, format, place and tone on every other screen. Contenders and records show by name, never by number. One screen gives one verdict. Coral marks failures only. Paid work shows its size before the click.
 
-Changes in `apps/web-frontend-ui` also follow `apps/web-frontend-ui/project-architecture.md` (rules 14, 17 and 20 hold these three checks).
+Changes in `apps/console` also follow `apps/console/project-architecture.md` (rules 14, 17 and 20 hold these three checks).

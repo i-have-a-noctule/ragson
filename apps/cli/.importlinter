@@ -1,0 +1,13 @@
+[importlinter]
+root_packages =
+    ragson_cli
+include_external_packages = True
+
+[importlinter:contract:agent-over-http]
+name = ragson_cli reaches the server only over HTTP
+type = forbidden
+source_modules = ragson_cli
+forbidden_modules =
+    ragson_server
+    ragson_sdk
+allow_indirect_imports = True

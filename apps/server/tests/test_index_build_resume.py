@@ -2,27 +2,27 @@ import threading
 from datetime import UTC, datetime
 from unittest.mock import MagicMock
 
-from rag_sdk.chunking.schemas import FixedSizeChunking
-from rag_sdk.testing.embedding_batches import FakeEmbeddingBatchClient
-from rag_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME
-from rag_sdk.vector_stores.naming import collection_name_for
-from rag_server.application.indexes.checkpoints import AppDatabaseEmbeddingBatchCheckpoints
-from rag_server.application.indexes.registry import IndexBuildRegistry
-from rag_server.application.indexes.resume import IndexBuildResumption, resume_index_builds
-from rag_server.application.indexes.schemas import (
+from ragson_sdk.chunking.schemas import FixedSizeChunking
+from ragson_sdk.testing.embedding_batches import FakeEmbeddingBatchClient
+from ragson_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME
+from ragson_sdk.vector_stores.naming import collection_name_for
+from ragson_server.application.indexes.checkpoints import AppDatabaseEmbeddingBatchCheckpoints
+from ragson_server.application.indexes.registry import IndexBuildRegistry
+from ragson_server.application.indexes.resume import IndexBuildResumption, resume_index_builds
+from ragson_server.application.indexes.schemas import (
     IndexBuildBatching,
     IndexBuildRequest,
     IndexStatus,
 )
-from rag_server.application.indexes.service import index_id_for, start_index_build
-from rag_server.application.providers.schemas import ResolvedRoleKey
-from rag_server.infrastructure.app_database.schemas import PendingIndexBuild
-from rag_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
-from rag_server.infrastructure.connections.errors import (
+from ragson_server.application.indexes.service import index_id_for, start_index_build
+from ragson_server.application.providers.schemas import ResolvedRoleKey
+from ragson_server.infrastructure.app_database.schemas import PendingIndexBuild
+from ragson_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
+from ragson_server.infrastructure.connections.errors import (
     SecretsStorageUnavailableError,
     UnknownConnectionError,
 )
-from rag_server.infrastructure.connections.schemas import ConnectionDomain
+from ragson_server.infrastructure.connections.schemas import ConnectionDomain
 from tests.conftest import DEMO_KNOWLEDGE_BASE_ID, build_harness, write_demo_bundle
 
 CHUNKING = FixedSizeChunking(chunk_size=400, chunk_overlap=0)

@@ -8,9 +8,9 @@ synthesis and trace accounting all execute unmocked; only external boundaries
 
 import pytest
 
-from rag_sdk.language_models.schemas import CompletionResult, ToolCall
-from rag_sdk.strategies.schemas import RAGQuery, RAGResult, StrategyName, StrategyParameterSet
-from rag_sdk.testing.language_models import (
+from ragson_sdk.language_models.schemas import CompletionResult, ToolCall
+from ragson_sdk.strategies.schemas import RAGQuery, RAGResult, StrategyName, StrategyParameterSet
+from ragson_sdk.testing.language_models import (
     FAKE_ANSWER,
     FAKE_USAGE,
     RELEVANT_VERDICT_COUNT,

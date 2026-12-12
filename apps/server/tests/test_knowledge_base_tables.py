@@ -1,8 +1,8 @@
 import sqlite3
 from contextlib import closing
 
-from rag_sdk.tables.extraction import asset_table_identifier
-from rag_server.application.knowledge_bases.tables import knowledge_base_tables_path
+from ragson_sdk.tables.extraction import asset_table_identifier
+from ragson_server.application.knowledge_bases.tables import knowledge_base_tables_path
 from tests.test_api_e2e import wait_for_index_builds
 from tests.test_knowledge_base_drafts import (
     HANDBOOK_MARKDOWN,

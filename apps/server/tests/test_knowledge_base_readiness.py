@@ -1,13 +1,13 @@
 import pytest
 
-from rag_sdk.core.schemas import DEFAULT_INDEX_ID
-from rag_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME
-from rag_sdk.vector_stores.naming import collection_name_for
-from rag_server.application.indexes.registry import IndexBuildRegistry
-from rag_server.application.indexes.schemas import IndexStatus
-from rag_server.application.indexes.service import list_indexes
-from rag_server.application.knowledge_bases.errors import KnowledgeBaseNotIngestedError
-from rag_server.application.knowledge_bases.service import (
+from ragson_sdk.core.schemas import DEFAULT_INDEX_ID
+from ragson_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME
+from ragson_sdk.vector_stores.naming import collection_name_for
+from ragson_server.application.indexes.registry import IndexBuildRegistry
+from ragson_server.application.indexes.schemas import IndexStatus
+from ragson_server.application.indexes.service import list_indexes
+from ragson_server.application.knowledge_bases.errors import KnowledgeBaseNotIngestedError
+from ragson_server.application.knowledge_bases.service import (
     ensure_knowledge_bases_ready,
     knowledge_base_infos,
 )

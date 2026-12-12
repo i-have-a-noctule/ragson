@@ -1,11 +1,11 @@
 from cryptography.fernet import Fernet
 from pydantic import SecretStr
 
-from rag_server.infrastructure.connections.master_keys import (
+from ragson_server.infrastructure.connections.master_keys import (
     MASTER_KEY_FILE_NAME,
     resolve_master_keys,
 )
-from rag_server.infrastructure.connections.secret_cipher import (
+from ragson_server.infrastructure.connections.secret_cipher import (
     MASTER_KEY_SEPARATOR,
     build_secret_cipher,
 )

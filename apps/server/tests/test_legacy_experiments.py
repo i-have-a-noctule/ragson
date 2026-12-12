@@ -3,13 +3,13 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from rag_sdk.strategies.schemas import SimpleParameters
-from rag_server.application.jobs.legacy_experiments import (
+from ragson_sdk.strategies.schemas import SimpleParameters
+from ragson_server.application.jobs.legacy_experiments import (
     LegacyExperiment,
     experiment_from_legacy,
     legacy_contender_id,
 )
-from rag_server.application.jobs.schemas import Experiment, RunStatus
+from ragson_server.application.jobs.schemas import Experiment, RunStatus
 
 GATE_PASS_RATE = {
     "mean": 0.5,

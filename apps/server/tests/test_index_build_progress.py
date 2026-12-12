@@ -1,16 +1,16 @@
 import asyncio
 
-from rag_sdk.chunking.schemas import RecursiveChunking
-from rag_sdk.core.progress import ProgressUpdate
-from rag_sdk.ingestion.schemas import (
+from ragson_sdk.chunking.schemas import RecursiveChunking
+from ragson_sdk.core.progress import ProgressUpdate
+from ragson_sdk.ingestion.schemas import (
     INGESTION_STEP_CHUNKING,
     INGESTION_STEP_EMBEDDING,
     INGESTION_STEP_LINKING,
 )
-from rag_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME
-from rag_server.application.indexes import service as index_service
-from rag_server.application.indexes.registry import IndexBuildRegistry
-from rag_server.application.indexes.schemas import IndexBuild, IndexStatus
+from ragson_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME
+from ragson_server.application.indexes import service as index_service
+from ragson_server.application.indexes.registry import IndexBuildRegistry
+from ragson_server.application.indexes.schemas import IndexBuild, IndexStatus
 from tests.conftest import (
     DEMO_KNOWLEDGE_BASE_ID,
     FAKE_CONNECTION_ID,

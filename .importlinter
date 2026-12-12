@@ -1,85 +1,85 @@
 [importlinter]
 root_packages =
-    rag_sdk
-    rag_server
+    ragson_sdk
+    ragson_server
 include_external_packages = True
 
 [importlinter:contract:sdk-independent]
-name = rag_sdk never imports rag_server
+name = ragson_sdk never imports ragson_server
 type = forbidden
-source_modules = rag_sdk
-forbidden_modules = rag_server
+source_modules = ragson_sdk
+forbidden_modules = ragson_server
 
 [importlinter:contract:server-layers]
-name = rag_server layers
+name = ragson_server layers
 type = layers
 layers =
-    rag_server.main | rag_server.admin_cli | rag_server.judge_check
-    rag_server.api
-    rag_server.composition
-    rag_server.application
-    rag_server.agents
-    rag_server.infrastructure
-    rag_server.config
+    ragson_server.main | ragson_server.admin_cli | ragson_server.judge_check
+    ragson_server.api
+    ragson_server.composition
+    ragson_server.application
+    ragson_server.agents
+    ragson_server.infrastructure
+    ragson_server.config
 
 [importlinter:contract:ports-before-integrations]
 name = SDK families never import integrations
 type = forbidden
 source_modules =
-    rag_sdk.core
-    rag_sdk.tracing
-    rag_sdk.knowledge
-    rag_sdk.chunks
-    rag_sdk.chunking
-    rag_sdk.language_models
-    rag_sdk.prompts
-    rag_sdk.embeddings
-    rag_sdk.embedding_batches
-    rag_sdk.decisions
-    rag_sdk.vector_stores
-    rag_sdk.graph_stores
-    rag_sdk.lexical_stores
-    rag_sdk.retrieval
-    rag_sdk.reranking
-    rag_sdk.strategies
-    rag_sdk.answering
-    rag_sdk.fusion
-    rag_sdk.selection
-    rag_sdk.query_enrichment
-    rag_sdk.lexical
-    rag_sdk.evaluation
-    rag_sdk.ingestion
-    rag_sdk.conversion
-    rag_sdk.authoring
-    rag_sdk.tables
-    rag_sdk.source_documents
-    rag_sdk.testing
-forbidden_modules = rag_sdk.integrations
+    ragson_sdk.core
+    ragson_sdk.tracing
+    ragson_sdk.knowledge
+    ragson_sdk.chunks
+    ragson_sdk.chunking
+    ragson_sdk.language_models
+    ragson_sdk.prompts
+    ragson_sdk.embeddings
+    ragson_sdk.embedding_batches
+    ragson_sdk.decisions
+    ragson_sdk.vector_stores
+    ragson_sdk.graph_stores
+    ragson_sdk.lexical_stores
+    ragson_sdk.retrieval
+    ragson_sdk.reranking
+    ragson_sdk.strategies
+    ragson_sdk.answering
+    ragson_sdk.fusion
+    ragson_sdk.selection
+    ragson_sdk.query_enrichment
+    ragson_sdk.lexical
+    ragson_sdk.evaluation
+    ragson_sdk.ingestion
+    ragson_sdk.conversion
+    ragson_sdk.authoring
+    ragson_sdk.tables
+    ragson_sdk.source_documents
+    ragson_sdk.testing
+forbidden_modules = ragson_sdk.integrations
 
 [importlinter:contract:vendor-sdks-confined]
 name = vendor SDKs only inside their integration
 type = forbidden
 source_modules =
-    rag_sdk.core
-    rag_sdk.knowledge
-    rag_sdk.language_models
-    rag_sdk.prompts
-    rag_sdk.embedding_batches
-    rag_sdk.lexical_stores
-    rag_sdk.retrieval
-    rag_sdk.reranking
-    rag_sdk.strategies
-    rag_sdk.answering
-    rag_sdk.fusion
-    rag_sdk.selection
-    rag_sdk.query_enrichment
-    rag_sdk.lexical
-    rag_sdk.evaluation
-    rag_sdk.ingestion
-    rag_sdk.conversion
-    rag_sdk.authoring
-    rag_server.api
-    rag_server.application
+    ragson_sdk.core
+    ragson_sdk.knowledge
+    ragson_sdk.language_models
+    ragson_sdk.prompts
+    ragson_sdk.embedding_batches
+    ragson_sdk.lexical_stores
+    ragson_sdk.retrieval
+    ragson_sdk.reranking
+    ragson_sdk.strategies
+    ragson_sdk.answering
+    ragson_sdk.fusion
+    ragson_sdk.selection
+    ragson_sdk.query_enrichment
+    ragson_sdk.lexical
+    ragson_sdk.evaluation
+    ragson_sdk.ingestion
+    ragson_sdk.conversion
+    ragson_sdk.authoring
+    ragson_server.api
+    ragson_server.application
 forbidden_modules =
     chromadb
     qdrant_client

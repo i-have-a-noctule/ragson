@@ -1,12 +1,12 @@
 from datetime import UTC, datetime
 from typing import override
 
-from rag_server.application.providers.default_reranker import ensure_default_reranker_downloaded
-from rag_server.application.providers.registry import LocalModelDownloadRegistry
-from rag_server.application.providers.schemas import LocalModelDownload
-from rag_server.infrastructure.catalogs.schemas import ProviderCapability
-from rag_server.infrastructure.local_models.local_model_manager import LocalModelManager
-from rag_server.infrastructure.local_models.schemas import LocalModelState
+from ragson_server.application.providers.default_reranker import ensure_default_reranker_downloaded
+from ragson_server.application.providers.registry import LocalModelDownloadRegistry
+from ragson_server.application.providers.schemas import LocalModelDownload
+from ragson_server.infrastructure.catalogs.schemas import ProviderCapability
+from ragson_server.infrastructure.local_models.local_model_manager import LocalModelManager
+from ragson_server.infrastructure.local_models.schemas import LocalModelState
 from tests.test_provider_connections import make_provider_client
 
 DEFAULT_RERANK_MODEL = "cross-encoder/ms-marco-MiniLM-L-6-v2"

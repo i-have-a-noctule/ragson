@@ -1,30 +1,30 @@
 import hashlib
 from datetime import UTC, datetime
 
-from rag_sdk.authoring.schemas import BundleComposerName
-from rag_sdk.conversion.schemas import DocumentFormat
-from rag_sdk.knowledge.okf_loader import OKFKnowledgeBaseLoader
-from rag_sdk.knowledge.schemas import KnowledgeBaseSource
-from rag_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME
-from rag_sdk.vector_stores.naming import collection_name_for
-from rag_server.application.knowledge_base_drafts.legacy_layout import (
+from ragson_sdk.authoring.schemas import BundleComposerName
+from ragson_sdk.conversion.schemas import DocumentFormat
+from ragson_sdk.knowledge.okf_loader import OKFKnowledgeBaseLoader
+from ragson_sdk.knowledge.schemas import KnowledgeBaseSource
+from ragson_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME
+from ragson_sdk.vector_stores.naming import collection_name_for
+from ragson_server.application.knowledge_base_drafts.legacy_layout import (
     migrate_legacy_knowledge_bases,
 )
-from rag_server.application.knowledge_base_drafts.organisers import OrganiserModelResolver
-from rag_server.application.knowledge_base_drafts.schemas import (
+from ragson_server.application.knowledge_base_drafts.organisers import OrganiserModelResolver
+from ragson_server.application.knowledge_base_drafts.schemas import (
     KnowledgeBaseUploadPaths,
     UploadedDocument,
     UploadManifest,
 )
-from rag_server.application.knowledge_base_drafts.storage import (
+from ragson_server.application.knowledge_base_drafts.storage import (
     read_upload_manifest,
     upload_paths,
     write_upload_manifest,
 )
-from rag_server.application.knowledge_bases.bootstrap import bootstrap_knowledge_bases
-from rag_server.application.providers.errors import ProviderError
-from rag_server.composition import get_document_converter
-from rag_server.config import Settings
+from ragson_server.application.knowledge_bases.bootstrap import bootstrap_knowledge_bases
+from ragson_server.application.providers.errors import ProviderError
+from ragson_server.composition import get_document_converter
+from ragson_server.config import Settings
 from tests.conftest import TestHarness, build_harness
 from tests.test_knowledge_base_drafts import HANDBOOK_MARKDOWN, ONBOARDING_TEXT
 

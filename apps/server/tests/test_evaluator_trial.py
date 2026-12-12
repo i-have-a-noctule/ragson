@@ -1,21 +1,21 @@
 import pytest
 
-from rag_sdk.core.schemas import ModelUsage
-from rag_sdk.decisions.schemas import DecisionRequest, DecisionResult
-from rag_sdk.evaluation.evaluators.decision_custom_evaluator import DecisionCustomEvaluator
-from rag_sdk.testing.decisions import FakeDecisionModel
-from rag_server.application.evaluators.errors import (
+from ragson_sdk.core.schemas import ModelUsage
+from ragson_sdk.decisions.schemas import DecisionRequest, DecisionResult
+from ragson_sdk.evaluation.evaluators.decision_custom_evaluator import DecisionCustomEvaluator
+from ragson_sdk.testing.decisions import FakeDecisionModel
+from ragson_server.application.evaluators.errors import (
     EvaluatorTrialNeedsDecisionModelError,
     TrialAnswerMissingError,
 )
-from rag_server.application.evaluators.schemas import (
+from ragson_server.application.evaluators.schemas import (
     EvaluatorTrialAnswer,
     EvaluatorTrialRequest,
     EvaluatorTrialSamples,
     EvaluatorWrite,
 )
-from rag_server.application.evaluators.trial import EvaluatorTrialService
-from rag_server.application.jobs.schemas import Experiment
+from ragson_server.application.evaluators.trial import EvaluatorTrialService
+from ragson_server.application.jobs.schemas import Experiment
 from tests.test_experiment_reports import _case, _experiment, _run
 
 CONCISE = EvaluatorWrite(

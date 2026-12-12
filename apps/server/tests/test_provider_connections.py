@@ -3,27 +3,27 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from rag_sdk.tracing.noop import NoopTracingRuntime
-from rag_server.application.connections.schemas import ConnectionDraft
-from rag_server.application.providers.model_verification import ModelVerifier
-from rag_server.application.providers.openrouter_catalog import OpenRouterCatalogCache
-from rag_server.application.providers.service import (
+from ragson_sdk.tracing.noop import NoopTracingRuntime
+from ragson_server.application.connections.schemas import ConnectionDraft
+from ragson_server.application.providers.model_verification import ModelVerifier
+from ragson_server.application.providers.openrouter_catalog import OpenRouterCatalogCache
+from ragson_server.application.providers.service import (
     LOCAL_CONNECTION_ID,
     ProviderConnectionService,
 )
-from rag_server.application.providers.vercel_ai_gateway_catalog import (
+from ragson_server.application.providers.vercel_ai_gateway_catalog import (
     VercelAIGatewayCatalogCache,
 )
-from rag_server.composition import (
+from ragson_server.composition import (
     get_local_model_manager,
     get_provider_connection_service,
     get_settings,
     get_tracing,
 )
-from rag_server.infrastructure.catalogs.schemas import ProviderType
-from rag_server.infrastructure.connections.sqlite.connection_store import SQLiteConnectionStore
-from rag_server.infrastructure.local_models.local_model_manager import LocalModelManager
-from rag_server.main import create_app
+from ragson_server.infrastructure.catalogs.schemas import ProviderType
+from ragson_server.infrastructure.connections.sqlite.connection_store import SQLiteConnectionStore
+from ragson_server.infrastructure.local_models.local_model_manager import LocalModelManager
+from ragson_server.main import create_app
 from tests.conftest import build_harness, install_app_overrides
 
 ADMIN_TOKEN = "test-admin-token"

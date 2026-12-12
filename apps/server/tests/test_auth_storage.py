@@ -4,19 +4,22 @@ from datetime import UTC, datetime, timedelta
 import jwt
 import pytest
 
-from rag_server.infrastructure.auth.errors import AdminAccountExistsError, InvalidSessionTokenError
-from rag_server.infrastructure.auth.password_hasher import BcryptPasswordHasher
-from rag_server.infrastructure.auth.schemas import StoredAdminAccount
-from rag_server.infrastructure.auth.session_tokens import (
+from ragson_server.infrastructure.auth.errors import (
+    AdminAccountExistsError,
+    InvalidSessionTokenError,
+)
+from ragson_server.infrastructure.auth.password_hasher import BcryptPasswordHasher
+from ragson_server.infrastructure.auth.schemas import StoredAdminAccount
+from ragson_server.infrastructure.auth.session_tokens import (
     SESSION_SIGNING_KEY_FILE_NAME,
     SESSION_TOKEN_ALGORITHM,
     SESSION_TOKEN_AUDIENCE,
     SESSION_TOKEN_ISSUER,
     SessionTokenCodec,
 )
-from rag_server.infrastructure.auth.sqlite.admin_account_store import SQLiteAdminAccountStore
-from rag_server.infrastructure.errors import EmptyKeyFileError
-from rag_server.infrastructure.key_files import read_or_create_key
+from ragson_server.infrastructure.auth.sqlite.admin_account_store import SQLiteAdminAccountStore
+from ragson_server.infrastructure.errors import EmptyKeyFileError
+from ragson_server.infrastructure.key_files import read_or_create_key
 
 FAST_BCRYPT_COST = 4
 NOW = datetime(2026, 12, 6, 12, 0, tzinfo=UTC)

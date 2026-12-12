@@ -6,62 +6,62 @@ from pathlib import Path
 import pytest
 from fastapi import FastAPI
 
-from rag_sdk.chunking.factory import default_chunking_config
-from rag_sdk.chunking.schemas import ChunkerName
-from rag_sdk.embedding_batches.base import EmbeddingBatchClient
-from rag_sdk.embeddings.base import EmbeddingModel
-from rag_sdk.evaluation.evaluators.answer_evaluator import AnswerEvaluator
-from rag_sdk.evaluation.evaluators.decision_custom_evaluator import DecisionCustomEvaluator
-from rag_sdk.ingestion.checkpoints import EmbeddingBatchCheckpoints
-from rag_sdk.ingestion.pipeline import IngestionPipeline
-from rag_sdk.ingestion.schemas import IngestionConfig, IngestionRequest
-from rag_sdk.knowledge.okf_loader import OKFKnowledgeBaseLoader
-from rag_sdk.reranking.rerankers.decision import DecisionReranker
-from rag_sdk.reranking.rerankers.evidence_judge import EvidenceJudgeReranker
-from rag_sdk.strategies.schemas import RAGQuery, RAGResult, StrategyRequirement
-from rag_sdk.testing.decisions import FakeDecisionModel
-from rag_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME, FakeEmbeddingModel
-from rag_sdk.testing.evaluation import FakeAnswerJudge, FakeHallucinationDetector
-from rag_sdk.testing.graph_stores import FakeGraphStore
-from rag_sdk.testing.language_models import FakeLanguageModel
-from rag_sdk.testing.lexical_stores import FakeLexicalStore
-from rag_sdk.testing.reranking import FakeReranker
-from rag_sdk.testing.vector_stores import FakeVectorStore
-from rag_sdk.tracing.base import TracingRuntime
-from rag_sdk.tracing.noop import NoopTracingRuntime
-from rag_sdk.vector_stores.naming import lexical_collection_name_for
-from rag_server.api.auth.dependencies import require_admin
-from rag_server.api.evaluators.dependencies import get_default_custom_evaluator
-from rag_server.application.connections.schemas import ConnectionKey
-from rag_server.application.evaluation.factory import AnswerEvaluatorFactory
-from rag_server.application.execution.service import execute_query
-from rag_server.application.execution.tuning import ExecutionTuning
-from rag_server.application.indexes.stores import VectorStoreTarget
-from rag_server.application.infrastructure.factory import InfrastructureFactory
-from rag_server.application.infrastructure.schemas import (
+from ragson_sdk.chunking.factory import default_chunking_config
+from ragson_sdk.chunking.schemas import ChunkerName
+from ragson_sdk.embedding_batches.base import EmbeddingBatchClient
+from ragson_sdk.embeddings.base import EmbeddingModel
+from ragson_sdk.evaluation.evaluators.answer_evaluator import AnswerEvaluator
+from ragson_sdk.evaluation.evaluators.decision_custom_evaluator import DecisionCustomEvaluator
+from ragson_sdk.ingestion.checkpoints import EmbeddingBatchCheckpoints
+from ragson_sdk.ingestion.pipeline import IngestionPipeline
+from ragson_sdk.ingestion.schemas import IngestionConfig, IngestionRequest
+from ragson_sdk.knowledge.okf_loader import OKFKnowledgeBaseLoader
+from ragson_sdk.reranking.rerankers.decision import DecisionReranker
+from ragson_sdk.reranking.rerankers.evidence_judge import EvidenceJudgeReranker
+from ragson_sdk.strategies.schemas import RAGQuery, RAGResult, StrategyRequirement
+from ragson_sdk.testing.decisions import FakeDecisionModel
+from ragson_sdk.testing.embeddings import FAKE_EMBEDDINGS_MODEL_NAME, FakeEmbeddingModel
+from ragson_sdk.testing.evaluation import FakeAnswerJudge, FakeHallucinationDetector
+from ragson_sdk.testing.graph_stores import FakeGraphStore
+from ragson_sdk.testing.language_models import FakeLanguageModel
+from ragson_sdk.testing.lexical_stores import FakeLexicalStore
+from ragson_sdk.testing.reranking import FakeReranker
+from ragson_sdk.testing.vector_stores import FakeVectorStore
+from ragson_sdk.tracing.base import TracingRuntime
+from ragson_sdk.tracing.noop import NoopTracingRuntime
+from ragson_sdk.vector_stores.naming import lexical_collection_name_for
+from ragson_server.api.auth.dependencies import require_admin
+from ragson_server.api.evaluators.dependencies import get_default_custom_evaluator
+from ragson_server.application.connections.schemas import ConnectionKey
+from ragson_server.application.evaluation.factory import AnswerEvaluatorFactory
+from ragson_server.application.execution.service import execute_query
+from ragson_server.application.execution.tuning import ExecutionTuning
+from ragson_server.application.indexes.stores import VectorStoreTarget
+from ragson_server.application.infrastructure.factory import InfrastructureFactory
+from ragson_server.application.infrastructure.schemas import (
     ResolvedInfrastructureKey,
     StoreProvenance,
 )
-from rag_server.application.infrastructure.service import InfrastructureConnectionService
-from rag_server.application.jobs.schemas import BatchExecution, ExecutionForSelections
-from rag_server.application.knowledge_bases import service
-from rag_server.application.knowledge_bases.service import text_language_of
-from rag_server.application.knowledge_bases.tables import KnowledgeBaseTables
-from rag_server.application.providers.call_settings import ModelCallSettingsService
-from rag_server.application.providers.generation_settings import GenerationSettingsService
-from rag_server.application.providers.role_schemas import ProviderSelection, ProviderSelections
-from rag_server.application.providers.schemas import (
+from ragson_server.application.infrastructure.service import InfrastructureConnectionService
+from ragson_server.application.jobs.schemas import BatchExecution, ExecutionForSelections
+from ragson_server.application.knowledge_bases import service
+from ragson_server.application.knowledge_bases.service import text_language_of
+from ragson_server.application.knowledge_bases.tables import KnowledgeBaseTables
+from ragson_server.application.providers.call_settings import ModelCallSettingsService
+from ragson_server.application.providers.generation_settings import GenerationSettingsService
+from ragson_server.application.providers.role_schemas import ProviderSelection, ProviderSelections
+from ragson_server.application.providers.schemas import (
     ResolvedProviders,
     ResolvedProvidersKey,
     ResolvedRoleKey,
 )
-from rag_server.application.strategies.factory import StrategyFactory
-from rag_server.application.strategies.optional_agent_tools import build_optional_agent_tools
-from rag_server.application.strategies.schemas import (
+from ragson_server.application.strategies.factory import StrategyFactory
+from ragson_server.application.strategies.optional_agent_tools import build_optional_agent_tools
+from ragson_server.application.strategies.schemas import (
     REQUIREMENTS_GUARANTEED_BY_PROVIDERS,
     StrategyComponents,
 )
-from rag_server.composition import (
+from ragson_server.composition import (
     build_admin_auth_service,
     builtin_infrastructure_connections,
     get_active_infrastructure_key,
@@ -83,12 +83,12 @@ from rag_server.composition import (
     get_tracing,
     get_vector_store_targets,
 )
-from rag_server.config import Settings
-from rag_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
-from rag_server.infrastructure.catalogs.schemas import InfrastructureKind, InfrastructureType
-from rag_server.infrastructure.connections.errors import UnknownConnectionError
-from rag_server.infrastructure.connections.schemas import ConnectionDomain
-from rag_server.infrastructure.connections.sqlite.connection_store import SQLiteConnectionStore
+from ragson_server.config import Settings
+from ragson_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
+from ragson_server.infrastructure.catalogs.schemas import InfrastructureKind, InfrastructureType
+from ragson_server.infrastructure.connections.errors import UnknownConnectionError
+from ragson_server.infrastructure.connections.schemas import ConnectionDomain
+from ragson_server.infrastructure.connections.sqlite.connection_store import SQLiteConnectionStore
 
 FAKE_EMBEDDING_PROVIDER_TYPE = "openrouter"
 TEST_BATCH_POLL_INTERVAL_SECONDS = 0.01

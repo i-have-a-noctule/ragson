@@ -1,8 +1,8 @@
 import pytest
 
-from rag_sdk.language_models.schemas import CompletionRequest
-from rag_sdk.query_enrichment.schemas import QueryEnrichmentConfig, RewritingSettings
-from rag_sdk.strategies.schemas import RAGQuery, StrategyName, StrategyParameterSet
+from ragson_sdk.language_models.schemas import CompletionRequest
+from ragson_sdk.query_enrichment.schemas import QueryEnrichmentConfig, RewritingSettings
+from ragson_sdk.strategies.schemas import RAGQuery, StrategyName, StrategyParameterSet
 from tests.conftest import DEMO_KNOWLEDGE_BASE_ID, TestHarness, build_ingested_harness
 
 ANSWER_TEMPERATURE = 0.15

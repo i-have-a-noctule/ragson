@@ -1,16 +1,16 @@
 import pytest
 
-import rag_server.application.jobs.contenders as contenders_module
-from rag_sdk.answering.approaches import BUILT_IN_APPROACHES_BY_ID, DIRECT_APPROACH
-from rag_sdk.strategies.schemas import ProviderProvenance, StrategyParameterSet
-from rag_server.application.jobs.contenders import (
+import ragson_server.application.jobs.contenders as contenders_module
+from ragson_sdk.answering.approaches import BUILT_IN_APPROACHES_BY_ID, DIRECT_APPROACH
+from ragson_sdk.strategies.schemas import ProviderProvenance, StrategyParameterSet
+from ragson_server.application.jobs.contenders import (
     ensure_tool_calling,
     matching_baseline_contender,
     merged_selections,
 )
-from rag_server.application.jobs.errors import ContenderCannotCallToolsError
-from rag_server.application.jobs.schemas import Contender
-from rag_server.application.providers.role_schemas import ProviderSelection, ProviderSelections
+from ragson_server.application.jobs.errors import ContenderCannotCallToolsError
+from ragson_server.application.jobs.schemas import Contender
+from ragson_server.application.providers.role_schemas import ProviderSelection, ProviderSelections
 
 SHARED_LLM = ProviderSelection(connection_id="builtin:fake", model="fake-chat")
 OWN_LLM = ProviderSelection(connection_id="builtin:fake", model="other-chat")

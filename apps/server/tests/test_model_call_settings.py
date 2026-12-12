@@ -1,10 +1,10 @@
-from rag_sdk.core.call_attempts import CallAttempts
-from rag_server import composition
-from rag_server.application.providers.call_settings import ModelCallSettingsService
-from rag_server.application.providers.schemas import ModelCallSettingsUpdate
-from rag_server.config import MAXIMUM_PROVIDER_ATTEMPTS
-from rag_server.infrastructure.app_database.errors import AppDatabaseError
-from rag_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
+from ragson_sdk.core.call_attempts import CallAttempts
+from ragson_server import composition
+from ragson_server.application.providers.call_settings import ModelCallSettingsService
+from ragson_server.application.providers.schemas import ModelCallSettingsUpdate
+from ragson_server.config import MAXIMUM_PROVIDER_ATTEMPTS
+from ragson_server.infrastructure.app_database.errors import AppDatabaseError
+from ragson_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
 from tests.test_api_e2e import make_client
 
 ENVIRONMENT_ATTEMPTS = 3
