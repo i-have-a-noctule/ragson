@@ -10,10 +10,14 @@ from ragson_sdk.integrations.search_engine.schemas import SearchDocument, Search
 
 DEFAULT_PORTS = {"http": 80, "https": 443}
 REQUEST_TIMEOUT_SECONDS = 30
+# An experiment asks from many threads at once, and the clients drop each connection over this.
+MAXIMUM_OPEN_CONNECTIONS = 32
 # The engines reject a bulk request larger than 10% of their heap, which is 51 MB at 512 MB.
 BULK_MAXIMUM_BYTES = 10 * 1024 * 1024
 SCAN_PAGE_SIZE = 256
 MISSING_DOCUMENT_STATUS = 404
+# A lost scroll is also a 404. It must fail, because the copy of a collection deletes its source.
+MISSING_INDEX_ERROR = "index_not_found_exception"
 
 
 def url_with_port(url: str) -> str:

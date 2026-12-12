@@ -10,6 +10,8 @@ from ragson_sdk.core.schemas import JsonObject
 from ragson_sdk.integrations.search_engine.errors import SearchIndexNotFoundError
 from ragson_sdk.integrations.search_engine.gateway import (
     BULK_MAXIMUM_BYTES,
+    MAXIMUM_OPEN_CONNECTIONS,
+    MISSING_INDEX_ERROR,
     REQUEST_TIMEOUT_SECONDS,
     SCAN_PAGE_SIZE,
     SearchEngineGateway,
@@ -28,6 +30,8 @@ def _existing_index(index: str) -> Generator[None, None, None]:
     try:
         yield
     except NotFoundError as error:
+        if error.message != MISSING_INDEX_ERROR:
+            raise
         raise SearchIndexNotFoundError(index=index) from error
 
 
@@ -42,6 +46,7 @@ class ElasticsearchGateway(SearchEngineGateway):
             api_key=api_key or None,
             basic_auth=(user, password or "") if user and not api_key else None,
             request_timeout=REQUEST_TIMEOUT_SECONDS,
+            connections_per_node=MAXIMUM_OPEN_CONNECTIONS,
         )
         try:
             self.version()

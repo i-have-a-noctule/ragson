@@ -13,6 +13,8 @@ SHARED_PROCESSORS = [
     structlog.processors.StackInfoRenderer(),
     structlog.processors.format_exc_info,
 ]
+# These clients log every request at INFO, which is several lines per search.
+REQUEST_LOGGERS = ("elastic_transport", "opensearch")
 
 
 def configure_logging(environment: Environment) -> None:
@@ -36,6 +38,8 @@ def configure_logging(environment: Environment) -> None:
     root_logger = logging.getLogger()
     root_logger.handlers = [handler]
     root_logger.setLevel(logging.INFO)
+    for logger_name in REQUEST_LOGGERS:
+        logging.getLogger(logger_name).setLevel(logging.WARNING)
 
 
 def get_logger(name: str) -> structlog.stdlib.BoundLogger:
