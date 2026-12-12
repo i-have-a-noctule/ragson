@@ -84,9 +84,16 @@ class EmbeddingBatchCheckpoint(FrozenModel):
     handles: tuple[EmbeddingBatchHandle, ...]
 
 
+class ContextualChunking(FrozenModel):
+    results: tuple[ChunkingResult, ...]
+    # Every model that wrote a context of the index, oldest first.
+    context_models: tuple[str, ...] = ()
+
+
 class PreparedChunking(FrozenModel):
     preparation_key: str
     results: tuple[ChunkingResult, ...]
+    context_models: tuple[str, ...] = ()
 
 
 class FinishedBatches(FrozenModel):

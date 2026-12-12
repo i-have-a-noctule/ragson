@@ -62,17 +62,13 @@ def _tag_flag(tag: str) -> str:
     return f"{TAG_FLAG_PREFIX}{tag}"
 
 
-def _tag_flags(
-    tags: tuple[str, ...], stored_metadata: Mapping[str, object] | None
-) -> dict[str, bool | None]:
-    # Upsert merges metadata, so tags dropped since the last write must be cleared with None.
-    current_flags = {_tag_flag(tag) for tag in tags}
-    dropped_flags = {
-        field_name: None
-        for field_name in stored_metadata or {}
-        if field_name.startswith(TAG_FLAG_PREFIX) and field_name not in current_flags
-    }
-    return {**dropped_flags, **dict.fromkeys(current_flags, True)}
+def _chunk_metadata(
+    chunk: Chunk, record: StoredChunkRecord, stored_metadata: Mapping[str, object] | None
+) -> dict[str, RecordFieldValue | None]:
+    # Upsert merges metadata, so each field the chunk lost is cleared with None.
+    dropped_fields = dict.fromkeys(stored_metadata or {})
+    tag_flags = dict.fromkeys((_tag_flag(tag) for tag in chunk.concept.tags), True)
+    return {**dropped_fields, **record.fields, **tag_flags}
 
 
 # Chroma rejects "$and" / "$or" with fewer than two operands.
@@ -194,10 +190,7 @@ class ChromaVectorStore(VectorStore):
             embeddings=[list(vector) for vector in request.vectors],
             documents=[record.text for record in records],
             metadatas=[
-                {
-                    **record.fields,
-                    **_tag_flags(chunk.concept.tags, stored_metadata_by_id.get(record.chunk_id)),
-                }
+                _chunk_metadata(chunk, record, stored_metadata_by_id.get(record.chunk_id))
                 for chunk, record in zip(request.chunks, records, strict=True)
             ],
         )

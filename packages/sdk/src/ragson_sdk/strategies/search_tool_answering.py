@@ -16,7 +16,7 @@ from ragson_sdk.core.latency import elapsed_milliseconds_since, measure_latency,
 from ragson_sdk.core.schemas import FrozenModel
 from ragson_sdk.language_models.base import LanguageModel
 from ragson_sdk.language_models.schemas import ChatMessage, CompletionRequest, ToolCall, ToolSpec
-from ragson_sdk.selection.parent_expansion import is_covered
+from ragson_sdk.selection.parent_expansion import holds_whole_text
 from ragson_sdk.strategies.agent_tools.search_filters import (
     SearchFilterArguments,
     search_filters_schema,
@@ -181,7 +181,7 @@ class _SearchToolConversation:
             stage.detail({"arguments": call.arguments, "passages": len(passages)})
         self._run.audit_tool_call(call.arguments, passages, position=tool_call_position)
         for passage in passages:
-            if not is_covered(passage, self._found.values()):
+            if not holds_whole_text(self._found.values(), passage):
                 self._found.setdefault(passage.chunk_id, passage)
         return reply
 

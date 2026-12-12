@@ -55,7 +55,7 @@ def test_a_contextual_index_embeds_the_context_and_stores_the_text_apart(tmp_pat
     assert all(FAKE_ANSWER not in chunk.text for chunk in chunks)
     assert vectors[contextual[0].chunk_id] == deterministic_vector(contextual[0].search_text)
     assert manifest is not None
-    assert manifest.chunk_context_model == harness.language_model.model_name
+    assert manifest.chunk_context_models == (harness.language_model.model_name,)
 
 
 def vectors_of(harness: TestHarness, collection: str):

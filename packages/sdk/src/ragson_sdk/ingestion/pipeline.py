@@ -49,6 +49,7 @@ from ragson_sdk.ingestion.schemas import (
     INGESTION_STEP_EMBEDDING,
     INGESTION_STEP_LINKING,
     ChunkDiff,
+    ContextualChunking,
     EmbeddedChunks,
     GraphSyncReport,
     IngestionConfig,
@@ -96,10 +97,10 @@ def _stored_dimensions(existing: VectorCollection | None) -> int | None:
     return existing.manifest.embedding_dimensions
 
 
-def _stored_context_model(existing: VectorCollection | None) -> str | None:
+def _stored_context_models(existing: VectorCollection | None) -> tuple[str, ...]:
     if existing is None or existing.manifest is None:
-        return None
-    return existing.manifest.chunk_context_model
+        return ()
+    return existing.manifest.chunk_context_models
 
 
 def _duration_milliseconds_since(started: datetime) -> float:
@@ -311,18 +312,18 @@ class IngestionPipeline:
         chunker = build_chunker_router(
             resolved_chunking, embedding_model=self._embedding_model, tracing=self._tracing
         )
-        results = self._chunking_results(
+        prepared = self._chunking_results(
             bundle,
             chunker,
             chunking=resolved_chunking,
             progress=progress,
             preparation_key=preparation_key,
             collection=collection,
-            stored_context_model=None,
+            stored_context_models=(),
             stop_requested=stop_requested,
         )
-        self._prepared_chunking = PreparedChunking(preparation_key=preparation_key, results=results)
-        chunks = tuple(chunk for result in results for chunk in result.chunks)
+        self._prepared_chunking = prepared
+        chunks = tuple(chunk for result in prepared.results for chunk in result.chunks)
         if len(chunks) < self._config.batch_min_chunks:
             return
         provider_batch_embedding.submit_and_wait(
@@ -399,18 +400,18 @@ class IngestionPipeline:
                 progress=progress,
             )
         stored_dimensions = None if requires_rebuild else _stored_dimensions(existing)
-        stored_context_model = None if request.rebuild else _stored_context_model(existing)
+        stored_context_models = () if request.rebuild else _stored_context_models(existing)
         chunker = build_chunker_router(
             resolved_chunking, embedding_model=self._embedding_model, tracing=self._tracing
         )
-        chunking_results = self._chunking_results(
+        prepared = self._chunking_results(
             bundle,
             chunker,
             chunking=resolved_chunking,
             progress=progress,
             preparation_key=f"{collection}:{fingerprint.digest}",
             collection=collection,
-            stored_context_model=stored_context_model,
+            stored_context_models=stored_context_models,
             stop_requested=stop_requested,
         )
         embeds_by_document = resolved_chunking.chunk_context is ChunkContextMode.LATE
@@ -420,7 +421,7 @@ class IngestionPipeline:
                 collection, lexical_collection, request.knowledge_base_id, request.index_id
             )
         chunk_diff = self._chunk_diff(
-            chunking_results,
+            prepared.results,
             collection,
             rewrites_every_chunk=_has_outdated_record_format(existing),
             rewrites_whole_documents=embeds_by_document,
@@ -475,7 +476,7 @@ class IngestionPipeline:
             embedded.dimensions or stored_dimensions,
             fingerprint,
             language,
-            stored_context_model,
+            prepared.context_models,
         )
         logger.info(
             "ingestion_completed",
@@ -592,9 +593,9 @@ class IngestionPipeline:
         progress: ProgressListener,
         preparation_key: str,
         collection: str,
-        stored_context_model: str | None,
+        stored_context_models: tuple[str, ...],
         stop_requested: threading.Event | None,
-    ) -> tuple[ChunkingResult, ...]:
+    ) -> PreparedChunking:
         concept_count = len(bundle.concepts)
         prepared = self._prepared_chunking
         self._prepared_chunking = None
@@ -604,7 +605,7 @@ class IngestionPipeline:
                     step=INGESTION_STEP_CHUNKING, done=concept_count, total=concept_count
                 )
             )
-            return prepared.results
+            return prepared
         chunking_results: list[ChunkingResult] = []
         for concept in bundle.concepts:
             chunking_results.append(
@@ -624,13 +625,18 @@ class IngestionPipeline:
                 )
             )
         self._ensure_store_accepts(chunking_results)
-        return self._with_search_context(
+        contextual = self._with_search_context(
             chunking_results,
             chunking,
             collection=collection,
-            stored_context_model=stored_context_model,
+            stored_context_models=stored_context_models,
             progress=progress,
             stop_requested=stop_requested,
+        )
+        return PreparedChunking(
+            preparation_key=preparation_key,
+            results=contextual.results,
+            context_models=contextual.context_models,
         )
 
     def _with_search_context(
@@ -639,39 +645,30 @@ class IngestionPipeline:
         chunking: ChunkingConfig,
         *,
         collection: str,
-        stored_context_model: str | None,
+        stored_context_models: tuple[str, ...],
         progress: ProgressListener,
         stop_requested: threading.Event | None,
-    ) -> tuple[ChunkingResult, ...]:
+    ) -> ContextualChunking:
         if chunking.chunk_context is ChunkContextMode.LATE:
-            return with_document_hashes(chunking_results)
+            return ContextualChunking(results=with_document_hashes(chunking_results))
         if chunking.chunk_context is not ChunkContextMode.CONTEXTUAL:
-            return tuple(chunking_results)
+            return ContextualChunking(results=tuple(chunking_results))
         if self._chunk_context_writer is None:
             raise ChunkContextModelMissingError()
-        contextual_results = self._chunk_context_writer.with_contexts(
+        contextual = self._chunk_context_writer.with_contexts(
             chunking_results,
-            stored_model=stored_context_model,
+            stored_models=stored_context_models,
             collection=collection,
             progress=progress,
             stop_requested=stop_requested,
         )
-        self._ensure_store_accepts(contextual_results)
-        return contextual_results
+        self._ensure_store_accepts(contextual.results)
+        return contextual
 
     def _ensure_store_accepts(self, chunking_results: Sequence[ChunkingResult]) -> None:
         self._vector_store.ensure_accepts(
             tuple(chunk for result in chunking_results for chunk in result.chunks)
         )
-
-    def _context_model_of(
-        self, chunking: ChunkingConfig, stored_context_model: str | None
-    ) -> str | None:
-        """The first model of the index, so its contexts stay free after the default changes."""
-        writer = self._chunk_context_writer
-        if chunking.chunk_context is not ChunkContextMode.CONTEXTUAL or writer is None:
-            return None
-        return stored_context_model or writer.model_name
 
     def _delete_existing(
         self, collection: str, lexical_collection: str, knowledge_base_id: str, index_id: str
@@ -879,7 +876,7 @@ class IngestionPipeline:
         embedding_dimensions: int | None,
         fingerprint: SourceFingerprint,
         language: TextLanguage,
-        stored_context_model: str | None,
+        context_models: tuple[str, ...],
     ) -> None:
         if embedding_dimensions is None:
             logger.warning(
@@ -911,9 +908,7 @@ class IngestionPipeline:
                     embedding_dimensions=embedding_dimensions,
                     index_id=report.index_id,
                     chunking=report.chunking,
-                    chunk_context_model=self._context_model_of(
-                        report.chunking, stored_context_model
-                    ),
+                    chunk_context_models=context_models,
                     last_ingested_at=report.ingested_at,
                     last_report=report,
                     record_format_version=CURRENT_RECORD_FORMAT_VERSION,

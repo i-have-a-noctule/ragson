@@ -63,16 +63,16 @@ def document(
 def write(
     writer: ChunkContextWriter,
     *results: ChunkingResult,
-    stored_model: str | None = None,
+    stored_models: tuple[str, ...] = (),
     stop_requested: threading.Event | None = None,
 ) -> tuple[ChunkingResult, ...]:
     return writer.with_contexts(
         results,
-        stored_model=stored_model,
+        stored_models=stored_models,
         collection="demo",
         progress=ignore_progress,
         stop_requested=stop_requested,
-    )
+    ).results
 
 
 def test_every_chunk_gets_a_context_that_changes_its_hash_and_not_its_text():
@@ -120,7 +120,7 @@ def test_a_new_default_model_keeps_the_contexts_the_stored_model_wrote():
     write(ChunkContextWriter(language_model=lambda: old_model, cache=cache), document("1.", "2."))
 
     writer = ChunkContextWriter(language_model=lambda: new_model, cache=cache)
-    write(writer, document("1.", "2."), stored_model="old")
+    write(writer, document("1.", "2."), stored_models=("old",))
     assert new_model.requests == []
 
     write(writer, document("1.", "2."))
@@ -168,16 +168,17 @@ def test_a_long_document_is_sent_in_segments_and_a_long_context_is_cut():
     model = LongContextModel()
     half = "a" * (MAXIMUM_SEGMENT_CHARACTERS // 2)
     updates: list[ProgressUpdate] = []
-    (contextual,) = ChunkContextWriter(
+    contextual_chunking = ChunkContextWriter(
         language_model=lambda: model, cache=InMemoryChunkContextCache()
     ).with_contexts(
         [document(half, half, "the end")],
-        stored_model=None,
+        stored_models=(),
         collection="demo",
         progress=updates.append,
         stop_requested=None,
     )
 
+    (contextual,) = contextual_chunking.results
     assert "the end" not in (model.requests[0].messages[1].content or "")
     assert len(contextual.chunks[0].context or "") == MAXIMUM_CONTEXT_CHARACTERS
     assert (updates[-1].done, updates[-1].total) == (3, 3)
@@ -195,3 +196,43 @@ def test_a_requested_stop_ends_the_build_before_the_next_call():
             stop_requested=stop_requested,
         )
     assert model.requests == []
+
+
+def test_a_repeated_chunk_is_paid_once_and_gets_one_context():
+    class NumberedContextModel(ContextModel):
+        @override
+        def _complete(self, request: CompletionRequest) -> CompletionResult:
+            self.requests.append(request)
+            return CompletionResult(content=f"Context {len(self.requests)}.")
+
+    model = NumberedContextModel()
+    cache = InMemoryChunkContextCache()
+    repeated = document("Contact support.", "Refunds.", "Contact support.")
+    writer = ChunkContextWriter(language_model=lambda: model, cache=cache)
+
+    (first_build,) = write(writer, repeated)
+    (second_build,) = write(writer, repeated)
+
+    assert len(model.requests) == 2
+    assert first_build.chunks[0].context == first_build.chunks[2].context
+    assert [chunk.context for chunk in second_build.chunks] == [
+        chunk.context for chunk in first_build.chunks
+    ]
+
+
+def test_every_model_of_the_index_is_kept_so_a_return_to_the_first_one_stays_free():
+    cache = InMemoryChunkContextCache()
+    first, second = ContextModel("first"), ContextModel("second")
+    edited = document("One.", "Two, edited.")
+    write(ChunkContextWriter(language_model=lambda: second, cache=cache), edited)
+
+    contextual = ChunkContextWriter(language_model=lambda: first, cache=cache).with_contexts(
+        [edited],
+        stored_models=("first", "second"),
+        collection="demo",
+        progress=ignore_progress,
+        stop_requested=None,
+    )
+
+    assert first.requests == []
+    assert contextual.context_models == ("first", "second")

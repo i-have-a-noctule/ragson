@@ -13,7 +13,11 @@ from ragson_sdk.lexical_stores.schemas import (
     LexicalSearchRequest,
     LexicalUpsertRequest,
 )
-from ragson_sdk.reranking.prompts import passage_prompt_request
+from ragson_sdk.reranking.prompts import (
+    MAXIMUM_PASSAGE_CHARACTERS,
+    clipped_search_text,
+    passage_prompt_request,
+)
 from ragson_sdk.testing.lexical_stores import FakeLexicalStore
 from ragson_sdk.vector_stores.records import chunk_from_record, chunk_to_record
 
@@ -70,3 +74,12 @@ def test_bm25_finds_a_chunk_by_a_word_of_its_context_until_it_is_deleted(
 
     assert found == [CHUNK.chunk_id]
     assert found_ids(store, "refund") == []
+
+
+def test_a_context_never_shortens_the_passage_that_a_reranker_reads():
+    long_text = "a" * MAXIMUM_PASSAGE_CHARACTERS
+    retrieved = RetrievedChunk(
+        **CHUNK.model_copy(update={"text": f"{long_text} cut"}).model_dump(), score=1.0
+    )
+
+    assert clipped_search_text(retrieved) == f"{CONTEXT}\n\n{long_text}"
