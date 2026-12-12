@@ -28,6 +28,7 @@ class VectorStoreName(StrEnum):
     ELASTICSEARCH = "elasticsearch"
     OPENSEARCH = "opensearch"
     MILVUS = "milvus"
+    LANCEDB = "lancedb"
 
 
 class CollectionManifest(FrozenModel):
