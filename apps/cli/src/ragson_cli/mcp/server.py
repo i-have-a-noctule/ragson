@@ -10,11 +10,9 @@ from fastmcp_tasks import TasksExtension
 from ragson_cli.mcp.client_activity import ClientActivity, ClientActivityMiddleware
 from ragson_cli.mcp.services import ServicesLifespan
 from ragson_cli.mcp.status_route import register_status_route
-from ragson_cli.mcp.tools.catalog import register_catalog_tools
 from ragson_cli.mcp.tools.evaluators import register_evaluator_tools
 from ragson_cli.mcp.tools.experiments import register_experiment_tools
 from ragson_cli.mcp.tools.indexes import register_index_tools
-from ragson_cli.mcp.tools.jobs import register_job_tools
 from ragson_cli.mcp.tools.knowledge_bases import register_knowledge_base_tools
 from ragson_cli.mcp.tools.query import register_query_tools
 from ragson_cli.mcp.tools.records import register_record_tools
@@ -28,9 +26,10 @@ SERVER_NAME = "ragson"
 TASK_RESULT_TTL = timedelta(days=1)
 SKILLS_DIRECTORY = Path(__file__).parent / "skills"
 INSTRUCTIONS = """Ragson compares RAG pipeline configurations on the same testset.
-Start with get_status. The usual order: a knowledge base (upload_documents, then
-finish_draft), an index (build_index), a testset (create_testset), then an experiment
-(create_experiment) and its result (get_experiment). Read a long job with get_job.
+Start with get_status; its catalog sections list the options a comparison is built from.
+The usual order: a knowledge base (upload_documents: upload, then publish), an index
+(build_index), a testset (create_testset), then an experiment (create_experiment) and its
+result (get_experiment). Read a long job with the read tool its next_step names.
 The skills compare-configurations, build-knowledge-base, make-testset and
 read-experiment-result hold each workflow step by step.
 Every tool that creates or tracks work returns a UI URL: give it to the user.
@@ -51,13 +50,11 @@ def build_server(
     mcp.add_provider(SkillsDirectoryProvider(SKILLS_DIRECTORY))
     register_status_route(mcp, server_name=SERVER_NAME, settings=settings, activity=activity)
     register_status_tools(mcp)
-    register_catalog_tools(mcp)
     register_knowledge_base_tools(mcp)
     register_index_tools(mcp)
     register_testset_tools(mcp)
     register_experiment_tools(mcp)
     register_query_tools(mcp)
-    register_job_tools(mcp)
     register_record_tools(mcp)
     register_evaluator_tools(mcp)
     return mcp

@@ -1,16 +1,10 @@
-from typing import Final, Literal
+from typing import Literal
 
 from pydantic import Field, JsonValue
 
 from ragson_cli.mcp.schemas.common import ToolOutput
 
 CatalogSection = Literal["architectures", "query_enrichment", "index_options", "evaluators"]
-CATALOG_SECTIONS: Final[tuple[CatalogSection, ...]] = (
-    "architectures",
-    "query_enrichment",
-    "index_options",
-    "evaluators",
-)
 
 
 class CatalogReport(ToolOutput):

@@ -6,7 +6,8 @@ from fastmcp import Context, FastMCP
 from pydantic import Field, JsonValue
 
 from ragson_cli.mcp.annotations import CHANGES, CREATES, READ_ONLY
-from ragson_cli.mcp.errors import MissingArgumentError
+from ragson_cli.mcp.errors import ConflictingArgumentsError, MissingArgumentError
+from ragson_cli.mcp.job_reports import read_job
 from ragson_cli.mcp.job_waiting import LONG_JOB_TASK, finished_in_task
 from ragson_cli.mcp.payloads import items_of, segment
 from ragson_cli.mcp.schemas.common import ApiPayload
@@ -24,7 +25,6 @@ from ragson_cli.mcp.schemas.testsets import (
 )
 from ragson_cli.mcp.services import AgentServices, services_of
 from ragson_cli.mcp.tool_errors import api_errors_to_tool_errors
-from ragson_cli.mcp.tools.jobs import read_job
 from ragson_cli.schemas import UploadFile
 
 LISTED_CASES = 50
@@ -47,10 +47,27 @@ async def get_testset(
         bool, Field(description="Return the testset in the file format that imports read.")
     ] = False,
     case_limit: Annotated[int, Field(ge=0, le=MAXIMUM_LISTED_CASES)] = LISTED_CASES,
-) -> TestsetListing | TestsetDetail | ApiPayload:
-    """List the testsets, or read one with its first cases (50 by default)."""
+    generation_id: Annotated[
+        str | None,
+        Field(description="The job_id of a testset generation: read its status and progress."),
+    ] = None,
+) -> TestsetListing | TestsetDetail | ApiPayload | JobReport:
+    """List the testsets, read one with its first cases (50 by default), or read a testset
+    generation while it runs."""
     services = services_of(ctx)
     with api_errors_to_tool_errors():
+        if generation_id is not None:
+            if testset_id is not None or as_import_file:
+                raise ConflictingArgumentsError(
+                    arguments=["generation_id", "testset_id or as_import_file"],
+                    reason="a generation is read alone",
+                )
+            return await read_job(
+                services,
+                kind="testset_generation",
+                job_id=generation_id,
+                knowledge_base_id=knowledge_base_id,
+            )
         if testset_id is None:
             if as_import_file:
                 raise MissingArgumentError(
@@ -86,7 +103,7 @@ async def create_testset(
     source.kind cases saves written questions and expected answers, file imports a CSV or JSON
     file from the inbox, and generate asks a language model to write the cases. Generate runs as
     an MCP task when the client asks for one; otherwise it returns the job at once: read it with
-    get_job (kind testset_generation) until status is completed.
+    get_testset(generation_id=job_id) until status is completed.
     """
     services = services_of(ctx)
     with api_errors_to_tool_errors():

@@ -1,9 +1,5 @@
-from typing import Annotated, Final
+from typing import Final
 
-from fastmcp import Context, FastMCP
-from pydantic import Field
-
-from ragson_cli.mcp.annotations import READ_ONLY
 from ragson_cli.mcp.errors import MissingArgumentError
 from ragson_cli.mcp.index_references import (
     IndexBuildReference,
@@ -16,8 +12,7 @@ from ragson_cli.mcp.schemas.experiments import ReportProgressView
 from ragson_cli.mcp.schemas.jobs import JobKind, JobReport
 from ragson_cli.mcp.schemas.knowledge_bases import IndexRow
 from ragson_cli.mcp.schemas.testsets import TestsetGenerationView
-from ragson_cli.mcp.services import AgentServices, services_of
-from ragson_cli.mcp.tool_errors import api_errors_to_tool_errors
+from ragson_cli.mcp.services import AgentServices
 
 INDEX_BUILDING = "building"
 INDEX_READY = "ready"
@@ -30,26 +25,6 @@ FINISHED_STATUSES: Final[dict[JobKind, frozenset[str]]] = {
     "experiment": frozenset({JOB_COMPLETED, JOB_FAILED}),
 }
 EXPERIMENT_PROGRESS_STEP = "runs"
-
-JobId = Annotated[
-    str, Field(min_length=1, description="The job_id that the tool which started the job returned.")
-]
-
-
-async def get_job(
-    kind: JobKind,
-    job_id: JobId,
-    ctx: Context,
-    knowledge_base_id: Annotated[
-        str | None, Field(description="Needed for an index build: its knowledge base.")
-    ] = None,
-) -> JobReport:
-    """Read a long job: an index build, a testset generation, or an experiment (also while it
-    is re-scored). Returns its status, its progress, the UI URL and the next step."""
-    with api_errors_to_tool_errors():
-        return await read_job(
-            services_of(ctx), kind=kind, job_id=job_id, knowledge_base_id=knowledge_base_id
-        )
 
 
 async def read_job(
@@ -74,8 +49,8 @@ def index_build_report(
     )
     next_steps = {
         INDEX_BUILDING: (
-            "Call get_job with kind index_build, this job_id and knowledge_base_id until "
-            "status is ready."
+            "Call get_knowledge_base with this knowledge_base_id until the status of this "
+            "index is ready."
         ),
         INDEX_READY: (
             f"Ready. Use index_id {index.index_id!r} and vector_store_connection_id "
@@ -154,7 +129,7 @@ async def _generation_report(services: AgentServices, generation_id: str) -> Job
         ui_url=completed_testset_url or services.urls.testset_generation(generation.generation_id),
         next_step=next_steps.get(
             generation.status,
-            "Call get_job with kind testset_generation again until status is completed.",
+            "Call get_testset with generation_id set to this job_id until status is completed.",
         ),
     )
 
@@ -183,11 +158,7 @@ async def _experiment_report(services: AgentServices, experiment_id: str) -> Job
         ),
         next_step=next_steps.get(
             report.status,
-            "Call get_job with kind experiment again until it finishes. The user can follow "
-            "it at ui_url.",
+            "Call get_experiment with this experiment_id until it finishes. The user can "
+            "follow it at ui_url.",
         ),
     )
-
-
-def register_job_tools(mcp: FastMCP) -> None:
-    mcp.tool(get_job, annotations=READ_ONLY)

@@ -8,8 +8,12 @@ from fastmcp import Context, FastMCP
 from pydantic import Field, JsonValue
 
 from ragson_cli.errors import RagsonApiError
-from ragson_cli.mcp.annotations import CHANGES, CREATES, READ_ONLY
-from ragson_cli.mcp.errors import UnknownKnowledgeBaseError
+from ragson_cli.mcp.annotations import CREATES, READ_ONLY
+from ragson_cli.mcp.errors import (
+    ConflictingArgumentsError,
+    MissingArgumentError,
+    UnknownKnowledgeBaseError,
+)
 from ragson_cli.mcp.payloads import items_of, segment
 from ragson_cli.mcp.schemas.common import ApiPayload
 from ragson_cli.mcp.schemas.knowledge_bases import (
@@ -45,16 +49,33 @@ async def get_knowledge_base(
     knowledge_base_id: Annotated[
         str | None, Field(description="Leave it out to list every knowledge base.")
     ] = None,
-) -> KnowledgeBaseListing | KnowledgeBaseDetail:
-    """List the knowledge bases, or read one: its state, every index with its build status and
-    embedding model, its first 50 files and its draft.
+    file_path: Annotated[
+        str | None,
+        Field(description="A path from the files of a knowledge base: read that one file."),
+    ] = None,
+    *,
+    from_draft: Annotated[
+        bool, Field(description="With file_path: read the file from the draft.")
+    ] = False,
+) -> KnowledgeBaseListing | KnowledgeBaseDetail | FileContent:
+    """List the knowledge bases, read one, or read one of its files.
 
-    A building index shows its progress here.
+    A knowledge base shows its state, every index with its build status and embedding model,
+    its first 50 files and its draft. A building index shows its progress here. A file is cut
+    to 20,000 characters.
     """
     services = services_of(ctx)
     with api_errors_to_tool_errors():
         if knowledge_base_id is None:
+            if file_path is not None:
+                raise MissingArgumentError(
+                    argument="knowledge_base_id", reason="a file belongs to one knowledge base"
+                )
             return await _knowledge_base_listing(services)
+        if file_path is not None:
+            return await _file_content(
+                services, knowledge_base_id, file_path, from_draft=from_draft
+            )
         return await _knowledge_base_detail(services, knowledge_base_id)
 
 
@@ -110,17 +131,31 @@ async def _read_if_found(services: AgentServices, path: str) -> JsonValue:
 
 
 async def upload_documents(
-    knowledge_base_id: KnowledgeBaseId, source: UploadSource, ctx: Context
-) -> DraftState:
-    """Upload inbox files as a knowledge base draft. Returns the draft at once.
+    knowledge_base_id: KnowledgeBaseId,
+    ctx: Context,
+    source: Annotated[UploadSource | None, Field(description="Needed to upload.")] = None,
+    action: DraftAction = "upload",
+) -> DraftState | ApiPayload:
+    """Upload inbox files as a knowledge base draft, then publish or discard the draft.
 
-    source.kind new starts a knowledge base, add adds files to an uploaded one, and okf_bundle
-    imports an OKF bundle folder. Call get_knowledge_base until the draft status is ready, give
-    the user review_url, then call finish_draft.
+    upload: source.kind new starts a knowledge base, add adds files to an uploaded one, and
+    okf_bundle imports an OKF bundle folder. It returns the draft at once: call
+    get_knowledge_base until the draft status is ready, and give the user review_url.
+    publish: when the user agrees, publish the ready draft, then build an index with
+    build_index. discard: remove the draft and its uploaded files; the published knowledge
+    base stays.
     """
     services = services_of(ctx)
     path = _knowledge_base_path(knowledge_base_id)
     with api_errors_to_tool_errors():
+        if action != "upload":
+            if source is not None:
+                raise ConflictingArgumentsError(
+                    arguments=["source", f"action {action}"], reason="source is only for upload"
+                )
+            return await _finish_draft(services, knowledge_base_id, action)
+        if source is None:
+            raise MissingArgumentError(argument="source", reason="upload reads inbox files")
         if isinstance(source, OkfBundle):
             draft = await _import_bundle(services, path, source)
         else:
@@ -131,20 +166,14 @@ async def upload_documents(
     return _draft_state(services, DraftView.model_validate(draft))
 
 
-async def finish_draft(
-    knowledge_base_id: KnowledgeBaseId, action: DraftAction, ctx: Context
+async def _finish_draft(
+    services: AgentServices, knowledge_base_id: str, action: DraftAction
 ) -> DraftState | ApiPayload:
-    """Publish a ready draft, or discard a draft and its uploaded files.
-
-    Discard keeps the published knowledge base. After publish, build an index with build_index.
-    """
-    services = services_of(ctx)
     path = f"{_knowledge_base_path(knowledge_base_id)}/draft"
-    with api_errors_to_tool_errors():
-        if action == "discard":
-            await services.api.delete(path)
-            return ApiPayload(result={"discarded": knowledge_base_id})
-        draft = await services.api.post(f"{path}/publish")
+    if action == "discard":
+        await services.api.delete(path)
+        return ApiPayload(result={"discarded": knowledge_base_id})
+    draft = await services.api.post(f"{path}/publish")
     return _draft_state(services, DraftView.model_validate(draft))
 
 
@@ -177,20 +206,13 @@ async def _import_bundle(services: AgentServices, path: str, bundle: OkfBundle) 
     )
 
 
-async def read_knowledge_base_file(
-    knowledge_base_id: KnowledgeBaseId,
-    file_path: Annotated[str, Field(min_length=1, description="A path from get_knowledge_base.")],
-    ctx: Context,
-    *,
-    from_draft: bool = False,
+async def _file_content(
+    services: AgentServices, knowledge_base_id: str, file_path: str, *, from_draft: bool
 ) -> FileContent:
-    """Read one file of a knowledge base (or of its draft), cut to 20,000 characters."""
-    services = services_of(ctx)
     folder = "draft/files" if from_draft else "files"
-    with api_errors_to_tool_errors():
-        file = await services.api.get(
-            f"{_knowledge_base_path(knowledge_base_id)}/{folder}/{quote(file_path)}"
-        )
+    file = await services.api.get(
+        f"{_knowledge_base_path(knowledge_base_id)}/{folder}/{quote(file_path)}"
+    )
     text = FileContentView.model_validate(file).content
     return FileContent(
         path=file_path,
@@ -240,16 +262,16 @@ def _draft_next_step(services: AgentServices, draft: DraftView) -> str:
     if draft.status in ACTIVE_DRAFT_STATUSES:
         return "Call get_knowledge_base again until the draft status is ready."
     if draft.status == "ready":
-        return "Give the user review_url. When they agree, call finish_draft with publish."
+        return "Give the user review_url. When they agree, call upload_documents with publish."
     if draft.status == "published":
         chunking_url = services.urls.knowledge_base_chunking(draft.knowledge_base_id)
         return (
-            "Published. Call get_catalog for the index options, then build_index. The user can "
-            f"also choose the chunking at {chunking_url}"
+            "Published. Call get_status with catalog index_options, then build_index. The user "
+            f"can also choose the chunking at {chunking_url}"
         )
     if draft.status == "failed":
         return (
-            f"The draft failed: {draft.error}. Fix the files, call finish_draft with discard, "
+            f"The draft failed: {draft.error}. Fix the files, call upload_documents with discard, "
             "then upload again."
         )
     return "Call get_knowledge_base again."
@@ -258,5 +280,3 @@ def _draft_next_step(services: AgentServices, draft: DraftView) -> str:
 def register_knowledge_base_tools(mcp: FastMCP) -> None:
     mcp.tool(get_knowledge_base, annotations=READ_ONLY)
     mcp.tool(upload_documents, annotations=CREATES)
-    mcp.tool(finish_draft, annotations=CHANGES)
-    mcp.tool(read_knowledge_base_file, annotations=READ_ONLY)

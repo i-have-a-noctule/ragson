@@ -32,12 +32,13 @@ REPORT = {"status": "running", "progress": {"total_runs": 2, "finished_runs": 0}
 
 
 async def test_the_catalog_lists_the_built_in_evaluators(fake_api, mcp_client):
+    fake_api.answer_ready_status()
     fake_api.answer("GET", "/evaluators", EVALUATORS)
 
     async with mcp_client as client:
         catalog = (
-            await client.call_tool("get_catalog", {"sections": ["evaluators"]})
-        ).structured_content
+            await client.call_tool("get_status", {"catalog": ["evaluators"]})
+        ).structured_content["catalog"]
 
     listed_ids = [entry["evaluator_id"] for entry in catalog["evaluators"]["evaluators"]]
     assert listed_ids[:4] == BUILT_IN_IDS

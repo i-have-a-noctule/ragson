@@ -49,12 +49,7 @@ export const EXAMPLE_PROMPT_GROUPS: readonly ExamplePromptGroup[] = [
 		prompts: [
 			{
 				text: "Create a knowledge base from the files in my inbox and build its default index.",
-				tools: [
-					"get_status",
-					"upload_documents",
-					"finish_draft",
-					"build_index",
-				],
+				tools: ["get_status", "upload_documents", "build_index"],
 			},
 		],
 	},
@@ -65,7 +60,7 @@ export const EXAMPLE_PROMPT_GROUPS: readonly ExamplePromptGroup[] = [
 		prompts: [
 			{
 				text: "Generate a 20-question testset for the Support docs knowledge base.",
-				tools: ["create_testset", "get_job"],
+				tools: ["create_testset", "get_testset"],
 			},
 		],
 	},
@@ -76,7 +71,7 @@ export const EXAMPLE_PROMPT_GROUPS: readonly ExamplePromptGroup[] = [
 		prompts: [
 			{
 				text: "Compare simple, hybrid BM25 and hybrid with rerank on my latest testset.",
-				tools: ["get_catalog", "create_experiment"],
+				tools: ["get_status", "create_experiment"],
 			},
 			{
 				text: "Sweep top_k over 3, 5, 8 and 12 on the hybrid baseline.",
@@ -91,7 +86,7 @@ export const EXAMPLE_PROMPT_GROUPS: readonly ExamplePromptGroup[] = [
 		prompts: [
 			{
 				text: "Which contender won my last experiment, and why did it lose cases?",
-				tools: ["get_experiment", "get_experiment_case", "compare"],
+				tools: ["get_experiment"],
 			},
 		],
 	},
@@ -102,7 +97,7 @@ export const EXAMPLE_PROMPT_GROUPS: readonly ExamplePromptGroup[] = [
 		prompts: [
 			{
 				text: "Write an evaluator that checks each answer names the policy number, and compare my contenders with it.",
-				tools: ["get_catalog", "save_evaluator", "create_experiment"],
+				tools: ["get_status", "save_evaluator", "create_experiment"],
 			},
 		],
 	},

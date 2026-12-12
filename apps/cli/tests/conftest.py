@@ -40,6 +40,24 @@ class FakeRagsonApi:
     def json_sent(self, method: str, path: str) -> object:
         return json.loads(self.sent(method, path)[-1].content)
 
+    def answer_ready_status(self) -> None:
+        """Answer the reads of get_status for a ready install."""
+        self.answer(
+            "GET",
+            "/health",
+            {
+                "status": "ok",
+                "vector_store": True,
+                "database": True,
+                "lexical_store": True,
+                "knowledge_bases": "ready",
+            },
+        )
+        self.answer("GET", "/auth/session", {"setup_required": False, "signed_in": True})
+        self.answer("GET", "/providers/defaults", {"sources": {"llm": "connection"}})
+        self.answer("GET", "/infrastructure/defaults", {"active": {}})
+        self.answer("GET", "/experiments/execution-defaults", {"max_concurrent_runs": 4})
+
 
 @pytest.fixture
 def fake_api() -> FakeRagsonApi:

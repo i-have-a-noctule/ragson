@@ -5,6 +5,7 @@ from fastmcp import Context, FastMCP
 from pydantic import Field, JsonValue
 
 from ragson_cli.mcp.annotations import CREATES, READ_ONLY
+from ragson_cli.mcp.job_reports import index_build_report, read_job
 from ragson_cli.mcp.job_waiting import LONG_JOB_TASK, finished_in_task
 from ragson_cli.mcp.payloads import segment
 from ragson_cli.mcp.schemas.common import ApiPayload, ProviderSelection
@@ -12,7 +13,6 @@ from ragson_cli.mcp.schemas.jobs import JobReport
 from ragson_cli.mcp.schemas.knowledge_bases import IndexBuildView, IndexRow
 from ragson_cli.mcp.services import services_of
 from ragson_cli.mcp.tool_errors import api_errors_to_tool_errors
-from ragson_cli.mcp.tools.jobs import index_build_report, read_job
 
 PREVIEW_DOCUMENTS_PER_PAGE = 3
 MAXIMUM_PREVIEW_DOCUMENTS_PER_PAGE = 10
@@ -31,8 +31,9 @@ Chunking = Annotated[
     dict[str, JsonValue],
     Field(
         description=(
-            'A chunking config from get_catalog (index_options), with its "chunker" key, for '
-            'example {"chunker": "recursive", "chunk_size": 1000, "chunk_overlap": 200}.'
+            "A chunking config from the index_options catalog of get_status, with its "
+            '"chunker" key, for example {"chunker": "recursive", "chunk_size": 1000, '
+            '"chunk_overlap": 200}.'
         )
     ),
 ]
@@ -69,7 +70,7 @@ async def build_index(
     """Build an index of a published knowledge base. Runs as an MCP task when the client asks
     for one, and returns the finished build; otherwise returns the job at once.
 
-    Read a job with get_job (kind index_build) until status is ready. A contender searches one
+    Read a job with get_knowledge_base until the index is ready. A contender searches one
     index with the embedding model it was built with, in the vector store it was built in.
     Leave embedding out to use the default embedding model. Build the same chunking in two
     vector stores to compare the stores; replace_default works only in the default vector store.

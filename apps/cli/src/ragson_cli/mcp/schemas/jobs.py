@@ -9,7 +9,7 @@ JobKind = Literal["index_build", "testset_generation", "experiment"]
 
 class JobReport(ToolOutput):
     kind: JobKind
-    job_id: str = Field(description="Pass it to get_job with the same kind.")
+    job_id: str = Field(description="The id of the job. next_step names the tool that reads it.")
     knowledge_base_id: str | None = None
     status: str = Field(description="The status the server reports, unchanged.")
     is_finished: bool

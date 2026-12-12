@@ -12,6 +12,6 @@ A testset is a list of questions with their expected answers, written for one kn
 3. Call `create_testset` with a name, the knowledge base id and a `source`:
    - `{"kind": "cases", "cases": [{"question": ..., "expected_answer": ..., "category": ..., "expected_source_paths": [...]}]}` when the user gives the questions. A category groups cases in the result; an expected source path is a file path from `get_knowledge_base`.
    - `{"kind": "file", "inbox_path": "..."}` imports a CSV or JSON file from the inbox folder.
-   - `{"kind": "generate", "depth": "quick" | "balanced" | "extensive"}` asks a language model to write the cases. It spends money: tell the user first. If it returned a job that is not finished, read it with `get_job` (kind `testset_generation`) until `status` is `completed`; its `testset_id` is the new testset.
+   - `{"kind": "generate", "depth": "quick" | "balanced" | "extensive"}` asks a language model to write the cases. It spends money: tell the user first. If it returned a job that is not finished, read it with `get_testset(generation_id=...)` (the `job_id`) until `status` is `completed`; its `testset_id` is the new testset.
 4. Read the cases with `get_testset(testset_id=...)`. Fix a wrong case, add one or delete one with `edit_testset` (`upsert_cases`, `delete_case_ids`). Confirm a deletion with the user first.
 5. Give the user the testset URL. It is ready for `create_experiment`.

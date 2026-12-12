@@ -69,7 +69,7 @@ async def test_a_draft_uploads_inbox_files_and_returns_the_review_url(
                     "source": {"kind": "new", "inbox_paths": ["refunds.md", "returns.md"]},
                 },
             )
-        ).structured_content
+        ).structured_content["result"]
 
     upload = fake_api.sent("POST", "/knowledge-bases/policies/draft")[0].read()
     assert draft["status"] == "pending"
@@ -112,17 +112,44 @@ async def test_the_status_holds_the_defaults_and_the_inbox_files(
     assert status["next_steps"] == ["Ready. Call get_knowledge_base to see what you can compare."]
 
 
-async def test_the_catalog_reads_only_the_sections_asked(fake_api, mcp_client):
+async def test_the_status_adds_only_the_catalog_sections_asked(fake_api, mcp_client):
+    fake_api.answer_ready_status()
     fake_api.answer("GET", "/rag/strategies/parameters", {"strategies": []})
 
     async with mcp_client as client:
         catalog = (
-            await client.call_tool("get_catalog", {"sections": ["architectures"]})
-        ).structured_content
+            await client.call_tool("get_status", {"catalog": ["architectures"]})
+        ).structured_content["catalog"]
+        without_catalog = (await client.call_tool("get_status", {})).structured_content
 
     assert catalog["architectures"] == {"strategies": []}
     assert catalog["index_options"] is None
-    assert [request.url.path for request in fake_api.requests] == ["/api/rag/strategies/parameters"]
+    assert without_catalog["catalog"] is None
+    assert len(fake_api.sent("GET", "/rag/strategies/parameters")) == 1
+    assert fake_api.sent("GET", "/knowledge-bases/chunkers") == []
+
+
+async def test_a_file_is_read_from_the_knowledge_base_or_its_draft(fake_api, mcp_client):
+    fake_api.answer(
+        "GET",
+        "/knowledge-bases/docs/draft/files/refunds.md",
+        {"path": "refunds.md", "content": "x" * 20_001},
+    )
+
+    async with mcp_client as client:
+        file = (
+            await client.call_tool(
+                "get_knowledge_base",
+                {"knowledge_base_id": "docs", "file_path": "refunds.md", "from_draft": True},
+            )
+        ).structured_content["result"]
+        without_knowledge_base = await client.call_tool(
+            "get_knowledge_base", {"file_path": "refunds.md"}, raise_on_error=False
+        )
+
+    assert (len(file["content"]), file["truncated"]) == (20_000, True)
+    assert without_knowledge_base.is_error
+    assert "pass knowledge_base_id" in without_knowledge_base.content[0].text
 
 
 async def test_a_knowledge_base_shows_its_building_index_and_its_draft(fake_api, mcp_client):
@@ -204,10 +231,10 @@ async def test_a_bundle_folder_is_imported_with_its_relative_paths(
                     "source": {"kind": "okf_bundle", "inbox_folder": "bundle"},
                 },
             )
-        ).structured_content
+        ).structured_content["result"]
 
     upload = fake_api.sent("POST", "/knowledge-bases/policies/draft/import")[0].read()
-    assert draft["next_step"].endswith("call finish_draft with publish.")
+    assert draft["next_step"].endswith("call upload_documents with publish.")
     assert b"policies/refunds.md" in upload
 
 
@@ -227,12 +254,26 @@ async def test_a_draft_is_published_or_discarded(fake_api, mcp_client):
     async with mcp_client as client:
         published = (
             await client.call_tool(
-                "finish_draft", {"knowledge_base_id": "policies", "action": "publish"}
+                "upload_documents", {"knowledge_base_id": "policies", "action": "publish"}
             )
         ).structured_content["result"]
         await client.call_tool(
-            "finish_draft", {"knowledge_base_id": "policies", "action": "discard"}
+            "upload_documents", {"knowledge_base_id": "policies", "action": "discard"}
+        )
+        upload_without_source = await client.call_tool(
+            "upload_documents", {"knowledge_base_id": "policies"}, raise_on_error=False
+        )
+        publish_with_source = await client.call_tool(
+            "upload_documents",
+            {
+                "knowledge_base_id": "policies",
+                "action": "publish",
+                "source": {"kind": "add", "inbox_paths": ["refunds.md"]},
+            },
+            raise_on_error=False,
         )
 
     assert published["status"] == "published"
     assert len(fake_api.sent("DELETE", "/knowledge-bases/policies/draft")) == 1
+    assert "pass source" in upload_without_source.content[0].text
+    assert "source is only for upload" in publish_with_source.content[0].text
