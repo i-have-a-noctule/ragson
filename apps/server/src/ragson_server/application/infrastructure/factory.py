@@ -268,6 +268,17 @@ def _build_graph_store(
                 password=credentials.value("password") or "",
                 tracing=tracing,
             )
+        case InfrastructureType.FALKORDB:
+            from ragson_sdk.integrations.falkordb.graph_store import (  # noqa: PLC0415
+                FalkorDbGraphStore,
+            )
+
+            return FalkorDbGraphStore(
+                uri=_required_value(credentials, "uri"),
+                user=credentials.value("user"),
+                password=credentials.value("password"),
+                tracing=tracing,
+            )
         case _:
             raise _unsupported_kind(credentials, InfrastructureKind.GRAPH_STORE)
 

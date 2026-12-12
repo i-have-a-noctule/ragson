@@ -65,6 +65,7 @@ class InfrastructureType(StrEnum):
     POSTGRES = "postgres"
     NEO4J = "neo4j"
     MEMGRAPH = "memgraph"
+    FALKORDB = "falkordb"
     SQLITE_FTS5 = "sqlite_fts5"
     ELASTICSEARCH_BM25 = "elasticsearch_bm25"
     OPENSEARCH_BM25 = "opensearch_bm25"

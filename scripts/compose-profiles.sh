@@ -13,6 +13,7 @@ OPTIONAL_STORES=(
 	"ELASTICSEARCH_URL|elasticsearch|ELASTICSEARCH_URL=http://elasticsearch:9200"
 	"OPENSEARCH_URL|opensearch|OPENSEARCH_URL=http://opensearch:9200"
 	"MILVUS_URL|milvus|MILVUS_URL=http://milvus:19530"
+	"FALKORDB_URI|falkordb|FALKORDB_URI=falkor://falkordb:6379"
 )
 
 value_of() {

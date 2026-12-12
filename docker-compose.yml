@@ -137,6 +137,22 @@ services:
       retries: 10
       start_period: 90s
 
+  # Keep a 6.x tag: the 4.x images are SSPL only, which is not compatible with AGPL-3.0.
+  falkordb:
+    image: falkordb/falkordb-server:6.2.1-valkey
+    container_name: rag-falkordb
+    profiles: ["falkordb"]
+    ports:
+      # Host port 6380: a local Redis often owns 6379.
+      - "127.0.0.1:6380:6379"
+    volumes:
+      - falkordb_data:/var/lib/falkordb/data
+    healthcheck:
+      test: ["CMD-SHELL", "valkey-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
   # The default app database, and the pgvector store, on port 5433.
   postgres-app:
     image: pgvector/pgvector:pg17
@@ -179,6 +195,7 @@ services:
       ELASTICSEARCH_URL: ${ELASTICSEARCH_URL:-}
       OPENSEARCH_URL: ${OPENSEARCH_URL:-}
       MILVUS_URL: ${MILVUS_URL:-}
+      FALKORDB_URI: ${FALKORDB_URI:-}
       # The first origin is the one the setup banner prints.
       TRUSTED_ORIGINS: '["http://localhost:8080","http://127.0.0.1:8080"]'
       MCP_STATUS_URL: http://mcp:8765
@@ -236,4 +253,5 @@ volumes:
   elasticsearch_data:
   opensearch_data:
   milvus_data:
+  falkordb_data:
   postgres_app_data:

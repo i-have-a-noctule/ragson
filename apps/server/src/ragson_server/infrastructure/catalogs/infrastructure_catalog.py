@@ -438,6 +438,34 @@ _INFRASTRUCTURE_SPECS = (
         minimum_server_version="4.4",
     ),
     InfrastructureTypeSpec(
+        infrastructure_type=InfrastructureType.FALKORDB,
+        kind=InfrastructureKind.GRAPH_STORE,
+        display_name="FalkorDB",
+        credential_fields=(
+            _field(
+                "uri",
+                "URI",
+                TEXT,
+                required=True,
+                environment_variable="FALKORDB_URI",
+                placeholder="falkor://localhost:6380",
+            ),
+            _field("user", "User", TEXT, required=False, environment_variable="FALKORDB_USER"),
+            _field(
+                "password",
+                "Password",
+                SECRET,
+                required=False,
+                environment_variable="FALKORDB_PASSWORD",
+            ),
+        ),
+        environment_activation_variable_sets=(("FALKORDB_URI",),),
+        documentation_url="https://docs.falkordb.com/",
+        server_product="FalkorDB",
+        # The first release line with the AGPL-3.0 option: the 4.x servers are SSPL only.
+        minimum_server_version="6.2",
+    ),
+    InfrastructureTypeSpec(
         infrastructure_type=InfrastructureType.SQLITE_FTS5,
         kind=InfrastructureKind.LEXICAL_STORE,
         display_name="SQLite FTS5",
