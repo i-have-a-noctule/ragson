@@ -38,7 +38,6 @@ from ragson_server.application.jobs.service import (
     submit_rescore_job,
 )
 from ragson_server.infrastructure.app_database.base import ExperimentStore
-from ragson_server.infrastructure.app_database.errors import UnknownExperimentError
 from ragson_server.infrastructure.app_database.schemas import StoredExperiment, Testset, TestsetCase
 from tests.conftest import DEMO_KNOWLEDGE_BASE_ID, TestHarness, build_harness
 
@@ -138,19 +137,6 @@ async def wait_for_experiment(experiment: Experiment, timeout_seconds: float = 5
     return experiment
 
 
-async def wait_for_saved_experiment(
-    harness: TestHarness, experiment_id: str, timeout_seconds: float = 5.0
-) -> StoredExperiment:
-    # The job marks the experiment finished before it saves it, so the store can lag behind.
-    deadline = asyncio.get_running_loop().time() + timeout_seconds
-    while True:
-        try:
-            return harness.app_database.experiments.get(experiment_id)
-        except UnknownExperimentError:
-            assert asyncio.get_running_loop().time() < deadline, "experiment was not saved"
-            await asyncio.sleep(0.01)
-
-
 def finished_experiment(status: JobStatus) -> Experiment:
     return Experiment.model_validate(
         {
@@ -211,7 +197,7 @@ async def test_a_failing_contender_fails_its_runs_and_the_others_complete(tmp_pa
         assert broken_run.result is None
         assert "llm down" in broken_run.error
     assert [scorecard.contender_id for scorecard in experiment.scorecards] == ["working"]
-    saved = await wait_for_saved_experiment(harness, experiment.experiment_id)
+    saved = harness.app_database.experiments.get(experiment.experiment_id)
     assert saved.summary.status == "completed"
 
 
@@ -299,11 +285,6 @@ class CountingExperimentStore:
         self._store.save(experiment)
 
 
-async def wait_for_saves(store: CountingExperimentStore, count: int) -> None:
-    while len(store.saved_statuses) < count:
-        await asyncio.sleep(0.01)
-
-
 async def test_the_experiment_is_saved_after_each_finished_case(tmp_path, monkeypatch):
     monkeypatch.setattr(jobs_service, "CHECKPOINT_INTERVAL_SECONDS", 0.0)
     harness = build_harness(tmp_path)
@@ -319,9 +300,53 @@ async def test_the_experiment_is_saved_after_each_finished_case(tmp_path, monkey
         store=counting_store,
     )
     await wait_for_experiment(experiment)
-    await asyncio.wait_for(wait_for_saves(counting_store, len(TESTSET.cases) + 1), timeout=5)
 
     assert counting_store.saved_statuses == ["running", "running", "completed"]
+
+
+class ShownStatusStore:
+    """Records the status that clients see while each save runs."""
+
+    def __init__(self, store: ExperimentStore, registry: JobRegistry[Experiment]) -> None:
+        self._store = store
+        self._registry = registry
+        self.saves: list[tuple[str, JobStatus]] = []
+
+    def save(self, experiment: StoredExperiment) -> None:
+        shown = self._registry.get(experiment.summary.experiment_id)
+        self.saves.append((experiment.summary.status, shown.status))
+        self._store.save(experiment)
+
+
+async def test_an_experiment_shows_as_finished_only_after_its_save(tmp_path):
+    harness = build_harness(tmp_path)
+    registry: JobRegistry[Experiment] = JobRegistry()
+    store = ShownStatusStore(harness.app_database.experiments, registry)
+    request = experiment_request("only")
+    experiment = submit_experiment_job(
+        registry,
+        request,
+        testset=TESTSET,
+        knowledge_bases_directory=harness.settings.knowledge_bases_directory,
+        execution=experiment_execution(request, harness.batch_execution),
+        store=store,
+    )
+    await wait_for_experiment(experiment)
+
+    rescoring = submit_rescore_job(
+        experiment,
+        evaluators=None,
+        execution_for=harness.execution_for_selections,
+        runtime=ExperimentRuntime.build(worker_threads=1, runs_per_connection=1),
+        experiments_registry=registry,
+        store=store,
+    )
+    async with asyncio.timeout(5):
+        while rescoring.status is JobStatus.RUNNING:
+            await asyncio.sleep(0.01)
+
+    assert rescoring.status is JobStatus.COMPLETED
+    assert store.saves == [("completed", JobStatus.RUNNING)] * 2
 
 
 def test_a_stored_unfinished_experiment_with_no_live_job_reads_as_failed(tmp_path):
