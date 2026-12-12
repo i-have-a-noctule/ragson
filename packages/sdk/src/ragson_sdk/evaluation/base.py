@@ -18,6 +18,7 @@ from ragson_sdk.evaluation.schemas import (
     HallucinationDetectionRequest,
     HallucinationDetectionResult,
     HallucinationDetectorName,
+    JudgePrompt,
     MetricName,
     MetricReading,
     MetricValue,
@@ -79,7 +80,7 @@ class AnswerJudge(ModelBackedComponent):
             metadata={
                 "component": self.name,
                 "model": self.model_name,
-                "prompt_version": self.prompt_version,
+                "prompt_version": self.prompt_version_for(request.prompts),
             },
         )
         with self._tracing.span(span) as observation:
@@ -95,9 +96,8 @@ class AnswerJudge(ModelBackedComponent):
             )
             return judgment
 
-    @property
     @abstractmethod
-    def prompt_version(self) -> str: ...
+    def prompt_version_for(self, prompts: Sequence[JudgePrompt]) -> str: ...
 
     @abstractmethod
     def _judge(self, request: AnswerJudgmentRequest) -> AnswerJudgment: ...

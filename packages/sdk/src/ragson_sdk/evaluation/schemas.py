@@ -62,6 +62,13 @@ JudgeCriterion = Literal[
 ]
 
 
+class JudgePrompt(FrozenModel):
+    criterion: JudgeCriterion
+    instructions: str = Field(min_length=1)
+    pass_criterion: str = Field(min_length=1)
+    fail_criterion: str = Field(min_length=1)
+
+
 class EvaluationCase(FrozenModel):
     case_id: str = Field(min_length=1)
     question: str = Field(min_length=1)
@@ -100,6 +107,7 @@ class AnswerJudgmentRequest(FrozenModel):
     answer: str
     context_texts: tuple[str, ...]
     expected_answer: str | None = None
+    prompts: tuple[JudgePrompt, ...] = ()
 
 
 class AnswerJudgment(FrozenModel):
@@ -162,6 +170,7 @@ class AnswerEvaluationRequest(FrozenModel):
     result: RAGResult
     case: EvaluationCase | None = None
     scoring: ScoringSwitches = ScoringSwitches()
+    judge_prompts: tuple[JudgePrompt, ...] = ()
 
 
 class AnswerEvaluation(FrozenModel):

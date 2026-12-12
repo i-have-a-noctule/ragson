@@ -1,4 +1,5 @@
 import json
+from collections.abc import Sequence
 from hashlib import sha256
 from typing import override
 
@@ -13,6 +14,7 @@ from ragson_sdk.evaluation.schemas import (
     AnswerJudgment,
     AnswerJudgmentRequest,
     JudgeCriterion,
+    JudgePrompt,
 )
 from ragson_sdk.tracing.base import TracingRuntime
 
@@ -80,11 +82,38 @@ JUDGE_QUESTIONS: dict[JudgeCriterion, DecisionQuestion] = {
 REFERENCE_CRITERIA: frozenset[JudgeCriterion] = frozenset(
     {"correctness_probability", "answer_completeness"}
 )
-PROMPT_VERSION = sha256(
-    json.dumps(
-        [question.model_dump() for question in JUDGE_QUESTIONS.values()], sort_keys=True
-    ).encode()
-).hexdigest()[:PROMPT_VERSION_LENGTH]
+
+
+def judge_questions(prompts: Sequence[JudgePrompt]) -> dict[JudgeCriterion, DecisionQuestion]:
+    """The default questions, with each edited criterion in the place of its default."""
+    edited_questions: dict[JudgeCriterion, DecisionQuestion] = {
+        prompt.criterion: _question_of(prompt) for prompt in prompts
+    }
+    return {**JUDGE_QUESTIONS, **edited_questions}
+
+
+def judge_prompt_version(prompts: Sequence[JudgePrompt]) -> str:
+    questions = [question.model_dump() for question in judge_questions(prompts).values()]
+    digest = sha256(json.dumps(questions, sort_keys=True).encode()).hexdigest()
+    return digest[:PROMPT_VERSION_LENGTH]
+
+
+def _question_of(prompt: JudgePrompt) -> DecisionQuestion:
+    return DecisionQuestion(
+        question_id=prompt.criterion,
+        instructions=prompt.instructions,
+        criteria={"true": prompt.pass_criterion, "false": prompt.fail_criterion},
+    )
+
+
+def default_judge_prompt(criterion: JudgeCriterion) -> JudgePrompt:
+    question = JUDGE_QUESTIONS[criterion]
+    return JudgePrompt(
+        criterion=criterion,
+        instructions=question.instructions,
+        pass_criterion=question.criteria["true"],
+        fail_criterion=question.criteria["false"],
+    )
 
 
 def asked_criteria(request: AnswerJudgmentRequest) -> tuple[JudgeCriterion, ...]:
@@ -121,26 +150,26 @@ class DecisionAnswerJudge(AnswerJudge):
     def model_name(self) -> str:
         return self._decision_model.model_name
 
-    @property
     @override
-    def prompt_version(self) -> str:
-        return PROMPT_VERSION
+    def prompt_version_for(self, prompts: Sequence[JudgePrompt]) -> str:
+        return judge_prompt_version(prompts)
 
     @override
     def _judge(self, request: AnswerJudgmentRequest) -> AnswerJudgment:
         criteria = asked_criteria(request)
+        questions = judge_questions(request.prompts)
         try:
             decision = self._decision_model.decide(
                 DecisionRequest(
                     context=judge_context(request),
-                    questions=tuple(JUDGE_QUESTIONS[criterion] for criterion in criteria),
+                    questions=tuple(questions[criterion] for criterion in criteria),
                 )
             )
         except DecisionFailedError as error:
             raise AnswerJudgeError(f"decision request failed: {error}") from error
         return AnswerJudgment(
             judge=self.name,
-            prompt_version=PROMPT_VERSION,
+            prompt_version=self.prompt_version_for(request.prompts),
             probabilities={criterion: decision.probabilities[criterion] for criterion in criteria},
             usage=decision.usage,
         )

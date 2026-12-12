@@ -399,7 +399,7 @@ def _run_counts(experiment: Experiment) -> Counter[str]:
 def _judge_provenance(
     experiment: Experiment, execution: ExperimentExecution
 ) -> JudgeProvenance | None:
-    judge_identity = execution.evaluator.judge_identity
+    judge_identity = execution.evaluator.judge_identity_for(())
     makes_decision_calls = execution.scoring.judge or bool(execution.custom_scoring.evaluators)
     if judge_identity is None or not makes_decision_calls:
         return None
@@ -693,7 +693,7 @@ def _rescore_failure(experiment: Experiment, execution: ExperimentExecution) -> 
     )
     if unscored_count:
         return f"an evaluator failed on {unscored_count} stored answers"
-    if execution.evaluator.judge_identity is None or not execution.scoring.judge:
+    if execution.evaluator.judge_identity_for(()) is None or not execution.scoring.judge:
         return None
     unjudged_count = sum(
         run.evaluation is not None and run.evaluation.judge_usage is None for run in answered_runs

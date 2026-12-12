@@ -14,8 +14,9 @@ from ragson_sdk.evaluation.base import AnswerJudge, HallucinationDetector
 from ragson_sdk.evaluation.errors import AnswerJudgeError, HallucinationDetectorError
 from ragson_sdk.evaluation.evaluators.answer_evaluator import AnswerEvaluator
 from ragson_sdk.evaluation.evaluators.decision_answer_judge import (
-    PROMPT_VERSION,
+    JUDGE_QUESTIONS,
     DecisionAnswerJudge,
+    judge_prompt_version,
 )
 from ragson_sdk.evaluation.schemas import (
     AnswerEvaluation,
@@ -24,6 +25,7 @@ from ragson_sdk.evaluation.schemas import (
     EvaluationCase,
     FlaggedSpan,
     HallucinationDetectionRequest,
+    JudgePrompt,
     ScoringSwitches,
 )
 from ragson_sdk.evaluation.text_analysis import strip_citations
@@ -292,7 +294,7 @@ def test_decision_judge_asks_four_questions_with_a_case_and_reads_each_probabili
     )
 
     (request,) = decision_model.requests
-    assert judgment.prompt_version == PROMPT_VERSION
+    assert judgment.prompt_version == judge_prompt_version(())
     assert judgment.probabilities == {
         "correctness_probability": 0.87,
         "answer_completeness": 0.87,
@@ -305,6 +307,38 @@ def test_decision_judge_asks_four_questions_with_a_case_and_reads_each_probabili
         "context": "[1] First passage.\n\n[2] Second passage.",
         "expected_answer": "26 days",
     }
+
+
+def test_the_version_of_the_default_judge_prompts_never_changes_by_accident():
+    """Another default version marks every comparison with a stored experiment as judge changed."""
+    assert judge_prompt_version(()) == "acac2803c502"
+
+
+def test_an_edited_criterion_replaces_only_its_own_question():
+    decision_model = ScriptedDecisionModel(probability=0.87)
+    strict_relevance = JudgePrompt(
+        criterion="question_relevance",
+        instructions="Does `answer` name the policy?",
+        pass_criterion="It names the policy.",
+        fail_criterion="It names no policy.",
+    )
+
+    judgment = DecisionAnswerJudge(decision_model=decision_model).judge(
+        AnswerJudgmentRequest(
+            question="Q?", answer="26 days", context_texts=(), prompts=(strict_relevance,)
+        )
+    )
+
+    (request,) = decision_model.requests
+    faithfulness, relevance = request.questions
+    assert faithfulness == JUDGE_QUESTIONS["context_faithfulness"]
+    assert relevance.instructions == strict_relevance.instructions
+    assert relevance.criteria == {
+        "true": strict_relevance.pass_criterion,
+        "false": strict_relevance.fail_criterion,
+    }
+    assert judgment.prompt_version == judge_prompt_version((strict_relevance,))
+    assert judgment.prompt_version != judge_prompt_version(())
 
 
 def test_decision_judge_asks_only_reference_free_questions_without_a_case():

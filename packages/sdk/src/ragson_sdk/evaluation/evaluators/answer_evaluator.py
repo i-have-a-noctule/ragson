@@ -20,6 +20,7 @@ from ragson_sdk.evaluation.schemas import (
     HallucinationDetectionResult,
     JudgeIdentity,
     JudgeOutcome,
+    JudgePrompt,
     MetricName,
     MetricValue,
     ReferenceFreeMetric,
@@ -148,12 +149,12 @@ class AnswerEvaluator:
             judge_usage=judge_outcome.judgment.usage if judge_outcome.judgment else None,
         )
 
-    @property
-    def judge_identity(self) -> JudgeIdentity | None:
+    def judge_identity_for(self, prompts: Sequence[JudgePrompt]) -> JudgeIdentity | None:
         if self._judge is None:
             return None
         return JudgeIdentity(
-            model_name=self._judge.model_name, prompt_version=self._judge.prompt_version
+            model_name=self._judge.model_name,
+            prompt_version=self._judge.prompt_version_for(prompts),
         )
 
     def record_scores(self, evaluation: AnswerEvaluation, *, trace_id: str | None) -> None:
@@ -196,6 +197,7 @@ class AnswerEvaluator:
             answer=answer_prose,
             context_texts=tuple(chunk.text for chunk in request.result.chunks),
             expected_answer=request.case.expected_answer if request.case else None,
+            prompts=request.judge_prompts,
         )
         try:
             return JudgeOutcome(judgment=self._judge.judge(judgment_request))
