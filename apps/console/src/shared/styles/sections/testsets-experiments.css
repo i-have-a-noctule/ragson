@@ -737,6 +737,14 @@
 	align-items: start;
 }
 
+/* The settings most comparisons change, then each advanced one that differs from its default. */
+.contender-basics {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--spacing-16) var(--spacing-24);
+	align-items: flex-start;
+}
+
 .contender-collapsed-error {
 	display: flex;
 	flex-wrap: wrap;
