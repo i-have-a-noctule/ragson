@@ -12,13 +12,51 @@ const icon = (name) => iconSvg(name);
 const HAT =
 	'<svg class="hat" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 15c0-5 1.6-9 5-9s5 4 5 9H7Z"/><rect fill="currentColor" x="2.5" y="15.5" width="19" height="2.4" rx="1.2"/></svg>';
 
-const ASCII_LOGO = `     ▄▄████▄▄
-    ▐████████▌
-   ▀▀▀▀▀▀▀▀▀▀▀▀
-┬─┐┌─┐┌─┐┌─┐┌─┐┌┐┌
-├┬┘├─┤│ ┬└─┐│ ││││
-┴└─┴ ┴└─┘└─┘└─┘┘└┘`;
+// The startup banner of `make up`: the hat of rag_server/startup_banner.py beside the facts.
+const BANNER_HAT = [
+	"     ▗▄▟█████▄▄",
+	"    ▗███████████▄",
+	"    ▛▀▜██████████▖",
+	"▟█▀█████▙▄▄▛▀▜███▌",
+	"▝▘   ▝▀▜██████▄▄█▚▄▄",
+	"         ▀▀▀███████▀",
+];
 const TAGLINE = "Compare RAG pipelines on one test set.";
+
+const BANNER_FACTS = [
+	'<span class="banner-name">ragson</span>  <span class="out">v0.1.0</span>',
+	TAGLINE,
+	"",
+	'<span class="ok">➜</span>  <span class="out">Console</span>   http://localhost:8080',
+	'<span class="ok">➜</span>  <span class="out">MCP</span>       http://localhost:8765/mcp',
+];
+const BANNER_HAT_WIDTH = Math.max(...BANNER_HAT.map((row) => row.length));
+const BANNER_LINE_HEIGHT_EM = 1.2;
+// The index of a quadrant glyph is its four bits: top left 1, top right 2, bottom left 4, bottom right 8.
+const QUADRANT_GLYPHS = " ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█";
+
+// Terminals draw block glyphs as shapes, not from the font, so the hat is drawn the same way:
+// one rectangle for each run of filled quadrants, with no seams between the cells.
+const bannerHatSvg = () => {
+	const rects = [];
+	for (let pixelRow = 0; pixelRow < BANNER_HAT.length * 2; pixelRow += 1) {
+		const row = BANNER_HAT[Math.floor(pixelRow / 2)].padEnd(BANNER_HAT_WIDTH);
+		const filled = Array.from({ length: BANNER_HAT_WIDTH * 2 }, (_, pixelColumn) => {
+			const bits = QUADRANT_GLYPHS.indexOf(row[Math.floor(pixelColumn / 2)]);
+			return Boolean(bits & (1 << ((pixelRow % 2) * 2 + (pixelColumn % 2))));
+		});
+		for (let start = 0; start < filled.length; start += 1) {
+			if (!filled[start]) continue;
+			let end = start;
+			while (filled[end + 1]) end += 1;
+			rects.push(`<rect x="${start}" y="${pixelRow}" width="${end - start + 1}" height="1"/>`);
+			start = end;
+		}
+	}
+	return `<svg class="banner-hat" viewBox="0 0 ${BANNER_HAT_WIDTH * 2} ${BANNER_HAT.length * 2}" preserveAspectRatio="none" shape-rendering="crispEdges" aria-hidden="true" style="width:${BANNER_HAT_WIDTH}ch;height:${BANNER_HAT.length * BANNER_LINE_HEIGHT_EM}em"><g fill="currentColor">${rects.join("")}</g></svg>`;
+};
+const bannerHtml = () =>
+	`<span class="banner"><span class="banner-hat-cell">${bannerHatSvg()}<span class="banner-glyphs">${BANNER_HAT.join("\n")}</span></span><span class="banner-facts">${BANNER_FACTS.join("\n")}</span></span>`;
 
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const escapeHtml = (text) =>
@@ -111,7 +149,7 @@ const renderTerminal = (node) => {
 			)
 			.join(
 				"",
-			)}\n<span class="ok">${escapeHtml(ASCII_LOGO)}</span>\n${escapeHtml(TAGLINE)}\n\n<span class="out">  ➜  Console   http://localhost:8080</span>\n<span class="out">  ➜  MCP       http://localhost:8765/mcp</span>\n`;
+			)}\n${bannerHtml()}`;
 	if (reducedMotion || node.dataset.static !== undefined) {
 		pre.innerHTML = finalHtml();
 		return;

@@ -620,6 +620,38 @@ pre,
 	color: var(--accent-brand);
 }
 
+/* The hat is an SVG over its own glyphs, which stay as transparent text for copy and paste.
+   On a narrow terminal the facts move under the hat instead of shrinking past reading size. */
+.terminal .banner {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 1.2em 4ch;
+	margin-top: 4px;
+	white-space: pre;
+	font-size: 12px;
+	line-height: 1.2;
+}
+
+.terminal .banner-hat-cell {
+	position: relative;
+}
+
+.terminal .banner-hat {
+	position: absolute;
+	top: 0;
+	left: 0;
+	color: var(--accent-brand);
+	pointer-events: none;
+}
+
+.terminal .banner-glyphs {
+	color: transparent;
+}
+
+.terminal .banner-name {
+	color: var(--text-strong);
+}
+
 .terminal .cursor {
 	display: inline-block;
 	width: 8px;
