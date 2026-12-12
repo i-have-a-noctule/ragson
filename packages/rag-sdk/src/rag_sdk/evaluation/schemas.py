@@ -283,3 +283,27 @@ class CustomEvaluationResult(FrozenModel):
     score: Score | None
     reason: str
     usage: ModelUsage | None = None
+
+
+class BuiltInEvaluator(FrozenModel):
+    evaluator_id: str
+    name: str
+    description: str
+    instruction: str
+    pass_criterion: str
+    fail_criterion: str
+
+    def as_definition(self) -> CustomEvaluatorDefinition:
+        return CustomEvaluatorDefinition(
+            evaluator_id=self.evaluator_id,
+            name=self.name,
+            instruction=self.instruction,
+            pass_criterion=self.pass_criterion,
+            fail_criterion=self.fail_criterion,
+        )
+
+
+class EvaluatorSample(FrozenModel):
+    sample_id: str
+    label: str
+    variables: EvaluatorVariables
