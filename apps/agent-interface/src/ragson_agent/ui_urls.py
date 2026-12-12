@@ -71,23 +71,14 @@ class UiUrls:
     def provider_connection(self, connection_id: str) -> str:
         return self._url(f"/providers/connections/{_segment(connection_id)}", {})
 
-    def new_provider_connection(self, *, provider_type: str | None = None) -> str:
-        return self._url("/providers/connections/new", {"providerType": provider_type})
-
-    def provider_role(self, role: str) -> str:
-        return self._url(f"/providers/roles/{_segment(role)}", {})
-
     def models(self) -> str:
         return self._url("/providers", {})
 
-    def store_chooser(self, kind: str) -> str:
-        return self._url(f"/infrastructure/stores/{_segment(kind)}", {})
+    def storage(self) -> str:
+        return self._url("/infrastructure", {})
 
     def infrastructure_connection(self, connection_id: str) -> str:
         return self._url(f"/infrastructure/connections/{_segment(connection_id)}", {})
-
-    def new_infrastructure_connection(self, *, kind: str | None = None) -> str:
-        return self._url("/infrastructure/connections/new", {"kind": kind})
 
     def setup(self) -> str:
         return self._url("/setup", {})

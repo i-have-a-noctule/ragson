@@ -20,6 +20,6 @@ def test_identifiers_are_encoded_and_never_join_the_path():
     assert urls.testset("a/b c", tab="details") == (
         "http://localhost:8080/testsets/a%2Fb%20c?tab=details"
     )
-    assert urls.new_provider_connection(provider_type="open ai&x") == (
-        "http://localhost:8080/providers/connections/new?providerType=open+ai%26x"
+    assert urls.experiments(knowledge_base_id="open ai&x") == (
+        "http://localhost:8080/experiments?knowledgeBase=open+ai%26x"
     )

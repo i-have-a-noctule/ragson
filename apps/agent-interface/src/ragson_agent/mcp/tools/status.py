@@ -100,11 +100,14 @@ def _next_steps_of(
 ) -> list[str]:
     steps: list[str] = []
     if health.status != "ok":
-        steps.append("A store is down: open the Storage screen and fix the failing connection.")
+        steps.append(
+            "A store is down: ask the user to fix the failing connection on the Storage screen: "
+            f"{services.urls.storage()}"
+        )
     if _has_missing_role(role_defaults):
         steps.append(
-            "A model role has no default. Call list_provider_connections, then "
-            f"prepare_provider_connection or set_role_defaults. Models: {services.urls.models()}"
+            "A model role has no default: ask the user to set it on the Models screen: "
+            f"{services.urls.models()}"
         )
     if not steps:
         steps.append("Ready. Call get_knowledge_base to see what you can compare.")

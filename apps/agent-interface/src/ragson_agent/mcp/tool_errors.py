@@ -11,7 +11,6 @@ from ragson_agent.errors import (
     MissingInboxError,
     RagsonApiError,
     UnexpectedResponseError,
-    UnknownConnectionTypeError,
 )
 from ragson_agent.mcp.errors import (
     InvalidIndexReferenceError,
@@ -52,7 +51,6 @@ def api_errors_to_tool_errors() -> Generator[None]:
         UnexpectedResponseError,
         InvalidSweepError,
         MissingArgumentError,
-        UnknownConnectionTypeError,
         UnknownContenderError,
     ) as error:
         raise ToolError(str(error)) from error

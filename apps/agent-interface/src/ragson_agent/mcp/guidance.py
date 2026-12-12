@@ -45,8 +45,8 @@ def compare_rag_configurations(
             "8. End with results_url and a short answer to the goal: who wins on quality, "
             "latency and cost, and by how much over the baseline.",
             "",
-            "Never ask the user for a secret in the chat. For a connection that needs one, "
-            "prepare_provider_connection returns a command for the user's terminal.",
+            "Never ask the user for a secret in the chat. Models and stores are set in the "
+            "console.",
         ]
     )
 

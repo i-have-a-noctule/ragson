@@ -55,3 +55,21 @@ async def test_the_status_route_reports_the_tools_and_the_clients_that_called(
     assert report["mcp_url"] == "http://localhost:8765/mcp"
     assert {"get_status", "create_experiment"} <= tool_names
     assert [client["client_name"] for client in report["clients"]] == ["fastmcp"]
+
+
+async def test_no_tool_takes_a_secret(mcp_client):
+    async with mcp_client as client:
+        tools = await client.list_tools()
+
+    parameter_names = {
+        parameter for tool in tools for parameter in tool.input_schema.get("properties", {})
+    }
+    assert not {"secrets", "api_key", "password", "token"} & parameter_names
+
+
+async def test_models_and_stores_are_left_to_the_console(mcp_client):
+    async with mcp_client as client:
+        tool_names = {tool.name for tool in await client.list_tools()}
+
+    assert len(tool_names) == 19
+    assert not {name for name in tool_names if "provider" in name or "infrastructure" in name}
