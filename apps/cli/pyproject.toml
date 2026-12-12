@@ -1,6 +1,6 @@
 [project]
 name = "ragson-cli"
-version = "0.1.0"
+version = "0.2.0"
 description = "MCP server and CLI that let agents and people drive Ragson over its HTTP API"
 requires-python = ">=3.12"
 dependencies = [
