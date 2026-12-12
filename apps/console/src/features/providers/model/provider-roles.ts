@@ -10,6 +10,7 @@ export const ROLE_CAPABILITY: Record<ProviderRole, ProviderCapability> = {
 	llm: "llm",
 	judge_llm: "llm",
 	enrichment_llm: "llm",
+	chunk_context_llm: "llm",
 	embedding: "embedding",
 	decision: "decision",
 	rerank: "rerank",
@@ -26,6 +27,7 @@ export const ROLE_LABELS: Record<ProviderRole, string> = {
 	llm: "LLM",
 	judge_llm: "Evidence judge LLM",
 	enrichment_llm: "Enrichment LLM",
+	chunk_context_llm: "Chunk context LLM",
 	embedding: "Embedding",
 	decision: "Judge",
 	rerank: "Rerank",
@@ -35,13 +37,14 @@ export const PROVIDER_ROLES: ProviderRole[] = [
 	"llm",
 	"judge_llm",
 	"enrichment_llm",
+	"chunk_context_llm",
 	"embedding",
 	"decision",
 	"rerank",
 ];
 
 export const CAPABILITY_ROLES: Record<ProviderCapability, ProviderRole[]> = {
-	llm: ["llm", "judge_llm", "enrichment_llm"],
+	llm: ["llm", "judge_llm", "enrichment_llm", "chunk_context_llm"],
 	embedding: ["embedding"],
 	decision: ["decision"],
 	rerank: ["rerank"],

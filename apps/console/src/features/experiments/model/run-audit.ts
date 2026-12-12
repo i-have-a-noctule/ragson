@@ -23,6 +23,7 @@ export const AUDIT_DROP_LABELS: Record<AuditDropReason, string> = {
 	cut_by_top_k: "Cut by top_k",
 	below_minimum_score: "Below the minimum score",
 	judged_irrelevant: "Judged irrelevant",
+	same_parent: "Same parent as a kept passage",
 };
 
 /** The pipeline diagram kind of each audit stage, for the shared flow styles. */

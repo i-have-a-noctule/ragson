@@ -56,6 +56,7 @@ const minilm: LocalModelInfo = {
 	huggingface_url: "",
 	remote_code_accepted: false,
 	requires_remote_code: false,
+	supports_late_chunking: false,
 	size_is_approximate: false,
 	state: "ready",
 };

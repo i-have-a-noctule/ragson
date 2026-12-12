@@ -31,6 +31,8 @@ export function chunkSizeLimit(chunking: ChunkingConfig): number | null {
 			return chunking.chunk_size;
 		case "semantic":
 			return chunking.max_chunk_characters;
+		case "parent_child":
+			return chunking.child_chunk_characters;
 		default:
 			return null;
 	}

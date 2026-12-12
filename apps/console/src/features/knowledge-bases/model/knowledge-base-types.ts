@@ -15,6 +15,7 @@ export type ChunkerName = Schemas["ChunkerName"];
 export type ChunkerCatalog = Schemas["ChunkerCatalog"];
 export type ChunkingParameterSpec = ChunkerCatalog["parameters"][number];
 export type ChunkingConfig = IndexBuildRequest["chunking"];
+export type ChunkContextMode = Schemas["ChunkContextMode"];
 export type ChunkingPreview = Schemas["ChunkingPreview"];
 export type ChunkPreview = Schemas["ChunkPreview"];
 export type ChunkSizeBucket = Schemas["ChunkSizeBucket"];

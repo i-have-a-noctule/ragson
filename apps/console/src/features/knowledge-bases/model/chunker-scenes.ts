@@ -167,6 +167,24 @@ const RECURSIVE_CHUNKS: Record<string, UnitState> = {
 	"billing-paragraph": { chunks: [5] },
 };
 
+const RECURSIVE_UNITS: SceneUnit[] = [
+	heading("support", HEADING_SUPPORT),
+	prose("gold-platinum", GOLD_AND_PLATINUM),
+	heading("escalation", HEADING_ESCALATION),
+	prose("escalate", ESCALATE),
+	prose("decides", DECIDES),
+	heading("billing", HEADING_BILLING),
+	prose("billing-paragraph", BILLING_PARAGRAPH),
+];
+const RECURSIVE_RESULT_CHUNKS: ResultChunk[] = [
+	{ text: HEADING_SUPPORT },
+	{ text: GOLD_AND_PLATINUM },
+	{ text: HEADING_ESCALATION },
+	{ text: ESCALATE },
+	{ text: DECIDES },
+	{ text: [HEADING_BILLING, BILLING_PARAGRAPH].join(PARAGRAPH_BREAK) },
+];
+
 const recursiveExplainer: ChunkerExplainer = {
 	chunker: "recursive",
 	exampleParameters: `Chunk size ${RECURSIVE_LIMIT}, overlap 0`,
@@ -176,24 +194,9 @@ const recursiveExplainer: ChunkerExplainer = {
 	],
 	scene: {
 		layout: "rows",
-		units: [
-			heading("support", HEADING_SUPPORT),
-			prose("gold-platinum", GOLD_AND_PLATINUM),
-			heading("escalation", HEADING_ESCALATION),
-			prose("escalate", ESCALATE),
-			prose("decides", DECIDES),
-			heading("billing", HEADING_BILLING),
-			prose("billing-paragraph", BILLING_PARAGRAPH),
-		],
+		units: RECURSIVE_UNITS,
 		chunkCount: 6,
-		resultChunks: [
-			{ text: HEADING_SUPPORT },
-			{ text: GOLD_AND_PLATINUM },
-			{ text: HEADING_ESCALATION },
-			{ text: ESCALATE },
-			{ text: DECIDES },
-			{ text: [HEADING_BILLING, BILLING_PARAGRAPH].join(PARAGRAPH_BREAK) },
-		],
+		resultChunks: RECURSIVE_RESULT_CHUNKS,
 		steps: [
 			{
 				caption: "Start with the whole document",
@@ -605,6 +608,145 @@ const semanticExplainer: ChunkerExplainer = {
 	},
 };
 
+const PARENT_LIMIT = 240;
+const FIRST_PARENT_IDS = [
+	"support",
+	"gold-platinum",
+	"escalation",
+	"escalate",
+	"decides",
+];
+const FIRST_PARENT_LENGTH = joinedLength(
+	HEADING_SUPPORT,
+	GOLD_AND_PLATINUM,
+	HEADING_ESCALATION,
+	ESCALATION_PARAGRAPH,
+);
+const LAST_PARENT_LENGTH = joinedLength(HEADING_BILLING, BILLING_PARAGRAPH);
+const PARENT_CUT: Record<number, GapState> = {
+	4: { label: "next parent", isCut: true },
+};
+const PARENT_SIZES: Record<string, UnitState> = {
+	support: { label: `parent 1, ${FIRST_PARENT_LENGTH} characters` },
+	billing: { label: `parent 2, ${LAST_PARENT_LENGTH} characters` },
+};
+
+const parentChildExplainer: ChunkerExplainer = {
+	chunker: "parent_child",
+	exampleParameters: `Parent size ${PARENT_LIMIT}, child size ${RECURSIVE_LIMIT}, small for the example`,
+	watchOutFor: [
+		"The model reads more text for each match, so every answer costs more tokens.",
+		"A parent can hold more than one topic when the sections are short.",
+	],
+	resultNote:
+		"The search reads these small chunks. The model reads the parent around each match.",
+	scene: {
+		layout: "rows",
+		units: RECURSIVE_UNITS,
+		chunkCount: 6,
+		resultChunks: RECURSIVE_RESULT_CHUNKS,
+		steps: [
+			{
+				caption: "Split the document into parents",
+				detail: `Each parent is a large piece of at most ${PARENT_LIMIT} characters, cut on the same separators as the recursive split. This document gives two parents.`,
+				units: PARENT_SIZES,
+				gaps: PARENT_CUT,
+			},
+			{
+				caption: "Split each parent into children",
+				detail: `Each child has at most ${RECURSIVE_LIMIT} characters and no overlap. Only the children are embedded, so each vector stands for one precise fact.`,
+				units: RECURSIVE_CHUNKS,
+				gaps: PARENT_CUT,
+			},
+			{
+				caption: "The search matches one small child",
+				detail:
+					"The question is who decides on an escalation. One sentence answers it, and a small chunk matches it better than a long section.",
+				units: {
+					...RECURSIVE_CHUNKS,
+					decides: { chunks: [4], tone: "focus", label: "matched" },
+				},
+				gaps: PARENT_CUT,
+			},
+			{
+				caption: "The model reads its parent",
+				detail:
+					"The model gets the whole first parent, so it also knows what the decision is about. Two matches in one parent give that parent one time.",
+				units: {
+					...Object.fromEntries(
+						FIRST_PARENT_IDS.map((id): [string, UnitState] => [
+							id,
+							{ tone: "focus" },
+						]),
+					),
+					support: { tone: "focus", label: "sent to the model" },
+					billing: { tone: "dim" },
+					"billing-paragraph": { tone: "dim" },
+				},
+				gaps: PARENT_CUT,
+			},
+		],
+	},
+};
+
+const ONE_SENTENCE_PER_CHUNK: Record<string, UnitState> = Object.fromEntries(
+	SENTENCE_UNITS.map((unit, position) => [unit.id, { chunks: [position] }]),
+);
+
+const sentenceWindowExplainer: ChunkerExplainer = {
+	chunker: "sentence_window",
+	exampleParameters: "1 sentence on each side, small for the example",
+	watchOutFor: [
+		"One chunk per sentence makes a large index, and a contextual index then pays one call per sentence.",
+		"Tables, code and lists have no sentence ends, so they become long run-on chunks.",
+	],
+	resultNote:
+		"The search reads one sentence. The model reads the sentences around each match.",
+	scene: {
+		layout: "rows",
+		units: SENTENCE_UNITS,
+		chunkCount: SENTENCE_UNITS.length,
+		resultChunks: SENTENCE_UNITS.map((unit) => ({ text: unit.text })),
+		steps: [
+			{
+				caption: "Find sentence boundaries",
+				detail:
+					"A boundary is a full stop, question mark or exclamation mark followed by a space, or a blank line. Headings count as sentences too.",
+				units: {},
+				gaps: sentenceBoundaries(SENTENCE_UNITS.length),
+			},
+			{
+				caption: "Make one chunk for each sentence",
+				detail:
+					"Each sentence is embedded on its own, so its vector holds one idea and nothing else.",
+				units: ONE_SENTENCE_PER_CHUNK,
+				gaps: {},
+			},
+			{
+				caption: "The search matches one sentence",
+				detail:
+					"The question is who decides on an escalation, and one sentence answers it.",
+				units: {
+					...ONE_SENTENCE_PER_CHUNK,
+					decides: { chunks: [5], tone: "focus", label: "matched" },
+				},
+				gaps: {},
+			},
+			{
+				caption: "The model reads the window around it",
+				detail:
+					"The window adds one sentence on each side. Two matches that are close share one window.",
+				units: {
+					escalate: { tone: "focus" },
+					decides: { tone: "focus", label: "sent to the model" },
+					billing: { tone: "focus" },
+				},
+				gaps: {},
+			},
+		],
+	},
+};
+
 const WHOLE_DOCUMENT_CHUNK: Record<string, UnitState> = Object.fromEntries(
 	PARAGRAPH_UNITS.map((unit) => [unit.id, { chunks: [0] }]),
 );
@@ -645,6 +787,8 @@ export const CHUNKER_EXPLAINERS: Record<ChunkerName, ChunkerExplainer> = {
 	sentence: sentenceExplainer,
 	markdown_headings: markdownExplainer,
 	semantic: semanticExplainer,
+	parent_child: parentChildExplainer,
+	sentence_window: sentenceWindowExplainer,
 	whole_doc: wholeDocumentExplainer,
 };
 

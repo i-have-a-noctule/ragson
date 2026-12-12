@@ -1,5 +1,6 @@
 import { formatInt } from "@/shared/lib/format";
 import type {
+	ChunkContextMode,
 	ChunkerName,
 	ChunkingConfig,
 	IndexInfo,
@@ -32,7 +33,7 @@ export const CHUNKERS: ChunkerInfo[] = [
 	},
 	{
 		id: "sentence",
-		label: "Sentence window",
+		label: "Sentence groups",
 		summary:
 			"Groups consecutive sentences, so no sentence is ever cut in half.",
 		goodFor: "Prose and FAQs. Weak on tables, code and long lists.",
@@ -50,6 +51,21 @@ export const CHUNKERS: ChunkerInfo[] = [
 			"Embeds every sentence and cuts where the meaning shifts the most.",
 		goodFor:
 			"Documents that drift between topics. Slowest to build: one embedding per sentence.",
+	},
+	{
+		id: "parent_child",
+		label: "Parent-child",
+		summary:
+			"Searches small chunks, then gives the model the larger section around each match.",
+		goodFor:
+			"Precise facts inside long sections, such as manuals and policies.",
+	},
+	{
+		id: "sentence_window",
+		label: "Sentence window",
+		summary:
+			"Searches single sentences, then gives the model the sentences around each match.",
+		goodFor: "Dense prose. Makes the most chunks, so the build is slower.",
 	},
 	{
 		id: "whole_doc",
@@ -75,20 +91,32 @@ function describeChunker(config: ChunkingConfig): string {
 		case "fixed_size":
 			return `${chunkerInfo(config.chunker).label}, ${formatInt(config.chunk_size)} characters, ${formatInt(config.chunk_overlap)} overlap`;
 		case "sentence":
-			return `Sentence window, ${config.sentences_per_chunk} sentences, ${config.sentence_overlap} overlap`;
+			return `Sentence groups, ${config.sentences_per_chunk} sentences, ${config.sentence_overlap} overlap`;
 		case "markdown_headings":
 			return `Markdown sections, ${formatInt(config.min_section_characters)} character minimum`;
 		case "semantic":
 			return `Semantic, p${config.breakpoint_percentile}, buffer ${config.sentence_buffer_size}, ${formatInt(config.max_chunk_characters)} character maximum`;
+		case "parent_child":
+			return `Parent-child, ${formatInt(config.parent_chunk_characters)} and ${formatInt(config.child_chunk_characters)} characters`;
+		case "sentence_window":
+			return `Sentence window, ${config.window_sentences} sentences on each side`;
 		case "whole_doc":
 			return "Whole document";
 	}
 }
 
+const CHUNK_CONTEXT_DESCRIPTIONS: Record<ChunkContextMode, string> = {
+	none: "",
+	contextual: ", contextual",
+	late: ", late chunking",
+};
+
 export const describeChunking = (config: ChunkingConfig): string =>
-	config.include_breadcrumb
-		? `${describeChunker(config)}${BREADCRUMB_DESCRIPTION}`
-		: describeChunker(config);
+	[
+		describeChunker(config),
+		CHUNK_CONTEXT_DESCRIPTIONS[config.chunk_context],
+		config.include_breadcrumb ? BREADCRUMB_DESCRIPTION : "",
+	].join("");
 
 // Mirrors index_id_for and BREADCRUMB_INDEX_SUFFIX in
 // apps/server/src/ragson_server/application/indexes/service.py.
@@ -107,6 +135,10 @@ function chunkerIndexIdFor(config: ChunkingConfig): string {
 			return `sentence-${config.sentences_per_chunk}-${config.sentence_overlap}`;
 		case "markdown_headings":
 			return `markdown-headings-${config.min_section_characters}`;
+		case "parent_child":
+			return `parent-child-${config.parent_chunk_characters}-${config.child_chunk_characters}`;
+		case "sentence_window":
+			return `sentence-window-${config.window_sentences}`;
 		case "semantic":
 			return `semantic-p${config.breakpoint_percentile}-buffer${config.sentence_buffer_size}-max${config.max_chunk_characters}`;
 	}
@@ -118,7 +150,9 @@ export function indexIdFor(config: ChunkingConfig): string {
 	const breadcrumbSuffix = config.include_breadcrumb
 		? BREADCRUMB_INDEX_SUFFIX
 		: "";
-	return `${chunkerIndexIdFor(config)}${rowsSuffix}${breadcrumbSuffix}`;
+	const contextSuffix =
+		config.chunk_context === "none" ? "" : `-${config.chunk_context}`;
+	return `${chunkerIndexIdFor(config)}${rowsSuffix}${contextSuffix}${breadcrumbSuffix}`;
 }
 
 export function describeIndex(index: IndexInfo): string {

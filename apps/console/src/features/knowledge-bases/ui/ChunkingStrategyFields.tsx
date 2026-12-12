@@ -4,6 +4,7 @@ import { formatInt } from "@/shared/lib/format";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import {
+	BoxesIcon,
 	BrainCircuitIcon,
 	DocumentIcon,
 	HeadingIcon,
@@ -13,6 +14,7 @@ import {
 	RefreshIcon,
 	RulerIcon,
 	TextQuoteIcon,
+	TextSearchIcon,
 } from "@/shared/ui/icons";
 import { BooleanSetting, NumberSetting } from "@/shared/ui/SettingCard";
 import { CHUNKERS } from "../model/chunkers";
@@ -33,6 +35,8 @@ const CHUNKER_ICONS: Record<ChunkerName, IconComponent> = {
 	sentence: TextQuoteIcon,
 	markdown_headings: HeadingIcon,
 	semantic: BrainCircuitIcon,
+	parent_child: BoxesIcon,
+	sentence_window: TextSearchIcon,
 	whole_doc: DocumentIcon,
 };
 

@@ -39,6 +39,7 @@ const WHOLE_DOCUMENT_CHUNKING: ChunkingConfig = {
 	chunker: "whole_doc",
 	include_breadcrumb: false,
 	tabular_strategy: DEFAULT_TABULAR_STRATEGY,
+	chunk_context: "none",
 };
 const PERCENT = 100;
 const BAR_DECIMAL_PLACES = 1;

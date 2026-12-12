@@ -41,6 +41,7 @@ test("describes a database copy", () => {
 		prompts_copied: 2,
 		evaluators_copied: 3,
 		judge_prompts_copied: 1,
+		chunk_contexts_copied: 0,
 		started_at: "2026-01-01T00:00:00Z",
 	};
 	expect(describeCopy(copy)).toBe(

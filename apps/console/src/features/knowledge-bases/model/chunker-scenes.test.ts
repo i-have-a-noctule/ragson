@@ -23,6 +23,7 @@ test("says what the preview is waiting for", () => {
 			chunker: "semantic",
 			include_breadcrumb: false,
 			tabular_strategy: "table_profiles",
+			chunk_context: "none",
 			breakpoint_percentile: 95,
 			sentence_buffer_size: 1,
 			max_chunk_characters: 2000,
@@ -33,6 +34,7 @@ test("says what the preview is waiting for", () => {
 			chunker: "whole_doc",
 			include_breadcrumb: false,
 			tabular_strategy: "table_profiles",
+			chunk_context: "none",
 		}),
 	).toBe("Chunking the knowledge base.");
 });

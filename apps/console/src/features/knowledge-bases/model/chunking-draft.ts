@@ -1,6 +1,7 @@
 import { formatInt } from "@/shared/lib/format";
 import type { TabularStrategy } from "./knowledge-base-draft-types";
 import type {
+	ChunkContextMode,
 	ChunkerCatalog,
 	ChunkerName,
 	ChunkingConfig,
@@ -14,15 +15,17 @@ export type ChunkingDraft =
 
 export type ParameterDrafts = Record<string, string>;
 
-/** The settings every chunker takes: the breadcrumb and how the tables are read. */
+/** The settings every chunker takes: the breadcrumb, the table strategy and the search context. */
 type SharedChunking = Pick<
 	ChunkingConfig,
-	"include_breadcrumb" | "tabular_strategy"
+	"include_breadcrumb" | "tabular_strategy" | "chunk_context"
 >;
 export type ChunkerParameters = readonly ChunkingParameterSpec[];
 
 const OVERLAP_TOO_LARGE_MESSAGE =
 	"The overlap must be smaller than the chunk it overlaps.";
+const CHILD_TOO_LARGE_MESSAGE =
+	"The child chunk must be smaller than its parent.";
 const PARAMETERS_LOADING_MESSAGE =
 	"The chunking parameters are still loading from the server.";
 
@@ -113,6 +116,19 @@ function configFor(
 				max_chunk_characters: values.max_chunk_characters,
 				...shared,
 			};
+		case "parent_child":
+			return {
+				chunker,
+				parent_chunk_characters: values.parent_chunk_characters,
+				child_chunk_characters: values.child_chunk_characters,
+				...shared,
+			};
+		case "sentence_window":
+			return {
+				chunker,
+				window_sentences: values.window_sentences,
+				...shared,
+			};
 	}
 }
 
@@ -122,6 +138,7 @@ export function readChunkingDraft(
 	drafts: ParameterDrafts,
 	includeBreadcrumb: boolean,
 	tabularStrategy: TabularStrategy = DEFAULT_TABULAR_STRATEGY,
+	chunkContext: ChunkContextMode = "none",
 ): ChunkingDraft {
 	if (!parameters) {
 		return { ok: false, message: PARAMETERS_LOADING_MESSAGE, invalidKey: null };
@@ -136,9 +153,9 @@ export function readChunkingDraft(
 		}
 		parameterValues[spec.name] = parameterValue;
 	}
-	const isSentenceWindow = chunker === "sentence";
-	const overlapKey = isSentenceWindow ? "sentence_overlap" : "chunk_overlap";
-	const windowKey = isSentenceWindow ? "sentences_per_chunk" : "chunk_size";
+	const countsSentences = chunker === "sentence";
+	const overlapKey = countsSentences ? "sentence_overlap" : "chunk_overlap";
+	const windowKey = countsSentences ? "sentences_per_chunk" : "chunk_size";
 	const isOverlapTooLarge =
 		overlapKey in parameterValues &&
 		parameterValues[overlapKey] >= parameterValues[windowKey];
@@ -149,11 +166,23 @@ export function readChunkingDraft(
 			invalidKey: overlapKey,
 		};
 	}
+	const isChildTooLarge =
+		chunker === "parent_child" &&
+		parameterValues.child_chunk_characters >=
+			parameterValues.parent_chunk_characters;
+	if (isChildTooLarge) {
+		return {
+			ok: false,
+			message: CHILD_TOO_LARGE_MESSAGE,
+			invalidKey: "child_chunk_characters",
+		};
+	}
 	return {
 		ok: true,
 		chunking: configFor(chunker, parameterValues, {
 			include_breadcrumb: includeBreadcrumb,
 			tabular_strategy: tabularStrategy,
+			chunk_context: chunkContext,
 		}),
 	};
 }
