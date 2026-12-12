@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Iterator, Mapping, Sequence
-from typing import ClassVar
+from typing import ClassVar, final
 from urllib.parse import urlsplit
 
 from pydantic import JsonValue
@@ -90,13 +90,15 @@ class SearchEngineGateway(ABC):
     @abstractmethod
     def delete_index(self, index: str) -> None: ...
 
-    @abstractmethod
+    @final
     def write(self, index: str, documents: Sequence[SearchDocument]) -> tuple[str, ...]:
         """Returns the reason of each document that the engine rejected."""
+        return self._bulk(index_actions(index, documents))
 
-    @abstractmethod
+    @final
     def delete(self, index: str, document_ids: Sequence[str]) -> tuple[str, ...]:
         """Returns the reason of each failed deletion. A missing document is not a failure."""
+        return self._bulk(delete_actions(index, document_ids))
 
     @abstractmethod
     def refresh(self, index: str) -> None: ...
@@ -109,3 +111,7 @@ class SearchEngineGateway(ABC):
 
     @abstractmethod
     def scan(self, index: str, body: JsonObject) -> Iterator[SearchHit]: ...
+
+    @abstractmethod
+    def _bulk(self, actions: Iterator[JsonObject]) -> tuple[str, ...]:
+        """Returns the reason of each action that failed."""

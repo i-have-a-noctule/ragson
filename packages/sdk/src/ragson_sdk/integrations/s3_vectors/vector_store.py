@@ -26,6 +26,7 @@ from ragson_sdk.vector_stores.records import (
     STATUS_FIELD,
     TAGS_FIELD,
     TRUST_TIER_FIELD,
+    allowed_values_by_field,
     current_timestamp,
     stale_after_timestamp,
 )
@@ -100,14 +101,7 @@ def _chunk_from_vector(stored_vector: Mapping[str, Any]) -> Chunk:
 def _metadata_filter(concept_filter: ConceptFilter) -> JsonObject:
     conditions: list[JsonValue] = [
         {field_name: {"$in": list(allowed_values)}}
-        for field_name, allowed_values in (
-            (CONCEPT_TYPE_FIELD, concept_filter.concept_types),
-            (STATUS_FIELD, concept_filter.statuses),
-            (TRUST_TIER_FIELD, concept_filter.trust_tiers),
-            (ROOT_FOLDER_FIELD, concept_filter.root_folders),
-            (TAGS_FIELD, concept_filter.tags),
-        )
-        if allowed_values
+        for field_name, allowed_values in allowed_values_by_field(concept_filter).items()
     ]
     if concept_filter.exclude_stale:
         conditions.append({STALE_AFTER_TIMESTAMP_FIELD: {"$gt": current_timestamp()}})
@@ -168,7 +162,7 @@ class S3VectorsVectorStore(VectorStore):
 
     @override
     def _upsert(self, request: VectorUpsertRequest) -> None:
-        dimensions = _collection_dimensions(request)
+        dimensions = request.collection_dimensions
         if dimensions is None:
             return
         index_name = index_name_of(request.collection)
@@ -205,7 +199,7 @@ class S3VectorsVectorStore(VectorStore):
     def _fetch(self, request: ChunkFetchRequest) -> tuple[Chunk, ...]:
         stored_chunks = tuple(
             _chunk_from_vector(stored_vector)
-            for stored_vector in self._listed_vectors(request.collection, with_metadata=True)
+            for stored_vector in self._vectors_of_collection(request.collection, with_metadata=True)
         )
         if request.concept_paths is None:
             return stored_chunks
@@ -220,7 +214,7 @@ class S3VectorsVectorStore(VectorStore):
                 chunk=_chunk_from_vector(stored_vector),
                 vector=tuple(stored_vector["data"]["float32"]),
             )
-            for stored_vector in self._listed_vectors(
+            for stored_vector in self._vectors_of_collection(
                 collection, with_metadata=True, with_data=True
             )
         )
@@ -248,7 +242,7 @@ class S3VectorsVectorStore(VectorStore):
     @override
     def _describe_collection(self, collection: str) -> VectorCollection | None:
         manifest = self._read_manifest(collection)
-        chunk_count = sum(1 for _ in self._listed_vectors(collection))
+        chunk_count = sum(1 for _ in self._vectors_of_collection(collection))
         return VectorCollection(name=collection, chunk_count=chunk_count, manifest=manifest)
 
     @override
@@ -261,7 +255,7 @@ class S3VectorsVectorStore(VectorStore):
 
     @override
     def _list_collections(self) -> Sequence[str]:
-        return [str(entry["key"]) for entry in self._index_vectors(CATALOG_INDEX)]
+        return [str(entry["key"]) for entry in self._vectors_of_index(CATALOG_INDEX)]
 
     def _ensure_index(self, index_name: str, *, dimensions: int, unfiltered_field: str) -> None:
         try:
@@ -303,15 +297,15 @@ class S3VectorsVectorStore(VectorStore):
         for page in self._client.get_paginator("query_vectors").paginate(**query):
             yield from page["vectors"]
 
-    def _listed_vectors(
+    def _vectors_of_collection(
         self, collection: str, *, with_metadata: bool = False, with_data: bool = False
     ) -> Iterator[Mapping[str, Any]]:
         with _existing_collection(collection):
-            yield from self._index_vectors(
+            yield from self._vectors_of_index(
                 index_name_of(collection), with_metadata=with_metadata, with_data=with_data
             )
 
-    def _index_vectors(
+    def _vectors_of_index(
         self, index_name: str, *, with_metadata: bool = False, with_data: bool = False
     ) -> Iterator[Mapping[str, Any]]:
         pages = self._client.get_paginator("list_vectors").paginate(
@@ -342,9 +336,3 @@ class S3VectorsVectorStore(VectorStore):
                 {"key": collection, "data": {"float32": CATALOG_VECTOR}, "metadata": metadata}
             ],
         )
-
-
-def _collection_dimensions(request: VectorUpsertRequest) -> int | None:
-    if request.vectors:
-        return len(request.vectors[0])
-    return request.manifest.embedding_dimensions if request.manifest else None

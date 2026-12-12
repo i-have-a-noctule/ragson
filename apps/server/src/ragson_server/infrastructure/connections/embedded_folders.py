@@ -5,12 +5,12 @@ from ragson_server.infrastructure.connections.errors import InvalidConnectionCon
 
 EMBEDDED_STORES_DIRECTORY = Path("./data/stores")
 EMBEDDED_FOLDER_FIELD = "folder"
-FOLDER_NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,62}")
+FOLDER_NAME_PATTERN = re.compile(r"[a-z0-9][a-z0-9_-]{0,62}")
 
 
 def validated_folder_name(folder: str) -> str:
     """A name, never a path, so an embedded store cannot leave the stores directory."""
-    if FOLDER_NAME.fullmatch(folder) is None:
+    if FOLDER_NAME_PATTERN.fullmatch(folder) is None:
         raise InvalidConnectionConfigurationError(
             f"'{EMBEDDED_FOLDER_FIELD}' must be a name of 1 to 63 lowercase letters, digits, "
             "hyphens or underscores that starts with a letter or a digit"

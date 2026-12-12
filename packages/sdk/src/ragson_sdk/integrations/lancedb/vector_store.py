@@ -12,7 +12,7 @@ import lancedb
 import pyarrow
 from lancedb.table import Table
 
-from ragson_sdk.chunks.schemas import Chunk, ConceptFilter, root_folder_of
+from ragson_sdk.chunks.schemas import Chunk, ConceptFilter
 from ragson_sdk.core.schemas import JsonObject
 from ragson_sdk.tracing.base import TracingRuntime
 from ragson_sdk.vector_stores.base import VectorStore
@@ -32,8 +32,9 @@ from ragson_sdk.vector_stores.records import (
     STATUS_FIELD,
     TAGS_FIELD,
     TRUST_TIER_FIELD,
+    allowed_values_by_field,
     current_timestamp,
-    stale_after_timestamp,
+    filterable_fields_of,
 )
 from ragson_sdk.vector_stores.schemas import (
     ChunkDeletionRequest,
@@ -91,13 +92,7 @@ def _chunk_row(chunk: Chunk, vector: Sequence[float]) -> JsonObject:
     return {
         ID_FIELD: stable_point_id(chunk.chunk_id),
         VECTOR_FIELD: list(vector),
-        CONCEPT_PATH_FIELD: chunk.concept_path,
-        CONCEPT_TYPE_FIELD: chunk.concept.concept_type,
-        STATUS_FIELD: chunk.concept.status,
-        TRUST_TIER_FIELD: chunk.concept.trust_tier,
-        ROOT_FOLDER_FIELD: root_folder_of(chunk.concept_path),
-        TAGS_FIELD: list(chunk.concept.tags),
-        STALE_AFTER_TIMESTAMP_FIELD: stale_after_timestamp(chunk.concept),
+        **filterable_fields_of(chunk),
         CHUNK_FIELD: chunk.model_dump_json(),
     }
 
@@ -121,17 +116,11 @@ def _is_any_of(field_name: str, values: Sequence[str]) -> str:
 
 def _filter_sql(concept_filter: ConceptFilter) -> str:
     conditions = [
-        _is_any_of(field_name, allowed_values)
-        for field_name, allowed_values in (
-            (CONCEPT_TYPE_FIELD, concept_filter.concept_types),
-            (STATUS_FIELD, concept_filter.statuses),
-            (TRUST_TIER_FIELD, concept_filter.trust_tiers),
-            (ROOT_FOLDER_FIELD, concept_filter.root_folders),
-        )
-        if allowed_values
+        f"array_has_any({field_name}, [{_sql_texts(allowed_values)}])"
+        if field_name == TAGS_FIELD
+        else _is_any_of(field_name, allowed_values)
+        for field_name, allowed_values in allowed_values_by_field(concept_filter).items()
     ]
-    if concept_filter.tags:
-        conditions.append(f"array_has_any({TAGS_FIELD}, [{_sql_texts(concept_filter.tags)}])")
     if concept_filter.exclude_stale:
         conditions.append(f"{STALE_AFTER_TIMESTAMP_FIELD} > {current_timestamp()}")
     return " AND ".join(conditions)
@@ -177,7 +166,7 @@ class LanceDbVectorStore(VectorStore):
 
     @override
     def _upsert(self, request: VectorUpsertRequest) -> None:
-        dimensions = _collection_dimensions(request)
+        dimensions = request.collection_dimensions
         if dimensions is None:
             return
         table = self._connection.create_table(
@@ -293,9 +282,3 @@ class LanceDbVectorStore(VectorStore):
                 ],
             )
             catalog.optimize(cleanup_older_than=OLD_VERSION_LIFETIME)
-
-
-def _collection_dimensions(request: VectorUpsertRequest) -> int | None:
-    if request.vectors:
-        return len(request.vectors[0])
-    return request.manifest.embedding_dimensions if request.manifest else None

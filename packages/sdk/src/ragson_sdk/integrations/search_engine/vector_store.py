@@ -65,12 +65,6 @@ def _cosine_similarity(score: float) -> float:
     return 2 * score - 1
 
 
-def _index_dimensions(request: VectorUpsertRequest) -> int | None:
-    if request.vectors:
-        return len(request.vectors[0])
-    return request.manifest.embedding_dimensions if request.manifest else None
-
-
 @contextmanager
 def _existing_collection(collection: str) -> Generator[None, None, None]:
     try:
@@ -120,7 +114,7 @@ class SearchEngineVectorStore(VectorStore):
     @override
     def _upsert(self, request: VectorUpsertRequest) -> None:
         index = index_name_of(request.collection)
-        dimensions = _index_dimensions(request)
+        dimensions = request.collection_dimensions
         if dimensions is None:
             return
         if self._gateway.metadata_of(index) is None:

@@ -8,7 +8,7 @@ import grpc
 from pydantic import JsonValue
 from pymilvus import CollectionSchema, DataType, MilvusClient, MilvusException
 
-from ragson_sdk.chunks.schemas import Chunk, ConceptFilter, root_folder_of
+from ragson_sdk.chunks.schemas import Chunk, ConceptFilter
 from ragson_sdk.core.batching import batched
 from ragson_sdk.core.schemas import JsonObject
 from ragson_sdk.tracing.base import TracingRuntime
@@ -29,8 +29,9 @@ from ragson_sdk.vector_stores.records import (
     STATUS_FIELD,
     TAGS_FIELD,
     TRUST_TIER_FIELD,
+    allowed_values_by_field,
     current_timestamp,
-    stale_after_timestamp,
+    filterable_fields_of,
 )
 from ragson_sdk.vector_stores.schemas import (
     ChunkDeletionRequest,
@@ -127,13 +128,7 @@ def _chunk_row(chunk: Chunk, vector: Sequence[float]) -> JsonObject:
     return {
         ID_FIELD: stable_point_id(chunk.chunk_id),
         VECTOR_FIELD: list(vector),
-        CONCEPT_PATH_FIELD: chunk.concept_path,
-        STATUS_FIELD: chunk.concept.status,
-        TRUST_TIER_FIELD: chunk.concept.trust_tier,
-        ROOT_FOLDER_FIELD: root_folder_of(chunk.concept_path),
-        CONCEPT_TYPE_FIELD: chunk.concept.concept_type,
-        TAGS_FIELD: list(chunk.concept.tags),
-        STALE_AFTER_TIMESTAMP_FIELD: stale_after_timestamp(chunk.concept),
+        **filterable_fields_of(chunk),
         CHUNK_FIELD: _chunk_parts(chunk),
     }
 
@@ -144,26 +139,16 @@ def _chunk_from_row(row: Mapping[str, Any]) -> Chunk:
 
 def _filter_expression(concept_filter: ConceptFilter) -> tuple[str, JsonObject]:
     """The values travel apart from the expression, so a quote in a tag cannot change it."""
-    allowed_values_by_field = {
-        field_name: allowed_values
-        for field_name, allowed_values in (
-            (CONCEPT_TYPE_FIELD, concept_filter.concept_types),
-            (STATUS_FIELD, concept_filter.statuses),
-            (TRUST_TIER_FIELD, concept_filter.trust_tiers),
-            (ROOT_FOLDER_FIELD, concept_filter.root_folders),
-            (TAGS_FIELD, concept_filter.tags),
-        )
-        if allowed_values
-    }
+    constrained_fields = allowed_values_by_field(concept_filter)
     conditions = [
         f"ARRAY_CONTAINS_ANY({field_name}, {{{field_name}}})"
         if field_name == TAGS_FIELD
         else f"{field_name} in {{{field_name}}}"
-        for field_name in allowed_values_by_field
+        for field_name in constrained_fields
     ]
     parameters: JsonObject = {
         field_name: list(allowed_values)
-        for field_name, allowed_values in allowed_values_by_field.items()
+        for field_name, allowed_values in constrained_fields.items()
     }
     if concept_filter.exclude_stale:
         conditions.append(f"{STALE_AFTER_TIMESTAMP_FIELD} > {{{STALE_AFTER_TIMESTAMP_FIELD}}}")
@@ -189,19 +174,13 @@ class MilvusVectorStore(VectorStore):
         self, *, url: str, token: str | None = None, tracing: TracingRuntime | None = None
     ) -> None:
         super().__init__(tracing=tracing)
-        try:
+        with self._vendor_errors_wrapped("connect", VectorStoreOperationError):
             self._client = MilvusClient(uri=url, token=token or "", timeout=REQUEST_TIMEOUT_SECONDS)
-        except self.vendor_errors as error:
-            raise VectorStoreOperationError(
-                client=type(self).__name__, operation="connect", cause=str(error)
-            ) from error
-        try:
-            self._ensure_collection(CATALOG_NAME, _catalog_schema())
-        except self.vendor_errors as error:
-            self._client.close()
-            raise VectorStoreOperationError(
-                client=type(self).__name__, operation="connect", cause=str(error)
-            ) from error
+            try:
+                self._ensure_collection(CATALOG_NAME, _catalog_schema())
+            except self.vendor_errors:
+                self._client.close()
+                raise
 
     @override
     def _ping(self) -> bool:
@@ -209,7 +188,9 @@ class MilvusVectorStore(VectorStore):
 
     @override
     def _server_version(self) -> str | None:
-        return str(self._client.get_server_version()).removeprefix(VERSION_PREFIX)
+        return str(self._client.get_server_version(timeout=REQUEST_TIMEOUT_SECONDS)).removeprefix(
+            VERSION_PREFIX
+        )
 
     @override
     def _close(self) -> None:
@@ -217,7 +198,7 @@ class MilvusVectorStore(VectorStore):
 
     @override
     def _upsert(self, request: VectorUpsertRequest) -> None:
-        dimensions = _collection_dimensions(request)
+        dimensions = request.collection_dimensions
         if dimensions is None:
             return
         self._ensure_collection(request.collection, _chunk_schema(dimensions))
@@ -391,9 +372,3 @@ class MilvusVectorStore(VectorStore):
                     yield from page
             finally:
                 pages.close()
-
-
-def _collection_dimensions(request: VectorUpsertRequest) -> int | None:
-    if request.vectors:
-        return len(request.vectors[0])
-    return request.manifest.embedding_dimensions if request.manifest else None

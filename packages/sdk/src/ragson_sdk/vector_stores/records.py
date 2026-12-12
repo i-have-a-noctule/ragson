@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 
-from ragson_sdk.chunks.schemas import Chunk, ConceptAttributes, root_folder_of
-from ragson_sdk.core.schemas import FrozenModel
+from ragson_sdk.chunks.schemas import Chunk, ConceptAttributes, ConceptFilter, root_folder_of
+from ragson_sdk.core.schemas import FrozenModel, JsonObject
 
 RecordFieldValue = str | int | float | bool
 
@@ -66,6 +66,33 @@ def chunk_from_record(record: StoredChunkRecord) -> Chunk:
         content_hash=str(record.fields[CONTENT_HASH_FIELD]),
         concept=ConceptAttributes.model_validate_json(str(record.fields[CONCEPT_FIELD])),
     )
+
+
+def filterable_fields_of(chunk: Chunk) -> JsonObject:
+    concept = chunk.concept
+    return {
+        CONCEPT_PATH_FIELD: chunk.concept_path,
+        CONCEPT_TYPE_FIELD: concept.concept_type,
+        STATUS_FIELD: concept.status,
+        TRUST_TIER_FIELD: concept.trust_tier,
+        ROOT_FOLDER_FIELD: root_folder_of(chunk.concept_path),
+        TAGS_FIELD: list(concept.tags),
+        STALE_AFTER_TIMESTAMP_FIELD: stale_after_timestamp(concept),
+    }
+
+
+def allowed_values_by_field(concept_filter: ConceptFilter) -> dict[str, tuple[str, ...]]:
+    return {
+        field_name: allowed_values
+        for field_name, allowed_values in (
+            (CONCEPT_TYPE_FIELD, concept_filter.concept_types),
+            (STATUS_FIELD, concept_filter.statuses),
+            (TRUST_TIER_FIELD, concept_filter.trust_tiers),
+            (ROOT_FOLDER_FIELD, concept_filter.root_folders),
+            (TAGS_FIELD, concept_filter.tags),
+        )
+        if allowed_values
+    }
 
 
 def stale_after_timestamp(concept: ConceptAttributes) -> float:

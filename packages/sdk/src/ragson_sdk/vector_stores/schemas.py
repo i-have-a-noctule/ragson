@@ -76,6 +76,12 @@ class VectorUpsertRequest(FrozenModel):
             raise ValueError("every chunk needs exactly one vector")
         return self
 
+    @property
+    def collection_dimensions(self) -> int | None:
+        if self.vectors:
+            return len(self.vectors[0])
+        return self.manifest.embedding_dimensions if self.manifest else None
+
 
 class VectorQueryRequest(FrozenModel):
     collection: str

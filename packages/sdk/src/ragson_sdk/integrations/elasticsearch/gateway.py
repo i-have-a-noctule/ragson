@@ -1,5 +1,5 @@
 # pyright: reportUnknownMemberType=false
-from collections.abc import Generator, Iterator, Sequence
+from collections.abc import Generator, Iterator
 from contextlib import contextmanager
 from typing import ClassVar, override
 
@@ -15,12 +15,10 @@ from ragson_sdk.integrations.search_engine.gateway import (
     REQUEST_TIMEOUT_SECONDS,
     SCAN_PAGE_SIZE,
     SearchEngineGateway,
-    delete_actions,
     failure_reasons,
-    index_actions,
     url_with_port,
 )
-from ragson_sdk.integrations.search_engine.schemas import SearchDocument, SearchHit
+from ragson_sdk.integrations.search_engine.schemas import SearchHit
 
 ELASTICSEARCH_ERRORS = (ApiError, TransportError, ScanError)
 
@@ -91,14 +89,6 @@ class ElasticsearchGateway(SearchEngineGateway):
         self._client.indices.delete(index=index, ignore_unavailable=True)
 
     @override
-    def write(self, index: str, documents: Sequence[SearchDocument]) -> tuple[str, ...]:
-        return self._bulk(index_actions(index, documents))
-
-    @override
-    def delete(self, index: str, document_ids: Sequence[str]) -> tuple[str, ...]:
-        return self._bulk(delete_actions(index, document_ids))
-
-    @override
     def refresh(self, index: str) -> None:
         with _existing_index(index):
             self._client.indices.refresh(index=index)
@@ -123,6 +113,7 @@ class ElasticsearchGateway(SearchEngineGateway):
             for hit in scan(self._client, query=body, index=index, size=SCAN_PAGE_SIZE):
                 yield SearchHit(score=hit["_score"] or 0.0, source=hit["_source"])
 
+    @override
     def _bulk(self, actions: Iterator[JsonObject]) -> tuple[str, ...]:
         _, failed_items = bulk(
             self._client,
