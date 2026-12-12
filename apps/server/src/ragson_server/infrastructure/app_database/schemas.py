@@ -209,3 +209,8 @@ class SavedEvaluatorRecord(FrozenModel):
 class SavedJudgePromptRecord(FrozenModel):
     prompt: JudgePrompt
     updated_at: datetime
+
+
+class SavedChunkContext(FrozenModel):
+    context_key: str
+    context: str

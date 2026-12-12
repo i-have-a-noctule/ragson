@@ -438,6 +438,9 @@ class FakeProviderSelectionResolver:
     def resolve_language_model(self, selection: ProviderSelection | None) -> ResolvedRoleKey:
         return fake_role_key(selection, "fake-chat")
 
+    def resolve_chunk_context_llm(self) -> ResolvedRoleKey:
+        return fake_role_key(None, "fake-chat")
+
     def resolve_tool_calling_language_model(
         self, selection: ProviderSelection | None
     ) -> ResolvedRoleKey:

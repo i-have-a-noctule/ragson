@@ -6,7 +6,21 @@ from ragson_sdk.ingestion.schemas import IngestionRequest
 from ragson_sdk.testing.embeddings import deterministic_vector
 from ragson_sdk.testing.language_models import FAKE_ANSWER
 from ragson_sdk.vector_stores.schemas import ChunkFetchRequest
-from tests.conftest import DEMO_KNOWLEDGE_BASE_ID, TestHarness, build_harness, write_demo_bundle
+from ragson_server.application.indexes.chunk_contexts import AppDatabaseChunkContextCache
+from ragson_server.application.infrastructure.app_data import copy_app_data
+from ragson_server.application.providers.errors import MissingProviderRoleError
+from ragson_server.application.providers.role_schemas import ProviderRole
+from ragson_server.application.providers.schemas import ResolvedRoleKey
+from ragson_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
+from ragson_server.infrastructure.app_database.sql.chunk_contexts import KEYS_PER_QUERY
+from tests.conftest import (
+    DEMO_KNOWLEDGE_BASE_ID,
+    FakeProviderSelectionResolver,
+    TestHarness,
+    build_harness,
+    write_demo_bundle,
+)
+from tests.test_api_e2e import make_client, wait_for_index_builds
 
 CONTEXTUAL = RecursiveChunking(
     chunk_size=100, chunk_overlap=0, chunk_context=ChunkContextMode.CONTEXTUAL
@@ -82,3 +96,57 @@ def test_an_index_without_the_mode_keeps_its_fingerprint(tmp_path):
     ]
 
     assert digests[0] == digests[1] != digests[2]
+
+
+def test_the_preview_counts_the_calls_that_the_first_build_makes(tmp_path):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    client, harness = make_client(tmp_path)
+    chunking = CONTEXTUAL.model_dump(mode="json")
+    with client:
+        client.post(f"/knowledge-bases/{DEMO_KNOWLEDGE_BASE_ID}/ingest")
+        preview = client.post(
+            f"/knowledge-bases/{DEMO_KNOWLEDGE_BASE_ID}/chunking-preview",
+            json={"chunking": chunking},
+        ).json()
+        calls_before = len(harness.language_model.calls)
+        submitted = client.post(
+            f"/knowledge-bases/{DEMO_KNOWLEDGE_BASE_ID}/indexes", json={"chunking": chunking}
+        )
+        indexes = wait_for_index_builds(client, DEMO_KNOWLEDGE_BASE_ID)
+
+    assert submitted.status_code == 202, submitted.text
+    assert submitted.json()["index_id"] == "recursive-100-0-contextual"
+    assert {index["status"] for index in indexes} == {"ready"}
+    calls_of_the_build = len(harness.language_model.calls) - calls_before
+    assert preview["knowledge_base_summary"]["context_calls"] == calls_of_the_build > 0
+
+
+def test_a_contextual_build_without_a_model_is_refused(tmp_path, monkeypatch):
+    def no_model(_resolver: FakeProviderSelectionResolver) -> ResolvedRoleKey:
+        raise MissingProviderRoleError(role=ProviderRole.LLM)
+
+    monkeypatch.setattr(FakeProviderSelectionResolver, "resolve_chunk_context_llm", no_model)
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    client, _ = make_client(tmp_path)
+    with client:
+        refused = client.post(
+            f"/knowledge-bases/{DEMO_KNOWLEDGE_BASE_ID}/indexes",
+            json={"chunking": CONTEXTUAL.model_dump(mode="json")},
+        )
+
+    assert refused.status_code == 422, refused.text
+
+
+def test_the_app_database_keeps_the_contexts_and_a_copy_moves_them(tmp_path):
+    source = SqlAppDatabase.for_sqlite(database_path=tmp_path / "source.sqlite3")
+    target = SqlAppDatabase.for_sqlite(database_path=tmp_path / "target.sqlite3")
+    cache = AppDatabaseChunkContextCache(context_store=lambda: source.chunk_contexts)
+    keys = [f"key-{number}" for number in range(KEYS_PER_QUERY + 1)]
+    for key in keys:
+        cache.save(key, f"context of {key}")
+
+    counts = copy_app_data(source, target)
+
+    assert cache.load(keys[-1:]) == {keys[-1]: f"context of {keys[-1]}"}
+    assert counts.chunk_contexts_copied == len(keys)
+    assert target.chunk_contexts.load([*keys, "missing"]).keys() == set(keys)

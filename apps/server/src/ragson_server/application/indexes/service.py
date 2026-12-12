@@ -5,6 +5,7 @@ from functools import partial
 from typing import assert_never
 
 from ragson_sdk.chunking.schemas import (
+    ChunkContextMode,
     ChunkingConfig,
     FixedSizeChunking,
     MarkdownHeadingsChunking,
@@ -59,12 +60,15 @@ UNEXPECTED_BUILD_FAILURE = "index build stopped by an unexpected error; see serv
 INTERRUPTED_BUILD_FAILURE = "index build stopped by a server shutdown; it resumes on the next start"
 BREADCRUMB_INDEX_SUFFIX = "-breadcrumb"
 ROWS_AS_TEXT_INDEX_SUFFIX = "-rows"
+CONTEXTUAL_INDEX_SUFFIX = "-contextual"
 
 
 def index_id_for(chunking: ChunkingConfig) -> str:
     chunker_index_id = _chunker_index_id(chunking)
     if chunking.tabular_strategy is TabularStrategy.ROWS_AS_TEXT:
         chunker_index_id = f"{chunker_index_id}{ROWS_AS_TEXT_INDEX_SUFFIX}"
+    if chunking.chunk_context is ChunkContextMode.CONTEXTUAL:
+        chunker_index_id = f"{chunker_index_id}{CONTEXTUAL_INDEX_SUFFIX}"
     if chunking.include_breadcrumb:
         return f"{chunker_index_id}{BREADCRUMB_INDEX_SUFFIX}"
     return chunker_index_id

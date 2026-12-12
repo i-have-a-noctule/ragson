@@ -129,6 +129,13 @@ JUDGE_PROMPTS = Table(
     Column("updated_at", Text, nullable=False),
 )
 
+CHUNK_CONTEXTS = Table(
+    "chunk_contexts",
+    METADATA,
+    Column("context_key", Text, primary_key=True),
+    Column("context", Text, nullable=False),
+)
+
 LEGACY_METADATA = MetaData()
 
 LEGACY_EVALUATION_DATASETS = Table(

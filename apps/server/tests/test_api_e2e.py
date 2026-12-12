@@ -10,6 +10,8 @@ from typing import override
 from fastapi.testclient import TestClient
 
 from ragson_sdk.chunking.schemas import (
+    ChunkContextMode,
+    MarkdownHeadingsChunking,
     ParentChildChunking,
     RecursiveChunking,
     SentenceWindowChunking,
@@ -1311,6 +1313,14 @@ def test_breadcrumb_indexes_get_their_own_id():
 def test_the_parent_strategies_name_their_indexes_by_their_sizes():
     assert index_id_for(ParentChildChunking()) == "parent-child-2000-400"
     assert index_id_for(SentenceWindowChunking()) == "sentence-window-3"
+
+
+def test_a_contextual_index_puts_its_mode_before_the_breadcrumb():
+    contextual = MarkdownHeadingsChunking(chunk_context=ChunkContextMode.CONTEXTUAL)
+    with_breadcrumb = contextual.model_copy(update={"include_breadcrumb": True})
+
+    assert index_id_for(contextual) == "markdown-headings-200-contextual"
+    assert index_id_for(with_breadcrumb) == "markdown-headings-200-contextual-breadcrumb"
 
 
 def test_an_experiment_stores_its_own_parallel_runs(tmp_path):

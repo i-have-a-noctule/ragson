@@ -20,6 +20,7 @@ from ragson_server.infrastructure.app_database.schemas import (
     ExperimentSummary,
     McpClientRecord,
     PendingIndexBuild,
+    SavedChunkContext,
     SavedEvaluatorRecord,
     SavedJudgePromptRecord,
     SavedPromptRecord,
@@ -411,6 +412,34 @@ class JudgePromptStore(AppDatabaseRepository, ABC):
     def _delete(self, criterion: JudgeCriterion) -> None: ...
 
 
+class ChunkContextStore(AppDatabaseRepository, ABC):
+    """The contexts models wrote for chunks. It only grows: one row is about 300 bytes."""
+
+    @final
+    def load(self, keys: Sequence[str]) -> dict[str, str]:
+        with self._operation_errors_wrapped("load_chunk_contexts"):
+            return self._load(keys)
+
+    @final
+    def save(self, saved: SavedChunkContext) -> None:
+        with self._operation_errors_wrapped("save_chunk_context"):
+            self._save(saved)
+
+    @final
+    def iter_all(self) -> Iterator[SavedChunkContext]:
+        with self._operation_errors_wrapped("iter_chunk_contexts"):
+            yield from self._iter_all()
+
+    @abstractmethod
+    def _load(self, keys: Sequence[str]) -> dict[str, str]: ...
+
+    @abstractmethod
+    def _save(self, saved: SavedChunkContext) -> None: ...
+
+    @abstractmethod
+    def _iter_all(self) -> Iterator[SavedChunkContext]: ...
+
+
 class AppDatabase(ManagedClient):
     family: ClassVar[str] = "app_database"
     name: ClassVar[AppDatabaseName]
@@ -446,3 +475,7 @@ class AppDatabase(ManagedClient):
     @property
     @abstractmethod
     def judge_prompts(self) -> JudgePromptStore: ...
+
+    @property
+    @abstractmethod
+    def chunk_contexts(self) -> ChunkContextStore: ...
