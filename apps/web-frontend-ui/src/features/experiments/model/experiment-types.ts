@@ -1,3 +1,4 @@
+import type { EvaluatorChoice } from "@/features/evaluators";
 import type { ProviderSelections } from "@/features/providers";
 import type {
 	StrategyParameterOverrides,
@@ -91,6 +92,8 @@ export interface ExperimentDraft {
 	maxConcurrentRuns: number | null;
 	/** Attempts per model call; null keeps the default of the Models screen. */
 	providerMaxAttempts: number | null;
+	/** The evaluators that score every answer of every contender. */
+	evaluators: EvaluatorChoice[];
 }
 
 export type ExperimentRequestRead =

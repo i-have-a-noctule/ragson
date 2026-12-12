@@ -38,6 +38,7 @@ class DatabaseCopyTracker:
                     "testsets_copied": counts.testsets_copied,
                     "experiments_copied": counts.experiments_copied,
                     "prompts_copied": counts.prompts_copied,
+                    "evaluators_copied": counts.evaluators_copied,
                     "finished_at": datetime.now(UTC),
                 }
             )

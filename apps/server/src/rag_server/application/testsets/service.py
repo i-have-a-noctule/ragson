@@ -355,4 +355,5 @@ def evaluation_case(case: TestsetCase) -> EvaluationCase:
         question=case.question,
         expected_answer=case.expected_answer,
         expected_source_paths=case.expected_source_paths,
+        category=case.category,
     )

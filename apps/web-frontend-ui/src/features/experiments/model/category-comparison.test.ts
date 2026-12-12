@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import {
 	bestInRow,
 	type CategoryExperiment,
+	categoryEvaluatorColumns,
 	categoryMatrix,
 	categoryMetricColumn,
 	categoryWinRates,
@@ -121,4 +122,24 @@ test("the best cell follows the direction of the metric, and an unknown metric f
 		"correctness_probability",
 	);
 	expect(categoryMetricColumn("latency_ms").metric).toBe("latency_ms");
+});
+
+test("a custom metric is offered and kept when the experiment has its evaluator", () => {
+	const columns = categoryEvaluatorColumns([
+		{
+			source: "built_in",
+			evaluator_id: "concise",
+			name: "Concise",
+			description: "",
+			instruction: "{{answer}}",
+			pass_criterion: "Short.",
+			fail_criterion: "Long.",
+			version: "0123456789ab",
+		},
+	]);
+
+	expect(categoryMetricColumn("custom:concise", columns).label).toBe("Concise");
+	expect(categoryMetricColumn("custom:concise").metric).toBe(
+		"correctness_probability",
+	);
 });

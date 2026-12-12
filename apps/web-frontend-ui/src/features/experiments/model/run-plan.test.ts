@@ -3,8 +3,10 @@ import { expect, test } from "vitest";
 import {
 	describeModelCalls,
 	describeRunPlan,
+	describeScoringCalls,
 	modelCallEstimate,
 	runCountOf,
+	scoringCallsPerAnswer,
 } from "./run-plan";
 
 test("a run plan multiplies questions and contenders", () => {
@@ -27,7 +29,7 @@ test("a model call estimate adds every contender and one judge call per answer",
 			{ callsPerQuestion: 1, isUpperBound: false },
 			{ callsPerQuestion: 2, isUpperBound: false },
 		],
-		true,
+		scoringCallsPerAnswer(true, 0),
 	);
 	expect(estimate).toEqual({ total: 30 + 60 + 60, isUpperBound: false });
 	expect(describeModelCalls(estimate)).toBe("About 150 model calls");
@@ -36,11 +38,26 @@ test("a model call estimate adds every contender and one judge call per answer",
 test("an agentic contender makes the estimate an upper bound", () => {
 	expect(
 		describeModelCalls(
-			modelCallEstimate(
-				1,
-				[{ callsPerQuestion: 6, isUpperBound: true }],
-				false,
-			),
+			modelCallEstimate(1, [{ callsPerQuestion: 6, isUpperBound: true }], 0),
 		),
 	).toBe("Up to 6 model calls");
+});
+
+test("each evaluator adds one decision call per answer", () => {
+	const estimate = modelCallEstimate(
+		10,
+		[
+			{ callsPerQuestion: 0, isUpperBound: false },
+			{ callsPerQuestion: 0, isUpperBound: false },
+		],
+		scoringCallsPerAnswer(true, 2),
+	);
+	expect(estimate.total).toBe(60);
+	expect(describeScoringCalls(true, 2)).toBe(
+		", one judge call and 2 evaluator calls per answer included",
+	);
+	expect(describeScoringCalls(false, 1)).toBe(
+		", 1 evaluator call per answer included",
+	);
+	expect(describeScoringCalls(false, 0)).toBe("");
 });

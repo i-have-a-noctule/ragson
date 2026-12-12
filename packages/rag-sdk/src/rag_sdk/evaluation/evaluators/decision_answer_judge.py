@@ -1,5 +1,4 @@
 import json
-from collections.abc import Sequence
 from hashlib import sha256
 from typing import override
 
@@ -8,6 +7,7 @@ from rag_sdk.decisions.errors import DecisionFailedError
 from rag_sdk.decisions.schemas import DecisionQuestion, DecisionRequest
 from rag_sdk.evaluation.base import AnswerJudge
 from rag_sdk.evaluation.errors import AnswerJudgeError
+from rag_sdk.evaluation.evaluator_prompts import rendered_context
 from rag_sdk.evaluation.schemas import (
     AnswerJudgeName,
     AnswerJudgment,
@@ -16,7 +16,6 @@ from rag_sdk.evaluation.schemas import (
 )
 from rag_sdk.tracing.base import TracingRuntime
 
-NO_CONTEXT = "(no passages were retrieved)"
 PROMPT_VERSION_LENGTH = 12
 IGNORE_CITATIONS = (
     " Ignore the bracket citations in `answer`, like [concepts/hybrid.md], and a line that "
@@ -86,14 +85,6 @@ PROMPT_VERSION = sha256(
         [question.model_dump() for question in JUDGE_QUESTIONS.values()], sort_keys=True
     ).encode()
 ).hexdigest()[:PROMPT_VERSION_LENGTH]
-
-
-def rendered_context(context_texts: Sequence[str]) -> str:
-    if not context_texts:
-        return NO_CONTEXT
-    return "\n\n".join(
-        f"[{position}] {text}" for position, text in enumerate(context_texts, start=1)
-    )
 
 
 def asked_criteria(request: AnswerJudgmentRequest) -> tuple[JudgeCriterion, ...]:

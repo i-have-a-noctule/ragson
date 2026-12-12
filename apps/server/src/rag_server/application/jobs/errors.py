@@ -43,3 +43,10 @@ class ContenderCannotCallToolsError(ValueError):
             f"{contender_name} answers through the search tool, but {model} cannot call tools. "
             "Pick another language model for it, or inject the passages."
         )
+
+
+class CustomEvaluatorsNeedDecisionModelError(ValueError):
+    def __init__(self) -> None:
+        super().__init__(
+            "custom evaluators need a decision model; choose one for the decision role in Models"
+        )

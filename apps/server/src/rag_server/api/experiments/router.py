@@ -2,7 +2,7 @@ import asyncio
 from functools import partial
 from operator import itemgetter
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Body, Depends, Query, Response, status
 
 from rag_server.api.batch_deletion import BatchDeletion
 from rag_server.api.dependencies import (
@@ -10,10 +10,12 @@ from rag_server.api.dependencies import (
     ensure_query_enrichment_possible_or_http,
     ensure_strategies_available_or_http,
 )
+from rag_server.api.evaluators.dependencies import get_evaluator_library
 from rag_server.api.experiments.dependencies import (
     experiment_errors_to_http,
     get_execution_for_selections,
     get_experiment_execution,
+    planning_errors_to_http,
 )
 from rag_server.api.experiments.schemas import (
     EXPERIMENT_STATUS_URL_TEMPLATE,
@@ -21,9 +23,11 @@ from rag_server.api.experiments.schemas import (
     ExperimentBatchDeleteRequest,
     ExperimentRename,
     ExperimentSubmission,
+    RescoreRequest,
 )
 from rag_server.api.schemas import BatchDeleteResult
 from rag_server.api.testsets.dependencies import get_testset_service
+from rag_server.application.evaluators.service import EvaluatorLibraryService
 from rag_server.application.experiment_reports.schemas import (
     DuelReport,
     ExperimentReport,
@@ -259,13 +263,25 @@ async def rescore_experiment(
     store: ExperimentStore = Depends(get_experiment_store),
     execution_for: ExecutionForSelections = Depends(get_execution_for_selections),
     runtime: ExperimentRuntime = Depends(get_experiment_runtime),
+    evaluator_library: EvaluatorLibraryService = Depends(get_evaluator_library),
+    rescore: RescoreRequest | None = Body(default=None),
 ) -> ExperimentSubmission:
     with experiment_errors_to_http():
         experiment = await asyncio.to_thread(
             load_experiment, experiments_registry, store, experiment_id
         )
+    with planning_errors_to_http():
+        evaluators = (
+            None
+            if rescore is None or rescore.evaluators is None
+            else await asyncio.to_thread(
+                partial(evaluator_library.resolve, rescore.evaluators, kept=experiment.evaluators)
+            )
+        )
+    with experiment_errors_to_http():
         rescoring = submit_rescore_job(
             experiment,
+            evaluators=evaluators,
             execution_for=execution_for,
             runtime=runtime,
             experiments_registry=experiments_registry,

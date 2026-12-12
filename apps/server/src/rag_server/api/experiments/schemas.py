@@ -1,10 +1,19 @@
-from typing import Annotated
+from typing import Annotated, Self
 
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 from rag_sdk.core.schemas import FrozenModel
 from rag_server.api.schemas import BatchDeleteIds
-from rag_server.application.jobs.schemas import EXPERIMENT_NAME_MAXIMUM_LENGTH, JobStatus
+from rag_server.application.evaluators.schemas import (
+    REPEATED_EVALUATOR_MESSAGE,
+    EvaluatorChoice,
+    has_repeated_evaluators,
+)
+from rag_server.application.jobs.schemas import (
+    EXPERIMENT_NAME_MAXIMUM_LENGTH,
+    MAXIMUM_EVALUATORS,
+    JobStatus,
+)
 
 EXPERIMENT_STATUS_URL_TEMPLATE = "/experiments/{experiment_id}"
 
@@ -34,3 +43,15 @@ class ExperimentRename(FrozenModel):
             strip_whitespace=True, min_length=1, max_length=EXPERIMENT_NAME_MAXIMUM_LENGTH
         ),
     ]
+
+
+class RescoreRequest(BaseModel):
+    """None keeps the stored evaluators; a list, even an empty one, replaces them."""
+
+    evaluators: list[EvaluatorChoice] | None = Field(default=None, max_length=MAXIMUM_EVALUATORS)
+
+    @model_validator(mode="after")
+    def evaluators_are_unique(self) -> Self:
+        if self.evaluators is not None and has_repeated_evaluators(self.evaluators):
+            raise ValueError(REPEATED_EVALUATOR_MESSAGE)
+        return self

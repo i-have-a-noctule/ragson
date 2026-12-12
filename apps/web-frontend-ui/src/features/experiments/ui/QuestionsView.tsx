@@ -21,6 +21,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/shared/ui/table";
+import { evaluatorsOf } from "../model/custom-metrics";
 import type {
 	ExperimentDetailSearch,
 	RunAuditSearch,
@@ -290,6 +291,7 @@ export function QuestionsView({
 				contenders={contenders}
 				names={names}
 				rule={rule}
+				evaluators={evaluatorsOf(experiment)}
 				onClose={() => onSearch({ question: undefined })}
 			/>
 		</>

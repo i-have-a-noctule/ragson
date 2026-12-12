@@ -19,6 +19,7 @@ from rag_server.infrastructure.app_database.schemas import (
     ExperimentSummary,
     McpClientRecord,
     PendingIndexBuild,
+    SavedEvaluatorRecord,
     SavedPromptRecord,
     StoredExperiment,
     Testset,
@@ -338,6 +339,48 @@ class PromptStore(AppDatabaseRepository, ABC):
     def _delete(self, prompt_id: str) -> bool: ...
 
 
+class EvaluatorStore(AppDatabaseRepository, ABC):
+    @final
+    def save(self, evaluator: SavedEvaluatorRecord) -> None:
+        with self._operation_errors_wrapped("save_evaluator"):
+            self._save(evaluator)
+
+    @final
+    def find(self, evaluator_id: str) -> SavedEvaluatorRecord | None:
+        with self._operation_errors_wrapped("get_evaluator"):
+            return self._find(evaluator_id)
+
+    @final
+    def find_by_name(self, name: str) -> SavedEvaluatorRecord | None:
+        with self._operation_errors_wrapped("get_evaluator_by_name"):
+            return self._find_by_name(name)
+
+    @final
+    def list_all(self) -> tuple[SavedEvaluatorRecord, ...]:
+        with self._operation_errors_wrapped("list_evaluators"):
+            return tuple(self._list_all())
+
+    @final
+    def delete(self, evaluator_id: str) -> bool:
+        with self._operation_errors_wrapped("delete_evaluator"):
+            return self._delete(evaluator_id)
+
+    @abstractmethod
+    def _save(self, evaluator: SavedEvaluatorRecord) -> None: ...
+
+    @abstractmethod
+    def _find(self, evaluator_id: str) -> SavedEvaluatorRecord | None: ...
+
+    @abstractmethod
+    def _find_by_name(self, name: str) -> SavedEvaluatorRecord | None: ...
+
+    @abstractmethod
+    def _list_all(self) -> Sequence[SavedEvaluatorRecord]: ...
+
+    @abstractmethod
+    def _delete(self, evaluator_id: str) -> bool: ...
+
+
 class AppDatabase(ManagedClient):
     family: ClassVar[str] = "app_database"
     name: ClassVar[AppDatabaseName]
@@ -365,3 +408,7 @@ class AppDatabase(ManagedClient):
     @property
     @abstractmethod
     def prompts(self) -> PromptStore: ...
+
+    @property
+    @abstractmethod
+    def evaluators(self) -> EvaluatorStore: ...

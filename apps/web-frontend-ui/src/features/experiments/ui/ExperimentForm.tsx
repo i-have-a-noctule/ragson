@@ -2,6 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useBlocker, useNavigate } from "@tanstack/react-router";
 import { type SyntheticEvent, useRef, useState } from "react";
 import {
+	EvaluatorChecklist,
+	type EvaluatorChoice,
+} from "@/features/evaluators";
+import {
 	describeKnowledgeBaseChoice,
 	displayNameOf,
 	NO_INDEX_REASON,
@@ -53,6 +57,7 @@ import {
 	ListPlusIcon,
 	PlayIcon,
 	PlusIcon,
+	ScaleIcon,
 	TagIcon,
 	UsersIcon,
 } from "@/shared/ui/icons";
@@ -107,8 +112,10 @@ import {
 import {
 	describeModelCalls,
 	describeRunPlan,
+	describeScoringCalls,
 	modelCallEstimate,
 	runCountOf,
+	scoringCallsPerAnswer,
 } from "../model/run-plan";
 import { missingRunReasons, missingSetupReasons } from "../model/run-readiness";
 import { ContenderRow } from "./ContenderRow";
@@ -288,6 +295,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 		? readParallelRuns(parallelRunsDraft, loadedExecutionDefaults)
 		: null;
 	const [callAttemptsText, setCallAttemptsText] = useState<string | null>(null);
+	const [evaluators, setEvaluators] = useState<EvaluatorChoice[]>([]);
 	const defaultCallAttemptsText = loadedExecutionDefaults
 		? String(loadedExecutionDefaults.provider_max_attempts)
 		: "";
@@ -313,6 +321,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 			loadedExecutionDefaults && callAttempts?.ok
 				? callAttemptsOverride(callAttempts.value, loadedExecutionDefaults)
 				: null,
+		evaluators,
 	};
 	const modelsWithoutTools = useModelsWithoutTools(contenders);
 	const runPlan = { caseCount, contenderCount: contenders.length };
@@ -337,7 +346,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 				},
 			];
 		}),
-		correctnessJudge !== null,
+		scoringCallsPerAnswer(correctnessJudge !== null, evaluators.length),
 	);
 	const setupReasons = missingSetupReasons({
 		name,
@@ -362,7 +371,10 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 	// The draft is not saved, so leaving it asks first; starting the experiment leaves freely.
 	const hasStarted = useRef(false);
 	const hasDraft =
-		name.trim() !== "" || editedContenders !== null || step === "contenders";
+		name.trim() !== "" ||
+		editedContenders !== null ||
+		evaluators.length > 0 ||
+		step === "contenders";
 	const leaveBlocker = useBlocker({
 		shouldBlockFn: () => hasDraft && !hasStarted.current,
 		enableBeforeUnload: () => hasDraft && !hasStarted.current,
@@ -438,7 +450,10 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 							<span className="form-step-note" aria-live="polite">
 								<CpuIcon size={14} aria-hidden="true" />
 								{describeModelCalls(callEstimate)}
-								{correctnessJudge ? ", one judge call per answer included" : ""}
+								{describeScoringCalls(
+									correctnessJudge !== null,
+									evaluators.length,
+								)}
 								. Each one is paid at the price of its model.
 							</span>
 						)}
@@ -683,6 +698,28 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 										</p>
 									)}
 								</div>
+								<fieldset className="field experiment-setup-wide">
+									<legend className="field-label">
+										<ScaleIcon
+											className="field-label-icon"
+											aria-hidden="true"
+										/>
+										Evaluators
+									</legend>
+									<p className="hint">
+										Each evaluator scores every answer with one decision call.
+										Its scores are evidence next to Correct, never the verdict.
+									</p>
+									<EvaluatorChecklist
+										chosen={evaluators}
+										onChange={setEvaluators}
+										disabledReason={
+											correctnessJudge
+												? null
+												: "Evaluators need a decision model. Choose one for the decision role in Models."
+										}
+									/>
+								</fieldset>
 								{loadedExecutionDefaults && parallelRuns && callAttempts && (
 									<Collapsible className="experiment-setup-wide">
 										<CollapsibleTrigger>

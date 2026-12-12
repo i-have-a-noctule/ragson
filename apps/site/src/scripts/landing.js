@@ -476,9 +476,9 @@ const CHAT = [
 		who: "you",
 		text: "Turn the PDFs in my inbox into a knowledge base, index it, write a test set and compare Hybrid BM25 + rerank with Agentic. Send me the results.",
 	},
-	{ who: "agent", text: "Creating the knowledge base from the 24 files in your inbox.", tools: [["create_knowledge_base_draft", "files: 24"], ["publish_knowledge_base_draft", "name: finance-docs"]] },
+	{ who: "agent", text: "Creating the knowledge base from the 24 files in your inbox.", tools: [["upload_documents", "files: 24"], ["finish_draft", "action: publish"]] },
 	{ who: "agent", text: "Building the index with recursive chunks and BGE-M3 embeddings.", tools: [["build_index", "chunker: recursive · embedding: BGE-M3"]] },
-	{ who: "agent", text: "Writing a test set of 40 questions from the documents.", tools: [["generate_testset", "cases: 40"]] },
+	{ who: "agent", text: "Writing a test set of 40 questions from the documents.", tools: [["create_testset", "source: generate · cases: 40"]] },
 	{ who: "agent", text: "Running both contenders on the same 40 cases, with one judge for both.", tools: [["create_experiment", "contenders: 2 · cases: 40"]] },
 	{ who: "agent", summary: true },
 ];

@@ -192,3 +192,14 @@ class SavedPromptRecord(FrozenModel):
     text: str
     created_at: datetime
     updated_at: datetime
+
+
+class SavedEvaluatorRecord(FrozenModel):
+    evaluator_id: str
+    name: str
+    description: str
+    instruction: str
+    pass_criterion: str
+    fail_criterion: str
+    created_at: datetime
+    updated_at: datetime

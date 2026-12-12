@@ -5,6 +5,7 @@ from starlette.status import HTTP_503_SERVICE_UNAVAILABLE
 from rag_sdk.core.errors import ManagedClientOperationError
 from rag_server.api.auth.dependencies import require_admin
 from rag_server.api.auth.router import router as auth_router
+from rag_server.api.evaluators.router import router as evaluators_router
 from rag_server.api.experiments.router import router as experiments_router
 from rag_server.api.health import health_router
 from rag_server.api.infrastructure.router import router as infrastructure_router
@@ -32,6 +33,7 @@ CONSOLE_ROUTERS = (
     providers_router,
     infrastructure_router,
     prompts_router,
+    evaluators_router,
     mcp_router,
 )
 

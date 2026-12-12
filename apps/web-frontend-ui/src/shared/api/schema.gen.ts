@@ -89,6 +89,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/evaluators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Evaluators */
+        get: operations["list_evaluators_evaluators_get"];
+        put?: never;
+        /** Create Evaluator */
+        post: operations["create_evaluator_evaluators_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/evaluators/batch-delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Batch Delete Evaluators */
+        post: operations["batch_delete_evaluators_evaluators_batch_delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/evaluators/trial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Try Evaluator */
+        post: operations["try_evaluator_evaluators_trial_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/evaluators/{evaluator_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Evaluator */
+        get: operations["get_evaluator_evaluators__evaluator_id__get"];
+        /** Update Evaluator */
+        put: operations["update_evaluator_evaluators__evaluator_id__put"];
+        post?: never;
+        /** Delete Evaluator */
+        delete: operations["delete_evaluator_evaluators__evaluator_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/experiments": {
         parameters: {
             query?: never;
@@ -1383,6 +1454,19 @@ export interface components {
         };
         /** AnswerEvaluation */
         AnswerEvaluation: {
+            /** Custom Metric Errors */
+            custom_metric_errors?: {
+                [key: string]: string;
+            };
+            /** Custom Metric Reasons */
+            custom_metric_reasons?: {
+                [key: string]: string;
+            };
+            /** Custom Metrics */
+            custom_metrics?: {
+                [key: string]: number | null;
+            };
+            custom_usage?: components["schemas"]["ModelUsage"] | null;
             /**
              * Evaluation Errors
              * @default []
@@ -2108,6 +2192,11 @@ export interface components {
             /** Error */
             error?: string | null;
             /**
+             * Evaluators Copied
+             * @default 0
+             */
+            evaluators_copied: number;
+            /**
              * Experiments Copied
              * @default 0
              */
@@ -2382,6 +2471,8 @@ export interface components {
         EvaluationCase: {
             /** Case Id */
             case_id: string;
+            /** Category */
+            category?: string | null;
             /** Expected Answer */
             expected_answer: string;
             /**
@@ -2399,6 +2490,126 @@ export interface components {
             category?: string | null;
             /** Runs */
             runs: components["schemas"]["StrategyRun"][];
+        };
+        /** EvaluatorBatchDeleteRequest */
+        EvaluatorBatchDeleteRequest: {
+            /** Evaluator Ids */
+            evaluator_ids: string[];
+        };
+        /**
+         * EvaluatorChoice
+         * @description The evaluator an experiment asks for; the server stores a full copy of it.
+         */
+        EvaluatorChoice: {
+            /** Evaluator Id */
+            evaluator_id: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "built_in" | "saved";
+        };
+        /** EvaluatorEntry */
+        EvaluatorEntry: {
+            /** Description */
+            description: string;
+            /** Evaluator Id */
+            evaluator_id: string;
+            /** Fail Criterion */
+            fail_criterion: string;
+            /** Instruction */
+            instruction: string;
+            /** Name */
+            name: string;
+            /** Pass Criterion */
+            pass_criterion: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "built_in" | "saved";
+            /** Updated At */
+            updated_at: string | null;
+            /** Version */
+            version: string;
+        };
+        /** EvaluatorList */
+        EvaluatorList: {
+            /** Evaluators */
+            evaluators: components["schemas"]["EvaluatorEntry"][];
+            /** Variables */
+            variables: components["schemas"]["EvaluatorVariable"][];
+        };
+        /** EvaluatorTrial */
+        EvaluatorTrial: {
+            /** Cost Usd */
+            cost_usd: number | null;
+            /** Results */
+            results: components["schemas"]["EvaluatorTrialResult"][];
+        };
+        /** EvaluatorTrialAnswer */
+        EvaluatorTrialAnswer: {
+            /** Case Id */
+            case_id: string;
+            /** Contender Id */
+            contender_id: string;
+            /** Experiment Id */
+            experiment_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "answer";
+        };
+        /** EvaluatorTrialRequest */
+        EvaluatorTrialRequest: {
+            evaluator: components["schemas"]["EvaluatorWrite"];
+            /** Target */
+            target: components["schemas"]["EvaluatorTrialSamples"] | components["schemas"]["EvaluatorTrialAnswer"];
+        };
+        /** EvaluatorTrialResult */
+        EvaluatorTrialResult: {
+            /** Answer */
+            answer: string;
+            /** Label */
+            label: string;
+            /** Question */
+            question: string;
+            /** Reason */
+            reason: string;
+            /** Score */
+            score: number | null;
+        };
+        /** EvaluatorTrialSamples */
+        EvaluatorTrialSamples: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "samples";
+        };
+        /** EvaluatorVariable */
+        EvaluatorVariable: {
+            /** Description */
+            description: string;
+            /** Name */
+            name: string;
+        };
+        /** EvaluatorWrite */
+        EvaluatorWrite: {
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Fail Criterion */
+            fail_criterion: string;
+            /** Instruction */
+            instruction: string;
+            /** Name */
+            name: string;
+            /** Pass Criterion */
+            pass_criterion: string;
         };
         /** EvidenceJudgeParameters */
         EvidenceJudgeParameters: {
@@ -2668,6 +2879,8 @@ export interface components {
              * Format: date-time
              */
             created_at?: string;
+            /** Evaluators */
+            evaluators?: components["schemas"]["StoredEvaluator"][];
             execution_tuning: components["schemas"]["ExecutionTuning"];
             /** Experiment Id */
             experiment_id: string;
@@ -2751,6 +2964,8 @@ export interface components {
             case_ids?: string[] | null;
             /** Contenders */
             contenders: components["schemas"]["ContenderRequest"][];
+            /** Evaluators */
+            evaluators?: components["schemas"]["EvaluatorChoice"][];
             /** Knowledge Base Id */
             knowledge_base_id: string;
             /** Max Concurrent Runs */
@@ -3376,6 +3591,8 @@ export interface components {
         JudgeProvenance: {
             /** Cost Usd */
             cost_usd: number | null;
+            /** Evaluator Cost Usd */
+            evaluator_cost_usd?: number | null;
             /** Judged Answer Count */
             judged_answer_count: number;
             /** Model */
@@ -4320,6 +4537,14 @@ export interface components {
          * @enum {string}
          */
         RerankerKind: "model" | "decision";
+        /**
+         * RescoreRequest
+         * @description None keeps the stored evaluators; a list, even an empty one, replaces them.
+         */
+        RescoreRequest: {
+            /** Evaluators */
+            evaluators?: components["schemas"]["EvaluatorChoice"][] | null;
+        };
         /** RetrievedChunk */
         RetrievedChunk: {
             /** Breadcrumb */
@@ -4671,6 +4896,31 @@ export interface components {
             /** Server Version */
             server_version?: string | null;
             store_type: components["schemas"]["InfrastructureType"];
+        };
+        /** StoredEvaluator */
+        StoredEvaluator: {
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Evaluator Id */
+            evaluator_id: string;
+            /** Fail Criterion */
+            fail_criterion: string;
+            /** Instruction */
+            instruction: string;
+            /** Name */
+            name: string;
+            /** Pass Criterion */
+            pass_criterion: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "built_in" | "saved";
+            /** Version */
+            version: string;
         };
         /** StrategyParameterCatalog */
         StrategyParameterCatalog: {
@@ -5446,6 +5696,220 @@ export interface operations {
             };
         };
     };
+    list_evaluators_evaluators_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluatorList"];
+                };
+            };
+        };
+    };
+    create_evaluator_evaluators_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvaluatorWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluatorEntry"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    batch_delete_evaluators_evaluators_batch_delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvaluatorBatchDeleteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchDeleteResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    try_evaluator_evaluators_trial_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvaluatorTrialRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluatorTrial"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_evaluator_evaluators__evaluator_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                evaluator_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluatorEntry"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_evaluator_evaluators__evaluator_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                evaluator_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvaluatorWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluatorEntry"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_evaluator_evaluators__evaluator_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                evaluator_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_experiments_experiments_get: {
         parameters: {
             query?: {
@@ -5801,7 +6265,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RescoreRequest"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             202: {

@@ -24,9 +24,10 @@ from rag_sdk.conversion.schemas import DocumentFormat
 from rag_sdk.core.call_attempts import CallAttempts
 from rag_sdk.core.errors import RagSdkError
 from rag_sdk.core.progress import ProgressUpdate
-from rag_sdk.evaluation.base import AnswerJudge, HallucinationDetector
+from rag_sdk.evaluation.base import AnswerJudge, CustomEvaluator, HallucinationDetector
 from rag_sdk.evaluation.evaluators.answer_evaluator import AnswerEvaluator
 from rag_sdk.evaluation.evaluators.decision_answer_judge import DecisionAnswerJudge
+from rag_sdk.evaluation.evaluators.decision_custom_evaluator import DecisionCustomEvaluator
 from rag_sdk.graph_stores.base import GraphStore
 from rag_sdk.ingestion.pipeline import IngestionPipeline
 from rag_sdk.ingestion.schemas import IngestionConfig
@@ -532,6 +533,14 @@ def get_answer_judge(decision_key: ResolvedRoleKey | None) -> AnswerJudge | None
     )
 
 
+def get_custom_evaluator(decision_key: ResolvedRoleKey | None) -> CustomEvaluator | None:
+    if decision_key is None:
+        return None
+    return DecisionCustomEvaluator(
+        decision_model=get_provider_factory().decision_model(decision_key), tracing=get_tracing()
+    )
+
+
 def get_default_answer_judge() -> AnswerJudge | None:
     return get_answer_judge(get_provider_selection_resolver().resolve_decision(None))
 
@@ -572,6 +581,7 @@ def get_batch_execution(
         correctness_judge_configured=resolved.key.decision is not None,
         execution_tuning=get_execution_tuning(),
         vector_store=vector_store,
+        custom_evaluator=get_custom_evaluator(resolved.key.decision),
     )
 
 

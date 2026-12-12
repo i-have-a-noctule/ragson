@@ -1,9 +1,12 @@
+import type { StoredEvaluator } from "@/features/evaluators";
 import {
 	ENRICHMENT_COPY,
 	type EnrichmentStep,
 	type EnrichmentTechnique,
 } from "@/features/strategies";
+import { formatPercent } from "@/shared/lib/format";
 import { orderByCategory } from "./case-verdicts";
+import { customMetricLabel } from "./custom-metrics";
 import type {
 	EvaluationCaseResult,
 	Experiment,
@@ -191,6 +194,7 @@ export interface InspectedRun {
 	answer: string | null;
 	runError: string | null;
 	judgeRows: ScoreRow[];
+	evaluatorRows: ScoreRow[];
 	metricRows: ScoreRow[];
 	passages: PassageRow[];
 	stageTimes: StageTimeRow[];
@@ -247,6 +251,27 @@ function metricRowsOf(
 		.map(([metric, value]) => scoreRowOf(run, metric, value));
 }
 
+export const NOT_APPLICABLE_TEXT = "Not applicable";
+
+/** One row per custom evaluator: a percentage, Not applicable with its reason, or the error of its call. */
+export function evaluatorRowsOf(
+	run: StrategyRun,
+	evaluators: readonly StoredEvaluator[],
+): ScoreRow[] {
+	const evaluation = run.evaluation;
+	if (!evaluation) return [];
+	const customErrors = evaluation.custom_metric_errors ?? {};
+	return Object.entries(evaluation.custom_metrics ?? {}).map(
+		([metric, value]) => ({
+			metric,
+			label: customMetricLabel(metric, evaluators),
+			text: value == null ? NOT_APPLICABLE_TEXT : formatPercent(value),
+			reason: evaluation.custom_metric_reasons?.[metric] ?? null,
+			error: customErrors[metric] ?? null,
+		}),
+	);
+}
+
 const WHOLE_INDEX = "the whole index";
 const QUERY_SEPARATOR = " · ";
 
@@ -278,6 +303,7 @@ export function inspectedRun(
 	caseResult: EvaluationCaseResult,
 	contenderId: string,
 	rule: ScoringRule,
+	evaluators: readonly StoredEvaluator[] = [],
 ): InspectedRun | null {
 	const run = caseResult.runs.find(
 		(candidate) => candidate.contender_id === contenderId,
@@ -290,6 +316,7 @@ export function inspectedRun(
 		answer: result?.answer ?? null,
 		runError: run.error ?? run.evaluation_error ?? null,
 		judgeRows: judgeRowsOf(run, measured),
+		evaluatorRows: evaluatorRowsOf(run, evaluators),
 		metricRows: metricRowsOf(run, measured),
 		passages: (result?.chunks ?? []).map((chunk) => ({
 			chunkId: chunk.chunk_id,

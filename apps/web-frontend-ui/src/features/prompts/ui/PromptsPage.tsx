@@ -1,5 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { Tabs as TabsPrimitive } from "radix-ui";
+import { type ReactNode, useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { batchFailureMessage } from "@/shared/lib/batch-delete";
 import { formatDate, formatDateTime, formatInt } from "@/shared/lib/format";
@@ -18,6 +19,7 @@ import {
 	DocumentIcon,
 	PencilIcon,
 	PlusIcon,
+	ScaleIcon,
 	ScrollTextIcon,
 	TagIcon,
 	TrashIcon,
@@ -28,6 +30,13 @@ import { useDeletePrompts } from "../api/prompt-mutations";
 import { usePrompts } from "../api/prompt-queries";
 import { isSavedPrompt } from "../model/prompt-form";
 import type { PromptEntry } from "../model/prompt-types";
+import {
+	DEFAULT_PROMPTS_TAB,
+	isPromptsTab,
+	PROMPTS_TAB_TITLES,
+	type PromptsSearch,
+	type PromptsTab,
+} from "../model/prompts-tabs";
 
 const SOURCE_LABELS: Record<PromptEntry["source"], string> = {
 	built_in: "Built in",
@@ -81,8 +90,81 @@ const PROMPT_COLUMNS: DataTableColumn<PromptEntry>[] = [
 	},
 ];
 
-/** Level 1: the answer approaches, built in and saved, with the action that adds one. */
-export function PromptsPage() {
+interface PromptsPageProps {
+	search: PromptsSearch;
+	/** The Evaluators tab, passed in by the route because the evaluators feature depends on this one. */
+	evaluators: ReactNode;
+}
+
+/** Level 1: the answer approaches and the evaluators, each in its own underline tab. */
+export function PromptsPage({ search, evaluators }: PromptsPageProps) {
+	const navigate = useNavigate();
+	const tab = search.tab ?? DEFAULT_PROMPTS_TAB;
+	const showTab = (nextTab: PromptsTab) =>
+		void navigate({
+			to: "/prompts",
+			search: nextTab === DEFAULT_PROMPTS_TAB ? {} : { tab: nextTab },
+		});
+
+	return (
+		<div className="workspace-section">
+			<PageHeader
+				icon={ScrollTextIcon}
+				title="Prompts"
+				titleId="prompts-title"
+				description="How the answer model works toward its answer, and the evaluators that score every answer of an experiment."
+				actions={<NewRecordAction tab={tab} />}
+			/>
+			<TabsPrimitive.Root
+				value={tab}
+				onValueChange={(value) => {
+					if (isPromptsTab(value)) showTab(value);
+				}}
+				className="mcp-tabs"
+			>
+				<TabsPrimitive.List
+					className="view-tabs view-tabs-line"
+					aria-label="Prompts"
+				>
+					<TabsPrimitive.Trigger value="approaches" className="view-tab">
+						<ScrollTextIcon size={14} aria-hidden="true" />
+						{PROMPTS_TAB_TITLES.approaches}
+					</TabsPrimitive.Trigger>
+					<TabsPrimitive.Trigger value="evaluators" className="view-tab">
+						<ScaleIcon size={14} aria-hidden="true" />
+						{PROMPTS_TAB_TITLES.evaluators}
+					</TabsPrimitive.Trigger>
+				</TabsPrimitive.List>
+				<TabsPrimitive.Content value="approaches" className="mcp-tab">
+					<AnswerApproachesTab />
+				</TabsPrimitive.Content>
+				<TabsPrimitive.Content value="evaluators" className="mcp-tab">
+					{evaluators}
+				</TabsPrimitive.Content>
+			</TabsPrimitive.Root>
+		</div>
+	);
+}
+
+function NewRecordAction({ tab }: { tab: PromptsTab }) {
+	return (
+		<Button asChild variant="primary">
+			{tab === "evaluators" ? (
+				<Link to="/prompts/evaluators/new">
+					<PlusIcon size={14} aria-hidden="true" />
+					New evaluator
+				</Link>
+			) : (
+				<Link to="/prompts/new">
+					<PlusIcon size={14} aria-hidden="true" />
+					New prompt
+				</Link>
+			)}
+		</Button>
+	);
+}
+
+function AnswerApproachesTab() {
 	const navigate = useNavigate();
 	const prompts = usePrompts();
 	const deletePrompts = useDeletePrompts();
@@ -108,21 +190,7 @@ export function PromptsPage() {
 	};
 
 	return (
-		<div className="workspace-section">
-			<PageHeader
-				icon={ScrollTextIcon}
-				title="Prompts"
-				titleId="prompts-title"
-				description="How the answer model is told to work toward its answer. The answer rules stay the same for every approach."
-				actions={
-					<Button asChild variant="primary">
-						<Link to="/prompts/new">
-							<PlusIcon size={14} aria-hidden="true" />
-							New prompt
-						</Link>
-					</Button>
-				}
-			/>
+		<div className="section-stack">
 			{entries && (
 				<StatTiles label="Prompt totals">
 					<StatTile

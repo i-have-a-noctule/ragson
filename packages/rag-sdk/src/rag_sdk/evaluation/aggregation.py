@@ -72,6 +72,7 @@ def scorecard_values(scored_answer: ScoredAnswer) -> dict[ScorecardMetric, float
     measured_metrics: dict[ScorecardMetric, float | None] = {
         **evaluation.reference_free_metrics,
         **evaluation.reference_metrics,
+        **evaluation.custom_metrics,
     }
     return {
         **{name: value for name, value in measured_metrics.items() if value is not None},

@@ -113,6 +113,7 @@ def experiment_execution(
         lambda _selections, _vector_store_connection_id: execution,
         runtime,
         resolve_approach=lambda _choice: DIRECT_APPROACH,
+        resolve_evaluators=lambda _choices: (),
     )
 
 
@@ -391,6 +392,7 @@ def test_a_running_or_unanswered_experiment_cannot_be_rescored(tmp_path):
         with pytest.raises(ExperimentNotRescorableError, match=reason):
             submit_rescore_job(
                 experiment,
+                evaluators=None,
                 execution_for=harness.execution_for_selections,
                 runtime=ExperimentRuntime.build(worker_threads=1, runs_per_connection=1),
                 experiments_registry=JobRegistry(),
@@ -408,6 +410,7 @@ async def test_a_second_rescore_of_the_same_experiment_is_refused(tmp_path):
     with pytest.raises(ExperimentNotRescorableError, match="still running"):
         submit_rescore_job(
             experiment,
+            evaluators=None,
             execution_for=harness.execution_for_selections,
             runtime=ExperimentRuntime.build(worker_threads=1, runs_per_connection=1),
             experiments_registry=registry,

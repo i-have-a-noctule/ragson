@@ -1,9 +1,12 @@
 from pydantic import JsonValue
 
+from ragson_agent.mcp.schemas.evaluators import EvaluatorChoice
 from ragson_agent.mcp.schemas.experiments import ContenderInput, ExperimentInput
 
 
-def experiment_request_body(experiment: ExperimentInput) -> dict[str, JsonValue]:
+def experiment_request_body(
+    experiment: ExperimentInput, evaluators: list[EvaluatorChoice]
+) -> dict[str, JsonValue]:
     body: dict[str, JsonValue] = {
         "name": experiment.name,
         "knowledge_base_id": experiment.knowledge_base_id,
@@ -18,6 +21,8 @@ def experiment_request_body(experiment: ExperimentInput) -> dict[str, JsonValue]
         body["case_ids"] = list(experiment.case_ids)
     if experiment.max_concurrent_runs is not None:
         body["max_concurrent_runs"] = experiment.max_concurrent_runs
+    if evaluators:
+        body["evaluators"] = [evaluator.model_dump() for evaluator in evaluators]
     return body
 
 

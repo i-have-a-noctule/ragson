@@ -11,6 +11,7 @@ from rag_sdk.chunking.schemas import ChunkerName
 from rag_sdk.embedding_batches.base import EmbeddingBatchClient
 from rag_sdk.embeddings.base import EmbeddingModel
 from rag_sdk.evaluation.evaluators.answer_evaluator import AnswerEvaluator
+from rag_sdk.evaluation.evaluators.decision_custom_evaluator import DecisionCustomEvaluator
 from rag_sdk.ingestion.checkpoints import EmbeddingBatchCheckpoints
 from rag_sdk.ingestion.pipeline import IngestionPipeline
 from rag_sdk.ingestion.schemas import IngestionConfig, IngestionRequest
@@ -30,6 +31,7 @@ from rag_sdk.tracing.base import TracingRuntime
 from rag_sdk.tracing.noop import NoopTracingRuntime
 from rag_sdk.vector_stores.naming import lexical_collection_name_for
 from rag_server.api.auth.dependencies import require_admin
+from rag_server.api.evaluators.dependencies import get_default_custom_evaluator
 from rag_server.application.connections.schemas import ConnectionKey
 from rag_server.application.evaluation.factory import AnswerEvaluatorFactory
 from rag_server.application.execution.service import execute_query
@@ -245,6 +247,13 @@ class TestHarness:
         ).evaluator(embedding_model=self.embedding_model, judge=self.answer_judge)
 
     @property
+    def custom_evaluator(self) -> DecisionCustomEvaluator:
+        return DecisionCustomEvaluator(
+            decision_model=FakeDecisionModel(),
+            tracing=self.tracing,
+        )
+
+    @property
     def batch_execution(self) -> BatchExecution:
         return BatchExecution(
             strategy_factory=self.strategy_factory,
@@ -254,6 +263,7 @@ class TestHarness:
             correctness_judge_configured=True,
             execution_tuning=execution_tuning_from_settings(self.settings),
             vector_store=self.vector_store_target.provenance,
+            custom_evaluator=self.custom_evaluator,
         )
 
     @property
@@ -523,6 +533,7 @@ def install_app_overrides(
     app.dependency_overrides[get_experiment_store] = lambda: harness.app_database.experiments
     app.dependency_overrides[get_active_infrastructure_key] = lambda: FAKE_INFRASTRUCTURE_KEY
     app.dependency_overrides[get_provider_selection_resolver] = FakeProviderSelectionResolver
+    app.dependency_overrides[get_default_custom_evaluator] = lambda: harness.custom_evaluator
     app.dependency_overrides[get_strategy_factory] = lambda: harness.strategy_factory
     app.dependency_overrides[get_knowledge_base_loader] = lambda: harness.knowledge_base_loader
     app.dependency_overrides[get_lexical_store] = lambda: harness.lexical_store

@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import type { EvaluatorChoice } from "@/features/evaluators";
 
 import { api, dataOf } from "@/shared/api/client";
 import type { components } from "@/shared/api/schema.gen";
@@ -33,13 +34,15 @@ export function useSubmitExperiment() {
 	});
 }
 
+/** Null evaluators sends no body, so the server keeps the evaluators the experiment stored. */
 export function useRescoreExperiment(experimentId: string) {
 	const queryClient = useQueryClient();
 	return useMutation({
-		mutationFn: async () =>
+		mutationFn: async (evaluators: EvaluatorChoice[] | null) =>
 			dataOf(
 				await api.POST("/experiments/{experiment_id}/rescore", {
 					params: { path: { experiment_id: experimentId } },
+					...(evaluators !== null && { body: { evaluators } }),
 				}),
 			),
 		onSuccess: () =>

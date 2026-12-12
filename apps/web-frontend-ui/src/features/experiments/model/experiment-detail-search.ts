@@ -24,6 +24,8 @@ export const experimentDetailSearchSchema = z.object({
 	question: z.string().min(1).optional().catch(undefined),
 	/** The metric, or the winner pick, that the metric explainer drawer shows. */
 	explain: z.string().min(1).optional().catch(undefined),
+	/** The Re-score drawer is open. */
+	rescore: z.literal(1).optional().catch(undefined),
 });
 
 export type ExperimentDetailSearch = z.infer<

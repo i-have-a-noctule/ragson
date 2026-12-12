@@ -5,7 +5,7 @@ import {
 	GaugeIcon,
 	type IconComponent,
 	LayersIcon,
-	PlugIcon,
+	ScaleIcon,
 } from "@/shared/ui/icons";
 
 export interface ExamplePrompt {
@@ -21,6 +21,14 @@ export interface ExamplePromptGroup {
 }
 
 export const TEST_PROMPT = "Give me the main capabilities of the Ragson MCP";
+
+// The skill folders of ragson_agent; Claude Code shows each one as /ragson:<skill>.
+export const RAGSON_SKILLS: readonly string[] = [
+	"compare-configurations",
+	"build-knowledge-base",
+	"make-testset",
+	"read-experiment-result",
+];
 
 export const EXAMPLE_PROMPT_GROUPS: readonly ExamplePromptGroup[] = [
 	{
@@ -42,9 +50,9 @@ export const EXAMPLE_PROMPT_GROUPS: readonly ExamplePromptGroup[] = [
 			{
 				text: "Create a knowledge base from the files in my inbox and build its default index.",
 				tools: [
-					"list_inbox_files",
-					"create_knowledge_base_draft",
-					"publish_knowledge_base_draft",
+					"get_status",
+					"upload_documents",
+					"finish_draft",
 					"build_index",
 				],
 			},
@@ -57,7 +65,7 @@ export const EXAMPLE_PROMPT_GROUPS: readonly ExamplePromptGroup[] = [
 		prompts: [
 			{
 				text: "Generate a 20-question testset for the Support docs knowledge base.",
-				tools: ["generate_testset", "get_testset_generation"],
+				tools: ["create_testset", "get_job"],
 			},
 		],
 	},
@@ -68,11 +76,11 @@ export const EXAMPLE_PROMPT_GROUPS: readonly ExamplePromptGroup[] = [
 		prompts: [
 			{
 				text: "Compare simple, hybrid BM25 and hybrid with rerank on my latest testset.",
-				tools: ["list_architectures", "create_experiment"],
+				tools: ["get_catalog", "create_experiment"],
 			},
 			{
 				text: "Sweep top_k over 3, 5, 8 and 12 on the hybrid baseline.",
-				tools: ["create_parameter_sweep"],
+				tools: ["create_experiment"],
 			},
 		],
 	},
@@ -83,18 +91,18 @@ export const EXAMPLE_PROMPT_GROUPS: readonly ExamplePromptGroup[] = [
 		prompts: [
 			{
 				text: "Which contender won my last experiment, and why did it lose cases?",
-				tools: ["get_experiment", "list_experiment_cases", "get_duel"],
+				tools: ["get_experiment", "get_experiment_case", "compare"],
 			},
 		],
 	},
 	{
-		id: "models",
-		title: "Tune models",
-		icon: PlugIcon,
+		id: "evaluators",
+		title: "Score your own rule",
+		icon: ScaleIcon,
 		prompts: [
 			{
-				text: "Which models does each role use, and which local models are downloaded?",
-				tools: ["get_role_defaults", "list_local_models"],
+				text: "Write an evaluator that checks each answer names the policy number, and compare my contenders with it.",
+				tools: ["get_catalog", "save_evaluator", "create_experiment"],
 			},
 		],
 	},

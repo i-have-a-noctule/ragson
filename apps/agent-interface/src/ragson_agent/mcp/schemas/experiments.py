@@ -14,6 +14,7 @@ CONTENDER_ID_MAXIMUM_LENGTH = 64
 NAME_MAXIMUM_LENGTH = 120
 MAXIMUM_CONTENDERS = 12
 MAXIMUM_CONCURRENT_RUNS = 16
+MINIMUM_SWEEP_VALUES = 2
 
 
 class CaseFilter(StrEnum):
@@ -53,7 +54,7 @@ class ContenderInput(ToolOutput):
     index_id: str = "default"
     parameters: dict[str, JsonValue] = Field(
         default_factory=dict[str, JsonValue],
-        description="Only the changed parameters of this strategy, from list_architectures.",
+        description="Only the changed parameters of this strategy, from get_catalog.",
     )
     query_enrichment: dict[str, dict[str, JsonValue]] = Field(
         default_factory=dict[str, dict[str, JsonValue]],
@@ -63,7 +64,7 @@ class ContenderInput(ToolOutput):
     vector_store_connection_id: str | None = Field(
         default=None,
         description=(
-            "The vector store of the index, from list_indexes. Leave it out for the default "
+            "The vector store of the index, from get_knowledge_base. Leave it out for the default "
             "vector store."
         ),
     )
@@ -82,6 +83,21 @@ class ExperimentInput(ToolOutput):
     )
     case_ids: list[str] | None = Field(default=None, min_length=1)
     max_concurrent_runs: int | None = Field(default=None, ge=1, le=MAXIMUM_CONCURRENT_RUNS)
+
+
+class SweepInput(ToolOutput):
+    parameter: str = Field(
+        min_length=1,
+        description=(
+            "A parameter of the baseline strategy (top_k), or "
+            "query_enrichment.<technique>.<setting>."
+        ),
+    )
+    values: list[JsonValue] = Field(
+        min_length=MINIMUM_SWEEP_VALUES,
+        max_length=MAXIMUM_CONTENDERS,
+        description="One contender per value, named after it.",
+    )
 
 
 class ExperimentSummaryView(ApiReadModel):
@@ -106,19 +122,12 @@ class ExperimentSubmissionView(ApiReadModel):
 
 class RunProgressView(ApiReadModel):
     total_runs: int
+    finished_runs: int = 0
 
 
 class ReportProgressView(ApiReadModel):
-    progress: RunProgressView
-
-
-class ExperimentStarted(ToolOutput):
-    experiment_id: str
     status: str
-    run_count: int
-    tracking_url: str
-    results_url: str
-    next_step: str
+    progress: RunProgressView
 
 
 class ContenderLabel(ApiReadModel):

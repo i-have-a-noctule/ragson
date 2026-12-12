@@ -11,7 +11,7 @@ from rag_server.application.jobs.schemas import (
 
 
 def run_audit(experiment: Experiment, case_id: str, contender_id: str) -> RunAudit:
-    case_result, contender, run = _case_contender_and_run(experiment, case_id, contender_id)
+    case_result, contender, run = case_contender_and_run(experiment, case_id, contender_id)
     result = run.result
     return RunAudit(
         experiment_id=experiment.experiment_id,
@@ -29,7 +29,7 @@ def run_audit(experiment: Experiment, case_id: str, contender_id: str) -> RunAud
     )
 
 
-def _case_contender_and_run(
+def case_contender_and_run(
     experiment: Experiment, case_id: str, contender_id: str
 ) -> tuple[EvaluationCaseResult, Contender, StrategyRun]:
     case_result = next(

@@ -8,13 +8,17 @@ from rag_server.api.dependencies import (
     resolve_providers_or_http,
     vector_store_target_errors_to_http,
 )
+from rag_server.api.evaluators.dependencies import get_evaluator_library
 from rag_server.api.prompts.dependencies import get_prompt_library
+from rag_server.application.evaluators.errors import UnknownEvaluatorError
+from rag_server.application.evaluators.service import EvaluatorLibraryService
 from rag_server.application.experiment_reports.errors import ExperimentReportError
 from rag_server.application.indexes.stores import VectorStoreTargets
 from rag_server.application.infrastructure.schemas import StoreProvenance
 from rag_server.application.jobs.contenders import plan_experiment_execution
 from rag_server.application.jobs.errors import (
     ContenderCannotCallToolsError,
+    CustomEvaluatorsNeedDecisionModelError,
     ExperimentNotRescorableError,
     ExperimentStillRunningError,
     UnknownExperimentRunError,
@@ -61,7 +65,12 @@ CONFLICT_ERRORS = (
     ExperimentStillRunningError,
 )
 GONE_ERRORS = (UnreadableExperimentError,)
-UNPROCESSABLE_ERRORS = (ContenderCannotCallToolsError,)
+UNPROCESSABLE_ERRORS = (ContenderCannotCallToolsError, CustomEvaluatorsNeedDecisionModelError)
+PLANNING_ERRORS = (
+    UnknownAnswerApproachError,
+    UnknownEvaluatorError,
+    CustomEvaluatorsNeedDecisionModelError,
+)
 UNAVAILABLE_ERRORS = (AppDatabaseOperationError,)
 
 logger = get_logger(__name__)
@@ -91,23 +100,25 @@ def get_experiment_execution(
     stores_used: tuple[StoreProvenance, ...] = Depends(get_stores_used),
     generation_settings: GenerationSettingsService = Depends(get_generation_settings_service),
     approaches: PromptLibraryService = Depends(get_prompt_library),
+    evaluators: EvaluatorLibraryService = Depends(get_evaluator_library),
 ) -> ExperimentExecution:
-    with approach_errors_to_http():
+    with planning_errors_to_http():
         return plan_experiment_execution(
             request,
             execution_for,
             runtime,
             stores_used,
             resolve_approach=approaches.resolve,
+            resolve_evaluators=evaluators.resolve,
             default_temperatures=generation_settings.default_temperatures(),
         )
 
 
 @contextmanager
-def approach_errors_to_http() -> Generator[None, None, None]:
+def planning_errors_to_http() -> Generator[None, None, None]:
     try:
         yield
-    except UnknownAnswerApproachError as error:
+    except PLANNING_ERRORS as error:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)
         ) from error

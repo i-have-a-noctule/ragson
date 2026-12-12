@@ -7,8 +7,13 @@ from rag_sdk.strategies.schemas import (
     RankedRetrievalParameters,
     StrategyName,
 )
+from rag_server.application.evaluation.custom_scoring import CustomScoring
+from rag_server.application.evaluators.schemas import StoredEvaluator
 from rag_server.application.infrastructure.schemas import StoreProvenance
-from rag_server.application.jobs.errors import ContenderCannotCallToolsError
+from rag_server.application.jobs.errors import (
+    ContenderCannotCallToolsError,
+    CustomEvaluatorsNeedDecisionModelError,
+)
 from rag_server.application.jobs.runtime import ExperimentRuntime
 from rag_server.application.jobs.schemas import (
     ApproachResolver,
@@ -16,6 +21,7 @@ from rag_server.application.jobs.schemas import (
     Contender,
     ContenderExecution,
     ContenderRequest,
+    EvaluatorResolver,
     ExecutionForSelections,
     Experiment,
     ExperimentExecution,
@@ -77,9 +83,11 @@ def plan_experiment_execution(
     stores_used: tuple[StoreProvenance, ...] = (),
     *,
     resolve_approach: ApproachResolver,
+    resolve_evaluators: EvaluatorResolver,
     default_temperatures: DefaultTemperatures = DefaultTemperatures(),
 ) -> ExperimentExecution:
     shared_execution = execution_for(request.providers, None)
+    custom_scoring = custom_scoring_for(resolve_evaluators(request.evaluators), shared_execution)
     active_store = shared_execution.components.vector_store_connection_id
     executions_by_key = {(request.providers.model_dump_json(), active_store): shared_execution}
     contender_executions: list[ContenderExecution] = []
@@ -119,7 +127,17 @@ def plan_experiment_execution(
         contenders=tuple(contender_executions),
         runtime=runtime,
         stores_used=stores_used,
+        custom_scoring=custom_scoring,
     )
+
+
+def custom_scoring_for(
+    evaluators: tuple[StoredEvaluator, ...], shared_execution: BatchExecution
+) -> CustomScoring:
+    lacks_decision_model = bool(evaluators) and shared_execution.custom_evaluator is None
+    if lacks_decision_model:
+        raise CustomEvaluatorsNeedDecisionModelError()
+    return CustomScoring(evaluators=evaluators, custom_evaluator=shared_execution.custom_evaluator)
 
 
 def ensure_tool_calling(contenders: Iterable[Contender]) -> None:
@@ -153,7 +171,11 @@ def ensure_tool_calling(contenders: Iterable[Contender]) -> None:
 
 
 def plan_rescore_execution(
-    experiment: Experiment, shared_execution: BatchExecution, runtime: ExperimentRuntime
+    experiment: Experiment,
+    shared_execution: BatchExecution,
+    runtime: ExperimentRuntime,
+    *,
+    evaluators: tuple[StoredEvaluator, ...],
 ) -> ExperimentExecution:
     return ExperimentExecution(
         strategy_factory=shared_execution.strategy_factory,
@@ -164,6 +186,7 @@ def plan_rescore_execution(
         provider_selections=experiment.provider_selections,
         contenders=(),
         runtime=runtime,
+        custom_scoring=custom_scoring_for(evaluators, shared_execution),
     )
 
 

@@ -1,4 +1,4 @@
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from rag_sdk.answering.schemas import AnswerApproach
 from rag_sdk.core.schemas import DEFAULT_INDEX_ID
+from rag_sdk.evaluation.base import CustomEvaluator
 from rag_sdk.evaluation.evaluators.answer_evaluator import AnswerEvaluator
 from rag_sdk.evaluation.schemas import (
     AnswerEvaluation,
@@ -25,6 +26,13 @@ from rag_sdk.strategies.schemas import (
     StrategyParameterSet,
 )
 from rag_sdk.tracing.base import TracingRuntime
+from rag_server.application.evaluation.custom_scoring import NO_CUSTOM_SCORING, CustomScoring
+from rag_server.application.evaluators.schemas import (
+    REPEATED_EVALUATOR_MESSAGE,
+    EvaluatorChoice,
+    StoredEvaluator,
+    has_repeated_evaluators,
+)
 from rag_server.application.execution.tuning import ExecutionTuning
 from rag_server.application.infrastructure.schemas import StoreProvenance
 from rag_server.application.jobs.runtime import ExperimentRuntime
@@ -44,6 +52,7 @@ CONTENDER_ID_MAXIMUM_LENGTH = 64
 CONTENDER_ID_PATTERN = r"^[A-Za-z0-9_-]+$"
 CONTENDER_NAME_MAXIMUM_LENGTH = 120
 MAXIMUM_CONTENDERS = 12
+MAXIMUM_EVALUATORS = 8
 
 
 class JobStatus(StrEnum):
@@ -109,6 +118,15 @@ class ExperimentRequest(BaseModel):
     case_ids: list[str] | None = Field(default=None, min_length=1)
     max_concurrent_runs: int | None = Field(default=None, ge=1, le=MAXIMUM_CONCURRENT_RUNS)
     provider_max_attempts: int | None = Field(default=None, ge=1, le=MAXIMUM_PROVIDER_ATTEMPTS)
+    evaluators: list[EvaluatorChoice] = Field(
+        default_factory=list[EvaluatorChoice], max_length=MAXIMUM_EVALUATORS
+    )
+
+    @model_validator(mode="after")
+    def evaluators_are_unique(self) -> Self:
+        if has_repeated_evaluators(self.evaluators):
+            raise ValueError(REPEATED_EVALUATOR_MESSAGE)
+        return self
 
     @model_validator(mode="after")
     def contender_ids_are_unique(self) -> Self:
@@ -163,6 +181,7 @@ class JudgeProvenance(BaseModel):
     prompt_version: str
     judged_answer_count: int
     cost_usd: float | None
+    evaluator_cost_usd: float | None = None
 
 
 class Experiment(BaseModel):
@@ -183,6 +202,7 @@ class Experiment(BaseModel):
     scorecards: list[StrategyScorecard] = Field(default_factory=list)
     calibration: CalibrationReport | None = None
     judge: JudgeProvenance | None = None
+    evaluators: list[StoredEvaluator] = Field(default_factory=list[StoredEvaluator])
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     started_at: datetime | None = None
     finished_at: datetime | None = None
@@ -229,9 +249,11 @@ class BatchExecution:
     correctness_judge_configured: bool
     execution_tuning: ExecutionTuning
     vector_store: StoreProvenance | None = None
+    custom_evaluator: CustomEvaluator | None = None
 
 
 ApproachResolver = Callable[[AnswerApproachChoice | None], AnswerApproach]
+EvaluatorResolver = Callable[[Sequence[EvaluatorChoice]], tuple[StoredEvaluator, ...]]
 
 # The vector store connection id is None for the active vector store.
 ExecutionForSelections = Callable[[ProviderSelections, str | None], BatchExecution]
@@ -254,3 +276,4 @@ class ExperimentExecution:
     contenders: tuple[ContenderExecution, ...]
     runtime: ExperimentRuntime
     stores_used: tuple[StoreProvenance, ...] = ()
+    custom_scoring: CustomScoring = NO_CUSTOM_SCORING

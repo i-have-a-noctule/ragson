@@ -13,7 +13,6 @@ import {
 import { PERCENT_MAX } from "@/shared/lib/progress";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
-import { ConfirmButton } from "@/shared/ui/ConfirmButton";
 import {
 	ActivityIcon,
 	ClockIcon,
@@ -28,13 +27,18 @@ import { PageHeader } from "@/shared/ui/PageHeader";
 import { ProgressBar } from "@/shared/ui/ProgressBar";
 import { StatTile, StatTiles } from "@/shared/ui/StatTile";
 import { StatusPill } from "@/shared/ui/StatusPill";
-import { useRescoreExperiment } from "../api/experiment-mutations";
 import {
 	experimentQueryOptions,
 	experimentReportQueryOptions,
 	useExperiments,
 } from "../api/experiment-queries";
 import { contenderNamesOf } from "../model/contender-labels";
+import {
+	customMetricLabel,
+	evaluatorOfMetric,
+	evaluatorsOf,
+	isCustomMetric,
+} from "../model/custom-metrics";
 import type { ExperimentDetailSearch } from "../model/experiment-detail-search";
 import {
 	EXPERIMENT_STATUS_PILLS,
@@ -65,6 +69,7 @@ import { MetricExplainerDrawer } from "./MetricExplainerDrawer";
 import { OverviewView } from "./OverviewView";
 import { QuestionsView } from "./QuestionsView";
 import { ReportGate } from "./ReportGate";
+import { RescoreDrawer } from "./RescoreDrawer";
 import { ResultTabs } from "./ResultTabs";
 import { ScoreboardView } from "./ScoreboardView";
 import { SetupView } from "./SetupView";
@@ -224,7 +229,6 @@ export function ExperimentDetail({
 	const experiments = useExperiments();
 	const testsets = useTestsets();
 	const knowledgeBases = useKnowledgeBases();
-	const rescore = useRescoreExperiment(experimentId);
 	const view = search.view ?? DEFAULT_RESULT_VIEW;
 	const updateSearch = (next: Partial<ExperimentDetailSearch>) =>
 		void navigate({
@@ -236,7 +240,9 @@ export function ExperimentDetail({
 	const openExplainer = (topic: string) => updateSearch({ explain: topic });
 	// A drawer never opens over another drawer, even when a shared link names both.
 	const isOtherDrawerOpen =
-		search.question !== undefined || search.duel !== undefined;
+		search.question !== undefined ||
+		search.duel !== undefined ||
+		search.rescore !== undefined;
 	const compareWith = (otherExperimentId: string) =>
 		void navigate({
 			to: "/experiments/$experimentId",
@@ -286,6 +292,16 @@ export function ExperimentDetail({
 	const scoredAnswers = cases
 		.flatMap((caseResult) => caseResult.runs)
 		.filter((run) => run.status === "done").length;
+	const evaluators = evaluatorsOf(experiment);
+	const explainedCustomMetric =
+		search.explain !== undefined &&
+		!isOtherDrawerOpen &&
+		isCustomMetric(search.explain)
+			? {
+					label: customMetricLabel(search.explain, evaluators),
+					evaluator: evaluatorOfMetric(search.explain, evaluators),
+				}
+			: null;
 	const facts = [
 		knowledgeBase
 			? displayNameOf(knowledgeBase)
@@ -320,25 +336,18 @@ export function ExperimentDetail({
 								onCompare={compareWith}
 							/>
 						)}
-						<ConfirmButton
-							variant="secondary"
-							labelIcon={RefreshIcon}
-							label="Re-score"
-							confirmLabel={`Re-score ${counted(scoredAnswers, "answer", "answers")}`}
-							confirmNote={`The judge${experiment.judge ? ` ${experiment.judge.model}` : ""} scores every stored answer again, at its usual cost.`}
-							disabled={isActive || rescore.isPending}
-							onConfirm={async () => {
-								await rescore.mutateAsync();
-							}}
-						/>
+						<Button
+							type="button"
+							variant="quiet"
+							disabled={isActive}
+							onClick={() => updateSearch({ rescore: 1 })}
+						>
+							<RefreshIcon size={14} aria-hidden="true" />
+							Re-score
+						</Button>
 					</>
 				}
 			/>
-			{rescore.isError && (
-				<Alert>
-					{messageOf(rescore.error, "Could not start the re-score.")}
-				</Alert>
-			)}
 			{experiment.rescore_error && !isActive && (
 				<Alert>
 					<span>The last re-score failed, so the previous scores stay.</span>
@@ -436,12 +445,25 @@ export function ExperimentDetail({
 					<ExperimentDetailsView experiment={experiment} rule={rule} />
 				)}
 			</ResultTabs>
+			<RescoreDrawer
+				isOpen={
+					search.rescore !== undefined &&
+					search.question === undefined &&
+					search.duel === undefined
+				}
+				experiment={experiment}
+				answerCount={scoredAnswers}
+				onClose={() => updateSearch({ rescore: undefined })}
+			/>
 			<MetricExplainerDrawer
 				topic={
-					search.explain === undefined || isOtherDrawerOpen
+					search.explain === undefined ||
+					isOtherDrawerOpen ||
+					isCustomMetric(search.explain)
 						? null
 						: explainedTopicOf(search.explain)
 				}
+				customMetric={explainedCustomMetric}
 				onTopicChange={openExplainer}
 				onClose={() => updateSearch({ explain: undefined })}
 			/>

@@ -20,3 +20,58 @@
 	gap: var(--spacing-16);
 	max-width: 760px;
 }
+
+/* The placeholders a click inserts into the instruction of an evaluator. */
+.evaluator-variables {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--spacing-4) var(--spacing-12);
+}
+
+.evaluator-criterion {
+	margin: 0;
+	max-width: 760px;
+	color: var(--text-body);
+}
+
+/* The scores of an evaluator trial: one row per answer, the label, the score and the answer. */
+.evaluator-trial-results {
+	display: grid;
+	gap: var(--spacing-8);
+	max-width: 760px;
+}
+
+.evaluator-trial-result {
+	display: grid;
+	grid-template-columns: minmax(120px, max-content) 64px minmax(0, 1fr);
+	gap: var(--spacing-12);
+	align-items: baseline;
+	padding-bottom: var(--spacing-8);
+	border-bottom: 1px solid var(--border-hairline);
+}
+
+.evaluator-trial-label {
+	color: var(--text-strong);
+}
+
+.evaluator-trial-answer {
+	overflow: hidden;
+	color: var(--text-muted);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* The evaluators an experiment picks: option rows on the form, no frame around the list. */
+.evaluator-checklist {
+	display: grid;
+	gap: var(--spacing-8);
+	justify-items: start;
+}
+
+.evaluator-checklist .option {
+	width: 100%;
+}
+
+.setup-evaluator {
+	display: block;
+}

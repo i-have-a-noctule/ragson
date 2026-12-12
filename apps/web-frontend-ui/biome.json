@@ -66,17 +66,13 @@
 			}
 		},
 		{
-			"includes": [
-				"**/src/shared/styles/**"
-			],
+			"includes": ["**/src/shared/styles/**"],
 			"linter": {
 				"enabled": false
 			}
 		},
 		{
-			"includes": [
-				"**/src/shared/ui/icons/**"
-			],
+			"includes": ["**/src/shared/ui/icons/**"],
 			"linter": {
 				"rules": {
 					"style": {
