@@ -58,6 +58,7 @@ class InfrastructureType(StrEnum):
     PINECONE = "pinecone"
     ELASTICSEARCH = "elasticsearch"
     OPENSEARCH = "opensearch"
+    MILVUS = "milvus"
     SQLITE = "sqlite"
     POSTGRES = "postgres"
     NEO4J = "neo4j"

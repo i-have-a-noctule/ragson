@@ -158,6 +158,16 @@ def _build_vector_store(
                 password=credentials.value("password"),
                 tracing=tracing,
             )
+        case InfrastructureType.MILVUS:
+            from ragson_sdk.integrations.milvus.vector_store import (  # noqa: PLC0415
+                MilvusVectorStore,
+            )
+
+            return MilvusVectorStore(
+                url=_required_value(credentials, "url"),
+                token=credentials.value("token"),
+                tracing=tracing,
+            )
         case _:
             raise _unsupported_kind(credentials, InfrastructureKind.VECTOR_STORE)
 

@@ -12,6 +12,7 @@ OPTIONAL_STORES=(
 	"WEAVIATE_URL|weaviate|WEAVIATE_URL=http://weaviate:8080"
 	"ELASTICSEARCH_URL|elasticsearch|ELASTICSEARCH_URL=http://elasticsearch:9200"
 	"OPENSEARCH_URL|opensearch|OPENSEARCH_URL=http://opensearch:9200"
+	"MILVUS_URL|milvus|MILVUS_URL=http://milvus:19530"
 )
 
 value_of() {

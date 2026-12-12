@@ -243,6 +243,27 @@ _INFRASTRUCTURE_SPECS = (
         minimum_server_version="3.0",
     ),
     InfrastructureTypeSpec(
+        infrastructure_type=InfrastructureType.MILVUS,
+        kind=InfrastructureKind.VECTOR_STORE,
+        display_name="Milvus",
+        credential_fields=(
+            _field(
+                "url",
+                "URL",
+                URL,
+                required=True,
+                # Not MILVUS_URI: pymilvus reads that variable itself when Python imports it.
+                environment_variable="MILVUS_URL",
+                placeholder="http://localhost:19530",
+            ),
+            _field("token", "Token", SECRET, required=False, environment_variable="MILVUS_TOKEN"),
+        ),
+        environment_activation_variable_sets=(("MILVUS_URL",),),
+        documentation_url="https://milvus.io/docs",
+        server_product="Milvus",
+        minimum_server_version="3.0",
+    ),
+    InfrastructureTypeSpec(
         infrastructure_type=InfrastructureType.SQLITE,
         kind=InfrastructureKind.DATABASE,
         display_name="SQLite",

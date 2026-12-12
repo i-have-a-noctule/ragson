@@ -113,6 +113,30 @@ services:
       retries: 10
       start_period: 60s
 
+  # One container: etcd runs inside it and the data stays on the local disk.
+  milvus:
+    image: milvusdb/milvus:v3.0.7
+    container_name: rag-milvus
+    profiles: ["milvus"]
+    command: ["milvus", "run", "standalone"]
+    user: "0:0"
+    security_opt: ["seccomp:unconfined"]
+    environment:
+      DEPLOY_MODE: STANDALONE
+      ETCD_USE_EMBED: "true"
+      ETCD_DATA_DIR: /var/lib/milvus/etcd
+      COMMON_STORAGETYPE: local
+    ports:
+      - "127.0.0.1:19530:19530"
+    volumes:
+      - milvus_data:/var/lib/milvus
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9091/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 90s
+
   # The default app database, and the pgvector store, on port 5433.
   postgres-app:
     image: pgvector/pgvector:pg17
@@ -154,6 +178,7 @@ services:
       WEAVIATE_URL: ${WEAVIATE_URL:-}
       ELASTICSEARCH_URL: ${ELASTICSEARCH_URL:-}
       OPENSEARCH_URL: ${OPENSEARCH_URL:-}
+      MILVUS_URL: ${MILVUS_URL:-}
       # The first origin is the one the setup banner prints.
       TRUSTED_ORIGINS: '["http://localhost:8080","http://127.0.0.1:8080"]'
       MCP_STATUS_URL: http://mcp:8765
@@ -210,4 +235,5 @@ volumes:
   weaviate_data:
   elasticsearch_data:
   opensearch_data:
+  milvus_data:
   postgres_app_data:
