@@ -2,7 +2,12 @@ async def test_an_index_build_reports_its_progress_steps_as_they_are(fake_api, m
     fake_api.answer(
         "POST",
         "/knowledge-bases/docs/indexes",
-        {"knowledge_base_id": "docs", "index_id": "recursive-1000-200", "status": "building"},
+        {
+            "knowledge_base_id": "docs",
+            "index_id": "recursive-1000-200",
+            "status": "building",
+            "vector_store_connection_id": "env:chroma",
+        },
     )
     fake_api.answer(
         "GET",
@@ -12,6 +17,7 @@ async def test_an_index_build_reports_its_progress_steps_as_they_are(fake_api, m
                 "index_id": "recursive-1000-200",
                 "is_default": False,
                 "status": "building",
+                "vector_store_connection_id": "env:chroma",
                 "progress": {"step": "embedding_batch", "done": 1, "total": 3},
             }
         ],
@@ -23,14 +29,20 @@ async def test_an_index_build_reports_its_progress_steps_as_they_are(fake_api, m
             "build_index", {"knowledge_base_id": "docs", "chunking": chunking}
         )
         build = await client.call_tool(
-            "get_index_build", {"knowledge_base_id": "docs", "index_id": "recursive-1000-200"}
+            "get_job",
+            {
+                "kind": "index_build",
+                "job_id": started.structured_content["job_id"],
+                "knowledge_base_id": "docs",
+            },
         )
 
     assert fake_api.json_sent("POST", "/knowledge-bases/docs/indexes") == {
         "chunking": chunking,
         "replace_default": False,
     }
-    assert started.structured_content["knowledge_base_url"] == (
+    assert started.structured_content["job_id"] == "recursive-1000-200@env:chroma"
+    assert started.structured_content["ui_url"] == (
         "http://ui.test/knowledge-bases/docs?tab=indexes"
     )
     assert build.structured_content["progress"] == {
@@ -66,8 +78,9 @@ async def test_a_completed_generation_links_its_testset(fake_api, mcp_client):
             )
         ).structured_content
 
-    assert generation["testset_url"] == "http://ui.test/testsets/t1?tab=cases"
-    assert generation["tracking_url"] == "http://ui.test/testsets/generate?generationId=g1"
+    assert generation["testset_id"] == "t1"
+    assert generation["is_finished"] is True
+    assert generation["ui_url"] == "http://ui.test/testsets/t1?tab=cases"
     assert fake_api.json_sent("POST", "/testsets/generations") == {
         "knowledge_base_id": "docs",
         "depth": "quick",
@@ -97,7 +110,7 @@ async def test_cases_without_an_id_are_added_and_with_an_id_are_changed(fake_api
     assert fake_api.json_sent("PATCH", "/testsets/t1/cases/c1") == {"category": "refunds"}
 
 
-async def test_indexes_are_built_listed_and_deleted_per_vector_store(fake_api, mcp_client):
+async def test_indexes_are_built_read_and_deleted_per_vector_store(fake_api, mcp_client):
     fake_api.answer(
         "POST",
         "/knowledge-bases/docs/indexes",
@@ -134,7 +147,6 @@ async def test_indexes_are_built_listed_and_deleted_per_vector_store(fake_api, m
         "POST", "/knowledge-bases/docs/indexes/batch-delete", {"deleted": [], "failures": []}
     )
     chunking = {"chunker": "recursive", "chunk_size": 1000, "chunk_overlap": 200}
-    qdrant_index = {"knowledge_base_id": "docs", "index_id": "recursive-1000-200"}
 
     async with mcp_client as client:
         started = await client.call_tool(
@@ -145,9 +157,13 @@ async def test_indexes_are_built_listed_and_deleted_per_vector_store(fake_api, m
                 "vector_store_connection_id": "env:qdrant",
             },
         )
-        listing = await client.call_tool("list_indexes", {"knowledge_base_id": "docs"})
         build = await client.call_tool(
-            "get_index_build", {**qdrant_index, "vector_store_connection_id": "env:qdrant"}
+            "get_job",
+            {
+                "kind": "index_build",
+                "job_id": started.structured_content["job_id"],
+                "knowledge_base_id": "docs",
+            },
         )
         await client.call_tool(
             "delete_indexes",
@@ -167,11 +183,7 @@ async def test_indexes_are_built_listed_and_deleted_per_vector_store(fake_api, m
         fake_api.json_sent("POST", "/knowledge-bases/docs/indexes")["vector_store_connection_id"]
         == "env:qdrant"
     )
-    assert started.structured_content["vector_store_connection_id"] == "env:qdrant"
-    assert [row["vector_store_name"] for row in listing.structured_content["indexes"]] == [
-        "Chroma",
-        "Qdrant",
-    ]
+    assert started.structured_content["job_id"] == "recursive-1000-200@env:qdrant"
     assert build.structured_content["status"] == "building"
     assert fake_api.json_sent("POST", "/knowledge-bases/docs/indexes/batch-delete") == {
         "indexes": [
@@ -184,7 +196,7 @@ async def test_indexes_are_built_listed_and_deleted_per_vector_store(fake_api, m
     }
 
 
-async def test_an_index_build_is_read_for_the_embedding_model_it_names(fake_api, mcp_client):
+async def test_an_index_build_reads_the_building_row_of_its_store(fake_api, mcp_client):
     fake_api.answer(
         "GET",
         "/knowledge-bases/docs/indexes",
@@ -194,26 +206,68 @@ async def test_an_index_build_is_read_for_the_embedding_model_it_names(fake_api,
                 "is_default": True,
                 "status": "ready",
                 "embedding_model": "small",
-                "in_default_vector_store": True,
+                "vector_store_connection_id": "env:chroma",
             },
             {
                 "index_id": "recursive-1000-200",
                 "is_default": False,
                 "status": "building",
                 "embedding_model": "large",
-                "in_default_vector_store": True,
+                "vector_store_connection_id": "env:chroma",
             },
         ],
     )
 
     async with mcp_client as client:
         build = await client.call_tool(
-            "get_index_build",
+            "get_job",
             {
+                "kind": "index_build",
+                "job_id": "recursive-1000-200@env:chroma",
                 "knowledge_base_id": "docs",
-                "index_id": "recursive-1000-200",
-                "embedding_model": "large",
             },
+        )
+        without_knowledge_base = await client.call_tool(
+            "get_job",
+            {"kind": "index_build", "job_id": "recursive-1000-200@env:chroma"},
+            raise_on_error=False,
         )
 
     assert build.structured_content["status"] == "building"
+    assert without_knowledge_base.is_error
+    assert "pass knowledge_base_id" in without_knowledge_base.content[0].text
+
+
+async def test_a_testset_is_listed_read_or_exported(fake_api, mcp_client):
+    fake_api.answer(
+        "GET",
+        "/testsets",
+        [{"testset_id": "t1", "name": "Refunds", "source": "manual", "case_count": 1}],
+    )
+    fake_api.answer(
+        "GET",
+        "/testsets/t1",
+        {
+            "testset_id": "t1",
+            "name": "Refunds",
+            "source": "manual",
+            "cases": [{"case_id": "c1", "question": "Window?", "expected_answer": "30 days"}],
+        },
+    )
+    fake_api.answer("GET", "/testsets/t1/export", {"cases": []})
+
+    async with mcp_client as client:
+        listing = (
+            await client.call_tool("get_testset", {"knowledge_base_id": "docs"})
+        ).structured_content["result"]
+        detail = (await client.call_tool("get_testset", {"testset_id": "t1"})).structured_content[
+            "result"
+        ]
+        exported = (
+            await client.call_tool("get_testset", {"testset_id": "t1", "as_import_file": True})
+        ).structured_content["result"]
+
+    assert fake_api.sent("GET", "/testsets")[0].url.params["knowledge_base_id"] == "docs"
+    assert listing["urls"] == {"t1": "http://ui.test/testsets/t1?tab=cases"}
+    assert detail["case_count"] == 1
+    assert exported["result"] == {"cases": []}

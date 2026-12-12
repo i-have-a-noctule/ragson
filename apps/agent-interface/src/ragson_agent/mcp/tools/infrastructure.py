@@ -137,14 +137,6 @@ async def test_infrastructure_connection(connection_id: ConnectionId, ctx: Conte
     return ApiPayload(result=status, ui_url=services.urls.infrastructure_connection(connection_id))
 
 
-async def get_store_defaults(ctx: Context) -> ApiPayload:
-    """Read the store each kind uses now (vector_store, database, graph_store, lexical_store)."""
-    services = services_of(ctx)
-    with api_errors_to_tool_errors():
-        defaults = await services.api.get("/infrastructure/defaults")
-    return ApiPayload(result=defaults)
-
-
 async def set_store_defaults(
     active: Annotated[
         dict[InfrastructureKind, str | None],
@@ -217,7 +209,6 @@ def register_infrastructure_tools(mcp: FastMCP) -> None:
     mcp.tool(prepare_infrastructure_connection, annotations=CREATES)
     mcp.tool(update_infrastructure_connection, annotations=CHANGES)
     mcp.tool(test_infrastructure_connection, annotations=CHANGES)
-    mcp.tool(get_store_defaults, annotations=READ_ONLY)
     mcp.tool(set_store_defaults, annotations=CHANGES)
     mcp.tool(get_database_copy, annotations=READ_ONLY)
     mcp.tool(delete_infrastructure_connections, annotations=DESTRUCTIVE)

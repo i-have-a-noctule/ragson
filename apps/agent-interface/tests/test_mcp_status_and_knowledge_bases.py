@@ -38,7 +38,7 @@ async def test_a_wrong_token_is_a_tool_error_that_names_the_env_file(fake_api, m
     fake_api.answer("GET", "/knowledge-bases", {"detail": "Not authenticated"}, status_code=401)
 
     async with mcp_client as client:
-        outcome = await client.call_tool("list_knowledge_bases", {}, raise_on_error=False)
+        outcome = await client.call_tool("get_knowledge_base", {}, raise_on_error=False)
 
     assert outcome.is_error
     assert "ADMIN_API_TOKEN in .env does not match the server" in outcome.content[0].text
@@ -86,3 +86,92 @@ async def test_a_draft_refuses_a_path_outside_the_inbox(fake_api, mcp_client):
     assert outcome.is_error
     assert "leaves the inbox" in outcome.content[0].text
     assert fake_api.requests == []
+
+
+async def test_the_status_holds_the_defaults_and_the_inbox_files(
+    fake_api, mcp_client, inbox_directory
+):
+    (inbox_directory / "refunds.md").write_text("# Refunds")
+    fake_api.answer("GET", "/health", HEALTH)
+    fake_api.answer("GET", "/auth/session", {"setup_required": False, "signed_in": True})
+    fake_api.answer("GET", "/providers/defaults", {"sources": {"llm": "connection"}})
+    fake_api.answer("GET", "/infrastructure/defaults", {"active": {}})
+    fake_api.answer("GET", "/experiments/execution-defaults", {"max_concurrent_runs": 4})
+
+    async with mcp_client as client:
+        status = (await client.call_tool("get_status", {})).structured_content
+
+    assert status["execution_defaults"] == {"max_concurrent_runs": 4}
+    assert [file["path"] for file in status["inbox_files"]] == ["refunds.md"]
+    assert status["next_steps"] == ["Ready. Call get_knowledge_base to see what you can compare."]
+
+
+async def test_the_catalog_reads_only_the_sections_asked(fake_api, mcp_client):
+    fake_api.answer("GET", "/rag/strategies/parameters", {"strategies": []})
+
+    async with mcp_client as client:
+        catalog = (
+            await client.call_tool("get_catalog", {"sections": ["architectures"]})
+        ).structured_content
+
+    assert catalog["architectures"] == {"strategies": []}
+    assert catalog["index_options"] is None
+    assert [request.url.path for request in fake_api.requests] == ["/api/rag/strategies/parameters"]
+
+
+async def test_a_knowledge_base_shows_its_building_index_and_its_draft(fake_api, mcp_client):
+    fake_api.answer(
+        "GET",
+        "/knowledge-bases/docs/status",
+        {"id": "docs", "origin": "uploaded", "ingested": True, "documents": 2, "chunks": 9},
+    )
+    fake_api.answer(
+        "GET",
+        "/knowledge-bases/docs/indexes",
+        [
+            {
+                "index_id": "recursive-1000-200",
+                "is_default": False,
+                "status": "building",
+                "embedding_model": "small",
+                "vector_store_connection_id": "env:chroma",
+                "progress": {"step": "embedding", "done": 1, "total": 3},
+            }
+        ],
+    )
+    fake_api.answer("GET", "/knowledge-bases/docs/files", [])
+    fake_api.answer("GET", "/knowledge-bases/docs/draft", {"detail": "no draft"}, status_code=404)
+
+    async with mcp_client as client:
+        detail = (
+            await client.call_tool("get_knowledge_base", {"knowledge_base_id": "docs"})
+        ).structured_content["result"]
+
+    (index,) = detail["indexes"]
+    assert index["progress"] == {"step": "embedding", "done": 1, "total": 3}
+    assert index["delete_id"] == "small#recursive-1000-200@env:chroma"
+    assert detail["draft"] is None
+
+
+async def test_a_new_draft_is_read_before_its_knowledge_base_is_published(fake_api, mcp_client):
+    fake_api.answer(
+        "GET",
+        "/knowledge-bases/policies/draft",
+        {"knowledge_base_id": "policies", "title": "Policies", "mode": "create", "status": "ready"},
+    )
+    fake_api.answer(
+        "GET", "/knowledge-bases/policies/status", {"detail": "unknown"}, status_code=404
+    )
+
+    async with mcp_client as client:
+        detail = (
+            await client.call_tool("get_knowledge_base", {"knowledge_base_id": "policies"})
+        ).structured_content["result"]
+        missing = await client.call_tool(
+            "get_knowledge_base", {"knowledge_base_id": "nothing"}, raise_on_error=False
+        )
+
+    assert detail["knowledge_base"] is None
+    assert detail["draft"]["status"] == "ready"
+    assert missing.is_error
+    assert "get_knowledge_base without an id" in missing.content[0].text

@@ -11,6 +11,7 @@ from ragson_agent.mcp.tools.catalog import register_catalog_tools
 from ragson_agent.mcp.tools.experiments import register_experiment_tools
 from ragson_agent.mcp.tools.indexes import register_index_tools
 from ragson_agent.mcp.tools.infrastructure import register_infrastructure_tools
+from ragson_agent.mcp.tools.jobs import register_job_tools
 from ragson_agent.mcp.tools.knowledge_bases import register_knowledge_base_tools
 from ragson_agent.mcp.tools.providers import register_provider_tools
 from ragson_agent.mcp.tools.query import register_query_tools
@@ -24,6 +25,7 @@ INSTRUCTIONS = """Ragson compares RAG pipeline configurations on the same testse
 Start with get_status. The usual order: a knowledge base (upload inbox files as a draft,
 publish it), an index (build_index), a testset (create, import or generate), then an
 experiment (create_experiment or create_parameter_sweep), and its report (get_experiment).
+Read a long job with get_job.
 Every tool that creates or tracks work returns a UI URL: give it to the user, the UI is the
 best place to read results. You never handle secrets: for a connection that needs one,
 prepare_provider_connection returns a command for the user to run in a terminal."""
@@ -47,6 +49,7 @@ def build_server(
     register_testset_tools(mcp)
     register_experiment_tools(mcp)
     register_query_tools(mcp)
+    register_job_tools(mcp)
     register_provider_tools(mcp)
     register_infrastructure_tools(mcp)
     register_guidance(mcp)

@@ -13,7 +13,14 @@ from ragson_agent.errors import (
     UnexpectedResponseError,
     UnknownConnectionTypeError,
 )
-from ragson_agent.mcp.errors import InvalidSweepError, UnknownCaseError, UnknownContenderError
+from ragson_agent.mcp.errors import (
+    InvalidIndexReferenceError,
+    InvalidSweepError,
+    MissingArgumentError,
+    UnknownCaseError,
+    UnknownContenderError,
+    UnknownKnowledgeBaseError,
+)
 
 START_RAGSON_HINT = "Start Ragson with `make up` (or `make dev`), then call get_status."
 TOKEN_MISMATCH_HINT = (
@@ -31,13 +38,20 @@ def api_errors_to_tool_errors() -> Generator[None]:
     except RagsonApiError as error:
         raise ToolError(_message_of(error)) from error
     except (InboxPathError, MissingInboxError) as error:
-        raise ToolError(f"{error}. Call list_inbox_files for the files you can use.") from error
+        raise ToolError(f"{error}. Call get_status for the inbox files you can use.") from error
     except UnknownCaseError as error:
-        raise ToolError(f"{error}. Call list_experiment_cases for the case ids.") from error
+        raise ToolError(
+            f"{error}. Call get_experiment_case without case_id for the case ids."
+        ) from error
+    except UnknownKnowledgeBaseError as error:
+        raise ToolError(f"{error}. Call get_knowledge_base without an id to list them.") from error
+    except InvalidIndexReferenceError as error:
+        raise ToolError(f"{error}. Copy the id from get_knowledge_base.") from error
     except (
         MissingAdminTokenError,
         UnexpectedResponseError,
         InvalidSweepError,
+        MissingArgumentError,
         UnknownConnectionTypeError,
         UnknownContenderError,
     ) as error:

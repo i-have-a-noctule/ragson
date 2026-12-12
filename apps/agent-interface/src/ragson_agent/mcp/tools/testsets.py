@@ -5,55 +5,71 @@ from fastmcp import Context, FastMCP
 from pydantic import Field, JsonValue
 
 from ragson_agent.mcp.annotations import CHANGES, CREATES, DESTRUCTIVE, READ_ONLY
+from ragson_agent.mcp.errors import MissingArgumentError
 from ragson_agent.mcp.payloads import items_of, segment
 from ragson_agent.mcp.schemas.common import ApiPayload, ProviderSelection
+from ragson_agent.mcp.schemas.jobs import JobReport
 from ragson_agent.mcp.schemas.testsets import (
     TestsetCaseChange,
     TestsetCaseInput,
     TestsetDetail,
-    TestsetGenerationState,
     TestsetGenerationSubmissionView,
-    TestsetGenerationView,
     TestsetListing,
     TestsetRow,
     TestsetView,
 )
 from ragson_agent.mcp.services import AgentServices, services_of
 from ragson_agent.mcp.tool_errors import api_errors_to_tool_errors
+from ragson_agent.mcp.tools.jobs import read_job
 from ragson_agent.schemas import UploadFile
 
 LISTED_CASES = 50
 MAXIMUM_LISTED_CASES = 500
 DEFAULT_CONTENT_TYPE = "application/octet-stream"
 
-TestsetId = Annotated[str, Field(min_length=1, description="A testset id from list_testsets.")]
+TestsetId = Annotated[str, Field(min_length=1, description="A testset id from get_testset.")]
 TestsetDepth = Literal["quick", "balanced", "extensive"]
 
 
-async def list_testsets(ctx: Context, knowledge_base_id: str | None = None) -> TestsetListing:
-    """List the testsets, optionally only those written for one knowledge base."""
+async def get_testset(
+    ctx: Context,
+    testset_id: Annotated[
+        str | None, Field(description="Leave it out to list the testsets.")
+    ] = None,
+    knowledge_base_id: Annotated[
+        str | None, Field(description="Without testset_id, list only the testsets of this one.")
+    ] = None,
+    *,
+    as_import_file: Annotated[
+        bool, Field(description="Return the testset in the file format that imports read.")
+    ] = False,
+    case_limit: Annotated[int, Field(ge=0, le=MAXIMUM_LISTED_CASES)] = LISTED_CASES,
+) -> TestsetListing | TestsetDetail | ApiPayload:
+    """List the testsets, or read one with its first cases (50 by default)."""
     services = services_of(ctx)
     with api_errors_to_tool_errors():
-        rows = await services.api.get("/testsets", params={"knowledge_base_id": knowledge_base_id})
+        if testset_id is None:
+            if as_import_file:
+                raise MissingArgumentError(
+                    argument="testset_id", reason="as_import_file exports one testset"
+                )
+            return await _testset_listing(services, knowledge_base_id)
+        path = f"/testsets/{segment(testset_id)}"
+        if as_import_file:
+            return ApiPayload(result=await services.api.get(f"{path}/export"))
+        testset = TestsetView.model_validate(await services.api.get(path))
+    return _detail_of(services, testset, case_limit)
+
+
+async def _testset_listing(
+    services: AgentServices, knowledge_base_id: str | None
+) -> TestsetListing:
+    rows = await services.api.get("/testsets", params={"knowledge_base_id": knowledge_base_id})
     testsets = [TestsetRow.model_validate(row) for row in items_of(rows)]
     return TestsetListing(
         testsets=testsets,
         urls={row.testset_id: services.urls.testset(row.testset_id) for row in testsets},
     )
-
-
-async def get_testset(
-    testset_id: TestsetId,
-    ctx: Context,
-    case_limit: Annotated[int, Field(ge=0, le=MAXIMUM_LISTED_CASES)] = LISTED_CASES,
-) -> TestsetDetail:
-    """Read one testset with its first cases (50 by default)."""
-    services = services_of(ctx)
-    with api_errors_to_tool_errors():
-        testset = TestsetView.model_validate(
-            await services.api.get(f"/testsets/{segment(testset_id)}")
-        )
-    return _detail_of(services, testset, case_limit)
 
 
 async def create_testset(
@@ -110,10 +126,11 @@ async def generate_testset(
     depth: TestsetDepth = "balanced",
     name: str | None = None,
     language_model: ProviderSelection | None = None,
-) -> TestsetGenerationState:
-    """Generate a testset from a knowledge base with a language model. Returns at once.
+) -> JobReport:
+    """Generate a testset from a knowledge base with a language model. Returns the job at once.
 
-    Poll get_testset_generation until status is completed. Give the user tracking_url.
+    Read it with get_job (kind testset_generation) until status is completed. Give the user
+    ui_url.
     """
     services = services_of(ctx)
     body: dict[str, JsonValue] = {"knowledge_base_id": knowledge_base_id, "depth": depth}
@@ -125,14 +142,12 @@ async def generate_testset(
         submission = TestsetGenerationSubmissionView.model_validate(
             await services.api.post("/testsets/generations", json=body)
         )
-    return await _generation_state(services, submission.generation_id)
-
-
-async def get_testset_generation(
-    generation_id: Annotated[str, Field(min_length=1)], ctx: Context
-) -> TestsetGenerationState:
-    """Read the state of a testset generation, and the testset it made when it completes."""
-    return await _generation_state(services_of(ctx), generation_id)
+        return await read_job(
+            services,
+            kind="testset_generation",
+            job_id=submission.generation_id,
+            knowledge_base_id=knowledge_base_id,
+        )
 
 
 async def update_testset(
@@ -191,14 +206,6 @@ async def delete_testset_cases(
     return ApiPayload(result={"deleted": deleted}, ui_url=services.urls.testset(testset_id))
 
 
-async def export_testset(testset_id: TestsetId, ctx: Context) -> ApiPayload:
-    """Export a testset in the file format that import_testset_file reads."""
-    services = services_of(ctx)
-    with api_errors_to_tool_errors():
-        exported = await services.api.get(f"/testsets/{segment(testset_id)}/export")
-    return ApiPayload(result=exported)
-
-
 async def delete_testsets(
     testset_ids: Annotated[list[str], Field(min_length=1)], ctx: Context
 ) -> ApiPayload:
@@ -224,39 +231,12 @@ def _detail_of(services: AgentServices, testset: TestsetView, case_limit: int) -
     )
 
 
-async def _generation_state(services: AgentServices, generation_id: str) -> TestsetGenerationState:
-    with api_errors_to_tool_errors():
-        generation = TestsetGenerationView.model_validate(
-            await services.api.get(f"/testsets/generations/{segment(generation_id)}")
-        )
-    next_steps = {
-        "pending": "Call get_testset_generation again until status is completed.",
-        "running": "Call get_testset_generation again until status is completed.",
-        "completed": "Use testset_id in create_experiment, and give the user testset_url.",
-        "failed": f"The generation failed: {generation.error}.",
-    }
-    return TestsetGenerationState(
-        generation_id=generation.generation_id,
-        status=generation.status,
-        progress=generation.progress,
-        cases_kept=generation.cases_kept,
-        testset_id=generation.testset_id,
-        testset_url=services.urls.testset(generation.testset_id) if generation.testset_id else None,
-        tracking_url=services.urls.testset_generation(generation.generation_id),
-        error=generation.error,
-        next_step=next_steps.get(generation.status, "Call get_testset_generation again."),
-    )
-
-
 def register_testset_tools(mcp: FastMCP) -> None:
-    mcp.tool(list_testsets, annotations=READ_ONLY)
     mcp.tool(get_testset, annotations=READ_ONLY)
     mcp.tool(create_testset, annotations=CREATES)
     mcp.tool(import_testset_file, annotations=CREATES)
     mcp.tool(generate_testset, annotations=CREATES)
-    mcp.tool(get_testset_generation, annotations=READ_ONLY)
     mcp.tool(update_testset, annotations=CHANGES)
     mcp.tool(upsert_testset_cases, annotations=CHANGES)
     mcp.tool(delete_testset_cases, annotations=DESTRUCTIVE)
-    mcp.tool(export_testset, annotations=READ_ONLY)
     mcp.tool(delete_testsets, annotations=DESTRUCTIVE)

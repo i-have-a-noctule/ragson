@@ -18,9 +18,9 @@ def compare_rag_configurations(
         f"2. Call get_knowledge_base with {knowledge_base_id!r} and check it has a ready index."
         if knowledge_base_id
         else (
-            "2. Call list_knowledge_bases. If none fits, call list_inbox_files, then "
-            "create_knowledge_base_draft, get_knowledge_base_draft until ready, give the user "
-            "review_url, and publish_knowledge_base_draft."
+            "2. Call get_knowledge_base. If none fits, read the inbox files in get_status, "
+            "then create_knowledge_base_draft, get_knowledge_base until the draft is ready, "
+            "give the user review_url, and publish_knowledge_base_draft."
         )
     )
     return "\n".join(
@@ -30,17 +30,17 @@ def compare_rag_configurations(
             "1. Call get_status. Follow its next_steps first: the first admin, the models and "
             "the stores must be ready.",
             knowledge_base_step,
-            "3. Call get_index_options, then build_index and get_index_build until ready. Build "
-            "one index per chunking you want to compare.",
-            "4. Call list_testsets. If none fits, create_testset, import_testset_file or "
-            "generate_testset (then get_testset_generation until completed).",
-            "5. Call list_architectures and list_query_enrichment_techniques. Choose the "
+            "3. Call get_catalog, then build_index and get_job until ready. Build one index per "
+            "chunking you want to compare.",
+            "4. Call get_testset. If none fits, create_testset, import_testset_file or "
+            "generate_testset (then get_job until completed).",
+            "5. Call get_catalog for the architectures and query enrichment. Choose the "
             "contenders that answer the goal. To isolate one parameter, use "
             "create_parameter_sweep; else create_experiment.",
-            "6. Give the user tracking_url at once, then call get_experiment until status is "
-            "completed.",
+            "6. Give the user tracking_url at once, then call get_job until the experiment "
+            "finishes.",
             "7. Read the verdict, the standings and the price of quality in the report. Use "
-            "list_experiment_cases with case_filter disagree, and get_experiment_case, to "
+            "get_experiment_case with case_filter disagree, then with a case_id, to "
             "explain why a contender wins.",
             "8. End with results_url and a short answer to the goal: who wins on quality, "
             "latency and cost, and by how much over the baseline.",

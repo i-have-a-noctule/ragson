@@ -160,14 +160,6 @@ async def list_provider_models(
     return ApiPayload(result=models)
 
 
-async def get_role_defaults(ctx: Context) -> ApiPayload:
-    """Read the default model of each role (llm, enrichment_llm, embedding, decision, rerank)."""
-    services = services_of(ctx)
-    with api_errors_to_tool_errors():
-        defaults = await services.api.get("/providers/defaults")
-    return ApiPayload(result=defaults, ui_url=services.urls.models())
-
-
 async def set_role_defaults(
     defaults: Annotated[
         dict[str, ProviderSelection | None],
@@ -263,7 +255,6 @@ def register_provider_tools(mcp: FastMCP) -> None:
     mcp.tool(update_provider_connection, annotations=CHANGES)
     mcp.tool(test_provider_connection, annotations=CHANGES)
     mcp.tool(list_provider_models, annotations=READ_ONLY)
-    mcp.tool(get_role_defaults, annotations=READ_ONLY)
     mcp.tool(set_role_defaults, annotations=CHANGES)
     mcp.tool(list_local_models, annotations=READ_ONLY)
     mcp.tool(download_local_model, annotations=CREATES)

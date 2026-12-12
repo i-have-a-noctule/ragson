@@ -1,5 +1,6 @@
-from pydantic import BaseModel, Field, JsonValue
+from pydantic import BaseModel, Field, JsonValue, computed_field
 
+from ragson_agent.mcp.index_references import IndexReference, index_delete_id
 from ragson_agent.mcp.schemas.common import ApiReadModel, ProgressView, ToolOutput
 
 
@@ -27,11 +28,20 @@ class IndexRow(ApiReadModel):
     chunker: str | None = None
     chunks: int = 0
     embedding_model: str | None = None
-    vector_store_connection_id: str | None = None
+    vector_store_connection_id: str
     vector_store_name: str | None = None
     in_default_vector_store: bool | None = None
     error: str | None = None
     progress: ProgressView | None = None
+
+    @computed_field(description="Pass it to delete with kind indexes. Copy it, never build it.")
+    @property
+    def delete_id(self) -> str | None:
+        if self.embedding_model is None:
+            return None
+        return index_delete_id(
+            IndexReference(self.index_id, self.embedding_model, self.vector_store_connection_id)
+        )
 
 
 class IndexToDelete(BaseModel):
@@ -49,15 +59,6 @@ class FileRow(ApiReadModel):
     kind: str
     title: str
     characters: int
-
-
-class KnowledgeBaseDetail(ToolOutput):
-    knowledge_base: KnowledgeBaseRow
-    indexes: list[IndexRow]
-    file_count: int
-    files: list[FileRow]
-    url: str
-    indexes_url: str
 
 
 class DraftView(ApiReadModel):
@@ -88,6 +89,18 @@ class DraftState(ToolOutput):
     next_step: str
 
 
+class KnowledgeBaseDetail(ToolOutput):
+    knowledge_base: KnowledgeBaseRow | None = Field(
+        description="None while the first draft of a new knowledge base is not published."
+    )
+    indexes: list[IndexRow]
+    file_count: int
+    files: list[FileRow]
+    draft: DraftState | None
+    url: str
+    indexes_url: str
+
+
 class FileContentView(ApiReadModel):
     path: str
     content: str
@@ -103,21 +116,4 @@ class IndexBuildView(ApiReadModel):
     knowledge_base_id: str
     index_id: str
     status: str
-    vector_store_connection_id: str | None = None
-
-
-class IndexBuildState(ToolOutput):
-    knowledge_base_id: str
-    index_id: str
-    vector_store_connection_id: str | None
-    status: str
-    progress: ProgressView | None
-    error: str | None
-    knowledge_base_url: str
-    next_step: str
-
-
-class IndexListing(ToolOutput):
-    knowledge_base_id: str
-    indexes: list[IndexRow]
-    indexes_url: str
+    vector_store_connection_id: str

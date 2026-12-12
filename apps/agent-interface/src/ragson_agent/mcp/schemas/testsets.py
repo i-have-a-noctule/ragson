@@ -76,15 +76,3 @@ class TestsetGenerationView(ApiReadModel):
     cases_dropped: int = 0
     testset_id: str | None = None
     error: str | None = None
-
-
-class TestsetGenerationState(ToolOutput):
-    generation_id: str
-    status: str
-    progress: ProgressView | None
-    cases_kept: int
-    testset_id: str | None
-    testset_url: str | None
-    tracking_url: str
-    error: str | None
-    next_step: str

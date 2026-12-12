@@ -7,9 +7,9 @@ async def test_the_workflow_prompt_names_the_tools_in_order(mcp_client):
     text = prompt.messages[0].content.text
     tool_order = [
         "get_status",
-        "list_knowledge_bases",
+        "get_knowledge_base",
         "build_index",
-        "list_testsets",
+        "get_testset",
         "get_experiment",
     ]
     positions = [text.index(tool) for tool in tool_order]

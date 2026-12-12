@@ -106,9 +106,11 @@ class ExperimentSubmissionView(ApiReadModel):
 
 class RunProgressView(ApiReadModel):
     total_runs: int
+    finished_runs: int = 0
 
 
 class ReportProgressView(ApiReadModel):
+    status: str
     progress: RunProgressView
 
 

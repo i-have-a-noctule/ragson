@@ -1,48 +1,53 @@
-from fastmcp import Context, FastMCP
+from collections.abc import Awaitable, Callable
+from typing import Final
 
+from fastmcp import Context, FastMCP
+from pydantic import JsonValue
+
+from ragson_agent.api_client import RagsonApi
 from ragson_agent.mcp.annotations import READ_ONLY
-from ragson_agent.mcp.schemas.common import ApiPayload
+from ragson_agent.mcp.schemas.catalog import CATALOG_SECTIONS, CatalogReport, CatalogSection
 from ragson_agent.mcp.services import services_of
 from ragson_agent.mcp.tool_errors import api_errors_to_tool_errors
 
 
-async def list_architectures(ctx: Context) -> ApiPayload:
-    """List the RAG architectures, whether each is available, and every tunable parameter.
+async def get_catalog(ctx: Context, sections: list[CatalogSection] | None = None) -> CatalogReport:
+    """Read the options a comparison is built from. Leave sections out to read all of them.
 
-    Use the parameter names and bounds when you build contenders for create_experiment.
+    architectures: the RAG architectures and their parameters, for the contenders of
+    create_experiment. query_enrichment: the techniques a contender turns on with a key in its
+    query_enrichment object. index_options: the chunkers, how each file type is read and the
+    organisers, for build_index and uploads.
     """
-    services = services_of(ctx)
+    api = services_of(ctx).api
+    asked = CATALOG_SECTIONS if sections is None else tuple(sections)
     with api_errors_to_tool_errors():
-        catalog = await services.api.get("/rag/strategies/parameters")
-    return ApiPayload(result=catalog)
+        found = {section: await SECTION_READERS[section](api) for section in asked}
+    return CatalogReport.model_validate(found)
 
 
-async def list_query_enrichment_techniques(ctx: Context) -> ApiPayload:
-    """List the query enrichment techniques (routing, rewriting, decomposition, expansion,
-    hypothetical answer) with their settings.
-
-    A contender turns a technique on with a key in its query_enrichment object.
-    """
-    services = services_of(ctx)
-    with api_errors_to_tool_errors():
-        techniques = await services.api.get("/rag/query-enrichment")
-    return ApiPayload(result=techniques)
+async def _architectures(api: RagsonApi) -> JsonValue:
+    return await api.get("/rag/strategies/parameters")
 
 
-async def get_index_options(ctx: Context) -> ApiPayload:
-    """List the chunkers and their parameters, how each file type is read, and the organisers
-    that can sort uploaded documents. Read this before build_index or a draft."""
-    services = services_of(ctx)
-    with api_errors_to_tool_errors():
-        chunkers = await services.api.get("/knowledge-bases/chunkers")
-        file_handling = await services.api.get("/knowledge-bases/file-handling")
-        organisers = await services.api.get("/knowledge-bases/organisers")
-    return ApiPayload(
-        result={"chunkers": chunkers, "file_handling": file_handling, "organisers": organisers}
-    )
+async def _query_enrichment(api: RagsonApi) -> JsonValue:
+    return await api.get("/rag/query-enrichment")
+
+
+async def _index_options(api: RagsonApi) -> JsonValue:
+    return {
+        "chunkers": await api.get("/knowledge-bases/chunkers"),
+        "file_handling": await api.get("/knowledge-bases/file-handling"),
+        "organisers": await api.get("/knowledge-bases/organisers"),
+    }
+
+
+SECTION_READERS: Final[dict[CatalogSection, Callable[[RagsonApi], Awaitable[JsonValue]]]] = {
+    "architectures": _architectures,
+    "query_enrichment": _query_enrichment,
+    "index_options": _index_options,
+}
 
 
 def register_catalog_tools(mcp: FastMCP) -> None:
-    mcp.tool(list_architectures, annotations=READ_ONLY)
-    mcp.tool(list_query_enrichment_techniques, annotations=READ_ONLY)
-    mcp.tool(get_index_options, annotations=READ_ONLY)
+    mcp.tool(get_catalog, annotations=READ_ONLY)

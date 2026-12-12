@@ -24,3 +24,23 @@ class UnknownContenderError(RagsonAgentError):
             f"experiment {experiment_id} has no contender {contender!r}; "
             f"its contenders are {', '.join(contender_names)}"
         )
+
+
+class MissingArgumentError(RagsonAgentError):
+    def __init__(self, *, argument: str, reason: str) -> None:
+        self.argument = argument
+        self.reason = reason
+        super().__init__(f"pass {argument}: {reason}")
+
+
+class UnknownKnowledgeBaseError(RagsonAgentError):
+    def __init__(self, *, knowledge_base_id: str) -> None:
+        self.knowledge_base_id = knowledge_base_id
+        super().__init__(f"no knowledge base or draft {knowledge_base_id!r}")
+
+
+class InvalidIndexReferenceError(RagsonAgentError):
+    def __init__(self, *, reference: str, expected_form: str) -> None:
+        self.reference = reference
+        self.expected_form = expected_form
+        super().__init__(f"{reference!r} is not an index reference of the form {expected_form}")

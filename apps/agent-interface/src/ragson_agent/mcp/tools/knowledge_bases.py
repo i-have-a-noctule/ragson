@@ -1,12 +1,15 @@
 import mimetypes
+from http import HTTPStatus
 from pathlib import Path
 from typing import Annotated
 from urllib.parse import quote
 
 from fastmcp import Context, FastMCP
-from pydantic import Field
+from pydantic import Field, JsonValue
 
+from ragson_agent.errors import RagsonApiError
 from ragson_agent.mcp.annotations import CHANGES, CREATES, DESTRUCTIVE, READ_ONLY
+from ragson_agent.mcp.errors import UnknownKnowledgeBaseError
 from ragson_agent.mcp.payloads import items_of, segment
 from ragson_agent.mcp.schemas.common import ApiPayload, ProviderSelection
 from ragson_agent.mcp.schemas.knowledge_bases import (
@@ -35,11 +38,26 @@ InboxPaths = Annotated[
 ]
 
 
-async def list_knowledge_bases(ctx: Context) -> KnowledgeBaseListing:
-    """List the knowledge bases with their documents, chunks and embedding model."""
+async def get_knowledge_base(
+    ctx: Context,
+    knowledge_base_id: Annotated[
+        str | None, Field(description="Leave it out to list every knowledge base.")
+    ] = None,
+) -> KnowledgeBaseListing | KnowledgeBaseDetail:
+    """List the knowledge bases, or read one: its state, every index with its build status and
+    embedding model, its first 50 files and its draft.
+
+    A building index shows its progress here.
+    """
     services = services_of(ctx)
     with api_errors_to_tool_errors():
-        rows = await services.api.get("/knowledge-bases")
+        if knowledge_base_id is None:
+            return await _knowledge_base_listing(services)
+        return await _knowledge_base_detail(services, knowledge_base_id)
+
+
+async def _knowledge_base_listing(services: AgentServices) -> KnowledgeBaseListing:
+    rows = await services.api.get("/knowledge-bases")
     knowledge_bases = [KnowledgeBaseRow.model_validate(row) for row in items_of(rows)]
     return KnowledgeBaseListing(
         knowledge_bases=knowledge_bases,
@@ -47,25 +65,46 @@ async def list_knowledge_bases(ctx: Context) -> KnowledgeBaseListing:
     )
 
 
-async def get_knowledge_base(
-    knowledge_base_id: KnowledgeBaseId, ctx: Context
+async def _knowledge_base_detail(
+    services: AgentServices, knowledge_base_id: str
 ) -> KnowledgeBaseDetail:
-    """Read one knowledge base: its state, every index (with its embedding model) and its files."""
-    services = services_of(ctx)
     path = _knowledge_base_path(knowledge_base_id)
-    with api_errors_to_tool_errors():
-        status = await services.api.get(f"{path}/status")
-        indexes = await services.api.get(f"{path}/indexes", params={"every_embedding_model": True})
-        files = await services.api.get(f"{path}/files")
+    draft = await _read_if_found(services, f"{path}/draft")
+    status = await _read_if_found(services, f"{path}/status")
+    if status is None and draft is None:
+        raise UnknownKnowledgeBaseError(knowledge_base_id=knowledge_base_id)
+    draft_state = None if draft is None else _draft_state(services, DraftView.model_validate(draft))
+    if status is None:
+        return KnowledgeBaseDetail(
+            knowledge_base=None,
+            indexes=[],
+            file_count=0,
+            files=[],
+            draft=draft_state,
+            url=services.urls.knowledge_base_draft(knowledge_base_id),
+            indexes_url=services.urls.knowledge_base(knowledge_base_id, tab="indexes"),
+        )
+    indexes = await services.api.get(f"{path}/indexes", params={"every_embedding_model": True})
+    files = await services.api.get(f"{path}/files")
     file_rows = [FileRow.model_validate(row) for row in items_of(files)]
     return KnowledgeBaseDetail(
         knowledge_base=KnowledgeBaseRow.model_validate(status),
         indexes=[IndexRow.model_validate(row) for row in items_of(indexes)],
         file_count=len(file_rows),
         files=file_rows[:LISTED_FILES],
+        draft=draft_state,
         url=services.urls.knowledge_base(knowledge_base_id),
         indexes_url=services.urls.knowledge_base(knowledge_base_id, tab="indexes"),
     )
+
+
+async def _read_if_found(services: AgentServices, path: str) -> JsonValue:
+    try:
+        return await services.api.get(path)
+    except RagsonApiError as error:
+        if error.status_code == HTTPStatus.NOT_FOUND:
+            return None
+        raise
 
 
 async def create_knowledge_base_draft(
@@ -74,13 +113,13 @@ async def create_knowledge_base_draft(
     ctx: Context,
     title: str | None = None,
     composer: Annotated[
-        str | None, Field(description="An organiser from get_index_options; none keeps files flat.")
+        str | None, Field(description="An organiser from get_catalog; none keeps files flat.")
     ] = None,
     language_model: ProviderSelection | None = None,
 ) -> DraftState:
     """Upload inbox files as a new knowledge base draft. Returns at once.
 
-    Poll get_knowledge_base_draft until status is ready, then give the user review_url and call
+    Call get_knowledge_base until its draft status is ready, then give the user review_url and call
     publish_knowledge_base_draft.
     """
     services = services_of(ctx)
@@ -105,7 +144,7 @@ async def add_documents(
 ) -> DraftState:
     """Add inbox files to an uploaded knowledge base. The server opens a draft with them.
 
-    Poll get_knowledge_base_draft, then publish_knowledge_base_draft.
+    Call get_knowledge_base until its draft is ready, then publish_knowledge_base_draft.
     """
     services = services_of(ctx)
     with api_errors_to_tool_errors():
@@ -136,14 +175,6 @@ async def import_okf_bundle(
         draft = await services.api.upload(
             f"{_knowledge_base_path(knowledge_base_id)}/draft/import", files=uploads, form=form
         )
-    return _draft_state(services, DraftView.model_validate(draft))
-
-
-async def get_knowledge_base_draft(knowledge_base_id: KnowledgeBaseId, ctx: Context) -> DraftState:
-    """Read the state of a knowledge base draft: status, progress, findings and the review URL."""
-    services = services_of(ctx)
-    with api_errors_to_tool_errors():
-        draft = await services.api.get(f"{_knowledge_base_path(knowledge_base_id)}/draft")
     return _draft_state(services, DraftView.model_validate(draft))
 
 
@@ -259,26 +290,25 @@ def _draft_state(services: AgentServices, draft: DraftView) -> DraftState:
 
 def _draft_next_step(services: AgentServices, draft: DraftView) -> str:
     if draft.status in ACTIVE_DRAFT_STATUSES:
-        return "Call get_knowledge_base_draft again until status is ready."
+        return "Call get_knowledge_base again until the draft status is ready."
     if draft.status == "ready":
         return "Give the user review_url. When they agree, call publish_knowledge_base_draft."
     if draft.status == "published":
+        chunking_url = services.urls.knowledge_base_chunking(draft.knowledge_base_id)
         return (
-            "Published. Call get_index_options, then build_index. The user can also choose "
-            f"the chunking at {services.urls.knowledge_base_chunking(draft.knowledge_base_id)}"
+            "Published. Call get_catalog for the index options, then build_index. The user can "
+            f"also choose the chunking at {chunking_url}"
         )
     if draft.status == "failed":
         return f"The draft failed: {draft.error}. Fix the files, then discard and start again."
-    return "Call get_knowledge_base_draft again."
+    return "Call get_knowledge_base again."
 
 
 def register_knowledge_base_tools(mcp: FastMCP) -> None:
-    mcp.tool(list_knowledge_bases, annotations=READ_ONLY)
     mcp.tool(get_knowledge_base, annotations=READ_ONLY)
     mcp.tool(create_knowledge_base_draft, annotations=CREATES)
     mcp.tool(add_documents, annotations=CREATES)
     mcp.tool(import_okf_bundle, annotations=CREATES)
-    mcp.tool(get_knowledge_base_draft, annotations=READ_ONLY)
     mcp.tool(publish_knowledge_base_draft, annotations=CHANGES)
     mcp.tool(discard_knowledge_base_draft, annotations=DESTRUCTIVE)
     mcp.tool(read_knowledge_base_file, annotations=READ_ONLY)
