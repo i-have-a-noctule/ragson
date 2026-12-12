@@ -5,24 +5,34 @@ import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/button";
 import { DatabaseIcon, HammerIcon } from "@/shared/ui/icons";
 import { StepBar } from "@/shared/ui/StepBar";
+import { useContextCalls } from "../api/chunk-context-queries";
 import { useBuildIndex } from "../api/knowledge-base-mutations";
 import { useHoldsSpreadsheet } from "../api/knowledge-base-queries";
+import { chunkContextReadiness } from "../model/chunk-context";
 import { DEFAULT_INDEX_ID, describeChunking } from "../model/chunkers";
 import type { ChunkingConfig } from "../model/knowledge-base-types";
-import { embeddingReadiness } from "../model/step-readiness";
+import {
+	embeddingReadiness,
+	firstUnready,
+	READY,
+} from "../model/step-readiness";
+import { ContextCost } from "./ChunkContextField";
 import { CreationStepHeading } from "./CreationStepHeading";
 import { EmbeddingPicker } from "./EmbeddingPicker";
 import { IndexBuildStatus } from "./IndexBuildStatus";
 import { ReadinessHint } from "./ReadinessHint";
+import { useContextModel, useLateChunkingProblem } from "./useChunkContext";
 
 interface IndexStepProps {
 	knowledgeBaseId: string;
+	documentCount: number | undefined;
 	chunking: ChunkingConfig;
 	onBack: () => void;
 }
 
 export function IndexStep({
 	knowledgeBaseId,
+	documentCount,
 	chunking,
 	onBack,
 }: IndexStepProps) {
@@ -38,7 +48,21 @@ export function IndexStep({
 		? { ...embedding, model: embedding.model.trim() }
 		: null;
 	const isStarting = buildIndex.isPending;
-	const readiness = embeddingReadiness(embedding);
+	const isContextual = chunking.chunk_context === "contextual";
+	const contextModel = useContextModel();
+	const contextCalls = useContextCalls(
+		knowledgeBaseId,
+		documentCount,
+		chunking,
+	);
+	const lateProblem = useLateChunkingProblem(chosenEmbedding);
+	const readiness = firstUnready(
+		embeddingReadiness(embedding),
+		chunking.chunk_context === "late" && lateProblem !== null
+			? { ready: false, reason: `Late chunking: ${lateProblem}` }
+			: READY,
+		chunkContextReadiness(chunking.chunk_context, contextModel, contextCalls),
+	);
 	const readinessHintId = useId();
 	const isBlocked = !isStarting && !readiness.ready;
 
@@ -106,6 +130,9 @@ export function IndexStep({
 				Chunking: {describeChunking(chunking)}. Every chunk is embedded once, so
 				this takes about as long as the documents are large.
 			</p>
+			{!builtWith && isContextual && (
+				<ContextCost contextModel={contextModel} contextCalls={contextCalls} />
+			)}
 			{!builtWith && (
 				<EmbeddingPicker
 					providers={providers}

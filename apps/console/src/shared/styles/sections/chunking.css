@@ -500,3 +500,25 @@
 	text-align: center;
 	color: var(--text-muted);
 }
+
+/* The model and the paid calls of a contextual index, or why a mode is not available. */
+.chunk-context-cost {
+	display: grid;
+	gap: var(--spacing-8);
+}
+
+.chunk-context-note {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--spacing-8);
+	margin: 0;
+	font-size: var(--text-label);
+	line-height: var(--leading-label);
+	color: var(--text-muted);
+}
+
+.chunk-context-note > svg {
+	flex: none;
+	margin-top: 2px;
+	color: var(--text-subtle);
+}

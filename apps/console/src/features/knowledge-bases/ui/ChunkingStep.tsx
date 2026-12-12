@@ -3,11 +3,13 @@ import { type SyntheticEvent, useId, useState } from "react";
 import { Button } from "@/shared/ui/button";
 import { ArrowRightIcon, LayoutGridIcon } from "@/shared/ui/icons";
 import { StepBar } from "@/shared/ui/StepBar";
+import { useContextCalls } from "../api/chunk-context-queries";
 import { useFileHandling } from "../api/knowledge-base-draft-queries";
 import {
 	chunkerCatalogQueryOptions,
 	useHoldsSpreadsheet,
 } from "../api/knowledge-base-queries";
+import { chunkContextReadiness } from "../model/chunk-context";
 import {
 	chunkerParametersOf,
 	type ParameterDrafts,
@@ -18,8 +20,9 @@ import type {
 	ChunkerName,
 	ChunkingConfig,
 } from "../model/knowledge-base-types";
-import { chunkingReadiness } from "../model/step-readiness";
+import { chunkingReadiness, firstUnready } from "../model/step-readiness";
 import { DEFAULT_TABULAR_STRATEGY } from "../model/tabular-strategy";
+import { ChunkContextField } from "./ChunkContextField";
 import { ChunkingPreviewDrawer } from "./ChunkingPreviewDrawer";
 import {
 	ChunkingStrategyFields,
@@ -28,6 +31,7 @@ import {
 import { CreationStepHeading } from "./CreationStepHeading";
 import { ReadinessHint } from "./ReadinessHint";
 import { TabularStrategyField } from "./TabularStrategyField";
+import { useChunkContextChoice, useContextModel } from "./useChunkContext";
 
 // Every OKF concept is already a titled Markdown document, so its headings are the natural cuts.
 const RECOMMENDED_CHUNKER: ChunkerName = "markdown_headings";
@@ -54,6 +58,9 @@ export function ChunkingStep({
 		useFileHandling().data?.default_tabular_strategy;
 	const tabularStrategy =
 		chosenTabularStrategy ?? serverDefaultStrategy ?? DEFAULT_TABULAR_STRATEGY;
+	// The embedding model comes in the next step, so late chunking is checked with the default one.
+	const chunkContext = useChunkContextChoice(null);
+	const contextModel = useContextModel();
 	const chunkerCatalog = useQuery(chunkerCatalogQueryOptions());
 	const parameters = chunkerParametersOf(chunkerCatalog.data, chunker);
 	const draft = readChunkingDraft(
@@ -62,8 +69,17 @@ export function ChunkingStep({
 		drafts,
 		includeBreadcrumb,
 		hasSpreadsheet ? tabularStrategy : DEFAULT_TABULAR_STRATEGY,
+		chunkContext.mode,
 	);
-	const readiness = chunkingReadiness(draft);
+	const contextCalls = useContextCalls(
+		knowledgeBaseId,
+		documentCount,
+		draft.ok ? draft.chunking : null,
+	);
+	const readiness = firstUnready(
+		chunkingReadiness(draft),
+		chunkContextReadiness(chunkContext.mode, contextModel, contextCalls),
+	);
 	const invalidKey = draft.ok ? null : draft.invalidKey;
 
 	const submit = (event: SyntheticEvent<HTMLFormElement>) => {
@@ -136,6 +152,11 @@ export function ChunkingStep({
 				}}
 				onDraftChange={(key, value) => setDrafts({ ...drafts, [key]: value })}
 				onIncludeBreadcrumbChange={setIncludeBreadcrumb}
+			/>
+			<ChunkContextField
+				choice={chunkContext}
+				contextModel={contextModel}
+				contextCalls={contextCalls}
 			/>
 		</form>
 	);

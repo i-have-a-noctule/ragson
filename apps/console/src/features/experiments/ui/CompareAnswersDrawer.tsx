@@ -22,6 +22,7 @@ import {
 	ListTreeIcon,
 	MessageSquareIcon,
 	ScaleIcon,
+	TextSearchIcon,
 	XIcon,
 } from "@/shared/ui/icons";
 import { Section } from "@/shared/ui/Section";
@@ -135,6 +136,15 @@ function RunDetails({ inspected }: { inspected: InspectedRun }) {
 								<span className="mc-mono mc-sub">
 									{passage.sourcePath} · score {formatScore(passage.score)}
 								</span>
+								{passage.matchedText !== null && (
+									<p className="inspector-matched">
+										<span className="inspector-matched-label">
+											<TextSearchIcon size={12} aria-hidden="true" />
+											Matched chunk
+										</span>
+										{passage.matchedText}
+									</p>
+								)}
 								<AnswerText text={passage.text} />
 							</li>
 						))}
