@@ -151,6 +151,7 @@ test("a draft names its organiser model and an index names its chunking", () => 
 			chunker: "whole_doc",
 			include_breadcrumb: false,
 			tabular_strategy: "table_profiles",
+			chunk_context: "none",
 		},
 	});
 	expect(summaries.organise).toBe("Agentic, gpt-4.1-mini");

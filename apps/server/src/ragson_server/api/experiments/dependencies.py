@@ -8,7 +8,7 @@ from ragson_server.api.dependencies import (
     resolve_providers_or_http,
     vector_store_target_errors_to_http,
 )
-from ragson_server.api.evaluators.dependencies import get_evaluator_library
+from ragson_server.api.evaluators.dependencies import get_evaluator_library, get_judge_prompts
 from ragson_server.api.prompts.dependencies import get_prompt_library
 from ragson_server.application.evaluators.errors import UnknownEvaluatorError
 from ragson_server.application.evaluators.service import EvaluatorLibraryService
@@ -31,6 +31,7 @@ from ragson_server.application.jobs.schemas import (
     ExperimentExecution,
     ExperimentRequest,
 )
+from ragson_server.application.judge_prompts.service import JudgePromptService
 from ragson_server.application.prompts.errors import UnknownAnswerApproachError
 from ragson_server.application.prompts.service import PromptLibraryService
 from ragson_server.application.providers.generation_settings import GenerationSettingsService
@@ -101,6 +102,7 @@ def get_experiment_execution(
     generation_settings: GenerationSettingsService = Depends(get_generation_settings_service),
     approaches: PromptLibraryService = Depends(get_prompt_library),
     evaluators: EvaluatorLibraryService = Depends(get_evaluator_library),
+    judge_prompts: JudgePromptService = Depends(get_judge_prompts),
 ) -> ExperimentExecution:
     with planning_errors_to_http():
         return plan_experiment_execution(
@@ -111,6 +113,7 @@ def get_experiment_execution(
             resolve_approach=approaches.resolve,
             resolve_evaluators=evaluators.resolve,
             default_temperatures=generation_settings.default_temperatures(),
+            judge_prompts=judge_prompts.edited(),
         )
 
 

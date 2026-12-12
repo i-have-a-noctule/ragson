@@ -39,7 +39,7 @@ def chunk_digest(chunks: Sequence[Chunk]) -> str:
     for chunk in chunks:
         digest.update(chunk.chunk_id.encode())
         digest.update(CHUNK_DIGEST_SEPARATOR)
-        digest.update(chunk.text.encode())
+        digest.update(chunk.search_text.encode())
         digest.update(CHUNK_DIGEST_SEPARATOR)
     return digest.hexdigest()
 
@@ -54,7 +54,9 @@ def _ended_reason(status: EmbeddingBatchStatus) -> str:
 
 def _submission(chunks: Sequence[Chunk]) -> EmbeddingBatchSubmission:
     return EmbeddingBatchSubmission(
-        items=tuple(EmbeddingBatchItem(item_id=chunk.chunk_id, text=chunk.text) for chunk in chunks)
+        items=tuple(
+            EmbeddingBatchItem(item_id=chunk.chunk_id, text=chunk.search_text) for chunk in chunks
+        )
     )
 
 

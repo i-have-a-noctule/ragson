@@ -21,5 +21,5 @@ class UnknownAnswerApproachError(ValueError):
         self.approach_id = approach_id
         super().__init__(
             f"no answer approach {approach_id}; it was deleted or never existed, "
-            "so pick another one in Prompts"
+            "so pick another answer approach for the contender"
         )

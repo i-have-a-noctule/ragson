@@ -60,6 +60,12 @@ class AnswerPromptRequest(FrozenModel):
     passages: tuple[AnswerPassage, ...]
 
 
+def prompt_text(chunk: RetrievedChunk) -> str:
+    """A parent is the context the index chose, so it reaches the model whole."""
+    is_parent = chunk.signals.matched_text is not None
+    return chunk.text if is_parent else chunk.text[:MAX_ANSWER_PASSAGE_CHARACTERS]
+
+
 def answer_prompt_request(question: str, chunks: Sequence[RetrievedChunk]) -> AnswerPromptRequest:
     return AnswerPromptRequest(
         question=question,
@@ -69,7 +75,7 @@ def answer_prompt_request(question: str, chunks: Sequence[RetrievedChunk]) -> An
                 concept_path=chunk.concept_path,
                 trust_tier=chunk.concept.trust_tier,
                 status=chunk.concept.status,
-                text=chunk.text,
+                text=prompt_text(chunk),
             )
             for passage_number, chunk in enumerate(chunks, start=1)
         ),
@@ -87,7 +93,7 @@ class AnswerPrompt(AnswerInstructionPrompt):
         passages_block = PASSAGE_SEPARATOR.join(
             f"{passage.passage_number}. ({passage.concept_path}) "
             f"trust={passage.trust_tier} status={passage.status}\n"
-            f"{passage.text[:MAX_ANSWER_PASSAGE_CHARACTERS]}"
+            f"{passage.text}"
             for passage in prompt_request.passages
         )
         return f"Question: {prompt_request.question}\n\nPassages:\n{passages_block}"

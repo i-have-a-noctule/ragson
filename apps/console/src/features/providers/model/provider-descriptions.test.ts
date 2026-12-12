@@ -101,6 +101,7 @@ test("describes model options and download sizes", () => {
 		huggingface_url: "",
 		remote_code_accepted: false,
 		requires_remote_code: false,
+		supports_late_chunking: false,
 		state: "ready" as const,
 	};
 	expect(

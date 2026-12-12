@@ -9,7 +9,13 @@ from typing import override
 
 from fastapi.testclient import TestClient
 
-from ragson_sdk.chunking.schemas import RecursiveChunking
+from ragson_sdk.chunking.schemas import (
+    ChunkContextMode,
+    MarkdownHeadingsChunking,
+    ParentChildChunking,
+    RecursiveChunking,
+    SentenceWindowChunking,
+)
 from ragson_sdk.chunks.schemas import Chunk
 from ragson_sdk.core.progress import ProgressListener, ProgressUpdate, ignore_progress
 from ragson_sdk.evaluation.errors import AnswerJudgeError
@@ -670,6 +676,7 @@ def test_index_variants_build_alongside_default_and_run_as_experiment_contenders
             **recursive_chunking,
             "include_breadcrumb": False,
             "tabular_strategy": "table_profiles",
+            "chunk_context": "none",
         }
         assert recursive_index["average_chunk_characters"] <= 120
 
@@ -847,6 +854,7 @@ def test_replacing_default_index_survives_incremental_reingest(tmp_path):
             **whole_document_chunking,
             "include_breadcrumb": False,
             "tabular_strategy": "table_profiles",
+            "chunk_context": "none",
         }
         assert indexes[0]["chunks"] == 4
 
@@ -1302,6 +1310,19 @@ def test_breadcrumb_indexes_get_their_own_id():
     assert index_id_for(rows) == "recursive-1000-200-rows-breadcrumb"
 
 
+def test_the_parent_strategies_name_their_indexes_by_their_sizes():
+    assert index_id_for(ParentChildChunking()) == "parent-child-2000-400"
+    assert index_id_for(SentenceWindowChunking()) == "sentence-window-3"
+
+
+def test_a_contextual_index_puts_its_mode_before_the_breadcrumb():
+    contextual = MarkdownHeadingsChunking(chunk_context=ChunkContextMode.CONTEXTUAL)
+    with_breadcrumb = contextual.model_copy(update={"include_breadcrumb": True})
+
+    assert index_id_for(contextual) == "markdown-headings-200-contextual"
+    assert index_id_for(with_breadcrumb) == "markdown-headings-200-contextual-breadcrumb"
+
+
 def test_an_experiment_stores_its_own_parallel_runs(tmp_path):
     client, _ = make_experiment_client(tmp_path)
     with client:
@@ -1563,4 +1584,4 @@ def test_a_contender_keeps_its_answer_approach_after_the_prompt_is_deleted(tmp_p
     assert saved_contender["answer_approach"]["text"] == "Answer like a contract clerk."
     assert direct_contender["answer_approach"]["approach_id"] == "direct"
     assert refused.status_code == 422
-    assert "pick another one in Prompts" in refused.json()["detail"]
+    assert "pick another answer approach" in refused.json()["detail"]

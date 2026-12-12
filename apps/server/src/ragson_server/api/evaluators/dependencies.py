@@ -9,6 +9,7 @@ from ragson_server.application.evaluators.trial import EvaluatorTrialService
 from ragson_server.application.jobs.registry import JobRegistry
 from ragson_server.application.jobs.schemas import Experiment
 from ragson_server.application.jobs.service import load_experiment
+from ragson_server.application.judge_prompts.service import JudgePromptService
 from ragson_server.application.providers.resolution import ProviderSelectionResolver
 from ragson_server.composition import (
     get_app_database,
@@ -24,6 +25,12 @@ def get_evaluator_library(
     app_database: AppDatabase = Depends(get_app_database),
 ) -> EvaluatorLibraryService:
     return EvaluatorLibraryService(store=app_database.evaluators)
+
+
+def get_judge_prompts(
+    app_database: AppDatabase = Depends(get_app_database),
+) -> JudgePromptService:
+    return JudgePromptService(store=app_database.judge_prompts)
 
 
 def get_default_custom_evaluator(

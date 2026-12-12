@@ -167,6 +167,8 @@ export interface PassageRow {
 	sourcePath: string;
 	score: number;
 	text: string;
+	/** The chunk the search found, when the model read a larger parent instead. */
+	matchedText: string | null;
 }
 
 export interface StageTimeRow {
@@ -323,6 +325,10 @@ export function inspectedRun(
 			sourcePath: chunk.concept_path,
 			score: chunk.score,
 			text: chunk.text,
+			matchedText:
+				chunk.signals.matched_text === chunk.text
+					? null
+					: (chunk.signals.matched_text ?? null),
 		})),
 		stageTimes: Object.entries(result?.latency_breakdown ?? {})
 			.map(([component, milliseconds]) => ({ component, milliseconds }))

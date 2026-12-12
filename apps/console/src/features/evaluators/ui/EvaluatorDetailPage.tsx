@@ -26,8 +26,6 @@ import {
 	isSavedEvaluator,
 } from "../model/evaluator-form";
 
-const EVALUATORS_TAB_SEARCH = { tab: "evaluators" } as const;
-
 /** Level 2: one evaluator, its instruction, its criteria and its version. */
 export function EvaluatorDetailPage({ evaluatorId }: { evaluatorId: string }) {
 	const navigate = useNavigate();
@@ -42,7 +40,7 @@ export function EvaluatorDetailPage({ evaluatorId }: { evaluatorId: string }) {
 			const result = await deleteEvaluators.mutateAsync([evaluatorId]);
 			const failure = batchFailureMessage(result, () => evaluator?.name ?? "");
 			if (failure) setFailureMessage(failure);
-			else void navigate({ to: "/prompts", search: EVALUATORS_TAB_SEARCH });
+			else void navigate({ to: "/evals" });
 		} catch (error) {
 			setFailureMessage(
 				messageOf(error, "The evaluator could not be deleted."),
@@ -53,11 +51,7 @@ export function EvaluatorDetailPage({ evaluatorId }: { evaluatorId: string }) {
 	return (
 		<div className="workspace-section">
 			<div className="history-detail">
-				<BackLink
-					to="/prompts"
-					search={EVALUATORS_TAB_SEARCH}
-					label="Prompts"
-				/>
+				<BackLink to="/evals" label="Evals" />
 				<PageHeader
 					icon={ScaleIcon}
 					title={evaluator?.name ?? "Evaluator"}
@@ -69,7 +63,7 @@ export function EvaluatorDetailPage({ evaluatorId }: { evaluatorId: string }) {
 							<>
 								<Button asChild variant="secondary">
 									<Link
-										to="/prompts/evaluators/$evaluatorId/edit"
+										to="/evals/$evaluatorId/edit"
 										params={{ evaluatorId }}
 										search={{ from: "details" }}
 									>

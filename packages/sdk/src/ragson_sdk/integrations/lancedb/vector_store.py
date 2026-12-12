@@ -39,6 +39,7 @@ from ragson_sdk.vector_stores.records import (
 from ragson_sdk.vector_stores.schemas import (
     ChunkDeletionRequest,
     ChunkFetchRequest,
+    ChunkVectorsRequest,
     CollectionManifest,
     StoredVector,
     VectorCollection,
@@ -217,6 +218,15 @@ class LanceDbVectorStore(VectorStore):
         return tuple(
             StoredVector(chunk=_chunk_from_row(row), vector=tuple(row[VECTOR_FIELD]))
             for row in scan.to_list()
+        )
+
+    @override
+    def _vectors_of(self, request: ChunkVectorsRequest) -> tuple[StoredVector, ...]:
+        point_ids = [stable_point_id(chunk_id) for chunk_id in request.chunk_ids]
+        scan = self._table(request.collection).search().select([CHUNK_FIELD, VECTOR_FIELD])
+        return tuple(
+            StoredVector(chunk=_chunk_from_row(row), vector=tuple(row[VECTOR_FIELD]))
+            for row in scan.where(_is_any_of(ID_FIELD, point_ids)).to_list()
         )
 
     @override

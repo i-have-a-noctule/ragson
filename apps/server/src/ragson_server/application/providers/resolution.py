@@ -72,6 +72,18 @@ class ProviderSelectionResolver:
     def resolve_language_model(self, selection: ProviderSelection | None) -> ResolvedRoleKey:
         return self._required(ProviderRole.LLM, selection)
 
+    def resolve_chunk_context_llm(self) -> ResolvedRoleKey:
+        """The default that writes the chunk contexts; only a build uses it, never a request."""
+        own_default = self._optional(ProviderRole.CHUNK_CONTEXT_LLM, None)
+        if own_default is not None:
+            return own_default
+        return self._resolved_with_llm_fallback(
+            ProviderRole.CHUNK_CONTEXT_LLM,
+            None,
+            self._required(ProviderRole.LLM, None),
+            self._settings.chunk_context_model,
+        )
+
     def resolve_tool_calling_language_model(
         self, selection: ProviderSelection | None
     ) -> ResolvedRoleKey:

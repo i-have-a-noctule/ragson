@@ -5,12 +5,15 @@ from functools import partial
 from typing import assert_never
 
 from ragson_sdk.chunking.schemas import (
+    ChunkContextMode,
     ChunkingConfig,
     FixedSizeChunking,
     MarkdownHeadingsChunking,
+    ParentChildChunking,
     RecursiveChunking,
     SemanticChunking,
     SentenceChunking,
+    SentenceWindowChunking,
     WholeDocumentChunking,
 )
 from ragson_sdk.core.errors import RagSdkError
@@ -57,12 +60,18 @@ UNEXPECTED_BUILD_FAILURE = "index build stopped by an unexpected error; see serv
 INTERRUPTED_BUILD_FAILURE = "index build stopped by a server shutdown; it resumes on the next start"
 BREADCRUMB_INDEX_SUFFIX = "-breadcrumb"
 ROWS_AS_TEXT_INDEX_SUFFIX = "-rows"
+CHUNK_CONTEXT_INDEX_SUFFIXES = {
+    ChunkContextMode.NONE: "",
+    ChunkContextMode.CONTEXTUAL: "-contextual",
+    ChunkContextMode.LATE: "-late",
+}
 
 
 def index_id_for(chunking: ChunkingConfig) -> str:
     chunker_index_id = _chunker_index_id(chunking)
     if chunking.tabular_strategy is TabularStrategy.ROWS_AS_TEXT:
         chunker_index_id = f"{chunker_index_id}{ROWS_AS_TEXT_INDEX_SUFFIX}"
+    chunker_index_id = f"{chunker_index_id}{CHUNK_CONTEXT_INDEX_SUFFIXES[chunking.chunk_context]}"
     if chunking.include_breadcrumb:
         return f"{chunker_index_id}{BREADCRUMB_INDEX_SUFFIX}"
     return chunker_index_id
@@ -71,22 +80,29 @@ def index_id_for(chunking: ChunkingConfig) -> str:
 def _chunker_index_id(chunking: ChunkingConfig) -> str:
     match chunking:
         case WholeDocumentChunking():
-            return "whole-doc"
+            index_id = "whole-doc"
         case FixedSizeChunking():
-            return f"fixed-size-{chunking.chunk_size}-{chunking.chunk_overlap}"
+            index_id = f"fixed-size-{chunking.chunk_size}-{chunking.chunk_overlap}"
         case RecursiveChunking():
-            return f"recursive-{chunking.chunk_size}-{chunking.chunk_overlap}"
+            index_id = f"recursive-{chunking.chunk_size}-{chunking.chunk_overlap}"
         case SentenceChunking():
-            return f"sentence-{chunking.sentences_per_chunk}-{chunking.sentence_overlap}"
+            index_id = f"sentence-{chunking.sentences_per_chunk}-{chunking.sentence_overlap}"
         case MarkdownHeadingsChunking():
-            return f"markdown-headings-{chunking.min_section_characters}"
+            index_id = f"markdown-headings-{chunking.min_section_characters}"
         case SemanticChunking():
-            return (
+            index_id = (
                 f"semantic-p{chunking.breakpoint_percentile}"
                 f"-buffer{chunking.sentence_buffer_size}-max{chunking.max_chunk_characters}"
             )
+        case ParentChildChunking():
+            index_id = (
+                f"parent-child-{chunking.parent_chunk_characters}-{chunking.child_chunk_characters}"
+            )
+        case SentenceWindowChunking():
+            index_id = f"sentence-window-{chunking.window_sentences}"
         case _:
             assert_never(chunking)
+    return index_id
 
 
 # Called from the ingestion worker thread, so the update replaces the whole frozen value.
@@ -366,6 +382,7 @@ def start_index_build(
 ) -> IndexBuild:
     if request.replace_default and not target.is_active:
         raise VectorStoreNotDefaultError(connection_id=target.connection_id)
+    pipeline.ensure_can_embed(request.chunking)
     embedding_model = pipeline.embedding_model_name
     index_id = DEFAULT_INDEX_ID if request.replace_default else index_id_for(request.chunking)
     # The build key leaves the store out, so one index id builds in one store at a time.

@@ -18,7 +18,7 @@ test("maps number keys to sections", () => {
 	expect(sectionForShortcut("1")?.path).toBe("/experiments");
 	expect(sectionForShortcut("4")?.path).toBe("/strategies");
 	expect(sectionForShortcut("7")?.path).toBe("/mcp");
-	expect(sectionForShortcut("8")?.path).toBe("/prompts");
+	expect(sectionForShortcut("8")?.path).toBe("/evals");
 	expect(sectionForShortcut("9")).toBeUndefined();
 });
 
@@ -37,6 +37,6 @@ test("groups sections in menu order", () => {
 		"Architectures",
 		"Models",
 		"Storage",
-		"Prompts",
+		"Evals",
 	]);
 });

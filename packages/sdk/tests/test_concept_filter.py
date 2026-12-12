@@ -8,14 +8,24 @@ from pydantic import ValidationError
 from qdrant_client import QdrantClient
 
 from ragson_sdk.chunks.building import text_content_hash
-from ragson_sdk.chunks.schemas import Chunk, ConceptAttributes, ConceptFilter, root_folder_of
+from ragson_sdk.chunks.schemas import (
+    Chunk,
+    ConceptAttributes,
+    ConceptFilter,
+    ParentPassage,
+    root_folder_of,
+)
 from ragson_sdk.integrations.chroma.vector_store import ChromaVectorStore
 from ragson_sdk.integrations.qdrant import vector_store as qdrant_vector_store
 from ragson_sdk.integrations.qdrant.vector_store import QdrantVectorStore
 from ragson_sdk.knowledge.schemas import TrustTier
 from ragson_sdk.testing.vector_stores import FakeVectorStore
 from ragson_sdk.vector_stores.base import VectorStore
-from ragson_sdk.vector_stores.schemas import VectorQueryRequest, VectorUpsertRequest
+from ragson_sdk.vector_stores.schemas import (
+    ChunkFetchRequest,
+    VectorQueryRequest,
+    VectorUpsertRequest,
+)
 
 NOW = datetime(2026, 10, 21, tzinfo=UTC)
 PAST = datetime(2000, 1, 1, tzinfo=UTC)
@@ -202,3 +212,32 @@ def test_stale_cutoff_uses_query_time_not_ingestion_time():
 
     assert exclude_stale.matches(chunk, now=soon - timedelta(seconds=1))
     assert not exclude_stale.matches(chunk, now=soon)
+
+
+def test_chroma_clears_the_parent_and_the_context_that_a_chunk_lost(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    store = chroma_store(monkeypatch)
+    collection = f"rewritten_{uuid4().hex}"
+    plain = Chunk(
+        chunk_id="refunds.md::0",
+        knowledge_base_id="demo",
+        concept_path="refunds.md",
+        ordinal=0,
+        text="30 days.",
+        content_hash="plain",
+    )
+    enriched = plain.model_copy(
+        update={
+            "heading_path": "Refunds",
+            "context": "The refund policy.",
+            "parent": ParentPassage(text="Refunds. 30 days.", first_ordinal=0, last_ordinal=1),
+        }
+    )
+
+    for chunk in (enriched, plain):
+        store.upsert(
+            VectorUpsertRequest(collection=collection, chunks=(chunk,), vectors=(QUERY_VECTOR,))
+        )
+
+    assert store.fetch(ChunkFetchRequest(collection=collection)) == (plain,)

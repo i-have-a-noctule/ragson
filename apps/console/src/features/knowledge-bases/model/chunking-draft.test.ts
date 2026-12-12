@@ -62,6 +62,17 @@ const CATALOGS: ChunkerCatalog[] = [
 			spec("max_chunk_characters", "Maximum chunk size", 100, 8000, 2000),
 		],
 	},
+	{
+		chunker: "parent_child",
+		parameters: [
+			spec("parent_chunk_characters", "Parent size", 500, 8000, 2000),
+			spec("child_chunk_characters", "Child size", 100, 4000, 400),
+		],
+	},
+	{
+		chunker: "sentence_window",
+		parameters: [spec("window_sentences", "Window", 1, 10, 3)],
+	},
 	{ chunker: "whole_doc", parameters: [] },
 ];
 
@@ -103,6 +114,7 @@ test("builds a typed config the index id can be derived from", () => {
 			chunk_overlap: 100,
 			include_breadcrumb: false,
 			tabular_strategy: "table_profiles",
+			chunk_context: "none",
 		},
 	});
 	if (draft.ok) expect(indexIdFor(draft.chunking)).toBe("recursive-800-100");
@@ -177,4 +189,67 @@ test("rows as text gets its own index id, before the breadcrumb", () => {
 	if (!draft.ok) throw new Error("the recursive draft is valid");
 	expect(draft.chunking.tabular_strategy).toBe("rows_as_text");
 	expect(indexIdFor(draft.chunking)).toBe("recursive-1000-200-rows-breadcrumb");
+});
+
+const chunkingOf = (
+	chunker: ChunkerName,
+	...rest: [drafts?: Record<string, string>, includeBreadcrumb?: boolean]
+) => {
+	const [drafts = {}, includeBreadcrumb = false] = rest;
+	const draft = readChunkingDraft(
+		chunker,
+		parametersOf(chunker),
+		drafts,
+		includeBreadcrumb,
+	);
+	if (!draft.ok) throw new Error(draft.message);
+	return draft.chunking;
+};
+
+test("the index id shown before the build is the one the server makes", () => {
+	const recursive = chunkingOf(
+		"recursive",
+		{ chunk_size: "1000", chunk_overlap: "0" },
+		true,
+	);
+	expect(indexIdFor(chunkingOf("parent_child"))).toBe("parent-child-2000-400");
+	expect(indexIdFor(chunkingOf("sentence_window"))).toBe("sentence-window-3");
+	expect(
+		indexIdFor({
+			...chunkingOf("markdown_headings"),
+			chunk_context: "contextual",
+		}),
+	).toBe("markdown-headings-200-contextual");
+	expect(
+		indexIdFor({
+			...recursive,
+			tabular_strategy: "rows_as_text",
+			chunk_context: "late",
+		}),
+	).toBe("recursive-1000-0-rows-late-breadcrumb");
+});
+
+test("an old sentence index never takes the name of the new strategy", () => {
+	expect(describeChunking(chunkingOf("sentence"))).toMatch(/^Sentence groups/);
+	expect(
+		describeChunking({
+			...chunkingOf("sentence_window"),
+			chunk_context: "late",
+		}),
+	).toBe("Sentence window, 3 sentences on each side, late chunking");
+});
+
+test("a child as large as its parent is an error on the child", () => {
+	expect(
+		readChunkingDraft(
+			"parent_child",
+			parametersOf("parent_child"),
+			{ parent_chunk_characters: "1000", child_chunk_characters: "2000" },
+			false,
+		),
+	).toEqual({
+		ok: false,
+		message: "The child chunk must be smaller than its parent.",
+		invalidKey: "child_chunk_characters",
+	});
 });

@@ -54,6 +54,7 @@ class HybridBM25RerankStrategyBuilder(StrategyBuilder):
             candidate_count=parameters.rerank_candidate_count,
             top_k=parameters.top_k,
             context_selectors=context.parts.context_selectors(parameters),
+            diversifier=context.parts.diversifier(parameters, context.query),
             search_tool=context.parts.search_tool(parameters, context.query.knowledge_base_ids),
             tracing=context.parts.tracing,
         )

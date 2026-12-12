@@ -63,7 +63,11 @@ logger = get_logger(__name__)
 LOCAL_CONNECTION_NAME = "local"
 NO_ROLE_DEFAULT = RoleDefault(selection=None, source="none")
 USABLE_DEFAULT_SOURCES = frozenset({"user", "environment"})
-LLM_FALLBACK_ROLES = (ProviderRole.JUDGE_LLM, ProviderRole.ENRICHMENT_LLM)
+LLM_FALLBACK_ROLES = (
+    ProviderRole.JUDGE_LLM,
+    ProviderRole.ENRICHMENT_LLM,
+    ProviderRole.CHUNK_CONTEXT_LLM,
+)
 BROKEN_DEFAULT_ERRORS = (
     UnknownConnectionError,
     CapabilityNotEnabledError,

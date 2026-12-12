@@ -124,6 +124,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/evaluators/judge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Judge Prompts */
+        get: operations["list_judge_prompts_evaluators_judge_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/evaluators/judge/{criterion}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Judge Prompt */
+        put: operations["update_judge_prompt_evaluators_judge__criterion__put"];
+        post?: never;
+        /** Restore Judge Prompt */
+        delete: operations["restore_judge_prompt_evaluators_judge__criterion__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/evaluators/trial": {
         parameters: {
             query?: never;
@@ -1521,7 +1556,7 @@ export interface components {
              * Reason
              * @enum {string}
              */
-            reason: "cut_by_top_k" | "below_minimum_score" | "judged_irrelevant";
+            reason: "cut_by_top_k" | "below_minimum_score" | "judged_irrelevant" | "same_parent";
             /** Score */
             score?: number | null;
         };
@@ -1703,6 +1738,12 @@ export interface components {
                 [key: string]: number | null;
             };
         };
+        /**
+         * ChunkContextMode
+         * @description What a chunk is searched by, besides its own text.
+         * @enum {string}
+         */
+        ChunkContextMode: "none" | "contextual" | "late";
         /** ChunkPreview */
         ChunkPreview: {
             /** Characters */
@@ -1724,6 +1765,8 @@ export interface components {
             found_by?: ("search" | "read_concept" | "follow_links" | "read_document" | "query_table") | null;
             /** Graph Hops */
             graph_hops?: number | null;
+            /** Matched Text */
+            matched_text?: string | null;
             /**
              * Ranking Fallback
              * @default false
@@ -1747,6 +1790,8 @@ export interface components {
             average_characters: number;
             /** Chunks */
             chunks: number;
+            /** Context Calls */
+            context_calls: number;
             /** Documents */
             documents: number;
             /** Largest Characters */
@@ -1766,11 +1811,11 @@ export interface components {
          * ChunkerName
          * @enum {string}
          */
-        ChunkerName: "whole_doc" | "fixed_size" | "recursive" | "sentence" | "markdown_headings" | "semantic";
+        ChunkerName: "whole_doc" | "fixed_size" | "recursive" | "sentence" | "markdown_headings" | "semantic" | "parent_child" | "sentence_window";
         /** ChunkingPreview */
         ChunkingPreview: {
             /** Chunking */
-            chunking: components["schemas"]["WholeDocumentChunking"] | components["schemas"]["FixedSizeChunking"] | components["schemas"]["RecursiveChunking"] | components["schemas"]["SentenceChunking"] | components["schemas"]["MarkdownHeadingsChunking"] | components["schemas"]["SemanticChunking"];
+            chunking: components["schemas"]["WholeDocumentChunking"] | components["schemas"]["FixedSizeChunking"] | components["schemas"]["RecursiveChunking"] | components["schemas"]["SentenceChunking"] | components["schemas"]["MarkdownHeadingsChunking"] | components["schemas"]["SemanticChunking"] | components["schemas"]["ParentChildChunking"] | components["schemas"]["SentenceWindowChunking"];
             /** Documents */
             documents: components["schemas"]["DocumentChunkingPreview"][];
             /** Documents Per Page */
@@ -1788,7 +1833,7 @@ export interface components {
         /** ChunkingPreviewRequest */
         ChunkingPreviewRequest: {
             /** Chunking */
-            chunking: components["schemas"]["WholeDocumentChunking"] | components["schemas"]["FixedSizeChunking"] | components["schemas"]["RecursiveChunking"] | components["schemas"]["SentenceChunking"] | components["schemas"]["MarkdownHeadingsChunking"] | components["schemas"]["SemanticChunking"];
+            chunking: components["schemas"]["WholeDocumentChunking"] | components["schemas"]["FixedSizeChunking"] | components["schemas"]["RecursiveChunking"] | components["schemas"]["SentenceChunking"] | components["schemas"]["MarkdownHeadingsChunking"] | components["schemas"]["SemanticChunking"] | components["schemas"]["ParentChildChunking"] | components["schemas"]["SentenceWindowChunking"];
             /**
              * Documents Per Page
              * @default 10
@@ -2047,6 +2092,7 @@ export interface components {
              *         "lexical_title_weight": 1,
              *         "max_searches": 3,
              *         "minimum_passage_score": 0,
+             *         "passage_diversity": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
              *         "semantic_fusion_weight": 1,
@@ -2063,6 +2109,7 @@ export interface components {
              *         "lexical_title_weight": 1,
              *         "max_searches": 3,
              *         "minimum_passage_score": 0,
+             *         "passage_diversity": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
              *         "retriever_candidate_count": 20,
@@ -2080,6 +2127,7 @@ export interface components {
              *         "lexical_title_weight": 1,
              *         "max_searches": 3,
              *         "minimum_passage_score": 0,
+             *         "passage_diversity": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
              *         "rerank_candidate_count": 20,
@@ -2096,6 +2144,7 @@ export interface components {
              *         "max_searches": 3,
              *         "minimum_passage_score": 0,
              *         "neighbor_score_decay": 0.5,
+             *         "passage_diversity": 0,
              *         "seed_chunk_count": 5,
              *         "top_k": 5
              *       },
@@ -2106,6 +2155,7 @@ export interface components {
              *         "enrichment_temperature": 0.3,
              *         "max_searches": 3,
              *         "minimum_passage_score": 0,
+             *         "passage_diversity": 0,
              *         "top_k": 5
              *       }
              *     }
@@ -2189,6 +2239,11 @@ export interface components {
         };
         /** DatabaseCopyStatus */
         DatabaseCopyStatus: {
+            /**
+             * Chunk Contexts Copied
+             * @default 0
+             */
+            chunk_contexts_copied: number;
             /** Error */
             error?: string | null;
             /**
@@ -2203,6 +2258,11 @@ export interface components {
             experiments_copied: number;
             /** Finished At */
             finished_at?: string | null;
+            /**
+             * Judge Prompts Copied
+             * @default 0
+             */
+            judge_prompts_copied: number;
             /**
              * Prompts Copied
              * @default 0
@@ -2692,6 +2752,12 @@ export interface components {
              */
             minimum_passage_score: number;
             /**
+             * Passage diversity
+             * @description How much a passage loses when it repeats one already chosen (MMR). 0 keeps the order of relevance; a higher value moves near-duplicates below the passages per answer.
+             * @default 0
+             */
+            passage_diversity: number;
+            /**
              * Fusion method
              * @description How the ranked lists merge into one. Relative score fusion ignores the rank fusion constant.
              * @default reciprocal_rank_fusion
@@ -2753,6 +2819,7 @@ export interface components {
              *         "lexical_title_weight": 1,
              *         "max_searches": 3,
              *         "minimum_passage_score": 0,
+             *         "passage_diversity": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
              *         "semantic_fusion_weight": 1,
@@ -2769,6 +2836,7 @@ export interface components {
              *         "lexical_title_weight": 1,
              *         "max_searches": 3,
              *         "minimum_passage_score": 0,
+             *         "passage_diversity": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
              *         "retriever_candidate_count": 20,
@@ -2786,6 +2854,7 @@ export interface components {
              *         "lexical_title_weight": 1,
              *         "max_searches": 3,
              *         "minimum_passage_score": 0,
+             *         "passage_diversity": 0,
              *         "rank_fusion": "reciprocal_rank_fusion",
              *         "rank_fusion_smoothing_constant": 60,
              *         "rerank_candidate_count": 20,
@@ -2802,6 +2871,7 @@ export interface components {
              *         "max_searches": 3,
              *         "minimum_passage_score": 0,
              *         "neighbor_score_decay": 0.5,
+             *         "passage_diversity": 0,
              *         "seed_chunk_count": 5,
              *         "top_k": 5
              *       },
@@ -2812,6 +2882,7 @@ export interface components {
              *         "enrichment_temperature": 0.3,
              *         "max_searches": 3,
              *         "minimum_passage_score": 0,
+             *         "passage_diversity": 0,
              *         "top_k": 5
              *       }
              *     }
@@ -2887,6 +2958,8 @@ export interface components {
             /** Finished At */
             finished_at?: string | null;
             judge?: components["schemas"]["JudgeProvenance"] | null;
+            /** Judge Prompts */
+            judge_prompts?: components["schemas"]["JudgePrompt"][];
             /** Knowledge Base Id */
             knowledge_base_id: string;
             /** Name */
@@ -2900,6 +2973,14 @@ export interface components {
             rescored_at?: string | null;
             /** Scorecards */
             scorecards?: components["schemas"]["StrategyScorecard"][];
+            /**
+             * @default {
+             *       "context_similarity": true,
+             *       "hallucination_check": true,
+             *       "judge": true
+             *     }
+             */
+            scoring: components["schemas"]["ScoringSwitches"];
             /** Started At */
             started_at?: string | null;
             /** @default pending */
@@ -2975,6 +3056,14 @@ export interface components {
             /** Provider Max Attempts */
             provider_max_attempts?: number | null;
             providers?: components["schemas"]["ProviderSelections"];
+            /**
+             * @default {
+             *       "context_similarity": true,
+             *       "hallucination_check": true,
+             *       "judge": true
+             *     }
+             */
+            scoring: components["schemas"]["ScoringSwitches"];
             /** Testset Id */
             testset_id: string;
         };
@@ -3041,6 +3130,8 @@ export interface components {
         FileRouteName: "documents" | "tables" | "images";
         /** FixedSizeChunking */
         FixedSizeChunking: {
+            /** @default none */
+            chunk_context: components["schemas"]["ChunkContextMode"];
             /**
              * Overlap
              * @description Characters repeated between neighbouring chunks. Must be smaller than the chunk size.
@@ -3222,6 +3313,12 @@ export interface components {
              */
             minimum_passage_score: number;
             /**
+             * Passage diversity
+             * @description How much a passage loses when it repeats one already chosen (MMR). 0 keeps the order of relevance; a higher value moves near-duplicates below the passages per answer.
+             * @default 0
+             */
+            passage_diversity: number;
+            /**
              * Fusion method
              * @description How the ranked lists merge into one. Relative score fusion ignores the rank fusion constant.
              * @default reciprocal_rank_fusion
@@ -3315,6 +3412,12 @@ export interface components {
              */
             minimum_passage_score: number;
             /**
+             * Passage diversity
+             * @description How much a passage loses when it repeats one already chosen (MMR). 0 keeps the order of relevance; a higher value moves near-duplicates below the passages per answer.
+             * @default 0
+             */
+            passage_diversity: number;
+            /**
              * Fusion method
              * @description How the ranked lists merge into one. Relative score fusion ignores the rank fusion constant.
              * @default reciprocal_rank_fusion
@@ -3368,7 +3471,7 @@ export interface components {
         /** IndexBuildRequest */
         IndexBuildRequest: {
             /** Chunking */
-            chunking: components["schemas"]["WholeDocumentChunking"] | components["schemas"]["FixedSizeChunking"] | components["schemas"]["RecursiveChunking"] | components["schemas"]["SentenceChunking"] | components["schemas"]["MarkdownHeadingsChunking"] | components["schemas"]["SemanticChunking"];
+            chunking: components["schemas"]["WholeDocumentChunking"] | components["schemas"]["FixedSizeChunking"] | components["schemas"]["RecursiveChunking"] | components["schemas"]["SentenceChunking"] | components["schemas"]["MarkdownHeadingsChunking"] | components["schemas"]["SemanticChunking"] | components["schemas"]["ParentChildChunking"] | components["schemas"]["SentenceWindowChunking"];
             embedding?: components["schemas"]["ProviderSelection"] | null;
             /**
              * Replace Default
@@ -3394,7 +3497,7 @@ export interface components {
             average_chunk_characters?: number | null;
             chunker?: components["schemas"]["ChunkerName"] | null;
             /** Chunking */
-            chunking?: (components["schemas"]["WholeDocumentChunking"] | components["schemas"]["FixedSizeChunking"] | components["schemas"]["RecursiveChunking"] | components["schemas"]["SentenceChunking"] | components["schemas"]["MarkdownHeadingsChunking"] | components["schemas"]["SemanticChunking"]) | null;
+            chunking?: (components["schemas"]["WholeDocumentChunking"] | components["schemas"]["FixedSizeChunking"] | components["schemas"]["RecursiveChunking"] | components["schemas"]["SentenceChunking"] | components["schemas"]["MarkdownHeadingsChunking"] | components["schemas"]["SemanticChunking"] | components["schemas"]["ParentChildChunking"] | components["schemas"]["SentenceWindowChunking"]) | null;
             /**
              * Chunks
              * @default 0
@@ -3523,7 +3626,7 @@ export interface components {
         /** IngestRequestBody */
         IngestRequestBody: {
             /** Chunking */
-            chunking?: (components["schemas"]["WholeDocumentChunking"] | components["schemas"]["FixedSizeChunking"] | components["schemas"]["RecursiveChunking"] | components["schemas"]["SentenceChunking"] | components["schemas"]["MarkdownHeadingsChunking"] | components["schemas"]["SemanticChunking"]) | null;
+            chunking?: (components["schemas"]["WholeDocumentChunking"] | components["schemas"]["FixedSizeChunking"] | components["schemas"]["RecursiveChunking"] | components["schemas"]["SentenceChunking"] | components["schemas"]["MarkdownHeadingsChunking"] | components["schemas"]["SemanticChunking"] | components["schemas"]["ParentChildChunking"] | components["schemas"]["SentenceWindowChunking"]) | null;
             embedding?: components["schemas"]["ProviderSelection"] | null;
         };
         /** IngestionReport */
@@ -3532,7 +3635,7 @@ export interface components {
             average_chunk_characters: number;
             chunker: components["schemas"]["ChunkerName"];
             /** Chunking */
-            chunking: components["schemas"]["WholeDocumentChunking"] | components["schemas"]["FixedSizeChunking"] | components["schemas"]["RecursiveChunking"] | components["schemas"]["SentenceChunking"] | components["schemas"]["MarkdownHeadingsChunking"] | components["schemas"]["SemanticChunking"];
+            chunking: components["schemas"]["WholeDocumentChunking"] | components["schemas"]["FixedSizeChunking"] | components["schemas"]["RecursiveChunking"] | components["schemas"]["SentenceChunking"] | components["schemas"]["MarkdownHeadingsChunking"] | components["schemas"]["SemanticChunking"] | components["schemas"]["ParentChildChunking"] | components["schemas"]["SentenceWindowChunking"];
             /** Chunks Deleted */
             chunks_deleted: number;
             /** Chunks Total */
@@ -3587,6 +3690,48 @@ export interface components {
          */
         JobStatus: "pending" | "running" | "completed" | "failed";
         JsonValue: unknown;
+        /** JudgePrompt */
+        JudgePrompt: {
+            /**
+             * Criterion
+             * @enum {string}
+             */
+            criterion: "correctness_probability" | "answer_completeness" | "context_faithfulness" | "question_relevance";
+            /** Fail Criterion */
+            fail_criterion: string;
+            /** Instructions */
+            instructions: string;
+            /** Pass Criterion */
+            pass_criterion: string;
+        };
+        /** JudgePromptEntry */
+        JudgePromptEntry: {
+            /**
+             * Criterion
+             * @enum {string}
+             */
+            criterion: "correctness_probability" | "answer_completeness" | "context_faithfulness" | "question_relevance";
+            default: components["schemas"]["JudgePrompt"];
+            /** Fail Criterion */
+            fail_criterion: string;
+            /** Instructions */
+            instructions: string;
+            /** Is Edited */
+            is_edited: boolean;
+            /** Pass Criterion */
+            pass_criterion: string;
+            /** Updated At */
+            updated_at: string | null;
+        };
+        /** JudgePromptWrite */
+        JudgePromptWrite: {
+            /** Fail Criterion */
+            fail_criterion: string;
+            /** Instructions */
+            instructions: string;
+            /** Pass Criterion */
+            pass_criterion: string;
+        };
         /** JudgeProvenance */
         JudgeProvenance: {
             /** Cost Usd */
@@ -3812,6 +3957,12 @@ export interface components {
              */
             neighbor_score_decay: number;
             /**
+             * Passage diversity
+             * @description How much a passage loses when it repeats one already chosen (MMR). 0 keeps the order of relevance; a higher value moves near-duplicates below the passages per answer.
+             * @default 0
+             */
+            passage_diversity: number;
+            /**
              * Seed passages per knowledge base
              * @description Vector hits whose concepts start the graph walk. GraphRAG local search maps 5 to 10 entities from the query.
              * @default 5
@@ -3898,6 +4049,11 @@ export interface components {
             size_is_approximate: boolean;
             /** @default not_downloaded */
             state: components["schemas"]["LocalModelState"];
+            /**
+             * Supports Late Chunking
+             * @default false
+             */
+            supports_late_chunking: boolean;
         };
         /** LocalModelInspectRequest */
         LocalModelInspectRequest: {
@@ -3912,6 +4068,8 @@ export interface components {
         LocalModelState: "not_downloaded" | "downloading" | "ready" | "failed";
         /** MarkdownHeadingsChunking */
         MarkdownHeadingsChunking: {
+            /** @default none */
+            chunk_context: components["schemas"]["ChunkContextMode"];
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -4152,6 +4310,47 @@ export interface components {
              */
             type: "integer" | "number" | "boolean" | "choice";
         };
+        /** ParentChildChunking */
+        ParentChildChunking: {
+            /**
+             * Child size
+             * @description Maximum characters of each chunk the search matches. Must be smaller than the parent.
+             * @default 400
+             */
+            child_chunk_characters: number;
+            /** @default none */
+            chunk_context: components["schemas"]["ChunkContextMode"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            chunker: "parent_child";
+            /**
+             * Include Breadcrumb
+             * @default false
+             */
+            include_breadcrumb: boolean;
+            /**
+             * Parent size
+             * @description Maximum characters of the text the model reads around a match.
+             * @default 2000
+             */
+            parent_chunk_characters: number;
+            /** @default table_profiles */
+            tabular_strategy: components["schemas"]["TabularStrategy"];
+        };
+        /**
+         * ParentPassage
+         * @description The larger text around a chunk, and the chunks it covers, both ends included.
+         */
+        ParentPassage: {
+            /** First Ordinal */
+            first_ordinal: number;
+            /** Last Ordinal */
+            last_ordinal: number;
+            /** Text */
+            text: string;
+        };
         /** PasswordChangeBody */
         PasswordChangeBody: {
             /**
@@ -4256,7 +4455,7 @@ export interface components {
          * PromptName
          * @enum {string}
          */
-        PromptName: "rerank.llm_listwise" | "rerank.evidence_judge" | "answer.generate" | "answer.cite_first" | "answer.forced" | "answer.search_tool" | "agent.navigate" | "agent.navigate_without_graph" | "enrich.rewrite" | "enrich.decompose" | "enrich.expand" | "enrich.hypothetical_answer" | "authoring.folder_plan" | "authoring.file_catalogue" | "testset.test_plan" | "testset.case_writing";
+        PromptName: "rerank.llm_listwise" | "rerank.evidence_judge" | "answer.generate" | "answer.cite_first" | "answer.forced" | "answer.search_tool" | "agent.navigate" | "agent.navigate_without_graph" | "enrich.rewrite" | "enrich.decompose" | "enrich.expand" | "enrich.hypothetical_answer" | "authoring.folder_plan" | "authoring.file_catalogue" | "ingest.chunk_context" | "testset.test_plan" | "testset.case_writing";
         /** PromptWrite */
         PromptWrite: {
             /**
@@ -4351,7 +4550,7 @@ export interface components {
          * ProviderRole
          * @enum {string}
          */
-        ProviderRole: "llm" | "judge_llm" | "enrichment_llm" | "embedding" | "decision" | "rerank";
+        ProviderRole: "llm" | "judge_llm" | "enrichment_llm" | "chunk_context_llm" | "embedding" | "decision" | "rerank";
         /** ProviderSelection */
         ProviderSelection: {
             /** Connection Id */
@@ -4497,6 +4696,8 @@ export interface components {
         RankFusionName: "reciprocal_rank_fusion" | "relative_score_fusion";
         /** RecursiveChunking */
         RecursiveChunking: {
+            /** @default none */
+            chunk_context: components["schemas"]["ChunkContextMode"];
             /**
              * Overlap
              * @description Characters repeated between neighbouring chunks. Must be smaller than the chunk size.
@@ -4539,11 +4740,12 @@ export interface components {
         RerankerKind: "model" | "decision";
         /**
          * RescoreRequest
-         * @description None keeps the stored evaluators; a list, even an empty one, replaces them.
+         * @description None keeps what the experiment stored; a value, even an empty list, replaces it.
          */
         RescoreRequest: {
             /** Evaluators */
             evaluators?: components["schemas"]["EvaluatorChoice"][] | null;
+            scoring?: components["schemas"]["ScoringSwitches"] | null;
         };
         /** RetrievedChunk */
         RetrievedChunk: {
@@ -4565,12 +4767,15 @@ export interface components {
             concept_path: string;
             /** Content Hash */
             content_hash: string;
+            /** Context */
+            context?: string | null;
             /** Heading Path */
             heading_path?: string | null;
             /** Knowledge Base Id */
             knowledge_base_id: string;
             /** Ordinal */
             ordinal: number;
+            parent?: components["schemas"]["ParentPassage"] | null;
             /** Score */
             score: number;
             /**
@@ -4708,6 +4913,27 @@ export interface components {
          * @enum {string}
          */
         ScoringRule: "judge" | "gates";
+        /**
+         * ScoringSwitches
+         * @description The scoring that costs model calls; a switch that is off skips its calls.
+         */
+        ScoringSwitches: {
+            /**
+             * Context Similarity
+             * @default true
+             */
+            context_similarity: boolean;
+            /**
+             * Hallucination Check
+             * @default true
+             */
+            hallucination_check: boolean;
+            /**
+             * Judge
+             * @default true
+             */
+            judge: boolean;
+        };
         /** SemanticChunking */
         SemanticChunking: {
             /**
@@ -4716,6 +4942,8 @@ export interface components {
              * @default 95
              */
             breakpoint_percentile: number;
+            /** @default none */
+            chunk_context: components["schemas"]["ChunkContextMode"];
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -4752,6 +4980,8 @@ export interface components {
         };
         /** SentenceChunking */
         SentenceChunking: {
+            /** @default none */
+            chunk_context: components["schemas"]["ChunkContextMode"];
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -4776,6 +5006,29 @@ export interface components {
             sentences_per_chunk: number;
             /** @default table_profiles */
             tabular_strategy: components["schemas"]["TabularStrategy"];
+        };
+        /** SentenceWindowChunking */
+        SentenceWindowChunking: {
+            /** @default none */
+            chunk_context: components["schemas"]["ChunkContextMode"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            chunker: "sentence_window";
+            /**
+             * Include Breadcrumb
+             * @default false
+             */
+            include_breadcrumb: boolean;
+            /** @default table_profiles */
+            tabular_strategy: components["schemas"]["TabularStrategy"];
+            /**
+             * Window
+             * @description Sentences the model reads on each side of the sentence the search matches.
+             * @default 3
+             */
+            window_sentences: number;
         };
         /** SetupBody */
         SetupBody: {
@@ -4864,6 +5117,12 @@ export interface components {
              * @default 0
              */
             minimum_passage_score: number;
+            /**
+             * Passage diversity
+             * @description How much a passage loses when it repeats one already chosen (MMR). 0 keeps the order of relevance; a higher value moves near-duplicates below the passages per answer.
+             * @default 0
+             */
+            passage_diversity: number;
             /**
              * Passages per answer
              * @description How many passages reach the answer prompt. Past roughly 10, extra passages cost tokens and bury the useful ones in the middle of the prompt.
@@ -4980,6 +5239,7 @@ export interface components {
              *       "lexical_title_weight": 1,
              *       "max_searches": 3,
              *       "minimum_passage_score": 0,
+             *       "passage_diversity": 0,
              *       "rank_fusion": "reciprocal_rank_fusion",
              *       "rank_fusion_smoothing_constant": 60,
              *       "semantic_fusion_weight": 1,
@@ -4999,6 +5259,7 @@ export interface components {
              *       "lexical_title_weight": 1,
              *       "max_searches": 3,
              *       "minimum_passage_score": 0,
+             *       "passage_diversity": 0,
              *       "rank_fusion": "reciprocal_rank_fusion",
              *       "rank_fusion_smoothing_constant": 60,
              *       "retriever_candidate_count": 20,
@@ -5019,6 +5280,7 @@ export interface components {
              *       "lexical_title_weight": 1,
              *       "max_searches": 3,
              *       "minimum_passage_score": 0,
+             *       "passage_diversity": 0,
              *       "rank_fusion": "reciprocal_rank_fusion",
              *       "rank_fusion_smoothing_constant": 60,
              *       "rerank_candidate_count": 20,
@@ -5038,6 +5300,7 @@ export interface components {
              *       "max_searches": 3,
              *       "minimum_passage_score": 0,
              *       "neighbor_score_decay": 0.5,
+             *       "passage_diversity": 0,
              *       "seed_chunk_count": 5,
              *       "top_k": 5
              *     }
@@ -5051,6 +5314,7 @@ export interface components {
              *       "enrichment_temperature": 0.3,
              *       "max_searches": 3,
              *       "minimum_passage_score": 0,
+             *       "passage_diversity": 0,
              *       "top_k": 5
              *     }
              */
@@ -5537,6 +5801,8 @@ export interface components {
         };
         /** WholeDocumentChunking */
         WholeDocumentChunking: {
+            /** @default none */
+            chunk_context: components["schemas"]["ChunkContextMode"];
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -5769,6 +6035,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BatchDeleteResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_judge_prompts_evaluators_judge_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JudgePromptEntry"][];
+                };
+            };
+        };
+    };
+    update_judge_prompt_evaluators_judge__criterion__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                criterion: "correctness_probability" | "answer_completeness" | "context_faithfulness" | "question_relevance";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JudgePromptWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JudgePromptEntry"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_judge_prompt_evaluators_judge__criterion__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                criterion: "correctness_probability" | "answer_completeness" | "context_faithfulness" | "question_relevance";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JudgePromptEntry"];
                 };
             };
             /** @description Validation Error */

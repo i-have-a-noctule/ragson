@@ -1,9 +1,5 @@
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { useState } from "react";
-import {
-	EvaluatorChecklist,
-	type EvaluatorChoice,
-} from "@/features/evaluators";
 import { useProviders, useRoleDefault } from "@/features/providers";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
@@ -17,9 +13,12 @@ import type { Experiment } from "../model/experiment-types";
 import {
 	choicesOfStored,
 	describeRescoreCalls,
-	rescoreEvaluatorsOf,
+	hasNothingToRescore,
+	rescoreBodyOf,
+	type ScoringChoice,
 } from "../model/rescore-plan";
 import { scoringCallsPerAnswer } from "../model/run-plan";
+import { ScoringFields } from "./ScoringFields";
 
 interface RescoreDrawerProps {
 	isOpen: boolean;
@@ -28,7 +27,7 @@ interface RescoreDrawerProps {
 	onClose: () => void;
 }
 
-/** Level 3: picks the evaluators of a re-score and shows its paid calls before the click. */
+/** Level 3: picks what a re-score scores and shows its paid calls before the click. */
 export function RescoreDrawer({
 	isOpen,
 	experiment,
@@ -61,30 +60,33 @@ function RescoreBody({
 	const providers = useProviders();
 	const decisionModel = useRoleDefault("decision");
 	const rescore = useRescoreExperiment(experiment.experiment_id);
-	const storedChoices = choicesOfStored(evaluatorsOf(experiment));
-	const [chosen, setChosen] = useState<EvaluatorChoice[]>(storedChoices);
+	const stored: ScoringChoice = {
+		evaluators: choicesOfStored(evaluatorsOf(experiment)),
+		scoring: experiment.scoring,
+	};
+	const [chosen, setChosen] = useState<ScoringChoice>(stored);
 	const callsPerAnswer = scoringCallsPerAnswer(
-		decisionModel !== null,
-		chosen.length,
+		decisionModel !== null && chosen.scoring.judge,
+		chosen.evaluators.length,
 	);
 
 	const start = () =>
-		rescore.mutate(rescoreEvaluatorsOf(chosen, storedChoices), {
-			onSuccess: onClose,
-		});
+		rescore.mutate(rescoreBodyOf(chosen, stored), { onSuccess: onClose });
 
 	if (providers.status === "loading")
 		return <Loader size="block" label="Loading the decision model" />;
 
 	return (
 		<div className="drawer-body scroll-visible">
-			<EvaluatorChecklist
-				chosen={chosen}
-				onChange={setChosen}
-				disabledReason={
-					decisionModel
-						? null
-						: "Evaluators need a decision model. Choose one for the decision role in Models."
+			<ScoringFields
+				scoring={chosen.scoring}
+				evaluators={chosen.evaluators}
+				hasDecisionModel={decisionModel !== null}
+				onScoringChange={(scoring) =>
+					setChosen((current) => ({ ...current, scoring }))
+				}
+				onEvaluatorsChange={(evaluators) =>
+					setChosen((current) => ({ ...current, evaluators }))
 				}
 			/>
 			<p className="mc-sub mc-mono">
@@ -102,7 +104,10 @@ function RescoreBody({
 				<Button
 					type="button"
 					variant="primary"
-					disabled={rescore.isPending || callsPerAnswer === 0}
+					disabled={
+						rescore.isPending ||
+						hasNothingToRescore(callsPerAnswer, chosen, stored)
+					}
 					aria-busy={rescore.isPending || undefined}
 					onClick={start}
 				>

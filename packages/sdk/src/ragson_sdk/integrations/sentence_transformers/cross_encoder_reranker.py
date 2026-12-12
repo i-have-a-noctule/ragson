@@ -40,7 +40,7 @@ class CrossEncoderReranker(Reranker):
         try:
             with TORCH_DEVICE_LOCK:
                 relevance_probabilities = self._model.get().predict(
-                    [(request.query, chunk.text) for chunk in request.chunks]
+                    [(request.query, chunk.search_text) for chunk in request.chunks]
                 )
         except (RuntimeError, ValueError) as error:
             raise RerankingFailedError(

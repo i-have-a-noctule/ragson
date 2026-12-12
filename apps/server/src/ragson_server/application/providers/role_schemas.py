@@ -13,6 +13,7 @@ class ProviderRole(StrEnum):
     LLM = "llm"
     JUDGE_LLM = "judge_llm"
     ENRICHMENT_LLM = "enrichment_llm"
+    CHUNK_CONTEXT_LLM = "chunk_context_llm"
     EMBEDDING = "embedding"
     DECISION = "decision"
     RERANK = "rerank"
@@ -22,6 +23,7 @@ ROLE_CAPABILITY: dict[ProviderRole, ProviderCapability] = {
     ProviderRole.LLM: ProviderCapability.LLM,
     ProviderRole.JUDGE_LLM: ProviderCapability.LLM,
     ProviderRole.ENRICHMENT_LLM: ProviderCapability.LLM,
+    ProviderRole.CHUNK_CONTEXT_LLM: ProviderCapability.LLM,
     ProviderRole.EMBEDDING: ProviderCapability.EMBEDDING,
     ProviderRole.DECISION: ProviderCapability.DECISION,
     ProviderRole.RERANK: ProviderCapability.RERANK,

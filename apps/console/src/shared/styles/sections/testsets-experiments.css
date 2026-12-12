@@ -608,6 +608,11 @@
 	grid-column: 1 / -1;
 }
 
+/* A Panel spans the 12 columns of a PanelGrid, and this grid has only two. */
+.experiment-setup-summary {
+	grid-column: auto;
+}
+
 /* The summary is a data canvas (a Panel): its facts are rows split by hairlines, never boxes. */
 .setup-summary-facts {
 	display: grid;
@@ -735,6 +740,14 @@
 	grid-template-columns: minmax(0, 260px) minmax(0, 480px);
 	gap: var(--spacing-12) var(--spacing-24);
 	align-items: start;
+}
+
+/* The settings most comparisons change, then each advanced one that differs from its default. */
+.contender-basics {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--spacing-16) var(--spacing-24);
+	align-items: flex-start;
 }
 
 .contender-collapsed-error {
@@ -1634,6 +1647,23 @@
 	overflow-y: auto;
 }
 
+/* The small chunk the search found, above the parent passage the model read. */
+.inspector-matched {
+	margin: var(--spacing-4) 0 var(--spacing-8);
+	font-size: var(--text-label);
+	line-height: var(--leading-label);
+	color: var(--text-muted);
+	overflow-wrap: anywhere;
+}
+
+.inspector-matched-label {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-4);
+	font-size: var(--text-label-sm);
+	color: var(--text-subtle);
+}
+
 /* Metric explainer: the drawer of the result screen and the Metrics tab of Architectures. */
 .metric-explainer {
 	display: grid;
@@ -1777,4 +1807,15 @@
 .audit-contender-trigger {
 	min-width: 220px;
 	gap: var(--spacing-8);
+}
+
+.scoring-fields {
+	display: grid;
+	gap: var(--spacing-16);
+}
+
+.scoring-switches {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+	gap: var(--spacing-12);
 }

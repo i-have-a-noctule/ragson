@@ -104,6 +104,9 @@ ban-relative-imports = "all"
 "apps/server/src/ragson_server/application/strategies/factory.py" = [
     "PLR0911", # one return per strategy in an exhaustive match
 ]
+"apps/server/src/ragson_server/application/providers/role_settings.py" = [
+    "PLR0911", # one return per role in an exhaustive match
+]
 "apps/server/src/ragson_server/application/infrastructure/factory.py" = [
     "PLR0911", # one return per store type in an exhaustive match
 ]

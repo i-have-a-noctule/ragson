@@ -87,8 +87,8 @@ export function ExperimentComparisonView({
 			</div>
 			{comparison.judge_changed && (
 				<Alert tone="notice">
-					These experiments used a different judge. Their judge scores are not
-					comparable.
+					These experiments used a different judge or different checks. Their
+					scores are not comparable.
 				</Alert>
 			)}
 			{comparison.scorecard_differences.length === 0 ? (

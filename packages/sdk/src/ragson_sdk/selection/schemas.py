@@ -20,5 +20,11 @@ class SelectionResult(FrozenModel):
     rejected: tuple[RetrievedChunk, ...] = ()
 
 
+class ParentExpansion(FrozenModel):
+    passages: tuple[RetrievedChunk, ...]
+    # Matched chunks that the parent of a kept passage already covers.
+    same_parent: tuple[RetrievedChunk, ...]
+
+
 class MinimumScoreConfig(FrozenModel):
     minimum_score: Score

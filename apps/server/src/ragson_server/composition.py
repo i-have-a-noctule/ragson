@@ -29,12 +29,15 @@ from ragson_sdk.evaluation.evaluators.answer_evaluator import AnswerEvaluator
 from ragson_sdk.evaluation.evaluators.decision_answer_judge import DecisionAnswerJudge
 from ragson_sdk.evaluation.evaluators.decision_custom_evaluator import DecisionCustomEvaluator
 from ragson_sdk.graph_stores.base import GraphStore
+from ragson_sdk.ingestion.chunk_contexts import ChunkContextWriter
+from ragson_sdk.ingestion.errors import ChunkContextModelMissingError
 from ragson_sdk.ingestion.pipeline import IngestionPipeline
 from ragson_sdk.ingestion.schemas import IngestionConfig
 from ragson_sdk.integrations.litellm.runtime import configure_litellm_runtime
 from ragson_sdk.integrations.litellm.schemas import LiteLLMRuntimeConfig
 from ragson_sdk.knowledge.base import KnowledgeBaseLoader
 from ragson_sdk.knowledge.okf_loader import OKFKnowledgeBaseLoader
+from ragson_sdk.language_models.base import LanguageModel
 from ragson_sdk.lexical_stores.base import LexicalStore
 from ragson_sdk.tracing.base import TracingRuntime
 from ragson_sdk.tracing.noop import NoopTracingRuntime
@@ -51,6 +54,7 @@ from ragson_server.application.evaluation.factory import AnswerEvaluatorFactory
 from ragson_server.application.execution.tuning import ExecutionTuning
 from ragson_server.application.execution.warm_up import start_heavy_import_warm_up
 from ragson_server.application.indexes.checkpoints import AppDatabaseEmbeddingBatchCheckpoints
+from ragson_server.application.indexes.chunk_contexts import AppDatabaseChunkContextCache
 from ragson_server.application.indexes.registry import IndexBuildRegistry
 from ragson_server.application.indexes.resume import IndexBuildResumption, resume_index_builds
 from ragson_server.application.indexes.schemas import IndexBuildBatching
@@ -93,6 +97,7 @@ from ragson_server.application.providers.connection_testing import (
     probe_read_only_provider_connections,
 )
 from ragson_server.application.providers.default_reranker import ensure_default_reranker_downloaded
+from ragson_server.application.providers.errors import MissingProviderRoleError
 from ragson_server.application.providers.factory import ProviderFactory
 from ragson_server.application.providers.generation_settings import GenerationSettingsService
 from ragson_server.application.providers.model_verification import ModelVerifier
@@ -104,7 +109,10 @@ from ragson_server.application.providers.schemas import (
     ResolvedProvidersKey,
     ResolvedRoleKey,
 )
-from ragson_server.application.providers.service import ProviderConnectionService
+from ragson_server.application.providers.service import (
+    BROKEN_DEFAULT_ERRORS,
+    ProviderConnectionService,
+)
 from ragson_server.application.providers.vercel_ai_gateway_catalog import (
     VercelAIGatewayCatalogCache,
 )
@@ -118,6 +126,7 @@ from ragson_server.config import Settings, read_provider_environment
 from ragson_server.infrastructure.app_database.base import (
     AppDatabase,
     AppSettingStore,
+    ChunkContextStore,
     ExperimentStore,
     IndexBuildResumeStore,
 )
@@ -391,6 +400,19 @@ def get_index_build_resume_store() -> IndexBuildResumeStore:
     return get_app_database().index_builds
 
 
+def get_chunk_context_store() -> ChunkContextStore:
+    return get_app_database().chunk_contexts
+
+
+def get_chunk_context_language_model() -> LanguageModel:
+    """Resolved when a build needs it, so a new default in Models reaches the next build."""
+    try:
+        model_key = get_provider_selection_resolver().resolve_chunk_context_llm()
+    except (MissingProviderRoleError, *BROKEN_DEFAULT_ERRORS) as error:
+        raise ChunkContextModelMissingError() from error
+    return get_provider_factory().language_model(model_key)
+
+
 def get_execution_tuning() -> ExecutionTuning:
     settings = get_settings()
     return ExecutionTuning(
@@ -611,6 +633,11 @@ def get_ingestion_pipeline(
         ),
         embedding_batch_client=provider_factory.embedding_batch_client(embedding_key),
         checkpoints=AppDatabaseEmbeddingBatchCheckpoints(resume_store=get_index_build_resume_store),
+        chunk_context_writer=ChunkContextWriter(
+            language_model=get_chunk_context_language_model,
+            cache=AppDatabaseChunkContextCache(context_store=get_chunk_context_store),
+            tracing=get_tracing(),
+        ),
         vector_store_connection_id=infrastructure_key.vector_store.connection_id,
         tracing=get_tracing(),
     )

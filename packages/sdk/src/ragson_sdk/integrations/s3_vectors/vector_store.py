@@ -39,6 +39,7 @@ from ragson_sdk.vector_stores.records import (
 from ragson_sdk.vector_stores.schemas import (
     ChunkDeletionRequest,
     ChunkFetchRequest,
+    ChunkVectorsRequest,
     CollectionManifest,
     StoredVector,
     VectorCollection,
@@ -57,6 +58,7 @@ CLIENT_CONFIG = Config(
 )
 # AWS accepts 500 vectors and 20 MiB in one call; 4,096 dimensions take about 80 KB as JSON.
 WRITE_BATCH_SIZE = 100
+GET_BATCH_SIZE = 100
 DELETE_BATCH_SIZE = 500
 LIST_PAGE_SIZE = 1000
 CATALOG_INDEX = "rag-collection-catalog"
@@ -144,6 +146,12 @@ def _metadata_filter(concept_filter: ConceptFilter) -> JsonObject:
     if concept_filter.exclude_stale:
         conditions.append({STALE_AFTER_TIMESTAMP_FIELD: {"$gt": current_timestamp()}})
     return {"$and": conditions}
+
+
+def _stored_vector(stored_vector: Mapping[str, Any]) -> StoredVector:
+    return StoredVector(
+        chunk=_chunk_from_vector(stored_vector), vector=tuple(stored_vector["data"]["float32"])
+    )
 
 
 class S3VectorsVectorStore(VectorStore):
@@ -252,14 +260,26 @@ class S3VectorsVectorStore(VectorStore):
     @override
     def _fetch_vectors(self, collection: str) -> tuple[StoredVector, ...]:
         return tuple(
-            StoredVector(
-                chunk=_chunk_from_vector(stored_vector),
-                vector=tuple(stored_vector["data"]["float32"]),
-            )
+            _stored_vector(stored_vector)
             for stored_vector in self._vectors_of_collection(
                 collection, with_metadata=True, with_data=True
             )
         )
+
+    @override
+    def _vectors_of(self, request: ChunkVectorsRequest) -> tuple[StoredVector, ...]:
+        with _existing_collection(request.collection):
+            return tuple(
+                _stored_vector(stored_vector)
+                for key_batch in batched(request.chunk_ids, GET_BATCH_SIZE)
+                for stored_vector in self._client.get_vectors(
+                    vectorBucketName=self._bucket,
+                    indexName=index_name_of(request.collection),
+                    keys=[stable_point_id(chunk_id) for chunk_id in key_batch],
+                    returnData=True,
+                    returnMetadata=True,
+                )["vectors"]
+            )
 
     @override
     def _delete_chunks(self, request: ChunkDeletionRequest) -> None:

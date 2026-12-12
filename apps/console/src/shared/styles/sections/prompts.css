@@ -75,3 +75,18 @@
 .setup-evaluator {
 	display: block;
 }
+
+/* A tab of Evals: its figure strip, then its table. */
+.evals-tab {
+	display: grid;
+	gap: var(--spacing-24);
+	min-width: 0;
+}
+
+.metric-cost {
+	white-space: nowrap;
+}
+
+.prompt-form > .alert + .section-stack {
+	margin-top: var(--spacing-16);
+}

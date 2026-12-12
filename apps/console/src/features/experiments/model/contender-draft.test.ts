@@ -1,5 +1,4 @@
 import { expect, test } from "vitest";
-
 import type {
 	ParameterSpec,
 	StrategyName,
@@ -21,14 +20,18 @@ import {
 	sweepableParameters,
 	sweepContenders,
 	toolCallingProblem,
+	withAnswerApproach,
 	withDefaults,
 	withEnrichment,
+	withoutApproach,
 	withParameter,
+	withSavedApproach,
 	withShownParameter,
 	withStrategy,
 } from "./contender-draft";
 import { readExperimentRequest } from "./experiment-requests";
 import type { ExperimentDraft } from "./experiment-types";
+import { SCORE_EVERYTHING } from "./scoring-switches";
 
 const spec = (overrides: Partial<ParameterSpec>): ParameterSpec => ({
 	name: "top_k",
@@ -194,6 +197,7 @@ const draft = (overrides: Partial<ExperimentDraft> = {}): ExperimentDraft => ({
 	maxConcurrentRuns: null,
 	providerMaxAttempts: null,
 	evaluators: [],
+	scoring: SCORE_EVERYTHING,
 	...overrides,
 });
 
@@ -226,6 +230,7 @@ test("the request sends each contender with only its changes", () => {
 			],
 			providers: {},
 			baseline_contender_id: "contender-1",
+			scoring: SCORE_EVERYTHING,
 		},
 	});
 });
@@ -625,4 +630,35 @@ test("the request sends the chosen evaluators and leaves out an empty list", () 
 		concise,
 	]);
 	expect(without.ok && "evaluators" in without.request).toBe(false);
+});
+
+test("the request sends the scoring switches", () => {
+	const scoring = { ...SCORE_EVERYTHING, judge: false };
+	const judgeOff = readExperimentRequest(draft({ scoring }), [hybrid]);
+
+	expect(judgeOff.ok && judgeOff.request.scoring).toEqual(scoring);
+});
+
+test("an approach names its contender, follows a rename and leaves when it is deleted", () => {
+	const legalTone = {
+		prompt_id: "prm_1",
+		source: "saved" as const,
+		name: "Legal tone",
+		description: "",
+		text: "Answer like a contract clerk.",
+		updated_at: null,
+	};
+	const contender = newContender([], "hybrid_bm25", hybrid);
+	const chosen = withAnswerApproach(contender, legalTone);
+	const renamed = withSavedApproach(chosen, { ...legalTone, name: "Clerk" });
+
+	expect(chosen.answerApproach?.name).toBe("Legal tone");
+	expect(renamed.answerApproach?.name).toBe("Clerk");
+	expect(withSavedApproach(contender, legalTone)).toBe(contender);
+	expect(withoutApproach(renamed, "prm_1").answerApproach).toBeNull();
+	expect(withoutApproach(renamed, "prm_2")).toBe(renamed);
+	expect(
+		withAnswerApproach(chosen, { ...legalTone, prompt_id: "direct" })
+			.answerApproach,
+	).toBeNull();
 });

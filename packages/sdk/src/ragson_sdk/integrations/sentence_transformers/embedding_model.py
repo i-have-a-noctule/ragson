@@ -1,8 +1,8 @@
 # pyright: reportUnknownMemberType=false
-from collections.abc import Sequence
+from collections.abc import Generator, Sequence
+from contextlib import contextmanager
 from typing import override
 
-from pydantic import TypeAdapter
 from sentence_transformers import SentenceTransformer
 
 from ragson_sdk.core.device_lock import TORCH_DEVICE_LOCK
@@ -10,18 +10,24 @@ from ragson_sdk.core.errors import ModelUnavailableError
 from ragson_sdk.core.lazy_loading import LazyLoadedModel
 from ragson_sdk.core.logging import get_logger
 from ragson_sdk.embeddings.base import EmbeddingModel
-from ragson_sdk.embeddings.errors import EmbeddingModelLoadError, EmbeddingRequestError
+from ragson_sdk.embeddings.errors import (
+    EmbeddingModelLoadError,
+    EmbeddingRequestError,
+)
 from ragson_sdk.embeddings.schemas import (
     EmbeddingBatch,
     EmbeddingInputType,
     EmbeddingModelName,
     EmbeddingVector,
 )
+from ragson_sdk.integrations.sentence_transformers.late_chunking import (
+    embedding_vector_adapter,
+    passage_windows,
+    pooled_passage_vectors,
+)
 from ragson_sdk.tracing.base import TracingRuntime
 
 logger = get_logger(__name__)
-
-embedding_vector_adapter = TypeAdapter(EmbeddingVector)
 
 
 def _with_prefix(texts: Sequence[str], prefix: str | None) -> list[str]:
@@ -42,6 +48,7 @@ class SentenceTransformersEmbeddingModel(EmbeddingModel):
         query_prefix: str | None = None,
         document_prefix: str | None = None,
         trust_remote_code: bool = False,
+        supports_late_chunking: bool = False,
         tracing: TracingRuntime | None = None,
     ) -> None:
         super().__init__(batch_size=batch_size, tracing=tracing)
@@ -50,12 +57,45 @@ class SentenceTransformersEmbeddingModel(EmbeddingModel):
         self._query_prefix = query_prefix
         self._document_prefix = document_prefix
         self._trust_remote_code = trust_remote_code
+        self._supports_late_chunking = supports_late_chunking
         self._model = LazyLoadedModel(load=self._load_model)
 
     @property
     @override
     def model_name(self) -> str:
         return self._model_name
+
+    @property
+    @override
+    def supports_late_chunking(self) -> bool:
+        return self._supports_late_chunking
+
+    @override
+    def _embed_passages(self, passages: tuple[str, ...]) -> EmbeddingBatch:
+        prefix = self._document_prefix or ""
+        with self._encoding() as model:
+            windows = passage_windows(model, passages, prefix)
+        return EmbeddingBatch(
+            vectors=tuple(vector for window in windows for vector in self._window_vectors(window))
+        )
+
+    def _window_vectors(self, window: tuple[str, ...]) -> tuple[EmbeddingVector, ...]:
+        """The lock is free between windows, so a long build never blocks the other local models."""
+        has_no_neighbour = len(window) == 1
+        if has_no_neighbour:
+            return self._embed_batch(window, "document").vectors
+        with self._encoding() as model:
+            return pooled_passage_vectors(model, window, self._document_prefix or "")
+
+    @contextmanager
+    def _encoding(self) -> Generator[SentenceTransformer]:
+        with TORCH_DEVICE_LOCK:
+            try:
+                yield self._model.get()
+            except (RuntimeError, ValueError) as error:
+                raise EmbeddingRequestError(
+                    f"local embedding model '{self._model_name}' failed to encode: {error}"
+                ) from error
 
     @override
     def _embed_batch(
@@ -65,18 +105,13 @@ class SentenceTransformersEmbeddingModel(EmbeddingModel):
         prefixed_texts = _with_prefix(
             texts, self._query_prefix if is_query else self._document_prefix
         )
-        with TORCH_DEVICE_LOCK:
-            try:
-                embeddings = self._model.get().encode(
-                    prefixed_texts,
-                    prompt_name=self._query_prompt_name if is_query else None,
-                    normalize_embeddings=True,
-                    convert_to_numpy=False,
-                )
-            except (RuntimeError, ValueError) as error:
-                raise EmbeddingRequestError(
-                    f"local embedding model '{self._model_name}' failed to encode: {error}"
-                ) from error
+        with self._encoding() as model:
+            embeddings = model.encode(
+                prefixed_texts,
+                prompt_name=self._query_prompt_name if is_query else None,
+                normalize_embeddings=True,
+                convert_to_numpy=False,
+            )
             return EmbeddingBatch(
                 vectors=tuple(
                     embedding_vector_adapter.validate_python(embedding.tolist())

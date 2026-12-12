@@ -10,6 +10,7 @@ from ragson_sdk.vector_stores.errors import CollectionNotFoundError
 from ragson_sdk.vector_stores.schemas import (
     ChunkDeletionRequest,
     ChunkFetchRequest,
+    ChunkVectorsRequest,
     CollectionManifest,
     StoredVector,
     VectorCollection,
@@ -92,6 +93,15 @@ class FakeVectorStore(VectorStore):
         return tuple(
             StoredVector(chunk=chunk, vector=stored.vectors[chunk_id])
             for chunk_id, chunk in stored.chunks.items()
+        )
+
+    @override
+    def _vectors_of(self, request: ChunkVectorsRequest) -> tuple[StoredVector, ...]:
+        wanted_ids = set(request.chunk_ids)
+        return tuple(
+            stored
+            for stored in self._fetch_vectors(request.collection)
+            if stored.chunk.chunk_id in wanted_ids
         )
 
     @override

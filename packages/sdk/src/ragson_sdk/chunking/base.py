@@ -10,8 +10,8 @@ from ragson_sdk.chunking.schemas import (
     TextSection,
     TextSplit,
 )
-from ragson_sdk.chunks.building import concept_attributes_of, text_content_hash
-from ragson_sdk.chunks.schemas import Chunk, ConceptAttributes
+from ragson_sdk.chunks.building import chunk_content_hash, concept_attributes_of
+from ragson_sdk.chunks.schemas import Chunk, ConceptAttributes, ParentPassage
 from ragson_sdk.core.component import Component
 from ragson_sdk.knowledge.schemas import ConceptDoc
 from ragson_sdk.tracing.payloads import observation_usage
@@ -49,7 +49,7 @@ def _chunks_from_sections(
 ) -> tuple[Chunk, ...]:
     concept_attributes = concept_attributes_of(request.concept)
     non_empty_sections = [
-        TextSection(heading_path=section.heading_path, text=section.text.strip())
+        section.model_copy(update={"text": section.text.strip()})
         for section in sections
         if section.text.strip()
     ]
@@ -68,7 +68,8 @@ def _chunk(
     breadcrumb = (
         breadcrumb_of(request.concept, section.heading_path) if request.include_breadcrumb else None
     )
-    text = f"{breadcrumb}{BREADCRUMB_TEXT_SEPARATOR}{section.text}" if breadcrumb else section.text
+    text = _with_breadcrumb(section.text, breadcrumb)
+    parent = _parent_of(section, breadcrumb)
     return Chunk(
         chunk_id=f"{request.concept.path}{CHUNK_ID_SEPARATOR}{ordinal}",
         knowledge_base_id=request.knowledge_base_id,
@@ -77,6 +78,19 @@ def _chunk(
         heading_path=section.heading_path,
         breadcrumb=breadcrumb,
         text=text,
-        content_hash=text_content_hash(text),
+        content_hash=chunk_content_hash(text, parent),
         concept=concept_attributes,
+        parent=parent,
+    )
+
+
+def _with_breadcrumb(text: str, breadcrumb: str | None) -> str:
+    return f"{breadcrumb}{BREADCRUMB_TEXT_SEPARATOR}{text}" if breadcrumb else text
+
+
+def _parent_of(section: TextSection, breadcrumb: str | None) -> ParentPassage | None:
+    if section.parent is None:
+        return None
+    return section.parent.model_copy(
+        update={"text": _with_breadcrumb(section.parent.text, breadcrumb)}
     )

@@ -92,7 +92,8 @@ def write_report(
     output: TextIO,
 ) -> None:
     output.write(
-        f"judge: {judge.model_name} · prompt {judge.prompt_version} · {len(judged_cases)} cases\n\n"
+        f"judge: {judge.model_name} · prompt {judge.prompt_version_for(())} · "
+        f"{len(judged_cases)} cases\n\n"
     )
     _write_criterion_table(rows, output)
     _write_label_table(judged_cases, output)

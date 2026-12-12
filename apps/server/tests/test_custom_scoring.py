@@ -1,10 +1,10 @@
 from dataclasses import replace
-from typing import override
+from typing import NoReturn, override
 
 import pytest
 
 from ragson_sdk.evaluation.base import CustomEvaluator
-from ragson_sdk.evaluation.errors import CustomEvaluatorError
+from ragson_sdk.evaluation.errors import CustomEvaluatorError, HallucinationDetectorError
 from ragson_sdk.evaluation.evaluators.decision_custom_evaluator import DecisionCustomEvaluator
 from ragson_sdk.evaluation.schemas import (
     AnswerEvaluation,
@@ -13,6 +13,7 @@ from ragson_sdk.evaluation.schemas import (
     CustomEvaluatorName,
     EvaluationCase,
 )
+from ragson_sdk.testing.evaluation import FakeHallucinationDetector
 from ragson_server.application.evaluation.custom_scoring import (
     NO_CUSTOM_SCORING,
     CustomScoring,
@@ -177,3 +178,67 @@ def test_a_rescore_whose_evaluator_fails_keeps_the_stored_evaluators(tmp_path, m
 
     assert [evaluator["evaluator_id"] for evaluator in rescored["evaluators"]] == ["concise"]
     assert "an evaluator failed" in rescored["rescore_error"]
+
+
+JUDGE_OFF = {"judge": False, "context_similarity": True, "hallucination_check": True}
+
+
+def test_an_experiment_without_the_judge_is_decided_by_the_checks(tmp_path):
+    client, harness = make_experiment_client(tmp_path)
+    with client:
+        client.post("/knowledge-bases/demo_kb/ingest")
+        submitted = client.post(
+            "/experiments",
+            json=demo_experiment_request(
+                contenders=[contender("simple"), contender("hybrid_bm25")],
+                evaluators=[{"source": "built_in", "evaluator_id": "concise"}],
+                scoring={"judge": False},
+            ),
+        )
+        experiment = wait_for_experiment(client, submitted.json()["experiment_id"])
+        report = client.get(f"/experiments/{experiment['experiment_id']}/report").json()
+
+    assert harness.answer_judge.calls == []
+    assert experiment["scoring"] == JUDGE_OFF
+    assert experiment["correctness_judge_configured"] is False
+    assert experiment["judge"]["judged_answer_count"] == 0
+    assert "evaluator_cost_usd" in experiment["judge"]
+    assert report["scoring_rule"] == "gates"
+    assert report["rivalries"]
+    assert report["frontiers"]
+
+
+def test_a_rescore_can_turn_the_judge_off_and_later_keeps_that_choice(tmp_path):
+    client, harness = make_experiment_client(tmp_path)
+    with client:
+        experiment_id = run_experiment_with_concise(client)["experiment_id"]
+        judge_calls_after_run = len(harness.answer_judge.calls)
+        client.post(f"/experiments/{experiment_id}/rescore", json={"scoring": {"judge": False}})
+        judge_off = wait_for_experiment(client, experiment_id)
+        client.post(f"/experiments/{experiment_id}/rescore")
+        kept = wait_for_experiment(client, experiment_id)
+
+    assert judge_off["rescore_error"] is None
+    assert judge_off["scoring"] == kept["scoring"] == JUDGE_OFF
+    assert judge_off["correctness_judge_configured"] is False
+    assert [evaluator["evaluator_id"] for evaluator in judge_off["evaluators"]] == ["concise"]
+    assert len(harness.answer_judge.calls) == judge_calls_after_run
+
+
+def test_with_the_judge_off_a_check_that_can_not_run_fails_the_rescore(tmp_path, monkeypatch):
+    def unreachable(*_: object) -> NoReturn:
+        raise HallucinationDetectorError("the detector is not installed")
+
+    client, _ = make_experiment_client(tmp_path)
+    with client:
+        experiment = run_experiment_with_concise(client)
+        monkeypatch.setattr(FakeHallucinationDetector, "_detect", unreachable)
+        client.post(
+            f"/experiments/{experiment['experiment_id']}/rescore",
+            json={"scoring": {"judge": False}},
+        )
+        rescored = wait_for_experiment(client, experiment["experiment_id"])
+
+    assert "a check failed on" in rescored["rescore_error"]
+    assert "the detector is not installed" in rescored["rescore_error"]
+    assert rescored["scoring"]["judge"] is True

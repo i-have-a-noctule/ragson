@@ -15,6 +15,7 @@ import { IconButton } from "@/shared/ui/IconButton";
 import {
 	CalendarIcon,
 	DocumentIcon,
+	GaugeIcon,
 	PencilIcon,
 	ScaleIcon,
 	TagIcon,
@@ -23,42 +24,58 @@ import {
 import { StatTile, StatTiles } from "@/shared/ui/StatTile";
 import { useDeleteEvaluators } from "../api/evaluator-mutations";
 import { useEvaluators } from "../api/evaluator-queries";
+import { useJudgePrompts } from "../api/judge-prompt-queries";
 import {
-	EVALUATOR_SOURCE_LABELS,
-	evaluatorSummaryOf,
-	isSavedEvaluator,
-} from "../model/evaluator-form";
-import type { EvaluatorEntry } from "../model/evaluator-types";
+	type EvaluatorRow,
+	evaluatorRowsOf,
+	isEditedJudgeRow,
+	isSavedRow,
+	rowSummaryOf,
+	rowTypeOf,
+} from "../model/evaluator-rows";
 
-const EVALUATOR_COLUMNS: DataTableColumn<EvaluatorEntry>[] = [
+function RowName({ row }: { row: EvaluatorRow }) {
+	return row.kind === "judge" ? (
+		<DataTableRowLink
+			to="/evals/judge/$criterion"
+			params={{ criterion: row.id }}
+		>
+			{row.name}
+		</DataTableRowLink>
+	) : (
+		<DataTableRowLink to="/evals/$evaluatorId" params={{ evaluatorId: row.id }}>
+			{row.name}
+		</DataTableRowLink>
+	);
+}
+
+const EVALUATOR_COLUMNS: DataTableColumn<EvaluatorRow>[] = [
 	{
 		id: "name",
 		header: "Name",
 		icon: TagIcon,
 		fill: true,
-		sortValue: (evaluator) => evaluator.name,
-		cell: (evaluator) => (
+		sortValue: (row) => row.name,
+		cell: (row) => (
 			<>
-				<span className="data-table-name" title={evaluator.name}>
-					<DataTableRowLink
-						to="/prompts/evaluators/$evaluatorId"
-						params={{ evaluatorId: evaluator.evaluator_id }}
-					>
-						{evaluator.name}
-					</DataTableRowLink>
+				<span className="data-table-name" title={row.name}>
+					<RowName row={row} />
+					{isEditedJudgeRow(row) && (
+						<span className="tag tag-changed">Changed</span>
+					)}
 				</span>
-				<p className="data-table-meta" title={evaluatorSummaryOf(evaluator)}>
-					{evaluatorSummaryOf(evaluator)}
+				<p className="data-table-meta" title={rowSummaryOf(row)}>
+					{rowSummaryOf(row)}
 				</p>
 			</>
 		),
 	},
 	{
-		id: "source",
-		header: "Source",
+		id: "type",
+		header: "Type",
 		icon: DocumentIcon,
-		sortValue: (evaluator) => EVALUATOR_SOURCE_LABELS[evaluator.source],
-		cell: (evaluator) => EVALUATOR_SOURCE_LABELS[evaluator.source],
+		sortValue: rowTypeOf,
+		cell: rowTypeOf,
 	},
 	{
 		id: "updated",
@@ -66,24 +83,31 @@ const EVALUATOR_COLUMNS: DataTableColumn<EvaluatorEntry>[] = [
 		icon: CalendarIcon,
 		align: "end",
 		firstDirection: "descending",
-		sortValue: (evaluator) => evaluator.updated_at ?? "",
-		cell: (evaluator) =>
-			evaluator.updated_at ? (
-				<span className="mc-mono" title={formatDateTime(evaluator.updated_at)}>
-					{formatDate(evaluator.updated_at)}
+		sortValue: (row) => row.entry.updated_at ?? "",
+		cell: (row) =>
+			row.entry.updated_at ? (
+				<span className="mc-mono" title={formatDateTime(row.entry.updated_at)}>
+					{formatDate(row.entry.updated_at)}
 				</span>
 			) : null,
 	},
 ];
 
-/** The Evaluators tab of Prompts: built-in and saved evaluators, with their row actions. */
+/** The Evaluators tab of Evals: the judge criteria, then the built-in and the saved evaluators. */
 export function EvaluatorsTab() {
 	const navigate = useNavigate();
 	const evaluators = useEvaluators();
+	const judgePrompts = useJudgePrompts();
 	const deleteEvaluators = useDeleteEvaluators();
 	const [failureMessage, setFailureMessage] = useState<string | null>(null);
-	const entries = evaluators.data?.evaluators;
-	const savedCount = entries?.filter(isSavedEvaluator).length ?? 0;
+	const rows =
+		evaluators.data && judgePrompts.data
+			? evaluatorRowsOf(judgePrompts.data, evaluators.data.evaluators)
+			: undefined;
+	const loadError = evaluators.error ?? judgePrompts.error;
+	const pendingStatus = rows ? "success" : "pending";
+	const judgeCount = judgePrompts.data?.length ?? 0;
+	const savedCount = rows?.filter(isSavedRow).length ?? 0;
 
 	const remove = async (evaluatorIds: string[]) => {
 		setFailureMessage(null);
@@ -93,8 +117,7 @@ export function EvaluatorsTab() {
 				batchFailureMessage(
 					result,
 					(evaluatorId) =>
-						entries?.find((evaluator) => evaluator.evaluator_id === evaluatorId)
-							?.name ?? evaluatorId,
+						rows?.find((row) => row.id === evaluatorId)?.name ?? evaluatorId,
 				),
 			);
 		} catch (error) {
@@ -103,20 +126,30 @@ export function EvaluatorsTab() {
 			);
 		}
 	};
+	const edit = (row: EvaluatorRow) =>
+		void (row.kind === "judge"
+			? navigate({
+					to: "/evals/judge/$criterion/edit",
+					params: { criterion: row.id },
+				})
+			: navigate({
+					to: "/evals/$evaluatorId/edit",
+					params: { evaluatorId: row.id },
+				}));
 
 	return (
-		<div className="section-stack">
-			{entries && (
+		<div className="evals-tab">
+			{rows && (
 				<StatTiles label="Evaluator totals">
 					<StatTile
-						icon={ScaleIcon}
-						label="Evaluators"
-						value={formatInt(entries.length)}
+						icon={GaugeIcon}
+						label="Judge criteria"
+						value={formatInt(judgeCount)}
 					/>
 					<StatTile
 						icon={DocumentIcon}
 						label="Built in"
-						value={formatInt(entries.length - savedCount)}
+						value={formatInt(rows.length - judgeCount - savedCount)}
 					/>
 					<StatTile
 						icon={TagIcon}
@@ -129,50 +162,56 @@ export function EvaluatorsTab() {
 			<DataTable
 				label="Evaluators"
 				columns={EVALUATOR_COLUMNS}
-				rows={entries}
-				rowKey={(evaluator) => evaluator.evaluator_id}
-				rowLabel={(evaluator) => evaluator.name}
-				status={evaluators.status}
+				rows={rows}
+				rowKey={(row) => `${row.kind}:${row.id}`}
+				rowLabel={(row) => row.name}
+				status={loadError ? "error" : pendingStatus}
 				errorMessage={
-					evaluators.isError
-						? messageOf(evaluators.error, "Could not load the evaluators.")
+					loadError
+						? messageOf(loadError, "Could not load the evaluators.")
 						: undefined
 				}
-				onRetry={() => void evaluators.refetch()}
+				onRetry={() => {
+					void evaluators.refetch();
+					void judgePrompts.refetch();
+				}}
 				empty={
 					<EmptyState icon={ScaleIcon} title="No evaluators">
-						The built-in evaluators show here once the server answers.
+						The judge and the built-in evaluators show here once the server
+						answers.
 					</EmptyState>
 				}
-				summary={entries ? `${formatInt(entries.length)} evaluators` : null}
-				rowActions={(evaluator) =>
-					isSavedEvaluator(evaluator) ? (
+				summary={
+					rows
+						? `${formatInt(judgeCount)} judge criteria, ${formatInt(rows.length - judgeCount)} evaluators`
+						: null
+				}
+				rowActions={(row) =>
+					row.kind === "judge" || isSavedRow(row) ? (
 						<span className="data-table-row-actions">
 							<IconButton
 								icon={PencilIcon}
-								label={`Edit ${evaluator.name}`}
-								onClick={() =>
-									void navigate({
-										to: "/prompts/evaluators/$evaluatorId/edit",
-										params: { evaluatorId: evaluator.evaluator_id },
-									})
-								}
+								label={`Edit ${row.name}`}
+								onClick={() => edit(row)}
 							/>
-							<ConfirmButton
-								icon={TrashIcon}
-								variant="text"
-								tone="danger"
-								label={`Delete ${evaluator.name}`}
-								confirmLabel="Delete for good"
-								confirmNote="Experiments that ran with it keep their copy."
-								onConfirm={() => remove([evaluator.evaluator_id])}
-							/>
+							{isSavedRow(row) && (
+								<ConfirmButton
+									icon={TrashIcon}
+									variant="text"
+									tone="danger"
+									label={`Delete ${row.name}`}
+									confirmLabel="Delete for good"
+									confirmNote="Experiments that ran with it keep their copy."
+									onConfirm={() => remove([row.id])}
+								/>
+							)}
 						</span>
 					) : null
 				}
 				selection={{
-					isSelectable: isSavedEvaluator,
-					unselectableReason: "Built-in evaluators can not be deleted",
+					isSelectable: isSavedRow,
+					unselectableReason:
+						"Judge criteria and built-in evaluators can not be deleted",
 					actions: (selected, clear) => (
 						<ConfirmButton
 							variant="quiet"
@@ -181,9 +220,7 @@ export function EvaluatorsTab() {
 							label={`Delete ${formatInt(selected.length)}`}
 							confirmLabel={`Delete ${formatInt(selected.length)} for good`}
 							onConfirm={async () => {
-								await remove(
-									selected.map((evaluator) => evaluator.evaluator_id),
-								);
+								await remove(selected.map((row) => row.id));
 								clear();
 							}}
 						/>

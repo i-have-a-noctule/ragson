@@ -6,9 +6,11 @@ from ragson_sdk.chunking.schemas import (
     ChunkingParameters,
     FixedSizeChunking,
     MarkdownHeadingsChunking,
+    ParentChildChunking,
     RecursiveChunking,
     SemanticChunking,
     SentenceChunking,
+    SentenceWindowChunking,
     WholeDocumentChunking,
 )
 from ragson_sdk.core.parameters import describe_parameters
@@ -19,12 +21,14 @@ CHUNKING_CONFIG_CLASSES: Mapping[ChunkerName, type[ChunkingParameters]] = {
     ChunkerName.SENTENCE: SentenceChunking,
     ChunkerName.MARKDOWN_HEADINGS: MarkdownHeadingsChunking,
     ChunkerName.SEMANTIC: SemanticChunking,
+    ChunkerName.PARENT_CHILD: ParentChildChunking,
+    ChunkerName.SENTENCE_WINDOW: SentenceWindowChunking,
     ChunkerName.WHOLE_DOC: WholeDocumentChunking,
 }
 
-# The chunker picks the config class; the breadcrumb and the table strategy apply to every chunker.
+# The chunker picks the config class; these other fields apply to every chunker.
 FIELDS_OUTSIDE_THE_CHUNKER_PARAMETERS = frozenset(
-    {"chunker", "include_breadcrumb", "tabular_strategy"}
+    {"chunker", "include_breadcrumb", "tabular_strategy", "chunk_context"}
 )
 
 

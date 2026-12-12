@@ -8,11 +8,13 @@ from ragson_sdk.chunks.building import retrieved
 from ragson_sdk.chunks.schemas import Chunk, RetrievedChunk
 from ragson_sdk.core.managed_client import ManagedClient
 from ragson_sdk.core.ranking import ranked_by_relevance
+from ragson_sdk.embeddings.schemas import EmbeddingVector
 from ragson_sdk.tracing.schemas import ObservationUpdate, SpanRequest
 from ragson_sdk.vector_stores.errors import CollectionNotFoundError, VectorStoreOperationError
 from ragson_sdk.vector_stores.schemas import (
     ChunkDeletionRequest,
     ChunkFetchRequest,
+    ChunkVectorsRequest,
     CollectionCopyRequest,
     CollectionManifest,
     StoredVector,
@@ -88,6 +90,18 @@ class VectorStore(ManagedClient):
                 return self._fetch(request)
             except CollectionNotFoundError:
                 return ()
+
+    @final
+    def vectors_of(self, request: ChunkVectorsRequest) -> dict[str, EmbeddingVector]:
+        """The vectors of the chosen chunks by chunk id; a chunk that is gone has no entry."""
+        if not request.chunk_ids:
+            return {}
+        with self._vendor_errors_wrapped("vectors_of", VectorStoreOperationError):
+            try:
+                stored_vectors = self._vectors_of(request)
+            except CollectionNotFoundError:
+                return {}
+        return {stored.chunk.chunk_id: stored.vector for stored in stored_vectors}
 
     @final
     def delete_chunks(self, request: ChunkDeletionRequest) -> None:
@@ -181,6 +195,9 @@ class VectorStore(ManagedClient):
 
     @abstractmethod
     def _fetch_vectors(self, collection: str) -> tuple[StoredVector, ...]: ...
+
+    @abstractmethod
+    def _vectors_of(self, request: ChunkVectorsRequest) -> tuple[StoredVector, ...]: ...
 
     @abstractmethod
     def _delete_chunks(self, request: ChunkDeletionRequest) -> None: ...

@@ -28,5 +28,6 @@ export {
 } from "./ui/ExperimentDetailPage";
 export { ExperimentList } from "./ui/ExperimentList";
 export { ExperimentsPage } from "./ui/ExperimentsPage";
+export { MetricCatalog } from "./ui/MetricCatalog";
 export { RunAuditPage } from "./ui/RunAuditPage";
 export { TestsetExperiments } from "./ui/TestsetExperiments";

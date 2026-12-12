@@ -13,6 +13,7 @@ from ragson_sdk.embeddings.base import EmbeddingModel
 from ragson_sdk.evaluation.evaluators.answer_evaluator import AnswerEvaluator
 from ragson_sdk.evaluation.evaluators.decision_custom_evaluator import DecisionCustomEvaluator
 from ragson_sdk.ingestion.checkpoints import EmbeddingBatchCheckpoints
+from ragson_sdk.ingestion.chunk_contexts import ChunkContextWriter, InMemoryChunkContextCache
 from ragson_sdk.ingestion.pipeline import IngestionPipeline
 from ragson_sdk.ingestion.schemas import IngestionConfig, IngestionRequest
 from ragson_sdk.knowledge.okf_loader import OKFKnowledgeBaseLoader
@@ -190,6 +191,9 @@ class TestHarness:
     knowledge_base_loader: OKFKnowledgeBaseLoader = field(default_factory=OKFKnowledgeBaseLoader)
     vector_store_connection_id: str = FAKE_CONNECTION_ID
     vector_store_name: str = FAKE_VECTOR_STORE_NAME
+    chunk_context_cache: InMemoryChunkContextCache = field(
+        default_factory=InMemoryChunkContextCache
+    )
 
     def lexical_collection_for(self, vector_collection: str) -> str:
         return lexical_collection_name_for(vector_collection, self.vector_store_connection_id)
@@ -312,6 +316,9 @@ class TestHarness:
             config=config,
             embedding_batch_client=embedding_batch_client,
             checkpoints=checkpoints,
+            chunk_context_writer=ChunkContextWriter(
+                language_model=lambda: self.language_model, cache=self.chunk_context_cache
+            ),
             vector_store_connection_id=self.vector_store_connection_id,
             tracing=self.tracing,
         )
@@ -430,6 +437,9 @@ class FakeProviderSelectionResolver:
 
     def resolve_language_model(self, selection: ProviderSelection | None) -> ResolvedRoleKey:
         return fake_role_key(selection, "fake-chat")
+
+    def resolve_chunk_context_llm(self) -> ResolvedRoleKey:
+        return fake_role_key(None, "fake-chat")
 
     def resolve_tool_calling_language_model(
         self, selection: ProviderSelection | None

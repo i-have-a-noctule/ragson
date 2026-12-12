@@ -47,6 +47,7 @@ from ragson_sdk.vector_stores.records import (
 from ragson_sdk.vector_stores.schemas import (
     ChunkDeletionRequest,
     ChunkFetchRequest,
+    ChunkVectorsRequest,
     CollectionManifest,
     StoredVector,
     VectorCollection,
@@ -220,6 +221,17 @@ class QdrantVectorStore(VectorStore):
         return tuple(
             _stored_vector(record) for record in self._scroll(collection, with_vectors=True)
         )
+
+    @override
+    def _vectors_of(self, request: ChunkVectorsRequest) -> tuple[StoredVector, ...]:
+        self._ensure_collection_exists(request.collection)
+        records = self._client.retrieve(
+            request.collection,
+            ids=[stable_point_id(chunk_id) for chunk_id in request.chunk_ids],
+            with_payload=True,
+            with_vectors=True,
+        )
+        return tuple(_stored_vector(record) for record in records)
 
     @override
     def _delete_chunks(self, request: ChunkDeletionRequest) -> None:

@@ -9,6 +9,7 @@ from ragson_sdk.core.schemas import DEFAULT_INDEX_ID, FrozenModel, ModelUsage
 from ragson_sdk.embedding_batches.schemas import EmbeddingBatchHandle
 
 INGESTION_STEP_CHUNKING = "chunking"
+INGESTION_STEP_CHUNK_CONTEXT = "chunk_context"
 INGESTION_STEP_EMBEDDING_BATCH = "embedding_batch"
 INGESTION_STEP_EMBEDDING = "embedding"
 INGESTION_STEP_LINKING = "linking"
@@ -83,9 +84,16 @@ class EmbeddingBatchCheckpoint(FrozenModel):
     handles: tuple[EmbeddingBatchHandle, ...]
 
 
+class ContextualChunking(FrozenModel):
+    results: tuple[ChunkingResult, ...]
+    # Every model that wrote a context of the index, oldest first.
+    context_models: tuple[str, ...] = ()
+
+
 class PreparedChunking(FrozenModel):
     preparation_key: str
     results: tuple[ChunkingResult, ...]
+    context_models: tuple[str, ...] = ()
 
 
 class FinishedBatches(FrozenModel):

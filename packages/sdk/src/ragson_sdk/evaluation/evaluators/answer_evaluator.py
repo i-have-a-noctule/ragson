@@ -20,6 +20,7 @@ from ragson_sdk.evaluation.schemas import (
     HallucinationDetectionResult,
     JudgeIdentity,
     JudgeOutcome,
+    JudgePrompt,
     MetricName,
     MetricValue,
     ReferenceFreeMetric,
@@ -94,6 +95,7 @@ class AnswerEvaluator:
 
     def evaluate(self, request: AnswerEvaluationRequest) -> AnswerEvaluation:
         result = request.result
+        scoring = request.scoring
         collection_errors: list[str] = []
         answer_prose = strip_citations(result.answer)
         judge_outcome = self._judge_outcome(request, answer_prose)
@@ -105,8 +107,16 @@ class AnswerEvaluator:
             unsupported_figures=tuple(
                 unsupported_figures(result.answer, result.query, result.chunks)
             ),
-            hallucination=self._detected_hallucinations(result, answer_prose, collection_errors),
-            context_similarity=self._context_similarity(result, collection_errors),
+            hallucination=(
+                self._detected_hallucinations(result, answer_prose, collection_errors)
+                if scoring.hallucination_check
+                else None
+            ),
+            context_similarity=(
+                self._context_similarity(result, collection_errors)
+                if scoring.context_similarity
+                else None
+            ),
             judgment=judge_outcome.judgment,
             judgment_error=judge_outcome.error,
         )
@@ -139,12 +149,12 @@ class AnswerEvaluator:
             judge_usage=judge_outcome.judgment.usage if judge_outcome.judgment else None,
         )
 
-    @property
-    def judge_identity(self) -> JudgeIdentity | None:
+    def judge_identity_for(self, prompts: Sequence[JudgePrompt]) -> JudgeIdentity | None:
         if self._judge is None:
             return None
         return JudgeIdentity(
-            model_name=self._judge.model_name, prompt_version=self._judge.prompt_version
+            model_name=self._judge.model_name,
+            prompt_version=self._judge.prompt_version_for(prompts),
         )
 
     def record_scores(self, evaluation: AnswerEvaluation, *, trace_id: str | None) -> None:
@@ -180,13 +190,14 @@ class AnswerEvaluator:
         self._tracing.flush()
 
     def _judge_outcome(self, request: AnswerEvaluationRequest, answer_prose: str) -> JudgeOutcome:
-        if self._judge is None:
+        if self._judge is None or not request.scoring.judge:
             return JudgeOutcome()
         judgment_request = AnswerJudgmentRequest(
             question=request.result.query,
             answer=answer_prose,
             context_texts=tuple(chunk.text for chunk in request.result.chunks),
             expected_answer=request.case.expected_answer if request.case else None,
+            prompts=request.judge_prompts,
         )
         try:
             return JudgeOutcome(judgment=self._judge.judge(judgment_request))

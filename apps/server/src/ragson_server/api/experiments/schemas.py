@@ -3,6 +3,7 @@ from typing import Annotated, Self
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 from ragson_sdk.core.schemas import FrozenModel
+from ragson_sdk.evaluation.schemas import ScoringSwitches
 from ragson_server.api.schemas import BatchDeleteIds
 from ragson_server.application.evaluators.schemas import (
     REPEATED_EVALUATOR_MESSAGE,
@@ -46,9 +47,10 @@ class ExperimentRename(FrozenModel):
 
 
 class RescoreRequest(BaseModel):
-    """None keeps the stored evaluators; a list, even an empty one, replaces them."""
+    """None keeps what the experiment stored; a value, even an empty list, replaces it."""
 
     evaluators: list[EvaluatorChoice] | None = Field(default=None, max_length=MAXIMUM_EVALUATORS)
+    scoring: ScoringSwitches | None = None
 
     @model_validator(mode="after")
     def evaluators_are_unique(self) -> Self:

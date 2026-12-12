@@ -5,8 +5,9 @@ from fastapi.responses import FileResponse
 
 from ragson_sdk.authoring.schemas import BundleComposerName
 from ragson_sdk.chunking.catalog import chunker_catalog
-from ragson_sdk.chunking.schemas import ChunkerCatalog
+from ragson_sdk.chunking.schemas import ChunkContextMode, ChunkerCatalog
 from ragson_sdk.embeddings.base import EmbeddingModel
+from ragson_sdk.embeddings.errors import LateChunkingUnsupportedError
 from ragson_sdk.graph_stores.base import GraphStore
 from ragson_sdk.ingestion.errors import IngestionError
 from ragson_sdk.ingestion.pipeline import IngestionPipeline
@@ -98,6 +99,7 @@ from ragson_server.application.knowledge_bases.service import (
     run_ingestion,
 )
 from ragson_server.application.knowledge_bases.tables import KnowledgeBaseTables
+from ragson_server.application.providers.resolution import ProviderSelectionResolver
 from ragson_server.application.providers.role_schemas import ProviderSelection
 from ragson_server.application.testsets.service import TestsetService
 from ragson_server.composition import (
@@ -105,6 +107,7 @@ from ragson_server.composition import (
     get_index_build_registry,
     get_knowledge_base_loader,
     get_lexical_store,
+    get_provider_selection_resolver,
     get_reindex_lock,
     get_settings,
     get_vector_store,
@@ -185,7 +188,7 @@ async def ingest_knowledge_base(
         )
     except UnknownKnowledgeBaseError as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
-    except (IngestionError, ChunkLimitExceededError) as error:
+    except (IngestionError, ChunkLimitExceededError, LateChunkingUnsupportedError) as error:
         logger.warning("ingestion_failed", knowledge_base_id=knowledge_base_id, error=str(error))
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
     except LocalModelNotDownloadedError as error:
@@ -267,14 +270,22 @@ async def build_knowledge_base_index(
     settings: Settings = Depends(get_settings),
     tables: KnowledgeBaseTables = Depends(get_knowledge_base_tables),
     batching: IndexBuildBatching = Depends(get_index_build_batching),
+    resolver: ProviderSelectionResolver = Depends(get_provider_selection_resolver),
 ) -> IndexBuildSubmission:
     ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
+    if request.chunking.chunk_context is ChunkContextMode.CONTEXTUAL:
+        with provider_selection_errors_to_http():
+            await asyncio.to_thread(resolver.resolve_chunk_context_llm)
     try:
         build = start_index_build(
             knowledge_base_id, request, pipeline, registry, tables, batching, target=target
         )
     except (IndexBuildInProgressError, VectorStoreNotDefaultError) as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
+    except LateChunkingUnsupportedError as error:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)
+        ) from error
     return IndexBuildSubmission(
         knowledge_base_id=knowledge_base_id,
         index_id=build.index_id,

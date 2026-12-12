@@ -8,6 +8,7 @@ from ragson_sdk.core.schemas import summed_usage
 from ragson_sdk.embeddings.errors import (
     EmbeddingCountMismatchError,
     EmbeddingDimensionsMismatchError,
+    LateChunkingUnsupportedError,
 )
 from ragson_sdk.embeddings.schemas import (
     EmbeddingBatch,
@@ -16,6 +17,7 @@ from ragson_sdk.embeddings.schemas import (
     EmbeddingRequest,
     EmbeddingResult,
     EmbeddingVector,
+    PassagesEmbeddingRequest,
 )
 from ragson_sdk.tracing.base import TracingRuntime
 from ragson_sdk.tracing.payloads import clip_texts, observation_usage
@@ -48,7 +50,7 @@ class EmbeddingModel(ModelBackedComponent):
                 for batch in batched(request.texts, self._batch_size)
             ]
             vectors = tuple(vector for batch in batches for vector in batch.vectors)
-            _ensure_one_vector_per_text(request, vectors)
+            _ensure_one_vector_per_text(request.texts, vectors)
             dimensions = uniform_dimensions(vectors)
             usage = summed_usage(batch.usage for batch in batches)
             observation.update(
@@ -58,17 +60,46 @@ class EmbeddingModel(ModelBackedComponent):
             )
             return EmbeddingResult(vectors=vectors, dimensions=dimensions, usage=usage)
 
+    @property
+    def supports_late_chunking(self) -> bool:
+        return False
+
+    @final
+    def embed_passages(self, request: PassagesEmbeddingRequest) -> EmbeddingResult:
+        """One vector per passage, each pooled from a reading of the whole document."""
+        if not self.supports_late_chunking:
+            raise LateChunkingUnsupportedError(model_name=self.model_name)
+        span = SpanRequest(
+            name=self.span_name("embed_passages"),
+            metadata={
+                "component": self.name,
+                "model": self.model_name,
+                "passages": len(request.passages),
+            },
+        )
+        with self._tracing.span(span) as observation:
+            batch = self._embed_passages(request.passages)
+            _ensure_one_vector_per_text(request.passages, batch.vectors)
+            dimensions = uniform_dimensions(batch.vectors)
+            observation.update(
+                ObservationUpdate(
+                    metadata={"dimensions": dimensions}, usage=observation_usage(batch.usage)
+                )
+            )
+            return EmbeddingResult(vectors=batch.vectors, dimensions=dimensions, usage=batch.usage)
+
+    def _embed_passages(self, passages: tuple[str, ...]) -> EmbeddingBatch:
+        raise LateChunkingUnsupportedError(model_name=self.model_name)
+
     @abstractmethod
     def _embed_batch(
         self, texts: tuple[str, ...], input_type: EmbeddingInputType
     ) -> EmbeddingBatch: ...
 
 
-def _ensure_one_vector_per_text(
-    request: EmbeddingRequest, vectors: Sequence[EmbeddingVector]
-) -> None:
-    if len(vectors) != len(request.texts):
-        raise EmbeddingCountMismatchError(expected=len(request.texts), received=len(vectors))
+def _ensure_one_vector_per_text(texts: Sequence[str], vectors: Sequence[EmbeddingVector]) -> None:
+    if len(vectors) != len(texts):
+        raise EmbeddingCountMismatchError(expected=len(texts), received=len(vectors))
 
 
 def uniform_dimensions(vectors: Sequence[EmbeddingVector]) -> int:

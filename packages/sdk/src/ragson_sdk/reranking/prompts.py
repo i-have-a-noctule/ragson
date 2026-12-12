@@ -44,6 +44,11 @@ class PassagePromptRequest(FrozenModel):
     passages: tuple[PassageForPrompt, ...]
 
 
+def clipped_search_text(chunk: RetrievedChunk) -> str:
+    """The limit is for the passage alone, so a context never hides the text it describes."""
+    return chunk.model_copy(update={"text": chunk.text[:MAXIMUM_PASSAGE_CHARACTERS]}).search_text
+
+
 def passage_prompt_request(query: str, chunks: Sequence[RetrievedChunk]) -> PassagePromptRequest:
     return PassagePromptRequest(
         query=query,
@@ -52,7 +57,7 @@ def passage_prompt_request(query: str, chunks: Sequence[RetrievedChunk]) -> Pass
                 passage_number=passage_number,
                 chunk_id=chunk.chunk_id,
                 concept_path=chunk.concept_path,
-                text=chunk.text,
+                text=clipped_search_text(chunk),
                 trust_tier=chunk.concept.trust_tier,
                 status=chunk.concept.status,
                 is_stale=chunk.concept.is_stale,
@@ -64,7 +69,7 @@ def passage_prompt_request(query: str, chunks: Sequence[RetrievedChunk]) -> Pass
 
 def _rendered_passages(request: PassagePromptRequest, passage_headings: Sequence[str]) -> str:
     passages = PASSAGE_SEPARATOR.join(
-        f"{heading}\n{passage.text[:MAXIMUM_PASSAGE_CHARACTERS]}"
+        f"{heading}\n{passage.text}"
         for heading, passage in zip(passage_headings, request.passages, strict=True)
     )
     return f"Query: {request.query}\n\nPassages:\n{passages}"

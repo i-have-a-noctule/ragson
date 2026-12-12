@@ -4,7 +4,11 @@ from hashlib import sha256
 
 from pydantic import JsonValue
 
-from ragson_sdk.chunking.schemas import CHUNKING_ALGORITHM_VERSION, ChunkingConfig
+from ragson_sdk.chunking.schemas import (
+    CHUNKING_ALGORITHM_VERSION,
+    ChunkContextMode,
+    ChunkingConfig,
+)
 from ragson_sdk.ingestion.schemas import SourceFingerprint
 from ragson_sdk.knowledge.schemas import KnowledgeBundle
 from ragson_sdk.tables.schemas import TabularStrategy
@@ -12,11 +16,13 @@ from ragson_sdk.vector_stores.schemas import CURRENT_RECORD_FORMAT_VERSION
 
 
 def _chunking_inputs(chunking: ChunkingConfig) -> dict[str, JsonValue]:
-    # The default table strategy stays out, so indexes built before the field keep their digest.
-    is_default_strategy = chunking.tabular_strategy is TabularStrategy.TABLE_PROFILES
-    return chunking.model_dump(
-        mode="json", exclude={"tabular_strategy"} if is_default_strategy else None
-    )
+    # A field at its default stays out, so indexes built before the field keep their digest.
+    default_fields: set[str] = set()
+    if chunking.tabular_strategy is TabularStrategy.TABLE_PROFILES:
+        default_fields.add("tabular_strategy")
+    if chunking.chunk_context is ChunkContextMode.NONE:
+        default_fields.add("chunk_context")
+    return chunking.model_dump(mode="json", exclude=default_fields)
 
 
 def source_fingerprint(

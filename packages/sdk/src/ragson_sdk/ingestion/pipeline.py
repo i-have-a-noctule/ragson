@@ -4,7 +4,12 @@ from datetime import UTC, datetime
 
 from ragson_sdk.chunking.factory import build_chunker_router
 from ragson_sdk.chunking.routing import ChunkerRouter
-from ragson_sdk.chunking.schemas import ChunkingConfig, ChunkingRequest, ChunkingResult
+from ragson_sdk.chunking.schemas import (
+    ChunkContextMode,
+    ChunkingConfig,
+    ChunkingRequest,
+    ChunkingResult,
+)
 from ragson_sdk.chunks.schemas import Chunk
 from ragson_sdk.core.batching import batched
 from ragson_sdk.core.latency import MILLISECONDS_PER_SECOND
@@ -13,7 +18,12 @@ from ragson_sdk.core.progress import ProgressListener, ProgressUpdate, ignore_pr
 from ragson_sdk.core.schemas import DEFAULT_INDEX_ID, ModelUsage, summed_usage
 from ragson_sdk.embedding_batches.base import EmbeddingBatchClient
 from ragson_sdk.embeddings.base import EmbeddingModel, uniform_dimensions
-from ragson_sdk.embeddings.schemas import EmbeddingRequest, EmbeddingVector
+from ragson_sdk.embeddings.errors import LateChunkingUnsupportedError
+from ragson_sdk.embeddings.schemas import (
+    EmbeddingRequest,
+    EmbeddingVector,
+    PassagesEmbeddingRequest,
+)
 from ragson_sdk.graph_stores.base import GraphStore
 from ragson_sdk.graph_stores.schemas import (
     GraphConceptHashesRequest,
@@ -25,14 +35,21 @@ from ragson_sdk.ingestion.checkpoints import (
     EmbeddingBatchCheckpoints,
     InMemoryEmbeddingBatchCheckpoints,
 )
-from ragson_sdk.ingestion.errors import EmbeddingDimensionsChangedError, EmbeddingModelMismatchError
+from ragson_sdk.ingestion.chunk_contexts import ChunkContextWriter
+from ragson_sdk.ingestion.errors import (
+    ChunkContextModelMissingError,
+    EmbeddingDimensionsChangedError,
+    EmbeddingModelMismatchError,
+)
 from ragson_sdk.ingestion.fingerprint import source_fingerprint
+from ragson_sdk.ingestion.late_chunking import documents_of, with_document_hashes
 from ragson_sdk.ingestion.provider_batch_embedding import ProviderBatchEmbedding
 from ragson_sdk.ingestion.schemas import (
     INGESTION_STEP_CHUNKING,
     INGESTION_STEP_EMBEDDING,
     INGESTION_STEP_LINKING,
     ChunkDiff,
+    ContextualChunking,
     EmbeddedChunks,
     GraphSyncReport,
     IngestionConfig,
@@ -78,6 +95,12 @@ def _stored_dimensions(existing: VectorCollection | None) -> int | None:
     if existing is None or existing.manifest is None:
         return None
     return existing.manifest.embedding_dimensions
+
+
+def _stored_context_models(existing: VectorCollection | None) -> tuple[str, ...]:
+    if existing is None or existing.manifest is None:
+        return ()
+    return existing.manifest.chunk_context_models
 
 
 def _duration_milliseconds_since(started: datetime) -> float:
@@ -204,6 +227,7 @@ class IngestionPipeline:
         config: IngestionConfig,
         embedding_batch_client: EmbeddingBatchClient | None = None,
         checkpoints: EmbeddingBatchCheckpoints | None = None,
+        chunk_context_writer: ChunkContextWriter | None = None,
         vector_store_connection_id: str,
         tracing: TracingRuntime | None = None,
     ) -> None:
@@ -230,11 +254,18 @@ class IngestionPipeline:
             if embedding_batch_client is not None
             else None
         )
+        self._chunk_context_writer = chunk_context_writer
         self._prepared_chunking: PreparedChunking | None = None
 
     @property
     def embedding_model_name(self) -> str:
         return self._embedding_model.model_name
+
+    def ensure_can_embed(self, chunking: ChunkingConfig) -> None:
+        """Runs before anything is deleted, so a refused model leaves the old index in place."""
+        is_late = chunking.chunk_context is ChunkContextMode.LATE
+        if is_late and not self._embedding_model.supports_late_chunking:
+            raise LateChunkingUnsupportedError(model_name=self.embedding_model_name)
 
     @property
     def supports_provider_batch(self) -> bool:
@@ -281,15 +312,18 @@ class IngestionPipeline:
         chunker = build_chunker_router(
             resolved_chunking, embedding_model=self._embedding_model, tracing=self._tracing
         )
-        results = self._chunking_results(
+        prepared = self._chunking_results(
             bundle,
             chunker,
-            include_breadcrumb=resolved_chunking.include_breadcrumb,
+            chunking=resolved_chunking,
             progress=progress,
             preparation_key=preparation_key,
+            collection=collection,
+            stored_context_models=(),
+            stop_requested=stop_requested,
         )
-        self._prepared_chunking = PreparedChunking(preparation_key=preparation_key, results=results)
-        chunks = tuple(chunk for result in results for chunk in result.chunks)
+        self._prepared_chunking = prepared
+        chunks = tuple(chunk for result in prepared.results for chunk in result.chunks)
         if len(chunks) < self._config.batch_min_chunks:
             return
         provider_batch_embedding.submit_and_wait(
@@ -335,6 +369,7 @@ class IngestionPipeline:
             existing, self._lexical_store.describe_collection(lexical_collection), language
         )
         resolved_chunking = self._resolved_chunking(request, existing)
+        self.ensure_can_embed(resolved_chunking)
         logger.info(
             "ingestion_started",
             knowledge_base_id=request.knowledge_base_id,
@@ -365,25 +400,31 @@ class IngestionPipeline:
                 progress=progress,
             )
         stored_dimensions = None if requires_rebuild else _stored_dimensions(existing)
+        stored_context_models = () if request.rebuild else _stored_context_models(existing)
         chunker = build_chunker_router(
             resolved_chunking, embedding_model=self._embedding_model, tracing=self._tracing
         )
-        chunking_results = self._chunking_results(
+        prepared = self._chunking_results(
             bundle,
             chunker,
-            include_breadcrumb=resolved_chunking.include_breadcrumb,
+            chunking=resolved_chunking,
             progress=progress,
             preparation_key=f"{collection}:{fingerprint.digest}",
+            collection=collection,
+            stored_context_models=stored_context_models,
+            stop_requested=stop_requested,
         )
+        embeds_by_document = resolved_chunking.chunk_context is ChunkContextMode.LATE
         if requires_rebuild:
             # After the chunking, so a chunk that the store refuses leaves the old index in place.
             self._delete_existing(
                 collection, lexical_collection, request.knowledge_base_id, request.index_id
             )
         chunk_diff = self._chunk_diff(
-            chunking_results,
+            prepared.results,
             collection,
             rewrites_every_chunk=_has_outdated_record_format(existing),
+            rewrites_whole_documents=embeds_by_document,
         )
         if not requires_rebuild:
             self._clear_source_fingerprint(collection, existing)
@@ -396,6 +437,7 @@ class IngestionPipeline:
             language,
             progress,
             use_provider_batch=request.use_provider_batch,
+            embeds_by_document=embeds_by_document,
             stop_requested=stop_requested,
         )
         self._vector_store.delete_chunks(
@@ -434,6 +476,7 @@ class IngestionPipeline:
             embedded.dimensions or stored_dimensions,
             fingerprint,
             language,
+            prepared.context_models,
         )
         logger.info(
             "ingestion_completed",
@@ -504,6 +547,7 @@ class IngestionPipeline:
         collection: str,
         *,
         rewrites_every_chunk: bool,
+        rewrites_whole_documents: bool,
     ) -> ChunkDiff:
         with self._tracing.span(SpanRequest(name="ingest.chunk_diff")) as observation:
             fresh_chunks = tuple(chunk for result in chunking_results for chunk in result.chunks)
@@ -516,6 +560,12 @@ class IngestionPipeline:
                 for chunk in fresh_chunks
                 if rewrites_every_chunk or _differs(stored_chunks.get(chunk.chunk_id), chunk)
             )
+            if rewrites_whole_documents:
+                # A sync that stopped inside a document left it half written.
+                changed_paths = {chunk.concept_path for chunk in changed_chunks}
+                changed_chunks = tuple(
+                    chunk for chunk in fresh_chunks if chunk.concept_path in changed_paths
+                )
             fresh_chunk_ids = {chunk.chunk_id for chunk in fresh_chunks}
             stale_chunk_ids = tuple(sorted(set(stored_chunks) - fresh_chunk_ids))
             observation.update(
@@ -539,10 +589,13 @@ class IngestionPipeline:
         bundle: KnowledgeBundle,
         chunker: ChunkerRouter,
         *,
-        include_breadcrumb: bool,
+        chunking: ChunkingConfig,
         progress: ProgressListener,
         preparation_key: str,
-    ) -> tuple[ChunkingResult, ...]:
+        collection: str,
+        stored_context_models: tuple[str, ...],
+        stop_requested: threading.Event | None,
+    ) -> PreparedChunking:
         concept_count = len(bundle.concepts)
         prepared = self._prepared_chunking
         self._prepared_chunking = None
@@ -552,7 +605,7 @@ class IngestionPipeline:
                     step=INGESTION_STEP_CHUNKING, done=concept_count, total=concept_count
                 )
             )
-            return prepared.results
+            return prepared
         chunking_results: list[ChunkingResult] = []
         for concept in bundle.concepts:
             chunking_results.append(
@@ -560,7 +613,7 @@ class IngestionPipeline:
                     ChunkingRequest(
                         knowledge_base_id=bundle.knowledge_base_id,
                         concept=concept,
-                        include_breadcrumb=include_breadcrumb,
+                        include_breadcrumb=chunking.include_breadcrumb,
                     )
                 )
             )
@@ -571,10 +624,51 @@ class IngestionPipeline:
                     total=concept_count,
                 )
             )
+        self._ensure_store_accepts(chunking_results)
+        contextual = self._with_search_context(
+            chunking_results,
+            chunking,
+            collection=collection,
+            stored_context_models=stored_context_models,
+            progress=progress,
+            stop_requested=stop_requested,
+        )
+        return PreparedChunking(
+            preparation_key=preparation_key,
+            results=contextual.results,
+            context_models=contextual.context_models,
+        )
+
+    def _with_search_context(
+        self,
+        chunking_results: Sequence[ChunkingResult],
+        chunking: ChunkingConfig,
+        *,
+        collection: str,
+        stored_context_models: tuple[str, ...],
+        progress: ProgressListener,
+        stop_requested: threading.Event | None,
+    ) -> ContextualChunking:
+        if chunking.chunk_context is ChunkContextMode.LATE:
+            return ContextualChunking(results=with_document_hashes(chunking_results))
+        if chunking.chunk_context is not ChunkContextMode.CONTEXTUAL:
+            return ContextualChunking(results=tuple(chunking_results))
+        if self._chunk_context_writer is None:
+            raise ChunkContextModelMissingError()
+        contextual = self._chunk_context_writer.with_contexts(
+            chunking_results,
+            stored_models=stored_context_models,
+            collection=collection,
+            progress=progress,
+            stop_requested=stop_requested,
+        )
+        self._ensure_store_accepts(contextual.results)
+        return contextual
+
+    def _ensure_store_accepts(self, chunking_results: Sequence[ChunkingResult]) -> None:
         self._vector_store.ensure_accepts(
             tuple(chunk for result in chunking_results for chunk in result.chunks)
         )
-        return tuple(chunking_results)
 
     def _delete_existing(
         self, collection: str, lexical_collection: str, knowledge_base_id: str, index_id: str
@@ -608,6 +702,7 @@ class IngestionPipeline:
         progress: ProgressListener,
         *,
         use_provider_batch: bool,
+        embeds_by_document: bool,
         stop_requested: threading.Event | None,
     ) -> EmbeddedChunks:
         writer = _ChunkWriter(
@@ -621,6 +716,9 @@ class IngestionPipeline:
             expected_dimensions=stored_dimensions,
         )
         progress(ProgressUpdate(step=INGESTION_STEP_EMBEDDING, done=0, total=len(chunks)))
+        if embeds_by_document:
+            usage = self._write_by_document(writer, chunks)
+            return EmbeddedChunks(dimensions=writer.expected_dimensions, usage=usage)
         provider_batch_embedding = self._provider_batch_embedding if use_provider_batch else None
         usage = (
             self._write_provider_batches(
@@ -632,13 +730,33 @@ class IngestionPipeline:
         remaining_chunks = [chunk for chunk in chunks if chunk.chunk_id not in writer.written_ids]
         for batch in batched(remaining_chunks, self._config.embed_batch_size):
             embedding = self._embedding_model.embed(
-                EmbeddingRequest(texts=tuple(chunk.text for chunk in batch), input_type="document")
+                EmbeddingRequest(
+                    texts=tuple(chunk.search_text for chunk in batch), input_type="document"
+                )
             )
             writer.write(batch, embedding.vectors)
             usage = usage.plus(embedding.usage)
         if provider_batch_embedding is not None:
             provider_batch_embedding.forget(collection)
         return EmbeddedChunks(dimensions=writer.expected_dimensions, usage=usage)
+
+    def _write_by_document(self, writer: "_ChunkWriter", chunks: Sequence[Chunk]) -> ModelUsage:
+        usage = ModelUsage()
+        for document_chunks in documents_of(chunks):
+            embedding = self._embedding_model.embed_passages(
+                PassagesEmbeddingRequest(
+                    passages=tuple(chunk.search_text for chunk in document_chunks)
+                )
+            )
+            batch_size = self._config.embed_batch_size
+            for chunk_batch, vector_batch in zip(
+                batched(document_chunks, batch_size),
+                batched(embedding.vectors, batch_size),
+                strict=True,
+            ):
+                writer.write(chunk_batch, vector_batch)
+            usage = usage.plus(embedding.usage)
+        return usage
 
     def _write_provider_batches(
         self,
@@ -758,6 +876,7 @@ class IngestionPipeline:
         embedding_dimensions: int | None,
         fingerprint: SourceFingerprint,
         language: TextLanguage,
+        context_models: tuple[str, ...],
     ) -> None:
         if embedding_dimensions is None:
             logger.warning(
@@ -789,6 +908,7 @@ class IngestionPipeline:
                     embedding_dimensions=embedding_dimensions,
                     index_id=report.index_id,
                     chunking=report.chunking,
+                    chunk_context_models=context_models,
                     last_ingested_at=report.ingested_at,
                     last_report=report,
                     record_format_version=CURRENT_RECORD_FORMAT_VERSION,

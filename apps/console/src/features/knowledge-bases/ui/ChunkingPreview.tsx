@@ -22,7 +22,9 @@ import {
 	chunkSizeLimit,
 	describePreviewWork,
 	highlightedOverlapLengths,
+	PREVIEW_DEBOUNCE_MS,
 	showsMissingOverlap,
+	WHOLE_DOCUMENT_CHUNKING,
 } from "../model/chunking-preview";
 import type {
 	ChunkingConfig,
@@ -32,14 +34,7 @@ import type {
 	DocumentChunkingPreview,
 } from "../model/knowledge-base-types";
 import { FIRST_PAGE, pageSlots } from "../model/preview-pages";
-import { DEFAULT_TABULAR_STRATEGY } from "../model/tabular-strategy";
 
-const PREVIEW_DEBOUNCE_MS = 350;
-const WHOLE_DOCUMENT_CHUNKING: ChunkingConfig = {
-	chunker: "whole_doc",
-	include_breadcrumb: false,
-	tabular_strategy: DEFAULT_TABULAR_STRATEGY,
-};
 const PERCENT = 100;
 const BAR_DECIMAL_PLACES = 1;
 
@@ -204,7 +199,7 @@ function Documents({ preview }: { preview: ChunkingPreviewModel }) {
 					No overlap appears on this page. Recursive splitting only repeats
 					whole pieces (paragraphs, lines, sentences) that fit inside the
 					overlap size, so with long paragraphs the overlap has no effect. Fixed
-					size and sentence windows always overlap.
+					size and sentence groups always overlap.
 				</p>
 			)}
 			{preview.documents.map((previewedDocument) => (

@@ -70,7 +70,7 @@ export function EvaluatorChecklist({
 				);
 			})}
 			<Button asChild variant="text">
-				<Link to="/prompts" search={{ tab: "evaluators" }}>
+				<Link to="/evals">
 					Manage evaluators
 					<ArrowRightIcon size={14} aria-hidden="true" />
 				</Link>

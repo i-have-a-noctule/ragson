@@ -7,7 +7,7 @@ from ragson_sdk.decisions.errors import DecisionFailedError
 from ragson_sdk.decisions.schemas import DecisionQuestion, DecisionRequest
 from ragson_sdk.reranking.base import Reranker
 from ragson_sdk.reranking.errors import RerankingFailedError
-from ragson_sdk.reranking.prompts import MAXIMUM_PASSAGE_CHARACTERS
+from ragson_sdk.reranking.prompts import clipped_search_text
 from ragson_sdk.reranking.schemas import (
     PassageJudgment,
     PassageScoring,
@@ -41,8 +41,7 @@ def rerank_decision_request(query: str, chunks: Sequence[RetrievedChunk]) -> Dec
         context={
             QUERY_KEY: query,
             **{
-                passage_key(number): chunk.text[:MAXIMUM_PASSAGE_CHARACTERS]
-                for number, chunk in numbered_chunks
+                passage_key(number): clipped_search_text(chunk) for number, chunk in numbered_chunks
             },
         },
         questions=tuple(relevance_question(number) for number, _ in numbered_chunks),

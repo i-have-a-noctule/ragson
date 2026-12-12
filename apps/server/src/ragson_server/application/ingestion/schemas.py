@@ -42,6 +42,8 @@ class ChunkSizeSummary(BaseModel):
     smallest_characters: int
     largest_characters: int
     size_buckets: list[ChunkSizeBucket]
+    # The most model calls a contextual index makes for these documents; cached contexts are free.
+    context_calls: int
 
 
 class ChunkingPreviewRequest(BaseModel):

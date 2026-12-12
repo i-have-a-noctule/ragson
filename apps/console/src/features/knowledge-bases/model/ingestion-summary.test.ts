@@ -23,6 +23,7 @@ const report: IngestionReport = {
 		chunk_overlap: 150,
 		include_breadcrumb: false,
 		tabular_strategy: "table_profiles",
+		chunk_context: "none",
 	},
 	ingested_at: "2026-10-23T09:30:00Z",
 	duration_ms: 4200,

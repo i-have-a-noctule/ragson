@@ -4,11 +4,11 @@ import {
 	architecturesSignal,
 	connectionsHealth,
 	connectionsSignal,
+	evalsSignal,
 	experimentsSignal,
 	knowledgeBasesSignal,
 	mcpHealth,
 	mcpSignal,
-	promptsSignal,
 	testsetsSignal,
 } from "./console-signals";
 
@@ -147,13 +147,13 @@ test("the MCP LED counts the active agents and stays hollow without one", () => 
 	);
 });
 
-test("the prompts line counts the saved approaches beside the built-in ones", () => {
+test("the evals line counts the saved evaluators beside the built-in ones", () => {
 	expect(
-		promptsSignal([
+		evalsSignal([
 			{ source: "built_in" },
 			{ source: "built_in" },
 			{ source: "saved" },
 		]),
 	).toEqual({ line: "1 saved", level: "ok", count: "3", attention: false });
-	expect(promptsSignal([{ source: "built_in" }]).level).toBe("idle");
+	expect(evalsSignal([{ source: "built_in" }]).level).toBe("idle");
 });

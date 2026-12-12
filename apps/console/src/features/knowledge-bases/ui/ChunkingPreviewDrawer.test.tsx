@@ -12,6 +12,7 @@ const renderDrawer = (documentCount: number | undefined) =>
 				chunker: "whole_doc",
 				include_breadcrumb: false,
 				tabular_strategy: "table_profiles",
+				chunk_context: "none",
 			}}
 			embedding={null}
 		/>,

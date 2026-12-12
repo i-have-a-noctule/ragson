@@ -241,6 +241,42 @@ test("the inspected run splits judge scores from metrics and lists passages and 
 	expect(inspectedRun(caseResult, "missing", "judge")).toBeNull();
 });
 
+test("a parent passage keeps the small chunk that the search found", () => {
+	const [answered] = caseResult.runs;
+	const [passage] = answered?.result?.chunks ?? [];
+	if (!answered?.result || !passage)
+		throw new Error("the fixture has no passage");
+	const withParent: EvaluationCaseResult = {
+		...caseResult,
+		runs: [
+			{
+				...answered,
+				result: {
+					...answered.result,
+					chunks: [
+						passage,
+						{
+							...passage,
+							chunk_id: "refunds::1",
+							signals: { ranking_fallback: false, matched_text: "30 days" },
+						},
+						{
+							...passage,
+							chunk_id: "refunds::2",
+							signals: { ranking_fallback: false, matched_text: passage.text },
+						},
+					],
+				},
+			},
+		],
+	};
+	expect(
+		inspectedRun(withParent, "a", "judge")?.passages.map(
+			(row) => row.matchedText,
+		),
+	).toEqual([null, "30 days", null]);
+});
+
 test("a metric outside the scoreboard gets a readable label and its own format", () => {
 	const withCount: EvaluationCaseResult = {
 		...caseResult,

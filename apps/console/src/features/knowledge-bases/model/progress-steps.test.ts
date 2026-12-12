@@ -16,6 +16,13 @@ test("labels bundle and index steps with their counts", () => {
 	expect(
 		knowledgeBaseProgressCaption({ step: "converting", done: 0, total: 3 }),
 	).toBe("Converting documents · 0 / 3");
+	expect(
+		knowledgeBaseProgressCaption({
+			step: "chunk_context",
+			done: 3,
+			total: 412,
+		}),
+	).toBe("Writing chunk contexts · 3 / 412");
 });
 
 test("index build progress keeps advancing from the parses and tables to linking", () => {
@@ -23,16 +30,19 @@ test("index build progress keeps advancing from the parses and tables to linking
 	expect(indexBuildPercent({ step: "converting", done: 0, total: 1 })).toBe(0);
 	expect(
 		indexBuildPercent({ step: "profiling_tables", done: 1, total: 1 }),
-	).toBeCloseTo(100 / 3);
+	).toBeCloseTo((100 * 2) / 7);
 	expect(
 		indexBuildPercent({ step: "chunking", done: 0, total: 10 }),
-	).toBeCloseTo(100 / 3);
+	).toBeCloseTo((100 * 2) / 7);
+	expect(
+		indexBuildPercent({ step: "chunk_context", done: 5, total: 10 }),
+	).toBeCloseTo((100 * 3.5) / 7);
 	expect(
 		indexBuildPercent({ step: "embedding_batch", done: 5, total: 10 }),
-	).toBeCloseTo(100 / 2 + 100 / 12);
+	).toBeCloseTo((100 * 4.5) / 7);
 	expect(
 		indexBuildPercent({ step: "embedding", done: 0, total: 10 }),
-	).toBeCloseTo((100 * 4) / 6);
+	).toBeCloseTo((100 * 5) / 7);
 	expect(indexBuildPercent({ step: "linking", done: 0, total: 0 })).toBe(100);
 });
 

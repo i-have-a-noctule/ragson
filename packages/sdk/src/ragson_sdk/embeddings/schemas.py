@@ -19,6 +19,12 @@ class EmbeddingRequest(FrozenModel):
     input_type: EmbeddingInputType
 
 
+class PassagesEmbeddingRequest(FrozenModel):
+    """The passages of one document, in order."""
+
+    passages: tuple[str, ...] = Field(min_length=1)
+
+
 class EmbeddingBatch(FrozenModel):
     vectors: tuple[EmbeddingVector, ...]
     usage: ModelUsage = ModelUsage()

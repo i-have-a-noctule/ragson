@@ -3,9 +3,11 @@ from typing import assert_never
 from ragson_sdk.chunking.base import Chunker
 from ragson_sdk.chunking.chunkers.fixed_size import FixedSizeChunker
 from ragson_sdk.chunking.chunkers.markdown_headings import MarkdownHeadingChunker
+from ragson_sdk.chunking.chunkers.parent_child import ParentChildChunker
 from ragson_sdk.chunking.chunkers.recursive import RecursiveChunker
 from ragson_sdk.chunking.chunkers.semantic import SemanticChunker
 from ragson_sdk.chunking.chunkers.sentence import SentenceChunker
+from ragson_sdk.chunking.chunkers.sentence_window import SentenceWindowChunker
 from ragson_sdk.chunking.chunkers.table_profile import TableProfileChunker
 from ragson_sdk.chunking.chunkers.table_rows import TableRowsChunker
 from ragson_sdk.chunking.chunkers.whole_document import WholeDocumentChunker
@@ -16,9 +18,11 @@ from ragson_sdk.chunking.schemas import (
     ContentKind,
     FixedSizeChunking,
     MarkdownHeadingsChunking,
+    ParentChildChunking,
     RecursiveChunking,
     SemanticChunking,
     SentenceChunking,
+    SentenceWindowChunking,
     WholeDocumentChunking,
     chunking_config_adapter,
 )
@@ -42,19 +46,26 @@ def build_chunker(
 ) -> Chunker:
     match config:
         case WholeDocumentChunking():
-            return WholeDocumentChunker(tracing=tracing)
+            chunker = WholeDocumentChunker(tracing=tracing)
         case FixedSizeChunking():
-            return FixedSizeChunker(config=config, tracing=tracing)
+            chunker = FixedSizeChunker(config=config, tracing=tracing)
         case RecursiveChunking():
-            return RecursiveChunker(config=config, tracing=tracing)
+            chunker = RecursiveChunker(config=config, tracing=tracing)
         case SentenceChunking():
-            return SentenceChunker(config=config, tracing=tracing)
+            chunker = SentenceChunker(config=config, tracing=tracing)
         case MarkdownHeadingsChunking():
-            return MarkdownHeadingChunker(config=config, tracing=tracing)
+            chunker = MarkdownHeadingChunker(config=config, tracing=tracing)
         case SemanticChunking():
-            return SemanticChunker(config=config, embedding_model=embedding_model, tracing=tracing)
+            chunker = SemanticChunker(
+                config=config, embedding_model=embedding_model, tracing=tracing
+            )
+        case ParentChildChunking():
+            chunker = ParentChildChunker(config=config, tracing=tracing)
+        case SentenceWindowChunking():
+            chunker = SentenceWindowChunker(config=config, tracing=tracing)
         case _:
             assert_never(config)
+    return chunker
 
 
 def build_chunker_router(

@@ -109,7 +109,7 @@ def search_query(table_name: str, filter_sql: str) -> str:
 
 
 def indexed_columns(chunk: Chunk) -> tuple[str, str, str]:
-    return (chunk.text, chunk.heading_path or "", chunk.concept.title or "")
+    return (chunk.search_text, chunk.heading_path or "", chunk.concept.title or "")
 
 
 def match_expression(query: str) -> str | None:

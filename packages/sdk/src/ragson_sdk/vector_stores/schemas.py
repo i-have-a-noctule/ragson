@@ -39,6 +39,9 @@ class CollectionManifest(FrozenModel):
     index_id: str = DEFAULT_INDEX_ID
     distance_metric: DistanceMetric = "cosine"
     chunking: ChunkingConfig
+    # The model that wrote the contexts of a contextual index.
+    # Oldest first. A context that one of them wrote is never paid for again.
+    chunk_context_models: tuple[str, ...] = ()
     last_ingested_at: datetime
     last_report: IngestionReport | None = None
     record_format_version: int = LEGACY_RECORD_FORMAT_VERSION
@@ -94,6 +97,11 @@ class VectorMatch(FrozenModel):
     chunk: Chunk
     # Raw vendor value: float32 rounding can land just outside [-1, 1]; the base clamps it.
     cosine_similarity: float
+
+
+class ChunkVectorsRequest(FrozenModel):
+    collection: str
+    chunk_ids: tuple[str, ...]
 
 
 class ChunkFetchRequest(FrozenModel):

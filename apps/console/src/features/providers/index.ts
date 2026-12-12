@@ -12,6 +12,7 @@ export {
 } from "./api/provider-queries";
 export { isSecretField } from "./model/connection-form";
 export { connectionFormSearchSchema } from "./model/connection-form-return";
+export { supportsLateChunking } from "./model/late-chunking";
 export {
 	providerConnectionSearchSchema,
 	providersSearchSchema,
@@ -28,6 +29,7 @@ export {
 export type {
 	ConnectionState,
 	CredentialFieldView,
+	LocalModelInfo,
 	ProviderProvenance,
 	ProviderSelection,
 	ProviderSelections,

@@ -8,11 +8,14 @@ from ragson_sdk.chunking.schemas import (
     ChunkingRequest,
     FixedSizeChunking,
     MarkdownHeadingsChunking,
+    ParentChildChunking,
     RecursiveChunking,
     SemanticChunking,
     SentenceChunking,
+    SentenceWindowChunking,
     WholeDocumentChunking,
 )
+from ragson_sdk.chunks.schemas import Chunk
 from ragson_sdk.knowledge.schemas import ConceptDoc
 from ragson_sdk.testing.embeddings import FakeEmbeddingModel
 
@@ -43,6 +46,8 @@ DEFAULT_CHUNKING_CONFIGS: tuple[ChunkingConfig, ...] = (
     SentenceChunking(),
     MarkdownHeadingsChunking(),
     SemanticChunking(),
+    ParentChildChunking(),
+    SentenceWindowChunking(),
 )
 CHUNK_OUTPUT_DIGESTS_BY_ALGORITHM_VERSION: dict[int, dict[str, str]] = {
     1: {
@@ -60,6 +65,8 @@ CHUNK_OUTPUT_DIGESTS_BY_ALGORITHM_VERSION: dict[int, dict[str, str]] = {
         "sentence": "e445970253e9cfa6536b5fce4dd8c1005362613d8b09a99000b4b8e533aea04b",
         "markdown_headings": "f51c006601ce8cfec24af4765e50c0829843ec42ea3fb2be2cf57e923e43b606",
         "semantic": "2cad0d3a3f06e69f58cd2fd8b9e90c89e2bd4ea1eb6f73aa353a35d0e83fb26c",
+        "parent_child": "07a370d9b0a52fd6c03f07b6bdf6618a88f4f30e1fcff1d6363ea2884382124f",
+        "sentence_window": "6a234bc0997397e1132e340531b9d08a16dae728610035b53a3272629d749292",
     },
 }
 CHANGED_OUTPUT_MESSAGE = (
@@ -68,10 +75,23 @@ CHANGED_OUTPUT_MESSAGE = (
 )
 
 
+# Added after version 2: a chunk without the field is the same output as before it existed.
+FIELDS_ADDED_LATER = ("parent", "context")
+
+
+def chunk_payload(chunk: Chunk) -> dict[str, object]:
+    payload = chunk.model_dump(mode="json")
+    return {
+        field: value
+        for field, value in payload.items()
+        if value is not None or field not in FIELDS_ADDED_LATER
+    }
+
+
 def chunk_output_digest(config: ChunkingConfig) -> str:
     chunker = build_chunker(config, embedding_model=FakeEmbeddingModel())
     chunking = chunker.chunk(ChunkingRequest(knowledge_base_id="sample", concept=SAMPLE_CONCEPT))
-    chunk_payloads = [chunk.model_dump(mode="json") for chunk in chunking.chunks]
+    chunk_payloads = [chunk_payload(chunk) for chunk in chunking.chunks]
     return sha256(json.dumps(chunk_payloads, sort_keys=True).encode()).hexdigest()
 
 

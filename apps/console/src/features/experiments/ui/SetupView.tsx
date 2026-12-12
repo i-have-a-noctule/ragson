@@ -31,6 +31,7 @@ import {
 } from "../model/contender-setup";
 import { evaluatorsOf } from "../model/custom-metrics";
 import type { Experiment } from "../model/experiment-types";
+import { describeScoring } from "../model/scoring-switches";
 
 const DECISION_ROLE = "decision";
 
@@ -63,7 +64,9 @@ function SharedSetup({
 				<dd>{experiment.testset_name}</dd>
 				<dt>Baseline</dt>
 				<dd>{names.get(experiment.baseline_contender_id)}</dd>
-				{judgeModel && (
+				<dt>Scoring</dt>
+				<dd>{describeScoring(experiment.scoring)}</dd>
+				{experiment.scoring.judge && judgeModel && (
 					<>
 						<dt>Judge</dt>
 						<dd>

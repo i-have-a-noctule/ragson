@@ -1,4 +1,9 @@
-import type { StoredEvaluator } from "@/features/evaluators";
+import {
+	JUDGE_CRITERION_LABELS,
+	JUDGE_CRITERION_SUMMARIES,
+	type JudgeCriterion,
+	type StoredEvaluator,
+} from "@/features/evaluators";
 import {
 	formatCost,
 	formatInt,
@@ -59,6 +64,15 @@ const column = (
 	statistic,
 });
 
+const judgeColumn = (criterion: JudgeCriterion) =>
+	column(
+		criterion,
+		JUDGE_CRITERION_LABELS[criterion],
+		JUDGE_CRITERION_SUMMARIES[criterion],
+		"higher",
+		"percent",
+	);
+
 const JUDGE_GROUP_ID = "judge";
 
 export const SCOREBOARD_GROUPS: readonly ScoreboardGroup[] = [
@@ -67,34 +81,10 @@ export const SCOREBOARD_GROUPS: readonly ScoreboardGroup[] = [
 		label: "Judge",
 		icon: ScaleIcon,
 		columns: [
-			column(
-				"correctness_probability",
-				"Correct",
-				"The judge finds the answer correct.",
-				"higher",
-				"percent",
-			),
-			column(
-				"answer_completeness",
-				"Complete",
-				"The answer has every key fact of the expected answer.",
-				"higher",
-				"percent",
-			),
-			column(
-				"context_faithfulness",
-				"Faithful",
-				"The passages support every claim of the answer.",
-				"higher",
-				"percent",
-			),
-			column(
-				"question_relevance",
-				"Relevant",
-				"The answer responds to the question.",
-				"higher",
-				"percent",
-			),
+			judgeColumn("correctness_probability"),
+			judgeColumn("answer_completeness"),
+			judgeColumn("context_faithfulness"),
+			judgeColumn("question_relevance"),
 		],
 	},
 	{

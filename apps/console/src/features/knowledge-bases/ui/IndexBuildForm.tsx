@@ -17,12 +17,14 @@ import {
 	ReplaceIcon,
 } from "@/shared/ui/icons";
 import { StepBar } from "@/shared/ui/StepBar";
+import { useContextCalls } from "../api/chunk-context-queries";
 import { useFileHandling } from "../api/knowledge-base-draft-queries";
 import { useBuildIndex } from "../api/knowledge-base-mutations";
 import {
 	chunkerCatalogQueryOptions,
 	useHoldsSpreadsheet,
 } from "../api/knowledge-base-queries";
+import { chunkContextReadiness } from "../model/chunk-context";
 import {
 	CHUNKERS,
 	DEFAULT_INDEX_ID,
@@ -47,6 +49,7 @@ import {
 	vectorStoreReadiness,
 } from "../model/step-readiness";
 import { DEFAULT_TABULAR_STRATEGY } from "../model/tabular-strategy";
+import { ChunkContextField } from "./ChunkContextField";
 import { ChunkingPreviewDrawer } from "./ChunkingPreviewDrawer";
 import {
 	ChunkingStrategyFields,
@@ -55,6 +58,7 @@ import {
 import { EmbeddingPicker } from "./EmbeddingPicker";
 import { ReadinessHint } from "./ReadinessHint";
 import { TabularStrategyField } from "./TabularStrategyField";
+import { useChunkContextChoice, useContextModel } from "./useChunkContext";
 import { VectorStorePicker } from "./VectorStorePicker";
 
 type IndexTarget = "new" | "replace";
@@ -121,6 +125,8 @@ export function IndexBuildForm({
 		fileHandling.data?.default_tabular_strategy ??
 		DEFAULT_TABULAR_STRATEGY;
 	const holdsSpreadsheet = useHoldsSpreadsheet(knowledgeBase.id);
+	const chunkContext = useChunkContextChoice(chosenEmbedding);
+	const contextModel = useContextModel();
 	const chunkerCatalog = useQuery(chunkerCatalogQueryOptions());
 	const parameters = chunkerParametersOf(chunkerCatalog.data, chunker);
 	const draft = readChunkingDraft(
@@ -129,6 +135,12 @@ export function IndexBuildForm({
 		drafts,
 		includeBreadcrumb,
 		holdsSpreadsheet ? tabularStrategy : DEFAULT_TABULAR_STRATEGY,
+		chunkContext.mode,
+	);
+	const contextCalls = useContextCalls(
+		knowledgeBase.id,
+		knowledgeBase.documents,
+		draft.ok ? draft.chunking : null,
 	);
 	const invalidKey = draft.ok ? null : draft.invalidKey;
 	const isStarting = buildIndex.isPending;
@@ -136,6 +148,7 @@ export function IndexBuildForm({
 	const isReplacingDefault = !hasDefaultIndex || target === "replace";
 	const readiness = firstUnready(
 		chunkingReadiness(draft),
+		chunkContextReadiness(chunkContext.mode, contextModel, contextCalls),
 		embeddingReadiness(embedding),
 		vectorStoreReadiness({
 			workingStoreCount: infrastructureConnections.data
@@ -257,9 +270,16 @@ export function IndexBuildForm({
 				/>
 			)}
 
+			<ChunkContextField
+				choice={chunkContext}
+				contextModel={contextModel}
+				contextCalls={contextCalls}
+				stepNumber={3}
+			/>
+
 			<fieldset className="form-step">
 				<legend className="form-step-title">
-					<span className="side-index">3</span>
+					<span className="side-index">4</span>
 					{hasDefaultIndex ? "Embedding and where it goes" : "Embedding"}
 				</legend>
 				{hasDefaultIndex && (

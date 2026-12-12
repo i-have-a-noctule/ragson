@@ -69,7 +69,7 @@ class UiUrls:
         return self._url("/testsets/generate", {"generationId": generation_id})
 
     def evaluator(self, evaluator_id: str) -> str:
-        return self._url(f"/prompts/evaluators/{_segment(evaluator_id)}", {})
+        return self._url(f"/evals/{_segment(evaluator_id)}", {})
 
     def provider_connection(self, connection_id: str) -> str:
         return self._url(f"/providers/connections/{_segment(connection_id)}", {})

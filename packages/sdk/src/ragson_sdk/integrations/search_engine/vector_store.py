@@ -36,6 +36,7 @@ from ragson_sdk.vector_stores.records import CONCEPT_PATH_FIELD, current_timesta
 from ragson_sdk.vector_stores.schemas import (
     ChunkDeletionRequest,
     ChunkFetchRequest,
+    ChunkVectorsRequest,
     CollectionManifest,
     StoredVector,
     VectorCollection,
@@ -167,7 +168,17 @@ class SearchEngineVectorStore(VectorStore):
 
     @override
     def _fetch_vectors(self, collection: str) -> tuple[StoredVector, ...]:
-        body: JsonObject = {"query": {"match_all": {}}, "_source": self._stored_vector_source()}
+        return self._vectors_where(collection, {"match_all": {}})
+
+    @override
+    def _vectors_of(self, request: ChunkVectorsRequest) -> tuple[StoredVector, ...]:
+        return self._vectors_where(
+            request.collection,
+            {"ids": {"values": [stable_point_id(chunk_id) for chunk_id in request.chunk_ids]}},
+        )
+
+    def _vectors_where(self, collection: str, query: JsonObject) -> tuple[StoredVector, ...]:
+        body: JsonObject = {"query": query, "_source": self._stored_vector_source()}
         with _existing_collection(collection):
             return tuple(
                 StoredVector(

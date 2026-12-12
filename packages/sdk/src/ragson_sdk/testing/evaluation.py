@@ -3,6 +3,7 @@ from collections.abc import Sequence
 from typing import ClassVar, override
 
 from ragson_sdk.evaluation.base import AnswerJudge, HallucinationDetector
+from ragson_sdk.evaluation.evaluators.decision_answer_judge import judge_prompt_version
 from ragson_sdk.evaluation.schemas import (
     AnswerJudgeName,
     AnswerJudgment,
@@ -11,6 +12,7 @@ from ragson_sdk.evaluation.schemas import (
     HallucinationDetectionRequest,
     HallucinationDetectorName,
     JudgeCriterion,
+    JudgePrompt,
 )
 
 INVENTED_CLAIM_MARKER = "INVENTED"
@@ -55,10 +57,9 @@ class FakeAnswerJudge(AnswerJudge):
     def model_name(self) -> str:
         return "fake-answer-judge"
 
-    @property
     @override
-    def prompt_version(self) -> str:
-        return FAKE_JUDGE_PROMPT_VERSION
+    def prompt_version_for(self, prompts: Sequence[JudgePrompt]) -> str:
+        return judge_prompt_version(prompts) if prompts else FAKE_JUDGE_PROMPT_VERSION
 
     @override
     def _judge(self, request: AnswerJudgmentRequest) -> AnswerJudgment:
@@ -73,5 +74,7 @@ class FakeAnswerJudge(AnswerJudge):
             probabilities["correctness_probability"] = _holds(is_true=has_expected_answer)
             probabilities["answer_completeness"] = _holds(is_true=has_expected_answer)
         return AnswerJudgment(
-            judge=self.name, prompt_version=FAKE_JUDGE_PROMPT_VERSION, probabilities=probabilities
+            judge=self.name,
+            prompt_version=self.prompt_version_for(request.prompts),
+            probabilities=probabilities,
         )

@@ -6,9 +6,9 @@ from typing import Protocol
 from pydantic import Field, ValidationError
 
 from ragson_sdk.answering.prompts import (
-    MAX_ANSWER_PASSAGE_CHARACTERS,
     SearchToolAnswerPrompt,
     SearchToolPromptRequest,
+    prompt_text,
 )
 from ragson_sdk.answering.schemas import SentPrompt
 from ragson_sdk.chunks.schemas import ConceptFilter, KnowledgeBaseVocabulary, RetrievedChunk
@@ -16,6 +16,7 @@ from ragson_sdk.core.latency import elapsed_milliseconds_since, measure_latency,
 from ragson_sdk.core.schemas import FrozenModel
 from ragson_sdk.language_models.base import LanguageModel
 from ragson_sdk.language_models.schemas import ChatMessage, CompletionRequest, ToolCall, ToolSpec
+from ragson_sdk.selection.parent_expansion import holds_whole_text
 from ragson_sdk.strategies.agent_tools.search_filters import (
     SearchFilterArguments,
     search_filters_schema,
@@ -180,7 +181,8 @@ class _SearchToolConversation:
             stage.detail({"arguments": call.arguments, "passages": len(passages)})
         self._run.audit_tool_call(call.arguments, passages, position=tool_call_position)
         for passage in passages:
-            self._found.setdefault(passage.chunk_id, passage)
+            if not holds_whole_text(self._found.values(), passage):
+                self._found.setdefault(passage.chunk_id, passage)
         return reply
 
     def _searched(self, call: ToolCall) -> tuple[tuple[RetrievedChunk, ...], str]:
@@ -216,5 +218,5 @@ def _passage_text(passage: RetrievedChunk) -> str:
     return (
         f"({passage.concept_path}) {concept.title or ''} "
         f"trust={concept.trust_tier} status={concept.status}\n"
-        f"{passage.text[:MAX_ANSWER_PASSAGE_CHARACTERS]}"
+        f"{prompt_text(passage)}"
     )

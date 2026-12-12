@@ -310,6 +310,7 @@ export function KnowledgeBaseCreatePage({
 					{current === "index" && knowledgeBaseId && chunking && (
 						<IndexStep
 							knowledgeBaseId={knowledgeBaseId}
+							documentCount={knowledgeBase?.documents}
 							chunking={chunking}
 							onBack={() => setChunking(null)}
 						/>

@@ -19,6 +19,8 @@ export type ScorecardDifference = Schemas["ScorecardDifference"];
 export type StrategyScorecard = Schemas["StrategyScorecard"];
 export type MetricSummary = Schemas["MetricSummary"];
 export type JudgeProvenance = Schemas["JudgeProvenance"];
+export type ScoringSwitches = Schemas["ScoringSwitches"];
+export type RescoreRequest = Schemas["RescoreRequest"];
 export type StoreProvenance = Schemas["StoreProvenance"];
 export type LatencyStage = Extract<
 	keyof NonNullable<StrategyScorecard["stage_latency"]>,
@@ -94,6 +96,8 @@ export interface ExperimentDraft {
 	providerMaxAttempts: number | null;
 	/** The evaluators that score every answer of every contender. */
 	evaluators: EvaluatorChoice[];
+	/** The scoring that costs calls; a switch that is off skips them. */
+	scoring: ScoringSwitches;
 }
 
 export type ExperimentRequestRead =

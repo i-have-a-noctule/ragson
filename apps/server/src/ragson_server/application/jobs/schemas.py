@@ -1,5 +1,5 @@
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Self
@@ -14,7 +14,9 @@ from ragson_sdk.evaluation.schemas import (
     AnswerEvaluation,
     CalibrationReport,
     EvaluationCase,
+    JudgePrompt,
     ScorecardMetric,
+    ScoringSwitches,
     StrategyScorecard,
 )
 from ragson_sdk.query_enrichment.schemas import QueryEnrichmentConfig
@@ -121,6 +123,7 @@ class ExperimentRequest(BaseModel):
     evaluators: list[EvaluatorChoice] = Field(
         default_factory=list[EvaluatorChoice], max_length=MAXIMUM_EVALUATORS
     )
+    scoring: ScoringSwitches = ScoringSwitches()
 
     @model_validator(mode="after")
     def evaluators_are_unique(self) -> Self:
@@ -203,6 +206,10 @@ class Experiment(BaseModel):
     calibration: CalibrationReport | None = None
     judge: JudgeProvenance | None = None
     evaluators: list[StoredEvaluator] = Field(default_factory=list[StoredEvaluator])
+    # Experiments saved before the switches scored everything.
+    scoring: ScoringSwitches = ScoringSwitches()
+    # A copy of the edited criteria the judge asked; empty means it asked the defaults.
+    judge_prompts: list[JudgePrompt] = Field(default_factory=list[JudgePrompt])
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     started_at: datetime | None = None
     finished_at: datetime | None = None
@@ -277,3 +284,5 @@ class ExperimentExecution:
     runtime: ExperimentRuntime
     stores_used: tuple[StoreProvenance, ...] = ()
     custom_scoring: CustomScoring = NO_CUSTOM_SCORING
+    scoring: ScoringSwitches = field(default_factory=ScoringSwitches)
+    judge_prompts: tuple[JudgePrompt, ...] = ()

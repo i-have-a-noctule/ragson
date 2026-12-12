@@ -5,6 +5,7 @@ from datetime import datetime
 from typing import ClassVar, final
 
 from ragson_sdk.core.managed_client import ManagedClient
+from ragson_sdk.evaluation.schemas import JudgeCriterion
 from ragson_sdk.ingestion.schemas import EmbeddingBatchCheckpoint
 from ragson_server.infrastructure.app_database.errors import (
     AppDatabaseOperationError,
@@ -19,7 +20,9 @@ from ragson_server.infrastructure.app_database.schemas import (
     ExperimentSummary,
     McpClientRecord,
     PendingIndexBuild,
+    SavedChunkContext,
     SavedEvaluatorRecord,
+    SavedJudgePromptRecord,
     SavedPromptRecord,
     StoredExperiment,
     Testset,
@@ -381,6 +384,62 @@ class EvaluatorStore(AppDatabaseRepository, ABC):
     def _delete(self, evaluator_id: str) -> bool: ...
 
 
+class JudgePromptStore(AppDatabaseRepository, ABC):
+    """One record per edited judge criterion; a criterion without a record uses its default."""
+
+    @final
+    def save(self, judge_prompt: SavedJudgePromptRecord) -> None:
+        with self._operation_errors_wrapped("save_judge_prompt"):
+            self._save(judge_prompt)
+
+    @final
+    def list_all(self) -> tuple[SavedJudgePromptRecord, ...]:
+        with self._operation_errors_wrapped("list_judge_prompts"):
+            return tuple(self._list_all())
+
+    @final
+    def delete(self, criterion: JudgeCriterion) -> None:
+        with self._operation_errors_wrapped("delete_judge_prompt"):
+            self._delete(criterion)
+
+    @abstractmethod
+    def _save(self, judge_prompt: SavedJudgePromptRecord) -> None: ...
+
+    @abstractmethod
+    def _list_all(self) -> Sequence[SavedJudgePromptRecord]: ...
+
+    @abstractmethod
+    def _delete(self, criterion: JudgeCriterion) -> None: ...
+
+
+class ChunkContextStore(AppDatabaseRepository, ABC):
+    """The contexts models wrote for chunks. It only grows: one row is about 300 bytes."""
+
+    @final
+    def load(self, keys: Sequence[str]) -> dict[str, str]:
+        with self._operation_errors_wrapped("load_chunk_contexts"):
+            return self._load(keys)
+
+    @final
+    def save(self, saved: SavedChunkContext) -> None:
+        with self._operation_errors_wrapped("save_chunk_context"):
+            self._save(saved)
+
+    @final
+    def iter_all(self) -> Iterator[SavedChunkContext]:
+        with self._operation_errors_wrapped("iter_chunk_contexts"):
+            yield from self._iter_all()
+
+    @abstractmethod
+    def _load(self, keys: Sequence[str]) -> dict[str, str]: ...
+
+    @abstractmethod
+    def _save(self, saved: SavedChunkContext) -> None: ...
+
+    @abstractmethod
+    def _iter_all(self) -> Iterator[SavedChunkContext]: ...
+
+
 class AppDatabase(ManagedClient):
     family: ClassVar[str] = "app_database"
     name: ClassVar[AppDatabaseName]
@@ -412,3 +471,11 @@ class AppDatabase(ManagedClient):
     @property
     @abstractmethod
     def evaluators(self) -> EvaluatorStore: ...
+
+    @property
+    @abstractmethod
+    def judge_prompts(self) -> JudgePromptStore: ...
+
+    @property
+    @abstractmethod
+    def chunk_contexts(self) -> ChunkContextStore: ...

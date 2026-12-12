@@ -3,6 +3,7 @@ from pathlib import Path
 
 from ragson_sdk.answering.base import AnswerGenerator
 from ragson_sdk.answering.factory import build_answer_generator
+from ragson_sdk.chunking.schemas import matches_per_passage
 from ragson_sdk.chunks.schemas import KnowledgeBaseVocabulary
 from ragson_sdk.fusion.base import RankFusion
 from ragson_sdk.fusion.factory import build_rank_fusion
@@ -19,6 +20,7 @@ from ragson_sdk.retrieval.retrievers.hybrid import HybridRetriever
 from ragson_sdk.retrieval.retrievers.vector import VectorRetriever
 from ragson_sdk.retrieval.schemas import HybridRetrievalConfig
 from ragson_sdk.selection.base import ContextSelector
+from ragson_sdk.selection.diversity import PassageDiversifier
 from ragson_sdk.selection.selectors.judged_relevance import JudgedRelevanceContextSelector
 from ragson_sdk.selection.selectors.minimum_score import MinimumScoreContextSelector
 from ragson_sdk.strategies.catalog import REQUIREMENT_UNAVAILABLE_REASONS
@@ -27,6 +29,7 @@ from ragson_sdk.strategies.schemas import (
     ContextDeliveryName,
     HybridRetrievalParameters,
     KnowledgeGraphParameters,
+    RAGQuery,
     RankedRetrievalParameters,
     StrategyRequirement,
 )
@@ -36,6 +39,10 @@ from ragson_sdk.vector_stores.naming import CollectionNamer
 from ragson_server.application.knowledge_bases.vocabulary import KnowledgeBaseVocabularies
 from ragson_server.application.strategies.optional_agent_tools import OptionalAgentTools
 from ragson_server.application.strategies.schemas import StrategyComponents
+
+MAXIMUM_PASSAGE_POOL = 100
+# What the diversifier chooses from, for each passage it keeps.
+DIVERSITY_POOL_FACTOR = 4
 
 
 @dataclass(frozen=True, slots=True)
@@ -172,6 +179,37 @@ class StrategyParts:
             else ()
         )
         return (*judged_relevance_selectors, *minimum_score_selectors)
+
+    def passage_pool(self, parameters: RankedRetrievalParameters, query: RAGQuery) -> int:
+        """The passages to retrieve for an architecture whose search has no candidate count."""
+        diversity_factor = DIVERSITY_POOL_FACTOR if parameters.passage_diversity > 0 else 1
+        pool_factor = max(diversity_factor, self._matches_per_passage(query))
+        return min(MAXIMUM_PASSAGE_POOL, parameters.top_k * pool_factor)
+
+    def diversifier(
+        self, parameters: RankedRetrievalParameters, query: RAGQuery
+    ) -> PassageDiversifier | None:
+        if parameters.passage_diversity == 0:
+            return None
+        return PassageDiversifier(
+            vector_store=self.components.vector_store,
+            collection_namer=self._collection_namer(),
+            index_id=query.index_id,
+            diversity=parameters.passage_diversity,
+        )
+
+    def _matches_per_passage(self, query: RAGQuery) -> int:
+        namer = self._collection_namer()
+        manifests = (
+            self.components.vector_store.read_manifest(
+                namer.collection_for(knowledge_base_id, query.index_id)
+            )
+            for knowledge_base_id in query.knowledge_base_ids
+        )
+        return max(
+            (matches_per_passage(manifest.chunking) for manifest in manifests if manifest),
+            default=1,
+        )
 
     def concept_lookup(self) -> ConceptLookup:
         return ConceptLookup(

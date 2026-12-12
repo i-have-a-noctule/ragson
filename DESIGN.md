@@ -160,7 +160,7 @@ Elevation tokens:
 | Architectures | `SlidersIcon` |
 | Models | `PlugIcon` |
 | Storage | `ServerIcon` |
-| Prompts | `ScrollTextIcon` |
+| Evals | `ScaleIcon` |
 | MCP | `AgentIcon` |
 
 - Common label icons: `GaugeIcon` (scores), `ClockIcon` (time and latency), `HashIcon` (counts and tokens), `DocumentIcon` (documents, sources), `LayoutGrid` (chunks), `Cpu` (models), `CoinsIcon` (cost), `Activity` (status, live work), `AlertIcon` (failures).
@@ -219,7 +219,7 @@ The console has three levels of navigation. Every screen, drawer and dialog belo
 
 | Level | What it is | How the user opens it | How the user goes back |
 |---|---|---|---|
-| 1. Section | The one main screen of a sidebar item: Experiments, Knowledge bases, Testsets, Architectures, Models, Storage, Prompts, MCP | The sidebar, the command palette, or its shortcut | Not applicable: it is the top |
+| 1. Section | The one main screen of a sidebar item: Experiments, Knowledge bases, Testsets, Architectures, Models, Storage, Evals, MCP | The sidebar, the command palette, or its shortcut | Not applicable: it is the top |
 | 2. Child screen | A screen inside the same section: a detail, an editor, a create flow or a chooser with its own actions. It has its own route under the section path (`/testsets/$testsetId`, `/providers/connections/$connectionId`) | A link or a row action on a level 1 or level 2 screen | The `BackLink` (`ArrowLeft` and the name of the screen it returns to) above its `PageHeader` |
 | 3. Overlay | A `SideDrawer` or a dialog for one short task: a form, a confirm step, a picker, an explainer, a preview, a file browser | A button on a level 1 or level 2 screen | Close, Escape, Cancel or the backdrop. It closes back to the screen under it |
 
@@ -240,13 +240,13 @@ Current map:
 
 | Section | Level 2 screens | Level 3 overlays |
 |---|---|---|
-| Experiments | New experiment (primary), experiment detail (tabs: Overview, Scoreboard, Latency, Categories, Questions, Setup, Details), the comparison of two experiments, the audit of one answer (Audit on a Questions row or on an answer of the Compare answers drawer) | The cases of one pairing (from a head to head cell), the answers to one question (Compare on a row of the Questions tab), the query enrichment techniques (from an info button in the Query column of New experiment, or its Contenders heading), how a metric works (an info button on a Scoreboard header, the Categories metric or the Head to head heading, or How metrics work and How we pick a winner), Re-score (the evaluators and the call count, from the header) |
+| Experiments | New experiment (primary), experiment detail (tabs: Overview, Scoreboard, Latency, Categories, Questions, Setup, Details), the comparison of two experiments, the audit of one answer (Audit on a Questions row or on an answer of the Compare answers drawer) | The cases of one pairing (from a head to head cell), the answers to one question (Compare on a row of the Questions tab), the query enrichment techniques (from an info button in the Query column of New experiment, or its Contenders heading), how a metric works (an info button on a Scoreboard header, the Categories metric or the Head to head heading, or How metrics work and How we pick a winner), Re-score (the scoring switches, the evaluators and the call count, from the header), the answer approaches (Edit approaches on a contender of New experiment: list, create, edit and delete in one drawer, because a navigation would lose the unsaved draft) |
 | Knowledge bases | New knowledge base (primary), build an index (a Build index action on each ready row, or the Indexes tab of the details), knowledge base details (tabs: Files, Indexes, Details) | Default index chooser, file handling explainer, chunking explainer, chunking preview |
 | Testsets | New testset (primary), generate a testset, testset editor (tabs: Cases, How it was made, Experiments, Details) | None (a testset keeps the knowledge base it was written for) |
 | Architectures | None (the selected architecture is a level 1 selection) | None |
 | Models | Add connection (primary), edit a connection, role default, connection details | Local model download confirm |
 | Storage | Add connection (primary), edit a connection, store chooser, connection details | Database switch confirm |
-| Prompts | New prompt or New evaluator (primary, by tab), prompt details (the approach, the locked answer rules and every answer prompt it renders), edit a saved prompt, evaluator details (the instruction, the criteria and the version), new or edit an evaluator (with its Try it region) | The answer picker of an evaluator trial (Pick an answer on the evaluator form) |
+| Evals | New evaluator (primary), evaluator details (the instruction, the criteria and the version), new or edit an evaluator (with its Try it region), judge criterion details (its text beside the default), edit a judge criterion | The answer picker of an evaluator trial (Pick an answer on the evaluator form), how a metric works (an info button on the Metrics tab) |
 | MCP | None (the selected host is a level 1 selection, in `?host=`; the screen has no primary action because it creates nothing) | None |
 | Account (sidebar foot, not a section) | Change password | None (the account menu is a popover, part of its control) |
 

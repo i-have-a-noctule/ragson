@@ -19,6 +19,11 @@ def role_settings(settings: Settings, role: ProviderRole) -> RoleSettings:
             return RoleSettings(
                 connection_id=settings.enrichment_connection_id, model=settings.enrichment_model
             )
+        case ProviderRole.CHUNK_CONTEXT_LLM:
+            return RoleSettings(
+                connection_id=settings.chunk_context_connection_id,
+                model=settings.chunk_context_model,
+            )
         case ProviderRole.EMBEDDING:
             return RoleSettings(
                 connection_id=settings.embedding_connection_id, model=settings.embedding_model

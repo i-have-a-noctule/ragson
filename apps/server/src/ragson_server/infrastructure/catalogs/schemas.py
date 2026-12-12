@@ -129,6 +129,8 @@ class LocalModelSpec(FrozenModel):
     query_prefix: str | None = None
     document_prefix: str | None = None
     requires_remote_code: bool = False
+    # Late chunking averages token vectors, so it needs a model trained with mean pooling.
+    supports_late_chunking: bool = False
 
 
 class ProviderConnection(TypedConnection):

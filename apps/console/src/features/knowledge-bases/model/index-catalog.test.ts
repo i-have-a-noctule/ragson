@@ -31,6 +31,7 @@ const index = (
 		chunker: "whole_doc",
 		include_breadcrumb: false,
 		tabular_strategy: "table_profiles",
+		chunk_context: "none",
 	},
 });
 

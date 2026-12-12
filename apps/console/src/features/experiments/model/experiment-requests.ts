@@ -119,6 +119,7 @@ export function readExperimentRequest(
 				provider_max_attempts: draft.providerMaxAttempts,
 			}),
 			...(draft.evaluators.length > 0 && { evaluators: draft.evaluators }),
+			scoring: draft.scoring,
 		},
 	};
 }

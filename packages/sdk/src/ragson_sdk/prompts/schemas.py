@@ -18,6 +18,7 @@ class PromptName(StrEnum):
     ENRICH_HYPOTHETICAL_ANSWER = "enrich.hypothetical_answer"
     AUTHORING_FOLDER_PLAN = "authoring.folder_plan"
     AUTHORING_FILE_CATALOGUE = "authoring.file_catalogue"
+    INGEST_CHUNK_CONTEXT = "ingest.chunk_context"
     TESTSET_TEST_PLAN = "testset.test_plan"
     TESTSET_CASE_WRITING = "testset.case_writing"
 
