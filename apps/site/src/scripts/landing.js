@@ -1,6 +1,6 @@
 /*
- * The interactive parts of the landing: the experiment builder, the verdict, the audit of one
- * answer, the agent chat and the install terminal. Ported from the landing kit of the design
+ * The interactive parts of the landing: the experiment builder, the audit of one answer, the agent
+ * chat, the host tabs, the provider rows, the install terminal and the nav. Ported from the landing kit of the design
  * artifact; icons are the Ragson drawings and every model and store shows its vendor mark.
  */
 import { AGENT_PAIRS, setupHtml } from "../data/agent-pairs";
@@ -62,35 +62,37 @@ const setupCopy = () => {
 		if (!button) return;
 		const target = button.dataset.copyTarget && document.querySelector(button.dataset.copyTarget);
 		const text = target ? target.dataset.copyText ?? target.innerText : button.dataset.copy;
+		const label = button.querySelector("[data-copy-label]");
+		const before = label?.dataset.copyIdle ?? label?.textContent;
+		if (label) label.dataset.copyIdle = before;
+		let result = "Copied";
 		try {
 			await navigator.clipboard.writeText(text);
 		} catch {
-			return;
+			// The browser refused the clipboard: select the code, so the reader can copy it with the keyboard.
+			const code = target?.querySelector("pre");
+			if (code) window.getSelection()?.selectAllChildren(code);
+			result = "Copy failed: press Ctrl+C or Cmd+C";
 		}
-		const label = button.querySelector("[data-copy-label]");
-		const before = label?.textContent;
-		if (label) label.textContent = "Copied";
-		button.setAttribute("aria-label", "Copied");
+		if (label) label.textContent = result;
+		button.setAttribute("aria-label", result);
+		button.classList.toggle("is-failed", result !== "Copied");
 		setTimeout(() => {
 			if (label) label.textContent = before;
 			button.setAttribute("aria-label", "Copy");
-		}, 1600);
+			button.classList.remove("is-failed");
+		}, 2400);
 	});
 };
 
 /* ---------- Terminal ---------- */
 
-const INSTALL_COMMANDS = [
-	"git clone https://github.com/i-have-a-noctule/ragson.git",
-	"cd ragson",
-	"cp .env.example .env",
-	"make install",
-	"make dev",
-];
+// The Docker path: `make up` copies .env.example to .env when it is missing (scripts/ensure-env.sh).
+const INSTALL_COMMANDS = ["git clone https://github.com/i-have-a-noctule/ragson.git", "cd ragson", "make up"];
 
 const INSTALL_OUTPUT = {
 	0: ["Cloning into 'ragson'..."],
-	3: ["uv sync + pnpm install ... done"],
+	2: ["docker compose up --build --wait ... done"],
 };
 
 const renderTerminal = (node) => {
@@ -109,7 +111,7 @@ const renderTerminal = (node) => {
 			)
 			.join(
 				"",
-			)}\n<span class="ok">${escapeHtml(ASCII_LOGO)}</span>\n${escapeHtml(TAGLINE)}\n\n<span class="out">  ➜  Console   http://localhost:5174</span>\n<span class="out">  ➜  API       http://localhost:8000</span>\n<span class="out">  ➜  MCP       http://localhost:8765/mcp</span>\n`;
+			)}\n<span class="ok">${escapeHtml(ASCII_LOGO)}</span>\n${escapeHtml(TAGLINE)}\n\n<span class="out">  ➜  Console   http://localhost:8080</span>\n<span class="out">  ➜  MCP       http://localhost:8765/mcp</span>\n`;
 	if (reducedMotion || node.dataset.static !== undefined) {
 		pre.innerHTML = finalHtml();
 		return;
@@ -147,27 +149,32 @@ const ARCHITECTURES = [
 	{ id: "agentic", label: "Agentic", stages: ["query", "index", "agent", "answer"] },
 ];
 
-const CHUNKERS = ["recursive", "sentence", "semantic", "markdown_headings", "fixed_size"];
-const MODELS = ["Claude Haiku 5.5", "GPT-5 mini", "Gemini 3 Flash", "Llama 4 70B (Ollama)"];
-const EMBEDDINGS = ["text-embedding-3-small", "BGE-M3 (local)", "Qwen3 Embedding 0.6B (local)", "nomic-embed-text v1.5 (local)"];
+const DEFAULT_STORE = "Qdrant";
+
+// The ready indexes of the sample knowledge base. A contender picks one: the index fixes its chunks,
+// its embedding model and the vector store that holds it, as the console's Index picker does.
+const INDEXES = [
+	{ value: "default", name: "default", embedding: "text-embedding-3-small", store: "Qdrant", logo: "openai" },
+	{ value: "semantic", name: "semantic", embedding: "BGE-M3", store: "Qdrant", logo: "baai" },
+	{ value: "headings", name: "headings", embedding: "Qwen3 Embedding 0.6B", store: "Qdrant", logo: "qwen" },
+	{ value: "default-pgvector", name: "default", embedding: "text-embedding-3-small", store: "pgvector", logo: "openai" },
+].map((index) => ({ ...index, label: index.store === DEFAULT_STORE ? index.name : `${index.name} (${index.store})` }));
+const MODELS = ["Claude Haiku 5.5", "GPT-5 mini", "Gemini 3 Flash", "Llama 3.3 70B (Ollama)"];
 
 // The vendor mark of each model and embedding option.
 const OPTION_LOGOS = {
 	"Claude Haiku 5.5": "claude",
 	"GPT-5 mini": "openai",
 	"Gemini 3 Flash": "gemini",
-	"Llama 4 70B (Ollama)": "meta",
-	"text-embedding-3-small": "openai",
-	"BGE-M3 (local)": "baai",
-	"Qwen3 Embedding 0.6B (local)": "qwen",
-	"nomic-embed-text v1.5 (local)": "huggingFace",
+	"Llama 3.3 70B (Ollama)": "meta",
 };
 
-const optionLabel = (value) => `${OPTION_LOGOS[value] ? logoHtml(OPTION_LOGOS[value]) : ""}<span class="option-text">${escapeHtml(String(value))}</span>`;
+// The five query enrichment techniques, in the order the server runs them (ENRICHMENT_ORDER).
+const ENRICHMENT_TECHNIQUES = ["routing", "rewriting", "decomposition", "expansion", "hypothetical_answer"];
 
 const STAGES = {
-	query: { label: "Query", icon: "sparkles", llm: true, settings: ["rewriting", "expansion"] },
-	index: { label: "Index", icon: "chunks", settings: ["chunker", "chunk_size", "embedding"] },
+	query: { label: "Query", icon: "sparkles", llm: true, settings: ENRICHMENT_TECHNIQUES },
+	index: { label: "Index", icon: "chunks", settings: ["index"] },
 	retrieve: { label: "Retrieve", icon: "search", settings: ["candidates", "minimum_score"] },
 	fuse: { label: "Fuse", icon: "merge", settings: ["fusion_k"] },
 	rerank: { label: "Rerank", icon: "rank", settings: ["top_k"] },
@@ -178,11 +185,12 @@ const STAGES = {
 };
 
 const SETTINGS = {
+	routing: { label: "Routing", kind: "toggle", default: false },
 	rewriting: { label: "Rewriting", kind: "toggle", default: false },
+	decomposition: { label: "Decomposition", kind: "toggle", default: false },
 	expansion: { label: "Expansion", kind: "toggle", default: false },
-	chunker: { label: "Chunker", kind: "select", options: CHUNKERS, default: "recursive" },
-	chunk_size: { label: "Chunk size", kind: "number", default: 800, step: 200, min: 200, max: 2000 },
-	embedding: { label: "Embedding", kind: "select", options: EMBEDDINGS, default: EMBEDDINGS[0] },
+	hypothetical_answer: { label: "Hypothetical answer", kind: "toggle", default: false },
+	index: { label: "Ready index", kind: "select", options: INDEXES, default: "default" },
 	candidates: { label: "Candidates", kind: "number", default: 20, step: 5, min: 5, max: 100 },
 	minimum_score: { label: "Min score", kind: "number", default: 0.3, step: 0.1, min: 0, max: 0.9, decimals: 1 },
 	fusion_k: { label: "Fusion k", kind: "number", default: 60, step: 10, min: 10, max: 120 },
@@ -193,11 +201,12 @@ const SETTINGS = {
 };
 
 const SHORT = {
+	routing: "route",
 	rewriting: "rewrite",
+	decomposition: "decompose",
 	expansion: "expand",
-	chunker: "chunks",
-	chunk_size: "size",
-	embedding: "embed",
+	hypothetical_answer: "hypothetical",
+	index: "index",
 	candidates: "cand",
 	minimum_score: "min",
 	fusion_k: "k",
@@ -209,60 +218,81 @@ const SHORT = {
 
 const defaultValues = () => Object.fromEntries(Object.entries(SETTINGS).map(([key, spec]) => [key, spec.default]));
 
+const optionOf = (spec, value) => spec.options.find((option) => (option.value ?? option) === value);
+
 const formatValue = (key, value) => {
 	const spec = SETTINGS[key];
+	// An index outside the default vector store adds the store to the contender name.
+	if (key === "index") {
+		const index = optionOf(spec, value);
+		return index.store === DEFAULT_STORE ? index.name : `${index.name} · ${index.store}`;
+	}
 	if (spec.kind === "number") return spec.decimals ? value.toFixed(spec.decimals) : String(value);
 	if (spec.kind === "toggle") return value ? "on" : "off";
 	return String(value);
 };
 
-const renderBuilder = (node) => {
-	const baseline = { architecture: "hybrid_bm25_rerank", values: defaultValues() };
-	const contenders = [
-		{ id: 1, architecture: "hybrid_bm25_rerank", values: defaultValues() },
-		{ id: 2, architecture: "hybrid_bm25_rerank", values: { ...defaultValues(), top_k: 10, rewriting: true } },
-	];
-	let open = 0;
-	let nextId = 3;
-	const cases = Number(node.dataset.cases ?? 40);
+// The four contenders of the sample experiment, the same ones the verdict at the top ranks.
+const sampleContenders = () => [
+	{ architecture: "hybrid_bm25_rerank", values: defaultValues() },
+	{ architecture: "hybrid_bm25_rerank", values: { ...defaultValues(), top_k: 10 } },
+	{ architecture: "agentic", values: defaultValues() },
+	{ architecture: "simple", values: { ...defaultValues(), index: "semantic" } },
+];
 
-	const changedKeys = (contender) =>
-		Object.keys(SETTINGS).filter((key) => contender.values[key] !== baseline.values[key]);
+const renderBuilder = (node) => {
+	let contenders = sampleContenders();
+	let open = 0;
+	const cases = Number(node.dataset.cases ?? 40);
+	const baseline = () => contenders[0];
+
+	const changedKeys = (contender) => Object.keys(SETTINGS).filter((key) => contender.values[key] !== baseline().values[key]);
 
 	const nameOf = (contender, index) => {
 		const arch = ARCHITECTURES.find((item) => item.id === contender.architecture);
-		if (index === 0) return `${arch.label}`;
+		if (index === 0) return arch.label;
 		const changes = changedKeys(contender).map((key) => `${SHORT[key]} ${formatValue(key, contender.values[key])}`);
-		const archPart = contender.architecture === baseline.architecture ? "" : arch.label;
+		const archPart = contender.architecture === baseline().architecture ? "" : arch.label;
 		return [archPart, ...changes].filter(Boolean).join(" · ") || `${arch.label} copy`;
 	};
 
 	const changeCount = (contender, index) =>
-		index === 0 ? 0 : changedKeys(contender).length + (contender.architecture === baseline.architecture ? 0 : 1);
+		index === 0 ? 0 : changedKeys(contender).length + (contender.architecture === baseline().architecture ? 0 : 1);
 
+	// One answer call and one judge call per case, plus one call per enrichment technique, the
+	// evidence judge and each agent search.
 	const llmCallsPerCase = (contender) => {
 		const arch = ARCHITECTURES.find((item) => item.id === contender.architecture);
-		let calls = 1;
-		if (contender.values.rewriting) calls += 1;
-		if (contender.values.expansion) calls += 1;
+		let calls = 2;
+		for (const technique of ENRICHMENT_TECHNIQUES) if (contender.values[technique]) calls += 1;
 		if (arch.stages.includes("judge")) calls += 1;
 		if (arch.stages.includes("agent")) calls += contender.values.max_searches;
-		return calls + 1;
+		return calls;
 	};
+
+	const selectHtml = (act, key, label, options, value, text = (option) => option) =>
+		`<select class="setting-select" data-act="${act}"${key ? ` data-key="${key}"` : ""} aria-label="${label}">${options
+			.map((option) => `<option value="${escapeHtml(String(option.value ?? option))}"${(option.value ?? option) === value ? " selected" : ""}>${escapeHtml(text(option))}</option>`)
+			.join("")}</select>`;
 
 	const settingHtml = (contender, key, index) => {
 		const spec = SETTINGS[key];
 		const value = contender.values[key];
-		const changed = index > 0 && value !== baseline.values[key];
+		const changed = index > 0 && value !== baseline().values[key];
 		let control;
+		let meta = "";
 		if (spec.kind === "number") {
-			control = `<button class="setting-step" data-act="dec" data-key="${key}" aria-label="Decrease ${spec.label}">${icon("minus")}</button><span>${formatValue(key, value)}</span><button class="setting-step" data-act="inc" data-key="${key}" aria-label="Increase ${spec.label}">${icon("plus")}</button>`;
+			control = `<button class="setting-step" data-act="dec" data-key="${key}" aria-label="Decrease ${spec.label}"${value <= spec.min ? " disabled" : ""}>${icon("minus")}</button><span>${formatValue(key, value)}</span><button class="setting-step" data-act="inc" data-key="${key}" aria-label="Increase ${spec.label}"${value >= spec.max ? " disabled" : ""}>${icon("plus")}</button>`;
 		} else if (spec.kind === "toggle") {
 			control = `<button class="setting-toggle" role="switch" aria-checked="${value}" aria-label="${spec.label}" data-act="toggle" data-key="${key}"></button>`;
 		} else {
-			control = `<button class="setting-select" data-act="cycle" data-key="${key}" title="Change ${spec.label}">${optionLabel(value)}</button>`;
+			const option = optionOf(spec, value);
+			// An index shows its embedding model under the list, since the index fixes it.
+			const logo = key === "index" ? null : OPTION_LOGOS[value];
+			control = `<span class="setting-choice">${logo ? logoHtml(logo) : ""}${selectHtml("choose", key, spec.label, spec.options, value, (item) => item.label ?? item)}</span>`;
+			if (key === "index") meta = `<span class="setting-meta">${logoHtml(option.logo)}${escapeHtml(`${option.embedding} · ${option.store}`)}</span>`;
 		}
-		return `<div class="setting${changed ? " is-changed" : ""}"><span>${spec.label}</span><span class="setting-value">${control}</span></div>`;
+		return `<div class="setting${changed ? " is-changed" : ""}"><span>${spec.label}</span><span class="setting-value">${control}</span>${meta}</div>`;
 	};
 
 	const render = () => {
@@ -271,57 +301,52 @@ const renderBuilder = (node) => {
 		const totalCalls = contenders.reduce((sum, item) => sum + llmCallsPerCase(item) * cases, 0);
 		node.innerHTML = `
         <div class="canvas builder">
-          <div class="canvas-head">${icon("flask")}<span>New experiment</span><span class="meta">${cases} cases · sample test set</span></div>
-          <div class="builder-tabs" role="tablist" aria-label="Contenders">
+          <div class="canvas-head">${icon("flask")}<span>New experiment</span><span class="chip chip-sample">Sample data</span><span class="meta">${cases} cases · finance-docs</span></div>
+          <div class="builder-tabs" role="toolbar" aria-label="Contenders">
             ${contenders
-						.map(
-							(item, index) => `<button class="builder-tab" role="tab" aria-selected="${index === open}" data-act="open" data-index="${index}" style="color:${index === 0 ? "var(--accent-brand)" : ""}">${HAT}<span class="mono" style="font-size:12px">${escapeHtml(nameOf(item, index))}</span>${index === 0 ? '<span class="changed">baseline</span>' : `<span class="changed">${changeCount(item, index)} changed</span>`}</button>`,
-						)
-						.join("")}
-            <button class="builder-tab builder-add" data-act="add">${icon("plus")}Add contender</button>
-            <button class="builder-tab builder-add" data-act="sweep">${icon("split")}Sweep top_k</button>
+							.map(
+								(item, index) => `<button class="builder-tab${index === 0 ? " is-baseline" : ""}" aria-pressed="${index === open}" data-act="open" data-index="${index}">${HAT}<span class="mono">${escapeHtml(nameOf(item, index))}</span>${index === 0 ? '<span class="changed">baseline</span>' : `<span class="changed">${changeCount(item, index)} changed</span>`}</button>`,
+							)
+							.join("")}
+            <button class="builder-tab builder-add" data-act="add"${contenders.length >= 7 ? " disabled" : ""}>${icon("plus")}Add contender</button>
+            <button class="builder-tab builder-add" data-act="sweep"${contenders.length >= 7 ? " disabled" : ""}>${icon("split")}Sweep top_k</button>
           </div>
-          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:14px 22px 0;font-size:13px;color:var(--text-muted)">
-            <span>Architecture</span>
-            <button class="setting-select chip" data-act="arch" style="height:28px">${escapeHtml(arch.label)} ${icon("refresh")}</button>
-            ${open > 0 ? `<button class="btn btn-text btn-sm" data-act="remove" style="margin-left:auto">${icon("x")}Remove contender</button>` : ""}
+          <div class="builder-bar">
+            <label class="builder-arch"><span>Architecture</span>${selectHtml("arch", "", "Architecture", ARCHITECTURES.map((item) => ({ value: item.id, label: item.label })), contender.architecture, (option) => option.label)}</label>
+            ${open > 0 ? `<button class="btn btn-text btn-sm" data-act="remove">${icon("x")}Remove contender</button>` : ""}
+            <button class="btn btn-text btn-sm builder-reset" data-act="reset">${icon("refresh")}Reset sample</button>
           </div>
           <div class="builder-flow" style="--stages:${arch.stages.length}">
             ${arch.stages
-						.map((stageId) => {
-							const stage = STAGES[stageId];
-							return `<div class="builder-stage"><div class="stage-node${stage.llm ? " llm" : ""}">${icon(stage.icon)}${stage.label}</div><div class="stage-settings">${stage.settings.map((key) => settingHtml(contender, key, open)).join("")}</div></div>`;
-						})
-						.join("")}
+							.map((stageId) => {
+								const stage = STAGES[stageId];
+								return `<div class="builder-stage"><div class="stage-node${stage.llm ? " llm" : ""}">${icon(stage.icon)}${stage.label}</div><div class="stage-settings">${stage.settings.map((key) => settingHtml(contender, key, open)).join("")}</div></div>`;
+							})
+							.join("")}
           </div>
           <div class="builder-foot">
             <span>${icon("flask")} <strong>${contenders.length}</strong> contenders</span>
             <span>${icon("answer")} about <strong>${totalCalls.toLocaleString("en-US")}</strong> model calls before you start</span>
-            <span style="margin-left:auto" class="subtle">Every contender runs on the same cases, judged by JEV.</span>
+            <span class="subtle builder-note">Every contender runs on the same ${cases} cases, scored by the same judge.</span>
           </div>
         </div>`;
 	};
 
-	node.addEventListener("click", (event) => {
-		const button = event.target.closest("[data-act]");
-		if (!button) return;
+	const apply = (act, key, value) => {
 		const contender = contenders[open];
-		const key = button.dataset.key;
-		switch (button.dataset.act) {
+		switch (act) {
 			case "open":
-				open = Number(button.dataset.index);
+				open = Number(value);
 				break;
-			case "add": {
-				const copy = { id: nextId++, architecture: contenders.at(-1).architecture, values: { ...contenders.at(-1).values } };
-				contenders.push(copy);
+			case "add":
+				contenders.push({ architecture: contenders.at(-1).architecture, values: { ...contenders.at(-1).values } });
 				open = contenders.length - 1;
 				break;
-			}
 			case "sweep": {
 				const source = contenders[open];
-				for (const value of [3, 8, 12]) {
+				for (const top of [3, 8, 12]) {
 					if (contenders.length >= 7) break;
-					contenders.push({ id: nextId++, architecture: source.architecture, values: { ...source.values, top_k: value } });
+					contenders.push({ architecture: source.architecture, values: { ...source.values, top_k: top } });
 				}
 				open = contenders.length - 1;
 				break;
@@ -330,78 +355,63 @@ const renderBuilder = (node) => {
 				contenders.splice(open, 1);
 				open = Math.max(0, open - 1);
 				break;
-			case "arch": {
-				const index = ARCHITECTURES.findIndex((item) => item.id === contender.architecture);
-				contender.architecture = ARCHITECTURES[(index + 1) % ARCHITECTURES.length].id;
-				if (open === 0) baseline.architecture = contender.architecture;
+			case "reset":
+				contenders = sampleContenders();
+				open = 0;
 				break;
-			}
+			case "arch":
+				contender.architecture = value;
+				break;
+			case "choose":
+				contender.values[key] = value;
+				break;
 			case "toggle":
 				contender.values[key] = !contender.values[key];
 				break;
-			case "cycle": {
-				const options = SETTINGS[key].options;
-				contender.values[key] = options[(options.indexOf(contender.values[key]) + 1) % options.length];
-				break;
-			}
 			case "inc":
 			case "dec": {
 				const spec = SETTINGS[key];
-				const delta = button.dataset.act === "inc" ? spec.step : -spec.step;
+				const delta = act === "inc" ? spec.step : -spec.step;
 				const next = Math.min(spec.max, Math.max(spec.min, contender.values[key] + delta));
 				contender.values[key] = Number(next.toFixed(spec.decimals ?? 0));
 				break;
 			}
 		}
-		if (open === 0) baseline.values = { ...contenders[0].values };
 		render();
-		const again = node.querySelector(
-			button.dataset.act === "open" || button.dataset.act === "add" || button.dataset.act === "sweep"
-				? '[aria-selected="true"]'
-				: `[data-act="${button.dataset.act}"]${key ? `[data-key="${key}"]` : ""}`,
-		);
+		// Focus goes back to the control that was used, or to the open contender after a list change.
+		const listChange = ["open", "add", "sweep", "remove", "reset"].includes(act);
+		const again = node.querySelector(listChange ? '[aria-pressed="true"]' : `[data-act="${act}"]${key ? `[data-key="${key}"]` : ""}:not(:disabled)`);
 		again?.focus();
+	};
+
+	node.addEventListener("click", (event) => {
+		const button = event.target.closest("button[data-act]");
+		if (button) apply(button.dataset.act, button.dataset.key, button.dataset.index);
+	});
+	node.addEventListener("change", (event) => {
+		const select = event.target.closest("select[data-act]");
+		if (select) apply(select.dataset.act, select.dataset.key, select.value);
 	});
 
 	render();
 };
 
-/* ---------- Verdict ---------- */
-
-const VERDICT = [
-	{ name: "Hybrid BM25 + rerank · top_k 10", score: 0.86 },
-	{ name: "Hybrid BM25 + rerank", score: 0.81, baseline: true },
-	{ name: "Agentic · searches 4", score: 0.78 },
-	{ name: "Simple · chunks semantic", score: 0.69 },
-];
-
-const renderVerdict = (node) => {
-	const rows = VERDICT.map(
-		(row, index) =>
-			`<div class="verdict-row"><span style="color:${index === 0 ? "var(--accent-brand)" : "var(--text-subtle)"}">${index === 0 ? icon("trophy") : `<span class="mono" style="font-size:12px">${index + 1}</span>`}</span><span class="verdict-name">${escapeHtml(row.name)}${row.baseline ? ' <span class="subtle" style="font-family:var(--font-ui);font-weight:400">baseline</span>' : ""}</span><span class="meter${index === 0 ? " best" : ""}"><i style="--value:0%" data-value="${row.score * 100}%"></i></span><span class="score${index === 0 ? " best" : ""}">${Math.round(row.score * 100)}%</span></div>`,
-	).join("");
-	node.innerHTML = `<div class="canvas"><div class="canvas-head">${icon("gauge")}<span>Verdict</span><span class="chip" style="height:22px;margin-left:8px">Sample data</span><span class="meta">correct · 40 cases</span></div><div class="canvas-body" style="padding-block:6px">${rows}</div><div class="builder-foot"><span>${icon("trophy")} Best: <strong>top_k 10</strong> by <strong>5 pts</strong> over the baseline</span><span>${icon("clock")} Fastest: <strong>Simple</strong></span><span>${icon("coins")} Cheapest: <strong>Simple</strong></span></div></div>`;
-	const fill = () => {
-		for (const bar of node.querySelectorAll("[data-value]")) bar.style.setProperty("--value", bar.dataset.value);
-	};
-	if (reducedMotion) fill();
-	else whenVisible(node, () => requestAnimationFrame(fill));
-};
-
 /* ---------- Audit trace ---------- */
 
+// Case 17 of the sample test set, answered by the baseline contender (no query enrichment).
+const CASE_17 = "What did the Lisbon office spend on travel in Q3, and who approved it?";
+
 const TRACE = [
-	{ icon: "sparkles", llm: true, title: "Query rewriting", detail: '"refund window for annual plans" → "annual plan refund policy days"', time: "412 ms" },
 	{ icon: "search", logo: "qdrant", title: "Vector search", detail: "20 candidates · cosine · Qdrant", time: "38 ms" },
 	{ icon: "document", logo: "sqlite", title: "Lexical search", detail: "20 candidates · BM25 · SQLite FTS5", time: "9 ms" },
 	{ icon: "merge", title: "Reciprocal rank fusion", detail: "31 unique passages", time: "1 ms" },
-	{ icon: "rank", logo: "baai", title: "Rerank · BGE reranker v2 M3", detail: '<span class="kept">#1 billing/refunds.md 0.94 kept</span> · <span class="kept">#2 plans/annual.md 0.88 kept</span> · <span class="dropped">#9 faq/legacy.md 0.21</span> below min score', time: "164 ms", html: true },
+	{ icon: "rank", logo: "baai", title: "Rerank · BGE reranker v2 M3", detail: '<span class="kept">#1 finance/lisbon-q3-expenses.md 94% kept</span> · <span class="kept">#2 finance/travel-approvals.md 88% kept</span> · <span class="dropped">#9 people/org-chart.md 21%</span> below the minimum score', time: "164 ms", html: true },
 	{ icon: "answer", logo: "claude", llm: true, title: "Answer generation · Claude Haiku 5.5", detail: "5 passages in the prompt · 1,284 prompt tokens · cites [1] [2]", time: "1.9 s" },
-	{ icon: "scale", llm: true, title: "Judge · JEV by TypeSafe", detail: "correct 0.97 · complete 0.84", time: "0.2 s" },
+	{ icon: "scale", logo: "jev", llm: true, title: "Judge · Jev", detail: "correct 97% · complete 84%", time: "0.2 s" },
 ];
 
 const renderTrace = (node) => {
-	node.innerHTML = `<div class="canvas"><div class="canvas-head">${icon("eye")}<span>Audit of one answer</span><span class="chip" style="height:22px;margin-left:8px">Sample data</span><span class="meta">case 17 · Hybrid BM25 + rerank</span></div><div class="canvas-body trace" style="padding-block:4px">${TRACE.map(
+	node.innerHTML = `<div class="canvas"><div class="canvas-head">${icon("eye")}<span>Audit of one answer</span><span class="chip chip-sample">Sample data</span><span class="meta">case 17 · Hybrid BM25 + rerank</span></div><p class="case-question">${icon("search")}${escapeHtml(CASE_17)}</p><div class="canvas-body trace">${TRACE.map(
 		(step) =>
 			`<div class="trace-step${step.llm ? " llm" : ""}" data-step>${icon(step.icon)}<div><div class="trace-title">${step.logo ? logoHtml(step.logo) : ""}${step.title}</div><div class="trace-detail">${step.html ? step.detail : escapeHtml(step.detail)}</div></div><span class="trace-time">${step.time}</span></div>`,
 	).join("")}</div></div>`;
@@ -419,8 +429,8 @@ const renderTrace = (node) => {
 /* ---------- Agent chat ---------- */
 
 // The link the MCP server returns for an experiment ({web_url}/experiments/{experiment_id}?view=overview,
-// apps/agent-interface/src/ragson_agent/ui_urls.py), with a sample id and the port as a placeholder.
-const RESULTS_URL = "http://localhost:<PORT>/experiments/3f9c2a71d84e4b0f9a6c15e2b7d0c843?view=overview";
+// apps/agent-interface/src/ragson_agent/ui_urls.py), with a sample id and the console port of `make up`.
+const RESULTS_URL = "http://localhost:8080/experiments/3f9c2a71d84e4b0f9a6c15e2b7d0c843?view=overview";
 
 // One request, the whole process: knowledge base, index, test set, experiment, then the result.
 const CHAT = [
@@ -428,17 +438,18 @@ const CHAT = [
 		who: "you",
 		text: "Turn the PDFs in my inbox into a knowledge base, index it, write a test set and compare Hybrid BM25 + rerank with Agentic. Send me the results.",
 	},
-	{ who: "agent", text: "Creating the knowledge base from the 24 files in your inbox.", tools: [["create_knowledge_base_draft", "files: 24"], ["publish_knowledge_base_draft", "name: support-docs"]] },
+	{ who: "agent", text: "Creating the knowledge base from the 24 files in your inbox.", tools: [["create_knowledge_base_draft", "files: 24"], ["publish_knowledge_base_draft", "name: finance-docs"]] },
 	{ who: "agent", text: "Building the index with recursive chunks and BGE-M3 embeddings.", tools: [["build_index", "chunker: recursive · embedding: BGE-M3"]] },
 	{ who: "agent", text: "Writing a test set of 40 questions from the documents.", tools: [["generate_testset", "cases: 40"]] },
-	{ who: "agent", text: "Running both contenders on the same 40 cases, judged by JEV.", tools: [["create_experiment", "contenders: 2 · judge: JEV"]] },
+	{ who: "agent", text: "Running both contenders on the same 40 cases, with one judge for both.", tools: [["create_experiment", "contenders: 2 · cases: 40"]] },
 	{ who: "agent", summary: true },
 ];
 
 const SUMMARY = `<p>Done. <b class="strong">Hybrid BM25 + rerank</b> answers best: 81% correct, 3 points over Agentic, and about twice as fast. Agentic does better on the questions with two parts.</p>
 <ul class="chat-results"><li><span>Hybrid BM25 + rerank</span><span class="mono">81% · 1.9 s</span></li><li><span>Agentic</span><span class="mono">78% · 4.2 s</span></li></ul>
-<p class="chat-report">Here is the results report of this experiment:</p>
-<a class="chat-link" href="#verdict">${icon("external-link")}<span class="mono">${escapeHtml(RESULTS_URL)}</span></a>`;
+<p class="chat-report">The results report of this experiment:</p>
+<p class="chat-url mono">${escapeHtml(RESULTS_URL)}</p>
+<a class="chat-link" href="#results">See a sample results report${icon("arrow-right")}</a>`;
 
 const toolHtml = ([name, args]) =>
 	`<span class="tool-call" data-tool>${icon("refresh")}${icon("check")}${name}<span class="args">${escapeHtml(args)}</span></span>`;
@@ -475,19 +486,22 @@ const renderChat = (node) => {
 };
 
 // The host and its provider change together: the connect command on the left, the provider mark of
-// the chat on the right (its head and each agent avatar), and the current host in the host row.
+// the chat on the right (its head and each agent avatar), and the current host tab. The hosts play
+// one after the other until the reader points at, focuses or picks one; a pick stops the autoplay.
 const PAIR_INTERVAL_MS = 7000;
 
 const setupAgentPairs = () => {
 	const connect = document.querySelector("[data-mcp-connect]");
-	const cycle = document.querySelector("[data-provider-cycle]");
-	if (!connect || !cycle) return;
+	const area = document.querySelector("[data-agent-area]");
+	if (!connect || !area) return;
 	const name = document.querySelector("[data-provider-name]");
 	const hostMark = connect.querySelector("[data-host-mark]");
 	const hostLabel = connect.querySelector("[data-host-label]");
 	const setup = connect.querySelector("[data-host-setup]");
-	const hosts = [...document.querySelectorAll("[data-host-index]")];
+	const hosts = [...area.querySelectorAll("[data-host-index]")];
 	let index = 0;
+	let timer = null;
+	let paused = false;
 
 	const swapIn = (element, html) => {
 		element.innerHTML = html;
@@ -496,7 +510,7 @@ const setupAgentPairs = () => {
 		element.classList.add("is-swapping");
 	};
 
-	const show = () => {
+	const show = ({ focus = false } = {}) => {
 		const pair = AGENT_PAIRS[index];
 		const mark = `${logoHtml(pair.provider.logo)}<span class="sr-only">${pair.provider.name}</span>`;
 		for (const element of document.querySelectorAll("[data-provider-cycle], [data-provider-mark]")) swapIn(element, mark);
@@ -505,15 +519,66 @@ const setupAgentPairs = () => {
 		hostLabel.textContent = `Connect ${pair.host.label}`;
 		swapIn(setup, setupHtml(pair));
 		connect.dataset.copyText = pair.setup.code;
-		for (const host of hosts) host.classList.toggle("is-current", Number(host.dataset.hostIndex) === index);
+		for (const host of hosts) {
+			const isCurrent = Number(host.dataset.hostIndex) === index;
+			host.setAttribute("aria-selected", String(isCurrent));
+			host.tabIndex = isCurrent ? 0 : -1;
+		}
+		if (focus) hosts[index].focus();
 	};
+
+	const stop = () => {
+		clearInterval(timer);
+		timer = null;
+		area.classList.remove("is-playing");
+	};
+
+	area.addEventListener("click", (event) => {
+		const host = event.target.closest("[data-host-index]");
+		if (!host) return;
+		stop();
+		index = Number(host.dataset.hostIndex);
+		show();
+	});
+	area.addEventListener("keydown", (event) => {
+		const moves = { ArrowRight: index + 1, ArrowDown: index + 1, ArrowLeft: index - 1, ArrowUp: index - 1, Home: 0, End: hosts.length - 1 };
+		if (!(event.key in moves) || !event.target.closest("[data-host-index]")) return;
+		event.preventDefault();
+		stop();
+		index = (moves[event.key] + hosts.length) % hosts.length;
+		show({ focus: true });
+	});
 
 	show();
 	if (reducedMotion) return;
-	setInterval(() => {
+	const setPaused = (value) => {
+		paused = value;
+	};
+	area.addEventListener("pointerenter", () => setPaused(true));
+	area.addEventListener("pointerleave", () => setPaused(area.contains(document.activeElement)));
+	area.addEventListener("focusin", () => setPaused(true));
+	area.addEventListener("focusout", (event) => setPaused(area.contains(event.relatedTarget) || area.matches(":hover")));
+	area.classList.add("is-playing");
+	timer = setInterval(() => {
+		if (paused) return;
 		index = (index + 1) % AGENT_PAIRS.length;
 		show();
 	}, PAIR_INTERVAL_MS);
+};
+
+// The provider rows move until the reader stops them with the Pause button, points at them or
+// focuses inside them (WCAG 2.2.2).
+const setupMarquee = () => {
+	const band = document.querySelector("[data-marquee]");
+	const toggle = band?.querySelector("[data-marquee-toggle]");
+	if (!band || !toggle || reducedMotion) return;
+	toggle.hidden = false;
+	toggle.addEventListener("click", () => {
+		const paused = band.classList.toggle("is-paused");
+		toggle.querySelector("[data-marquee-label]").textContent = paused ? "Play" : "Pause";
+		toggle.querySelector("[data-marquee-icon='pause']").hidden = paused;
+		toggle.querySelector("[data-marquee-icon='play']").hidden = !paused;
+	});
 };
 
 /* ---------- Query enrichment: tabs that play one technique after the other ---------- */
@@ -573,7 +638,7 @@ const setupEnrichment = () => {
 	}, 0.35);
 };
 
-/* ---------- Nav: shrinks on scroll, and a pill follows the stage in view ---------- */
+/* ---------- Nav: shrinks on scroll, and a pill follows the part of the page in view ---------- */
 
 const setupNav = () => {
 	const nav = document.querySelector("[data-nav]");
@@ -584,20 +649,51 @@ const setupNav = () => {
 	onScroll();
 	window.addEventListener("scroll", onScroll, { passive: true });
 
-	const moveTo = (link) => {
-		for (const item of links) item.classList.toggle("is-current", item === link);
-		if (!indicator) return;
-		if (!link) {
-			indicator.style.opacity = "0";
-			return;
-		}
-		indicator.style.opacity = "1";
-		indicator.style.setProperty("--x", `${link.offsetLeft}px`);
-		indicator.style.setProperty("--w", `${link.offsetWidth}px`);
+	const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+	let current = null;
+	let motion = null;
+
+	/* The indicator starts from where it is drawn now, so a jump during a jump stays smooth. */
+	const drawnBox = (parent) => {
+		const box = indicator.getBoundingClientRect();
+		const scale = Number.parseFloat(getComputedStyle(indicator).scale) || 1;
+		return { x: box.left - parent.getBoundingClientRect().left, w: box.width / scale };
 	};
 
-	const byId = new Map(links.map((link) => [link.getAttribute("href").slice(1), link]));
-	const sections = [...document.querySelectorAll("section.stage[id]")];
+	const moveTo = (link) => {
+		if (link === current) return;
+		current = link;
+		for (const item of links) item.classList.toggle("is-current", item === link);
+		// Below 960px the links are hidden, so the indicator has no box to move.
+		const parent = indicator?.offsetParent;
+		if (!parent) return;
+		if (!link) {
+			indicator.classList.remove("is-visible");
+			return;
+		}
+		const wasVisible = indicator.classList.contains("is-visible");
+		const from = drawnBox(parent);
+		motion?.cancel();
+		const to = { x: link.offsetLeft, w: link.offsetWidth };
+		indicator.style.setProperty("--x", `${to.x}px`);
+		indicator.style.setProperty("--w", `${to.w}px`);
+		indicator.classList.add("is-visible");
+		if (!wasVisible || reducedMotion.matches) return;
+		const left = Math.min(from.x, to.x);
+		const right = Math.max(from.x + from.w, to.x + to.w);
+		motion = indicator.animate(
+			[
+				{ translate: `${from.x}px 0`, width: `${from.w}px` },
+				{ translate: `${left}px 0`, width: `${right - left}px`, offset: 0.42, easing: "cubic-bezier(0.3, 0, 0.2, 1)" },
+				{ translate: `${to.x}px 0`, width: `${to.w}px` },
+			],
+			{ duration: Math.min(620, 360 + Math.abs(to.x - from.x) * 0.4), easing: "cubic-bezier(0.5, 0, 0.2, 1)" },
+		);
+	};
+
+	// Each link owns one or more parts of the page, named in its data-sections.
+	const byId = new Map(links.flatMap((link) => link.dataset.sections.split(" ").map((id) => [id, link])));
+	const sections = [...byId.keys()].map((id) => document.getElementById(id)).filter(Boolean);
 	const observer = new IntersectionObserver(
 		(entries) => {
 			for (const entry of entries) {
@@ -616,10 +712,10 @@ const setupNav = () => {
 const boot = () => {
 	for (const node of document.querySelectorAll("[data-terminal]")) renderTerminal(node);
 	for (const node of document.querySelectorAll("[data-builder]")) renderBuilder(node);
-	for (const node of document.querySelectorAll("[data-verdict]")) renderVerdict(node);
 	for (const node of document.querySelectorAll("[data-trace]")) renderTrace(node);
 	for (const node of document.querySelectorAll("[data-chat]")) renderChat(node);
 	setupAgentPairs();
+	setupMarquee();
 	setupEnrichment();
 	setupNav();
 	setupReveal();

@@ -2,11 +2,11 @@
  * The agent section pairs each MCP host with a model provider it can run on, so the connect
  * command on the left and the chat on the right change together. The host labels and their setup
  * (a command or a config file) copy the console's apps/web-frontend-ui/src/features/mcp/model/
- * mcp-hosts.ts; the port is a placeholder because the reader's MCP server may use any port.
+ * mcp-hosts.ts. The port is the default of `make up` and `make dev` (docker-compose.yml, Makefile).
  */
 import type { LogoKey } from "./logos";
 
-export const MCP_PORT = "<PORT>";
+export const MCP_PORT = "8765";
 export const MCP_URL = `http://localhost:${MCP_PORT}/mcp`;
 const SERVER_NAME = "ragson";
 
@@ -37,7 +37,7 @@ export const AGENT_PAIRS: readonly AgentPair[] = [
 	},
 	{
 		provider: { logo: "xai", name: "Grok" },
-		host: { logo: "cursor", label: "Grok Build (Cursor)" },
+		host: { logo: "cursor", label: "Cursor" },
 		setup: { kind: "config", file: "~/.cursor/mcp.json", code: json({ mcpServers: { [SERVER_NAME]: { url: MCP_URL } } }) },
 	},
 	{
@@ -52,15 +52,15 @@ export const AGENT_PAIRS: readonly AgentPair[] = [
 	},
 	{
 		provider: { logo: "zai", name: "GLM" },
-		host: { logo: "windsurf", label: "Devin Desktop (Windsurf)" },
+		host: { logo: "windsurf", label: "Windsurf" },
 		setup: { kind: "command", code: `devin mcp add ${SERVER_NAME} --url ${MCP_URL}` },
 	},
 ];
 
 const escapeHtml = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
-/** The setup of a host as terminal markup, with the port placeholder marked. */
+/** The setup of a host as terminal markup. */
 export function setupHtml(pair: AgentPair): string {
-	const code = escapeHtml(pair.setup.code).replaceAll(escapeHtml(MCP_PORT), `<span class="placeholder">${escapeHtml(MCP_PORT)}</span>`);
+	const code = escapeHtml(pair.setup.code);
 	return pair.setup.kind === "command" ? `<span class="prompt">$ </span>${code}` : `<span class="out">// ${escapeHtml(pair.setup.file)}</span>\n${code}`;
 }

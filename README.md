@@ -1,61 +1,63 @@
+English · [Español](README.es.md)
+
 # rag-architectures
 
-Monorepo para ejecutar y **comparar arquitecturas RAG** sobre bases de conocimiento OKF.
+Monorepo to run and **compare RAG architectures** on OKF knowledge bases.
 
-## Propósito
+## Purpose
 
-El propósito central del proyecto es que el usuario compare, de la forma más fácil posible,
-distintas configuraciones de pipelines RAG sobre el mismo testset. Comparar incluye:
+The core purpose of the project is to let the user compare, as easily as possible,
+different RAG pipeline configurations on the same testset. Comparing includes:
 
-- **Arquitecturas distintas** entre sí: simple, híbrida BM25, híbrida con rerank, evidence judge,
-  grafo de conocimiento y agéntica, cada una con técnicas opcionales de enriquecimiento de la
-  consulta.
-- **La misma arquitectura con otra configuración**: otra forma de trocear el conocimiento
-  (chunking e índice), otro número de candidatos, otro número de pasajes que llegan al agente,
-  otro umbral mínimo de similitud para que un pasaje se envíe al modelo, otros modelos.
-- **Un solo cambio por vez**: el usuario fija una configuración base y varía un único parámetro
-  (por ejemplo `top_k` de 3 a 10) para ver su efecto aislado.
+- **Different architectures** against each other: simple, hybrid BM25, hybrid with rerank, evidence judge,
+  knowledge graph and agentic, each with optional query enrichment
+  techniques.
+- **The same architecture with another configuration**: another way to split the knowledge
+  (chunking and index), another number of candidates, another number of passages that reach the agent,
+  another minimum similarity threshold for a passage to be sent to the model, other models.
+- **One change at a time**: the user fixes a baseline configuration and varies a single parameter
+  (for example `top_k` from 3 to 10) to see its effect in isolation.
 
-Cada comparación debe responder, sin trabajo manual: qué configuración es mejor y en qué métricas
-(recall, precisión del contexto, groundedness, corrección, alucinación), cuánto tarda cada etapa
-del pipeline (embedding, búsqueda, ranking, pasos LLM, respuesta), cuánto cuesta, y por qué un
-caso falló o tardó. La primera sección de la consola, **Experiments**, es el
-núcleo del producto: toda decisión de UI se mide contra lo fácil que hace esta comparación.
+Each comparison must answer, without manual work: which configuration is better and on which metrics
+(recall, context precision, groundedness, correctness, hallucination), how long each stage
+of the pipeline takes (embedding, search, ranking, LLM steps, answer), how much it costs, and why a
+case failed or was slow. The first section of the console, **Experiments**, is the
+core of the product: every UI decision is measured by how easy it makes this comparison.
 
-| Ruta | Paquete | Qué es |
+| Path | Package | What it is |
 |---|---|---|
-| `packages/rag-sdk` | `rag-sdk` (`rag_sdk`) | SDK open source: primitivas RAG intercambiables (retrievers, rerankers, chunkers, stores, modelos, estrategias, evaluación) y fakes para tests en `rag_sdk.testing` |
-| `apps/server` | `rag-server` (`rag_server`) | API FastAPI que ejecuta y evalúa estrategias sobre el SDK — ver [apps/server/README.md](apps/server/README.md) |
-| `apps/web-frontend-ui` | `web-frontend-ui` | UI Vite + TanStack Router/Query para comparar estrategias; en desarrollo hace de proxy de `/api` hacia el servidor |
+| `packages/rag-sdk` | `rag-sdk` (`rag_sdk`) | Open-source SDK: interchangeable RAG primitives (retrievers, rerankers, chunkers, stores, models, strategies, evaluation) and test fakes in `rag_sdk.testing` |
+| `apps/server` | `rag-server` (`rag_server`) | FastAPI API that runs and evaluates strategies on top of the SDK; see [apps/server/README.md](apps/server/README.md) |
+| `apps/web-frontend-ui` | `web-frontend-ui` | Vite + TanStack Router/Query UI to compare strategies; in development it proxies `/api` to the server |
 
-Python se gestiona con un workspace de **uv** (`pyproject.toml` raíz) y JavaScript con un
-workspace de **pnpm** (`pnpm-workspace.yaml`). La infraestructura local (stores)
-está en `docker-compose.yml`; `.env`, `data/` y `evaluation_testsets/` viven en la raíz
-porque el servidor se ejecuta desde aquí.
+Python is managed with a **uv** workspace (root `pyproject.toml`) and JavaScript with a
+**pnpm** workspace (`pnpm-workspace.yaml`). The local infrastructure (stores)
+is in `docker-compose.yml`; `.env`, `data/` and `evaluation_testsets/` live at the root
+because the server runs from here.
 
-## Puesta en marcha
+## Getting started
 
-Requisitos: Python 3.12+, uv, Node 22.12+, pnpm 10, Docker.
+Requirements: Python 3.12+, uv, Node 22.12+, pnpm 10, Docker.
 
 ```bash
 cp .env.example .env                 # OPENROUTER_API_KEY
 cp apps/web-frontend-ui/.env.example apps/web-frontend-ui/.env
 make install                         # uv sync + pnpm install
 make infra-up                        # Qdrant + Memgraph + PostgreSQL
-make dev                             # backend :8000 + frontend :5174 en una terminal
+make dev                             # backend :8000 + frontend :5174 in one terminal
 ```
 
-Para levantarlos por separado: `make dev-server` (http://localhost:8000) y `make dev-web` (http://localhost:5174).
+To start them separately: `make dev-server` (http://localhost:8000) and `make dev-web` (http://localhost:5174).
 
-## Primer acceso y cuenta de administrador
+## First access and admin account
 
-La consola y la API piden una sesión de administrador. Solo `/health` y `/auth/*` son públicas.
-Hay una sola cuenta de administrador.
+The console and the API require an admin session. Only `/health` and `/auth/*` are public.
+There is a single admin account.
 
-### Crear el primer usuario
+### Create the first user
 
-1. Arranca el proyecto con `make dev` (o `make dev-server` y `make dev-web`).
-2. Si todavía no hay administrador, el servidor imprime en su terminal un bloque como este:
+1. Start the project with `make dev` (or `make dev-server` and `make dev-web`).
+2. If there is no admin yet, the server prints a block like this one in its terminal:
 
    ```text
    ════════════════════════════════════════════════════════════════
@@ -68,81 +70,85 @@ Hay una sola cuenta de administrador.
    ════════════════════════════════════════════════════════════════
    ```
 
-3. Abre http://localhost:5174. La consola te lleva a `/setup`.
-4. Pega el token, elige un usuario y una contraseña, y pulsa **Create admin account**:
-   - Usuario: de 3 a 64 letras, dígitos, puntos, guiones o guiones bajos.
-   - Contraseña: de 12 a 72 caracteres (72 bytes en UTF-8; una letra con tilde cuenta como dos).
-5. La consola crea el administrador, inicia la sesión y abre **Experiments**.
+3. Open http://localhost:5174. The console takes you to `/setup`.
+4. Paste the token, choose a username and a password, and press **Create admin account**:
+   - Username: 3 to 64 letters, digits, dots, hyphens or underscores.
+   - Password: 12 to 72 characters (72 bytes in UTF-8; an accented letter counts as two).
+5. The console creates the admin, signs you in and opens **Experiments**.
 
-Sobre el token de configuración:
+About the setup token:
 
-- Sirve una sola vez y vive solo en la memoria del proceso; nunca se escribe en disco ni en los
-  logs. Después de crear el administrador deja de funcionar.
-- Cada reinicio del servidor, y cada recarga de `--reload` al guardar código, imprime un token
-  nuevo y anula el anterior. Si `/setup` dice "Wrong setup token", copia el último bloque de la
+- It works only once and lives only in the process memory; it is never written to disk or to the
+  logs. After the admin is created it stops working.
+- Every server restart, and every `--reload` when you save code, prints a new
+  token and invalidates the previous one. If `/setup` says "Wrong setup token", copy the last block from the
   terminal.
-- Usa un solo worker de uvicorn (sin `--workers`) hasta crear el administrador: cada worker
-  imprime su propio token.
+- Use a single uvicorn worker (no `--workers`) until the admin is created: each worker
+  prints its own token.
 
-### Iniciar y cerrar sesión
+### Sign in and sign out
 
-- `/sign-in` pide el usuario y la contraseña. La sesión es una cookie HttpOnly válida 7 días que
-  el servidor renueva mientras usas la consola. Si una sesión caduca, la consola vuelve a
-  `/sign-in` y, tras entrar, te devuelve a la pantalla donde estabas.
-- La fila de la cuenta está al pie de la barra lateral (inicial, usuario y ⋮). Su menú tiene:
-  - **Change password**: abre `/account/password`. Este navegador sigue con la sesión abierta y
-    los demás navegadores la pierden.
-  - **Sign out**: cierra la sesión en todos los navegadores.
+- `/sign-in` asks for the username and the password. The session is an HttpOnly cookie valid for 7 days that
+  the server renews while you use the console. If a session expires, the console goes back to
+  `/sign-in` and, after you sign in, returns you to the screen where you were.
+- The account row is at the foot of the sidebar (initial, username and ⋮). Its menu has:
+  - **Change password**: opens `/account/password`. This browser keeps its session and
+    the other browsers lose it.
+  - **Sign out**: ends the session in every browser.
 
-### Contraseña olvidada
+### Forgotten password
 
-Ejecuta desde la raíz del repositorio:
+Run from the repository root:
 
 ```bash
 make admin-reset-password
 ```
 
-El comando pide la contraseña nueva dos veces (sin mostrarla), la guarda y cierra la sesión en
-todos los navegadores. No hace falta reiniciar el servidor. Nunca pases la contraseña como
-argumento ni como variable de entorno.
+The command asks for the new password twice (without showing it), saves it and ends the session in
+every browser. There is no need to restart the server. Never pass the password as an
+argument or as an environment variable.
 
-### Dónde se guarda
+### Where it is stored
 
-| Archivo | Contenido |
+| File | Contents |
 |---|---|
-| `data/providers.sqlite3` | Tabla `admin_account`: usuario, hash bcrypt de la contraseña y versión de sesión |
-| `data/auth/session-signing.key` | Clave que firma las cookies de sesión (se crea en el primer arranque, modo 0600) |
-| `data/auth/secrets-master.key` | Clave que cifra los secretos guardados desde la UI, si `PROVIDER_SECRETS_MASTER_KEYS` está vacío |
+| `data/providers.sqlite3` | Table `admin_account`: username, bcrypt hash of the password and session version |
+| `data/auth/session-signing.key` | Key that signs the session cookies (created on first start, mode 0600) |
+| `data/auth/secrets-master.key` | Key that encrypts the secrets saved from the UI, if `PROVIDER_SECRETS_MASTER_KEYS` is empty |
 
-Haz copia de `data/providers.sqlite3` y `data/auth/` juntos. Si borras `session-signing.key`,
-todas las sesiones se cierran. Si borras `secrets-master.key` sin tener
-`PROVIDER_SECRETS_MASTER_KEYS`, los secretos guardados desde la UI ya no se pueden leer.
+Back up `data/providers.sqlite3` and `data/auth/` together. If you delete `session-signing.key`,
+every session ends. If you delete `secrets-master.key` without
+`PROVIDER_SECRETS_MASTER_KEYS`, the secrets saved from the UI can no longer be read.
 
-### Scripts y variables opcionales
+### Scripts and optional variables
 
-- Para llamar a la API desde un script, define `ADMIN_API_TOKEN` en `.env` y envía
-  `Authorization: Bearer <token>`. El proxy de Vite ya no añade ningún token.
+- To call the API from a script, set `ADMIN_API_TOKEN` in `.env` and send
+  `Authorization: Bearer <token>`. The Vite proxy no longer adds any token.
 
   ```bash
   curl -H "Authorization: Bearer $ADMIN_API_TOKEN" http://localhost:8000/experiments
   ```
 
-- `SESSION_SIGNING_KEY` sustituye al archivo `session-signing.key`.
-- `SESSION_LIFETIME_DAYS` cambia la duración de la sesión recordada (7 por defecto).
-- `SESSION_UNREMEMBERED_HOURS` cambia la duración de la sesión sin "Recordar este dispositivo"
-  (24 por defecto, de 1 a 168). Esa sesión vive en una cookie de navegador y no se renueva.
-- `TRUSTED_ORIGINS` (lista JSON) añade orígenes aceptados para escrituras cuando el navegador no
-  envía `Sec-Fetch-Site`. Por defecto: `http://localhost:5174` y `http://127.0.0.1:5174`.
-- `AUTH_DIRECTORY` cambia la carpeta de las claves (`./data/auth` por defecto).
+- `SESSION_SIGNING_KEY` replaces the `session-signing.key` file.
+- `SESSION_LIFETIME_DAYS` changes the length of the remembered session (7 by default).
+- `SESSION_UNREMEMBERED_HOURS` changes the length of the session without "Remember this device"
+  (24 by default, from 1 to 168). That session lives in a browser cookie and is not renewed.
+- `TRUSTED_ORIGINS` (JSON list) adds origins accepted for writes when the browser does not
+  send `Sec-Fetch-Site`. By default: `http://localhost:5174` and `http://127.0.0.1:5174`.
+- `AUTH_DIRECTORY` changes the folder of the keys (`./data/auth` by default).
 
-## Comandos
+## Commands
 
-| Comando | Qué hace |
+| Command | What it does |
 |---|---|
-| `make admin-reset-password` | pide una contraseña nueva para el administrador y cierra todas las sesiones |
-| `make test` / `make test-sdk` / `make test-server` | pytest de todo, solo del SDK o solo del servidor |
-| `make lint` | ruff, ruff format --check, pyright e import-linter |
+| `make admin-reset-password` | asks for a new admin password and ends every session |
+| `make test` / `make test-sdk` / `make test-server` | pytest for everything, only the SDK or only the server |
+| `make lint` | ruff, ruff format --check, pyright and import-linter |
 | `make format` | ruff --fix + ruff format |
-| `make build-web` | build de producción del frontend |
-| `make check-prompt` | comprueba que el prompt de respuesta del frontend coincide con el del SDK |
-| `make check` | lint + tests + build del frontend |
+| `make build-web` | production build of the frontend |
+| `make check-prompt` | checks that the frontend answer prompt matches the SDK one |
+| `make check` | lint + tests + frontend build |
+
+## License
+
+Ragson is licensed under the GNU Affero General Public License v3.0. See [LICENSE](LICENSE).

@@ -4,7 +4,7 @@
  * above 32px. Everything else follows DESIGN.md: tonal depth, hairlines, one Live Wire action,
  * violet for brand and wins, teal for diagrams only, coral for failures only, no em dashes.
  */
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap");
+/* Inter 400/500 and JetBrains Mono 400/500 load from the <head> of the page, with a preconnect. */
 
 :root {
 	--color-void-black: #000000;
@@ -203,6 +203,33 @@ pre,
 	font-size: 16px;
 	line-height: 1.65;
 	max-width: 62ch;
+	text-wrap: pretty;
+}
+
+.body-sm {
+	font-size: 14px;
+}
+
+.inline-link {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	color: var(--accent-brand);
+	text-decoration: none;
+}
+
+.inline-link:hover {
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+.inline-link .icon {
+	width: 12px;
+	height: 12px;
+}
+
+.nowrap {
+	white-space: nowrap;
 }
 
 .violet {
@@ -286,6 +313,11 @@ pre,
 	color: var(--text-strong);
 }
 
+/*
+ * The current stage: a Graphite fill (the current selection, no stroke) with a short violet marker
+ * under its label. The script moves it like a liquid: the leading edge reaches the new stage first,
+ * then the trailing edge follows, so the eye reads the direction of the jump.
+ */
 .nav-indicator {
 	position: absolute;
 	top: 4px;
@@ -295,13 +327,39 @@ pre,
 	translate: var(--x, 0) 0;
 	border-radius: var(--radius-buttons);
 	background: var(--surface-raised);
-	box-shadow: inset 0 -2px 0 var(--accent-brand);
 	opacity: 0;
-	transition: translate 350ms cubic-bezier(0.2, 0.8, 0.2, 1), width 350ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 200ms;
+	scale: 0.9;
+	transition: opacity 200ms, scale 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+	pointer-events: none;
 }
 
-.nav-github {
+.nav-indicator.is-visible {
+	opacity: 1;
+	scale: 1;
+}
+
+.nav-indicator::after {
+	content: "";
+	position: absolute;
+	left: 50%;
+	bottom: 3px;
+	width: 14px;
+	height: 2px;
+	translate: -50% 0;
+	border-radius: var(--radius-round);
+	background: var(--accent-brand);
+	box-shadow: 0 0 8px rgb(182 171 255 / 0.6);
+}
+
+.nav-actions {
 	justify-self: end;
+	display: flex;
+	align-items: center;
+	gap: 4px;
+}
+
+.nav-actions .nav-install {
+	display: none;
 }
 
 @keyframes nav-in {
@@ -318,6 +376,19 @@ pre,
 	.nav-inner {
 		grid-template-columns: 1fr auto;
 	}
+	.nav-actions .nav-install {
+		display: inline-flex;
+	}
+}
+
+@media (max-width: 560px) {
+	.nav-actions .nav-docs {
+		display: none;
+	}
+}
+
+.rail-hint {
+	display: none;
 }
 
 /* ---------- Buttons (the weight ladder) ---------- */
@@ -431,6 +502,13 @@ pre,
 	font-weight: 400;
 }
 
+/* The tag on every canvas that shows sample data. */
+.chip-sample {
+	height: 22px;
+	margin-left: 8px;
+	font-weight: 400;
+}
+
 .chips {
 	display: flex;
 	flex-wrap: wrap;
@@ -475,8 +553,9 @@ pre,
 
 .canvas-head {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
-	gap: 10px;
+	gap: 6px 10px;
 	padding: 14px 18px;
 	border-bottom: 1px solid var(--border-hairline);
 	color: var(--text-strong);
@@ -486,6 +565,10 @@ pre,
 
 .canvas-head .icon {
 	color: var(--text-subtle);
+}
+
+.canvas-head > span {
+	white-space: nowrap;
 }
 
 .canvas-head .meta {
@@ -559,8 +642,13 @@ pre,
 	font: 400 13.5px/1.5 var(--font-code);
 }
 
-.copy-btn {
+.copy-btn,
+.copy-btn-end {
 	margin-left: auto;
+}
+
+[data-copy].is-failed {
+	color: var(--status-error);
 }
 
 /* ---------- Experiment builder ---------- */
@@ -572,10 +660,10 @@ pre,
 
 .builder-tabs {
 	display: flex;
+	flex-wrap: wrap;
 	gap: 6px;
 	padding: 12px 14px;
 	border-bottom: 1px solid var(--border-hairline);
-	overflow-x: auto;
 }
 
 .builder-tab {
@@ -599,12 +687,6 @@ pre,
 	color: var(--text-strong);
 }
 
-.builder-tab[aria-selected="true"] {
-	background: var(--surface-raised);
-	color: var(--text-strong);
-	box-shadow: var(--elevation-hairline);
-}
-
 .builder-tab .hat {
 	width: 14px;
 	height: 14px;
@@ -615,8 +697,72 @@ pre,
 	color: var(--accent-brand);
 }
 
+.builder-tab .mono {
+	font-size: 12px;
+}
+
+.builder-tab.is-baseline {
+	color: var(--accent-brand);
+}
+
+.builder-tab[aria-pressed="true"] {
+	background: var(--surface-raised);
+	color: var(--text-strong);
+	box-shadow: var(--elevation-hairline);
+}
+
+.builder-tab.is-baseline[aria-pressed="true"] .hat {
+	color: var(--accent-brand);
+}
+
 .builder-add {
 	color: var(--accent-brand);
+}
+
+.builder-tab:disabled,
+.setting-step:disabled {
+	opacity: 0.4;
+	cursor: not-allowed;
+}
+
+.builder-tab:disabled:hover,
+.setting-step:disabled:hover {
+	background: transparent;
+	color: inherit;
+}
+
+.builder-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px 16px;
+	padding: 14px 22px 0;
+	font-size: 13px;
+	color: var(--text-muted);
+}
+
+.builder-arch {
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+}
+
+.builder-arch .setting-select {
+	height: 32px;
+	padding-inline: 10px 28px;
+	border-radius: var(--radius-buttons);
+	background-color: var(--surface-raised);
+	box-shadow: var(--elevation-hairline);
+	color: var(--text-strong);
+	font: 500 13px/1 var(--font-ui);
+}
+
+.builder-reset {
+	margin-left: auto;
+}
+
+.builder-note {
+	margin-left: auto;
 }
 
 .builder-flow {
@@ -784,10 +930,10 @@ pre,
 
 .verdict-row {
 	display: grid;
-	grid-template-columns: 22px minmax(0, 1fr) 110px 54px;
+	grid-template-columns: 22px minmax(0, 1fr) minmax(80px, 160px) 48px;
 	align-items: center;
 	gap: 12px;
-	padding: 10px 0;
+	padding: 11px 0;
 	border-bottom: 1px solid var(--border-hairline);
 	font-size: 13px;
 }
@@ -796,12 +942,11 @@ pre,
 	border-bottom: 0;
 }
 
+/* Contenders show by their whole name: a long name wraps, it is never cut. */
 .verdict-name {
 	color: var(--text-strong);
-	font: 500 13px/1.3 var(--font-code);
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+	font: 500 13px/1.4 var(--font-code);
+	overflow-wrap: anywhere;
 }
 
 .meter {
@@ -840,6 +985,7 @@ pre,
 .trace {
 	display: grid;
 	gap: 0;
+	padding-block: 4px;
 }
 
 .trace-step {
@@ -881,7 +1027,7 @@ pre,
 }
 
 .trace-detail .dropped {
-	color: var(--text-disabled);
+	color: var(--text-subtle);
 	text-decoration: line-through;
 }
 
@@ -1067,7 +1213,48 @@ pre,
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: 16px 28px;
+	justify-content: space-between;
+	gap: 20px 28px;
+}
+
+.footer-brand {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px 20px;
+}
+
+.footer-links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 20px;
+}
+
+.footer-links a {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 32px;
+	color: var(--text-muted);
+}
+
+.footer-links .icon {
+	width: 12px;
+	height: 12px;
+}
+
+.footer-license {
+	flex-basis: 100%;
+	margin: 0;
+	padding-top: 20px;
+	border-top: 1px solid var(--border-hairline);
+	color: var(--text-subtle);
+}
+
+.footer .footer-license a {
+	color: var(--text-body);
+	text-decoration: underline;
+	text-underline-offset: 3px;
 }
 
 .footer img {
@@ -1085,13 +1272,14 @@ pre,
 
 /* ---------- Reveal on scroll ---------- */
 
-[data-reveal] {
+/* Only a page that runs the script hides its sections before they scroll in (the head sets .js). */
+.js [data-reveal] {
 	opacity: 0;
 	transform: translateY(16px);
 	transition: opacity 600ms ease, transform 600ms ease;
 }
 
-[data-reveal].is-in {
+.js [data-reveal].is-in {
 	opacity: 1;
 	transform: none;
 }
@@ -1104,7 +1292,7 @@ pre,
 		transition: none !important;
 		scroll-behavior: auto !important;
 	}
-	[data-reveal],
+	.js [data-reveal],
 	[data-chat] .chat-msg {
 		opacity: 1;
 		transform: none;
@@ -1189,6 +1377,7 @@ pre,
 	margin-top: 16px;
 	color: var(--text-subtle);
 	font-size: 13px;
+	text-wrap: pretty;
 }
 
 .spine {
@@ -1209,31 +1398,39 @@ pre,
 	display: grid;
 	grid-template-columns: 40px minmax(0, 1fr);
 	gap: 0 clamp(20px, 4vw, 48px);
-	padding-block: clamp(56px, 8vw, 96px);
+	padding-block: clamp(40px, 5vw, 64px);
 	scroll-margin-top: 64px;
 }
+/*
+ * The stage object stands on the spine with no frame. It is wider than the 40px column, so it sits
+ * centred on the teal line; the canvas fill behind it covers the line. A stage that calls a language
+ * model has a soft violet glow behind its object.
+ */
 .stage-marker {
+	--marker: 60px;
 	position: sticky;
-	top: 96px;
+	top: 88px;
 	align-self: start;
 	display: grid;
 	place-items: center;
-	width: 40px;
-	height: 40px;
-	border-radius: 10px;
-	background: var(--surface-nested);
-	box-shadow: inset 0 0 0 1.5px var(--accent-diagram);
-	color: var(--accent-diagram);
+	width: var(--marker);
+	height: var(--marker);
+	margin-left: calc((40px - var(--marker)) / 2);
+	border-radius: 50%;
+	background: var(--surface-canvas);
 	z-index: 1;
 }
-.stage-marker .icon {
-	width: 18px;
-	height: 18px;
+
+.stage-marker img,
+.station-tile img {
+	width: 100%;
+	height: 100%;
+	object-fit: contain;
 }
-.stage-marker.llm {
-	background: #15132a;
-	box-shadow: inset 0 0 0 1.5px var(--accent-brand);
-	color: var(--accent-brand);
+
+.stage-marker.llm,
+.flow.rail a.llm .station-tile {
+	background: radial-gradient(closest-side, rgb(182 171 255 / 0.26), rgb(182 171 255 / 0.08) 70%, transparent), var(--surface-canvas);
 }
 .stage-head {
 	display: flex;
@@ -1256,7 +1453,7 @@ pre,
 	align-items: start;
 }
 .stage-body.single {
-	grid-template-columns: 1fr;
+	grid-template-columns: minmax(0, 1fr);
 }
 .stage-body .h2 {
 	font-size: clamp(26px, 3vw, 38px);
@@ -1450,17 +1647,17 @@ pre,
 	letter-spacing: 0.023em;
 }
 
-/* ---------- Hero: Marble stage ---------- */
+/* ---------- Hero: The duel ---------- */
 
-.hero-marble {
+.hero-duel {
 	position: relative;
-	min-height: clamp(940px, 116vh, 1120px);
+	min-height: clamp(1000px, 122vh, 1180px);
 	padding-block: clamp(72px, 9vw, 112px) 0;
 	overflow: hidden;
 	isolation: isolate;
 }
 
-.marble {
+.duel {
 	position: absolute;
 	inset: 0;
 	z-index: -1;
@@ -1468,127 +1665,245 @@ pre,
 	-webkit-mask-composite: source-in;
 	mask-image: linear-gradient(180deg, transparent 0%, #000 34%, #000 82%, transparent 100%), linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
 	mask-composite: intersect;
-	opacity: 0.9;
 }
 
 /*
- * The render is cut into layers (public/img/marble): the empty stage, five blocks, and the slot
- * under the swapped block. The floor reflection is left out. Each layer keeps its place in percent
- * of the render, so the last frame is the original render without its floor reflection. The base
- * styles are that last frame; the keyframes only play the way in, so reduced motion shows the
- * finished stage.
+ * The two brand hats are two contenders of one sample experiment. One question wires to both,
+ * each fills its Correct score, and the winner takes the halo and the verdict. One cycle is 10s.
+ * The base styles are the last frame, so reduced motion shows the finished duel.
  */
-.marble-scene {
+.duel-scene {
+	--cycle: 10s;
+	--start: 1s;
 	position: absolute;
 	left: 50%;
-	bottom: 64px;
-	width: min(1240px, 120%);
+	bottom: 40px;
+	width: min(1040px, 120%);
 	aspect-ratio: 1360 / 768;
 	translate: -50% 0;
 }
 
-.marble-stage {
+.duel-stage {
 	position: absolute;
 	inset: 0;
 	width: 100%;
 	height: 100%;
-	animation: marble-stage-in 900ms ease-out both;
+	animation: duel-stage-in 900ms ease-out both;
 }
 
-.marble-layer {
+.duel-at {
 	position: absolute;
 	left: calc(var(--x) * 1%);
 	top: calc(var(--y) * 1%);
-	width: calc(var(--w) * 1%);
-	height: calc(var(--h) * 1%);
+	translate: -50% 0;
 }
 
-.marble-block {
-	--land: calc(380ms + var(--i) * 150ms);
+.duel-question {
+	translate: -50% -50%;
+	background: rgb(20 22 23 / 0.86);
+	box-shadow: inset 0 0 0 1px rgb(0 203 170 / 0.55);
+	backdrop-filter: blur(6px);
+	-webkit-backdrop-filter: blur(6px);
+	animation: duel-question var(--cycle) ease var(--start) infinite;
+}
+
+.duel-wires {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	overflow: visible;
+}
+
+.duel-wires path {
+	fill: none;
+	stroke: var(--accent-diagram);
+	stroke-width: 1.5;
+	stroke-dasharray: 1;
+	animation: duel-wire var(--cycle) ease var(--start) infinite;
+}
+
+.duel-meter {
+	display: grid;
+	gap: 8px;
+	width: 27%;
+	padding: 10px 12px;
+	border-radius: var(--radius-buttons);
+	background: rgb(14 15 17 / 0.8);
+	box-shadow: var(--elevation-hairline);
+	backdrop-filter: blur(6px);
+	-webkit-backdrop-filter: blur(6px);
+	text-align: left;
+	animation: duel-meter var(--cycle) ease var(--start) infinite;
+}
+
+.duel-meter.is-loser {
 	animation:
-		marble-block-drop 900ms cubic-bezier(0.22, 1.2, 0.36, 1) var(--land) backwards,
-		marble-block-signal 7s ease-in-out calc(2.8s + var(--i) * 0.7s) infinite;
+		duel-meter var(--cycle) ease var(--start) infinite,
+		duel-dim var(--cycle) ease var(--start) infinite;
 }
 
-.marble-block.is-swapped {
-	animation:
-		marble-block-swap 2400ms cubic-bezier(0.45, 0, 0.2, 1) var(--land) backwards,
-		marble-block-float 5s ease-in-out calc(var(--land) + 2400ms) infinite,
-		marble-block-signal 7s ease-in-out calc(2.8s + var(--i) * 0.7s) infinite;
+.duel-meter-row {
+	display: flex;
+	justify-content: space-between;
+	gap: 12px;
+	color: var(--text-strong);
+	font: 500 12px/1 var(--font-code);
 }
 
-.marble-slot {
-	animation: marble-slot-open 2400ms ease-out calc(380ms + 3 * 150ms) backwards;
+.duel-meter-row span:last-child {
+	color: var(--text-muted);
+	font-variant-numeric: tabular-nums;
 }
 
-@keyframes marble-stage-in {
+.duel-track {
+	height: 4px;
+	border-radius: var(--radius-round);
+	background: var(--surface-raised);
+	overflow: hidden;
+}
+
+.duel-fill {
+	width: var(--value);
+	height: 100%;
+	border-radius: inherit;
+	background: var(--text-body);
+	transform-origin: left;
+	animation: duel-fill var(--cycle) cubic-bezier(0.2, 0.8, 0.2, 1) var(--start) infinite;
+}
+
+.is-winner .duel-fill {
+	background: var(--accent-brand);
+}
+
+.is-winner .duel-meter-row span:last-child {
+	color: var(--accent-brand);
+}
+
+.duel-halo {
+	position: absolute;
+	left: calc(var(--x) * 1%);
+	top: 46%;
+	width: 30%;
+	aspect-ratio: 1;
+	translate: -50% -50%;
+	border-radius: 50%;
+	background: radial-gradient(closest-side, rgb(182 171 255 / 0.34), transparent);
+	mix-blend-mode: screen;
+	animation: duel-halo var(--cycle) ease var(--start) infinite;
+}
+
+.duel-verdict {
+	animation: duel-verdict var(--cycle) ease var(--start) infinite;
+}
+
+@keyframes duel-stage-in {
 	from {
 		opacity: 0;
 		scale: 1.03;
 	}
 }
 
-@keyframes marble-block-drop {
-	from {
-		opacity: 0;
-		translate: 0 -55%;
-	}
-	40% {
-		opacity: 1;
-	}
-}
-
-/* The swapped block lands in its slot with the others, waits, then lifts out of the row. */
-@keyframes marble-block-swap {
+@keyframes duel-question {
 	0% {
 		opacity: 0;
-		translate: 0 -20%;
 	}
-	30% {
+	6%,
+	92% {
 		opacity: 1;
-		translate: 0 29%;
-	}
-	55% {
-		translate: 0 29%;
-	}
-	88% {
-		translate: 0 -4%;
 	}
 	100% {
-		translate: 0 0;
+		opacity: 0;
 	}
 }
 
-@keyframes marble-block-float {
-	50% {
-		translate: 0 -3.5%;
-	}
-}
-
-/* One signal walks the row: each block lights in turn, like a query through the stages. */
-@keyframes marble-block-signal {
+@keyframes duel-wire {
 	0%,
-	16%,
+	8% {
+		stroke-dashoffset: 1;
+		opacity: 1;
+	}
+	22%,
+	92% {
+		stroke-dashoffset: 0;
+		opacity: 1;
+	}
 	100% {
+		stroke-dashoffset: 0;
+		opacity: 0;
+	}
+}
+
+@keyframes duel-meter {
+	0%,
+	18% {
+		opacity: 0;
+		translate: -50% 8px;
+	}
+	24%,
+	92% {
+		opacity: 1;
+		translate: -50% 0;
+	}
+	100% {
+		opacity: 0;
+	}
+}
+
+@keyframes duel-fill {
+	0%,
+	26% {
+		scale: 0 1;
+	}
+	50%,
+	100% {
+		scale: 1 1;
+	}
+}
+
+/* The losing contender is a result, not a failure: it dims to neutral, never coral. */
+@keyframes duel-dim {
+	0%,
+	52% {
 		filter: none;
 	}
-	7% {
-		filter: brightness(1.75) saturate(1.4);
+	58%,
+	100% {
+		filter: brightness(0.6);
 	}
 }
 
-@keyframes marble-slot-open {
+@keyframes duel-halo {
 	0%,
-	55% {
+	52% {
+		opacity: 0;
+	}
+	60%,
+	90% {
+		opacity: 1;
+	}
+	100% {
+		opacity: 0;
+	}
+}
+
+@keyframes duel-verdict {
+	0%,
+	54% {
+		opacity: 0;
+		translate: -50% 8px;
+	}
+	60%,
+	92% {
+		opacity: 1;
+		translate: -50% 0;
+	}
+	100% {
 		opacity: 0;
 	}
 }
 
 /* "in minutes" is the promise: violet with a light pass. "not days" is struck out. */
-.nowrap {
-	white-space: nowrap;
-}
-
 .minutes {
 	position: relative;
 	display: inline-block;
@@ -1635,20 +1950,50 @@ pre,
 	}
 }
 
-.marble-copy .display {
+.hero-copy .display {
 	max-width: 16ch;
 	margin-inline: auto;
 	margin-top: 24px;
 	font-size: clamp(38px, 5.4vw, 68px);
 }
 
-.marble-copy .lede {
+.hero-copy .lede {
 	margin: 22px auto 0;
 }
 
-.marble-copy .cta-row {
+.hero-copy .cta-row {
 	justify-content: center;
 	margin-top: 30px;
+}
+
+.hero-meta {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 8px 24px;
+	margin: 18px 0 0;
+	color: var(--text-subtle);
+	font-size: 13px;
+}
+
+.hero-meta > span {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.hero-meta .icon {
+	width: 14px;
+	height: 14px;
+}
+
+.hero-meta a {
+	color: var(--text-body);
+	text-underline-offset: 3px;
+}
+
+.hero-meta a:hover {
+	color: var(--text-strong);
 }
 
 .stack-band {
@@ -1658,8 +2003,15 @@ pre,
 	overflow: hidden;
 }
 
+.stack-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 6px 14px;
+}
+
 .stack-band .stack-label {
-	margin-inline: auto;
 	display: flex;
 	flex-wrap: wrap;
 	justify-content: center;
@@ -1704,8 +2056,23 @@ pre,
 	animation-direction: reverse;
 }
 
-.marquee:hover .marquee-track {
+.marquee:hover .marquee-track,
+.marquee:focus-within .marquee-track,
+.stack-band.is-paused .marquee-track {
 	animation-play-state: paused;
+}
+
+.marquee-toggle .icon {
+	width: 14px;
+	height: 14px;
+}
+
+.marquee-toggle [data-marquee-icon] {
+	display: inline-flex;
+}
+
+.marquee-toggle [hidden] {
+	display: none;
 }
 
 .marquee-track li {
@@ -1788,7 +2155,7 @@ pre,
 .flow.rail li + li::before {
 	align-self: flex-start;
 	width: clamp(10px, 2.2vw, 30px);
-	margin-top: 27px;
+	margin-top: 39px;
 	background:
 		linear-gradient(90deg, transparent, #9ff8e8, transparent) no-repeat,
 		rgb(0 203 170 / 0.45);
@@ -1817,42 +2184,24 @@ pre,
 	color: var(--text-strong);
 }
 
+/* A station is the stage object alone, with no frame; it lights when the pulse on the wire reaches it. */
 .station-tile {
 	display: grid;
 	place-items: center;
-	width: 44px;
-	height: 44px;
-	border-radius: 10px;
-	background: rgb(20 22 23 / 0.86);
-	box-shadow: inset 0 0 0 1px rgb(0 203 170 / 0.55);
-	backdrop-filter: blur(6px);
-	-webkit-backdrop-filter: blur(6px);
-	transition: background-color 150ms;
+	width: 68px;
+	height: 68px;
+	border-radius: 50%;
+	background: var(--surface-canvas);
+	transition: filter 150ms;
 	animation: station-light var(--cycle) ease-out var(--arrive) infinite;
 }
 
 .flow.rail a:hover .station-tile {
-	background: var(--surface-raised);
+	filter: brightness(1.3);
 }
 
 .flow.rail a.llm .station-tile {
 	--glow: rgb(182 171 255 / 0.5);
-	background: rgb(33 34 58 / 0.9);
-	box-shadow: inset 0 0 0 1px rgb(182 171 255 / 0.55);
-}
-
-.flow.rail a .icon {
-	width: 24px;
-	height: 24px;
-}
-
-.flow.rail .icon-signal {
-	stroke-dasharray: 1;
-	animation: signal-redraw var(--cycle) ease-out var(--arrive) infinite;
-}
-
-.flow.rail .icon-signal-shape {
-	animation-name: signal-redraw, signal-refill;
 }
 
 @keyframes station-in {
@@ -1885,55 +2234,56 @@ pre,
 	}
 }
 
-@keyframes signal-redraw {
-	0% {
-		stroke-dashoffset: 1;
-	}
-	7%,
-	100% {
-		stroke-dashoffset: 0;
-	}
-}
-
-@keyframes signal-refill {
-	0%,
-	3% {
-		fill-opacity: 0;
-	}
-	8%,
-	100% {
-		fill-opacity: 1;
-	}
-}
-
 .flow.rail .flow-caption {
 	text-align: center;
 }
 
 @media (max-width: 760px) {
-	.hero-marble {
+	.hero-duel {
 		display: flex;
 		flex-direction: column;
 		min-height: 0;
 		padding-bottom: 32px;
 	}
-	.marble {
+	/* The scene is exactly as wide as the phone, so the score cards stay on screen; only the top and bottom fade. */
+	.duel {
 		order: 1;
 		position: relative;
 		display: block;
-		height: 62vw;
-		margin-top: 32px;
+		height: calc(100vw * 768 / 1360);
+		margin-top: 40px;
+		-webkit-mask-image: linear-gradient(180deg, #000 82%, transparent 100%);
+		mask-image: linear-gradient(180deg, #000 82%, transparent 100%);
 	}
-	.marble-scene {
+	.duel-scene {
 		bottom: 0;
 		width: auto;
 		height: 100%;
+	}
+	/* On a phone the score cards sit over the crowns, the name above the score, so the duel keeps its result. */
+	.duel-question,
+	.duel-wires {
+		display: none;
+	}
+	.duel-meter {
+		top: 0;
+		width: 42%;
+		gap: 6px;
+		padding: 8px 10px;
+	}
+	.duel-meter-row {
+		flex-direction: column;
+		gap: 4px;
+		line-height: 1.3;
 	}
 	.flow.rail {
 		order: 2;
 		position: static;
 		overflow-x: auto;
 		padding-top: 0;
+	}
+	.rail-hint {
+		display: inline;
 	}
 	.flow.rail .flow-caption {
 		text-align: left;
@@ -1975,10 +2325,6 @@ pre,
 	height: 13px;
 }
 
-.provider-wall {
-	grid-column: 1 / -1;
-}
-
 /* ---------- Builder settings: a toggle stays on the row of its label; a long value is cut ---------- */
 
 .setting > span:first-child {
@@ -1997,19 +2343,51 @@ pre,
 	color: var(--text-muted);
 }
 
-.setting .setting-select {
-	flex: 1;
-	min-width: 0;
-	height: auto;
-	min-height: 24px;
-	justify-content: flex-start;
-	padding-inline: 2px;
+/* A choice is a native select: the reader sees every option before picking one. */
+select.setting-select {
+	appearance: none;
+	-webkit-appearance: none;
+	display: block;
+	place-items: initial;
+	background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%23a1a1aa' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 6px center;
+	cursor: pointer;
+}
+
+select.setting-select option {
+	background: var(--surface-card);
 	color: var(--text-strong);
 }
 
-.setting .option-text {
-	line-height: 1.3;
-	white-space: normal;
+.setting-meta {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	color: var(--text-subtle);
+	font: 400 11px/1.3 var(--font-code);
+}
+
+.setting-meta .logo {
+	width: 12px;
+	height: 12px;
+}
+
+.setting-choice {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex: 1;
+	min-width: 0;
+}
+
+.setting .setting-select {
+	flex: 1;
+	min-width: 0;
+	width: 100%;
+	height: 26px;
+	padding: 0 20px 0 4px;
+	color: var(--text-strong);
+	text-overflow: ellipsis;
 }
 
 /* ---------- Shared text helpers ---------- */
@@ -2019,9 +2397,24 @@ pre,
 	font-weight: 500;
 }
 
+/* The Jev mark sits inline with its name. */
+.jev-name {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	vertical-align: bottom;
+}
+
+.jev-name .logo,
+.judge-label .logo {
+	width: 14px;
+	height: 14px;
+}
+
 .footnote {
 	display: flex;
-	align-items: center;
+	align-items: flex-start;
+	line-height: 1.55;
 	gap: 8px;
 	margin: 0;
 	color: var(--text-subtle);
@@ -2032,13 +2425,39 @@ pre,
 	width: 14px;
 	height: 14px;
 	flex: none;
+	margin-top: 3px;
 }
 
-.terminal .placeholder {
-	padding: 0 3px;
-	border-radius: 4px;
-	background: var(--tint-brand);
-	color: var(--accent-brand);
+.footnote a .icon {
+	margin-top: 0;
+}
+
+/* The install terminal keeps the height of its last frame, so the button under it does not move while it types. */
+[data-terminal] pre {
+	min-height: calc(17 * 1.7em + 40px);
+}
+
+.footnote a {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	color: var(--text-body);
+	text-underline-offset: 3px;
+}
+
+.footnote a .icon {
+	width: 12px;
+	height: 12px;
+}
+
+.cta-row-start {
+	justify-content: flex-start;
+	margin: 0;
+}
+
+.stage-image {
+	height: auto;
+	border-radius: var(--radius-cards);
 }
 
 /* ---------- Agent chat: a chat app on any model provider ---------- */
@@ -2150,16 +2569,22 @@ pre,
 	color: var(--accent-brand);
 }
 
+.chat-url {
+	margin-top: 4px !important;
+	color: var(--text-subtle);
+	font-size: 12px;
+	overflow-wrap: anywhere;
+}
+
 .chat-link {
 	display: inline-flex;
 	align-items: center;
-	gap: 8px;
+	gap: 6px;
 	max-width: 100%;
-	margin-top: 10px;
+	margin-top: 8px;
 	color: var(--accent-brand);
-	font-size: 12px;
+	font-size: 13px;
 	text-decoration: none;
-	overflow-wrap: anywhere;
 }
 
 .chat-link .icon {
@@ -2268,13 +2693,13 @@ pre,
 }
 
 .enrich-tab-step {
-	color: var(--text-disabled);
+	color: var(--text-subtle);
 	font-size: 11px;
 	line-height: 22px;
 }
 
 .enrich-tab.is-current .enrich-tab-step {
-	color: var(--text-subtle);
+	color: var(--text-muted);
 }
 
 /* The autoplay timer of the current row. Its end moves the lab to the next technique. */
@@ -2578,7 +3003,7 @@ pre,
 	height: 28px;
 	padding: 0 10px;
 	font-size: 13px;
-	animation: enrich-pop 360ms cubic-bezier(0.3, 1.4, 0.5, 1) calc(600ms + var(--i) * 110ms) backwards;
+	animation: enrich-pop 360ms cubic-bezier(0.2, 0.8, 0.2, 1) calc(600ms + var(--i) * 110ms) backwards;
 }
 
 @keyframes enrich-pop {
@@ -2841,6 +3266,7 @@ pre,
 .metric-list dd {
 	margin: 0;
 	color: var(--text-muted);
+	text-wrap: pretty;
 }
 
 @media (max-width: 760px) {
@@ -2859,11 +3285,40 @@ pre,
 
 /* ---------- Agent section: the host and its provider change together ---------- */
 
-.host-row li {
-	transition: color 300ms;
+/* The hosts are tabs: the current one is the selection (a Graphite fill, no stroke). */
+.host-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
 }
 
-.host-row li.is-current {
+.host-tab {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 36px;
+	padding: 0 12px;
+	border: 0;
+	border-radius: var(--radius-buttons);
+	background: transparent;
+	color: var(--text-muted);
+	font: 400 13px/1 var(--font-ui);
+	cursor: pointer;
+	transition: background-color 150ms, color 150ms;
+}
+
+.host-tab .logo {
+	width: 16px;
+	height: 16px;
+}
+
+.host-tab:hover {
+	background: var(--surface-nested);
+	color: var(--text-strong);
+}
+
+.host-tab[aria-selected="true"] {
+	background: var(--surface-raised);
 	color: var(--text-strong);
 }
 
@@ -2904,6 +3359,405 @@ pre,
 	color: var(--text-body);
 }
 
-.chat-report + .chat-link {
+
+
+/* ---------- What you get: the result of the sample experiment ---------- */
+
+.results {
+	padding-block: clamp(40px, 6vw, 72px) clamp(24px, 4vw, 40px);
+	scroll-margin-top: 64px;
+}
+
+.results-intro .body {
+	max-width: 70ch;
+}
+
+.results-grid {
+	display: grid;
+	grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+	gap: 16px;
+	margin-top: 32px;
+}
+
+.results-latency {
+	grid-column: 1 / -1;
+}
+
+@media (min-width: 961px) {
+	.results-latency .latency-list li {
+		grid-template-columns: minmax(200px, 280px) minmax(0, 1fr) 64px 88px;
+		grid-template-areas: "name bar time cost";
+		align-items: center;
+	}
+}
+
+.verdict-list {
+	margin: 0;
+	padding: 6px 18px;
+	list-style: none;
+}
+
+.verdict-rank {
+	color: var(--text-subtle);
+	font-size: 12px;
+}
+
+.verdict-row.is-best .verdict-rank {
+	color: var(--accent-brand);
+}
+
+.verdict-tag {
+	margin-left: 8px;
+	color: var(--text-subtle);
+	font: 400 12px/1 var(--font-ui);
+}
+
+/* The meters fill when the block scrolls in. */
+.js .results-grid:not(.is-in) .meter > i,
+.js .results-grid:not(.is-in) .cost-bar {
+	width: 0;
+}
+
+.verdict-facts {
+	display: grid;
+	margin: 0;
+	border-top: 1px solid var(--border-hairline);
+}
+
+.verdict-facts > div {
+	display: grid;
+	grid-template-columns: 112px minmax(0, 1fr);
+	gap: 12px;
+	padding: 12px 18px;
+	font-size: 13px;
+}
+
+.verdict-facts > div + div {
+	border-top: 1px solid var(--border-hairline);
+}
+
+.verdict-facts dt {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	color: var(--text-subtle);
+}
+
+.verdict-facts dt .icon {
+	width: 14px;
+	height: 14px;
+}
+
+.verdict-facts dd {
+	margin: 0;
+	color: var(--text-muted);
+}
+
+.verdict-facts b {
+	color: var(--text-strong);
+	font: 500 13px/1.4 var(--font-code);
+}
+
+.results-matrix .footnote,
+.results-latency .footnote {
+	padding: 0 18px 16px;
+	font-size: 12px;
+}
+
+.matrix-scroll {
+	overflow-x: auto;
+	padding: 6px 18px 14px;
+}
+
+.matrix {
+	width: 100%;
+	min-width: 460px;
+	border-collapse: collapse;
+	font-size: 12px;
+}
+
+.matrix th {
+	padding: 8px 6px;
+	color: var(--text-subtle);
+	font: 500 12px/1.35 var(--font-code);
+	text-align: left;
+	vertical-align: bottom;
+}
+
+.matrix thead th {
+	text-align: center;
+}
+
+.matrix tbody th {
+	max-width: 150px;
+	color: var(--text-body);
+}
+
+.matrix td {
+	padding: 8px 6px;
+	border-top: 1px solid var(--border-hairline);
+	color: var(--text-muted);
+	font: 500 13px/1 var(--font-code);
+	font-variant-numeric: tabular-nums;
+	text-align: center;
+}
+
+.matrix td.is-win {
+	color: var(--accent-brand);
+}
+
+.matrix td.is-self {
+	background: var(--surface-nested);
+}
+
+.matrix-even {
+	display: block;
 	margin-top: 4px;
+	color: var(--text-subtle);
+	font: 400 11px/1 var(--font-ui);
+}
+
+.latency-legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 16px;
+	margin: 0;
+	padding: 14px 18px 4px;
+	list-style: none;
+	color: var(--text-subtle);
+	font-size: 12px;
+}
+
+.latency-legend li {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.latency-legend i {
+	width: 10px;
+	height: 10px;
+	border-radius: 3px;
+}
+
+.latency-retrieve {
+	background: var(--accent-diagram);
+}
+
+.latency-rerank {
+	background: rgb(0 203 170 / 0.5);
+}
+
+.latency-agent {
+	background: rgb(182 171 255 / 0.55);
+}
+
+.latency-answer {
+	background: var(--accent-brand);
+}
+
+.latency-list {
+	margin: 0;
+	padding: 4px 18px 12px;
+	list-style: none;
+}
+
+.latency-list li {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 56px 64px;
+	grid-template-areas: "name time cost" "bar bar bar";
+	gap: 6px 12px;
+	padding: 10px 0;
+	border-bottom: 1px solid var(--border-hairline);
+	font-size: 12px;
+}
+
+.latency-list li:last-child {
+	border-bottom: 0;
+}
+
+.latency-name {
+	grid-area: name;
+	color: var(--text-body);
+	font: 500 12px/1.4 var(--font-code);
+	overflow-wrap: anywhere;
+}
+
+.latency-bar {
+	grid-area: bar;
+	display: flex;
+	gap: 2px;
+	width: var(--total);
+	height: 8px;
+}
+
+.latency-bar i {
+	width: var(--share);
+	min-width: 3px;
+	height: 100%;
+	border-radius: 2px;
+}
+
+.latency-time,
+.latency-cost {
+	color: var(--text-strong);
+	font-size: 12px;
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+}
+
+.latency-time {
+	grid-area: time;
+}
+
+.latency-cost {
+	grid-area: cost;
+	display: grid;
+	gap: 4px;
+	justify-items: end;
+}
+
+.cost-bar {
+	display: block;
+	width: var(--value);
+	height: 3px;
+	border-radius: var(--radius-round);
+	background: var(--color-silver);
+	transition: width 600ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@media (max-width: 960px) {
+	.results-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+@media (max-width: 560px) {
+	.verdict-row {
+		grid-template-columns: 22px minmax(0, 1fr) 44px;
+		grid-template-areas: "rank name score" ". meter meter";
+		row-gap: 8px;
+	}
+	.verdict-rank {
+		grid-area: rank;
+	}
+	.verdict-name {
+		grid-area: name;
+	}
+	.verdict-row .meter {
+		grid-area: meter;
+	}
+	.verdict-row .score {
+		grid-area: score;
+	}
+	.verdict-facts > div {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 4px;
+	}
+}
+
+/* ---------- One case: its question, and why it failed ---------- */
+
+.case-question {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+	margin: 0;
+	padding: 12px 18px;
+	border-bottom: 1px solid var(--border-hairline);
+	color: var(--text-body);
+	font-size: 14px;
+	line-height: 1.5;
+}
+
+.case-question .icon {
+	width: 14px;
+	height: 14px;
+	color: var(--text-subtle);
+	transform: translateY(2px);
+}
+
+.failed-facts {
+	display: grid;
+	grid-template-columns: minmax(0, 1.6fr) minmax(0, 0.7fr) minmax(0, 0.7fr);
+	margin: 0;
+}
+
+.failed-facts > div {
+	display: grid;
+	gap: 6px;
+	padding: 14px 18px;
+}
+
+.failed-facts > div + div {
+	border-left: 1px solid var(--border-hairline);
+}
+
+.failed-facts .failed-cause {
+	grid-column: 1 / -1;
+	border-left: 0;
+	border-top: 1px solid var(--border-hairline);
+}
+
+.failed-facts dt {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	color: var(--text-subtle);
+	font-size: 12px;
+}
+
+.failed-facts dt .icon {
+	width: 14px;
+	height: 14px;
+}
+
+.failed-facts dd {
+	margin: 0;
+	color: var(--text-strong);
+	font-size: 14px;
+	line-height: 1.5;
+}
+
+.failed-facts dd.mono {
+	font-size: 13px;
+}
+
+@media (max-width: 560px) {
+	.failed-facts {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	}
+	.failed-facts > div:first-child {
+		grid-column: 1 / -1;
+		border-bottom: 1px solid var(--border-hairline);
+	}
+	.failed-facts > div:nth-child(3) {
+		border-left: 1px solid var(--border-hairline);
+	}
+	.failed-facts > div:nth-child(2) {
+		border-left: 0;
+	}
+}
+
+/* On a touch screen the builder controls grow to a finger-sized target. */
+@media (pointer: coarse) {
+	.setting-step {
+		min-width: 36px;
+		height: 36px;
+	}
+	.setting-toggle {
+		width: 40px;
+		min-width: 40px;
+		height: 24px;
+	}
+	.setting-toggle::after {
+		width: 18px;
+		height: 18px;
+	}
+	.setting-toggle[aria-checked="true"]::after {
+		transform: translateX(16px);
+	}
+	.setting .setting-select {
+		height: 36px;
+	}
 }

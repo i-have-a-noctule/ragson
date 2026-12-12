@@ -175,6 +175,8 @@ export const ICON_DRAWINGS = {
 	"arrow-left": { parts: [line("M19.5 12h-15"), line("M10.5 6l-6 6 6 6", true)] },
 	x: { parts: [line("M6 6l12 12", true), line("M18 6L6 18")] },
 	minus: { parts: [line("M5 12h14", true)] },
+	// Two bars; the signal is both, one mark of one meaning.
+	pause: { parts: [line("M9 6.5v11M15 6.5v11", true)] },
 	// An arrow that lands on a brim; the signal is the head.
 	download: { parts: [line("M12 3.5v10"), line("M7.5 9.5l4.5 4.5 4.5-4.5", true), line(brimAt(17))] },
 	// A path between two stops; the signal is the folder it reaches.
