@@ -32,6 +32,7 @@ from ragson_sdk.vector_stores.records import (
 from ragson_sdk.vector_stores.schemas import (
     ChunkDeletionRequest,
     ChunkFetchRequest,
+    CollectionManifest,
     StoredVector,
     VectorCollection,
     VectorMatch,
@@ -234,6 +235,11 @@ class PineconeVectorStore(VectorStore):
             chunk_count=namespace_summary.vector_count if namespace_summary else 0,
             manifest=manifest_from_json(collection, catalog_entry.get(CATALOG_MANIFEST_FIELD)),
         )
+
+    @override
+    def _read_manifest(self, collection: str) -> CollectionManifest | None:
+        catalog_entry = self._catalog_entry(collection)
+        return manifest_from_json(collection, catalog_entry.get(CATALOG_MANIFEST_FIELD))
 
     @override
     def _list_collections(self) -> Sequence[str]:

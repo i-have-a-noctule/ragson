@@ -77,13 +77,13 @@ class OptionalAgentTools:
     ) -> dict[str, CollectionManifest]:
         manifests: dict[str, CollectionManifest] = {}
         for knowledge_base_id in query.knowledge_base_ids:
-            collection = components.vector_store.describe_collection(
+            manifest = components.vector_store.read_manifest(
                 collection_name_for(
                     knowledge_base_id, components.embedding_model.model_name, query.index_id
                 )
             )
-            if collection is not None and collection.manifest is not None:
-                manifests[knowledge_base_id] = collection.manifest
+            if manifest is not None:
+                manifests[knowledge_base_id] = manifest
         return manifests
 
     def _stored_table_ids(
