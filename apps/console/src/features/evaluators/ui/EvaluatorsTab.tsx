@@ -105,7 +105,7 @@ export function EvaluatorsTab() {
 	};
 
 	return (
-		<div className="section-stack">
+		<div className="evals-tab">
 			{entries && (
 				<StatTiles label="Evaluator totals">
 					<StatTile

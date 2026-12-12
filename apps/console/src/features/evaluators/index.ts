@@ -4,6 +4,7 @@ export {
 	evaluatorsQueryOptions,
 	useEvaluators,
 } from "./api/evaluator-queries";
+export { type EvalsSearch, evalsSearchSchema } from "./model/evals-tabs";
 export {
 	isSameChoiceSet,
 	MAXIMUM_EVALUATORS,
