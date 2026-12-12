@@ -52,7 +52,7 @@ def passage_prompt_request(query: str, chunks: Sequence[RetrievedChunk]) -> Pass
                 passage_number=passage_number,
                 chunk_id=chunk.chunk_id,
                 concept_path=chunk.concept_path,
-                text=chunk.text,
+                text=chunk.search_text,
                 trust_tier=chunk.concept.trust_tier,
                 status=chunk.concept.status,
                 is_stale=chunk.concept.is_stale,

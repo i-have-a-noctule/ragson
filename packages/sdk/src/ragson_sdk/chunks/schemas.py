@@ -7,6 +7,7 @@ from ragson_sdk.core.schemas import FrozenModel, Score
 from ragson_sdk.knowledge.schemas import DEFAULT_CONCEPT_STATUS, TrustTier
 
 EvidenceVerdict = Literal["relevant", "irrelevant", "unjudged"]
+SEARCH_CONTEXT_SEPARATOR = "\n\n"
 AgentToolName = Literal["search", "read_concept", "follow_links", "read_document", "query_table"]
 
 
@@ -107,6 +108,12 @@ class Chunk(FrozenModel):
     content_hash: str
     concept: ConceptAttributes = ConceptAttributes()
     parent: ParentPassage | None = None
+    # A model writes it at build time. Only the search reads it, never the answer model.
+    context: str | None = None
+
+    @property
+    def search_text(self) -> str:
+        return f"{self.context}{SEARCH_CONTEXT_SEPARATOR}{self.text}" if self.context else self.text
 
 
 class ChunkSignals(FrozenModel):

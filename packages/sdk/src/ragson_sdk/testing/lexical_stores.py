@@ -118,7 +118,7 @@ def _weighted_overlap(
     chunk: Chunk, query_words: set[str], column_weights: LexicalColumnWeights
 ) -> float:
     return (
-        len(query_words & _words(chunk.text)) * column_weights.text
+        len(query_words & _words(chunk.search_text)) * column_weights.text
         + len(query_words & _words(chunk.heading_path)) * column_weights.heading
         + len(query_words & _words(chunk.concept.title)) * column_weights.title
     )

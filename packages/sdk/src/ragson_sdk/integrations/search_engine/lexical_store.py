@@ -112,7 +112,7 @@ def _document(chunk: Chunk) -> SearchDocument:
         document_id=stable_point_id(chunk.chunk_id),
         source={
             **stored_fields_of(chunk),
-            TEXT_COLUMN: chunk.text,
+            TEXT_COLUMN: chunk.search_text,
             HEADING_COLUMN: chunk.heading_path,
             TITLE_COLUMN: chunk.concept.title,
         },

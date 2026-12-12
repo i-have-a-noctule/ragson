@@ -76,7 +76,7 @@ CHANGED_OUTPUT_MESSAGE = (
 
 
 # Added after version 2: a chunk without the field is the same output as before it existed.
-FIELDS_ADDED_LATER = ("parent",)
+FIELDS_ADDED_LATER = ("parent", "context")
 
 
 def chunk_payload(chunk: Chunk) -> dict[str, object]:

@@ -20,6 +20,7 @@ BREADCRUMB_FIELD = "breadcrumb"
 CONTENT_HASH_FIELD = "content_hash"
 CONCEPT_FIELD = "concept_json"
 PARENT_FIELD = "parent_json"
+CONTEXT_FIELD = "context"
 CONCEPT_TYPE_FIELD = "concept_type"
 STATUS_FIELD = "status"
 TRUST_TIER_FIELD = "trust_tier"
@@ -52,6 +53,8 @@ def chunk_to_record(chunk: Chunk) -> StoredChunkRecord:
         fields[HEADING_PATH_FIELD] = chunk.heading_path
     if chunk.breadcrumb is not None:
         fields[BREADCRUMB_FIELD] = chunk.breadcrumb
+    if chunk.context is not None:
+        fields[CONTEXT_FIELD] = chunk.context
     if chunk.parent is not None:
         fields[PARENT_FIELD] = chunk.parent.model_dump_json()
     if chunk.concept.concept_type is not None:
@@ -79,6 +82,7 @@ def chunk_from_record(record: StoredChunkRecord) -> Chunk:
         content_hash=str(record.fields[CONTENT_HASH_FIELD]),
         concept=ConceptAttributes.model_validate_json(str(record.fields[CONCEPT_FIELD])),
         parent=_stored_parent(record.fields.get(PARENT_FIELD)),
+        context=_optional_text(record.fields.get(CONTEXT_FIELD)),
     )
 
 

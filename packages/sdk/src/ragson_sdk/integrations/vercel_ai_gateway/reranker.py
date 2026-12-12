@@ -78,7 +78,7 @@ class VercelAIGatewayReranker(Reranker):
             {
                 "model": self._model,
                 "query": request.query,
-                "documents": [chunk.text for chunk in request.chunks],
+                "documents": [chunk.search_text for chunk in request.chunks],
                 "top_n": len(request.chunks),
             }
         )

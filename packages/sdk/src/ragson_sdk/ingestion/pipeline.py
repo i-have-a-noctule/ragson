@@ -632,7 +632,9 @@ class IngestionPipeline:
         remaining_chunks = [chunk for chunk in chunks if chunk.chunk_id not in writer.written_ids]
         for batch in batched(remaining_chunks, self._config.embed_batch_size):
             embedding = self._embedding_model.embed(
-                EmbeddingRequest(texts=tuple(chunk.text for chunk in batch), input_type="document")
+                EmbeddingRequest(
+                    texts=tuple(chunk.search_text for chunk in batch), input_type="document"
+                )
             )
             writer.write(batch, embedding.vectors)
             usage = usage.plus(embedding.usage)

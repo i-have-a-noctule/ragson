@@ -41,7 +41,7 @@ def rerank_decision_request(query: str, chunks: Sequence[RetrievedChunk]) -> Dec
         context={
             QUERY_KEY: query,
             **{
-                passage_key(number): chunk.text[:MAXIMUM_PASSAGE_CHARACTERS]
+                passage_key(number): chunk.search_text[:MAXIMUM_PASSAGE_CHARACTERS]
                 for number, chunk in numbered_chunks
             },
         },
