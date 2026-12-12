@@ -1,154 +1,182 @@
+<p align="center">
+  <img src="docs/readme/banner.webp" alt="Ragson: compare RAG pipelines on your documents. Two contenders, Agentic at 78% and Hybrid BM25 + rerank at 81%." width="100%">
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-b6abff?style=flat-square" alt="License: AGPL-3.0"></a>
+  <img src="https://img.shields.io/badge/python-3.12%2B-b6abff?style=flat-square" alt="Python 3.12+">
+  <img src="https://img.shields.io/badge/runs%20with-Docker-b6abff?style=flat-square" alt="Runs with Docker">
+  <img src="https://img.shields.io/badge/MCP-ready-b6abff?style=flat-square" alt="MCP ready">
+</p>
+
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#what-you-can-compare">What you can compare</a> ·
+  <a href="#use-it-from-a-coding-agent">MCP</a> ·
+  <a href="#development">Development</a>
+</p>
+
 English · [Español](README.es.md)
 
-# rag-architectures
+---
 
-Monorepo to run and **compare RAG architectures** on OKF knowledge bases.
+**Ragson tells you which RAG pipeline works best on your own documents, and why.**
 
-## Purpose
+You give it your documents and a set of test questions. You choose two or more pipelines (we call them *contenders*). Ragson runs every contender on the same questions, scores every answer with the same judge, and gives you one verdict:
 
-The core purpose of the project is to let the user compare, as easily as possible,
-different RAG pipeline configurations on the same testset. Comparing includes:
+- **Which contender answers best**, and by how much over your baseline.
+- **How long each stage takes**: retrieval, rerank, agent turns, answer.
+- **What it costs**, per contender, before and after you run it.
+- **Why a case failed**: the stage, the passage that was missing, and the reason.
 
-- **Different architectures** against each other: simple, hybrid BM25, hybrid with rerank, evidence judge,
-  knowledge graph and agentic, each with optional query enrichment
-  techniques.
-- **The same architecture with another configuration**: another way to split the knowledge
-  (chunking and index), another number of candidates, another number of passages that reach the agent,
-  another minimum similarity threshold for a passage to be sent to the model, other models.
-- **One change at a time**: the user fixes a baseline configuration and varies a single parameter
-  (for example `top_k` from 3 to 10) to see its effect in isolation.
+No spreadsheets, no notebooks, no guessing. It runs on your machine, and your documents and keys stay there.
 
-Each comparison must answer, without manual work: which configuration is better and on which metrics
-(recall, context precision, groundedness, correctness, hallucination), how long each stage
-of the pipeline takes (embedding, search, ranking, LLM steps, answer), how much it costs, and why a
-case failed or was slow. The first section of the console, **Experiments**, is the
-core of the product: every UI decision is measured by how easy it makes this comparison.
+<p align="center">
+  <img src="docs/readme/results.webp" alt="The result of an experiment: a verdict that ranks four contenders by correct answers, a head to head win-rate matrix, and the latency and cost of each contender by stage." width="100%">
+  <br><sub>The result of one experiment: 4 contenders, 40 test questions. <i>Sample data.</i></sub>
+</p>
 
-| Path | Package | What it is |
-|---|---|---|
-| `packages/rag-sdk` | `rag-sdk` (`rag_sdk`) | Open-source SDK: interchangeable RAG primitives (retrievers, rerankers, chunkers, stores, models, strategies, evaluation) and test fakes in `rag_sdk.testing` |
-| `apps/server` | `rag-server` (`rag_server`) | FastAPI API that runs and evaluates strategies on top of the SDK; see [apps/server/README.md](apps/server/README.md) |
-| `apps/web-frontend-ui` | `web-frontend-ui` | Vite + TanStack Router/Query UI to compare strategies; in development it proxies `/api` to the server |
+## Quick start
 
-Python is managed with a **uv** workspace (root `pyproject.toml`) and JavaScript with a
-**pnpm** workspace (`pnpm-workspace.yaml`). The local infrastructure (stores)
-is in `docker-compose.yml`; `.env`, `data/` and `evaluation_testsets/` live at the root
-because the server runs from here.
+You need [Docker](https://docs.docker.com/get-docker/), `make`, and an API key from a model provider ([OpenRouter](https://openrouter.ai) is the default).
 
-## Getting started
+1. Get the code and create your settings file:
 
-Requirements: Python 3.12+, uv, Node 22.12+, pnpm 10, Docker.
-
-```bash
-cp .env.example .env                 # OPENROUTER_API_KEY
-cp apps/web-frontend-ui/.env.example apps/web-frontend-ui/.env
-make install                         # uv sync + pnpm install
-make infra-up                        # Qdrant + Memgraph + PostgreSQL
-make dev                             # backend :8000 + frontend :5174 in one terminal
-```
-
-To start them separately: `make dev-server` (http://localhost:8000) and `make dev-web` (http://localhost:5174).
-
-## First access and admin account
-
-The console and the API require an admin session. Only `/health` and `/auth/*` are public.
-There is a single admin account.
-
-### Create the first user
-
-1. Start the project with `make dev` (or `make dev-server` and `make dev-web`).
-2. If there is no admin yet, the server prints a block like this one in its terminal:
-
-   ```text
-   ════════════════════════════════════════════════════════════════
-    Ragson has no admin yet.
-    Open http://localhost:5174/setup and enter this setup token:
-
-        7c1e0b9a4f2d4e61a3b8c5d7e9f01234
-
-    The token works once. A restart prints a new one.
-   ════════════════════════════════════════════════════════════════
+   ```bash
+   git clone https://github.com/i-have-a-noctule/ragson.git
+   cd ragson
+   cp .env.example .env
    ```
 
-3. Open http://localhost:5174. The console takes you to `/setup`.
-4. Paste the token, choose a username and a password, and press **Create admin account**:
-   - Username: 3 to 64 letters, digits, dots, hyphens or underscores.
-   - Password: 12 to 72 characters (72 bytes in UTF-8; an accented letter counts as two).
-5. The console creates the admin, signs you in and opens **Experiments**.
+2. Put your provider key in `.env`: `OPENROUTER_API_KEY=...`
+3. Start Ragson. This builds the app, starts the stores in Docker, and waits until everything answers:
 
-About the setup token:
+   ```bash
+   make up
+   ```
 
-- It works only once and lives only in the process memory; it is never written to disk or to the
-  logs. After the admin is created it stops working.
-- Every server restart, and every `--reload` when you save code, prints a new
-  token and invalidates the previous one. If `/setup` says "Wrong setup token", copy the last block from the
-  terminal.
-- Use a single uvicorn worker (no `--workers`) until the admin is created: each worker
-  prints its own token.
+4. Create the admin account. This step needs [uv](https://docs.astral.sh/uv/):
 
-### Sign in and sign out
+   ```bash
+   uv run --project apps/agent-interface ragson setup
+   ```
 
-- `/sign-in` asks for the username and the password. The session is an HttpOnly cookie valid for 7 days that
-  the server renews while you use the console. If a session expires, the console goes back to
-  `/sign-in` and, after you sign in, returns you to the screen where you were.
-- The account row is at the foot of the sidebar (initial, username and ⋮). Its menu has:
-  - **Change password**: opens `/account/password`. This browser keeps its session and
-    the other browsers lose it.
-  - **Sign out**: ends the session in every browser.
+5. Open **http://localhost:8080** and sign in.
 
-### Forgotten password
+You can also add or change model providers later in the console, on the **Models** screen.
 
-Run from the repository root:
+> [!TIP]
+> `make down` stops the containers and keeps your data. `make logs` shows the server output.
+
+## Your first experiment
+
+The console guides each step. A step that is not done shows in the sidebar under **Get started**.
+
+| Step | Where | What you do |
+|---|---|---|
+| 1. Add documents | **Knowledge bases** → New knowledge base | Upload PDFs, Office files, Markdown, spreadsheets or images. Ragson reads them, organises them, and builds a first index. |
+| 2. Get test questions | **Testsets** → New testset | Write your questions with the expected answers, import a file, or let a model generate them from your documents. |
+| 3. Pick the contenders | **Experiments** → New experiment | Start from a baseline and add contenders. Change one thing per contender, or sweep one setting over several values. |
+| 4. Read the verdict | The experiment | The Overview shows the winner. The other tabs show the evidence: scoreboard, latency, categories and every question. |
+
+## How it works
+
+<p align="center">
+  <img src="docs/readme/pipeline.webp" alt="The nine stages: documents, chunk and index, query enrichment, retrieve, rerank, answer, judge, audit, verdict." width="100%">
+</p>
+
+Every contender is a pipeline built from these stages. Ragson runs all contenders on the same test set and records each stage, so a difference in the result always has a cause you can see.
+
+<p align="center">
+  <img src="docs/readme/builder.webp" alt="The New experiment screen: four contenders, the pipeline of the open contender stage by stage, and the estimate of about 480 model calls before you start." width="100%">
+  <br><sub>Each contender says what it changes. Before you start, Ragson shows how many model calls the run will make. <i>Sample data.</i></sub>
+</p>
+
+## What you can compare
+
+| Comparison | Example |
+|---|---|
+| **Architectures** | Simple vector search, hybrid BM25, hybrid with rerank, evidence judge, knowledge graph, agentic |
+| **Query enrichment** | Routing to root folders, rewriting, decomposition, expansion, hypothetical answer: each one on or off |
+| **Settings** | Chunking and index, number of candidates, `top_k`, minimum similarity score, answer prompt |
+| **Models** | Embedding model, reranker, answer model, per contender |
+| **One setting at a time** | A sweep: one baseline, one parameter changed across runs (for example `top_k` from 3 to 10) |
+
+### How answers are scored
+
+Each answer gets two kinds of scores. One judge model scores every contender, so the comparison is fair.
+
+| Judge (one model call per answer) | Deterministic (no model call) |
+|---|---|
+| Correctness, completeness, faithfulness to the passages, relevance | Source recall, hit rate@k, precision@k, MRR, nDCG, ROUGE-L, unsupported figures, hallucinated characters (local LettuceDetect model) |
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/readme/judge.webp" alt="One answer, judged: correctness 97%, completeness 84%, source recall 100%, MRR 50%, nDCG 81%, unsupported figures 0."></td>
+    <td width="50%"><img src="docs/readme/failed.webp" alt="Why a case failed: the expected source ranked 14th, below top_k 5, so the answer model never read it."></td>
+  </tr>
+  <tr>
+    <td><sub>Every answer shows its judge scores and its retrieval metrics.</sub></td>
+    <td><sub>A failed case names the stage and the cause. You open the audit of that answer to see each passage.</sub></td>
+  </tr>
+</table>
+
+## Works with what you already use
+
+- **Model providers:** OpenRouter, OpenAI, Anthropic, Google AI Studio, Vertex AI, Azure OpenAI, Azure AI Foundry, AWS Bedrock, Mistral, Groq, Cerebras, xAI, DeepSeek, Together AI, Fireworks AI, Cohere, Jina AI, Voyage AI, Ollama, any OpenAI-compatible or Anthropic-compatible endpoint, and local models (sentence-transformers).
+- **Vector stores:** Qdrant (default), Chroma, pgvector, Weaviate, Pinecone.
+- **Graph stores:** Memgraph (default), Neo4j.
+- **BM25:** SQLite FTS5, built in.
+- **App database:** PostgreSQL in Docker, SQLite without Docker.
+
+## Use it from a coding agent
+
+Ragson includes an MCP server, so a coding agent can create knowledge bases, run experiments and read the verdict for you. With `make up`, the server listens on port 8765:
 
 ```bash
-make admin-reset-password
+claude mcp add --transport http ragson http://localhost:8765/mcp
 ```
 
-The command asks for the new password twice (without showing it), saves it and ends the session in
-every browser. There is no need to restart the server. Never pass the password as an
-argument or as an environment variable.
+The **MCP** screen in the console shows the steps for other hosts, the tools, and the agents that are connected.
 
-### Where it is stored
+## Development
 
-| File | Contents |
-|---|---|
-| `data/providers.sqlite3` | Table `admin_account`: username, bcrypt hash of the password and session version |
-| `data/auth/session-signing.key` | Key that signs the session cookies (created on first start, mode 0600) |
-| `data/auth/secrets-master.key` | Key that encrypts the secrets saved from the UI, if `PROVIDER_SECRETS_MASTER_KEYS` is empty |
+Run the server and the console on your machine, with only the stores in Docker. You need Python 3.12+, [uv](https://docs.astral.sh/uv/), Node 22.12+, pnpm 10 and Docker.
 
-Back up `data/providers.sqlite3` and `data/auth/` together. If you delete `session-signing.key`,
-every session ends. If you delete `secrets-master.key` without
-`PROVIDER_SECRETS_MASTER_KEYS`, the secrets saved from the UI can no longer be read.
+```bash
+cp .env.example .env
+cp apps/web-frontend-ui/.env.example apps/web-frontend-ui/.env
+make install      # uv sync + pnpm install
+make infra-up     # Qdrant, Memgraph and PostgreSQL in Docker
+make dev          # API on :8000, console on :5174
+```
 
-### Scripts and optional variables
-
-- To call the API from a script, set `ADMIN_API_TOKEN` in `.env` and send
-  `Authorization: Bearer <token>`. The Vite proxy no longer adds any token.
-
-  ```bash
-  curl -H "Authorization: Bearer $ADMIN_API_TOKEN" http://localhost:8000/experiments
-  ```
-
-- `SESSION_SIGNING_KEY` replaces the `session-signing.key` file.
-- `SESSION_LIFETIME_DAYS` changes the length of the remembered session (7 by default).
-- `SESSION_UNREMEMBERED_HOURS` changes the length of the session without "Remember this device"
-  (24 by default, from 1 to 168). That session lives in a browser cookie and is not renewed.
-- `TRUSTED_ORIGINS` (JSON list) adds origins accepted for writes when the browser does not
-  send `Sec-Fetch-Site`. By default: `http://localhost:5174` and `http://127.0.0.1:5174`.
-- `AUTH_DIRECTORY` changes the folder of the keys (`./data/auth` by default).
-
-## Commands
+On the first start, the server prints a one-time setup token. Open http://localhost:5174/setup and paste it. The [admin account guide](docs/admin-account.md) explains the token, the sign-in, a forgotten password and where the keys are stored.
 
 | Command | What it does |
 |---|---|
-| `make admin-reset-password` | asks for a new admin password and ends every session |
-| `make test` / `make test-sdk` / `make test-server` | pytest for everything, only the SDK or only the server |
-| `make lint` | ruff, ruff format --check, pyright and import-linter |
-| `make format` | ruff --fix + ruff format |
-| `make build-web` | production build of the frontend |
-| `make check-prompt` | checks that the frontend answer prompt matches the SDK one |
-| `make check` | lint + tests + frontend build |
+| `make test` | All Python tests (`make test-sdk`, `make test-server` for one package) |
+| `make lint` | ruff, ruff format, pyright and import-linter |
+| `make format` | Fix lint and format the Python code |
+| `make build-web` | Production build of the console |
+| `make check` | Lint, tests and the console build: run it before a pull request |
+| `make admin-reset-password` | Set a new admin password and end every session |
+
+### Project layout
+
+| Path | What it is |
+|---|---|
+| [`packages/rag-sdk`](packages/rag-sdk) | `rag_sdk`: the open RAG primitives (chunkers, retrievers, rerankers, stores, models, strategies, evaluation) and test fakes. It has no web framework. |
+| [`apps/server`](apps/server) | `rag_server`: the FastAPI API that runs and scores the experiments |
+| [`apps/web-frontend-ui`](apps/web-frontend-ui) | The console (Vite, React, TanStack Router and Query) |
+| [`apps/agent-interface`](apps/agent-interface) | The `ragson` CLI and the MCP server |
+| [`apps/site`](apps/site) | The public landing page (Astro) |
+
+## Contributing
+
+Issues and pull requests are welcome. Before you change code, read [`AGENTS.md`](AGENTS.md) for the architecture and the rules, and [`DESIGN.md`](DESIGN.md) for a change in the console. Run `make check` before you open a pull request.
 
 ## License
 
-Ragson is licensed under the GNU Affero General Public License v3.0. See [LICENSE](LICENSE).
+Ragson is free software under the [GNU Affero General Public License v3.0](LICENSE).
