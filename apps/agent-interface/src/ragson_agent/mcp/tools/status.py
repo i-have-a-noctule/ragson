@@ -16,10 +16,10 @@ async def get_status(ctx: Context) -> RagsonStatus:
 
     Call this first. Follow next_steps before you create anything.
     """
-    return await current_status(services_of(ctx))
+    return await _current_status(services_of(ctx))
 
 
-async def current_status(services: AgentServices) -> RagsonStatus:
+async def _current_status(services: AgentServices) -> RagsonStatus:
     inbox_files = _inbox_files(services)
     inbox_steps = _inbox_steps(services, inbox_files)
     try:

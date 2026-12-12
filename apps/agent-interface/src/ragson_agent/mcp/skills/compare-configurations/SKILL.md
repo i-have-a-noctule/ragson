@@ -1,0 +1,20 @@
+---
+name: compare-configurations
+description: Compare RAG configurations on one testset in Ragson, from a running app to a verdict. Use when the user wants to know which architecture, index, query enrichment or setting answers best, and at what latency and cost.
+---
+
+# Compare configurations
+
+A comparison is an experiment: contenders that answer the same testset cases, judged by one model. Change one thing per contender, so each difference has one cause.
+
+1. Call `get_status`. If `setup_required` is true or a model role has no default, give the user the URL in `next_steps` and stop: models and stores are set in the console.
+2. Pick the knowledge base with `get_knowledge_base` (no id lists them). If none fits, follow the `build-knowledge-base` skill.
+3. Read the knowledge base with `get_knowledge_base(knowledge_base_id=...)`. Each contender searches one ready index, with the embedding model and in the vector store it was built with. If an index you need is missing, call `build_index` and wait for it with `get_job` (kind `index_build`).
+4. Pick a testset with `get_testset(knowledge_base_id=...)`. If none can run, follow the `make-testset` skill.
+5. Read the options with `get_catalog`: `architectures` for the strategies and their parameters, `query_enrichment` for the techniques. Try one question with `ask_question` when you are not sure a configuration works.
+6. Build the contenders. The first one is the baseline. To isolate one numeric setting, give one baseline contender and a `sweep` (`parameter`, `values`): you get one contender per value.
+7. Tell the user the size of the run before you start it: contenders times cases answers, plus one judge call per answer. It spends money. Then call `create_experiment`.
+8. Give the user `ui_url` at once. If the call returned a job that is not finished, read it with `get_job` (kind `experiment`) until it is.
+9. Read the result with the `read-experiment-result` skill. End with the experiment URL and a short answer: who wins on quality, latency and cost, and by how much over the baseline.
+
+Never ask the user for a secret in the chat.
