@@ -211,6 +211,26 @@ services:
         condition: service_healthy
       postgres-app:
         condition: service_healthy
+      # The server tests each connection once when it starts, so it waits for the optional stores
+      # that .env turns on. `required: false` skips the others.
+      chroma:
+        condition: service_healthy
+        required: false
+      weaviate:
+        condition: service_healthy
+        required: false
+      elasticsearch:
+        condition: service_healthy
+        required: false
+      opensearch:
+        condition: service_healthy
+        required: false
+      milvus:
+        condition: service_healthy
+        required: false
+      falkordb:
+        condition: service_healthy
+        required: false
 
   web:
     build:
