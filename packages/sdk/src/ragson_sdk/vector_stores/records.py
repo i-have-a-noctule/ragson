@@ -1,6 +1,12 @@
 from datetime import UTC, datetime
 
-from ragson_sdk.chunks.schemas import Chunk, ConceptAttributes, ConceptFilter, root_folder_of
+from ragson_sdk.chunks.schemas import (
+    Chunk,
+    ConceptAttributes,
+    ConceptFilter,
+    ParentPassage,
+    root_folder_of,
+)
 from ragson_sdk.core.schemas import FrozenModel, JsonObject
 
 RecordFieldValue = str | int | float | bool
@@ -13,6 +19,7 @@ HEADING_PATH_FIELD = "heading_path"
 BREADCRUMB_FIELD = "breadcrumb"
 CONTENT_HASH_FIELD = "content_hash"
 CONCEPT_FIELD = "concept_json"
+PARENT_FIELD = "parent_json"
 CONCEPT_TYPE_FIELD = "concept_type"
 STATUS_FIELD = "status"
 TRUST_TIER_FIELD = "trust_tier"
@@ -45,6 +52,8 @@ def chunk_to_record(chunk: Chunk) -> StoredChunkRecord:
         fields[HEADING_PATH_FIELD] = chunk.heading_path
     if chunk.breadcrumb is not None:
         fields[BREADCRUMB_FIELD] = chunk.breadcrumb
+    if chunk.parent is not None:
+        fields[PARENT_FIELD] = chunk.parent.model_dump_json()
     if chunk.concept.concept_type is not None:
         fields[CONCEPT_TYPE_FIELD] = chunk.concept.concept_type
     return StoredChunkRecord(chunk_id=chunk.chunk_id, text=chunk.text, fields=fields)
@@ -52,6 +61,10 @@ def chunk_to_record(chunk: Chunk) -> StoredChunkRecord:
 
 def _optional_text(field_value: RecordFieldValue | None) -> str | None:
     return None if field_value is None else str(field_value)
+
+
+def _stored_parent(field_value: RecordFieldValue | None) -> ParentPassage | None:
+    return None if field_value is None else ParentPassage.model_validate_json(str(field_value))
 
 
 def chunk_from_record(record: StoredChunkRecord) -> Chunk:
@@ -65,6 +78,7 @@ def chunk_from_record(record: StoredChunkRecord) -> Chunk:
         text=record.text,
         content_hash=str(record.fields[CONTENT_HASH_FIELD]),
         concept=ConceptAttributes.model_validate_json(str(record.fields[CONCEPT_FIELD])),
+        parent=_stored_parent(record.fields.get(PARENT_FIELD)),
     )
 
 

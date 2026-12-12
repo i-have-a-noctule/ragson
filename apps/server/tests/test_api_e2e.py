@@ -9,7 +9,11 @@ from typing import override
 
 from fastapi.testclient import TestClient
 
-from ragson_sdk.chunking.schemas import RecursiveChunking
+from ragson_sdk.chunking.schemas import (
+    ParentChildChunking,
+    RecursiveChunking,
+    SentenceWindowChunking,
+)
 from ragson_sdk.chunks.schemas import Chunk
 from ragson_sdk.core.progress import ProgressListener, ProgressUpdate, ignore_progress
 from ragson_sdk.evaluation.errors import AnswerJudgeError
@@ -1300,6 +1304,11 @@ def test_breadcrumb_indexes_get_their_own_id():
     assert index_id_for(with_breadcrumb) == "recursive-1000-200-breadcrumb"
     rows = with_breadcrumb.model_copy(update={"tabular_strategy": TabularStrategy.ROWS_AS_TEXT})
     assert index_id_for(rows) == "recursive-1000-200-rows-breadcrumb"
+
+
+def test_the_parent_strategies_name_their_indexes_by_their_sizes():
+    assert index_id_for(ParentChildChunking()) == "parent-child-2000-400"
+    assert index_id_for(SentenceWindowChunking()) == "sentence-window-3"
 
 
 def test_an_experiment_stores_its_own_parallel_runs(tmp_path):

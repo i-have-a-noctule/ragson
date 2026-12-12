@@ -6,9 +6,11 @@ from ragson_sdk.chunking.schemas import (
     ChunkingParameters,
     FixedSizeChunking,
     MarkdownHeadingsChunking,
+    ParentChildChunking,
     RecursiveChunking,
     SemanticChunking,
     SentenceChunking,
+    SentenceWindowChunking,
     WholeDocumentChunking,
 )
 from ragson_sdk.core.parameters import describe_parameters
@@ -19,6 +21,8 @@ CHUNKING_CONFIG_CLASSES: Mapping[ChunkerName, type[ChunkingParameters]] = {
     ChunkerName.SENTENCE: SentenceChunking,
     ChunkerName.MARKDOWN_HEADINGS: MarkdownHeadingsChunking,
     ChunkerName.SEMANTIC: SemanticChunking,
+    ChunkerName.PARENT_CHILD: ParentChildChunking,
+    ChunkerName.SENTENCE_WINDOW: SentenceWindowChunking,
     ChunkerName.WHOLE_DOC: WholeDocumentChunking,
 }
 

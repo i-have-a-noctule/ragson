@@ -3,7 +3,7 @@ from typing import Annotated, Literal, Self
 
 from pydantic import ConfigDict, Field, TypeAdapter, model_validator
 
-from ragson_sdk.chunks.schemas import Chunk
+from ragson_sdk.chunks.schemas import Chunk, ParentPassage
 from ragson_sdk.core.parameters import ParameterSource, ParameterSpec, parameter_guidance
 from ragson_sdk.core.schemas import FrozenModel, ModelUsage
 from ragson_sdk.knowledge.schemas import ConceptDoc
@@ -24,6 +24,12 @@ MAXIMUM_BREAKPOINT_PERCENTILE = 99
 DEFAULT_SENTENCE_BUFFER_SIZE = 1
 MAXIMUM_SENTENCE_BUFFER_SIZE = 5
 DEFAULT_MAXIMUM_SEMANTIC_CHUNK_CHARACTERS = 2000
+DEFAULT_PARENT_CHUNK_CHARACTERS = 2000
+MINIMUM_PARENT_CHUNK_CHARACTERS = 500
+DEFAULT_CHILD_CHUNK_CHARACTERS = 400
+MAXIMUM_CHILD_CHUNK_CHARACTERS = 4000
+DEFAULT_WINDOW_SENTENCES = 3
+MAXIMUM_WINDOW_SENTENCES = 10
 CHUNKING_ALGORITHM_VERSION = 2
 
 PINECONE_CHUNKING_SOURCE = ParameterSource(
@@ -39,6 +45,15 @@ SEMANTIC_CHUNKING_SOURCE = ParameterSource(
     url="https://github.com/FullStackRetrieval-com/RetrievalTutorials/blob/main/tutorials/LevelsOfTextSplitting/5_Levels_Of_Text_Splitting.ipynb",
 )
 
+PARENT_DOCUMENT_SOURCE = ParameterSource(
+    label="LangChain, Parent document retriever",
+    url="https://python.langchain.com/docs/how_to/parent_document_retriever/",
+)
+SENTENCE_WINDOW_SOURCE = ParameterSource(
+    label="LlamaIndex, Sentence window retrieval",
+    url="https://docs.llamaindex.ai/en/stable/examples/node_postprocessor/MetadataReplacementDemo/",
+)
+
 
 class ChunkerName(StrEnum):
     WHOLE_DOC = "whole_doc"
@@ -47,6 +62,8 @@ class ChunkerName(StrEnum):
     SENTENCE = "sentence"
     MARKDOWN_HEADINGS = "markdown_headings"
     SEMANTIC = "semantic"
+    PARENT_CHILD = "parent_child"
+    SENTENCE_WINDOW = "sentence_window"
 
 
 # The router picks these for spreadsheets by the table strategy; an index never chooses them.
@@ -199,22 +216,76 @@ class SemanticChunking(ChunkingParameters):
     )
 
 
+class ParentChildChunking(ChunkingParameters):
+    chunker: Literal[ChunkerName.PARENT_CHILD] = ChunkerName.PARENT_CHILD
+    parent_chunk_characters: int = Field(
+        default=DEFAULT_PARENT_CHUNK_CHARACTERS,
+        ge=MINIMUM_PARENT_CHUNK_CHARACTERS,
+        le=MAXIMUM_CHUNK_SIZE_CHARACTERS,
+        title="Parent size",
+        description="Maximum characters of the text the model reads around a match.",
+        json_schema_extra=parameter_guidance(
+            recommended_range="1500-4000", sources=(PARENT_DOCUMENT_SOURCE,)
+        ),
+    )
+    child_chunk_characters: int = Field(
+        default=DEFAULT_CHILD_CHUNK_CHARACTERS,
+        ge=MINIMUM_CHUNK_SIZE_CHARACTERS,
+        le=MAXIMUM_CHILD_CHUNK_CHARACTERS,
+        title="Child size",
+        description=(
+            "Maximum characters of each chunk the search matches. Must be smaller than the parent."
+        ),
+        json_schema_extra=parameter_guidance(
+            recommended_range="200-600", sources=(PARENT_DOCUMENT_SOURCE,)
+        ),
+    )
+
+    @model_validator(mode="after")
+    def child_must_be_smaller_than_parent(self) -> Self:
+        if self.child_chunk_characters >= self.parent_chunk_characters:
+            raise ValueError("child_chunk_characters must be smaller than parent_chunk_characters")
+        return self
+
+
+class SentenceWindowChunking(ChunkingParameters):
+    chunker: Literal[ChunkerName.SENTENCE_WINDOW] = ChunkerName.SENTENCE_WINDOW
+    window_sentences: int = Field(
+        default=DEFAULT_WINDOW_SENTENCES,
+        ge=1,
+        le=MAXIMUM_WINDOW_SENTENCES,
+        title="Window",
+        description="Sentences the model reads on each side of the sentence the search matches.",
+        json_schema_extra=parameter_guidance(
+            recommended_range="2-5", sources=(SENTENCE_WINDOW_SOURCE,)
+        ),
+    )
+
+
 ChunkingConfig = Annotated[
     WholeDocumentChunking
     | FixedSizeChunking
     | RecursiveChunking
     | SentenceChunking
     | MarkdownHeadingsChunking
-    | SemanticChunking,
+    | SemanticChunking
+    | ParentChildChunking
+    | SentenceWindowChunking,
     Field(discriminator="chunker"),
 ]
 
 chunking_config_adapter: TypeAdapter[ChunkingConfig] = TypeAdapter(ChunkingConfig)
 
 
+def gives_parents(chunking: ChunkingConfig) -> bool:
+    """Whether the chunks of an index carry the larger text that the answer model reads."""
+    return isinstance(chunking, ParentChildChunking | SentenceWindowChunking)
+
+
 class TextSection(FrozenModel):
     heading_path: str | None = None
     text: str
+    parent: ParentPassage | None = None
 
 
 class TextSplit(FrozenModel):

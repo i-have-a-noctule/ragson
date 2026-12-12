@@ -88,6 +88,14 @@ def _allows(allowed_values: tuple[str, ...], value: str | None) -> bool:
     return not allowed_values or value in allowed_values
 
 
+class ParentPassage(FrozenModel):
+    """The larger text around a chunk, and the chunks it covers, both ends included."""
+
+    text: str
+    first_ordinal: int = Field(ge=0)
+    last_ordinal: int = Field(ge=0)
+
+
 class Chunk(FrozenModel):
     chunk_id: str
     knowledge_base_id: str
@@ -98,6 +106,7 @@ class Chunk(FrozenModel):
     text: str
     content_hash: str
     concept: ConceptAttributes = ConceptAttributes()
+    parent: ParentPassage | None = None
 
 
 class ChunkSignals(FrozenModel):
@@ -107,6 +116,8 @@ class ChunkSignals(FrozenModel):
     evidence_reason: str | None = None
     ranking_fallback: bool = False
     found_by: AgentToolName | None = None
+    # The chunk the search matched, set only when the text of the passage is its parent.
+    matched_text: str | None = None
 
 
 class RetrievedChunk(Chunk):

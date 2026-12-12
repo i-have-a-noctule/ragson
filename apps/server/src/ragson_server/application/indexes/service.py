@@ -8,9 +8,11 @@ from ragson_sdk.chunking.schemas import (
     ChunkingConfig,
     FixedSizeChunking,
     MarkdownHeadingsChunking,
+    ParentChildChunking,
     RecursiveChunking,
     SemanticChunking,
     SentenceChunking,
+    SentenceWindowChunking,
     WholeDocumentChunking,
 )
 from ragson_sdk.core.errors import RagSdkError
@@ -71,22 +73,29 @@ def index_id_for(chunking: ChunkingConfig) -> str:
 def _chunker_index_id(chunking: ChunkingConfig) -> str:
     match chunking:
         case WholeDocumentChunking():
-            return "whole-doc"
+            index_id = "whole-doc"
         case FixedSizeChunking():
-            return f"fixed-size-{chunking.chunk_size}-{chunking.chunk_overlap}"
+            index_id = f"fixed-size-{chunking.chunk_size}-{chunking.chunk_overlap}"
         case RecursiveChunking():
-            return f"recursive-{chunking.chunk_size}-{chunking.chunk_overlap}"
+            index_id = f"recursive-{chunking.chunk_size}-{chunking.chunk_overlap}"
         case SentenceChunking():
-            return f"sentence-{chunking.sentences_per_chunk}-{chunking.sentence_overlap}"
+            index_id = f"sentence-{chunking.sentences_per_chunk}-{chunking.sentence_overlap}"
         case MarkdownHeadingsChunking():
-            return f"markdown-headings-{chunking.min_section_characters}"
+            index_id = f"markdown-headings-{chunking.min_section_characters}"
         case SemanticChunking():
-            return (
+            index_id = (
                 f"semantic-p{chunking.breakpoint_percentile}"
                 f"-buffer{chunking.sentence_buffer_size}-max{chunking.max_chunk_characters}"
             )
+        case ParentChildChunking():
+            index_id = (
+                f"parent-child-{chunking.parent_chunk_characters}-{chunking.child_chunk_characters}"
+            )
+        case SentenceWindowChunking():
+            index_id = f"sentence-window-{chunking.window_sentences}"
         case _:
             assert_never(chunking)
+    return index_id
 
 
 # Called from the ingestion worker thread, so the update replaces the whole frozen value.
