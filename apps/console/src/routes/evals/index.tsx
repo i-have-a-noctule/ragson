@@ -3,6 +3,7 @@ import {
 	EvalsPage,
 	evalsSearchSchema,
 	evaluatorsQueryOptions,
+	judgePromptsQueryOptions,
 } from "@/features/evaluators";
 import { MetricCatalog } from "@/features/experiments";
 
@@ -10,6 +11,7 @@ export const Route = createFileRoute("/evals/")({
 	validateSearch: evalsSearchSchema,
 	loader: ({ context: { queryClient } }) => {
 		void queryClient.prefetchQuery(evaluatorsQueryOptions());
+		void queryClient.prefetchQuery(judgePromptsQueryOptions());
 	},
 	component: EvalsRoute,
 });

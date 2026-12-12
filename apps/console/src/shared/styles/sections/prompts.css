@@ -86,3 +86,7 @@
 .metric-cost {
 	white-space: nowrap;
 }
+
+.prompt-form > .alert + .section-stack {
+	margin-top: var(--spacing-16);
+}
