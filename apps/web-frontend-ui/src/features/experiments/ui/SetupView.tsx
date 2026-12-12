@@ -29,6 +29,7 @@ import {
 	contenderSetupGroups,
 	type SetupGroup,
 } from "../model/contender-setup";
+import { evaluatorsOf } from "../model/custom-metrics";
 import type { Experiment } from "../model/experiment-types";
 
 const DECISION_ROLE = "decision";
@@ -43,6 +44,7 @@ function SharedSetup({
 	names: ReadonlyMap<string, string>;
 }) {
 	const tuning = experiment.execution_tuning;
+	const evaluators = evaluatorsOf(experiment);
 	const judgeModel =
 		experiment.judge?.model ??
 		experiment.providers_used?.find(
@@ -66,6 +68,18 @@ function SharedSetup({
 						<dt>Judge</dt>
 						<dd>
 							<code>{judgeModel}</code>
+						</dd>
+					</>
+				)}
+				{evaluators.length > 0 && (
+					<>
+						<dt>Evaluators</dt>
+						<dd>
+							{evaluators.map((evaluator) => (
+								<span key={evaluator.evaluator_id} className="setup-evaluator">
+									{evaluator.name} <code>{evaluator.version}</code>
+								</span>
+							))}
 						</dd>
 					</>
 				)}

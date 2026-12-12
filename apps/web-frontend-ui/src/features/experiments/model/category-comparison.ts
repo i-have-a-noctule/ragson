@@ -1,3 +1,5 @@
+import type { StoredEvaluator } from "@/features/evaluators";
+import { customScoreboardGroup } from "./custom-metrics";
 import type { Experiment, ExperimentReport } from "./experiment-types";
 
 import {
@@ -15,14 +17,19 @@ export const DEFAULT_CATEGORY_METRIC = "correctness_probability";
 
 export const CATEGORY_METRIC_COLUMNS = MEAN_COLUMNS;
 
-const categoryColumnOf = (metric: string) =>
-	CATEGORY_METRIC_COLUMNS.find((scoreColumn) => scoreColumn.metric === metric);
+/** One column per evaluator of the experiment, offered after the scoreboard metrics. */
+export const categoryEvaluatorColumns = (
+	evaluators: readonly StoredEvaluator[],
+): readonly ScoreboardColumn[] =>
+	customScoreboardGroup(evaluators, [])?.columns ?? [];
 
 export const categoryMetricColumn = (
 	metric: string | undefined,
+	evaluatorColumns: readonly ScoreboardColumn[] = [],
 ): ScoreboardColumn =>
-	categoryColumnOf(metric ?? DEFAULT_CATEGORY_METRIC) ??
-	CATEGORY_METRIC_COLUMNS[0];
+	[...CATEGORY_METRIC_COLUMNS, ...evaluatorColumns].find(
+		(scoreColumn) => scoreColumn.metric === (metric ?? DEFAULT_CATEGORY_METRIC),
+	) ?? CATEGORY_METRIC_COLUMNS[0];
 
 export interface CategoryRow {
 	category: string;

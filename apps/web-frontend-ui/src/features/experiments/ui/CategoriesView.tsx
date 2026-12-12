@@ -14,7 +14,9 @@ import { Meter, Panel, PanelGrid } from "@/shared/ui/Panel";
 import {
 	Select,
 	SelectContent,
+	SelectGroup,
 	SelectItem,
+	SelectLabel,
 	SelectTrigger,
 	SelectValue,
 } from "@/shared/ui/select";
@@ -30,10 +32,12 @@ import {
 	bestInRow,
 	CATEGORY_METRIC_COLUMNS,
 	type CategoryRow,
+	categoryEvaluatorColumns,
 	categoryMatrix,
 	categoryMetricColumn,
 	categoryWinRates,
 } from "../model/category-comparison";
+import { evaluatorsOf } from "../model/custom-metrics";
 import type { ExperimentDetailSearch } from "../model/experiment-detail-search";
 import type { Experiment, ExperimentReport } from "../model/experiment-types";
 import {
@@ -141,7 +145,8 @@ export function CategoriesView({
 	onExplain,
 	onSearch,
 }: CategoriesViewProps) {
-	const metricColumn = categoryMetricColumn(metric);
+	const evaluatorColumns = categoryEvaluatorColumns(evaluatorsOf(experiment));
+	const metricColumn = categoryMetricColumn(metric, evaluatorColumns);
 	const metricRows = categoryMatrix(experiment, metricColumn.metric);
 	if (metricRows.length === 0)
 		return (
@@ -170,11 +175,27 @@ export function CategoriesView({
 								<SelectValue />
 							</SelectTrigger>
 							<SelectContent>
-								{CATEGORY_METRIC_COLUMNS.map((scoreColumn) => (
-									<SelectItem key={scoreColumn.id} value={scoreColumn.metric}>
-										{scoreColumn.label}
-									</SelectItem>
-								))}
+								<SelectGroup>
+									<SelectLabel>Scoreboard</SelectLabel>
+									{CATEGORY_METRIC_COLUMNS.map((scoreColumn) => (
+										<SelectItem key={scoreColumn.id} value={scoreColumn.metric}>
+											{scoreColumn.label}
+										</SelectItem>
+									))}
+								</SelectGroup>
+								{evaluatorColumns.length > 0 && (
+									<SelectGroup>
+										<SelectLabel>Evaluators</SelectLabel>
+										{evaluatorColumns.map((scoreColumn) => (
+											<SelectItem
+												key={scoreColumn.id}
+												value={scoreColumn.metric}
+											>
+												{scoreColumn.label}
+											</SelectItem>
+										))}
+									</SelectGroup>
+								)}
 							</SelectContent>
 						</Select>
 						<IconButton

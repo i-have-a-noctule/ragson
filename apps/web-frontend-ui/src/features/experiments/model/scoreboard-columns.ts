@@ -1,3 +1,4 @@
+import type { StoredEvaluator } from "@/features/evaluators";
 import {
 	formatCost,
 	formatInt,
@@ -13,6 +14,7 @@ import {
 	ScaleIcon,
 	ShieldCheckIcon,
 } from "@/shared/ui/icons";
+import { customScoreboardGroup } from "./custom-metrics";
 import type {
 	MetricSummary,
 	ScorecardMetric,
@@ -57,9 +59,11 @@ const column = (
 	statistic,
 });
 
+const JUDGE_GROUP_ID = "judge";
+
 export const SCOREBOARD_GROUPS: readonly ScoreboardGroup[] = [
 	{
-		id: "judge",
+		id: JUDGE_GROUP_ID,
 		label: "Judge",
 		icon: ScaleIcon,
 		columns: [
@@ -298,16 +302,34 @@ export function bestContenderOf(
 	return soleBestOf(values, scoreColumn.direction);
 }
 
+const scoredMetricsOf = (scorecards: readonly StrategyScorecard[]) => [
+	...new Set(scorecards.flatMap((scorecard) => Object.keys(scorecard.metrics))),
+];
+
+/** The groups with a value, and the Evaluators group of an experiment that has one, after Judge. */
 export function visibleGroups(
 	scorecards: readonly StrategyScorecard[],
+	evaluators: readonly StoredEvaluator[] = [],
 ): ScoreboardGroup[] {
-	return SCOREBOARD_GROUPS.map((group) => ({
-		...group,
-		columns: group.columns.filter((scoreColumn) =>
-			scorecards.some(
-				(scorecard) =>
-					columnValue(scoreColumn, summaryOf(scoreColumn, scorecard)) !== null,
+	const customGroup = customScoreboardGroup(
+		evaluators,
+		scoredMetricsOf(scorecards),
+	);
+	const groups = customGroup
+		? SCOREBOARD_GROUPS.flatMap((group) =>
+				group.id === JUDGE_GROUP_ID ? [group, customGroup] : [group],
+			)
+		: SCOREBOARD_GROUPS;
+	return groups
+		.map((group) => ({
+			...group,
+			columns: group.columns.filter((scoreColumn) =>
+				scorecards.some(
+					(scorecard) =>
+						columnValue(scoreColumn, summaryOf(scoreColumn, scorecard)) !==
+						null,
+				),
 			),
-		),
-	})).filter((group) => group.columns.length > 0);
+		}))
+		.filter((group) => group.columns.length > 0);
 }

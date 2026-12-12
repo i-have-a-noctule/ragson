@@ -7,8 +7,10 @@ import type {
 } from "./experiment-types";
 import {
 	enrichmentView,
+	evaluatorRowsOf,
 	filterQuestionRows,
 	inspectedRun,
+	NOT_APPLICABLE_TEXT,
 	orderQuestionRows,
 	type QuestionRow,
 	questionRows,
@@ -308,4 +310,34 @@ test("the enrichment view lists each technique with what it searched", () => {
 	expect(view?.isRouteWidened).toBe(true);
 	expect(view?.milliseconds).toBe(420);
 	expect(enrichmentView(result)).toBeNull();
+});
+
+test("evaluator rows show a percentage, a neutral not applicable and an error", () => {
+	const run = {
+		...judgedRun("a"),
+		evaluation: {
+			passed: true,
+			gates: [],
+			evaluation_errors: [],
+			flagged_spans: [],
+			unsupported_figures: [],
+			custom_metrics: {
+				"custom:concise": 0.75,
+				"custom:needs_reference": null,
+				"custom:broken": null,
+			},
+			custom_metric_reasons: {
+				"custom:needs_reference": "Not applicable: the case has no category.",
+			},
+			custom_metric_errors: { "custom:broken": "decision request failed" },
+		},
+	};
+
+	expect(
+		evaluatorRowsOf(run, []).map((row) => [row.label, row.text, row.error]),
+	).toEqual([
+		["concise", "75%", null],
+		["needs_reference", NOT_APPLICABLE_TEXT, null],
+		["broken", NOT_APPLICABLE_TEXT, "decision request failed"],
+	]);
 });

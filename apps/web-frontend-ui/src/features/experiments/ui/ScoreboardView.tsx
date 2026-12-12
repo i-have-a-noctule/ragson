@@ -20,6 +20,7 @@ import {
 	TableRow,
 } from "@/shared/ui/table";
 import { contenderLabelOf } from "../model/contender-labels";
+import { evaluatorsOf } from "../model/custom-metrics";
 import type { Experiment, MetricSummary } from "../model/experiment-types";
 import {
 	bestContenderOf,
@@ -93,7 +94,7 @@ export function ScoreboardView({
 }) {
 	const directory = useStrategyDirectory();
 	const scorecards = experiment.scorecards ?? [];
-	const groups = visibleGroups(scorecards);
+	const groups = visibleGroups(scorecards, evaluatorsOf(experiment));
 	if (groups.length === 0)
 		return (
 			<EmptyState icon={ListOrderedIcon} title="No scores yet">

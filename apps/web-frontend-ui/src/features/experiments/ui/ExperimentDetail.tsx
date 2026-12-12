@@ -35,6 +35,12 @@ import {
 	useExperiments,
 } from "../api/experiment-queries";
 import { contenderNamesOf } from "../model/contender-labels";
+import {
+	customMetricLabel,
+	evaluatorOfMetric,
+	evaluatorsOf,
+	isCustomMetric,
+} from "../model/custom-metrics";
 import type { ExperimentDetailSearch } from "../model/experiment-detail-search";
 import {
 	EXPERIMENT_STATUS_PILLS,
@@ -438,9 +444,27 @@ export function ExperimentDetail({
 			</ResultTabs>
 			<MetricExplainerDrawer
 				topic={
-					search.explain === undefined || isOtherDrawerOpen
+					search.explain === undefined ||
+					isOtherDrawerOpen ||
+					isCustomMetric(search.explain)
 						? null
 						: explainedTopicOf(search.explain)
+				}
+				customMetric={
+					search.explain !== undefined &&
+					!isOtherDrawerOpen &&
+					isCustomMetric(search.explain)
+						? {
+								label: customMetricLabel(
+									search.explain,
+									evaluatorsOf(experiment),
+								),
+								evaluator: evaluatorOfMetric(
+									search.explain,
+									evaluatorsOf(experiment),
+								),
+							}
+						: null
 				}
 				onTopicChange={openExplainer}
 				onClose={() => updateSearch({ explain: undefined })}

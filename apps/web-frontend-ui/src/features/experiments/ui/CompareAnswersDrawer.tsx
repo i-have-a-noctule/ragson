@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import type { StoredEvaluator } from "@/features/evaluators";
 import { formatCost, formatScore } from "@/shared/lib/format";
 import { Button } from "@/shared/ui/button";
 import {
@@ -17,6 +18,7 @@ import {
 	DocumentIcon,
 	GaugeIcon,
 	type IconComponent,
+	ListChecksIcon,
 	ListTreeIcon,
 	MessageSquareIcon,
 	ScaleIcon,
@@ -104,6 +106,15 @@ function RunDetails({ inspected }: { inspected: InspectedRun }) {
 				<div className="inspector-part">
 					<DetailHeading icon={ScaleIcon}>Judge</DetailHeading>
 					<ScoreRows rows={inspected.judgeRows} />
+				</div>
+			)}
+			{inspected.evaluatorRows.length > 0 && (
+				<div className="inspector-part">
+					<DetailHeading icon={ListChecksIcon}>Evaluators</DetailHeading>
+					<ScoreRows rows={inspected.evaluatorRows} />
+					<p className="hint">
+						Hover an evaluator for the reason of its score.
+					</p>
 				</div>
 			)}
 			{inspected.metricRows.length > 0 && (
@@ -245,6 +256,7 @@ interface CompareAnswersDrawerProps {
 	contenders: readonly Contender[];
 	names: ReadonlyMap<string, string>;
 	rule: ScoringRule;
+	evaluators: readonly StoredEvaluator[];
 	onClose: () => void;
 }
 
@@ -256,6 +268,7 @@ export function CompareAnswersDrawer({
 	contenders,
 	names,
 	rule,
+	evaluators,
 	onClose,
 }: CompareAnswersDrawerProps) {
 	const evaluationCase = caseResult?.case;
@@ -309,6 +322,7 @@ export function CompareAnswersDrawer({
 										caseResult,
 										contender.contender_id,
 										rule,
+										evaluators,
 									)}
 								/>
 							))}

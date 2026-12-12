@@ -71,3 +71,7 @@
 .evaluator-checklist .option {
 	width: 100%;
 }
+
+.setup-evaluator {
+	display: block;
+}
