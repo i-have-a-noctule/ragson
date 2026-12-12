@@ -18,7 +18,12 @@ from ragson_sdk.core.progress import ProgressListener, ProgressUpdate, ignore_pr
 from ragson_sdk.core.schemas import DEFAULT_INDEX_ID, ModelUsage, summed_usage
 from ragson_sdk.embedding_batches.base import EmbeddingBatchClient
 from ragson_sdk.embeddings.base import EmbeddingModel, uniform_dimensions
-from ragson_sdk.embeddings.schemas import EmbeddingRequest, EmbeddingVector
+from ragson_sdk.embeddings.errors import LateChunkingUnsupportedError
+from ragson_sdk.embeddings.schemas import (
+    EmbeddingRequest,
+    EmbeddingVector,
+    PassagesEmbeddingRequest,
+)
 from ragson_sdk.graph_stores.base import GraphStore
 from ragson_sdk.graph_stores.schemas import (
     GraphConceptHashesRequest,
@@ -37,6 +42,7 @@ from ragson_sdk.ingestion.errors import (
     EmbeddingModelMismatchError,
 )
 from ragson_sdk.ingestion.fingerprint import source_fingerprint
+from ragson_sdk.ingestion.late_chunking import documents_of, with_document_hashes
 from ragson_sdk.ingestion.provider_batch_embedding import ProviderBatchEmbedding
 from ragson_sdk.ingestion.schemas import (
     INGESTION_STEP_CHUNKING,
@@ -254,6 +260,12 @@ class IngestionPipeline:
     def embedding_model_name(self) -> str:
         return self._embedding_model.model_name
 
+    def ensure_can_embed(self, chunking: ChunkingConfig) -> None:
+        """Runs before anything is deleted, so a refused model leaves the old index in place."""
+        is_late = chunking.chunk_context is ChunkContextMode.LATE
+        if is_late and not self._embedding_model.supports_late_chunking:
+            raise LateChunkingUnsupportedError(model_name=self.embedding_model_name)
+
     @property
     def supports_provider_batch(self) -> bool:
         return self._provider_batch_embedding is not None
@@ -356,6 +368,7 @@ class IngestionPipeline:
             existing, self._lexical_store.describe_collection(lexical_collection), language
         )
         resolved_chunking = self._resolved_chunking(request, existing)
+        self.ensure_can_embed(resolved_chunking)
         logger.info(
             "ingestion_started",
             knowledge_base_id=request.knowledge_base_id,
@@ -400,6 +413,7 @@ class IngestionPipeline:
             stored_context_model=stored_context_model,
             stop_requested=stop_requested,
         )
+        embeds_by_document = resolved_chunking.chunk_context is ChunkContextMode.LATE
         if requires_rebuild:
             # After the chunking, so a chunk that the store refuses leaves the old index in place.
             self._delete_existing(
@@ -409,6 +423,7 @@ class IngestionPipeline:
             chunking_results,
             collection,
             rewrites_every_chunk=_has_outdated_record_format(existing),
+            rewrites_whole_documents=embeds_by_document,
         )
         if not requires_rebuild:
             self._clear_source_fingerprint(collection, existing)
@@ -421,6 +436,7 @@ class IngestionPipeline:
             language,
             progress,
             use_provider_batch=request.use_provider_batch,
+            embeds_by_document=embeds_by_document,
             stop_requested=stop_requested,
         )
         self._vector_store.delete_chunks(
@@ -530,6 +546,7 @@ class IngestionPipeline:
         collection: str,
         *,
         rewrites_every_chunk: bool,
+        rewrites_whole_documents: bool,
     ) -> ChunkDiff:
         with self._tracing.span(SpanRequest(name="ingest.chunk_diff")) as observation:
             fresh_chunks = tuple(chunk for result in chunking_results for chunk in result.chunks)
@@ -542,6 +559,12 @@ class IngestionPipeline:
                 for chunk in fresh_chunks
                 if rewrites_every_chunk or _differs(stored_chunks.get(chunk.chunk_id), chunk)
             )
+            if rewrites_whole_documents:
+                # A sync that stopped inside a document left it half written.
+                changed_paths = {chunk.concept_path for chunk in changed_chunks}
+                changed_chunks = tuple(
+                    chunk for chunk in fresh_chunks if chunk.concept_path in changed_paths
+                )
             fresh_chunk_ids = {chunk.chunk_id for chunk in fresh_chunks}
             stale_chunk_ids = tuple(sorted(set(stored_chunks) - fresh_chunk_ids))
             observation.update(
@@ -601,6 +624,8 @@ class IngestionPipeline:
                 )
             )
         self._ensure_store_accepts(chunking_results)
+        if chunking.chunk_context is ChunkContextMode.LATE:
+            return with_document_hashes(chunking_results)
         if chunking.chunk_context is not ChunkContextMode.CONTEXTUAL:
             return tuple(chunking_results)
         if self._chunk_context_writer is None:
@@ -661,6 +686,7 @@ class IngestionPipeline:
         progress: ProgressListener,
         *,
         use_provider_batch: bool,
+        embeds_by_document: bool,
         stop_requested: threading.Event | None,
     ) -> EmbeddedChunks:
         writer = _ChunkWriter(
@@ -674,6 +700,9 @@ class IngestionPipeline:
             expected_dimensions=stored_dimensions,
         )
         progress(ProgressUpdate(step=INGESTION_STEP_EMBEDDING, done=0, total=len(chunks)))
+        if embeds_by_document:
+            usage = self._write_by_document(writer, chunks)
+            return EmbeddedChunks(dimensions=writer.expected_dimensions, usage=usage)
         provider_batch_embedding = self._provider_batch_embedding if use_provider_batch else None
         usage = (
             self._write_provider_batches(
@@ -694,6 +723,24 @@ class IngestionPipeline:
         if provider_batch_embedding is not None:
             provider_batch_embedding.forget(collection)
         return EmbeddedChunks(dimensions=writer.expected_dimensions, usage=usage)
+
+    def _write_by_document(self, writer: "_ChunkWriter", chunks: Sequence[Chunk]) -> ModelUsage:
+        usage = ModelUsage()
+        for document_chunks in documents_of(chunks):
+            embedding = self._embedding_model.embed_passages(
+                PassagesEmbeddingRequest(
+                    passages=tuple(chunk.search_text for chunk in document_chunks)
+                )
+            )
+            batch_size = self._config.embed_batch_size
+            for chunk_batch, vector_batch in zip(
+                batched(document_chunks, batch_size),
+                batched(embedding.vectors, batch_size),
+                strict=True,
+            ):
+                writer.write(chunk_batch, vector_batch)
+            usage = usage.plus(embedding.usage)
+        return usage
 
     def _write_provider_batches(
         self,

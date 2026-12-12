@@ -7,6 +7,7 @@ from ragson_sdk.authoring.schemas import BundleComposerName
 from ragson_sdk.chunking.catalog import chunker_catalog
 from ragson_sdk.chunking.schemas import ChunkContextMode, ChunkerCatalog
 from ragson_sdk.embeddings.base import EmbeddingModel
+from ragson_sdk.embeddings.errors import LateChunkingUnsupportedError
 from ragson_sdk.graph_stores.base import GraphStore
 from ragson_sdk.ingestion.errors import IngestionError
 from ragson_sdk.ingestion.pipeline import IngestionPipeline
@@ -187,7 +188,7 @@ async def ingest_knowledge_base(
         )
     except UnknownKnowledgeBaseError as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
-    except (IngestionError, ChunkLimitExceededError) as error:
+    except (IngestionError, ChunkLimitExceededError, LateChunkingUnsupportedError) as error:
         logger.warning("ingestion_failed", knowledge_base_id=knowledge_base_id, error=str(error))
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
     except LocalModelNotDownloadedError as error:
@@ -281,6 +282,10 @@ async def build_knowledge_base_index(
         )
     except (IndexBuildInProgressError, VectorStoreNotDefaultError) as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
+    except LateChunkingUnsupportedError as error:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)
+        ) from error
     return IndexBuildSubmission(
         knowledge_base_id=knowledge_base_id,
         index_id=build.index_id,

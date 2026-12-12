@@ -89,6 +89,7 @@ class ChunkContextMode(StrEnum):
 
     NONE = "none"
     CONTEXTUAL = "contextual"
+    LATE = "late"
 
 
 class ChunkingParameters(FrozenModel):

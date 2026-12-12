@@ -60,15 +60,18 @@ UNEXPECTED_BUILD_FAILURE = "index build stopped by an unexpected error; see serv
 INTERRUPTED_BUILD_FAILURE = "index build stopped by a server shutdown; it resumes on the next start"
 BREADCRUMB_INDEX_SUFFIX = "-breadcrumb"
 ROWS_AS_TEXT_INDEX_SUFFIX = "-rows"
-CONTEXTUAL_INDEX_SUFFIX = "-contextual"
+CHUNK_CONTEXT_INDEX_SUFFIXES = {
+    ChunkContextMode.NONE: "",
+    ChunkContextMode.CONTEXTUAL: "-contextual",
+    ChunkContextMode.LATE: "-late",
+}
 
 
 def index_id_for(chunking: ChunkingConfig) -> str:
     chunker_index_id = _chunker_index_id(chunking)
     if chunking.tabular_strategy is TabularStrategy.ROWS_AS_TEXT:
         chunker_index_id = f"{chunker_index_id}{ROWS_AS_TEXT_INDEX_SUFFIX}"
-    if chunking.chunk_context is ChunkContextMode.CONTEXTUAL:
-        chunker_index_id = f"{chunker_index_id}{CONTEXTUAL_INDEX_SUFFIX}"
+    chunker_index_id = f"{chunker_index_id}{CHUNK_CONTEXT_INDEX_SUFFIXES[chunking.chunk_context]}"
     if chunking.include_breadcrumb:
         return f"{chunker_index_id}{BREADCRUMB_INDEX_SUFFIX}"
     return chunker_index_id
@@ -379,6 +382,7 @@ def start_index_build(
 ) -> IndexBuild:
     if request.replace_default and not target.is_active:
         raise VectorStoreNotDefaultError(connection_id=target.connection_id)
+    pipeline.ensure_can_embed(request.chunking)
     embedding_model = pipeline.embedding_model_name
     index_id = DEFAULT_INDEX_ID if request.replace_default else index_id_for(request.chunking)
     # The build key leaves the store out, so one index id builds in one store at a time.
