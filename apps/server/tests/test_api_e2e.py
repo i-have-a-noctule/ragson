@@ -25,7 +25,7 @@ from ragson_sdk.testing.language_models import FakeLanguageModel
 from ragson_sdk.testing.vector_stores import FakeVectorStore
 from ragson_sdk.tracing.noop import NoopTracingRuntime
 from ragson_sdk.vector_stores.naming import collection_name_for
-from ragson_sdk.vector_stores.schemas import VectorCollection
+from ragson_sdk.vector_stores.schemas import CollectionManifest, VectorCollection
 from ragson_server.api.experiments.dependencies import get_execution_for_selections
 from ragson_server.api.knowledge_bases.dependencies import (
     get_index_build_pipeline,
@@ -181,6 +181,10 @@ class UnreachableVectorStore(FakeVectorStore):
 
     @override
     def _describe_collection(self, collection: str) -> VectorCollection | None:
+        raise ConnectionError("Connection refused")
+
+    @override
+    def _read_manifest(self, collection: str) -> CollectionManifest | None:
         raise ConnectionError("Connection refused")
 
 
