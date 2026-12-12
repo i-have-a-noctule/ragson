@@ -8,6 +8,9 @@ from rag_sdk.evaluation.schemas import (
     AnswerJudgeName,
     AnswerJudgment,
     AnswerJudgmentRequest,
+    CustomEvaluationRequest,
+    CustomEvaluationResult,
+    CustomEvaluatorName,
     EvaluationEvidence,
     FlaggedSpan,
     GateName,
@@ -98,6 +101,34 @@ class AnswerJudge(ModelBackedComponent):
 
     @abstractmethod
     def _judge(self, request: AnswerJudgmentRequest) -> AnswerJudgment: ...
+
+
+class CustomEvaluator(ModelBackedComponent):
+    family: ClassVar[str] = "evaluation"
+    name: ClassVar[CustomEvaluatorName]
+
+    @final
+    def evaluate_answer(self, request: CustomEvaluationRequest) -> CustomEvaluationResult:
+        span = SpanRequest(
+            name=self.span_name("custom_evaluation"),
+            metadata={
+                "component": self.name,
+                "model": self.model_name,
+                "evaluator_id": request.evaluator.evaluator_id,
+            },
+        )
+        with self._tracing.span(span) as observation:
+            result = self._evaluate_answer(request)
+            observation.update(
+                ObservationUpdate(
+                    metadata={"score": result.score},
+                    usage=observation_usage(result.usage) if result.usage else None,
+                )
+            )
+            return result
+
+    @abstractmethod
+    def _evaluate_answer(self, request: CustomEvaluationRequest) -> CustomEvaluationResult: ...
 
 
 class Metric(Component):
