@@ -20,6 +20,8 @@ const color = (name: string, file: string): Logo => ({ name, file: `/logos/${fil
 
 export const LOGOS = {
 	openai: mono("OpenAI", "openai"),
+	// The mark of TypeSafe AI, from typesafe.ai/blog/introducing-system-one-models-and-jev.
+	jev: mono("Jev", "jev"),
 	anthropic: mono("Anthropic", "anthropic"),
 	claude: color("Claude", "claude"),
 	gemini: color("Google Gemini", "gemini"),
@@ -80,7 +82,8 @@ export function logoHtml(key: LogoKey, className = ""): string {
  * catalogs/provider_catalog.py), with its display names and in its order. A type with no official
  * mark in public/logos shows a Ragson icon instead.
  */
-export const PROVIDERS: readonly { label: string; logo?: LogoKey; icon?: IconName }[] = [
+/** The model providers of the server catalog. `endpoint` marks a connection type that is not one vendor. */
+export const PROVIDERS: readonly { label: string; logo?: LogoKey; icon?: IconName; endpoint?: true }[] = [
 	{ label: "OpenRouter", logo: "openrouter" },
 	{ label: "Vercel AI Gateway", logo: "vercel" },
 	{ label: "OpenAI", logo: "openai" },
@@ -97,15 +100,15 @@ export const PROVIDERS: readonly { label: string; logo?: LogoKey; icon?: IconNam
 	{ label: "Cohere", logo: "cohere" },
 	{ label: "Jina AI", logo: "jina" },
 	{ label: "Voyage AI", logo: "voyage" },
-	{ label: "JEV by TypeSafe", icon: "scale" },
+	{ label: "Jev", logo: "jev" },
 	{ label: "Azure OpenAI", logo: "azureOpenai" },
 	{ label: "Azure AI Foundry", logo: "azureAi" },
 	{ label: "AWS Bedrock", logo: "bedrock" },
 	{ label: "Google Vertex AI", logo: "vertexAi" },
 	{ label: "Ollama", logo: "ollama" },
-	{ label: "OpenAI-compatible", icon: "cloud" },
-	{ label: "Anthropic-compatible", icon: "cloud" },
-	{ label: "Local (sentence-transformers)", logo: "huggingFace" },
+	{ label: "OpenAI-compatible", icon: "cloud", endpoint: true },
+	{ label: "Anthropic-compatible", icon: "cloud", endpoint: true },
+	{ label: "Local (sentence-transformers)", logo: "huggingFace", endpoint: true },
 ];
 
 export const STORES: readonly { key: LogoKey; label: string; role: string }[] = [
