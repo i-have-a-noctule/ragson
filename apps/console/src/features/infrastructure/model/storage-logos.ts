@@ -17,9 +17,13 @@ export const STORAGE_LOGOS: Record<InfrastructureType, BrandLogoAsset> = {
 	pgvector: color("postgresql"),
 	weaviate: color("weaviate"),
 	pinecone: mono("pinecone"),
+	elasticsearch: color("elasticsearch"),
+	opensearch: color("opensearch"),
 	sqlite: mono("sqlite"),
 	postgres: color("postgresql"),
 	neo4j: color("neo4j"),
 	memgraph: color("memgraph"),
 	sqlite_fts5: mono("sqlite"),
+	elasticsearch_bm25: color("elasticsearch"),
+	opensearch_bm25: color("opensearch"),
 };

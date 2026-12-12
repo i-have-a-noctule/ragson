@@ -37,6 +37,51 @@ def _field(
     )
 
 
+_ELASTICSEARCH_FIELDS = (
+    _field(
+        "url",
+        "URL",
+        URL,
+        required=True,
+        environment_variable="ELASTICSEARCH_URL",
+        placeholder="http://localhost:9200",
+    ),
+    _field(
+        "api_key", "API key", SECRET, required=False, environment_variable="ELASTICSEARCH_API_KEY"
+    ),
+    _field("user", "User", TEXT, required=False, environment_variable="ELASTICSEARCH_USER"),
+    _field(
+        "password",
+        "Password",
+        SECRET,
+        required=False,
+        environment_variable="ELASTICSEARCH_PASSWORD",
+    ),
+)
+
+_OPENSEARCH_FIELDS = (
+    _field(
+        "url",
+        "URL",
+        URL,
+        required=True,
+        environment_variable="OPENSEARCH_URL",
+        placeholder="http://localhost:9201",
+    ),
+    _field("user", "User", TEXT, required=False, environment_variable="OPENSEARCH_USER"),
+    _field(
+        "password",
+        "Password",
+        SECRET,
+        required=False,
+        environment_variable="OPENSEARCH_PASSWORD",
+    ),
+)
+
+# The only environment connection of a kind becomes its default, so the URL of a search engine
+# alone must not move BM25 away from SQLite FTS5.
+_LEXICAL_STORE_CHOICE = "LEXICAL_STORE_CONNECTION_ID"
+
 _INFRASTRUCTURE_SPECS = (
     InfrastructureTypeSpec(
         infrastructure_type=InfrastructureType.CHROMA,
@@ -178,6 +223,26 @@ _INFRASTRUCTURE_SPECS = (
         server_product="Pinecone",
     ),
     InfrastructureTypeSpec(
+        infrastructure_type=InfrastructureType.ELASTICSEARCH,
+        kind=InfrastructureKind.VECTOR_STORE,
+        display_name="Elasticsearch",
+        credential_fields=_ELASTICSEARCH_FIELDS,
+        environment_activation_variable_sets=(("ELASTICSEARCH_URL",),),
+        documentation_url="https://www.elastic.co/docs/solutions/search/vector",
+        server_product="Elasticsearch",
+        minimum_server_version="9.2",
+    ),
+    InfrastructureTypeSpec(
+        infrastructure_type=InfrastructureType.OPENSEARCH,
+        kind=InfrastructureKind.VECTOR_STORE,
+        display_name="OpenSearch",
+        credential_fields=_OPENSEARCH_FIELDS,
+        environment_activation_variable_sets=(("OPENSEARCH_URL",),),
+        documentation_url="https://docs.opensearch.org/latest/vector-search/",
+        server_product="OpenSearch",
+        minimum_server_version="3.0",
+    ),
+    InfrastructureTypeSpec(
         infrastructure_type=InfrastructureType.SQLITE,
         kind=InfrastructureKind.DATABASE,
         display_name="SQLite",
@@ -294,6 +359,26 @@ _INFRASTRUCTURE_SPECS = (
         documentation_url="https://www.sqlite.org/fts5.html",
         server_product="SQLite FTS5",
         minimum_server_version="3.27",
+    ),
+    InfrastructureTypeSpec(
+        infrastructure_type=InfrastructureType.ELASTICSEARCH_BM25,
+        kind=InfrastructureKind.LEXICAL_STORE,
+        display_name="Elasticsearch BM25",
+        credential_fields=_ELASTICSEARCH_FIELDS,
+        environment_activation_variable_sets=(("ELASTICSEARCH_URL", _LEXICAL_STORE_CHOICE),),
+        documentation_url="https://www.elastic.co/docs/solutions/search/full-text",
+        server_product="Elasticsearch",
+        minimum_server_version="9.2",
+    ),
+    InfrastructureTypeSpec(
+        infrastructure_type=InfrastructureType.OPENSEARCH_BM25,
+        kind=InfrastructureKind.LEXICAL_STORE,
+        display_name="OpenSearch BM25",
+        credential_fields=_OPENSEARCH_FIELDS,
+        environment_activation_variable_sets=(("OPENSEARCH_URL", _LEXICAL_STORE_CHOICE),),
+        documentation_url="https://docs.opensearch.org/latest/search-plugins/",
+        server_product="OpenSearch",
+        minimum_server_version="3.0",
     ),
 )
 

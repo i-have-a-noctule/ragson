@@ -135,6 +135,29 @@ def _build_vector_store(
                 index_prefix=credentials.value("index_prefix") or DEFAULT_PINECONE_INDEX_PREFIX,
                 tracing=tracing,
             )
+        case InfrastructureType.ELASTICSEARCH:
+            from ragson_sdk.integrations.elasticsearch.vector_store import (  # noqa: PLC0415
+                ElasticsearchVectorStore,
+            )
+
+            return ElasticsearchVectorStore(
+                url=_required_value(credentials, "url"),
+                api_key=credentials.value("api_key"),
+                user=credentials.value("user"),
+                password=credentials.value("password"),
+                tracing=tracing,
+            )
+        case InfrastructureType.OPENSEARCH:
+            from ragson_sdk.integrations.opensearch.vector_store import (  # noqa: PLC0415
+                OpenSearchVectorStore,
+            )
+
+            return OpenSearchVectorStore(
+                url=_required_value(credentials, "url"),
+                user=credentials.value("user"),
+                password=credentials.value("password"),
+                tracing=tracing,
+            )
         case _:
             raise _unsupported_kind(credentials, InfrastructureKind.VECTOR_STORE)
 
@@ -203,6 +226,29 @@ def _build_lexical_store(
 
             return SqliteFts5LexicalStore(
                 database_path=Path(_required_value(credentials, "path")), tracing=tracing
+            )
+        case InfrastructureType.ELASTICSEARCH_BM25:
+            from ragson_sdk.integrations.elasticsearch.lexical_store import (  # noqa: PLC0415
+                ElasticsearchLexicalStore,
+            )
+
+            return ElasticsearchLexicalStore(
+                url=_required_value(credentials, "url"),
+                api_key=credentials.value("api_key"),
+                user=credentials.value("user"),
+                password=credentials.value("password"),
+                tracing=tracing,
+            )
+        case InfrastructureType.OPENSEARCH_BM25:
+            from ragson_sdk.integrations.opensearch.lexical_store import (  # noqa: PLC0415
+                OpenSearchLexicalStore,
+            )
+
+            return OpenSearchLexicalStore(
+                url=_required_value(credentials, "url"),
+                user=credentials.value("user"),
+                password=credentials.value("password"),
+                tracing=tracing,
             )
         case _:
             raise _unsupported_kind(credentials, InfrastructureKind.LEXICAL_STORE)

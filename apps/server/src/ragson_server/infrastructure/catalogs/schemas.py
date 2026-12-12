@@ -56,11 +56,15 @@ class InfrastructureType(StrEnum):
     PGVECTOR = "pgvector"
     WEAVIATE = "weaviate"
     PINECONE = "pinecone"
+    ELASTICSEARCH = "elasticsearch"
+    OPENSEARCH = "opensearch"
     SQLITE = "sqlite"
     POSTGRES = "postgres"
     NEO4J = "neo4j"
     MEMGRAPH = "memgraph"
     SQLITE_FTS5 = "sqlite_fts5"
+    ELASTICSEARCH_BM25 = "elasticsearch_bm25"
+    OPENSEARCH_BM25 = "opensearch_bm25"
 
 
 class InfrastructureKind(StrEnum):

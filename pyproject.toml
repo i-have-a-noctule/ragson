@@ -104,6 +104,9 @@ ban-relative-imports = "all"
 "apps/server/src/ragson_server/application/strategies/factory.py" = [
     "PLR0911", # one return per strategy in an exhaustive match
 ]
+"apps/server/src/ragson_server/application/infrastructure/factory.py" = [
+    "PLR0911", # one return per store type in an exhaustive match
+]
 
 [tool.ruff.lint.isort]
 known-first-party = ["ragson_sdk", "ragson_server", "ragson_cli"]

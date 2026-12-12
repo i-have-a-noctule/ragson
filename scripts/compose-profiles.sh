@@ -10,6 +10,8 @@ LOCAL_ADDRESS='^([a-z]+://)?(localhost|127\.0\.0\.1)([:/]|$)'
 OPTIONAL_STORES=(
 	"CHROMA_HOST|chroma|CHROMA_HOST=chroma CHROMA_PORT=8000"
 	"WEAVIATE_URL|weaviate|WEAVIATE_URL=http://weaviate:8080"
+	"ELASTICSEARCH_URL|elasticsearch|ELASTICSEARCH_URL=http://elasticsearch:9200"
+	"OPENSEARCH_URL|opensearch|OPENSEARCH_URL=http://opensearch:9200"
 )
 
 value_of() {

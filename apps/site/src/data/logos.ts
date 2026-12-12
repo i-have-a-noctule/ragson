@@ -55,6 +55,8 @@ export const LOGOS = {
 	postgresql: color("PostgreSQL", "postgresql"),
 	weaviate: color("Weaviate", "weaviate"),
 	pinecone: mono("Pinecone", "pinecone"),
+	elasticsearch: color("Elasticsearch", "elasticsearch"),
+	opensearch: color("OpenSearch", "opensearch"),
 	sqlite: mono("SQLite", "sqlite"),
 	neo4j: color("Neo4j", "neo4j"),
 	memgraph: color("Memgraph", "memgraph"),
@@ -117,8 +119,12 @@ export const STORES: readonly { key: LogoKey; label: string; role: string }[] = 
 	{ key: "postgresql", label: "pgvector", role: "Vector" },
 	{ key: "weaviate", label: "Weaviate", role: "Vector" },
 	{ key: "pinecone", label: "Pinecone", role: "Vector" },
+	{ key: "elasticsearch", label: "Elasticsearch", role: "Vector" },
+	{ key: "opensearch", label: "OpenSearch", role: "Vector" },
 	{ key: "memgraph", label: "Memgraph", role: "Graph" },
 	{ key: "neo4j", label: "Neo4j", role: "Graph" },
 	{ key: "sqlite", label: "SQLite FTS5", role: "BM25" },
+	{ key: "elasticsearch", label: "Elasticsearch BM25", role: "BM25" },
+	{ key: "opensearch", label: "OpenSearch BM25", role: "BM25" },
 ];
 

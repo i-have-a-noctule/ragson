@@ -73,6 +73,46 @@ services:
       timeout: 5s
       retries: 10
 
+  # Security is off in both search engines because their ports are bound to this machine.
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.6.0
+    container_name: rag-elasticsearch
+    profiles: ["elasticsearch"]
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+    ports:
+      - "127.0.0.1:9200:9200"
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:9200/_cluster/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
+  opensearch:
+    image: opensearchproject/opensearch:3.10.1
+    container_name: rag-opensearch
+    profiles: ["opensearch"]
+    environment:
+      discovery.type: single-node
+      DISABLE_SECURITY_PLUGIN: "true"
+      OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m
+    ports:
+      # Host port 9201: Elasticsearch owns 9200.
+      - "127.0.0.1:9201:9200"
+    volumes:
+      - opensearch_data:/usr/share/opensearch/data
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:9200/_cluster/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
   # The default app database, and the pgvector store, on port 5433.
   postgres-app:
     image: pgvector/pgvector:pg17
@@ -112,6 +152,8 @@ services:
       POSTGRES_DATABASE_URL: postgresql://rag:ragpassword123@postgres-app:5432/rag
       DATABASE_CONNECTION_ID: env:postgres
       WEAVIATE_URL: ${WEAVIATE_URL:-}
+      ELASTICSEARCH_URL: ${ELASTICSEARCH_URL:-}
+      OPENSEARCH_URL: ${OPENSEARCH_URL:-}
       # The first origin is the one the setup banner prints.
       TRUSTED_ORIGINS: '["http://localhost:8080","http://127.0.0.1:8080"]'
       MCP_STATUS_URL: http://mcp:8765
@@ -166,4 +208,6 @@ volumes:
   chroma_data:
   qdrant_data:
   weaviate_data:
+  elasticsearch_data:
+  opensearch_data:
   postgres_app_data:
