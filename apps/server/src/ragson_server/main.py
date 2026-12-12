@@ -5,6 +5,7 @@ from starlette.status import HTTP_503_SERVICE_UNAVAILABLE
 from ragson_sdk.core.errors import ManagedClientOperationError
 from ragson_server.api.auth.dependencies import require_admin
 from ragson_server.api.auth.router import router as auth_router
+from ragson_server.api.evaluators.judge_router import router as judge_prompts_router
 from ragson_server.api.evaluators.router import router as evaluators_router
 from ragson_server.api.experiments.router import router as experiments_router
 from ragson_server.api.health import health_router
@@ -33,6 +34,8 @@ CONSOLE_ROUTERS = (
     providers_router,
     infrastructure_router,
     prompts_router,
+    # Before the evaluators, whose /evaluators/{evaluator_id} also matches /evaluators/judge.
+    judge_prompts_router,
     evaluators_router,
     mcp_router,
 )

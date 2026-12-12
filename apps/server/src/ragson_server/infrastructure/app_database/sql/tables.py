@@ -119,6 +119,16 @@ SAVED_EVALUATORS = Table(
     Column("updated_at", Text, nullable=False),
 )
 
+JUDGE_PROMPTS = Table(
+    "judge_prompts",
+    METADATA,
+    Column("criterion", Text, primary_key=True),
+    Column("instructions", Text, nullable=False),
+    Column("pass_criterion", Text, nullable=False),
+    Column("fail_criterion", Text, nullable=False),
+    Column("updated_at", Text, nullable=False),
+)
+
 LEGACY_METADATA = MetaData()
 
 LEGACY_EVALUATION_DATASETS = Table(

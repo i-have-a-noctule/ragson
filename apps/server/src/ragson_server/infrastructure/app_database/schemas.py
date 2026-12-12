@@ -6,6 +6,7 @@ from pydantic import AliasChoices, Field, field_validator, model_validator
 
 from ragson_sdk.chunking.schemas import ChunkingConfig
 from ragson_sdk.core.schemas import FrozenModel, ModelUsage
+from ragson_sdk.evaluation.schemas import JudgePrompt
 from ragson_sdk.strategies.schemas import RETIRED_STRATEGY_NAMES, StrategyName
 
 MAXIMUM_TESTSET_CASES = 1000
@@ -202,4 +203,9 @@ class SavedEvaluatorRecord(FrozenModel):
     pass_criterion: str
     fail_criterion: str
     created_at: datetime
+    updated_at: datetime
+
+
+class SavedJudgePromptRecord(FrozenModel):
+    prompt: JudgePrompt
     updated_at: datetime

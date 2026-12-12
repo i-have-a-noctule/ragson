@@ -83,6 +83,7 @@ class AppDataCopyCounts(FrozenModel):
     experiments_copied: int = 0
     prompts_copied: int = 0
     evaluators_copied: int = 0
+    judge_prompts_copied: int = 0
 
 
 class DatabaseCopyStatus(FrozenModel):
@@ -93,6 +94,7 @@ class DatabaseCopyStatus(FrozenModel):
     experiments_copied: int = 0
     prompts_copied: int = 0
     evaluators_copied: int = 0
+    judge_prompts_copied: int = 0
     error: str | None = None
     started_at: datetime
     finished_at: datetime | None = None

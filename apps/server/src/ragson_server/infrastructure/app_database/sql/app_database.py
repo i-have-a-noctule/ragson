@@ -14,6 +14,7 @@ from ragson_server.infrastructure.app_database.sql.app_settings import SqlAppSet
 from ragson_server.infrastructure.app_database.sql.evaluators import SqlEvaluatorStore
 from ragson_server.infrastructure.app_database.sql.experiments import SqlExperimentStore
 from ragson_server.infrastructure.app_database.sql.index_builds import SqlIndexBuildResumeStore
+from ragson_server.infrastructure.app_database.sql.judge_prompts import SqlJudgePromptStore
 from ragson_server.infrastructure.app_database.sql.mcp_clients import SqlMcpClientStore
 from ragson_server.infrastructure.app_database.sql.migrations import migrate_sql_app_database
 from ragson_server.infrastructure.app_database.sql.prompts import SqlPromptStore
@@ -59,6 +60,7 @@ class SqlAppDatabase(AppDatabase):
         self._app_settings = SqlAppSettingStore(engine=engine)
         self._prompts = SqlPromptStore(engine=engine)
         self._evaluators = SqlEvaluatorStore(engine=engine)
+        self._judge_prompts = SqlJudgePromptStore(engine=engine)
 
     @classmethod
     def for_sqlite(
@@ -123,6 +125,11 @@ class SqlAppDatabase(AppDatabase):
     @override
     def evaluators(self) -> SqlEvaluatorStore:
         return self._evaluators
+
+    @property
+    @override
+    def judge_prompts(self) -> SqlJudgePromptStore:
+        return self._judge_prompts
 
     @override
     def _ping(self) -> bool:

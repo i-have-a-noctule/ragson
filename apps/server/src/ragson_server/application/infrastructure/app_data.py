@@ -23,4 +23,7 @@ def copy_app_data(source: AppDatabase, target: AppDatabase) -> AppDataCopyCounts
         experiments_copied=_copy_all(source.experiments.iter_all(), target.experiments.save),
         prompts_copied=_copy_all(iter(source.prompts.list_all()), target.prompts.save),
         evaluators_copied=_copy_all(iter(source.evaluators.list_all()), target.evaluators.save),
+        judge_prompts_copied=_copy_all(
+            iter(source.judge_prompts.list_all()), target.judge_prompts.save
+        ),
     )
