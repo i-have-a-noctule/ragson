@@ -20,6 +20,7 @@ export const STORAGE_LOGOS: Record<InfrastructureType, BrandLogoAsset> = {
 	elasticsearch: color("elasticsearch"),
 	opensearch: color("opensearch"),
 	milvus: color("milvus"),
+	lancedb: mono("lancedb"),
 	sqlite: mono("sqlite"),
 	postgres: color("postgresql"),
 	neo4j: color("neo4j"),

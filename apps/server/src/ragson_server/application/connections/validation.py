@@ -6,6 +6,10 @@ from ragson_server.infrastructure.connections.credentials import (
     parse_service_account_credentials,
     validate_api_base,
 )
+from ragson_server.infrastructure.connections.embedded_folders import (
+    EMBEDDED_FOLDER_FIELD,
+    validated_folder_name,
+)
 from ragson_server.infrastructure.connections.errors import InvalidConnectionConfigurationError
 from ragson_server.infrastructure.connections.schemas import (
     ConnectionTypeSpec,
@@ -23,6 +27,8 @@ def _validated_setting_value(field_spec: CredentialFieldSpec, trimmed_value: str
         return normalized_model_ids(trimmed_value)
     if field_spec.kind is CredentialFieldKind.MODEL_PRICES:
         return normalized_model_prices(trimmed_value)
+    if field_spec.name == EMBEDDED_FOLDER_FIELD:
+        return validated_folder_name(trimmed_value)
     is_invalid_number = field_spec.name in NUMERIC_SETTING_NAMES and not trimmed_value.isdigit()
     if is_invalid_number:
         raise InvalidConnectionConfigurationError(f"'{field_spec.name}' must be a whole number")

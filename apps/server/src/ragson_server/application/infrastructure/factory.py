@@ -26,6 +26,10 @@ from ragson_server.infrastructure.catalogs.schemas import (
     InfrastructureKind,
     InfrastructureType,
 )
+from ragson_server.infrastructure.connections.embedded_folders import (
+    EMBEDDED_FOLDER_FIELD,
+    embedded_store_path,
+)
 from ragson_server.infrastructure.connections.errors import (
     InvalidConnectionConfigurationError,
     UnknownConnectionError,
@@ -70,6 +74,13 @@ def _port_value(credentials: InfrastructureCredentials, field_name: str, default
             f"{credentials.connection.connection_id} has a non-numeric {field_name}"
         )
     return int(configured_port)
+
+
+def _embedded_store_path(credentials: InfrastructureCredentials) -> Path:
+    return embedded_store_path(
+        credentials.connection.infrastructure_type.value,
+        _required_value(credentials, EMBEDDED_FOLDER_FIELD),
+    )
 
 
 def _unsupported_kind(
@@ -168,6 +179,12 @@ def _build_vector_store(
                 token=credentials.value("token"),
                 tracing=tracing,
             )
+        case InfrastructureType.LANCEDB:
+            from ragson_sdk.integrations.lancedb.vector_store import (  # noqa: PLC0415
+                LanceDbVectorStore,
+            )
+
+            return LanceDbVectorStore(directory=_embedded_store_path(credentials), tracing=tracing)
         case _:
             raise _unsupported_kind(credentials, InfrastructureKind.VECTOR_STORE)
 

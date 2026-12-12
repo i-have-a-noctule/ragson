@@ -59,6 +59,7 @@ class InfrastructureType(StrEnum):
     ELASTICSEARCH = "elasticsearch"
     OPENSEARCH = "opensearch"
     MILVUS = "milvus"
+    LANCEDB = "lancedb"
     SQLITE = "sqlite"
     POSTGRES = "postgres"
     NEO4J = "neo4j"

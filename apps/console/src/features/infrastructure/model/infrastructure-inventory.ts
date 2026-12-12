@@ -99,7 +99,13 @@ export function otherConnectionsLabel(
 		: connectionsLabel;
 }
 
-const ADDRESS_SETTINGS = ["url", "uri", "database_url", "path"] as const;
+const ADDRESS_SETTINGS = [
+	"url",
+	"uri",
+	"database_url",
+	"path",
+	"folder",
+] as const;
 
 export function connectionAddress(
 	settings: Record<string, string>,

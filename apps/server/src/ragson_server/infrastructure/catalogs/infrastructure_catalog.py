@@ -6,6 +6,7 @@ from ragson_server.infrastructure.catalogs.schemas import (
     InfrastructureType,
     InfrastructureTypeSpec,
 )
+from ragson_server.infrastructure.connections.embedded_folders import EMBEDDED_FOLDER_FIELD
 from ragson_server.infrastructure.connections.errors import UnknownConnectionTypeError
 from ragson_server.infrastructure.connections.schemas import (
     CredentialFieldKind,
@@ -262,6 +263,25 @@ _INFRASTRUCTURE_SPECS = (
         documentation_url="https://milvus.io/docs",
         server_product="Milvus",
         minimum_server_version="3.0",
+    ),
+    InfrastructureTypeSpec(
+        infrastructure_type=InfrastructureType.LANCEDB,
+        kind=InfrastructureKind.VECTOR_STORE,
+        display_name="LanceDB",
+        credential_fields=(
+            _field(
+                EMBEDDED_FOLDER_FIELD,
+                "Folder",
+                TEXT,
+                required=True,
+                environment_variable="LANCEDB_FOLDER",
+                placeholder="lancedb",
+            ),
+        ),
+        environment_activation_variable_sets=(("LANCEDB_FOLDER",),),
+        documentation_url="https://docs.lancedb.com/",
+        server_product="LanceDB",
+        minimum_server_version="0.42",
     ),
     InfrastructureTypeSpec(
         infrastructure_type=InfrastructureType.SQLITE,

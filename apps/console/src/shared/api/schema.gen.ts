@@ -3500,7 +3500,7 @@ export interface components {
          * InfrastructureType
          * @enum {string}
          */
-        InfrastructureType: "chroma" | "qdrant" | "pgvector" | "weaviate" | "pinecone" | "elasticsearch" | "opensearch" | "milvus" | "sqlite" | "postgres" | "neo4j" | "memgraph" | "sqlite_fts5" | "elasticsearch_bm25" | "opensearch_bm25";
+        InfrastructureType: "chroma" | "qdrant" | "pgvector" | "weaviate" | "pinecone" | "elasticsearch" | "opensearch" | "milvus" | "lancedb" | "sqlite" | "postgres" | "neo4j" | "memgraph" | "sqlite_fts5" | "elasticsearch_bm25" | "opensearch_bm25";
         /** InfrastructureTypeView */
         InfrastructureTypeView: {
             /** Credential Fields */
