@@ -95,7 +95,7 @@ class Settings(BaseSettings):
     chunk_overlap_chars: int = 200
 
     hallucination_detector_model: str = "KRLabsOrg/lettucedect-v2-mmbert-base"
-    evaluation_testsets_directory: Path = Path("./evaluation_testsets")
+    evaluation_testsets_directory: Path = Path("./examples/testsets")
     history_database_path: Path = Path("./data/rag.sqlite3")
     lexical_store_path: Path = Path("./data/lexical.sqlite3")
     evaluation_maximum_hallucinated_fraction: float = Field(default=0.1, ge=0.0, le=1.0)

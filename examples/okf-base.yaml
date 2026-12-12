@@ -1,9 +1,9 @@
 okf_version: "0.2"
 
 base:
-  name: rag-backend knowledge bases
+  name: Ragson example knowledge bases
   roots:
-    - path: knowledge_bases/noctule_corp
+    - path: knowledge_bases/demo_noctule_corp
   reserved_files:
     index: index.md
     log: log.md

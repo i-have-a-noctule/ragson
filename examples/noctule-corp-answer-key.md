@@ -1,11 +1,11 @@
 # Noctule Corp evaluation questions
 
-Answer key for the `demo_noctule_corp` knowledge base in `knowledge_bases/demo_noctule_corp`. Every answer
+Answer key for the `demo_noctule_corp` knowledge base in `examples/knowledge_bases/demo_noctule_corp`. Every answer
 below is invented and exists only in that bundle, so a model answering without retrieval should get
 these wrong or refuse. Use it to compare strategies with `POST /rag/batch`.
 
 The machine-readable copy that `POST /evaluations` runs is
-`evaluation_testsets/demo_noctule_corp.json` (testset `demo_noctule_corp`); keep both in sync when a
+`examples/testsets/demo_noctule_corp.json` (testset `demo_noctule_corp`); keep both in sync when a
 question changes. Column `#` is the number in the case id (`noctule-<#>`).
 
 Column "Category" is the category of the case in the testset:

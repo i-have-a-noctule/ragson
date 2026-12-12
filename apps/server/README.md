@@ -89,7 +89,7 @@ Notas:
 ## Puesta en marcha
 
 Requisitos: Python 3.12+, uv, Docker. Todos los comandos se ejecutan desde la raíz del
-monorepo (allí viven `.env`, `data/` y `evaluation_testsets/`).
+monorepo (allí viven `.env`, `data/` y `examples/`).
 
 ```bash
 make infra-up                        # Neo4j (7474/7687) + Chroma (8010)
@@ -158,7 +158,7 @@ Un contendiente hereda las `providers` compartidas rol a rol: solo cambia los ro
 indica. `decision` (el juez de correctness) solo se elige en las compartidas, nunca por
 contendiente, así que todos los contendientes se juzgan con el mismo modelo.
 
-Los testsets viven en `evaluation_testsets/{testset_id}.json` (`EVALUATION_TESTSETS_DIRECTORY`).
+Los testsets de ejemplo viven en `examples/testsets/{testset_id}.json` (`EVALUATION_TESTSETS_DIRECTORY`).
 `calibration` sirve para fijar los umbrales: muestra cuántas veces cada gate coincide con
 Jev y, por señal, el AUROC y el umbral que mejor separa respuestas correctas de incorrectas.
 
@@ -194,7 +194,7 @@ latencia, tokens, evaluación y scorecards. `POST /rag/execute` no guarda nada: 
 puntúa su traza en segundo plano.
 
 - Con `builtin:sqlite` el fichero es `./data/rag.sqlite3` (`HISTORY_DATABASE_PATH`); el backend
-  lo crea. Los testsets de `evaluation_testsets/` se importan a la base de datos activa al arrancar.
+  lo crea. Los testsets de `examples/testsets/` se importan a la base de datos activa al arrancar.
 - `GET /experiments?limit=50` lista los resúmenes, del más nuevo al más antiguo;
   `GET /experiments/{experiment_id}` devuelve el experimento completo y
   `GET /experiments/{experiment_id}/comparison?baseline_experiment_id=...` compara cada
@@ -213,7 +213,7 @@ make lint
 ### Validación del formato OKF
 
 El formato de las bases de conocimiento se valida con dos linters incluidos como
-dependencias de desarrollo (`okflint`, `okf-schema`; manifiesto en `okf-base.yaml`):
+dependencias de desarrollo (`okflint`, `okf-schema`; manifiesto en `examples/okf-base.yaml`):
 
 ```bash
 uv run okf-check   # ejecuta ambos y resume (exit 1 en error)
@@ -222,6 +222,6 @@ uv run okf-check   # ejecuta ambos y resume (exit 1 en error)
 Individualmente:
 
 ```bash
-uv run okf-schema validate --path knowledge_bases/demo_noctule_corp --strict   # esquema frontmatter
+uv run okf-schema validate --path examples/knowledge_bases/demo_noctule_corp --strict   # esquema frontmatter
 uv run okflint validate                                              # gate de convenciones (exit 1 en error)
 ```

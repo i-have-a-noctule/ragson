@@ -15,7 +15,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 FROM python:3.12-slim
 COPY --from=build /opt/venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH" HF_HOME=/app/data/huggingface
-# The settings read ./data and ./evaluation_testsets from the working folder.
+# The settings read ./data and ./examples/testsets from the working folder.
 WORKDIR /app
 EXPOSE 8000
 HEALTHCHECK --interval=10s --timeout=5s --start-period=120s --retries=12 \

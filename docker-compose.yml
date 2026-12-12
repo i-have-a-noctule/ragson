@@ -119,7 +119,7 @@ services:
       - "host.docker.internal:host-gateway"
     volumes:
       - ./data:/app/data
-      - ./evaluation_testsets:/app/evaluation_testsets
+      - ./examples/testsets:/app/examples/testsets:ro
     depends_on:
       qdrant:
         condition: service_healthy

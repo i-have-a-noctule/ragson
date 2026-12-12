@@ -3,7 +3,7 @@
 .githooks/
 docs/
 data/
-evaluation_testsets/
+examples/
 .env
 .env.*
 !.env.example

@@ -14,6 +14,7 @@ install:
 	pnpm install
 	git config core.hooksPath .githooks
 	@scripts/ensure-env.sh
+	@scripts/ensure-examples.sh
 
 infra-up:
 	docker compose $$(scripts/compose-profiles.sh) up -d --wait
@@ -29,6 +30,7 @@ logo:
 up:
 	@$(MAKE) --no-print-directory logo
 	@scripts/ensure-env.sh
+	@scripts/ensure-examples.sh
 	@scripts/dev-check.sh stack-ports
 	docker compose $$(scripts/compose-profiles.sh) --profile app up -d --build --wait
 	@scripts/dev-check.sh stack-ready
@@ -43,6 +45,7 @@ logs:
 dev:
 	@$(MAKE) --no-print-directory logo
 	@scripts/ensure-env.sh
+	@scripts/ensure-examples.sh
 	@scripts/dev-check.sh ports
 	@$(MAKE) --no-print-directory infra-up
 	@$(MAKE) --no-print-directory -j4 dev-server dev-web dev-mcp dev-ready

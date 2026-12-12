@@ -10,7 +10,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-BUNDLES_ROOT = Path("./data/knowledge_bases")
+EXAMPLES_ROOT = Path("./examples")
+BUNDLES_ROOT = EXAMPLES_ROOT / "knowledge_bases"
 REQUIRED_TOOLS = ("okf-schema", "okflint")
 EXIT_CODE_ALL_VALID = 0
 EXIT_CODE_VALIDATION_FAILED = 1
@@ -38,7 +39,7 @@ def main() -> int:
         return EXIT_CODE_MISSING_TOOLS
 
     checks = [
-        ("okflint (convenciones, manifiesto okf-base.yaml)", ["okflint", "validate"]),
+        ("okflint (convenciones, manifiesto okf-base.yaml)", ["okflint", "validate", "--manifest", str(EXAMPLES_ROOT / "okf-base.yaml")]),
         *schema_checks(),
     ]
 
