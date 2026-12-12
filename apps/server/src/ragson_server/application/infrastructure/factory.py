@@ -279,6 +279,12 @@ def _build_graph_store(
                 password=credentials.value("password"),
                 tracing=tracing,
             )
+        case InfrastructureType.LADYBUG:
+            from ragson_sdk.integrations.ladybug.graph_store import (  # noqa: PLC0415
+                LadybugGraphStore,
+            )
+
+            return LadybugGraphStore(directory=_embedded_store_path(credentials), tracing=tracing)
         case _:
             raise _unsupported_kind(credentials, InfrastructureKind.GRAPH_STORE)
 

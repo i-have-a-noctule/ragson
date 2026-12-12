@@ -466,6 +466,25 @@ _INFRASTRUCTURE_SPECS = (
         minimum_server_version="6.2",
     ),
     InfrastructureTypeSpec(
+        infrastructure_type=InfrastructureType.LADYBUG,
+        kind=InfrastructureKind.GRAPH_STORE,
+        display_name="LadybugDB",
+        credential_fields=(
+            _field(
+                EMBEDDED_FOLDER_FIELD,
+                "Folder",
+                TEXT,
+                required=True,
+                environment_variable="LADYBUG_FOLDER",
+                placeholder="ladybug",
+            ),
+        ),
+        environment_activation_variable_sets=(("LADYBUG_FOLDER",),),
+        documentation_url="https://docs.ladybugdb.com/",
+        server_product="LadybugDB",
+        minimum_server_version="0.23",
+    ),
+    InfrastructureTypeSpec(
         infrastructure_type=InfrastructureType.SQLITE_FTS5,
         kind=InfrastructureKind.LEXICAL_STORE,
         display_name="SQLite FTS5",
