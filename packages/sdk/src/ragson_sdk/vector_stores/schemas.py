@@ -29,6 +29,7 @@ class VectorStoreName(StrEnum):
     OPENSEARCH = "opensearch"
     MILVUS = "milvus"
     LANCEDB = "lancedb"
+    S3_VECTORS = "s3_vectors"
 
 
 class CollectionManifest(FrozenModel):

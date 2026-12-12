@@ -86,7 +86,12 @@ forbidden_modules =
     pinecone
     weaviate
     elasticsearch
-    opensearchpy pymilvus
+    opensearchpy
+    pymilvus
+    lancedb
+    pyarrow
+    boto3
+    botocore
     neo4j
     litellm
     sentence_transformers
