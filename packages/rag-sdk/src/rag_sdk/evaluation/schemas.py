@@ -1,7 +1,7 @@
 from enum import StrEnum
-from typing import Literal
+from typing import Annotated, Final, Literal
 
-from pydantic import Field
+from pydantic import Field, StringConstraints
 
 from rag_sdk.core.schemas import FrozenModel, LatencyComponent, ModelUsage, Score
 from rag_sdk.strategies.schemas import RAGResult, StrategyName
@@ -35,7 +35,11 @@ ReferenceMetric = Literal[
     "precision_at_k",
 ]
 CostMetric = Literal["latency_ms", "total_tokens", "cost_usd"]
-ScorecardMetric = ReferenceFreeMetric | ReferenceMetric | CostMetric | Literal["gate_pass_rate"]
+CUSTOM_METRIC_PREFIX: Final = "custom:"
+CustomMetricKey = Annotated[str, StringConstraints(pattern=r"^custom:[A-Za-z0-9_-]{1,64}$")]
+ScorecardMetric = (
+    ReferenceFreeMetric | ReferenceMetric | CostMetric | Literal["gate_pass_rate"] | CustomMetricKey
+)
 
 
 MetricName = ReferenceFreeMetric | ReferenceMetric
@@ -62,6 +66,7 @@ class EvaluationCase(FrozenModel):
     question: str = Field(min_length=1)
     expected_answer: str = Field(min_length=1)
     expected_source_paths: tuple[str, ...] = ()
+    category: str | None = None
 
 
 class FlaggedSpan(FrozenModel):
@@ -164,6 +169,16 @@ class AnswerEvaluation(FrozenModel):
     metric_errors: dict[MetricName, str] = Field(default_factory=dict[MetricName, str])
     metric_reasons: dict[MetricName, str] = Field(default_factory=dict[MetricName, str])
     judge_usage: ModelUsage | None = None
+    custom_metrics: dict[CustomMetricKey, float | None] = Field(
+        default_factory=dict[CustomMetricKey, float | None]
+    )
+    custom_metric_reasons: dict[CustomMetricKey, str] = Field(
+        default_factory=dict[CustomMetricKey, str]
+    )
+    custom_metric_errors: dict[CustomMetricKey, str] = Field(
+        default_factory=dict[CustomMetricKey, str]
+    )
+    custom_usage: ModelUsage | None = None
 
 
 class MetricSummary(FrozenModel):
@@ -231,3 +246,40 @@ class ScoredAnswer(FrozenModel):
         default_factory=dict[LatencyComponent, float]
     )
     category: str | None = None
+
+
+class EvaluatorVariables(FrozenModel):
+    question: str
+    answer: str
+    passages: str
+    expected_answer: str | None = None
+    category: str | None = None
+    expected_sources: str | None = None
+
+
+class CustomEvaluatorName(StrEnum):
+    DECISION = "decision"
+
+
+class CustomEvaluatorDefinition(FrozenModel):
+    evaluator_id: str = Field(min_length=1)
+    name: str = Field(min_length=1)
+    instruction: str = Field(min_length=1)
+    pass_criterion: str = Field(min_length=1)
+    fail_criterion: str = Field(min_length=1)
+
+    @property
+    def metric_key(self) -> str:
+        return f"{CUSTOM_METRIC_PREFIX}{self.evaluator_id}"
+
+
+class CustomEvaluationRequest(FrozenModel):
+    evaluator: CustomEvaluatorDefinition
+    variables: EvaluatorVariables
+
+
+class CustomEvaluationResult(FrozenModel):
+    evaluator_id: str
+    score: Score | None
+    reason: str
+    usage: ModelUsage | None = None
