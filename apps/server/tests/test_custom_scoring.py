@@ -1,10 +1,10 @@
 from dataclasses import replace
-from typing import override
+from typing import NoReturn, override
 
 import pytest
 
 from ragson_sdk.evaluation.base import CustomEvaluator
-from ragson_sdk.evaluation.errors import CustomEvaluatorError
+from ragson_sdk.evaluation.errors import CustomEvaluatorError, HallucinationDetectorError
 from ragson_sdk.evaluation.evaluators.decision_custom_evaluator import DecisionCustomEvaluator
 from ragson_sdk.evaluation.schemas import (
     AnswerEvaluation,
@@ -13,6 +13,7 @@ from ragson_sdk.evaluation.schemas import (
     CustomEvaluatorName,
     EvaluationCase,
 )
+from ragson_sdk.testing.evaluation import FakeHallucinationDetector
 from ragson_server.application.evaluation.custom_scoring import (
     NO_CUSTOM_SCORING,
     CustomScoring,
@@ -222,3 +223,22 @@ def test_a_rescore_can_turn_the_judge_off_and_later_keeps_that_choice(tmp_path):
     assert judge_off["correctness_judge_configured"] is False
     assert [evaluator["evaluator_id"] for evaluator in judge_off["evaluators"]] == ["concise"]
     assert len(harness.answer_judge.calls) == judge_calls_after_run
+
+
+def test_with_the_judge_off_a_check_that_can_not_run_fails_the_rescore(tmp_path, monkeypatch):
+    def unreachable(*_: object) -> NoReturn:
+        raise HallucinationDetectorError("the detector is not installed")
+
+    client, _ = make_experiment_client(tmp_path)
+    with client:
+        experiment = run_experiment_with_concise(client)
+        monkeypatch.setattr(FakeHallucinationDetector, "_detect", unreachable)
+        client.post(
+            f"/experiments/{experiment['experiment_id']}/rescore",
+            json={"scoring": {"judge": False}},
+        )
+        rescored = wait_for_experiment(client, experiment["experiment_id"])
+
+    assert "a check failed on" in rescored["rescore_error"]
+    assert "the detector is not installed" in rescored["rescore_error"]
+    assert rescored["scoring"]["judge"] is True

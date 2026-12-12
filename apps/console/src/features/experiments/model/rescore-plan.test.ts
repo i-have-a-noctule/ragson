@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import {
 	choicesOfStored,
 	describeRescoreCalls,
+	hasNothingToRescore,
 	rescoreBodyOf,
 } from "./rescore-plan";
 import { SCORE_EVERYTHING } from "./scoring-switches";
@@ -42,4 +43,16 @@ test("the call count multiplies answers and calls per answer", () => {
 	expect(describeRescoreCalls(1, 1)).toBe(
 		"1 answer × 1 call = 1 decision call",
 	);
+});
+
+test("a change that leaves nothing to pay is still a re-score to run", () => {
+	const judgeOff = { ...SCORE_EVERYTHING, judge: false };
+	expect(
+		hasNothingToRescore(0, choice([], judgeOff), choice([], judgeOff)),
+	).toBe(true);
+	expect(
+		hasNothingToRescore(0, choice([], judgeOff), choice([CONCISE], judgeOff)),
+	).toBe(false);
+	expect(hasNothingToRescore(0, choice([], judgeOff), choice([]))).toBe(false);
+	expect(hasNothingToRescore(1, choice([]), choice([]))).toBe(false);
 });

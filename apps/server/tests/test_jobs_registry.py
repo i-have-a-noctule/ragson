@@ -11,6 +11,7 @@ import pytest
 
 from ragson_sdk.answering.approaches import DIRECT_APPROACH
 from ragson_sdk.core.call_attempts import CallAttempts
+from ragson_sdk.evaluation.schemas import ScoringSwitches
 from ragson_sdk.language_models.errors import LanguageModelRequestError
 from ragson_sdk.language_models.schemas import CompletionRequest, CompletionResult
 from ragson_sdk.testing.language_models import FakeLanguageModel
@@ -407,6 +408,15 @@ def test_a_comparison_flags_a_change_of_judge_prompt():
 
     assert same.judge_changed is False
     assert changed.judge_changed is True
+
+
+def test_a_comparison_flags_a_change_of_the_scoring_switches():
+    baseline = finished_experiment(JobStatus.COMPLETED)
+    fewer_checks = baseline.model_copy(
+        update={"scoring": ScoringSwitches(hallucination_check=False)}
+    )
+
+    assert build_experiment_comparison(baseline, fewer_checks).judge_changed is True
 
 
 def test_a_running_or_unanswered_experiment_cannot_be_rescored(tmp_path):

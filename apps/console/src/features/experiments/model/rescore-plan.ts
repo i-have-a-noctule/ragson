@@ -22,6 +22,15 @@ export function rescoreBodyOf(
 	};
 }
 
+/** A choice that turns the last paid score off still has a re-score to run. */
+export const hasNothingToRescore = (
+	callsPerAnswer: number,
+	chosen: ScoringChoice,
+	stored: ScoringChoice,
+): boolean =>
+	callsPerAnswer === 0 &&
+	Object.keys(rescoreBodyOf(chosen, stored)).length === 0;
+
 export const choicesOfStored = (
 	stored: readonly EvaluatorChoice[],
 ): EvaluatorChoice[] =>

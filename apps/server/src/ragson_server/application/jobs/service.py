@@ -704,13 +704,23 @@ def _rescore_failure(experiment: Experiment, execution: ExperimentExecution) -> 
         execution.evaluator.judge_identity_for(execution.judge_prompts) is None
         or not execution.scoring.judge
     ):
-        return None
+        return _check_failure(answered_runs)
     unjudged_count = sum(
         run.evaluation is not None and run.evaluation.judge_usage is None for run in answered_runs
     )
     if unjudged_count:
         return f"the judge failed on {unjudged_count} stored answers"
     return None
+
+
+def _check_failure(answered_runs: list[StrategyRun]) -> str | None:
+    """With no judge the checks pick the winner, and one that did not run would count as passed."""
+    errors = [
+        run.evaluation.evaluation_errors[0]
+        for run in answered_runs
+        if run.evaluation is not None and run.evaluation.evaluation_errors
+    ]
+    return f"a check failed on {len(errors)} stored answers: {errors[0]}" if errors else None
 
 
 def _lacks_a_custom_score(evaluation: AnswerEvaluation, evaluator_keys: list[str]) -> bool:
@@ -924,5 +934,8 @@ def build_experiment_comparison(
         baseline=experiment_summary(baseline),
         comparison=experiment_summary(comparison),
         scorecard_differences=scorecard_differences,
-        judge_changed=_judge_changed(baseline.judge, comparison.judge),
+        judge_changed=(
+            baseline.scoring != comparison.scoring
+            or _judge_changed(baseline.judge, comparison.judge)
+        ),
     )

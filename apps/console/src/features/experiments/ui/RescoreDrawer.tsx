@@ -13,11 +13,11 @@ import type { Experiment } from "../model/experiment-types";
 import {
 	choicesOfStored,
 	describeRescoreCalls,
+	hasNothingToRescore,
 	rescoreBodyOf,
 	type ScoringChoice,
 } from "../model/rescore-plan";
 import { scoringCallsPerAnswer } from "../model/run-plan";
-import { isScoringChanged } from "../model/scoring-switches";
 import { ScoringFields } from "./ScoringFields";
 
 interface RescoreDrawerProps {
@@ -70,10 +70,6 @@ function RescoreBody({
 		chosen.evaluators.length,
 	);
 
-	// Turning the judge off leaves nothing to pay, and it is still a re-score to run.
-	const hasNothingToScore =
-		callsPerAnswer === 0 && !isScoringChanged(chosen.scoring, stored.scoring);
-
 	const start = () =>
 		rescore.mutate(rescoreBodyOf(chosen, stored), { onSuccess: onClose });
 
@@ -108,7 +104,10 @@ function RescoreBody({
 				<Button
 					type="button"
 					variant="primary"
-					disabled={rescore.isPending || hasNothingToScore}
+					disabled={
+						rescore.isPending ||
+						hasNothingToRescore(callsPerAnswer, chosen, stored)
+					}
 					aria-busy={rescore.isPending || undefined}
 					onClick={start}
 				>

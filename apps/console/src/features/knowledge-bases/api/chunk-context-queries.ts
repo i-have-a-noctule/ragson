@@ -20,11 +20,10 @@ export function useContextCalls(
 	chunking: ChunkingConfig | null,
 ): ContextCalls {
 	const isContextual = chunking?.chunk_context === "contextual";
-	const availability = previewAvailability(documentCount);
 	const isCountable =
 		isContextual &&
 		chunking.chunker !== "semantic" &&
-		availability !== "too_large";
+		previewAvailability(documentCount) === "available";
 	const countedChunking = useDebouncedValue(
 		JSON.stringify(chunking ?? WHOLE_DOCUMENT_CHUNKING),
 		PREVIEW_DEBOUNCE_MS,
@@ -37,7 +36,7 @@ export function useContextCalls(
 			FIRST_PAGE,
 			null,
 		),
-		enabled: isCountable && availability === "available" && isSettled,
+		enabled: isCountable && isSettled,
 	});
 	if (!isContextual || !isCountable || preview.isError)
 		return { status: "counted", calls: null };
