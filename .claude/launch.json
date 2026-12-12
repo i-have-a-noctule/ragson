@@ -64,27 +64,12 @@
       "port": 5175
     },
     {
-      "name": "ui-options-prototype",
-      "runtimeExecutable": "python3",
-      "runtimeArgs": [
-        "-m",
-        "http.server",
-        "5181",
-        "--bind",
-        "127.0.0.1",
-        "--directory",
-        "docs/plans/feat-experiments-runs-ui-options-061226-X"
-      ],
-      "port": 5181
-    },
-    {
       "name": "site",
-      "runtimeExecutable": "/opt/homebrew/opt/node@26/bin/node",
+      "runtimeExecutable": "pnpm",
       "runtimeArgs": [
-        "apps/site/node_modules/astro/bin/astro.mjs",
+        "--filter",
+        "site",
         "dev",
-        "--root",
-        "apps/site",
         "--port",
         "4321"
       ],

@@ -58,3 +58,10 @@ node_modules/
 # Tool caches
 .hypothesis/
 .import_linter_cache/
+
+# Local working notes of the maintainers (agent plans and audits), kept out of the repo
+/docs/plans/
+/docs/reports/
+
+# TypeScript incremental build info
+*.tsbuildinfo
