@@ -193,6 +193,7 @@ const draft = (overrides: Partial<ExperimentDraft> = {}): ExperimentDraft => ({
 	providers: {},
 	maxConcurrentRuns: null,
 	providerMaxAttempts: null,
+	evaluators: [],
 	...overrides,
 });
 
@@ -610,4 +611,18 @@ test("a sweep never offers a setting its condition hides", () => {
 			(spec) => spec.name,
 		),
 	).toEqual(["top_k", "max_searches"]);
+});
+
+test("the request sends the chosen evaluators and leaves out an empty list", () => {
+	const concise = { source: "built_in" as const, evaluator_id: "concise" };
+	const withEvaluator = readExperimentRequest(
+		draft({ evaluators: [concise] }),
+		[hybrid],
+	);
+	const without = readExperimentRequest(draft(), [hybrid]);
+
+	expect(withEvaluator.ok && withEvaluator.request.evaluators).toEqual([
+		concise,
+	]);
+	expect(without.ok && "evaluators" in without.request).toBe(false);
 });

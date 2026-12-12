@@ -26,30 +26,52 @@ export interface ContenderCallPlan {
 }
 
 export interface ModelCallEstimate {
-	/** Answering calls plus one judge call per answer. */
+	/** Answering calls plus the judge and evaluator calls of every answer. */
 	total: number;
 	isUpperBound: boolean;
 }
 
 /**
  * An estimate of the paid model calls before Start: every contender's calls on every question,
- * and one judge call per answer. Agentic architectures loop, so their count is an upper bound.
+ * and the scoring calls of every answer. Agentic architectures loop, so their count is an upper bound.
  */
 export function modelCallEstimate(
 	caseCount: number,
 	contenders: readonly ContenderCallPlan[],
-	isJudged: boolean,
+	scoringCallsPerAnswer: number,
 ): ModelCallEstimate {
 	const answering = contenders.reduce(
 		(total, contender) => total + contender.callsPerQuestion * caseCount,
 		0,
 	);
-	const judging = isJudged ? caseCount * contenders.length : 0;
+	const scoring = scoringCallsPerAnswer * caseCount * contenders.length;
 	return {
-		total: answering + judging,
+		total: answering + scoring,
 		isUpperBound: contenders.some((contender) => contender.isUpperBound),
 	};
 }
 
 export const describeModelCalls = (estimate: ModelCallEstimate) =>
 	`${estimate.isUpperBound ? "Up to" : "About"} ${counted(estimate.total, "model call", "model calls")}`;
+
+/** One judge call per answer when a judge is set, plus one decision call per evaluator. */
+export const scoringCallsPerAnswer = (
+	isJudged: boolean,
+	evaluatorCount: number,
+): number => (isJudged ? 1 : 0) + evaluatorCount;
+
+/** The scoring calls the estimate includes, said after it: "one judge call and 2 evaluator calls per answer included". */
+export function describeScoringCalls(
+	isJudged: boolean,
+	evaluatorCount: number,
+): string {
+	const parts = [
+		...(isJudged ? ["one judge call"] : []),
+		...(evaluatorCount > 0
+			? [counted(evaluatorCount, "evaluator call", "evaluator calls")]
+			: []),
+	];
+	return parts.length === 0
+		? ""
+		: `, ${parts.join(" and ")} per answer included`;
+}

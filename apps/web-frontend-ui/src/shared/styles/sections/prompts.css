@@ -60,3 +60,14 @@
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
+
+/* The evaluators an experiment picks: option rows on the form, no frame around the list. */
+.evaluator-checklist {
+	display: grid;
+	gap: var(--spacing-8);
+	justify-items: start;
+}
+
+.evaluator-checklist .option {
+	width: 100%;
+}
