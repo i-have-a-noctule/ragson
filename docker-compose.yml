@@ -104,14 +104,14 @@ services:
     environment:
       ENVIRONMENT: production
       QDRANT_URL: http://qdrant:6333
-      # Each optional store gets its container address only when .env turns it on; an empty
-      # value leaves its connection out, so a new install shows no store that is not running.
-      CHROMA_HOST: ${CHROMA_HOST:+chroma}
-      CHROMA_PORT: ${CHROMA_HOST:+8000}
+      # `make up` replaces a local address with the address of the container. An empty value
+      # leaves the connection out, so a new install shows no store that is not running.
+      CHROMA_HOST: ${CHROMA_HOST:-}
+      CHROMA_PORT: ${CHROMA_PORT:-}
       MEMGRAPH_URI: bolt://memgraph:7687
       POSTGRES_DATABASE_URL: postgresql://rag:ragpassword123@postgres-app:5432/rag
       DATABASE_CONNECTION_ID: env:postgres
-      WEAVIATE_URL: ${WEAVIATE_URL:+http://weaviate:8080}
+      WEAVIATE_URL: ${WEAVIATE_URL:-}
       # The first origin is the one the setup banner prints.
       TRUSTED_ORIGINS: '["http://localhost:8080","http://127.0.0.1:8080"]'
       MCP_STATUS_URL: http://mcp:8765
