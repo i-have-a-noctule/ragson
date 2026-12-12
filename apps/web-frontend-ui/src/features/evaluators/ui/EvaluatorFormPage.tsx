@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useBlocker, useNavigate } from "@tanstack/react-router";
-import { type SyntheticEvent, useRef, useState } from "react";
+import { type SyntheticEvent, useLayoutEffect, useRef, useState } from "react";
 import { messageOf } from "@/shared/api/api-error";
 import { Alert } from "@/shared/ui/Alert";
 import { BackLink } from "@/shared/ui/BackLink";
@@ -109,6 +109,7 @@ function EvaluatorForm({
 	const [errors, setErrors] = useState<EvaluatorFormErrors>({});
 	const [failureMessage, setFailureMessage] = useState<string | null>(null);
 	const instructionRef = useRef<HTMLTextAreaElement>(null);
+	const pendingCaret = useRef<number | null>(null);
 	const hasSaved = useRef(false);
 	const isDirty = isFormChanged(initial, values);
 	const leaveBlocker = useBlocker({
@@ -142,18 +143,27 @@ function EvaluatorForm({
 		(event: { target: { value: string } }) =>
 			setValues((current) => ({ ...current, [field]: event.target.value }));
 
-	const insertPlaceholder = (name: string) => {
+	// The caret moves only after React writes the new instruction, or the browser resets it.
+	useLayoutEffect(() => {
+		const caret = pendingCaret.current;
 		const textarea = instructionRef.current;
-		const caret = textarea?.selectionStart ?? values.instruction.length;
+		const isWritten =
+			textarea !== null && textarea.value === values.instruction;
+		if (caret === null || !isWritten) return;
+		pendingCaret.current = null;
+		textarea.focus();
+		textarea.setSelectionRange(caret, caret);
+	}, [values.instruction]);
+
+	const insertPlaceholder = (name: string) => {
+		const caret =
+			instructionRef.current?.selectionStart ?? values.instruction.length;
 		const insertion = withPlaceholderAt(values.instruction, caret, name);
+		pendingCaret.current = insertion.caret;
 		setValues((current) => ({
 			...current,
 			instruction: insertion.instruction,
 		}));
-		requestAnimationFrame(() => {
-			textarea?.focus();
-			textarea?.setSelectionRange(insertion.caret, insertion.caret);
-		});
 	};
 
 	const save = async (event: SyntheticEvent<HTMLFormElement>) => {
@@ -299,6 +309,7 @@ function EvaluatorForm({
 												type="button"
 												variant="text"
 												title={variable.description}
+												aria-label={`Insert ${placeholderOf(variable.name)}: ${variable.description}`}
 												onClick={() => insertPlaceholder(variable.name)}
 											>
 												<PlusIcon size={14} aria-hidden="true" />

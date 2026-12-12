@@ -74,7 +74,9 @@ export function EvaluatorTrialSection({
 				<Button
 					type="button"
 					variant="secondary"
-					disabled={!isTrialReady(target) || trial.isPending}
+					disabled={
+						decisionModel === null || !isTrialReady(target) || trial.isPending
+					}
 					aria-busy={trial.isPending || undefined}
 					onClick={run}
 				>
@@ -87,7 +89,7 @@ export function EvaluatorTrialSection({
 				{`The trial makes ${trialCallText(callCount)} to the decision model of Models and saves nothing.`}
 			</p>
 			{decisionModel === null && (
-				<Alert>
+				<Alert tone="notice">
 					<span>
 						No decision model is set, so the trial can not score an answer.
 					</span>
