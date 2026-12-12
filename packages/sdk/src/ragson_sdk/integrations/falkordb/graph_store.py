@@ -6,6 +6,7 @@ from typing import ClassVar, override
 from falkordb import FalkorDB
 from falkordb.query_result import QueryResult
 from pydantic import TypeAdapter
+from redis import Redis
 from redis.exceptions import RedisError, ResponseError
 
 from ragson_sdk.core.logging import get_logger
@@ -111,6 +112,10 @@ class FalkorDbGraphStore(GraphStore):
     @override
     def _close(self) -> None:
         self._client.close()
+        # `from_url` hands the client a ready pool, and the client closes only a pool of its own.
+        connection = self._client.connection
+        if isinstance(connection, Redis):
+            connection.connection_pool.disconnect()
 
     @override
     def _upsert_concepts(self, request: GraphConceptUpsertRequest) -> None:

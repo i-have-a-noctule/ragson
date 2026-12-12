@@ -143,11 +143,15 @@ class S3VectorsVectorStore(VectorStore):
             )
             # boto3 builds the operations at run time, so the client has no static type.
             self._client: Any = session.client(SERVICE_NAME, config=CLIENT_CONFIG)
-            self._ensure_index(
-                CATALOG_INDEX,
-                dimensions=len(CATALOG_VECTOR),
-                unfiltered_field=CATALOG_MANIFEST_FIELD,
-            )
+            try:
+                self._ensure_index(
+                    CATALOG_INDEX,
+                    dimensions=len(CATALOG_VECTOR),
+                    unfiltered_field=CATALOG_MANIFEST_FIELD,
+                )
+            except self.vendor_errors:
+                self._client.close()
+                raise
 
     @override
     def _ping(self) -> bool:
