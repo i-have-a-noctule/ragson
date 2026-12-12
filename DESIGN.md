@@ -246,7 +246,7 @@ Current map:
 | Architectures | None (the selected architecture is a level 1 selection) | None |
 | Models | Add connection (primary), edit a connection, role default, connection details | Local model download confirm |
 | Storage | Add connection (primary), edit a connection, store chooser, connection details | Database switch confirm |
-| Prompts | New prompt (primary), prompt details (the approach, the locked answer rules and every answer prompt it renders), edit a saved prompt | None |
+| Prompts | New prompt or New evaluator (primary, by tab), prompt details (the approach, the locked answer rules and every answer prompt it renders), edit a saved prompt, evaluator details (the instruction, the criteria and the version), new or edit an evaluator (with its Try it region) | The answer picker of an evaluator trial (Pick an answer on the evaluator form) |
 | MCP | None (the selected host is a level 1 selection, in `?host=`; the screen has no primary action because it creates nothing) | None |
 | Account (sidebar foot, not a section) | Change password | None (the account menu is a popover, part of its control) |
 

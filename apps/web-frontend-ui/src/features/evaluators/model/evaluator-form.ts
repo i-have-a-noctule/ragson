@@ -10,6 +10,12 @@ export const EVALUATOR_CRITERION_MAXIMUM_LENGTH = 500;
 
 export const BUILT_IN_EVALUATOR_SOURCE = "built_in";
 
+export const EVALUATOR_SOURCE_LABELS: Record<EvaluatorEntry["source"], string> =
+	{
+		built_in: "Built in",
+		saved: "Saved",
+	};
+
 export interface EvaluatorFormValues {
 	name: string;
 	description: string;

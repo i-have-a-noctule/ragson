@@ -20,3 +20,16 @@
 	gap: var(--spacing-16);
 	max-width: 760px;
 }
+
+/* The placeholders a click inserts into the instruction of an evaluator. */
+.evaluator-variables {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--spacing-4) var(--spacing-12);
+}
+
+.evaluator-criterion {
+	margin: 0;
+	max-width: 760px;
+	color: var(--text-body);
+}

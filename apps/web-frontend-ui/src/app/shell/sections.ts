@@ -83,7 +83,7 @@ export const SECTIONS: SectionInfo[] = [
 	{
 		path: "/prompts",
 		label: "Prompts",
-		description: "Answer approaches",
+		description: "Answer approaches and evaluators",
 		group: "Configure",
 		shortcutKey: "8",
 		Icon: ScrollTextIcon,

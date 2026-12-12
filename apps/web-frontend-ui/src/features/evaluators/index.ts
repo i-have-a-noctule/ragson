@@ -13,3 +13,6 @@ export type {
 	EvaluatorEntry,
 	StoredEvaluator,
 } from "./model/evaluator-types";
+export { EvaluatorDetailPage } from "./ui/EvaluatorDetailPage";
+export { EvaluatorFormPage } from "./ui/EvaluatorFormPage";
+export { EvaluatorsTab } from "./ui/EvaluatorsTab";
