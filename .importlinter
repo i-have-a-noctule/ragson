@@ -95,6 +95,7 @@ forbidden_modules =
     neo4j
     falkordb
     redis
+    ladybug
     litellm
     sentence_transformers
     lettucedetect

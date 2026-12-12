@@ -10,6 +10,7 @@ class GraphStoreName(StrEnum):
     NEO4J = "neo4j"
     MEMGRAPH = "memgraph"
     FALKORDB = "falkordb"
+    LADYBUG = "ladybug"
 
 
 class GraphNode(FrozenModel):

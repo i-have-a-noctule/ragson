@@ -45,7 +45,7 @@ lettucedetect = [
     "lettucedetect>=0.2.3",
 ]
 all = [
-    "ragson-sdk[anydoc,chroma,elasticsearch,falkordb,html,lancedb,lettucedetect,litellm,local-models,memgraph,milvus,neo4j,okf-validation,openrouter,opensearch,pgvector,pinecone,pydantic-ai,qdrant,s3-vectors,topic-clustering,vercel-ai-gateway,weaviate]",
+    "ragson-sdk[anydoc,chroma,elasticsearch,falkordb,html,ladybug,lancedb,lettucedetect,litellm,local-models,memgraph,milvus,neo4j,okf-validation,openrouter,opensearch,pgvector,pinecone,pydantic-ai,qdrant,s3-vectors,topic-clustering,vercel-ai-gateway,weaviate]",
 ]
 anydoc = [
     "firecrawl-anydoc==0.2.4",
@@ -89,6 +89,9 @@ s3-vectors = [
 ]
 falkordb = [
     "falkordb>=1.8.2,<2",
+]
+ladybug = [
+    "ladybug>=0.23.1,<0.24",
 ]
 
 [build-system]
