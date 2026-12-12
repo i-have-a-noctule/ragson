@@ -22,7 +22,7 @@ qdrant = [
 pgvector = [
     "pgvector>=0.5.1",
     "psycopg[binary]>=3.3.6",
-    "sqlalchemy>=2.1.5",
+    "sqlalchemy[asyncio]>=2.1.5",
 ]
 pinecone = [
     "pinecone>=10.0.0",
@@ -73,10 +73,10 @@ memgraph = [
     "neo4j>=5.26.0",
 ]
 elasticsearch = [
-    "elasticsearch>=9.6.1,<10",
+    "elasticsearch[async]>=9.6.1,<10",
 ]
 opensearch = [
-    "opensearch-py>=3.2,<4",
+    "opensearch-py[async]>=3.2,<4",
 ]
 milvus = [
     "pymilvus>=3.0.4,<4",
