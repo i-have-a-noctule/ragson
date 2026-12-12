@@ -93,6 +93,8 @@ forbidden_modules =
     boto3
     botocore
     neo4j
+    falkordb
+    redis
     litellm
     sentence_transformers
     lettucedetect
