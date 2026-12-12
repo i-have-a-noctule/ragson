@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "MCP server and CLI that let agents and people drive Ragson over its HTTP API"
 requires-python = ">=3.12"
 dependencies = [
-    "fastmcp>=4.2.7,<5",
+    "fastmcp[tasks]>=4.2.7,<5",
     "httpx>=0.29.0",
     "pydantic-settings>=2.16.4",
     "typer>=0.27",

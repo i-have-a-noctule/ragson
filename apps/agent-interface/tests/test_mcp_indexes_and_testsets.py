@@ -1,4 +1,4 @@
-async def test_an_index_build_reports_its_progress_steps_as_they_are(fake_api, mcp_client):
+async def test_an_index_build_reports_its_progress_steps_as_they_are(fake_api, legacy_client):
     fake_api.answer(
         "POST",
         "/knowledge-bases/docs/indexes",
@@ -24,7 +24,7 @@ async def test_an_index_build_reports_its_progress_steps_as_they_are(fake_api, m
     )
     chunking = {"chunker": "recursive", "chunk_size": 1000, "chunk_overlap": 200}
 
-    async with mcp_client as client:
+    async with legacy_client as client:
         started = await client.call_tool(
             "build_index", {"knowledge_base_id": "docs", "chunking": chunking}
         )
@@ -129,7 +129,7 @@ async def test_cases_without_an_id_are_added_and_with_an_id_are_changed(fake_api
     assert fake_api.json_sent("PATCH", "/testsets/t1/cases/c1") == {"category": "refunds"}
 
 
-async def test_indexes_are_built_read_and_deleted_per_vector_store(fake_api, mcp_client):
+async def test_indexes_are_built_read_and_deleted_per_vector_store(fake_api, legacy_client):
     fake_api.answer(
         "POST",
         "/knowledge-bases/docs/indexes",
@@ -167,7 +167,7 @@ async def test_indexes_are_built_read_and_deleted_per_vector_store(fake_api, mcp
     )
     chunking = {"chunker": "recursive", "chunk_size": 1000, "chunk_overlap": 200}
 
-    async with mcp_client as client:
+    async with legacy_client as client:
         started = await client.call_tool(
             "build_index",
             {

@@ -7,6 +7,7 @@ DEFAULT_WEB_URL = "http://localhost:8080"
 DEFAULT_MCP_HOST = "127.0.0.1"
 DEFAULT_MCP_PORT = 8765
 DEFAULT_REQUEST_TIMEOUT_SECONDS = 60.0
+DEFAULT_JOB_POLL_SECONDS = 5.0
 API_PATH_PREFIX = "/api"
 MCP_PATH = "/mcp"
 LOCAL_BIND_HOSTS = frozenset({"0.0.0.0", "127.0.0.1"})
@@ -25,6 +26,7 @@ class AgentSettings(BaseSettings):
     mcp_host: str = DEFAULT_MCP_HOST
     mcp_port: int = Field(default=DEFAULT_MCP_PORT, ge=1, le=65535)
     request_timeout_seconds: float = Field(default=DEFAULT_REQUEST_TIMEOUT_SECONDS, gt=0)
+    job_poll_seconds: float = Field(default=DEFAULT_JOB_POLL_SECONDS, gt=0)
     startup_banner: bool = True
 
     @field_validator("web_url", "api_url_override")

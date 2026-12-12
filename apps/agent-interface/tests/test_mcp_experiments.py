@@ -1,3 +1,4 @@
+import httpx
 import pytest
 
 from ragson_agent.mcp.errors import InvalidSweepError
@@ -48,7 +49,7 @@ def experiment_payload(case_count: int, status: str = "completed") -> dict:
 REPORT = {"status": "running", "progress": {"total_runs": 4, "finished_runs": 1, "failed_runs": 0}}
 
 
-async def test_an_experiment_starts_with_its_baseline_and_both_urls(fake_api, mcp_client):
+async def test_an_experiment_outside_a_task_returns_its_job_at_once(fake_api, legacy_client):
     fake_api.answer("POST", "/experiments", {"experiment_id": "e1", "status": "running"}, 202)
     fake_api.answer("GET", "/experiments/e1/report", REPORT)
     experiment = {
@@ -67,7 +68,7 @@ async def test_an_experiment_starts_with_its_baseline_and_both_urls(fake_api, mc
         ],
     }
 
-    async with mcp_client as client:
+    async with legacy_client as client:
         started = (
             await client.call_tool("create_experiment", {"experiment": experiment})
         ).structured_content
@@ -81,9 +82,9 @@ async def test_an_experiment_starts_with_its_baseline_and_both_urls(fake_api, mc
     }
     assert "vector_store_connection_id" not in body["contenders"][0]
     assert body["contenders"][1]["vector_store_connection_id"] == "env:qdrant"
-    assert started["run_count"] == 4
-    assert started["tracking_url"] == "http://ui.test/experiments/e1?view=questions"
-    assert started["results_url"] == "http://ui.test/experiments/e1?view=overview"
+    assert (started["job_id"], started["is_finished"]) == ("e1", False)
+    assert started["progress"]["total"] == 4
+    assert started["ui_url"] == "http://ui.test/experiments/e1?view=questions"
 
 
 async def test_a_running_experiment_reports_its_progress(fake_api, mcp_client):
@@ -137,11 +138,11 @@ async def test_a_case_cuts_long_passages(fake_api, mcp_client):
     assert detail["ui_url"] == "http://ui.test/experiments/e1?view=questions&question=c0"
 
 
-async def test_a_sweep_makes_one_contender_per_value(fake_api, mcp_client):
+async def test_a_sweep_makes_one_contender_per_value(fake_api, legacy_client):
     fake_api.answer("POST", "/experiments", {"experiment_id": "e1", "status": "running"}, 202)
     fake_api.answer("GET", "/experiments/e1/report", REPORT)
 
-    async with mcp_client as client:
+    async with legacy_client as client:
         await client.call_tool(
             "create_experiment",
             {
@@ -374,3 +375,31 @@ async def test_a_running_experiment_is_a_job_with_its_run_progress(fake_api, mcp
     assert (job["status"], job["is_finished"]) == ("running", False)
     assert job["progress"] == {"step": "runs", "done": 1, "total": 4}
     assert job["ui_url"] == "http://ui.test/experiments/e1?view=questions"
+
+
+async def test_an_experiment_in_a_task_waits_for_the_finished_job(fake_api, mcp_client):
+    reports = iter(
+        [
+            REPORT,
+            REPORT | {"progress": {"total_runs": 4, "finished_runs": 3, "failed_runs": 0}},
+            REPORT | {"status": "completed", "progress": {"total_runs": 4, "finished_runs": 4}},
+        ]
+    )
+    fake_api.answer("POST", "/experiments", {"experiment_id": "e1", "status": "running"}, 202)
+    fake_api.routes[("GET", "/experiments/e1/report")] = lambda _: httpx.Response(
+        200, json=next(reports)
+    )
+    experiment = {
+        "name": "Top k",
+        "knowledge_base_id": "docs",
+        "testset_id": "t1",
+        "contenders": [{"contender_id": "a", "strategy": "simple"}],
+    }
+    async with mcp_client as client:
+        finished = (
+            await client.call_tool("create_experiment", {"experiment": experiment})
+        ).structured_content
+
+    assert (finished["status"], finished["is_finished"]) == ("completed", True)
+    assert finished["ui_url"] == "http://ui.test/experiments/e1?view=overview"
+    assert len(fake_api.sent("POST", "/experiments")) == 1

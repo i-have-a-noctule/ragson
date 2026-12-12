@@ -1,4 +1,5 @@
 import mimetypes
+from functools import partial
 from typing import Annotated
 
 from fastmcp import Context, FastMCP
@@ -6,6 +7,7 @@ from pydantic import Field, JsonValue
 
 from ragson_agent.mcp.annotations import CHANGES, CREATES, READ_ONLY
 from ragson_agent.mcp.errors import MissingArgumentError
+from ragson_agent.mcp.job_waiting import LONG_JOB_TASK, finished_in_task
 from ragson_agent.mcp.payloads import items_of, segment
 from ragson_agent.mcp.schemas.common import ApiPayload
 from ragson_agent.mcp.schemas.jobs import JobReport
@@ -82,13 +84,26 @@ async def create_testset(
     """Create a testset for one knowledge base.
 
     source.kind cases saves written questions and expected answers, file imports a CSV or JSON
-    file from the inbox, and generate asks a language model to write the cases: it returns the
-    job at once, read it with get_job (kind testset_generation) until status is completed.
+    file from the inbox, and generate asks a language model to write the cases. Generate runs as
+    an MCP task when the client asks for one; otherwise it returns the job at once: read it with
+    get_job (kind testset_generation) until status is completed.
     """
     services = services_of(ctx)
     with api_errors_to_tool_errors():
         if isinstance(source, GeneratedCases):
-            return await _start_generation(services, name, knowledge_base_id, source)
+            started = await _start_generation(services, name, knowledge_base_id, source)
+            return await finished_in_task(
+                ctx,
+                started,
+                partial(
+                    read_job,
+                    services,
+                    kind="testset_generation",
+                    job_id=started.job_id,
+                    knowledge_base_id=knowledge_base_id,
+                ),
+                poll_interval_seconds=services.settings.job_poll_seconds,
+            )
         if isinstance(source, TestsetFile):
             testset = await _import_file(services, name, knowledge_base_id, source)
         else:
@@ -184,5 +199,5 @@ def _detail_of(services: AgentServices, testset: TestsetView, case_limit: int) -
 
 def register_testset_tools(mcp: FastMCP) -> None:
     mcp.tool(get_testset, annotations=READ_ONLY)
-    mcp.tool(create_testset, annotations=CREATES)
+    mcp.tool(create_testset, annotations=CREATES, task=LONG_JOB_TASK)
     mcp.tool(edit_testset, annotations=CHANGES)

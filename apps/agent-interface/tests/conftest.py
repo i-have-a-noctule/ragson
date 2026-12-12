@@ -61,11 +61,20 @@ def agent_settings(inbox_directory) -> AgentSettings:
             "web_url": "http://ui.test",
             "inbox_directory": inbox_directory,
             "data_directory": inbox_directory.parent,
+            "job_poll_seconds": 0.01,
         }
     )
 
 
 @pytest.fixture
 def mcp_client(fake_api, agent_settings) -> Client:
+    """A client on the 2026-07-28 revision: it runs every long job as an MCP task."""
     server = build_server(agent_settings, transport=httpx.MockTransport(fake_api.handle))
     return Client(server)
+
+
+@pytest.fixture
+def legacy_client(fake_api, agent_settings) -> Client:
+    """A client on a revision before tasks: a long job returns at once."""
+    server = build_server(agent_settings, transport=httpx.MockTransport(fake_api.handle))
+    return Client(server, mode="legacy")

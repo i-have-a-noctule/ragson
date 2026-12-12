@@ -1,7 +1,9 @@
 import sys
+from datetime import timedelta
 
 import httpx
 from fastmcp import FastMCP
+from fastmcp_tasks import TasksExtension
 
 from ragson_agent.mcp.client_activity import ClientActivity, ClientActivityMiddleware
 from ragson_agent.mcp.guidance import register_guidance
@@ -20,6 +22,8 @@ from ragson_agent.settings import AgentSettings
 from ragson_agent.startup_banner import write_startup_banner
 
 SERVER_NAME = "ragson"
+# A task keeps its result this long after it ends; an experiment can run for hours.
+TASK_RESULT_TTL = timedelta(days=1)
 INSTRUCTIONS = """Ragson compares RAG pipeline configurations on the same testset.
 Start with get_status. The usual order: a knowledge base (upload_documents, then
 finish_draft), an index (build_index), a testset (create_testset), then an experiment
@@ -38,6 +42,7 @@ def build_server(
     )
     activity = ClientActivity()
     mcp.add_middleware(ClientActivityMiddleware(activity))
+    mcp.add_extension(TasksExtension(execution_ttl=TASK_RESULT_TTL))
     register_status_route(mcp, server_name=SERVER_NAME, settings=settings, activity=activity)
     register_status_tools(mcp)
     register_catalog_tools(mcp)

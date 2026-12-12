@@ -1,3 +1,4 @@
+from functools import partial
 from typing import Annotated
 
 from fastmcp import Context, FastMCP
@@ -18,6 +19,7 @@ from ragson_agent.mcp.experiment_views import (
     contender_id_of,
     contender_labels,
 )
+from ragson_agent.mcp.job_waiting import LONG_JOB_TASK, finished_in_task
 from ragson_agent.mcp.parameter_sweep import swept_experiment
 from ragson_agent.mcp.payloads import items_of, segment
 from ragson_agent.mcp.schemas.audit import RunAuditApi, RunAuditView
@@ -30,16 +32,16 @@ from ragson_agent.mcp.schemas.experiments import (
     ExperimentInput,
     ExperimentListing,
     ExperimentPayload,
-    ExperimentStarted,
     ExperimentState,
     ExperimentSubmissionView,
     ExperimentSummaryView,
-    ReportProgressView,
     SweepInput,
     TieBreak,
 )
+from ragson_agent.mcp.schemas.jobs import JobReport
 from ragson_agent.mcp.services import AgentServices, services_of
 from ragson_agent.mcp.tool_errors import api_errors_to_tool_errors
+from ragson_agent.mcp.tools.jobs import read_job
 
 CASE_PAGE_SIZE = 20
 MAXIMUM_CASE_PAGE_SIZE = 100
@@ -63,17 +65,22 @@ async def create_experiment(
             )
         ),
     ] = None,
-) -> ExperimentStarted:
-    """Start a tournament of 1-12 contenders on one testset. Returns at once.
+) -> JobReport:
+    """Start a tournament of 1-12 contenders on one testset. It spends money: tell the user
+    the number of answers (contenders times cases) first.
 
     Each contender is an architecture with its own index, changed parameters, query
-    enrichment and models. Read it with get_job (kind experiment). Give the user
-    results_url: the UI is the best place to read the results.
+    enrichment and models. Runs as an MCP task when the client asks for one, and returns the
+    finished experiment; otherwise returns the job at once: read it with get_job (kind
+    experiment). Give the user ui_url: the UI is the best place to read the results.
     """
     services = services_of(ctx)
     with api_errors_to_tool_errors():
         planned = experiment if sweep is None else swept_experiment(experiment, sweep)
-    return await _start_experiment(services, planned)
+        submission = ExperimentSubmissionView.model_validate(
+            await services.api.post("/experiments", json=experiment_request_body(planned))
+        )
+        return await _experiment_job(ctx, services, submission.experiment_id)
 
 
 async def get_experiment(
@@ -254,36 +261,27 @@ async def compare(
     )
 
 
-async def rescore_experiment(experiment_id: ExperimentId, ctx: Context) -> ApiPayload:
-    """Evaluate the stored answers again with the current judge and metrics. Returns at once."""
+async def rescore_experiment(experiment_id: ExperimentId, ctx: Context) -> JobReport:
+    """Evaluate the stored answers again with the current judge and metrics. It spends money.
+
+    Runs as an MCP task when the client asks for one; otherwise returns the job at once: read
+    it with get_job (kind experiment).
+    """
     services = services_of(ctx)
     with api_errors_to_tool_errors():
-        submission = await services.api.post(f"/experiments/{segment(experiment_id)}/rescore")
-    return ApiPayload(
-        result=submission,
-        ui_url=services.urls.experiment(experiment_id, view="overview"),
-        next_step="Call get_job with kind experiment until it finishes.",
+        await services.api.post(f"/experiments/{segment(experiment_id)}/rescore")
+        return await _experiment_job(ctx, services, experiment_id)
+
+
+async def _experiment_job(ctx: Context, services: AgentServices, experiment_id: str) -> JobReport:
+    read_experiment = partial(
+        read_job, services, kind="experiment", job_id=experiment_id, knowledge_base_id=None
     )
-
-
-async def _start_experiment(
-    services: AgentServices, experiment: ExperimentInput
-) -> ExperimentStarted:
-    with api_errors_to_tool_errors():
-        submission = ExperimentSubmissionView.model_validate(
-            await services.api.post("/experiments", json=experiment_request_body(experiment))
-        )
-        report = ReportProgressView.model_validate(
-            await services.api.get(f"/experiments/{segment(submission.experiment_id)}/report")
-        )
-    experiment_id = submission.experiment_id
-    return ExperimentStarted(
-        experiment_id=experiment_id,
-        status=submission.status,
-        run_count=report.progress.total_runs,
-        tracking_url=services.urls.experiment(experiment_id, view="questions"),
-        results_url=services.urls.experiment(experiment_id, view="overview"),
-        next_step="Call get_job with kind experiment until it finishes, then get_experiment.",
+    return await finished_in_task(
+        ctx,
+        await read_experiment(),
+        read_experiment,
+        poll_interval_seconds=services.settings.job_poll_seconds,
     )
 
 
@@ -294,8 +292,8 @@ async def _experiment_payload(services: AgentServices, experiment_id: str) -> Ex
 
 
 def register_experiment_tools(mcp: FastMCP) -> None:
-    mcp.tool(create_experiment, annotations=CREATES)
+    mcp.tool(create_experiment, annotations=CREATES, task=LONG_JOB_TASK)
     mcp.tool(get_experiment, annotations=READ_ONLY)
     mcp.tool(get_experiment_case, annotations=READ_ONLY)
     mcp.tool(compare, annotations=READ_ONLY)
-    mcp.tool(rescore_experiment, annotations=CHANGES)
+    mcp.tool(rescore_experiment, annotations=CHANGES, task=LONG_JOB_TASK)

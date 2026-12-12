@@ -1,16 +1,18 @@
+from functools import partial
 from typing import Annotated
 
 from fastmcp import Context, FastMCP
 from pydantic import Field, JsonValue
 
 from ragson_agent.mcp.annotations import CREATES, READ_ONLY
+from ragson_agent.mcp.job_waiting import LONG_JOB_TASK, finished_in_task
 from ragson_agent.mcp.payloads import segment
 from ragson_agent.mcp.schemas.common import ApiPayload, ProviderSelection
 from ragson_agent.mcp.schemas.jobs import JobReport
 from ragson_agent.mcp.schemas.knowledge_bases import IndexBuildView, IndexRow
 from ragson_agent.mcp.services import services_of
 from ragson_agent.mcp.tool_errors import api_errors_to_tool_errors
-from ragson_agent.mcp.tools.jobs import index_build_report
+from ragson_agent.mcp.tools.jobs import index_build_report, read_job
 
 PREVIEW_DOCUMENTS_PER_PAGE = 3
 MAXIMUM_PREVIEW_DOCUMENTS_PER_PAGE = 10
@@ -64,9 +66,10 @@ async def build_index(
     embedding: ProviderSelection | None = None,
     vector_store_connection_id: VectorStoreConnectionId = None,
 ) -> JobReport:
-    """Build an index of a published knowledge base. Returns the job at once.
+    """Build an index of a published knowledge base. Runs as an MCP task when the client asks
+    for one, and returns the finished build; otherwise returns the job at once.
 
-    Read it with get_job (kind index_build) until status is ready. A contender searches one
+    Read a job with get_job (kind index_build) until status is ready. A contender searches one
     index with the embedding model it was built with, in the vector store it was built in.
     Leave embedding out to use the default embedding model. Build the same chunking in two
     vector stores to compare the stores; replace_default works only in the default vector store.
@@ -83,7 +86,7 @@ async def build_index(
                 f"/knowledge-bases/{segment(knowledge_base_id)}/indexes", json=body
             )
         )
-    return index_build_report(
+    started = index_build_report(
         services,
         knowledge_base_id=knowledge_base_id,
         index=IndexRow(
@@ -94,8 +97,21 @@ async def build_index(
         ),
         status=submission.status,
     )
+    with api_errors_to_tool_errors():
+        return await finished_in_task(
+            ctx,
+            started,
+            partial(
+                read_job,
+                services,
+                kind="index_build",
+                job_id=started.job_id,
+                knowledge_base_id=knowledge_base_id,
+            ),
+            poll_interval_seconds=services.settings.job_poll_seconds,
+        )
 
 
 def register_index_tools(mcp: FastMCP) -> None:
     mcp.tool(preview_chunking, annotations=READ_ONLY)
-    mcp.tool(build_index, annotations=CREATES)
+    mcp.tool(build_index, annotations=CREATES, task=LONG_JOB_TASK)

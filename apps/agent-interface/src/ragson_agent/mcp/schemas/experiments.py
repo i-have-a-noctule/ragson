@@ -130,15 +130,6 @@ class ReportProgressView(ApiReadModel):
     progress: RunProgressView
 
 
-class ExperimentStarted(ToolOutput):
-    experiment_id: str
-    status: str
-    run_count: int
-    tracking_url: str
-    results_url: str
-    next_step: str
-
-
 class ContenderLabel(ApiReadModel):
     contender_id: str
     number: int = 0
