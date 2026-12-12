@@ -5,6 +5,7 @@ from contextlib import contextmanager
 from typing import Any, ClassVar, Literal, override
 
 import grpc
+from pydantic import JsonValue
 from pymilvus import CollectionSchema, DataType, MilvusClient, MilvusException
 
 from ragson_sdk.chunks.schemas import Chunk, ConceptFilter, root_folder_of
@@ -43,18 +44,22 @@ from ragson_sdk.vector_stores.schemas import (
     VectorUpsertRequest,
 )
 
-REQUEST_TIMEOUT_SECONDS = 30
+# The client keeps no deadline of its own after it connects, so every call passes this one.
+REQUEST_TIMEOUT_SECONDS = 60
 WRITE_BATCH_SIZE = 128
 READ_BATCH_SIZE = 256
 COLLECTION_NOT_FOUND_CODE = 100
 VERSION_PREFIX = "v"
 ID_FIELD = "id"
 VECTOR_FIELD = "vector"
-CHUNK_FIELD = "chunk_json"
+CHUNK_FIELD = "chunk_json_parts"
 COUNT_FIELD = "count(*)"
 ID_LENGTH = 36
 MAXIMUM_TEXT_LENGTH = 65_535
-MAXIMUM_TAGS = 4096
+MAXIMUM_ARRAY_ITEMS = 4096
+# A text field holds 65,535 bytes and a long section needs more, so a chunk is a list of parts.
+# A character takes at most four bytes in UTF-8.
+CHUNK_PART_CHARACTERS = MAXIMUM_TEXT_LENGTH // 4
 # HNSW with no quantization, so a comparison shows the store and not a compressed vector.
 HNSW_PARAMETERS = {"M": 16, "efConstruction": 100}
 MINIMUM_SEARCH_WIDTH = 128
@@ -80,6 +85,16 @@ def _add_text_field(schema: CollectionSchema, field_name: str, *, nullable: bool
     )
 
 
+def _add_text_list_field(schema: CollectionSchema, field_name: str) -> None:
+    schema.add_field(
+        field_name,
+        DataType.ARRAY,
+        element_type=DataType.VARCHAR,
+        max_capacity=MAXIMUM_ARRAY_ITEMS,
+        max_length=MAXIMUM_TEXT_LENGTH,
+    )
+
+
 def _catalog_schema() -> CollectionSchema:
     schema = _keyed_schema()
     schema.add_field(VECTOR_FIELD, DataType.FLOAT_VECTOR, dim=len(CATALOG_VECTOR))
@@ -94,16 +109,18 @@ def _chunk_schema(dimensions: int) -> CollectionSchema:
     for field_name in (CONCEPT_PATH_FIELD, STATUS_FIELD, TRUST_TIER_FIELD, ROOT_FOLDER_FIELD):
         _add_text_field(schema, field_name)
     _add_text_field(schema, CONCEPT_TYPE_FIELD, nullable=True)
-    schema.add_field(
-        TAGS_FIELD,
-        DataType.ARRAY,
-        element_type=DataType.VARCHAR,
-        max_capacity=MAXIMUM_TAGS,
-        max_length=MAXIMUM_TEXT_LENGTH,
-    )
+    _add_text_list_field(schema, TAGS_FIELD)
+    _add_text_list_field(schema, CHUNK_FIELD)
     schema.add_field(STALE_AFTER_TIMESTAMP_FIELD, DataType.DOUBLE)
-    _add_text_field(schema, CHUNK_FIELD)
     return schema
+
+
+def _chunk_parts(chunk: Chunk) -> list[JsonValue]:
+    chunk_json = chunk.model_dump_json()
+    return [
+        chunk_json[start : start + CHUNK_PART_CHARACTERS]
+        for start in range(0, len(chunk_json), CHUNK_PART_CHARACTERS)
+    ]
 
 
 def _chunk_row(chunk: Chunk, vector: Sequence[float]) -> JsonObject:
@@ -117,12 +134,12 @@ def _chunk_row(chunk: Chunk, vector: Sequence[float]) -> JsonObject:
         CONCEPT_TYPE_FIELD: chunk.concept.concept_type,
         TAGS_FIELD: list(chunk.concept.tags),
         STALE_AFTER_TIMESTAMP_FIELD: stale_after_timestamp(chunk.concept),
-        CHUNK_FIELD: chunk.model_dump_json(),
+        CHUNK_FIELD: _chunk_parts(chunk),
     }
 
 
-def _chunk_from_row(row: Mapping[str, object]) -> Chunk:
-    return Chunk.model_validate_json(str(row[CHUNK_FIELD]))
+def _chunk_from_row(row: Mapping[str, Any]) -> Chunk:
+    return Chunk.model_validate_json("".join(row[CHUNK_FIELD]))
 
 
 def _filter_expression(concept_filter: ConceptFilter) -> tuple[str, JsonObject]:
@@ -209,7 +226,7 @@ class MilvusVectorStore(VectorStore):
             for chunk, vector in zip(request.chunks, request.vectors, strict=True)
         ]
         for batch in batched(rows, WRITE_BATCH_SIZE):
-            self._client.upsert(request.collection, list(batch))
+            self._client.upsert(request.collection, list(batch), timeout=REQUEST_TIMEOUT_SECONDS)
         manifest = request.manifest
         if manifest is not None or self._catalog_entry(request.collection) is None:
             self._write_catalog_entry(request.collection, manifest)
@@ -229,6 +246,7 @@ class MilvusVectorStore(VectorStore):
                 limit=request.top_k,
                 output_fields=[CHUNK_FIELD],
                 search_params={"params": {"ef": search_width}},
+                timeout=REQUEST_TIMEOUT_SECONDS,
                 consistency_level=WRITE_VISIBLE,
             )
         return tuple(
@@ -265,19 +283,25 @@ class MilvusVectorStore(VectorStore):
             self._client.delete(
                 request.collection,
                 ids=[stable_point_id(chunk_id) for chunk_id in request.chunk_ids],
+                timeout=REQUEST_TIMEOUT_SECONDS,
             )
 
     @override
     def _delete_collection(self, collection: str) -> None:
-        self._client.drop_collection(collection)
-        self._client.delete(CATALOG_NAME, ids=[stable_point_id(collection)])
+        self._client.drop_collection(collection, timeout=REQUEST_TIMEOUT_SECONDS)
+        self._client.delete(
+            CATALOG_NAME, ids=[stable_point_id(collection)], timeout=REQUEST_TIMEOUT_SECONDS
+        )
 
     @override
     def _describe_collection(self, collection: str) -> VectorCollection | None:
         manifest = self._read_manifest(collection)
         with _existing_collection(collection):
             (counted,) = self._client.query(
-                collection, output_fields=[COUNT_FIELD], consistency_level=EVERY_WRITE
+                collection,
+                output_fields=[COUNT_FIELD],
+                consistency_level=EVERY_WRITE,
+                timeout=REQUEST_TIMEOUT_SECONDS,
             )
         return VectorCollection(
             name=collection, chunk_count=int(counted[COUNT_FIELD]), manifest=manifest
@@ -297,15 +321,24 @@ class MilvusVectorStore(VectorStore):
         ]
 
     def _ensure_collection(self, collection: str, schema: CollectionSchema) -> None:
-        if bool(self._client.has_collection(collection)):
-            return
         index_params = self._client.prepare_index_params()
         index_params.add_index(
             VECTOR_FIELD, index_type="HNSW", metric_type="COSINE", params=HNSW_PARAMETERS
         )
-        self._client.create_collection(
-            collection, schema=schema, index_params=index_params, consistency_level=WRITE_VISIBLE
-        )
+        if not bool(self._client.has_collection(collection, timeout=REQUEST_TIMEOUT_SECONDS)):
+            self._client.create_collection(
+                collection,
+                schema=schema,
+                index_params=index_params,
+                consistency_level=WRITE_VISIBLE,
+                timeout=REQUEST_TIMEOUT_SECONDS,
+            )
+            return
+        # The client creates, indexes and loads in three calls, so a lost connection can leave a
+        # collection that nothing can read.
+        if not self._client.list_indexes(collection, timeout=REQUEST_TIMEOUT_SECONDS):
+            self._client.create_index(collection, index_params, timeout=REQUEST_TIMEOUT_SECONDS)
+        self._client.load_collection(collection, timeout=REQUEST_TIMEOUT_SECONDS)
 
     def _catalog_entry(self, collection: str) -> Mapping[str, object] | None:
         entries = self._client.get(
@@ -313,6 +346,7 @@ class MilvusVectorStore(VectorStore):
             ids=[stable_point_id(collection)],
             output_fields=[CATALOG_MANIFEST_FIELD],
             consistency_level=WRITE_VISIBLE,
+            timeout=REQUEST_TIMEOUT_SECONDS,
         )
         return entries[0] if entries else None
 
@@ -327,6 +361,7 @@ class MilvusVectorStore(VectorStore):
                     CATALOG_MANIFEST_FIELD: manifest.model_dump_json() if manifest else None,
                 }
             ],
+            timeout=REQUEST_TIMEOUT_SECONDS,
         )
 
     def _rows(
@@ -337,6 +372,9 @@ class MilvusVectorStore(VectorStore):
         expression: str = "",
         parameters: JsonObject | None = None,
     ) -> Iterator[Mapping[str, Any]]:
+        # The client logs a missing collection as an error, and every first ingestion reads one.
+        if not bool(self._client.has_collection(collection, timeout=REQUEST_TIMEOUT_SECONDS)):
+            raise CollectionNotFoundError(collection=collection)
         with _existing_collection(collection):
             # The iterator takes the values as `expr_params`; `filter_params` only works elsewhere.
             pages = self._client.query_iterator(
@@ -345,6 +383,7 @@ class MilvusVectorStore(VectorStore):
                 filter=expression,
                 output_fields=output_fields,
                 consistency_level=EVERY_WRITE,
+                timeout=REQUEST_TIMEOUT_SECONDS,
                 expr_params=parameters or {},
             )
             try:
