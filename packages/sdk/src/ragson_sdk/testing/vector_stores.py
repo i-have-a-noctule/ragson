@@ -10,6 +10,7 @@ from ragson_sdk.vector_stores.errors import CollectionNotFoundError
 from ragson_sdk.vector_stores.schemas import (
     ChunkDeletionRequest,
     ChunkFetchRequest,
+    CollectionManifest,
     StoredVector,
     VectorCollection,
     VectorMatch,
@@ -110,6 +111,10 @@ class FakeVectorStore(VectorStore):
         return VectorCollection(
             name=collection, chunk_count=len(stored.chunks), manifest=stored.manifest
         )
+
+    @override
+    def _read_manifest(self, collection: str) -> CollectionManifest | None:
+        return self._stored(collection).manifest
 
     @override
     def _list_collections(self) -> Sequence[str]:

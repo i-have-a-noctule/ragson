@@ -17,7 +17,7 @@ from ragson_sdk.knowledge.schemas import KnowledgeBundle
 from ragson_sdk.lexical_stores.base import LexicalStore
 from ragson_sdk.lexical_stores.errors import LexicalStoreOperationError
 from ragson_sdk.vector_stores.base import VectorStore
-from ragson_sdk.vector_stores.errors import VectorStoreOperationError
+from ragson_sdk.vector_stores.errors import ChunkLimitExceededError, VectorStoreOperationError
 from ragson_server.api.batch_deletion import BatchDeletion
 from ragson_server.api.dependencies import (
     provider_selection_errors_to_http,
@@ -185,7 +185,7 @@ async def ingest_knowledge_base(
         )
     except UnknownKnowledgeBaseError as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
-    except IngestionError as error:
+    except (IngestionError, ChunkLimitExceededError) as error:
         logger.warning("ingestion_failed", knowledge_base_id=knowledge_base_id, error=str(error))
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
     except LocalModelNotDownloadedError as error:

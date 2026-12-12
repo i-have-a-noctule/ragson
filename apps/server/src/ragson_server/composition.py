@@ -129,7 +129,6 @@ from ragson_server.infrastructure.auth.session_tokens import (
     SessionTokenCodec,
 )
 from ragson_server.infrastructure.auth.sqlite.admin_account_store import SQLiteAdminAccountStore
-from ragson_server.infrastructure.catalogs.infrastructure_catalog import INFRASTRUCTURE_CATALOG
 from ragson_server.infrastructure.catalogs.schemas import (
     InfrastructureKind,
     InfrastructureType,
@@ -137,10 +136,8 @@ from ragson_server.infrastructure.catalogs.schemas import (
 from ragson_server.infrastructure.connections.base import ConnectionStore
 from ragson_server.infrastructure.connections.builtin_connections import builtin_connection
 from ragson_server.infrastructure.connections.credentials import (
+    discover_infrastructure_environment_connections,
     discover_provider_environment_connections,
-)
-from ragson_server.infrastructure.connections.environment_connections import (
-    discover_environment_connections,
 )
 from ragson_server.infrastructure.connections.master_keys import (
     MASTER_KEY_FILE_NAME,
@@ -335,12 +332,8 @@ def get_infrastructure_connection_service() -> InfrastructureConnectionService:
         settings=settings,
         store=get_connection_store(),
         cipher=get_secret_cipher(),
-        environment_connections=discover_environment_connections(
-            catalog={
-                infrastructure_type.value: spec
-                for infrastructure_type, spec in INFRASTRUCTURE_CATALOG.items()
-            },
-            environment=read_provider_environment(),
+        environment_connections=discover_infrastructure_environment_connections(
+            read_provider_environment()
         ),
         builtin_connections=builtin_infrastructure_connections(settings),
     )

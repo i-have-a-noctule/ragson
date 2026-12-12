@@ -17,10 +17,10 @@ install:
 	@scripts/ensure-examples.sh
 
 infra-up:
-	docker compose $$(scripts/compose-profiles.sh) up -d --wait
+	docker compose $$(scripts/compose-profiles.sh profiles) up -d --wait
 
 infra-down:
-	docker compose $$(scripts/compose-profiles.sh) down
+	docker compose $$(scripts/compose-profiles.sh profiles) down
 
 # --no-sync keeps the logo instant: the environment syncs later, when a process needs it.
 logo:
@@ -32,12 +32,12 @@ up:
 	@scripts/ensure-env.sh
 	@scripts/ensure-examples.sh
 	@scripts/dev-check.sh stack-ports
-	docker compose $$(scripts/compose-profiles.sh) --profile app up -d --build --wait
+	env $$(scripts/compose-profiles.sh addresses) docker compose $$(scripts/compose-profiles.sh profiles) --profile app up -d --build --wait
 	@scripts/dev-check.sh stack-ready
 
 # Stops the containers and keeps every volume and ./data.
 down:
-	docker compose $$(scripts/compose-profiles.sh) --profile app down
+	docker compose $$(scripts/compose-profiles.sh profiles) --profile app down
 
 logs:
 	docker compose --profile app logs -f $(SERVICE)

@@ -50,6 +50,7 @@ from ragson_sdk.vector_stores.records import (
 from ragson_sdk.vector_stores.schemas import (
     ChunkDeletionRequest,
     ChunkFetchRequest,
+    CollectionManifest,
     StoredVector,
     VectorCollection,
     VectorMatch,
@@ -322,6 +323,13 @@ class WeaviateVectorStore(VectorStore):
             chunk_count=chunk_count or 0,
             manifest=manifest_from_json(collection, catalog_entry.get(CATALOG_MANIFEST_FIELD)),
         )
+
+    @override
+    def _read_manifest(self, collection: str) -> CollectionManifest | None:
+        catalog_entry = self._catalog_entry(collection)
+        if catalog_entry is None:
+            return None
+        return manifest_from_json(collection, catalog_entry.get(CATALOG_MANIFEST_FIELD))
 
     @override
     def _list_collections(self) -> Sequence[str]:

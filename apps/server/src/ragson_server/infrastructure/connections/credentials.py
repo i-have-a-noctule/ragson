@@ -5,9 +5,11 @@ from urllib.parse import urlsplit
 from pydantic import JsonValue, TypeAdapter, ValidationError
 
 from ragson_sdk.core.schemas import JsonObject, ModelPrice
+from ragson_server.infrastructure.catalogs.infrastructure_catalog import INFRASTRUCTURE_CATALOG
 from ragson_server.infrastructure.catalogs.provider_catalog import PROVIDER_CATALOG
 from ragson_server.infrastructure.catalogs.schemas import (
     LANGUAGE_MODEL_CAPABILITIES,
+    InfrastructureType,
     ProviderCapability,
     ProviderCredentials,
     ProviderType,
@@ -248,5 +250,32 @@ def discover_provider_environment_connections(
         )
         for connection in discover_environment_connections(
             catalog=discoverable_catalog, environment=environment
+        )
+    )
+
+
+def _with_aws_profile(
+    connection: DiscoveredConnection, environment: Mapping[str, str]
+) -> DiscoveredConnection:
+    profile_name = environment.get(AWS_PROFILE_VARIABLE)
+    uses_aws = connection.connection_type == InfrastructureType.S3_VECTORS.value
+    if not (uses_aws and profile_name):
+        return connection
+    return connection.model_copy(
+        update={"settings": {**connection.settings, AWS_PROFILE_SETTING: profile_name}}
+    )
+
+
+def discover_infrastructure_environment_connections(
+    environment: Mapping[str, str],
+) -> tuple[DiscoveredConnection, ...]:
+    return tuple(
+        _with_aws_profile(connection, environment)
+        for connection in discover_environment_connections(
+            catalog={
+                infrastructure_type.value: spec
+                for infrastructure_type, spec in INFRASTRUCTURE_CATALOG.items()
+            },
+            environment=environment,
         )
     )

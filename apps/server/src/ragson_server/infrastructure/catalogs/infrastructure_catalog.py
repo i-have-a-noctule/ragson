@@ -6,6 +6,7 @@ from ragson_server.infrastructure.catalogs.schemas import (
     InfrastructureType,
     InfrastructureTypeSpec,
 )
+from ragson_server.infrastructure.connections.embedded_folders import EMBEDDED_FOLDER_FIELD
 from ragson_server.infrastructure.connections.errors import UnknownConnectionTypeError
 from ragson_server.infrastructure.connections.schemas import (
     CredentialFieldKind,
@@ -36,6 +37,51 @@ def _field(
         placeholder=placeholder,
     )
 
+
+_ELASTICSEARCH_FIELDS = (
+    _field(
+        "url",
+        "URL",
+        URL,
+        required=True,
+        environment_variable="ELASTICSEARCH_URL",
+        placeholder="http://localhost:9200",
+    ),
+    _field(
+        "api_key", "API key", SECRET, required=False, environment_variable="ELASTICSEARCH_API_KEY"
+    ),
+    _field("user", "User", TEXT, required=False, environment_variable="ELASTICSEARCH_USER"),
+    _field(
+        "password",
+        "Password",
+        SECRET,
+        required=False,
+        environment_variable="ELASTICSEARCH_PASSWORD",
+    ),
+)
+
+_OPENSEARCH_FIELDS = (
+    _field(
+        "url",
+        "URL",
+        URL,
+        required=True,
+        environment_variable="OPENSEARCH_URL",
+        placeholder="http://localhost:9201",
+    ),
+    _field("user", "User", TEXT, required=False, environment_variable="OPENSEARCH_USER"),
+    _field(
+        "password",
+        "Password",
+        SECRET,
+        required=False,
+        environment_variable="OPENSEARCH_PASSWORD",
+    ),
+)
+
+# The only environment connection of a kind becomes its default, so the URL of a search engine
+# alone must not move BM25 away from SQLite FTS5.
+_LEXICAL_STORE_CHOICE = "LEXICAL_STORE_CONNECTION_ID"
 
 _INFRASTRUCTURE_SPECS = (
     InfrastructureTypeSpec(
@@ -178,6 +224,121 @@ _INFRASTRUCTURE_SPECS = (
         server_product="Pinecone",
     ),
     InfrastructureTypeSpec(
+        infrastructure_type=InfrastructureType.ELASTICSEARCH,
+        kind=InfrastructureKind.VECTOR_STORE,
+        display_name="Elasticsearch",
+        credential_fields=_ELASTICSEARCH_FIELDS,
+        environment_activation_variable_sets=(("ELASTICSEARCH_URL",),),
+        documentation_url="https://www.elastic.co/docs/solutions/search/vector",
+        server_product="Elasticsearch",
+        minimum_server_version="9.2",
+    ),
+    InfrastructureTypeSpec(
+        infrastructure_type=InfrastructureType.OPENSEARCH,
+        kind=InfrastructureKind.VECTOR_STORE,
+        display_name="OpenSearch",
+        credential_fields=_OPENSEARCH_FIELDS,
+        environment_activation_variable_sets=(("OPENSEARCH_URL",),),
+        documentation_url="https://docs.opensearch.org/latest/vector-search/",
+        server_product="OpenSearch",
+        minimum_server_version="3.0",
+    ),
+    InfrastructureTypeSpec(
+        infrastructure_type=InfrastructureType.MILVUS,
+        kind=InfrastructureKind.VECTOR_STORE,
+        display_name="Milvus",
+        credential_fields=(
+            _field(
+                "url",
+                "URL",
+                URL,
+                required=True,
+                # Not MILVUS_URI: pymilvus reads that variable itself when Python imports it.
+                environment_variable="MILVUS_URL",
+                placeholder="http://localhost:19530",
+            ),
+            _field("token", "Token", SECRET, required=False, environment_variable="MILVUS_TOKEN"),
+        ),
+        environment_activation_variable_sets=(("MILVUS_URL",),),
+        documentation_url="https://milvus.io/docs",
+        server_product="Milvus",
+        minimum_server_version="3.0",
+    ),
+    InfrastructureTypeSpec(
+        infrastructure_type=InfrastructureType.LANCEDB,
+        kind=InfrastructureKind.VECTOR_STORE,
+        display_name="LanceDB",
+        credential_fields=(
+            _field(
+                EMBEDDED_FOLDER_FIELD,
+                "Folder",
+                TEXT,
+                required=True,
+                environment_variable="LANCEDB_FOLDER",
+                placeholder="lancedb",
+            ),
+        ),
+        environment_activation_variable_sets=(("LANCEDB_FOLDER",),),
+        documentation_url="https://docs.lancedb.com/",
+        server_product="LanceDB",
+        minimum_server_version="0.42",
+    ),
+    InfrastructureTypeSpec(
+        infrastructure_type=InfrastructureType.S3_VECTORS,
+        kind=InfrastructureKind.VECTOR_STORE,
+        display_name="AWS S3 Vectors",
+        credential_fields=(
+            _field(
+                "bucket",
+                "Vector bucket",
+                TEXT,
+                required=True,
+                environment_variable="S3_VECTORS_BUCKET",
+                placeholder="my-vector-bucket",
+            ),
+            _field(
+                "aws_region_name",
+                "Region",
+                TEXT,
+                required=True,
+                environment_variable="AWS_REGION_NAME",
+                placeholder="us-east-1",
+            ),
+            _field(
+                "aws_access_key_id",
+                "Access key id",
+                SECRET,
+                required=True,
+                environment_variable="AWS_ACCESS_KEY_ID",
+            ),
+            _field(
+                "aws_secret_access_key",
+                "Secret access key",
+                SECRET,
+                required=True,
+                environment_variable="AWS_SECRET_ACCESS_KEY",
+            ),
+            _field(
+                "aws_session_token",
+                "Session token",
+                SECRET,
+                required=False,
+                environment_variable="AWS_SESSION_TOKEN",
+            ),
+        ),
+        environment_activation_variable_sets=(
+            (
+                "S3_VECTORS_BUCKET",
+                "AWS_REGION_NAME",
+                "AWS_ACCESS_KEY_ID",
+                "AWS_SECRET_ACCESS_KEY",
+            ),
+            ("S3_VECTORS_BUCKET", "AWS_REGION_NAME", "AWS_PROFILE"),
+        ),
+        documentation_url="https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors.html",
+        server_product="AWS S3 Vectors",
+    ),
+    InfrastructureTypeSpec(
         infrastructure_type=InfrastructureType.SQLITE,
         kind=InfrastructureKind.DATABASE,
         display_name="SQLite",
@@ -277,6 +438,53 @@ _INFRASTRUCTURE_SPECS = (
         minimum_server_version="4.4",
     ),
     InfrastructureTypeSpec(
+        infrastructure_type=InfrastructureType.FALKORDB,
+        kind=InfrastructureKind.GRAPH_STORE,
+        display_name="FalkorDB",
+        credential_fields=(
+            _field(
+                "uri",
+                "URI",
+                TEXT,
+                required=True,
+                environment_variable="FALKORDB_URI",
+                placeholder="falkor://localhost:6380",
+            ),
+            _field("user", "User", TEXT, required=False, environment_variable="FALKORDB_USER"),
+            _field(
+                "password",
+                "Password",
+                SECRET,
+                required=False,
+                environment_variable="FALKORDB_PASSWORD",
+            ),
+        ),
+        environment_activation_variable_sets=(("FALKORDB_URI",),),
+        documentation_url="https://docs.falkordb.com/",
+        server_product="FalkorDB",
+        # The first release line with the AGPL-3.0 option: the 4.x servers are SSPL only.
+        minimum_server_version="6.2",
+    ),
+    InfrastructureTypeSpec(
+        infrastructure_type=InfrastructureType.LADYBUG,
+        kind=InfrastructureKind.GRAPH_STORE,
+        display_name="LadybugDB",
+        credential_fields=(
+            _field(
+                EMBEDDED_FOLDER_FIELD,
+                "Folder",
+                TEXT,
+                required=True,
+                environment_variable="LADYBUG_FOLDER",
+                placeholder="ladybug",
+            ),
+        ),
+        environment_activation_variable_sets=(("LADYBUG_FOLDER",),),
+        documentation_url="https://docs.ladybugdb.com/",
+        server_product="LadybugDB",
+        minimum_server_version="0.23",
+    ),
+    InfrastructureTypeSpec(
         infrastructure_type=InfrastructureType.SQLITE_FTS5,
         kind=InfrastructureKind.LEXICAL_STORE,
         display_name="SQLite FTS5",
@@ -294,6 +502,26 @@ _INFRASTRUCTURE_SPECS = (
         documentation_url="https://www.sqlite.org/fts5.html",
         server_product="SQLite FTS5",
         minimum_server_version="3.27",
+    ),
+    InfrastructureTypeSpec(
+        infrastructure_type=InfrastructureType.ELASTICSEARCH_BM25,
+        kind=InfrastructureKind.LEXICAL_STORE,
+        display_name="Elasticsearch BM25",
+        credential_fields=_ELASTICSEARCH_FIELDS,
+        environment_activation_variable_sets=(("ELASTICSEARCH_URL", _LEXICAL_STORE_CHOICE),),
+        documentation_url="https://www.elastic.co/docs/solutions/search/full-text",
+        server_product="Elasticsearch",
+        minimum_server_version="9.2",
+    ),
+    InfrastructureTypeSpec(
+        infrastructure_type=InfrastructureType.OPENSEARCH_BM25,
+        kind=InfrastructureKind.LEXICAL_STORE,
+        display_name="OpenSearch BM25",
+        credential_fields=_OPENSEARCH_FIELDS,
+        environment_activation_variable_sets=(("OPENSEARCH_URL", _LEXICAL_STORE_CHOICE),),
+        documentation_url="https://docs.opensearch.org/latest/search-plugins/",
+        server_product="OpenSearch",
+        minimum_server_version="3.0",
     ),
 )
 

@@ -97,11 +97,10 @@ def ensure_knowledge_bases_ready(
     for knowledge_base_id in knowledge_base_ids:
         ensure_knowledge_base_exists(knowledge_base_id, settings)
         for index_id in index_ids:
-            collection = vector_store.describe_collection(
+            manifest = vector_store.read_manifest(
                 collection_name_for(knowledge_base_id, embedding_model_name, index_id)
             )
-            is_not_ingested = collection is None or collection.manifest is None
-            if is_not_ingested:
+            if manifest is None:
                 raise KnowledgeBaseNotIngestedError(
                     knowledge_base_id=knowledge_base_id,
                     index_id=index_id,

@@ -48,6 +48,7 @@ from ragson_sdk.vector_stores.records import (
 from ragson_sdk.vector_stores.schemas import (
     ChunkDeletionRequest,
     ChunkFetchRequest,
+    CollectionManifest,
     StoredVector,
     VectorCollection,
     VectorMatch,
@@ -297,6 +298,18 @@ class PgvectorVectorStore(VectorStore):
             chunk_count=int(row["count"]),
             manifest=manifest_from_json(collection, collection_metadata.get(MANIFEST_METADATA_KEY)),
         )
+
+    @override
+    def _read_manifest(self, collection: str) -> CollectionManifest | None:
+        statement = select(VECTOR_COLLECTIONS.c.metadata).where(
+            VECTOR_COLLECTIONS.c.name == collection
+        )
+        with self._engine.connect() as connection:
+            row = connection.execute(statement).mappings().first()
+        if row is None:
+            return None
+        collection_metadata: JsonObject = dict(row["metadata"] or {})
+        return manifest_from_json(collection, collection_metadata.get(MANIFEST_METADATA_KEY))
 
     @override
     def _list_collections(self) -> Sequence[str]:

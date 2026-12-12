@@ -103,10 +103,6 @@ class ExperimentCheckpoint:
             if self._is_due():
                 await self._save_holding_lock()
 
-    async def save(self) -> None:
-        async with self._lock:
-            await self._save_holding_lock()
-
     def _is_due(self) -> bool:
         return monotonic() - self._last_saved_at >= CHECKPOINT_INTERVAL_SECONDS
 
@@ -464,8 +460,6 @@ async def _run_experiment(
             )
     scored_answers = _finished_scoring(experiment, execution)
     execution.tracing.flush()
-    experiment.status = JobStatus.COMPLETED if scored_answers else JobStatus.FAILED
-    experiment.finished_at = datetime.now(UTC)
     return scored_answers
 
 
@@ -497,20 +491,34 @@ async def _save_experiment(save: Callable[[], None], experiment_id: str) -> None
         logger.exception("experiment_not_saved", experiment_id=experiment_id)
 
 
-def _fail_if_unfinished(experiment: Experiment) -> None:
-    # An unexpected error must still settle the experiment, or it stays RUNNING and blocks eviction.
-    if experiment.finished_at is None:
-        experiment.status = JobStatus.FAILED
-        experiment.finished_at = datetime.now(UTC)
+async def _save_then_settle(
+    experiment: Experiment,
+    store: ExperimentStore,
+    *,
+    status: JobStatus,
+    finished_at: datetime | None,
+) -> None:
+    # A settled status invites a re-score or a delete, and both are refused while the job saves.
+    settled = experiment.model_copy(update={"status": status, "finished_at": finished_at})
+    try:
+        await _save_experiment(
+            partial(store.save, stored_experiment(settled)), experiment.experiment_id
+        )
+    finally:
+        experiment.status = status
+        experiment.finished_at = finished_at
 
 
 async def _run_and_record_experiment(
     experiment: Experiment, execution: ExperimentExecution, store: ExperimentStore
 ) -> None:
     checkpoint = ExperimentCheckpoint(experiment, store)
+    # An unexpected error must still settle the experiment, or it stays RUNNING and blocks eviction.
+    final_status = JobStatus.FAILED
     try:
         scored_answers = await _run_experiment(experiment, execution, checkpoint)
-        if experiment.status is JobStatus.COMPLETED:
+        if scored_answers:
+            final_status = JobStatus.COMPLETED
             logger.info(
                 "experiment_completed",
                 experiment_id=experiment.experiment_id,
@@ -524,8 +532,9 @@ async def _run_and_record_experiment(
                 name=experiment.name,
             )
     finally:
-        _fail_if_unfinished(experiment)
-        await checkpoint.save()
+        await _save_then_settle(
+            experiment, store, status=final_status, finished_at=datetime.now(UTC)
+        )
 
 
 def _planned_runs(execution: ExperimentExecution) -> list[StrategyRun]:
@@ -732,11 +741,10 @@ async def _rescore_experiment(
                 reason=failure,
             )
     finally:
-        experiment.status = finished_status
-        execution.tracing.flush()
-        await _save_experiment(
-            partial(store.save, stored_experiment(experiment)), experiment.experiment_id
+        await _save_then_settle(
+            experiment, store, status=finished_status, finished_at=experiment.finished_at
         )
+        execution.tracing.flush()
 
 
 def submit_rescore_job(

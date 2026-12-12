@@ -38,6 +38,7 @@ from ragson_sdk.vector_stores.records import (
 from ragson_sdk.vector_stores.schemas import (
     ChunkDeletionRequest,
     ChunkFetchRequest,
+    CollectionManifest,
     StoredVector,
     VectorCollection,
     VectorMatch,
@@ -261,6 +262,11 @@ class ChromaVectorStore(VectorStore):
             chunk_count=chroma_collection.count(),
             manifest=manifest_from_json(collection, collection_metadata.get(MANIFEST_METADATA_KEY)),
         )
+
+    @override
+    def _read_manifest(self, collection: str) -> CollectionManifest | None:
+        collection_metadata = self._existing_collection(collection).metadata or {}
+        return manifest_from_json(collection, collection_metadata.get(MANIFEST_METADATA_KEY))
 
     @override
     def _list_collections(self) -> Sequence[str]:

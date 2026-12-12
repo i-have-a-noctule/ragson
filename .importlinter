@@ -85,7 +85,17 @@ forbidden_modules =
     qdrant_client
     pinecone
     weaviate
+    elasticsearch
+    opensearchpy
+    pymilvus
+    lancedb
+    pyarrow
+    boto3
+    botocore
     neo4j
+    falkordb
+    redis
+    ladybug
     litellm
     sentence_transformers
     lettucedetect

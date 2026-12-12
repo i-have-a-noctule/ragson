@@ -25,6 +25,11 @@ class VectorStoreName(StrEnum):
     PGVECTOR = "pgvector"
     PINECONE = "pinecone"
     WEAVIATE = "weaviate"
+    ELASTICSEARCH = "elasticsearch"
+    OPENSEARCH = "opensearch"
+    MILVUS = "milvus"
+    LANCEDB = "lancedb"
+    S3_VECTORS = "s3_vectors"
 
 
 class CollectionManifest(FrozenModel):
@@ -70,6 +75,12 @@ class VectorUpsertRequest(FrozenModel):
         if len(self.chunks) != len(self.vectors):
             raise ValueError("every chunk needs exactly one vector")
         return self
+
+    @property
+    def collection_dimensions(self) -> int | None:
+        if self.vectors:
+            return len(self.vectors[0])
+        return self.manifest.embedding_dimensions if self.manifest else None
 
 
 class VectorQueryRequest(FrozenModel):

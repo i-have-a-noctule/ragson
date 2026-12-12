@@ -26,6 +26,14 @@ from ragson_server.infrastructure.catalogs.schemas import (
     InfrastructureKind,
     InfrastructureType,
 )
+from ragson_server.infrastructure.connections.credentials import (
+    AWS_ACCESS_KEY_ID_FIELD,
+    AWS_PROFILE_SETTING,
+)
+from ragson_server.infrastructure.connections.embedded_folders import (
+    EMBEDDED_FOLDER_FIELD,
+    embedded_store_path,
+)
 from ragson_server.infrastructure.connections.errors import (
     InvalidConnectionConfigurationError,
     UnknownConnectionError,
@@ -72,11 +80,42 @@ def _port_value(credentials: InfrastructureCredentials, field_name: str, default
     return int(configured_port)
 
 
+def _embedded_store_path(credentials: InfrastructureCredentials) -> Path:
+    return embedded_store_path(
+        credentials.connection.infrastructure_type.value,
+        _required_value(credentials, EMBEDDED_FOLDER_FIELD),
+    )
+
+
 def _unsupported_kind(
     credentials: InfrastructureCredentials, kind: InfrastructureKind
 ) -> InvalidConnectionConfigurationError:
     return InvalidConnectionConfigurationError(
         f"{credentials.connection.infrastructure_type} is not a {kind.value} connection"
+    )
+
+
+def _build_s3_vectors_store(
+    credentials: InfrastructureCredentials, tracing: TracingRuntime | None
+) -> VectorStore:
+    from ragson_sdk.integrations.s3_vectors.vector_store import (  # noqa: PLC0415
+        S3VectorsVectorStore,
+    )
+
+    access_key_id = credentials.value(AWS_ACCESS_KEY_ID_FIELD)
+    profile_name = credentials.value(AWS_PROFILE_SETTING)
+    if not access_key_id and not profile_name:
+        raise InvalidConnectionConfigurationError(
+            f"{credentials.connection.connection_id} has no access key and no AWS profile"
+        )
+    return S3VectorsVectorStore(
+        bucket=_required_value(credentials, "bucket"),
+        region_name=_required_value(credentials, "aws_region_name"),
+        access_key_id=access_key_id,
+        secret_access_key=credentials.value("aws_secret_access_key"),
+        session_token=credentials.value("aws_session_token"),
+        profile_name=None if access_key_id else profile_name,
+        tracing=tracing,
     )
 
 
@@ -135,6 +174,47 @@ def _build_vector_store(
                 index_prefix=credentials.value("index_prefix") or DEFAULT_PINECONE_INDEX_PREFIX,
                 tracing=tracing,
             )
+        case InfrastructureType.ELASTICSEARCH:
+            from ragson_sdk.integrations.elasticsearch.vector_store import (  # noqa: PLC0415
+                ElasticsearchVectorStore,
+            )
+
+            return ElasticsearchVectorStore(
+                url=_required_value(credentials, "url"),
+                api_key=credentials.value("api_key"),
+                user=credentials.value("user"),
+                password=credentials.value("password"),
+                tracing=tracing,
+            )
+        case InfrastructureType.OPENSEARCH:
+            from ragson_sdk.integrations.opensearch.vector_store import (  # noqa: PLC0415
+                OpenSearchVectorStore,
+            )
+
+            return OpenSearchVectorStore(
+                url=_required_value(credentials, "url"),
+                user=credentials.value("user"),
+                password=credentials.value("password"),
+                tracing=tracing,
+            )
+        case InfrastructureType.MILVUS:
+            from ragson_sdk.integrations.milvus.vector_store import (  # noqa: PLC0415
+                MilvusVectorStore,
+            )
+
+            return MilvusVectorStore(
+                url=_required_value(credentials, "url"),
+                token=credentials.value("token"),
+                tracing=tracing,
+            )
+        case InfrastructureType.LANCEDB:
+            from ragson_sdk.integrations.lancedb.vector_store import (  # noqa: PLC0415
+                LanceDbVectorStore,
+            )
+
+            return LanceDbVectorStore(directory=_embedded_store_path(credentials), tracing=tracing)
+        case InfrastructureType.S3_VECTORS:
+            return _build_s3_vectors_store(credentials, tracing)
         case _:
             raise _unsupported_kind(credentials, InfrastructureKind.VECTOR_STORE)
 
@@ -188,6 +268,23 @@ def _build_graph_store(
                 password=credentials.value("password") or "",
                 tracing=tracing,
             )
+        case InfrastructureType.FALKORDB:
+            from ragson_sdk.integrations.falkordb.graph_store import (  # noqa: PLC0415
+                FalkorDbGraphStore,
+            )
+
+            return FalkorDbGraphStore(
+                uri=_required_value(credentials, "uri"),
+                user=credentials.value("user"),
+                password=credentials.value("password"),
+                tracing=tracing,
+            )
+        case InfrastructureType.LADYBUG:
+            from ragson_sdk.integrations.ladybug.graph_store import (  # noqa: PLC0415
+                LadybugGraphStore,
+            )
+
+            return LadybugGraphStore(directory=_embedded_store_path(credentials), tracing=tracing)
         case _:
             raise _unsupported_kind(credentials, InfrastructureKind.GRAPH_STORE)
 
@@ -203,6 +300,29 @@ def _build_lexical_store(
 
             return SqliteFts5LexicalStore(
                 database_path=Path(_required_value(credentials, "path")), tracing=tracing
+            )
+        case InfrastructureType.ELASTICSEARCH_BM25:
+            from ragson_sdk.integrations.elasticsearch.lexical_store import (  # noqa: PLC0415
+                ElasticsearchLexicalStore,
+            )
+
+            return ElasticsearchLexicalStore(
+                url=_required_value(credentials, "url"),
+                api_key=credentials.value("api_key"),
+                user=credentials.value("user"),
+                password=credentials.value("password"),
+                tracing=tracing,
+            )
+        case InfrastructureType.OPENSEARCH_BM25:
+            from ragson_sdk.integrations.opensearch.lexical_store import (  # noqa: PLC0415
+                OpenSearchLexicalStore,
+            )
+
+            return OpenSearchLexicalStore(
+                url=_required_value(credentials, "url"),
+                user=credentials.value("user"),
+                password=credentials.value("password"),
+                tracing=tracing,
             )
         case _:
             raise _unsupported_kind(credentials, InfrastructureKind.LEXICAL_STORE)

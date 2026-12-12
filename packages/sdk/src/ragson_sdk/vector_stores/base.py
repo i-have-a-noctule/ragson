@@ -34,7 +34,17 @@ class VectorStore(ManagedClient):
     name: ClassVar[VectorStoreName]
 
     @final
+    def ensure_accepts(self, chunks: Sequence[Chunk]) -> None:
+        """Raises ChunkLimitExceededError for a chunk over a limit of the store.
+
+        It makes no call, so the ingestion runs it before it deletes or pays for anything.
+        """
+        for chunk in chunks:
+            self._ensure_accepts(chunk)
+
+    @final
     def upsert(self, request: VectorUpsertRequest) -> None:
+        self.ensure_accepts(request.chunks)
         span = SpanRequest(
             name=self.span_name("upsert"),
             metadata={
@@ -106,6 +116,14 @@ class VectorStore(ManagedClient):
                 return None
 
     @final
+    def read_manifest(self, collection: str) -> CollectionManifest | None:
+        with self._vendor_errors_wrapped("read_manifest", VectorStoreOperationError):
+            try:
+                return self._read_manifest(collection)
+            except CollectionNotFoundError:
+                return None
+
+    @final
     def list_collections(self) -> tuple[str, ...]:
         with self._vendor_errors_wrapped("list_collections", VectorStoreOperationError):
             return tuple(sorted(self._list_collections()))
@@ -117,8 +135,8 @@ class VectorStore(ManagedClient):
             metadata={"component": self.name, "source": request.source, "target": request.target},
         )
         with self._tracing.span(span) as observation:
-            source = self.describe_collection(request.source)
-            if source is None or source.manifest is None:
+            manifest = self.read_manifest(request.source)
+            if manifest is None:
                 raise CollectionNotFoundError(collection=request.source)
             stored_vectors = self._stored_vectors(request.source)
             self.delete_collection(request.target)
@@ -127,7 +145,7 @@ class VectorStore(ManagedClient):
                     collection=request.target,
                     chunks=tuple(stored.chunk for stored in stored_vectors),
                     vectors=tuple(stored.vector for stored in stored_vectors),
-                    manifest=_manifest_for_index(source.manifest, request.index_id),
+                    manifest=_manifest_for_index(manifest, request.index_id),
                 )
             )
             observation.update(ObservationUpdate(metadata={"copied": len(stored_vectors)}))
@@ -147,6 +165,10 @@ class VectorStore(ManagedClient):
                 return self._query(request)
             except CollectionNotFoundError:
                 return ()
+
+    def _ensure_accepts(self, chunk: Chunk) -> None:
+        """Override it in a store that limits the size of a chunk. Most stores do not."""
+        return
 
     @abstractmethod
     def _upsert(self, request: VectorUpsertRequest) -> None: ...
@@ -168,6 +190,9 @@ class VectorStore(ManagedClient):
 
     @abstractmethod
     def _describe_collection(self, collection: str) -> VectorCollection | None: ...
+
+    @abstractmethod
+    def _read_manifest(self, collection: str) -> CollectionManifest | None: ...
 
     @abstractmethod
     def _list_collections(self) -> Sequence[str]: ...

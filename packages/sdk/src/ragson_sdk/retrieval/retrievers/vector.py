@@ -51,19 +51,18 @@ class VectorRetriever(Retriever):
         collection = collection_name_for(
             knowledge_base_id, self._embedding_model.model_name, request.index_id
         )
-        described_collection = self._vector_store.describe_collection(collection)
-        if described_collection is None or described_collection.manifest is None:
+        manifest = self._vector_store.read_manifest(collection)
+        if manifest is None:
             return ()
-        indexed_dimensions = described_collection.manifest.embedding_dimensions
+        indexed_dimensions = manifest.embedding_dimensions
         if indexed_dimensions != len(query_vector):
             raise EmbeddingDimensionMismatchError(
                 collection=collection,
                 indexed_dimensions=indexed_dimensions,
                 query_dimensions=len(query_vector),
             )
-        is_unfilterable = (
-            request.concept_filter is not None
-            and not described_collection.manifest.can_filter(request.concept_filter)
+        is_unfilterable = request.concept_filter is not None and not manifest.can_filter(
+            request.concept_filter
         )
         if is_unfilterable:
             raise ConceptFilterUnsupportedError(collection=collection)
