@@ -608,6 +608,11 @@
 	grid-column: 1 / -1;
 }
 
+/* A Panel spans the 12 columns of a PanelGrid, and this grid has only two. */
+.experiment-setup-summary {
+	grid-column: auto;
+}
+
 /* The summary is a data canvas (a Panel): its facts are rows split by hairlines, never boxes. */
 .setup-summary-facts {
 	display: grid;
