@@ -32,6 +32,7 @@ class Settings(BaseSettings):
     chat_connection_id: str | None = None
     judge_connection_id: str | None = None
     enrichment_connection_id: str | None = None
+    chunk_context_connection_id: str | None = None
     embedding_connection_id: str | None = None
     decision_connection_id: str | None = None
     rerank_connection_id: str | None = "builtin:local"
@@ -42,6 +43,8 @@ class Settings(BaseSettings):
     judge_model: str = ""
     # Empty: query enrichment uses the LLM default model.
     enrichment_model: str = ""
+    # Empty: the chunk contexts of an index use the LLM default model.
+    chunk_context_model: str = ""
     # OpenRouter alias that always points to the newest Jev release.
     decision_model: str = Field(
         default="~typesafe/jev-latest",
