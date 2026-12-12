@@ -72,7 +72,8 @@ def selection_drops(selection: ContextSelection) -> tuple[AuditDrop, ...]:
         drop for selection_result in selection.results for drop in _selector_drops(selection_result)
     )
     top_k_drops = tuple(_drop(chunk, "cut_by_top_k") for chunk in selection.cut_by_top_k)
-    return (*selector_drops, *top_k_drops)[:MAXIMUM_AUDIT_PASSAGES]
+    same_parent_drops = tuple(_drop(chunk, "same_parent") for chunk in selection.same_parent)
+    return (*selector_drops, *same_parent_drops, *top_k_drops)[:MAXIMUM_AUDIT_PASSAGES]
 
 
 def prompt_stage(sent_prompt: SentPrompt) -> AuditStage:

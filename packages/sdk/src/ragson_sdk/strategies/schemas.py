@@ -872,7 +872,7 @@ MAXIMUM_AUDIT_PASSAGES = 64
 AuditStageKind = Literal[
     "query", "retrieve", "fuse", "graph", "rerank", "select", "tool_call", "prompt", "answer"
 ]
-AuditDropReason = Literal["cut_by_top_k", "below_minimum_score", "judged_irrelevant"]
+AuditDropReason = Literal["cut_by_top_k", "below_minimum_score", "judged_irrelevant", "same_parent"]
 
 
 class AuditPassage(FrozenModel):
@@ -933,6 +933,7 @@ class ContextSelection(FrozenModel):
     passages: tuple[RetrievedChunk, ...]
     results: tuple[SelectionResult, ...]
     cut_by_top_k: tuple[RetrievedChunk, ...] = ()
+    same_parent: tuple[RetrievedChunk, ...] = ()
 
 
 class StrategyOutcome(FrozenModel):

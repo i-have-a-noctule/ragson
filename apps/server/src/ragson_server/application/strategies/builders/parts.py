@@ -3,6 +3,7 @@ from pathlib import Path
 
 from ragson_sdk.answering.base import AnswerGenerator
 from ragson_sdk.answering.factory import build_answer_generator
+from ragson_sdk.chunking.schemas import matches_per_passage
 from ragson_sdk.chunks.schemas import KnowledgeBaseVocabulary
 from ragson_sdk.fusion.base import RankFusion
 from ragson_sdk.fusion.factory import build_rank_fusion
@@ -27,6 +28,7 @@ from ragson_sdk.strategies.schemas import (
     ContextDeliveryName,
     HybridRetrievalParameters,
     KnowledgeGraphParameters,
+    RAGQuery,
     RankedRetrievalParameters,
     StrategyRequirement,
 )
@@ -36,6 +38,8 @@ from ragson_sdk.vector_stores.naming import CollectionNamer
 from ragson_server.application.knowledge_bases.vocabulary import KnowledgeBaseVocabularies
 from ragson_server.application.strategies.optional_agent_tools import OptionalAgentTools
 from ragson_server.application.strategies.schemas import StrategyComponents
+
+MAXIMUM_PASSAGE_POOL = 100
 
 
 @dataclass(frozen=True, slots=True)
@@ -172,6 +176,23 @@ class StrategyParts:
             else ()
         )
         return (*judged_relevance_selectors, *minimum_score_selectors)
+
+    def passage_pool(self, parameters: RankedRetrievalParameters, query: RAGQuery) -> int:
+        """The passages to retrieve for an architecture whose search has no candidate count."""
+        return min(MAXIMUM_PASSAGE_POOL, parameters.top_k * self._matches_per_passage(query))
+
+    def _matches_per_passage(self, query: RAGQuery) -> int:
+        namer = self._collection_namer()
+        manifests = (
+            self.components.vector_store.read_manifest(
+                namer.collection_for(knowledge_base_id, query.index_id)
+            )
+            for knowledge_base_id in query.knowledge_base_ids
+        )
+        return max(
+            (matches_per_passage(manifest.chunking) for manifest in manifests if manifest),
+            default=1,
+        )
 
     def concept_lookup(self) -> ConceptLookup:
         return ConceptLookup(

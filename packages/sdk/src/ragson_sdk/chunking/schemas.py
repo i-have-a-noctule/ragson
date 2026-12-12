@@ -1,4 +1,5 @@
 from enum import StrEnum
+from math import ceil
 from typing import Annotated, Literal, Self
 
 from pydantic import ConfigDict, Field, TypeAdapter, model_validator
@@ -277,9 +278,13 @@ ChunkingConfig = Annotated[
 chunking_config_adapter: TypeAdapter[ChunkingConfig] = TypeAdapter(ChunkingConfig)
 
 
-def gives_parents(chunking: ChunkingConfig) -> bool:
-    """Whether the chunks of an index carry the larger text that the answer model reads."""
-    return isinstance(chunking, ParentChildChunking | SentenceWindowChunking)
+def matches_per_passage(chunking: ChunkingConfig) -> int:
+    """How many matched chunks can collapse into one passage, because they share its parent text."""
+    if isinstance(chunking, ParentChildChunking):
+        return ceil(chunking.parent_chunk_characters / chunking.child_chunk_characters)
+    if isinstance(chunking, SentenceWindowChunking):
+        return 2 * chunking.window_sentences + 1
+    return 1
 
 
 class TextSection(FrozenModel):

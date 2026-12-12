@@ -20,6 +20,7 @@ class KnowledgeGraphStrategyBuilder(StrategyBuilder):
             retriever=context.parts.enriched(context.parts.graph_retriever(parameters)),
             answer_generator=context.parts.answer_generator(parameters),
             top_k=parameters.top_k,
+            passage_pool=context.parts.passage_pool(parameters, context.query),
             context_selectors=context.parts.context_selectors(parameters),
             search_tool=context.parts.search_tool(parameters, context.query.knowledge_base_ids),
             tracing=context.parts.tracing,
