@@ -16,8 +16,8 @@ class EvaluatorInput(ToolOutput):
         min_length=1,
         description=(
             "What the decision model checks in one answer. It can hold {{question}}, "
-            "{{answer}}, {{passages}}, {{expected_answer}}, {{category}} and "
-            "{{expected_sources}}."
+            "{{answer}} (without citations), {{cited_answer}}, {{passages}}, "
+            "{{expected_answer}}, {{category}} and {{expected_sources}}."
         ),
     )
     pass_criterion: str = Field(min_length=1, description="When the answer passes.")
