@@ -10,7 +10,7 @@ from ragson_server.application.infrastructure.app_data import copy_app_data
 from ragson_server.application.judge_prompts.schemas import JudgePromptWrite
 from ragson_server.application.judge_prompts.service import JudgePromptService
 from ragson_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
-from tests.test_api_e2e import make_experiment_client
+from tests.test_api_e2e import make_experiment_client, run_demo_experiment, wait_for_experiment
 
 EDIT = {
     "instructions": "Does `answer` name the policy of `expected_answer`?",
@@ -75,3 +75,22 @@ def test_a_database_copy_keeps_the_edited_judge_prompts(tmp_path):
 
     assert counts.judge_prompts_copied == 1
     assert target.judge_prompts.list_all() == source.judge_prompts.list_all()
+
+
+def test_an_experiment_keeps_the_prompts_it_was_judged_with_until_a_rescore(tmp_path):
+    client, harness = make_experiment_client(tmp_path)
+    with client:
+        experiment = run_demo_experiment(client)
+        experiment_path = f"/experiments/{experiment['experiment_id']}"
+        client.put(CORRECTNESS_PATH, json=EDIT)
+        before_rescore = client.get(experiment_path).json()
+        client.post(f"{experiment_path}/rescore")
+        rescored = wait_for_experiment(client, experiment["experiment_id"])
+
+    assert experiment["judge_prompts"] == before_rescore["judge_prompts"] == []
+    assert [prompt["instructions"] for prompt in rescored["judge_prompts"]] == [
+        EDIT["instructions"]
+    ]
+    assert rescored["judge"]["prompt_version"] != experiment["judge"]["prompt_version"]
+    asked_in_rescore = harness.answer_judge.calls[-1].prompts
+    assert [prompt.criterion for prompt in asked_in_rescore] == ["correctness_probability"]

@@ -14,6 +14,7 @@ from ragson_sdk.evaluation.schemas import (
     AnswerEvaluation,
     CalibrationReport,
     EvaluationCase,
+    JudgePrompt,
     ScorecardMetric,
     ScoringSwitches,
     StrategyScorecard,
@@ -207,6 +208,8 @@ class Experiment(BaseModel):
     evaluators: list[StoredEvaluator] = Field(default_factory=list[StoredEvaluator])
     # Experiments saved before the switches scored everything.
     scoring: ScoringSwitches = ScoringSwitches()
+    # A copy of the edited criteria the judge asked; empty means it asked the defaults.
+    judge_prompts: list[JudgePrompt] = Field(default_factory=list[JudgePrompt])
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     started_at: datetime | None = None
     finished_at: datetime | None = None
@@ -282,3 +285,4 @@ class ExperimentExecution:
     stores_used: tuple[StoreProvenance, ...] = ()
     custom_scoring: CustomScoring = NO_CUSTOM_SCORING
     scoring: ScoringSwitches = field(default_factory=ScoringSwitches)
+    judge_prompts: tuple[JudgePrompt, ...] = ()

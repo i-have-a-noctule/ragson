@@ -22,6 +22,7 @@ from ragson_sdk.evaluation.schemas import (
     AnswerEvaluation,
     AnswerEvaluationRequest,
     EvaluationCase,
+    JudgePrompt,
     ScorecardMetric,
     ScoredAnswer,
     ScoringSwitches,
@@ -278,7 +279,12 @@ async def _evaluate_run(
         run.evaluation = await run_in_worker(
             execution.runtime,
             execution.evaluator.evaluate,
-            AnswerEvaluationRequest(result=result, case=case, scoring=execution.scoring),
+            AnswerEvaluationRequest(
+                result=result,
+                case=case,
+                scoring=execution.scoring,
+                judge_prompts=execution.judge_prompts,
+            ),
         )
         run.evaluation = await run_in_worker(
             execution.runtime,
@@ -399,7 +405,7 @@ def _run_counts(experiment: Experiment) -> Counter[str]:
 def _judge_provenance(
     experiment: Experiment, execution: ExperimentExecution
 ) -> JudgeProvenance | None:
-    judge_identity = execution.evaluator.judge_identity_for(())
+    judge_identity = execution.evaluator.judge_identity_for(execution.judge_prompts)
     makes_decision_calls = execution.scoring.judge or bool(execution.custom_scoring.evaluators)
     if judge_identity is None or not makes_decision_calls:
         return None
@@ -581,6 +587,7 @@ def submit_experiment_job(
         stores_used=list(execution.stores_used),
         evaluators=list(execution.custom_scoring.evaluators),
         scoring=execution.scoring,
+        judge_prompts=list(execution.judge_prompts),
         cases=[
             EvaluationCaseResult(
                 case=evaluation_case(testset_case),
@@ -693,7 +700,10 @@ def _rescore_failure(experiment: Experiment, execution: ExperimentExecution) -> 
     )
     if unscored_count:
         return f"an evaluator failed on {unscored_count} stored answers"
-    if execution.evaluator.judge_identity_for(()) is None or not execution.scoring.judge:
+    if (
+        execution.evaluator.judge_identity_for(execution.judge_prompts) is None
+        or not execution.scoring.judge
+    ):
         return None
     unjudged_count = sum(
         run.evaluation is not None and run.evaluation.judge_usage is None for run in answered_runs
@@ -720,6 +730,7 @@ def _apply_rescore(
     experiment.evaluators = list(execution.custom_scoring.evaluators)
     experiment.correctness_judge_configured = execution.correctness_judge_configured
     experiment.scoring = execution.scoring
+    experiment.judge_prompts = list(execution.judge_prompts)
     experiment.rescored_at = datetime.now(UTC)
 
 
@@ -756,6 +767,7 @@ def submit_rescore_job(
     *,
     evaluators: tuple[StoredEvaluator, ...] | None,
     scoring: ScoringSwitches | None,
+    judge_prompts: tuple[JudgePrompt, ...],
     execution_for: ExecutionForSelections,
     runtime: ExperimentRuntime,
     experiments_registry: JobRegistry[Experiment],
@@ -768,6 +780,7 @@ def submit_rescore_job(
         runtime,
         evaluators=tuple(experiment.evaluators) if evaluators is None else evaluators,
         scoring=experiment.scoring if scoring is None else scoring,
+        judge_prompts=judge_prompts,
     )
     rescoring = experiment.model_copy(update={"status": JobStatus.RUNNING, "rescore_error": None})
     logger.info("experiment_rescore_submitted", experiment_id=rescoring.experiment_id)

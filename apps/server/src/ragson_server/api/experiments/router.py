@@ -10,7 +10,7 @@ from ragson_server.api.dependencies import (
     ensure_query_enrichment_possible_or_http,
     ensure_strategies_available_or_http,
 )
-from ragson_server.api.evaluators.dependencies import get_evaluator_library
+from ragson_server.api.evaluators.dependencies import get_evaluator_library, get_judge_prompts
 from ragson_server.api.experiments.dependencies import (
     experiment_errors_to_http,
     get_execution_for_selections,
@@ -60,6 +60,7 @@ from ragson_server.application.jobs.service import (
     submit_experiment_job,
     submit_rescore_job,
 )
+from ragson_server.application.judge_prompts.service import JudgePromptService
 from ragson_server.application.providers.call_settings import ModelCallSettingsService
 from ragson_server.application.testsets.service import TestsetService
 from ragson_server.composition import (
@@ -264,6 +265,7 @@ async def rescore_experiment(
     execution_for: ExecutionForSelections = Depends(get_execution_for_selections),
     runtime: ExperimentRuntime = Depends(get_experiment_runtime),
     evaluator_library: EvaluatorLibraryService = Depends(get_evaluator_library),
+    judge_prompts: JudgePromptService = Depends(get_judge_prompts),
     rescore: RescoreRequest | None = Body(default=None),
 ) -> ExperimentSubmission:
     with experiment_errors_to_http():
@@ -278,11 +280,13 @@ async def rescore_experiment(
                 partial(evaluator_library.resolve, rescore.evaluators, kept=experiment.evaluators)
             )
         )
+    edited_judge_prompts = await asyncio.to_thread(judge_prompts.edited)
     with experiment_errors_to_http():
         rescoring = submit_rescore_job(
             experiment,
             evaluators=evaluators,
             scoring=None if rescore is None else rescore.scoring,
+            judge_prompts=edited_judge_prompts,
             execution_for=execution_for,
             runtime=runtime,
             experiments_registry=experiments_registry,

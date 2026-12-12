@@ -1,6 +1,6 @@
 from collections.abc import Iterable
 
-from ragson_sdk.evaluation.schemas import ScoringSwitches
+from ragson_sdk.evaluation.schemas import JudgePrompt, ScoringSwitches
 from ragson_sdk.strategies.catalog import STRATEGY_CLASSES
 from ragson_sdk.strategies.schemas import (
     ContextDeliveryName,
@@ -86,6 +86,7 @@ def plan_experiment_execution(
     resolve_approach: ApproachResolver,
     resolve_evaluators: EvaluatorResolver,
     default_temperatures: DefaultTemperatures = DefaultTemperatures(),
+    judge_prompts: tuple[JudgePrompt, ...] = (),
 ) -> ExperimentExecution:
     shared_execution = execution_for(request.providers, None)
     custom_scoring = custom_scoring_for(resolve_evaluators(request.evaluators), shared_execution)
@@ -130,6 +131,7 @@ def plan_experiment_execution(
         stores_used=stores_used,
         custom_scoring=custom_scoring,
         scoring=request.scoring,
+        judge_prompts=judge_prompts if request.scoring.judge else (),
     )
 
 
@@ -183,6 +185,7 @@ def plan_rescore_execution(
     *,
     evaluators: tuple[StoredEvaluator, ...],
     scoring: ScoringSwitches,
+    judge_prompts: tuple[JudgePrompt, ...],
 ) -> ExperimentExecution:
     return ExperimentExecution(
         strategy_factory=shared_execution.strategy_factory,
@@ -195,6 +198,7 @@ def plan_rescore_execution(
         runtime=runtime,
         custom_scoring=custom_scoring_for(evaluators, shared_execution),
         scoring=scoring,
+        judge_prompts=judge_prompts if scoring.judge else (),
     )
 
 
