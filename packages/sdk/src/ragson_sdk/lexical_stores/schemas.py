@@ -15,6 +15,7 @@ MAXIMUM_LEXICAL_COLUMN_WEIGHT = 10.0
 class LexicalStoreName(StrEnum):
     SQLITE_FTS5 = "sqlite_fts5"
     ELASTICSEARCH = "elasticsearch"
+    OPENSEARCH = "opensearch"
 
 
 class LexicalColumnWeights(FrozenModel):

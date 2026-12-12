@@ -794,6 +794,14 @@ wheels = [
 ]
 
 [[package]]
+name = "events"
+version = "0.5"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/25/ed/e47dec0626edd468c84c04d97769e7ab4ea6457b7f54dcb3f72b17fcd876/Events-0.5-py3-none-any.whl", hash = "sha256:a7286af378ba3e46640ac9825156c93bdba7502174dd696090fdfcd4d80a1abd", size = 6758 },
+]
+
+[[package]]
 name = "fastapi"
 version = "0.142.2"
 source = { registry = "https://pypi.org/simple" }
@@ -2377,6 +2385,35 @@ wheels = [
 ]
 
 [[package]]
+name = "opensearch-protobufs"
+version = "1.2.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "grpcio" },
+    { name = "protobuf" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/d8/2f/e0cc165af7bb7b44cb00023b9fcaa01a28d1755a059ede28d0cd970c3cec/opensearch_protobufs-1.2.0-py3-none-any.whl", hash = "sha256:e806730894d0a0c8cdaa3cdbe07e4b7c46e1823f453777b36caf39e9cba28e2c", size = 54751 },
+]
+
+[[package]]
+name = "opensearch-py"
+version = "3.2.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "certifi" },
+    { name = "events" },
+    { name = "opensearch-protobufs" },
+    { name = "python-dateutil" },
+    { name = "requests" },
+    { name = "urllib3" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/82/9e/e77844cb2d625ca32331bfdd28930113b3778399c01dd5f1c350ceb55e65/opensearch_py-3.2.0.tar.gz", hash = "sha256:f40fb3a295275422df2ad6d9459f667af94472d5a9e567072e9ecf163eb22613", size = 259927 }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ef/63/7abb96bf2e3619acbd27de99e60619bfacfb7c55b68c4792a258e6d92871/opensearch_py-3.2.0-py3-none-any.whl", hash = "sha256:721a0d3b13fbed9e82278aed748285cf63a1855354ab7e73e3d4992d1b93418b", size = 387286 },
+]
+
+[[package]]
 name = "opentelemetry-api"
 version = "1.45.1"
 source = { registry = "https://pypi.org/simple" }
@@ -3480,6 +3517,7 @@ all = [
     { name = "numpy" },
     { name = "okf-schema" },
     { name = "openai" },
+    { name = "opensearch-py" },
     { name = "pgvector" },
     { name = "pinecone" },
     { name = "psycopg", extra = ["binary"] },
@@ -3525,6 +3563,9 @@ okf-validation = [
 openrouter = [
     { name = "httpx" },
 ]
+opensearch = [
+    { name = "opensearch-py" },
+]
 pgvector = [
     { name = "pgvector" },
     { name = "psycopg", extra = ["binary"] },
@@ -3567,6 +3608,7 @@ requires-dist = [
     { name = "numpy", marker = "extra == 'topic-clustering'", specifier = ">=2.4" },
     { name = "okf-schema", marker = "extra == 'okf-validation'", specifier = ">=0.12.0,<0.13" },
     { name = "openai", marker = "extra == 'litellm'", specifier = ">=2.20,<3" },
+    { name = "opensearch-py", marker = "extra == 'opensearch'", specifier = ">=3.2,<4" },
     { name = "pgvector", marker = "extra == 'pgvector'", specifier = ">=0.5.1" },
     { name = "pinecone", marker = "extra == 'pinecone'", specifier = ">=10.0.0" },
     { name = "psycopg", extras = ["binary"], marker = "extra == 'pgvector'", specifier = ">=3.3.6" },
@@ -3575,7 +3617,7 @@ requires-dist = [
     { name = "python-frontmatter", specifier = ">=1.1.0" },
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "qdrant-client", marker = "extra == 'qdrant'", specifier = ">=1.19.1" },
-    { name = "ragson-sdk", extras = ["anydoc", "chroma", "elasticsearch", "html", "lettucedetect", "litellm", "local-models", "memgraph", "neo4j", "okf-validation", "openrouter", "pgvector", "pinecone", "pydantic-ai", "qdrant", "topic-clustering", "vercel-ai-gateway", "weaviate"], marker = "extra == 'all'", editable = "packages/sdk" },
+    { name = "ragson-sdk", extras = ["anydoc", "chroma", "elasticsearch", "html", "lettucedetect", "litellm", "local-models", "memgraph", "neo4j", "okf-validation", "openrouter", "opensearch", "pgvector", "pinecone", "pydantic-ai", "qdrant", "topic-clustering", "vercel-ai-gateway", "weaviate"], marker = "extra == 'all'", editable = "packages/sdk" },
     { name = "scikit-learn", marker = "extra == 'topic-clustering'", specifier = ">=1.9.1,<2" },
     { name = "sentence-transformers", marker = "extra == 'local-models'", specifier = ">=6.1.0" },
     { name = "sqlalchemy", marker = "extra == 'pgvector'", specifier = ">=2.1.5" },
@@ -3583,7 +3625,7 @@ requires-dist = [
     { name = "typing-extensions", specifier = ">=4.12" },
     { name = "weaviate-client", marker = "extra == 'weaviate'", specifier = ">=4.23.1" },
 ]
-provides-extras = ["chroma", "qdrant", "pgvector", "pinecone", "weaviate", "neo4j", "litellm", "local-models", "lettucedetect", "all", "anydoc", "html", "topic-clustering", "okf-validation", "pydantic-ai", "openrouter", "vercel-ai-gateway", "memgraph", "elasticsearch"]
+provides-extras = ["chroma", "qdrant", "pgvector", "pinecone", "weaviate", "neo4j", "litellm", "local-models", "lettucedetect", "all", "anydoc", "html", "topic-clustering", "okf-validation", "pydantic-ai", "openrouter", "vercel-ai-gateway", "memgraph", "elasticsearch", "opensearch"]
 
 [[package]]
 name = "ragson-server"
