@@ -7,6 +7,7 @@ from ragson_agent.cli.connections import infrastructure_app, providers_app
 from ragson_agent.cli.runner import run_command, settings_of
 from ragson_agent.cli.schemas import CliState
 from ragson_agent.cli.setup_token_file import SETUP_TOKEN_FILE, read_setup_token
+from ragson_agent.mcp.server import main as serve_mcp
 from ragson_agent.settings import AgentSettings
 from ragson_agent.ui_urls import UiUrls
 
@@ -55,6 +56,12 @@ async def _set_up_admin(
         )
     typer.secho(f"Admin {username} created.", fg=typer.colors.GREEN)
     typer.echo(f"  Sign in at {UiUrls(web_url=settings.web_url).sign_in()}")
+
+
+@app.command("mcp")
+def mcp() -> None:
+    """Start the Ragson MCP server, so coding agents can drive Ragson."""
+    serve_mcp()
 
 
 @app.command("mcp-command")

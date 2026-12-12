@@ -54,7 +54,7 @@ dev-ready:
 	@scripts/dev-check.sh ready
 
 dev-mcp:
-	RAGSON_STARTUP_BANNER=false RAGSON_WEB_URL=http://localhost:5174 RAGSON_API_URL=http://127.0.0.1:8000 $(AGENT) ragson-mcp
+	RAGSON_STARTUP_BANNER=false RAGSON_WEB_URL=http://localhost:5174 RAGSON_API_URL=http://127.0.0.1:8000 $(AGENT) ragson mcp
 
 dev-server:
 	STARTUP_BANNER=false uv run uvicorn rag_server.main:app --reload --reload-dir apps/server/src --reload-dir packages/rag-sdk/src
