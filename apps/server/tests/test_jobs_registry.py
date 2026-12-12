@@ -336,6 +336,7 @@ async def test_an_experiment_shows_as_finished_only_after_its_save(tmp_path):
     rescoring = submit_rescore_job(
         experiment,
         evaluators=None,
+        scoring=None,
         execution_for=harness.execution_for_selections,
         runtime=ExperimentRuntime.build(worker_threads=1, runs_per_connection=1),
         experiments_registry=registry,
@@ -418,6 +419,7 @@ def test_a_running_or_unanswered_experiment_cannot_be_rescored(tmp_path):
             submit_rescore_job(
                 experiment,
                 evaluators=None,
+                scoring=None,
                 execution_for=harness.execution_for_selections,
                 runtime=ExperimentRuntime.build(worker_threads=1, runs_per_connection=1),
                 experiments_registry=JobRegistry(),
@@ -436,6 +438,7 @@ async def test_a_second_rescore_of_the_same_experiment_is_refused(tmp_path):
         submit_rescore_job(
             experiment,
             evaluators=None,
+            scoring=None,
             execution_for=harness.execution_for_selections,
             runtime=ExperimentRuntime.build(worker_threads=1, runs_per_connection=1),
             experiments_registry=registry,

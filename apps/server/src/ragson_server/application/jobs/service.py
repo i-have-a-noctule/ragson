@@ -24,6 +24,7 @@ from ragson_sdk.evaluation.schemas import (
     EvaluationCase,
     ScorecardMetric,
     ScoredAnswer,
+    ScoringSwitches,
     StrategyScorecard,
 )
 from ragson_sdk.strategies.schemas import RAGQuery, RAGResult
@@ -277,7 +278,7 @@ async def _evaluate_run(
         run.evaluation = await run_in_worker(
             execution.runtime,
             execution.evaluator.evaluate,
-            AnswerEvaluationRequest(result=result, case=case),
+            AnswerEvaluationRequest(result=result, case=case, scoring=execution.scoring),
         )
         run.evaluation = await run_in_worker(
             execution.runtime,
@@ -399,7 +400,8 @@ def _judge_provenance(
     experiment: Experiment, execution: ExperimentExecution
 ) -> JudgeProvenance | None:
     judge_identity = execution.evaluator.judge_identity
-    if judge_identity is None:
+    makes_decision_calls = execution.scoring.judge or bool(execution.custom_scoring.evaluators)
+    if judge_identity is None or not makes_decision_calls:
         return None
     evaluations = [
         run.evaluation
@@ -578,6 +580,7 @@ def submit_experiment_job(
         providers_used=providers_used_by(contenders),
         stores_used=list(execution.stores_used),
         evaluators=list(execution.custom_scoring.evaluators),
+        scoring=execution.scoring,
         cases=[
             EvaluationCaseResult(
                 case=evaluation_case(testset_case),
@@ -690,7 +693,7 @@ def _rescore_failure(experiment: Experiment, execution: ExperimentExecution) -> 
     )
     if unscored_count:
         return f"an evaluator failed on {unscored_count} stored answers"
-    if execution.evaluator.judge_identity is None:
+    if execution.evaluator.judge_identity is None or not execution.scoring.judge:
         return None
     unjudged_count = sum(
         run.evaluation is not None and run.evaluation.judge_usage is None for run in answered_runs
@@ -716,6 +719,7 @@ def _apply_rescore(
     experiment.judge = rescored.judge
     experiment.evaluators = list(execution.custom_scoring.evaluators)
     experiment.correctness_judge_configured = execution.correctness_judge_configured
+    experiment.scoring = execution.scoring
     experiment.rescored_at = datetime.now(UTC)
 
 
@@ -751,6 +755,7 @@ def submit_rescore_job(
     experiment: Experiment,
     *,
     evaluators: tuple[StoredEvaluator, ...] | None,
+    scoring: ScoringSwitches | None,
     execution_for: ExecutionForSelections,
     runtime: ExperimentRuntime,
     experiments_registry: JobRegistry[Experiment],
@@ -762,6 +767,7 @@ def submit_rescore_job(
         execution_for(experiment.provider_selections, None),
         runtime,
         evaluators=tuple(experiment.evaluators) if evaluators is None else evaluators,
+        scoring=experiment.scoring if scoring is None else scoring,
     )
     rescoring = experiment.model_copy(update={"status": JobStatus.RUNNING, "rescore_error": None})
     logger.info("experiment_rescore_submitted", experiment_id=rescoring.experiment_id)

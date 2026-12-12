@@ -282,6 +282,7 @@ async def rescore_experiment(
         rescoring = submit_rescore_job(
             experiment,
             evaluators=evaluators,
+            scoring=None if rescore is None else rescore.scoring,
             execution_for=execution_for,
             runtime=runtime,
             experiments_registry=experiments_registry,
