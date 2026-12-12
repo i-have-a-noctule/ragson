@@ -1460,8 +1460,7 @@ pre,
 	object-fit: contain;
 }
 
-.stage-marker.llm,
-.flow.rail a.llm .station-tile {
+.stage-marker.llm {
 	background: radial-gradient(closest-side, rgb(182 171 255 / 0.26), rgb(182 171 255 / 0.08) 70%, transparent), var(--surface-canvas);
 }
 .stage-head {
@@ -2222,8 +2221,6 @@ pre,
 	place-items: center;
 	width: 68px;
 	height: 68px;
-	border-radius: 50%;
-	background: var(--surface-canvas);
 	transition: filter 150ms;
 	animation: station-light var(--cycle) ease-out var(--arrive) infinite;
 }
