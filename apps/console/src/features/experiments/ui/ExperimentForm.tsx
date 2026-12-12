@@ -1,10 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useBlocker, useNavigate } from "@tanstack/react-router";
 import { type SyntheticEvent, useRef, useState } from "react";
-import {
-	EvaluatorChecklist,
-	type EvaluatorChoice,
-} from "@/features/evaluators";
+import type { EvaluatorChoice } from "@/features/evaluators";
 import {
 	describeKnowledgeBaseChoice,
 	displayNameOf,
@@ -52,12 +49,12 @@ import {
 	CpuIcon,
 	DatabaseIcon,
 	FlaskIcon,
+	GaugeIcon,
 	InfoIcon,
 	LayersIcon,
 	ListPlusIcon,
 	PlayIcon,
 	PlusIcon,
-	ScaleIcon,
 	TagIcon,
 	UsersIcon,
 } from "@/shared/ui/icons";
@@ -97,7 +94,10 @@ import {
 	contenderProblems,
 	readExperimentRequest,
 } from "../model/experiment-requests";
-import type { ExperimentDraft } from "../model/experiment-types";
+import type {
+	ExperimentDraft,
+	ScoringSwitches,
+} from "../model/experiment-types";
 import type { NewExperimentSearch } from "../model/new-experiment-search";
 import {
 	type ParallelRunsRead,
@@ -118,8 +118,10 @@ import {
 	scoringCallsPerAnswer,
 } from "../model/run-plan";
 import { missingRunReasons, missingSetupReasons } from "../model/run-readiness";
+import { isScoringChanged, SCORE_EVERYTHING } from "../model/scoring-switches";
 import { ContenderRow } from "./ContenderRow";
 import { ExperimentSetupSummary } from "./ExperimentSetupSummary";
+import { ScoringFields } from "./ScoringFields";
 import { SweepBuilder } from "./SweepBuilder";
 import { useModelsWithoutTools } from "./useModelsWithoutTools";
 
@@ -210,8 +212,12 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 		assignedTestsets.find((testset) => testset.testset_id === testsetId)
 			?.case_count ?? 0;
 	const generationModel = useTestsetGenerationModel(testsetId);
+	const [scoring, setScoring] = useState<ScoringSwitches>(SCORE_EVERYTHING);
+	const isJudged = correctnessJudge !== null && scoring.judge;
 	const isJudgedByItsWriter =
-		generationModel !== null && generationModel === correctnessJudge?.model;
+		isJudged &&
+		generationModel !== null &&
+		generationModel === correctnessJudge?.model;
 
 	const catalogOf = (strategy: StrategyName) =>
 		catalogs.find((catalog) => catalog.strategy === strategy);
@@ -322,6 +328,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 				? callAttemptsOverride(callAttempts.value, loadedExecutionDefaults)
 				: null,
 		evaluators,
+		scoring,
 	};
 	const modelsWithoutTools = useModelsWithoutTools(contenders);
 	const runPlan = { caseCount, contenderCount: contenders.length };
@@ -346,7 +353,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 				},
 			];
 		}),
-		scoringCallsPerAnswer(correctnessJudge !== null, evaluators.length),
+		scoringCallsPerAnswer(isJudged, evaluators.length),
 	);
 	const setupReasons = missingSetupReasons({
 		name,
@@ -374,6 +381,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 		name.trim() !== "" ||
 		editedContenders !== null ||
 		evaluators.length > 0 ||
+		isScoringChanged(scoring, SCORE_EVERYTHING) ||
 		step === "contenders";
 	const leaveBlocker = useBlocker({
 		shouldBlockFn: () => hasDraft && !hasStarted.current,
@@ -450,11 +458,8 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 							<span className="form-step-note" aria-live="polite">
 								<CpuIcon size={14} aria-hidden="true" />
 								{describeModelCalls(callEstimate)}
-								{describeScoringCalls(
-									correctnessJudge !== null,
-									evaluators.length,
-								)}
-								. Each one is paid at the price of its model.
+								{describeScoringCalls(isJudged, evaluators.length)}. Each one is
+								paid at the price of its model.
 							</span>
 						)}
 					</div>
@@ -700,24 +705,18 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 								</div>
 								<fieldset className="field experiment-setup-wide">
 									<legend className="field-label">
-										<ScaleIcon
+										<GaugeIcon
 											className="field-label-icon"
 											aria-hidden="true"
 										/>
-										Evaluators
+										What to score
 									</legend>
-									<p className="hint">
-										Each evaluator scores every answer with one decision call.
-										Its scores are evidence next to Correct, never the verdict.
-									</p>
-									<EvaluatorChecklist
-										chosen={evaluators}
-										onChange={setEvaluators}
-										disabledReason={
-											correctnessJudge
-												? null
-												: "Evaluators need a decision model. Choose one for the decision role in Models."
-										}
+									<ScoringFields
+										scoring={scoring}
+										evaluators={evaluators}
+										hasDecisionModel={correctnessJudge !== null}
+										onScoringChange={setScoring}
+										onEvaluatorsChange={setEvaluators}
 									/>
 								</fieldset>
 								{loadedExecutionDefaults && parallelRuns && callAttempts && (
@@ -788,7 +787,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 								knowledgeBaseId={knowledgeBaseId}
 								testsetId={testsetId}
 								caseCount={caseCount}
-								judgeModel={correctnessJudge?.model ?? null}
+								judgeModel={isJudged ? correctnessJudge.model : null}
 								parallelRuns={parallelRuns?.ok ? parallelRuns.value : null}
 							/>
 						</div>

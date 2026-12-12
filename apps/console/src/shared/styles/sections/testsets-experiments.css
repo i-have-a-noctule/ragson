@@ -1778,3 +1778,14 @@
 	min-width: 220px;
 	gap: var(--spacing-8);
 }
+
+.scoring-fields {
+	display: grid;
+	gap: var(--spacing-16);
+}
+
+.scoring-switches {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+	gap: var(--spacing-12);
+}

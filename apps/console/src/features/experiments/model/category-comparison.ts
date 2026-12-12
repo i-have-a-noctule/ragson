@@ -1,7 +1,11 @@
 import type { StoredEvaluator } from "@/features/evaluators";
 import { customScoreboardGroup } from "./custom-metrics";
-import type { Experiment, ExperimentReport } from "./experiment-types";
-
+import type {
+	Experiment,
+	ExperimentReport,
+	ScorecardMetric,
+} from "./experiment-types";
+import { scoringRuleOf } from "./run-quality";
 import {
 	MEAN_COLUMNS,
 	type ScoreboardColumn,
@@ -13,7 +17,13 @@ export type CategoryExperiment = Pick<
 	"contenders" | "cases" | "scorecards"
 >;
 
-export const DEFAULT_CATEGORY_METRIC = "correctness_probability";
+/** The metric that decides the verdict: Correct, or Passed checks when no judge scored the answers. */
+export const defaultCategoryMetricOf = (
+	experiment: Pick<Experiment, "correctness_judge_configured">,
+): ScorecardMetric =>
+	scoringRuleOf(experiment) === "judge"
+		? "correctness_probability"
+		: "gate_pass_rate";
 
 export const CATEGORY_METRIC_COLUMNS = MEAN_COLUMNS;
 
@@ -25,11 +35,16 @@ export const categoryEvaluatorColumns = (
 
 export const categoryMetricColumn = (
 	metric: string | undefined,
+	defaultMetric: ScorecardMetric,
 	evaluatorColumns: readonly ScoreboardColumn[] = [],
-): ScoreboardColumn =>
-	[...CATEGORY_METRIC_COLUMNS, ...evaluatorColumns].find(
-		(scoreColumn) => scoreColumn.metric === (metric ?? DEFAULT_CATEGORY_METRIC),
-	) ?? CATEGORY_METRIC_COLUMNS[0];
+): ScoreboardColumn => {
+	const offeredColumns = [...CATEGORY_METRIC_COLUMNS, ...evaluatorColumns];
+	const columnFor = (wanted: string | undefined) =>
+		offeredColumns.find((scoreColumn) => scoreColumn.metric === wanted);
+	return (
+		columnFor(metric) ?? columnFor(defaultMetric) ?? CATEGORY_METRIC_COLUMNS[0]
+	);
+};
 
 export interface CategoryRow {
 	category: string;

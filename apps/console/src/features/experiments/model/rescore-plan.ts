@@ -1,11 +1,26 @@
 import { type EvaluatorChoice, isSameChoiceSet } from "@/features/evaluators";
+import type { RescoreRequest, ScoringSwitches } from "./experiment-types";
+import { isScoringChanged } from "./scoring-switches";
 
-/** The body evaluators of a re-score: none when the set is unchanged, so the server keeps its copies. */
-export const rescoreEvaluatorsOf = (
-	chosen: readonly EvaluatorChoice[],
-	stored: readonly EvaluatorChoice[],
-): EvaluatorChoice[] | null =>
-	isSameChoiceSet(chosen, stored) ? null : [...chosen];
+export interface ScoringChoice {
+	evaluators: readonly EvaluatorChoice[];
+	scoring: ScoringSwitches;
+}
+
+/** Only what changed: the server keeps its stored copy of everything the body leaves out. */
+export function rescoreBodyOf(
+	chosen: ScoringChoice,
+	stored: ScoringChoice,
+): RescoreRequest {
+	return {
+		...(!isSameChoiceSet(chosen.evaluators, stored.evaluators) && {
+			evaluators: [...chosen.evaluators],
+		}),
+		...(isScoringChanged(chosen.scoring, stored.scoring) && {
+			scoring: chosen.scoring,
+		}),
+	};
+}
 
 export const choicesOfStored = (
 	stored: readonly EvaluatorChoice[],

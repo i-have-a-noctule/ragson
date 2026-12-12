@@ -6,6 +6,7 @@ import {
 	categoryMatrix,
 	categoryMetricColumn,
 	categoryWinRates,
+	defaultCategoryMetricOf,
 } from "./category-comparison";
 import type {
 	Contender,
@@ -118,10 +119,12 @@ test("the best cell follows the direction of the metric, and an unknown metric f
 	const row = { category: "x", cells: { a: 1200, b: 800, c: null } };
 	expect(bestInRow(row, "lower")).toBe("b");
 	expect(bestInRow(row, "higher")).toBe("a");
-	expect(categoryMetricColumn("nonsense").metric).toBe(
-		"correctness_probability",
-	);
-	expect(categoryMetricColumn("latency_ms").metric).toBe("latency_ms");
+	expect(
+		categoryMetricColumn("nonsense", "correctness_probability").metric,
+	).toBe("correctness_probability");
+	expect(
+		categoryMetricColumn("latency_ms", "correctness_probability").metric,
+	).toBe("latency_ms");
 });
 
 test("a custom metric is offered and kept when the experiment has its evaluator", () => {
@@ -138,8 +141,21 @@ test("a custom metric is offered and kept when the experiment has its evaluator"
 		},
 	]);
 
-	expect(categoryMetricColumn("custom:concise", columns).label).toBe("Concise");
-	expect(categoryMetricColumn("custom:concise").metric).toBe(
-		"correctness_probability",
-	);
+	expect(
+		categoryMetricColumn("custom:concise", "correctness_probability", columns)
+			.label,
+	).toBe("Concise");
+	expect(
+		categoryMetricColumn("custom:concise", "correctness_probability").metric,
+	).toBe("correctness_probability");
+});
+
+test("without a judge the categories open on Passed checks", () => {
+	const metricOf = (isJudged: boolean) =>
+		categoryMetricColumn(
+			undefined,
+			defaultCategoryMetricOf({ correctness_judge_configured: isJudged }),
+		).label;
+	expect(metricOf(true)).toBe("Correct");
+	expect(metricOf(false)).toBe("Passed checks");
 });

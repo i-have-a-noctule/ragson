@@ -2,16 +2,32 @@ import { expect, test } from "vitest";
 import {
 	choicesOfStored,
 	describeRescoreCalls,
-	rescoreEvaluatorsOf,
+	rescoreBodyOf,
 } from "./rescore-plan";
+import { SCORE_EVERYTHING } from "./scoring-switches";
 
 const CONCISE = { source: "built_in" as const, evaluator_id: "concise" };
 const POLICY = { source: "saved" as const, evaluator_id: "evl_1" };
 
-test("an unchanged set sends no evaluators, a changed one sends them all", () => {
-	expect(rescoreEvaluatorsOf([POLICY, CONCISE], [CONCISE, POLICY])).toBeNull();
-	expect(rescoreEvaluatorsOf([CONCISE], [CONCISE, POLICY])).toEqual([CONCISE]);
-	expect(rescoreEvaluatorsOf([], [CONCISE])).toEqual([]);
+const choice = (
+	evaluators: (typeof CONCISE | typeof POLICY)[],
+	scoring = SCORE_EVERYTHING,
+) => ({ evaluators, scoring });
+
+test("the body holds only what changed", () => {
+	const judgeOff = { ...SCORE_EVERYTHING, judge: false };
+	expect(
+		rescoreBodyOf(choice([POLICY, CONCISE]), choice([CONCISE, POLICY])),
+	).toEqual({});
+	expect(rescoreBodyOf(choice([CONCISE]), choice([CONCISE, POLICY]))).toEqual({
+		evaluators: [CONCISE],
+	});
+	expect(rescoreBodyOf(choice([]), choice([CONCISE]))).toEqual({
+		evaluators: [],
+	});
+	expect(rescoreBodyOf(choice([CONCISE], judgeOff), choice([CONCISE]))).toEqual(
+		{ scoring: judgeOff },
+	);
 });
 
 test("a stored copy becomes its choice", () => {

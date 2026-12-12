@@ -36,6 +36,7 @@ import {
 	categoryMatrix,
 	categoryMetricColumn,
 	categoryWinRates,
+	defaultCategoryMetricOf,
 } from "../model/category-comparison";
 import { evaluatorsOf } from "../model/custom-metrics";
 import type { ExperimentDetailSearch } from "../model/experiment-detail-search";
@@ -146,7 +147,11 @@ export function CategoriesView({
 	onSearch,
 }: CategoriesViewProps) {
 	const evaluatorColumns = categoryEvaluatorColumns(evaluatorsOf(experiment));
-	const metricColumn = categoryMetricColumn(metric, evaluatorColumns);
+	const metricColumn = categoryMetricColumn(
+		metric,
+		defaultCategoryMetricOf(experiment),
+		evaluatorColumns,
+	);
 	const metricRows = categoryMatrix(experiment, metricColumn.metric);
 	if (metricRows.length === 0)
 		return (

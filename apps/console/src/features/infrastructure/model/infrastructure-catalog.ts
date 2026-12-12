@@ -96,7 +96,7 @@ export function describeCopy(databaseCopy: DatabaseCopyStatus): string {
 	if (databaseCopy.state === "failed") {
 		return `Copy failed: ${databaseCopy.error ?? "unknown error"}`;
 	}
-	return `Copy finished · ${databaseCopy.testsets_copied} testsets, ${databaseCopy.experiments_copied} experiments, ${databaseCopy.prompts_copied} saved prompts, ${databaseCopy.evaluators_copied} saved evaluators`;
+	return `Copy finished · ${databaseCopy.testsets_copied} testsets, ${databaseCopy.experiments_copied} experiments, ${databaseCopy.prompts_copied} saved prompts, ${databaseCopy.evaluators_copied} saved evaluators, ${databaseCopy.judge_prompts_copied} judge prompts`;
 }
 
 export function describeReadOnlySource(

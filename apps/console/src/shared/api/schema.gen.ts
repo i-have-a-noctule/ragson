@@ -124,6 +124,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/evaluators/judge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Judge Prompts */
+        get: operations["list_judge_prompts_evaluators_judge_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/evaluators/judge/{criterion}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Judge Prompt */
+        put: operations["update_judge_prompt_evaluators_judge__criterion__put"];
+        post?: never;
+        /** Restore Judge Prompt */
+        delete: operations["restore_judge_prompt_evaluators_judge__criterion__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/evaluators/trial": {
         parameters: {
             query?: never;
@@ -2204,6 +2239,11 @@ export interface components {
             /** Finished At */
             finished_at?: string | null;
             /**
+             * Judge Prompts Copied
+             * @default 0
+             */
+            judge_prompts_copied: number;
+            /**
              * Prompts Copied
              * @default 0
              */
@@ -2887,6 +2927,8 @@ export interface components {
             /** Finished At */
             finished_at?: string | null;
             judge?: components["schemas"]["JudgeProvenance"] | null;
+            /** Judge Prompts */
+            judge_prompts?: components["schemas"]["JudgePrompt"][];
             /** Knowledge Base Id */
             knowledge_base_id: string;
             /** Name */
@@ -2900,6 +2942,14 @@ export interface components {
             rescored_at?: string | null;
             /** Scorecards */
             scorecards?: components["schemas"]["StrategyScorecard"][];
+            /**
+             * @default {
+             *       "context_similarity": true,
+             *       "hallucination_check": true,
+             *       "judge": true
+             *     }
+             */
+            scoring: components["schemas"]["ScoringSwitches"];
             /** Started At */
             started_at?: string | null;
             /** @default pending */
@@ -2975,6 +3025,14 @@ export interface components {
             /** Provider Max Attempts */
             provider_max_attempts?: number | null;
             providers?: components["schemas"]["ProviderSelections"];
+            /**
+             * @default {
+             *       "context_similarity": true,
+             *       "hallucination_check": true,
+             *       "judge": true
+             *     }
+             */
+            scoring: components["schemas"]["ScoringSwitches"];
             /** Testset Id */
             testset_id: string;
         };
@@ -3587,6 +3645,48 @@ export interface components {
          */
         JobStatus: "pending" | "running" | "completed" | "failed";
         JsonValue: unknown;
+        /** JudgePrompt */
+        JudgePrompt: {
+            /**
+             * Criterion
+             * @enum {string}
+             */
+            criterion: "correctness_probability" | "answer_completeness" | "context_faithfulness" | "question_relevance";
+            /** Fail Criterion */
+            fail_criterion: string;
+            /** Instructions */
+            instructions: string;
+            /** Pass Criterion */
+            pass_criterion: string;
+        };
+        /** JudgePromptEntry */
+        JudgePromptEntry: {
+            /**
+             * Criterion
+             * @enum {string}
+             */
+            criterion: "correctness_probability" | "answer_completeness" | "context_faithfulness" | "question_relevance";
+            default: components["schemas"]["JudgePrompt"];
+            /** Fail Criterion */
+            fail_criterion: string;
+            /** Instructions */
+            instructions: string;
+            /** Is Edited */
+            is_edited: boolean;
+            /** Pass Criterion */
+            pass_criterion: string;
+            /** Updated At */
+            updated_at: string | null;
+        };
+        /** JudgePromptWrite */
+        JudgePromptWrite: {
+            /** Fail Criterion */
+            fail_criterion: string;
+            /** Instructions */
+            instructions: string;
+            /** Pass Criterion */
+            pass_criterion: string;
+        };
         /** JudgeProvenance */
         JudgeProvenance: {
             /** Cost Usd */
@@ -4539,11 +4639,12 @@ export interface components {
         RerankerKind: "model" | "decision";
         /**
          * RescoreRequest
-         * @description None keeps the stored evaluators; a list, even an empty one, replaces them.
+         * @description None keeps what the experiment stored; a value, even an empty list, replaces it.
          */
         RescoreRequest: {
             /** Evaluators */
             evaluators?: components["schemas"]["EvaluatorChoice"][] | null;
+            scoring?: components["schemas"]["ScoringSwitches"] | null;
         };
         /** RetrievedChunk */
         RetrievedChunk: {
@@ -4708,6 +4809,27 @@ export interface components {
          * @enum {string}
          */
         ScoringRule: "judge" | "gates";
+        /**
+         * ScoringSwitches
+         * @description The scoring that costs model calls; a switch that is off skips its calls.
+         */
+        ScoringSwitches: {
+            /**
+             * Context Similarity
+             * @default true
+             */
+            context_similarity: boolean;
+            /**
+             * Hallucination Check
+             * @default true
+             */
+            hallucination_check: boolean;
+            /**
+             * Judge
+             * @default true
+             */
+            judge: boolean;
+        };
         /** SemanticChunking */
         SemanticChunking: {
             /**
@@ -5769,6 +5891,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BatchDeleteResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_judge_prompts_evaluators_judge_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JudgePromptEntry"][];
+                };
+            };
+        };
+    };
+    update_judge_prompt_evaluators_judge__criterion__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                criterion: "correctness_probability" | "answer_completeness" | "context_faithfulness" | "question_relevance";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JudgePromptWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JudgePromptEntry"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_judge_prompt_evaluators_judge__criterion__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                criterion: "correctness_probability" | "answer_completeness" | "context_faithfulness" | "question_relevance";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JudgePromptEntry"];
                 };
             };
             /** @description Validation Error */
