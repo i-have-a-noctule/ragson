@@ -27,7 +27,12 @@ from rag_sdk.strategies.schemas import (
 )
 from rag_sdk.tracing.base import TracingRuntime
 from rag_server.application.evaluation.custom_scoring import NO_CUSTOM_SCORING, CustomScoring
-from rag_server.application.evaluators.schemas import EvaluatorChoice, StoredEvaluator
+from rag_server.application.evaluators.schemas import (
+    REPEATED_EVALUATOR_MESSAGE,
+    EvaluatorChoice,
+    StoredEvaluator,
+    has_repeated_evaluators,
+)
 from rag_server.application.execution.tuning import ExecutionTuning
 from rag_server.application.infrastructure.schemas import StoreProvenance
 from rag_server.application.jobs.runtime import ExperimentRuntime
@@ -119,9 +124,8 @@ class ExperimentRequest(BaseModel):
 
     @model_validator(mode="after")
     def evaluators_are_unique(self) -> Self:
-        chosen = [(choice.source, choice.evaluator_id) for choice in self.evaluators]
-        if len(chosen) != len(set(chosen)):
-            raise ValueError("each evaluator can be chosen once")
+        if has_repeated_evaluators(self.evaluators):
+            raise ValueError(REPEATED_EVALUATOR_MESSAGE)
         return self
 
     @model_validator(mode="after")

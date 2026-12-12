@@ -11,6 +11,8 @@ EVALUATOR_DESCRIPTION_MAXIMUM_LENGTH = 500
 EVALUATOR_INSTRUCTION_MAXIMUM_LENGTH = 4_000
 EVALUATOR_CRITERION_MAXIMUM_LENGTH = 500
 
+REPEATED_EVALUATOR_MESSAGE = "each evaluator can be chosen once"
+
 EvaluatorSource = Literal["built_in", "saved"]
 Criterion = Annotated[
     str,
@@ -83,6 +85,11 @@ class EvaluatorChoice(BaseModel):
 
     source: EvaluatorSource
     evaluator_id: str = Field(min_length=1)
+
+
+def has_repeated_evaluators(choices: list[EvaluatorChoice]) -> bool:
+    chosen = [(choice.source, choice.evaluator_id) for choice in choices]
+    return len(chosen) != len(set(chosen))
 
 
 class StoredEvaluator(BaseModel):

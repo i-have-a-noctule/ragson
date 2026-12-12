@@ -4537,6 +4537,14 @@ export interface components {
          * @enum {string}
          */
         RerankerKind: "model" | "decision";
+        /**
+         * RescoreRequest
+         * @description None keeps the stored evaluators; a list, even an empty one, replaces them.
+         */
+        RescoreRequest: {
+            /** Evaluators */
+            evaluators?: components["schemas"]["EvaluatorChoice"][] | null;
+        };
         /** RetrievedChunk */
         RetrievedChunk: {
             /** Breadcrumb */
@@ -6257,7 +6265,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RescoreRequest"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             202: {

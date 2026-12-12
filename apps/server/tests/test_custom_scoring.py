@@ -5,6 +5,7 @@ import pytest
 
 from rag_sdk.evaluation.base import CustomEvaluator
 from rag_sdk.evaluation.errors import CustomEvaluatorError
+from rag_sdk.evaluation.evaluators.decision_custom_evaluator import DecisionCustomEvaluator
 from rag_sdk.evaluation.schemas import (
     AnswerEvaluation,
     CustomEvaluationRequest,
@@ -61,6 +62,12 @@ class PartlyBrokenEvaluator(CustomEvaluator):
         return CustomEvaluationResult(
             evaluator_id=request.evaluator.evaluator_id, score=0.7, reason="fine"
         )
+
+    @staticmethod
+    def failing_evaluation(
+        _evaluator: CustomEvaluator, _request: CustomEvaluationRequest
+    ) -> CustomEvaluationResult:
+        raise CustomEvaluatorError("decision request failed: timeout")
 
 
 def test_one_failed_evaluator_keeps_its_error_and_the_others_score():
@@ -122,3 +129,51 @@ def test_evaluators_without_a_decision_model_are_refused(tmp_path):
 
     with pytest.raises(CustomEvaluatorsNeedDecisionModelError):
         custom_scoring_for((stored("concise"),), execution)
+
+
+def run_experiment_with_concise(client) -> dict:
+    client.post("/knowledge-bases/demo_kb/ingest")
+    submitted = client.post(
+        "/experiments",
+        json=demo_experiment_request(
+            evaluators=[{"source": "built_in", "evaluator_id": "concise"}]
+        ),
+    )
+    return wait_for_experiment(client, submitted.json()["experiment_id"])
+
+
+def test_a_rescore_without_a_body_keeps_the_evaluators_and_a_new_set_replaces_them(tmp_path):
+    client, _ = make_experiment_client(tmp_path)
+    with client:
+        experiment_id = run_experiment_with_concise(client)["experiment_id"]
+        client.post(f"/experiments/{experiment_id}/rescore")
+        kept = wait_for_experiment(client, experiment_id)
+        client.post(
+            f"/experiments/{experiment_id}/rescore",
+            json={"evaluators": [{"source": "built_in", "evaluator_id": "same_language"}]},
+        )
+        replaced = wait_for_experiment(client, experiment_id)
+
+    assert [evaluator["evaluator_id"] for evaluator in kept["evaluators"]] == ["concise"]
+    assert [evaluator["evaluator_id"] for evaluator in replaced["evaluators"]] == ["same_language"]
+    assert "custom:same_language" in replaced["scorecards"][0]["metrics"]
+    assert "custom:concise" not in replaced["scorecards"][0]["metrics"]
+
+
+def test_a_rescore_whose_evaluator_fails_keeps_the_stored_evaluators(tmp_path, monkeypatch):
+    client, _ = make_experiment_client(tmp_path)
+    with client:
+        experiment_id = run_experiment_with_concise(client)["experiment_id"]
+        monkeypatch.setattr(
+            DecisionCustomEvaluator,
+            "_evaluate_answer",
+            PartlyBrokenEvaluator.failing_evaluation,
+        )
+        client.post(
+            f"/experiments/{experiment_id}/rescore",
+            json={"evaluators": [{"source": "built_in", "evaluator_id": "same_language"}]},
+        )
+        rescored = wait_for_experiment(client, experiment_id)
+
+    assert [evaluator["evaluator_id"] for evaluator in rescored["evaluators"]] == ["concise"]
+    assert "an evaluator failed" in rescored["rescore_error"]
