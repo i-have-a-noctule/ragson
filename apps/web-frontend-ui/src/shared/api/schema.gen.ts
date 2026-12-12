@@ -89,6 +89,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/evaluators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Evaluators */
+        get: operations["list_evaluators_evaluators_get"];
+        put?: never;
+        /** Create Evaluator */
+        post: operations["create_evaluator_evaluators_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/evaluators/batch-delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Batch Delete Evaluators */
+        post: operations["batch_delete_evaluators_evaluators_batch_delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/evaluators/{evaluator_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Evaluator */
+        get: operations["get_evaluator_evaluators__evaluator_id__get"];
+        /** Update Evaluator */
+        put: operations["update_evaluator_evaluators__evaluator_id__put"];
+        post?: never;
+        /** Delete Evaluator */
+        delete: operations["delete_evaluator_evaluators__evaluator_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/experiments": {
         parameters: {
             query?: never;
@@ -1383,6 +1437,19 @@ export interface components {
         };
         /** AnswerEvaluation */
         AnswerEvaluation: {
+            /** Custom Metric Errors */
+            custom_metric_errors?: {
+                [key: string]: string;
+            };
+            /** Custom Metric Reasons */
+            custom_metric_reasons?: {
+                [key: string]: string;
+            };
+            /** Custom Metrics */
+            custom_metrics?: {
+                [key: string]: number | null;
+            };
+            custom_usage?: components["schemas"]["ModelUsage"] | null;
             /**
              * Evaluation Errors
              * @default []
@@ -2108,6 +2175,11 @@ export interface components {
             /** Error */
             error?: string | null;
             /**
+             * Evaluators Copied
+             * @default 0
+             */
+            evaluators_copied: number;
+            /**
              * Experiments Copied
              * @default 0
              */
@@ -2382,6 +2454,8 @@ export interface components {
         EvaluationCase: {
             /** Case Id */
             case_id: string;
+            /** Category */
+            category?: string | null;
             /** Expected Answer */
             expected_answer: string;
             /**
@@ -2399,6 +2473,65 @@ export interface components {
             category?: string | null;
             /** Runs */
             runs: components["schemas"]["StrategyRun"][];
+        };
+        /** EvaluatorBatchDeleteRequest */
+        EvaluatorBatchDeleteRequest: {
+            /** Evaluator Ids */
+            evaluator_ids: string[];
+        };
+        /** EvaluatorEntry */
+        EvaluatorEntry: {
+            /** Description */
+            description: string;
+            /** Evaluator Id */
+            evaluator_id: string;
+            /** Fail Criterion */
+            fail_criterion: string;
+            /** Instruction */
+            instruction: string;
+            /** Name */
+            name: string;
+            /** Pass Criterion */
+            pass_criterion: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "built_in" | "saved";
+            /** Updated At */
+            updated_at: string | null;
+            /** Version */
+            version: string;
+        };
+        /** EvaluatorList */
+        EvaluatorList: {
+            /** Evaluators */
+            evaluators: components["schemas"]["EvaluatorEntry"][];
+            /** Variables */
+            variables: components["schemas"]["EvaluatorVariable"][];
+        };
+        /** EvaluatorVariable */
+        EvaluatorVariable: {
+            /** Description */
+            description: string;
+            /** Name */
+            name: string;
+        };
+        /** EvaluatorWrite */
+        EvaluatorWrite: {
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Fail Criterion */
+            fail_criterion: string;
+            /** Instruction */
+            instruction: string;
+            /** Name */
+            name: string;
+            /** Pass Criterion */
+            pass_criterion: string;
         };
         /** EvidenceJudgeParameters */
         EvidenceJudgeParameters: {
@@ -5443,6 +5576,187 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    list_evaluators_evaluators_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluatorList"];
+                };
+            };
+        };
+    };
+    create_evaluator_evaluators_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvaluatorWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluatorEntry"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    batch_delete_evaluators_evaluators_batch_delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvaluatorBatchDeleteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchDeleteResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_evaluator_evaluators__evaluator_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                evaluator_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluatorEntry"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_evaluator_evaluators__evaluator_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                evaluator_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvaluatorWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluatorEntry"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_evaluator_evaluators__evaluator_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                evaluator_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };
