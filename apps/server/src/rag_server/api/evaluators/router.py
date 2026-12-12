@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 
 from rag_sdk.evaluation.errors import CustomEvaluatorError
 from rag_server.api.batch_deletion import BatchDeletion
+from rag_server.api.dependencies import UPSTREAM_PROVIDER_ERRORS
 from rag_server.api.evaluators.dependencies import get_evaluator_library, get_evaluator_trial
 from rag_server.api.evaluators.schemas import EvaluatorBatchDeleteRequest
 from rag_server.api.experiments.dependencies import experiment_errors_to_http
@@ -52,7 +53,7 @@ def trial_errors_to_http() -> Generator[None, None, None]:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)
         ) from error
-    except CustomEvaluatorError as error:
+    except (CustomEvaluatorError, *UPSTREAM_PROVIDER_ERRORS) as error:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(error)) from error
 
 

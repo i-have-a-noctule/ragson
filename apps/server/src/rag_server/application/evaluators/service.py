@@ -30,7 +30,12 @@ EVALUATOR_VARIABLES: Final[tuple[EvaluatorVariable, ...]] = (
     EvaluatorVariable(name="question", description="The question of the case."),
     EvaluatorVariable(name="answer", description="The answer, without its citations."),
     EvaluatorVariable(
-        name="passages", description="The passages the answer model read, numbered [1], [2]."
+        name="cited_answer",
+        description="The answer as the model wrote it, with its [source path] citations.",
+    ),
+    EvaluatorVariable(
+        name="passages",
+        description="The passages the answer model read, numbered [1], [2], each with its path.",
     ),
     EvaluatorVariable(
         name="expected_answer", description="The expected answer of the case, when it has one."
@@ -98,9 +103,21 @@ class EvaluatorLibraryService:
         self._saved(evaluator_id)
         self._store.delete(evaluator_id)
 
-    def resolve(self, choices: Sequence[EvaluatorChoice]) -> tuple[StoredEvaluator, ...]:
-        """The full copies an experiment keeps; a missing evaluator is an error."""
-        return tuple(self._resolved(choice) for choice in choices)
+    def resolve(
+        self, choices: Sequence[EvaluatorChoice], *, kept: Sequence[StoredEvaluator] = ()
+    ) -> tuple[StoredEvaluator, ...]:
+        """The full copies an experiment keeps; a missing evaluator is an error.
+
+        A choice the experiment already holds keeps its stored copy, so a re-score never
+        swaps an edited or deleted evaluator in behind the same score column.
+        """
+        kept_by_choice = {
+            (evaluator.source, evaluator.evaluator_id): evaluator for evaluator in kept
+        }
+        return tuple(
+            kept_by_choice.get((choice.source, choice.evaluator_id)) or self._resolved(choice)
+            for choice in choices
+        )
 
     def _resolved(self, choice: EvaluatorChoice) -> StoredEvaluator:
         if choice.source == "built_in":

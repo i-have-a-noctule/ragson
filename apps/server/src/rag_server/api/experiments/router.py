@@ -266,16 +266,19 @@ async def rescore_experiment(
     evaluator_library: EvaluatorLibraryService = Depends(get_evaluator_library),
     rescore: RescoreRequest | None = Body(default=None),
 ) -> ExperimentSubmission:
-    with planning_errors_to_http():
-        evaluators = (
-            None
-            if rescore is None or rescore.evaluators is None
-            else await asyncio.to_thread(evaluator_library.resolve, rescore.evaluators)
-        )
     with experiment_errors_to_http():
         experiment = await asyncio.to_thread(
             load_experiment, experiments_registry, store, experiment_id
         )
+    with planning_errors_to_http():
+        evaluators = (
+            None
+            if rescore is None or rescore.evaluators is None
+            else await asyncio.to_thread(
+                partial(evaluator_library.resolve, rescore.evaluators, kept=experiment.evaluators)
+            )
+        )
+    with experiment_errors_to_http():
         rescoring = submit_rescore_job(
             experiment,
             evaluators=evaluators,

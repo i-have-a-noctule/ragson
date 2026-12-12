@@ -123,3 +123,17 @@ def test_the_trial_route_scores_samples_and_refuses_a_missing_experiment(tmp_pat
     assert samples.status_code == 200, samples.text
     assert len(samples.json()["results"]) == 2
     assert missing.status_code == 404, missing.text
+
+
+def test_a_rescore_keeps_the_stored_copy_of_an_evaluator_edited_or_deleted_since(library):
+    created = library.create(POLICY_NUMBER)
+    choice = EvaluatorChoice(source="saved", evaluator_id=created.evaluator_id)
+    (stored,) = library.resolve([choice])
+    library.delete(created.evaluator_id)
+
+    kept, added = library.resolve(
+        [choice, EvaluatorChoice(source="built_in", evaluator_id="concise")], kept=[stored]
+    )
+
+    assert kept == stored
+    assert added.evaluator_id == "concise"
