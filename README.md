@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/readme/banner.webp" alt="Ragson: compare RAG pipelines on your documents. Two contenders, Agentic at 78% and Hybrid BM25 + rerank at 81%." width="100%">
+  <img src=".github/assets/banner.webp" alt="Ragson: compare RAG pipelines on your documents. Two contenders, Agentic at 78% and Hybrid BM25 + rerank at 81%." width="100%">
 </p>
 
 <p align="center">
@@ -33,7 +33,7 @@ You give it your documents and a set of test questions. You choose two or more p
 No spreadsheets, no notebooks, no guessing. It runs on your machine, and your documents and keys stay there.
 
 <p align="center">
-  <img src="docs/readme/results.webp" alt="The result of an experiment: a verdict that ranks four contenders by correct answers, a head to head win-rate matrix, and the latency and cost of each contender by stage." width="100%">
+  <img src=".github/assets/results.webp" alt="The result of an experiment: a verdict that ranks four contenders by correct answers, a head to head win-rate matrix, and the latency and cost of each contender by stage." width="100%">
   <br><sub>The result of one experiment: 4 contenders, 40 test questions. <i>Sample data.</i></sub>
 </p>
 
@@ -83,13 +83,13 @@ The console guides each step. A step that is not done shows in the sidebar under
 ## How it works
 
 <p align="center">
-  <img src="docs/readme/pipeline.webp" alt="The nine stages: documents, chunk and index, query enrichment, retrieve, rerank, answer, judge, audit, verdict." width="100%">
+  <img src=".github/assets/pipeline.webp" alt="The nine stages: documents, chunk and index, query enrichment, retrieve, rerank, answer, judge, audit, verdict." width="100%">
 </p>
 
 Every contender is a pipeline built from these stages. Ragson runs all contenders on the same test set and records each stage, so a difference in the result always has a cause you can see.
 
 <p align="center">
-  <img src="docs/readme/builder.webp" alt="The New experiment screen: four contenders, the pipeline of the open contender stage by stage, and the estimate of about 480 model calls before you start." width="100%">
+  <img src=".github/assets/builder.webp" alt="The New experiment screen: four contenders, the pipeline of the open contender stage by stage, and the estimate of about 480 model calls before you start." width="100%">
   <br><sub>Each contender says what it changes. Before you start, Ragson shows how many model calls the run will make. <i>Sample data.</i></sub>
 </p>
 
@@ -113,8 +113,8 @@ Each answer gets two kinds of scores. One judge model scores every contender, so
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/readme/judge.webp" alt="One answer, judged: correctness 97%, completeness 84%, source recall 100%, MRR 50%, nDCG 81%, unsupported figures 0."></td>
-    <td width="50%"><img src="docs/readme/failed.webp" alt="Why a case failed: the expected source ranked 14th, below top_k 5, so the answer model never read it."></td>
+    <td width="50%"><img src=".github/assets/judge.webp" alt="One answer, judged: correctness 97%, completeness 84%, source recall 100%, MRR 50%, nDCG 81%, unsupported figures 0."></td>
+    <td width="50%"><img src=".github/assets/failed.webp" alt="Why a case failed: the expected source ranked 14th, below top_k 5, so the answer model never read it."></td>
   </tr>
   <tr>
     <td><sub>Every answer shows its judge scores and its retrieval metrics.</sub></td>
@@ -152,7 +152,7 @@ make infra-up     # Qdrant, Memgraph and PostgreSQL in Docker
 make dev          # API on :8000, console on :5174
 ```
 
-On the first start, the server prints a one-time setup token. Open http://localhost:5174/setup and paste it. The [admin account guide](docs/admin-account.md) explains the token, the sign-in, a forgotten password and where the keys are stored.
+On the first start, the server prints a one-time setup token. Open http://localhost:5174/setup and paste it. The [admin account guide](apps/site/src/content/docs/running-locally/admin-account.md) explains the token, the sign-in, a forgotten password and where the keys are stored.
 
 | Command | What it does |
 |---|---|

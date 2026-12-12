@@ -1,6 +1,9 @@
-# Admin account
+---
+title: Admin account
+description: The admin session, the setup token, a forgotten password and where the keys are kept.
+---
 
-The console and the API require an admin session. Only `/health` and `/auth/*` are public. There is a single admin account. Back to the [README](../README.md).
+The console and the API require an admin session. Only `/health` and `/auth/*` are public. There is a single admin account.
 
 ## Create the first user
 

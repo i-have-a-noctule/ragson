@@ -1,6 +1,6 @@
 # site
 
-The public site of Ragson: the landing page at `/`. It is an [Astro](https://astro.build) project with [Starlight](https://starlight.astro.build) set up for the documentation, which has no pages yet. It builds as static files for Cloudflare Pages.
+The public site of Ragson: the landing page at `/`. It is an [Astro](https://astro.build) project with [Starlight](https://starlight.astro.build) for the documentation. It builds as static files for Cloudflare Pages.
 
 The landing is option 7, "The pipeline", with the "Marble stage" hero from the design artifact. It follows the root `DESIGN.md` tokens and the icon rules of the root `ICONS.md`.
 
@@ -9,7 +9,7 @@ The landing is option 7, "The pipeline", with the "Marble stage" hero from the d
 | Path | Holds |
 | --- | --- |
 | `src/pages/index.astro` | The landing page |
-| `src/content/docs/` | The documentation pages (Markdown), empty until the docs are written |
+| `src/content/docs/` | The documentation pages (Markdown). `running-locally/` holds the admin account and the upgrade notes. No page may be `index.md`, because the landing owns `/` |
 | `src/icons/` | The Ragson icons of the site (`icon-drawings.ts`) and their SVG renderer |
 | `src/data/logos.ts` | The vendor marks (providers, stores, agent hosts) and their tone |
 | `src/scripts/landing.js` | The interactive parts: experiment builder, verdict, audit, agent chat, install terminal |

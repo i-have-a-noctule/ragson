@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/readme/banner.webp" alt="Ragson: compara pipelines RAG sobre tus documentos. Dos contendientes, Agentic con 78% y Hybrid BM25 + rerank con 81%." width="100%">
+  <img src=".github/assets/banner.webp" alt="Ragson: compara pipelines RAG sobre tus documentos. Dos contendientes, Agentic con 78% y Hybrid BM25 + rerank con 81%." width="100%">
 </p>
 
 <p align="center">
@@ -33,7 +33,7 @@ Le das tus documentos y un conjunto de preguntas de prueba. Eliges dos o más pi
 Sin hojas de cálculo, sin notebooks, sin adivinar. Funciona en tu máquina, y tus documentos y claves se quedan ahí.
 
 <p align="center">
-  <img src="docs/readme/results.webp" alt="El resultado de un experimento: un veredicto que ordena cuatro contendientes por respuestas correctas, una matriz de victorias uno contra uno, y la latencia y el costo de cada contendiente por etapa." width="100%">
+  <img src=".github/assets/results.webp" alt="El resultado de un experimento: un veredicto que ordena cuatro contendientes por respuestas correctas, una matriz de victorias uno contra uno, y la latencia y el costo de cada contendiente por etapa." width="100%">
   <br><sub>El resultado de un experimento: 4 contendientes, 40 preguntas de prueba. <i>Datos de ejemplo.</i></sub>
 </p>
 
@@ -83,13 +83,13 @@ La consola te guía en cada paso. Un paso pendiente aparece en la barra lateral,
 ## Cómo funciona
 
 <p align="center">
-  <img src="docs/readme/pipeline.webp" alt="Las nueve etapas: documentos, fragmentar e indexar, enriquecer la consulta, recuperar, rerank, responder, juzgar, auditar, veredicto." width="100%">
+  <img src=".github/assets/pipeline.webp" alt="Las nueve etapas: documentos, fragmentar e indexar, enriquecer la consulta, recuperar, rerank, responder, juzgar, auditar, veredicto." width="100%">
 </p>
 
 Cada contendiente es un pipeline hecho de estas etapas. Ragson ejecuta todos los contendientes con el mismo conjunto de prueba y registra cada etapa, así que cada diferencia en el resultado tiene una causa que puedes ver.
 
 <p align="center">
-  <img src="docs/readme/builder.webp" alt="La pantalla New experiment: cuatro contendientes, el pipeline del contendiente abierto etapa por etapa y la estimación de unas 480 llamadas a modelos antes de empezar." width="100%">
+  <img src=".github/assets/builder.webp" alt="La pantalla New experiment: cuatro contendientes, el pipeline del contendiente abierto etapa por etapa y la estimación de unas 480 llamadas a modelos antes de empezar." width="100%">
   <br><sub>Cada contendiente dice qué cambia. Antes de empezar, Ragson muestra cuántas llamadas a modelos hará la ejecución. <i>Datos de ejemplo.</i></sub>
 </p>
 
@@ -113,8 +113,8 @@ Cada respuesta recibe dos tipos de puntaje. Un solo modelo juez puntúa a todos 
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/readme/judge.webp" alt="Una respuesta juzgada: corrección 97%, completitud 84%, source recall 100%, MRR 50%, nDCG 81%, cifras sin respaldo 0."></td>
-    <td width="50%"><img src="docs/readme/failed.webp" alt="Por qué falló un caso: la fuente esperada quedó en el puesto 14, bajo top_k 5, así que el modelo de respuesta nunca la leyó."></td>
+    <td width="50%"><img src=".github/assets/judge.webp" alt="Una respuesta juzgada: corrección 97%, completitud 84%, source recall 100%, MRR 50%, nDCG 81%, cifras sin respaldo 0."></td>
+    <td width="50%"><img src=".github/assets/failed.webp" alt="Por qué falló un caso: la fuente esperada quedó en el puesto 14, bajo top_k 5, así que el modelo de respuesta nunca la leyó."></td>
   </tr>
   <tr>
     <td><sub>Cada respuesta muestra sus puntajes del juez y sus métricas de recuperación.</sub></td>
@@ -152,7 +152,7 @@ make infra-up     # Qdrant, Memgraph y PostgreSQL en Docker
 make dev          # API en :8000, consola en :5174
 ```
 
-En el primer inicio, el servidor imprime un token de configuración de un solo uso. Abre http://localhost:5174/setup y pégalo. La [guía de la cuenta de administrador](docs/admin-account.md) (en inglés) explica el token, el inicio de sesión, una contraseña olvidada y dónde se guardan las claves.
+En el primer inicio, el servidor imprime un token de configuración de un solo uso. Abre http://localhost:5174/setup y pégalo. La [guía de la cuenta de administrador](apps/site/src/content/docs/running-locally/admin-account.md) (en inglés) explica el token, el inicio de sesión, una contraseña olvidada y dónde se guardan las claves.
 
 | Comando | Qué hace |
 |---|---|
