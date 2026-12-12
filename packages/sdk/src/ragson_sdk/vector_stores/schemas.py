@@ -39,6 +39,8 @@ class CollectionManifest(FrozenModel):
     index_id: str = DEFAULT_INDEX_ID
     distance_metric: DistanceMetric = "cosine"
     chunking: ChunkingConfig
+    # The model that wrote the contexts of a contextual index.
+    chunk_context_model: str | None = None
     last_ingested_at: datetime
     last_report: IngestionReport | None = None
     record_format_version: int = LEGACY_RECORD_FORMAT_VERSION

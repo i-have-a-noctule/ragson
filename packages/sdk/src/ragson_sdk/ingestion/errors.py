@@ -29,7 +29,15 @@ class EmbeddingDimensionsChangedError(IngestionError):
         )
 
 
+class ChunkContextModelMissingError(IngestionError):
+    def __init__(self) -> None:
+        super().__init__(
+            "contextual chunks need a model to write the contexts; choose one for the "
+            "Chunk context LLM or the LLM role in Models"
+        )
+
+
 class IngestionInterruptedError(IngestionError):
     def __init__(self, *, collection: str) -> None:
         self.collection = collection
-        super().__init__(f"ingestion of '{collection}' stopped before the provider batch finished")
+        super().__init__(f"ingestion of '{collection}' stopped before it finished")

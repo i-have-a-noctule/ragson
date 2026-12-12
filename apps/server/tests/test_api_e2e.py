@@ -674,6 +674,7 @@ def test_index_variants_build_alongside_default_and_run_as_experiment_contenders
             **recursive_chunking,
             "include_breadcrumb": False,
             "tabular_strategy": "table_profiles",
+            "chunk_context": "none",
         }
         assert recursive_index["average_chunk_characters"] <= 120
 
@@ -851,6 +852,7 @@ def test_replacing_default_index_survives_incremental_reingest(tmp_path):
             **whole_document_chunking,
             "include_breadcrumb": False,
             "tabular_strategy": "table_profiles",
+            "chunk_context": "none",
         }
         assert indexes[0]["chunks"] == 4
 

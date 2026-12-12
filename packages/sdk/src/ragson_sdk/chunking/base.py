@@ -10,7 +10,7 @@ from ragson_sdk.chunking.schemas import (
     TextSection,
     TextSplit,
 )
-from ragson_sdk.chunks.building import concept_attributes_of, text_content_hash
+from ragson_sdk.chunks.building import chunk_content_hash, concept_attributes_of
 from ragson_sdk.chunks.schemas import Chunk, ConceptAttributes, ParentPassage
 from ragson_sdk.core.component import Component
 from ragson_sdk.knowledge.schemas import ConceptDoc
@@ -78,7 +78,7 @@ def _chunk(
         heading_path=section.heading_path,
         breadcrumb=breadcrumb,
         text=text,
-        content_hash=text_content_hash(text if parent is None else f"{text}\n{parent.text}"),
+        content_hash=chunk_content_hash(text, parent),
         concept=concept_attributes,
         parent=parent,
     )

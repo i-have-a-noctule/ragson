@@ -84,11 +84,19 @@ class ContentKind(StrEnum):
     PROFILE_CONCEPT = "profile_concept"
 
 
+class ChunkContextMode(StrEnum):
+    """What a chunk is searched by, besides its own text."""
+
+    NONE = "none"
+    CONTEXTUAL = "contextual"
+
+
 class ChunkingParameters(FrozenModel):
     model_config = ConfigDict(frozen=True, extra="ignore")
 
     include_breadcrumb: bool = False
     tabular_strategy: TabularStrategy = TabularStrategy.TABLE_PROFILES
+    chunk_context: ChunkContextMode = ChunkContextMode.NONE
 
 
 class WholeDocumentChunking(ChunkingParameters):

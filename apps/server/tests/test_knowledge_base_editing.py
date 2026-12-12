@@ -125,6 +125,7 @@ def test_a_ready_index_becomes_the_default_without_embedding_and_keeps_the_old_d
             **RECURSIVE_CHUNKING,
             "include_breadcrumb": False,
             "tabular_strategy": "table_profiles",
+            "chunk_context": "none",
         }
         assert demoted["index_id"] not in ("default", RECURSIVE_INDEX_ID)
         assert demoted["chunking"] == previous_default["chunking"]

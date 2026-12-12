@@ -26,9 +26,9 @@ CHUNKING_CONFIG_CLASSES: Mapping[ChunkerName, type[ChunkingParameters]] = {
     ChunkerName.WHOLE_DOC: WholeDocumentChunking,
 }
 
-# The chunker picks the config class; the breadcrumb and the table strategy apply to every chunker.
+# The chunker picks the config class; these other fields apply to every chunker.
 FIELDS_OUTSIDE_THE_CHUNKER_PARAMETERS = frozenset(
-    {"chunker", "include_breadcrumb", "tabular_strategy"}
+    {"chunker", "include_breadcrumb", "tabular_strategy", "chunk_context"}
 )
 
 

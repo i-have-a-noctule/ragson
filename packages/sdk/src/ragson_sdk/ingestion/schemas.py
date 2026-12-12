@@ -9,6 +9,7 @@ from ragson_sdk.core.schemas import DEFAULT_INDEX_ID, FrozenModel, ModelUsage
 from ragson_sdk.embedding_batches.schemas import EmbeddingBatchHandle
 
 INGESTION_STEP_CHUNKING = "chunking"
+INGESTION_STEP_CHUNK_CONTEXT = "chunk_context"
 INGESTION_STEP_EMBEDDING_BATCH = "embedding_batch"
 INGESTION_STEP_EMBEDDING = "embedding"
 INGESTION_STEP_LINKING = "linking"
