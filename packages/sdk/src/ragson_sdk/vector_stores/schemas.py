@@ -25,6 +25,7 @@ class VectorStoreName(StrEnum):
     PGVECTOR = "pgvector"
     PINECONE = "pinecone"
     WEAVIATE = "weaviate"
+    ELASTICSEARCH = "elasticsearch"
 
 
 class CollectionManifest(FrozenModel):

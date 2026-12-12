@@ -85,6 +85,7 @@ forbidden_modules =
     qdrant_client
     pinecone
     weaviate
+    elasticsearch
     neo4j
     litellm
     sentence_transformers
