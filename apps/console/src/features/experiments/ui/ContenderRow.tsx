@@ -45,6 +45,7 @@ import {
 	contenderParameterErrors,
 	contenderTitle,
 	parameterValueOf,
+	withAnswerApproach,
 	withDefaults,
 	withShownParameter,
 } from "../model/contender-draft";
@@ -81,6 +82,7 @@ interface ContenderRowProps {
 	onDuplicate: () => void;
 	onRemove: () => void;
 	onExplainEnrichment: (technique: EnrichmentTechnique) => void;
+	onManageApproaches: () => void;
 	/** Why the language model can not run this contender, shown on the model field. */
 	toolCallingProblem: string | null;
 }
@@ -260,6 +262,7 @@ export function ContenderRow({
 	onDuplicate,
 	onRemove,
 	onExplainEnrichment,
+	onManageApproaches,
 	toolCallingProblem,
 }: ContenderRowProps) {
 	const number = position + 1;
@@ -292,15 +295,9 @@ export function ContenderRow({
 					value={contender.answerApproach?.approachId ?? null}
 					valueName={contender.answerApproach?.name ?? null}
 					onChange={(approach) =>
-						onChange({
-							...contender,
-							answerApproach: approach && {
-								source: approach.source,
-								approachId: approach.prompt_id,
-								name: approach.name,
-							},
-						})
+						onChange(withAnswerApproach(contender, approach))
 					}
+					onManage={onManageApproaches}
 				/>
 			);
 		if (kind === "index")

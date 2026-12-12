@@ -1,4 +1,5 @@
 import { DEFAULT_INDEX_ID } from "@/features/knowledge-bases";
+import { DIRECT_APPROACH_ID, type PromptEntry } from "@/features/prompts";
 import type { ProviderSelection } from "@/features/providers";
 import {
 	ENRICHMENT_COPY,
@@ -214,6 +215,40 @@ export const withDefaults = (contender: ContenderDraft): ContenderDraft => ({
 	vectorStore: null,
 	answerApproach: null,
 });
+
+/** Null, or the Direct approach, runs the answer prompt as it was. */
+export const withAnswerApproach = (
+	contender: ContenderDraft,
+	approach: PromptEntry | null,
+): ContenderDraft => ({
+	...contender,
+	answerApproach:
+		approach === null || approach.prompt_id === DIRECT_APPROACH_ID
+			? null
+			: {
+					source: approach.source,
+					approachId: approach.prompt_id,
+					name: approach.name,
+				},
+});
+
+/** The same contender with the saved text of its approach; one that uses another approach is unchanged. */
+export const withSavedApproach = (
+	contender: ContenderDraft,
+	approach: PromptEntry,
+): ContenderDraft =>
+	contender.answerApproach?.approachId === approach.prompt_id
+		? withAnswerApproach(contender, approach)
+		: contender;
+
+/** A contender that used a deleted approach goes back to Direct, because the server would refuse it. */
+export const withoutApproach = (
+	contender: ContenderDraft,
+	promptId: string,
+): ContenderDraft =>
+	contender.answerApproach?.approachId === promptId
+		? withAnswerApproach(contender, null)
+		: contender;
 
 /** The index setting is one choice of index, embedding model and vector store. */
 export const changesIndex = (contender: ContenderDraft): boolean =>

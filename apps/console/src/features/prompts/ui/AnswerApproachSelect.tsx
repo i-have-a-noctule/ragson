@@ -1,5 +1,6 @@
+import { Button } from "@/shared/ui/button";
 import { CompactField } from "@/shared/ui/CompactSetting";
-import { ScrollTextIcon } from "@/shared/ui/icons";
+import { PencilIcon, ScrollTextIcon } from "@/shared/ui/icons";
 import {
 	Select,
 	SelectContent,
@@ -20,6 +21,8 @@ interface AnswerApproachSelectProps {
 	/** The name shown while the list loads, so the field never reads empty. */
 	valueName: string | null;
 	onChange: (approach: PromptEntry | null) => void;
+	/** Opens the drawer that writes and edits the saved approaches. */
+	onManage: () => void;
 }
 
 /** The answer approach of one contender, in its Answer stage: built-in ones first, then saved ones. */
@@ -28,6 +31,7 @@ export function AnswerApproachSelect({
 	value,
 	valueName,
 	onChange,
+	onManage,
 }: AnswerApproachSelectProps) {
 	const prompts = usePrompts();
 	const entries = prompts.data?.prompts ?? [];
@@ -44,7 +48,7 @@ export function AnswerApproachSelect({
 			id={id}
 			label="Answer approach"
 			icon={ScrollTextIcon}
-			guidance="How the answer model works toward its answer. Direct keeps the answer prompt as it was; the answer rules never change. Edit approaches in Prompts."
+			guidance="How the answer model works toward its answer. Direct keeps the answer prompt as it was; the answer rules never change."
 			isChanged={value !== null}
 		>
 			<Select value={selectedId} onValueChange={choose}>
@@ -75,6 +79,15 @@ export function AnswerApproachSelect({
 					)}
 				</SelectContent>
 			</Select>
+			<Button
+				type="button"
+				variant="text"
+				aria-haspopup="dialog"
+				onClick={onManage}
+			>
+				<PencilIcon size={14} aria-hidden="true" />
+				Edit approaches
+			</Button>
 		</CompactField>
 	);
 }

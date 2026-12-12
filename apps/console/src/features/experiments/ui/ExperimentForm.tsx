@@ -10,6 +10,7 @@ import {
 	useKnowledgeBases,
 	useReadyIndexCounts,
 } from "@/features/knowledge-bases";
+import { AnswerApproachDrawer } from "@/features/prompts";
 import {
 	type ProviderSelections,
 	useProviders,
@@ -87,7 +88,10 @@ import {
 	newContender,
 	startingContenders,
 	toolCallingProblem,
+	withAnswerApproach,
 	withEnrichment,
+	withoutApproach,
+	withSavedApproach,
 	withStrategy,
 } from "../model/contender-draft";
 import {
@@ -261,6 +265,13 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 		changeContenders((current) =>
 			current.map((item, index) => (index === position ? contender : item)),
 		);
+	// The contender whose approach the drawer manages; null is closed.
+	const [approachContenderId, setApproachContenderId] = useState<string | null>(
+		null,
+	);
+	const approachContender = contenders.find(
+		(contender) => contender.contenderId === approachContenderId,
+	);
 	const [explained, setExplained] = useState<ExplainedTechnique | null>(null);
 	const explainedContender =
 		explained?.contenderPosition != null
@@ -428,537 +439,586 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 	const isSubmitting = submitExperiment.isPending;
 	const canAddContender = contenders.length < MAXIMUM_CONTENDERS;
 	return (
-		<form
-			className="record-form experiment-form"
-			noValidate
-			aria-labelledby="experiment-form-title"
-			onSubmit={(event) => void submit(event)}
-		>
-			<StepBar
-				heading={
-					<div className="form-step-heading">
-						<span className="form-step-number">
-							Step {STEP_NUMBERS[step]} of {STEP_COUNT}
-						</span>
-						<h2
-							className="panel-title"
-							id="experiment-form-title"
-							key={step}
-							ref={focusStepTitle}
-							tabIndex={-1}
-						>
-							<FlaskIcon className="title-icon" aria-hidden="true" />
-							{step === "setup" ? (
-								"Name, knowledge base and test set"
-							) : (
-								<span aria-live="polite">{describeRunPlan(runPlan)}</span>
-							)}
-						</h2>
-						{step === "contenders" && (
-							<span className="form-step-note" aria-live="polite">
-								<CpuIcon size={14} aria-hidden="true" />
-								{describeModelCalls(callEstimate)}
-								{describeScoringCalls(isJudged, evaluators.length)}. Each one is
-								paid at the price of its model.
+		<>
+			<form
+				className="record-form experiment-form"
+				noValidate
+				aria-labelledby="experiment-form-title"
+				onSubmit={(event) => void submit(event)}
+			>
+				<StepBar
+					heading={
+						<div className="form-step-heading">
+							<span className="form-step-number">
+								Step {STEP_NUMBERS[step]} of {STEP_COUNT}
 							</span>
-						)}
-					</div>
-				}
-				actions={
-					step === "setup" ? (
-						<>
-							{setupReasons.length > 0 && (
-								<ul className="run-blockers" aria-label="Before you continue">
-									{setupReasons.map((reason) => (
-										<li key={reason}>{reason}</li>
-									))}
-								</ul>
-							)}
-							<Button asChild variant="quiet">
-								<Link to="/experiments">Cancel</Link>
-							</Button>
-							{/* A submit button too: React reuses this element as Start experiment, so a
-							    type="button" with onClick would turn into a submit inside the same click. */}
-							<Button
-								type="submit"
-								variant="primary"
-								disabled={setupReasons.length > 0}
+							<h2
+								className="panel-title"
+								id="experiment-form-title"
+								key={step}
+								ref={focusStepTitle}
+								tabIndex={-1}
 							>
-								Continue to contenders
-								<ArrowRightIcon size={14} aria-hidden="true" />
-							</Button>
-						</>
-					) : (
-						<>
-							{missingReasons.length > 0 && (
-								<ul className="run-blockers" aria-label="Before you can start">
-									{missingReasons.map((reason) => (
-										<li key={reason}>{reason}</li>
-									))}
-								</ul>
+								<FlaskIcon className="title-icon" aria-hidden="true" />
+								{step === "setup" ? (
+									"Name, knowledge base and test set"
+								) : (
+									<span aria-live="polite">{describeRunPlan(runPlan)}</span>
+								)}
+							</h2>
+							{step === "contenders" && (
+								<span className="form-step-note" aria-live="polite">
+									<CpuIcon size={14} aria-hidden="true" />
+									{describeModelCalls(callEstimate)}
+									{describeScoringCalls(isJudged, evaluators.length)}. Each one
+									is paid at the price of its model.
+								</span>
 							)}
+						</div>
+					}
+					actions={
+						step === "setup" ? (
+							<>
+								{setupReasons.length > 0 && (
+									<ul className="run-blockers" aria-label="Before you continue">
+										{setupReasons.map((reason) => (
+											<li key={reason}>{reason}</li>
+										))}
+									</ul>
+								)}
+								<Button asChild variant="quiet">
+									<Link to="/experiments">Cancel</Link>
+								</Button>
+								{/* A submit button too: React reuses this element as Start experiment, so a
+							    type="button" with onClick would turn into a submit inside the same click. */}
+								<Button
+									type="submit"
+									variant="primary"
+									disabled={setupReasons.length > 0}
+								>
+									Continue to contenders
+									<ArrowRightIcon size={14} aria-hidden="true" />
+								</Button>
+							</>
+						) : (
+							<>
+								{missingReasons.length > 0 && (
+									<ul
+										className="run-blockers"
+										aria-label="Before you can start"
+									>
+										{missingReasons.map((reason) => (
+											<li key={reason}>{reason}</li>
+										))}
+									</ul>
+								)}
+								<Button
+									type="button"
+									variant="quiet"
+									onClick={() => goToStep("setup")}
+								>
+									<ArrowLeftIcon size={14} aria-hidden="true" />
+									Back
+								</Button>
+								<Button
+									type="submit"
+									variant="primary"
+									disabled={
+										isSubmitting ||
+										runCountOf(runPlan) === 0 ||
+										missingReasons.length > 0
+									}
+									aria-busy={isSubmitting || undefined}
+								>
+									<PlayIcon size={14} aria-hidden="true" />
+									{isSubmitting ? "Starting experiment" : "Start experiment"}
+								</Button>
+							</>
+						)
+					}
+				/>
+				{failureMessage && <Alert>{failureMessage}</Alert>}
+				{leaveBlocker.status === "blocked" && (
+					<Alert tone="notice">
+						<span>
+							This new experiment is not saved. Leave and lose its settings?
+						</span>
+						<span className="run-actions">
 							<Button
 								type="button"
 								variant="quiet"
-								onClick={() => goToStep("setup")}
+								onClick={() => leaveBlocker.reset()}
 							>
 								<ArrowLeftIcon size={14} aria-hidden="true" />
-								Back
+								Stay here
 							</Button>
 							<Button
-								type="submit"
-								variant="primary"
-								disabled={
-									isSubmitting ||
-									runCountOf(runPlan) === 0 ||
-									missingReasons.length > 0
-								}
-								aria-busy={isSubmitting || undefined}
+								type="button"
+								variant="quiet"
+								tone="danger"
+								onClick={() => leaveBlocker.proceed()}
 							>
-								<PlayIcon size={14} aria-hidden="true" />
-								{isSubmitting ? "Starting experiment" : "Start experiment"}
+								<ArrowRightIcon size={14} aria-hidden="true" />
+								Leave without saving
 							</Button>
-						</>
-					)
-				}
-			/>
-			{failureMessage && <Alert>{failureMessage}</Alert>}
-			{leaveBlocker.status === "blocked" && (
-				<Alert tone="notice">
-					<span>
-						This new experiment is not saved. Leave and lose its settings?
-					</span>
-					<span className="run-actions">
-						<Button
-							type="button"
-							variant="quiet"
-							onClick={() => leaveBlocker.reset()}
-						>
-							<ArrowLeftIcon size={14} aria-hidden="true" />
-							Stay here
-						</Button>
-						<Button
-							type="button"
-							variant="quiet"
-							tone="danger"
-							onClick={() => leaveBlocker.proceed()}
-						>
-							<ArrowRightIcon size={14} aria-hidden="true" />
-							Leave without saving
-						</Button>
-					</span>
-				</Alert>
-			)}
-			<div className="section-stack">
-				{step === "setup" && (
-					<Section
-						icon={TagIcon}
-						title="Setup"
-						titleId="experiment-setup-title"
-					>
-						<div className="experiment-setup-layout">
-							<div className="experiment-setup">
-								<div className="field experiment-setup-wide">
-									<Label htmlFor="experiment-name" icon={TagIcon}>
-										Name
-									</Label>
-									<Input
-										id="experiment-name"
-										value={name}
-										maxLength={EXPERIMENT_NAME_MAXIMUM_LENGTH}
-										required
-										placeholder="For example, passages per answer on Hybrid BM25"
-										onChange={(event) => setName(event.target.value)}
-									/>
-								</div>
-								<div className="field">
-									<Label htmlFor="experiment-knowledge-base" icon={LayersIcon}>
-										Knowledge base
-									</Label>
-									{knowledgeBases.isSuccess && (
-										<Select
-											value={knowledgeBaseId ?? ""}
-											onValueChange={chooseKnowledgeBase}
-										>
-											<SelectTrigger id="experiment-knowledge-base">
-												<SelectValue placeholder="No knowledge base has an index yet" />
-											</SelectTrigger>
-											<SelectContent>
-												{knowledgeBaseChoices.map((knowledgeBase) => (
-													<SelectItem
-														key={knowledgeBase.id}
-														value={knowledgeBase.id}
-														disabled={!knowledgeBase.ingested}
-														description={
-															<>
-																<span>
-																	{describeKnowledgeBaseChoice(knowledgeBase, {
-																		indexes: readyIndexCounts.get(
-																			knowledgeBase.id,
-																		),
-																		testsets: testsetCounts
-																			? (testsetCounts.get(knowledgeBase.id) ??
-																				0)
-																			: undefined,
-																	})}
-																</span>
-																{!knowledgeBase.ingested && (
-																	<span className="menu-item-reason">
-																		<InfoIcon aria-hidden="true" />
-																		{NO_INDEX_REASON}
-																	</span>
-																)}
-															</>
-														}
-													>
-														{displayNameOf(knowledgeBase)}
-													</SelectItem>
-												))}
-											</SelectContent>
-										</Select>
-									)}
-									{knowledgeBases.isPending && (
-										<Loader
-											size="inline"
-											motion="trace"
-											label="Loading knowledge bases"
-										/>
-									)}
-									{knowledgeBases.isError && (
-										<Alert>
-											{messageOf(
-												knowledgeBases.error,
-												"Could not load knowledge bases.",
-											)}
-										</Alert>
-									)}
-									{knowledgeBases.isSuccess &&
-										ingestedKnowledgeBases.length <
-											knowledgeBases.data.length && (
-											<p className="hint">
-												Knowledge bases without an index cannot run yet.{" "}
-												<Link to="/knowledge-bases">
-													Build an index
-													<ArrowRightIcon size={12} aria-hidden="true" />
-												</Link>
-											</p>
-										)}
-								</div>
-								<div className="field">
-									<Label htmlFor="experiment-testset" icon={DatabaseIcon}>
-										Test set
-									</Label>
-									{!knowledgeBaseId && (
-										<p className="hint">Choose a knowledge base first.</p>
-									)}
-									{knowledgeBaseId && testsets.isPending && (
-										<Loader
-											size="inline"
-											motion="trace"
-											label="Loading testsets"
-										/>
-									)}
-									{testsets.isError && (
-										<Alert>
-											{messageOf(testsets.error, "Could not load test sets.")}
-										</Alert>
-									)}
-									{knowledgeBaseId &&
-										testsets.isSuccess &&
-										assignedTestsets.length === 0 && (
-											<p className="hint">
-												No test set is assigned to this knowledge base.{" "}
-												<Link to="/testsets/new" search={{ knowledgeBaseId }}>
-													Create a test set for it
-													<ArrowRightIcon size={12} aria-hidden="true" />
-												</Link>
-											</p>
-										)}
-									{assignedTestsets.length > 0 && (
-										<Select
-											value={testsetId ?? ""}
-											onValueChange={setChosenTestsetId}
-										>
-											<SelectTrigger id="experiment-testset">
-												<SelectValue placeholder="Pick a test set" />
-											</SelectTrigger>
-											<SelectContent>
-												{assignedTestsets.map((testset) => (
-													<SelectItem
-														key={testset.testset_id}
-														value={testset.testset_id}
-														disabled={testset.case_count === 0}
-													>
-														{testset.name} · {formatInt(testset.case_count)}{" "}
-														cases
-													</SelectItem>
-												))}
-											</SelectContent>
-										</Select>
-									)}
-									{isJudgedByItsWriter && (
-										<p className="hint">
-											This test set was written by the same model that judges
-											answers; scores may favour it.
-										</p>
-									)}
-								</div>
-								<fieldset className="field experiment-setup-wide">
-									<legend className="field-label">
-										<GaugeIcon
-											className="field-label-icon"
-											aria-hidden="true"
-										/>
-										What to score
-									</legend>
-									<ScoringFields
-										scoring={scoring}
-										evaluators={evaluators}
-										hasDecisionModel={correctnessJudge !== null}
-										onScoringChange={setScoring}
-										onEvaluatorsChange={setEvaluators}
-									/>
-								</fieldset>
-								{loadedExecutionDefaults && parallelRuns && callAttempts && (
-									<Collapsible className="experiment-setup-wide">
-										<CollapsibleTrigger>
-											Advanced: parallel runs and retries
-										</CollapsibleTrigger>
-										<CollapsibleContent>
-											<NumberSetting
-												id="experiment-parallel-runs"
-												title="Parallel runs"
-												hint="Runs that execute at the same time. Lower it if a provider rate-limits your key."
-												recommendation={`From 1 to ${loadedExecutionDefaults.maximum_concurrent_runs}`}
-												defaultText={defaultParallelRunsText}
-												draft={parallelRunsDraft}
-												value={
-													parallelRuns.ok
-														? parallelRuns.value
-														: loadedExecutionDefaults.max_concurrent_runs
-												}
-												defaultValue={
-													loadedExecutionDefaults.max_concurrent_runs
-												}
-												range={parallelRunsRange(loadedExecutionDefaults)}
-												invalid={!parallelRuns.ok}
-												error={
-													parallelRuns.ok ? undefined : parallelRuns.message
-												}
-												isChanged={
-													parallelRunsText !== null &&
-													parallelRunsText !== defaultParallelRunsText
-												}
-												onDraftChange={setParallelRunsText}
-												onRestore={() => setParallelRunsText(null)}
-											/>
-											<NumberSetting
-												id="experiment-call-attempts"
-												title={CALL_ATTEMPTS_LABEL}
-												hint="1 means no retry. Rate limits wait up to 30 s between attempts."
-												recommendation={`From ${callAttemptsRange(loadedExecutionDefaults).minimum} to ${loadedExecutionDefaults.maximum_provider_max_attempts}. Default from Models.`}
-												defaultText={defaultCallAttemptsText}
-												draft={callAttemptsDraft}
-												value={
-													callAttempts.ok
-														? callAttempts.value
-														: loadedExecutionDefaults.provider_max_attempts
-												}
-												defaultValue={
-													loadedExecutionDefaults.provider_max_attempts
-												}
-												range={callAttemptsRange(loadedExecutionDefaults)}
-												invalid={!callAttempts.ok}
-												error={
-													callAttempts.ok ? undefined : callAttempts.message
-												}
-												isChanged={
-													callAttemptsText !== null &&
-													callAttemptsText !== defaultCallAttemptsText
-												}
-												onDraftChange={setCallAttemptsText}
-												onRestore={() => setCallAttemptsText(null)}
-											/>
-										</CollapsibleContent>
-									</Collapsible>
-								)}
-							</div>
-							<ExperimentSetupSummary
-								knowledgeBaseId={knowledgeBaseId}
-								testsetId={testsetId}
-								caseCount={caseCount}
-								judgeModel={isJudged ? correctnessJudge.model : null}
-								parallelRuns={parallelRuns?.ok ? parallelRuns.value : null}
-							/>
-						</div>
-					</Section>
+						</span>
+					</Alert>
 				)}
-				{step === "contenders" && (
-					<Section
-						icon={UsersIcon}
-						title="Contenders"
-						titleId="experiment-contenders-title"
-						aside={
-							<span className="contenders-aside">
-								<Button
-									type="button"
-									variant="text"
-									onClick={() =>
-										setExplained({
-											technique: "routing",
-											contenderPosition: null,
-										})
-									}
-								>
-									<PlayIcon size={14} aria-hidden="true" />
-									How query enrichment works
-								</Button>
-								<span className="mc-sub mc-mono">
-									{formatInt(contenders.length)} of up to {MAXIMUM_CONTENDERS}
-								</span>
-							</span>
-						}
-					>
-						<p className="hint contender-legend">
-							Each row is one configuration. Open a row to change its settings;
-							a violet mark shows a value changed from the default. New
-							contenders start from the values saved on the Architectures
-							screen. The first contender is the baseline the others compare
-							against.
-						</p>
-						{catalogQuery.isPending && <Loader label="Loading architectures" />}
-						{catalogQuery.isError && (
-							<Alert>
-								{messageOf(
-									catalogQuery.error,
-									"Could not load the architecture settings.",
-								)}
-							</Alert>
-						)}
-						{contenders.length > 0 && (
-							<ol className="contender-list" aria-label="Contenders">
-								{contenders.map((contender, position) => (
-									<ContenderRow
-										key={contender.contenderId}
-										position={position}
-										contender={contender}
-										catalog={catalogOf(contender.strategy)}
-										directory={directory}
-										unavailableStrategies={unavailableStrategies}
-										knowledgeBaseId={knowledgeBaseId}
-										sharedEmbedding={sharedEmbedding}
-										sharedLanguageModel={sharedLanguageModel}
-										sharedEnrichmentModel={sharedEnrichmentModel}
-										enrichmentCatalog={enrichmentCatalog}
-										providers={providers}
-										canRemove={contenders.length > 1}
-										isExpanded={expandedContenderId === contender.contenderId}
-										onToggle={() =>
-											setOpenContenderId(
-												expandedContenderId === contender.contenderId
-													? null
-													: contender.contenderId,
-											)
-										}
-										onMakeBaseline={() =>
-											changeContenders((current) =>
-												movedToFront(current, position),
-											)
-										}
-										onChange={(next) => replaceAt(position, next)}
-										toolCallingProblem={toolCallingProblem(
-											contender,
-											modelsWithoutTools,
+				<div className="section-stack">
+					{step === "setup" && (
+						<Section
+							icon={TagIcon}
+							title="Setup"
+							titleId="experiment-setup-title"
+						>
+							<div className="experiment-setup-layout">
+								<div className="experiment-setup">
+									<div className="field experiment-setup-wide">
+										<Label htmlFor="experiment-name" icon={TagIcon}>
+											Name
+										</Label>
+										<Input
+											id="experiment-name"
+											value={name}
+											maxLength={EXPERIMENT_NAME_MAXIMUM_LENGTH}
+											required
+											placeholder="For example, passages per answer on Hybrid BM25"
+											onChange={(event) => setName(event.target.value)}
+										/>
+									</div>
+									<div className="field">
+										<Label
+											htmlFor="experiment-knowledge-base"
+											icon={LayersIcon}
+										>
+											Knowledge base
+										</Label>
+										{knowledgeBases.isSuccess && (
+											<Select
+												value={knowledgeBaseId ?? ""}
+												onValueChange={chooseKnowledgeBase}
+											>
+												<SelectTrigger id="experiment-knowledge-base">
+													<SelectValue placeholder="No knowledge base has an index yet" />
+												</SelectTrigger>
+												<SelectContent>
+													{knowledgeBaseChoices.map((knowledgeBase) => (
+														<SelectItem
+															key={knowledgeBase.id}
+															value={knowledgeBase.id}
+															disabled={!knowledgeBase.ingested}
+															description={
+																<>
+																	<span>
+																		{describeKnowledgeBaseChoice(
+																			knowledgeBase,
+																			{
+																				indexes: readyIndexCounts.get(
+																					knowledgeBase.id,
+																				),
+																				testsets: testsetCounts
+																					? (testsetCounts.get(
+																							knowledgeBase.id,
+																						) ?? 0)
+																					: undefined,
+																			},
+																		)}
+																	</span>
+																	{!knowledgeBase.ingested && (
+																		<span className="menu-item-reason">
+																			<InfoIcon aria-hidden="true" />
+																			{NO_INDEX_REASON}
+																		</span>
+																	)}
+																</>
+															}
+														>
+															{displayNameOf(knowledgeBase)}
+														</SelectItem>
+													))}
+												</SelectContent>
+											</Select>
 										)}
-										onStrategyChange={(strategy) =>
-											replaceAt(
-												position,
-												withStrategy(
-													contender,
-													strategy,
-													catalogOf(strategy),
-													overrides[strategy],
-												),
-											)
-										}
-										onDuplicate={() => {
-											const copy = duplicatedContender(contenders, contender);
-											changeContenders((current) => [
-												...current.slice(0, position + 1),
-												copy,
-												...current.slice(position + 1),
-											]);
-											setOpenContenderId(copy.contenderId);
-										}}
-										onRemove={() =>
-											changeContenders((current) =>
-												current.filter((_, index) => index !== position),
-											)
-										}
-										onExplainEnrichment={(technique) =>
-											setExplained({ technique, contenderPosition: position })
-										}
-									/>
-								))}
-							</ol>
-						)}
-						{catalogQuery.isSuccess && contenders.length > 0 && (
-							<div className="contender-add">
-								{canAddContender ? (
+										{knowledgeBases.isPending && (
+											<Loader
+												size="inline"
+												motion="trace"
+												label="Loading knowledge bases"
+											/>
+										)}
+										{knowledgeBases.isError && (
+											<Alert>
+												{messageOf(
+													knowledgeBases.error,
+													"Could not load knowledge bases.",
+												)}
+											</Alert>
+										)}
+										{knowledgeBases.isSuccess &&
+											ingestedKnowledgeBases.length <
+												knowledgeBases.data.length && (
+												<p className="hint">
+													Knowledge bases without an index cannot run yet.{" "}
+													<Link to="/knowledge-bases">
+														Build an index
+														<ArrowRightIcon size={12} aria-hidden="true" />
+													</Link>
+												</p>
+											)}
+									</div>
+									<div className="field">
+										<Label htmlFor="experiment-testset" icon={DatabaseIcon}>
+											Test set
+										</Label>
+										{!knowledgeBaseId && (
+											<p className="hint">Choose a knowledge base first.</p>
+										)}
+										{knowledgeBaseId && testsets.isPending && (
+											<Loader
+												size="inline"
+												motion="trace"
+												label="Loading testsets"
+											/>
+										)}
+										{testsets.isError && (
+											<Alert>
+												{messageOf(testsets.error, "Could not load test sets.")}
+											</Alert>
+										)}
+										{knowledgeBaseId &&
+											testsets.isSuccess &&
+											assignedTestsets.length === 0 && (
+												<p className="hint">
+													No test set is assigned to this knowledge base.{" "}
+													<Link to="/testsets/new" search={{ knowledgeBaseId }}>
+														Create a test set for it
+														<ArrowRightIcon size={12} aria-hidden="true" />
+													</Link>
+												</p>
+											)}
+										{assignedTestsets.length > 0 && (
+											<Select
+												value={testsetId ?? ""}
+												onValueChange={setChosenTestsetId}
+											>
+												<SelectTrigger id="experiment-testset">
+													<SelectValue placeholder="Pick a test set" />
+												</SelectTrigger>
+												<SelectContent>
+													{assignedTestsets.map((testset) => (
+														<SelectItem
+															key={testset.testset_id}
+															value={testset.testset_id}
+															disabled={testset.case_count === 0}
+														>
+															{testset.name} · {formatInt(testset.case_count)}{" "}
+															cases
+														</SelectItem>
+													))}
+												</SelectContent>
+											</Select>
+										)}
+										{isJudgedByItsWriter && (
+											<p className="hint">
+												This test set was written by the same model that judges
+												answers; scores may favour it.
+											</p>
+										)}
+									</div>
+									<fieldset className="field experiment-setup-wide">
+										<legend className="field-label">
+											<GaugeIcon
+												className="field-label-icon"
+												aria-hidden="true"
+											/>
+											What to score
+										</legend>
+										<ScoringFields
+											scoring={scoring}
+											evaluators={evaluators}
+											hasDecisionModel={correctnessJudge !== null}
+											onScoringChange={setScoring}
+											onEvaluatorsChange={setEvaluators}
+										/>
+									</fieldset>
+									{loadedExecutionDefaults && parallelRuns && callAttempts && (
+										<Collapsible className="experiment-setup-wide">
+											<CollapsibleTrigger>
+												Advanced: parallel runs and retries
+											</CollapsibleTrigger>
+											<CollapsibleContent>
+												<NumberSetting
+													id="experiment-parallel-runs"
+													title="Parallel runs"
+													hint="Runs that execute at the same time. Lower it if a provider rate-limits your key."
+													recommendation={`From 1 to ${loadedExecutionDefaults.maximum_concurrent_runs}`}
+													defaultText={defaultParallelRunsText}
+													draft={parallelRunsDraft}
+													value={
+														parallelRuns.ok
+															? parallelRuns.value
+															: loadedExecutionDefaults.max_concurrent_runs
+													}
+													defaultValue={
+														loadedExecutionDefaults.max_concurrent_runs
+													}
+													range={parallelRunsRange(loadedExecutionDefaults)}
+													invalid={!parallelRuns.ok}
+													error={
+														parallelRuns.ok ? undefined : parallelRuns.message
+													}
+													isChanged={
+														parallelRunsText !== null &&
+														parallelRunsText !== defaultParallelRunsText
+													}
+													onDraftChange={setParallelRunsText}
+													onRestore={() => setParallelRunsText(null)}
+												/>
+												<NumberSetting
+													id="experiment-call-attempts"
+													title={CALL_ATTEMPTS_LABEL}
+													hint="1 means no retry. Rate limits wait up to 30 s between attempts."
+													recommendation={`From ${callAttemptsRange(loadedExecutionDefaults).minimum} to ${loadedExecutionDefaults.maximum_provider_max_attempts}. Default from Models.`}
+													defaultText={defaultCallAttemptsText}
+													draft={callAttemptsDraft}
+													value={
+														callAttempts.ok
+															? callAttempts.value
+															: loadedExecutionDefaults.provider_max_attempts
+													}
+													defaultValue={
+														loadedExecutionDefaults.provider_max_attempts
+													}
+													range={callAttemptsRange(loadedExecutionDefaults)}
+													invalid={!callAttempts.ok}
+													error={
+														callAttempts.ok ? undefined : callAttempts.message
+													}
+													isChanged={
+														callAttemptsText !== null &&
+														callAttemptsText !== defaultCallAttemptsText
+													}
+													onDraftChange={setCallAttemptsText}
+													onRestore={() => setCallAttemptsText(null)}
+												/>
+											</CollapsibleContent>
+										</Collapsible>
+									)}
+								</div>
+								<ExperimentSetupSummary
+									knowledgeBaseId={knowledgeBaseId}
+									testsetId={testsetId}
+									caseCount={caseCount}
+									judgeModel={isJudged ? correctnessJudge.model : null}
+									parallelRuns={parallelRuns?.ok ? parallelRuns.value : null}
+								/>
+							</div>
+						</Section>
+					)}
+					{step === "contenders" && (
+						<Section
+							icon={UsersIcon}
+							title="Contenders"
+							titleId="experiment-contenders-title"
+							aside={
+								<span className="contenders-aside">
 									<Button
 										type="button"
 										variant="text"
-										onClick={() => {
-											const last = contenders[contenders.length - 1];
-											if (last)
-												addContenders([
-													contenderFor(contenders, last.strategy),
-												]);
-										}}
+										onClick={() =>
+											setExplained({
+												technique: "routing",
+												contenderPosition: null,
+											})
+										}
 									>
-										<PlusIcon size={14} aria-hidden="true" />
-										Add contender
+										<PlayIcon size={14} aria-hidden="true" />
+										How query enrichment works
 									</Button>
-								) : (
-									<span className="hint">
-										An experiment holds up to {MAXIMUM_CONTENDERS} contenders.
+									<span className="mc-sub mc-mono">
+										{formatInt(contenders.length)} of up to {MAXIMUM_CONTENDERS}
 									</span>
-								)}
-								{canAddContender && (
-									<Collapsible className="sweep">
-										<CollapsibleTrigger>
-											<ListPlusIcon size={14} aria-hidden="true" />
-											Add a sweep: one setting, several values
-											<ChevronDownIcon size={14} aria-hidden="true" />
-										</CollapsibleTrigger>
-										<CollapsibleContent>
-											<SweepBuilder
-												contenders={contenders}
-												catalogOf={(contender) => catalogOf(contender.strategy)}
-												roomLeft={MAXIMUM_CONTENDERS - contenders.length}
-												onAdd={addContenders}
-											/>
-										</CollapsibleContent>
-									</Collapsible>
-								)}
-							</div>
-						)}
-					</Section>
-				)}
-			</div>
-			<QueryEnrichmentExplainer
-				technique={explained?.technique ?? null}
-				turnOnLabel={
-					canTurnOnExplained && explainedContender
-						? `Turn on for ${contenderTitle(explainedContender, catalogOf(explainedContender.strategy))}`
+								</span>
+							}
+						>
+							<p className="hint contender-legend">
+								Each row is one configuration. Open a row to change its
+								settings; a violet mark shows a value changed from the default.
+								New contenders start from the values saved on the Architectures
+								screen. The first contender is the baseline the others compare
+								against.
+							</p>
+							{catalogQuery.isPending && (
+								<Loader label="Loading architectures" />
+							)}
+							{catalogQuery.isError && (
+								<Alert>
+									{messageOf(
+										catalogQuery.error,
+										"Could not load the architecture settings.",
+									)}
+								</Alert>
+							)}
+							{contenders.length > 0 && (
+								<ol className="contender-list" aria-label="Contenders">
+									{contenders.map((contender, position) => (
+										<ContenderRow
+											key={contender.contenderId}
+											position={position}
+											contender={contender}
+											catalog={catalogOf(contender.strategy)}
+											directory={directory}
+											unavailableStrategies={unavailableStrategies}
+											knowledgeBaseId={knowledgeBaseId}
+											sharedEmbedding={sharedEmbedding}
+											sharedLanguageModel={sharedLanguageModel}
+											sharedEnrichmentModel={sharedEnrichmentModel}
+											enrichmentCatalog={enrichmentCatalog}
+											providers={providers}
+											canRemove={contenders.length > 1}
+											isExpanded={expandedContenderId === contender.contenderId}
+											onToggle={() =>
+												setOpenContenderId(
+													expandedContenderId === contender.contenderId
+														? null
+														: contender.contenderId,
+												)
+											}
+											onMakeBaseline={() =>
+												changeContenders((current) =>
+													movedToFront(current, position),
+												)
+											}
+											onChange={(next) => replaceAt(position, next)}
+											toolCallingProblem={toolCallingProblem(
+												contender,
+												modelsWithoutTools,
+											)}
+											onStrategyChange={(strategy) =>
+												replaceAt(
+													position,
+													withStrategy(
+														contender,
+														strategy,
+														catalogOf(strategy),
+														overrides[strategy],
+													),
+												)
+											}
+											onDuplicate={() => {
+												const copy = duplicatedContender(contenders, contender);
+												changeContenders((current) => [
+													...current.slice(0, position + 1),
+													copy,
+													...current.slice(position + 1),
+												]);
+												setOpenContenderId(copy.contenderId);
+											}}
+											onRemove={() =>
+												changeContenders((current) =>
+													current.filter((_, index) => index !== position),
+												)
+											}
+											onExplainEnrichment={(technique) =>
+												setExplained({ technique, contenderPosition: position })
+											}
+											onManageApproaches={() =>
+												setApproachContenderId(contender.contenderId)
+											}
+										/>
+									))}
+								</ol>
+							)}
+							{catalogQuery.isSuccess && contenders.length > 0 && (
+								<div className="contender-add">
+									{canAddContender ? (
+										<Button
+											type="button"
+											variant="text"
+											onClick={() => {
+												const last = contenders[contenders.length - 1];
+												if (last)
+													addContenders([
+														contenderFor(contenders, last.strategy),
+													]);
+											}}
+										>
+											<PlusIcon size={14} aria-hidden="true" />
+											Add contender
+										</Button>
+									) : (
+										<span className="hint">
+											An experiment holds up to {MAXIMUM_CONTENDERS} contenders.
+										</span>
+									)}
+									{canAddContender && (
+										<Collapsible className="sweep">
+											<CollapsibleTrigger>
+												<ListPlusIcon size={14} aria-hidden="true" />
+												Add a sweep: one setting, several values
+												<ChevronDownIcon size={14} aria-hidden="true" />
+											</CollapsibleTrigger>
+											<CollapsibleContent>
+												<SweepBuilder
+													contenders={contenders}
+													catalogOf={(contender) =>
+														catalogOf(contender.strategy)
+													}
+													roomLeft={MAXIMUM_CONTENDERS - contenders.length}
+													onAdd={addContenders}
+												/>
+											</CollapsibleContent>
+										</Collapsible>
+									)}
+								</div>
+							)}
+						</Section>
+					)}
+				</div>
+				<QueryEnrichmentExplainer
+					technique={explained?.technique ?? null}
+					turnOnLabel={
+						canTurnOnExplained && explainedContender
+							? `Turn on for ${contenderTitle(explainedContender, catalogOf(explainedContender.strategy))}`
+							: null
+					}
+					onTechniqueChange={(technique) =>
+						setExplained((current) => current && { ...current, technique })
+					}
+					onTurnOn={turnOnExplained}
+					onClose={() => setExplained(null)}
+				/>
+			</form>
+			<AnswerApproachDrawer
+				contenderTitle={
+					approachContender
+						? contenderTitle(
+								approachContender,
+								catalogOf(approachContender.strategy),
+							)
 						: null
 				}
-				onTechniqueChange={(technique) =>
-					setExplained((current) => current && { ...current, technique })
+				onUse={(approach) =>
+					changeContenders((current) =>
+						current.map((contender) =>
+							contender.contenderId === approachContenderId
+								? withAnswerApproach(contender, approach)
+								: contender,
+						),
+					)
 				}
-				onTurnOn={turnOnExplained}
-				onClose={() => setExplained(null)}
+				onSaved={(approach) =>
+					changeContenders((current) =>
+						current.map((contender) => withSavedApproach(contender, approach)),
+					)
+				}
+				onDeleted={(promptId) =>
+					changeContenders((current) =>
+						current.map((contender) => withoutApproach(contender, promptId)),
+					)
+				}
+				onClose={() => setApproachContenderId(null)}
 			/>
-		</form>
+		</>
 	);
 }
