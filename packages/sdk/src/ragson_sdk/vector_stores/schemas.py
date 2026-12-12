@@ -27,6 +27,7 @@ class VectorStoreName(StrEnum):
     WEAVIATE = "weaviate"
     ELASTICSEARCH = "elasticsearch"
     OPENSEARCH = "opensearch"
+    MILVUS = "milvus"
 
 
 class CollectionManifest(FrozenModel):

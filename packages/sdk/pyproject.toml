@@ -45,7 +45,7 @@ lettucedetect = [
     "lettucedetect>=0.2.3",
 ]
 all = [
-    "ragson-sdk[anydoc,chroma,elasticsearch,html,lettucedetect,litellm,local-models,memgraph,neo4j,okf-validation,openrouter,opensearch,pgvector,pinecone,pydantic-ai,qdrant,topic-clustering,vercel-ai-gateway,weaviate]",
+    "ragson-sdk[anydoc,chroma,elasticsearch,html,lettucedetect,litellm,local-models,memgraph,milvus,neo4j,okf-validation,openrouter,opensearch,pgvector,pinecone,pydantic-ai,qdrant,topic-clustering,vercel-ai-gateway,weaviate]",
 ]
 anydoc = [
     "firecrawl-anydoc==0.2.4",
@@ -77,6 +77,9 @@ elasticsearch = [
 ]
 opensearch = [
     "opensearch-py>=3.2,<4",
+]
+milvus = [
+    "pymilvus>=3.0.4,<4",
 ]
 
 [build-system]

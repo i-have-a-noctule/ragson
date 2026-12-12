@@ -86,7 +86,7 @@ forbidden_modules =
     pinecone
     weaviate
     elasticsearch
-    opensearchpy
+    opensearchpy pymilvus
     neo4j
     litellm
     sentence_transformers
