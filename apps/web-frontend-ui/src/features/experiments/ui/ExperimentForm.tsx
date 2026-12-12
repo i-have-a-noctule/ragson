@@ -698,7 +698,7 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 										</p>
 									)}
 								</div>
-								<fieldset className="field">
+								<fieldset className="field experiment-setup-wide">
 									<legend className="field-label">
 										<ScaleIcon
 											className="field-label-icon"
