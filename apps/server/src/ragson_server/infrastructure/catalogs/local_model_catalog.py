@@ -46,6 +46,7 @@ _LOCAL_MODEL_SPECS: tuple[LocalModelSpec, ...] = (
         languages="english",
         license="Apache-2.0",
         description="Small, fast English sentence embedding model.",
+        supports_late_chunking=True,
     ),
     LocalModelSpec(
         model_id="sentence-transformers/all-mpnet-base-v2",
@@ -59,6 +60,7 @@ _LOCAL_MODEL_SPECS: tuple[LocalModelSpec, ...] = (
         languages="english",
         license="Apache-2.0",
         description="General-purpose English sentence embedding model.",
+        supports_late_chunking=True,
     ),
     LocalModelSpec(
         model_id="BAAI/bge-small-en-v1.5",
@@ -100,6 +102,7 @@ _LOCAL_MODEL_SPECS: tuple[LocalModelSpec, ...] = (
         description="Multilingual E5 retrieval model with query/passage prefixes.",
         query_prefix="query: ",
         document_prefix="passage: ",
+        supports_late_chunking=True,
     ),
     LocalModelSpec(
         model_id="intfloat/e5-base-v2",
@@ -115,6 +118,7 @@ _LOCAL_MODEL_SPECS: tuple[LocalModelSpec, ...] = (
         description="English E5 retrieval model with query/passage prefixes.",
         query_prefix="query: ",
         document_prefix="passage: ",
+        supports_late_chunking=True,
     ),
     LocalModelSpec(
         model_id="nomic-ai/nomic-embed-text-v1.5",
@@ -131,6 +135,7 @@ _LOCAL_MODEL_SPECS: tuple[LocalModelSpec, ...] = (
         query_prefix="search_query: ",
         document_prefix="search_document: ",
         requires_remote_code=True,
+        supports_late_chunking=True,
     ),
     LocalModelSpec(
         model_id="Alibaba-NLP/gte-multilingual-base",

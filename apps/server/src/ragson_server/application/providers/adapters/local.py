@@ -50,6 +50,7 @@ class LocalProviderAdapter(ProviderAdapter):
             query_prefix=spec.query_prefix if spec else None,
             document_prefix=spec.document_prefix if spec else None,
             trust_remote_code=trusts_remote_code,
+            supports_late_chunking=spec.supports_late_chunking if spec else False,
             tracing=tracing,
         )
 

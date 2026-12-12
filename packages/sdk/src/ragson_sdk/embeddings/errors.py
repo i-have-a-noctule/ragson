@@ -38,3 +38,12 @@ class EmbeddingModelLoadError(EmbeddingError):
     def __init__(self, *, model_name: str, cause: str) -> None:
         self.model_name = model_name
         super().__init__(f"failed to load embedding model {model_name}: {cause}")
+
+
+class LateChunkingUnsupportedError(EmbeddingError):
+    def __init__(self, *, model_name: str) -> None:
+        self.model_name = model_name
+        super().__init__(
+            f"{model_name} can not give token vectors with mean pooling, which late chunking "
+            "needs; use a local model that supports it, such as nomic-ai/nomic-embed-text-v1.5"
+        )

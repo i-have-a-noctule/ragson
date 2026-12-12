@@ -37,6 +37,7 @@ class LocalModelInfo(FrozenModel):
     description: str | None = None
     requires_remote_code: bool = False
     remote_code_accepted: bool = False
+    supports_late_chunking: bool = False
     state: LocalModelState = LocalModelState.NOT_DOWNLOADED
     downloaded_bytes: int | None = None
     error: str | None = None

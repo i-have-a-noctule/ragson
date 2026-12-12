@@ -135,6 +135,7 @@ def _curated_info(spec: LocalModelSpec) -> LocalModelInfo:
         license=spec.license,
         description=spec.description,
         requires_remote_code=spec.requires_remote_code,
+        supports_late_chunking=spec.supports_late_chunking,
         huggingface_url=HUGGING_FACE_URL_TEMPLATE.format(model_id=spec.model_id),
         hardware=local_model_hardware(
             parameter_count=spec.parameter_count,
