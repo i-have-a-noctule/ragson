@@ -94,6 +94,7 @@ class AnswerEvaluator:
 
     def evaluate(self, request: AnswerEvaluationRequest) -> AnswerEvaluation:
         result = request.result
+        scoring = request.scoring
         collection_errors: list[str] = []
         answer_prose = strip_citations(result.answer)
         judge_outcome = self._judge_outcome(request, answer_prose)
@@ -105,8 +106,16 @@ class AnswerEvaluator:
             unsupported_figures=tuple(
                 unsupported_figures(result.answer, result.query, result.chunks)
             ),
-            hallucination=self._detected_hallucinations(result, answer_prose, collection_errors),
-            context_similarity=self._context_similarity(result, collection_errors),
+            hallucination=(
+                self._detected_hallucinations(result, answer_prose, collection_errors)
+                if scoring.hallucination_check
+                else None
+            ),
+            context_similarity=(
+                self._context_similarity(result, collection_errors)
+                if scoring.context_similarity
+                else None
+            ),
             judgment=judge_outcome.judgment,
             judgment_error=judge_outcome.error,
         )
@@ -180,7 +189,7 @@ class AnswerEvaluator:
         self._tracing.flush()
 
     def _judge_outcome(self, request: AnswerEvaluationRequest, answer_prose: str) -> JudgeOutcome:
-        if self._judge is None:
+        if self._judge is None or not request.scoring.judge:
             return JudgeOutcome()
         judgment_request = AnswerJudgmentRequest(
             question=request.result.query,

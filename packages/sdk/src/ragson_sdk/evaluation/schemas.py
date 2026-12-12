@@ -150,9 +150,18 @@ class EvaluationThresholds(FrozenModel):
     over_refusal_context_similarity: float
 
 
+class ScoringSwitches(FrozenModel):
+    """The scoring that costs model calls; a switch that is off skips its calls."""
+
+    judge: bool = True
+    context_similarity: bool = True
+    hallucination_check: bool = True
+
+
 class AnswerEvaluationRequest(FrozenModel):
     result: RAGResult
     case: EvaluationCase | None = None
+    scoring: ScoringSwitches = ScoringSwitches()
 
 
 class AnswerEvaluation(FrozenModel):

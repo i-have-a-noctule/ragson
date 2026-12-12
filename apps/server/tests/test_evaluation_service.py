@@ -9,6 +9,7 @@ from ragson_sdk.chunks.schemas import RetrievedChunk
 from ragson_sdk.decisions.base import DecisionModel
 from ragson_sdk.decisions.errors import DecisionRequestError
 from ragson_sdk.decisions.schemas import DecisionModelName, DecisionRequest, DecisionResult
+from ragson_sdk.embeddings.schemas import EmbeddingRequest
 from ragson_sdk.evaluation.base import AnswerJudge, HallucinationDetector
 from ragson_sdk.evaluation.errors import AnswerJudgeError, HallucinationDetectorError
 from ragson_sdk.evaluation.evaluators.answer_evaluator import AnswerEvaluator
@@ -23,6 +24,7 @@ from ragson_sdk.evaluation.schemas import (
     EvaluationCase,
     FlaggedSpan,
     HallucinationDetectionRequest,
+    ScoringSwitches,
 )
 from ragson_sdk.evaluation.text_analysis import strip_citations
 from ragson_sdk.strategies.schemas import RAGResult, TokenUsage
@@ -229,6 +231,37 @@ def test_reference_metrics_use_the_judge_and_gold_sources(tmp_path):
     ]
     assert without_judge.reference_metrics["correctness_probability"] is None
     assert without_judge.judge_usage is None
+
+
+def test_switches_that_are_off_make_no_scoring_call(tmp_path, monkeypatch):
+    harness = build_harness(tmp_path)
+    detector = RecordingDetector()
+    embedded: list[EmbeddingRequest] = []
+    monkeypatch.setattr(
+        type(harness.embedding_model), "embed", lambda _model, request: embedded.append(request)
+    )
+    evaluator = evaluator_for(harness, hallucination_detector=detector, judge=harness.answer_judge)
+
+    evaluation = evaluator.evaluate(
+        AnswerEvaluationRequest(
+            result=make_result("Employees receive 26 vacation days."),
+            case=PTO_CASE,
+            scoring=ScoringSwitches(
+                judge=False, context_similarity=False, hallucination_check=False
+            ),
+        )
+    )
+
+    assert (harness.answer_judge.calls, detector.answers, embedded) == ([], [], [])
+    assert evaluation.evaluation_errors == ()
+    assert evaluation.reference_metrics["correctness_probability"] is None
+    assert evaluation.reference_free_metrics["hallucinated_character_fraction"] is None
+    assert evaluation.reference_free_metrics["question_context_similarity"] is None
+    assert {gate.name: gate.status for gate in evaluation.gates} == {
+        "unsupported_figures": "passed",
+        "hallucination_detector": "not_evaluated",
+        "retrieval_answer_mismatch": "not_evaluated",
+    }
 
 
 def test_one_evaluation_makes_one_judge_call(tmp_path):
