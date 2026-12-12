@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from hashlib import sha256
 from typing import Final
 
+from rag_sdk.chunks.schemas import RetrievedChunk
 from rag_sdk.evaluation.schemas import (
     CustomEvaluatorDefinition,
     EvaluationCase,
@@ -16,7 +17,6 @@ PLACEHOLDER_PATTERN: Final = re.compile(r"\{\{\s*([a-z_]+)\s*\}\}")
 EVALUATOR_VERSION_LENGTH: Final = 12
 EVALUATOR_VARIABLE_NAMES: Final = frozenset(EvaluatorVariables.model_fields)
 NO_CONTEXT: Final = "(no passages were retrieved)"
-NO_VALUE: Final = "(none)"
 
 
 def placeholders_of(instruction: str) -> frozenset[str]:
@@ -32,11 +32,21 @@ def missing_values(instruction: str, variables: EvaluatorVariables) -> frozenset
     return frozenset(name for name in placeholders_of(instruction) if values.get(name) is None)
 
 
-def rendered_instruction(instruction: str, variables: EvaluatorVariables) -> str:
+def instruction_with_references(instruction: str) -> str:
+    """The instruction with each placeholder named as a value of the call context, never filled in.
+
+    The case values are untrusted text, so they travel as data and the instruction stays fixed.
+    """
+    return PLACEHOLDER_PATTERN.sub(lambda match: f"`{match.group(1)}`", instruction)
+
+
+def referenced_values(instruction: str, variables: EvaluatorVariables) -> dict[str, str]:
     values = variables.model_dump()
-    return PLACEHOLDER_PATTERN.sub(
-        lambda match: values.get(match.group(1)) or NO_VALUE, instruction
-    )
+    return {
+        name: value
+        for name in sorted(placeholders_of(instruction))
+        if isinstance(value := values.get(name), str)
+    }
 
 
 def evaluator_version(evaluator: CustomEvaluatorDefinition) -> str:
@@ -54,31 +64,22 @@ def rendered_context(context_texts: Sequence[str]) -> str:
     )
 
 
-def evaluator_variables(
-    *,
-    question: str,
-    answer: str,
-    context_texts: Sequence[str],
-    expected_answer: str | None,
-    category: str | None,
-    expected_source_paths: Sequence[str],
-) -> EvaluatorVariables:
-    return EvaluatorVariables(
-        question=question,
-        answer=answer,
-        passages=rendered_context(context_texts),
-        expected_answer=expected_answer,
-        category=category,
-        expected_sources="\n".join(expected_source_paths) or None,
+def rendered_sourced_passages(chunks: Sequence[RetrievedChunk]) -> str:
+    if not chunks:
+        return NO_CONTEXT
+    return "\n\n".join(
+        f"[{position}] ({chunk.concept_path}) {chunk.text}"
+        for position, chunk in enumerate(chunks, start=1)
     )
 
 
 def answer_variables(result: RAGResult, case: EvaluationCase | None) -> EvaluatorVariables:
-    return evaluator_variables(
+    return EvaluatorVariables(
         question=result.query,
         answer=strip_citations(result.answer),
-        context_texts=tuple(chunk.text for chunk in result.chunks),
+        cited_answer=result.answer,
+        passages=rendered_sourced_passages(result.chunks),
         expected_answer=case.expected_answer if case else None,
         category=case.category if case else None,
-        expected_source_paths=case.expected_source_paths if case else (),
+        expected_sources=("\n".join(case.expected_source_paths) or None) if case else None,
     )

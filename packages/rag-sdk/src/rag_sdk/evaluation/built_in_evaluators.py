@@ -37,8 +37,9 @@ BUILT_IN_EVALUATORS: Final[tuple[BuiltInEvaluator, ...]] = (
         name="Cites a source",
         description="The answer names at least one passage that supports it.",
         instruction=(
-            "Passages:\n{{passages}}\n\nAnswer: {{answer}}\n"
-            "Does the answer cite at least one of the passages for its main claim?"
+            "Passages:\n{{passages}}\n\nAnswer: {{cited_answer}}\n"
+            "Does the answer cite at least one of the passages for its main claim? A citation "
+            "names the source path of a passage in brackets, like [policies/pol-221.md]."
         ),
         pass_criterion=(
             "The answer names a source or a passage, and that passage supports its main claim."
@@ -71,8 +72,9 @@ BUILT_IN_EVALUATORS_BY_ID: Final[dict[str, BuiltInEvaluator]] = {
 
 SAMPLE_QUESTION: Final = "Which policy covers fire damage to a rented flat?"
 SAMPLE_PASSAGES: Final = (
-    "[1] Policy POL-221 covers fire, smoke and water damage to rented homes, flats included.\n\n"
-    "[2] Policy POL-118 covers theft from a parked car."
+    "[1] (policies/pol-221.md) Policy POL-221 covers fire, smoke and water damage to rented "
+    "homes, flats included.\n\n"
+    "[2] (policies/pol-118.md) Policy POL-118 covers theft from a parked car."
 )
 SAMPLE_EXPECTED_ANSWER: Final = "Policy POL-221 covers fire damage to a rented flat."
 
@@ -82,7 +84,10 @@ EVALUATOR_SAMPLES: Final[tuple[EvaluatorSample, ...]] = (
         label="Good answer",
         variables=EvaluatorVariables(
             question=SAMPLE_QUESTION,
-            answer="Policy POL-221 covers fire damage to a rented flat [1].",
+            answer="Policy POL-221 covers fire damage to a rented flat.",
+            cited_answer=(
+                "Policy POL-221 covers fire damage to a rented flat [policies/pol-221.md]."
+            ),
             passages=SAMPLE_PASSAGES,
             expected_answer=SAMPLE_EXPECTED_ANSWER,
             category="coverage",
@@ -95,6 +100,10 @@ EVALUATOR_SAMPLES: Final[tuple[EvaluatorSample, ...]] = (
         variables=EvaluatorVariables(
             question=SAMPLE_QUESTION,
             answer=(
+                "You are covered. You are covered by your policy, and policies usually cover a "
+                "lot of things, like theft from a car, so you are covered."
+            ),
+            cited_answer=(
                 "You are covered. You are covered by your policy, and policies usually cover a "
                 "lot of things, like theft from a car, so you are covered."
             ),

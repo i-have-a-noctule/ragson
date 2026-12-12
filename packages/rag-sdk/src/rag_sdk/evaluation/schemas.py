@@ -36,6 +36,7 @@ ReferenceMetric = Literal[
 ]
 CostMetric = Literal["latency_ms", "total_tokens", "cost_usd"]
 CUSTOM_METRIC_PREFIX: Final = "custom:"
+EvaluatorId = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
 CustomMetricKey = Annotated[str, StringConstraints(pattern=r"^custom:[A-Za-z0-9_-]{1,64}$")]
 ScorecardMetric = (
     ReferenceFreeMetric | ReferenceMetric | CostMetric | Literal["gate_pass_rate"] | CustomMetricKey
@@ -251,6 +252,7 @@ class ScoredAnswer(FrozenModel):
 class EvaluatorVariables(FrozenModel):
     question: str
     answer: str
+    cited_answer: str
     passages: str
     expected_answer: str | None = None
     category: str | None = None
@@ -262,7 +264,7 @@ class CustomEvaluatorName(StrEnum):
 
 
 class CustomEvaluatorDefinition(FrozenModel):
-    evaluator_id: str = Field(min_length=1)
+    evaluator_id: EvaluatorId
     name: str = Field(min_length=1)
     instruction: str = Field(min_length=1)
     pass_criterion: str = Field(min_length=1)

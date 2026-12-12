@@ -5,7 +5,11 @@ from rag_sdk.decisions.errors import DecisionFailedError
 from rag_sdk.decisions.schemas import DecisionQuestion, DecisionRequest
 from rag_sdk.evaluation.base import CustomEvaluator
 from rag_sdk.evaluation.errors import CustomEvaluatorError
-from rag_sdk.evaluation.evaluator_prompts import missing_values, rendered_instruction
+from rag_sdk.evaluation.evaluator_prompts import (
+    instruction_with_references,
+    missing_values,
+    referenced_values,
+)
 from rag_sdk.evaluation.schemas import (
     CustomEvaluationRequest,
     CustomEvaluationResult,
@@ -43,12 +47,16 @@ class DecisionCustomEvaluator(CustomEvaluator):
             )
         question = DecisionQuestion(
             question_id=evaluator.evaluator_id,
-            instructions=rendered_instruction(evaluator.instruction, request.variables),
+            instructions=instruction_with_references(evaluator.instruction),
             criteria={PASS_OPTION: evaluator.pass_criterion, FAIL_OPTION: evaluator.fail_criterion},
         )
         try:
             decision = self._decision_model.decide(
-                DecisionRequest(context={"answer": request.variables.answer}, questions=(question,))
+                DecisionRequest(
+                    context=referenced_values(evaluator.instruction, request.variables)
+                    or {"answer": request.variables.answer},
+                    questions=(question,),
+                )
             )
         except DecisionFailedError as error:
             raise CustomEvaluatorError(f"decision request failed: {error}") from error
@@ -56,6 +64,6 @@ class DecisionCustomEvaluator(CustomEvaluator):
         return CustomEvaluationResult(
             evaluator_id=evaluator.evaluator_id,
             score=score,
-            reason=f"{evaluator.name}: probability of pass {score:.2f}",
+            reason=f"{evaluator.name}: {score:.0%} chance that the answer passes",
             usage=decision.usage,
         )
