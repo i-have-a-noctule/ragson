@@ -1,22 +1,40 @@
+from typing import assert_never
+
 from ragson_server.application.providers.role_schemas import ProviderRole
 from ragson_server.application.providers.schemas import RoleSettings
 from ragson_server.config import Settings
 
 
 def role_settings(settings: Settings, role: ProviderRole) -> RoleSettings:
-    connection_id, model = {
-        ProviderRole.LLM: (settings.chat_connection_id, settings.chat_model),
-        ProviderRole.JUDGE_LLM: (settings.judge_connection_id, settings.judge_model),
-        ProviderRole.ENRICHMENT_LLM: (
-            settings.enrichment_connection_id,
-            settings.enrichment_model,
-        ),
-        ProviderRole.CHUNK_CONTEXT_LLM: (
-            settings.chunk_context_connection_id,
-            settings.chunk_context_model,
-        ),
-        ProviderRole.EMBEDDING: (settings.embedding_connection_id, settings.embedding_model),
-        ProviderRole.DECISION: (settings.decision_connection_id, settings.decision_model),
-        ProviderRole.RERANK: (settings.rerank_connection_id, settings.rerank_model),
-    }[role]
-    return RoleSettings(connection_id=connection_id, model=model)
+    match role:
+        case ProviderRole.LLM:
+            return RoleSettings(
+                connection_id=settings.chat_connection_id, model=settings.chat_model
+            )
+        case ProviderRole.JUDGE_LLM:
+            return RoleSettings(
+                connection_id=settings.judge_connection_id, model=settings.judge_model
+            )
+        case ProviderRole.ENRICHMENT_LLM:
+            return RoleSettings(
+                connection_id=settings.enrichment_connection_id, model=settings.enrichment_model
+            )
+        case ProviderRole.CHUNK_CONTEXT_LLM:
+            return RoleSettings(
+                connection_id=settings.chunk_context_connection_id,
+                model=settings.chunk_context_model,
+            )
+        case ProviderRole.EMBEDDING:
+            return RoleSettings(
+                connection_id=settings.embedding_connection_id, model=settings.embedding_model
+            )
+        case ProviderRole.DECISION:
+            return RoleSettings(
+                connection_id=settings.decision_connection_id, model=settings.decision_model
+            )
+        case ProviderRole.RERANK:
+            return RoleSettings(
+                connection_id=settings.rerank_connection_id, model=settings.rerank_model
+            )
+        case _:
+            assert_never(role)

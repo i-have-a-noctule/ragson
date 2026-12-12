@@ -45,7 +45,7 @@ test("describes a database copy", () => {
 		started_at: "2026-01-01T00:00:00Z",
 	};
 	expect(describeCopy(copy)).toBe(
-		"Copy finished · 1 testsets, 0 experiments, 2 saved prompts, 3 saved evaluators, 1 judge prompts",
+		"Copy finished · 1 testsets, 0 experiments, 2 answer approaches, 3 saved evaluators, 1 judge prompts, 0 chunk contexts",
 	);
 	expect(describeCopy({ ...copy, state: "failed" })).toBe(
 		"Copy failed: unknown error",

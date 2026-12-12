@@ -1,6 +1,6 @@
 import { z } from "zod";
 import {
-	EVALUATOR_CRITERION_MAXIMUM_LENGTH,
+	criterion,
 	EVALUATOR_INSTRUCTION_MAXIMUM_LENGTH,
 } from "./evaluator-form";
 import type { JudgePromptEntry, JudgePromptWrite } from "./evaluator-types";
@@ -11,26 +11,17 @@ const JUDGE_PROMPT_FIELDS: readonly (keyof JudgePromptWrite)[] = [
 	"fail_criterion",
 ];
 
-const textWithin = (maximumLength: number, missing: string) =>
-	z
+const judgePromptSchema = z.object({
+	instructions: z
 		.string()
 		.trim()
-		.min(1, missing)
-		.max(maximumLength, `Keep it under ${maximumLength} characters.`);
-
-const judgePromptSchema = z.object({
-	instructions: textWithin(
-		EVALUATOR_INSTRUCTION_MAXIMUM_LENGTH,
-		"Write what the judge checks in the answer.",
-	),
-	pass_criterion: textWithin(
-		EVALUATOR_CRITERION_MAXIMUM_LENGTH,
-		"Say when the answer passes.",
-	),
-	fail_criterion: textWithin(
-		EVALUATOR_CRITERION_MAXIMUM_LENGTH,
-		"Say when the answer fails.",
-	),
+		.min(1, "Write what the judge checks in the answer.")
+		.max(
+			EVALUATOR_INSTRUCTION_MAXIMUM_LENGTH,
+			`Keep the instruction under ${EVALUATOR_INSTRUCTION_MAXIMUM_LENGTH} characters.`,
+		),
+	pass_criterion: criterion("Say when the answer passes."),
+	fail_criterion: criterion("Say when the answer fails."),
 });
 
 export type JudgePromptErrors = Partial<Record<keyof JudgePromptWrite, string>>;

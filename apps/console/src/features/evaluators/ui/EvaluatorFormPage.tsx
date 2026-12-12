@@ -6,8 +6,6 @@ import { Alert } from "@/shared/ui/Alert";
 import { BackLink } from "@/shared/ui/BackLink";
 import { Button } from "@/shared/ui/button";
 import {
-	ArrowLeftIcon,
-	ArrowRightIcon,
 	CheckIcon,
 	DocumentIcon,
 	PlusIcon,
@@ -23,6 +21,7 @@ import { PageHeader } from "@/shared/ui/PageHeader";
 import { Section } from "@/shared/ui/Section";
 import { StepBar } from "@/shared/ui/StepBar";
 import { Textarea } from "@/shared/ui/textarea";
+import { UnsavedWorkAlert } from "@/shared/ui/UnsavedWorkAlert";
 import {
 	useCreateEvaluator,
 	useUpdateEvaluator,
@@ -227,30 +226,12 @@ function EvaluatorForm({
 						}
 					/>
 					{leaveBlocker.status === "blocked" && (
-						<Alert tone="notice">
-							<span>
-								This evaluator is not saved. Leave and lose your changes?
-							</span>
-							<span className="run-actions">
-								<Button
-									type="button"
-									variant="quiet"
-									onClick={() => leaveBlocker.reset()}
-								>
-									<ArrowLeftIcon size={14} aria-hidden="true" />
-									Stay here
-								</Button>
-								<Button
-									type="button"
-									variant="quiet"
-									tone="danger"
-									onClick={() => leaveBlocker.proceed()}
-								>
-									<ArrowRightIcon size={14} aria-hidden="true" />
-									Leave without saving
-								</Button>
-							</span>
-						</Alert>
+						<UnsavedWorkAlert
+							onStay={() => leaveBlocker.reset()}
+							onLeave={() => leaveBlocker.proceed()}
+						>
+							This evaluator is not saved. Leave and lose your changes?
+						</UnsavedWorkAlert>
 					)}
 					{failureMessage && <Alert>{failureMessage}</Alert>}
 					<div className="section-stack">

@@ -624,6 +624,25 @@ class IngestionPipeline:
                 )
             )
         self._ensure_store_accepts(chunking_results)
+        return self._with_search_context(
+            chunking_results,
+            chunking,
+            collection=collection,
+            stored_context_model=stored_context_model,
+            progress=progress,
+            stop_requested=stop_requested,
+        )
+
+    def _with_search_context(
+        self,
+        chunking_results: Sequence[ChunkingResult],
+        chunking: ChunkingConfig,
+        *,
+        collection: str,
+        stored_context_model: str | None,
+        progress: ProgressListener,
+        stop_requested: threading.Event | None,
+    ) -> tuple[ChunkingResult, ...]:
         if chunking.chunk_context is ChunkContextMode.LATE:
             return with_document_hashes(chunking_results)
         if chunking.chunk_context is not ChunkContextMode.CONTEXTUAL:

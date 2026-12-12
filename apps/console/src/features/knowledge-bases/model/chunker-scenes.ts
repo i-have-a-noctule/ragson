@@ -571,7 +571,7 @@ const semanticExplainer: ChunkerExplainer = {
 			{
 				caption: "Split into sentences",
 				detail:
-					"Same boundaries as the sentence window: full stops, question marks, exclamation marks and blank lines.",
+					"Same boundaries as sentence groups: full stops, question marks, exclamation marks and blank lines.",
 				units: {},
 				gaps: sentenceBoundaries(SENTENCE_UNITS.length),
 			},

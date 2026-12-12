@@ -72,6 +72,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/shared/ui/select";
+import { UnsavedWorkAlert } from "@/shared/ui/UnsavedWorkAlert";
 import { useSubmitExperiment } from "../api/experiment-mutations";
 import { executionDefaultsQueryOptions } from "../api/experiment-queries";
 import {
@@ -539,30 +540,12 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 				/>
 				{failureMessage && <Alert>{failureMessage}</Alert>}
 				{leaveBlocker.status === "blocked" && (
-					<Alert tone="notice">
-						<span>
-							This new experiment is not saved. Leave and lose its settings?
-						</span>
-						<span className="run-actions">
-							<Button
-								type="button"
-								variant="quiet"
-								onClick={() => leaveBlocker.reset()}
-							>
-								<ArrowLeftIcon size={14} aria-hidden="true" />
-								Stay here
-							</Button>
-							<Button
-								type="button"
-								variant="quiet"
-								tone="danger"
-								onClick={() => leaveBlocker.proceed()}
-							>
-								<ArrowRightIcon size={14} aria-hidden="true" />
-								Leave without saving
-							</Button>
-						</span>
-					</Alert>
+					<UnsavedWorkAlert
+						onStay={() => leaveBlocker.reset()}
+						onLeave={() => leaveBlocker.proceed()}
+					>
+						This new experiment is not saved. Leave and lose its settings?
+					</UnsavedWorkAlert>
 				)}
 				<div className="section-stack">
 					{step === "setup" && (

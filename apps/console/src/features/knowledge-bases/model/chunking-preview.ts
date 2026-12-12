@@ -5,10 +5,21 @@ import type {
 	ChunkPreview,
 	ChunkSizeBucket,
 } from "./knowledge-base-types";
+import { DEFAULT_TABULAR_STRATEGY } from "./tabular-strategy";
 import { overlapWithPrevious } from "./text-overlap";
 
 // Mirrors DEFAULT_PREVIEW_DOCUMENTS_PER_PAGE in apps/server/src/ragson_server/application/ingestion/schemas.py.
 export const PREVIEW_DOCUMENTS_PER_PAGE = 10;
+
+export const PREVIEW_DEBOUNCE_MS = 350;
+
+/** Stands in for the chunking of a preview that is not requested yet. */
+export const WHOLE_DOCUMENT_CHUNKING: ChunkingConfig = {
+	chunker: "whole_doc",
+	include_breadcrumb: false,
+	tabular_strategy: DEFAULT_TABULAR_STRATEGY,
+	chunk_context: "none",
+};
 
 const MIN_HIGHLIGHTED_OVERLAP_CHARACTERS = 8;
 

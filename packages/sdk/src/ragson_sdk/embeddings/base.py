@@ -67,6 +67,8 @@ class EmbeddingModel(ModelBackedComponent):
     @final
     def embed_passages(self, request: PassagesEmbeddingRequest) -> EmbeddingResult:
         """One vector per passage, each pooled from a reading of the whole document."""
+        if not self.supports_late_chunking:
+            raise LateChunkingUnsupportedError(model_name=self.model_name)
         span = SpanRequest(
             name=self.span_name("embed_passages"),
             metadata={
@@ -75,14 +77,16 @@ class EmbeddingModel(ModelBackedComponent):
                 "passages": len(request.passages),
             },
         )
-        with self._tracing.span(span):
+        with self._tracing.span(span) as observation:
             batch = self._embed_passages(request.passages)
             _ensure_one_vector_per_text(request.passages, batch.vectors)
-            return EmbeddingResult(
-                vectors=batch.vectors,
-                dimensions=uniform_dimensions(batch.vectors),
-                usage=batch.usage,
+            dimensions = uniform_dimensions(batch.vectors)
+            observation.update(
+                ObservationUpdate(
+                    metadata={"dimensions": dimensions}, usage=observation_usage(batch.usage)
+                )
             )
+            return EmbeddingResult(vectors=batch.vectors, dimensions=dimensions, usage=batch.usage)
 
     def _embed_passages(self, passages: tuple[str, ...]) -> EmbeddingBatch:
         raise LateChunkingUnsupportedError(model_name=self.model_name)

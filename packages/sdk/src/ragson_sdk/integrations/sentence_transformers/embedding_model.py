@@ -13,7 +13,6 @@ from ragson_sdk.embeddings.base import EmbeddingModel
 from ragson_sdk.embeddings.errors import (
     EmbeddingModelLoadError,
     EmbeddingRequestError,
-    LateChunkingUnsupportedError,
 )
 from ragson_sdk.embeddings.schemas import (
     EmbeddingBatch,
@@ -73,8 +72,6 @@ class SentenceTransformersEmbeddingModel(EmbeddingModel):
 
     @override
     def _embed_passages(self, passages: tuple[str, ...]) -> EmbeddingBatch:
-        if not self._supports_late_chunking:
-            raise LateChunkingUnsupportedError(model_name=self._model_name)
         prefix = self._document_prefix or ""
         with self._encoding() as model:
             windows = passage_windows(model, passages, prefix)

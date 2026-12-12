@@ -2,6 +2,7 @@ import {
 	EvaluatorChecklist,
 	type EvaluatorChoice,
 } from "@/features/evaluators";
+import { ROLE_LABELS } from "@/features/providers";
 import { Alert } from "@/shared/ui/Alert";
 import { ScaleIcon } from "@/shared/ui/icons";
 import { BooleanSetting } from "@/shared/ui/SettingCard";
@@ -71,7 +72,7 @@ export function ScoringFields({
 					disabledReason={
 						hasDecisionModel
 							? null
-							: "The judge and the evaluators need a decision model. Choose one for the decision role in Models."
+							: `The judge and the evaluators need a decision model. Choose one for ${ROLE_LABELS.decision} in Models.`
 					}
 				/>
 			</fieldset>

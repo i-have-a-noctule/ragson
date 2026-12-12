@@ -181,7 +181,11 @@ export function EvaluatorsTab() {
 						answers.
 					</EmptyState>
 				}
-				summary={rows ? `${formatInt(rows.length)} evaluators` : null}
+				summary={
+					rows
+						? `${formatInt(judgeCount)} judge criteria, ${formatInt(rows.length - judgeCount)} evaluators`
+						: null
+				}
 				rowActions={(row) =>
 					row.kind === "judge" || isSavedRow(row) ? (
 						<span className="data-table-row-actions">

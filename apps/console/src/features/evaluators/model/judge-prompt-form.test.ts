@@ -24,7 +24,7 @@ test("each field names its own problem", () => {
 	expect(read).toEqual({
 		ok: false,
 		errors: {
-			instructions: "Keep it under 4000 characters.",
+			instructions: "Keep the instruction under 4000 characters.",
 			pass_criterion: "Say when the answer passes.",
 		},
 	});

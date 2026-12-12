@@ -40,7 +40,7 @@ export const EMPTY_EVALUATOR_FORM: EvaluatorFormValues = {
 	fail_criterion: "",
 };
 
-const criterion = (missing: string) =>
+export const criterion = (missing: string) =>
 	z
 		.string()
 		.trim()

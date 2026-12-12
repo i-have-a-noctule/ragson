@@ -4,6 +4,7 @@ import {
 	metricLabelOf,
 } from "./metric-displays";
 import { isExplainedTopic, METRIC_EXPLAINERS } from "./metric-explainers";
+import { JUDGE_CRITERIA } from "./question-inspector";
 import { MEAN_COLUMNS } from "./scoreboard-columns";
 import { SCORING_SWITCHES } from "./scoring-switches";
 
@@ -17,10 +18,7 @@ const SWITCH_SOURCES: Record<keyof ScoringSwitches, MetricSource> = {
 
 /** The switch that turns a metric off; every metric that is not here is computed by code. */
 const SWITCH_OF_METRIC = new Map<string, keyof ScoringSwitches>([
-	["correctness_probability", "judge"],
-	["answer_completeness", "judge"],
-	["context_faithfulness", "judge"],
-	["question_relevance", "judge"],
+	...JUDGE_CRITERIA.map((criterion) => [criterion, "judge"] as const),
 	["question_context_similarity", "context_similarity"],
 	["over_refusal", "context_similarity"],
 	["hallucinated_character_fraction", "hallucination_check"],

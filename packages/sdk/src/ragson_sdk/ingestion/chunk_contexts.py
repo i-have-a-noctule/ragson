@@ -1,7 +1,7 @@
 import threading
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterator, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from functools import partial
 from hashlib import sha256
 from typing import override
@@ -69,7 +69,7 @@ class _ContextRun:
     progress: ProgressListener
     stop_requested: threading.Event | None
     total: int
-    done: int = field(default=0)
+    done: int = 0
 
     def report(self, finished_count: int) -> None:
         self.done += finished_count
