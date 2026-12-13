@@ -2,6 +2,7 @@ from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 
+from ragson_sdk.knowledge.concept_lookup import ConceptLookup
 from ragson_sdk.knowledge.schemas import PARSE_CACHE_DIRECTORY
 from ragson_sdk.source_documents.base import SourceDocumentReader
 from ragson_sdk.source_documents.readers.converted_markdown import ConvertedMarkdownReader
@@ -50,7 +51,11 @@ class OptionalAgentTools:
         self._has_parsed_documents = has_parsed_documents
 
     async def for_query(
-        self, query: RAGQuery, components: StrategyComponents, parameters: AgenticParameters
+        self,
+        query: RAGQuery,
+        components: StrategyComponents,
+        parameters: AgenticParameters,
+        concept_lookup: ConceptLookup,
     ) -> tuple[AgentTool, ...]:
         manifests = await self._index_manifests(query, components)
         tools: list[AgentTool] = []
@@ -62,7 +67,7 @@ class OptionalAgentTools:
             tools.append(
                 ReadDocumentTool(
                     document_reader=self._document_reader,
-                    max_characters=parameters.max_tool_result_characters,
+                    concept_lookup=concept_lookup,
                     queryable_table_ids=queryable_table_ids,
                 )
             )

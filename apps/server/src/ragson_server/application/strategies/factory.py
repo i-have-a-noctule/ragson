@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from ragson_sdk.knowledge.base import KnowledgeBaseLoader
+from ragson_sdk.knowledge.concept_lookup import ConceptLookup
 from ragson_sdk.strategies.base import RAGStrategy
 from ragson_sdk.strategies.errors import UnknownStrategyError
 from ragson_sdk.strategies.schemas import RAGQuery
@@ -27,9 +28,11 @@ class StrategyFactory:
         optional_agent_tools: OptionalAgentTools,
         tracing: TracingRuntime,
     ) -> None:
+        self._knowledge_bases_directory = knowledge_bases_directory
         self._resources = StrategyResources(
-            knowledge_base_loader=knowledge_base_loader,
-            knowledge_bases_directory=knowledge_bases_directory,
+            concept_lookup=ConceptLookup(
+                loader=knowledge_base_loader, knowledge_bases_directory=knowledge_bases_directory
+            ),
             optional_agent_tools=optional_agent_tools,
             vocabularies=KnowledgeBaseVocabularies(
                 loader=knowledge_base_loader, knowledge_bases_directory=knowledge_bases_directory
@@ -48,9 +51,7 @@ class StrategyFactory:
             components=components,
             resources=self._resources,
             enrichment=query_enrichment_chain(query, components, self._resources.tracing),
-            available_root_folders=routing_targets(
-                query, self._resources.knowledge_bases_directory
-            ),
+            available_root_folders=routing_targets(query, self._knowledge_bases_directory),
             approach_text=query.answer_approach.text if query.answer_approach else "",
         )
         return await builder.build(StrategyBuildContext(query=query, parts=parts))

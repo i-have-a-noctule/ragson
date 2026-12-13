@@ -4,9 +4,8 @@ from pathlib import Path
 from ragson_sdk.chunks.schemas import KnowledgeBaseVocabulary, root_folder_of
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.knowledge.base import KnowledgeBaseLoader
+from ragson_sdk.knowledge.concept_lookup import newest_change
 from ragson_sdk.knowledge.schemas import ConceptDoc, KnowledgeBaseSource
-
-NO_FILES_SIGNATURE = 0.0
 
 
 class KnowledgeBaseVocabularies:
@@ -41,7 +40,7 @@ class KnowledgeBaseVocabularies:
         knowledge_base_root = self._knowledge_bases_directory / knowledge_base_id
         if not knowledge_base_root.is_dir():
             return ()
-        signature = _newest_change(knowledge_base_root)
+        signature = newest_change(knowledge_base_root)
         cached = self._concepts_by_knowledge_base.get(knowledge_base_id)
         if cached is not None and cached[0] == signature:
             return cached[1]
@@ -50,13 +49,6 @@ class KnowledgeBaseVocabularies:
         ).concepts
         self._concepts_by_knowledge_base[knowledge_base_id] = (signature, concepts)
         return concepts
-
-
-def _newest_change(root: Path) -> float:
-    return max(
-        (path.stat().st_mtime for path in root.rglob("*") if path.is_file()),
-        default=NO_FILES_SIGNATURE,
-    )
 
 
 def _sorted_values(values: Iterable[str]) -> tuple[str, ...]:

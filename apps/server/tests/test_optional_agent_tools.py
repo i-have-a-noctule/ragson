@@ -1,5 +1,6 @@
 from ragson_sdk.chunking.schemas import RecursiveChunking
 from ragson_sdk.ingestion.schemas import IngestionRequest
+from ragson_sdk.knowledge.concept_lookup import ConceptLookup
 from ragson_sdk.strategies.agent_tools.base import AgentToolContext
 from ragson_sdk.strategies.agent_tools.read_document import ReadDocumentTool, stored_table_answer
 from ragson_sdk.strategies.schemas import AgenticParameters, RAGQuery, StrategyParameterSet
@@ -113,7 +114,13 @@ async def _read_travel_file(harness: TestHarness, parameters: AgenticParameters)
         parameters=StrategyParameterSet(agentic=parameters),
     )
     tools = await build_optional_agent_tools(harness.settings, harness.tracing).for_query(
-        query, harness.components, parameters
+        query,
+        harness.components,
+        parameters,
+        ConceptLookup(
+            loader=harness.knowledge_base_loader,
+            knowledge_bases_directory=harness.settings.knowledge_bases_directory,
+        ),
     )
     read_document = next(tool for tool in tools if isinstance(tool, ReadDocumentTool))
     context = AgentToolContext(

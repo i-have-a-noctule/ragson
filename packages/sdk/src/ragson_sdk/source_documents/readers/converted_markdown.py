@@ -1,12 +1,12 @@
-import posixpath
 from collections.abc import Callable
-from pathlib import Path, PurePath
+from pathlib import Path, PurePosixPath
 from typing import override
+
+import frontmatter
 
 from ragson_sdk.conversion.errors import UnsupportedDocumentFormatError
 from ragson_sdk.conversion.formats import detect_document_format
-from ragson_sdk.knowledge.assets import read_parse
-from ragson_sdk.knowledge.okf_loader import claimed_asset_paths
+from ragson_sdk.knowledge.assets import asset_path_of, metadata_path_of, read_parse
 from ragson_sdk.source_documents.base import SourceDocumentReader
 from ragson_sdk.source_documents.errors import SourceDocumentNotFoundError
 from ragson_sdk.source_documents.schemas import (
@@ -17,30 +17,39 @@ from ragson_sdk.source_documents.schemas import (
 from ragson_sdk.tracing.base import TracingRuntime
 
 TEXT_ENCODING = "utf-8"
-CURRENT_DIRECTORY_NAMES = frozenset({"", ".", ".."})
+PARENT_DIRECTORY = ".."
+HIDDEN_PREFIX = "."
 
 
-def _is_plain_file_name(file_name: str) -> bool:
+def _is_bundle_path(asset_path: str) -> bool:
+    """A relative path inside the bundle, outside every hidden folder such as `.parsed/`."""
+    path = PurePosixPath(asset_path)
     return (
-        PurePath(file_name).name == file_name
-        and "\\" not in file_name
-        and file_name not in CURRENT_DIRECTORY_NAMES
+        "\\" not in asset_path
+        and not path.is_absolute()
+        and path.as_posix() == asset_path
+        and all(
+            part != PARENT_DIRECTORY and not part.startswith(HIDDEN_PREFIX) for part in path.parts
+        )
     )
 
 
-def _asset_path_named(bundle_root: Path, file_name: str) -> str | None:
-    return next(
-        (
-            asset_path
-            for asset_path in sorted(claimed_asset_paths(bundle_root))
-            if posixpath.basename(asset_path) == file_name
-        ),
-        None,
+def _is_claimed(bundle_root: Path, asset_path: str) -> bool:
+    """The metadata file next to the original names it in `resource`."""
+    metadata_path = metadata_path_of(asset_path)
+    metadata_file = bundle_root / metadata_path
+    if not metadata_file.is_file():
+        return False
+    metadata = frontmatter.loads(metadata_file.read_text(encoding=TEXT_ENCODING, errors="replace"))
+    resource = metadata.metadata.get("resource")
+    claimed_path = asset_path_of(
+        metadata_path, resource if isinstance(resource, str) else None, bundle_root
     )
+    return claimed_path == asset_path
 
 
 class ConvertedMarkdownReader(SourceDocumentReader):
-    """Reads the parse of an original (`.parsed/` in its knowledge base) by its file name."""
+    """Reads the parse of an original (`.parsed/` in its knowledge base) by its asset path."""
 
     name = SourceDocumentReaderName.CONVERTED_MARKDOWN
 
@@ -55,23 +64,22 @@ class ConvertedMarkdownReader(SourceDocumentReader):
 
     @override
     def _read(self, request: SourceDocumentRequest) -> SourceDocumentResult:
-        file_name = request.file_name
-        if not _is_plain_file_name(file_name):
-            raise SourceDocumentNotFoundError(file_name=file_name)
+        asset_path = request.asset_path
+        if not _is_bundle_path(asset_path):
+            raise SourceDocumentNotFoundError(file_name=asset_path)
         try:
-            document_format = detect_document_format(file_name)
+            document_format = detect_document_format(asset_path)
         except UnsupportedDocumentFormatError as error:
-            raise SourceDocumentNotFoundError(file_name=file_name) from error
-        for knowledge_base_id in request.knowledge_base_ids:
-            bundle_root = self._knowledge_base_root_of(knowledge_base_id)
-            asset_path = _asset_path_named(bundle_root, file_name) if bundle_root.is_dir() else None
-            parse = read_parse(bundle_root, asset_path) if asset_path else b""
-            if asset_path is not None and parse:
-                return SourceDocumentResult(
-                    knowledge_base_id=knowledge_base_id,
-                    file_name=file_name,
-                    asset_path=asset_path,
-                    document_format=document_format,
-                    markdown=parse.decode(TEXT_ENCODING, errors="replace"),
-                )
-        raise SourceDocumentNotFoundError(file_name=file_name)
+            raise SourceDocumentNotFoundError(file_name=asset_path) from error
+        bundle_root = self._knowledge_base_root_of(request.knowledge_base_id)
+        is_readable = bundle_root.is_dir() and _is_claimed(bundle_root, asset_path)
+        parse = read_parse(bundle_root, asset_path) if is_readable else b""
+        if not parse:
+            raise SourceDocumentNotFoundError(file_name=asset_path)
+        return SourceDocumentResult(
+            knowledge_base_id=request.knowledge_base_id,
+            file_name=PurePosixPath(asset_path).name,
+            asset_path=asset_path,
+            document_format=document_format,
+            markdown=parse.decode(TEXT_ENCODING, errors="replace"),
+        )

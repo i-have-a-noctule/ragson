@@ -18,7 +18,7 @@ class SourceDocumentReader(Component):
     def read(self, request: SourceDocumentRequest) -> SourceDocumentResult:
         span = SpanRequest(
             name=self.span_name("read"),
-            metadata={"component": self.name, "file_name": request.file_name},
+            metadata={"component": self.name, "asset_path": request.asset_path},
         )
         with self._tracing.span(span) as observation:
             document = self._read(request)

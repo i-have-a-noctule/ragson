@@ -6,6 +6,8 @@ import pytest
 from ragson_sdk.knowledge.assets import asset_path_of, metadata_path_of, parse_path_of
 from ragson_sdk.knowledge.errors import InvalidSourceReferenceError
 from ragson_sdk.knowledge.okf_loader import (
+    MAXIMUM_TAG_CHARACTERS,
+    MAXIMUM_TAGS,
     OKFKnowledgeBaseLoader,
     bundle_title,
     count_concept_files,
@@ -280,3 +282,12 @@ def test_a_bundle_whose_root_index_has_malformed_front_matter_has_no_title(tmp_p
     (tmp_path / "index.md").write_text('---\ntitle: "unclosed\n  - [\n---\n', encoding="utf-8")
 
     assert bundle_title(tmp_path) is None
+
+
+def test_loader_keeps_at_most_the_maximum_tags_and_drops_overlong_ones(tmp_path: Path) -> None:
+    tags = ["x" * (MAXIMUM_TAG_CHARACTERS + 1), *(f"tag{number}" for number in range(60))]
+    (tmp_path / "many.md").write_text(f"---\ntags: [{', '.join(tags)}]\n---\nBody.\n")
+
+    concept = load_bundle(tmp_path).concepts[0]
+
+    assert concept.tags == tuple(f"tag{number}" for number in range(MAXIMUM_TAGS))

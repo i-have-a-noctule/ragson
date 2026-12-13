@@ -73,3 +73,8 @@ class KnowledgeBundle(FrozenModel):
 class LocatedConcept(FrozenModel):
     knowledge_base_id: str
     concept: ConceptDoc
+
+
+class LocatedAsset(FrozenModel):
+    knowledge_base_id: str
+    asset_path: str

@@ -11,13 +11,13 @@ class SourceDocumentReaderName(StrEnum):
 
 
 class SourceDocumentRequest(FrozenModel):
-    knowledge_base_ids: tuple[str, ...] = Field(min_length=1)
-    file_name: str = Field(min_length=1)
+    knowledge_base_id: str = Field(min_length=1)
+    asset_path: str = Field(min_length=1)
 
 
 class SourceDocumentResult(FrozenModel):
     knowledge_base_id: str
     file_name: str
-    asset_path: str | None = None
+    asset_path: str
     document_format: DocumentFormat
     markdown: str

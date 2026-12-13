@@ -19,31 +19,41 @@ def reader(tmp_path):
     )
 
 
-def _read(reader, file_name):
+def _read(reader, asset_path, knowledge_base_id="operations"):
     return reader.read(
-        SourceDocumentRequest(knowledge_base_ids=("sales", "operations"), file_name=file_name)
+        SourceDocumentRequest(knowledge_base_id=knowledge_base_id, asset_path=asset_path)
     )
 
 
-def test_reader_returns_the_converted_markdown_from_any_queried_knowledge_base(reader):
-    document = _read(reader, "q3-sales-review.pptx")
+def test_reader_returns_the_converted_markdown_of_an_asset_path(reader):
+    document = _read(reader, "decks/q3-sales-review.pptx")
     assert document.markdown == DECK_MARKDOWN
     assert document.knowledge_base_id == "operations"
-    assert document.asset_path == "decks/q3-sales-review.pptx"
+    assert document.file_name == "q3-sales-review.pptx"
     assert document.document_format is DocumentFormat.PPTX
 
 
 def test_reader_returns_the_converted_text_of_a_table(reader, tmp_path):
     table_markdown = "| trip | amount |\n| --- | --- |\n| TR-1 | 12.40 |"
     write_asset(tmp_path / "sales", "travel-expenses-2026.csv", parse=table_markdown)
-    document = _read(reader, "travel-expenses-2026.csv")
+    document = _read(reader, "travel-expenses-2026.csv", knowledge_base_id="sales")
     assert document.markdown == table_markdown
     assert document.document_format is DocumentFormat.CSV
 
 
 @pytest.mark.parametrize(
     "file_name",
-    ["../upload.json", "../../.env", "decks/../../upload.json", "..", "missing.pdf", "notes"],
+    [
+        "../upload.json",
+        "../../.env",
+        "decks/../../upload.json",
+        "..",
+        "/decks/q3-sales-review.pptx",
+        ".parsed/decks/q3-sales-review.pptx.md",
+        "q3-sales-review.pptx",
+        "missing.pdf",
+        "notes",
+    ],
 )
 def test_reader_never_leaves_the_parse_cache(reader, file_name):
     with pytest.raises(SourceDocumentNotFoundError):

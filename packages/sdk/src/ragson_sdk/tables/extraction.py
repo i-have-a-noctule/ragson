@@ -1,7 +1,6 @@
 import posixpath
 from collections.abc import Sequence
 from hashlib import sha256
-from pathlib import PurePath
 
 from ragson_sdk.conversion.formats import detect_document_format
 from ragson_sdk.conversion.markdown_blocks import blocks_from_markdown
@@ -46,10 +45,6 @@ def _is_storable(table: TableData | None) -> bool:
         return False
     named_columns = [label for label in table.header if label.strip()]
     return len(named_columns) >= MINIMUM_NAMED_COLUMNS
-
-
-def file_table_identifier(file_name: str) -> str:
-    return sql_identifier(PurePath(file_name).stem, fallback=FALLBACK_TABLE_IDENTIFIER)
 
 
 def asset_table_identifier(asset_path: str) -> str:

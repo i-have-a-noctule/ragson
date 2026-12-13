@@ -48,6 +48,17 @@ def _string_entries(raw_value: object) -> tuple[str, ...]:
     return tuple(str(entry) for entry in _as_entries(raw_value))
 
 
+# Tags reach the search tool schema of every agent, so a bundle cannot grow it without bound.
+MAXIMUM_TAGS = 50
+MAXIMUM_TAG_CHARACTERS = 100
+
+
+def _bounded_tags(raw_value: object) -> tuple[str, ...]:
+    """The first MAXIMUM_TAGS tags of at most MAXIMUM_TAG_CHARACTERS; longer tags are dropped."""
+    tags = [tag for tag in _string_entries(raw_value) if len(tag) <= MAXIMUM_TAG_CHARACTERS]
+    return tuple(tags[:MAXIMUM_TAGS])
+
+
 def _optional_text(raw_value: object) -> str | None:
     return None if raw_value is None else str(raw_value)
 
@@ -126,7 +137,7 @@ class ConceptFrontmatter(BaseModel):
     concept_type: Annotated[str, BeforeValidator(_concept_type), Field(alias="type")] = UNKNOWN_TYPE
     title: Annotated[str | None, BeforeValidator(_title_text)] = None
     description: Annotated[str | None, BeforeValidator(_optional_text)] = None
-    tags: Annotated[tuple[str, ...], BeforeValidator(_string_entries)] = ()
+    tags: Annotated[tuple[str, ...], BeforeValidator(_bounded_tags)] = ()
     status: Annotated[str, BeforeValidator(_concept_status)] = DEFAULT_CONCEPT_STATUS
     trust_tier: Annotated[TrustTier, BeforeValidator(_trust_tier), Field(alias="verified")] = (
         "unverified"
