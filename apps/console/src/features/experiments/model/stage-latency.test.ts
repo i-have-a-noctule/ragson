@@ -38,6 +38,7 @@ const result = (
 		cached_prompt_tokens: 0,
 		model_calls: 0,
 	},
+	tool_reads: [],
 	trace: [],
 });
 

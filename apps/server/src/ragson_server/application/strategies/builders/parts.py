@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from pathlib import Path
 
 from ragson_sdk.answering.base import AnswerGenerator
 from ragson_sdk.answering.factory import build_answer_generator
@@ -8,7 +7,6 @@ from ragson_sdk.chunks.schemas import KnowledgeBaseVocabulary
 from ragson_sdk.fusion.base import RankFusion
 from ragson_sdk.fusion.factory import build_rank_fusion
 from ragson_sdk.fusion.schemas import RankFusionConfig
-from ragson_sdk.knowledge.base import KnowledgeBaseLoader
 from ragson_sdk.knowledge.concept_lookup import ConceptLookup
 from ragson_sdk.lexical_stores.schemas import LexicalColumnWeights
 from ragson_sdk.query_enrichment.chain import QueryEnrichmentChain
@@ -26,7 +24,7 @@ from ragson_sdk.selection.selectors.minimum_score import MinimumScoreContextSele
 from ragson_sdk.strategies.errors import StrategyUnavailableError
 from ragson_sdk.strategies.schemas import (
     ContextDeliveryName,
-    HybridRetrievalParameters,
+    HybridSearchParameters,
     KnowledgeGraphParameters,
     RAGQuery,
     RankedRetrievalParameters,
@@ -49,8 +47,8 @@ SELECTION_POOL_FACTOR = 4
 
 @dataclass(frozen=True, slots=True)
 class StrategyResources:
-    knowledge_base_loader: KnowledgeBaseLoader
-    knowledge_bases_directory: Path
+    # Shared by every run: a knowledge base is parsed again only after one of its files changed.
+    concept_lookup: ConceptLookup
     optional_agent_tools: OptionalAgentTools
     vocabularies: KnowledgeBaseVocabularies
     tracing: TracingRuntime
@@ -116,6 +114,7 @@ class StrategyParts:
             language_model=self.components.language_model,
             vocabulary=await self.vocabulary(knowledge_base_ids),
             max_searches=parameters.max_searches,
+            passage_budget=parameters.top_k,
             temperature=parameters.answer_temperature,
             approach_text=self.approach_text,
         )
@@ -133,7 +132,7 @@ class StrategyParts:
     def hybrid_retriever(
         self,
         *,
-        parameters: HybridRetrievalParameters | None = None,
+        parameters: HybridSearchParameters | None = None,
         candidate_count: int | None = None,
     ) -> HybridRetriever:
         lexical_retriever = BM25Retriever(
@@ -226,12 +225,6 @@ class StrategyParts:
         return max(
             (matches_per_passage(manifest.chunking) for manifest in manifests if manifest),
             default=1,
-        )
-
-    def concept_lookup(self) -> ConceptLookup:
-        return ConceptLookup(
-            loader=self.resources.knowledge_base_loader,
-            knowledge_bases_directory=self.resources.knowledge_bases_directory,
         )
 
     def _collection_namer(self) -> CollectionNamer:

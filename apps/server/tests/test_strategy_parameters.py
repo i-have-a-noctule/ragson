@@ -2,6 +2,7 @@ import pytest
 from pydantic import ValidationError
 
 from ragson_sdk.core.schemas import MAXIMUM_QUESTION_CHARACTERS
+from ragson_sdk.ingestion.schemas import IngestionRequest
 from ragson_sdk.strategies.catalog import (
     ALL_STRATEGY_REQUIREMENTS,
     STRATEGY_CLASSES,
@@ -20,6 +21,7 @@ from ragson_sdk.strategies.schemas import (
     StrategyRequirement,
 )
 from ragson_sdk.testing.language_models import RELEVANT_VERDICT_COUNT
+from ragson_sdk.testing.tracing import RecordingTracingRuntime
 from ragson_server.application.strategies.builders import registry as strategy_registry
 from ragson_server.application.strategies.builders.registry import (
     STRATEGY_BUILDERS,
@@ -31,7 +33,13 @@ from ragson_server.application.strategies.unavailable_reasons import (
     unavailable_reason,
 )
 from ragson_server.application.testsets.schemas import TestsetCaseDraft
-from tests.conftest import build_ingested_harness
+from tests.conftest import (
+    DEMO_KNOWLEDGE_BASE_ID,
+    build_harness,
+    build_ingested_harness,
+    run_to_completion,
+    write_demo_bundle,
+)
 from tests.test_api_e2e import (
     contender,
     demo_experiment_request,
@@ -348,6 +356,28 @@ async def test_the_fusion_weights_reach_the_fusion_step(ingested_harness):
     assert default_step.detail["weights"] == {"vector": 1.0, "bm25": 1.0}
     assert weighted_step.detail["weights"] == {"vector": 2.0, "bm25": 1.0}
     assert all(0.0 <= chunk.score <= 1.0 for chunk in weighted_run.chunks)
+
+
+async def test_the_agent_search_runs_with_the_hybrid_settings_of_the_contender(tmp_path):
+    tracing = RecordingTracingRuntime()
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    harness = build_harness(tmp_path, tracing=tracing)
+    run_to_completion(
+        harness.pipeline().ingest(IngestionRequest(knowledge_base_id=DEMO_KNOWLEDGE_BASE_ID))
+    )
+
+    await run_strategy(
+        harness,
+        "agentic",
+        parameters={"agentic": {"retriever_candidate_count": 7, "lexical_fusion_weight": 0}},
+    )
+
+    list_depths = {
+        observation.metadata["component"]: observation.metadata["top_k"]
+        for observation in tracing.observations
+        if observation.metadata.get("component") in {"vector", "bm25"}
+    }
+    assert list_depths == {"vector": 7, "bm25": 7}
 
 
 async def test_a_minimum_passage_score_filters_before_the_answer(ingested_harness):

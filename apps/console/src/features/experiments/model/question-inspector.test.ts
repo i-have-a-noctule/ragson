@@ -57,6 +57,7 @@ const result: RAGResult = {
 		model_calls: 1,
 		cost_usd: 0.002,
 	},
+	tool_reads: [],
 	trace: [],
 };
 
