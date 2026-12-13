@@ -13,14 +13,16 @@ JsonObject = dict[str, JsonValue]
 LatencyComponent = Literal[
     "query_embedding",
     "vector_search",
+    "vector_fetch",
     "document_fetch",
-    "lexical_scoring",
     "lexical_search",
     "graph_traversal",
     "candidate_ranking",
+    "passage_diversity",
     "query_enrichment",
     "reranking",
     "agent_reasoning",
+    "tool_read",
     "answer_generation",
 ]
 

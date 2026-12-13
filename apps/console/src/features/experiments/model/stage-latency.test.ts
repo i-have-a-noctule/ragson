@@ -45,7 +45,7 @@ test("averages each stage over the answers and keeps the unattributed time", () 
 		result(1000, {
 			query_embedding: 100,
 			vector_search: 200,
-			lexical_scoring: 50,
+			passage_diversity: 50,
 			candidate_ranking: 50,
 			answer_generation: 500,
 		}),
@@ -63,6 +63,17 @@ test("averages each stage over the answers and keeps the unattributed time", () 
 		{ group: "other", label: "Other", milliseconds: 100 },
 	]);
 	expect(totalMilliseconds(stages)).toBe(800);
+});
+
+test("the vector fetch and the tool reads are search, the diversity is ranking", () => {
+	expect(
+		meanStageLatency([
+			result(100, { vector_fetch: 20, tool_read: 30, passage_diversity: 50 }),
+		]),
+	).toEqual([
+		{ group: "search", label: "Database fetch and search", milliseconds: 50 },
+		{ group: "scoring", label: "Scoring and ranking", milliseconds: 50 },
+	]);
 });
 
 test("a component the map does not know counts as other", () => {

@@ -34,11 +34,16 @@ class PassageDiversifier:
     async def diversified(self, passages: Sequence[RetrievedChunk]) -> tuple[RetrievedChunk, ...]:
         if len(passages) <= 1:
             return tuple(passages)
-        with measure_latency("document_fetch"):
+        with measure_latency("vector_fetch"):
             vectors = await self._normalized_vectors(passages)
-        return await run_blocking(
-            BlockingPool.FILES_AND_CPU, marginal_relevance_order, passages, vectors, self._diversity
-        )
+        with measure_latency("passage_diversity"):
+            return await run_blocking(
+                BlockingPool.FILES_AND_CPU,
+                marginal_relevance_order,
+                passages,
+                vectors,
+                self._diversity,
+            )
 
     async def _normalized_vectors(
         self, passages: Sequence[RetrievedChunk]
