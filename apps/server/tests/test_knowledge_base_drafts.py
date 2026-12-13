@@ -790,6 +790,19 @@ async def test_two_drafts_at_the_same_time_start_one(tmp_path):
     assert [type(outcome) for outcome in outcomes] == [KnowledgeBaseDraft, DraftInProgressError]
 
 
+async def test_a_ready_draft_is_not_published_while_a_new_upload_replaces_it(tmp_path):
+    service, registry = _draft_service(tmp_path)
+    draft = await service.start_draft(UPLOADED_ID, title="T", uploads=[SlowUpload()])
+    async with asyncio.timeout(30):
+        while draft.status is not DraftStatus.READY:
+            await asyncio.sleep(0.01)
+
+    with registry.reserved(UPLOADED_ID), pytest.raises(DraftInProgressError):
+        await service.publish_draft(UPLOADED_ID, reindex_lock=asyncio.Lock())
+
+    assert draft.status is DraftStatus.READY
+
+
 async def test_a_failed_upload_leaves_the_knowledge_base_free(tmp_path):
     service, registry = _draft_service(tmp_path)
 

@@ -5,18 +5,20 @@ from ragson_server.application.providers.schemas import ModelCallSettings, Model
 from ragson_server.infrastructure.app_database.base import AppDatabaseOpener
 from ragson_server.infrastructure.app_database.errors import AppDatabaseError
 from ragson_server.infrastructure.app_database.schemas import AppSettingName, AppSettingRecord
+from ragson_server.infrastructure.connections.errors import ConnectionManagementError
 from ragson_server.logging_config import get_logger
 
 logger = get_logger(__name__)
 
-SETTING_STORE_FAILURES = (AppDatabaseError, InfrastructureError)
+SETTING_STORE_FAILURES = (AppDatabaseError, InfrastructureError, ConnectionManagementError)
 
 
 class ModelCallSettingsService:
     """The attempts per model call: the saved app setting, else PROVIDER_MAX_ATTEMPTS.
 
     The value stays in memory, because every model call reads it. `reload` brings it up to date
-    at startup and when another app database becomes active.
+    at startup, before each experiment and when another app database becomes active. A failed
+    read keeps the last value.
     """
 
     def __init__(
@@ -35,7 +37,6 @@ class ModelCallSettingsService:
                 stored = await app_database.app_settings.get(AppSettingName.MODEL_CALL_ATTEMPTS)
         except SETTING_STORE_FAILURES as error:
             logger.warning("model_call_settings_unavailable", error=str(error))
-            self._attempts_per_call = self._default_attempts_per_call
             return
         self._attempts_per_call = (
             self._default_attempts_per_call if stored is None else int(stored.value)

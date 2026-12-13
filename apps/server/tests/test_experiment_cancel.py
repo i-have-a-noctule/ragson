@@ -1,18 +1,27 @@
 import asyncio
+import threading
 import time
 from dataclasses import replace
 
 import pytest
 
 from ragson_server.application.connections.client_leases import ClientLeases
-from ragson_server.application.jobs.errors import ExperimentNotRunningError
+from ragson_server.application.experiment_reports.schemas import TieBreak
+from ragson_server.application.experiment_reports.service import build_experiment_report
+from ragson_server.application.jobs import service as jobs_service
+from ragson_server.application.jobs.errors import (
+    ExperimentNotRunningError,
+    ExperimentStillRunningError,
+)
 from ragson_server.application.jobs.registry import JobRegistry
 from ragson_server.application.jobs.runtime import ConnectionGates
 from ragson_server.application.jobs.schemas import Experiment, JobStatus, RunStatus
 from ragson_server.application.jobs.service import (
     RESCORE_CANCELLED_REASON,
     cancel_experiment,
+    delete_experiment,
     load_experiment,
+    rename_experiment,
     submit_experiment_job,
     submit_rescore_job,
 )
@@ -173,6 +182,77 @@ async def test_a_cancel_during_the_final_save_keeps_the_result(tmp_path, monkeyp
     assert cancelled.status is JobStatus.COMPLETED
     stored = await load_experiment(JobRegistry(), setup.store, experiment.experiment_id)
     assert stored.status is JobStatus.COMPLETED
+
+
+async def test_a_cancel_during_the_final_scoring_keeps_the_result(tmp_path, monkeypatch):
+    setup = ExperimentSetup(tmp_path)
+    scoring_started = threading.Event()
+    finished_scoring = jobs_service._finished_scoring  # pyright: ignore[reportPrivateUsage]
+
+    def slow_scoring(experiment, execution):
+        scoring_started.set()
+        time.sleep(0.05)
+        return finished_scoring(experiment, execution)
+
+    monkeypatch.setattr(jobs_service, "_finished_scoring", slow_scoring)
+    experiment = await setup.submitted(answer_seconds=0)
+    await asyncio.to_thread(scoring_started.wait, 5)
+
+    cancelled = await cancel_experiment(setup.registry, setup.store, experiment.experiment_id)
+    stored = await load_experiment(JobRegistry(), setup.store, experiment.experiment_id)
+
+    assert cancelled.status is JobStatus.COMPLETED
+    assert len(stored.scorecards) == 2
+
+
+@pytest.mark.parametrize("is_judged", [True, False])
+async def test_a_cancelled_experiment_names_no_winner_until_a_rescore(tmp_path, is_judged):
+    setup = ExperimentSetup(tmp_path)
+    experiment = await setup.submitted(answer_seconds=SLOW_CALL_SECONDS)
+    await wait_for_a_finished_answer(experiment)
+    cancelled = await cancel_experiment(setup.registry, setup.store, experiment.experiment_id)
+    cancelled.correctness_judge_configured = is_judged
+
+    verdict = build_experiment_report(cancelled, tie_break=TieBreak.LATENCY).verdict
+
+    assert verdict.best_contender_id is None
+    assert verdict.balanced_contender_id is None
+    assert [row.quality for row in verdict.rows] == [None, None]
+
+
+async def test_a_rename_during_the_final_save_is_saved(tmp_path, monkeypatch):
+    setup = ExperimentSetup(tmp_path)
+    save_started = asyncio.Event()
+    save = type(setup.store).save
+
+    async def slow_save(store, experiment) -> None:
+        save_started.set()
+        await asyncio.sleep(0.02)
+        await save(store, experiment)
+
+    monkeypatch.setattr(type(setup.store), "save", slow_save)
+    experiment = await setup.submitted(answer_seconds=0)
+    await save_started.wait()
+
+    await rename_experiment(setup.registry, setup.store, experiment.experiment_id, "Renamed late")
+    await wait_for_experiment(experiment)
+
+    stored = await load_experiment(JobRegistry(), setup.store, experiment.experiment_id)
+    assert stored.name == "Renamed late"
+
+
+async def test_a_reserved_experiment_takes_no_new_name_and_no_delete(tmp_path):
+    setup = ExperimentSetup(tmp_path)
+    finished = await wait_for_experiment(await setup.submitted(answer_seconds=0))
+    await asyncio.sleep(0.01)
+
+    with setup.registry.reserved(finished.experiment_id):
+        with pytest.raises(ExperimentStillRunningError):
+            await rename_experiment(setup.registry, setup.store, finished.experiment_id, "Lost")
+        with pytest.raises(ExperimentStillRunningError):
+            await delete_experiment(setup.registry, setup.store, finished.experiment_id)
+
+    assert finished.name != "Lost"
 
 
 def test_the_route_refuses_an_experiment_that_does_not_run(tmp_path):

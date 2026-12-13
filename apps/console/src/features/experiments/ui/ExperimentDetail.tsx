@@ -399,7 +399,8 @@ export function ExperimentDetail({
 				<Alert tone="notice">
 					<span>
 						This experiment was cancelled, so its contenders did not answer the
-						same questions. Re-score fills in the scoreboard and the latencies.
+						same questions and none wins. Re-score ranks the answers that
+						finished.
 					</span>
 				</Alert>
 			)}

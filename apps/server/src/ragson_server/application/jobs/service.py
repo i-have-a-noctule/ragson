@@ -458,8 +458,9 @@ async def _run_experiment(
             task_group.create_task(
                 _run_case(case_result, experiment, execution, run_slots, checkpoint)
             )
-    scored_answers = await run_blocking(
-        BlockingPool.FILES_AND_CPU, _finished_scoring, experiment, execution
+    # A cancel of this last step would throw away the scores of answers that are all there.
+    scored_answers = await finish_before_cancel(
+        run_blocking(BlockingPool.FILES_AND_CPU, _finished_scoring, experiment, execution)
     )
     await run_blocking(BlockingPool.FILES_AND_CPU, execution.tracing.flush)
     return scored_answers
@@ -510,6 +511,21 @@ async def _save_experiment(experiment: Experiment, store: ExperimentStore) -> No
         logger.exception("experiment_not_saved", experiment_id=experiment.experiment_id)
 
 
+async def _save_settled(
+    experiment: Experiment,
+    store: ExperimentStore,
+    *,
+    status: JobStatus,
+    finished_at: datetime | None,
+) -> None:
+    saved_name: str | None = None
+    # A rename during the save only reaches the live experiment, so the new name needs a save too.
+    while saved_name != experiment.name:
+        settled = experiment.model_copy(update={"status": status, "finished_at": finished_at})
+        await _save_experiment(settled, store)
+        saved_name = settled.name
+
+
 async def _save_then_settle(
     experiment: Experiment,
     store: ExperimentStore,
@@ -518,10 +534,11 @@ async def _save_then_settle(
     finished_at: datetime | None,
 ) -> None:
     # A settled status invites a re-score or a delete, and both are refused while the job saves.
-    settled = experiment.model_copy(update={"status": status, "finished_at": finished_at})
     try:
         # A cancel that arrives now must not stop the save of the result it wants to keep.
-        await finish_before_cancel(_save_experiment(settled, store))
+        await finish_before_cancel(
+            _save_settled(experiment, store, status=status, finished_at=finished_at)
+        )
     finally:
         experiment.status = status
         experiment.finished_at = finished_at
@@ -571,6 +588,9 @@ async def _run_until_settled(
                 name=experiment.name,
             )
     except asyncio.CancelledError:
+        if experiment.scorecards:
+            final_status = JobStatus.COMPLETED
+            raise
         _mark_unfinished_runs_cancelled(experiment)
         # A shutdown cancels too, and that experiment failed: the user did not ask for it.
         if experiments_registry.is_cancel_requested(experiment.experiment_id):
@@ -889,7 +909,9 @@ async def load_experiment(
     except UnknownJobError:
         stored_experiment_record = await store.get(experiment_id)
     try:
-        parsed_experiment = _parsed_experiment(stored_experiment_record.payload_json)
+        parsed_experiment = await run_blocking(
+            BlockingPool.FILES_AND_CPU, _parsed_experiment, stored_experiment_record.payload_json
+        )
     except ValidationError as error:
         raise UnreadableExperimentError(experiment_id=experiment_id) from error
     return _interrupted_experiment_as_failed(parsed_experiment)
@@ -923,8 +945,9 @@ async def delete_experiment(
 ) -> None:
     if experiments_registry.is_running(experiment_id):
         raise ExperimentStillRunningError(experiment_id=experiment_id)
-    await store.delete(experiment_id)
-    experiments_registry.forget(experiment_id)
+    with experiments_registry.reserved(experiment_id):
+        await store.delete(experiment_id)
+        experiments_registry.forget(experiment_id)
     logger.info("experiment_deleted", experiment_id=experiment_id)
 
 
@@ -935,11 +958,17 @@ async def rename_experiment(
     name: str,
 ) -> Experiment:
     experiment = await load_experiment(experiments_registry, store, experiment_id)
+    # The re-score that reserved it already read the old name and will save it.
+    if experiments_registry.is_reserved(experiment_id):
+        raise ExperimentStillRunningError(experiment_id=experiment_id)
     previous_name = experiment.name
     experiment.name = name
     # A running job saves itself from the event loop, so its next checkpoint carries the name.
     if not experiments_registry.is_running(experiment_id):
-        await store.save(stored_experiment(experiment))
+        with experiments_registry.reserved(experiment_id):
+            await store.save(
+                await run_blocking(BlockingPool.FILES_AND_CPU, stored_experiment, experiment)
+            )
     logger.info(
         "experiment_renamed",
         experiment_id=experiment_id,

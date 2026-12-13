@@ -354,9 +354,7 @@ async def _wait_for_provider_batch(
     progress: ProgressListener,
 ) -> None:
     async with ingest_lock_for(build.knowledge_base_id):
-        await run_blocking(
-            BlockingPool.FILES_AND_CPU, tables.prepare, build.knowledge_base_id, progress
-        )
+        await run_blocking(BlockingPool.LONG_JOB, tables.prepare, build.knowledge_base_id, progress)
     request = IngestionRequest(
         knowledge_base_id=build.knowledge_base_id,
         index_id=build.index_id,

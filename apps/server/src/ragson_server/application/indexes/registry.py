@@ -58,6 +58,11 @@ class IndexBuildRegistry:
         if self._running_tasks:
             await asyncio.wait(set(self._running_tasks), timeout=timeout_seconds)
 
+    async def cancel_running(self) -> None:
+        for task in self._running_tasks:
+            task.cancel()
+        await asyncio.gather(*self._running_tasks, return_exceptions=True)
+
     def forget(self, knowledge_base_id: str, embedding_model: str, index_id: str) -> None:
         self._builds.pop(build_key(knowledge_base_id, embedding_model, index_id), None)
 

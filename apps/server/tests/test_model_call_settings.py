@@ -8,6 +8,7 @@ from ragson_server.application.providers.schemas import ModelCallSettingsUpdate
 from ragson_server.config import MAXIMUM_PROVIDER_ATTEMPTS
 from ragson_server.infrastructure.app_database.errors import AppDatabaseError
 from ragson_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
+from ragson_server.infrastructure.connections.errors import ConnectionStoreError
 from tests.conftest import connected_app_database
 from tests.test_api_e2e import make_client
 
@@ -62,7 +63,7 @@ async def test_new_experiments_record_the_saved_attempts(tmp_path, monkeypatch):
     await service.update(ModelCallSettingsUpdate(attempts_per_call=7))
     monkeypatch.setattr(composition, "get_model_call_settings_service", lambda: service)
 
-    assert composition.get_execution_tuning().provider_max_attempts == 7
+    assert (await composition.get_execution_tuning()).provider_max_attempts == 7
 
 
 def test_the_api_reads_saves_and_bounds_the_attempts(tmp_path):
@@ -100,5 +101,24 @@ async def test_a_failed_read_does_not_hide_the_saved_attempts_until_a_restart(
     during_outage = service.attempts_per_call()
     monkeypatch.setattr(type(app_database.app_settings), "_get", saved_read)
     await service.reload()
+    recovered = service.attempts_per_call()
+    monkeypatch.setattr(type(app_database.app_settings), "_get", unavailable)
+    await service.reload()
 
-    assert (during_outage, service.attempts_per_call()) == (ENVIRONMENT_ATTEMPTS, 5)
+    assert (during_outage, recovered) == (ENVIRONMENT_ATTEMPTS, 5)
+    assert service.attempts_per_call() == 5
+
+
+async def test_an_unreadable_connection_store_keeps_the_attempts_and_lets_the_server_start():
+    @asynccontextmanager
+    async def open_app_database() -> AsyncIterator[SqlAppDatabase]:
+        raise ConnectionStoreError(operation="read", cause="file is not a database")
+        yield
+
+    service = ModelCallSettingsService(
+        open_app_database=open_app_database, default_attempts_per_call=ENVIRONMENT_ATTEMPTS
+    )
+
+    await service.reload()
+
+    assert service.attempts_per_call() == ENVIRONMENT_ATTEMPTS

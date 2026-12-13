@@ -117,7 +117,7 @@ async def rebuild_legacy_knowledge_base(
         started_at=datetime.now(UTC),
     )
     conversions, outcomes = await run_blocking(
-        BlockingPool.FILES_AND_CPU,
+        BlockingPool.LONG_JOB,
         convert_documents,
         converter,
         paths,

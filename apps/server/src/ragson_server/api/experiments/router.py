@@ -56,6 +56,7 @@ from ragson_server.application.jobs.service import (
     build_experiment_comparison,
     cancel_experiment,
     delete_experiment,
+    experiment_snapshot,
     list_experiment_summaries,
     load_experiment,
     rename_experiment,
@@ -159,6 +160,12 @@ def _vector_store_name_of(contender_execution: ContenderExecution) -> str | None
     )
 
 
+async def _experiment_response(experiment: Experiment) -> Response:
+    """A large experiment takes a tenth of a second to validate and write, so a pool does it."""
+    payload = await run_blocking(BlockingPool.FILES_AND_CPU, experiment.model_dump_json)
+    return Response(content=payload, media_type="application/json")
+
+
 def _submission(experiment: Experiment) -> ExperimentSubmission:
     return ExperimentSubmission(
         experiment_id=experiment.experiment_id,
@@ -215,9 +222,10 @@ async def get_experiment(
     experiment_id: str,
     experiments_registry: JobRegistry[Experiment] = Depends(get_experiments_registry),
     store: ExperimentStore = Depends(get_experiment_store),
-) -> Experiment:
+) -> Response:
     with experiment_errors_to_http():
-        return without_audits(await load_experiment(experiments_registry, store, experiment_id))
+        experiment = await load_experiment(experiments_registry, store, experiment_id)
+    return await _experiment_response(without_audits(experiment))
 
 
 @router.patch("/{experiment_id}", response_model=Experiment)
@@ -226,9 +234,10 @@ async def update_experiment(
     rename: ExperimentRename,
     experiments_registry: JobRegistry[Experiment] = Depends(get_experiments_registry),
     store: ExperimentStore = Depends(get_experiment_store),
-) -> Experiment:
+) -> Response:
     with experiment_errors_to_http():
-        return await rename_experiment(experiments_registry, store, experiment_id, rename.name)
+        renamed = await rename_experiment(experiments_registry, store, experiment_id, rename.name)
+    return await _experiment_response(experiment_snapshot(renamed))
 
 
 @router.delete("/{experiment_id}", status_code=status.HTTP_204_NO_CONTENT)

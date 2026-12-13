@@ -14,6 +14,7 @@ from ragson_server.application.jobs.schemas import (
     Contender,
     EvaluationCaseResult,
     Experiment,
+    JobStatus,
 )
 
 BALANCE_WEIGHTS = BalanceWeights(quality=0.5, speed=0.25, cost=0.25)
@@ -25,6 +26,9 @@ Measure = Callable[[ContenderOutcome], float | None]
 
 
 def verdict_of(experiment: Experiment, *, rule: ScoringRule) -> Verdict:
+    # The contenders of a cancelled experiment answered different questions until a re-score ranks
+    # the answers they have.
+    is_ranked = experiment.status is not JobStatus.CANCELLED or bool(experiment.scorecards)
     scorecards = {scorecard.contender_id: scorecard for scorecard in experiment.scorecards}
     outcomes = [
         _outcome_of(
@@ -33,6 +37,7 @@ def verdict_of(experiment: Experiment, *, rule: ScoringRule) -> Verdict:
             cases=experiment.cases,
             scorecard=scorecards.get(contender.contender_id),
             rule=rule,
+            is_ranked=is_ranked,
         )
         for position, contender in enumerate(experiment.contenders)
     ]
@@ -76,6 +81,7 @@ def _outcome_of(
     cases: Sequence[EvaluationCaseResult],
     scorecard: StrategyScorecard | None,
     rule: ScoringRule,
+    is_ranked: bool,
 ) -> ContenderOutcome:
     finished_runs = [
         run
@@ -86,10 +92,11 @@ def _outcome_of(
     right_answers = sum(1 for run in finished_runs if is_right_answer(run))
     passed_share = right_answers / len(finished_runs) if finished_runs else None
     judged_quality = _scorecard_mean(scorecard, "correctness_probability")
+    quality = judged_quality if rule == ScoringRule.JUDGE else passed_share
     return ContenderOutcome(
         contender_id=contender.contender_id,
         number=number,
-        quality=judged_quality if rule == ScoringRule.JUDGE else passed_share,
+        quality=quality if is_ranked else None,
         right_answers=right_answers,
         question_count=len(cases),
         latency_ms=_scorecard_mean(scorecard, "latency_ms"),

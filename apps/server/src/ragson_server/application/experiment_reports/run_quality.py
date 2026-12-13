@@ -12,7 +12,10 @@ def scoring_rule_of(experiment: Experiment) -> ScoringRule:
 
 
 def is_finished(run: StrategyRun) -> bool:
-    return run.status in FINISHED_RUN_STATUSES
+    awaits_its_evaluation = (
+        run.status == RunStatus.DONE and run.evaluation is None and run.evaluation_error is None
+    )
+    return run.status in FINISHED_RUN_STATUSES and not awaits_its_evaluation
 
 
 def quality_of(run: StrategyRun, rule: ScoringRule) -> float | None:

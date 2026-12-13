@@ -435,11 +435,13 @@ async def get_chunk_context_language_model() -> LanguageModel:
     return await get_provider_factory().language_model(model_key)
 
 
-def get_execution_tuning() -> ExecutionTuning:
+async def get_execution_tuning() -> ExecutionTuning:
     settings = get_settings()
+    call_settings = get_model_call_settings_service()
+    await call_settings.reload()
     return ExecutionTuning(
         request_timeout_seconds=settings.provider_request_timeout_seconds,
-        provider_max_attempts=get_model_call_settings_service().attempts_per_call(),
+        provider_max_attempts=call_settings.attempts_per_call(),
         max_concurrent_runs=settings.evaluation_max_concurrent_runs,
         random_seed=settings.execution_random_seed,
     )
@@ -632,7 +634,7 @@ async def get_batch_execution(
         evaluator=await get_answer_evaluator(resolved),
         tracing=get_tracing(),
         correctness_judge_configured=resolved.key.decision is not None,
-        execution_tuning=get_execution_tuning(),
+        execution_tuning=await get_execution_tuning(),
         vector_store=vector_store,
         custom_evaluator=await get_custom_evaluator(resolved.key.decision),
     )
@@ -1103,6 +1105,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     yield
     await _stop_bootstrap(startup_ingestion_task, stop_requested)
     await app.state.index_builds.wait_for_running(INDEX_BUILD_GRACEFUL_STOP_TIMEOUT_SECONDS)
+    await app.state.index_builds.cancel_running()
     if startup_connection_tests is not None:
         stop_connection_tests.set()
         startup_connection_tests.cancel()

@@ -257,6 +257,8 @@ class KnowledgeBaseDraftService:
         draft = self.get_draft(knowledge_base_id)
         if draft.status is not DraftStatus.READY:
             raise DraftNotReadyError(knowledge_base_id=knowledge_base_id, status=draft.status.value)
+        if self._registry.is_active(knowledge_base_id):
+            raise DraftInProgressError(knowledge_base_id=knowledge_base_id)
         if draft.mode is not DraftMode.ADD_DOCUMENTS:
             ensure_valid_knowledge_base_id(knowledge_base_id, self._reserved_knowledge_base_ids())
         draft.status = DraftStatus.PUBLISHING
@@ -454,7 +456,7 @@ class KnowledgeBaseDraftService:
         try:
             draft.status = DraftStatus.CONVERTING
             conversions, outcomes = await run_blocking(
-                BlockingPool.FILES_AND_CPU,
+                BlockingPool.LONG_JOB,
                 convert_documents,
                 self._converter,
                 paths,
@@ -482,7 +484,7 @@ class KnowledgeBaseDraftService:
             draft.tree = tree
             draft.status = DraftStatus.VALIDATING
             findings, validators_run = await run_blocking(
-                BlockingPool.FILES_AND_CPU, validate_bundle, self._validators, paths, listener
+                BlockingPool.LONG_JOB, validate_bundle, self._validators, paths, listener
             )
             draft.findings = [*duplicate_findings(composition.duplicates), *findings]
             draft.validators_run = validators_run
@@ -505,15 +507,15 @@ class KnowledgeBaseDraftService:
         try:
             draft.status = DraftStatus.VALIDATING
             unpacked_ignored = await run_blocking(
-                BlockingPool.FILES_AND_CPU, prepare_imported_bundle, paths, self._settings
+                BlockingPool.LONG_JOB, prepare_imported_bundle, paths, self._settings
             )
             draft.ignored_files = [*draft.ignored_files, *unpacked_ignored]
             await run_blocking(
-                BlockingPool.FILES_AND_CPU, ensure_parses, paths.draft_bundle, self._converter
+                BlockingPool.LONG_JOB, ensure_parses, paths.draft_bundle, self._converter
             )
             write_okflint_manifest(paths)
             findings, validators_run = await run_blocking(
-                BlockingPool.FILES_AND_CPU,
+                BlockingPool.LONG_JOB,
                 validate_bundle,
                 self._validators,
                 paths,
