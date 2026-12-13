@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_en
 from sqlalchemy.sql.selectable import Exists
 
 from ragson_sdk.chunks.schemas import Chunk, ConceptFilter
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.schemas import JsonObject
 from ragson_sdk.integrations.pgvector.database_url import psycopg_url
 from ragson_sdk.tracing.base import TracingRuntime
@@ -102,6 +103,27 @@ class CollectionRow(TypedDict):
 
 
 stored_metadata_adapter = TypeAdapter(JsonObject)
+
+
+def _chunk_rows(request: VectorUpsertRequest) -> list[ChunkRow]:
+    return [
+        _chunk_row(request.collection, chunk, vector)
+        for chunk, vector in zip(request.chunks, request.vectors, strict=True)
+    ]
+
+
+def _chunks_from_rows(rows: Sequence[RowMapping]) -> tuple[Chunk, ...]:
+    return tuple(_chunk_from_row(row) for row in rows)
+
+
+def _stored_vectors_from_rows(rows: Sequence[RowMapping]) -> tuple[StoredVector, ...]:
+    return tuple(
+        StoredVector(
+            chunk=_chunk_from_row(row),
+            vector=tuple(float(component) for component in row["embedding"]),
+        )
+        for row in rows
+    )
 
 
 def _chunk_from_row(row: RowMapping) -> Chunk:
@@ -196,10 +218,7 @@ class PgvectorVectorStore(VectorStore):
             collection_row["metadata"] = {MANIFEST_METADATA_KEY: request.manifest.model_dump_json()}
         if request.chunks:
             collection_row["dimensions"] = len(request.vectors[0])
-        chunk_rows = [
-            _chunk_row(request.collection, chunk, vector)
-            for chunk, vector in zip(request.chunks, request.vectors, strict=True)
-        ]
+        chunk_rows = await run_blocking(BlockingPool.FILES_AND_CPU, _chunk_rows, request)
         async with self._engine.begin() as connection:
             await _upsert_collection_row(connection, collection_row)
             for batch_start in range(0, len(chunk_rows), UPSERT_BATCH_SIZE):
@@ -237,7 +256,7 @@ class PgvectorVectorStore(VectorStore):
         async with self._engine.connect() as connection:
             await self._ensure_collection_exists(connection, request.collection)
             rows = (await connection.execute(statement)).mappings().all()
-        return tuple(_chunk_from_row(row) for row in rows)
+        return await run_blocking(BlockingPool.FILES_AND_CPU, _chunks_from_rows, rows)
 
     @override
     async def _fetch_vectors(self, collection: str) -> tuple[StoredVector, ...]:
@@ -258,13 +277,7 @@ class PgvectorVectorStore(VectorStore):
         async with self._engine.connect() as connection:
             await self._ensure_collection_exists(connection, collection)
             rows = (await connection.execute(statement)).mappings().all()
-        return tuple(
-            StoredVector(
-                chunk=_chunk_from_row(row),
-                vector=tuple(float(component) for component in row["embedding"]),
-            )
-            for row in rows
-        )
+        return await run_blocking(BlockingPool.FILES_AND_CPU, _stored_vectors_from_rows, rows)
 
     @override
     async def _delete_chunks(self, request: ChunkDeletionRequest) -> None:

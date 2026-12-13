@@ -73,7 +73,9 @@ class S3VectorsVectorStore(VectorStore):
 
     @override
     async def _upsert(self, request: VectorUpsertRequest) -> None:
-        await run_blocking(BlockingPool.SYNC_STORE, self._vector_bucket.upsert, request)
+        await finish_before_cancel(
+            run_blocking(BlockingPool.SYNC_STORE, self._vector_bucket.upsert, request)
+        )
 
     @override
     async def _query(self, request: VectorQueryRequest) -> Sequence[VectorMatch]:
@@ -95,12 +97,14 @@ class S3VectorsVectorStore(VectorStore):
 
     @override
     async def _delete_chunks(self, request: ChunkDeletionRequest) -> None:
-        await run_blocking(BlockingPool.SYNC_STORE, self._vector_bucket.delete_chunks, request)
+        await finish_before_cancel(
+            run_blocking(BlockingPool.SYNC_STORE, self._vector_bucket.delete_chunks, request)
+        )
 
     @override
     async def _delete_collection(self, collection: str) -> None:
-        await run_blocking(
-            BlockingPool.SYNC_STORE, self._vector_bucket.delete_collection, collection
+        await finish_before_cancel(
+            run_blocking(BlockingPool.SYNC_STORE, self._vector_bucket.delete_collection, collection)
         )
 
     @override

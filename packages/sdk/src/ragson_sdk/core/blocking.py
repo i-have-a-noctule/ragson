@@ -11,6 +11,7 @@ class BlockingPool(StrEnum):
     LOCAL_MODEL = "local-model"
     FILES_AND_CPU = "files-and-cpu"
     SYNC_STORE = "sync-store"
+    LONG_JOB = "long-job"
 
 
 # The torch device lock serializes the local models, so more threads would only wait.
@@ -18,6 +19,8 @@ POOL_THREADS: Final[dict[BlockingPool, int]] = {
     BlockingPool.LOCAL_MODEL: 1,
     BlockingPool.FILES_AND_CPU: 4,
     BlockingPool.SYNC_STORE: 8,
+    # Work of seconds or minutes, apart from the short calls that a request waits for.
+    BlockingPool.LONG_JOB: 2,
 }
 
 _executors: dict[BlockingPool, ThreadPoolExecutor] = {}

@@ -11,6 +11,7 @@ from ragson_sdk.chunking.schemas import ChunkingResult, TableChunkerName
 from ragson_sdk.chunks.building import with_context
 from ragson_sdk.chunks.schemas import Chunk
 from ragson_sdk.core.batching import batched
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.fan_out import MAXIMUM_FAN_OUT_CALLS, fan_out
 from ragson_sdk.core.progress import ProgressListener, ProgressUpdate
 from ragson_sdk.core.schemas import ModelUsage, summed_usage
@@ -173,10 +174,9 @@ class ChunkContextWriter:
     async def _cached_contexts(
         self, requests: Sequence[ChunkContextRequest], run: _ContextRun
     ) -> list[str | None]:
-        keys_by_request = [
-            [self._cache_key(model_name, request) for model_name in run.context_models]
-            for request in requests
-        ]
+        keys_by_request = await run_blocking(
+            BlockingPool.FILES_AND_CPU, self._cache_keys, requests, run.context_models
+        )
         cached = await self._cache.load([key for keys in keys_by_request for key in keys])
         return [
             next((cached[key] for key in keys if key in cached), None) for keys in keys_by_request
@@ -190,6 +190,14 @@ class ChunkContextWriter:
         # Saved as it arrives, so a build that fails later does not pay for it again.
         await self._cache.save(self._cache_key(run.language_model.model_name, request), context)
         return context, completion.usage
+
+    def _cache_keys(
+        self, requests: Sequence[ChunkContextRequest], model_names: Sequence[str]
+    ) -> list[list[str]]:
+        return [
+            [self._cache_key(model_name, request) for model_name in model_names]
+            for request in requests
+        ]
 
     def _cache_key(self, model_name: str, request: ChunkContextRequest) -> str:
         key_parts = (model_name, self._prompt.version(request), request.document, request.chunk)

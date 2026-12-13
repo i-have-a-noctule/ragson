@@ -33,7 +33,9 @@ class Chunker(Component):
         )
         with self._tracing.span(span) as observation:
             split = await self._split(request.concept)
-            chunks = _chunks_from_sections(request, split.sections)
+            chunks = await run_blocking(
+                BlockingPool.FILES_AND_CPU, _chunks_from_sections, request, split.sections
+            )
             observation.update(
                 ObservationUpdate(
                     metadata={"chunks": len(chunks)}, usage=observation_usage(split.usage)

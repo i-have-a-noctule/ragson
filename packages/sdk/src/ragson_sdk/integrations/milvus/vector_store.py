@@ -187,9 +187,11 @@ class MilvusVectorStore(VectorStore):
         self, *, url: str, token: str | None = None, tracing: TracingRuntime | None = None
     ) -> None:
         super().__init__(tracing=tracing)
-        self._client = AsyncMilvusClient(
-            uri=url, token=token or "", timeout=REQUEST_TIMEOUT_SECONDS
-        )
+        # The constructor refuses a malformed URL with a vendor error.
+        with self._vendor_errors_wrapped("connect", self.operation_error):
+            self._client = AsyncMilvusClient(
+                uri=url, token=token or "", timeout=REQUEST_TIMEOUT_SECONDS
+            )
 
     @override
     async def _connect(self) -> None:

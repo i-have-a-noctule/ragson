@@ -1,3 +1,4 @@
+import json
 from unittest.mock import AsyncMock
 
 import httpx
@@ -16,7 +17,10 @@ from ragson_sdk.embedding_batches.schemas import (
     EmbeddingBatchSubmission,
 )
 from ragson_sdk.integrations.openrouter import embedding_batch_client as client_module
-from ragson_sdk.integrations.openrouter.embedding_batch_client import OpenRouterEmbeddingBatchClient
+from ragson_sdk.integrations.openrouter.embedding_batch_client import (
+    RESULTS_PAGE_SIZE,
+    OpenRouterEmbeddingBatchClient,
+)
 
 API_KEY = "sk-or-test-secret-key"
 BATCHES_URL = "https://openrouter.ai/api/v1/batches"
@@ -47,9 +51,16 @@ def handle(item_count: int = 3) -> EmbeddingBatchHandle:
 def respond(monkeypatch, routes: dict[tuple[str, str], list[httpx.Response]]) -> list[dict]:
     sent: list[dict] = []
 
-    async def fake_request(_client, method, url, *, json, params, headers, timeout):
-        assert headers == {"Authorization": f"Bearer {API_KEY}"}
-        sent.append({"method": method, "url": url, "json": json, "params": params})
+    async def fake_request(_client, method, url, *, content, params, headers, timeout):
+        assert headers["Authorization"] == f"Bearer {API_KEY}"
+        sent.append(
+            {
+                "method": method,
+                "url": url,
+                "json": json.loads(content) if content else None,
+                "params": params,
+            }
+        )
         return routes[(method, url)].pop(0)
 
     monkeypatch.setattr(httpx.AsyncClient, "request", fake_request)
@@ -196,7 +207,7 @@ async def test_outcome_pages_the_results_and_matches_rows_by_custom_id(monkeypat
     }
     assert prompt_tokens == 14
     assert (await client().usage(handle(), prompt_tokens)).cost_usd == 0.25
-    assert sent[1]["params"] == {"limit": 1000, "cursor": "page-2"}
+    assert sent[1]["params"] == {"limit": RESULTS_PAGE_SIZE, "cursor": "page-2"}
 
 
 async def test_an_errored_row_leaves_its_items_failed(monkeypatch):

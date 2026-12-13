@@ -18,6 +18,7 @@ from qdrant_client.models import (
 )
 
 from ragson_sdk.chunks.schemas import Chunk, ConceptFilter
+from ragson_sdk.core.batching import batched
 from ragson_sdk.core.schemas import JsonObject
 from ragson_sdk.tracing.base import TracingRuntime
 from ragson_sdk.vector_stores.base import VectorStore
@@ -311,18 +312,17 @@ class QdrantVectorStore(VectorStore):
                 )
 
     async def _upsert_points(self, request: VectorUpsertRequest) -> None:
-        points = [
-            PointStruct(
-                id=stable_point_id(chunk.chunk_id),
-                vector=list(vector),
-                payload=_chunk_payload(chunk),
-            )
-            for chunk, vector in zip(request.chunks, request.vectors, strict=True)
-        ]
-        for batch_start in range(0, len(points), UPSERT_BATCH_SIZE):
-            await self._client.upsert(
-                request.collection, points=points[batch_start : batch_start + UPSERT_BATCH_SIZE]
-            )
+        stored_pairs = tuple(zip(request.chunks, request.vectors, strict=True))
+        for batch in batched(stored_pairs, UPSERT_BATCH_SIZE):
+            points = [
+                PointStruct(
+                    id=stable_point_id(chunk.chunk_id),
+                    vector=list(vector),
+                    payload=_chunk_payload(chunk),
+                )
+                for chunk, vector in batch
+            ]
+            await self._client.upsert(request.collection, points=points)
 
     async def _catalog_entry(self, collection: str) -> JsonObject | None:
         records = await self._client.retrieve(

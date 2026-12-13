@@ -20,6 +20,8 @@ from chromadb.api.types import (
 from chromadb.errors import ChromaError, NotFoundError
 
 from ragson_sdk.chunks.schemas import Chunk, ConceptFilter
+from ragson_sdk.core.batching import batched
+from ragson_sdk.embeddings.schemas import EmbeddingVector
 from ragson_sdk.tracing.base import TracingRuntime
 from ragson_sdk.vector_stores.base import VectorStore
 from ragson_sdk.vector_stores.catalog import manifest_from_json
@@ -57,6 +59,7 @@ COSINE_COLLECTION_CONFIGURATION = CreateCollectionConfiguration(
 # Chroma servers before 1.5 reject list metadata, so each tag is its own boolean key.
 TAG_FLAG_PREFIX = "tag:"
 INCLUDE_METADATA: Include = ["metadatas"]
+RECORDS_PER_CALL = 256
 INCLUDE_STORED_VECTORS: Include = ["documents", "metadatas", "embeddings"]
 
 
@@ -140,6 +143,26 @@ def _stored_vectors(stored_payload: GetResult) -> tuple[StoredVector, ...]:
     )
 
 
+async def _upsert_chunks(
+    chroma_collection: AsyncCollection, batch: Sequence[tuple[Chunk, EmbeddingVector]]
+) -> None:
+    records = [chunk_to_record(chunk) for chunk, _ in batch]
+    chunk_ids = [record.chunk_id for record in records]
+    stored_payload = await chroma_collection.get(ids=chunk_ids, include=INCLUDE_METADATA)
+    stored_metadata_by_id = dict(
+        zip(stored_payload["ids"], stored_payload["metadatas"] or [], strict=True)
+    )
+    await chroma_collection.upsert(
+        ids=chunk_ids,
+        embeddings=[list(vector) for _, vector in batch],
+        documents=[record.text for record in records],
+        metadatas=[
+            _chunk_metadata(chunk, record, stored_metadata_by_id.get(record.chunk_id))
+            for (chunk, _), record in zip(batch, records, strict=True)
+        ],
+    )
+
+
 class ChromaVectorStore(VectorStore):
     name = VectorStoreName.CHROMA
     vendor_errors = (ChromaError, httpx.HTTPError, ValueError)
@@ -164,6 +187,7 @@ class ChromaVectorStore(VectorStore):
 
     @override
     async def _close(self) -> None:
+        # The vendor keeps one HTTP client per event loop for every Chroma connection.
         return None
 
     @override
@@ -182,21 +206,10 @@ class ChromaVectorStore(VectorStore):
             await chroma_collection.modify(metadata=manifest_metadata)
         if not request.chunks:
             return
-        records = [chunk_to_record(chunk) for chunk in request.chunks]
-        chunk_ids = [record.chunk_id for record in records]
-        stored_payload = await chroma_collection.get(ids=chunk_ids, include=INCLUDE_METADATA)
-        stored_metadata_by_id = dict(
-            zip(stored_payload["ids"], stored_payload["metadatas"] or [], strict=True)
-        )
-        await chroma_collection.upsert(
-            ids=chunk_ids,
-            embeddings=[list(vector) for vector in request.vectors],
-            documents=[record.text for record in records],
-            metadatas=[
-                _chunk_metadata(chunk, record, stored_metadata_by_id.get(record.chunk_id))
-                for chunk, record in zip(request.chunks, records, strict=True)
-            ],
-        )
+        for batch in batched(
+            tuple(zip(request.chunks, request.vectors, strict=True)), RECORDS_PER_CALL
+        ):
+            await _upsert_chunks(chroma_collection, batch)
 
     @override
     async def _query(self, request: VectorQueryRequest) -> Sequence[VectorMatch]:
@@ -237,7 +250,14 @@ class ChromaVectorStore(VectorStore):
     @override
     async def _fetch_vectors(self, collection: str) -> tuple[StoredVector, ...]:
         chroma_collection = await self._existing_collection(collection)
-        return _stored_vectors(await chroma_collection.get(include=INCLUDE_STORED_VECTORS))
+        stored_vectors: list[StoredVector] = []
+        # The client parses each response on the event loop, so one page holds few vectors.
+        for offset in range(0, await chroma_collection.count(), RECORDS_PER_CALL):
+            page = await chroma_collection.get(
+                limit=RECORDS_PER_CALL, offset=offset, include=INCLUDE_STORED_VECTORS
+            )
+            stored_vectors.extend(_stored_vectors(page))
+        return tuple(stored_vectors)
 
     @override
     async def _vectors_of(self, request: ChunkVectorsRequest) -> tuple[StoredVector, ...]:

@@ -1,3 +1,4 @@
+import asyncio
 from datetime import UTC, datetime, timedelta
 from typing import override
 
@@ -9,7 +10,7 @@ from ragson_sdk.core.progress import ProgressUpdate
 from ragson_sdk.embeddings.errors import EmbeddingRequestError
 from ragson_sdk.embeddings.schemas import EmbeddingBatch, EmbeddingInputType
 from ragson_sdk.graph_stores.schemas import GraphConceptUpsertRequest
-from ragson_sdk.ingestion.errors import EmbeddingModelMismatchError
+from ragson_sdk.ingestion.errors import EmbeddingModelMismatchError, IngestionInterruptedError
 from ragson_sdk.ingestion.schemas import (
     INGESTION_STEP_CHUNKING,
     INGESTION_STEP_EMBEDDING,
@@ -491,3 +492,39 @@ async def test_a_failed_lexical_write_forces_a_rebuild_on_the_next_ingest(tmp_pa
             harness.lexical_collection_for(DEMO_COLLECTION)
         )
     )
+
+
+class StoppingEmbeddingModel(CountingEmbeddingModel):
+    """Asks for a stop while it embeds its first batch, as a server shutdown does."""
+
+    def __init__(self, stop_requested: asyncio.Event) -> None:
+        super().__init__()
+        self._stop_requested = stop_requested
+
+    @override
+    async def _embed_batch(
+        self, texts: tuple[str, ...], input_type: EmbeddingInputType
+    ) -> EmbeddingBatch:
+        self._stop_requested.set()
+        return await super()._embed_batch(texts, input_type)
+
+
+async def test_a_stop_request_ends_the_write_after_its_batch_and_the_next_ingest_completes(
+    tmp_path,
+):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    harness = build_harness(tmp_path)
+    stop_requested = asyncio.Event()
+    stopping_model = StoppingEmbeddingModel(stop_requested)
+
+    with pytest.raises(IngestionInterruptedError):
+        await harness.pipeline(stopping_model, embed_batch_size=1).ingest(
+            DEMO_INGESTION, stop_requested=stop_requested
+        )
+    batches_before_the_stop = stopping_model.document_batches
+    manifest_after_the_stop = await harness.vector_store.read_manifest(DEMO_COLLECTION)
+    report = await harness.pipeline().ingest(DEMO_INGESTION)
+
+    assert batches_before_the_stop == 1
+    assert manifest_after_the_stop is None
+    assert len(harness.vector_store.chunks_in(DEMO_COLLECTION)) == report.chunks_total

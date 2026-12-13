@@ -46,7 +46,9 @@ class SqliteFts5LexicalStore(LexicalStore):
 
     @override
     async def _upsert(self, request: LexicalUpsertRequest) -> None:
-        await run_blocking(BlockingPool.SYNC_STORE, self._database.upsert, request)
+        await finish_before_cancel(
+            run_blocking(BlockingPool.SYNC_STORE, self._database.upsert, request)
+        )
 
     @override
     async def _search(self, request: LexicalSearchRequest) -> Sequence[LexicalMatch]:
@@ -58,15 +60,21 @@ class SqliteFts5LexicalStore(LexicalStore):
 
     @override
     async def _delete_chunks(self, request: LexicalDeletionRequest) -> None:
-        await run_blocking(BlockingPool.SYNC_STORE, self._database.delete_chunks, request)
+        await finish_before_cancel(
+            run_blocking(BlockingPool.SYNC_STORE, self._database.delete_chunks, request)
+        )
 
     @override
     async def _clear_manifest(self, collection: str) -> None:
-        await run_blocking(BlockingPool.SYNC_STORE, self._database.clear_manifest, collection)
+        await finish_before_cancel(
+            run_blocking(BlockingPool.SYNC_STORE, self._database.clear_manifest, collection)
+        )
 
     @override
     async def _delete_collection(self, collection: str) -> None:
-        await run_blocking(BlockingPool.SYNC_STORE, self._database.delete_collection, collection)
+        await finish_before_cancel(
+            run_blocking(BlockingPool.SYNC_STORE, self._database.delete_collection, collection)
+        )
 
     @override
     async def _describe_collection(self, collection: str) -> LexicalCollection:

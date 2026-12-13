@@ -11,6 +11,10 @@ class LazyLoadedModel[ModelT]:
         self._model: ModelT | None = None
         self._lock = Lock()
 
+    @property
+    def is_loaded(self) -> bool:
+        return self._model is not None
+
     def get(self) -> ModelT:
         with self._lock:
             if self._model is None:
