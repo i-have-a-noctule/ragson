@@ -192,10 +192,23 @@ async def _connect_and_free(app_database: SqlAppDatabase) -> None:
     await app_database._engine.dispose()  # pyright: ignore[reportPrivateUsage]
 
 
+# Every app database a test opens, so its teardown closes the pooled aiosqlite connections
+# before their event loop ends instead of leaving them to the garbage collector.
+_opened_app_databases: list[SqlAppDatabase] = []
+
+
 def connected_app_database(database_path: Path) -> SqlAppDatabase:
     app_database = SqlAppDatabase.for_sqlite(database_path=database_path)
     run_to_completion(_connect_and_free(app_database))
+    _opened_app_databases.append(app_database)
     return app_database
+
+
+@pytest.fixture(autouse=True)
+async def close_app_databases() -> AsyncIterator[None]:
+    yield
+    while _opened_app_databases:
+        await _opened_app_databases.pop().close()
 
 
 def prepared_connection_store(database_path: Path) -> SQLiteConnectionStore:
