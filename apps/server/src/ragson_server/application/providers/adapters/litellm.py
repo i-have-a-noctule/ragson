@@ -19,6 +19,7 @@ from ragson_server.application.providers.call_arguments import build_litellm_arg
 from ragson_server.config import Settings
 from ragson_server.infrastructure.catalogs.provider_catalog import provider_type_spec
 from ragson_server.infrastructure.catalogs.schemas import ProviderCapability, ProviderCredentials
+from ragson_server.infrastructure.connections.credentials import configured_model_price
 
 BATCH_PROVIDER_BY_ROUTING_PREFIX: dict[str, BatchProvider] = {"openai": "openai", "azure": "azure"}
 
@@ -53,6 +54,7 @@ class LiteLLMProviderAdapter(ProviderAdapter):
             batch_size=settings.embedding_batch_size,
             call_attempts=dependencies.call_attempts,
             random_seed=settings.execution_random_seed,
+            connection_price=configured_model_price(credentials.connection.settings, model),
             tracing=tracing,
         )
 
@@ -100,6 +102,7 @@ class LiteLLMProviderAdapter(ProviderAdapter):
             display_model_name=model,
             call_attempts=dependencies.call_attempts,
             random_seed=settings.execution_random_seed,
+            connection_price=configured_model_price(credentials.connection.settings, model),
             tracing=tracing,
         )
 
@@ -120,5 +123,6 @@ class LiteLLMProviderAdapter(ProviderAdapter):
             display_model_name=model,
             call_attempts=dependencies.call_attempts,
             random_seed=settings.execution_random_seed,
+            connection_price=configured_model_price(credentials.connection.settings, model),
             tracing=tracing,
         )

@@ -6,6 +6,7 @@ import pytest
 from pydantic import SecretStr
 
 from ragson_sdk.core.call_attempts import CallAttempts
+from ragson_sdk.integrations.litellm.model_catalog import ModelCatalogEntry
 from ragson_sdk.tracing.noop import NoopTracingRuntime
 from ragson_server.application.providers.benchmark_matching import openrouter_model_ids
 from ragson_server.application.providers.call_arguments import build_litellm_arguments
@@ -339,7 +340,9 @@ async def test_live_options_take_the_gateway_catalog_price_over_litellm(mocker):
     server = gateway_with_models({"id": SONNET.model_id, "type": "language"})
     mocker.patch(
         LITELLM_COST_DETAILS_TARGET,
-        return_value={"input_cost_per_token": 0.000099, "max_input_tokens": 200_000},
+        return_value=ModelCatalogEntry(
+            model_id=SONNET.model_id, input_cost_per_token=0.000099, max_input_tokens=200_000
+        ),
     )
 
     (live_option,) = [
