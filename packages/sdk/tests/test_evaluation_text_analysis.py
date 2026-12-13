@@ -11,8 +11,6 @@ from ragson_sdk.evaluation.text_analysis import (
     word_tokens,
 )
 
-CURLY_APOSTROPHE = "\u2019"
-
 
 @pytest.mark.parametrize(
     ("raw_number", "normalized"),
@@ -59,17 +57,28 @@ def test_extract_proper_names_skips_sentence_starts():
 @pytest.mark.parametrize(
     ("answer", "expected"),
     [
-        ("The passages are insufficient to answer this question.", True),
-        ("Los pasajes no contienen información sobre el perro del CFO.", True),
-        (f"The provided passages don{CURLY_APOSTROPHE}t specify the vacation days.", True),
-        (f"The passages name the CFO but don{CURLY_APOSTROPHE}t say his dog's name.", True),
-        (f"I couldn{CURLY_APOSTROPHE}t find the dog's name in the available information.", True),
-        ("Los pasajes no especifican cuántos días de vacaciones tiene.", True),
+        ("This is not covered by the knowledge base.", True),
+        ("this is not covered by the knowledge base", True),
+        ("Esto no está cubierto por la base de conocimiento. [policies/a.md]", True),
+        ("The passages are insufficient to answer this question.", False),
+        ("The policy does not cover contractors; employees get 26 vacation days.", False),
         ("Full-time employees get 26 vacation days.", False),
     ],
 )
-def test_is_refusal_detects_english_and_spanish_refusals(answer, expected):
+def test_is_refusal_matches_only_the_refusal_sentence_of_the_contract(answer, expected):
     assert is_refusal(answer) is expected
+
+
+@pytest.mark.parametrize(
+    ("answer", "expected"),
+    [
+        ("See [policies/a.md] and [tables/costs.xlsx].", ["policies/a.md", "tables/costs.xlsx"]),
+        ("The rate is [Version 2.0] in [notes/plan.pdf].", ["notes/plan.pdf"]),
+        ("Use the brackets [like this] in prose.", []),
+    ],
+)
+def test_extract_cited_paths_matches_any_file_extension(answer, expected):
+    assert extract_cited_paths(answer) == expected
 
 
 def test_detect_language_and_content_tokens_drop_both_stopword_sets():

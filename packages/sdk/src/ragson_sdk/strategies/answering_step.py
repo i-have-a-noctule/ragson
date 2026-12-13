@@ -28,4 +28,4 @@ async def answer_with(
     run.audit_stage(
         answer_stage(ANSWER_STEP_NAME, answer.text, latency_ms=run.last_step_latency_ms)
     )
-    return StrategyOutcome(answer=answer.text, chunks=selected_chunks)
+    return StrategyOutcome(answer=answer.text, chunks=selected_chunks, refused=not selected_chunks)

@@ -959,6 +959,8 @@ class RAGResult(FrozenModel):
     created_at: datetime
     trace_id: str | None = None
     audit: tuple[AuditStage, ...] = ()
+    # True when no passage reached the answer model, so the answer cannot rest on evidence.
+    refused: bool = False
 
 
 class ContextSelection(FrozenModel):
@@ -973,3 +975,4 @@ class ContextSelection(FrozenModel):
 class StrategyOutcome(FrozenModel):
     answer: str
     chunks: tuple[RetrievedChunk, ...]
+    refused: bool = False

@@ -90,7 +90,11 @@ async def answer_with_search_tool(
         {"passages": len(conversation.found_passages), "searches": conversation.searches_made},
     )
     run.audit_stage(answer_stage(ANSWER_STEP_NAME, answer, latency_ms=None))
-    return StrategyOutcome(answer=answer, chunks=conversation.found_passages)
+    return StrategyOutcome(
+        answer=answer,
+        chunks=conversation.found_passages,
+        refused=not conversation.found_passages,
+    )
 
 
 class _SearchToolConversation:

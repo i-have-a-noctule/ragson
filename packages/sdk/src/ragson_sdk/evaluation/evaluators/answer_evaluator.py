@@ -148,7 +148,7 @@ class AnswerEvaluator:
             result=result,
             case=request.case,
             answer_prose=answer_prose,
-            answer_is_refusal=is_refusal(result.answer),
+            answer_is_refusal=result.refused or is_refusal(result.answer),
             unsupported_figures=tuple(
                 unsupported_figures(result.answer, result.query, result.chunks)
             ),

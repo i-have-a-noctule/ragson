@@ -167,3 +167,40 @@ async def test_a_call_to_an_unknown_tool_does_not_use_a_search():
 
     assert result.answer == "Ten days."
     assert sum(1 for stage in result.audit if stage.kind == "tool_call") == 1
+
+
+class EmptyRetriever(TaggedRetriever):
+    @override
+    async def _retrieve(self, request: RetrievalRequest) -> Ranking:
+        return Ranking(candidates=())
+
+
+async def test_an_answer_written_after_a_search_is_not_marked_refused():
+    language_model = FakeLanguageModel()
+    language_model.tool_script = [
+        search_call("1", {"query": "refund days"}),
+        CompletionResult(content="Ten days [policies/refund.md]."),
+    ]
+
+    result = await tool_mode_strategy(language_model, TaggedRetriever()).execute(
+        RAGQuery(query=QUESTION, strategy="simple", knowledge_base_ids=("docs",))
+    )
+
+    assert result.refused is False
+
+
+async def test_an_answer_written_without_any_passage_is_marked_refused():
+    language_model = FakeLanguageModel()
+    language_model.tool_script = [CompletionResult(content="Ten days.")]
+
+    tool_mode = await tool_mode_strategy(language_model, TaggedRetriever()).execute(
+        RAGQuery(query=QUESTION, strategy="simple", knowledge_base_ids=("docs",))
+    )
+    injected = await SimpleRAGStrategy(
+        retriever=EmptyRetriever(),
+        answer_generator=SinglePromptAnswerGenerator(language_model=FakeLanguageModel()),
+        top_k=5,
+    ).execute(RAGQuery(query=QUESTION, strategy="simple", knowledge_base_ids=("docs",)))
+
+    assert (tool_mode.refused, tool_mode.chunks) == (True, ())
+    assert (injected.refused, injected.chunks) == (True, ())

@@ -69,6 +69,7 @@ class RAGStrategy(ModelBackedComponent):
             enrichment=run.enrichment,
             created_at=datetime.now(UTC),
             audit=run.audit_for(query.query),
+            refused=outcome.refused,
         )
 
     @abstractmethod
