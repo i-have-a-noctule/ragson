@@ -20,13 +20,19 @@ class ClientCache[KeyT, ClientT]:
         async with build_lock:
             if key in self._clients:
                 return self._recently_used(key)
-            client = await build()
+            # Before the build: a cancel after it would leave a connected client that nobody closes.
             await self._make_room()
+            client = await build()
             self._clients[key] = client
             return client
 
     async def evict(self, should_evict: Callable[[KeyT], bool]) -> None:
         stale_keys = [key for key in self._clients if should_evict(key)]
+        self._build_locks = {
+            key: lock
+            for key, lock in self._build_locks.items()
+            if lock.locked() or not should_evict(key)
+        }
         for client in [self._clients.pop(stale_key) for stale_key in stale_keys]:
             await self._evicted(client)
 

@@ -20,7 +20,7 @@ from ragson_server.application.connections.schemas import ConnectionDraft
 from ragson_server.application.indexes.errors import IndexBuildInProgressError
 from ragson_server.application.indexes.registry import IndexBuildRegistry
 from ragson_server.application.indexes.schemas import IndexBuild, IndexBuildRequest
-from ragson_server.application.indexes.service import start_index_build
+from ragson_server.application.indexes.service import index_id_for, start_index_build
 from ragson_server.application.indexes.stores import VectorStoreTarget, VectorStoreTargets
 from ragson_server.application.infrastructure.factory import InfrastructureFactory
 from ragson_server.application.infrastructure.resolution import InfrastructureResolver
@@ -229,6 +229,30 @@ async def test_an_index_building_in_one_store_refuses_a_build_in_another(tmp_pat
         )
     release.set()
     await registry.wait_for_running(timeout_seconds=5)
+
+
+async def test_an_index_is_not_built_while_its_delete_still_awaits(tmp_path):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    harness = build_harness(tmp_path)
+    registry = IndexBuildRegistry()
+    request = IndexBuildRequest(chunking=RecursiveChunking(chunk_size=120, chunk_overlap=20))
+
+    with (
+        registry.reserved(
+            DEMO_KNOWLEDGE_BASE_ID, FAKE_EMBEDDINGS_MODEL_NAME, index_id_for(request.chunking)
+        ),
+        pytest.raises(IndexBuildInProgressError),
+    ):
+        start_index_build(
+            DEMO_KNOWLEDGE_BASE_ID,
+            request,
+            harness.pipeline(),
+            registry,
+            harness.knowledge_base_tables,
+            batching=None,
+            target=harness.vector_store_target,
+            leases=ClientLeases(),
+        )
 
 
 async def test_a_failing_vector_store_connection_is_left_out_of_the_listing(tmp_path):

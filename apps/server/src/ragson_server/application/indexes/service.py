@@ -461,14 +461,15 @@ async def delete_index(
     if build_in_target and registry.is_building(knowledge_base_id, embedding_model, index_id):
         raise IndexBuildInProgressError(knowledge_base_id=knowledge_base_id, index_id=index_id)
     collection = collection_name_for(knowledge_base_id, embedding_model, index_id)
-    has_collection = await target.store.describe_collection(collection) is not None
-    if not has_collection and not build_in_target:
-        raise UnknownIndexError(knowledge_base_id=knowledge_base_id, index_id=index_id)
-    if has_collection:
-        await target.store.delete_collection(collection)
-    await lexical_store.delete_collection(target.lexical_collection_for(collection))
-    if build_in_target:
-        registry.forget(knowledge_base_id, embedding_model, index_id)
+    with registry.reserved(knowledge_base_id, embedding_model, index_id):
+        has_collection = await target.store.describe_collection(collection) is not None
+        if not has_collection and not build_in_target:
+            raise UnknownIndexError(knowledge_base_id=knowledge_base_id, index_id=index_id)
+        if has_collection:
+            await target.store.delete_collection(collection)
+        await lexical_store.delete_collection(target.lexical_collection_for(collection))
+        if build_in_target:
+            registry.forget(knowledge_base_id, embedding_model, index_id)
     logger.info(
         "index_deleted",
         knowledge_base_id=knowledge_base_id,
