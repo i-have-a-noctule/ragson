@@ -57,6 +57,7 @@ from ragson_server.application.execution.tuning import ExecutionTuning
 from ragson_server.application.execution.warm_up import start_heavy_import_warm_up
 from ragson_server.application.indexes.checkpoints import AppDatabaseEmbeddingBatchCheckpoints
 from ragson_server.application.indexes.chunk_contexts import AppDatabaseChunkContextCache
+from ragson_server.application.indexes.errors import IndexManagementError
 from ragson_server.application.indexes.registry import IndexBuildRegistry
 from ragson_server.application.indexes.resume import IndexBuildResumption, resume_index_builds
 from ragson_server.application.indexes.schemas import IndexBuildBatching
@@ -81,6 +82,7 @@ from ragson_server.application.infrastructure.switching import (
 from ragson_server.application.jobs.registry import JobRegistry
 from ragson_server.application.jobs.runtime import ConnectionGates
 from ragson_server.application.jobs.schemas import BatchExecution, Experiment
+from ragson_server.application.knowledge_base_drafts.errors import KnowledgeBaseDraftError
 from ragson_server.application.knowledge_base_drafts.legacy_layout import (
     migrate_legacy_knowledge_bases,
 )
@@ -100,7 +102,7 @@ from ragson_server.application.providers.connection_testing import (
     probe_read_only_provider_connections,
 )
 from ragson_server.application.providers.default_reranker import ensure_default_reranker_downloaded
-from ragson_server.application.providers.errors import MissingProviderRoleError
+from ragson_server.application.providers.errors import MissingProviderRoleError, ProviderError
 from ragson_server.application.providers.factory import ProviderFactory
 from ragson_server.application.providers.generation_settings import GenerationSettingsService
 from ragson_server.application.providers.model_verification import ModelVerifier
@@ -131,6 +133,7 @@ from ragson_server.infrastructure.app_database.base import (
     AppDatabaseOpener,
     ExperimentStore,
 )
+from ragson_server.infrastructure.app_database.errors import AppDatabaseError
 from ragson_server.infrastructure.auth.base import AdminAccountStore
 from ragson_server.infrastructure.auth.errors import AdminAccountStoreError
 from ragson_server.infrastructure.auth.password_hasher import BcryptPasswordHasher
@@ -150,6 +153,7 @@ from ragson_server.infrastructure.connections.credentials import (
     discover_infrastructure_environment_connections,
     discover_provider_environment_connections,
 )
+from ragson_server.infrastructure.connections.errors import ConnectionManagementError
 from ragson_server.infrastructure.connections.master_keys import (
     MASTER_KEY_FILE_NAME,
     resolve_master_keys,
@@ -158,7 +162,9 @@ from ragson_server.infrastructure.connections.schemas import DiscoveredConnectio
 from ragson_server.infrastructure.connections.secret_cipher import SecretCipher, build_secret_cipher
 from ragson_server.infrastructure.connections.sqlite.connection_store import SQLiteConnectionStore
 from ragson_server.infrastructure.key_files import read_or_create_key
+from ragson_server.infrastructure.local_models.errors import LocalModelError
 from ragson_server.infrastructure.local_models.local_model_manager import LocalModelManager
+from ragson_server.infrastructure.testsets.errors import TestsetFileError
 from ragson_server.logging_config import configure_logging, get_logger
 from ragson_server.startup_banner import write_startup_banner
 
@@ -172,6 +178,37 @@ OKFLINT_EXECUTABLE = "okflint"
 BOOTSTRAP_GRACEFUL_STOP_TIMEOUT_SECONDS = 10.0
 INDEX_BUILD_GRACEFUL_STOP_TIMEOUT_SECONDS = 10.0
 SESSION_SIGNING_KEY_ENCODING = "utf-8"
+
+# The errors each boot step declares: the step logs them and the server runs without it. Any
+# other error is a bug, so it stops the boot or ends the background task with its traceback.
+STALE_DRAFT_CLEANUP_ERRORS = (OSError,)
+PROVIDER_PREPARATION_ERRORS = (ConnectionManagementError, ProviderError, LocalModelError, OSError)
+INFRASTRUCTURE_PREPARATION_ERRORS = (
+    ConnectionManagementError,
+    InfrastructureError,
+    AppDatabaseError,
+    TestsetFileError,
+    RagSdkError,
+    OSError,
+)
+CONNECTION_TEST_ERRORS = (
+    ConnectionManagementError,
+    ProviderError,
+    InfrastructureError,
+    AppDatabaseError,
+    RagSdkError,
+)
+RERANKER_DOWNLOAD_ERRORS = (ConnectionManagementError, ProviderError, LocalModelError, OSError)
+BACKGROUND_INDEXING_ERRORS = (
+    RagSdkError,
+    ProviderError,
+    InfrastructureError,
+    ConnectionManagementError,
+    AppDatabaseError,
+    KnowledgeBaseDraftError,
+    IndexManagementError,
+    OSError,
+)
 
 
 @lru_cache
@@ -805,7 +842,7 @@ async def _test_read_only_connections(app: FastAPI, stop_requested: asyncio.Even
             factory=overridden_provider(app, get_infrastructure_factory)(),
             stop_requested=stop_requested,
         )
-    except Exception:
+    except CONNECTION_TEST_ERRORS:
         logger.exception("startup_connection_tests_failed")
         return
     logger.info(
@@ -838,7 +875,7 @@ async def _start_default_reranker_download(app: FastAPI) -> None:
             manager=overridden_provider(app, get_local_model_manager)(),
             registry=app.state.local_model_downloads,
         )
-    except Exception:
+    except RERANKER_DOWNLOAD_ERRORS:
         logger.exception("default_reranker_download_failed")
 
 
@@ -936,7 +973,7 @@ async def _run_bootstrap(app: FastAPI, settings: Settings, stop_requested: async
         await _bootstrap(app, settings, stop_requested)
     except KnowledgeBaseBootstrapStoppedError:
         logger.info("bootstrap_stopped")
-    except Exception:
+    except BACKGROUND_INDEXING_ERRORS:
         logger.exception("bootstrap_failed")
         app.state.knowledge_base_bootstrap.fail()
 
@@ -983,7 +1020,7 @@ async def _resume_index_builds(
     try:
         await resume_index_builds(resumption)
     # The resume is a startup convenience: a broken store or provider must not stop the server.
-    except Exception:
+    except BACKGROUND_INDEXING_ERRORS:
         logger.exception("index_build_resume_failed")
 
 
@@ -1057,16 +1094,16 @@ def _set_up_state(app: FastAPI, settings: Settings) -> None:
 async def _prepare_storage(app: FastAPI, settings: Settings) -> None:
     try:
         discard_stale_drafts(settings)
-    except Exception:
+    except STALE_DRAFT_CLEANUP_ERRORS:
         logger.exception("stale_draft_cleanup_failed")
     try:
         await overridden_provider(app, get_connection_store)().prepare()
         await _prepare_providers(app)
-    except Exception:
+    except PROVIDER_PREPARATION_ERRORS:
         logger.exception("provider_preparation_failed")
     try:
         await _prepare_infrastructure(app, settings)
-    except Exception:
+    except INFRASTRUCTURE_PREPARATION_ERRORS:
         logger.exception("infrastructure_preparation_failed")
     await overridden_provider(app, get_model_call_settings_service)().reload()
     await _prepare_admin_setup(app, settings)
