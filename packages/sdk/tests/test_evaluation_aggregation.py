@@ -1,3 +1,5 @@
+import random
+
 import pytest
 
 from ragson_sdk.core.schemas import LatencyComponent
@@ -66,6 +68,86 @@ def test_area_under_roc_curve_and_youden_threshold_on_separable_scores():
     assert area_under_roc_curve([0.9, 0.8], [0.1, 0.2]) == 1.0
     assert area_under_roc_curve([0.5], [0.5]) == 0.5
     assert best_youden_threshold([0.9, 0.8], [0.1, 0.2]) == 0.8
+
+
+def _pairwise_area_under_roc_curve(positives: list[float], negatives: list[float]) -> float:
+    wins = sum(
+        1.0 if positive > negative else 0.5 if positive == negative else 0.0
+        for positive in positives
+        for negative in negatives
+    )
+    return wins / (len(positives) * len(negatives))
+
+
+def _exhaustive_youden_threshold(positives: list[float], negatives: list[float]) -> float:
+    def youden(threshold: float) -> float:
+        return sum(score >= threshold for score in positives) / len(positives) - sum(
+            score >= threshold for score in negatives
+        ) / len(negatives)
+
+    return max(sorted(set(positives) | set(negatives)), key=youden)
+
+
+def test_the_rank_auc_and_the_sweep_threshold_match_the_pairwise_definitions_with_ties():
+    generator = random.Random(RANDOM_SEED)
+    for _ in range(200):
+        positives = [
+            generator.choice([0.0, 0.1, 0.5, 0.7, 1.0]) for _ in range(generator.randint(1, 12))
+        ]
+        negatives = [
+            generator.choice([0.0, 0.2, 0.5, 0.9, 1.0]) for _ in range(generator.randint(1, 12))
+        ]
+
+        assert area_under_roc_curve(positives, negatives) == _pairwise_area_under_roc_curve(
+            positives, negatives
+        )
+        assert best_youden_threshold(positives, negatives) == _exhaustive_youden_threshold(
+            positives, negatives
+        )
+
+
+def test_an_unevaluated_answer_counts_in_latency_and_cost_but_not_in_quality():
+    judged = make_scored_answer(
+        "q1",
+        "simple",
+        correctness=1.0,
+        hallucinated_fraction=0.0,
+        detector_failed=False,
+        latency_ms=100.0,
+        cost_usd=0.002,
+    )
+    unjudged = judged.model_copy(
+        update={"case_id": "q2", "evaluation": None, "latency_ms": 300.0, "cost_usd": 0.004}
+    )
+
+    [scorecard] = build_scorecards(
+        [judged, unjudged], "simple", run_counts={"simple": 2}, random_seed=RANDOM_SEED
+    )
+
+    assert scorecard.metrics["latency_ms"].mean == 200.0
+    assert scorecard.metrics["cost_usd"].mean == pytest.approx(0.003)
+    assert scorecard.metrics["correctness_probability"].sample_count == 1
+    assert scorecard.metrics["gate_pass_rate"].sample_count == 1
+    assert build_calibration([unjudged]) is None
+
+
+def test_the_scorecard_counts_the_answers_whose_rerank_fell_back():
+    answers = [
+        make_scored_answer(
+            f"q{number}",
+            "simple",
+            correctness=1.0,
+            hallucinated_fraction=0.0,
+            detector_failed=False,
+        ).model_copy(update={"used_fallback": number < 2})
+        for number in range(3)
+    ]
+
+    [scorecard] = build_scorecards(
+        answers, "simple", run_counts={"simple": 3}, random_seed=RANDOM_SEED
+    )
+
+    assert scorecard.fallback_runs == 2
 
 
 def test_scorecards_report_paired_difference_against_baseline():

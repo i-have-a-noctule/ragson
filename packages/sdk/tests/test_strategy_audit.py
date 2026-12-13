@@ -5,6 +5,8 @@ from pydantic import JsonValue
 
 from ragson_sdk.answering.generators.single_prompt import SinglePromptAnswerGenerator
 from ragson_sdk.chunks.schemas import RetrievedChunk
+from ragson_sdk.core.schemas import ModelUsage
+from ragson_sdk.core.usage_recording import recording_usage
 from ragson_sdk.language_models.schemas import CompletionResult, ToolCall, ToolSpec
 from ragson_sdk.reranking.schemas import RerankerName, RerankResult, RerankStatus
 from ragson_sdk.retrieval.schemas import (
@@ -153,6 +155,38 @@ def test_a_rerank_records_the_rank_each_passage_had_before():
         (2, 1, False),
         (3, 2, False),
     ]
+
+
+def test_a_rerank_fallback_is_kept_on_the_run():
+    run = fresh_run()
+    run.record_retrieval(hybrid_retrieval())
+    candidates = (passage("refund", 0.9), passage("payments", 0.5))
+
+    run.record_reranking(
+        "rerank.cross_encoder",
+        RerankResult(
+            reranker=RerankerName.CROSS_ENCODER,
+            model="cross",
+            status=RerankStatus.FALLBACK,
+            error="model unreachable",
+            chunks=candidates,
+            candidates=candidates,
+        ),
+        candidates,
+        {},
+    )
+
+    assert run.fallbacks == ("rerank.cross_encoder: model unreachable",)
+
+
+def test_a_run_reports_its_usage_to_the_recorder_as_it_spends_it():
+    run = fresh_run()
+    with recording_usage() as recorder:
+        run.add_usage(ModelUsage(prompt_tokens=10, completion_tokens=2, cost_usd=0.25))
+        run.add_usage(ModelUsage(prompt_tokens=5, cost_usd=0.5))
+
+    assert recorder.total.prompt_tokens == 15
+    assert recorder.total.cost_usd == 0.75
 
 
 async def test_selection_names_what_each_step_dropped_and_why():

@@ -17,6 +17,7 @@ from ragson_sdk.evaluation.schemas import (
     AnswerEvaluation,
     AnswerEvaluationRequest,
     AnswerJudgmentRequest,
+    ContextSimilarity,
     EvaluationEvidence,
     HallucinationDetectionRequest,
     HallucinationDetectionResult,
@@ -58,7 +59,9 @@ def _cosine_similarity(first: EmbeddingVector, second: EmbeddingVector) -> float
 
 
 def _highest_similarity(question: EmbeddingVector, vectors: Sequence[EmbeddingVector]) -> float:
-    return max(_cosine_similarity(question, vector) for vector in vectors)
+    # A cosine is in [-1, 1], and a score is in [0, 1]: an opposite passage is as useless as none.
+    highest = max(_cosine_similarity(question, vector) for vector in vectors)
+    return min(max(highest, 0.0), 1.0)
 
 
 def _reference_free_metrics(
@@ -146,7 +149,7 @@ class AnswerEvaluator:
         answer_prose: str,
         judge_outcome: JudgeOutcome,
         hallucination: HallucinationDetectionResult | None,
-        context_similarity: float | None,
+        context_similarity: ContextSimilarity | None,
         collection_errors: Sequence[str],
     ) -> AnswerEvaluation:
         result = request.result
@@ -159,7 +162,7 @@ class AnswerEvaluator:
                 unsupported_figures(result.answer, result.query, result.passages_read())
             ),
             hallucination=hallucination,
-            context_similarity=context_similarity,
+            context_similarity=context_similarity.value if context_similarity else None,
             judgment=judge_outcome.judgment,
             judgment_error=judge_outcome.error,
         )
@@ -179,6 +182,7 @@ class AnswerEvaluator:
             if metric_value.reason is not None
         }
         gates = tuple(gate.check(evidence) for gate in self._gates)
+        judgment = judge_outcome.judgment
         return AnswerEvaluation(
             passed=all(gate.status != "failed" for gate in gates),
             gates=gates,
@@ -189,7 +193,10 @@ class AnswerEvaluator:
             evaluation_errors=(*collection_errors, *metric_errors.values()),
             metric_errors=metric_errors,
             metric_reasons=metric_reasons,
-            judge_usage=judge_outcome.judgment.usage if judge_outcome.judgment else None,
+            judge_usage=judgment.usage if judgment else None,
+            judge_model=self._judge.model_name if judgment and self._judge else None,
+            judge_prompt_version=judgment.prompt_version if judgment else None,
+            context_similarity_usage=context_similarity.usage if context_similarity else None,
         )
 
     def judge_identity_for(self, prompts: Sequence[JudgePrompt]) -> JudgeIdentity | None:
@@ -266,7 +273,7 @@ class AnswerEvaluator:
 
     async def _context_similarity(
         self, result: RAGResult, collection_errors: list[str]
-    ) -> float | None:
+    ) -> ContextSimilarity | None:
         if not result.chunks:
             return None
         try:
@@ -277,7 +284,7 @@ class AnswerEvaluator:
 
     async def _question_context_similarity(
         self, question: str, chunks: Sequence[RetrievedChunk]
-    ) -> float:
+    ) -> ContextSimilarity:
         question_embedding = await self._embedding_model.embed(
             EmbeddingRequest(texts=(question,), input_type="query")
         )
@@ -287,9 +294,12 @@ class AnswerEvaluator:
                 input_type="document",
             )
         )
-        return await run_blocking(
+        similarity = await run_blocking(
             BlockingPool.FILES_AND_CPU,
             _highest_similarity,
             question_embedding.vectors[0],
             chunk_embeddings.vectors,
+        )
+        return ContextSimilarity(
+            value=similarity, usage=question_embedding.usage.plus(chunk_embeddings.usage)
         )

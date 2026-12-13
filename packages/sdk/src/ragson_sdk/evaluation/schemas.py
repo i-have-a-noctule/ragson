@@ -127,6 +127,11 @@ class JudgeOutcome(FrozenModel):
     error: str | None = None
 
 
+class ContextSimilarity(FrozenModel):
+    value: Score
+    usage: ModelUsage = ModelUsage()
+
+
 class EvaluationEvidence(FrozenModel):
     result: RAGResult
     case: EvaluationCase | None = None
@@ -188,6 +193,9 @@ class AnswerEvaluation(FrozenModel):
     metric_errors: dict[MetricName, str] = Field(default_factory=dict[MetricName, str])
     metric_reasons: dict[MetricName, str] = Field(default_factory=dict[MetricName, str])
     judge_usage: ModelUsage | None = None
+    judge_model: str | None = None
+    judge_prompt_version: str | None = None
+    context_similarity_usage: ModelUsage | None = None
     custom_metrics: dict[CustomMetricKey, float | None] = Field(
         default_factory=dict[CustomMetricKey, float | None]
     )
@@ -228,6 +236,7 @@ class StrategyScorecard(FrozenModel):
     by_category: dict[str, dict[ScorecardMetric, MetricSummary]] = Field(
         default_factory=dict[str, dict[ScorecardMetric, MetricSummary]]
     )
+    fallback_runs: int = 0
 
 
 class GateCalibration(FrozenModel):
@@ -257,7 +266,8 @@ class ScoredAnswer(FrozenModel):
     contender_id: str
     strategy: StrategyName
     index_id: str
-    evaluation: AnswerEvaluation
+    # None for an answer that could not be evaluated: it still counts in latency and cost.
+    evaluation: AnswerEvaluation | None
     latency_ms: float
     total_tokens: int
     cost_usd: float | None = None
@@ -265,6 +275,7 @@ class ScoredAnswer(FrozenModel):
         default_factory=dict[LatencyComponent, float]
     )
     category: str | None = None
+    used_fallback: bool = False
 
 
 class EvaluatorVariables(FrozenModel):

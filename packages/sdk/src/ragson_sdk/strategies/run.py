@@ -7,8 +7,9 @@ from pydantic import JsonValue
 from ragson_sdk.chunks.schemas import RetrievedChunk
 from ragson_sdk.core.latency import LATENCY_DECIMAL_PLACES, MILLISECONDS_PER_SECOND
 from ragson_sdk.core.schemas import JsonObject, ModelUsage, TokenUsage
+from ragson_sdk.core.usage_recording import record_usage
 from ragson_sdk.query_enrichment.schemas import EnrichmentOutcome
-from ragson_sdk.reranking.schemas import RerankResult
+from ragson_sdk.reranking.schemas import RerankResult, RerankStatus
 from ragson_sdk.retrieval.schemas import (
     EnrichmentDetails,
     FusionDetails,
@@ -62,6 +63,7 @@ class StrategyRun:
         self._enrichment: EnrichmentSummary | None = None
         self._audit: list[AuditStage] = []
         self._ranks_before: dict[str, int] = {}
+        self._fallbacks: list[str] = []
 
     @contextmanager
     def stage(self, step_name: str, *, input: JsonValue = None) -> Generator[RunStage, None, None]:
@@ -98,6 +100,7 @@ class StrategyRun:
 
     def add_usage(self, usage: ModelUsage) -> None:
         self._usage = self._usage.plus(usage)
+        record_usage(usage)
 
     def record_retrieval(self, result: RetrievalResult) -> None:
         self._ranks_before = {}
@@ -141,6 +144,8 @@ class StrategyRun:
         )
         self.audit_ranked_stage("rerank", result.candidates, kept=selected, note=result.error)
         self.add_usage(result.usage)
+        if result.status is RerankStatus.FALLBACK:
+            self._fallbacks.append(f"{step_name}: {result.error}")
 
     def audit_stage(self, stage: AuditStage) -> None:
         self._audit.append(stage)
@@ -183,6 +188,10 @@ class StrategyRun:
     @property
     def enrichment(self) -> EnrichmentSummary | None:
         return self._enrichment
+
+    @property
+    def fallbacks(self) -> tuple[str, ...]:
+        return tuple(self._fallbacks)
 
     @property
     def steps(self) -> tuple[TraceStep, ...]:

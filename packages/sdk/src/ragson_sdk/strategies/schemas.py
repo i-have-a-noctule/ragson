@@ -992,6 +992,8 @@ class RAGResult(FrozenModel):
     audit: tuple[AuditStage, ...] = ()
     # True when no passage reached the answer model, so the answer cannot rest on evidence.
     refused: bool = False
+    # One line per rerank stage that kept the original order because the reranker failed.
+    fallbacks: tuple[str, ...] = ()
 
     def passages_read(self) -> tuple[RetrievedChunk, ...]:
         """Every passage the answer model read: the ranked chunks, then the tool reads."""

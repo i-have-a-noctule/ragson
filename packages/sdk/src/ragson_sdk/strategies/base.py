@@ -71,6 +71,7 @@ class RAGStrategy(ModelBackedComponent):
             created_at=datetime.now(UTC),
             audit=run.audit_for(query.query),
             refused=outcome.refused,
+            fallbacks=run.fallbacks,
         )
 
     @abstractmethod
