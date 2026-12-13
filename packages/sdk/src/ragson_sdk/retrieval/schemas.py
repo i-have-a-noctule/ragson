@@ -8,7 +8,7 @@ from ragson_sdk.core.schemas import DEFAULT_INDEX_ID, FrozenModel, ModelUsage
 from ragson_sdk.fusion.schemas import RankFusionName
 from ragson_sdk.query_enrichment.schemas import EnrichmentOutcome
 
-DEFAULT_GRAPH_SEED_CHUNK_COUNT = 5
+DEFAULT_GRAPH_SEED_CHUNK_COUNT = 4
 DEFAULT_GRAPH_MAX_HOPS = 1
 DEFAULT_GRAPH_NEIGHBOR_SCORE_DECAY = 0.5
 
