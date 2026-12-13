@@ -30,6 +30,8 @@ async def _copy_all[CopiedRecord](
 
 
 async def copy_app_data(source: AppDatabase, target: AppDatabase) -> AppDataCopyCounts:
+    # The vector stores stay when the database changes, so their default indexes follow them.
+    await _copy_all(await source.default_indexes.list_all(), target.default_indexes.save)
     return AppDataCopyCounts(
         testsets_copied=await _copy_stream(source.testsets.iter_all(), target.testsets.save),
         experiments_copied=await _copy_stream(

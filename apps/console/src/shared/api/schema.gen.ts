@@ -7839,7 +7839,7 @@ export interface operations {
     make_knowledge_base_index_default_knowledge_bases__knowledge_base_id__indexes__index_id__default_post: {
         parameters: {
             query?: {
-                embedding_connection_id?: string | null;
+                /** @description The embedding model the index was built with; the Embedding role model if left out. */
                 embedding_model?: string | null;
                 vector_store_connection_id?: string | null;
             };

@@ -129,6 +129,15 @@ JUDGE_PROMPTS = Table(
     Column("updated_at", Text, nullable=False),
 )
 
+DEFAULT_INDEXES = Table(
+    "default_indexes",
+    METADATA,
+    Column("knowledge_base_id", Text, primary_key=True),
+    Column("vector_store_connection_id", Text, nullable=False),
+    Column("embedding_model", Text, nullable=False),
+    Column("updated_at", Text, nullable=False),
+)
+
 CHUNK_CONTEXTS = Table(
     "chunk_contexts",
     METADATA,

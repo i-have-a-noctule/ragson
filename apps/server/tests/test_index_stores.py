@@ -172,7 +172,7 @@ async def test_a_delete_in_one_store_leaves_the_same_index_in_the_other_store_re
     ]
 
 
-async def test_only_the_active_store_takes_a_default_index(tmp_path):
+async def test_any_store_takes_the_default_index_but_only_the_active_store_rebuilds_it(tmp_path):
     client, _, _ = await make_two_store_client(tmp_path)
     with client:
         index_id = build_index(client, SECOND_VECTOR_STORE_CONNECTION_ID)["index_id"]
@@ -192,8 +192,14 @@ async def test_only_the_active_store_takes_a_default_index(tmp_path):
             INDEXES_PATH,
             json={"chunking": RECURSIVE_CHUNKING, "vector_store_connection_id": "env:nowhere"},
         )
+        indexes = client.get(INDEXES_PATH, params={"every_embedding_model": True}).json()
 
-    assert promoted.status_code == 409
+    assert promoted.status_code == 204, promoted.text
+    assert [
+        (index["vector_store_connection_id"], index["index_id"])
+        for index in indexes
+        if index["is_default"]
+    ] == [(SECOND_VECTOR_STORE_CONNECTION_ID, "default")]
     assert replacing.status_code == 409
     assert unknown_store.status_code == 422
 

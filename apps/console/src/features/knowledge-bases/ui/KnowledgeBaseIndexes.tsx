@@ -17,7 +17,7 @@ import {
 	TrashIcon,
 } from "@/shared/ui/icons";
 import { StatusPill } from "@/shared/ui/StatusPill";
-import { describeIndex } from "../model/chunkers";
+import { DEFAULT_INDEX_ID, describeIndex } from "../model/chunkers";
 import {
 	canMakeDefault,
 	indexRowKey,
@@ -98,10 +98,14 @@ interface KnowledgeBaseIndexesProps {
 
 /** The default index stays, and a building index cannot be deleted until it finishes. */
 const isDeletable = (index: IndexInfo) =>
-	!index.is_default && index.status !== "building";
+	!index.is_default &&
+	index.index_id !== DEFAULT_INDEX_ID &&
+	index.status !== "building";
 
 function undeletableReasonOf(index: IndexInfo): string | undefined {
 	if (index.is_default) return "Make another index the default to remove it.";
+	if (index.index_id === DEFAULT_INDEX_ID)
+		return "A default index cannot be deleted; rebuild it instead.";
 	if (index.status === "building")
 		return "An index that is building cannot be deleted.";
 	return undefined;

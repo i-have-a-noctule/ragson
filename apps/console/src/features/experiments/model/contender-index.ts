@@ -1,6 +1,6 @@
-import type { IndexInfo } from "@/features/knowledge-bases";
+import { DEFAULT_INDEX_ID, type IndexInfo } from "@/features/knowledge-bases";
 import type { ProviderSelection } from "@/features/providers";
-import type { ContenderDraft } from "./contender-draft";
+import { type ContenderDraft, changesIndex } from "./contender-draft";
 
 interface EmbeddingConnection {
 	connection_id: string;
@@ -20,6 +20,8 @@ export interface ContenderIndexChoice {
 	vectorStoreConnectionId: string;
 	vectorStoreName: string;
 	inDefaultVectorStore: boolean;
+	/** The default index of the knowledge base, which a contender that picks no index searches. */
+	isDefault: boolean;
 	chunks: number;
 	/** The embedding the contender sends: null keeps the shared model, undefined means no connection serves it. */
 	embedding: ProviderSelection | null | undefined;
@@ -44,13 +46,20 @@ export const contenderEmbeddingModel = (
 ): string | null =>
 	contender.embeddingModel?.model.trim() || sharedEmbedding?.model || null;
 
+/**
+ * A `default` index that is not the default of the knowledge base names its model even when it is
+ * the shared one: with no embedding the server would search the default index instead.
+ */
 function embeddingSelectionFor(
+	index: IndexInfo,
 	embeddingModel: string,
-	providerType: string | null | undefined,
 	sharedEmbedding: ProviderSelection | null,
 	connections: readonly EmbeddingConnection[],
 ): ProviderSelection | null | undefined {
-	if (embeddingModel === sharedEmbedding?.model) return null;
+	const isOtherDefault =
+		index.index_id === DEFAULT_INDEX_ID && !index.is_default;
+	if (embeddingModel === sharedEmbedding?.model && !isOtherDefault) return null;
+	const providerType = index.embedding_provider_type;
 	const candidates = connections.filter(
 		(connection) =>
 			connection.provider_type === providerType &&
@@ -85,10 +94,11 @@ export function contenderIndexChoices(
 						vectorStoreConnectionId: index.vector_store_connection_id,
 						vectorStoreName: index.vector_store_name,
 						inDefaultVectorStore: index.in_default_vector_store,
+						isDefault: index.is_default,
 						chunks: index.chunks,
 						embedding: embeddingSelectionFor(
+							index,
 							index.embedding_model,
-							index.embedding_provider_type,
 							sharedEmbedding,
 							connections,
 						),
@@ -104,12 +114,17 @@ export function contenderIndexChoices(
 	];
 }
 
-/** The choice a contender holds: no store of its own means the default vector store. */
+/**
+ * The choice a contender holds: no index of its own means the default index of the knowledge
+ * base, whatever its model and store; no store of its own means the default vector store.
+ */
 export function contenderIndexValue(
 	contender: ContenderDraft,
 	embeddingModel: string,
 	choices: readonly ContenderIndexChoice[],
 ): string {
+	const defaultChoice = choices.find((choice) => choice.isDefault);
+	if (defaultChoice && !changesIndex(contender)) return defaultChoice.value;
 	const defaultStoreId =
 		choices.find((choice) => choice.inDefaultVectorStore)
 			?.vectorStoreConnectionId ?? "";
@@ -120,17 +135,26 @@ export function contenderIndexValue(
 	);
 }
 
+/** The default index goes back to no choice, so the server searches it with its own model and store. */
 export const withIndexChoice = (
 	contender: ContenderDraft,
 	choice: ContenderIndexChoice,
-): ContenderDraft => ({
-	...contender,
-	indexId: choice.indexId,
-	embeddingModel: choice.embedding ?? null,
-	vectorStore: choice.inDefaultVectorStore
-		? null
+): ContenderDraft =>
+	choice.isDefault
+		? {
+				...contender,
+				indexId: DEFAULT_INDEX_ID,
+				embeddingModel: null,
+				vectorStore: null,
+			}
 		: {
-				connectionId: choice.vectorStoreConnectionId,
-				name: choice.vectorStoreName,
-			},
-});
+				...contender,
+				indexId: choice.indexId,
+				embeddingModel: choice.embedding ?? null,
+				vectorStore: choice.inDefaultVectorStore
+					? null
+					: {
+							connectionId: choice.vectorStoreConnectionId,
+							name: choice.vectorStoreName,
+						},
+			};

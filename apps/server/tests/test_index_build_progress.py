@@ -40,7 +40,11 @@ async def test_a_building_index_lists_its_progress():
     registry.track(build, wait_until(release))
 
     [index] = await index_service.list_indexes(
-        DEMO_KNOWLEDGE_BASE_ID, fake_vector_store_target(), FAKE_EMBEDDINGS_MODEL_NAME, registry
+        DEMO_KNOWLEDGE_BASE_ID,
+        fake_vector_store_target(),
+        FAKE_EMBEDDINGS_MODEL_NAME,
+        registry,
+        default_embedding_model=FAKE_EMBEDDINGS_MODEL_NAME,
     )
     release.set()
 

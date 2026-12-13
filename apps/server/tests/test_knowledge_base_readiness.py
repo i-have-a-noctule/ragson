@@ -8,6 +8,7 @@ from ragson_server.application.indexes.schemas import IndexStatus
 from ragson_server.application.indexes.service import list_indexes
 from ragson_server.application.knowledge_bases.errors import KnowledgeBaseNotIngestedError
 from ragson_server.application.knowledge_bases.service import (
+    DefaultIndexReading,
     ensure_knowledge_bases_ready,
     knowledge_base_infos,
 )
@@ -42,13 +43,20 @@ async def test_a_collection_still_being_ingested_is_reported_as_not_ready(tmp_pa
     with pytest.raises(KnowledgeBaseNotIngestedError):
         await ensure_demo_ready(harness)
     (info,) = await knowledge_base_infos(
-        harness.settings, harness.vector_store, FAKE_EMBEDDINGS_MODEL_NAME
+        harness.settings,
+        DefaultIndexReading(
+            targets=[harness.vector_store_target],
+            defaults=harness.default_indexes,
+            requested_embedding_model=None,
+            current_embedding_model=FAKE_EMBEDDINGS_MODEL_NAME,
+        ),
     )
     (default_index,) = await list_indexes(
         DEMO_KNOWLEDGE_BASE_ID,
         harness.vector_store_target,
         FAKE_EMBEDDINGS_MODEL_NAME,
         IndexBuildRegistry(),
+        default_embedding_model=FAKE_EMBEDDINGS_MODEL_NAME,
     )
 
     assert info.ingested is False
@@ -68,6 +76,7 @@ async def test_an_index_marked_building_by_an_incremental_ingestion_is_not_ready
         harness.vector_store_target,
         FAKE_EMBEDDINGS_MODEL_NAME,
         IndexBuildRegistry(),
+        default_embedding_model=FAKE_EMBEDDINGS_MODEL_NAME,
     )
 
     assert raised.value.knowledge_base_id == DEMO_KNOWLEDGE_BASE_ID

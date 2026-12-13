@@ -21,6 +21,10 @@ from ragson_sdk.strategies.errors import EnrichmentUnsupportedError, StrategyUna
 from ragson_sdk.strategies.schemas import StrategyName, StrategyParameterSet
 from ragson_sdk.vector_stores.base import VectorStore
 from ragson_sdk.vector_stores.errors import VectorStoreError
+from ragson_server.application.indexes.defaults import DefaultIndexes, default_index_search
+from ragson_server.application.indexes.errors import DefaultIndexesDifferError
+from ragson_server.application.indexes.schemas import DefaultIndexSearch
+from ragson_server.application.indexes.stores import VectorStoreTargets
 from ragson_server.application.infrastructure.errors import (
     InfrastructureKindMismatchError,
     InfrastructureUnavailableError,
@@ -30,6 +34,7 @@ from ragson_server.application.knowledge_bases.errors import KnowledgeBaseNotIng
 from ragson_server.application.knowledge_bases.service import ensure_knowledge_bases_ready
 from ragson_server.application.providers.errors import (
     CapabilityNotEnabledError,
+    MissingEmbeddingConnectionError,
     MissingProviderRoleError,
     ModelCannotCallToolsError,
     ModelNotFoundError,
@@ -78,9 +83,15 @@ INVALID_PROVIDER_SELECTION_ERRORS = (
     ModelNotFoundError,
 )
 UNAVAILABLE_PROVIDER_ERRORS = (
+    MissingEmbeddingConnectionError,
     SecretsStorageUnavailableError,
     LocalModelNotDownloadedError,
     ModelUnavailableError,
+)
+DEFAULT_EMBEDDING_FAILURES = (
+    *INVALID_PROVIDER_SELECTION_ERRORS,
+    *UNAVAILABLE_PROVIDER_ERRORS,
+    SecretDecryptionError,
 )
 SECRET_DECRYPTION_DETAIL = (
     "stored provider secrets cannot be decrypted; check PROVIDER_SECRETS_MASTER_KEYS"
@@ -116,6 +127,33 @@ async def resolve_embedding_or_http(
 ) -> ResolvedRoleKey:
     with provider_selection_errors_to_http():
         return await resolver.resolve_embedding(selection)
+
+
+async def role_embedding_model_or_none(resolver: ProviderSelectionResolver) -> str | None:
+    try:
+        return (await resolver.resolve_embedding(None)).model
+    except DEFAULT_EMBEDDING_FAILURES:
+        return None
+
+
+async def default_index_search_or_http(
+    knowledge_base_ids: Sequence[str],
+    targets: VectorStoreTargets,
+    defaults: DefaultIndexes,
+    resolver: ProviderSelectionResolver,
+) -> DefaultIndexSearch | None:
+    """The store and embedding of the default index of the knowledge bases."""
+    try:
+        with provider_selection_errors_to_http():
+            return await default_index_search(
+                knowledge_base_ids,
+                await targets.every_target(),
+                defaults,
+                resolver,
+                current_embedding_model=await role_embedding_model_or_none(resolver),
+            )
+    except DefaultIndexesDifferError as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
 
 
 async def ensure_knowledge_bases_ready_or_http(

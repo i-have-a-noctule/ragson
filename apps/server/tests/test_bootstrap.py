@@ -76,6 +76,8 @@ async def test_bootstrap_ingests_all_knowledge_bases(tmp_path):
         harness.graph_store,
         harness.lexical_store,
         tables=harness.knowledge_base_tables,
+        default_indexes=harness.default_indexes,
+        vector_store_targets=[harness.vector_store_target],
     )
 
     assert summary.ingested == (DEMO_KNOWLEDGE_BASE_ID, "second_kb")
@@ -97,6 +99,8 @@ async def test_bootstrap_rebuilds_on_embedding_model_mismatch(tmp_path):
         harness.graph_store,
         harness.lexical_store,
         tables=harness.knowledge_base_tables,
+        default_indexes=harness.default_indexes,
+        vector_store_targets=[harness.vector_store_target],
     )
     chunk_count_before = len(harness.vector_store.chunks_in(DEMO_COLLECTION))
     stored = harness.vector_store.collections[DEMO_COLLECTION]
@@ -110,6 +114,8 @@ async def test_bootstrap_rebuilds_on_embedding_model_mismatch(tmp_path):
         harness.graph_store,
         harness.lexical_store,
         tables=harness.knowledge_base_tables,
+        default_indexes=harness.default_indexes,
+        vector_store_targets=[harness.vector_store_target],
     )
 
     assert summary.rebuilt == (DEMO_KNOWLEDGE_BASE_ID,)
@@ -134,6 +140,8 @@ async def test_bootstrap_continues_when_one_knowledge_base_fails(tmp_path):
         harness.graph_store,
         harness.lexical_store,
         tables=harness.knowledge_base_tables,
+        default_indexes=harness.default_indexes,
+        vector_store_targets=[harness.vector_store_target],
     )
 
     assert summary.ingested == (DEMO_KNOWLEDGE_BASE_ID,)
@@ -147,7 +155,9 @@ async def test_bootstrap_prunes_ghost_collections_and_preserves_other_models(tmp
     await harness.vector_store.upsert(
         empty_collection_with_manifest("knowledge_base_ghost", "old-model")
     )
-    other_model_collection = collection_name_for(DEMO_KNOWLEDGE_BASE_ID, "other-embedding-model")
+    other_model_collection = collection_name_for(
+        DEMO_KNOWLEDGE_BASE_ID, "other-embedding-model", "whole-doc"
+    )
     await harness.vector_store.upsert(
         empty_collection_with_manifest(other_model_collection, "other-embedding-model")
     )
@@ -176,6 +186,8 @@ async def test_bootstrap_prunes_ghost_collections_and_preserves_other_models(tmp
         harness.graph_store,
         harness.lexical_store,
         tables=harness.knowledge_base_tables,
+        default_indexes=harness.default_indexes,
+        vector_store_targets=[harness.vector_store_target],
     )
 
     assert summary.pruned_collections == ("knowledge_base_ghost",)
@@ -206,6 +218,8 @@ async def test_bootstrap_survives_store_listing_failure(tmp_path):
         harness.graph_store,
         harness.lexical_store,
         tables=harness.knowledge_base_tables,
+        default_indexes=harness.default_indexes,
+        vector_store_targets=[harness.vector_store_target],
     )
 
     assert summary.ingested == (DEMO_KNOWLEDGE_BASE_ID,)
@@ -225,6 +239,8 @@ async def test_bootstrap_syncs_new_and_modified_documents_incrementally(tmp_path
         harness.graph_store,
         harness.lexical_store,
         tables=harness.knowledge_base_tables,
+        default_indexes=harness.default_indexes,
+        vector_store_targets=[harness.vector_store_target],
     )
     calls_before = counting_embedding_model.document_batches
     hashes_before = stored_hashes(harness.vector_store)
@@ -248,6 +264,8 @@ async def test_bootstrap_syncs_new_and_modified_documents_incrementally(tmp_path
         harness.graph_store,
         harness.lexical_store,
         tables=harness.knowledge_base_tables,
+        default_indexes=harness.default_indexes,
+        vector_store_targets=[harness.vector_store_target],
     )
 
     hashes_after = stored_hashes(harness.vector_store)
@@ -278,6 +296,8 @@ async def test_bootstrap_prunes_deleted_document(tmp_path):
         harness.graph_store,
         harness.lexical_store,
         tables=harness.knowledge_base_tables,
+        default_indexes=harness.default_indexes,
+        vector_store_targets=[harness.vector_store_target],
     )
     calls_before = counting_embedding_model.document_batches
 
@@ -289,6 +309,8 @@ async def test_bootstrap_prunes_deleted_document(tmp_path):
         harness.graph_store,
         harness.lexical_store,
         tables=harness.knowledge_base_tables,
+        default_indexes=harness.default_indexes,
+        vector_store_targets=[harness.vector_store_target],
     )
 
     stored_paths = {chunk.concept_path for chunk in harness.vector_store.chunks_in(DEMO_COLLECTION)}
@@ -316,6 +338,8 @@ async def test_a_stop_request_ends_the_bootstrap_instead_of_failing_a_knowledge_
             harness.graph_store,
             harness.lexical_store,
             tables=harness.knowledge_base_tables,
+            default_indexes=harness.default_indexes,
+            vector_store_targets=[harness.vector_store_target],
             stop_requested=stop_requested,
         )
 

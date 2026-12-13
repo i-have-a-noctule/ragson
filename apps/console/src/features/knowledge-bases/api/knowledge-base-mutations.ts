@@ -1,9 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import type { ProviderSelection } from "@/features/providers";
 import { api, dataOf } from "@/shared/api/client";
 import type {
 	IndexBuildRequest,
+	IndexInfo,
 	IndexReference,
 	KnowledgeBaseDetails,
 } from "../model/knowledge-base-types";
@@ -35,15 +35,6 @@ export function useBuildIndex() {
 	});
 }
 
-function embeddingQuery(embedding: ProviderSelection | null) {
-	return embedding
-		? {
-				embedding_connection_id: embedding.connection_id,
-				embedding_model: embedding.model,
-			}
-		: {};
-}
-
 export function useUpdateKnowledgeBaseDetails() {
 	const invalidateKnowledgeBases = useInvalidateKnowledgeBases();
 	return useMutation({
@@ -67,25 +58,18 @@ export function useUpdateKnowledgeBaseDetails() {
 export function useMakeDefaultIndex() {
 	const invalidateKnowledgeBases = useInvalidateKnowledgeBases();
 	return useMutation({
-		mutationFn: async ({
-			knowledgeBaseId,
-			indexId,
-			embedding,
-			vectorStoreConnectionId,
-		}: {
-			knowledgeBaseId: string;
-			indexId: string;
-			embedding: ProviderSelection | null;
-			vectorStoreConnectionId: string;
-		}) => {
+		mutationFn: async (index: IndexInfo) => {
 			await api.POST(
 				"/knowledge-bases/{knowledge_base_id}/indexes/{index_id}/default",
 				{
 					params: {
-						path: { knowledge_base_id: knowledgeBaseId, index_id: indexId },
+						path: {
+							knowledge_base_id: index.knowledge_base_id,
+							index_id: index.index_id,
+						},
 						query: {
-							...embeddingQuery(embedding),
-							vector_store_connection_id: vectorStoreConnectionId,
+							embedding_model: index.embedding_model,
+							vector_store_connection_id: index.vector_store_connection_id,
 						},
 					},
 				},

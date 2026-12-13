@@ -308,11 +308,16 @@ class IngestionPipeline:
             else None
         )
         self._chunk_context_writer = chunk_context_writer
+        self._vector_store_connection_id = vector_store_connection_id
         self._prepared_chunking: PreparedChunking | None = None
 
     @property
     def embedding_model_name(self) -> str:
         return self._embedding_model.model_name
+
+    @property
+    def vector_store_connection_id(self) -> str:
+        return self._vector_store_connection_id
 
     def ensure_can_embed(self, chunking: ChunkingConfig) -> None:
         """Runs before anything is deleted, so a refused model leaves the old index in place."""

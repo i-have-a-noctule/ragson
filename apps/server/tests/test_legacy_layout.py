@@ -182,6 +182,8 @@ async def test_the_boot_rebuilds_the_default_index_of_a_migrated_knowledge_base(
         harness.graph_store,
         harness.lexical_store,
         tables=harness.knowledge_base_tables,
+        default_indexes=harness.default_indexes,
+        vector_store_targets=[harness.vector_store_target],
         rebuild_knowledge_base_ids=migrated,
     )
 

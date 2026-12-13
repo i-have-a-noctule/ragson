@@ -7,7 +7,7 @@ from ragson_sdk.vector_stores.naming import collection_name_for
 from ragson_sdk.vector_stores.schemas import CollectionManifest, VectorUpsertRequest
 from ragson_server.application.indexes import service as index_service
 from ragson_server.application.indexes.registry import IndexBuildRegistry
-from tests.conftest import fake_vector_store_target
+from tests.conftest import build_harness, fake_vector_store_target
 
 KNOWLEDGE_BASE_ID = "handbook"
 SMALL_MODEL = "text-embedding-3-small"
@@ -39,7 +39,7 @@ async def store_index(
     )
 
 
-async def test_the_listing_of_every_embedding_model_names_each_index_with_its_model():
+async def test_the_listing_of_every_embedding_model_names_each_index_with_its_model(tmp_path):
     vector_store = FakeVectorStore()
     await store_index(vector_store, KNOWLEDGE_BASE_ID, SMALL_MODEL, DEFAULT_INDEX_ID)
     await store_index(vector_store, KNOWLEDGE_BASE_ID, SMALL_MODEL, "recursive-120-20")
@@ -50,6 +50,7 @@ async def test_the_listing_of_every_embedding_model_names_each_index_with_its_mo
         KNOWLEDGE_BASE_ID,
         [fake_vector_store_target(vector_store)],
         IndexBuildRegistry(),
+        defaults=build_harness(tmp_path).default_indexes,
         current_embedding_model=SMALL_MODEL,
     )
 
@@ -60,3 +61,4 @@ async def test_the_listing_of_every_embedding_model_names_each_index_with_its_mo
     ]
     assert {index.embedding_provider_type for index in indexes} == {"openai"}
     assert [index.uses_current_embedding_model for index in indexes] == [False, True, True]
+    assert [index.is_default for index in indexes] == [False, True, False]

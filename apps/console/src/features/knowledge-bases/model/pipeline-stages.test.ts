@@ -66,6 +66,37 @@ describe("knowledgeBaseState", () => {
 	});
 });
 
+describe("the default index", () => {
+	const named = index({ index_id: "recursive-500-200", is_default: false });
+
+	test("ready indexes without a default need attention, and say why", () => {
+		const indexes = [named];
+
+		expect(knowledgeBaseState(knowledgeBase(), indexes)).toBe(
+			"needs_attention",
+		);
+		expect(
+			attentionReasons(knowledgeBase(), indexes).map((reason) => reason.key),
+		).toEqual(["default-index"]);
+	});
+
+	test("a default index in another store with another model is ready", () => {
+		const elsewhere = index({
+			embedding_model: "BAAI/bge-small-en-v1.5",
+			uses_current_embedding_model: false,
+			vector_store_connection_id: "env:lancedb",
+			vector_store_name: "LanceDB",
+			vector_store_type: "lancedb",
+			in_default_vector_store: false,
+		});
+
+		expect(knowledgeBaseState(knowledgeBase(), [named, elsewhere])).toBe(
+			"ready",
+		);
+		expect(attentionReasons(knowledgeBase(), [named, elsewhere])).toEqual([]);
+	});
+});
+
 describe("attentionReasons", () => {
 	test("is empty for a healthy knowledge base", () => {
 		expect(attentionReasons(knowledgeBase(), [index()])).toEqual([]);
