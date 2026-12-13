@@ -14,6 +14,7 @@ from ragson_sdk.language_models.schemas import (
     LanguageModelName,
     ToolCall,
 )
+from ragson_sdk.reranking.prompts import MINIMUM_RELEVANT_SCORE
 from ragson_sdk.tracing.base import TracingRuntime
 
 FAKE_ANSWER = "Respuesta sintética de prueba."
@@ -39,6 +40,13 @@ FAKE_OUTPUT_CALL_ID = "fake-output"
 FAKE_SCORE_BASE = 10
 RELEVANT_VERDICT_COUNT = 3
 FAKE_USAGE = ModelUsage(prompt_tokens=10, completion_tokens=5)
+
+
+def _fake_judge_score(position: int) -> float:
+    """The first passages score as relevant and the rest below the threshold, all descending."""
+    if position < RELEVANT_VERDICT_COUNT:
+        return FAKE_SCORE_BASE - position
+    return (MINIMUM_RELEVANT_SCORE - 1) / (1 + position - RELEVANT_VERDICT_COUNT)
 
 
 def _prompt_text(messages: Sequence[ChatMessage]) -> str:
@@ -138,11 +146,8 @@ class FakeLanguageModel(LanguageModel):
                 [
                     {
                         "id": passage_id,
-                        "score": FAKE_SCORE_BASE - position,
-                        "verdict": (
-                            "relevant" if position < RELEVANT_VERDICT_COUNT else "irrelevant"
-                        ),
                         "reason": f"reason {position}",
+                        "score": _fake_judge_score(position),
                     }
                     for position, passage_id in enumerate(passage_ids)
                 ]

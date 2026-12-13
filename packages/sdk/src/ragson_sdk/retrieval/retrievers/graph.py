@@ -5,7 +5,7 @@ from ragson_sdk.chunks.building import ChunkIdentity, chunk_identity, retrieved
 from ragson_sdk.chunks.schemas import Chunk, ChunkSignals, RetrievedChunk
 from ragson_sdk.core.latency import measure_latency
 from ragson_sdk.graph_stores.base import GraphStore
-from ragson_sdk.graph_stores.schemas import NeighborhoodRequest
+from ragson_sdk.graph_stores.schemas import GraphNeighborhood, NeighborhoodRequest
 from ragson_sdk.retrieval.base import Retriever
 from ragson_sdk.retrieval.schemas import (
     GraphExpansionDetails,
@@ -37,6 +37,29 @@ def _seed_paths_in(
             }
         )
     )
+
+
+def _reaching_seed_scores(
+    neighborhood: GraphNeighborhood, seed_scores: dict[str, float]
+) -> dict[str, float]:
+    """The best score of a seed that reaches each concept in as few hops as the store reports."""
+    linked_paths: dict[str, set[str]] = {}
+    for link in neighborhood.links:
+        linked_paths.setdefault(link.source, set()).add(link.target)
+        linked_paths.setdefault(link.target, set()).add(link.source)
+    hops_by_path = {node.path: node.hops for node in neighborhood.nodes}
+    reaching_scores = dict(seed_scores)
+    for node in sorted(neighborhood.nodes, key=lambda node: node.hops):
+        if node.path in reaching_scores:
+            continue
+        previous_hop_scores = [
+            reaching_scores[path]
+            for path in linked_paths.get(node.path, set())
+            if path in reaching_scores and hops_by_path.get(path, SEED_HOPS) < node.hops
+        ]
+        if previous_hop_scores:
+            reaching_scores[node.path] = max(previous_hop_scores)
+    return reaching_scores
 
 
 class GraphRetriever(Retriever):
@@ -121,6 +144,13 @@ class GraphRetriever(Retriever):
                 )
             )
         hops_by_path = {node.path: node.hops for node in neighborhood.nodes}
+        seed_scores: dict[str, float] = {}
+        for chunk in seed_chunks:
+            if chunk.knowledge_base_id == knowledge_base_id:
+                seed_scores[chunk.concept_path] = max(
+                    chunk.score, seed_scores.get(chunk.concept_path, 0.0)
+                )
+        reaching_scores = _reaching_seed_scores(neighborhood, seed_scores)
         with measure_latency("document_fetch"):
             concept_chunks = await self._vector_store.fetch(
                 ChunkFetchRequest(
@@ -132,7 +162,9 @@ class GraphRetriever(Retriever):
             identity = chunk_identity(chunk)
             if identity not in chunks_by_identity:
                 chunks_by_identity[identity] = self._neighbor_chunk(
-                    chunk, hops_by_path.get(chunk.concept_path), maximum_seed_score
+                    chunk,
+                    hops_by_path.get(chunk.concept_path),
+                    reaching_scores.get(chunk.concept_path, maximum_seed_score),
                 )
         return KnowledgeBaseExpansion(
             seed_paths=qualified_seed_paths,
@@ -141,15 +173,15 @@ class GraphRetriever(Retriever):
         )
 
     def _neighbor_chunk(
-        self, chunk: Chunk, hops: int | None, maximum_seed_score: float
+        self, chunk: Chunk, hops: int | None, reaching_seed_score: float
     ) -> RetrievedChunk:
         if hops is None:
             return retrieved(chunk, score=UNKNOWN_HOPS_SCORE)
         # A seed concept's other chunks come back at hop 0 but were not matched by the seed
-        # retriever, so they decay one step; otherwise they tie the best seed's score.
+        # retriever, so they decay one step; otherwise they tie their seed's score.
         return retrieved(
             chunk,
-            score=maximum_seed_score
+            score=reaching_seed_score
             * self._config.neighbor_score_decay ** max(hops, MINIMUM_EXPANSION_HOPS),
             signals=ChunkSignals(graph_hops=hops),
         )

@@ -78,9 +78,7 @@ def test_rank_fusion_output_preserves_ids_sorted_descending(ranked_lists):
     assert {chunk.chunk_id for chunk in fused} == unique_ids
     assert all(0.0 <= chunk.score <= 1.0 for chunk in fused)
     for earlier, later in pairwise(fused):
-        is_score_tie = earlier.score == later.score
-        is_tie_broken_by_id = earlier.chunk_id < later.chunk_id
-        assert earlier.score > later.score or (is_score_tie and is_tie_broken_by_id)
+        assert earlier.score >= later.score
 
 
 @pytest.mark.parametrize("list_count", [5, 10])

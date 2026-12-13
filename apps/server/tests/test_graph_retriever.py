@@ -1,6 +1,8 @@
 from pathlib import Path
 from typing import override
 
+import pytest
+
 from ragson_sdk.chunks.building import retrieved
 from ragson_sdk.chunks.schemas import RetrievedChunk
 from ragson_sdk.core.schemas import DEFAULT_INDEX_ID
@@ -11,6 +13,7 @@ from ragson_sdk.retrieval.retrievers.vector import VectorRetriever
 from ragson_sdk.retrieval.schemas import (
     DEFAULT_GRAPH_SEED_CHUNK_COUNT,
     GraphExpansionDetails,
+    GraphRetrievalConfig,
     Ranking,
     RetrievalRequest,
     RetrieverName,
@@ -131,6 +134,58 @@ async def test_unmatched_chunks_of_seed_concepts_rank_below_the_best_seed(tmp_pa
     assert retrieval.chunks[0].chunk_id == best_seed.chunk_id
     seed_ids = {best_seed.chunk_id, weak_seed.chunk_id}
     assert all(chunk.score < 0.9 for chunk in retrieval.chunks if chunk.chunk_id not in seed_ids)
+    scores_by_id = {chunk.chunk_id: chunk.score for chunk in retrieval.chunks}
+    assert scores_by_id["zeta.md::1"] > scores_by_id["alpha.md::1"]
+
+
+def write_linked_concept(directory: Path, name: str, linked_name: str | None) -> None:
+    link = f"See [{linked_name}]({linked_name}.md).\n" if linked_name else ""
+    (directory / f"{name}.md").write_text(
+        f"---\ntype: concept\ntitle: {name}\n---\n\n# {name}\n\n{name} details.\n\n{link}",
+        encoding="utf-8",
+    )
+
+
+async def test_a_neighbor_scores_from_the_seed_that_reached_it(tmp_path):
+    bundle = tmp_path / DEMO_KNOWLEDGE_BASE_ID
+    bundle.mkdir()
+    write_linked_concept(bundle, "strong", "strong-neighbor")
+    write_linked_concept(bundle, "weak", "aweak-neighbor")
+    write_linked_concept(bundle, "strong-neighbor", None)
+    write_linked_concept(bundle, "aweak-neighbor", None)
+    harness = build_harness(tmp_path)
+    await harness.pipeline().ingest(IngestionRequest(knowledge_base_id=DEMO_KNOWLEDGE_BASE_ID))
+    namer = CollectionNamer(
+        embedding_model_name=harness.embedding_model.model_name,
+        vector_store_connection_id=harness.vector_store_connection_id,
+    )
+    stored = await harness.vector_store.fetch(
+        ChunkFetchRequest(
+            collection=namer.collection_for(DEMO_KNOWLEDGE_BASE_ID, DEFAULT_INDEX_ID),
+            concept_paths=("strong.md", "weak.md"),
+        )
+    )
+    seeds_by_path = {chunk.concept_path: chunk for chunk in stored}
+    graph_retriever = GraphRetriever(
+        seed_retriever=FixedSeedRetriever(
+            (
+                retrieved(seeds_by_path["strong.md"], score=0.9),
+                retrieved(seeds_by_path["weak.md"], score=0.5),
+            )
+        ),
+        vector_store=harness.vector_store,
+        graph_store=harness.graph_store,
+        collection_namer=namer,
+    )
+
+    retrieval = await graph_retriever.retrieve(
+        RetrievalRequest(query="strong", knowledge_base_ids=(DEMO_KNOWLEDGE_BASE_ID,), top_k=10)
+    )
+
+    decay = GraphRetrievalConfig().neighbor_score_decay
+    scores_by_path = {chunk.concept_path: chunk.score for chunk in retrieval.chunks}
+    assert scores_by_path["strong-neighbor.md"] == pytest.approx(0.9 * decay)
+    assert scores_by_path["aweak-neighbor.md"] == pytest.approx(0.5 * decay)
 
 
 async def test_graph_retrieval_returns_empty_without_ingested_content(tmp_path):
