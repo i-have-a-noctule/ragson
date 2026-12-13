@@ -189,12 +189,12 @@ def test_agentic_metrics_count_tool_calls_duplicates_and_evidence_path():
         TraceStep(step="agent.tool:read_concept", detail={}, latency_ms=1.0),
         TraceStep(step="agent.done", detail={}, latency_ms=1.0),
     ]
-    chunks = [
-        make_chunk("policies/pto.md", found_by="read_concept"),
-        make_chunk("policies/holidays.md", found_by="search"),
-    ]
+    chunks = [make_chunk("policies/holidays.md", found_by="search")]
+    tool_reads = (make_chunk("policies/pto.md", found_by="read_concept"),)
     answer = "26 days [policies/pto.md]; holidays excluded [policies/holidays.md]."
-    evidence = make_evidence(make_result(answer, chunks, trace))
+    evidence = make_evidence(
+        make_result(answer, chunks, trace).model_copy(update={"tool_reads": tool_reads})
+    )
 
     assert measured(ToolCallCount(), evidence) == 3.0
     assert measured(DuplicateSearchCount(), evidence) == 1.0

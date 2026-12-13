@@ -9,7 +9,7 @@ from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.schemas import FrozenModel
 from ragson_sdk.language_models.schemas import ToolSpec
 from ragson_sdk.strategies.agent_tools.base import AgentTool, AgentToolContext, AgentToolOutput
-from ragson_sdk.strategies.agent_tools.results import markdown_rows, synthetic_chunk
+from ragson_sdk.strategies.agent_tools.results import cut_text, markdown_rows, synthetic_chunk
 from ragson_sdk.tables.base import TableStore
 from ragson_sdk.tables.errors import TableError
 from ragson_sdk.tables.profile_text import TABLES_FOLDER
@@ -97,7 +97,7 @@ class QueryTableTool(AgentTool):
             )
         except TableError as error:
             return AgentToolOutput(text=str(error))
-        rows_text = markdown_rows(query_result)
+        rows_text = cut_text(markdown_rows(query_result), context.max_result_characters)
         return AgentToolOutput(
             text=rows_text,
             touched_chunks=(

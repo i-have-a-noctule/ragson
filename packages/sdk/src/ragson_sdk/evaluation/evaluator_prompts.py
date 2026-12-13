@@ -81,7 +81,7 @@ def answer_variables(result: RAGResult, case: EvaluationCase | None) -> Evaluato
         question=result.query,
         answer=strip_citations(result.answer),
         cited_answer=result.answer,
-        passages=rendered_sourced_passages(result.chunks),
+        passages=rendered_sourced_passages(result.passages_read()),
         expected_answer=case.expected_answer if case else None,
         category=case.category if case else None,
         expected_sources=("\n".join(case.expected_source_paths) or None) if case else None,

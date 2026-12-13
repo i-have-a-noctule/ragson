@@ -43,7 +43,7 @@ def test_the_catalog_lists_the_techniques_of_each_strategy():
     assert len(techniques_by_strategy["simple"]) == len(EnrichmentTechnique)
 
 
-async def test_the_agent_works_on_the_rewritten_question_and_the_result_keeps_the_original():
+async def test_the_agent_answers_the_original_question_and_gets_the_rewrite_as_a_search_query():
     language_model = FakeLanguageModel()
     strategy = AgenticRAGStrategy(
         language_model=language_model,
@@ -60,9 +60,9 @@ async def test_the_agent_works_on_the_rewritten_question_and_the_result_keeps_th
         RAGQuery(query=QUESTION, strategy="agentic", knowledge_base_ids=("demo",))
     )
 
-    navigation_question = language_model.requests[1].messages[-1].content or ""
-    assert FAKE_REWRITTEN_QUERY in navigation_question
-    assert QUESTION not in navigation_question
+    navigation_data = language_model.requests[1].messages[-1].content or ""
+    assert f"Question: {QUESTION}" in navigation_data
+    assert f"Suggested search query: {FAKE_REWRITTEN_QUERY}" in navigation_data
     assert result.query == QUESTION
     assert result.enrichment is not None
     assert result.enrichment.search_queries == (FAKE_REWRITTEN_QUERY,)

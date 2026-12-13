@@ -73,7 +73,7 @@ class EvidencePathScore(Metric):
             return MetricReading()
         read_paths = {
             chunk.concept_path
-            for chunk in evidence.result.chunks
+            for chunk in evidence.result.tool_reads
             if chunk.signals.found_by == READ_CONCEPT_TOOL_NAME
         }
         matched_paths = sum(path in read_paths for path in cited_paths)

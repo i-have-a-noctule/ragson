@@ -4,6 +4,7 @@ from typing import get_args
 
 from typing_extensions import TypeIs
 
+from ragson_sdk.answering.prompts import prompt_text
 from ragson_sdk.chunks.schemas import RetrievedChunk
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.embeddings.base import EmbeddingModel
@@ -40,6 +41,11 @@ PASSED_SCORE = 1.0
 FAILED_SCORE = 0.0
 REFERENCE_METRIC_NAMES: frozenset[str] = frozenset(get_args(ReferenceMetric))
 REFERENCE_FREE_METRIC_NAMES: frozenset[str] = frozenset(get_args(ReferenceFreeMetric))
+
+
+def _context_texts(result: RAGResult) -> tuple[str, ...]:
+    """The passages as the answer model read them: clipped as the answer prompt clips them."""
+    return tuple(prompt_text(chunk) for chunk in result.passages_read())
 
 
 def _cosine_similarity(first: EmbeddingVector, second: EmbeddingVector) -> float:
@@ -150,7 +156,7 @@ class AnswerEvaluator:
             answer_prose=answer_prose,
             answer_is_refusal=result.refused or is_refusal(result.answer),
             unsupported_figures=tuple(
-                unsupported_figures(result.answer, result.query, result.chunks)
+                unsupported_figures(result.answer, result.query, result.passages_read())
             ),
             hallucination=hallucination,
             context_similarity=context_similarity,
@@ -234,7 +240,7 @@ class AnswerEvaluator:
         judgment_request = AnswerJudgmentRequest(
             question=request.result.query,
             answer=answer_prose,
-            context_texts=tuple(chunk.text for chunk in request.result.chunks),
+            context_texts=_context_texts(request.result),
             expected_answer=request.case.expected_answer if request.case else None,
             prompts=request.judge_prompts,
         )
@@ -250,7 +256,7 @@ class AnswerEvaluator:
             return await self._hallucination_detector.detect(
                 HallucinationDetectionRequest(
                     question=result.query,
-                    context_texts=tuple(chunk.text for chunk in result.chunks),
+                    context_texts=_context_texts(result),
                     answer=answer_prose,
                 )
             )

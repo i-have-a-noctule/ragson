@@ -15,6 +15,7 @@ from ragson_sdk.strategies.agent_tools.concept_arguments import (
     ConceptToolArguments,
     concept_not_found,
 )
+from ragson_sdk.strategies.agent_tools.results import cut_text
 
 FOLLOW_LINKS_TOOL_NAME: AgentToolName = "follow_links"
 FOLLOW_LINKS_MAX_HOPS = 1
@@ -62,6 +63,8 @@ class FollowLinksTool(AgentTool):
             for node in neighborhood.nodes
             if node.path != concept_path
         ]
+        if not result_lines:
+            return AgentToolOutput(text=NO_LINKED_CONCEPTS)
         return AgentToolOutput(
-            text=RESULT_LINE_SEPARATOR.join(result_lines) if result_lines else NO_LINKED_CONCEPTS
+            text=cut_text(RESULT_LINE_SEPARATOR.join(result_lines), context.max_result_characters)
         )

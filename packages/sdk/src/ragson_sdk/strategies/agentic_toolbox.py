@@ -13,11 +13,9 @@ class AgenticToolbox:
         *,
         tools: Sequence[AgentTool],
         context: AgentToolContext,
-        max_tool_result_characters: int,
     ) -> None:
         self._tools_by_name = {tool.name: tool for tool in tools}
         self._context = context
-        self._max_tool_result_characters = max_tool_result_characters
         self._touched_chunks: dict[str, RetrievedChunk] = {}
 
     @property
@@ -37,6 +35,4 @@ class AgenticToolbox:
             return AgentToolOutput(text=f"invalid arguments for {call.name}: {error}")
         for chunk in tool_output.touched_chunks:
             self._touched_chunks.setdefault(chunk.chunk_id, chunk)
-        return tool_output.model_copy(
-            update={"text": tool_output.text[: self._max_tool_result_characters]}
-        )
+        return tool_output

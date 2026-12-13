@@ -60,6 +60,7 @@ class RAGStrategy(ModelBackedComponent):
             index_id=query.index_id,
             answer=outcome.answer,
             chunks=tuple(_without_parent(chunk) for chunk in outcome.chunks),
+            tool_reads=outcome.tool_reads,
             trace=run.steps,
             token_usage=run.token_usage,
             latency_ms=run.elapsed_ms(),

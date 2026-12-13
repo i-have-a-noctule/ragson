@@ -17,7 +17,7 @@ from ragson_sdk.strategies.agent_tools.search_filters import search_scope
 from ragson_sdk.strategies.agentic_toolbox import AgenticToolbox
 from ragson_sdk.strategies.rag_strategies.simple import SimpleRAGStrategy
 from ragson_sdk.strategies.schemas import RAGQuery
-from ragson_sdk.strategies.search_tool_answering import SearchToolAnswering
+from ragson_sdk.strategies.search_tool_answering import NO_SEARCH_LEFT, SearchToolAnswering
 from ragson_sdk.testing.language_models import FakeLanguageModel
 
 QUESTION = "How many days does a refund take, and who approves it?"
@@ -58,22 +58,23 @@ def search_call(call_id: str, arguments: dict) -> CompletionResult:
 
 
 def tool_mode_strategy(
-    language_model: FakeLanguageModel, retriever: Retriever
+    language_model: FakeLanguageModel, retriever: Retriever, *, passage_budget: int = 5
 ) -> SimpleRAGStrategy:
     return SimpleRAGStrategy(
         retriever=retriever,
         answer_generator=SinglePromptAnswerGenerator(language_model=language_model),
-        top_k=5,
+        top_k=passage_budget,
         search_tool=SearchToolAnswering(
             language_model=language_model,
             vocabulary=VOCABULARY,
             max_searches=3,
+            passage_budget=passage_budget,
             temperature=None,
         ),
     )
 
 
-async def test_the_answer_model_searches_twice_then_answers_from_what_it_found():
+async def test_each_search_returns_only_new_passages_and_the_answer_reads_them_best_first():
     language_model = FakeLanguageModel()
     language_model.tool_script = [
         search_call("1", {"query": "refund days", "filters": {"tags": ["billing"]}}),
@@ -93,9 +94,13 @@ async def test_the_answer_model_searches_twice_then_answers_from_what_it_found()
     ]
     assert [request.query for request in retriever.requests] == ["refund days", "refund approver"]
     assert [chunk.chunk_id for chunk in tool_calls[0].passages] == ["refund"]
+    assert [chunk.chunk_id for chunk in tool_calls[1].passages] == ["vacation"]
+    second_search_reply = language_model.requests[2].messages[-1].content or ""
+    assert "refund text" not in second_search_reply
+    assert "vacation text" in second_search_reply
     assert result.query == QUESTION
     assert result.answer == "Ten days [policies/refund.md]."
-    assert {chunk.chunk_id for chunk in result.chunks} == {"refund", "vacation"}
+    assert [chunk.chunk_id for chunk in result.chunks] == ["refund", "vacation"]
     assert result.audit[-1].kind == "answer"
     assert [stage.kind for stage in result.audit[:3]] == ["prompt", "tool_call", "retrieve"]
 
@@ -120,7 +125,6 @@ async def test_an_unknown_tag_is_a_tool_error_text_and_a_known_tag_filters_the_s
             SearchTool(search_retriever=retriever, search_result_count=5, vocabulary=VOCABULARY),
         ),
         context=AgentToolContext(knowledge_base_ids=("docs",), index_id="default"),
-        max_tool_result_characters=2_000,
     )
 
     unknown = await toolbox.execute(
@@ -204,3 +208,19 @@ async def test_an_answer_written_without_any_passage_is_marked_refused():
 
     assert (tool_mode.refused, tool_mode.chunks) == (True, ())
     assert (injected.refused, injected.chunks) == (True, ())
+async def test_the_searches_share_the_passage_budget_then_no_search_is_left():
+    language_model = FakeLanguageModel()
+    language_model.tool_script = [
+        search_call("1", {"query": "refund"}),
+        search_call("2", {"query": "vacation"}),
+        CompletionResult(content="Ten days."),
+    ]
+    retriever = TaggedRetriever()
+
+    result = await tool_mode_strategy(language_model, retriever, passage_budget=1).execute(
+        RAGQuery(query=QUESTION, strategy="simple", knowledge_base_ids=("docs",))
+    )
+
+    assert [chunk.chunk_id for chunk in result.chunks] == ["refund"]
+    assert len(retriever.requests) == 1
+    assert language_model.requests[2].messages[-1].content == NO_SEARCH_LEFT

@@ -6,6 +6,7 @@ from typing import ClassVar, override
 import pytest
 
 from ragson_sdk.answering.contract import REFUSAL_SENTENCE
+from ragson_sdk.answering.prompts import MAX_ANSWER_PASSAGE_CHARACTERS
 from ragson_sdk.chunks.schemas import RetrievedChunk
 from ragson_sdk.decisions.base import DecisionModel
 from ragson_sdk.decisions.errors import DecisionRequestError
@@ -131,6 +132,29 @@ async def evaluate(
     evaluator: AnswerEvaluator, answer: str, case: EvaluationCase | None = None
 ) -> AnswerEvaluation:
     return await evaluator.evaluate(AnswerEvaluationRequest(result=make_result(answer), case=case))
+
+
+async def test_the_judge_reads_every_passage_as_the_answer_model_read_it(tmp_path):
+    harness = build_harness(tmp_path)
+    long_text = "x" * (MAX_ANSWER_PASSAGE_CHARACTERS + 100)
+    concept_read = (
+        make_result("")
+        .chunks[0]
+        .model_copy(update={"chunk_id": "pto::doc", "text": "26 days, read whole."})
+    )
+    result = make_result("Employees receive 26 vacation days.").model_copy(
+        update={
+            "chunks": (make_result("").chunks[0].model_copy(update={"text": long_text}),),
+            "tool_reads": (concept_read,),
+        }
+    )
+
+    await harness.evaluator.evaluate(AnswerEvaluationRequest(result=result, case=PTO_CASE))
+
+    assert harness.answer_judge.calls[-1].context_texts == (
+        long_text[:MAX_ANSWER_PASSAGE_CHARACTERS],
+        "26 days, read whole.",
+    )
 
 
 def gate_statuses(evaluation: AnswerEvaluation) -> dict[str, str]:

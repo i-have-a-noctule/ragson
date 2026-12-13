@@ -7,6 +7,7 @@ from pydantic import JsonValue
 
 from ragson_sdk.core.schemas import JsonObject, ModelUsage
 from ragson_sdk.language_models.base import LanguageModel
+from ragson_sdk.language_models.errors import LanguageModelError
 from ragson_sdk.language_models.schemas import (
     ChatMessage,
     CompletionRequest,
@@ -109,7 +110,8 @@ class FakeLanguageModel(LanguageModel):
     ) -> None:
         super().__init__(tracing=tracing)
         self._model_name = model_name
-        self.tool_script: list[CompletionResult] = []
+        # A scripted error is raised by its call, as a provider would.
+        self.tool_script: list[CompletionResult | LanguageModelError] = []
         self.calls: list[tuple[ChatMessage, ...]] = []
         self.requests: list[CompletionRequest] = []
 
@@ -130,7 +132,10 @@ class FakeLanguageModel(LanguageModel):
     # Agents list their output tool after their function tools, so the last tool is the answer.
     def _tool_completion(self, request: CompletionRequest, prompt_content: str) -> CompletionResult:
         if self.tool_script:
-            return self.tool_script.pop(0)
+            scripted = self.tool_script.pop(0)
+            if isinstance(scripted, LanguageModelError):
+                raise scripted
+            return scripted
         authoring_output = _authoring_output(prompt_content)
         if authoring_output is None:
             return CompletionResult(content=FAKE_ANSWER, usage=FAKE_USAGE)

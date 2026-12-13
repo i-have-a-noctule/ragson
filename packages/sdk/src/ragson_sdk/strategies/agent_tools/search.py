@@ -1,9 +1,16 @@
-from collections.abc import Mapping
+import json
+from collections.abc import Mapping, Sequence
+from datetime import UTC, datetime
 from typing import ClassVar, override
 
 from pydantic import Field, JsonValue
 
-from ragson_sdk.chunks.schemas import AgentToolName, KnowledgeBaseVocabulary, RetrievedChunk
+from ragson_sdk.chunks.schemas import (
+    AgentToolName,
+    KnowledgeBaseVocabulary,
+    RetrievedChunk,
+    is_stale_at,
+)
 from ragson_sdk.core.schemas import FrozenModel
 from ragson_sdk.language_models.schemas import ToolSpec
 from ragson_sdk.retrieval.base import Retriever
@@ -30,17 +37,49 @@ class SearchToolArguments(FrozenModel):
     filters: SearchFilterArguments = SearchFilterArguments()
 
 
-def _found_by_search(chunk: RetrievedChunk) -> RetrievedChunk:
+def _snippet(chunk: RetrievedChunk) -> RetrievedChunk:
+    """The search result as the agent reads it: the start of the matched chunk."""
     return chunk.model_copy(
-        update={"signals": chunk.signals.model_copy(update={"found_by": SEARCH_TOOL_NAME})}
+        update={
+            "text": chunk.text[:SEARCH_SNIPPET_CHARACTERS],
+            "signals": chunk.signals.model_copy(update={"found_by": SEARCH_TOOL_NAME}),
+        }
     )
 
 
-def _result_line(chunk: RetrievedChunk) -> str:
-    return (
-        f"{chunk.chunk_id} | {chunk.concept_path} | {chunk.concept.title or ''} | "
-        f"{chunk.text[:SEARCH_SNIPPET_CHARACTERS]}"
+def _result_line(chunk: RetrievedChunk, *, now: datetime) -> str:
+    """One JSON object per line, so a newline in a passage can never add a result line."""
+    concept = chunk.concept
+    return json.dumps(
+        {
+            "id": chunk.chunk_id,
+            "path": chunk.concept_path,
+            "title": concept.title or "",
+            "trust": concept.trust_tier,
+            "status": concept.status,
+            "stale": is_stale_at(concept, now=now),
+            "text": chunk.text,
+        },
+        ensure_ascii=False,
     )
+
+
+def _results_that_fit(
+    chunks: Sequence[RetrievedChunk], max_characters: int
+) -> tuple[tuple[RetrievedChunk, ...], str]:
+    """The best results whose lines fit the limit; the first one always shows."""
+    now = datetime.now(UTC)
+    shown: list[RetrievedChunk] = []
+    lines: list[str] = []
+    length = 0
+    for chunk in chunks:
+        line = _result_line(chunk, now=now)
+        length += len(line) + len(RESULT_LINE_SEPARATOR)
+        if lines and length > max_characters:
+            break
+        shown.append(chunk)
+        lines.append(line)
+    return tuple(shown), RESULT_LINE_SEPARATOR.join(lines)
 
 
 class SearchTool(AgentTool):
@@ -62,10 +101,12 @@ class SearchTool(AgentTool):
         return ToolSpec(
             name=self.name,
             description=(
-                "Hybrid (semantic + lexical) search over the knowledge base chunks. "
-                "Returns chunk ids, concept paths and snippets. A good query holds the names, "
-                "codes and key words of one topic, not the full question. Search each topic of "
-                "the question on its own."
+                "Hybrid (semantic + lexical) search over the knowledge base chunks. Returns one "
+                "JSON object per line: chunk id, concept path, title, trust tier, status, whether "
+                "it is stale, and a snippet. A snippet is the matched chunk of a larger passage: "
+                "read_concept gives the passage around it. A good query holds the names, codes "
+                "and key words of one topic, not the full question. Search each topic of the "
+                "question on its own."
             ),
             parameters_schema={
                 "type": "object",
@@ -108,9 +149,9 @@ class SearchTool(AgentTool):
                 concept_filter=scope.concept_filter,
             )
         )
-        found_chunks = retrieval.chunks
-        result_lines = [_result_line(chunk) for chunk in found_chunks]
-        return AgentToolOutput(
-            text=RESULT_LINE_SEPARATOR.join(result_lines) if result_lines else NO_RESULTS,
-            touched_chunks=tuple(_found_by_search(chunk) for chunk in found_chunks),
+        if not retrieval.chunks:
+            return AgentToolOutput(text=NO_RESULTS, usage=retrieval.usage)
+        shown_chunks, result_text = _results_that_fit(
+            [_snippet(chunk) for chunk in retrieval.chunks], context.max_result_characters
         )
+        return AgentToolOutput(text=result_text, touched_chunks=shown_chunks, usage=retrieval.usage)
