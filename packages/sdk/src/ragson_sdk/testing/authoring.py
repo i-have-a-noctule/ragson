@@ -21,7 +21,7 @@ from ragson_sdk.tracing.base import TracingRuntime
 SAME_TOPIC_SIMILARITY = 0.5
 FAKE_SILHOUETTE = 0.5
 MINIMUM_TOPICS_FOR_SILHOUETTE = 2
-FAKE_PLANNER_USAGE = ModelUsage(prompt_tokens=10, completion_tokens=5)
+FAKE_PLANNER_USAGE = ModelUsage(prompt_tokens=10, completion_tokens=5, calls=1)
 
 
 def _topic_word(title: str) -> str:

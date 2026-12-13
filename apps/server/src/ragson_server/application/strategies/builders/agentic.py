@@ -21,10 +21,12 @@ class AgenticStrategyBuilder(StrategyBuilder):
     async def build(self, context: StrategyBuildContext) -> RAGStrategy:
         parameters = strategy_parameters(context.query, AgenticParameters)
         parts = context.parts
-        concept_lookup = parts.concept_lookup()
+        concept_lookup = parts.resources.concept_lookup
         tools: list[AgentTool] = [
             SearchTool(
-                search_retriever=parts.hybrid_retriever(),
+                search_retriever=parts.hybrid_retriever(
+                    parameters=parameters, candidate_count=parameters.retriever_candidate_count
+                ),
                 search_result_count=parameters.search_result_count,
                 vocabulary=await parts.vocabulary(context.query.knowledge_base_ids),
             ),
@@ -38,7 +40,7 @@ class AgenticStrategyBuilder(StrategyBuilder):
             )
         tools.extend(
             await parts.resources.optional_agent_tools.for_query(
-                context.query, parts.components, parameters
+                context.query, parts.components, parameters, concept_lookup
             )
         )
         return AgenticRAGStrategy(

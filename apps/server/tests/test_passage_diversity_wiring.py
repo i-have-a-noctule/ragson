@@ -59,11 +59,28 @@ async def test_every_ranking_architecture_moves_copies_under_the_cut(harness, st
     assert [passage.rank for passage in stage.passages if passage.kept] == [1, 2]
     assert all(passage.previous_rank for passage in stage.passages)
     assert {drop.reason for drop in stage.dropped} == {"cut_by_top_k"}
+    assert {"vector_fetch", "passage_diversity"} <= set(diverse.latency_breakdown)
+    assert not {"vector_fetch", "passage_diversity"} & set(plain.latency_breakdown)
 
 
 async def test_the_pool_grows_only_with_the_setting(harness):
     assert retrieved_count(await ask(harness, "simple", 0.0)) == TOP_K
     assert retrieved_count(await ask(harness, "simple", 0.3)) == TOP_K * 4
+
+
+async def test_a_minimum_score_cuts_the_same_wider_pool(harness):
+    result = await harness.execute(
+        RAGQuery(
+            query="How many vacation days do employees get?",
+            strategy="simple",
+            knowledge_base_ids=(DEMO_KNOWLEDGE_BASE_ID,),
+            parameters=StrategyParameterSet.model_validate(
+                {"simple": {"top_k": TOP_K, "minimum_passage_score": 0.01}}
+            ),
+        )
+    )
+
+    assert retrieved_count(result) == TOP_K * 4
 
 
 def retrieved_count(result: RAGResult) -> int:

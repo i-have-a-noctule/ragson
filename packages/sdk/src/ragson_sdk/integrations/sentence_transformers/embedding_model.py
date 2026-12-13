@@ -8,6 +8,7 @@ from sentence_transformers import SentenceTransformer
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.device_lock import TORCH_DEVICE_LOCK
 from ragson_sdk.core.errors import ModelUnavailableError
+from ragson_sdk.core.latency import start_measure_here
 from ragson_sdk.core.lazy_loading import LazyLoadedModel
 from ragson_sdk.core.logging import get_logger
 from ragson_sdk.embeddings.base import EmbeddingModel
@@ -26,6 +27,7 @@ from ragson_sdk.integrations.sentence_transformers.late_chunking import (
     passage_windows,
     pooled_passage_vectors,
 )
+from ragson_sdk.integrations.sentence_transformers.usage import LOCAL_MODEL_CALL
 from ragson_sdk.tracing.base import TracingRuntime
 
 logger = get_logger(__name__)
@@ -72,6 +74,10 @@ class SentenceTransformersEmbeddingModel(EmbeddingModel):
         return self._supports_late_chunking
 
     @override
+    async def warm_up(self) -> None:
+        await run_blocking(BlockingPool.LONG_JOB, self._model.get)
+
+    @override
     async def _embed_passages(self, passages: tuple[str, ...]) -> EmbeddingBatch:
         """One pool call per window, so a long build never blocks the other local models."""
         windows = await run_blocking(BlockingPool.LOCAL_MODEL, self._passage_windows, passages)
@@ -110,6 +116,7 @@ class SentenceTransformersEmbeddingModel(EmbeddingModel):
         return await run_blocking(BlockingPool.LOCAL_MODEL, self._encoded, texts, input_type)
 
     def _encoded(self, texts: tuple[str, ...], input_type: EmbeddingInputType) -> EmbeddingBatch:
+        start_measure_here("query_embedding")
         is_query = input_type == "query"
         prefixed_texts = _with_prefix(
             texts, self._query_prefix if is_query else self._document_prefix
@@ -125,7 +132,8 @@ class SentenceTransformersEmbeddingModel(EmbeddingModel):
                 vectors=tuple(
                     embedding_vector_adapter.validate_python(embedding.tolist())
                     for embedding in embeddings
-                )
+                ),
+                usage=LOCAL_MODEL_CALL,
             )
 
     def _load_model(self) -> SentenceTransformer:

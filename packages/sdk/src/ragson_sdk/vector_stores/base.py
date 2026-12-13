@@ -7,7 +7,7 @@ from typing import ClassVar, final
 from ragson_sdk.chunks.building import retrieved
 from ragson_sdk.chunks.schemas import Chunk, RetrievedChunk
 from ragson_sdk.core.managed_client import ManagedClient
-from ragson_sdk.core.ranking import ranked_by_relevance
+from ragson_sdk.core.ranking import ranked_by_relevance, unit_interval
 from ragson_sdk.embeddings.schemas import EmbeddingVector
 from ragson_sdk.tracing.schemas import ObservationUpdate, SpanRequest
 from ragson_sdk.vector_stores.errors import CollectionNotFoundError, VectorStoreOperationError
@@ -24,11 +24,6 @@ from ragson_sdk.vector_stores.schemas import (
     VectorStoreName,
     VectorUpsertRequest,
 )
-
-COSINE_SIMILARITY_SHIFT = 1.0
-COSINE_SIMILARITY_RANGE = 2.0
-MINIMUM_COSINE_SIMILARITY = -1.0
-MAXIMUM_COSINE_SIMILARITY = 1.0
 
 
 class VectorStore(ManagedClient):
@@ -232,5 +227,4 @@ def _unit_interval_similarity(match: VectorMatch) -> float:
     similarity = match.cosine_similarity
     if math.isnan(similarity):
         return 0.0
-    clamped_similarity = min(MAXIMUM_COSINE_SIMILARITY, max(MINIMUM_COSINE_SIMILARITY, similarity))
-    return (COSINE_SIMILARITY_SHIFT + clamped_similarity) / COSINE_SIMILARITY_RANGE
+    return unit_interval(similarity)

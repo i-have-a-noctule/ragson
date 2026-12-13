@@ -1,4 +1,4 @@
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 
 from fastapi import HTTPException, status
@@ -6,9 +6,10 @@ from fastapi import HTTPException, status
 from ragson_sdk.core.errors import ModelUnavailableError
 from ragson_sdk.decisions.errors import DecisionError
 from ragson_sdk.embeddings.errors import EmbeddingError
-from ragson_sdk.graph_stores.errors import GraphStoreError
+from ragson_sdk.graph_stores.errors import GraphStoreError, KnowledgeGraphMissingError
 from ragson_sdk.knowledge.errors import UnknownKnowledgeBaseError
 from ragson_sdk.language_models.errors import LanguageModelError
+from ragson_sdk.lexical_stores.base import LexicalStore
 from ragson_sdk.query_enrichment.errors import EnrichmentUnavailableError
 from ragson_sdk.query_enrichment.schemas import QueryEnrichmentConfig
 from ragson_sdk.reranking.errors import RerankingError
@@ -17,16 +18,14 @@ from ragson_sdk.retrieval.errors import (
     EmbeddingDimensionMismatchError,
 )
 from ragson_sdk.strategies.errors import EnrichmentUnsupportedError, StrategyUnavailableError
-from ragson_sdk.strategies.schemas import StrategyName
+from ragson_sdk.strategies.schemas import StrategyName, StrategyParameterSet
 from ragson_sdk.vector_stores.base import VectorStore
 from ragson_sdk.vector_stores.errors import VectorStoreError
-from ragson_server.application.execution.service import ensure_strategies_available
 from ragson_server.application.infrastructure.errors import (
     InfrastructureKindMismatchError,
     InfrastructureUnavailableError,
     MissingInfrastructureConnectionError,
 )
-from ragson_server.application.infrastructure.resolution import InfrastructureResolver
 from ragson_server.application.knowledge_bases.errors import KnowledgeBaseNotIngestedError
 from ragson_server.application.knowledge_bases.service import ensure_knowledge_bases_ready
 from ragson_server.application.providers.errors import (
@@ -38,6 +37,7 @@ from ragson_server.application.providers.errors import (
 from ragson_server.application.providers.resolution import ProviderSelectionResolver
 from ragson_server.application.providers.role_schemas import ProviderSelection, ProviderSelections
 from ragson_server.application.providers.schemas import ResolvedProviders, ResolvedRoleKey
+from ragson_server.application.strategies.availability import ensure_strategy_available
 from ragson_server.application.strategies.query_enrichment import ensure_query_enrichment_possible
 from ragson_server.application.strategies.schemas import StrategyComponents
 from ragson_server.config import Settings
@@ -65,6 +65,7 @@ QUERY_ENRICHMENT_CONFIGURATION_ERRORS = (EnrichmentUnsupportedError, EnrichmentU
 CONFLICTING_EXECUTION_ERRORS = (
     ConceptFilterUnsupportedError,
     EmbeddingDimensionMismatchError,
+    KnowledgeGraphMissingError,
     LocalModelNotDownloadedError,
     ModelUnavailableError,
 )
@@ -121,9 +122,11 @@ async def ensure_knowledge_bases_ready_or_http(
     knowledge_base_ids: Sequence[str],
     settings: Settings,
     vector_store: VectorStore,
+    lexical_store: LexicalStore,
     embedding_model_name: str,
     index_ids: Sequence[str],
     *,
+    vector_store_connection_id: str,
     vector_store_name: str | None = None,
 ) -> None:
     try:
@@ -131,8 +134,10 @@ async def ensure_knowledge_bases_ready_or_http(
             knowledge_base_ids,
             settings,
             vector_store,
+            lexical_store,
             embedding_model_name,
             index_ids,
+            vector_store_connection_id=vector_store_connection_id,
             vector_store_name=vector_store_name,
         )
     except UnknownKnowledgeBaseError as error:
@@ -157,14 +162,11 @@ def ensure_query_enrichment_possible_or_http(
         ) from error
 
 
-async def ensure_strategies_available_or_http(
-    strategies: Iterable[StrategyName], resolver: InfrastructureResolver
+def ensure_strategy_available_or_http(
+    strategy: StrategyName, parameters: StrategyParameterSet, components: StrategyComponents
 ) -> None:
     try:
-        ensure_strategies_available(
-            strategies,
-            satisfied_requirements=await resolver.satisfied_strategy_requirements(),
-        )
+        ensure_strategy_available(strategy, parameters.parameters_of(strategy), components)
     except StrategyUnavailableError as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
 

@@ -18,16 +18,27 @@ class LatencyRecorder:
             self._milliseconds_by_component.get(component, 0.0) + milliseconds
         )
 
-    def keep_longest(self, branches: Sequence["LatencyRecorder"]) -> None:
-        """Adds, per component, the slowest of branches that ran at the same time."""
+    def keep_longest(
+        self, branches: Sequence["LatencyRecorder"], *, wall_milliseconds: float
+    ) -> None:
+        """Adds, per component, the slowest of branches that ran at the same time.
+
+        Branches record different components at the same time, so their slowest values can sum
+        to more than the group took; they are then scaled down to add up to its wall time.
+        """
         components: set[LatencyComponent] = {
             component for branch in branches for component in branch._milliseconds_by_component
         }
-        for component in components:
-            self.add(
-                component,
-                max(branch._milliseconds_by_component.get(component, 0.0) for branch in branches),
+        longest: dict[LatencyComponent, float] = {
+            component: max(
+                branch._milliseconds_by_component.get(component, 0.0) for branch in branches
             )
+            for component in components
+        }
+        longest_total = sum(longest.values())
+        scale = wall_milliseconds / longest_total if longest_total > wall_milliseconds else 1.0
+        for component, milliseconds in longest.items():
+            self.add(component, milliseconds * scale)
 
     def breakdown(self) -> dict[LatencyComponent, float]:
         return {
@@ -65,10 +76,32 @@ def elapsed_milliseconds_since(started: float) -> float:
     return (perf_counter() - started) * MILLISECONDS_PER_SECOND
 
 
+class _OpenMeasure:
+    def __init__(self, component: LatencyComponent) -> None:
+        self.component = component
+        self.started = perf_counter()
+
+
+_open_measure: ContextVar[_OpenMeasure | None] = ContextVar("open_latency_measure", default=None)
+
+
 @contextmanager
 def measure_latency(component: LatencyComponent) -> Generator[None, None, None]:
-    started = perf_counter()
+    measure = _OpenMeasure(component)
+    token = _open_measure.set(measure)
     try:
         yield
     finally:
-        record_latency(component, elapsed_milliseconds_since(started))
+        _open_measure.reset(token)
+        record_latency(component, elapsed_milliseconds_since(measure.started))
+
+
+def start_measure_here(component: LatencyComponent) -> None:
+    """Moves the start of the open measure of component to now.
+
+    A local model calls it from its pool thread, so the wait for the thread is not counted as
+    its work. run_blocking copies the context, so the thread sees the measure that is open.
+    """
+    measure = _open_measure.get()
+    if measure is not None and measure.component == component:
+        measure.started = perf_counter()

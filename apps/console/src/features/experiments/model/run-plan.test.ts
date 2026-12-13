@@ -4,6 +4,7 @@ import {
 	describeModelCalls,
 	describeRunPlan,
 	describeScoringCalls,
+	enrichmentCallsPerQuestion,
 	modelCallEstimate,
 	runCountOf,
 	scoringCallsPerAnswer,
@@ -60,4 +61,9 @@ test("each evaluator adds one decision call per answer", () => {
 		", 1 evaluator call per answer included",
 	);
 	expect(describeScoringCalls(false, 0)).toBe("");
+});
+
+test("a search tool contender makes no enrichment calls", () => {
+	expect(enrichmentCallsPerQuestion(2, false)).toBe(2);
+	expect(enrichmentCallsPerQuestion(2, true)).toBe(0);
 });

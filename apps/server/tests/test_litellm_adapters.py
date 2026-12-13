@@ -4,7 +4,9 @@ import httpx
 import pytest
 from openai import APIError
 
+from ragson_sdk.chunks.schemas import RetrievedChunk
 from ragson_sdk.core.call_attempts import CallAttempts
+from ragson_sdk.core.schemas import ModelUsage
 from ragson_sdk.embeddings.errors import EmbeddingCountMismatchError, EmbeddingRequestError
 from ragson_sdk.embeddings.schemas import EmbeddingRequest
 from ragson_sdk.evaluation.errors import AnswerJudgeError
@@ -13,6 +15,7 @@ from ragson_sdk.evaluation.schemas import AnswerJudgmentRequest
 from ragson_sdk.integrations.litellm.decision_model import LiteLLMDecisionModel
 from ragson_sdk.integrations.litellm.embedding_model import LiteLLMEmbeddingModel
 from ragson_sdk.integrations.litellm.language_model import LiteLLMLanguageModel, to_tool_call
+from ragson_sdk.integrations.litellm.reranker import LiteLLMReranker
 from ragson_sdk.integrations.litellm.runtime import get_litellm
 from ragson_sdk.integrations.litellm.schemas import LiteLLMCallArguments
 from ragson_sdk.language_models.errors import (
@@ -21,6 +24,7 @@ from ragson_sdk.language_models.errors import (
     MalformedToolArgumentsError,
 )
 from ragson_sdk.language_models.schemas import ChatMessage, CompletionRequest, ToolSpec
+from ragson_sdk.reranking.schemas import RerankRequest, RerankStatus
 from ragson_server.application.providers.call_arguments import build_litellm_arguments
 from ragson_server.infrastructure.catalogs.schemas import (
     ProviderCapability,
@@ -215,3 +219,46 @@ async def test_an_out_of_range_decision_probability_fails_the_judgment_not_the_c
 
     with pytest.raises(AnswerJudgeError, match="invalid probability"):
         await judge.judge(AnswerJudgmentRequest(question="Q?", answer="A", context_texts=("C",)))
+
+
+async def test_a_completion_counts_one_model_call(mocker):
+    mocker.patch("litellm.acompletion", return_value=completion_response())
+    language_model = LiteLLMLanguageModel(
+        call_arguments=CALL_ARGUMENTS,
+        display_model_name="test-model",
+        call_attempts=CallAttempts.fixed(1),
+    )
+
+    completion = await language_model.complete(
+        CompletionRequest(messages=(ChatMessage.user("hola"),))
+    )
+
+    assert completion.usage.calls == 1
+
+
+async def test_an_unreadable_paid_rerank_keeps_its_cost_in_the_fallback(mocker):
+    mocker.patch(
+        "litellm.arerank",
+        return_value=SimpleNamespace(
+            results=[{"unexpected": "shape"}], _hidden_params={"response_cost": 0.002}
+        ),
+    )
+    reranker = LiteLLMReranker(
+        call_arguments=CALL_ARGUMENTS,
+        display_model_name="test-model",
+        call_attempts=CallAttempts.fixed(1),
+    )
+    passage = RetrievedChunk(
+        chunk_id="pto::0",
+        knowledge_base_id="demo",
+        concept_path="policies/pto.md",
+        ordinal=0,
+        text="Employees get 26 days.",
+        content_hash="pto",
+        score=0.5,
+    )
+
+    result = await reranker.rerank(RerankRequest(query="days", chunks=(passage,), top_k=1))
+
+    assert result.status == RerankStatus.FALLBACK
+    assert result.usage == ModelUsage(cost_usd=0.002, calls=1)

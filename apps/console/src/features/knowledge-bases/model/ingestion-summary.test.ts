@@ -34,6 +34,7 @@ const report: IngestionReport = {
 		completion_tokens: 0,
 		cached_prompt_tokens: 0,
 		cost_usd: null,
+		calls: 0,
 	},
 };
 

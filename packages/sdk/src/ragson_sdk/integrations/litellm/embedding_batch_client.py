@@ -179,6 +179,7 @@ class LiteLLMEmbeddingBatchClient(EmbeddingBatchClient):
         return ModelUsage(
             prompt_tokens=prompt_tokens,
             cost_usd=prompt_tokens * price_per_token if price_per_token is not None else None,
+            calls=1,
         )
 
     async def _retrieve_batch(self, handle: EmbeddingBatchHandle) -> Batch:

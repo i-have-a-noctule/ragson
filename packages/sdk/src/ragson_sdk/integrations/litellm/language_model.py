@@ -161,5 +161,6 @@ class LiteLLMLanguageModel(LanguageModel):
                     completion_tokens=completion_tokens,
                     connection_price=self._connection_price,
                 ),
+                calls=1,
             ),
         )

@@ -14,7 +14,7 @@ import type {
 	ScoringRule,
 	TieBreak,
 } from "../model/experiment-types";
-import { EVEN_WIN_RATE_BAND, QUALITY_MARGIN } from "../model/win-rate-matrix";
+import { QUALITY_MARGIN } from "../model/win-rate-matrix";
 import { DuelDrawer } from "./DuelDrawer";
 import { PriceOfQualityPanel } from "./PriceOfQualityPanel";
 import { ReportGate } from "./ReportGate";
@@ -34,8 +34,7 @@ function HeadToHeadNote({
 	rule: ScoringRule;
 }) {
 	const tieWinner = tieBreak === "cost" ? "cheaper" : "faster";
-	const evenLow = Math.round((0.5 - EVEN_WIN_RATE_BAND) * PERCENT);
-	const evenHigh = Math.round((0.5 + EVEN_WIN_RATE_BAND) * PERCENT);
+	const evenBand = report.rivalries[0]?.even_band;
 	return (
 		<p className="hint">
 			{rule === "judge"
@@ -43,8 +42,9 @@ function HeadToHeadNote({
 				: `Without a judge, a case goes to the answer that passed every check; otherwise the ${tieWinner} answer takes it.`}{" "}
 			{report.share_decided_by_answer !== null &&
 				`Quality decided ${formatPercent(report.share_decided_by_answer)} of the cases. `}
-			Between {evenLow}% and {evenHigh}% the pairing is even. Violet: the row
-			wins clearly. Select a cell for its cases.
+			{evenBand &&
+				`Between ${formatPercent(evenBand.low)} and ${formatPercent(evenBand.high)} the pairing is even. `}
+			Violet: the row wins clearly. Select a cell for its cases.
 		</p>
 	);
 }

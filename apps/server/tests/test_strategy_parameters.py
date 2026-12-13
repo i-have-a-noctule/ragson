@@ -1,31 +1,45 @@
 import pytest
 from pydantic import ValidationError
 
+from ragson_sdk.core.schemas import MAXIMUM_QUESTION_CHARACTERS
+from ragson_sdk.ingestion.schemas import IngestionRequest
 from ragson_sdk.strategies.catalog import (
     ALL_STRATEGY_REQUIREMENTS,
-    REQUIREMENT_UNAVAILABLE_REASONS,
     STRATEGY_CLASSES,
     available_strategies,
     strategy_catalog,
-    unavailable_reason,
     unmet_requirements,
 )
+from ragson_sdk.strategies.pipeline import BM25_WORD_SPLIT_LIMIT
 from ragson_sdk.strategies.schemas import (
     STRATEGY_PARAMETER_MODELS,
     HybridBM25Parameters,
+    RAGQuery,
     RAGResult,
     SimpleParameters,
     StrategyParameterSet,
     StrategyRequirement,
 )
 from ragson_sdk.testing.language_models import RELEVANT_VERDICT_COUNT
+from ragson_sdk.testing.tracing import RecordingTracingRuntime
 from ragson_server.application.strategies.builders import registry as strategy_registry
 from ragson_server.application.strategies.builders.registry import (
     STRATEGY_BUILDERS,
     ensure_registries_agree,
 )
 from ragson_server.application.strategies.errors import StrategyRegistriesDisagreeError
-from tests.conftest import build_ingested_harness
+from ragson_server.application.strategies.unavailable_reasons import (
+    REQUIREMENT_UNAVAILABLE_REASONS,
+    unavailable_reason,
+)
+from ragson_server.application.testsets.schemas import TestsetCaseDraft
+from tests.conftest import (
+    DEMO_KNOWLEDGE_BASE_ID,
+    build_harness,
+    build_ingested_harness,
+    run_to_completion,
+    write_demo_bundle,
+)
 from tests.test_api_e2e import (
     contender,
     demo_experiment_request,
@@ -58,11 +72,51 @@ def test_two_weightless_rankings_are_rejected():
         HybridBM25Parameters(semantic_fusion_weight=0, lexical_fusion_weight=0)
 
 
+def test_three_weightless_lexical_columns_are_rejected():
+    with pytest.raises(ValidationError, match="BM25 weight above 0"):
+        HybridBM25Parameters(
+            lexical_text_weight=0, lexical_heading_weight=0, lexical_title_weight=0
+        )
+
+
+def test_one_weighted_lexical_column_keeps_bm25_on():
+    parameters = HybridBM25Parameters(lexical_text_weight=0, lexical_heading_weight=0)
+
+    assert parameters.lexical_column_weights.title > 0
+
+
+def test_a_question_over_the_cap_is_rejected():
+    with pytest.raises(ValidationError, match="query"):
+        RAGQuery(
+            query="a" * (MAXIMUM_QUESTION_CHARACTERS + 1),
+            strategy="simple",
+            knowledge_base_ids=("demo",),
+        )
+    with pytest.raises(ValidationError, match="question"):
+        TestsetCaseDraft(question="a" * (MAXIMUM_QUESTION_CHARACTERS + 1), expected_answer="b")
+
+
+def test_every_bm25_strategy_states_the_word_split_limit():
+    descriptions = {
+        catalog.strategy: catalog.description
+        for catalog in strategy_catalog(
+            satisfied_requirements=ALL_STRATEGY_REQUIREMENTS,
+            requirement_reasons=REQUIREMENT_UNAVAILABLE_REASONS,
+        )
+    }
+
+    for strategy in ("hybrid_bm25", "hybrid_bm25_rerank", "evidence_judge"):
+        assert BM25_WORD_SPLIT_LIMIT in descriptions[strategy]
+
+
 def test_only_the_hybrid_strategies_stage_the_fusion_weights():
     fusion_weight_names = {"semantic_fusion_weight", "lexical_fusion_weight"}
     strategies_with_weights = {
         catalog.strategy
-        for catalog in strategy_catalog(satisfied_requirements=ALL_STRATEGY_REQUIREMENTS)
+        for catalog in strategy_catalog(
+            satisfied_requirements=ALL_STRATEGY_REQUIREMENTS,
+            requirement_reasons=REQUIREMENT_UNAVAILABLE_REASONS,
+        )
         for column in catalog.pipeline
         for stage in column
         if stage.id == "fusion" and fusion_weight_names <= set(stage.parameter_names)
@@ -97,7 +151,10 @@ def test_an_unknown_parameter_names_its_strategy():
 async def test_catalog_describes_every_strategy_with_defaults_and_sources():
     catalogs = {
         catalog.strategy: catalog
-        for catalog in strategy_catalog(satisfied_requirements=ALL_STRATEGY_REQUIREMENTS)
+        for catalog in strategy_catalog(
+            satisfied_requirements=ALL_STRATEGY_REQUIREMENTS,
+            requirement_reasons=REQUIREMENT_UNAVAILABLE_REASONS,
+        )
     }
 
     assert list(catalogs) == list(STRATEGY_CLASSES)
@@ -130,6 +187,14 @@ async def test_hybrid_breakdown_adds_lexical_search_and_fusion(ingested_harness)
         "candidate_ranking",
         "answer_generation",
     }
+    assert_breakdown_fits_total(result)
+
+
+async def test_graph_breakdown_names_the_traversal_and_the_concept_fetch(ingested_harness):
+    result = await run_strategy(ingested_harness, "knowledge_graph")
+
+    assert {"graph_traversal", "document_fetch"} <= set(result.latency_breakdown)
+    assert "candidate_ranking" not in result.latency_breakdown
     assert_breakdown_fits_total(result)
 
 
@@ -226,7 +291,10 @@ def test_strategy_requirements_drive_availability():
 
 
 def test_every_staged_parameter_belongs_to_its_strategy():
-    for catalog in strategy_catalog(satisfied_requirements=ALL_STRATEGY_REQUIREMENTS):
+    for catalog in strategy_catalog(
+        satisfied_requirements=ALL_STRATEGY_REQUIREMENTS,
+        requirement_reasons=REQUIREMENT_UNAVAILABLE_REASONS,
+    ):
         parameter_names = {spec.name for spec in catalog.parameters}
         staged_names = {
             name
@@ -291,6 +359,28 @@ async def test_the_fusion_weights_reach_the_fusion_step(ingested_harness):
     assert default_step.detail["weights"] == {"vector": 1.0, "bm25": 1.0}
     assert weighted_step.detail["weights"] == {"vector": 2.0, "bm25": 1.0}
     assert all(0.0 <= chunk.score <= 1.0 for chunk in weighted_run.chunks)
+
+
+async def test_the_agent_search_runs_with_the_hybrid_settings_of_the_contender(tmp_path):
+    tracing = RecordingTracingRuntime()
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    harness = build_harness(tmp_path, tracing=tracing)
+    run_to_completion(
+        harness.pipeline().ingest(IngestionRequest(knowledge_base_id=DEMO_KNOWLEDGE_BASE_ID))
+    )
+
+    await run_strategy(
+        harness,
+        "agentic",
+        parameters={"agentic": {"retriever_candidate_count": 7, "lexical_fusion_weight": 0}},
+    )
+
+    list_depths = {
+        observation.metadata["component"]: observation.metadata["top_k"]
+        for observation in tracing.observations
+        if observation.metadata.get("component") in {"vector", "bm25"}
+    }
+    assert list_depths == {"vector": 7, "bm25": 7}
 
 
 async def test_a_minimum_passage_score_filters_before_the_answer(ingested_harness):

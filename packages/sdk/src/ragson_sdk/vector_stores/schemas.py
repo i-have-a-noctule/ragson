@@ -47,6 +47,8 @@ class CollectionManifest(FrozenModel):
     record_format_version: int = LEGACY_RECORD_FORMAT_VERSION
     source_fingerprint: str | None = None
     source_fingerprint_expires_at: datetime | None = None
+    # An incremental ingestion keeps the manifest while it writes, so it marks it instead.
+    building: bool = False
 
     @property
     def has_current_record_format(self) -> bool:

@@ -42,12 +42,16 @@ class UnknownExperimentRunError(LookupError):
 
 
 class ContenderCannotCallToolsError(ValueError):
-    def __init__(self, *, contender_name: str, model: str) -> None:
+    def __init__(self, *, contender_name: str, model: str, can_inject_passages: bool) -> None:
         self.contender_name = contender_name
         self.model = model
-        super().__init__(
-            f"{contender_name} answers through the search tool, but {model} cannot call tools. "
+        remedy = (
             "Pick another language model for it, or inject the passages."
+            if can_inject_passages
+            else "Pick another language model for it."
+        )
+        super().__init__(
+            f"{contender_name} answers through tools, but {model} cannot call tools. {remedy}"
         )
 
 

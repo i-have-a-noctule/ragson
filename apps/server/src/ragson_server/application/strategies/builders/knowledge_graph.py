@@ -1,5 +1,6 @@
 from typing import override
 
+from ragson_sdk.fusion.schemas import RankFusionConfig
 from ragson_sdk.strategies.base import RAGStrategy
 from ragson_sdk.strategies.rag_strategies.knowledge_graph import KnowledgeGraphRAGStrategy
 from ragson_sdk.strategies.schemas import KnowledgeGraphParameters
@@ -17,7 +18,11 @@ class KnowledgeGraphStrategyBuilder(StrategyBuilder):
     async def build(self, context: StrategyBuildContext) -> RAGStrategy:
         parameters = strategy_parameters(context.query, KnowledgeGraphParameters)
         return KnowledgeGraphRAGStrategy(
-            retriever=context.parts.enriched(context.parts.graph_retriever(parameters)),
+            retriever=context.parts.enriched(
+                context.parts.graph_retriever(parameters),
+                parameters=parameters,
+                fusion=RankFusionConfig(),
+            ),
             answer_generator=context.parts.answer_generator(parameters),
             top_k=parameters.top_k,
             passage_pool=await context.parts.passage_pool(parameters, context.query),

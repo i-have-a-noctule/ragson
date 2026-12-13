@@ -2,14 +2,21 @@ from pathlib import Path
 
 import pytest
 
+from ragson_sdk.language_models.schemas import CompletionResult, ToolCall
+from ragson_sdk.prompts.schemas import PromptName
 from ragson_sdk.query_enrichment.schemas import (
+    DecompositionSettings,
     QueryEnrichmentConfig,
     RewritingSettings,
     RoutingSettings,
 )
 from ragson_sdk.strategies.errors import EnrichmentUnsupportedError
-from ragson_sdk.strategies.schemas import RAGQuery, StrategyName
-from ragson_sdk.testing.language_models import FAKE_REWRITTEN_QUERY
+from ragson_sdk.strategies.schemas import RAGQuery, StrategyName, StrategyParameterSet
+from ragson_sdk.testing.language_models import (
+    FAKE_REWRITTEN_QUERY,
+    FAKE_SUB_QUESTIONS,
+    FAKE_USAGE,
+)
 from ragson_server.application.jobs.schemas import Contender
 from ragson_server.application.knowledge_bases.root_folders import knowledge_base_root_folders
 from ragson_server.infrastructure.app_database.schemas import ExperimentSummary
@@ -148,3 +155,53 @@ def test_the_summary_of_an_experiment_with_multi_query_still_lists():
     )
 
     assert summary.strategies == ("simple",)
+
+
+async def test_the_enriched_lists_are_fused_with_the_fusion_of_the_contender(
+    ingested_harness: TestHarness,
+):
+    query = enriched_query(
+        "hybrid_bm25", QueryEnrichmentConfig(decomposition=DecompositionSettings())
+    ).model_copy(
+        update={
+            "parameters": StrategyParameterSet.model_validate(
+                {"hybrid_bm25": {"rank_fusion_smoothing_constant": 7}}
+            )
+        }
+    )
+
+    result = await ingested_harness.execute(query)
+
+    enriched_fusion = next(
+        step for step in result.trace if step.step.startswith("fuse.") and "lists" in step.detail
+    )
+    assert enriched_fusion.detail["lists"] == len(FAKE_SUB_QUESTIONS)
+    assert enriched_fusion.detail["smoothing_constant"] == 7
+
+
+async def test_a_search_tool_contender_searches_the_keywords_of_its_model_unenriched(
+    ingested_harness: TestHarness,
+):
+    ingested_harness.language_model.tool_script = [
+        CompletionResult(
+            content="",
+            tool_calls=(ToolCall(call_id="call_0", name="search", arguments={"query": "BM25"}),),
+            usage=FAKE_USAGE,
+        )
+    ]
+    query = enriched_query("simple", REWRITING).model_copy(
+        update={
+            "parameters": StrategyParameterSet.model_validate(
+                {"simple": {"context_delivery": "search_tool"}}
+            )
+        }
+    )
+
+    result = await ingested_harness.execute(query)
+
+    assert result.enrichment is None
+    assert not any(step.step.startswith("enrich.") for step in result.trace)
+    assert all(
+        request.prompt_name != PromptName.ENRICH_REWRITE
+        for request in ingested_harness.language_model.requests
+    )

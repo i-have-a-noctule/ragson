@@ -1,4 +1,4 @@
-import { formatSeconds } from "@/shared/lib/format";
+import { formatInt, formatSeconds } from "@/shared/lib/format";
 import type {
 	ContenderOutcome,
 	ScoringRule,
@@ -27,6 +27,35 @@ export const formatCostPer100 = (costUsd: number) =>
 
 const shareOf = (part: number, whole: number) =>
 	`${Math.round((part / whole) * PERCENT)}%`;
+
+const counted = (count: number, singular: string, plural: string) =>
+	`${formatInt(count)} ${count === 1 ? singular : plural}`;
+
+/** Why a row's quality may read low: failed runs and unscored answers count as wrong. */
+export function outcomeNotes(outcome: ContenderOutcome): string[] {
+	return [
+		outcome.failed_runs > 0
+			? counted(outcome.failed_runs, "failed run", "failed runs")
+			: null,
+		outcome.unscored > 0
+			? counted(outcome.unscored, "unscored answer", "unscored answers")
+			: null,
+		outcome.fallback_runs > 0
+			? counted(outcome.fallback_runs, "rerank fallback", "rerank fallbacks")
+			: null,
+	].filter((note) => note !== null);
+}
+
+/** The two leaders whose quality intervals overlap, when the verdict names no winner. */
+export function tooCloseLeaders(
+	verdict: Verdict,
+): [ContenderOutcome, ContenderOutcome] | null {
+	const pair = verdict.too_close_to_call;
+	if (!pair) return null;
+	const first = outcomeOf(verdict, pair.first_contender_id);
+	const second = outcomeOf(verdict, pair.second_contender_id);
+	return first && second ? [first, second] : null;
+}
 
 export interface VerdictText {
 	headline: string;
@@ -89,8 +118,18 @@ export function verdictText(
 ): VerdictText | null {
 	const best = outcomeOf(verdict, verdict.best_contender_id);
 	const baseline = outcomeOf(verdict, verdict.baseline_contender_id);
+	const qualityWord = rule === "judge" ? "correct" : "passed";
+	const leaders = tooCloseLeaders(verdict);
+	if (!best && leaders) {
+		const [first, second] = leaders;
+		if (first.quality === null || second.quality === null) return null;
+		return {
+			headline: `Too close to call: ${labelOf(first)} (${formatQuality(first.quality)} ${qualityWord}) and ${labelOf(second)} (${formatQuality(second.quality)}) are within each other's 95% confidence interval.`,
+			details: speedAndCostText(verdict, labelOf),
+		};
+	}
 	if (!best || best.quality === null) return null;
-	const bestQuality = `${formatQuality(best.quality)} ${rule === "judge" ? "correct" : "passed"}`;
+	const bestQuality = `${formatQuality(best.quality)} ${qualityWord}`;
 	const headline =
 		!baseline || baseline === best || baseline.quality === null
 			? `${labelOf(best)} answers best, with ${bestQuality}.`

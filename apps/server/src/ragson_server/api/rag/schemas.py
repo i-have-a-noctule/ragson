@@ -1,14 +1,14 @@
 from pydantic import Field
 
 from ragson_sdk.chunks.schemas import ConceptFilter
-from ragson_sdk.core.schemas import DEFAULT_INDEX_ID, FrozenModel
+from ragson_sdk.core.schemas import DEFAULT_INDEX_ID, MAXIMUM_QUESTION_CHARACTERS, FrozenModel
 from ragson_sdk.query_enrichment.schemas import QueryEnrichmentConfig
 from ragson_sdk.strategies.schemas import RAGQuery, StrategyName, StrategyParameterSet
 from ragson_server.application.providers.role_schemas import ProviderSelections
 
 
 class ExecuteQueryRequest(FrozenModel):
-    query: str = Field(min_length=1)
+    query: str = Field(min_length=1, max_length=MAXIMUM_QUESTION_CHARACTERS)
     strategy: StrategyName
     knowledge_base_ids: tuple[str, ...] = Field(min_length=1)
     index_id: str = DEFAULT_INDEX_ID

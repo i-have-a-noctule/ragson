@@ -7,7 +7,11 @@ import {
 import { CompactField } from "@/shared/ui/CompactSetting";
 import { IconButton } from "@/shared/ui/IconButton";
 import { CpuIcon, InfoIcon, SplitIcon } from "@/shared/ui/icons";
-import { type ContenderDraft, withEnrichment } from "../model/contender-draft";
+import {
+	answersWithSearchTool,
+	type ContenderDraft,
+	withEnrichment,
+} from "../model/contender-draft";
 import {
 	enrichmentSettingOf,
 	usesEnrichmentModel,
@@ -39,6 +43,14 @@ export function QueryEnrichmentControl({
 	onChange,
 	onExplain,
 }: QueryEnrichmentControlProps) {
+	if (answersWithSearchTool(contender)) {
+		return (
+			<span className="contender-stage-empty">
+				The answer model writes its own searches, so query enrichment does not
+				run.
+			</span>
+		);
+	}
 	const { enrichment } = contender;
 	const enabled = techniques.filter(
 		(entry) => enrichment[entry.technique] !== undefined,

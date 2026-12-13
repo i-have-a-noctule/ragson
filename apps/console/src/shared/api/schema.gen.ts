@@ -1435,6 +1435,30 @@ export interface components {
              */
             enrichment_temperature: number;
             /**
+             * Lexical weight
+             * @description How much the BM25 (keyword) ranking counts in the fusion, against the semantic weight. 0 ignores it.
+             * @default 1
+             */
+            lexical_fusion_weight: number;
+            /**
+             * Heading weight
+             * @description How much a keyword match in the headings above the passage counts. 0 ignores the headings.
+             * @default 1
+             */
+            lexical_heading_weight: number;
+            /**
+             * Text weight
+             * @description How much a keyword match in the passage text counts. 0 ignores the text.
+             * @default 1
+             */
+            lexical_text_weight: number;
+            /**
+             * Title weight
+             * @description How much a keyword match in the title of the document counts. 0 ignores the title.
+             * @default 1
+             */
+            lexical_title_weight: number;
+            /**
              * Maximum agent turns
              * @description Model turns before the agent is forced to answer. Low caps stop retrieval thrash; each turn may run several tools.
              * @default 5
@@ -1459,17 +1483,41 @@ export interface components {
              */
             query_table_tool: boolean;
             /**
+             * Fusion method
+             * @description How the ranked lists merge into one. Relative score fusion ignores the rank fusion constant.
+             * @default reciprocal_rank_fusion
+             */
+            rank_fusion: components["schemas"]["RankFusionName"];
+            /**
+             * Rank fusion constant (k)
+             * @description Each list adds its weight / (k + rank) to a passage. A higher k flattens the gap between neighboring ranks, so passages both searches agree on win over a single top hit.
+             * @default 60
+             */
+            rank_fusion_smoothing_constant: number;
+            /**
              * Read whole documents
              * @description Lets the agent read the full text of an original document named in a chunk breadcrumb. It works only on an index built with breadcrumbs.
              * @default true
              */
             read_document_tool: boolean;
             /**
+             * Candidates per search
+             * @description How deep the vector and BM25 lists of the search tool go before fusion. Deeper lists give fusion more overlap to reward; it must be at least the results per search.
+             * @default 20
+             */
+            retriever_candidate_count: number;
+            /**
              * Results per search
              * @description Passages the search tool returns when the agent does not ask for a number.
              * @default 5
              */
             search_result_count: number;
+            /**
+             * Semantic weight
+             * @description How much the vector (meaning) ranking counts in the fusion, against the lexical weight. 0 ignores it.
+             * @default 1
+             */
+            semantic_fusion_weight: number;
         };
         /**
          * AnswerApproach
@@ -1506,6 +1554,7 @@ export interface components {
         };
         /** AnswerEvaluation */
         AnswerEvaluation: {
+            context_similarity_usage?: components["schemas"]["ModelUsage"] | null;
             /** Custom Metric Errors */
             custom_metric_errors?: {
                 [key: string]: string;
@@ -1531,6 +1580,10 @@ export interface components {
             flagged_spans: components["schemas"]["FlaggedSpan"][];
             /** Gates */
             gates: components["schemas"]["GateResult"][];
+            /** Judge Model */
+            judge_model?: string | null;
+            /** Judge Prompt Version */
+            judge_prompt_version?: string | null;
             judge_usage?: components["schemas"]["ModelUsage"] | null;
             /** Metric Errors */
             metric_errors?: {
@@ -2052,16 +2105,26 @@ export interface components {
             contender_id: string;
             /** Cost Usd */
             cost_usd: number | null;
+            /** Failed Runs */
+            failed_runs: number;
+            /** Fallback Runs */
+            fallback_runs: number;
             /** Latency Ms */
             latency_ms: number | null;
             /** Number */
             number: number;
             /** Quality */
             quality: number | null;
+            /** Quality Confidence High */
+            quality_confidence_high: number | null;
+            /** Quality Confidence Low */
+            quality_confidence_low: number | null;
             /** Question Count */
             question_count: number;
             /** Right Answers */
             right_answers: number;
+            /** Unscored */
+            unscored: number;
         };
         /** ContenderPair */
         ContenderPair: {
@@ -2088,12 +2151,20 @@ export interface components {
              *         "agent_turn_temperature": 0.1,
              *         "answer_temperature": 0.1,
              *         "enrichment_temperature": 0.3,
+             *         "lexical_fusion_weight": 1,
+             *         "lexical_heading_weight": 1,
+             *         "lexical_text_weight": 1,
+             *         "lexical_title_weight": 1,
              *         "max_iterations": 5,
              *         "max_query_rows": 50,
              *         "max_tool_result_characters": 4000,
              *         "query_table_tool": true,
+             *         "rank_fusion": "reciprocal_rank_fusion",
+             *         "rank_fusion_smoothing_constant": 60,
              *         "read_document_tool": true,
-             *         "search_result_count": 5
+             *         "retriever_candidate_count": 20,
+             *         "search_result_count": 5,
+             *         "semantic_fusion_weight": 1
              *       },
              *       "evidence_judge": {
              *         "answer_generator": "single_prompt",
@@ -2162,7 +2233,7 @@ export interface components {
              *         "minimum_passage_score": 0,
              *         "neighbor_score_decay": 0.5,
              *         "passage_diversity": 0,
-             *         "seed_chunk_count": 5,
+             *         "seed_chunk_count": 4,
              *         "top_k": 5
              *       },
              *       "simple": {
@@ -2491,6 +2562,7 @@ export interface components {
             /**
              * @default {
              *       "cached_prompt_tokens": 0,
+             *       "calls": 0,
              *       "completion_tokens": 0,
              *       "prompt_tokens": 0
              *     }
@@ -2688,6 +2760,16 @@ export interface components {
             /** Pass Criterion */
             pass_criterion: string;
         };
+        /**
+         * EvenBand
+         * @description The win rates of a pairing that neither side won.
+         */
+        EvenBand: {
+            /** High */
+            high: number;
+            /** Low */
+            low: number;
+        };
         /** EvidenceJudgeParameters */
         EvidenceJudgeParameters: {
             /**
@@ -2764,7 +2846,7 @@ export interface components {
             max_searches: number;
             /**
              * Minimum passage score
-             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. 0 keeps every passage.
+             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. A vector score is the cosine similarity, with a negative one at 0. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. A knowledge graph neighbor scores a seed score times the decay per hop, so a minimum above that drops the neighbors. 0 keeps every passage.
              * @default 0
              */
             minimum_passage_score: number;
@@ -2815,12 +2897,20 @@ export interface components {
              *         "agent_turn_temperature": 0.1,
              *         "answer_temperature": 0.1,
              *         "enrichment_temperature": 0.3,
+             *         "lexical_fusion_weight": 1,
+             *         "lexical_heading_weight": 1,
+             *         "lexical_text_weight": 1,
+             *         "lexical_title_weight": 1,
              *         "max_iterations": 5,
              *         "max_query_rows": 50,
              *         "max_tool_result_characters": 4000,
              *         "query_table_tool": true,
+             *         "rank_fusion": "reciprocal_rank_fusion",
+             *         "rank_fusion_smoothing_constant": 60,
              *         "read_document_tool": true,
-             *         "search_result_count": 5
+             *         "retriever_candidate_count": 20,
+             *         "search_result_count": 5,
+             *         "semantic_fusion_weight": 1
              *       },
              *       "evidence_judge": {
              *         "answer_generator": "single_prompt",
@@ -2889,7 +2979,7 @@ export interface components {
              *         "minimum_passage_score": 0,
              *         "neighbor_score_decay": 0.5,
              *         "passage_diversity": 0,
-             *         "seed_chunk_count": 5,
+             *         "seed_chunk_count": 4,
              *         "top_k": 5
              *       },
              *       "simple": {
@@ -2967,6 +3057,8 @@ export interface components {
              * Format: date-time
              */
             created_at?: string;
+            /** Error */
+            error?: string | null;
             /** Evaluators */
             evaluators?: components["schemas"]["StoredEvaluator"][];
             execution_tuning: components["schemas"]["ExecutionTuning"];
@@ -3325,7 +3417,7 @@ export interface components {
             max_searches: number;
             /**
              * Minimum passage score
-             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. 0 keeps every passage.
+             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. A vector score is the cosine similarity, with a negative one at 0. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. A knowledge graph neighbor scores a seed score times the decay per hop, so a minimum above that drops the neighbors. 0 keeps every passage.
              * @default 0
              */
             minimum_passage_score: number;
@@ -3424,7 +3516,7 @@ export interface components {
             max_searches: number;
             /**
              * Minimum passage score
-             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. 0 keeps every passage.
+             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. A vector score is the cosine similarity, with a negative one at 0. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. A knowledge graph neighbor scores a seed score times the decay per hop, so a minimum above that drops the neighbors. 0 keeps every passage.
              * @default 0
              */
             minimum_passage_score: number;
@@ -3695,6 +3787,7 @@ export interface components {
             /**
              * @default {
              *       "cached_prompt_tokens": 0,
+             *       "calls": 0,
              *       "completion_tokens": 0,
              *       "prompt_tokens": 0
              *     }
@@ -3833,6 +3926,7 @@ export interface components {
             /**
              * @default {
              *       "cached_prompt_tokens": 0,
+             *       "calls": 0,
              *       "completion_tokens": 0,
              *       "prompt_tokens": 0
              *     }
@@ -3963,7 +4057,7 @@ export interface components {
             max_searches: number;
             /**
              * Minimum passage score
-             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. 0 keeps every passage.
+             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. A vector score is the cosine similarity, with a negative one at 0. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. A knowledge graph neighbor scores a seed score times the decay per hop, so a minimum above that drops the neighbors. 0 keeps every passage.
              * @default 0
              */
             minimum_passage_score: number;
@@ -3981,8 +4075,8 @@ export interface components {
             passage_diversity: number;
             /**
              * Seed passages per knowledge base
-             * @description Vector hits whose concepts start the graph walk. GraphRAG local search maps 5 to 10 entities from the query.
-             * @default 5
+             * @description Vector hits whose concepts start the graph walk. They rank first, and one of the passages per answer always goes to the best neighbor, so keep this below the passages per answer to leave room for the walk.
+             * @default 4
              */
             seed_chunk_count: number;
             /**
@@ -4243,6 +4337,11 @@ export interface components {
              * @default 0
              */
             cached_prompt_tokens: number;
+            /**
+             * Calls
+             * @default 0
+             */
+            calls: number;
             /**
              * Completion Tokens
              * @default 0
@@ -4670,6 +4769,11 @@ export interface components {
             created_at: string;
             enrichment?: components["schemas"]["EnrichmentSummary"] | null;
             /**
+             * Fallbacks
+             * @default []
+             */
+            fallbacks: string[];
+            /**
              * Index Id
              * @default default
              */
@@ -4696,11 +4800,21 @@ export interface components {
             /** Query */
             query: string;
             /**
+             * Refused
+             * @default false
+             */
+            refused: boolean;
+            /**
              * Strategy
              * @enum {string}
              */
             strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "agentic";
             token_usage: components["schemas"]["TokenUsage"];
+            /**
+             * Tool Reads
+             * @default []
+             */
+            tool_reads: components["schemas"]["RetrievedChunk"][];
             /** Trace */
             trace: components["schemas"]["TraceStep"][];
             /** Trace Id */
@@ -4819,6 +4933,7 @@ export interface components {
             decided_by_answer: number;
             /** Even */
             even: number;
+            even_band: components["schemas"]["EvenBand"];
             /** First Contender Id */
             first_contender_id: string;
             /** First Wins */
@@ -4911,6 +5026,8 @@ export interface components {
         ScorecardDifference: {
             /** Baseline Contender Id */
             baseline_contender_id: string;
+            /** Configuration Changed */
+            configuration_changed: boolean;
             /** Contender Id */
             contender_id: string;
             /** Index Id */
@@ -5130,7 +5247,7 @@ export interface components {
             max_searches: number;
             /**
              * Minimum passage score
-             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. 0 keeps every passage.
+             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. A vector score is the cosine similarity, with a negative one at 0. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. A knowledge graph neighbor scores a seed score times the decay per hop, so a minimum above that drops the neighbors. 0 keeps every passage.
              * @default 0
              */
             minimum_passage_score: number;
@@ -5232,12 +5349,20 @@ export interface components {
              *       "agent_turn_temperature": 0.1,
              *       "answer_temperature": 0.1,
              *       "enrichment_temperature": 0.3,
+             *       "lexical_fusion_weight": 1,
+             *       "lexical_heading_weight": 1,
+             *       "lexical_text_weight": 1,
+             *       "lexical_title_weight": 1,
              *       "max_iterations": 5,
              *       "max_query_rows": 50,
              *       "max_tool_result_characters": 4000,
              *       "query_table_tool": true,
+             *       "rank_fusion": "reciprocal_rank_fusion",
+             *       "rank_fusion_smoothing_constant": 60,
              *       "read_document_tool": true,
-             *       "search_result_count": 5
+             *       "retriever_candidate_count": 20,
+             *       "search_result_count": 5,
+             *       "semantic_fusion_weight": 1
              *     }
              */
             agentic: components["schemas"]["AgenticParameters"];
@@ -5318,7 +5443,7 @@ export interface components {
              *       "minimum_passage_score": 0,
              *       "neighbor_score_decay": 0.5,
              *       "passage_diversity": 0,
-             *       "seed_chunk_count": 5,
+             *       "seed_chunk_count": 4,
              *       "top_k": 5
              *     }
              */
@@ -5365,6 +5490,7 @@ export interface components {
              * @enum {string}
              */
             strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "agentic";
+            usage?: components["schemas"]["ModelUsage"] | null;
         };
         /** StrategyScorecard */
         StrategyScorecard: {
@@ -5380,6 +5506,11 @@ export interface components {
             difference_from_baseline?: {
                 [key: string]: components["schemas"]["MetricSummary"];
             };
+            /**
+             * Fallback Runs
+             * @default 0
+             */
+            fallback_runs: number;
             /** Index Id */
             index_id: string;
             /** Metrics */
@@ -5593,6 +5724,7 @@ export interface components {
             /**
              * @default {
              *       "cached_prompt_tokens": 0,
+             *       "calls": 0,
              *       "completion_tokens": 0,
              *       "prompt_tokens": 0
              *     }
@@ -5637,6 +5769,7 @@ export interface components {
             /**
              * @default {
              *       "cached_prompt_tokens": 0,
+             *       "calls": 0,
              *       "completion_tokens": 0,
              *       "prompt_tokens": 0
              *     }
@@ -5815,6 +5948,7 @@ export interface components {
             fastest_contender_id: string | null;
             /** Rows */
             rows: components["schemas"]["ContenderOutcome"][];
+            too_close_to_call: components["schemas"]["ContenderPair"] | null;
         };
         /** WholeDocumentChunking */
         WholeDocumentChunking: {

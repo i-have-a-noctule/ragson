@@ -4,6 +4,7 @@ from typing import get_args
 
 from typing_extensions import TypeIs
 
+from ragson_sdk.answering.prompts import prompt_text
 from ragson_sdk.chunks.schemas import RetrievedChunk
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.embeddings.base import EmbeddingModel
@@ -16,6 +17,7 @@ from ragson_sdk.evaluation.schemas import (
     AnswerEvaluation,
     AnswerEvaluationRequest,
     AnswerJudgmentRequest,
+    ContextSimilarity,
     EvaluationEvidence,
     HallucinationDetectionRequest,
     HallucinationDetectionResult,
@@ -26,6 +28,7 @@ from ragson_sdk.evaluation.schemas import (
     MetricValue,
     ReferenceFreeMetric,
     ReferenceMetric,
+    ScoringSwitches,
 )
 from ragson_sdk.evaluation.text_analysis import is_refusal, strip_citations
 from ragson_sdk.strategies.schemas import RAGResult
@@ -41,6 +44,11 @@ REFERENCE_METRIC_NAMES: frozenset[str] = frozenset(get_args(ReferenceMetric))
 REFERENCE_FREE_METRIC_NAMES: frozenset[str] = frozenset(get_args(ReferenceFreeMetric))
 
 
+def _context_texts(result: RAGResult) -> tuple[str, ...]:
+    """The passages as the answer model read them: clipped as the answer prompt clips them."""
+    return tuple(prompt_text(chunk) for chunk in result.passages_read())
+
+
 def _cosine_similarity(first: EmbeddingVector, second: EmbeddingVector) -> float:
     dot_product = sum(
         first_component * second_component
@@ -51,7 +59,9 @@ def _cosine_similarity(first: EmbeddingVector, second: EmbeddingVector) -> float
 
 
 def _highest_similarity(question: EmbeddingVector, vectors: Sequence[EmbeddingVector]) -> float:
-    return max(_cosine_similarity(question, vector) for vector in vectors)
+    # A cosine is in [-1, 1], and a score is in [0, 1]: an opposite passage is as useless as none.
+    highest = max(_cosine_similarity(question, vector) for vector in vectors)
+    return min(max(highest, 0.0), 1.0)
 
 
 def _reference_free_metrics(
@@ -98,6 +108,13 @@ class AnswerEvaluator:
         self._gates = tuple(gates)
         self._tracing = tracing if tracing is not None else NoopTracingRuntime()
 
+    async def warm_up(self, scoring: ScoringSwitches) -> None:
+        """Loads the local models this scoring uses, so the first scored answers do not wait."""
+        if scoring.hallucination_check:
+            await self._hallucination_detector.warm_up()
+        if scoring.context_similarity:
+            await self._embedding_model.warm_up()
+
     async def evaluate(self, request: AnswerEvaluationRequest) -> AnswerEvaluation:
         result = request.result
         scoring = request.scoring
@@ -132,7 +149,7 @@ class AnswerEvaluator:
         answer_prose: str,
         judge_outcome: JudgeOutcome,
         hallucination: HallucinationDetectionResult | None,
-        context_similarity: float | None,
+        context_similarity: ContextSimilarity | None,
         collection_errors: Sequence[str],
     ) -> AnswerEvaluation:
         result = request.result
@@ -140,12 +157,12 @@ class AnswerEvaluator:
             result=result,
             case=request.case,
             answer_prose=answer_prose,
-            answer_is_refusal=is_refusal(result.answer),
+            answer_is_refusal=result.refused or is_refusal(result.answer),
             unsupported_figures=tuple(
-                unsupported_figures(result.answer, result.query, result.chunks)
+                unsupported_figures(result.answer, result.query, result.passages_read())
             ),
             hallucination=hallucination,
-            context_similarity=context_similarity,
+            context_similarity=context_similarity.value if context_similarity else None,
             judgment=judge_outcome.judgment,
             judgment_error=judge_outcome.error,
         )
@@ -165,6 +182,7 @@ class AnswerEvaluator:
             if metric_value.reason is not None
         }
         gates = tuple(gate.check(evidence) for gate in self._gates)
+        judgment = judge_outcome.judgment
         return AnswerEvaluation(
             passed=all(gate.status != "failed" for gate in gates),
             gates=gates,
@@ -175,7 +193,10 @@ class AnswerEvaluator:
             evaluation_errors=(*collection_errors, *metric_errors.values()),
             metric_errors=metric_errors,
             metric_reasons=metric_reasons,
-            judge_usage=judge_outcome.judgment.usage if judge_outcome.judgment else None,
+            judge_usage=judgment.usage if judgment else None,
+            judge_model=self._judge.model_name if judgment and self._judge else None,
+            judge_prompt_version=judgment.prompt_version if judgment else None,
+            context_similarity_usage=context_similarity.usage if context_similarity else None,
         )
 
     def judge_identity_for(self, prompts: Sequence[JudgePrompt]) -> JudgeIdentity | None:
@@ -226,7 +247,7 @@ class AnswerEvaluator:
         judgment_request = AnswerJudgmentRequest(
             question=request.result.query,
             answer=answer_prose,
-            context_texts=tuple(chunk.text for chunk in request.result.chunks),
+            context_texts=_context_texts(request.result),
             expected_answer=request.case.expected_answer if request.case else None,
             prompts=request.judge_prompts,
         )
@@ -242,7 +263,7 @@ class AnswerEvaluator:
             return await self._hallucination_detector.detect(
                 HallucinationDetectionRequest(
                     question=result.query,
-                    context_texts=tuple(chunk.text for chunk in result.chunks),
+                    context_texts=_context_texts(result),
                     answer=answer_prose,
                 )
             )
@@ -252,7 +273,7 @@ class AnswerEvaluator:
 
     async def _context_similarity(
         self, result: RAGResult, collection_errors: list[str]
-    ) -> float | None:
+    ) -> ContextSimilarity | None:
         if not result.chunks:
             return None
         try:
@@ -263,7 +284,7 @@ class AnswerEvaluator:
 
     async def _question_context_similarity(
         self, question: str, chunks: Sequence[RetrievedChunk]
-    ) -> float:
+    ) -> ContextSimilarity:
         question_embedding = await self._embedding_model.embed(
             EmbeddingRequest(texts=(question,), input_type="query")
         )
@@ -273,9 +294,12 @@ class AnswerEvaluator:
                 input_type="document",
             )
         )
-        return await run_blocking(
+        similarity = await run_blocking(
             BlockingPool.FILES_AND_CPU,
             _highest_similarity,
             question_embedding.vectors[0],
             chunk_embeddings.vectors,
+        )
+        return ContextSimilarity(
+            value=similarity, usage=question_embedding.usage.plus(chunk_embeddings.usage)
         )

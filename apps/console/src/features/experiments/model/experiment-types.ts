@@ -51,6 +51,7 @@ export type ContenderOutcome = Schemas["ContenderOutcome"];
 export type Verdict = Schemas["Verdict"];
 export type Standing = Schemas["Standing"];
 export type RivalrySummary = Schemas["RivalrySummary"];
+export type EvenBand = Schemas["EvenBand"];
 export type QualityFrontier = Schemas["QualityFrontier"];
 export type FrontierPoint = Schemas["FrontierPoint"];
 export type FrontierStep = Schemas["FrontierStep"];

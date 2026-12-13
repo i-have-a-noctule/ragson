@@ -1,9 +1,8 @@
-from collections.abc import Mapping
 from datetime import date
 
 import httpx
 
-from ragson_sdk.integrations.litellm.runtime import get_litellm
+from ragson_sdk.integrations.litellm import model_catalog
 from ragson_server.application.providers.adapters.base import ProviderAdapter
 from ragson_server.application.providers.adapters.registry import provider_adapter_for
 from ragson_server.application.providers.adapters.schemas import (
@@ -44,17 +43,7 @@ ARTIFICIAL_ANALYSIS_URL = "https://artificialanalysis.ai/leaderboards/models"
 
 def tool_calling_support(provider_type: ProviderType, model: str) -> bool | None:
     spec = provider_type_spec(provider_type)
-    model_cost = get_litellm().model_cost
-    for catalog_id in model_cost_ids(spec, ProviderCapability.LLM, model):
-        model_details = model_cost.get(catalog_id)
-        supports_function_calling = (
-            model_details.get("supports_function_calling")
-            if isinstance(model_details, Mapping)
-            else None
-        )
-        if isinstance(supports_function_calling, bool):
-            return supports_function_calling
-    return None
+    return model_catalog.tool_calling_support(model_cost_ids(spec, ProviderCapability.LLM, model))
 
 
 def _openrouter_model(

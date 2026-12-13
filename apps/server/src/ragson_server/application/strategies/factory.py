@@ -1,12 +1,13 @@
 from pathlib import Path
 
 from ragson_sdk.knowledge.base import KnowledgeBaseLoader
+from ragson_sdk.knowledge.concept_lookup import ConceptLookup
 from ragson_sdk.strategies.base import RAGStrategy
-from ragson_sdk.strategies.catalog import unavailable_reason
-from ragson_sdk.strategies.errors import StrategyUnavailableError, UnknownStrategyError
+from ragson_sdk.strategies.errors import UnknownStrategyError
 from ragson_sdk.strategies.schemas import RAGQuery
 from ragson_sdk.tracing.base import TracingRuntime
 from ragson_server.application.knowledge_bases.vocabulary import KnowledgeBaseVocabularies
+from ragson_server.application.strategies.availability import ensure_strategy_available
 from ragson_server.application.strategies.builders.base import StrategyBuildContext
 from ragson_server.application.strategies.builders.parts import StrategyParts, StrategyResources
 from ragson_server.application.strategies.builders.registry import STRATEGY_BUILDERS
@@ -27,9 +28,11 @@ class StrategyFactory:
         optional_agent_tools: OptionalAgentTools,
         tracing: TracingRuntime,
     ) -> None:
+        self._knowledge_bases_directory = knowledge_bases_directory
         self._resources = StrategyResources(
-            knowledge_base_loader=knowledge_base_loader,
-            knowledge_bases_directory=knowledge_bases_directory,
+            concept_lookup=ConceptLookup(
+                loader=knowledge_base_loader, knowledge_bases_directory=knowledge_bases_directory
+            ),
             optional_agent_tools=optional_agent_tools,
             vocabularies=KnowledgeBaseVocabularies(
                 loader=knowledge_base_loader, knowledge_bases_directory=knowledge_bases_directory
@@ -41,18 +44,14 @@ class StrategyFactory:
         builder = STRATEGY_BUILDERS.get(query.strategy)
         if builder is None:
             raise UnknownStrategyError(strategy=query.strategy)
-        reason = unavailable_reason(
-            query.strategy, satisfied_requirements=components.satisfied_requirements
+        ensure_strategy_available(
+            query.strategy, query.parameters.parameters_of(query.strategy), components
         )
-        if reason is not None:
-            raise StrategyUnavailableError(strategy=query.strategy, reason=reason)
         parts = StrategyParts(
             components=components,
             resources=self._resources,
             enrichment=query_enrichment_chain(query, components, self._resources.tracing),
-            available_root_folders=routing_targets(
-                query, self._resources.knowledge_bases_directory
-            ),
+            available_root_folders=routing_targets(query, self._knowledge_bases_directory),
             approach_text=query.answer_approach.text if query.answer_approach else "",
         )
         return await builder.build(StrategyBuildContext(query=query, parts=parts))

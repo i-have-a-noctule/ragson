@@ -4,7 +4,7 @@ from typing import override
 from pydantic import ValidationError
 
 from ragson_sdk.core.call_attempts import CallAttempts
-from ragson_sdk.core.schemas import JsonObject, ModelUsage
+from ragson_sdk.core.schemas import JsonObject, ModelPrice, ModelUsage
 from ragson_sdk.decisions.base import DecisionModel
 from ragson_sdk.decisions.errors import (
     DecisionAuthenticationError,
@@ -18,7 +18,7 @@ from ragson_sdk.decisions.schemas import (
     DecisionRequest,
     DecisionResult,
 )
-from ragson_sdk.integrations.litellm.costs import reported_cost_usd
+from ragson_sdk.integrations.litellm.costs import completion_cost_usd
 from ragson_sdk.integrations.litellm.error_translation import translated_litellm_errors
 from ragson_sdk.integrations.litellm.retries import call_with_retries
 from ragson_sdk.integrations.litellm.runtime import get_litellm
@@ -48,6 +48,7 @@ class LiteLLMDecisionModel(DecisionModel):
         display_model_name: str,
         call_attempts: CallAttempts,
         random_seed: int = DEFAULT_RANDOM_SEED,
+        connection_price: ModelPrice | None = None,
         tracing: TracingRuntime | None = None,
     ) -> None:
         super().__init__(tracing=tracing)
@@ -55,6 +56,7 @@ class LiteLLMDecisionModel(DecisionModel):
         self._display_model_name = display_model_name
         self._call_attempts = call_attempts
         self._random_seed = random_seed
+        self._connection_price = connection_price
 
     @property
     @override
@@ -103,10 +105,19 @@ class LiteLLMDecisionModel(DecisionModel):
             if answer.type == NOUL_ANSWER_TYPE
         }
         usage = response.usage
+        prompt_tokens = usage.input_tokens if usage else 0
+        completion_tokens = usage.output_tokens if usage else 0
         model_usage = ModelUsage(
-            prompt_tokens=usage.input_tokens if usage else 0,
-            completion_tokens=usage.output_tokens if usage else 0,
-            cost_usd=reported_cost_usd(response.hidden_params, self._call_arguments.model),
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            cost_usd=completion_cost_usd(
+                response.hidden_params,
+                self._call_arguments.model,
+                prompt_tokens=prompt_tokens,
+                completion_tokens=completion_tokens,
+                connection_price=self._connection_price,
+            ),
+            calls=1,
         )
         try:
             return DecisionResult(probabilities=probabilities, usage=model_usage)

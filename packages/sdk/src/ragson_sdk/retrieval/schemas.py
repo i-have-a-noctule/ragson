@@ -8,7 +8,7 @@ from ragson_sdk.core.schemas import DEFAULT_INDEX_ID, FrozenModel, ModelUsage
 from ragson_sdk.fusion.schemas import RankFusionName
 from ragson_sdk.query_enrichment.schemas import EnrichmentOutcome
 
-DEFAULT_GRAPH_SEED_CHUNK_COUNT = 5
+DEFAULT_GRAPH_SEED_CHUNK_COUNT = 4
 DEFAULT_GRAPH_MAX_HOPS = 1
 DEFAULT_GRAPH_NEIGHBOR_SCORE_DECAY = 0.5
 
@@ -33,6 +33,7 @@ class RankedList(FrozenModel):
     label: str
     top_k: int
     chunks: tuple[RetrievedChunk, ...]
+    latency_ms: float
     weight: float | None = None
 
 
@@ -41,6 +42,7 @@ class FusionDetails(FrozenModel):
     method: RankFusionName = RankFusionName.RECIPROCAL_RANK
     smoothing_constant: int | None = None
     ranked_lists: tuple[RankedList, ...]
+    latency_ms: float
 
 
 class GraphExpansionDetails(FrozenModel):
@@ -50,6 +52,8 @@ class GraphExpansionDetails(FrozenModel):
     links: int
     max_hops: int
     neighbor_score_decay: float
+    seed_latency_ms: float
+    expansion_latency_ms: float
 
 
 class EnrichmentDetails(FrozenModel):
@@ -59,6 +63,8 @@ class EnrichmentDetails(FrozenModel):
     route_widened: bool = False
     base: FusionDetails | GraphExpansionDetails | None = None
     fusion: FusionDetails | None = None
+    # The details of each search query before the outer fusion, in the order of its lists.
+    query_bases: tuple[FusionDetails | GraphExpansionDetails | None, ...] = ()
 
 
 class KnowledgeBaseExpansion(FrozenModel):
@@ -83,6 +89,7 @@ class RetrievalResult(FrozenModel):
     top_k: int
     chunks: tuple[RetrievedChunk, ...]
     candidates: tuple[RetrievedChunk, ...]
+    latency_ms: float
     details: RetrievalDetails | None = None
     usage: ModelUsage = ModelUsage()
 

@@ -1,6 +1,5 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
-from time import perf_counter
 from typing import Protocol
 
 from pydantic import Field, ValidationError
@@ -10,31 +9,28 @@ from ragson_sdk.answering.prompts import (
     SearchToolPromptRequest,
     prompt_text,
 )
-from ragson_sdk.answering.schemas import SentPrompt
 from ragson_sdk.chunks.schemas import ConceptFilter, KnowledgeBaseVocabulary, RetrievedChunk
-from ragson_sdk.core.latency import elapsed_milliseconds_since, measure_latency, record_latency
+from ragson_sdk.core.ranking import ranked_by_relevance
 from ragson_sdk.core.schemas import FrozenModel
 from ragson_sdk.language_models.base import LanguageModel
-from ragson_sdk.language_models.schemas import ChatMessage, CompletionRequest, ToolCall, ToolSpec
+from ragson_sdk.language_models.schemas import ToolCall, ToolSpec
 from ragson_sdk.selection.parent_expansion import holds_whole_text
+from ragson_sdk.strategies.agent_tools.base import AgentToolOutput
 from ragson_sdk.strategies.agent_tools.search_filters import (
     SearchFilterArguments,
     search_filters_schema,
 )
 from ragson_sdk.strategies.answering_step import ANSWER_STEP_NAME
-from ragson_sdk.strategies.audit import answer_stage, prompt_stage
-from ragson_sdk.strategies.rag_strategies.agentic_prompts import (
-    ForcedAnswerPrompt,
-    ForcedAnswerRequest,
-)
+from ragson_sdk.strategies.audit import answer_stage
+from ragson_sdk.strategies.rag_strategies.agentic_prompts import ForcedAnswerPrompt
 from ragson_sdk.strategies.run import StrategyRun
 from ragson_sdk.strategies.schemas import RAGQuery, StrategyOutcome
+from ragson_sdk.strategies.tool_loop import ToolLoop, run_tool_loop
 
 SEARCH_TOOL_NAME = "search"
 SEARCH_TOOL_STEP_NAME = f"answer.tool:{SEARCH_TOOL_NAME}"
-PROMPT_MESSAGE_COUNT = 2
 PASSAGE_SEPARATOR = "\n\n"
-NO_PASSAGES_FOUND = "no passages found"
+NO_NEW_PASSAGES_FOUND = "no new passages found"
 NO_SEARCH_LEFT = "No search is left. Answer with the passages you found."
 
 
@@ -49,6 +45,7 @@ class SearchToolAnswering:
     language_model: LanguageModel
     vocabulary: KnowledgeBaseVocabulary
     max_searches: int
+    passage_budget: int
     temperature: float | None
     approach_text: str = ""
 
@@ -63,7 +60,8 @@ def search_tool_spec(vocabulary: KnowledgeBaseVocabulary) -> ToolSpec:
         name=SEARCH_TOOL_NAME,
         description=(
             "Searches the knowledge base with the retrieval pipeline of this run and returns "
-            "the best passages: path, title, trust tier, status and text."
+            "the best passages it has not returned yet: path, title, trust tier, status and "
+            "text. All searches together return a limited number of passages."
         ),
         parameters_schema={
             "type": "object",
@@ -83,35 +81,49 @@ async def answer_with_search_tool(
     answering: SearchToolAnswering, query: RAGQuery, search: PassageSearch, run: StrategyRun
 ) -> StrategyOutcome:
     """The answer model searches with the pipeline as a tool, then answers from what it found."""
-    conversation = _SearchToolConversation(answering, query, search, run)
-    answer = await conversation.run_until_answered()
+    prompt = SearchToolAnswerPrompt(approach_text=answering.approach_text)
+    prompt_request = SearchToolPromptRequest(
+        question=query.query, max_searches=answering.max_searches
+    )
+    searches = _PassageSearches(answering, search, run)
+    loop = ToolLoop(
+        language_model=answering.language_model,
+        tool_specs=(search_tool_spec(answering.vocabulary),),
+        prompt_name=prompt.name.value,
+        prompt_version=prompt.version(prompt_request),
+        max_turns=answering.max_searches,
+        turn_temperature=answering.temperature,
+        answer_temperature=answering.temperature,
+        forced_answer_prompt=ForcedAnswerPrompt(approach_text=answering.approach_text),
+    )
+    outcome = await run_tool_loop(
+        loop,
+        question=query.query,
+        messages=list(prompt.messages(prompt_request)),
+        tools=searches,
+        run=run,
+    )
     run.step(
         ANSWER_STEP_NAME,
-        {"passages": len(conversation.found_passages), "searches": conversation.searches_made},
+        {"passages": len(searches.found_passages), "searches": searches.searches_made},
     )
-    run.audit_stage(answer_stage(ANSWER_STEP_NAME, answer, latency_ms=None))
-    return StrategyOutcome(answer=answer, chunks=conversation.found_passages)
+    run.audit_stage(answer_stage(ANSWER_STEP_NAME, outcome.answer, latency_ms=None))
+    return StrategyOutcome(
+        answer=outcome.answer,
+        chunks=ranked_by_relevance(searches.found_passages),
+        refused=not searches.found_passages,
+    )
 
 
-class _SearchToolConversation:
+class _PassageSearches:
+    """The search tool: the searches together return at most `passage_budget` passages."""
+
     def __init__(
-        self,
-        answering: SearchToolAnswering,
-        query: RAGQuery,
-        search: PassageSearch,
-        run: StrategyRun,
+        self, answering: SearchToolAnswering, search: PassageSearch, run: StrategyRun
     ) -> None:
         self._answering = answering
-        self._question = query.query
         self._search = search
         self._run = run
-        self._prompt = SearchToolAnswerPrompt(approach_text=answering.approach_text)
-        prompt_request = SearchToolPromptRequest(
-            question=query.query, max_searches=answering.max_searches
-        )
-        self._prompt_version = self._prompt.version(prompt_request)
-        self._messages = list(self._prompt.messages(prompt_request))
-        self._tool_spec = search_tool_spec(answering.vocabulary)
         self._found: dict[str, RetrievedChunk] = {}
         self.searches_made = 0
 
@@ -120,60 +132,20 @@ class _SearchToolConversation:
         return tuple(self._found.values())
 
     @property
-    def _has_searches_left(self) -> bool:
+    def has_turns_left(self) -> bool:
         return self.searches_made < self._answering.max_searches
 
-    async def run_until_answered(self) -> str:
-        self._run.audit_stage(
-            prompt_stage(
-                SentPrompt(
-                    prompt_name=self._prompt.name.value,
-                    prompt_version=self._prompt_version,
-                    data=self._messages[-1].content or "",
-                )
-            )
-        )
-        for _turn in range(self._answering.max_searches):
-            if not self._has_searches_left:
-                break
-            turn_started = perf_counter()
-            completion = await self._answering.language_model.complete(
-                CompletionRequest(
-                    messages=tuple(self._messages),
-                    tools=(self._tool_spec,),
-                    prompt_name=self._prompt.name.value,
-                    prompt_version=self._prompt_version,
-                    temperature=self._answering.temperature,
-                )
-            )
-            self._run.add_usage(completion.usage)
-            if not completion.tool_calls:
-                record_latency("answer_generation", elapsed_milliseconds_since(turn_started))
-                return completion.text
-            record_latency("agent_reasoning", elapsed_milliseconds_since(turn_started))
-            self._messages.append(
-                ChatMessage(
-                    role="assistant", content=completion.content, tool_calls=completion.tool_calls
-                )
-            )
-            await self._answer_tool_calls(completion.tool_calls)
-        return await self._forced_answer()
+    @property
+    def _passages_left(self) -> int:
+        return self._answering.passage_budget - len(self._found)
 
-    async def _answer_tool_calls(self, tool_calls: Sequence[ToolCall]) -> None:
-        for call in tool_calls:
-            self._messages.append(
-                ChatMessage(
-                    role="tool", tool_call_id=call.call_id, content=await self._reply_to(call)
-                )
-            )
-
-    async def _reply_to(self, call: ToolCall) -> str:
+    async def reply(self, call: ToolCall) -> AgentToolOutput:
         """Only a search counts against the cap; a call to another tool gets an error text."""
         if call.name != SEARCH_TOOL_NAME:
-            return f"unknown tool: {call.name}"
-        if not self._has_searches_left:
-            return NO_SEARCH_LEFT
-        return await self._search_reply(call)
+            return AgentToolOutput(text=f"unknown tool: {call.name}")
+        if not self.has_turns_left or self._passages_left <= 0:
+            return AgentToolOutput(text=NO_SEARCH_LEFT)
+        return AgentToolOutput(text=await self._search_reply(call))
 
     async def _search_reply(self, call: ToolCall) -> str:
         self.searches_made += 1
@@ -183,8 +155,7 @@ class _SearchToolConversation:
             stage.detail({"arguments": call.arguments, "passages": len(passages)})
         self._run.audit_tool_call(call.arguments, passages, position=tool_call_position)
         for passage in passages:
-            if not holds_whole_text(self._found.values(), passage):
-                self._found.setdefault(passage.chunk_id, passage)
+            self._found[passage.chunk_id] = passage
         return reply
 
     async def _searched(self, call: ToolCall) -> tuple[tuple[RetrievedChunk, ...], str]:
@@ -194,25 +165,22 @@ class _SearchToolConversation:
             )
         except ValidationError as error:
             return (), f"invalid arguments for {SEARCH_TOOL_NAME}: {error}"
-        passages = await self._search(arguments.query, arguments.filters.concept_filter())
+        passages = self._new_passages(
+            await self._search(arguments.query, arguments.filters.concept_filter())
+        )
         if not passages:
-            return (), NO_PASSAGES_FOUND
+            return (), NO_NEW_PASSAGES_FOUND
         return passages, PASSAGE_SEPARATOR.join(_passage_text(passage) for passage in passages)
 
-    async def _forced_answer(self) -> str:
-        forced_prompt = ForcedAnswerPrompt(approach_text=self._answering.approach_text)
-        completion_request = forced_prompt.completion_request(
-            ForcedAnswerRequest(
-                question=self._question,
-                messages=tuple(self._messages[PROMPT_MESSAGE_COUNT:]),
-            ),
-            temperature=self._answering.temperature,
-        )
-        self._run.audit_stage(prompt_stage(SentPrompt.of(completion_request)))
-        with measure_latency("answer_generation"):
-            completion = await self._answering.language_model.complete(completion_request)
-        self._run.add_usage(completion.usage)
-        return completion.text
+    def _new_passages(self, passages: Sequence[RetrievedChunk]) -> tuple[RetrievedChunk, ...]:
+        new_passages: list[RetrievedChunk] = []
+        for passage in passages:
+            already_found = passage.chunk_id in self._found or holds_whole_text(
+                (*self._found.values(), *new_passages), passage
+            )
+            if not already_found:
+                new_passages.append(passage)
+        return tuple(new_passages[: self._passages_left])
 
 
 def _passage_text(passage: RetrievedChunk) -> str:

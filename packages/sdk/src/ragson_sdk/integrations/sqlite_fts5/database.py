@@ -47,13 +47,19 @@ MINIMUM_SQLITE_VERSION_TEXT = ".".join(str(part) for part in MINIMUM_SQLITE_VERS
 
 
 class SqliteFts5Database:
-    """All SQL of the FTS5 store. It blocks, so the store runs each call in a pool thread."""
+    """All SQL of the FTS5 store. It blocks, so the store runs each call in a pool thread.
+
+    Writes share one connection behind a lock. Each pool thread reads through its own read-only
+    connection, so searches run side by side and WAL keeps them clear of the writer.
+    """
 
     _connection: sqlite3.Connection
 
     def __init__(self, *, database_path: Path) -> None:
         self._database_path = database_path
         self._lock = threading.Lock()
+        self._readers_lock = threading.Lock()
+        self._readers_by_thread: dict[int, sqlite3.Connection] = {}
         self._is_open = False
 
     def open(self) -> None:
@@ -79,14 +85,31 @@ class SqliteFts5Database:
             self._connection.execute(BACKFILL_ROOT_FOLDER)
 
     def ping(self) -> bool:
-        with self._lock:
-            return self._connection.execute("SELECT 1").fetchone() == (1,)
+        return self._reader().execute("SELECT 1").fetchone() == (1,)
 
     def close(self) -> None:
-        with self._lock:
+        with self._lock, self._readers_lock:
+            for reader in self._readers_by_thread.values():
+                reader.close()
+            self._readers_by_thread.clear()
             if self._is_open:
                 self._connection.close()
                 self._is_open = False
+
+    # A thread id is reused only after its thread ended, so one reader never serves two at once.
+    def _reader(self) -> sqlite3.Connection:
+        thread_id = threading.get_ident()
+        with self._readers_lock:
+            reader = self._readers_by_thread.get(thread_id)
+            if reader is None:
+                reader = sqlite3.connect(
+                    f"{self._database_path.resolve().as_uri()}?mode=ro",
+                    uri=True,
+                    check_same_thread=False,
+                    isolation_level=None,
+                )
+                self._readers_by_thread[thread_id] = reader
+            return reader
 
     def upsert(self, request: LexicalUpsertRequest) -> None:
         with self._transaction():
@@ -107,32 +130,32 @@ class SqliteFts5Database:
             request.concept_filter, now=current_timestamp()
         )
         column_weights = request.column_weights
-        with self._lock:
-            table_name = self._table_of(request.collection)
-            rows: list[tuple[str, float]] = self._connection.execute(
-                search_query(table_name, filter_sql),
-                (
-                    column_weights.text,
-                    column_weights.heading,
-                    column_weights.title,
-                    expression,
-                    request.collection,
-                    *filter_values,
-                    request.top_k,
-                ),
-            ).fetchall()
+        reader = self._reader()
+        table_name = _table_of(reader, request.collection)
+        rows: list[tuple[str, float]] = reader.execute(
+            search_query(table_name, filter_sql),
+            (
+                column_weights.text,
+                column_weights.heading,
+                column_weights.title,
+                expression,
+                request.collection,
+                *filter_values,
+                request.top_k,
+            ),
+        ).fetchall()
         return [
             LexicalMatch(chunk=Chunk.model_validate_json(chunk_json), relevance=relevance)
             for chunk_json, relevance in rows
         ]
 
     def chunks(self, collection: str) -> tuple[Chunk, ...]:
-        with self._lock:
-            self._table_of(collection)
-            rows: list[tuple[str]] = self._connection.execute(
-                "SELECT chunk_json FROM lexical_records WHERE collection = ? ORDER BY row_id",
-                (collection,),
-            ).fetchall()
+        reader = self._reader()
+        _table_of(reader, collection)
+        rows: list[tuple[str]] = reader.execute(
+            "SELECT chunk_json FROM lexical_records WHERE collection = ? ORDER BY row_id",
+            (collection,),
+        ).fetchall()
         return tuple(Chunk.model_validate_json(chunk_json) for (chunk_json,) in rows)
 
     def delete_chunks(self, request: LexicalDeletionRequest) -> None:
@@ -165,16 +188,16 @@ class SqliteFts5Database:
             )
 
     def describe_collection(self, collection: str) -> LexicalCollection:
-        with self._lock:
-            described: tuple[str, str | None] | None = self._connection.execute(
-                "SELECT language, manifest_json FROM lexical_collections WHERE name = ?",
-                (collection,),
-            ).fetchone()
-            if described is None:
-                raise LexicalCollectionNotFoundError(collection=collection)
-            (chunk_count,) = self._connection.execute(
-                "SELECT COUNT(*) FROM lexical_records WHERE collection = ?", (collection,)
-            ).fetchone()
+        reader = self._reader()
+        described: tuple[str, str | None] | None = reader.execute(
+            "SELECT language, manifest_json FROM lexical_collections WHERE name = ?",
+            (collection,),
+        ).fetchone()
+        if described is None:
+            raise LexicalCollectionNotFoundError(collection=collection)
+        (chunk_count,) = reader.execute(
+            "SELECT COUNT(*) FROM lexical_records WHERE collection = ?", (collection,)
+        ).fetchone()
         language, manifest_json = described
         return LexicalCollection(
             name=collection,
@@ -186,10 +209,9 @@ class SqliteFts5Database:
         )
 
     def list_collections(self) -> Sequence[str]:
-        with self._lock:
-            rows: list[tuple[str]] = self._connection.execute(
-                "SELECT name FROM lexical_collections"
-            ).fetchall()
+        rows: list[tuple[str]] = (
+            self._reader().execute("SELECT name FROM lexical_collections").fetchall()
+        )
         return [name for (name,) in rows]
 
     @contextmanager
@@ -205,12 +227,7 @@ class SqliteFts5Database:
                 raise
 
     def _table_of(self, collection: str) -> str:
-        row: tuple[str] | None = self._connection.execute(
-            "SELECT table_name FROM lexical_collections WHERE name = ?", (collection,)
-        ).fetchone()
-        if row is None:
-            raise LexicalCollectionNotFoundError(collection=collection)
-        return row[0]
+        return _table_of(self._connection, collection)
 
     def _table_created_for(self, collection: str, language: TextLanguage) -> str:
         try:
@@ -280,6 +297,15 @@ class SqliteFts5Database:
                 (collection, *batch),
             ).fetchall()
         }
+
+
+def _table_of(connection: sqlite3.Connection, collection: str) -> str:
+    row: tuple[str] | None = connection.execute(
+        "SELECT table_name FROM lexical_collections WHERE name = ?", (collection,)
+    ).fetchone()
+    if row is None:
+        raise LexicalCollectionNotFoundError(collection=collection)
+    return row[0]
 
 
 def _require_full_text_search() -> None:

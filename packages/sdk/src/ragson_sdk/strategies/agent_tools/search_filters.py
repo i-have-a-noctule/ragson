@@ -15,6 +15,18 @@ FILTER_DESCRIPTIONS = {
     "root_folders": "Keep passages under one of these top-level folders.",
 }
 EXCLUDE_STALE_DESCRIPTION = "Leave out passages whose stale date has passed."
+# A knowledge base can hold thousands of tags; past this many, the schema names no values.
+MAXIMUM_SCHEMA_VALUES = 40
+VALUE_SEPARATOR = ", "
+
+
+def known_values_text(known_values: tuple[str, ...]) -> str:
+    """The known values, at most MAXIMUM_SCHEMA_VALUES of them, with a count of the rest."""
+    if not known_values:
+        return "none"
+    shown_text = VALUE_SEPARATOR.join(known_values[:MAXIMUM_SCHEMA_VALUES])
+    hidden_count = len(known_values) - MAXIMUM_SCHEMA_VALUES
+    return f"{shown_text} and {hidden_count} more" if hidden_count > 0 else shown_text
 
 
 class SearchFilterArguments(FrozenModel):
@@ -37,9 +49,10 @@ class SearchFilterArguments(FrozenModel):
             known_values = known_values_by_field[field_name]
             unknown_values = sorted(set(requested_values) - set(known_values))
             if unknown_values:
-                known_text = ", ".join(known_values) or "none"
+                unknown_text = VALUE_SEPARATOR.join(unknown_values[:MAXIMUM_SCHEMA_VALUES])
                 raise ValueError(
-                    f"unknown {field_name}: {', '.join(unknown_values)}; known values: {known_text}"
+                    f"unknown {field_name}: {unknown_text}; "
+                    f"known values: {known_values_text(known_values)}"
                 )
         return self
 
@@ -70,11 +83,7 @@ def search_filters_schema(vocabulary: KnowledgeBaseVocabulary) -> JsonObject:
     """The JSON schema of the filters, listing only the values the knowledge base holds."""
     known_values_by_field = vocabulary.values_by_field()
     properties: JsonObject = {
-        field_name: {
-            "type": "array",
-            "items": {"type": "string", "enum": list(known_values_by_field[field_name])},
-            "description": description,
-        }
+        field_name: _filter_schema(known_values_by_field[field_name], description)
         for field_name, description in FILTER_DESCRIPTIONS.items()
         if known_values_by_field[field_name]
     }
@@ -83,6 +92,21 @@ def search_filters_schema(vocabulary: KnowledgeBaseVocabulary) -> JsonObject:
         "type": "object",
         "description": "Optional metadata filters. Use one only when the question names it.",
         "properties": properties,
+    }
+
+
+def _filter_schema(known_values: tuple[str, ...], description: str) -> JsonObject:
+    """An enum of the known values; past the limit, a string whose description names some."""
+    if len(known_values) <= MAXIMUM_SCHEMA_VALUES:
+        return {
+            "type": "array",
+            "items": {"type": "string", "enum": list(known_values)},
+            "description": description,
+        }
+    return {
+        "type": "array",
+        "items": {"type": "string"},
+        "description": f"{description} Known values include: {known_values_text(known_values)}.",
     }
 
 

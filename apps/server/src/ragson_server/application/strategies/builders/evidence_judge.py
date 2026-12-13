@@ -20,7 +20,9 @@ class EvidenceJudgeStrategyBuilder(StrategyBuilder):
             retriever=context.parts.enriched(
                 context.parts.hybrid_retriever(
                     parameters=parameters, candidate_count=parameters.judge_candidate_count
-                )
+                ),
+                parameters=parameters,
+                fusion=parameters.rank_fusion_config,
             ),
             reranker=context.parts.components.evidence_judge_reranker,
             answer_generator=context.parts.answer_generator(parameters),

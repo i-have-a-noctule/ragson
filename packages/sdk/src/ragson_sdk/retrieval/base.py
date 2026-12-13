@@ -1,10 +1,12 @@
 from abc import abstractmethod
 from collections.abc import Sequence
 from datetime import UTC, datetime
+from time import perf_counter
 from typing import ClassVar, final
 
 from ragson_sdk.chunks.schemas import RetrievedChunk
 from ragson_sdk.core.component import Component
+from ragson_sdk.core.latency import elapsed_milliseconds_since
 from ragson_sdk.core.ranking import ensure_unit_interval_scores, ranked_by_relevance
 from ragson_sdk.retrieval.schemas import Ranking, RetrievalRequest, RetrievalResult, RetrieverName
 from ragson_sdk.tracing.payloads import observation_usage, retrieval_payload
@@ -31,6 +33,7 @@ class Retriever(Component):
             },
         )
         with self._tracing.span(span) as observation:
+            started = perf_counter()
             ranking = await self._retrieve(request)
             candidates = ranked_by_relevance(_within_filter(ranking.candidates, request))
             ensure_unit_interval_scores(candidates, component=self.name)
@@ -39,6 +42,7 @@ class Retriever(Component):
                 top_k=request.top_k,
                 chunks=candidates[: request.top_k],
                 candidates=candidates,
+                latency_ms=elapsed_milliseconds_since(started),
                 details=ranking.details,
                 usage=ranking.usage,
             )

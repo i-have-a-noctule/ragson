@@ -9,6 +9,7 @@ import {
 } from "@/shared/ui/table";
 import type { Contender, RivalrySummary } from "../model/experiment-types";
 import {
+	type PairingRecord,
 	type PairingResult,
 	pairingRecordOf,
 	pairingResultOf,
@@ -25,8 +26,9 @@ const RESULT_WORDS: Record<PairingResult, string> = {
 };
 
 /** Violet only for a clear win, stronger further from even; a loss or an even pairing stays neutral. */
-const cellTint = (winRate: number) => {
-	if (pairingResultOf(winRate) !== "win") return "var(--surface-raised)";
+const cellTint = ({ winRate, evenBand }: PairingRecord) => {
+	if (pairingResultOf(winRate, evenBand) !== "win")
+		return "var(--surface-raised)";
 	const strength = Math.round(
 		TINT_BASE_PERCENT + Math.abs(winRate - 0.5) * 2 * TINT_RANGE_PERCENT,
 	);
@@ -89,7 +91,7 @@ export function WinRateMatrix({
 										<span className="win-rate-empty">No shared cases</span>
 									</TableCell>
 								);
-							const pairing = pairingResultOf(record.winRate);
+							const pairing = pairingResultOf(record.winRate, record.evenBand);
 							const notJudgedNote = record.notJudged
 								? ` ${record.notJudged} not judged.`
 								: "";
@@ -99,7 +101,7 @@ export function WinRateMatrix({
 										type="button"
 										className="win-rate-cell"
 										data-result={pairing}
-										style={{ "--cell-tint": cellTint(record.winRate) }}
+										style={{ "--cell-tint": cellTint(record) }}
 										title={notJudgedNote.trim() || undefined}
 										aria-label={`${nameOf(row)} against ${nameOf(column)}: ${RESULT_WORDS[pairing]}, ${formatPercent(record.winRate)} of ${record.shared} cases.${notJudgedNote} Open the cases.`}
 										onClick={() =>

@@ -25,6 +25,12 @@ test("formats deltas and judges their direction", () => {
 	expect(trendOf("gate_pass_rate", 0)).toBe("same");
 });
 
+test("formats a cost delta as a cost, so a small one does not read as zero", () => {
+	expect(formatDelta("cost_usd", -0.0012)).toBe("−$0.0012");
+	expect(formatDelta("cost_usd", 0.0003)).toBe("+$0.0003");
+	expect(trendOf("cost_usd", -0.0001)).toBe("better");
+});
+
 test("groups verdict rows by category with uncategorized last", () => {
 	const ordered = orderByCategory([
 		row("1", null),

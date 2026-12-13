@@ -183,20 +183,33 @@ const SEARCH_TOOL_DELIVERY = "search_tool";
 export const answersWithSearchTool = (contender: ContenderDraft): boolean =>
 	contender.parameters[CONTEXT_DELIVERY] === SEARCH_TOOL_DELIVERY;
 
+/** A search tool contender searches the keywords of its answer model, so it runs no query enrichment. */
+export const requestedEnrichment = (
+	contender: ContenderDraft,
+): EnrichmentDraft =>
+	answersWithSearchTool(contender) ? NO_ENRICHMENT : contender.enrichment;
+
 /** The key of one model of one connection. */
 export const modelKeyOf = (selection: ProviderSelection): string =>
 	`${selection.connection_id}/${selection.model}`;
 
-/** Why the contender can not run: it answers through the search tool with a model that can not call tools. */
+const AGENTIC_STRATEGY = "agentic";
+
+/** The agentic loop is tool calls, and a ranked architecture in tool mode searches through one. */
+export const answersThroughTools = (contender: ContenderDraft): boolean =>
+	contender.strategy === AGENTIC_STRATEGY || answersWithSearchTool(contender);
+
+/** Why the contender can not run: it answers through tools with a model that can not call tools. */
 export function toolCallingProblem(
 	contender: ContenderDraft,
 	modelsWithoutTools: ReadonlySet<string>,
 ): string | null {
 	const model = contender.languageModel;
-	if (model === null || !answersWithSearchTool(contender)) return null;
-	return modelsWithoutTools.has(modelKeyOf(model))
+	if (model === null || !answersThroughTools(contender)) return null;
+	if (!modelsWithoutTools.has(modelKeyOf(model))) return null;
+	return answersWithSearchTool(contender)
 		? `${model.model} can not call tools. Pick another model, or inject the passages.`
-		: null;
+		: `${model.model} can not call tools. Pick another model.`;
 }
 
 export const parameterValueOf = (

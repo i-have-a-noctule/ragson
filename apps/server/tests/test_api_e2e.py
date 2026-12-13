@@ -67,7 +67,6 @@ from tests.conftest import (
     install_app_overrides,
     write_demo_bundle,
 )
-from tests.test_legacy_experiments import LEGACY_EXPERIMENT_PAYLOAD
 
 DEMO_QUERY = "¿Qué es la búsqueda híbrida en RAG?"
 JOB_POLL_INTERVAL_SECONDS = 0.05
@@ -1246,7 +1245,9 @@ async def save_raw_experiment(harness: TestHarness, experiment_id: str, payload:
     )
 
 
-async def test_experiments_compare_matching_contenders_and_read_old_payloads(tmp_path):
+async def test_experiments_compare_matching_contenders_and_refuse_unreadable_payloads(
+    tmp_path,
+):
     client, harness = make_experiment_client(tmp_path)
     narrow = {"simple": {"top_k": 1}}
     wide = {"simple": {"top_k": 3}}
@@ -1277,9 +1278,7 @@ async def test_experiments_compare_matching_contenders_and_read_old_payloads(tmp
             f"/experiments/{comparison_id}/comparison",
             params={"baseline_experiment_id": baseline_id},
         )
-        await save_raw_experiment(harness, "legacy", LEGACY_EXPERIMENT_PAYLOAD)
         await save_raw_experiment(harness, "unreadable", {"knowledge_base_ids": ["demo_kb"]})
-        legacy = client.get("/experiments/legacy")
         unreadable = client.get("/experiments/unreadable")
         listed = client.get("/experiments")
 
@@ -1295,21 +1294,13 @@ async def test_experiments_compare_matching_contenders_and_read_old_payloads(tmp
         )
         for difference in comparison.json()["scorecard_differences"]
     ] == [("mine", "wide", "simple", "default")]
-    assert legacy.status_code == 200, legacy.text
-    assert legacy.json()["judge"] is None
-    assert legacy.json()["stores_used"] == []
-    assert [item["contender_id"] for item in legacy.json()["contenders"]] == [
-        "simple-default",
-        "hybrid_bm25-default",
-    ]
-    assert legacy.json()["baseline_contender_id"] == "hybrid_bm25-default"
+    assert comparison.json()["scorecard_differences"][0]["configuration_changed"] is False
     assert unreadable.status_code == 410
     assert "cannot read" in unreadable.json()["detail"]
     assert listed.status_code == 200
     assert {summary["experiment_id"] for summary in listed.json()} == {
         baseline_id,
         comparison_id,
-        "legacy",
         "unreadable",
     }
 

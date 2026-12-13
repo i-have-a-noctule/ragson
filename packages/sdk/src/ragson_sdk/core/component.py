@@ -19,3 +19,6 @@ class ModelBackedComponent(Component):
     @property
     @abstractmethod
     def model_name(self) -> str: ...
+
+    async def warm_up(self) -> None:
+        """Loads the weights of a local model before its first timed call; a remote one has none."""

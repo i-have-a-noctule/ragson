@@ -162,7 +162,9 @@ class OpenRouterEmbeddingBatchClient(EmbeddingBatchClient):
     async def _usage(self, handle: EmbeddingBatchHandle, prompt_tokens: int) -> ModelUsage:
         batch = self._batch(await self._send("GET", self._batch_url(handle)))
         return ModelUsage(
-            prompt_tokens=prompt_tokens, cost_usd=batch.usage.cost if batch.usage else None
+            prompt_tokens=prompt_tokens,
+            cost_usd=batch.usage.cost if batch.usage else None,
+            calls=1,
         )
 
     def _batch(self, response: httpx.Response) -> OpenRouterBatch:

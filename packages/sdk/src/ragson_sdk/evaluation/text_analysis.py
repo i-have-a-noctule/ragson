@@ -2,13 +2,14 @@ import re
 from collections.abc import Sequence
 from typing import Literal
 
+from ragson_sdk.answering.contract import REFUSAL_SENTENCE, SPANISH_REFUSAL_SENTENCE
 from ragson_sdk.evaluation.schemas import FlaggedSpan
 from ragson_sdk.lexical.stopwords import ENGLISH_STOPWORDS, SPANISH_STOPWORDS
 from ragson_sdk.lexical.tokenization import TOKEN_PATTERN
 
 Language = Literal["en", "es"]
 
-CITATION_PATTERN = re.compile(r"\[([^\[\]]+?\.md)\]")
+CITATION_PATTERN = re.compile(r"\[([^\[\]]*?[^\[\]\s]\.[A-Za-z][A-Za-z0-9]{0,7})\]")
 LIST_MARKER_PATTERN = re.compile(r"^\s*\d+[.)]\s+", re.MULTILINE)
 SENTENCE_BOUNDARY_PATTERN = re.compile(r"(?<=[.!?])\s+|\n+")
 CODE_SPAN_PATTERN = re.compile(r"`([^`]+)`")
@@ -22,34 +23,10 @@ SENTENCE_START_PATTERN = re.compile(r"(?:^|[.!?:]\s+|\n\s*)$")
 STOPWORDS = ENGLISH_STOPWORDS | SPANISH_STOPWORDS
 MINIMUM_LANGUAGE_STOPWORD_HITS = 2
 
-CONTRACTED_NEGATION_PATTERN = re.compile(r"n['\u2019]t\b")
-REFUSAL_PHRASES = (
-    "insufficient",
-    "not enough information",
-    "no information",
-    "cannot answer",
-    "unable to answer",
-    "not answer",
-    "not contain",
-    "not mention",
-    "not specify",
-    "not specified",
-    "not say",
-    "not state",
-    "not include",
-    "not covered",
-    "not find",
-    "insuficiente",
-    "no hay información",
-    "no contiene",
-    "no menciona",
-    "no especifica",
-    "no se especifica",
-    "no indica",
-    "no dice",
-    "no está cubierto",
-    "no encontré",
-    "no puedo responder",
+REFUSAL_PERIOD = "."
+NORMALIZED_REFUSAL_SENTENCES = frozenset(
+    sentence.casefold().rstrip(REFUSAL_PERIOD)
+    for sentence in (REFUSAL_SENTENCE, SPANISH_REFUSAL_SENTENCE)
 )
 
 
@@ -89,8 +66,9 @@ def split_sentences(text: str) -> list[str]:
 
 
 def is_refusal(answer: str) -> bool:
-    normalized_answer = CONTRACTED_NEGATION_PATTERN.sub(" not", answer.lower())
-    return any(phrase in normalized_answer for phrase in REFUSAL_PHRASES)
+    """The answer is a refusal sentence of the answer contract and nothing else."""
+    normalized_answer = " ".join(strip_citations(answer).casefold().split()).rstrip(REFUSAL_PERIOD)
+    return normalized_answer in NORMALIZED_REFUSAL_SENTENCES
 
 
 def normalize_number(raw_number: str) -> str:

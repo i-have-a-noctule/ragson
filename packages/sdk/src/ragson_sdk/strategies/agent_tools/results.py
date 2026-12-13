@@ -11,6 +11,13 @@ EMPTY_CELL = ""
 NO_ROWS = "no rows"
 
 
+def cut_text(text: str, max_characters: int) -> str:
+    """The text a tool returns, cut to the limit with a notice that says so."""
+    if len(text) <= max_characters:
+        return text
+    return f"{text[:max_characters]}\n\n(cut at {max_characters} characters)"
+
+
 def synthetic_chunk(
     *,
     chunk_id: str,

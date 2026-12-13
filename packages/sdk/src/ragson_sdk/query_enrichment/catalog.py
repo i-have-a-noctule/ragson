@@ -1,7 +1,6 @@
 from collections.abc import Mapping
 
 from ragson_sdk.core.parameters import describe_parameters
-from ragson_sdk.query_enrichment.factory import ROUTING_NEEDS_DECISION_MODEL_REASON
 from ragson_sdk.query_enrichment.schemas import (
     ENRICHMENT_ORDER,
     ENRICHMENT_SETTINGS_MODELS,
@@ -44,19 +43,16 @@ def _model_role_of(technique: EnrichmentTechnique) -> EnrichmentModelRole:
     return "enrichment_llm" if technique in LANGUAGE_MODEL_TECHNIQUES else "decision"
 
 
-def _unavailable_reason(
-    technique: EnrichmentTechnique, *, decision_model_available: bool
-) -> str | None:
-    needs_missing_decision_model = (
-        technique == EnrichmentTechnique.ROUTING and not decision_model_available
-    )
-    return ROUTING_NEEDS_DECISION_MODEL_REASON if needs_missing_decision_model else None
-
-
-def enrichment_catalog(*, decision_model_available: bool) -> list[EnrichmentTechniqueCatalog]:
+def enrichment_catalog(
+    *, decision_model_available: bool, missing_decision_model_reason: str
+) -> list[EnrichmentTechniqueCatalog]:
+    """The caller words the reason, so it can say where its users choose a decision model."""
     catalog: list[EnrichmentTechniqueCatalog] = []
     for technique in ENRICHMENT_ORDER:
-        reason = _unavailable_reason(technique, decision_model_available=decision_model_available)
+        needs_missing_decision_model = (
+            technique == EnrichmentTechnique.ROUTING and not decision_model_available
+        )
+        reason = missing_decision_model_reason if needs_missing_decision_model else None
         catalog.append(
             EnrichmentTechniqueCatalog(
                 technique=technique,

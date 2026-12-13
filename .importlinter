@@ -110,3 +110,46 @@ forbidden_modules =
     bcrypt
     jwt
 allow_indirect_imports = True
+
+[importlinter:contract:sdk-family-acyclic]
+name = no import cycles inside a ragson_sdk family
+type = acyclic_siblings
+ancestors =
+    ragson_sdk.answering
+    ragson_sdk.authoring
+    ragson_sdk.chunking
+    ragson_sdk.chunks
+    ragson_sdk.conversion
+    ragson_sdk.core
+    ragson_sdk.decisions
+    ragson_sdk.embedding_batches
+    ragson_sdk.embeddings
+    ragson_sdk.evaluation
+    ragson_sdk.fusion
+    ragson_sdk.graph_stores
+    ragson_sdk.ingestion
+    ragson_sdk.integrations
+    ragson_sdk.knowledge
+    ragson_sdk.language_models
+    ragson_sdk.lexical
+    ragson_sdk.lexical_stores
+    ragson_sdk.prompts
+    ragson_sdk.query_enrichment
+    ragson_sdk.reranking
+    ragson_sdk.retrieval
+    ragson_sdk.selection
+    ragson_sdk.source_documents
+    ragson_sdk.tables
+    ragson_sdk.testing
+    ragson_sdk.tracing
+    ragson_sdk.vector_stores
+
+[importlinter:contract:server-area-acyclic]
+name = no import cycles inside a ragson_server area
+type = acyclic_siblings
+ancestors =
+    ragson_server.agents
+    ragson_server.config
+    ragson_server.api.*
+    ragson_server.application.*
+    ragson_server.infrastructure.*

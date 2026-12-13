@@ -25,16 +25,19 @@ export const LATENCY_GROUPS: readonly { id: LatencyGroup; label: string }[] = [
 	{ id: "other", label: "Other" },
 ];
 
-// The backend's latency components (ragson_sdk/core/latency.py) and the stage each one belongs to.
+// The backend's latency components (LatencyComponent in ragson_sdk/core/schemas.py) and the
+// stage each one belongs to.
 const COMPONENT_GROUPS: Readonly<Record<string, LatencyGroup>> = {
 	query_enrichment: "query_enrichment",
 	query_embedding: "embedding",
 	vector_search: "search",
+	vector_fetch: "search",
 	document_fetch: "search",
 	lexical_search: "search",
 	graph_traversal: "search",
-	lexical_scoring: "scoring",
+	tool_read: "search",
 	candidate_ranking: "scoring",
+	passage_diversity: "scoring",
 	reranking: "scoring",
 	agent_reasoning: "llm_steps",
 	answer_generation: "answer",

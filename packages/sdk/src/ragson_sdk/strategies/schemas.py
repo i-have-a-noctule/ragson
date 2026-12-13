@@ -28,6 +28,7 @@ from ragson_sdk.core.parameters import (
 )
 from ragson_sdk.core.schemas import (
     DEFAULT_INDEX_ID,
+    MAXIMUM_QUESTION_CHARACTERS,
     FrozenModel,
     JsonObject,
     LatencyComponent,
@@ -79,6 +80,7 @@ class StrategyRequirement(StrEnum):
 
 DEFAULT_TOP_K = 5
 DEFAULT_AGENT_SEARCH_RESULT_COUNT = 5
+DEFAULT_AGENT_SEARCH_CANDIDATE_COUNT = 20
 DEFAULT_AGENT_MAX_TOOL_RESULT_CHARACTERS = 4000
 DEFAULT_AGENT_MAX_QUERY_ROWS = 50
 MAXIMUM_TEMPERATURE = 2.0
@@ -294,9 +296,11 @@ class RankedRetrievalParameters(AnsweringParameters):
         description=(
             "A passage that scores below this never reaches the answer, even when fewer than the "
             "passages per answer remain. The score is the reranker's after a rerank, else the "
-            "retriever's. BM25 scores are relative to the top passage; a rank fusion score is "
-            "relative to a passage ranked first in every list, so more lists lower it. 0 keeps "
-            "every passage."
+            "retriever's. A vector score is the cosine similarity, with a negative one at 0. "
+            "BM25 scores are relative to the top passage; a rank fusion score is "
+            "relative to a passage ranked first in every list, so more lists lower it. A knowledge "
+            "graph neighbor scores a seed score times the decay per hop, so a minimum above that "
+            "drops the neighbors. 0 keeps every passage."
         ),
         json_schema_extra=parameter_guidance(
             recommended_range="0-0.3", sources=(CORRECTIVE_RAG_SOURCE,)
@@ -350,7 +354,9 @@ class RankedRetrievalParameters(AnsweringParameters):
         return MinimumScoreConfig(minimum_score=self.minimum_passage_score)
 
 
-class HybridRetrievalParameters(RankedRetrievalParameters):
+class HybridSearchParameters(StrategyParameters):
+    """The settings of a vector and a BM25 search fused into one ranking."""
+
     rank_fusion: RankFusionName = Field(
         default=RankFusionName.RECIPROCAL_RANK,
         title="Fusion method",
@@ -463,6 +469,21 @@ class HybridRetrievalParameters(RankedRetrievalParameters):
         if self.semantic_fusion_weight == 0 and self.lexical_fusion_weight == 0:
             raise ValueError("give the semantic or the lexical ranking a weight above 0")
         return self
+
+    @model_validator(mode="after")
+    def one_lexical_column_counts(self) -> Self:
+        column_weights = (
+            self.lexical_text_weight,
+            self.lexical_heading_weight,
+            self.lexical_title_weight,
+        )
+        if all(weight == 0 for weight in column_weights):
+            raise ValueError("give the text, heading or title column a BM25 weight above 0")
+        return self
+
+
+class HybridRetrievalParameters(RankedRetrievalParameters, HybridSearchParameters):
+    pass
 
 
 class SimpleParameters(RankedRetrievalParameters):
@@ -602,11 +623,12 @@ class KnowledgeGraphParameters(RankedRetrievalParameters):
         le=20,
         title="Seed passages per knowledge base",
         description=(
-            "Vector hits whose concepts start the graph walk. GraphRAG local search maps "
-            "5 to 10 entities from the query."
+            "Vector hits whose concepts start the graph walk. They rank first, and one of the "
+            "passages per answer always goes to the best neighbor, so keep this below the "
+            "passages per answer to leave room for the walk."
         ),
         json_schema_extra=parameter_guidance(
-            recommended_range="5-10", sources=(GRAPHRAG_CONFIG_SOURCE,)
+            recommended_range="3-8", sources=(GRAPHRAG_CONFIG_SOURCE,)
         ),
     )
     max_hops: int = Field(
@@ -643,7 +665,7 @@ class KnowledgeGraphParameters(RankedRetrievalParameters):
         )
 
 
-class AgenticParameters(AnsweringParameters):
+class AgenticParameters(AnsweringParameters, HybridSearchParameters):
     agent_turn_temperature: float = Field(
         default=DEFAULT_AGENT_TURN_TEMPERATURE,
         ge=0,
@@ -679,6 +701,21 @@ class AgenticParameters(AnsweringParameters):
         description="Passages the search tool returns when the agent does not ask for a number.",
         json_schema_extra=parameter_guidance(
             recommended_range="3-10", sources=(TOP_K_TUNING_SOURCE,)
+        ),
+    )
+    retriever_candidate_count: int = Field(
+        default=DEFAULT_AGENT_SEARCH_CANDIDATE_COUNT,
+        ge=1,
+        le=100,
+        title="Candidates per search",
+        description=(
+            "How deep the vector and BM25 lists of the search tool go before fusion. Deeper "
+            "lists give fusion more overlap to reward; it must be at least the results per search."
+        ),
+        json_schema_extra=parameter_guidance(
+            at_least_parameter="search_result_count",
+            recommended_range="20-50",
+            sources=(ELASTICSEARCH_RANK_FUSION_SOURCE,),
         ),
     )
     max_tool_result_characters: int = Field(
@@ -726,6 +763,12 @@ class AgenticParameters(AnsweringParameters):
             recommended_range="20-100", sources=(AGENTIC_FAILURE_MODES_SOURCE,)
         ),
     )
+
+    @model_validator(mode="after")
+    def candidates_cover_results(self) -> Self:
+        if self.retriever_candidate_count < self.search_result_count:
+            raise ValueError("retriever_candidate_count must be at least search_result_count")
+        return self
 
 
 STRATEGY_PARAMETER_MODELS: Mapping[StrategyName, type[StrategyParameters]] = {
@@ -843,7 +886,7 @@ class StrategyParameterCatalog(FrozenModel):
 
 
 class RAGQuery(FrozenModel):
-    query: str = Field(min_length=1)
+    query: str = Field(min_length=1, max_length=MAXIMUM_QUESTION_CHARACTERS)
     strategy: StrategyName
     knowledge_base_ids: tuple[str, ...] = Field(min_length=1)
     index_id: str = DEFAULT_INDEX_ID
@@ -930,7 +973,10 @@ class RAGResult(FrozenModel):
     knowledge_base_ids: tuple[str, ...]
     index_id: str = DEFAULT_INDEX_ID
     answer: str
+    # What the answer model could read, best first; the rank metrics read it.
     chunks: tuple[RetrievedChunk, ...]
+    # What an agent read with a tool other than search: concepts, documents, table queries.
+    tool_reads: tuple[RetrievedChunk, ...] = ()
     trace: tuple[TraceStep, ...]
     token_usage: TokenUsage
     latency_ms: float
@@ -944,6 +990,14 @@ class RAGResult(FrozenModel):
     created_at: datetime
     trace_id: str | None = None
     audit: tuple[AuditStage, ...] = ()
+    # True when no passage reached the answer model, so the answer cannot rest on evidence.
+    refused: bool = False
+    # One line per rerank stage that kept the original order because the reranker failed.
+    fallbacks: tuple[str, ...] = ()
+
+    def passages_read(self) -> tuple[RetrievedChunk, ...]:
+        """Every passage the answer model read: the ranked chunks, then the tool reads."""
+        return (*self.chunks, *self.tool_reads)
 
 
 class ContextSelection(FrozenModel):
@@ -958,3 +1012,5 @@ class ContextSelection(FrozenModel):
 class StrategyOutcome(FrozenModel):
     answer: str
     chunks: tuple[RetrievedChunk, ...]
+    refused: bool = False
+    tool_reads: tuple[RetrievedChunk, ...] = ()

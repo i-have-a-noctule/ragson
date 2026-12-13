@@ -6,10 +6,11 @@ from pydantic import JsonValue
 from ragson_sdk.chunks.building import text_content_hash
 from ragson_sdk.chunks.schemas import AgentToolName, RetrievedChunk
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
+from ragson_sdk.core.latency import measure_latency
 from ragson_sdk.core.schemas import FrozenModel
 from ragson_sdk.language_models.schemas import ToolSpec
 from ragson_sdk.strategies.agent_tools.base import AgentTool, AgentToolContext, AgentToolOutput
-from ragson_sdk.strategies.agent_tools.results import markdown_rows, synthetic_chunk
+from ragson_sdk.strategies.agent_tools.results import cut_text, markdown_rows, synthetic_chunk
 from ragson_sdk.tables.base import TableStore
 from ragson_sdk.tables.errors import TableError
 from ragson_sdk.tables.profile_text import TABLES_FOLDER
@@ -85,19 +86,20 @@ class QueryTableTool(AgentTool):
         if knowledge_base_id is None:
             return AgentToolOutput(text=f"table not found: {table_id}")
         try:
-            query_result = await run_blocking(
-                BlockingPool.FILES_AND_CPU,
-                self._table_store.query,
-                TableQueryRequest(
-                    knowledge_base_id=knowledge_base_id,
-                    table_id=table_id,
-                    sql=query_arguments.sql,
-                    max_rows=self._max_rows,
-                ),
-            )
+            with measure_latency("tool_read"):
+                query_result = await run_blocking(
+                    BlockingPool.FILES_AND_CPU,
+                    self._table_store.query,
+                    TableQueryRequest(
+                        knowledge_base_id=knowledge_base_id,
+                        table_id=table_id,
+                        sql=query_arguments.sql,
+                        max_rows=self._max_rows,
+                    ),
+                )
         except TableError as error:
             return AgentToolOutput(text=str(error))
-        rows_text = markdown_rows(query_result)
+        rows_text = cut_text(markdown_rows(query_result), context.max_result_characters)
         return AgentToolOutput(
             text=rows_text,
             touched_chunks=(

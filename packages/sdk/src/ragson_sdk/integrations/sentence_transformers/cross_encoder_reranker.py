@@ -7,9 +7,11 @@ from torch.nn import Sigmoid
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.device_lock import TORCH_DEVICE_LOCK
 from ragson_sdk.core.errors import ModelUnavailableError
+from ragson_sdk.core.latency import start_measure_here
 from ragson_sdk.core.lazy_loading import LazyLoadedModel
 from ragson_sdk.core.logging import get_logger
 from ragson_sdk.core.ranking import unit_interval
+from ragson_sdk.integrations.sentence_transformers.usage import LOCAL_MODEL_CALL
 from ragson_sdk.reranking.base import Reranker
 from ragson_sdk.reranking.errors import RerankingFailedError
 from ragson_sdk.reranking.schemas import (
@@ -37,10 +39,20 @@ class CrossEncoderReranker(Reranker):
         return self._model_name
 
     @override
+    async def warm_up(self) -> None:
+        try:
+            await run_blocking(BlockingPool.LONG_JOB, self._model.get)
+        except (RuntimeError, ValueError) as error:
+            raise RerankingFailedError(
+                f"cross-encoder '{self._model_name}' failed to load: {error}"
+            ) from error
+
+    @override
     async def _score(self, request: RerankRequest) -> PassageScoring:
         return await run_blocking(BlockingPool.LOCAL_MODEL, self._predicted_scoring, request)
 
     def _predicted_scoring(self, request: RerankRequest) -> PassageScoring:
+        start_measure_here("reranking")
         try:
             with TORCH_DEVICE_LOCK:
                 relevance_probabilities = self._model.get().predict(
@@ -54,7 +66,8 @@ class CrossEncoderReranker(Reranker):
             judgments={
                 chunk.chunk_id: PassageJudgment(score=unit_interval(float(probability)))
                 for chunk, probability in zip(request.chunks, relevance_probabilities, strict=True)
-            }
+            },
+            usage=LOCAL_MODEL_CALL,
         )
 
     def _load_model(self) -> CrossEncoder:

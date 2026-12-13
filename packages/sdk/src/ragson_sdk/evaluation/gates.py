@@ -2,9 +2,11 @@ from typing import override
 
 from ragson_sdk.evaluation.base import Gate
 from ragson_sdk.evaluation.schemas import EvaluationEvidence, GateResult
+from ragson_sdk.evaluation.text_analysis import is_refusal
 from ragson_sdk.tracing.base import TracingRuntime
 
 FIGURE_SEPARATOR = ", "
+NO_PASSAGE_DETAIL = "no passage was retrieved"
 
 
 class UnsupportedFiguresGate(Gate):
@@ -53,6 +55,14 @@ class RetrievalAnswerMismatchGate(Gate):
 
     @override
     def _check(self, evidence: EvaluationEvidence) -> GateResult:
+        if not evidence.result.chunks:
+            # The pipeline marks every answer without passages as refused, so only the text
+            # tells a refusal from a confident answer that rests on nothing.
+            return GateResult(
+                name=self.name,
+                status="passed" if is_refusal(evidence.result.answer) else "failed",
+                detail=NO_PASSAGE_DETAIL,
+            )
         similarity = evidence.context_similarity
         if similarity is None:
             return GateResult(name=self.name, status="not_evaluated")

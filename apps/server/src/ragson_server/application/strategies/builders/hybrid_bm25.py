@@ -20,7 +20,9 @@ class HybridBM25StrategyBuilder(StrategyBuilder):
             retriever=context.parts.enriched(
                 context.parts.hybrid_retriever(
                     parameters=parameters, candidate_count=parameters.retriever_candidate_count
-                )
+                ),
+                parameters=parameters,
+                fusion=parameters.rank_fusion_config,
             ),
             answer_generator=context.parts.answer_generator(parameters),
             top_k=parameters.top_k,

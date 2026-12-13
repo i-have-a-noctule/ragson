@@ -1,16 +1,20 @@
-import type { RivalrySummary } from "./experiment-types";
+import type { EvenBand, RivalrySummary } from "./experiment-types";
 
 // Mirrors QUALITY_MARGIN in ragson_server.application.experiment_reports.tournament.
 export const QUALITY_MARGIN = 0.1;
-/** A win rate this close to an even split is a draw: neither contender is clearly better. */
-export const EVEN_WIN_RATE_BAND = 0.05;
 
 export type PairingResult = "win" | "loss" | "even";
 
-/** A clear win or loss only outside the even band, so a 15 to 14 split never reads as a win. */
-export function pairingResultOf(winRate: number): PairingResult {
-	if (winRate > 0.5 + EVEN_WIN_RATE_BAND) return "win";
-	if (winRate < 0.5 - EVEN_WIN_RATE_BAND) return "loss";
+/**
+ * A clear win or loss only outside the even band the report sends, so a 15 to 14 split never
+ * reads as a win and the server's standings agree with the cell.
+ */
+export function pairingResultOf(
+	winRate: number,
+	evenBand: EvenBand,
+): PairingResult {
+	if (winRate > evenBand.high) return "win";
+	if (winRate < evenBand.low) return "loss";
 	return "even";
 }
 
@@ -19,6 +23,7 @@ export interface PairingRecord {
 	winRate: number;
 	shared: number;
 	notJudged: number;
+	evenBand: EvenBand;
 }
 
 /**
@@ -43,6 +48,7 @@ export function pairingRecordOf(
 			winRate: isRowFirst ? rivalry.win_rate : 1 - rivalry.win_rate,
 			shared: rivalry.shared,
 			notJudged: rivalry.not_judged,
+			evenBand: rivalry.even_band,
 		};
 	}
 	return null;

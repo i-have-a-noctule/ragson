@@ -11,6 +11,7 @@ from ragson_sdk.evaluation.schemas import (
     EvaluatorVariables,
 )
 from ragson_sdk.evaluation.text_analysis import strip_citations
+from ragson_sdk.prompts.passages import passage_block
 from ragson_sdk.strategies.schemas import RAGResult
 
 PLACEHOLDER_PATTERN: Final = re.compile(r"\{\{\s*([a-z_]+)\s*\}\}")
@@ -62,7 +63,7 @@ def rendered_context(context_texts: Sequence[str]) -> str:
     if not context_texts:
         return NO_CONTEXT
     return "\n\n".join(
-        f"[{position}] {text}" for position, text in enumerate(context_texts, start=1)
+        passage_block(f"[{position}]", text) for position, text in enumerate(context_texts, start=1)
     )
 
 
@@ -70,7 +71,7 @@ def rendered_sourced_passages(chunks: Sequence[RetrievedChunk]) -> str:
     if not chunks:
         return NO_CONTEXT
     return "\n\n".join(
-        f"[{position}] ({chunk.concept_path}) {chunk.text}"
+        passage_block(f"[{position}] ({chunk.concept_path})", chunk.text)
         for position, chunk in enumerate(chunks, start=1)
     )
 
@@ -80,7 +81,7 @@ def answer_variables(result: RAGResult, case: EvaluationCase | None) -> Evaluato
         question=result.query,
         answer=strip_citations(result.answer),
         cited_answer=result.answer,
-        passages=rendered_sourced_passages(result.chunks),
+        passages=rendered_sourced_passages(result.passages_read()),
         expected_answer=case.expected_answer if case else None,
         category=case.category if case else None,
         expected_sources=("\n".join(case.expected_source_paths) or None) if case else None,

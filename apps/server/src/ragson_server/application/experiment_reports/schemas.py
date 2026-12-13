@@ -45,8 +45,13 @@ class ContenderOutcome(FrozenModel):
     contender_id: str
     number: int
     quality: float | None
+    quality_confidence_low: float | None
+    quality_confidence_high: float | None
     right_answers: int
     question_count: int
+    failed_runs: int
+    unscored: int
+    fallback_runs: int
     latency_ms: float | None
     cost_usd: float | None
 
@@ -57,10 +62,16 @@ class BalanceWeights(FrozenModel):
     cost: float
 
 
+class ContenderPair(FrozenModel):
+    first_contender_id: str
+    second_contender_id: str
+
+
 class Verdict(FrozenModel):
     balance_weights: BalanceWeights
     rows: tuple[ContenderOutcome, ...]
     best_contender_id: str | None
+    too_close_to_call: ContenderPair | None
     baseline_contender_id: str | None
     fastest_contender_id: str | None
     cheapest_contender_id: str | None
@@ -101,6 +112,13 @@ class Standing(FrozenModel):
     average_win_rate: float | None
 
 
+class EvenBand(FrozenModel):
+    """The win rates of a pairing that neither side won."""
+
+    low: float
+    high: float
+
+
 class RivalrySummary(FrozenModel):
     first_contender_id: str
     second_contender_id: str
@@ -111,11 +129,7 @@ class RivalrySummary(FrozenModel):
     shared: int
     win_rate: float | None
     decided_by_answer: int
-
-
-class ContenderPair(FrozenModel):
-    first_contender_id: str
-    second_contender_id: str
+    even_band: EvenBand
 
 
 class CategoryWinRates(FrozenModel):

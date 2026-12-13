@@ -25,6 +25,15 @@ export interface ContenderCallPlan {
 	isUpperBound: boolean;
 }
 
+/**
+ * The enrichment calls of one question: one per technique that is on. A search tool contender
+ * searches the keywords of its answer model, unenriched, so it makes none.
+ */
+export const enrichmentCallsPerQuestion = (
+	techniqueCount: number,
+	answersWithSearchTool: boolean,
+): number => (answersWithSearchTool ? 0 : techniqueCount);
+
 export interface ModelCallEstimate {
 	/** Answering calls plus the judge and evaluator calls of every answer. */
 	total: number;

@@ -3,6 +3,7 @@ from collections.abc import Iterable
 from ragson_sdk.answering.schemas import AnswerApproach
 from ragson_sdk.evaluation.schemas import JudgePrompt, ScoringSwitches
 from ragson_sdk.strategies.catalog import STRATEGY_CLASSES
+from ragson_sdk.strategies.rag_strategies.agentic import AgenticRAGStrategy
 from ragson_sdk.strategies.schemas import (
     ContextDeliveryName,
     ProviderProvenance,
@@ -151,15 +152,22 @@ def custom_scoring_for(
     return CustomScoring(evaluators=evaluators, custom_evaluator=shared_execution.custom_evaluator)
 
 
+def answers_through_tools(contender: Contender) -> bool:
+    parameters = contender.parameters.parameters_of(contender.strategy)
+    answers_with_search_tool = (
+        isinstance(parameters, RankedRetrievalParameters)
+        and parameters.context_delivery is ContextDeliveryName.SEARCH_TOOL
+    )
+    return contender.strategy == AgenticRAGStrategy.name or answers_with_search_tool
+
+
 def ensure_tool_calling(contenders: Iterable[Contender]) -> None:
-    """A contender that answers through the search tool needs a model that can call tools."""
+    """A contender that answers through tools needs a model that can call tools.
+
+    The agentic loop is tool calls, and a ranked architecture in tool mode searches through one.
+    """
     for contender in contenders:
-        parameters = contender.parameters.parameters_of(contender.strategy)
-        answers_with_search_tool = (
-            isinstance(parameters, RankedRetrievalParameters)
-            and parameters.context_delivery is ContextDeliveryName.SEARCH_TOOL
-        )
-        if not answers_with_search_tool:
+        if not answers_through_tools(contender):
             continue
         answer_model = next(
             (
@@ -177,7 +185,9 @@ def ensure_tool_calling(contenders: Iterable[Contender]) -> None:
         )
         if cannot_call_tools:
             raise ContenderCannotCallToolsError(
-                contender_name=contender_name(contender), model=answer_model.model
+                contender_name=contender_name(contender),
+                model=answer_model.model,
+                can_inject_passages=contender.strategy != AgenticRAGStrategy.name,
             )
 
 
@@ -225,7 +235,7 @@ def contender_names(contenders: Iterable[Contender]) -> tuple[str, ...]:
     return tuple(contender_name(contender) for contender in contenders)
 
 
-def _runs_the_same_configuration(contender: Contender, candidate: Contender) -> bool:
+def runs_the_same_configuration(contender: Contender, candidate: Contender) -> bool:
     return (
         candidate.parameters.parameters_of(candidate.strategy)
         == contender.parameters.parameters_of(contender.strategy)
@@ -252,7 +262,7 @@ def matching_baseline_contender(
         (
             candidate
             for candidate in same_strategy_and_index
-            if _runs_the_same_configuration(contender, candidate)
+            if runs_the_same_configuration(contender, candidate)
         ),
         None,
     )

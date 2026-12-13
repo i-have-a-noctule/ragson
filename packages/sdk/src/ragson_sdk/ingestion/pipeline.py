@@ -20,7 +20,7 @@ from ragson_sdk.core.cancellation import finish_before_cancel
 from ragson_sdk.core.latency import MILLISECONDS_PER_SECOND
 from ragson_sdk.core.logging import get_logger
 from ragson_sdk.core.progress import ProgressListener, ProgressUpdate, ignore_progress
-from ragson_sdk.core.schemas import DEFAULT_INDEX_ID, ModelUsage, summed_usage
+from ragson_sdk.core.schemas import ModelUsage, summed_usage
 from ragson_sdk.embedding_batches.base import EmbeddingBatchClient
 from ragson_sdk.embeddings.base import EmbeddingModel, uniform_dimensions
 from ragson_sdk.embeddings.errors import LateChunkingUnsupportedError
@@ -514,9 +514,7 @@ class IngestionPipeline:
         embeds_by_document = write.chunking.chunk_context is ChunkContextMode.LATE
         if write.requires_rebuild:
             # After the chunking, so a chunk that the store refuses leaves the old index in place.
-            await self._delete_existing(
-                collection, lexical_collection, request.knowledge_base_id, request.index_id
-            )
+            await self._delete_existing(collection, lexical_collection)
         chunk_diff = await self._chunk_diff(
             write.prepared.results,
             collection,
@@ -524,7 +522,7 @@ class IngestionPipeline:
             rewrites_whole_documents=embeds_by_document,
         )
         if not write.requires_rebuild:
-            await self._clear_source_fingerprint(collection, write.existing)
+            await self._mark_building(collection, write.existing)
             await self._lexical_store.clear_manifest(lexical_collection)
         embedded = await self._embed_and_upsert(
             collection,
@@ -758,12 +756,8 @@ class IngestionPipeline:
             tuple(chunk for result in chunking_results for chunk in result.chunks),
         )
 
-    async def _delete_existing(
-        self, collection: str, lexical_collection: str, knowledge_base_id: str, index_id: str
-    ) -> None:
-        owns_knowledge_graph = index_id == DEFAULT_INDEX_ID
-        if owns_knowledge_graph and self._graph_store is not None:
-            await self._graph_store.delete_knowledge_base(knowledge_base_id)
+    # The graph stays: _sync_graph updates it after the write, so a stopped rebuild keeps it.
+    async def _delete_existing(self, collection: str, lexical_collection: str) -> None:
         await self._vector_store.delete_collection(collection)
         await self._lexical_store.delete_collection(lexical_collection)
 
@@ -954,11 +948,9 @@ class IngestionPipeline:
             concepts_deleted=concepts_deleted,
         )
 
-    async def _clear_source_fingerprint(
-        self, collection: str, existing: VectorCollection | None
-    ) -> None:
+    async def _mark_building(self, collection: str, existing: VectorCollection | None) -> None:
         manifest = existing.manifest if existing is not None else None
-        if manifest is None or manifest.source_fingerprint is None:
+        if manifest is None:
             return
         await self._vector_store.upsert(
             VectorUpsertRequest(
@@ -966,7 +958,11 @@ class IngestionPipeline:
                 chunks=(),
                 vectors=(),
                 manifest=manifest.model_copy(
-                    update={"source_fingerprint": None, "source_fingerprint_expires_at": None}
+                    update={
+                        "building": True,
+                        "source_fingerprint": None,
+                        "source_fingerprint_expires_at": None,
+                    }
                 ),
             )
         )

@@ -7,6 +7,7 @@ from pydantic import JsonValue
 
 from ragson_sdk.core.schemas import JsonObject, ModelUsage
 from ragson_sdk.language_models.base import LanguageModel
+from ragson_sdk.language_models.errors import LanguageModelError
 from ragson_sdk.language_models.schemas import (
     ChatMessage,
     CompletionRequest,
@@ -14,6 +15,7 @@ from ragson_sdk.language_models.schemas import (
     LanguageModelName,
     ToolCall,
 )
+from ragson_sdk.reranking.prompts import MINIMUM_RELEVANT_SCORE
 from ragson_sdk.tracing.base import TracingRuntime
 
 FAKE_ANSWER = "Respuesta sintética de prueba."
@@ -38,7 +40,14 @@ FAKE_FOLDER_ID = "f1"
 FAKE_OUTPUT_CALL_ID = "fake-output"
 FAKE_SCORE_BASE = 10
 RELEVANT_VERDICT_COUNT = 3
-FAKE_USAGE = ModelUsage(prompt_tokens=10, completion_tokens=5)
+FAKE_USAGE = ModelUsage(prompt_tokens=10, completion_tokens=5, calls=1)
+
+
+def _fake_judge_score(position: int) -> float:
+    """The first passages score as relevant and the rest below the threshold, all descending."""
+    if position < RELEVANT_VERDICT_COUNT:
+        return FAKE_SCORE_BASE - position
+    return (MINIMUM_RELEVANT_SCORE - 1) / (1 + position - RELEVANT_VERDICT_COUNT)
 
 
 def _prompt_text(messages: Sequence[ChatMessage]) -> str:
@@ -101,7 +110,8 @@ class FakeLanguageModel(LanguageModel):
     ) -> None:
         super().__init__(tracing=tracing)
         self._model_name = model_name
-        self.tool_script: list[CompletionResult] = []
+        # A scripted error is raised by its call, as a provider would.
+        self.tool_script: list[CompletionResult | LanguageModelError] = []
         self.calls: list[tuple[ChatMessage, ...]] = []
         self.requests: list[CompletionRequest] = []
 
@@ -122,7 +132,10 @@ class FakeLanguageModel(LanguageModel):
     # Agents list their output tool after their function tools, so the last tool is the answer.
     def _tool_completion(self, request: CompletionRequest, prompt_content: str) -> CompletionResult:
         if self.tool_script:
-            return self.tool_script.pop(0)
+            scripted = self.tool_script.pop(0)
+            if isinstance(scripted, LanguageModelError):
+                raise scripted
+            return scripted
         authoring_output = _authoring_output(prompt_content)
         if authoring_output is None:
             return CompletionResult(content=FAKE_ANSWER, usage=FAKE_USAGE)
@@ -138,11 +151,8 @@ class FakeLanguageModel(LanguageModel):
                 [
                     {
                         "id": passage_id,
-                        "score": FAKE_SCORE_BASE - position,
-                        "verdict": (
-                            "relevant" if position < RELEVANT_VERDICT_COUNT else "irrelevant"
-                        ),
                         "reason": f"reason {position}",
+                        "score": _fake_judge_score(position),
                     }
                     for position, passage_id in enumerate(passage_ids)
                 ]

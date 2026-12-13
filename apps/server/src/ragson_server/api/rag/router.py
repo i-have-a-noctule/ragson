@@ -14,7 +14,7 @@ from ragson_server.api.dependencies import (
     UPSTREAM_PROVIDER_ERRORS,
     ensure_knowledge_bases_ready_or_http,
     ensure_query_enrichment_possible_or_http,
-    ensure_strategies_available_or_http,
+    ensure_strategy_available_or_http,
 )
 from ragson_server.api.rag.dependencies import get_execution_components, get_execution_evaluator
 from ragson_server.api.rag.schemas import ExecuteQueryRequest
@@ -28,6 +28,10 @@ from ragson_server.application.strategies.schemas import StrategyComponents
 from ragson_server.application.strategies.temperatures import (
     catalog_with_default_temperatures,
     with_default_temperatures,
+)
+from ragson_server.application.strategies.unavailable_reasons import (
+    REQUIREMENT_UNAVAILABLE_REASONS,
+    ROUTING_NEEDS_DECISION_MODEL_REASON,
 )
 from ragson_server.composition import (
     get_generation_settings_service,
@@ -46,10 +50,17 @@ router = APIRouter(prefix="/rag", tags=["rag"])
 @router.get("/strategies/parameters", response_model=list[StrategyParameterCatalog])
 async def get_strategy_parameters(
     resolver: InfrastructureResolver = Depends(get_infrastructure_resolver),
+    providers: ProviderSelectionResolver = Depends(get_provider_selection_resolver),
     generation_settings: GenerationSettingsService = Depends(get_generation_settings_service),
 ) -> list[StrategyParameterCatalog]:
+    satisfied_requirements = await resolver.satisfied_strategy_requirements(
+        has_default_reranker=await providers.has_default_reranker()
+    )
     return catalog_with_default_temperatures(
-        strategy_catalog(satisfied_requirements=await resolver.satisfied_strategy_requirements()),
+        strategy_catalog(
+            satisfied_requirements=satisfied_requirements,
+            requirement_reasons=REQUIREMENT_UNAVAILABLE_REASONS,
+        ),
         await generation_settings.default_temperatures(),
     )
 
@@ -58,7 +69,10 @@ async def get_strategy_parameters(
 async def get_query_enrichment_catalog(
     resolver: ProviderSelectionResolver = Depends(get_provider_selection_resolver),
 ) -> list[EnrichmentTechniqueCatalog]:
-    return enrichment_catalog(decision_model_available=await resolver.has_default_decision_model())
+    return enrichment_catalog(
+        decision_model_available=await resolver.has_default_decision_model(),
+        missing_decision_model_reason=ROUTING_NEEDS_DECISION_MODEL_REASON,
+    )
 
 
 @router.post("/execute", response_model=RAGResult)
@@ -71,7 +85,6 @@ async def execute_rag(
     evaluator: AnswerEvaluator = Depends(get_execution_evaluator),
     strategy_factory: StrategyFactory = Depends(get_strategy_factory),
     tracing: TracingRuntime = Depends(get_tracing),
-    resolver: InfrastructureResolver = Depends(get_infrastructure_resolver),
     generation_settings: GenerationSettingsService = Depends(get_generation_settings_service),
 ) -> RAGResult:
     query = request.rag_query.model_copy(
@@ -81,14 +94,16 @@ async def execute_rag(
             )
         }
     )
-    await ensure_strategies_available_or_http([query.strategy], resolver)
+    ensure_strategy_available_or_http(query.strategy, query.parameters, components)
     ensure_query_enrichment_possible_or_http(query.strategy, query.query_enrichment, components)
     await ensure_knowledge_bases_ready_or_http(
         query.knowledge_base_ids,
         settings,
         vector_store,
+        components.lexical_store,
         components.embedding_model.model_name,
         [query.index_id],
+        vector_store_connection_id=components.vector_store_connection_id,
     )
     try:
         result = await execute_query(

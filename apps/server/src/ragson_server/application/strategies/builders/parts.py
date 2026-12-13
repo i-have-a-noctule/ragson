@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from pathlib import Path
 
 from ragson_sdk.answering.base import AnswerGenerator
 from ragson_sdk.answering.factory import build_answer_generator
@@ -7,8 +6,7 @@ from ragson_sdk.chunking.schemas import matches_per_passage
 from ragson_sdk.chunks.schemas import KnowledgeBaseVocabulary
 from ragson_sdk.fusion.base import RankFusion
 from ragson_sdk.fusion.factory import build_rank_fusion
-from ragson_sdk.fusion.schemas import RankFusionConfig, RankFusionName
-from ragson_sdk.knowledge.base import KnowledgeBaseLoader
+from ragson_sdk.fusion.schemas import RankFusionConfig
 from ragson_sdk.knowledge.concept_lookup import ConceptLookup
 from ragson_sdk.lexical_stores.schemas import LexicalColumnWeights
 from ragson_sdk.query_enrichment.chain import QueryEnrichmentChain
@@ -23,11 +21,10 @@ from ragson_sdk.selection.base import ContextSelector
 from ragson_sdk.selection.diversity import PassageDiversifier
 from ragson_sdk.selection.selectors.judged_relevance import JudgedRelevanceContextSelector
 from ragson_sdk.selection.selectors.minimum_score import MinimumScoreContextSelector
-from ragson_sdk.strategies.catalog import REQUIREMENT_UNAVAILABLE_REASONS
 from ragson_sdk.strategies.errors import StrategyUnavailableError
 from ragson_sdk.strategies.schemas import (
     ContextDeliveryName,
-    HybridRetrievalParameters,
+    HybridSearchParameters,
     KnowledgeGraphParameters,
     RAGQuery,
     RankedRetrievalParameters,
@@ -39,16 +36,19 @@ from ragson_sdk.vector_stores.naming import CollectionNamer
 from ragson_server.application.knowledge_bases.vocabulary import KnowledgeBaseVocabularies
 from ragson_server.application.strategies.optional_agent_tools import OptionalAgentTools
 from ragson_server.application.strategies.schemas import StrategyComponents
+from ragson_server.application.strategies.unavailable_reasons import (
+    REQUIREMENT_UNAVAILABLE_REASONS,
+)
 
 MAXIMUM_PASSAGE_POOL = 100
-# What the diversifier chooses from, for each passage it keeps.
-DIVERSITY_POOL_FACTOR = 4
+# What the diversifier and the minimum score choose from, for each passage kept.
+SELECTION_POOL_FACTOR = 4
 
 
 @dataclass(frozen=True, slots=True)
 class StrategyResources:
-    knowledge_base_loader: KnowledgeBaseLoader
-    knowledge_bases_directory: Path
+    # Shared by every run: a knowledge base is parsed again only after one of its files changed.
+    concept_lookup: ConceptLookup
     optional_agent_tools: OptionalAgentTools
     vocabularies: KnowledgeBaseVocabularies
     tracing: TracingRuntime
@@ -71,14 +71,26 @@ class StrategyParts:
         self.available_root_folders = available_root_folders
         self.approach_text = approach_text
 
-    def enriched(self, retriever: Retriever) -> Retriever:
-        """The retriever itself when every technique is off; else it searches the enriched plan."""
-        if self.enrichment is None:
+    def enriched(
+        self,
+        retriever: Retriever,
+        *,
+        parameters: RankedRetrievalParameters,
+        fusion: RankFusionConfig,
+    ) -> Retriever:
+        """The retriever itself when every technique is off or the answer model searches with it.
+
+        Else it searches the enriched plan and fuses the lists of its queries with `fusion`. A
+        search tool searches the keywords of the answer model, so enriching each call would pay
+        the enrichment once per search.
+        """
+        answers_with_search_tool = parameters.context_delivery is ContextDeliveryName.SEARCH_TOOL
+        if self.enrichment is None or answers_with_search_tool:
             return retriever
         return EnrichedRetriever(
             enrichment=self.enrichment,
             base_retriever=retriever,
-            rank_fusion=self.rank_fusion(RankFusionConfig(method=RankFusionName.RECIPROCAL_RANK)),
+            rank_fusion=self.rank_fusion(fusion),
             available_root_folders=self.available_root_folders,
             tracing=self.tracing,
         )
@@ -102,6 +114,7 @@ class StrategyParts:
             language_model=self.components.language_model,
             vocabulary=await self.vocabulary(knowledge_base_ids),
             max_searches=parameters.max_searches,
+            passage_budget=parameters.top_k,
             temperature=parameters.answer_temperature,
             approach_text=self.approach_text,
         )
@@ -119,7 +132,7 @@ class StrategyParts:
     def hybrid_retriever(
         self,
         *,
-        parameters: HybridRetrievalParameters | None = None,
+        parameters: HybridSearchParameters | None = None,
         candidate_count: int | None = None,
     ) -> HybridRetriever:
         lexical_retriever = BM25Retriever(
@@ -182,8 +195,11 @@ class StrategyParts:
 
     async def passage_pool(self, parameters: RankedRetrievalParameters, query: RAGQuery) -> int:
         """The passages to retrieve for an architecture whose search has no candidate count."""
-        diversity_factor = DIVERSITY_POOL_FACTOR if parameters.passage_diversity > 0 else 1
-        pool_factor = max(diversity_factor, await self._matches_per_passage(query))
+        selects_from_a_pool = (
+            parameters.passage_diversity > 0 or parameters.minimum_passage_score > 0
+        )
+        selection_factor = SELECTION_POOL_FACTOR if selects_from_a_pool else 1
+        pool_factor = max(selection_factor, await self._matches_per_passage(query))
         return min(MAXIMUM_PASSAGE_POOL, parameters.top_k * pool_factor)
 
     def diversifier(
@@ -209,12 +225,6 @@ class StrategyParts:
         return max(
             (matches_per_passage(manifest.chunking) for manifest in manifests if manifest),
             default=1,
-        )
-
-    def concept_lookup(self) -> ConceptLookup:
-        return ConceptLookup(
-            loader=self.resources.knowledge_base_loader,
-            knowledge_bases_directory=self.resources.knowledge_bases_directory,
         )
 
     def _collection_namer(self) -> CollectionNamer:

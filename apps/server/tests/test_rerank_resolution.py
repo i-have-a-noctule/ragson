@@ -1,4 +1,5 @@
 from types import SimpleNamespace
+from typing import override
 
 import pytest
 
@@ -60,3 +61,21 @@ async def test_a_stale_rerank_default_leaves_the_run_without_a_reranker(tmp_path
 async def test_an_explicit_rerank_choice_on_a_connection_without_rerank_is_refused(tmp_path):
     with pytest.raises(CapabilityNotEnabledError):
         await resolver(tmp_path).resolve(ProviderSelections(rerank=STALE_RERANK_DEFAULT))
+
+
+class NoRerankOrDecisionDefaultConnections(StaleRerankDefaultConnections):
+    @override
+    async def default_selection(self, role: ProviderRole) -> RoleDefault:
+        if role in {ProviderRole.RERANK, ProviderRole.DECISION}:
+            return RoleDefault(selection=None, source="none")
+        return await super().default_selection(role)
+
+
+async def test_a_decision_model_is_a_default_reranker_and_nothing_else_is(tmp_path):
+    without_rerank_or_decision = ProviderSelectionResolver(
+        connections=NoRerankOrDecisionDefaultConnections(),  # pyright: ignore[reportArgumentType]
+        settings=build_harness(tmp_path / "kbs").settings,
+    )
+
+    assert await resolver(tmp_path).has_default_reranker() is True
+    assert await without_rerank_or_decision.has_default_reranker() is False

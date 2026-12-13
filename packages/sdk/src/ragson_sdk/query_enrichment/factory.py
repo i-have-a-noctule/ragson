@@ -11,9 +11,7 @@ from ragson_sdk.query_enrichment.errors import EnrichmentUnavailableError
 from ragson_sdk.query_enrichment.schemas import EnrichmentTechnique, QueryEnrichmentConfig
 from ragson_sdk.tracing.base import TracingRuntime
 
-ROUTING_NEEDS_DECISION_MODEL_REASON = (
-    "routing needs a decision model; choose one for the Decision role in Models"
-)
+ROUTING_NEEDS_DECISION_MODEL_REASON = "routing needs a decision model"
 
 
 def build_query_enrichment(

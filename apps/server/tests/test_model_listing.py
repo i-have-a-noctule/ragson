@@ -84,8 +84,8 @@ async def test_openrouter_embedding_listing_asks_for_embedding_models_only(mocke
         )
 
     chat_listing = mocker.patch(
-        "ragson_server.application.providers.adapters.base.get_litellm"
-    ).return_value.get_valid_models
+        "ragson_server.application.providers.adapters.base.provider_model_ids"
+    )
 
     model_ids = await listing_factory(respond).fetch_live_model_ids(
         openrouter_credentials(), ProviderCapability.EMBEDDING

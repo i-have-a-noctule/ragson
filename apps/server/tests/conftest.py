@@ -62,8 +62,8 @@ from ragson_server.application.providers.schemas import (
 from ragson_server.application.strategies.factory import StrategyFactory
 from ragson_server.application.strategies.optional_agent_tools import build_optional_agent_tools
 from ragson_server.application.strategies.schemas import (
-    REQUIREMENTS_GUARANTEED_BY_PROVIDERS,
     StrategyComponents,
+    satisfied_requirements_of,
 )
 from ragson_server.composition import (
     build_admin_auth_service,
@@ -192,10 +192,23 @@ async def _connect_and_free(app_database: SqlAppDatabase) -> None:
     await app_database._engine.dispose()  # pyright: ignore[reportPrivateUsage]
 
 
+# Every app database a test opens, so its teardown closes the pooled aiosqlite connections
+# before their event loop ends instead of leaving them to the garbage collector.
+_opened_app_databases: list[SqlAppDatabase] = []
+
+
 def connected_app_database(database_path: Path) -> SqlAppDatabase:
     app_database = SqlAppDatabase.for_sqlite(database_path=database_path)
     run_to_completion(_connect_and_free(app_database))
+    _opened_app_databases.append(app_database)
     return app_database
+
+
+@pytest.fixture(autouse=True)
+async def close_app_databases() -> AsyncIterator[None]:
+    yield
+    while _opened_app_databases:
+        await _opened_app_databases.pop().close()
 
 
 def prepared_connection_store(database_path: Path) -> SQLiteConnectionStore:
@@ -484,6 +497,9 @@ class FakeProviderSelectionResolver:
     async def has_default_decision_model(self) -> bool:
         return True
 
+    async def has_default_reranker(self) -> bool:
+        return await self.has_default_decision_model()
+
     async def resolve_language_model(self, selection: ProviderSelection | None) -> ResolvedRoleKey:
         return fake_role_key(selection, "fake-chat")
 
@@ -561,13 +577,12 @@ class FakeInfrastructureResolver:
     def __init__(self, *, graph_store_configured: bool = True) -> None:
         self._graph_store_configured = graph_store_configured
 
-    async def satisfied_strategy_requirements(self) -> frozenset[StrategyRequirement]:
-        graph_requirements = (
-            frozenset({StrategyRequirement.GRAPH_STORE})
-            if self._graph_store_configured
-            else frozenset()
+    async def satisfied_strategy_requirements(
+        self, *, has_default_reranker: bool
+    ) -> frozenset[StrategyRequirement]:
+        return satisfied_requirements_of(
+            has_reranker=has_default_reranker, has_graph_store=self._graph_store_configured
         )
-        return REQUIREMENTS_GUARANTEED_BY_PROVIDERS | graph_requirements
 
 
 async def active_fake_infrastructure_key() -> ResolvedInfrastructureKey:

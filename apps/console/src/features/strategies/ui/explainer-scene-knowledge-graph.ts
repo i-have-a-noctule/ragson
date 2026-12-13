@@ -182,7 +182,7 @@ export const knowledgeGraphScene: ExplainerScene = (root, timeline) => {
 	timeline.step(
 		time,
 		"Vector search picks the seeds",
-		"The search runs first, like simple RAG. Its best chunks are the seeds: two chunks of the current PTO policy and the 2024 policy. This example uses seed_chunk_count = 3 (the default is 5).",
+		"The search runs first, like simple RAG. Its best chunks are the seeds: two chunks of the current PTO policy and the 2024 policy. This example uses seed_chunk_count = 3 (the default is 4).",
 	);
 	for (const { target, score } of SEEDS) {
 		const concept = CONCEPTS[target];

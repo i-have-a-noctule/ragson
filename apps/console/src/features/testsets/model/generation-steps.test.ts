@@ -27,7 +27,12 @@ const generation: TestsetGeneration = {
 	language_model: { connection_id: "c", model: "m" },
 	cases_kept: 0,
 	cases_dropped: 0,
-	usage: { prompt_tokens: 0, completion_tokens: 0, cached_prompt_tokens: 0 },
+	usage: {
+		prompt_tokens: 0,
+		completion_tokens: 0,
+		cached_prompt_tokens: 0,
+		calls: 0,
+	},
 	started_at: "2026-10-22T00:00:00Z",
 };
 

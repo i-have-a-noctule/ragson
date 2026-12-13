@@ -10,7 +10,7 @@ from ragson_sdk.core.schemas import JsonObject
 from ragson_sdk.decisions.base import DecisionModel
 from ragson_sdk.embedding_batches.base import EmbeddingBatchClient
 from ragson_sdk.embeddings.base import EmbeddingModel
-from ragson_sdk.integrations.litellm.runtime import get_litellm
+from ragson_sdk.integrations.litellm.model_catalog import provider_model_ids
 from ragson_sdk.reranking.base import Reranker
 from ragson_sdk.tracing.base import TracingRuntime
 from ragson_server.application.providers.adapters.schemas import (
@@ -154,10 +154,9 @@ class ProviderAdapter(ABC):
         # litellm has no async version of this listing.
         return await run_blocking(
             BlockingPool.SYNC_STORE,
-            get_litellm().get_valid_models,
-            check_provider_endpoint=True,
+            provider_model_ids,
             custom_llm_provider=spec.model_routing_prefix_for(capability),
-            **listing_arguments,
+            listing_arguments=listing_arguments,
         )
 
     def with_provider_details(

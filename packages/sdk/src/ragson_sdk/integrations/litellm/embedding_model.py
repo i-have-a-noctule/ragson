@@ -5,7 +5,7 @@ from typing import override
 from pydantic import TypeAdapter
 
 from ragson_sdk.core.call_attempts import CallAttempts
-from ragson_sdk.core.schemas import ModelUsage
+from ragson_sdk.core.schemas import ModelPrice, ModelUsage
 from ragson_sdk.embeddings.base import EmbeddingModel
 from ragson_sdk.embeddings.errors import (
     EmbeddingAuthenticationError,
@@ -17,7 +17,7 @@ from ragson_sdk.embeddings.schemas import (
     EmbeddingInputType,
     EmbeddingModelName,
 )
-from ragson_sdk.integrations.litellm.costs import reported_cost_usd
+from ragson_sdk.integrations.litellm.costs import completion_cost_usd
 from ragson_sdk.integrations.litellm.error_translation import translated_litellm_errors
 from ragson_sdk.integrations.litellm.retries import call_with_retries
 from ragson_sdk.integrations.litellm.runtime import get_litellm
@@ -42,6 +42,7 @@ class LiteLLMEmbeddingModel(EmbeddingModel):
         batch_size: int,
         call_attempts: CallAttempts,
         random_seed: int = DEFAULT_RANDOM_SEED,
+        connection_price: ModelPrice | None = None,
         tracing: TracingRuntime | None = None,
     ) -> None:
         super().__init__(batch_size=batch_size, tracing=tracing)
@@ -49,6 +50,7 @@ class LiteLLMEmbeddingModel(EmbeddingModel):
         self._display_model_name = display_model_name
         self._call_attempts = call_attempts
         self._random_seed = random_seed
+        self._connection_price = connection_price
 
     @property
     @override
@@ -81,12 +83,18 @@ class LiteLLMEmbeddingModel(EmbeddingModel):
         embeddings = embedding_payloads_adapter.validate_python(response.data, from_attributes=True)
         embeddings_in_input_order = sorted(embeddings, key=attrgetter("index"))
         reported_usage = getattr(response, "usage", None)
+        prompt_tokens = reported_usage.prompt_tokens if reported_usage else 0
         return EmbeddingBatch(
             vectors=tuple(embedding.embedding for embedding in embeddings_in_input_order),
             usage=ModelUsage(
-                prompt_tokens=reported_usage.prompt_tokens if reported_usage else 0,
-                cost_usd=reported_cost_usd(
-                    getattr(response, "_hidden_params", None), self._call_arguments.model
+                prompt_tokens=prompt_tokens,
+                cost_usd=completion_cost_usd(
+                    getattr(response, "_hidden_params", None),
+                    self._call_arguments.model,
+                    prompt_tokens=prompt_tokens,
+                    completion_tokens=0,
+                    connection_price=self._connection_price,
                 ),
+                calls=1,
             ),
         )

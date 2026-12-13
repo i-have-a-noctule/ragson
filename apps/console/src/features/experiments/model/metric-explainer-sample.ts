@@ -1,4 +1,4 @@
-import type { TieBreak } from "./experiment-types";
+import type { EvenBand, TieBreak } from "./experiment-types";
 import { QUALITY_MARGIN } from "./win-rate-matrix";
 
 // The formulas mirror ragson_sdk.evaluation.metrics.retrieval and
@@ -6,6 +6,9 @@ import { QUALITY_MARGIN } from "./win-rate-matrix";
 // the server would give for the same input.
 
 const FIRST_RANK = 1;
+
+/** The band the report sends with each pairing (EVEN_BAND in the tournament module). */
+export const SAMPLE_EVEN_BAND: EvenBand = { low: 0.45, high: 0.55 };
 const EVEN_CASE_SHARE = 0.5;
 const EVEN_LATENCY_MS = 1;
 const WORD_PATTERN = /[\p{L}\p{N}_]+/gu;

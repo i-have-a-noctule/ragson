@@ -13,6 +13,7 @@ import {
 	SAMPLE_CLEAR_CASE,
 	SAMPLE_CLOSE_CASE,
 	SAMPLE_DUEL_RECORD,
+	SAMPLE_EVEN_BAND,
 	type SampleCaseWinner,
 	type SampleRun,
 	winRateOf,
@@ -25,7 +26,7 @@ import {
 	percentagePointsOf,
 	QUALITY_MARGIN_POINTS,
 } from "../model/metric-explainers";
-import { EVEN_WIN_RATE_BAND, pairingResultOf } from "../model/win-rate-matrix";
+import { pairingResultOf } from "../model/win-rate-matrix";
 import { scoreReadout } from "./metric-scene-parts";
 
 const FIRST_CONTENDER = "Simple";
@@ -152,9 +153,9 @@ function drawWinRate(
 	const band = hidden(
 		box(
 			node,
-			(EVEN_WIN_RATE - EVEN_WIN_RATE_BAND) * WIN_RATE_WIDTH,
+			SAMPLE_EVEN_BAND.low * WIN_RATE_WIDTH,
 			10,
-			EVEN_WIN_RATE_BAND * 2 * WIN_RATE_WIDTH,
+			(SAMPLE_EVEN_BAND.high - SAMPLE_EVEN_BAND.low) * WIN_RATE_WIDTH,
 			BAR_HEIGHT + 12,
 			4,
 			{ fill: COLOR.raised, stroke: COLOR.strongBorder, "stroke-width": 1 },
@@ -189,7 +190,7 @@ function drawWinRate(
 	);
 	timeline.show(band, EVEN_BAND_STEP_AT, 450);
 	timeline.show(bandLabel, EVEN_BAND_STEP_AT, 450);
-	const pairingResult = pairingResultOf(winRate);
+	const pairingResult = pairingResultOf(winRate, SAMPLE_EVEN_BAND);
 	timeline.to(
 		result,
 		{ text: ["", PAIRING_RESULT_TEXT[pairingResult]] },
@@ -292,7 +293,7 @@ export const winnerScene: ExplainerScene = (root, timeline) => {
 	timeline.step(
 		EVEN_BAND_STEP_AT,
 		"Near 50% is even",
-		`A win rate from ${EVEN_BAND_TEXT} is even: neither contender is clearly better. ${formatPercent(winRate)} is ${PAIRING_RESULT_TEXT[pairingResultOf(winRate)]}.`,
+		`A win rate from ${EVEN_BAND_TEXT} is even: neither contender is clearly better. ${formatPercent(winRate)} is ${PAIRING_RESULT_TEXT[pairingResultOf(winRate, SAMPLE_EVEN_BAND)]}.`,
 	);
 	scoreReadout(timeline, root, EVEN_BAND_STEP_AT + 600, {
 		formula: METRIC_EXPLAINERS.winner.formula,

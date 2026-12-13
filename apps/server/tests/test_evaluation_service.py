@@ -5,6 +5,8 @@ from typing import ClassVar, override
 
 import pytest
 
+from ragson_sdk.answering.contract import REFUSAL_SENTENCE
+from ragson_sdk.answering.prompts import MAX_ANSWER_PASSAGE_CHARACTERS
 from ragson_sdk.chunks.schemas import RetrievedChunk
 from ragson_sdk.decisions.base import DecisionModel
 from ragson_sdk.decisions.errors import DecisionRequestError
@@ -132,6 +134,29 @@ async def evaluate(
     return await evaluator.evaluate(AnswerEvaluationRequest(result=make_result(answer), case=case))
 
 
+async def test_the_judge_reads_every_passage_as_the_answer_model_read_it(tmp_path):
+    harness = build_harness(tmp_path)
+    long_text = "x" * (MAX_ANSWER_PASSAGE_CHARACTERS + 100)
+    concept_read = (
+        make_result("")
+        .chunks[0]
+        .model_copy(update={"chunk_id": "pto::doc", "text": "26 days, read whole."})
+    )
+    result = make_result("Employees receive 26 vacation days.").model_copy(
+        update={
+            "chunks": (make_result("").chunks[0].model_copy(update={"text": long_text}),),
+            "tool_reads": (concept_read,),
+        }
+    )
+
+    await harness.evaluator.evaluate(AnswerEvaluationRequest(result=result, case=PTO_CASE))
+
+    assert harness.answer_judge.calls[-1].context_texts == (
+        long_text[:MAX_ANSWER_PASSAGE_CHARACTERS],
+        "26 days, read whole.",
+    )
+
+
 def gate_statuses(evaluation: AnswerEvaluation) -> dict[str, str]:
     return {gate.name: gate.status for gate in evaluation.gates}
 
@@ -183,10 +208,29 @@ async def test_mismatch_gate_fails_confident_answers_but_not_refusals_on_weak_re
     harness = build_harness(tmp_path, evaluation_minimum_context_similarity=0.999)
 
     confident = await evaluate(harness.evaluator, "Employees receive 26 vacation days.")
-    refusal = await evaluate(harness.evaluator, "The passages are insufficient to answer.")
+    refusal = await evaluate(harness.evaluator, REFUSAL_SENTENCE)
 
     assert gate_statuses(confident)["retrieval_answer_mismatch"] == "failed"
     assert gate_statuses(refusal)["retrieval_answer_mismatch"] == "passed"
+
+
+@pytest.mark.parametrize(
+    ("answer", "expected_status", "expected_passed"),
+    [
+        ("Employees receive 26 vacation days.", "failed", False),
+        (REFUSAL_SENTENCE, "passed", True),
+    ],
+)
+async def test_mismatch_gate_without_any_passage_passes_only_a_refusal(
+    tmp_path, answer, expected_status, expected_passed
+):
+    harness = build_harness(tmp_path)
+    result = make_result(answer).model_copy(update={"chunks": (), "refused": True})
+
+    evaluation = await harness.evaluator.evaluate(AnswerEvaluationRequest(result=result))
+
+    assert gate_statuses(evaluation)["retrieval_answer_mismatch"] == expected_status
+    assert evaluation.passed is expected_passed
 
 
 async def test_detector_failure_is_recorded_as_state_not_raised(tmp_path):
@@ -278,6 +322,8 @@ async def test_one_evaluation_makes_one_judge_call(tmp_path):
 
     assert len(decision_model.requests) == 1
     assert evaluation.judge_usage is not None
+    assert evaluation.judge_model == "scripted-decision-model"
+    assert evaluation.judge_prompt_version == judge_prompt_version(())
 
 
 async def test_decision_judge_asks_four_questions_with_a_case_and_reads_each_probability():
@@ -304,7 +350,10 @@ async def test_decision_judge_asks_four_questions_with_a_case_and_reads_each_pro
     assert request.context == {
         "question": "Q?",
         "answer": "26 days",
-        "context": "[1] First passage.\n\n[2] Second passage.",
+        "context": (
+            "[1]\n<passage>\nFirst passage.\n</passage>\n\n"
+            "[2]\n<passage>\nSecond passage.\n</passage>"
+        ),
         "expected_answer": "26 days",
     }
 

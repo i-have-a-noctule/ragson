@@ -21,6 +21,7 @@ const JUDGE_ERROR = "decision request failed: HTTP 429";
 const result: RAGResult = {
 	answer: "Annual plans can be refunded within 30 days.",
 	audit: [],
+	fallbacks: [],
 	chunks: [
 		{
 			chunk_id: "refunds::0",
@@ -48,6 +49,7 @@ const result: RAGResult = {
 	model: "gpt",
 	providers_used: [],
 	query: "What is the refund window?",
+	refused: false,
 	strategy: "simple",
 	token_usage: {
 		completion_tokens: 0,
@@ -56,6 +58,7 @@ const result: RAGResult = {
 		model_calls: 1,
 		cost_usd: 0.002,
 	},
+	tool_reads: [],
 	trace: [],
 };
 
@@ -310,6 +313,7 @@ const NO_USAGE = {
 	completion_tokens: 0,
 	cached_prompt_tokens: 0,
 	cost_usd: null,
+	calls: 0,
 };
 
 test("the enrichment view lists each technique with what it searched", () => {

@@ -17,6 +17,7 @@ test("the total row reads the latency summary and the components sort slowest fi
 		contender_id: "hybrid",
 		strategy: "hybrid_bm25",
 		index_id: "default",
+		fallback_runs: 0,
 		metrics: { latency_ms: summary(1400, 2600) },
 		stage_latency: {
 			vector_search: summary(100, 180),
@@ -42,6 +43,7 @@ test("an old scorecard has a total and no components", () => {
 		contender_id: "old",
 		strategy: "simple",
 		index_id: "default",
+		fallback_runs: 0,
 		metrics: {},
 	});
 	expect(statistics).toEqual({ total: null, components: [] });

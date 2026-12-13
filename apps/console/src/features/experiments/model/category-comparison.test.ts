@@ -78,6 +78,7 @@ const experiment: CategoryExperiment = {
 			contender_id: "a",
 			strategy: "simple",
 			index_id: "default",
+			fallback_runs: 0,
 			metrics: {},
 			by_category: {
 				multi_hop: { correctness_probability: mean(0.9) },
@@ -88,6 +89,7 @@ const experiment: CategoryExperiment = {
 			contender_id: "b",
 			strategy: "simple",
 			index_id: "default",
+			fallback_runs: 0,
 			metrics: {},
 			by_category: { multi_hop: { correctness_probability: mean(0.1) } },
 		},

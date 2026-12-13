@@ -1,19 +1,19 @@
 import { useQueries } from "@tanstack/react-query";
 import { connectionModelsQueryOptions } from "@/features/providers";
 import {
-	answersWithSearchTool,
+	answersThroughTools,
 	type ContenderDraft,
 	modelKeyOf,
 } from "../model/contender-draft";
 
-/** The own models of tool-mode contenders that the model catalog says can not call tools. */
+/** The own models of contenders that answer through tools that the model catalog says can not call tools. */
 export function useModelsWithoutTools(
 	contenders: readonly ContenderDraft[],
 ): ReadonlySet<string> {
 	const connectionIds = [
 		...new Set(
 			contenders
-				.filter(answersWithSearchTool)
+				.filter(answersThroughTools)
 				.flatMap((contender) =>
 					contender.languageModel
 						? [contender.languageModel.connection_id]

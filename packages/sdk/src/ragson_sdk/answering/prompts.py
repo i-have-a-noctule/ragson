@@ -5,6 +5,7 @@ from ragson_sdk.answering.approaches import instruction_with_approach
 from ragson_sdk.chunks.schemas import RetrievedChunk
 from ragson_sdk.core.schemas import FrozenModel
 from ragson_sdk.prompts.base import Prompt
+from ragson_sdk.prompts.passages import passage_block
 from ragson_sdk.prompts.schemas import PromptName
 
 MAX_ANSWER_PASSAGE_CHARACTERS = 1500
@@ -91,9 +92,11 @@ class AnswerPrompt(AnswerInstructionPrompt):
     def _data(self, request: FrozenModel) -> str:
         prompt_request = AnswerPromptRequest.model_validate(request)
         passages_block = PASSAGE_SEPARATOR.join(
-            f"{passage.passage_number}. ({passage.concept_path}) "
-            f"trust={passage.trust_tier} status={passage.status}\n"
-            f"{passage.text}"
+            passage_block(
+                f"{passage.passage_number}. ({passage.concept_path}) "
+                f"trust={passage.trust_tier} status={passage.status}",
+                passage.text,
+            )
             for passage in prompt_request.passages
         )
         return f"Question: {prompt_request.question}\n\nPassages:\n{passages_block}"

@@ -31,6 +31,7 @@ import {
 	formatCostPer100,
 	formatPoints,
 	formatQuality,
+	outcomeNotes,
 	outcomeOf,
 	verdictText,
 } from "../model/verdict";
@@ -161,6 +162,7 @@ export function VerdictPanel({
 				<TableBody>
 					{verdict.rows.map((outcome, position) => {
 						const isBest = outcome.contender_id === verdict.best_contender_id;
+						const notes = outcomeNotes(outcome);
 						const baselineGap =
 							outcome.contender_id !== baseline?.contender_id &&
 							outcome.quality !== null &&
@@ -188,6 +190,11 @@ export function VerdictPanel({
 											{outcome.right_answers}/{outcome.question_count}
 										</span>
 									</span>
+									{notes.length > 0 && (
+										<span className="mc-sub run-notes">
+											{notes.join(" · ")}
+										</span>
+									)}
 								</TableCell>
 								<TableCell
 									className="num mc-mono"
@@ -236,7 +243,8 @@ export function VerdictPanel({
 				{rule === "judge"
 					? "Right answers: a judge correctness of 50% or more."
 					: "Right answers: every check passed."}{" "}
-				Best balance weighs quality {weights.quality * PERCENT}%, speed{" "}
+				A failed run or an answer without a score counts as wrong. Best balance
+				weighs quality {weights.quality * PERCENT}%, speed{" "}
 				{weights.speed * PERCENT}% and cost {weights.cost * PERCENT}%, each
 				scaled from the worst to the best contender.
 			</p>

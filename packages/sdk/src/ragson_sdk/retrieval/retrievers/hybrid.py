@@ -1,9 +1,10 @@
 from collections.abc import Sequence
 from functools import partial
+from time import perf_counter
 from typing import override
 
 from ragson_sdk.core.fan_out import fan_out
-from ragson_sdk.core.latency import measure_latency
+from ragson_sdk.core.latency import elapsed_milliseconds_since, record_latency
 from ragson_sdk.core.schemas import ModelUsage, summed_usage
 from ragson_sdk.fusion.base import RankFusion
 from ragson_sdk.fusion.schemas import FusionRequest
@@ -28,7 +29,13 @@ def ranked_lists_of(
 ) -> tuple[RankedList, ...]:
     list_weights = weights if weights is not None else (None,) * len(results)
     return tuple(
-        RankedList(label=label, top_k=result.top_k, chunks=result.chunks, weight=weight)
+        RankedList(
+            label=label,
+            top_k=result.top_k,
+            chunks=result.chunks,
+            latency_ms=result.latency_ms,
+            weight=weight,
+        )
         for label, result, weight in zip(labels, results, list_weights, strict=True)
     )
 
@@ -66,13 +73,15 @@ class HybridRetriever(Retriever):
         results = await fan_out(
             [partial(retriever.retrieve, component_request) for retriever in self._retrievers]
         )
-        with measure_latency("candidate_ranking"):
-            fusion = self._rank_fusion.fuse(
-                FusionRequest(
-                    ranked_lists=tuple(result.chunks for result in results),
-                    weights=self._config.retriever_weights,
-                )
+        fusion_started = perf_counter()
+        fusion = self._rank_fusion.fuse(
+            FusionRequest(
+                ranked_lists=tuple(result.chunks for result in results),
+                weights=self._config.retriever_weights,
             )
+        )
+        fusion_latency_ms = elapsed_milliseconds_since(fusion_started)
+        record_latency("candidate_ranking", fusion_latency_ms)
         return Ranking(
             candidates=fusion.chunks,
             details=FusionDetails(
@@ -83,6 +92,7 @@ class HybridRetriever(Retriever):
                     [result.retriever for result in results],
                     self._config.retriever_weights,
                 ),
+                latency_ms=fusion_latency_ms,
             ),
             usage=total_usage(results),
         )

@@ -8,7 +8,7 @@ from ragson_server.api.batch_deletion import BatchDeletion
 from ragson_server.api.dependencies import (
     ensure_knowledge_bases_ready_or_http,
     ensure_query_enrichment_possible_or_http,
-    ensure_strategies_available_or_http,
+    ensure_strategy_available_or_http,
 )
 from ragson_server.api.evaluators.dependencies import get_evaluator_library, get_judge_prompts
 from ragson_server.api.experiments.dependencies import (
@@ -38,7 +38,6 @@ from ragson_server.application.experiment_reports.service import (
     build_duel_report,
     build_experiment_report,
 )
-from ragson_server.application.infrastructure.resolution import InfrastructureResolver
 from ragson_server.application.jobs.audit import run_audit, without_audits
 from ragson_server.application.jobs.contenders import ensure_tool_calling
 from ragson_server.application.jobs.registry import JobRegistry
@@ -71,7 +70,6 @@ from ragson_server.composition import (
     get_connection_gates,
     get_experiment_store,
     get_experiments_registry,
-    get_infrastructure_resolver,
     get_model_call_settings_service,
     get_settings,
 )
@@ -95,13 +93,14 @@ async def submit_experiment(
     experiments_registry: JobRegistry[Experiment] = Depends(get_experiments_registry),
     testsets: TestsetService = Depends(get_testset_service),
     store: ExperimentStore = Depends(get_experiment_store),
-    resolver: InfrastructureResolver = Depends(get_infrastructure_resolver),
     leases: ClientLeases = Depends(get_client_leases),
 ) -> ExperimentSubmission:
-    await ensure_strategies_available_or_http(
-        [contender_execution.contender.strategy for contender_execution in execution.contenders],
-        resolver,
-    )
+    for contender_execution in execution.contenders:
+        ensure_strategy_available_or_http(
+            contender_execution.contender.strategy,
+            contender_execution.contender.parameters,
+            contender_execution.components,
+        )
     with experiment_errors_to_http():
         ensure_tool_calling(
             contender_execution.contender for contender_execution in execution.contenders
@@ -125,8 +124,10 @@ async def submit_experiment(
             [request.knowledge_base_id],
             settings,
             contender_execution.components.vector_store,
+            contender_execution.components.lexical_store,
             embedding_model_name,
             [index_id],
+            vector_store_connection_id=contender_execution.components.vector_store_connection_id,
             vector_store_name=_vector_store_name_of(contender_execution),
         )
         for (embedding_model_name, index_id, _), contender_execution in sorted(
