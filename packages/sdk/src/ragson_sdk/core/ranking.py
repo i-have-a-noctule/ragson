@@ -6,12 +6,9 @@ from ragson_sdk.core.errors import ScoreContractViolationError
 UNIT_INTERVAL_TOLERANCE = 1e-9
 
 
-def relevance_order(chunk: RetrievedChunk) -> tuple[float, str]:
-    return (-chunk.score, chunk.chunk_id)
-
-
 def ranked_by_relevance(chunks: Iterable[RetrievedChunk]) -> tuple[RetrievedChunk, ...]:
-    return tuple(sorted(chunks, key=relevance_order))
+    """A tie keeps the order it came in, so it never falls back to the order of file paths."""
+    return tuple(sorted(chunks, key=lambda chunk: -chunk.score))
 
 
 def unit_interval(value: float) -> float:
