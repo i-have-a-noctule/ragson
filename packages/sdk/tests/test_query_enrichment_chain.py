@@ -140,11 +140,14 @@ def test_routing_without_a_decision_model_is_unavailable():
 
 
 def test_the_catalog_lists_every_technique_and_marks_routing_unavailable():
-    catalog = enrichment_catalog(decision_model_available=False)
+    catalog = enrichment_catalog(
+        decision_model_available=False, missing_decision_model_reason="add a decision model"
+    )
 
     assert [entry.technique for entry in catalog] == list(ENRICHMENT_ORDER)
     routing = catalog[0]
     assert not routing.available
+    assert routing.unavailable_reason == "add a decision model"
     assert routing.model_role == "decision"
     assert all(entry.available for entry in catalog[1:])
     assert {parameter.name for parameter in routing.parameters} == {

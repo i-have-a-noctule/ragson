@@ -9,9 +9,20 @@ from ragson_sdk.reranking.base import Reranker
 from ragson_sdk.strategies.schemas import ProviderProvenance, StrategyRequirement
 from ragson_sdk.vector_stores.base import VectorStore
 
-REQUIREMENTS_GUARANTEED_BY_PROVIDERS = frozenset(
-    {StrategyRequirement.RERANKER, StrategyRequirement.EVIDENCE_JUDGE}
-)
+REQUIREMENTS_GUARANTEED_BY_PROVIDERS = frozenset({StrategyRequirement.EVIDENCE_JUDGE})
+
+
+def satisfied_requirements_of(
+    *, has_reranker: bool, has_graph_store: bool
+) -> frozenset[StrategyRequirement]:
+    """A reranker is a rerank model or a decision model; the judge falls back to the LLM."""
+    reranker_requirements = (
+        frozenset({StrategyRequirement.RERANKER}) if has_reranker else frozenset()
+    )
+    graph_requirements = (
+        frozenset({StrategyRequirement.GRAPH_STORE}) if has_graph_store else frozenset()
+    )
+    return REQUIREMENTS_GUARANTEED_BY_PROVIDERS | reranker_requirements | graph_requirements
 
 
 @dataclass(frozen=True)
@@ -32,13 +43,7 @@ class StrategyComponents:
 
     @property
     def satisfied_requirements(self) -> frozenset[StrategyRequirement]:
-        graph_requirements = (
-            frozenset({StrategyRequirement.GRAPH_STORE})
-            if self.graph_store is not None
-            else frozenset()
+        return satisfied_requirements_of(
+            has_reranker=self.reranker is not None or self.decision_reranker is not None,
+            has_graph_store=self.graph_store is not None,
         )
-        has_reranker = self.reranker is not None or self.decision_reranker is not None
-        missing_reranker = (
-            frozenset() if has_reranker else frozenset({StrategyRequirement.RERANKER})
-        )
-        return (REQUIREMENTS_GUARANTEED_BY_PROVIDERS - missing_reranker) | graph_requirements

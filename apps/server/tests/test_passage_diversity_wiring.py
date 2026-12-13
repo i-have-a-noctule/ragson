@@ -68,5 +68,20 @@ async def test_the_pool_grows_only_with_the_setting(harness):
     assert retrieved_count(await ask(harness, "simple", 0.3)) == TOP_K * 4
 
 
+async def test_a_minimum_score_cuts_the_same_wider_pool(harness):
+    result = await harness.execute(
+        RAGQuery(
+            query="How many vacation days do employees get?",
+            strategy="simple",
+            knowledge_base_ids=(DEMO_KNOWLEDGE_BASE_ID,),
+            parameters=StrategyParameterSet.model_validate(
+                {"simple": {"top_k": TOP_K, "minimum_passage_score": 0.01}}
+            ),
+        )
+    )
+
+    assert retrieved_count(result) == TOP_K * 4
+
+
 def retrieved_count(result: RAGResult) -> int:
     return next(len(stage.passages) for stage in result.audit if stage.kind == "retrieve")

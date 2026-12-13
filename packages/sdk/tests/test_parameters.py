@@ -11,7 +11,7 @@ from ragson_sdk.core.parameters import (
     parameter_guidance,
 )
 from ragson_sdk.core.schemas import FrozenModel
-from ragson_sdk.strategies.catalog import strategy_catalog
+from ragson_sdk.strategies.catalog import ALL_STRATEGY_REQUIREMENTS, strategy_catalog
 
 SOURCE = ParameterSource(label="Reference", url="https://example.com")
 OPTIONS = (
@@ -63,7 +63,9 @@ def test_an_enum_field_becomes_a_choice_with_its_options():
 
 
 def test_only_max_searches_waits_for_the_search_tool_delivery():
-    for entry in strategy_catalog(satisfied_requirements=frozenset()):
+    for entry in strategy_catalog(
+        satisfied_requirements=ALL_STRATEGY_REQUIREMENTS, requirement_reasons={}
+    ):
         conditional = {
             spec.name: spec.shown_when for spec in entry.parameters if spec.shown_when is not None
         }

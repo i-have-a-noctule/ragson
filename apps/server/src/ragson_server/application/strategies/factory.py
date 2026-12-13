@@ -2,11 +2,11 @@ from pathlib import Path
 
 from ragson_sdk.knowledge.base import KnowledgeBaseLoader
 from ragson_sdk.strategies.base import RAGStrategy
-from ragson_sdk.strategies.catalog import unavailable_reason
-from ragson_sdk.strategies.errors import StrategyUnavailableError, UnknownStrategyError
+from ragson_sdk.strategies.errors import UnknownStrategyError
 from ragson_sdk.strategies.schemas import RAGQuery
 from ragson_sdk.tracing.base import TracingRuntime
 from ragson_server.application.knowledge_bases.vocabulary import KnowledgeBaseVocabularies
+from ragson_server.application.strategies.availability import ensure_strategy_available
 from ragson_server.application.strategies.builders.base import StrategyBuildContext
 from ragson_server.application.strategies.builders.parts import StrategyParts, StrategyResources
 from ragson_server.application.strategies.builders.registry import STRATEGY_BUILDERS
@@ -41,11 +41,9 @@ class StrategyFactory:
         builder = STRATEGY_BUILDERS.get(query.strategy)
         if builder is None:
             raise UnknownStrategyError(strategy=query.strategy)
-        reason = unavailable_reason(
-            query.strategy, satisfied_requirements=components.satisfied_requirements
+        ensure_strategy_available(
+            query.strategy, query.parameters.parameters_of(query.strategy), components
         )
-        if reason is not None:
-            raise StrategyUnavailableError(strategy=query.strategy, reason=reason)
         parts = StrategyParts(
             components=components,
             resources=self._resources,

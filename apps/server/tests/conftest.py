@@ -62,8 +62,8 @@ from ragson_server.application.providers.schemas import (
 from ragson_server.application.strategies.factory import StrategyFactory
 from ragson_server.application.strategies.optional_agent_tools import build_optional_agent_tools
 from ragson_server.application.strategies.schemas import (
-    REQUIREMENTS_GUARANTEED_BY_PROVIDERS,
     StrategyComponents,
+    satisfied_requirements_of,
 )
 from ragson_server.composition import (
     build_admin_auth_service,
@@ -497,6 +497,9 @@ class FakeProviderSelectionResolver:
     async def has_default_decision_model(self) -> bool:
         return True
 
+    async def has_default_reranker(self) -> bool:
+        return await self.has_default_decision_model()
+
     async def resolve_language_model(self, selection: ProviderSelection | None) -> ResolvedRoleKey:
         return fake_role_key(selection, "fake-chat")
 
@@ -574,13 +577,12 @@ class FakeInfrastructureResolver:
     def __init__(self, *, graph_store_configured: bool = True) -> None:
         self._graph_store_configured = graph_store_configured
 
-    async def satisfied_strategy_requirements(self) -> frozenset[StrategyRequirement]:
-        graph_requirements = (
-            frozenset({StrategyRequirement.GRAPH_STORE})
-            if self._graph_store_configured
-            else frozenset()
+    async def satisfied_strategy_requirements(
+        self, *, has_default_reranker: bool
+    ) -> frozenset[StrategyRequirement]:
+        return satisfied_requirements_of(
+            has_reranker=has_default_reranker, has_graph_store=self._graph_store_configured
         )
-        return REQUIREMENTS_GUARANTEED_BY_PROVIDERS | graph_requirements
 
 
 async def active_fake_infrastructure_key() -> ResolvedInfrastructureKey:

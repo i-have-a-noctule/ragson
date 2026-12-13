@@ -4,11 +4,9 @@ from pydantic import ValidationError
 from ragson_sdk.core.schemas import MAXIMUM_QUESTION_CHARACTERS
 from ragson_sdk.strategies.catalog import (
     ALL_STRATEGY_REQUIREMENTS,
-    REQUIREMENT_UNAVAILABLE_REASONS,
     STRATEGY_CLASSES,
     available_strategies,
     strategy_catalog,
-    unavailable_reason,
     unmet_requirements,
 )
 from ragson_sdk.strategies.pipeline import BM25_WORD_SPLIT_LIMIT
@@ -28,6 +26,10 @@ from ragson_server.application.strategies.builders.registry import (
     ensure_registries_agree,
 )
 from ragson_server.application.strategies.errors import StrategyRegistriesDisagreeError
+from ragson_server.application.strategies.unavailable_reasons import (
+    REQUIREMENT_UNAVAILABLE_REASONS,
+    unavailable_reason,
+)
 from ragson_server.application.testsets.schemas import TestsetCaseDraft
 from tests.conftest import build_ingested_harness
 from tests.test_api_e2e import (
@@ -100,7 +102,10 @@ def test_only_the_hybrid_strategies_stage_the_fusion_weights():
     fusion_weight_names = {"semantic_fusion_weight", "lexical_fusion_weight"}
     strategies_with_weights = {
         catalog.strategy
-        for catalog in strategy_catalog(satisfied_requirements=ALL_STRATEGY_REQUIREMENTS)
+        for catalog in strategy_catalog(
+            satisfied_requirements=ALL_STRATEGY_REQUIREMENTS,
+            requirement_reasons=REQUIREMENT_UNAVAILABLE_REASONS,
+        )
         for column in catalog.pipeline
         for stage in column
         if stage.id == "fusion" and fusion_weight_names <= set(stage.parameter_names)
@@ -135,7 +140,10 @@ def test_an_unknown_parameter_names_its_strategy():
 async def test_catalog_describes_every_strategy_with_defaults_and_sources():
     catalogs = {
         catalog.strategy: catalog
-        for catalog in strategy_catalog(satisfied_requirements=ALL_STRATEGY_REQUIREMENTS)
+        for catalog in strategy_catalog(
+            satisfied_requirements=ALL_STRATEGY_REQUIREMENTS,
+            requirement_reasons=REQUIREMENT_UNAVAILABLE_REASONS,
+        )
     }
 
     assert list(catalogs) == list(STRATEGY_CLASSES)
@@ -272,7 +280,10 @@ def test_strategy_requirements_drive_availability():
 
 
 def test_every_staged_parameter_belongs_to_its_strategy():
-    for catalog in strategy_catalog(satisfied_requirements=ALL_STRATEGY_REQUIREMENTS):
+    for catalog in strategy_catalog(
+        satisfied_requirements=ALL_STRATEGY_REQUIREMENTS,
+        requirement_reasons=REQUIREMENT_UNAVAILABLE_REASONS,
+    ):
         parameter_names = {spec.name for spec in catalog.parameters}
         staged_names = {
             name

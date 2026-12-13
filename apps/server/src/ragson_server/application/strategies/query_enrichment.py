@@ -2,10 +2,7 @@ from pathlib import Path
 
 from ragson_sdk.query_enrichment.chain import QueryEnrichmentChain
 from ragson_sdk.query_enrichment.errors import EnrichmentUnavailableError
-from ragson_sdk.query_enrichment.factory import (
-    ROUTING_NEEDS_DECISION_MODEL_REASON,
-    build_query_enrichment,
-)
+from ragson_sdk.query_enrichment.factory import build_query_enrichment
 from ragson_sdk.query_enrichment.schemas import EnrichmentTechnique, QueryEnrichmentConfig
 from ragson_sdk.strategies.catalog import unsupported_enrichments
 from ragson_sdk.strategies.errors import EnrichmentUnsupportedError
@@ -13,6 +10,9 @@ from ragson_sdk.strategies.schemas import RAGQuery, StrategyName
 from ragson_sdk.tracing.base import TracingRuntime
 from ragson_server.application.knowledge_bases.root_folders import knowledge_base_root_folders
 from ragson_server.application.strategies.schemas import StrategyComponents
+from ragson_server.application.strategies.unavailable_reasons import (
+    ROUTING_NEEDS_DECISION_MODEL_REASON,
+)
 
 
 def ensure_query_enrichment_possible(

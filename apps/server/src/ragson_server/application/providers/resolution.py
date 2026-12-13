@@ -69,6 +69,11 @@ class ProviderSelectionResolver:
             logger.warning("default_decision_model_unusable", reason=str(error))
             return False
 
+    async def has_default_reranker(self) -> bool:
+        """A default rerank model, or a default decision model that reranks instead."""
+        has_default_rerank_model = await self._resolved_rerank(None) is not None
+        return has_default_rerank_model or await self.has_default_decision_model()
+
     async def resolve_language_model(self, selection: ProviderSelection | None) -> ResolvedRoleKey:
         return await self._required(ProviderRole.LLM, selection)
 

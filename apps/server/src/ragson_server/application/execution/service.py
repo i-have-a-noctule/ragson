@@ -1,15 +1,11 @@
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
 
 from ragson_sdk.core.errors import RagSdkError
 from ragson_sdk.strategies.base import RAGStrategy
-from ragson_sdk.strategies.catalog import unavailable_reason
-from ragson_sdk.strategies.errors import StrategyUnavailableError
 from ragson_sdk.strategies.schemas import (
     ProviderProvenance,
     RAGQuery,
     RAGResult,
-    StrategyName,
-    StrategyRequirement,
 )
 from ragson_sdk.tracing.base import TracingRuntime
 from ragson_sdk.tracing.schemas import ExecutionScope, ObservationUpdate, RootObservationRequest
@@ -47,12 +43,3 @@ async def execute_query(
         )
         root.update(ObservationUpdate(output=result.answer, metadata=result_metadata(result)))
         return result
-
-
-def ensure_strategies_available(
-    strategies: Iterable[StrategyName], *, satisfied_requirements: frozenset[StrategyRequirement]
-) -> None:
-    for strategy in strategies:
-        reason = unavailable_reason(strategy, satisfied_requirements=satisfied_requirements)
-        if reason is not None:
-            raise StrategyUnavailableError(strategy=strategy, reason=reason)

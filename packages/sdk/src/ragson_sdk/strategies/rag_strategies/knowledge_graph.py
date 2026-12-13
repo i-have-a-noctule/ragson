@@ -17,6 +17,6 @@ class KnowledgeGraphRAGStrategy(RetrieveAndAnswerStrategy):
     name = "knowledge_graph"
     label = "Knowledge graph"
     short_label = "Graph"
-    description = "Vector seeds expanded through the Neo4j concept graph, scores decay per hop."
+    description = "Vector seeds expanded through the concept graph, scores decay per hop."
     pipeline = ((VECTOR_SEEDS,), (GRAPH_EXPAND,), (SELECT,), (ANSWER,))
     requirements = frozenset({StrategyRequirement.GRAPH_STORE})

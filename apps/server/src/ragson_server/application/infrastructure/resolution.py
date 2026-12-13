@@ -9,7 +9,7 @@ from ragson_server.application.infrastructure.schemas import (
     StoreProvenance,
 )
 from ragson_server.application.infrastructure.service import InfrastructureConnectionService
-from ragson_server.application.strategies.schemas import REQUIREMENTS_GUARANTEED_BY_PROVIDERS
+from ragson_server.application.strategies.schemas import satisfied_requirements_of
 from ragson_server.infrastructure.catalogs.schemas import InfrastructureKind
 
 STORE_KINDS = (
@@ -79,11 +79,13 @@ class InfrastructureResolver:
             server_version=await server_version_of(kind, key),
         )
 
-    async def satisfied_strategy_requirements(self) -> frozenset[StrategyRequirement]:
+    async def satisfied_strategy_requirements(
+        self, *, has_default_reranker: bool
+    ) -> frozenset[StrategyRequirement]:
+        """`has_default_reranker` comes from the provider layer: a rerank or a decision model."""
         graph_store_configured = (
             await self._connections.active_connection_id(InfrastructureKind.GRAPH_STORE) is not None
         )
-        graph_requirements = (
-            frozenset({StrategyRequirement.GRAPH_STORE}) if graph_store_configured else frozenset()
+        return satisfied_requirements_of(
+            has_reranker=has_default_reranker, has_graph_store=graph_store_configured
         )
-        return REQUIREMENTS_GUARANTEED_BY_PROVIDERS | graph_requirements

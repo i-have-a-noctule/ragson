@@ -20,13 +20,12 @@ from ragson_sdk.strategies.agent_tools.read_concept import READ_CONCEPT_TOOL_NAM
 from ragson_sdk.strategies.agent_tools.search import SEARCH_TOOL_NAME
 from ragson_sdk.strategies.catalog import strategy_catalog
 from ragson_sdk.strategies.errors import StrategyUnavailableError
-from ragson_sdk.strategies.schemas import RAGQuery
+from ragson_sdk.strategies.schemas import KnowledgeGraphParameters, RAGQuery, StrategyRequirement
 from ragson_sdk.testing.vector_stores import FakeVectorStore
 from ragson_sdk.tracing.base import TracingRuntime
 from ragson_sdk.tracing.noop import NoopTracingRuntime
 from ragson_server.application.connections.client_leases import ClientLeases
 from ragson_server.application.connections.schemas import ConnectionKey
-from ragson_server.application.execution.service import ensure_strategies_available
 from ragson_server.application.infrastructure import connection_testing as connection_testing_module
 from ragson_server.application.infrastructure import factory as factory_module
 from ragson_server.application.infrastructure.app_data import copy_app_data
@@ -58,8 +57,12 @@ from ragson_server.application.infrastructure.service import (
 )
 from ragson_server.application.infrastructure.switching import plan_infrastructure_side_effects
 from ragson_server.application.knowledge_bases.bootstrap import bootstrap_knowledge_bases
+from ragson_server.application.strategies.availability import ensure_strategy_available
 from ragson_server.application.strategies.schemas import (
     REQUIREMENTS_GUARANTEED_BY_PROVIDERS,
+)
+from ragson_server.application.strategies.unavailable_reasons import (
+    REQUIREMENT_UNAVAILABLE_REASONS,
 )
 from ragson_server.application.testsets.service import (
     retire_seed_testsets,
@@ -234,9 +237,13 @@ async def test_defaults_fall_back_to_builtins_and_vector_and_graph_stay_disabled
     assert defaults.sources[InfrastructureKind.VECTOR_STORE] == "none"
     assert defaults.sources[InfrastructureKind.GRAPH_STORE] == "none"
     assert defaults.sources[InfrastructureKind.LEXICAL_STORE] == "fallback"
+    resolver = InfrastructureResolver(connections=service)
     assert (
-        await InfrastructureResolver(connections=service).satisfied_strategy_requirements()
+        await resolver.satisfied_strategy_requirements(has_default_reranker=False)
         == REQUIREMENTS_GUARANTEED_BY_PROVIDERS
+    )
+    assert await resolver.satisfied_strategy_requirements(has_default_reranker=True) == (
+        REQUIREMENTS_GUARANTEED_BY_PROVIDERS | {StrategyRequirement.RERANKER}
     )
 
 
@@ -457,7 +464,10 @@ async def test_graph_strategies_are_unavailable_without_a_graph(tmp_path):
     harness = build_harness(tmp_path)
     catalogs = {
         catalog.strategy: catalog
-        for catalog in strategy_catalog(satisfied_requirements=REQUIREMENTS_GUARANTEED_BY_PROVIDERS)
+        for catalog in strategy_catalog(
+            satisfied_requirements=REQUIREMENTS_GUARANTEED_BY_PROVIDERS,
+            requirement_reasons=REQUIREMENT_UNAVAILABLE_REASONS,
+        )
     }
     graphless_components = replace(harness.components, graph_store=None)
     agentic_query = RAGQuery(
@@ -471,12 +481,15 @@ async def test_graph_strategies_are_unavailable_without_a_graph(tmp_path):
     assert catalogs["knowledge_graph"].available is False
     assert catalogs["knowledge_graph"].unavailable_reason
     assert catalogs["agentic"].available is True
-    assert catalogs["hybrid_bm25_rerank"].available is True
+    assert catalogs["hybrid_bm25_rerank"].available is False
+    assert (
+        catalogs["hybrid_bm25_rerank"].unavailable_reason
+        == (REQUIREMENT_UNAVAILABLE_REASONS[StrategyRequirement.RERANKER])
+    )
     assert catalogs["evidence_judge"].available is True
     with pytest.raises(StrategyUnavailableError):
-        ensure_strategies_available(
-            ["simple", "knowledge_graph"],
-            satisfied_requirements=REQUIREMENTS_GUARANTEED_BY_PROVIDERS,
+        ensure_strategy_available(
+            "knowledge_graph", KnowledgeGraphParameters(), graphless_components
         )
     with pytest.raises(StrategyUnavailableError):
         await harness.strategy_factory.build(

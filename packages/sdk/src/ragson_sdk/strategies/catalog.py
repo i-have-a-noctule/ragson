@@ -20,16 +20,6 @@ from ragson_sdk.strategies.schemas import (
     StrategyRequirement,
 )
 
-REQUIREMENT_UNAVAILABLE_REASONS: Mapping[StrategyRequirement, str] = {
-    StrategyRequirement.GRAPH_STORE: (
-        "no graph store configured; add a graph store connection in Storage"
-    ),
-    StrategyRequirement.RERANKER: (
-        "no rerank model ready; choose one for the Rerank role in Models, or wait for its download"
-    ),
-    StrategyRequirement.EVIDENCE_JUDGE: "no judge model configured; assign the judge LLM role",
-}
-
 ALL_STRATEGY_REQUIREMENTS = frozenset(StrategyRequirement)
 
 STRATEGY_CLASSES: dict[StrategyName, type[RAGStrategy]] = {
@@ -55,15 +45,6 @@ def unmet_requirements(
     return STRATEGY_CLASSES[strategy].requirements - satisfied_requirements
 
 
-def unavailable_reason(
-    strategy: StrategyName, *, satisfied_requirements: frozenset[StrategyRequirement]
-) -> str | None:
-    unmet = sorted(unmet_requirements(strategy, satisfied_requirements=satisfied_requirements))
-    if not unmet:
-        return None
-    return REQUIREMENT_UNAVAILABLE_REASONS[unmet[0]]
-
-
 def unsupported_enrichments(
     strategy: StrategyName, config: QueryEnrichmentConfig
 ) -> tuple[EnrichmentTechnique, ...]:
@@ -72,9 +53,15 @@ def unsupported_enrichments(
 
 
 def _catalog_entry(
-    strategy_class: type[RAGStrategy], *, satisfied_requirements: frozenset[StrategyRequirement]
+    strategy_class: type[RAGStrategy],
+    *,
+    satisfied_requirements: frozenset[StrategyRequirement],
+    requirement_reasons: Mapping[StrategyRequirement, str],
 ) -> StrategyParameterCatalog:
-    reason = unavailable_reason(strategy_class.name, satisfied_requirements=satisfied_requirements)
+    unmet = sorted(
+        unmet_requirements(strategy_class.name, satisfied_requirements=satisfied_requirements)
+    )
+    reason = requirement_reasons[unmet[0]] if unmet else None
     return StrategyParameterCatalog(
         strategy=strategy_class.name,
         label=strategy_class.label,
@@ -93,9 +80,16 @@ def _catalog_entry(
 
 
 def strategy_catalog(
-    *, satisfied_requirements: frozenset[StrategyRequirement]
+    *,
+    satisfied_requirements: frozenset[StrategyRequirement],
+    requirement_reasons: Mapping[StrategyRequirement, str],
 ) -> list[StrategyParameterCatalog]:
+    """`requirement_reasons` words each unmet requirement for the people who can meet it."""
     return [
-        _catalog_entry(strategy_class, satisfied_requirements=satisfied_requirements)
+        _catalog_entry(
+            strategy_class,
+            satisfied_requirements=satisfied_requirements,
+            requirement_reasons=requirement_reasons,
+        )
         for strategy_class in STRATEGY_CLASSES.values()
     ]

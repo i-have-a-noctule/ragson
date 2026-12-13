@@ -2,13 +2,12 @@ from typing import override
 
 from ragson_sdk.reranking.base import Reranker
 from ragson_sdk.strategies.base import RAGStrategy
-from ragson_sdk.strategies.catalog import REQUIREMENT_UNAVAILABLE_REASONS
 from ragson_sdk.strategies.errors import StrategyUnavailableError
 from ragson_sdk.strategies.rag_strategies.hybrid_bm25_rerank import HybridBM25RerankRAGStrategy
-from ragson_sdk.strategies.schemas import (
-    HybridBM25RerankParameters,
-    RerankerKind,
-    StrategyRequirement,
+from ragson_sdk.strategies.schemas import HybridBM25RerankParameters, RerankerKind
+from ragson_server.application.strategies.availability import (
+    missing_reranker_reason,
+    reranker_of,
 )
 from ragson_server.application.strategies.builders.base import (
     StrategyBuildContext,
@@ -17,22 +16,12 @@ from ragson_server.application.strategies.builders.base import (
 )
 from ragson_server.application.strategies.schemas import StrategyComponents
 
-NO_DECISION_MODEL_REASON = (
-    "no decision model configured; choose one for the Decision role in Models"
-)
-
 
 def chosen_reranker(kind: RerankerKind, components: StrategyComponents) -> Reranker:
-    match kind:
-        case RerankerKind.MODEL:
-            reranker = components.reranker
-            missing_reason = REQUIREMENT_UNAVAILABLE_REASONS[StrategyRequirement.RERANKER]
-        case RerankerKind.DECISION:
-            reranker = components.decision_reranker
-            missing_reason = NO_DECISION_MODEL_REASON
+    reranker = reranker_of(kind, components)
     if reranker is None:
         raise StrategyUnavailableError(
-            strategy=HybridBM25RerankRAGStrategy.name, reason=missing_reason
+            strategy=HybridBM25RerankRAGStrategy.name, reason=missing_reranker_reason(kind)
         )
     return reranker
 
@@ -47,7 +36,9 @@ class HybridBM25RerankStrategyBuilder(StrategyBuilder):
             retriever=context.parts.enriched(
                 context.parts.hybrid_retriever(
                     parameters=parameters, candidate_count=parameters.rerank_candidate_count
-                )
+                ),
+                parameters=parameters,
+                fusion=parameters.rank_fusion_config,
             ),
             reranker=chosen_reranker(parameters.reranker, context.parts.components),
             answer_generator=context.parts.answer_generator(parameters),

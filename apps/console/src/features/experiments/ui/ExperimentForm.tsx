@@ -23,7 +23,6 @@ import {
 	modelCallsOf,
 	QueryEnrichmentExplainer,
 	type StrategyName,
-	searchRunsOf,
 	strategyNamesOf,
 	useStrategyDirectory,
 	useStrategyParameters,
@@ -82,6 +81,7 @@ import {
 	readCallAttempts,
 } from "../model/call-attempts";
 import {
+	answersWithSearchTool,
 	type ContenderDraft,
 	contenderTitle,
 	duplicatedContender,
@@ -118,6 +118,7 @@ import {
 	describeModelCalls,
 	describeRunPlan,
 	describeScoringCalls,
+	enrichmentCallsPerQuestion,
 	modelCallEstimate,
 	runCountOf,
 	scoringCallsPerAnswer,
@@ -360,7 +361,10 @@ export function ExperimentForm({ prefill }: { prefill: NewExperimentSearch }) {
 				{
 					callsPerQuestion:
 						plan.total +
-						Object.keys(contender.enrichment).length * searchRunsOf(values),
+						enrichmentCallsPerQuestion(
+							Object.keys(contender.enrichment).length,
+							answersWithSearchTool(contender),
+						),
 					isUpperBound: plan.isUpperBound,
 				},
 			];
