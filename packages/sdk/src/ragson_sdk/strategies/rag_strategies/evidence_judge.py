@@ -1,6 +1,7 @@
 from typing import override
 
 from ragson_sdk.core.schemas import JsonObject
+from ragson_sdk.reranking.rerankers.evidence_judge import EvidenceJudgeReranker
 from ragson_sdk.reranking.schemas import RerankResult
 from ragson_sdk.selection.schemas import ContextSelectorName
 from ragson_sdk.strategies.base import RerankAndAnswerStrategy
@@ -40,7 +41,12 @@ class EvidenceJudgeRAGStrategy(RerankAndAnswerStrategy):
         selected = selection.passages
         return {
             "model": reranking.model,
-            "judged": sum(1 for chunk in selected if chunk.signals.evidence_verdict is not None),
+            "judged": sum(
+                1
+                for chunk in selected
+                if chunk.signals.evidence_verdict
+                not in (None, EvidenceJudgeReranker.unjudged_verdict)
+            ),
             "dropped_irrelevant": sum(
                 result.dropped
                 for result in selection.results

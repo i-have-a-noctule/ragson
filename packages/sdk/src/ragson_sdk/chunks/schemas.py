@@ -58,7 +58,7 @@ class ConceptFilter(FrozenModel):
             and _allows(self.trust_tiers, concept.trust_tier)
             and _allows(self.root_folders, root_folder_of(chunk.concept_path))
             and (not self.tags or not set(self.tags).isdisjoint(concept.tags))
-            and not (self.exclude_stale and _is_stale_at(concept, now=now))
+            and not (self.exclude_stale and is_stale_at(concept, now=now))
         )
 
 
@@ -81,7 +81,7 @@ class KnowledgeBaseVocabulary(FrozenModel):
         }
 
 
-def _is_stale_at(concept: ConceptAttributes, *, now: datetime) -> bool:
+def is_stale_at(concept: ConceptAttributes, *, now: datetime) -> bool:
     return concept.stale_after is not None and now >= concept.stale_after
 
 
