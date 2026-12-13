@@ -15,6 +15,7 @@ const RAGSON_TOOL_NAMES = new Set([
 	"get_testset",
 	"preview_chunking",
 	"rescore_experiment",
+	"cancel_experiment",
 	"save_evaluator",
 	"upload_documents",
 ]);

@@ -7,7 +7,7 @@ description: Read the result of a finished Ragson experiment and explain it. Use
 
 One experiment gives one verdict: who answers best on quality. Latency, cost and the other metrics are evidence for that verdict, never a second winner.
 
-1. Call `get_experiment(experiment_id=...)`, or `get_experiment(knowledge_base_id=...)` to find the experiment first. If `status` is not `completed`, call it again until it is.
+1. Call `get_experiment(experiment_id=...)`, or `get_experiment(knowledge_base_id=...)` to find the experiment first. If `status` is `pending` or `running`, call it again until it ends. A `cancelled` experiment has only some of its answers, so do not name a winner from it.
 2. Read the report: the verdict (the best contender and its gap over the baseline), the standings, the head to head win rates and the price of quality (each step up in quality and what it costs). A pairing between 45% and 55% is even.
 3. Find the questions where the contenders disagree: `get_experiment(experiment_id=..., case_filter="disagree")`. Use `baseline_not_right` or `nobody_right` for the hard cases, and `order="hardest"`.
 4. Read one question with `get_experiment(experiment_id=..., case_id=...)`: every answer, its judge scores and its passages.
