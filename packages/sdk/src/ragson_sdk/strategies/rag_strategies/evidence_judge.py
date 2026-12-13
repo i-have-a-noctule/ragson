@@ -8,6 +8,7 @@ from ragson_sdk.strategies.base import RerankAndAnswerStrategy
 from ragson_sdk.strategies.pipeline import (
     ANSWER,
     BM25,
+    BM25_WORD_SPLIT_LIMIT,
     HYBRID_FUSION,
     SELECT,
     VECTOR,
@@ -32,7 +33,9 @@ class EvidenceJudgeRAGStrategy(RerankAndAnswerStrategy):
     name = "evidence_judge"
     label = "Evidence judge"
     short_label = "Judge"
-    description = "An LLM judge weighs relevance, trust tier, status and staleness."
+    description = (
+        f"An LLM judge weighs relevance, trust tier, status and staleness. {BM25_WORD_SPLIT_LIMIT}"
+    )
     pipeline = ((VECTOR, BM25), (HYBRID_FUSION,), (EVIDENCE_JUDGE,), (SELECT,), (ANSWER,))
     requirements = frozenset({StrategyRequirement.EVIDENCE_JUDGE})
 

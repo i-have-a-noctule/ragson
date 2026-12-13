@@ -10,6 +10,8 @@ FTS_TABLE_DIGEST_LENGTH = 16
 # SQLite before 3.32 accepts at most 999 bound values in one statement.
 MAXIMUM_BOUND_VALUES = 900
 WORD_PATTERN = re.compile(r"\w+")
+# A query of more distinct words matches nearly every passage and only slows the search.
+MAXIMUM_MATCH_TERMS = 128
 NO_FILTER_SQL = ""
 
 SqlValue = str | float | int
@@ -113,7 +115,7 @@ def indexed_columns(chunk: Chunk) -> tuple[str, str, str]:
 
 
 def match_expression(query: str) -> str | None:
-    words = WORD_PATTERN.findall(query)
+    words = list(dict.fromkeys(WORD_PATTERN.findall(query)))[:MAXIMUM_MATCH_TERMS]
     if not words:
         return None
     return " OR ".join(f'"{word}"' for word in words)

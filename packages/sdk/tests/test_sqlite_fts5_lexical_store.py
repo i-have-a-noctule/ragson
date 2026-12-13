@@ -1,4 +1,6 @@
+import asyncio
 import sqlite3
+from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -6,7 +8,7 @@ import pytest
 
 from ragson_sdk.chunks.schemas import Chunk, ConceptAttributes, ConceptFilter
 from ragson_sdk.integrations.sqlite_fts5.lexical_store import SqliteFts5LexicalStore
-from ragson_sdk.integrations.sqlite_fts5.schema import match_expression
+from ragson_sdk.integrations.sqlite_fts5.schema import MAXIMUM_MATCH_TERMS, match_expression
 from ragson_sdk.lexical.schemas import TextLanguage
 from ragson_sdk.lexical_stores.schemas import (
     LexicalCollectionManifest,
@@ -127,6 +129,68 @@ async def test_fts5_syntax_in_the_query_is_plain_text(store: SqliteFts5LexicalSt
 def test_match_expression_quotes_each_word():
     assert match_expression('solar "wind"*') == '"solar" OR "wind"'
     assert match_expression("?!") is None
+
+
+def test_match_expression_drops_repeated_words_and_keeps_at_most_the_cap():
+    assert match_expression("solar wind solar wind solar") == '"solar" OR "wind"'
+    words = [f"word{number}" for number in range(MAXIMUM_MATCH_TERMS + 50)]
+
+    expression = match_expression(" ".join(words + words))
+
+    assert expression is not None
+    assert expression.split(" OR ") == [f'"{word}"' for word in words[:MAXIMUM_MATCH_TERMS]]
+
+
+async def test_searches_run_side_by_side_on_a_wal_database(tmp_path: Path):
+    database_path = tmp_path / "lexical.sqlite3"
+    lexical_store = SqliteFts5LexicalStore(database_path=database_path)
+    await lexical_store.connect()
+    await lexical_store.upsert(
+        LexicalUpsertRequest(
+            collection=COLLECTION,
+            language=TextLanguage.ENGLISH,
+            chunks=(_chunk("a", "solar panels"), _chunk("b", "wind turbines")),
+        )
+    )
+    writer = sqlite3.connect(database_path, isolation_level=None)
+    writer.execute("BEGIN IMMEDIATE")
+    writer.execute("DELETE FROM lexical_records")
+
+    try:
+        results = await asyncio.gather(
+            *(
+                lexical_store.search(
+                    LexicalSearchRequest(collection=COLLECTION, query="solar", top_k=5)
+                )
+                for _ in range(16)
+            )
+        )
+    finally:
+        writer.execute("ROLLBACK")
+        writer.close()
+    with closing(sqlite3.connect(database_path)) as inspector:
+        (journal_mode,) = inspector.execute("PRAGMA journal_mode").fetchone()
+    await lexical_store.close()
+
+    assert journal_mode == "wal"
+    assert all([chunk.chunk_id for chunk in found] == ["a"] for found in results)
+
+
+async def test_close_closes_every_read_connection(tmp_path: Path):
+    database_path = tmp_path / "lexical.sqlite3"
+    lexical_store = SqliteFts5LexicalStore(database_path=database_path)
+    await lexical_store.connect()
+    await lexical_store.upsert(
+        LexicalUpsertRequest(
+            collection=COLLECTION, language=TextLanguage.ENGLISH, chunks=(_chunk("a", "solar"),)
+        )
+    )
+    await asyncio.gather(*(lexical_store.describe_collection(COLLECTION) for _ in range(8)))
+
+    await lexical_store.close()
+
+    # SQLite removes the write-ahead log only when the last connection to the file closes.
+    assert not database_path.with_name("lexical.sqlite3-wal").exists()
 
 
 async def test_column_weights_change_the_order(store: SqliteFts5LexicalStore):

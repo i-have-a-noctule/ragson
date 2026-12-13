@@ -23,6 +23,11 @@ class PipelineStageSpec(FrozenModel):
 PipelineColumns = tuple[tuple[PipelineStageSpec, ...], ...]
 
 VECTOR = PipelineStageSpec(id="vector", label="Vector search", kind="retrieval")
+# The lexical stores split words on spaces and punctuation, so a Chinese, Japanese or Thai
+# question becomes one term that matches nothing.
+BM25_WORD_SPLIT_LIMIT = (
+    "BM25 splits words on spaces, so a language written without them gets the vector list only."
+)
 BM25 = PipelineStageSpec(
     id="bm25",
     label="BM25",

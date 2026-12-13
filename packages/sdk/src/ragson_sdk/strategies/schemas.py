@@ -28,6 +28,7 @@ from ragson_sdk.core.parameters import (
 )
 from ragson_sdk.core.schemas import (
     DEFAULT_INDEX_ID,
+    MAXIMUM_QUESTION_CHARACTERS,
     FrozenModel,
     JsonObject,
     LatencyComponent,
@@ -296,8 +297,9 @@ class RankedRetrievalParameters(AnsweringParameters):
             "passages per answer remain. The score is the reranker's after a rerank, else the "
             "retriever's. A vector score is the cosine similarity, with a negative one at 0. "
             "BM25 scores are relative to the top passage; a rank fusion score is "
-            "relative to a passage ranked first in every list, so more lists lower it. 0 keeps "
-            "every passage."
+            "relative to a passage ranked first in every list, so more lists lower it. A knowledge "
+            "graph neighbor scores a seed score times the decay per hop, so a minimum above that "
+            "drops the neighbors. 0 keeps every passage."
         ),
         json_schema_extra=parameter_guidance(
             recommended_range="0-0.3", sources=(CORRECTIVE_RAG_SOURCE,)
@@ -465,6 +467,17 @@ class HybridRetrievalParameters(RankedRetrievalParameters):
             raise ValueError("give the semantic or the lexical ranking a weight above 0")
         return self
 
+    @model_validator(mode="after")
+    def one_lexical_column_counts(self) -> Self:
+        column_weights = (
+            self.lexical_text_weight,
+            self.lexical_heading_weight,
+            self.lexical_title_weight,
+        )
+        if all(weight == 0 for weight in column_weights):
+            raise ValueError("give the text, heading or title column a BM25 weight above 0")
+        return self
+
 
 class SimpleParameters(RankedRetrievalParameters):
     pass
@@ -603,11 +616,12 @@ class KnowledgeGraphParameters(RankedRetrievalParameters):
         le=20,
         title="Seed passages per knowledge base",
         description=(
-            "Vector hits whose concepts start the graph walk. GraphRAG local search maps "
-            "5 to 10 entities from the query."
+            "Vector hits whose concepts start the graph walk. They rank first, and one of the "
+            "passages per answer always goes to the best neighbor, so keep this below the "
+            "passages per answer to leave room for the walk."
         ),
         json_schema_extra=parameter_guidance(
-            recommended_range="5-10", sources=(GRAPHRAG_CONFIG_SOURCE,)
+            recommended_range="3-8", sources=(GRAPHRAG_CONFIG_SOURCE,)
         ),
     )
     max_hops: int = Field(
@@ -844,7 +858,7 @@ class StrategyParameterCatalog(FrozenModel):
 
 
 class RAGQuery(FrozenModel):
-    query: str = Field(min_length=1)
+    query: str = Field(min_length=1, max_length=MAXIMUM_QUESTION_CHARACTERS)
     strategy: StrategyName
     knowledge_base_ids: tuple[str, ...] = Field(min_length=1)
     index_id: str = DEFAULT_INDEX_ID

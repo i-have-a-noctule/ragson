@@ -4,6 +4,8 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
 DEFAULT_INDEX_ID = "default"
+# A longer question is not a question; the cap also bounds the BM25 query and the prompts.
+MAXIMUM_QUESTION_CHARACTERS = 4000
 
 Score = Annotated[float, Field(ge=0.0, le=1.0)]
 JsonObject = dict[str, JsonValue]

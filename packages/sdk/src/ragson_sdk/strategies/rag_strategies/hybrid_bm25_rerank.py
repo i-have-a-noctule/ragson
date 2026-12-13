@@ -2,6 +2,7 @@ from ragson_sdk.strategies.base import RerankAndAnswerStrategy
 from ragson_sdk.strategies.pipeline import (
     ANSWER,
     BM25,
+    BM25_WORD_SPLIT_LIMIT,
     HYBRID_FUSION,
     SELECT,
     VECTOR,
@@ -24,5 +25,8 @@ class HybridBM25RerankRAGStrategy(RerankAndAnswerStrategy):
     name = "hybrid_bm25_rerank"
     label = "Hybrid + rerank"
     short_label = "Rerank"
-    description = "Hybrid candidates, reordered by a rerank model or a decision model."
+    description = (
+        "Hybrid candidates, reordered by a rerank model or a decision model. "
+        f"{BM25_WORD_SPLIT_LIMIT}"
+    )
     pipeline = ((VECTOR, BM25), (HYBRID_FUSION,), (RERANK,), (SELECT,), (ANSWER,))

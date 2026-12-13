@@ -2,7 +2,7 @@ from typing import Self
 
 from pydantic import Field, model_validator
 
-from ragson_sdk.core.schemas import FrozenModel
+from ragson_sdk.core.schemas import MAXIMUM_QUESTION_CHARACTERS, FrozenModel
 from ragson_server.infrastructure.app_database.schemas import (
     MAXIMUM_CASE_ID_LENGTH,
     MAXIMUM_CATEGORY_LENGTH,
@@ -15,7 +15,7 @@ from ragson_server.infrastructure.app_database.schemas import (
 
 class TestsetFileCase(FrozenModel):
     case_id: str | None = Field(default=None, min_length=1, max_length=MAXIMUM_CASE_ID_LENGTH)
-    question: str = Field(min_length=1)
+    question: str = Field(min_length=1, max_length=MAXIMUM_QUESTION_CHARACTERS)
     expected_answer: str = Field(min_length=1)
     category: str | None = Field(default=None, min_length=1, max_length=MAXIMUM_CATEGORY_LENGTH)
     expected_source_paths: tuple[str, ...] = ()

@@ -1,6 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
+from ragson_sdk.core.schemas import MAXIMUM_QUESTION_CHARACTERS
 from ragson_sdk.strategies.catalog import (
     ALL_STRATEGY_REQUIREMENTS,
     REQUIREMENT_UNAVAILABLE_REASONS,
@@ -10,9 +11,11 @@ from ragson_sdk.strategies.catalog import (
     unavailable_reason,
     unmet_requirements,
 )
+from ragson_sdk.strategies.pipeline import BM25_WORD_SPLIT_LIMIT
 from ragson_sdk.strategies.schemas import (
     STRATEGY_PARAMETER_MODELS,
     HybridBM25Parameters,
+    RAGQuery,
     RAGResult,
     SimpleParameters,
     StrategyParameterSet,
@@ -25,6 +28,7 @@ from ragson_server.application.strategies.builders.registry import (
     ensure_registries_agree,
 )
 from ragson_server.application.strategies.errors import StrategyRegistriesDisagreeError
+from ragson_server.application.testsets.schemas import TestsetCaseDraft
 from tests.conftest import build_ingested_harness
 from tests.test_api_e2e import (
     contender,
@@ -56,6 +60,40 @@ def test_candidate_pool_smaller_than_answer_is_rejected():
 def test_two_weightless_rankings_are_rejected():
     with pytest.raises(ValidationError, match="semantic or the lexical ranking"):
         HybridBM25Parameters(semantic_fusion_weight=0, lexical_fusion_weight=0)
+
+
+def test_three_weightless_lexical_columns_are_rejected():
+    with pytest.raises(ValidationError, match="BM25 weight above 0"):
+        HybridBM25Parameters(
+            lexical_text_weight=0, lexical_heading_weight=0, lexical_title_weight=0
+        )
+
+
+def test_one_weighted_lexical_column_keeps_bm25_on():
+    parameters = HybridBM25Parameters(lexical_text_weight=0, lexical_heading_weight=0)
+
+    assert parameters.lexical_column_weights.title > 0
+
+
+def test_a_question_over_the_cap_is_rejected():
+    with pytest.raises(ValidationError, match="query"):
+        RAGQuery(
+            query="a" * (MAXIMUM_QUESTION_CHARACTERS + 1),
+            strategy="simple",
+            knowledge_base_ids=("demo",),
+        )
+    with pytest.raises(ValidationError, match="question"):
+        TestsetCaseDraft(question="a" * (MAXIMUM_QUESTION_CHARACTERS + 1), expected_answer="b")
+
+
+def test_every_bm25_strategy_states_the_word_split_limit():
+    descriptions = {
+        catalog.strategy: catalog.description
+        for catalog in strategy_catalog(satisfied_requirements=ALL_STRATEGY_REQUIREMENTS)
+    }
+
+    for strategy in ("hybrid_bm25", "hybrid_bm25_rerank", "evidence_judge"):
+        assert BM25_WORD_SPLIT_LIMIT in descriptions[strategy]
 
 
 def test_only_the_hybrid_strategies_stage_the_fusion_weights():

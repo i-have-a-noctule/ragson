@@ -5,7 +5,7 @@ from typing import Literal, Self
 from pydantic import AliasChoices, Field, field_validator, model_validator
 
 from ragson_sdk.chunking.schemas import ChunkingConfig
-from ragson_sdk.core.schemas import FrozenModel, ModelUsage
+from ragson_sdk.core.schemas import MAXIMUM_QUESTION_CHARACTERS, FrozenModel, ModelUsage
 from ragson_sdk.evaluation.schemas import JudgePrompt
 from ragson_sdk.strategies.schemas import RETIRED_STRATEGY_NAMES, StrategyName
 
@@ -104,7 +104,7 @@ class TestsetGenerationSummary(FrozenModel):
 
 class TestsetCase(FrozenModel):
     case_id: str = Field(min_length=1, max_length=MAXIMUM_CASE_ID_LENGTH)
-    question: str = Field(min_length=1)
+    question: str = Field(min_length=1, max_length=MAXIMUM_QUESTION_CHARACTERS)
     expected_answer: str = Field(min_length=1)
     category: str | None = Field(default=None, min_length=1, max_length=MAXIMUM_CATEGORY_LENGTH)
     expected_source_paths: tuple[str, ...] = ()
