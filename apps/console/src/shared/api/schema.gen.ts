@@ -2233,7 +2233,7 @@ export interface components {
              *         "minimum_passage_score": 0,
              *         "neighbor_score_decay": 0.5,
              *         "passage_diversity": 0,
-             *         "seed_chunk_count": 5,
+             *         "seed_chunk_count": 4,
              *         "top_k": 5
              *       },
              *       "simple": {
@@ -2846,7 +2846,7 @@ export interface components {
             max_searches: number;
             /**
              * Minimum passage score
-             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. A vector score is the cosine similarity, with a negative one at 0. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. 0 keeps every passage.
+             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. A vector score is the cosine similarity, with a negative one at 0. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. A knowledge graph neighbor scores a seed score times the decay per hop, so a minimum above that drops the neighbors. 0 keeps every passage.
              * @default 0
              */
             minimum_passage_score: number;
@@ -2979,7 +2979,7 @@ export interface components {
              *         "minimum_passage_score": 0,
              *         "neighbor_score_decay": 0.5,
              *         "passage_diversity": 0,
-             *         "seed_chunk_count": 5,
+             *         "seed_chunk_count": 4,
              *         "top_k": 5
              *       },
              *       "simple": {
@@ -3417,7 +3417,7 @@ export interface components {
             max_searches: number;
             /**
              * Minimum passage score
-             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. A vector score is the cosine similarity, with a negative one at 0. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. 0 keeps every passage.
+             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. A vector score is the cosine similarity, with a negative one at 0. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. A knowledge graph neighbor scores a seed score times the decay per hop, so a minimum above that drops the neighbors. 0 keeps every passage.
              * @default 0
              */
             minimum_passage_score: number;
@@ -3516,7 +3516,7 @@ export interface components {
             max_searches: number;
             /**
              * Minimum passage score
-             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. A vector score is the cosine similarity, with a negative one at 0. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. 0 keeps every passage.
+             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. A vector score is the cosine similarity, with a negative one at 0. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. A knowledge graph neighbor scores a seed score times the decay per hop, so a minimum above that drops the neighbors. 0 keeps every passage.
              * @default 0
              */
             minimum_passage_score: number;
@@ -4057,7 +4057,7 @@ export interface components {
             max_searches: number;
             /**
              * Minimum passage score
-             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. A vector score is the cosine similarity, with a negative one at 0. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. 0 keeps every passage.
+             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. A vector score is the cosine similarity, with a negative one at 0. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. A knowledge graph neighbor scores a seed score times the decay per hop, so a minimum above that drops the neighbors. 0 keeps every passage.
              * @default 0
              */
             minimum_passage_score: number;
@@ -4075,8 +4075,8 @@ export interface components {
             passage_diversity: number;
             /**
              * Seed passages per knowledge base
-             * @description Vector hits whose concepts start the graph walk. GraphRAG local search maps 5 to 10 entities from the query.
-             * @default 5
+             * @description Vector hits whose concepts start the graph walk. They rank first, and one of the passages per answer always goes to the best neighbor, so keep this below the passages per answer to leave room for the walk.
+             * @default 4
              */
             seed_chunk_count: number;
             /**
@@ -5247,7 +5247,7 @@ export interface components {
             max_searches: number;
             /**
              * Minimum passage score
-             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. A vector score is the cosine similarity, with a negative one at 0. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. 0 keeps every passage.
+             * @description A passage that scores below this never reaches the answer, even when fewer than the passages per answer remain. The score is the reranker's after a rerank, else the retriever's. A vector score is the cosine similarity, with a negative one at 0. BM25 scores are relative to the top passage; a rank fusion score is relative to a passage ranked first in every list, so more lists lower it. A knowledge graph neighbor scores a seed score times the decay per hop, so a minimum above that drops the neighbors. 0 keeps every passage.
              * @default 0
              */
             minimum_passage_score: number;
@@ -5443,7 +5443,7 @@ export interface components {
              *       "minimum_passage_score": 0,
              *       "neighbor_score_decay": 0.5,
              *       "passage_diversity": 0,
-             *       "seed_chunk_count": 5,
+             *       "seed_chunk_count": 4,
              *       "top_k": 5
              *     }
              */

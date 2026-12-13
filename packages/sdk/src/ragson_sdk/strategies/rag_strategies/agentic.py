@@ -175,6 +175,7 @@ class AgenticRAGStrategy(RAGStrategy):
                 for chunk in toolbox.touched_chunks
                 if chunk.signals.found_by != SEARCH_TOOL_NAME
             ),
+            refused=not toolbox.touched_chunks,
         )
 
     async def _suggested_query(self, question: str, run: StrategyRun) -> str | None:

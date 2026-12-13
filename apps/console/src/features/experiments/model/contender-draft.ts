@@ -183,6 +183,12 @@ const SEARCH_TOOL_DELIVERY = "search_tool";
 export const answersWithSearchTool = (contender: ContenderDraft): boolean =>
 	contender.parameters[CONTEXT_DELIVERY] === SEARCH_TOOL_DELIVERY;
 
+/** A search tool contender searches the keywords of its answer model, so it runs no query enrichment. */
+export const requestedEnrichment = (
+	contender: ContenderDraft,
+): EnrichmentDraft =>
+	answersWithSearchTool(contender) ? NO_ENRICHMENT : contender.enrichment;
+
 /** The key of one model of one connection. */
 export const modelKeyOf = (selection: ProviderSelection): string =>
 	`${selection.connection_id}/${selection.model}`;

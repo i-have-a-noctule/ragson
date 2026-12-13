@@ -9,6 +9,7 @@ from ragson_sdk.chunks.schemas import AgentToolName
 from ragson_sdk.conversion.formats import format_family_of
 from ragson_sdk.conversion.schemas import FormatFamily
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
+from ragson_sdk.core.latency import measure_latency
 from ragson_sdk.core.schemas import FrozenModel
 from ragson_sdk.knowledge.concept_lookup import ConceptLookup
 from ragson_sdk.knowledge.schemas import LocatedAsset
@@ -111,13 +112,14 @@ class ReadDocumentTool(AgentTool):
 
     async def _read(self, asset: LocatedAsset, context: AgentToolContext) -> AgentToolOutput:
         try:
-            document = await run_blocking(
-                BlockingPool.FILES_AND_CPU,
-                self._document_reader.read,
-                SourceDocumentRequest(
-                    knowledge_base_id=asset.knowledge_base_id, asset_path=asset.asset_path
-                ),
-            )
+            with measure_latency("tool_read"):
+                document = await run_blocking(
+                    BlockingPool.FILES_AND_CPU,
+                    self._document_reader.read,
+                    SourceDocumentRequest(
+                        knowledge_base_id=asset.knowledge_base_id, asset_path=asset.asset_path
+                    ),
+                )
         except SourceDocumentNotFoundError:
             return AgentToolOutput(text=f"document not found: {asset.asset_path}")
         stored_table_ids = self._stored_table_ids(document)

@@ -208,6 +208,8 @@ async def test_an_answer_written_without_any_passage_is_marked_refused():
 
     assert (tool_mode.refused, tool_mode.chunks) == (True, ())
     assert (injected.refused, injected.chunks) == (True, ())
+
+
 async def test_the_searches_share_the_passage_budget_then_no_search_is_left():
     language_model = FakeLanguageModel()
     language_model.tool_script = [

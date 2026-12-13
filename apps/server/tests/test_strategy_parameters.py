@@ -99,7 +99,10 @@ def test_a_question_over_the_cap_is_rejected():
 def test_every_bm25_strategy_states_the_word_split_limit():
     descriptions = {
         catalog.strategy: catalog.description
-        for catalog in strategy_catalog(satisfied_requirements=ALL_STRATEGY_REQUIREMENTS)
+        for catalog in strategy_catalog(
+            satisfied_requirements=ALL_STRATEGY_REQUIREMENTS,
+            requirement_reasons=REQUIREMENT_UNAVAILABLE_REASONS,
+        )
     }
 
     for strategy in ("hybrid_bm25", "hybrid_bm25_rerank", "evidence_judge"):

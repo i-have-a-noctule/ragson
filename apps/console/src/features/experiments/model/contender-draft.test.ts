@@ -16,6 +16,7 @@ import {
 	newContender,
 	nextContenderId,
 	readSweepValues,
+	requestedEnrichment,
 	startingContenders,
 	sweepableParameters,
 	sweepContenders,
@@ -31,6 +32,7 @@ import {
 } from "./contender-draft";
 import { readExperimentRequest } from "./experiment-requests";
 import type { ExperimentDraft } from "./experiment-types";
+import { NO_ENRICHMENT, withTechnique } from "./query-enrichment-draft";
 import { SCORE_EVERYTHING } from "./scoring-switches";
 
 const spec = (overrides: Partial<ParameterSpec>): ParameterSpec => ({
@@ -580,6 +582,29 @@ test("a search tool contender with a model that can not call tools blocks the st
 		message:
 			"Contender 1: llama-3 can not call tools. Pick another model, or inject the passages.",
 	});
+});
+
+test("a search tool contender sends no query enrichment", () => {
+	const rewriting = withTechnique(NO_ENRICHMENT, "rewriting", true);
+	const injected = withEnrichment(
+		newContender([], "simple", toolSimple),
+		rewriting,
+	);
+	const searchTool = withShownParameter(
+		injected,
+		contextDelivery,
+		"search_tool",
+		toolSimple,
+	);
+
+	expect(requestedEnrichment(injected)).toEqual(rewriting);
+	expect(requestedEnrichment(searchTool)).toEqual(NO_ENRICHMENT);
+	const read = readExperimentRequest(draft({ contenders: [searchTool] }), [
+		toolSimple,
+	]);
+	expect(read.ok && read.request.contenders[0]?.query_enrichment).toEqual(
+		NO_ENRICHMENT,
+	);
 });
 
 test("an approach other than Direct is named and sent as a choice", () => {

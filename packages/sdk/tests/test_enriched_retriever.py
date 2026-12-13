@@ -188,9 +188,10 @@ class FusingRetriever(Retriever):
             candidates=found,
             details=FusionDetails(
                 ranked_lists=(
-                    RankedList(label="vector", top_k=3, chunks=found),
-                    RankedList(label="bm25", top_k=3, chunks=found),
-                )
+                    RankedList(label="vector", top_k=3, chunks=found, latency_ms=1.0),
+                    RankedList(label="bm25", top_k=3, chunks=found, latency_ms=1.0),
+                ),
+                latency_ms=0.5,
             ),
         )
 

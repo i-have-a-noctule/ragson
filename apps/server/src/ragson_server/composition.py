@@ -976,6 +976,11 @@ async def _run_bootstrap(app: FastAPI, settings: Settings, stop_requested: async
     except BACKGROUND_INDEXING_ERRORS:
         logger.exception("bootstrap_failed")
         app.state.knowledge_base_bootstrap.fail()
+    finally:
+        # An undeclared error ends the task; the tracker must not read "syncing" for ever.
+        tracker: KnowledgeBaseBootstrapTracker = app.state.knowledge_base_bootstrap
+        if tracker.state == "syncing" and not stop_requested.is_set():
+            tracker.fail()
 
 
 def _index_build_batching(
@@ -1140,7 +1145,17 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         else None
     )
     yield
-    await _stop_bootstrap(startup_ingestion_task, stop_requested)
+    try:
+        await _stop_bootstrap(startup_ingestion_task, stop_requested)
+    finally:
+        await _stop_jobs_and_close_clients(app, startup_connection_tests, stop_connection_tests)
+
+
+async def _stop_jobs_and_close_clients(
+    app: FastAPI,
+    startup_connection_tests: asyncio.Task[None] | None,
+    stop_connection_tests: asyncio.Event,
+) -> None:
     await app.state.index_builds.wait_for_running(INDEX_BUILD_GRACEFUL_STOP_TIMEOUT_SECONDS)
     await app.state.index_builds.cancel_running()
     if startup_connection_tests is not None:

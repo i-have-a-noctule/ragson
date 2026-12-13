@@ -174,6 +174,7 @@ def test_a_rerank_fallback_is_kept_on_the_run():
         ),
         candidates,
         {},
+        latency_ms=RERANK_MS,
     )
 
     assert run.fallbacks == ("rerank.cross_encoder: model unreachable",)

@@ -8,6 +8,7 @@ import {
 	type ContenderDraft,
 	contenderParameterErrors,
 	contenderTitle,
+	requestedEnrichment,
 	toolCallingProblem,
 } from "./contender-draft";
 import type {
@@ -41,7 +42,7 @@ const contenderRequest = (
 	parameters: Object.keys(contender.parameters).length
 		? { [contender.strategy]: contender.parameters }
 		: {},
-	query_enrichment: contender.enrichment,
+	query_enrichment: requestedEnrichment(contender),
 	providers: contenderOverrides(contender),
 	...(contender.vectorStore && {
 		vector_store_connection_id: contender.vectorStore.connectionId,
