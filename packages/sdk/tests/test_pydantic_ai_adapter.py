@@ -47,7 +47,7 @@ class FailingLanguageModel(FakeLanguageModel):
         self._error = error
 
     @override
-    def _complete(self, request: CompletionRequest) -> CompletionResult:
+    async def _complete(self, request: CompletionRequest) -> CompletionResult:
         self.requests.append(request)
         if len(self.requests) == 1:
             raise self._error

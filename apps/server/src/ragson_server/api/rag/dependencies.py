@@ -6,32 +6,35 @@ from ragson_server.api.dependencies import (
     resolve_providers_or_http,
 )
 from ragson_server.api.rag.schemas import ExecuteQueryRequest
+from ragson_server.application.connections.client_leases import ClientLeases
 from ragson_server.application.providers.resolution import ProviderSelectionResolver
 from ragson_server.application.providers.schemas import ResolvedProviders
 from ragson_server.application.strategies.schemas import StrategyComponents
 from ragson_server.composition import (
     get_answer_evaluator,
+    get_client_leases,
     get_provider_selection_resolver,
     get_strategy_components,
 )
 
 
-def get_query_providers(
+async def get_query_providers(
     request: ExecuteQueryRequest,
     resolver: ProviderSelectionResolver = Depends(get_provider_selection_resolver),
 ) -> ResolvedProviders:
-    return resolve_providers_or_http(request.providers, resolver)
+    return await resolve_providers_or_http(request.providers, resolver)
 
 
-def get_execution_components(
+async def get_execution_components(
     providers: ResolvedProviders = Depends(get_query_providers),
+    leases: ClientLeases = Depends(get_client_leases),
 ) -> StrategyComponents:
     with provider_selection_errors_to_http():
-        return get_strategy_components(providers)
+        return await get_strategy_components(providers, None, leases)
 
 
-def get_execution_evaluator(
+async def get_execution_evaluator(
     providers: ResolvedProviders = Depends(get_query_providers),
 ) -> AnswerEvaluator:
     with provider_selection_errors_to_http():
-        return get_answer_evaluator(providers)
+        return await get_answer_evaluator(providers)

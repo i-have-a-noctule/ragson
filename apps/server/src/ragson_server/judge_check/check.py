@@ -30,7 +30,7 @@ def golden_cases() -> tuple[GoldenCase, ...]:
     return GoldenSet.model_validate_json(golden_set_text).cases
 
 
-def judged_case(judge: AnswerJudge, case: GoldenCase) -> JudgedGoldenCase:
+async def judged_case(judge: AnswerJudge, case: GoldenCase) -> JudgedGoldenCase:
     request = AnswerJudgmentRequest(
         question=case.question,
         answer=case.answer,
@@ -38,7 +38,7 @@ def judged_case(judge: AnswerJudge, case: GoldenCase) -> JudgedGoldenCase:
         expected_answer=case.expected_answer,
     )
     try:
-        return JudgedGoldenCase(case=case, judgment=judge.judge(request))
+        return JudgedGoldenCase(case=case, judgment=await judge.judge(request))
     except AnswerJudgeError as error:
         return JudgedGoldenCase(case=case, error=str(error))
 
@@ -101,14 +101,14 @@ def write_report(
     _write_judge_failures(judged_cases, output)
 
 
-def run_check(
+async def run_check(
     judge: AnswerJudge,
     cases: Sequence[GoldenCase],
     *,
     minimum_accuracy: float,
     output: TextIO,
 ) -> int:
-    judged_cases = [judged_case(judge, case) for case in cases]
+    judged_cases = [await judged_case(judge, case) for case in cases]
     rows = criterion_agreements(judged_cases)
     write_report(judge, judged_cases, rows, output)
     if any(judged.error is not None for judged in judged_cases):

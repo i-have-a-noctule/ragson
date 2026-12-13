@@ -1,7 +1,7 @@
 from datetime import datetime
 
 from pydantic import ValidationError
-from sqlalchemy import Connection, Engine, MetaData, inspect, select, text
+from sqlalchemy import Connection, MetaData, inspect, select, text
 from sqlalchemy.schema import CreateTable
 
 from ragson_server.infrastructure.app_database.errors import AppDatabaseOperationError
@@ -27,11 +27,11 @@ MIGRATION_OPERATION = "testset source migration"
 logger = get_logger(__name__)
 
 
-def migrate_sql_app_database(engine: Engine) -> None:
-    is_sqlite = engine.dialect.name == SQLITE_DIALECT
+def migrate_sql_app_database(connection: Connection) -> None:
+    is_sqlite = connection.dialect.name == SQLITE_DIALECT
     if is_sqlite:
-        _rebuild_sqlite_testsets_if_needed(engine)
-    with engine.begin() as connection:
+        _rebuild_sqlite_testsets_if_needed(connection)
+    with connection.begin():
         _add_missing_experiment_columns(connection)
         if not is_sqlite:
             _allow_generated_testset_source(connection)
@@ -61,20 +61,21 @@ def _sqlite_testsets_allow_generated_source(connection: Connection) -> bool:
 
 # SQLite cannot alter a CHECK constraint, so the table is rebuilt with foreign keys off;
 # that pragma is ignored inside a transaction, hence the separate connection-level steps.
-def _rebuild_sqlite_testsets_if_needed(engine: Engine) -> None:
-    with engine.connect() as connection:
-        if _sqlite_testsets_allow_generated_source(connection):
-            return
-        foreign_keys_enabled = connection.exec_driver_sql("PRAGMA foreign_keys").scalar_one()
+def _rebuild_sqlite_testsets_if_needed(connection: Connection) -> None:
+    allows_generated_source = _sqlite_testsets_allow_generated_source(connection)
+    connection.commit()
+    if allows_generated_source:
+        return
+    foreign_keys_enabled = connection.exec_driver_sql("PRAGMA foreign_keys").scalar_one()
+    connection.commit()
+    connection.exec_driver_sql("PRAGMA foreign_keys=OFF")
+    connection.commit()
+    try:
+        with connection.begin():
+            _rebuild_sqlite_testsets(connection)
+    finally:
+        connection.exec_driver_sql(f"PRAGMA foreign_keys={int(foreign_keys_enabled)}")
         connection.commit()
-        connection.exec_driver_sql("PRAGMA foreign_keys=OFF")
-        connection.commit()
-        try:
-            with connection.begin():
-                _rebuild_sqlite_testsets(connection)
-        finally:
-            connection.exec_driver_sql(f"PRAGMA foreign_keys={int(foreign_keys_enabled)}")
-            connection.commit()
     logger.info("testset_source_constraint_migrated", dialect=SQLITE_DIALECT)
 
 

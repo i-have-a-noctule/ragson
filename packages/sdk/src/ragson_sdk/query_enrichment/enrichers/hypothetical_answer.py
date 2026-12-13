@@ -35,9 +35,9 @@ class HypotheticalAnswerEnricher(LanguageModelEnricher):
         self._settings = settings
 
     @override
-    def _enrich(self, request: EnrichmentRequest) -> EnrichmentResult:
+    async def _enrich(self, request: EnrichmentRequest) -> EnrichmentResult:
         search_queries = request.plan.search_queries
-        completion = self._language_model.complete(
+        completion = await self._language_model.complete(
             self.prompt.completion_request(
                 HypotheticalAnswersRequest(queries=search_queries), temperature=self._temperature
             )

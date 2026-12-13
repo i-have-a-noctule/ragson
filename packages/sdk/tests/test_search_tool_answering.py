@@ -46,7 +46,7 @@ class TaggedRetriever(Retriever):
         super().__init__()
 
     @override
-    def _retrieve(self, request: RetrievalRequest) -> Ranking:
+    async def _retrieve(self, request: RetrievalRequest) -> Ranking:
         self.requests.append(request)
         return Ranking(candidates=(chunk("refund", ("billing",)), chunk("vacation", ("hr",))))
 
@@ -73,7 +73,7 @@ def tool_mode_strategy(
     )
 
 
-def test_the_answer_model_searches_twice_then_answers_from_what_it_found():
+async def test_the_answer_model_searches_twice_then_answers_from_what_it_found():
     language_model = FakeLanguageModel()
     language_model.tool_script = [
         search_call("1", {"query": "refund days", "filters": {"tags": ["billing"]}}),
@@ -82,7 +82,7 @@ def test_the_answer_model_searches_twice_then_answers_from_what_it_found():
     ]
     retriever = TaggedRetriever()
 
-    result = tool_mode_strategy(language_model, retriever).execute(
+    result = await tool_mode_strategy(language_model, retriever).execute(
         RAGQuery(query=QUESTION, strategy="simple", knowledge_base_ids=("docs",))
     )
 
@@ -100,11 +100,11 @@ def test_the_answer_model_searches_twice_then_answers_from_what_it_found():
     assert [stage.kind for stage in result.audit[:3]] == ["prompt", "tool_call", "retrieve"]
 
 
-def test_at_the_search_cap_the_forced_prompt_answers():
+async def test_at_the_search_cap_the_forced_prompt_answers():
     language_model = FakeLanguageModel()
     language_model.tool_script = [search_call(str(turn), {"query": "refund"}) for turn in range(3)]
 
-    result = tool_mode_strategy(language_model, TaggedRetriever()).execute(
+    result = await tool_mode_strategy(language_model, TaggedRetriever()).execute(
         RAGQuery(query=QUESTION, strategy="simple", knowledge_base_ids=("docs",))
     )
 
@@ -113,7 +113,7 @@ def test_at_the_search_cap_the_forced_prompt_answers():
     assert sum(1 for stage in result.audit if stage.kind == "tool_call") == 3
 
 
-def test_an_unknown_tag_is_a_tool_error_text_and_a_known_tag_filters_the_search():
+async def test_an_unknown_tag_is_a_tool_error_text_and_a_known_tag_filters_the_search():
     retriever = TaggedRetriever()
     toolbox = AgenticToolbox(
         tools=(
@@ -123,12 +123,12 @@ def test_an_unknown_tag_is_a_tool_error_text_and_a_known_tag_filters_the_search(
         max_tool_result_characters=2_000,
     )
 
-    unknown = toolbox.execute(
+    unknown = await toolbox.execute(
         ToolCall(
             call_id="1", name="search", arguments={"query": "x", "filters": {"tags": ["sales"]}}
         )
     )
-    billing = toolbox.execute(
+    billing = await toolbox.execute(
         ToolCall(
             call_id="2", name="search", arguments={"query": "x", "filters": {"tags": ["billing"]}}
         )
@@ -150,7 +150,7 @@ def test_the_model_filter_narrows_the_run_filter_at_the_store():
     assert search_scope(None, run_filter).concept_filter == run_filter
 
 
-def test_a_call_to_an_unknown_tool_does_not_use_a_search():
+async def test_a_call_to_an_unknown_tool_does_not_use_a_search():
     language_model = FakeLanguageModel()
     language_model.tool_script = [
         CompletionResult(
@@ -161,7 +161,7 @@ def test_a_call_to_an_unknown_tool_does_not_use_a_search():
     ]
     strategy = tool_mode_strategy(language_model, TaggedRetriever())
 
-    result = strategy.execute(
+    result = await strategy.execute(
         RAGQuery(query=QUESTION, strategy="simple", knowledge_base_ids=("docs",))
     )
 

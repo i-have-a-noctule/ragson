@@ -14,7 +14,7 @@ class HybridBM25StrategyBuilder(StrategyBuilder):
     strategy = "hybrid_bm25"
 
     @override
-    def build(self, context: StrategyBuildContext) -> RAGStrategy:
+    async def build(self, context: StrategyBuildContext) -> RAGStrategy:
         parameters = strategy_parameters(context.query, HybridBM25Parameters)
         return HybridBM25RAGStrategy(
             retriever=context.parts.enriched(
@@ -24,9 +24,11 @@ class HybridBM25StrategyBuilder(StrategyBuilder):
             ),
             answer_generator=context.parts.answer_generator(parameters),
             top_k=parameters.top_k,
-            passage_pool=context.parts.passage_pool(parameters, context.query),
+            passage_pool=await context.parts.passage_pool(parameters, context.query),
             context_selectors=context.parts.context_selectors(parameters),
             diversifier=context.parts.diversifier(parameters, context.query),
-            search_tool=context.parts.search_tool(parameters, context.query.knowledge_base_ids),
+            search_tool=await context.parts.search_tool(
+                parameters, context.query.knowledge_base_ids
+            ),
             tracing=context.parts.tracing,
         )

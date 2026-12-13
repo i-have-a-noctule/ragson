@@ -38,22 +38,22 @@ class CountingLoader(KnowledgeBaseLoader):
         )
 
 
-def test_the_vocabulary_is_read_again_only_after_a_file_changes(tmp_path: Path):
+async def test_the_vocabulary_is_read_again_only_after_a_file_changes(tmp_path: Path):
     document = tmp_path / "docs" / "policies" / "refund.md"
     document.parent.mkdir(parents=True)
     document.write_text("refunds")
     loader = CountingLoader()
     vocabularies = KnowledgeBaseVocabularies(loader=loader, knowledge_bases_directory=tmp_path)
 
-    first = vocabularies.vocabulary(["docs"])
-    vocabularies.vocabulary(["docs"])
+    first = await vocabularies.vocabulary(["docs"])
+    await vocabularies.vocabulary(["docs"])
     loader.tags = ("hr",)
     later = document.stat().st_mtime + LATER_MODIFICATION
     os.utime(document, (later, later))
-    after_change = vocabularies.vocabulary(["docs"])
+    after_change = await vocabularies.vocabulary(["docs"])
 
     assert first.tags == ("billing",)
     assert first.root_folders == ("policies",)
     assert after_change.tags == ("hr",)
     assert loader.loads == ["docs", "docs"]
-    assert vocabularies.vocabulary(["missing"]).tags == ()
+    assert (await vocabularies.vocabulary(["missing"])).tags == ()

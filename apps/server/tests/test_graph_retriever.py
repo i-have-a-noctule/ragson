@@ -43,18 +43,18 @@ def build_retrievers(harness: TestHarness) -> tuple[VectorRetriever, GraphRetrie
     return vector_retriever, graph_retriever
 
 
-def test_graph_expansion_preserves_seed_scores_and_reaches_neighbor_concepts(tmp_path):
+async def test_graph_expansion_preserves_seed_scores_and_reaches_neighbor_concepts(tmp_path):
     harness, _ = build_ingested_harness(tmp_path)
     vector_retriever, graph_retriever = build_retrievers(harness)
 
-    seeds = vector_retriever.retrieve(
+    seeds = await vector_retriever.retrieve(
         RetrievalRequest(
             query=SPANISH_QUERY,
             knowledge_base_ids=(DEMO_KNOWLEDGE_BASE_ID,),
             top_k=DEFAULT_GRAPH_SEED_CHUNK_COUNT,
         )
     )
-    retrieval = graph_retriever.retrieve(
+    retrieval = await graph_retriever.retrieve(
         RetrievalRequest(
             query=SPANISH_QUERY, knowledge_base_ids=(DEMO_KNOWLEDGE_BASE_ID,), top_k=10
         )
@@ -80,7 +80,7 @@ class FixedSeedRetriever(Retriever):
         self._seeds = seeds
 
     @override
-    def _retrieve(self, request: RetrievalRequest) -> Ranking:
+    async def _retrieve(self, request: RetrievalRequest) -> Ranking:
         return Ranking(candidates=self._seeds)
 
 
@@ -93,19 +93,19 @@ def write_two_section_concept(directory: Path, name: str, topic: str) -> None:
     )
 
 
-def test_unmatched_chunks_of_seed_concepts_rank_below_the_best_seed(tmp_path):
+async def test_unmatched_chunks_of_seed_concepts_rank_below_the_best_seed(tmp_path):
     bundle = tmp_path / DEMO_KNOWLEDGE_BASE_ID
     bundle.mkdir()
     # "alpha" sorts before "zeta", so a tie on score would put the weak concept first.
     write_two_section_concept(bundle, "zeta", "Vacation")
     write_two_section_concept(bundle, "alpha", "Relocation")
     harness = build_harness(tmp_path)
-    harness.pipeline().ingest(IngestionRequest(knowledge_base_id=DEMO_KNOWLEDGE_BASE_ID))
+    await harness.pipeline().ingest(IngestionRequest(knowledge_base_id=DEMO_KNOWLEDGE_BASE_ID))
     namer = CollectionNamer(
         embedding_model_name=harness.embedding_model.model_name,
         vector_store_connection_id=harness.vector_store_connection_id,
     )
-    stored = harness.vector_store.fetch(
+    stored = await harness.vector_store.fetch(
         ChunkFetchRequest(
             collection=namer.collection_for(DEMO_KNOWLEDGE_BASE_ID, DEFAULT_INDEX_ID),
             concept_paths=("zeta.md", "alpha.md"),
@@ -123,7 +123,7 @@ def test_unmatched_chunks_of_seed_concepts_rank_below_the_best_seed(tmp_path):
         collection_namer=namer,
     )
 
-    retrieval = graph_retriever.retrieve(
+    retrieval = await graph_retriever.retrieve(
         RetrievalRequest(query="vacation", knowledge_base_ids=(DEMO_KNOWLEDGE_BASE_ID,), top_k=10)
     )
 
@@ -133,11 +133,11 @@ def test_unmatched_chunks_of_seed_concepts_rank_below_the_best_seed(tmp_path):
     assert all(chunk.score < 0.9 for chunk in retrieval.chunks if chunk.chunk_id not in seed_ids)
 
 
-def test_graph_retrieval_returns_empty_without_ingested_content(tmp_path):
+async def test_graph_retrieval_returns_empty_without_ingested_content(tmp_path):
     harness, _ = build_ingested_harness(tmp_path)
     _, graph_retriever = build_retrievers(harness)
 
-    retrieval = graph_retriever.retrieve(
+    retrieval = await graph_retriever.retrieve(
         RetrievalRequest(query=SPANISH_QUERY, knowledge_base_ids=("not_ingested_kb",), top_k=5)
     )
 

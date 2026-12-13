@@ -14,7 +14,7 @@ class EvidenceJudgeStrategyBuilder(StrategyBuilder):
     strategy = "evidence_judge"
 
     @override
-    def build(self, context: StrategyBuildContext) -> RAGStrategy:
+    async def build(self, context: StrategyBuildContext) -> RAGStrategy:
         parameters = strategy_parameters(context.query, EvidenceJudgeParameters)
         return EvidenceJudgeRAGStrategy(
             retriever=context.parts.enriched(
@@ -31,6 +31,8 @@ class EvidenceJudgeStrategyBuilder(StrategyBuilder):
             ),
             rerank_temperature=parameters.judge_temperature,
             diversifier=context.parts.diversifier(parameters, context.query),
-            search_tool=context.parts.search_tool(parameters, context.query.knowledge_base_ids),
+            search_tool=await context.parts.search_tool(
+                parameters, context.query.knowledge_base_ids
+            ),
             tracing=context.parts.tracing,
         )

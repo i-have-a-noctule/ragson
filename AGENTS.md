@@ -49,12 +49,12 @@ Every family has:
 
 Rules:
 
-- The public operation is a `@final` method on the base. It takes one frozen request DTO and returns one frozen result DTO.
+- The public operation is a `@final` coroutine on the base. It takes one frozen request DTO and returns one frozen result DTO. An operation that does no I/O and no model call (token counts, fusion, prompts) stays sync.
 - Implementations override only `_`-prefixed `@abstractmethod` hooks, always marked `@override`.
 - Every implementation declares `name: ClassVar[<Family>Name]`.
 - Constructors are keyword-only. Tuning lives in a frozen `*Config`.
 - Tracing is injected through `Component(tracing=...)`; the base opens the span, so hooks never trace.
-- Clients that own a connection extend `ManagedClient`: `is_reachable` / `server_version` / `close` are final; implement `_ping` / `_server_version` / `_close`; declare `vendor_errors`.
+- Clients that own a connection extend `ManagedClient`: `connect` / `is_reachable` / `server_version` / `close` are final; implement `_connect` / `_ping` / `_server_version` / `_close`; declare `vendor_errors` and `operation_error`. A constructor does no I/O: the owner awaits `connect()` once before the first use.
 - Long operations report progress through a keyword-only `progress: ProgressListener` (`ragson_sdk/core/progress.py`): `BundleComposer.compose` and `IngestionPipeline.ingest`. It is the one exception to "one request DTO", because a callback isn't request data. Step names (`segmenting`, `cataloguing`, `chunking`, `embedding`, …) are a wire contract with `apps/console` (`features/knowledge-bases/model/progress-steps.ts`).
 
 Canonical example:
@@ -65,14 +65,28 @@ class Retriever(Component):
     name: ClassVar[RetrieverName]
 
     @final
-    def retrieve(self, request: RetrievalRequest) -> RetrievalResult:
+    async def retrieve(self, request: RetrievalRequest) -> RetrievalResult:
         with self._tracing.span(SpanRequest(name=self.span_name(self.name))) as observation:
-            ranking = self._retrieve(request)
+            ranking = await self._retrieve(request)
             ...  # base orders candidates, enforces [0, 1] scores, cuts to top_k, records usage
 
     @abstractmethod
-    def _retrieve(self, request: RetrievalRequest) -> Ranking: ...
+    async def _retrieve(self, request: RetrievalRequest) -> Ranking: ...
 ```
+
+## Concurrency
+
+The SDK and the server run on coroutines. Network I/O is always awaited on an async client; a thread is only for work that has no async form.
+
+- Blocking work goes through `run_blocking(pool, function, ...)` in `ragson_sdk/core/blocking.py`, never `asyncio.to_thread`. Pools: `LOCAL_MODEL` (one thread: the device lock serializes local models anyway), `FILES_AND_CPU` (4: parsing, hashing, reports, imports of heavy SDKs) and `SYNC_STORE` (8: stores whose SDK has no async client). The exceptions are a model download, which can take hours, and the import warm-up at boot.
+- CPU work of more than a few milliseconds leaves the event loop the same way, because one slow call stops every request.
+- A cancel ends an `await`, not a thread. Work that must not stop halfway (an index write, a publish, a swap of the default index) runs in `finish_before_cancel` (`ragson_sdk/core/cancellation.py`). A stop request is an `asyncio.Event` that the long operation reads between its steps.
+- Use `return await` inside `with` and `try`, so the span and the error handler cover the call. Run several calls at once with `fan_out`.
+- Never put `lru_cache` on a coroutine function, or on a function that returns a leased client.
+- Store and app database clients are shared and leased (`ragson_server/application/connections/client_leases.py`). A request gets its `ClientLeases` from `get_client_leases`; a job that outlives its request takes `leases.fork()` and releases it when it ends. An edited connection retires its client, which closes after its last holder. Hold the lease directly after the cache returns, with no `await` between.
+- A service that reads the active app database on demand takes an `AppDatabaseOpener`, so it never keeps a client of a database that is no longer active.
+- Check and reserve with no `await` between them (`JobRegistry.reserved`, `KnowledgeBaseDraftRegistry.reserved`, `IndexBuildRegistry.track`), or two requests pass the same check.
+- The parallel limits of an experiment are its run slots (`max_concurrent_runs`) and the gate of each provider connection (`ConnectionGates`). No pool limits API models.
 
 `prompts` is the one non-`Component` family besides `tracing`: a `Prompt` is a stateless renderer of a frozen request DTO into two messages. `instruction(request)` is the system message and never holds a per-call value (a count, a limit, the question), so providers can cache it as a shared prefix; `data(request)` is the user message with every per-call value, led by a `Today's date: …` line only when the prompt sets `shows_date` (answers, the evidence judge, testset generation). `version(request)` is a hash of the instruction. Concrete prompts live co-located with their consumer family (e.g. `reranking/prompts.py`). Every LLM call sends `prompt.completion_request(request)` (pydantic_ai agents take the instruction as `instructions` and the data as the run prompt), so `CompletionRequest.prompt_name` and `prompt_version` reach traces, `RAGResult.prompt_versions` and each experiment `Contender.prompt_versions`. The prompts that write the final answer (generate, cite first, navigate, forced) share `ANSWER_CONTRACT` and `REFUSAL_SENTENCE` from `answering/contract.py`, so contenders differ by retrieval, not by answer rules. `ModelUsage.cached_prompt_tokens` counts the prompt tokens a provider read from its cache; LiteLLM's `response_cost` already prices them at the cached rate.
 

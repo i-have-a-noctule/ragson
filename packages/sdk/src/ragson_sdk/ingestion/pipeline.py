@@ -1,17 +1,22 @@
-import threading
+import asyncio
 from collections.abc import Callable, Sequence
+from contextlib import aclosing
+from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from ragson_sdk.chunking.factory import build_chunker_router
 from ragson_sdk.chunking.routing import ChunkerRouter
 from ragson_sdk.chunking.schemas import (
     ChunkContextMode,
+    ChunkerName,
     ChunkingConfig,
     ChunkingRequest,
     ChunkingResult,
 )
 from ragson_sdk.chunks.schemas import Chunk
 from ragson_sdk.core.batching import batched
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
+from ragson_sdk.core.cancellation import finish_before_cancel
 from ragson_sdk.core.latency import MILLISECONDS_PER_SECOND
 from ragson_sdk.core.logging import get_logger
 from ragson_sdk.core.progress import ProgressListener, ProgressUpdate, ignore_progress
@@ -40,6 +45,7 @@ from ragson_sdk.ingestion.errors import (
     ChunkContextModelMissingError,
     EmbeddingDimensionsChangedError,
     EmbeddingModelMismatchError,
+    raise_if_set,
 )
 from ragson_sdk.ingestion.fingerprint import source_fingerprint
 from ragson_sdk.ingestion.late_chunking import documents_of, with_document_hashes
@@ -116,6 +122,35 @@ def _differs(stored_chunk: Chunk | None, fresh_chunk: Chunk) -> bool:
     )
 
 
+def _diffed(
+    chunking_results: Sequence[ChunkingResult],
+    stored: Sequence[Chunk],
+    *,
+    rewrites_every_chunk: bool,
+    rewrites_whole_documents: bool,
+) -> ChunkDiff:
+    fresh_chunks = tuple(chunk for result in chunking_results for chunk in result.chunks)
+    stored_chunks = {chunk.chunk_id: chunk for chunk in stored}
+    changed_chunks = tuple(
+        chunk
+        for chunk in fresh_chunks
+        if rewrites_every_chunk or _differs(stored_chunks.get(chunk.chunk_id), chunk)
+    )
+    if rewrites_whole_documents:
+        # A sync that stopped inside a document left it half written.
+        changed_paths = {chunk.concept_path for chunk in changed_chunks}
+        changed_chunks = tuple(
+            chunk for chunk in fresh_chunks if chunk.concept_path in changed_paths
+        )
+    fresh_chunk_ids = {chunk.chunk_id for chunk in fresh_chunks}
+    return ChunkDiff(
+        fresh_chunks=fresh_chunks,
+        changed_chunks=changed_chunks,
+        stale_chunk_ids=tuple(sorted(set(stored_chunks) - fresh_chunk_ids)),
+        usage=summed_usage(result.usage for result in chunking_results),
+    )
+
+
 def _has_outdated_record_format(existing: VectorCollection | None) -> bool:
     return (
         existing is not None
@@ -164,6 +199,24 @@ def _lexical_in_sync(
     )
 
 
+@dataclass(frozen=True)
+class _IndexWrite:
+    """What one ingestion knows at its last safe point, before it changes a store."""
+
+    request: IngestionRequest
+    collection: str
+    lexical_collection: str
+    bundle: KnowledgeBundle
+    prepared: PreparedChunking
+    existing: VectorCollection | None
+    requires_rebuild: bool
+    chunker: ChunkerName
+    chunking: ChunkingConfig
+    fingerprint: SourceFingerprint
+    language: TextLanguage
+    started_at: datetime
+
+
 class _ChunkWriter:
     def __init__(
         self,
@@ -187,7 +240,7 @@ class _ChunkWriter:
         self.expected_dimensions = expected_dimensions
         self.written_ids: set[str] = set()
 
-    def write(self, chunks: tuple[Chunk, ...], vectors: tuple[EmbeddingVector, ...]) -> None:
+    async def write(self, chunks: tuple[Chunk, ...], vectors: tuple[EmbeddingVector, ...]) -> None:
         dimensions = uniform_dimensions(vectors)
         if self.expected_dimensions is not None and dimensions != self.expected_dimensions:
             raise EmbeddingDimensionsChangedError(
@@ -196,10 +249,10 @@ class _ChunkWriter:
                 embedded_dimensions=dimensions,
             )
         self.expected_dimensions = dimensions
-        self._vector_store.upsert(
+        await self._vector_store.upsert(
             VectorUpsertRequest(collection=self.collection, chunks=chunks, vectors=vectors)
         )
-        self._lexical_store.upsert(
+        await self._lexical_store.upsert(
             LexicalUpsertRequest(
                 collection=self._lexical_collection, language=self._language, chunks=chunks
             )
@@ -271,12 +324,12 @@ class IngestionPipeline:
     def supports_provider_batch(self) -> bool:
         return self._provider_batch_embedding is not None
 
-    def ingest(
+    async def ingest(
         self,
         request: IngestionRequest,
         *,
         progress: ProgressListener = ignore_progress,
-        stop_requested: threading.Event | None = None,
+        stop_requested: asyncio.Event | None = None,
     ) -> IngestionReport:
         root_request = RootObservationRequest(
             name=f"ingest.{request.knowledge_base_id}",
@@ -285,17 +338,17 @@ class IngestionPipeline:
             tags=("ingest", request.knowledge_base_id, request.index_id),
         )
         with self._tracing.root_observation(root_request) as root:
-            report = self._ingest(request, progress, stop_requested)
+            report = await self._ingest(request, progress, stop_requested)
             report_payload = report.model_dump(mode="json")
             root.update(ObservationUpdate(output=report_payload, metadata=report_payload))
             return report
 
-    def wait_for_provider_batch(
+    async def wait_for_provider_batch(
         self,
         request: IngestionRequest,
         *,
         progress: ProgressListener = ignore_progress,
-        stop_requested: threading.Event | None = None,
+        stop_requested: asyncio.Event | None = None,
     ) -> None:
         provider_batch_embedding = self._provider_batch_embedding
         is_batch_rebuild = request.use_provider_batch and request.rebuild
@@ -305,14 +358,22 @@ class IngestionPipeline:
             request.knowledge_base_id, request.index_id
         )
         resolved_chunking = self._resolved_chunking(
-            request, self._vector_store.describe_collection(collection)
+            request, await self._vector_store.describe_collection(collection)
         )
-        bundle = self._loaded_bundle(request.knowledge_base_id)
-        preparation_key = self._preparation_key(collection, bundle, resolved_chunking)
+        bundle = await run_blocking(
+            BlockingPool.FILES_AND_CPU, self._loaded_bundle, request.knowledge_base_id
+        )
+        preparation_key = await run_blocking(
+            BlockingPool.FILES_AND_CPU,
+            self._preparation_key,
+            collection,
+            bundle,
+            resolved_chunking,
+        )
         chunker = build_chunker_router(
             resolved_chunking, embedding_model=self._embedding_model, tracing=self._tracing
         )
-        prepared = self._chunking_results(
+        prepared = await self._chunking_results(
             bundle,
             chunker,
             chunking=resolved_chunking,
@@ -326,7 +387,7 @@ class IngestionPipeline:
         chunks = tuple(chunk for result in prepared.results for chunk in result.chunks)
         if len(chunks) < self._config.batch_min_chunks:
             return
-        provider_batch_embedding.submit_and_wait(
+        await provider_batch_embedding.submit_and_wait(
             collection, chunks, progress, stop_requested=stop_requested
         )
 
@@ -350,11 +411,11 @@ class IngestionPipeline:
         )
         return f"{collection}:{fingerprint.digest}"
 
-    def _ingest(
+    async def _ingest(
         self,
         request: IngestionRequest,
         progress: ProgressListener,
-        stop_requested: threading.Event | None,
+        stop_requested: asyncio.Event | None,
     ) -> IngestionReport:
         ingestion_started = datetime.now(UTC)
         collection = self._collection_namer.collection_for(
@@ -363,10 +424,12 @@ class IngestionPipeline:
         lexical_collection = self._collection_namer.lexical_collection_for(
             request.knowledge_base_id, request.index_id
         )
-        existing = self._vector_store.describe_collection(collection)
-        language = self._text_language_of(request.knowledge_base_id)
+        existing = await self._vector_store.describe_collection(collection)
+        language = await run_blocking(
+            BlockingPool.FILES_AND_CPU, self._text_language_of, request.knowledge_base_id
+        )
         requires_rebuild = _requires_rebuild(request, existing) or not _lexical_in_sync(
-            existing, self._lexical_store.describe_collection(lexical_collection), language
+            existing, await self._lexical_store.describe_collection(lexical_collection), language
         )
         resolved_chunking = self._resolved_chunking(request, existing)
         self.ensure_can_embed(resolved_chunking)
@@ -377,10 +440,14 @@ class IngestionPipeline:
             chunker=str(resolved_chunking.chunker),
             rebuild=requires_rebuild,
         )
-        bundle = self._loaded_bundle(request.knowledge_base_id)
+        bundle = await run_blocking(
+            BlockingPool.FILES_AND_CPU, self._loaded_bundle, request.knowledge_base_id
+        )
         if not requires_rebuild:
             self._guard_embedding_model_change(collection, existing)
-        fingerprint = source_fingerprint(
+        fingerprint = await run_blocking(
+            BlockingPool.FILES_AND_CPU,
+            source_fingerprint,
             bundle,
             chunking=resolved_chunking,
             embedding_model=self.embedding_model_name,
@@ -393,18 +460,17 @@ class IngestionPipeline:
             else _last_report_if_unchanged(existing, fingerprint, now=ingestion_started)
         )
         if unchanged_last_report is not None:
-            return self._unchanged_report(
+            return await self._unchanged_report(
                 bundle,
                 unchanged_last_report,
                 ingestion_started=ingestion_started,
                 progress=progress,
             )
-        stored_dimensions = None if requires_rebuild else _stored_dimensions(existing)
         stored_context_models = () if request.rebuild else _stored_context_models(existing)
         chunker = build_chunker_router(
             resolved_chunking, embedding_model=self._embedding_model, tracing=self._tracing
         )
-        prepared = self._chunking_results(
+        prepared = await self._chunking_results(
             bundle,
             chunker,
             chunking=resolved_chunking,
@@ -414,45 +480,75 @@ class IngestionPipeline:
             stored_context_models=stored_context_models,
             stop_requested=stop_requested,
         )
-        embeds_by_document = resolved_chunking.chunk_context is ChunkContextMode.LATE
-        if requires_rebuild:
+        # The last safe point: from here to the manifests, a cancel waits for the whole write.
+        raise_if_set(stop_requested, collection=collection)
+        return await finish_before_cancel(
+            self._write_index(
+                _IndexWrite(
+                    request=request,
+                    collection=collection,
+                    lexical_collection=lexical_collection,
+                    bundle=bundle,
+                    prepared=prepared,
+                    existing=existing,
+                    requires_rebuild=requires_rebuild,
+                    chunker=chunker.name,
+                    chunking=resolved_chunking,
+                    fingerprint=fingerprint,
+                    language=language,
+                    started_at=ingestion_started,
+                ),
+                progress,
+                stop_requested,
+            )
+        )
+
+    async def _write_index(
+        self, write: _IndexWrite, progress: ProgressListener, stop_requested: asyncio.Event | None
+    ) -> IngestionReport:
+        request = write.request
+        collection = write.collection
+        lexical_collection = write.lexical_collection
+        stored_dimensions = None if write.requires_rebuild else _stored_dimensions(write.existing)
+        embeds_by_document = write.chunking.chunk_context is ChunkContextMode.LATE
+        if write.requires_rebuild:
             # After the chunking, so a chunk that the store refuses leaves the old index in place.
-            self._delete_existing(
+            await self._delete_existing(
                 collection, lexical_collection, request.knowledge_base_id, request.index_id
             )
-        chunk_diff = self._chunk_diff(
-            prepared.results,
+        chunk_diff = await self._chunk_diff(
+            write.prepared.results,
             collection,
-            rewrites_every_chunk=_has_outdated_record_format(existing),
+            rewrites_every_chunk=_has_outdated_record_format(write.existing),
             rewrites_whole_documents=embeds_by_document,
         )
-        if not requires_rebuild:
-            self._clear_source_fingerprint(collection, existing)
-            self._lexical_store.clear_manifest(lexical_collection)
-        embedded = self._embed_and_upsert(
+        if not write.requires_rebuild:
+            await self._clear_source_fingerprint(collection, write.existing)
+            await self._lexical_store.clear_manifest(lexical_collection)
+        embedded = await self._embed_and_upsert(
             collection,
             lexical_collection,
             chunk_diff.changed_chunks,
             stored_dimensions,
-            language,
+            write.language,
             progress,
             use_provider_batch=request.use_provider_batch,
             embeds_by_document=embeds_by_document,
             stop_requested=stop_requested,
         )
-        self._vector_store.delete_chunks(
+        await self._vector_store.delete_chunks(
             ChunkDeletionRequest(collection=collection, chunk_ids=chunk_diff.stale_chunk_ids)
         )
-        self._lexical_store.delete_chunks(
+        await self._lexical_store.delete_chunks(
             LexicalDeletionRequest(
                 collection=lexical_collection, chunk_ids=chunk_diff.stale_chunk_ids
             )
         )
-        graph_sync = self._sync_graph(bundle, progress)
+        graph_sync = await self._sync_graph(write.bundle, progress)
         report = IngestionReport(
             knowledge_base_id=request.knowledge_base_id,
             index_id=request.index_id,
-            concepts=len(bundle.concepts),
+            concepts=len(write.bundle.concepts),
             chunks_total=len(chunk_diff.fresh_chunks),
             chunks_upserted=len(chunk_diff.changed_chunks),
             chunks_unchanged=len(chunk_diff.fresh_chunks) - len(chunk_diff.changed_chunks),
@@ -462,21 +558,21 @@ class IngestionPipeline:
             edges_created=graph_sync.edges_created,
             edges_skipped_broken=graph_sync.edges_skipped_broken,
             embedding_model=self.embedding_model_name,
-            chunker=chunker.name,
-            chunking=resolved_chunking,
+            chunker=write.chunker,
+            chunking=write.chunking,
             ingested_at=datetime.now(UTC),
-            duration_ms=_duration_milliseconds_since(ingestion_started),
-            rebuilt=requires_rebuild,
+            duration_ms=_duration_milliseconds_since(write.started_at),
+            rebuilt=write.requires_rebuild,
             usage=chunk_diff.usage.plus(embedded.usage),
         )
-        self._persist_manifests(
+        await self._persist_manifests(
             collection,
             lexical_collection,
             report,
             embedded.dimensions or stored_dimensions,
-            fingerprint,
-            language,
-            prepared.context_models,
+            write.fingerprint,
+            write.language,
+            write.prepared.context_models,
         )
         logger.info(
             "ingestion_completed",
@@ -487,11 +583,11 @@ class IngestionPipeline:
             chunks_deleted=report.chunks_deleted,
             edges_created=report.edges_created,
             duration_ms=report.duration_ms,
-            rebuilt=requires_rebuild,
+            rebuilt=write.requires_rebuild,
         )
         return report
 
-    def _unchanged_report(
+    async def _unchanged_report(
         self,
         bundle: KnowledgeBundle,
         last_report: IngestionReport,
@@ -504,7 +600,7 @@ class IngestionPipeline:
             ProgressUpdate(step=INGESTION_STEP_CHUNKING, done=concept_count, total=concept_count)
         )
         progress(ProgressUpdate(step=INGESTION_STEP_EMBEDDING, done=0, total=0))
-        graph_sync = self._sync_graph_if_changed(bundle, progress)
+        graph_sync = await self._sync_graph_if_changed(bundle, progress)
         report = IngestionReport(
             knowledge_base_id=last_report.knowledge_base_id,
             index_id=last_report.index_id,
@@ -541,7 +637,7 @@ class IngestionPipeline:
             return existing.manifest.chunking
         return self._config.default_chunking
 
-    def _chunk_diff(
+    async def _chunk_diff(
         self,
         chunking_results: tuple[ChunkingResult, ...],
         collection: str,
@@ -550,41 +646,26 @@ class IngestionPipeline:
         rewrites_whole_documents: bool,
     ) -> ChunkDiff:
         with self._tracing.span(SpanRequest(name="ingest.chunk_diff")) as observation:
-            fresh_chunks = tuple(chunk for result in chunking_results for chunk in result.chunks)
-            stored_chunks = {
-                chunk.chunk_id: chunk
-                for chunk in self._vector_store.fetch(ChunkFetchRequest(collection=collection))
-            }
-            changed_chunks = tuple(
-                chunk
-                for chunk in fresh_chunks
-                if rewrites_every_chunk or _differs(stored_chunks.get(chunk.chunk_id), chunk)
+            chunk_diff = await run_blocking(
+                BlockingPool.FILES_AND_CPU,
+                _diffed,
+                chunking_results,
+                await self._vector_store.fetch(ChunkFetchRequest(collection=collection)),
+                rewrites_every_chunk=rewrites_every_chunk,
+                rewrites_whole_documents=rewrites_whole_documents,
             )
-            if rewrites_whole_documents:
-                # A sync that stopped inside a document left it half written.
-                changed_paths = {chunk.concept_path for chunk in changed_chunks}
-                changed_chunks = tuple(
-                    chunk for chunk in fresh_chunks if chunk.concept_path in changed_paths
-                )
-            fresh_chunk_ids = {chunk.chunk_id for chunk in fresh_chunks}
-            stale_chunk_ids = tuple(sorted(set(stored_chunks) - fresh_chunk_ids))
             observation.update(
                 ObservationUpdate(
                     metadata={
-                        "fresh": len(fresh_chunks),
-                        "changed": len(changed_chunks),
-                        "stale": len(stale_chunk_ids),
+                        "fresh": len(chunk_diff.fresh_chunks),
+                        "changed": len(chunk_diff.changed_chunks),
+                        "stale": len(chunk_diff.stale_chunk_ids),
                     }
                 )
             )
-            return ChunkDiff(
-                fresh_chunks=fresh_chunks,
-                changed_chunks=changed_chunks,
-                stale_chunk_ids=stale_chunk_ids,
-                usage=summed_usage(result.usage for result in chunking_results),
-            )
+            return chunk_diff
 
-    def _chunking_results(
+    async def _chunking_results(
         self,
         bundle: KnowledgeBundle,
         chunker: ChunkerRouter,
@@ -594,7 +675,7 @@ class IngestionPipeline:
         preparation_key: str,
         collection: str,
         stored_context_models: tuple[str, ...],
-        stop_requested: threading.Event | None,
+        stop_requested: asyncio.Event | None,
     ) -> PreparedChunking:
         concept_count = len(bundle.concepts)
         prepared = self._prepared_chunking
@@ -609,7 +690,7 @@ class IngestionPipeline:
         chunking_results: list[ChunkingResult] = []
         for concept in bundle.concepts:
             chunking_results.append(
-                chunker.chunk(
+                await chunker.chunk(
                     ChunkingRequest(
                         knowledge_base_id=bundle.knowledge_base_id,
                         concept=concept,
@@ -625,7 +706,7 @@ class IngestionPipeline:
                 )
             )
         self._ensure_store_accepts(chunking_results)
-        contextual = self._with_search_context(
+        contextual = await self._with_search_context(
             chunking_results,
             chunking,
             collection=collection,
@@ -639,7 +720,7 @@ class IngestionPipeline:
             context_models=contextual.context_models,
         )
 
-    def _with_search_context(
+    async def _with_search_context(
         self,
         chunking_results: Sequence[ChunkingResult],
         chunking: ChunkingConfig,
@@ -647,7 +728,7 @@ class IngestionPipeline:
         collection: str,
         stored_context_models: tuple[str, ...],
         progress: ProgressListener,
-        stop_requested: threading.Event | None,
+        stop_requested: asyncio.Event | None,
     ) -> ContextualChunking:
         if chunking.chunk_context is ChunkContextMode.LATE:
             return ContextualChunking(results=with_document_hashes(chunking_results))
@@ -655,7 +736,7 @@ class IngestionPipeline:
             return ContextualChunking(results=tuple(chunking_results))
         if self._chunk_context_writer is None:
             raise ChunkContextModelMissingError()
-        contextual = self._chunk_context_writer.with_contexts(
+        contextual = await self._chunk_context_writer.with_contexts(
             chunking_results,
             stored_models=stored_context_models,
             collection=collection,
@@ -670,14 +751,14 @@ class IngestionPipeline:
             tuple(chunk for result in chunking_results for chunk in result.chunks)
         )
 
-    def _delete_existing(
+    async def _delete_existing(
         self, collection: str, lexical_collection: str, knowledge_base_id: str, index_id: str
     ) -> None:
         owns_knowledge_graph = index_id == DEFAULT_INDEX_ID
         if owns_knowledge_graph and self._graph_store is not None:
-            self._graph_store.delete_knowledge_base(knowledge_base_id)
-        self._vector_store.delete_collection(collection)
-        self._lexical_store.delete_collection(lexical_collection)
+            await self._graph_store.delete_knowledge_base(knowledge_base_id)
+        await self._vector_store.delete_collection(collection)
+        await self._lexical_store.delete_collection(lexical_collection)
 
     def _guard_embedding_model_change(
         self, collection: str, existing: VectorCollection | None
@@ -692,7 +773,7 @@ class IngestionPipeline:
                 current_model=self.embedding_model_name,
             )
 
-    def _embed_and_upsert(
+    async def _embed_and_upsert(
         self,
         collection: str,
         lexical_collection: str,
@@ -703,7 +784,7 @@ class IngestionPipeline:
         *,
         use_provider_batch: bool,
         embeds_by_document: bool,
-        stop_requested: threading.Event | None,
+        stop_requested: asyncio.Event | None,
     ) -> EmbeddedChunks:
         writer = _ChunkWriter(
             vector_store=self._vector_store,
@@ -717,11 +798,11 @@ class IngestionPipeline:
         )
         progress(ProgressUpdate(step=INGESTION_STEP_EMBEDDING, done=0, total=len(chunks)))
         if embeds_by_document:
-            usage = self._write_by_document(writer, chunks)
+            usage = await self._write_by_document(writer, chunks)
             return EmbeddedChunks(dimensions=writer.expected_dimensions, usage=usage)
         provider_batch_embedding = self._provider_batch_embedding if use_provider_batch else None
         usage = (
-            self._write_provider_batches(
+            await self._write_provider_batches(
                 provider_batch_embedding, writer, chunks, progress, stop_requested
             )
             if provider_batch_embedding is not None
@@ -729,21 +810,23 @@ class IngestionPipeline:
         )
         remaining_chunks = [chunk for chunk in chunks if chunk.chunk_id not in writer.written_ids]
         for batch in batched(remaining_chunks, self._config.embed_batch_size):
-            embedding = self._embedding_model.embed(
+            embedding = await self._embedding_model.embed(
                 EmbeddingRequest(
                     texts=tuple(chunk.search_text for chunk in batch), input_type="document"
                 )
             )
-            writer.write(batch, embedding.vectors)
+            await writer.write(batch, embedding.vectors)
             usage = usage.plus(embedding.usage)
         if provider_batch_embedding is not None:
-            provider_batch_embedding.forget(collection)
+            await provider_batch_embedding.forget(collection)
         return EmbeddedChunks(dimensions=writer.expected_dimensions, usage=usage)
 
-    def _write_by_document(self, writer: "_ChunkWriter", chunks: Sequence[Chunk]) -> ModelUsage:
+    async def _write_by_document(
+        self, writer: "_ChunkWriter", chunks: Sequence[Chunk]
+    ) -> ModelUsage:
         usage = ModelUsage()
         for document_chunks in documents_of(chunks):
-            embedding = self._embedding_model.embed_passages(
+            embedding = await self._embedding_model.embed_passages(
                 PassagesEmbeddingRequest(
                     passages=tuple(chunk.search_text for chunk in document_chunks)
                 )
@@ -754,35 +837,38 @@ class IngestionPipeline:
                 batched(embedding.vectors, batch_size),
                 strict=True,
             ):
-                writer.write(chunk_batch, vector_batch)
+                await writer.write(chunk_batch, vector_batch)
             usage = usage.plus(embedding.usage)
         return usage
 
-    def _write_provider_batches(
+    async def _write_provider_batches(
         self,
         provider_batch_embedding: ProviderBatchEmbedding,
         writer: "_ChunkWriter",
         chunks: Sequence[Chunk],
         progress: ProgressListener,
-        stop_requested: threading.Event | None,
+        stop_requested: asyncio.Event | None,
     ) -> ModelUsage:
-        finished = provider_batch_embedding.finished_batches(
+        finished = await provider_batch_embedding.finished_batches(
             writer.collection, chunks, progress, stop_requested=stop_requested
         )
         chunks_by_id = {chunk.chunk_id: chunk for chunk in chunks}
         usage = ModelUsage()
         for handle in finished.handles:
             prompt_tokens = 0
-            for page in provider_batch_embedding.pages(handle):
-                page_chunks = [
-                    chunks_by_id[item_id]
-                    for item_id in page.vectors
-                    if item_id in chunks_by_id and item_id not in writer.written_ids
-                ]
-                for batch in batched(page_chunks, self._config.embed_batch_size):
-                    writer.write(batch, tuple(page.vectors[chunk.chunk_id] for chunk in batch))
-                prompt_tokens += page.prompt_tokens
-            usage = usage.plus(provider_batch_embedding.usage(handle, prompt_tokens))
+            async with aclosing(provider_batch_embedding.pages(handle)) as pages:
+                async for page in pages:
+                    page_chunks = [
+                        chunks_by_id[item_id]
+                        for item_id in page.vectors
+                        if item_id in chunks_by_id and item_id not in writer.written_ids
+                    ]
+                    for batch in batched(page_chunks, self._config.embed_batch_size):
+                        await writer.write(
+                            batch, tuple(page.vectors[chunk.chunk_id] for chunk in batch)
+                        )
+                    prompt_tokens += page.prompt_tokens
+            usage = usage.plus(await provider_batch_embedding.usage(handle, prompt_tokens))
         fallback_count = len(chunks) - len(writer.written_ids)
         if finished.handles and fallback_count:
             logger.warning(
@@ -793,17 +879,17 @@ class IngestionPipeline:
             )
         return usage
 
-    def _sync_graph_if_changed(
+    async def _sync_graph_if_changed(
         self, bundle: KnowledgeBundle, progress: ProgressListener
     ) -> GraphSyncReport:
         if self._graph_store is None:
-            return self._sync_graph(bundle, progress)
-        stored_hashes = self._graph_store.concept_hashes(
+            return await self._sync_graph(bundle, progress)
+        stored_hashes = await self._graph_store.concept_hashes(
             GraphConceptHashesRequest(knowledge_base_id=bundle.knowledge_base_id)
         )
         bundle_hashes_by_path = {concept.path: concept.content_hash for concept in bundle.concepts}
         if stored_hashes.content_hashes_by_path != bundle_hashes_by_path:
-            return self._sync_graph(bundle, progress)
+            return await self._sync_graph(bundle, progress)
         concept_count = len(bundle_hashes_by_path)
         progress(
             ProgressUpdate(step=INGESTION_STEP_LINKING, done=concept_count, total=concept_count)
@@ -813,7 +899,9 @@ class IngestionPipeline:
         )
         return GraphSyncReport(edges_skipped_broken=broken_link_count)
 
-    def _sync_graph(self, bundle: KnowledgeBundle, progress: ProgressListener) -> GraphSyncReport:
+    async def _sync_graph(
+        self, bundle: KnowledgeBundle, progress: ProgressListener
+    ) -> GraphSyncReport:
         if self._graph_store is None:
             progress(ProgressUpdate(step=INGESTION_STEP_LINKING, done=0, total=0))
             return GraphSyncReport()
@@ -824,7 +912,7 @@ class IngestionPipeline:
         progress(ProgressUpdate(step=INGESTION_STEP_LINKING, done=0, total=linking_total))
         edges_created = 0
         for link_batch in batched(resolvable_links, self._config.graph_batch_size):
-            edges_created += self._graph_store.upsert_links(
+            edges_created += await self._graph_store.upsert_links(
                 GraphLinkUpsertRequest(knowledge_base_id=bundle.knowledge_base_id, links=link_batch)
             )
             linked_count += len(link_batch)
@@ -832,7 +920,7 @@ class IngestionPipeline:
                 ProgressUpdate(step=INGESTION_STEP_LINKING, done=linked_count, total=linking_total)
             )
         for concept_batch in batched(bundle.concepts, self._config.graph_batch_size):
-            self._graph_store.upsert_concepts(
+            await self._graph_store.upsert_concepts(
                 GraphConceptUpsertRequest(
                     knowledge_base_id=bundle.knowledge_base_id, concepts=concept_batch
                 )
@@ -841,7 +929,7 @@ class IngestionPipeline:
             progress(
                 ProgressUpdate(step=INGESTION_STEP_LINKING, done=linked_count, total=linking_total)
             )
-        concepts_deleted = self._graph_store.prune_concepts(
+        concepts_deleted = await self._graph_store.prune_concepts(
             GraphPruneRequest(
                 knowledge_base_id=bundle.knowledge_base_id,
                 keep_paths=tuple(concept.path for concept in bundle.concepts),
@@ -853,11 +941,13 @@ class IngestionPipeline:
             concepts_deleted=concepts_deleted,
         )
 
-    def _clear_source_fingerprint(self, collection: str, existing: VectorCollection | None) -> None:
+    async def _clear_source_fingerprint(
+        self, collection: str, existing: VectorCollection | None
+    ) -> None:
         manifest = existing.manifest if existing is not None else None
         if manifest is None or manifest.source_fingerprint is None:
             return
-        self._vector_store.upsert(
+        await self._vector_store.upsert(
             VectorUpsertRequest(
                 collection=collection,
                 chunks=(),
@@ -868,7 +958,7 @@ class IngestionPipeline:
             )
         )
 
-    def _persist_manifests(
+    async def _persist_manifests(
         self,
         collection: str,
         lexical_collection: str,
@@ -888,7 +978,7 @@ class IngestionPipeline:
             return
         # The vector manifest goes last, so a failure between the two writes leaves the manifests
         # out of step and the next ingest rebuilds the collection.
-        self._lexical_store.upsert(
+        await self._lexical_store.upsert(
             LexicalUpsertRequest(
                 collection=lexical_collection,
                 language=language,
@@ -897,7 +987,7 @@ class IngestionPipeline:
                 ),
             )
         )
-        self._vector_store.upsert(
+        await self._vector_store.upsert(
             VectorUpsertRequest(
                 collection=collection,
                 chunks=(),

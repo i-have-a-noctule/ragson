@@ -40,7 +40,7 @@ class AgentConceptPlanner(ConceptPlanner):
         self._catalogue_prompt = FileCataloguePrompt()
 
     @override
-    def _plan_folders(self, request: FolderPlanRequest) -> FolderPlan:
+    async def _plan_folders(self, request: FolderPlanRequest) -> FolderPlan:
         model = LanguageModelAgentModel(
             language_model=self._language_model,
             prompt_name=self._folder_prompt.name,
@@ -52,7 +52,7 @@ class AgentConceptPlanner(ConceptPlanner):
             output_retries=self._settings.agent_output_retries,
         )
         try:
-            run = agent.run_sync(
+            run = await agent.run(
                 self._folder_prompt.data(request), usage_limits=self._usage_limits()
             )
         except AgentRunError as error:
@@ -60,7 +60,7 @@ class AgentConceptPlanner(ConceptPlanner):
         return FolderPlan(folders=run.output.folders, usage=model.usage)
 
     @override
-    def _catalogue(self, request: FileCatalogueRequest) -> FileCatalogue:
+    async def _catalogue(self, request: FileCatalogueRequest) -> FileCatalogue:
         model = LanguageModelAgentModel(
             language_model=self._language_model,
             prompt_name=self._catalogue_prompt.name,
@@ -72,7 +72,7 @@ class AgentConceptPlanner(ConceptPlanner):
             output_retries=self._settings.agent_output_retries,
         )
         try:
-            run = agent.run_sync(
+            run = await agent.run(
                 self._catalogue_prompt.data(request), usage_limits=self._usage_limits()
             )
         except AgentRunError as error:

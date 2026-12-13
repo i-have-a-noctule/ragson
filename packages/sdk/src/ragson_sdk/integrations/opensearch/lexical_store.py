@@ -19,6 +19,6 @@ class OpenSearchLexicalStore(SearchEngineLexicalStore):
         tracing: TracingRuntime | None = None,
     ) -> None:
         super().__init__(
-            connect=partial(OpenSearchGateway, url=url, user=user, password=password),
+            build_gateway=partial(OpenSearchGateway, url=url, user=user, password=password),
             tracing=tracing,
         )

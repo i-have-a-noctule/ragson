@@ -14,7 +14,7 @@ SMALL_MODEL = "text-embedding-3-small"
 LARGE_MODEL = "text-embedding-3-large"
 
 
-def store_index(
+async def store_index(
     vector_store: FakeVectorStore, knowledge_base_id: str, embedding_model: str, index_id: str
 ) -> None:
     chunking = (
@@ -22,7 +22,7 @@ def store_index(
         if index_id == DEFAULT_INDEX_ID
         else RecursiveChunking(chunk_size=120, chunk_overlap=20)
     )
-    vector_store.upsert(
+    await vector_store.upsert(
         VectorUpsertRequest(
             collection=collection_name_for(knowledge_base_id, embedding_model, index_id),
             chunks=(),
@@ -39,14 +39,14 @@ def store_index(
     )
 
 
-def test_the_listing_of_every_embedding_model_names_each_index_with_its_model():
+async def test_the_listing_of_every_embedding_model_names_each_index_with_its_model():
     vector_store = FakeVectorStore()
-    store_index(vector_store, KNOWLEDGE_BASE_ID, SMALL_MODEL, DEFAULT_INDEX_ID)
-    store_index(vector_store, KNOWLEDGE_BASE_ID, SMALL_MODEL, "recursive-120-20")
-    store_index(vector_store, KNOWLEDGE_BASE_ID, LARGE_MODEL, DEFAULT_INDEX_ID)
-    store_index(vector_store, "handbook_archive", LARGE_MODEL, DEFAULT_INDEX_ID)
+    await store_index(vector_store, KNOWLEDGE_BASE_ID, SMALL_MODEL, DEFAULT_INDEX_ID)
+    await store_index(vector_store, KNOWLEDGE_BASE_ID, SMALL_MODEL, "recursive-120-20")
+    await store_index(vector_store, KNOWLEDGE_BASE_ID, LARGE_MODEL, DEFAULT_INDEX_ID)
+    await store_index(vector_store, "handbook_archive", LARGE_MODEL, DEFAULT_INDEX_ID)
 
-    indexes = index_service.list_indexes_of_every_embedding_model(
+    indexes = await index_service.list_indexes_of_every_embedding_model(
         KNOWLEDGE_BASE_ID,
         [fake_vector_store_target(vector_store)],
         IndexBuildRegistry(),

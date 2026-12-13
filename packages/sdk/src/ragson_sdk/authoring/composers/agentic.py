@@ -33,6 +33,7 @@ from ragson_sdk.authoring.schemas import (
 )
 from ragson_sdk.authoring.slugs import unique_slugs
 from ragson_sdk.core.batching import batched
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.progress import ProgressListener, ProgressUpdate
 from ragson_sdk.core.schemas import ModelUsage, summed_usage
 from ragson_sdk.tracing.base import TracingRuntime
@@ -63,6 +64,14 @@ def _file_for_prompt(
     excerpt = plain_text(file.text)[:excerpt_characters] if file.has_text else ""
     return FileForPrompt(
         file_id=file_id, file_name=file.file_name, title=title_of_file(file), excerpt=excerpt
+    )
+
+
+def _files_for_prompt(
+    identified_files: Sequence[tuple[str, FileForComposition]], excerpt_characters: int
+) -> tuple[FileForPrompt, ...]:
+    return tuple(
+        _file_for_prompt(file_id, file, excerpt_characters) for file_id, file in identified_files
     )
 
 
@@ -125,7 +134,7 @@ class AgenticComposer(BundleComposer):
         self._config = config or AgenticComposerConfig()
 
     @override
-    def _compose(
+    async def _compose(
         self, request: CompositionRequest, progress: ProgressListener
     ) -> CompositionResult:
         files = request.files
@@ -135,8 +144,27 @@ class AgenticComposer(BundleComposer):
         progress(
             ProgressUpdate(step=COMPOSITION_STEP_PLANNING_FOLDERS, done=0, total=SINGLE_STEP_TOTAL)
         )
-        folders, folder_usage = self._plan_folders(request, files, file_ids)
-        proposals, catalogue_usage = self._catalogue_files(files, file_ids, folders, progress)
+        folders, folder_usage = await self._plan_folders(request, files, file_ids)
+        proposals, catalogue_usage = await self._catalogue_files(files, file_ids, folders, progress)
+        return await run_blocking(
+            BlockingPool.FILES_AND_CPU,
+            self._composition,
+            request,
+            file_ids,
+            folders,
+            proposals,
+            folder_usage.plus(catalogue_usage),
+        )
+
+    def _composition(
+        self,
+        request: CompositionRequest,
+        file_ids: Sequence[str],
+        folders: Sequence[AgentFolderProposal],
+        proposals: Mapping[str, AgentFileProposal],
+        usage: ModelUsage,
+    ) -> CompositionResult:
+        files = request.files
         folder_id_of_file = {
             file_id: self._folder_id(proposals.get(file_id), folders) for file_id in file_ids
         }
@@ -172,22 +200,24 @@ class AgenticComposer(BundleComposer):
             layout=LAYOUT,
             folders=len(asset_folders),
             duplicates=_duplicates(proposals, path_of_id),
-            usage=folder_usage.plus(catalogue_usage),
+            usage=usage,
         )
 
-    def _plan_folders(
+    async def _plan_folders(
         self,
         request: CompositionRequest,
         files: Sequence[FileForComposition],
         file_ids: Sequence[str],
     ) -> tuple[list[AgentFolderProposal], ModelUsage]:
-        plan = self._planner.plan_folders(
+        plan = await self._planner.plan_folders(
             FolderPlanRequest(
                 knowledge_base_title=request.title,
                 max_folders=self._config.max_folders,
-                files=tuple(
-                    _file_for_prompt(file_id, file, self._config.planning_excerpt_characters)
-                    for file_id, file in zip(file_ids, files, strict=True)
+                files=await run_blocking(
+                    BlockingPool.FILES_AND_CPU,
+                    _files_for_prompt,
+                    list(zip(file_ids, files, strict=True)),
+                    self._config.planning_excerpt_characters,
                 ),
             )
         )
@@ -196,7 +226,7 @@ class AgenticComposer(BundleComposer):
             raise AgentPlanError(step=FOLDER_PLAN_STEP, reason="it proposed no usable folder")
         return folders, plan.usage
 
-    def _catalogue_files(
+    async def _catalogue_files(
         self,
         files: Sequence[FileForComposition],
         file_ids: Sequence[str],
@@ -216,15 +246,15 @@ class AgenticComposer(BundleComposer):
         batches = list(batched(tuple(range(len(files))), self._config.files_per_batch))
         for position, batch in enumerate(batches, start=1):
             batch_ids = {file_ids[index] for index in batch}
-            batch_catalogue = self._planner.catalogue(
+            batch_catalogue = await self._planner.catalogue(
                 FileCatalogueRequest(
                     folders=folder_references,
                     catalogue=catalogue,
-                    files=tuple(
-                        _file_for_prompt(
-                            file_ids[index], files[index], self._config.batch_excerpt_characters
-                        )
-                        for index in batch
+                    files=await run_blocking(
+                        BlockingPool.FILES_AND_CPU,
+                        _files_for_prompt,
+                        [(file_ids[index], files[index]) for index in batch],
+                        self._config.batch_excerpt_characters,
                     ),
                     tags_per_file=self._config.tags_per_file,
                     related_links_per_file=self._config.related_links_per_file,

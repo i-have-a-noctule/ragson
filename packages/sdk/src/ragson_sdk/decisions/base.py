@@ -13,7 +13,7 @@ class DecisionModel(ModelBackedComponent):
     name: ClassVar[DecisionModelName]
 
     @final
-    def decide(self, request: DecisionRequest) -> DecisionResult:
+    async def decide(self, request: DecisionRequest) -> DecisionResult:
         generation = GenerationRequest(
             name=self.span_name("decide"),
             model=self.model_name,
@@ -21,7 +21,7 @@ class DecisionModel(ModelBackedComponent):
             metadata={"component": self.name},
         )
         with self._tracing.generation(generation) as observation:
-            result = self._decide(request)
+            result = await self._decide(request)
             asked_question_ids = {question.question_id for question in request.questions}
             missing_question_ids = asked_question_ids - result.probabilities.keys()
             if missing_question_ids:
@@ -36,4 +36,4 @@ class DecisionModel(ModelBackedComponent):
             return result
 
     @abstractmethod
-    def _decide(self, request: DecisionRequest) -> DecisionResult: ...
+    async def _decide(self, request: DecisionRequest) -> DecisionResult: ...

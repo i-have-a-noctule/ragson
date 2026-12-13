@@ -1,6 +1,7 @@
 import asyncio
 from collections import OrderedDict
-from collections.abc import Coroutine
+from collections.abc import Coroutine, Iterator
+from contextlib import contextmanager
 from functools import partial
 from typing import TypeVar
 
@@ -21,6 +22,7 @@ class JobRegistry[TrackedJob: (Experiment, TestsetGeneration)]:
         self._jobs: OrderedDict[str, TrackedJob] = OrderedDict()
         self._running_tasks: set[asyncio.Task[None]] = set()
         self._running_job_ids: set[str] = set()
+        self._reserved_job_ids: set[str] = set()
 
     def get(self, job_id: str) -> TrackedJob:
         job = self._jobs.get(job_id)
@@ -29,7 +31,16 @@ class JobRegistry[TrackedJob: (Experiment, TestsetGeneration)]:
         return job
 
     def is_running(self, job_id: str) -> bool:
-        return job_id in self._running_job_ids
+        return job_id in self._running_job_ids or job_id in self._reserved_job_ids
+
+    @contextmanager
+    def reserved(self, job_id: str) -> Iterator[None]:
+        """Holds the place of a job while its request still awaits, so a second one is refused."""
+        self._reserved_job_ids.add(job_id)
+        try:
+            yield
+        finally:
+            self._reserved_job_ids.discard(job_id)
 
     def forget(self, job_id: str) -> None:
         self._jobs.pop(job_id, None)

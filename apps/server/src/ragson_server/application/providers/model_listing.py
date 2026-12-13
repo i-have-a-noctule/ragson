@@ -1,6 +1,8 @@
 from collections.abc import Mapping
 from datetime import date
 
+import httpx
+
 from ragson_sdk.integrations.litellm.runtime import get_litellm
 from ragson_server.application.providers.adapters.base import ProviderAdapter
 from ragson_server.application.providers.adapters.registry import provider_adapter_for
@@ -55,13 +57,6 @@ def tool_calling_support(provider_type: ProviderType, model: str) -> bool | None
     return None
 
 
-def fetch_live_model_ids(
-    credentials: ProviderCredentials, capability: ProviderCapability
-) -> list[str]:
-    adapter = provider_adapter_for(credentials.connection.provider_type)
-    return adapter.fetch_live_model_ids(credentials, capability)
-
-
 def _openrouter_model(
     adapter: ProviderAdapter, spec: ProviderTypeSpec, model: str, catalog: OpenRouterCatalog
 ) -> OpenRouterModelInfo | None:
@@ -114,7 +109,7 @@ def _with_metadata(
     return detailed_option.model_copy(update={"benchmark": benchmark})
 
 
-def list_models(
+async def list_models(
     credentials: ProviderCredentials,
     capability: ProviderCapability,
     *,
@@ -123,6 +118,7 @@ def list_models(
     settings: Settings,
     openrouter_catalog: OpenRouterCatalog,
     vercel_ai_gateway_catalog: VercelAIGatewayCatalog,
+    http_client: httpx.AsyncClient,
 ) -> list[ProviderModelOption]:
     request = ModelListingRequest(
         credentials=credentials,
@@ -133,12 +129,14 @@ def list_models(
         catalogs=ProviderCatalogs(
             openrouter=openrouter_catalog, vercel_ai_gateway=vercel_ai_gateway_catalog
         ),
+        http_client=http_client,
     )
     adapter = provider_adapter_for(credentials.connection.provider_type)
-    return [_with_metadata(option, adapter, request) for option in adapter.listed_options(request)]
+    listed_options = await adapter.listed_options(request)
+    return [_with_metadata(option, adapter, request) for option in listed_options]
 
 
-def list_connection_models(
+async def list_connection_models(
     connection_id: str,
     capability: ProviderCapability,
     *,
@@ -148,11 +146,12 @@ def list_connection_models(
     settings: Settings,
     openrouter_catalog: OpenRouterCatalog,
     vercel_ai_gateway_catalog_cache: VercelAIGatewayCatalogCache,
+    http_client: httpx.AsyncClient,
 ) -> list[ProviderModelOption]:
     credentials = (
-        connections.get_credentials(connection_id)
+        await connections.get_credentials(connection_id)
         if live
-        else ConnectionCredentials(connection=connections.get_connection(connection_id))
+        else ConnectionCredentials(connection=await connections.get_connection(connection_id))
     )
     adapter = provider_adapter_for(credentials.connection.provider_type)
     vercel_ai_gateway_catalog = (
@@ -160,7 +159,7 @@ def list_connection_models(
         if adapter.reads_vercel_ai_gateway_catalog
         else EMPTY_VERCEL_AI_GATEWAY_CATALOG
     )
-    return list_models(
+    return await list_models(
         credentials,
         capability,
         live=live,
@@ -168,4 +167,5 @@ def list_connection_models(
         settings=settings,
         openrouter_catalog=openrouter_catalog,
         vercel_ai_gateway_catalog=vercel_ai_gateway_catalog,
+        http_client=http_client,
     )

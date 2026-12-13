@@ -92,12 +92,14 @@ class SearchTool(AgentTool):
         )
 
     @override
-    def run(self, arguments: Mapping[str, JsonValue], context: AgentToolContext) -> AgentToolOutput:
+    async def run(
+        self, arguments: Mapping[str, JsonValue], context: AgentToolContext
+    ) -> AgentToolOutput:
         search_arguments = SearchToolArguments.model_validate(arguments, context=self._vocabulary)
         scope = search_scope(search_arguments.filters.concept_filter(), context.concept_filter)
         if scope.matches_nothing:
             return AgentToolOutput(text=NO_RESULTS_IN_RUN_FILTER)
-        retrieval = self._search_retriever.retrieve(
+        retrieval = await self._search_retriever.retrieve(
             RetrievalRequest(
                 query=search_arguments.query,
                 knowledge_base_ids=context.knowledge_base_ids,

@@ -32,20 +32,20 @@ class ProviderSelectionResolver:
         self._connections = connections
         self._settings = settings
 
-    def resolve(self, selections: ProviderSelections) -> ResolvedProviders:
-        llm = self._required(ProviderRole.LLM, selections.llm)
-        embedding = self._required(ProviderRole.EMBEDDING, selections.embedding)
-        judge_llm = self._resolved_with_llm_fallback(
+    async def resolve(self, selections: ProviderSelections) -> ResolvedProviders:
+        llm = await self._required(ProviderRole.LLM, selections.llm)
+        embedding = await self._required(ProviderRole.EMBEDDING, selections.embedding)
+        judge_llm = await self._resolved_with_llm_fallback(
             ProviderRole.JUDGE_LLM, selections.judge_llm, llm, self._settings.judge_model
         )
-        enrichment_llm = self._resolved_with_llm_fallback(
+        enrichment_llm = await self._resolved_with_llm_fallback(
             ProviderRole.ENRICHMENT_LLM,
             selections.enrichment_llm,
             llm,
             self._settings.enrichment_model,
         )
-        rerank = self._resolved_rerank(selections.rerank)
-        decision = self._optional(ProviderRole.DECISION, selections.decision)
+        rerank = await self._resolved_rerank(selections.rerank)
+        decision = await self._optional(ProviderRole.DECISION, selections.decision)
         key = ResolvedProvidersKey(
             llm=llm,
             judge_llm=judge_llm,
@@ -54,62 +54,64 @@ class ProviderSelectionResolver:
             rerank=rerank,
             decision=decision,
         )
-        return ResolvedProviders(key=key, provenance=self._provenance(key))
+        return ResolvedProviders(key=key, provenance=await self._provenance(key))
 
-    def resolve_embedding(self, selection: ProviderSelection | None) -> ResolvedRoleKey:
-        return self._required(ProviderRole.EMBEDDING, selection)
+    async def resolve_embedding(self, selection: ProviderSelection | None) -> ResolvedRoleKey:
+        return await self._required(ProviderRole.EMBEDDING, selection)
 
-    def resolve_decision(self, selection: ProviderSelection | None) -> ResolvedRoleKey | None:
-        return self._optional(ProviderRole.DECISION, selection)
+    async def resolve_decision(self, selection: ProviderSelection | None) -> ResolvedRoleKey | None:
+        return await self._optional(ProviderRole.DECISION, selection)
 
-    def has_default_decision_model(self) -> bool:
+    async def has_default_decision_model(self) -> bool:
         try:
-            return self.resolve_decision(None) is not None
+            return await self.resolve_decision(None) is not None
         except BROKEN_DEFAULT_ERRORS as error:
             logger.warning("default_decision_model_unusable", reason=str(error))
             return False
 
-    def resolve_language_model(self, selection: ProviderSelection | None) -> ResolvedRoleKey:
-        return self._required(ProviderRole.LLM, selection)
+    async def resolve_language_model(self, selection: ProviderSelection | None) -> ResolvedRoleKey:
+        return await self._required(ProviderRole.LLM, selection)
 
-    def resolve_chunk_context_llm(self) -> ResolvedRoleKey:
+    async def resolve_chunk_context_llm(self) -> ResolvedRoleKey:
         """The default that writes the chunk contexts; only a build uses it, never a request."""
-        own_default = self._optional(ProviderRole.CHUNK_CONTEXT_LLM, None)
+        own_default = await self._optional(ProviderRole.CHUNK_CONTEXT_LLM, None)
         if own_default is not None:
             return own_default
-        return self._resolved_with_llm_fallback(
+        return await self._resolved_with_llm_fallback(
             ProviderRole.CHUNK_CONTEXT_LLM,
             None,
-            self._required(ProviderRole.LLM, None),
+            await self._required(ProviderRole.LLM, None),
             self._settings.chunk_context_model,
         )
 
-    def resolve_tool_calling_language_model(
+    async def resolve_tool_calling_language_model(
         self, selection: ProviderSelection | None
     ) -> ResolvedRoleKey:
-        key = self.resolve_language_model(selection)
-        provider_type = self._connections.get_connection(key.connection_id).provider_type
+        key = await self.resolve_language_model(selection)
+        provider_type = (await self._connections.get_connection(key.connection_id)).provider_type
         cannot_call_tools = tool_calling_support(provider_type, key.model) is False
         if cannot_call_tools:
             raise ModelCannotCallToolsError(model=key.model)
         return key
 
-    def _required(
+    async def _required(
         self, role: ProviderRole, explicit_selection: ProviderSelection | None
     ) -> ResolvedRoleKey:
-        resolved = self._optional(role, explicit_selection)
+        resolved = await self._optional(role, explicit_selection)
         if resolved is None:
             raise MissingProviderRoleError(role=role)
         return resolved
 
-    def _optional(
+    async def _optional(
         self, role: ProviderRole, explicit_selection: ProviderSelection | None
     ) -> ResolvedRoleKey | None:
-        selection = explicit_selection or self._connections.default_selection(role).selection
+        selection = (
+            explicit_selection or (await self._connections.default_selection(role)).selection
+        )
         if selection is None:
             return None
-        resolved = self._connections.validate_selection(role, selection)
-        verification = self._connections.verify_selection(role, selection)
+        resolved = await self._connections.validate_selection(role, selection)
+        verification = await self._connections.verify_selection(role, selection)
         if verification is not None and verification.status is ModelVerificationStatus.UNVERIFIED:
             logger.warning(
                 "provider_model_unverified",
@@ -120,18 +122,18 @@ class ProviderSelectionResolver:
             )
         return resolved
 
-    def _resolved_rerank(
+    async def _resolved_rerank(
         self, explicit_selection: ProviderSelection | None
     ) -> ResolvedRoleKey | None:
         if explicit_selection is not None:
-            return self._optional(ProviderRole.RERANK, explicit_selection)
+            return await self._optional(ProviderRole.RERANK, explicit_selection)
         try:
-            return self._optional(ProviderRole.RERANK, None)
+            return await self._optional(ProviderRole.RERANK, None)
         except BROKEN_DEFAULT_ERRORS as error:
             logger.warning("default_reranker_unusable", reason=str(error))
             return None
 
-    def _resolved_with_llm_fallback(
+    async def _resolved_with_llm_fallback(
         self,
         role: ProviderRole,
         explicit_selection: ProviderSelection | None,
@@ -139,10 +141,10 @@ class ProviderSelectionResolver:
         environment_model: str,
     ) -> ResolvedRoleKey:
         """The role's own model, else its environment model on the LLM connection, else the LLM."""
-        resolved = self._optional(role, explicit_selection)
+        resolved = await self._optional(role, explicit_selection)
         if resolved is not None:
             return resolved
-        llm_default = self._connections.default_selection(ProviderRole.LLM)
+        llm_default = await self._connections.default_selection(ProviderRole.LLM)
         llm_uses_environment_default = (
             llm_default.source == "environment"
             and llm_default.selection is not None
@@ -152,13 +154,13 @@ class ProviderSelectionResolver:
             model_on_llm_connection = ProviderSelection(
                 connection_id=llm.connection_id, model=environment_model
             )
-            resolved_on_llm_connection = self._connections.validate_selection(
+            resolved_on_llm_connection = await self._connections.validate_selection(
                 role, model_on_llm_connection
             )
             return replace(resolved_on_llm_connection, via_fallback=True)
         return replace(llm, via_fallback=True)
 
-    def _provenance(self, key: ResolvedProvidersKey) -> tuple[ProviderProvenance, ...]:
+    async def _provenance(self, key: ResolvedProvidersKey) -> tuple[ProviderProvenance, ...]:
         role_keys: list[tuple[ProviderRole, ResolvedRoleKey]] = [
             (ProviderRole.LLM, key.llm),
             (ProviderRole.JUDGE_LLM, key.judge_llm),
@@ -169,10 +171,12 @@ class ProviderSelectionResolver:
             role_keys.append((ProviderRole.RERANK, key.rerank))
         if key.decision is not None:
             role_keys.append((ProviderRole.DECISION, key.decision))
-        return tuple(self._role_provenance(role, role_key) for role, role_key in role_keys)
+        return tuple([await self._role_provenance(role, role_key) for role, role_key in role_keys])
 
-    def _role_provenance(self, role: ProviderRole, role_key: ResolvedRoleKey) -> ProviderProvenance:
-        connection = self._connections.get_connection(role_key.connection_id)
+    async def _role_provenance(
+        self, role: ProviderRole, role_key: ResolvedRoleKey
+    ) -> ProviderProvenance:
+        connection = await self._connections.get_connection(role_key.connection_id)
         return ProviderProvenance(
             role=role.value,
             connection_id=role_key.connection_id,

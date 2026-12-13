@@ -15,14 +15,14 @@ MEMGRAPH_VERSION = "3.2.0"
 
 @dataclass
 class _FakeQueryResult:
-    def single(self, *, strict: bool) -> tuple[str]:
+    async def single(self, *, strict: bool) -> tuple[str]:
         assert strict
         return (MEMGRAPH_VERSION,)
 
-    def data(self) -> list[dict[str, str]]:
+    async def data(self) -> list[dict[str, str]]:
         return []
 
-    def consume(self) -> None:
+    async def consume(self) -> None:
         return None
 
 
@@ -30,13 +30,13 @@ class _FakeQueryResult:
 class _FakeSession:
     queries: list[str]
 
-    def __enter__(self) -> "_FakeSession":
+    async def __aenter__(self) -> "_FakeSession":
         return self
 
-    def __exit__(self, *_: object) -> None:
+    async def __aexit__(self, *_: object) -> None:
         return None
 
-    def run(self, query: str) -> _FakeQueryResult:
+    async def run(self, query: str) -> _FakeQueryResult:
         self.queries.append(query)
         return _FakeQueryResult()
 
@@ -60,18 +60,18 @@ class _FakeDriverFactory:
         return driver
 
 
-def test_memgraph_store_reads_the_version_and_creates_its_own_index(
+async def test_memgraph_store_reads_the_version_and_creates_its_own_index(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     driver_factory = _FakeDriverFactory()
-    monkeypatch.setattr("neo4j.GraphDatabase.driver", driver_factory)
+    monkeypatch.setattr("neo4j.AsyncGraphDatabase.driver", driver_factory)
     store = MemgraphGraphStore(uri="bolt://memgraph:7687", user="", password="")
 
-    knowledge_base_ids = store.list_knowledge_base_ids()
+    knowledge_base_ids = await store.list_knowledge_base_ids()
 
     assert store.name is GraphStoreName.MEMGRAPH
     assert knowledge_base_ids == ()
-    assert store.server_version() == MEMGRAPH_VERSION
+    assert await store.server_version() == MEMGRAPH_VERSION
     (driver,) = driver_factory.drivers
     assert driver.auth is None
     assert driver.queries == [

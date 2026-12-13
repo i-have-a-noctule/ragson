@@ -111,7 +111,7 @@ class FakeLanguageModel(LanguageModel):
         return self._model_name
 
     @override
-    def _complete(self, request: CompletionRequest) -> CompletionResult:
+    async def _complete(self, request: CompletionRequest) -> CompletionResult:
         self.calls.append(request.messages)
         self.requests.append(request)
         prompt_content = _prompt_text(request.messages)
@@ -177,6 +177,6 @@ class ScriptedLanguageModel(LanguageModel):
         return self._model_name
 
     @override
-    def _complete(self, request: CompletionRequest) -> CompletionResult:
+    async def _complete(self, request: CompletionRequest) -> CompletionResult:
         self.requests.append(request)
         return CompletionResult(content=self._contents.pop(0), usage=FAKE_USAGE)

@@ -1,14 +1,11 @@
 import asyncio
-import threading
 from collections.abc import Awaitable, Callable, Sequence
 from pathlib import Path
 
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.errors import RagSdkError
-from ragson_sdk.graph_stores.base import GraphStore
-from ragson_sdk.ingestion.pipeline import IngestionPipeline
-from ragson_sdk.lexical_stores.base import LexicalStore
 from ragson_sdk.tracing.base import TracingRuntime
-from ragson_sdk.vector_stores.base import VectorStore
+from ragson_server.application.connections.client_leases import ClientLeases
 from ragson_server.application.connections.schemas import ConnectionKey
 from ragson_server.application.infrastructure.app_data import copy_app_data
 from ragson_server.application.infrastructure.errors import InfrastructureUnavailableError
@@ -24,9 +21,9 @@ from ragson_server.application.infrastructure.schemas import (
 )
 from ragson_server.application.infrastructure.service import InfrastructureConnectionService
 from ragson_server.application.knowledge_bases.bootstrap import bootstrap_knowledge_bases
+from ragson_server.application.knowledge_bases.schemas import IngestionClients
 from ragson_server.application.knowledge_bases.tables import KnowledgeBaseTables
 from ragson_server.application.providers.errors import MissingProviderRoleError
-from ragson_server.application.providers.schemas import ResolvedRoleKey
 from ragson_server.application.testsets.service import seed_testsets
 from ragson_server.config import Settings
 from ragson_server.infrastructure.app_database.errors import AppDatabaseError
@@ -51,9 +48,10 @@ DATABASE_COPY_FAILURES = (RagSdkError, AppDatabaseError, InfrastructureUnavailab
 COPY_ERROR_MAX_CHARACTERS = 200
 # The active vector store is only the default for new indexes: existing indexes stay where they are.
 REINDEXING_KINDS = frozenset({InfrastructureKind.GRAPH_STORE, InfrastructureKind.LEXICAL_STORE})
-DEFAULTS_SWITCH_LOCK = threading.Lock()
+DEFAULTS_SWITCH_LOCK = asyncio.Lock()
 
 KnowledgeBaseReindex = Callable[[], Awaitable[None]]
+CallSettingsReload = Callable[[], Awaitable[None]]
 BackgroundTaskScheduler = Callable[..., None]
 
 
@@ -86,29 +84,26 @@ async def reindex_knowledge_bases(
     *,
     lock: asyncio.Lock,
     settings: Settings,
-    resolve_embedding: Callable[[], ResolvedRoleKey],
-    build_pipeline: Callable[[ResolvedRoleKey], IngestionPipeline],
-    vector_store_provider: Callable[[], VectorStore],
-    graph_store_provider: Callable[[], GraphStore | None],
-    lexical_store_provider: Callable[[], LexicalStore],
+    ingestion_clients: Callable[[ClientLeases], Awaitable[IngestionClients]],
     tables: KnowledgeBaseTables,
     tracing: TracingRuntime,
 ) -> None:
-    async with lock:
+    async with lock, ClientLeases() as leases:
         logger.info("knowledge_base_reindex_started")
         try:
-            embedding_key = resolve_embedding()
-            pipeline = build_pipeline(embedding_key)
-            vector_store = vector_store_provider()
-            graph_store = graph_store_provider()
-            lexical_store = lexical_store_provider()
+            clients = await ingestion_clients(leases)
         except (*BOOTSTRAP_SKIPPING_ERRORS, InfrastructureUnavailableError) as error:
             logger.warning("knowledge_base_reindex_skipped", reason=str(error))
             return
         summary = await bootstrap_knowledge_bases(
-            settings, pipeline, vector_store, graph_store, lexical_store, tables=tables
+            settings,
+            clients.pipeline,
+            clients.vector_store,
+            clients.graph_store,
+            clients.lexical_store,
+            tables=tables,
         )
-        tracing.flush()
+        await run_blocking(BlockingPool.FILES_AND_CPU, tracing.flush)
         logger.info(
             "knowledge_base_reindex_finished",
             ingested=len(summary.ingested),
@@ -122,7 +117,7 @@ def _short_error(error: Exception) -> str:
     return first_line[:COPY_ERROR_MAX_CHARACTERS]
 
 
-def _copy_previous_database(
+async def _copy_previous_database(
     previous_key: ConnectionKey,
     current_key: ConnectionKey,
     *,
@@ -130,9 +125,11 @@ def _copy_previous_database(
     tracker: DatabaseCopyTracker,
 ) -> None:
     try:
-        copy_counts = copy_app_data(
-            factory.app_database(previous_key), factory.app_database(current_key)
-        )
+        async with ClientLeases() as leases:
+            copy_counts = await copy_app_data(
+                await factory.app_database(previous_key, leases),
+                await factory.app_database(current_key, leases),
+            )
     except DATABASE_COPY_FAILURES as error:
         logger.exception(
             "database_copy_failed",
@@ -149,7 +146,7 @@ def _copy_previous_database(
     )
 
 
-def activate_database(
+async def activate_database(
     previous_key: ConnectionKey,
     current_key: ConnectionKey,
     *,
@@ -157,20 +154,22 @@ def activate_database(
     factory: InfrastructureFactory,
     tracker: DatabaseCopyTracker,
     testsets_directory: Path,
+    reload_call_settings: CallSettingsReload,
 ) -> None:
     if copies_data:
-        _copy_previous_database(previous_key, current_key, factory=factory, tracker=tracker)
+        await _copy_previous_database(previous_key, current_key, factory=factory, tracker=tracker)
+    await reload_call_settings()
     try:
-        seeded_testsets = seed_testsets(
-            factory.app_database(current_key).testsets, testsets_directory
-        )
+        async with ClientLeases() as leases:
+            app_database = await factory.app_database(current_key, leases)
+            seeded_testsets = await seed_testsets(app_database.testsets, testsets_directory)
     except DATABASE_COPY_FAILURES:
         logger.exception("testsets_seed_failed", target=current_key.connection_id)
         return
     logger.info("testsets_seeded", count=seeded_testsets, target=current_key.connection_id)
 
 
-def apply_infrastructure_defaults(
+async def apply_infrastructure_defaults(
     request: UpdateInfrastructureDefaultsRequest,
     *,
     connections: InfrastructureConnectionService,
@@ -179,10 +178,11 @@ def apply_infrastructure_defaults(
     tracker: DatabaseCopyTracker,
     testsets_directory: Path,
     reindex: KnowledgeBaseReindex,
+    reload_call_settings: CallSettingsReload,
     schedule: BackgroundTaskScheduler,
 ) -> InfrastructureChange:
-    with DEFAULTS_SWITCH_LOCK:
-        return _apply_infrastructure_defaults(
+    async with DEFAULTS_SWITCH_LOCK:
+        return await _apply_infrastructure_defaults(
             request,
             connections=connections,
             resolver=resolver,
@@ -190,11 +190,12 @@ def apply_infrastructure_defaults(
             tracker=tracker,
             testsets_directory=testsets_directory,
             reindex=reindex,
+            reload_call_settings=reload_call_settings,
             schedule=schedule,
         )
 
 
-def _apply_infrastructure_defaults(
+async def _apply_infrastructure_defaults(
     request: UpdateInfrastructureDefaultsRequest,
     *,
     connections: InfrastructureConnectionService,
@@ -203,17 +204,20 @@ def _apply_infrastructure_defaults(
     tracker: DatabaseCopyTracker,
     testsets_directory: Path,
     reindex: KnowledgeBaseReindex,
+    reload_call_settings: CallSettingsReload,
     schedule: BackgroundTaskScheduler,
 ) -> InfrastructureChange:
     if InfrastructureKind.DATABASE in request.active:
         tracker.ensure_idle()
-    previous_database_key = resolver.resolve_required(InfrastructureKind.DATABASE)
-    side_effects = plan_infrastructure_side_effects(connections.update_defaults(request.active))
+    previous_database_key = await resolver.resolve_required(InfrastructureKind.DATABASE)
+    side_effects = plan_infrastructure_side_effects(
+        await connections.update_defaults(request.active)
+    )
     if side_effects.reindexes_knowledge_bases:
         schedule(reindex)
     copies_database_data = side_effects.database_change is not None and request.copy_database_data
     if side_effects.database_change is not None:
-        current_database_key = resolver.resolve_required(InfrastructureKind.DATABASE)
+        current_database_key = await resolver.resolve_required(InfrastructureKind.DATABASE)
         if copies_database_data:
             tracker.start(previous_database_key.connection_id, current_database_key.connection_id)
         schedule(
@@ -224,9 +228,10 @@ def _apply_infrastructure_defaults(
             factory=factory,
             tracker=tracker,
             testsets_directory=testsets_directory,
+            reload_call_settings=reload_call_settings,
         )
     return InfrastructureChange(
-        defaults=connections.defaults_view(),
+        defaults=await connections.defaults_view(),
         reindex_started=side_effects.reindexes_knowledge_bases,
         database_copy_started=copies_database_data,
     )

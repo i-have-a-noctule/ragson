@@ -48,9 +48,9 @@ class ExpansionEnricher(LanguageModelEnricher):
         self._settings = settings
 
     @override
-    def _enrich(self, request: EnrichmentRequest) -> EnrichmentResult:
+    async def _enrich(self, request: EnrichmentRequest) -> EnrichmentResult:
         search_queries = request.plan.search_queries
-        completion = self._language_model.complete(
+        completion = await self._language_model.complete(
             self.prompt.completion_request(
                 ExpandRequest(queries=search_queries, maximum_terms=self._settings.maximum_terms),
                 temperature=self._temperature,

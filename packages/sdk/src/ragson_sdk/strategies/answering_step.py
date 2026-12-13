@@ -10,7 +10,7 @@ from ragson_sdk.strategies.schemas import RAGQuery, StrategyOutcome
 ANSWER_STEP_NAME = "answer.synthesize"
 
 
-def answer_with(
+async def answer_with(
     answer_generator: AnswerGenerator,
     query: RAGQuery,
     chunks: Sequence[RetrievedChunk],
@@ -18,7 +18,7 @@ def answer_with(
 ) -> StrategyOutcome:
     selected_chunks = tuple(chunks)
     with run.stage(ANSWER_STEP_NAME, input=query.query) as stage:
-        answer = answer_generator.generate(
+        answer = await answer_generator.generate(
             AnswerRequest(question=query.query, chunks=selected_chunks)
         )
         run.add_usage(answer.usage)

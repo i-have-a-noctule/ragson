@@ -1,9 +1,9 @@
-import asyncio
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from functools import partial
 from uuid import uuid4
 
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.errors import ProviderAuthenticationError, RagSdkError
 from ragson_sdk.core.progress import ProgressUpdate
 from ragson_sdk.knowledge.base import KnowledgeBaseLoader
@@ -19,6 +19,7 @@ from ragson_server.agents.testset_generation.schemas import (
     GenerationInput,
     GenerationOutput,
 )
+from ragson_server.application.connections.client_leases import ClientLeases
 from ragson_server.application.jobs.errors import UnknownJobError
 from ragson_server.application.jobs.registry import JobRegistry
 from ragson_server.application.jobs.schemas import JobStatus
@@ -70,7 +71,6 @@ CASE_ID_TEMPLATE = "{knowledge_base_id}-{position:03d}"
 TRACE_TAG = "testset_generation"
 
 
-# Called from the event loop and worker threads, so each update replaces the whole frozen value.
 def _record_progress(generation: TestsetGeneration, update: ProgressUpdate) -> None:
     generation.progress = update
 
@@ -121,6 +121,7 @@ class TestsetGenerationService:
         resolver: ProviderSelectionResolver,
         factory: ProviderFactory,
         testsets: TestsetService,
+        leases: ClientLeases,
         loader: KnowledgeBaseLoader,
         settings: Settings,
         tracing: TracingRuntime,
@@ -129,6 +130,7 @@ class TestsetGenerationService:
         self._resolver = resolver
         self._factory = factory
         self._testsets = testsets
+        self._leases = leases
         self._loader = loader
         self._settings = settings
         self._tracing = tracing
@@ -139,7 +141,7 @@ class TestsetGenerationService:
         except UnknownJobError as error:
             raise UnknownTestsetGenerationError(generation_id=generation_id) from error
 
-    def start(self, request: TestsetGenerationRequest) -> TestsetGeneration:
+    async def start(self, request: TestsetGenerationRequest) -> TestsetGeneration:
         ensure_knowledge_base_exists(request.knowledge_base_id, self._settings)
         case_count = DEPTH_PROFILES[request.depth].case_count
         maximum_cases = self._settings.testset_generation_max_cases
@@ -147,8 +149,8 @@ class TestsetGenerationService:
             raise TestsetGenerationTooLargeError(
                 depth=request.depth, case_count=case_count, maximum_cases=maximum_cases
             )
-        key = self._resolver.resolve_tool_calling_language_model(request.language_model)
-        language_model = self._factory.language_model(key)
+        key = await self._resolver.resolve_tool_calling_language_model(request.language_model)
+        language_model = await self._factory.language_model(key)
         generation = TestsetGeneration(
             generation_id=uuid4().hex,
             knowledge_base_id=request.knowledge_base_id,
@@ -157,7 +159,9 @@ class TestsetGenerationService:
             language_model=ProviderSelection(connection_id=key.connection_id, model=key.model),
             started_at=datetime.now(UTC),
         )
-        self._registry.track(generation, self._run(generation, request, language_model))
+        self._registry.track(
+            generation, self._run(generation, request, language_model, self._leases.fork())
+        )
         logger.info(
             "testset_generation_started",
             generation_id=generation.generation_id,
@@ -169,6 +173,16 @@ class TestsetGenerationService:
         return generation
 
     async def _run(
+        self,
+        generation: TestsetGeneration,
+        request: TestsetGenerationRequest,
+        language_model: LanguageModel,
+        leases: ClientLeases,
+    ) -> None:
+        async with leases:
+            await self._generate(generation, request, language_model)
+
+    async def _generate(
         self,
         generation: TestsetGeneration,
         request: TestsetGenerationRequest,
@@ -208,8 +222,12 @@ class TestsetGenerationService:
         request: TestsetGenerationRequest,
         language_model: LanguageModel,
     ) -> GenerationOutput:
-        bundle = await asyncio.to_thread(
-            load_knowledge_base_bundle, request.knowledge_base_id, self._loader, self._settings
+        bundle = await run_blocking(
+            BlockingPool.FILES_AND_CPU,
+            load_knowledge_base_bundle,
+            request.knowledge_base_id,
+            self._loader,
+            self._settings,
         )
         output = await generate_testset(
             GenerationInput(
@@ -236,8 +254,7 @@ class TestsetGenerationService:
             ProgressUpdate(step=GENERATION_STEP_SAVING, done=0, total=SINGLE_STEP_TOTAL),
         )
         finished_at = datetime.now(UTC)
-        testset = await asyncio.to_thread(
-            self._testsets.create_generated,
+        testset = await self._testsets.create_generated(
             knowledge_base_id=request.knowledge_base_id,
             name=request.name or self._default_name(request.knowledge_base_id, finished_at),
             description=output.plan.summary,

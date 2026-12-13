@@ -66,10 +66,10 @@ class _OpenRouterModelList(BaseModel):
     data: tuple[_OpenRouterModel, ...]
 
 
-def fetch_openrouter_model_ids(
-    *, api_key: str, output_modality: str, timeout_seconds: float
+async def fetch_openrouter_model_ids(
+    http_client: httpx.AsyncClient, *, api_key: str, output_modality: str, timeout_seconds: float
 ) -> list[str]:
-    response = httpx.get(
+    response = await http_client.get(
         OPENROUTER_MODEL_CATALOG_URL,
         params={OUTPUT_MODALITIES_PARAMETER: output_modality},
         headers={"Authorization": f"Bearer {api_key}"},
@@ -102,9 +102,11 @@ def _model_info(model: _OpenRouterCatalogModel) -> OpenRouterModelInfo:
     )
 
 
-def fetch_openrouter_model_catalog(*, timeout_seconds: float) -> tuple[OpenRouterModelInfo, ...]:
+async def fetch_openrouter_model_catalog(
+    http_client: httpx.AsyncClient, *, timeout_seconds: float
+) -> tuple[OpenRouterModelInfo, ...]:
     try:
-        response = httpx.get(
+        response = await http_client.get(
             OPENROUTER_MODEL_CATALOG_URL,
             params={OUTPUT_MODALITIES_PARAMETER: EVERY_OUTPUT_MODALITY},
             timeout=timeout_seconds,

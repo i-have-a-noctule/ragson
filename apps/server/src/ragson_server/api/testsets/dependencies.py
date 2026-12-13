@@ -7,6 +7,7 @@ from ragson_sdk.knowledge.base import KnowledgeBaseLoader
 from ragson_sdk.knowledge.errors import UnknownKnowledgeBaseError
 from ragson_sdk.tracing.base import TracingRuntime
 from ragson_server.api.dependencies import provider_selection_errors_to_http
+from ragson_server.application.connections.client_leases import ClientLeases
 from ragson_server.application.jobs.registry import JobRegistry
 from ragson_server.application.providers.factory import ProviderFactory
 from ragson_server.application.providers.resolution import ProviderSelectionResolver
@@ -20,6 +21,7 @@ from ragson_server.application.testsets.errors import TestsetCaseLimitError
 from ragson_server.application.testsets.service import TestsetService
 from ragson_server.composition import (
     get_app_database,
+    get_client_leases,
     get_knowledge_base_loader,
     get_provider_factory,
     get_provider_selection_resolver,
@@ -61,6 +63,7 @@ def get_testset_generation_service(
     resolver: ProviderSelectionResolver = Depends(get_provider_selection_resolver),
     factory: ProviderFactory = Depends(get_provider_factory),
     testsets: TestsetService = Depends(get_testset_service),
+    leases: ClientLeases = Depends(get_client_leases),
     loader: KnowledgeBaseLoader = Depends(get_knowledge_base_loader),
     settings: Settings = Depends(get_settings),
     tracing: TracingRuntime = Depends(get_tracing),
@@ -70,6 +73,7 @@ def get_testset_generation_service(
         resolver=resolver,
         factory=factory,
         testsets=testsets,
+        leases=leases,
         loader=loader,
         settings=settings,
         tracing=tracing,

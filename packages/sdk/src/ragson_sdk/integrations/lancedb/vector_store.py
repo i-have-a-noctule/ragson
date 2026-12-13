@@ -1,18 +1,19 @@
 # pyright: reportMissingTypeStubs=false, reportUnknownMemberType=false
 # pyright: reportUnknownVariableType=false, reportUnknownArgumentType=false
 # pyright: reportUnknownParameterType=false, reportAttributeAccessIssue=false
+import asyncio
 from collections.abc import Mapping, Sequence
 from contextlib import suppress
 from datetime import timedelta
 from pathlib import Path
-from threading import Lock
 from typing import ClassVar, override
 
 import lancedb
 import pyarrow
-from lancedb.table import Table
+from lancedb import AsyncConnection, AsyncTable
 
 from ragson_sdk.chunks.schemas import Chunk, ConceptFilter
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.schemas import JsonObject
 from ragson_sdk.tracing.base import TracingRuntime
 from ragson_sdk.vector_stores.base import VectorStore
@@ -23,7 +24,7 @@ from ragson_sdk.vector_stores.catalog import (
     manifest_from_json,
     stable_point_id,
 )
-from ragson_sdk.vector_stores.errors import CollectionNotFoundError, VectorStoreOperationError
+from ragson_sdk.vector_stores.errors import CollectionNotFoundError
 from ragson_sdk.vector_stores.records import (
     CONCEPT_PATH_FIELD,
     CONCEPT_TYPE_FIELD,
@@ -74,7 +75,7 @@ CATALOG_SCHEMA = pyarrow.schema(
 
 # Every knowledge base writes to the one catalog of its folder, and LanceDB rejects a compaction
 # that meets another write. One lock for all folders is enough: a catalog write is one small row.
-_catalog_lock = Lock()
+_catalog_lock = asyncio.Lock()
 
 
 def _chunk_schema(dimensions: int) -> pyarrow.Schema:
@@ -127,8 +128,8 @@ def _filter_sql(concept_filter: ConceptFilter) -> str:
     return " AND ".join(conditions)
 
 
-def _replace_rows(table: Table, key_field: str, rows: list[JsonObject]) -> None:
-    (
+async def _replace_rows(table: AsyncTable, key_field: str, rows: list[JsonObject]) -> None:
+    await (
         table.merge_insert(key_field)
         .when_matched_update_all()
         .when_not_matched_insert_all()
@@ -147,34 +148,41 @@ class LanceDbVectorStore(VectorStore):
 
     def __init__(self, *, directory: Path, tracing: TracingRuntime | None = None) -> None:
         super().__init__(tracing=tracing)
-        with self._vendor_errors_wrapped("connect", VectorStoreOperationError):
-            directory.mkdir(parents=True, exist_ok=True)
-            self._connection = lancedb.connect(directory)
-            self._connection.create_table(CATALOG_NAME, schema=CATALOG_SCHEMA, exist_ok=True)
+        self._directory = directory
+        self._connection: AsyncConnection | None = None
 
     @override
-    def _ping(self) -> bool:
-        self._connection.open_table(CATALOG_NAME)
+    async def _connect(self) -> None:
+        await run_blocking(
+            BlockingPool.FILES_AND_CPU, self._directory.mkdir, parents=True, exist_ok=True
+        )
+        self._connection = await lancedb.connect_async(self._directory)
+        await self._connection.create_table(CATALOG_NAME, schema=CATALOG_SCHEMA, exist_ok=True)
+
+    @override
+    async def _ping(self) -> bool:
+        await self._catalog()
         return True
 
     @override
-    def _server_version(self) -> str | None:
+    async def _server_version(self) -> str | None:
         return lancedb.__version__
 
     @override
-    def _close(self) -> None:
-        return None
+    async def _close(self) -> None:
+        if self._connection is not None:
+            self._connection.close()
 
     @override
-    def _upsert(self, request: VectorUpsertRequest) -> None:
+    async def _upsert(self, request: VectorUpsertRequest) -> None:
         dimensions = request.collection_dimensions
         if dimensions is None:
             return
-        table = self._connection.create_table(
+        table = await self._opened_connection.create_table(
             request.collection, schema=_chunk_schema(dimensions), exist_ok=True
         )
         if request.chunks:
-            _replace_rows(
+            await _replace_rows(
                 table,
                 ID_FIELD,
                 [
@@ -185,103 +193,119 @@ class LanceDbVectorStore(VectorStore):
         ends_the_ingestion = request.manifest is not None
         if ends_the_ingestion:
             # Every write page leaves its own small file, and a search reads them all.
-            table.optimize(cleanup_older_than=OLD_VERSION_LIFETIME)
-        if ends_the_ingestion or not self._catalog_rows(request.collection):
-            self._write_catalog_row(request.collection, request.manifest)
+            await table.optimize(cleanup_older_than=OLD_VERSION_LIFETIME)
+        if ends_the_ingestion or not await self._catalog_rows(request.collection):
+            await self._write_catalog_row(request.collection, request.manifest)
 
     @override
-    def _query(self, request: VectorQueryRequest) -> Sequence[VectorMatch]:
+    async def _query(self, request: VectorQueryRequest) -> Sequence[VectorMatch]:
+        table = await self._table(request.collection)
         search = (
-            self._table(request.collection)
-            .search(list(request.vector), vector_column_name=VECTOR_FIELD)
+            table.vector_search(list(request.vector))
+            .column(VECTOR_FIELD)
             .distance_type("cosine")
             .select([CHUNK_FIELD, DISTANCE_FIELD])
             .limit(request.top_k)
         )
         if request.concept_filter is not None:
-            search = search.where(_filter_sql(request.concept_filter), prefilter=True)
+            search = search.where(_filter_sql(request.concept_filter))
         return tuple(
             VectorMatch(chunk=_chunk_from_row(row), cosine_similarity=1.0 - row[DISTANCE_FIELD])
-            for row in search.to_list()
+            for row in await search.to_list()
         )
 
     @override
-    def _fetch(self, request: ChunkFetchRequest) -> tuple[Chunk, ...]:
-        scan = self._table(request.collection).search().select([CHUNK_FIELD])
+    async def _fetch(self, request: ChunkFetchRequest) -> tuple[Chunk, ...]:
+        table = await self._table(request.collection)
+        scan = table.query().select([CHUNK_FIELD])
         if request.concept_paths is not None:
             scan = scan.where(_is_any_of(CONCEPT_PATH_FIELD, request.concept_paths))
-        return tuple(_chunk_from_row(row) for row in scan.to_list())
+        return tuple(_chunk_from_row(row) for row in await scan.to_list())
 
     @override
-    def _fetch_vectors(self, collection: str) -> tuple[StoredVector, ...]:
-        scan = self._table(collection).search().select([CHUNK_FIELD, VECTOR_FIELD])
+    async def _fetch_vectors(self, collection: str) -> tuple[StoredVector, ...]:
+        table = await self._table(collection)
+        scan = table.query().select([CHUNK_FIELD, VECTOR_FIELD])
         return tuple(
             StoredVector(chunk=_chunk_from_row(row), vector=tuple(row[VECTOR_FIELD]))
-            for row in scan.to_list()
+            for row in await scan.to_list()
         )
 
     @override
-    def _vectors_of(self, request: ChunkVectorsRequest) -> tuple[StoredVector, ...]:
+    async def _vectors_of(self, request: ChunkVectorsRequest) -> tuple[StoredVector, ...]:
         point_ids = [stable_point_id(chunk_id) for chunk_id in request.chunk_ids]
-        scan = self._table(request.collection).search().select([CHUNK_FIELD, VECTOR_FIELD])
+        table = await self._table(request.collection)
+        scan = (
+            table.query().select([CHUNK_FIELD, VECTOR_FIELD]).where(_is_any_of(ID_FIELD, point_ids))
+        )
         return tuple(
             StoredVector(chunk=_chunk_from_row(row), vector=tuple(row[VECTOR_FIELD]))
-            for row in scan.where(_is_any_of(ID_FIELD, point_ids)).to_list()
+            for row in await scan.to_list()
         )
 
     @override
-    def _delete_chunks(self, request: ChunkDeletionRequest) -> None:
+    async def _delete_chunks(self, request: ChunkDeletionRequest) -> None:
         point_ids = [stable_point_id(chunk_id) for chunk_id in request.chunk_ids]
-        self._table(request.collection).delete(_is_any_of(ID_FIELD, point_ids))
+        table = await self._table(request.collection)
+        await table.delete(_is_any_of(ID_FIELD, point_ids))
 
     @override
-    def _delete_collection(self, collection: str) -> None:
+    async def _delete_collection(self, collection: str) -> None:
         with suppress(CollectionNotFoundError):
-            self._table(collection)
-            self._connection.drop_table(collection)
-        with _catalog_lock:
-            self._connection.open_table(CATALOG_NAME).delete(
-                _is_any_of(CATALOG_NAME_FIELD, [collection])
-            )
+            await self._table(collection)
+            await self._opened_connection.drop_table(collection)
+        async with _catalog_lock:
+            catalog = await self._catalog()
+            await catalog.delete(_is_any_of(CATALOG_NAME_FIELD, [collection]))
 
     @override
-    def _describe_collection(self, collection: str) -> VectorCollection | None:
+    async def _describe_collection(self, collection: str) -> VectorCollection | None:
+        table = await self._table(collection)
         return VectorCollection(
             name=collection,
-            chunk_count=self._table(collection).count_rows(),
-            manifest=self._read_manifest(collection),
+            chunk_count=await table.count_rows(),
+            manifest=await self._read_manifest(collection),
         )
 
     @override
-    def _read_manifest(self, collection: str) -> CollectionManifest | None:
-        catalog_rows = self._catalog_rows(collection)
+    async def _read_manifest(self, collection: str) -> CollectionManifest | None:
+        catalog_rows = await self._catalog_rows(collection)
         if not catalog_rows:
             raise CollectionNotFoundError(collection=collection)
         return manifest_from_json(collection, catalog_rows[0][CATALOG_MANIFEST_FIELD])
 
     @override
-    def _list_collections(self) -> Sequence[str]:
-        scan = self._connection.open_table(CATALOG_NAME).search().select([CATALOG_NAME_FIELD])
-        return [str(row[CATALOG_NAME_FIELD]) for row in scan.to_list()]
+    async def _list_collections(self) -> Sequence[str]:
+        catalog = await self._catalog()
+        scan = catalog.query().select([CATALOG_NAME_FIELD])
+        return [str(row[CATALOG_NAME_FIELD]) for row in await scan.to_list()]
 
-    def _table(self, collection: str) -> Table:
+    @property
+    def _opened_connection(self) -> AsyncConnection:
+        if self._connection is None:
+            raise RuntimeError("connect() was not awaited")
+        return self._connection
+
+    async def _table(self, collection: str) -> AsyncTable:
         try:
-            return self._connection.open_table(collection)
+            return await self._opened_connection.open_table(collection)
         except ValueError as error:
             raise CollectionNotFoundError(collection=collection) from error
 
-    def _catalog_rows(self, collection: str) -> list[dict[str, object]]:
-        return (
-            self._connection.open_table(CATALOG_NAME)
-            .search()
-            .where(_is_any_of(CATALOG_NAME_FIELD, [collection]))
-            .to_list()
-        )
+    async def _catalog(self) -> AsyncTable:
+        return await self._opened_connection.open_table(CATALOG_NAME)
 
-    def _write_catalog_row(self, collection: str, manifest: CollectionManifest | None) -> None:
-        with _catalog_lock:
-            catalog = self._connection.open_table(CATALOG_NAME)
-            _replace_rows(
+    async def _catalog_rows(self, collection: str) -> list[dict[str, object]]:
+        catalog = await self._catalog()
+        scan = catalog.query().where(_is_any_of(CATALOG_NAME_FIELD, [collection]))
+        return await scan.to_list()
+
+    async def _write_catalog_row(
+        self, collection: str, manifest: CollectionManifest | None
+    ) -> None:
+        async with _catalog_lock:
+            catalog = await self._catalog()
+            await _replace_rows(
                 catalog,
                 CATALOG_NAME_FIELD,
                 [
@@ -291,4 +315,4 @@ class LanceDbVectorStore(VectorStore):
                     }
                 ],
             )
-            catalog.optimize(cleanup_older_than=OLD_VERSION_LIFETIME)
+            await catalog.optimize(cleanup_older_than=OLD_VERSION_LIFETIME)

@@ -1,12 +1,12 @@
-import asyncio
 from collections.abc import Callable
 from datetime import UTC, datetime
-from functools import partial
 
 from pydantic import ValidationError
 
 from ragson_sdk.authoring.schemas import BundleComposerName
 from ragson_sdk.conversion.base import DocumentConverter
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
+from ragson_sdk.core.cancellation import finish_before_cancel
 from ragson_sdk.core.errors import RagSdkError
 from ragson_sdk.core.progress import ignore_progress
 from ragson_sdk.tracing.base import TracingRuntime
@@ -72,11 +72,11 @@ def is_legacy_uploaded(
     )
 
 
-def _composer_and_models(
+async def _composer_and_models(
     stored: DraftOrganiser, knowledge_base_id: str, organisers: OrganiserModelResolver
 ) -> tuple[BundleComposerName, ComposerModels]:
     try:
-        return stored.composer, organisers.models_for(stored)
+        return stored.composer, await organisers.models_for(stored)
     except ORGANISER_UNAVAILABLE_ERRORS as error:
         # A boot must not stop on a provider outage: the local organiser needs no model.
         logger.warning(
@@ -85,10 +85,12 @@ def _composer_and_models(
             composer=stored.composer.value,
             error=str(error),
         )
-        return FALLBACK_COMPOSER, organisers.models_for(DraftOrganiser(composer=FALLBACK_COMPOSER))
+        return FALLBACK_COMPOSER, await organisers.models_for(
+            DraftOrganiser(composer=FALLBACK_COMPOSER)
+        )
 
 
-def rebuild_legacy_knowledge_base(
+async def rebuild_legacy_knowledge_base(
     manifest: UploadManifest,
     *,
     settings: Settings,
@@ -98,13 +100,13 @@ def rebuild_legacy_knowledge_base(
 ) -> None:
     knowledge_base_id = manifest.knowledge_base_id
     paths = upload_paths(knowledge_base_id, settings)
-    remove_directory(paths.draft)
+    await run_blocking(BlockingPool.FILES_AND_CPU, remove_directory, paths.draft)
     stored = DraftOrganiser(
         composer=manifest.composer or FALLBACK_COMPOSER,
         embedding_model=manifest.embedding_model,
         language_model=manifest.language_model,
     )
-    composer_name, models = _composer_and_models(stored, knowledge_base_id, organisers)
+    composer_name, models = await _composer_and_models(stored, knowledge_base_id, organisers)
     draft = KnowledgeBaseDraft(
         knowledge_base_id=knowledge_base_id,
         title=manifest.title,
@@ -114,14 +116,16 @@ def rebuild_legacy_knowledge_base(
         language_model=stored.language_model,
         started_at=datetime.now(UTC),
     )
-    conversions, outcomes = convert_documents(
+    conversions, outcomes = await run_blocking(
+        BlockingPool.FILES_AND_CPU,
+        convert_documents,
         converter,
         paths,
         DraftSources(existing=manifest.documents, new=()),
         settings.knowledge_bases_directory / knowledge_base_id,
         ignore_progress,
     )
-    composition, tree = compose_bundle(
+    composition, tree = await compose_bundle(
         draft,
         paths,
         conversions,
@@ -135,7 +139,9 @@ def rebuild_legacy_knowledge_base(
     draft.files = with_asset_paths(outcomes, composition)
     draft.log = list(composition.bundle.log)
     draft.tree = tree
-    publish_draft_files(draft, settings)
+    await finish_before_cancel(
+        run_blocking(BlockingPool.FILES_AND_CPU, publish_draft_files, draft, settings)
+    )
 
 
 async def migrate_legacy_knowledge_bases(
@@ -153,22 +159,19 @@ async def migrate_legacy_knowledge_bases(
     rebuilt: set[str] = set()
     for knowledge_base_id in available_knowledge_bases(settings.knowledge_bases_directory):
         async with ingest_lock_for(knowledge_base_id):
-            is_rebuilt = await asyncio.to_thread(
-                partial(
-                    _migrate_knowledge_base,
-                    knowledge_base_id,
-                    settings=settings,
-                    converter_of=converter_of,
-                    organisers=organisers,
-                    tracing=tracing,
-                )
+            is_rebuilt = await _migrate_knowledge_base(
+                knowledge_base_id,
+                settings=settings,
+                converter_of=converter_of,
+                organisers=organisers,
+                tracing=tracing,
             )
         if is_rebuilt:
             rebuilt.add(knowledge_base_id)
     return frozenset(rebuilt)
 
 
-def _migrate_knowledge_base(
+async def _migrate_knowledge_base(
     knowledge_base_id: str,
     *,
     settings: Settings,
@@ -180,12 +183,14 @@ def _migrate_knowledge_base(
     try:
         manifest = read_upload_manifest(paths)
         if manifest is None or not is_legacy_uploaded(paths, manifest, settings):
-            _remove_leftover_legacy_files(paths, manifest)
+            await run_blocking(
+                BlockingPool.FILES_AND_CPU, _remove_leftover_legacy_files, paths, manifest
+            )
             return False
-        rebuild_legacy_knowledge_base(
+        await rebuild_legacy_knowledge_base(
             manifest,
             settings=settings,
-            converter=converter_of(),
+            converter=await run_blocking(BlockingPool.FILES_AND_CPU, converter_of),
             organisers=organisers,
             tracing=tracing,
         )
@@ -193,7 +198,7 @@ def _migrate_knowledge_base(
         logger.exception(
             "legacy_knowledge_base_migration_failed", knowledge_base_id=knowledge_base_id
         )
-        remove_directory(paths.draft)
+        await run_blocking(BlockingPool.FILES_AND_CPU, remove_directory, paths.draft)
         return False
     logger.info("legacy_knowledge_base_rebuilt", knowledge_base_id=knowledge_base_id)
     return True

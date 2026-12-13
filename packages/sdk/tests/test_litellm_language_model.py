@@ -18,7 +18,7 @@ class RecordingCompletion:
     def __init__(self) -> None:
         self.calls: list[dict[str, object]] = []
 
-    def __call__(self, **arguments: object) -> SimpleNamespace:
+    async def __call__(self, **arguments: object) -> SimpleNamespace:
         self.calls.append(arguments)
         message = SimpleNamespace(content="Paris", tool_calls=None)
         return SimpleNamespace(
@@ -30,7 +30,7 @@ class RecordingCompletion:
 @pytest.fixture
 def recording_completion(monkeypatch: pytest.MonkeyPatch) -> RecordingCompletion:
     completion = RecordingCompletion()
-    monkeypatch.setattr(get_litellm(), "completion", completion)
+    monkeypatch.setattr(get_litellm(), "acompletion", completion)
     return completion
 
 
@@ -57,41 +57,41 @@ def request(temperature: float | None) -> CompletionRequest:
     )
 
 
-def test_the_request_temperature_reaches_litellm(recording_completion: RecordingCompletion):
-    language_model().complete(request(0.1))
+async def test_the_request_temperature_reaches_litellm(recording_completion: RecordingCompletion):
+    await language_model().complete(request(0.1))
 
     assert recording_completion.calls[0]["temperature"] == 0.1
 
 
-def test_no_temperature_is_sent_when_the_request_has_none(
+async def test_no_temperature_is_sent_when_the_request_has_none(
     recording_completion: RecordingCompletion,
 ):
-    language_model().complete(request(None))
+    await language_model().complete(request(None))
 
     assert "temperature" not in recording_completion.calls[0]
 
 
-def test_a_model_that_refuses_a_temperature_gets_none(
+async def test_a_model_that_refuses_a_temperature_gets_none(
     recording_completion: RecordingCompletion,
 ):
-    language_model(accepts_temperature=False).complete(request(0.1))
+    await language_model(accepts_temperature=False).complete(request(0.1))
 
     assert "temperature" not in recording_completion.calls[0]
 
 
-def test_an_unpriced_model_is_priced_from_the_connection(
+async def test_an_unpriced_model_is_priced_from_the_connection(
     recording_completion: RecordingCompletion,
 ):
-    completion = language_model(
+    completion = await language_model(
         routed_model=UNMAPPED_MODEL, connection_price=GLM_FLASH_PRICE
     ).complete(request(None))
 
     assert completion.usage.cost_usd == pytest.approx(0.00025)
 
 
-def test_an_unpriced_model_without_a_connection_price_has_no_cost(
+async def test_an_unpriced_model_without_a_connection_price_has_no_cost(
     recording_completion: RecordingCompletion,
 ):
-    completion = language_model(routed_model=UNMAPPED_MODEL).complete(request(None))
+    completion = await language_model(routed_model=UNMAPPED_MODEL).complete(request(None))
 
     assert completion.usage.cost_usd is None

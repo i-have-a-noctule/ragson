@@ -1,5 +1,5 @@
+import asyncio
 import random
-import time
 from http import HTTPStatus
 from typing import override
 
@@ -39,6 +39,7 @@ class OpenRouterReranker(Reranker):
     def __init__(
         self,
         *,
+        http_client: httpx.AsyncClient,
         api_key: SecretStr,
         model: str,
         timeout_seconds: float,
@@ -48,6 +49,7 @@ class OpenRouterReranker(Reranker):
         tracing: TracingRuntime | None = None,
     ) -> None:
         super().__init__(tracing=tracing)
+        self._http_client = http_client
         self._api_key = api_key
         self._model = model
         self._timeout_seconds = timeout_seconds
@@ -61,8 +63,8 @@ class OpenRouterReranker(Reranker):
         return self._model
 
     @override
-    def _score(self, request: RerankRequest) -> PassageScoring:
-        response = self._post_with_retries(
+    async def _score(self, request: RerankRequest) -> PassageScoring:
+        response = await self._post_with_retries(
             {
                 "model": self._model,
                 "query": request.query,
@@ -87,13 +89,13 @@ class OpenRouterReranker(Reranker):
             usage=ModelUsage(cost_usd=ranking.usage.cost if ranking.usage else None),
         )
 
-    def _post_with_retries(self, payload: JsonObject) -> httpx.Response:
+    async def _post_with_retries(self, payload: JsonObject) -> httpx.Response:
         jitter = random.Random(self._random_seed)
-        response = self._post(payload)
+        response = await self._post(payload)
         for attempt in range(1, self._call_attempts.current()):
             if response.is_success or not is_transient(response.status_code):
                 break
-            time.sleep(
+            await asyncio.sleep(
                 response_wait_seconds(
                     status_code=response.status_code,
                     headers=response.headers,
@@ -101,7 +103,7 @@ class OpenRouterReranker(Reranker):
                     jitter=jitter,
                 )
             )
-            response = self._post(payload)
+            response = await self._post(payload)
         if response.status_code in AUTHENTICATION_FAILURES:
             raise RerankingAuthenticationError(self._failure_message(response))
         if response.status_code == HTTPStatus.TOO_MANY_REQUESTS:
@@ -110,9 +112,9 @@ class OpenRouterReranker(Reranker):
             raise RerankingFailedError(self._failure_message(response))
         return response
 
-    def _post(self, payload: JsonObject) -> httpx.Response:
+    async def _post(self, payload: JsonObject) -> httpx.Response:
         try:
-            return httpx.post(
+            return await self._http_client.post(
                 self._rerank_url,
                 json=payload,
                 headers={"Authorization": f"Bearer {self._api_key.get_secret_value()}"},

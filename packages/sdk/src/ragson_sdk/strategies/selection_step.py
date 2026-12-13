@@ -14,7 +14,7 @@ SELECTION_STEP_NAME = "select.context"
 DIVERSITY_STEP_NAME = "select.diversity"
 
 
-def select_context(
+async def select_context(
     selectors: Sequence[ContextSelector],
     passages: Sequence[RetrievedChunk],
     top_k: int,
@@ -27,7 +27,7 @@ def select_context(
         selection_result = selector.select(SelectionRequest(passages=remaining))
         selection_results.append(selection_result)
         remaining = selection_result.kept
-    diversified = diversifier.diversified(remaining) if diversifier is not None else ()
+    diversified = await diversifier.diversified(remaining) if diversifier is not None else ()
     expansion = with_parent_text(diversified or remaining)
     return ContextSelection(
         passages=expansion.passages[:top_k],

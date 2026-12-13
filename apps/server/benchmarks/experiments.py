@@ -15,6 +15,7 @@ import sys
 import threading
 import time
 from collections.abc import Sequence
+from contextlib import nullcontext
 from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
@@ -22,9 +23,10 @@ from tempfile import TemporaryDirectory
 from typing import override
 
 from fastapi.testclient import TestClient
-from tests.conftest import build_harness, write_demo_bundle
+from tests.conftest import build_harness, run_to_completion, write_demo_bundle
 from tests.test_api_e2e import make_client
 
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.embeddings.schemas import EmbeddingBatch, EmbeddingInputType
 from ragson_sdk.evaluation.schemas import (
     AnswerJudgment,
@@ -80,76 +82,72 @@ class ProviderLoad:
     """Counts the provider calls in flight; an optional cap queues calls like a rate-limited key."""
 
     def __init__(self) -> None:
-        self._lock = threading.Lock()
-        self._cap: threading.BoundedSemaphore | None = None
+        self._cap: asyncio.Semaphore | None = None
         self._in_flight = 0
         self.peak_in_flight = 0
 
     def reset(self, *, cap: int) -> None:
-        self._cap = threading.BoundedSemaphore(cap) if cap else None
+        self._cap = asyncio.Semaphore(cap) if cap else None
         self._in_flight = 0
         self.peak_in_flight = 0
 
-    def call(self, median_ms: float, sigma: float) -> None:
-        cap = self._cap
-        if cap is not None:
-            cap.acquire()
-        with self._lock:
+    async def call(self, median_ms: float, sigma: float) -> None:
+        async with self._cap or nullcontext():
             self._in_flight += 1
             self.peak_in_flight = max(self.peak_in_flight, self._in_flight)
-        try:
-            sleep_around(median_ms, sigma)
-        finally:
-            with self._lock:
+            try:
+                await asyncio.sleep(seconds_around(median_ms, sigma))
+            finally:
                 self._in_flight -= 1
-            if cap is not None:
-                cap.release()
 
 
 PROVIDER_LOAD = ProviderLoad()
-LOCAL_DEVICE_LOCK = threading.Lock()
 
 
-def sleep_around(median_ms: float, sigma: float) -> None:
-    time.sleep(random.lognormvariate(math.log(median_ms), sigma) / MILLISECONDS_PER_SECOND)
+def seconds_around(median_ms: float, sigma: float) -> float:
+    return random.lognormvariate(math.log(median_ms), sigma) / MILLISECONDS_PER_SECOND
 
 
 class SlowLanguageModel(FakeLanguageModel):
     @override
-    def _complete(self, request: CompletionRequest) -> CompletionResult:
-        PROVIDER_LOAD.call(LANGUAGE_MODEL_MEDIAN_MS, LANGUAGE_MODEL_SIGMA)
-        return super()._complete(request)
+    async def _complete(self, request: CompletionRequest) -> CompletionResult:
+        await PROVIDER_LOAD.call(LANGUAGE_MODEL_MEDIAN_MS, LANGUAGE_MODEL_SIGMA)
+        return await super()._complete(request)
 
 
 class SlowEmbeddingModel(FakeEmbeddingModel):
     @override
-    def _embed_batch(
+    async def _embed_batch(
         self, texts: tuple[str, ...], input_type: EmbeddingInputType
     ) -> EmbeddingBatch:
-        PROVIDER_LOAD.call(EMBEDDING_MEDIAN_MS, EMBEDDING_SIGMA)
-        return super()._embed_batch(texts, input_type)
+        await PROVIDER_LOAD.call(EMBEDDING_MEDIAN_MS, EMBEDDING_SIGMA)
+        return await super()._embed_batch(texts, input_type)
 
 
 class SlowVectorStore(FakeVectorStore):
     @override
-    def _query(self, request: VectorQueryRequest) -> Sequence[VectorMatch]:
-        sleep_around(VECTOR_QUERY_MEDIAN_MS, VECTOR_QUERY_SIGMA)
-        return super()._query(request)
+    async def _query(self, request: VectorQueryRequest) -> Sequence[VectorMatch]:
+        await asyncio.sleep(seconds_around(VECTOR_QUERY_MEDIAN_MS, VECTOR_QUERY_SIGMA))
+        return await super()._query(request)
 
 
 class SlowAnswerJudge(fake_evaluation.FakeAnswerJudge):
     @override
-    def _judge(self, request: AnswerJudgmentRequest) -> AnswerJudgment:
-        PROVIDER_LOAD.call(LANGUAGE_MODEL_MEDIAN_MS, LANGUAGE_MODEL_SIGMA)
-        return super()._judge(request)
+    async def _judge(self, request: AnswerJudgmentRequest) -> AnswerJudgment:
+        await PROVIDER_LOAD.call(LANGUAGE_MODEL_MEDIAN_MS, LANGUAGE_MODEL_SIGMA)
+        return await super()._judge(request)
 
 
 class SlowHallucinationDetector(fake_evaluation.FakeHallucinationDetector):
     @override
-    def _detect(self, request: HallucinationDetectionRequest) -> Sequence[FlaggedSpan]:
-        with LOCAL_DEVICE_LOCK:
-            sleep_around(HALLUCINATION_DETECTOR_MEDIAN_MS, HALLUCINATION_DETECTOR_SIGMA)
-        return super()._detect(request)
+    async def _detect(self, request: HallucinationDetectionRequest) -> Sequence[FlaggedSpan]:
+        # The real detector has one thread too, so its answers queue here in the same way.
+        await run_blocking(
+            BlockingPool.LOCAL_MODEL,
+            time.sleep,
+            seconds_around(HALLUCINATION_DETECTOR_MEDIAN_MS, HALLUCINATION_DETECTOR_SIGMA),
+        )
+        return await super()._detect(request)
 
 
 class ExperimentProbe:
@@ -254,7 +252,7 @@ def with_one_provider_connection(batch: BatchExecution) -> BatchExecution:
     )
 
 
-def same_batch_for_every_selection(
+async def same_batch_for_every_selection(
     batch: BatchExecution,
     _selections: ProviderSelections,
     _vector_store_connection_id: str | None,
@@ -359,12 +357,11 @@ def run_scenario(arguments: argparse.Namespace) -> dict[str, object]:
             vector_store=SlowVectorStore(),
             language_model=SlowLanguageModel(),
             judge_language_model=SlowLanguageModel(model_name="fake-judge"),
-            experiment_worker_threads=arguments.worker_threads,
             provider_max_concurrent_runs_per_connection=arguments.connection_limit,
         )
         harness.answer_judge = SlowAnswerJudge()
         client, _ = make_client(scratch_path, harness=harness)
-        bench_batch = with_one_provider_connection(harness.batch_execution)
+        bench_batch = with_one_provider_connection(run_to_completion(harness.batch_execution()))
         client.app.dependency_overrides[get_execution_for_selections] = lambda: partial(
             same_batch_for_every_selection, bench_batch
         )
@@ -387,7 +384,6 @@ def run_scenario(arguments: argparse.Namespace) -> dict[str, object]:
         "contenders": len(arguments.contenders),
         "parallel_experiments": arguments.parallel_experiments,
         "max_concurrent_runs": experiments[0].execution_tuning.max_concurrent_runs,
-        "worker_threads": arguments.worker_threads,
         "connection_limit": arguments.connection_limit,
         "provider_limit": arguments.provider_limit,
         "statuses": sorted(experiment.status.value for experiment in experiments),
@@ -425,7 +421,6 @@ def parsed_arguments() -> argparse.Namespace:
         default=None,
         help="Sent in the request; omit it to use the server default.",
     )
-    parser.add_argument("--worker-threads", type=int, default=64)
     parser.add_argument(
         "--connection-limit",
         type=int,

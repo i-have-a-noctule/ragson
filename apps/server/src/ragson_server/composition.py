@@ -2,16 +2,17 @@ import asyncio
 import secrets
 import shutil
 import sys
-import threading
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager, suppress
 from dataclasses import replace
 from datetime import timedelta
 from functools import lru_cache, partial
+from inspect import isawaitable
 from pathlib import Path
 from typing import TypeVar
 
-from fastapi import FastAPI, Request
+import httpx
+from fastapi import Depends, FastAPI, Request
 
 from ragson_sdk.authoring.validation import BundleValidator
 from ragson_sdk.authoring.validators.okflint_cli import OKFLintBundleValidator
@@ -21,9 +22,9 @@ from ragson_sdk.conversion.converters.image_notice import ImageNoticeConverter
 from ragson_sdk.conversion.converters.passthrough import PassthroughConverter
 from ragson_sdk.conversion.converters.routing import RoutingDocumentConverter
 from ragson_sdk.conversion.schemas import DocumentFormat
+from ragson_sdk.core.blocking import BlockingPool, run_blocking, shutdown_blocking_pools
 from ragson_sdk.core.call_attempts import CallAttempts
 from ragson_sdk.core.errors import RagSdkError
-from ragson_sdk.core.progress import ProgressUpdate
 from ragson_sdk.evaluation.base import AnswerJudge, CustomEvaluator, HallucinationDetector
 from ragson_sdk.evaluation.evaluators.answer_evaluator import AnswerEvaluator
 from ragson_sdk.evaluation.evaluators.decision_answer_judge import DecisionAnswerJudge
@@ -33,7 +34,7 @@ from ragson_sdk.ingestion.chunk_contexts import ChunkContextWriter
 from ragson_sdk.ingestion.errors import ChunkContextModelMissingError
 from ragson_sdk.ingestion.pipeline import IngestionPipeline
 from ragson_sdk.ingestion.schemas import IngestionConfig
-from ragson_sdk.integrations.litellm.runtime import configure_litellm_runtime
+from ragson_sdk.integrations.litellm.runtime import close_litellm_clients, configure_litellm_runtime
 from ragson_sdk.integrations.litellm.schemas import LiteLLMRuntimeConfig
 from ragson_sdk.knowledge.base import KnowledgeBaseLoader
 from ragson_sdk.knowledge.okf_loader import OKFKnowledgeBaseLoader
@@ -49,6 +50,7 @@ from ragson_server.application.auth.setup_token import (
     SetupTokenHolder,
     setup_banner,
 )
+from ragson_server.application.connections.client_leases import ClientLeases
 from ragson_server.application.connections.schemas import SecretRotationReport
 from ragson_server.application.evaluation.factory import AnswerEvaluatorFactory
 from ragson_server.application.execution.tuning import ExecutionTuning
@@ -58,7 +60,7 @@ from ragson_server.application.indexes.chunk_contexts import AppDatabaseChunkCon
 from ragson_server.application.indexes.registry import IndexBuildRegistry
 from ragson_server.application.indexes.resume import IndexBuildResumption, resume_index_builds
 from ragson_server.application.indexes.schemas import IndexBuildBatching
-from ragson_server.application.indexes.stores import VectorStoreTargets
+from ragson_server.application.indexes.stores import VectorStoreTarget, VectorStoreTargets
 from ragson_server.application.infrastructure.connection_testing import (
     probe_read_only_infrastructure_connections,
 )
@@ -77,7 +79,7 @@ from ragson_server.application.infrastructure.switching import (
     reindex_knowledge_bases,
 )
 from ragson_server.application.jobs.registry import JobRegistry
-from ragson_server.application.jobs.runtime import ExperimentRuntime
+from ragson_server.application.jobs.runtime import ConnectionGates
 from ragson_server.application.jobs.schemas import BatchExecution, Experiment
 from ragson_server.application.knowledge_base_drafts.legacy_layout import (
     migrate_legacy_knowledge_bases,
@@ -89,6 +91,7 @@ from ragson_server.application.knowledge_bases.bootstrap import bootstrap_knowle
 from ragson_server.application.knowledge_bases.errors import KnowledgeBaseBootstrapStoppedError
 from ragson_server.application.knowledge_bases.lexical_migration import migrate_lexical_collections
 from ragson_server.application.knowledge_bases.registry import KnowledgeBaseBootstrapTracker
+from ragson_server.application.knowledge_bases.schemas import IngestionClients
 from ragson_server.application.knowledge_bases.service import text_language_of
 from ragson_server.application.knowledge_bases.tables import KnowledgeBaseTables
 from ragson_server.application.providers.adapters.registry import provider_adapter_for
@@ -125,11 +128,10 @@ from ragson_server.application.testsets.service import retire_seed_testsets, see
 from ragson_server.config import Settings, read_provider_environment
 from ragson_server.infrastructure.app_database.base import (
     AppDatabase,
-    AppSettingStore,
-    ChunkContextStore,
+    AppDatabaseOpener,
     ExperimentStore,
-    IndexBuildResumeStore,
 )
+from ragson_server.infrastructure.auth.base import AdminAccountStore
 from ragson_server.infrastructure.auth.errors import AdminAccountStoreError
 from ragson_server.infrastructure.auth.password_hasher import BcryptPasswordHasher
 from ragson_server.infrastructure.auth.session_tokens import (
@@ -167,7 +169,6 @@ MODEL_CATALOG_TIMEOUT_SECONDS = 10.0
 
 LOCAL_MODEL_MARKERS_DIRECTORY = "local_models"
 OKFLINT_EXECUTABLE = "okflint"
-CACHED_DEPENDENCY_SETS = 32
 BOOTSTRAP_GRACEFUL_STOP_TIMEOUT_SECONDS = 10.0
 INDEX_BUILD_GRACEFUL_STOP_TIMEOUT_SECONDS = 10.0
 SESSION_SIGNING_KEY_ENCODING = "utf-8"
@@ -190,6 +191,11 @@ def get_local_model_manager() -> LocalModelManager:
         marker_directory=settings.provider_connections_database_path.parent
         / LOCAL_MODEL_MARKERS_DIRECTORY
     )
+
+
+@lru_cache
+def get_http_client() -> httpx.AsyncClient:
+    return httpx.AsyncClient()
 
 
 @lru_cache
@@ -221,9 +227,14 @@ def _session_signing_key(settings: Settings) -> bytes:
     )
 
 
-def build_admin_auth_service(settings: Settings) -> AdminAuthService:
+@lru_cache
+def get_admin_account_store() -> AdminAccountStore:
+    return SQLiteAdminAccountStore(database_path=get_settings().provider_connections_database_path)
+
+
+def build_admin_auth_service(settings: Settings, store: AdminAccountStore) -> AdminAuthService:
     return AdminAuthService(
-        store=SQLiteAdminAccountStore(database_path=settings.provider_connections_database_path),
+        store=store,
         hasher=BcryptPasswordHasher(),
         tokens=SessionTokenCodec(
             signing_key=_session_signing_key(settings),
@@ -235,7 +246,7 @@ def build_admin_auth_service(settings: Settings) -> AdminAuthService:
 
 @lru_cache
 def get_admin_auth_service() -> AdminAuthService:
-    return build_admin_auth_service(get_settings())
+    return build_admin_auth_service(get_settings(), get_admin_account_store())
 
 
 def get_admin_setup(request: Request) -> SetupTokenHolder:
@@ -246,6 +257,7 @@ def get_admin_setup(request: Request) -> SetupTokenHolder:
 def openrouter_catalog_cache() -> OpenRouterCatalogCache:
     settings = get_settings()
     return OpenRouterCatalogCache(
+        http_client=get_http_client(),
         refresh_after=timedelta(hours=settings.model_catalog_refresh_hours),
         retry_after=MODEL_CATALOG_RETRY_AFTER,
         timeout_seconds=MODEL_CATALOG_TIMEOUT_SECONDS,
@@ -257,6 +269,7 @@ def openrouter_catalog_cache() -> OpenRouterCatalogCache:
 def vercel_ai_gateway_catalog_cache() -> VercelAIGatewayCatalogCache:
     settings = get_settings()
     return VercelAIGatewayCatalogCache(
+        http_client=get_http_client(),
         refresh_after=timedelta(hours=settings.model_catalog_refresh_hours),
         retry_after=MODEL_CATALOG_RETRY_AFTER,
         timeout_seconds=MODEL_CATALOG_TIMEOUT_SECONDS,
@@ -285,18 +298,14 @@ def get_provider_connection_service() -> ProviderConnectionService:
 @lru_cache
 def get_model_call_settings_service() -> ModelCallSettingsService:
     return ModelCallSettingsService(
-        setting_store=_app_setting_store,
+        open_app_database=open_app_database,
         default_attempts_per_call=get_settings().provider_max_attempts,
     )
 
 
 @lru_cache
 def get_generation_settings_service() -> GenerationSettingsService:
-    return GenerationSettingsService(setting_store=_app_setting_store)
-
-
-def _app_setting_store() -> AppSettingStore:
-    return get_app_database().app_settings
+    return GenerationSettingsService(open_app_database=open_app_database)
 
 
 @lru_cache
@@ -307,6 +316,7 @@ def get_provider_factory() -> ProviderFactory:
         tracing=get_tracing(),
         settings=get_settings(),
         call_attempts=CallAttempts(default=get_model_call_settings_service().attempts_per_call),
+        http_client=get_http_client(),
     )
 
 
@@ -360,57 +370,69 @@ def get_infrastructure_factory() -> InfrastructureFactory:
     )
 
 
-def get_vector_store() -> VectorStore:
-    vector_store_key = get_infrastructure_resolver().resolve_required(
+async def get_client_leases() -> AsyncIterator[ClientLeases]:
+    async with ClientLeases() as leases:
+        yield leases
+
+
+async def get_vector_store(leases: ClientLeases = Depends(get_client_leases)) -> VectorStore:
+    vector_store_key = await get_infrastructure_resolver().resolve_required(
         InfrastructureKind.VECTOR_STORE
     )
-    return get_infrastructure_factory().vector_store(vector_store_key)
+    return await get_infrastructure_factory().vector_store(vector_store_key, leases)
 
 
-def get_vector_store_targets() -> VectorStoreTargets:
+def get_vector_store_targets(
+    leases: ClientLeases = Depends(get_client_leases),
+) -> VectorStoreTargets:
     return VectorStoreTargets(
         connections=get_infrastructure_connection_service(),
         factory=get_infrastructure_factory(),
         resolver=get_infrastructure_resolver(),
+        leases=leases,
     )
 
 
-def get_graph_store() -> GraphStore | None:
-    graph_store_key = get_infrastructure_resolver().resolve(InfrastructureKind.GRAPH_STORE)
-    return get_infrastructure_factory().graph_store(graph_store_key)
+async def get_graph_store(
+    leases: ClientLeases = Depends(get_client_leases),
+) -> GraphStore | None:
+    graph_store_key = await get_infrastructure_resolver().resolve(InfrastructureKind.GRAPH_STORE)
+    return await get_infrastructure_factory().graph_store(graph_store_key, leases)
 
 
-def get_lexical_store() -> LexicalStore:
-    lexical_store_key = get_infrastructure_resolver().resolve_required(
+async def get_lexical_store(leases: ClientLeases = Depends(get_client_leases)) -> LexicalStore:
+    lexical_store_key = await get_infrastructure_resolver().resolve_required(
         InfrastructureKind.LEXICAL_STORE
     )
-    return get_infrastructure_factory().lexical_store(lexical_store_key)
+    return await get_infrastructure_factory().lexical_store(lexical_store_key, leases)
 
 
-def get_app_database() -> AppDatabase:
-    database_key = get_infrastructure_resolver().resolve_required(InfrastructureKind.DATABASE)
-    return get_infrastructure_factory().app_database(database_key)
+async def get_app_database(leases: ClientLeases = Depends(get_client_leases)) -> AppDatabase:
+    database_key = await get_infrastructure_resolver().resolve_required(InfrastructureKind.DATABASE)
+    return await get_infrastructure_factory().app_database(database_key, leases)
 
 
-def get_experiment_store() -> ExperimentStore:
-    return get_app_database().experiments
+@asynccontextmanager
+async def open_app_database() -> AsyncIterator[AppDatabase]:
+    async with ClientLeases() as leases:
+        yield await get_app_database(leases)
 
 
-def get_index_build_resume_store() -> IndexBuildResumeStore:
-    return get_app_database().index_builds
+def get_app_database_opener() -> AppDatabaseOpener:
+    return open_app_database
 
 
-def get_chunk_context_store() -> ChunkContextStore:
-    return get_app_database().chunk_contexts
+def get_experiment_store(app_database: AppDatabase = Depends(get_app_database)) -> ExperimentStore:
+    return app_database.experiments
 
 
-def get_chunk_context_language_model() -> LanguageModel:
+async def get_chunk_context_language_model() -> LanguageModel:
     """Resolved when a build needs it, so a new default in Models reaches the next build."""
     try:
-        model_key = get_provider_selection_resolver().resolve_chunk_context_llm()
+        model_key = await get_provider_selection_resolver().resolve_chunk_context_llm()
     except (MissingProviderRoleError, *BROKEN_DEFAULT_ERRORS) as error:
         raise ChunkContextModelMissingError() from error
-    return get_provider_factory().language_model(model_key)
+    return await get_provider_factory().language_model(model_key)
 
 
 def get_execution_tuning() -> ExecutionTuning:
@@ -423,12 +445,14 @@ def get_execution_tuning() -> ExecutionTuning:
     )
 
 
-def get_active_infrastructure_key() -> ResolvedInfrastructureKey:
-    return get_infrastructure_resolver().resolve_strategy_key()
+async def get_active_infrastructure_key() -> ResolvedInfrastructureKey:
+    return await get_infrastructure_resolver().resolve_strategy_key()
 
 
-def get_stores_used() -> tuple[StoreProvenance, ...]:
-    return get_infrastructure_resolver().stores_used(get_infrastructure_factory().server_version_of)
+async def get_stores_used() -> tuple[StoreProvenance, ...]:
+    return await get_infrastructure_resolver().stores_used(
+        get_infrastructure_factory().server_version_of
+    )
 
 
 @lru_cache
@@ -489,45 +513,58 @@ def get_strategy_factory() -> StrategyFactory:
     )
 
 
-@lru_cache(maxsize=CACHED_DEPENDENCY_SETS)
-def _strategy_components_for_key(
-    providers_key: ResolvedProvidersKey, infrastructure_key: ResolvedInfrastructureKey
+async def _strategy_components_for_key(
+    providers_key: ResolvedProvidersKey,
+    infrastructure_key: ResolvedInfrastructureKey,
+    leases: ClientLeases,
 ) -> StrategyComponents:
     provider_factory = get_provider_factory()
     infrastructure_factory = get_infrastructure_factory()
     return StrategyComponents(
-        language_model=provider_factory.language_model(providers_key.llm),
-        judge_language_model=provider_factory.language_model(providers_key.judge_llm),
-        enrichment_language_model=provider_factory.language_model(providers_key.enrichment_llm),
-        embedding_model=provider_factory.embedding_model(providers_key.embedding),
+        language_model=await provider_factory.language_model(providers_key.llm),
+        judge_language_model=await provider_factory.language_model(providers_key.judge_llm),
+        enrichment_language_model=await provider_factory.language_model(
+            providers_key.enrichment_llm
+        ),
+        embedding_model=await provider_factory.embedding_model(providers_key.embedding),
         reranker=(
-            provider_factory.reranker(providers_key.rerank)
+            await provider_factory.reranker(providers_key.rerank)
             if providers_key.rerank is not None
             else None
         ),
         decision_reranker=(
-            provider_factory.decision_reranker(providers_key.decision)
+            await provider_factory.decision_reranker(providers_key.decision)
             if providers_key.decision is not None
             else None
         ),
-        evidence_judge_reranker=provider_factory.evidence_judge_reranker(providers_key.judge_llm),
-        vector_store=infrastructure_factory.vector_store(infrastructure_key.vector_store),
-        graph_store=infrastructure_factory.graph_store(infrastructure_key.graph_store),
-        lexical_store=infrastructure_factory.lexical_store(infrastructure_key.lexical_store),
+        evidence_judge_reranker=await provider_factory.evidence_judge_reranker(
+            providers_key.judge_llm
+        ),
+        vector_store=await infrastructure_factory.vector_store(
+            infrastructure_key.vector_store, leases
+        ),
+        graph_store=await infrastructure_factory.graph_store(
+            infrastructure_key.graph_store, leases
+        ),
+        lexical_store=await infrastructure_factory.lexical_store(
+            infrastructure_key.lexical_store, leases
+        ),
         vector_store_connection_id=infrastructure_key.vector_store.connection_id,
         decision_model=(
-            provider_factory.decision_model(providers_key.decision)
+            await provider_factory.decision_model(providers_key.decision)
             if providers_key.decision is not None
             else None
         ),
     )
 
 
-def get_strategy_components(
-    resolved: ResolvedProviders, infrastructure_key: ResolvedInfrastructureKey | None = None
+async def get_strategy_components(
+    resolved: ResolvedProviders,
+    infrastructure_key: ResolvedInfrastructureKey | None,
+    leases: ClientLeases,
 ) -> StrategyComponents:
-    components = _strategy_components_for_key(
-        resolved.key, infrastructure_key or get_active_infrastructure_key()
+    components = await _strategy_components_for_key(
+        resolved.key, infrastructure_key or await get_active_infrastructure_key(), leases
     )
     return replace(components, provenance=resolved.provenance)
 
@@ -543,24 +580,26 @@ def get_hallucination_detector() -> HallucinationDetector:
     )
 
 
-def get_answer_judge(decision_key: ResolvedRoleKey | None) -> AnswerJudge | None:
+async def get_answer_judge(decision_key: ResolvedRoleKey | None) -> AnswerJudge | None:
     if decision_key is None:
         return None
     return DecisionAnswerJudge(
-        decision_model=get_provider_factory().decision_model(decision_key), tracing=get_tracing()
+        decision_model=await get_provider_factory().decision_model(decision_key),
+        tracing=get_tracing(),
     )
 
 
-def get_custom_evaluator(decision_key: ResolvedRoleKey | None) -> CustomEvaluator | None:
+async def get_custom_evaluator(decision_key: ResolvedRoleKey | None) -> CustomEvaluator | None:
     if decision_key is None:
         return None
     return DecisionCustomEvaluator(
-        decision_model=get_provider_factory().decision_model(decision_key), tracing=get_tracing()
+        decision_model=await get_provider_factory().decision_model(decision_key),
+        tracing=get_tracing(),
     )
 
 
-def get_default_answer_judge() -> AnswerJudge | None:
-    return get_answer_judge(get_provider_selection_resolver().resolve_decision(None))
+async def get_default_answer_judge() -> AnswerJudge | None:
+    return await get_answer_judge(await get_provider_selection_resolver().resolve_decision(None))
 
 
 @lru_cache
@@ -572,53 +611,56 @@ def get_answer_evaluator_factory() -> AnswerEvaluatorFactory:
     )
 
 
-@lru_cache(maxsize=CACHED_DEPENDENCY_SETS)
-def _answer_evaluator_for_keys(
-    embedding_key: ResolvedRoleKey, decision_key: ResolvedRoleKey | None
-) -> AnswerEvaluator:
-    return get_answer_evaluator_factory().evaluator(
-        embedding_model=get_provider_factory().embedding_model(embedding_key),
-        judge=get_answer_judge(decision_key),
+async def get_answer_evaluator(resolved: ResolvedProviders) -> AnswerEvaluator:
+    # The first call imports torch for the hallucination detector, which takes seconds.
+    evaluator_factory = await run_blocking(BlockingPool.FILES_AND_CPU, get_answer_evaluator_factory)
+    return evaluator_factory.evaluator(
+        embedding_model=await get_provider_factory().embedding_model(resolved.key.embedding),
+        judge=await get_answer_judge(resolved.key.decision),
     )
 
 
-def get_answer_evaluator(resolved: ResolvedProviders) -> AnswerEvaluator:
-    return _answer_evaluator_for_keys(resolved.key.embedding, resolved.key.decision)
-
-
-def get_batch_execution(
+async def get_batch_execution(
     resolved: ResolvedProviders,
-    infrastructure_key: ResolvedInfrastructureKey | None = None,
-    vector_store: StoreProvenance | None = None,
+    infrastructure_key: ResolvedInfrastructureKey,
+    vector_store: StoreProvenance,
+    leases: ClientLeases,
 ) -> BatchExecution:
     return BatchExecution(
         strategy_factory=get_strategy_factory(),
-        components=get_strategy_components(resolved, infrastructure_key),
-        evaluator=get_answer_evaluator(resolved),
+        components=await get_strategy_components(resolved, infrastructure_key, leases),
+        evaluator=await get_answer_evaluator(resolved),
         tracing=get_tracing(),
         correctness_judge_configured=resolved.key.decision is not None,
         execution_tuning=get_execution_tuning(),
         vector_store=vector_store,
-        custom_evaluator=get_custom_evaluator(resolved.key.decision),
+        custom_evaluator=await get_custom_evaluator(resolved.key.decision),
     )
 
 
-@lru_cache(maxsize=CACHED_DEPENDENCY_SETS)
-def get_ingestion_pipeline(
-    embedding_key: ResolvedRoleKey, infrastructure_key: ResolvedInfrastructureKey
+async def get_ingestion_pipeline(
+    embedding_key: ResolvedRoleKey,
+    infrastructure_key: ResolvedInfrastructureKey,
+    leases: ClientLeases,
 ) -> IngestionPipeline:
     settings = get_settings()
-    embedding_connection = get_provider_connection_service().get_connection(
+    embedding_connection = await get_provider_connection_service().get_connection(
         embedding_key.connection_id
     )
     infrastructure_factory = get_infrastructure_factory()
     provider_factory = get_provider_factory()
     return IngestionPipeline(
         loader=get_knowledge_base_loader(),
-        embedding_model=provider_factory.embedding_model(embedding_key),
-        vector_store=infrastructure_factory.vector_store(infrastructure_key.vector_store),
-        graph_store=infrastructure_factory.graph_store(infrastructure_key.graph_store),
-        lexical_store=infrastructure_factory.lexical_store(infrastructure_key.lexical_store),
+        embedding_model=await provider_factory.embedding_model(embedding_key),
+        vector_store=await infrastructure_factory.vector_store(
+            infrastructure_key.vector_store, leases
+        ),
+        graph_store=await infrastructure_factory.graph_store(
+            infrastructure_key.graph_store, leases
+        ),
+        lexical_store=await infrastructure_factory.lexical_store(
+            infrastructure_key.lexical_store, leases
+        ),
         text_language_of=partial(text_language_of, settings=settings),
         config=IngestionConfig(
             knowledge_bases_directory=settings.knowledge_bases_directory,
@@ -631,11 +673,11 @@ def get_ingestion_pipeline(
             batch_min_chunks=settings.embedding_batch_min_chunks,
             batch_poll_interval_seconds=settings.embedding_batch_poll_interval_seconds,
         ),
-        embedding_batch_client=provider_factory.embedding_batch_client(embedding_key),
-        checkpoints=AppDatabaseEmbeddingBatchCheckpoints(resume_store=get_index_build_resume_store),
+        embedding_batch_client=await provider_factory.embedding_batch_client(embedding_key),
+        checkpoints=AppDatabaseEmbeddingBatchCheckpoints(open_app_database=open_app_database),
         chunk_context_writer=ChunkContextWriter(
             language_model=get_chunk_context_language_model,
-            cache=AppDatabaseChunkContextCache(context_store=get_chunk_context_store),
+            cache=AppDatabaseChunkContextCache(open_app_database=open_app_database),
             tracing=get_tracing(),
         ),
         vector_store_connection_id=infrastructure_key.vector_store.connection_id,
@@ -643,16 +685,23 @@ def get_ingestion_pipeline(
     )
 
 
-def get_active_ingestion_pipeline(embedding_key: ResolvedRoleKey) -> IngestionPipeline:
-    return get_ingestion_pipeline(embedding_key, get_active_infrastructure_key())
+async def get_ingestion_clients(leases: ClientLeases) -> IngestionClients:
+    embedding_key = await get_provider_selection_resolver().resolve_embedding(None)
+    infrastructure_key = await get_active_infrastructure_key()
+    return IngestionClients(
+        pipeline=await get_ingestion_pipeline(embedding_key, infrastructure_key, leases),
+        vector_store=await get_vector_store(leases),
+        graph_store=await get_graph_store(leases),
+        lexical_store=await get_lexical_store(leases),
+    )
 
 
 def get_experiments_registry(request: Request) -> JobRegistry[Experiment]:
     return request.app.state.experiments
 
 
-def get_experiment_runtime(request: Request) -> ExperimentRuntime:
-    return request.app.state.experiment_runtime
+def get_connection_gates(request: Request) -> ConnectionGates:
+    return request.app.state.connection_gates
 
 
 def get_testset_generations_registry(request: Request) -> JobRegistry[TestsetGeneration]:
@@ -663,7 +712,7 @@ def get_index_build_registry(request: Request) -> IndexBuildRegistry:
     return request.app.state.index_builds
 
 
-def get_index_build_stop_requested(request: Request) -> threading.Event:
+def get_index_build_stop_requested(request: Request) -> asyncio.Event:
     return request.app.state.index_build_stop_requested
 
 
@@ -695,20 +744,12 @@ def get_reindex_lock(request: Request) -> asyncio.Lock:
     return request.app.state.reindex_lock
 
 
-def _resolve_default_embedding() -> ResolvedRoleKey:
-    return get_provider_selection_resolver().resolve_embedding(None)
-
-
 def get_knowledge_base_reindex(request: Request) -> KnowledgeBaseReindex:
     return partial(
         reindex_knowledge_bases,
         lock=request.app.state.reindex_lock,
         settings=get_settings(),
-        resolve_embedding=_resolve_default_embedding,
-        build_pipeline=get_active_ingestion_pipeline,
-        vector_store_provider=get_vector_store,
-        graph_store_provider=get_graph_store,
-        lexical_store_provider=get_lexical_store,
+        ingestion_clients=get_ingestion_clients,
         tables=KnowledgeBaseTables(settings=get_settings(), converter_of=get_document_converter),
         tracing=request.app.state.tracing,
     )
@@ -726,6 +767,19 @@ def overridden_provider[ProviderT: Callable[..., object]](
     return override_provider  # type: ignore[return-value]
 
 
+async def leased_client[ClientT](
+    app: FastAPI,
+    provider: Callable[[ClientLeases], Awaitable[ClientT]],
+    leases: ClientLeases,
+) -> ClientT:
+    """What a dependency gives outside a request. A test overrides it with a plain function."""
+    override = app.dependency_overrides.get(provider)
+    if override is None:
+        return await provider(leases)
+    overridden = override()
+    return await overridden if isawaitable(overridden) else overridden
+
+
 def _log_secret_rotation(
     rotation_report: SecretRotationReport, *, rotated_event: str, not_rotated_event: str
 ) -> None:
@@ -737,16 +791,14 @@ def _log_secret_rotation(
         )
 
 
-async def _test_read_only_connections(app: FastAPI, stop_requested: threading.Event) -> None:
+async def _test_read_only_connections(app: FastAPI, stop_requested: asyncio.Event) -> None:
     try:
-        tested_providers = await asyncio.to_thread(
-            probe_read_only_provider_connections,
+        tested_providers = await probe_read_only_provider_connections(
             connections=overridden_provider(app, get_provider_connection_service)(),
             factory=overridden_provider(app, get_provider_factory)(),
             stop_requested=stop_requested,
         )
-        tested_infrastructure = await asyncio.to_thread(
-            probe_read_only_infrastructure_connections,
+        tested_infrastructure = await probe_read_only_infrastructure_connections(
             connections=overridden_provider(app, get_infrastructure_connection_service)(),
             factory=overridden_provider(app, get_infrastructure_factory)(),
             stop_requested=stop_requested,
@@ -761,25 +813,25 @@ async def _test_read_only_connections(app: FastAPI, stop_requested: threading.Ev
     )
 
 
-def _prepare_providers(app: FastAPI) -> None:
+async def _prepare_providers(app: FastAPI) -> None:
     overridden_provider(app, get_local_model_manager)().adopt_existing_cache()
     connections = overridden_provider(app, get_provider_connection_service)()
     _log_secret_rotation(
-        connections.rotate_secrets(),
+        await connections.rotate_secrets(),
         rotated_event="provider_secrets_rotated",
         not_rotated_event="provider_secrets_not_rotated",
     )
     reads_vercel_ai_gateway_catalog = any(
         provider_adapter_for(connection.provider_type).reads_vercel_ai_gateway_catalog
-        for connection in connections.list_connections()
+        for connection in await connections.list_connections()
     )
     if reads_vercel_ai_gateway_catalog:
         app.state.vercel_ai_gateway_catalog.warm_up()
 
 
-def _start_default_reranker_download(app: FastAPI) -> None:
+async def _start_default_reranker_download(app: FastAPI) -> None:
     try:
-        ensure_default_reranker_downloaded(
+        await ensure_default_reranker_downloaded(
             connections=overridden_provider(app, get_provider_connection_service)(),
             manager=overridden_provider(app, get_local_model_manager)(),
             registry=app.state.local_model_downloads,
@@ -788,21 +840,22 @@ def _start_default_reranker_download(app: FastAPI) -> None:
         logger.exception("default_reranker_download_failed")
 
 
-def _prepare_infrastructure(app: FastAPI, settings: Settings) -> None:
+async def _prepare_infrastructure(app: FastAPI, settings: Settings) -> None:
     connections = overridden_provider(app, get_infrastructure_connection_service)()
-    removed_connection_ids = connections.remove_retired_connections()
+    removed_connection_ids = await connections.remove_retired_connections()
     if removed_connection_ids:
         logger.warning("retired_connections_removed", connection_ids=list(removed_connection_ids))
     _log_secret_rotation(
-        connections.rotate_secrets(),
+        await connections.rotate_secrets(),
         rotated_event="infrastructure_secrets_rotated",
         not_rotated_event="infrastructure_secrets_not_rotated",
     )
-    if connections.active_connection_id(InfrastructureKind.GRAPH_STORE) is None:
+    if await connections.active_connection_id(InfrastructureKind.GRAPH_STORE) is None:
         logger.info("graph_store_disabled")
-    testsets = overridden_provider(app, get_app_database)().testsets
-    retire_seed_testsets(testsets, settings.knowledge_bases_directory)
-    seeded_testsets = seed_testsets(testsets, settings.evaluation_testsets_directory)
+    async with ClientLeases() as leases:
+        testsets = (await leased_client(app, get_app_database, leases)).testsets
+        await retire_seed_testsets(testsets, settings.knowledge_bases_directory)
+        seeded_testsets = await seed_testsets(testsets, settings.evaluation_testsets_directory)
     logger.info("testsets_seeded", count=seeded_testsets)
 
 
@@ -811,50 +864,45 @@ def _setup_url(settings: Settings) -> str:
     return f"{console_origin}{SETUP_PATH}"
 
 
-def _announce_admin_setup(app: FastAPI, settings: Settings) -> None:
+async def _announce_admin_setup(app: FastAPI, settings: Settings) -> None:
     auth = overridden_provider(app, get_admin_auth_service)()
-    if not auth.state(None).setup_required:
+    if not (await auth.state(None)).setup_required:
         return
-    setup_token = app.state.admin_setup.issue()
+    setup_token = await app.state.admin_setup.issue()
     sys.stderr.write(setup_banner(setup_token, setup_url=_setup_url(settings)))
     sys.stderr.flush()
     logger.warning("admin_setup_required", setup_path=SETUP_PATH)
 
 
-def _prepare_admin_setup(app: FastAPI, settings: Settings) -> None:
+async def _prepare_admin_setup(app: FastAPI, settings: Settings) -> None:
     admin_setup = SetupTokenHolder(token_file=settings.auth_directory / SETUP_TOKEN_FILE_NAME)
-    admin_setup.clear()
+    await admin_setup.clear()
     app.state.admin_setup = admin_setup
     try:
-        _announce_admin_setup(app, settings)
+        await overridden_provider(app, get_admin_account_store)().prepare()
+        await _announce_admin_setup(app, settings)
     except (AdminAccountStoreError, OSError):
         logger.exception("admin_setup_check_failed")
 
 
-def _stop_when_requested(stop_requested: threading.Event, update: ProgressUpdate) -> None:
-    if stop_requested.is_set():
-        raise KnowledgeBaseBootstrapStoppedError
-
-
-async def _bootstrap(app: FastAPI, settings: Settings, stop_requested: threading.Event) -> None:
+async def _bootstrap(app: FastAPI, settings: Settings, stop_requested: asyncio.Event) -> None:
     tracker: KnowledgeBaseBootstrapTracker = app.state.knowledge_base_bootstrap
     resolver = overridden_provider(app, get_provider_selection_resolver)()
     try:
-        default_embedding_key = resolver.resolve_embedding(None)
+        default_embedding_key = await resolver.resolve_embedding(None)
     except BOOTSTRAP_SKIPPING_ERRORS as error:
         logger.warning("bootstrap_skipped_no_embedding_provider", reason=str(error))
         tracker.skip()
         return
-    async with app.state.reindex_lock:
-        infrastructure_key = overridden_provider(app, get_active_infrastructure_key)()
-        pipeline = await asyncio.to_thread(
-            overridden_provider(app, get_ingestion_pipeline),
+    async with app.state.reindex_lock, ClientLeases() as leases:
+        pipeline = await overridden_provider(app, get_ingestion_pipeline)(
             default_embedding_key,
-            infrastructure_key,
+            await overridden_provider(app, get_active_infrastructure_key)(),
+            leases,
         )
-        vector_store = await asyncio.to_thread(overridden_provider(app, get_vector_store))
-        graph_store = await asyncio.to_thread(overridden_provider(app, get_graph_store))
-        lexical_store = await asyncio.to_thread(overridden_provider(app, get_lexical_store))
+        vector_store = await leased_client(app, get_vector_store, leases)
+        graph_store = await leased_client(app, get_graph_store, leases)
+        lexical_store = await leased_client(app, get_lexical_store, leases)
         migrated_knowledge_base_ids = await migrate_legacy_knowledge_bases(
             settings=settings,
             converter_of=overridden_provider(app, get_document_converter),
@@ -874,14 +922,14 @@ async def _bootstrap(app: FastAPI, settings: Settings, stop_requested: threading
                 converter_of=overridden_provider(app, get_document_converter),
             ),
             rebuild_knowledge_base_ids=migrated_knowledge_base_ids,
-            progress=partial(_stop_when_requested, stop_requested),
+            stop_requested=stop_requested,
         )
-    await asyncio.to_thread(app.state.tracing.flush)
+    await run_blocking(BlockingPool.FILES_AND_CPU, app.state.tracing.flush)
     tracker.finish(summary)
 
 
-async def _run_bootstrap(app: FastAPI, settings: Settings, stop_requested: threading.Event) -> None:
-    _start_default_reranker_download(app)
+async def _run_bootstrap(app: FastAPI, settings: Settings, stop_requested: asyncio.Event) -> None:
+    await _start_default_reranker_download(app)
     try:
         await _bootstrap(app, settings, stop_requested)
     except KnowledgeBaseBootstrapStoppedError:
@@ -892,35 +940,43 @@ async def _run_bootstrap(app: FastAPI, settings: Settings, stop_requested: threa
 
 
 def _index_build_batching(
-    app: FastAPI, stop_requested: threading.Event, embedding_key: ResolvedRoleKey
+    app: FastAPI, stop_requested: asyncio.Event, embedding_key: ResolvedRoleKey
 ) -> IndexBuildBatching:
     return IndexBuildBatching(
-        resume_store=overridden_provider(app, get_index_build_resume_store),
+        open_app_database=overridden_provider(app, get_app_database_opener)(),
         embedding_connection_id=embedding_key.connection_id,
         stop_requested=stop_requested,
     )
 
 
+async def _resumed_pipeline(
+    app: FastAPI, embedding_key: ResolvedRoleKey, leases: ClientLeases
+) -> IngestionPipeline:
+    infrastructure_key = await overridden_provider(app, get_active_infrastructure_key)()
+    return await overridden_provider(app, get_ingestion_pipeline)(
+        embedding_key, infrastructure_key, leases
+    )
+
+
+async def _resumed_target(app: FastAPI, leases: ClientLeases) -> VectorStoreTarget:
+    targets = overridden_provider(app, get_vector_store_targets)(leases)
+    return await targets.target(None)
+
+
 async def _resume_index_builds(
-    app: FastAPI, settings: Settings, stop_requested: threading.Event
+    app: FastAPI, settings: Settings, stop_requested: asyncio.Event
 ) -> None:
-    infrastructure_key = overridden_provider(app, get_active_infrastructure_key)()
     resumption = IndexBuildResumption(
         settings=settings,
-        resume_store=overridden_provider(app, get_index_build_resume_store),
+        open_app_database=overridden_provider(app, get_app_database_opener)(),
         resolver=overridden_provider(app, get_provider_selection_resolver)(),
-        pipeline_for=partial(
-            overridden_provider(app, get_ingestion_pipeline),
-            infrastructure_key=infrastructure_key,
-        ),
+        pipeline_for=partial(_resumed_pipeline, app),
         registry=app.state.index_builds,
         tables=KnowledgeBaseTables(
             settings=settings, converter_of=overridden_provider(app, get_document_converter)
         ),
         batching_for=partial(_index_build_batching, app, stop_requested),
-        active_vector_store=partial(
-            overridden_provider(app, get_vector_store_targets)().target, None
-        ),
+        active_vector_store=partial(_resumed_target, app),
     )
     try:
         await resume_index_builds(resumption)
@@ -932,12 +988,10 @@ async def _resume_index_builds(
 # Runs before bootstrap, which would otherwise re-embed every index whose lexical copy it misses.
 async def _migrate_lexical_collections(app: FastAPI) -> None:
     try:
-        async with app.state.reindex_lock:
-            infrastructure_key = overridden_provider(app, get_active_infrastructure_key)()
-            lexical_store = await asyncio.to_thread(overridden_provider(app, get_lexical_store))
-            await asyncio.to_thread(
-                migrate_lexical_collections,
-                lexical_store,
+        async with app.state.reindex_lock, ClientLeases() as leases:
+            infrastructure_key = await overridden_provider(app, get_active_infrastructure_key)()
+            await migrate_lexical_collections(
+                await leased_client(app, get_lexical_store, leases),
                 infrastructure_key.vector_store.connection_id,
             )
     except (RagSdkError, InfrastructureError):
@@ -945,7 +999,7 @@ async def _migrate_lexical_collections(app: FastAPI) -> None:
 
 
 async def _run_startup_ingestion(
-    app: FastAPI, settings: Settings, stop_requested: threading.Event
+    app: FastAPI, settings: Settings, stop_requested: asyncio.Event
 ) -> None:
     await _migrate_lexical_collections(app)
     if settings.bootstrap_on_startup:
@@ -955,7 +1009,7 @@ async def _run_startup_ingestion(
 
 
 async def _stop_bootstrap(
-    bootstrap_task: asyncio.Task[None], stop_requested: threading.Event
+    bootstrap_task: asyncio.Task[None], stop_requested: asyncio.Event
 ) -> None:
     stop_requested.set()
     with suppress(TimeoutError):
@@ -980,21 +1034,15 @@ def _configure_output(settings: Settings) -> None:
         write_startup_banner(sys.stderr)
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    configure_litellm_runtime(LiteLLMRuntimeConfig())
-    settings = overridden_provider(app, get_settings)()
-    _configure_output(settings)
-    ensure_registries_agree()
+def _set_up_state(app: FastAPI, settings: Settings) -> None:
     app.state.tracing = overridden_provider(app, get_tracing)()
     app.state.experiments = JobRegistry()
     app.state.testset_generations = JobRegistry()
     app.state.index_builds = IndexBuildRegistry()
     app.state.local_model_downloads = LocalModelDownloadRegistry()
     app.state.reindex_lock = asyncio.Lock()
-    app.state.experiment_runtime = ExperimentRuntime.build(
-        worker_threads=settings.experiment_worker_threads,
-        runs_per_connection=settings.provider_max_concurrent_runs_per_connection,
+    app.state.connection_gates = ConnectionGates(
+        runs_per_connection=settings.provider_max_concurrent_runs_per_connection
     )
     app.state.database_copy = DatabaseCopyTracker()
     app.state.knowledge_base_drafts = KnowledgeBaseDraftRegistry()
@@ -1002,20 +1050,43 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # The same caches back model listing and the model id check in role validation.
     app.state.openrouter_catalog = openrouter_catalog_cache()
     app.state.vercel_ai_gateway_catalog = vercel_ai_gateway_catalog_cache()
+
+
+async def _prepare_storage(app: FastAPI, settings: Settings) -> None:
     try:
         discard_stale_drafts(settings)
     except Exception:
         logger.exception("stale_draft_cleanup_failed")
     try:
-        _prepare_providers(app)
+        await overridden_provider(app, get_connection_store)().prepare()
+        await _prepare_providers(app)
     except Exception:
         logger.exception("provider_preparation_failed")
     try:
-        _prepare_infrastructure(app, settings)
+        await _prepare_infrastructure(app, settings)
     except Exception:
         logger.exception("infrastructure_preparation_failed")
-    _prepare_admin_setup(app, settings)
-    stop_requested = threading.Event()
+    await overridden_provider(app, get_model_call_settings_service)().reload()
+    await _prepare_admin_setup(app, settings)
+
+
+async def _close_clients(app: FastAPI) -> None:
+    await overridden_provider(app, get_infrastructure_factory)().close_all()
+    await overridden_provider(app, get_http_client)().aclose()
+    await close_litellm_clients()
+    shutdown_blocking_pools()
+    app.state.tracing.shutdown()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    configure_litellm_runtime(LiteLLMRuntimeConfig())
+    settings = overridden_provider(app, get_settings)()
+    _configure_output(settings)
+    ensure_registries_agree()
+    _set_up_state(app, settings)
+    await _prepare_storage(app, settings)
+    stop_requested = asyncio.Event()
     app.state.index_build_stop_requested = stop_requested
     if settings.bootstrap_on_startup:
         app.state.knowledge_base_bootstrap.start()
@@ -1023,7 +1094,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         _run_startup_ingestion(app, settings, stop_requested)
     )
     _warm_up(app, settings)
-    stop_connection_tests = threading.Event()
+    stop_connection_tests = asyncio.Event()
     startup_connection_tests = (
         asyncio.create_task(_test_read_only_connections(app, stop_connection_tests))
         if settings.test_connections_on_startup
@@ -1037,8 +1108,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         startup_connection_tests.cancel()
         with suppress(asyncio.CancelledError):
             await startup_connection_tests
-    # Runs still in flight use the stores and the experiment pool, so they stop before both close.
+    # Every job uses the clients, so every job stops before the clients close.
     await app.state.experiments.cancel_running()
-    overridden_provider(app, get_infrastructure_factory)().close_all()
-    app.state.experiment_runtime.shutdown()
-    app.state.tracing.shutdown()
+    await app.state.testset_generations.cancel_running()
+    await app.state.knowledge_base_drafts.cancel_running()
+    await _close_clients(app)

@@ -1,5 +1,6 @@
 from collections.abc import Iterable
 
+from ragson_sdk.answering.schemas import AnswerApproach
 from ragson_sdk.evaluation.schemas import JudgePrompt, ScoringSwitches
 from ragson_sdk.strategies.catalog import STRATEGY_CLASSES
 from ragson_sdk.strategies.schemas import (
@@ -15,7 +16,7 @@ from ragson_server.application.jobs.errors import (
     ContenderCannotCallToolsError,
     CustomEvaluatorsNeedDecisionModelError,
 )
-from ragson_server.application.jobs.runtime import ExperimentRuntime
+from ragson_server.application.jobs.runtime import ConnectionGates
 from ragson_server.application.jobs.schemas import (
     ApproachResolver,
     BatchExecution,
@@ -56,7 +57,7 @@ def _contender(
     selections: ProviderSelections,
     execution: BatchExecution,
     default_temperatures: DefaultTemperatures,
-    resolve_approach: ApproachResolver,
+    answer_approach: AnswerApproach,
 ) -> Contender:
     parameters = with_default_temperatures(request.parameters, default_temperatures)
     return Contender(
@@ -73,14 +74,14 @@ def _contender(
         providers_used=list(execution.components.provenance),
         vector_store_connection_id=execution.components.vector_store_connection_id,
         vector_store=execution.vector_store,
-        answer_approach=resolve_approach(request.answer_approach),
+        answer_approach=answer_approach,
     )
 
 
-def plan_experiment_execution(
+async def plan_experiment_execution(
     request: ExperimentRequest,
     execution_for: ExecutionForSelections,
-    runtime: ExperimentRuntime,
+    connection_gates: ConnectionGates,
     stores_used: tuple[StoreProvenance, ...] = (),
     *,
     resolve_approach: ApproachResolver,
@@ -88,8 +89,10 @@ def plan_experiment_execution(
     default_temperatures: DefaultTemperatures = DefaultTemperatures(),
     judge_prompts: tuple[JudgePrompt, ...] = (),
 ) -> ExperimentExecution:
-    shared_execution = execution_for(request.providers, None)
-    custom_scoring = custom_scoring_for(resolve_evaluators(request.evaluators), shared_execution)
+    shared_execution = await execution_for(request.providers, None)
+    custom_scoring = custom_scoring_for(
+        await resolve_evaluators(request.evaluators), shared_execution
+    )
     active_store = shared_execution.components.vector_store_connection_id
     executions_by_key = {(request.providers.model_dump_json(), active_store): shared_execution}
     contender_executions: list[ContenderExecution] = []
@@ -98,7 +101,7 @@ def plan_experiment_execution(
         store = contender_request.vector_store_connection_id or active_store
         execution_key = (selections.model_dump_json(), store)
         if execution_key not in executions_by_key:
-            executions_by_key[execution_key] = execution_for(selections, store)
+            executions_by_key[execution_key] = await execution_for(selections, store)
         execution = executions_by_key[execution_key]
         contender_executions.append(
             ContenderExecution(
@@ -107,7 +110,7 @@ def plan_experiment_execution(
                     selections,
                     execution,
                     default_temperatures,
-                    resolve_approach,
+                    await resolve_approach(contender_request.answer_approach),
                 ),
                 components=execution.components,
             )
@@ -127,7 +130,7 @@ def plan_experiment_execution(
         execution_tuning=execution_tuning,
         provider_selections=request.providers,
         contenders=tuple(contender_executions),
-        runtime=runtime,
+        connection_gates=connection_gates,
         stores_used=stores_used,
         custom_scoring=custom_scoring,
         scoring=request.scoring,
@@ -181,7 +184,7 @@ def ensure_tool_calling(contenders: Iterable[Contender]) -> None:
 def plan_rescore_execution(
     experiment: Experiment,
     shared_execution: BatchExecution,
-    runtime: ExperimentRuntime,
+    connection_gates: ConnectionGates,
     *,
     evaluators: tuple[StoredEvaluator, ...],
     scoring: ScoringSwitches,
@@ -195,7 +198,7 @@ def plan_rescore_execution(
         execution_tuning=experiment.execution_tuning,
         provider_selections=experiment.provider_selections,
         contenders=(),
-        runtime=runtime,
+        connection_gates=connection_gates,
         custom_scoring=custom_scoring_for(evaluators, shared_execution),
         scoring=scoring,
         judge_prompts=judge_prompts if scoring.judge else (),

@@ -26,21 +26,23 @@ class BM25Retriever(Retriever):
         self._column_weights = column_weights
 
     @override
-    def _retrieve(self, request: RetrievalRequest) -> Ranking:
+    async def _retrieve(self, request: RetrievalRequest) -> Ranking:
         with measure_latency("lexical_search"):
             candidates = tuple(
-                chunk
-                for knowledge_base_id in request.knowledge_base_ids
-                for chunk in self._lexical_store.search(
-                    LexicalSearchRequest(
-                        collection=self._collection_namer.lexical_collection_for(
-                            knowledge_base_id, request.index_id
-                        ),
-                        query=request.query,
-                        top_k=request.top_k,
-                        column_weights=self._column_weights,
-                        concept_filter=request.concept_filter,
+                [
+                    chunk
+                    for knowledge_base_id in request.knowledge_base_ids
+                    for chunk in await self._lexical_store.search(
+                        LexicalSearchRequest(
+                            collection=self._collection_namer.lexical_collection_for(
+                                knowledge_base_id, request.index_id
+                            ),
+                            query=request.query,
+                            top_k=request.top_k,
+                            column_weights=self._column_weights,
+                            concept_filter=request.concept_filter,
+                        )
                     )
-                )
+                ]
             )
         return Ranking(candidates=candidates)

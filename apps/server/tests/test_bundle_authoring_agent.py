@@ -1,4 +1,3 @@
-import asyncio
 import hashlib
 from datetime import UTC, datetime
 from pathlib import Path
@@ -12,7 +11,6 @@ from ragson_sdk.authoring.schemas import (
     AgenticComposerConfig,
     BundleComposerName,
     CompositionRequest,
-    CompositionResult,
 )
 from ragson_sdk.conversion.markdown_blocks import blocks_from_markdown, first_heading_title
 from ragson_sdk.conversion.schemas import (
@@ -115,14 +113,10 @@ def agentic_composer(language_model: FakeLanguageModel, tmp_path: Path) -> Agent
     return AgenticComposer(planner=planner, config=TWO_FILES_PER_BATCH)
 
 
-def compose_in_worker_thread(composer: AgenticComposer) -> CompositionResult:
-    return asyncio.run(asyncio.to_thread(composer.compose, composition_request()))
-
-
-def test_agent_planner_plans_folders_then_catalogues_each_batch(tmp_path):
+async def test_agent_planner_plans_folders_then_catalogues_each_batch(tmp_path):
     language_model = scripted_language_model()
 
-    composition = compose_in_worker_thread(agentic_composer(language_model, tmp_path))
+    composition = await agentic_composer(language_model, tmp_path).compose(composition_request())
 
     assets = {entry.path: entry for entry in composition.bundle.assets}
     assert sorted(assets) == ["leave/leave.md", "leave/sick-leave.md", "travel/travel.md"]
@@ -138,25 +132,25 @@ def test_agent_planner_plans_folders_then_catalogues_each_batch(tmp_path):
     assert all(request.tool_choice == "required" for request in language_model.requests)
 
 
-def test_agent_planner_turns_an_exhausted_run_into_a_plan_error(tmp_path):
+async def test_agent_planner_turns_an_exhausted_run_into_a_plan_error(tmp_path):
     language_model = FakeLanguageModel()
     language_model.tool_script = [
         CompletionResult(content="no tool call", usage=FAKE_USAGE) for _ in range(10)
     ]
 
     with pytest.raises(AgentPlanError, match="plan the folders"):
-        compose_in_worker_thread(agentic_composer(language_model, tmp_path))
+        await agentic_composer(language_model, tmp_path).compose(composition_request())
 
 
 class ToolLessResolver:
-    def resolve_embedding(self, selection):
+    async def resolve_embedding(self, selection):
         return ResolvedRoleKey(connection_id="local", revision=1, model=selection.model)
 
     def resolve_tool_calling_language_model(self, selection):
         raise ModelCannotCallToolsError(model="text-only-model")
 
 
-def test_a_model_that_cannot_call_tools_makes_the_agentic_organiser_unavailable(tmp_path):
+async def test_a_model_that_cannot_call_tools_makes_the_agentic_organiser_unavailable(tmp_path):
     organisers = OrganiserModelResolver(
         resolver=ToolLessResolver(),  # pyright: ignore[reportArgumentType]
         factory=None,  # pyright: ignore[reportArgumentType]
@@ -165,7 +159,7 @@ def test_a_model_that_cannot_call_tools_makes_the_agentic_organiser_unavailable(
 
     agentic = next(
         organiser
-        for organiser in organisers.organisers()
+        for organiser in await organisers.organisers()
         if organiser.composer is BundleComposerName.AGENTIC
     )
 

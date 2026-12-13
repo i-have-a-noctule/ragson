@@ -1,7 +1,9 @@
-import threading
+import asyncio
 from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
+
+import httpx
 
 from ragson_server.application.providers import connection_testing
 from ragson_server.application.providers.benchmark_matching import openrouter_model_ids
@@ -63,38 +65,46 @@ def test_providers_without_an_openrouter_creator_match_nothing():
     assert openrouter_model_ids(spec, "anthropic.claude-opus-5-5") == ()
 
 
-def test_the_catalog_cache_keeps_the_last_good_copy_and_retries_later():
+async def settled_catalog(cache: OpenRouterCatalogCache) -> OpenRouterCatalog:
+    """The catalog after the refresh that this read starts, when one is due."""
+    cache.catalog()
+    await asyncio.sleep(0.01)
+    return cache.catalog()
+
+
+async def test_the_catalog_cache_keeps_the_last_good_copy_and_retries_later():
     clock = [datetime(2026, 10, 23, 9, tzinfo=UTC)]
-    fetch = MagicMock(return_value=(OPUS,))
+    fetch = AsyncMock(return_value=(OPUS,))
     cache = OpenRouterCatalogCache(
+        http_client=MagicMock(),
         refresh_after=timedelta(hours=24),
         retry_after=timedelta(minutes=5),
         timeout_seconds=1.0,
         enabled=True,
         fetch=fetch,
         now=lambda: clock[0],
-        run_refresh=lambda refresh: refresh(),
     )
 
-    assert cache.catalog().models == {OPUS.model_id: OPUS}
+    assert (await settled_catalog(cache)).models == {OPUS.model_id: OPUS}
     assert cache.catalog().retrieved_on == CATALOG_DAY
     assert fetch.call_count == 1
 
     clock[0] += timedelta(hours=25)
     fetch.side_effect = ModelCatalogUnavailableError(reason="offline")
-    assert cache.catalog().models == {OPUS.model_id: OPUS}
+    assert (await settled_catalog(cache)).models == {OPUS.model_id: OPUS}
     clock[0] += timedelta(minutes=1)
-    cache.catalog()
+    await settled_catalog(cache)
     assert fetch.call_count == 2
 
     clock[0] += timedelta(minutes=5)
-    cache.catalog()
+    await settled_catalog(cache)
     assert fetch.call_count == 3
 
 
 def test_a_disabled_catalog_cache_never_fetches():
     fetch = MagicMock()
     cache = OpenRouterCatalogCache(
+        http_client=MagicMock(),
         refresh_after=timedelta(hours=24),
         retry_after=timedelta(minutes=5),
         timeout_seconds=1.0,
@@ -106,8 +116,8 @@ def test_a_disabled_catalog_cache_never_fetches():
     fetch.assert_not_called()
 
 
-def test_language_models_get_the_artificial_analysis_index_and_openrouter_price():
-    options = list_models(
+async def test_language_models_get_the_artificial_analysis_index_and_openrouter_price():
+    options = await list_models(
         credentials_for(ProviderType.OPENROUTER),
         ProviderCapability.LLM,
         live=False,
@@ -117,6 +127,7 @@ def test_language_models_get_the_artificial_analysis_index_and_openrouter_price(
             models={OPUS.model_id: OPUS}, retrieved_on=CATALOG_DAY
         ),
         vercel_ai_gateway_catalog=VercelAIGatewayCatalog(),
+        http_client=MagicMock(),
     )
 
     opus = next(option for option in options if option.model == OPUS.model_id)
@@ -127,8 +138,8 @@ def test_language_models_get_the_artificial_analysis_index_and_openrouter_price(
     assert opus.input_cost_per_million_tokens is not None
 
 
-def test_embedding_models_get_their_bundled_mteb_score():
-    options = list_models(
+async def test_embedding_models_get_their_bundled_mteb_score():
+    options = await list_models(
         credentials_for(ProviderType.OPENAI),
         ProviderCapability.EMBEDDING,
         live=False,
@@ -136,6 +147,7 @@ def test_embedding_models_get_their_bundled_mteb_score():
         settings=Settings(),
         openrouter_catalog=OpenRouterCatalog(),
         vercel_ai_gateway_catalog=VercelAIGatewayCatalog(),
+        http_client=MagicMock(),
     )
 
     small = next(option for option in options if option.model == "text-embedding-3-small")
@@ -143,8 +155,8 @@ def test_embedding_models_get_their_bundled_mteb_score():
     assert small.benchmark.name == "mteb_retrieval"
 
 
-def test_rerank_models_with_a_per_query_price_report_it_per_thousand_queries():
-    options = list_models(
+async def test_rerank_models_with_a_per_query_price_report_it_per_thousand_queries():
+    options = await list_models(
         credentials_for(ProviderType.COHERE),
         ProviderCapability.RERANK,
         live=False,
@@ -152,6 +164,7 @@ def test_rerank_models_with_a_per_query_price_report_it_per_thousand_queries():
         settings=Settings(),
         openrouter_catalog=OpenRouterCatalog(),
         vercel_ai_gateway_catalog=VercelAIGatewayCatalog(),
+        http_client=MagicMock(),
     )
 
     priced = [option for option in options if option.cost_per_thousand_queries is not None]
@@ -159,25 +172,33 @@ def test_rerank_models_with_a_per_query_price_report_it_per_thousand_queries():
     assert all(option.cost_per_thousand_queries > 0 for option in priced)
 
 
-def test_a_refresh_in_flight_serves_the_current_catalog_without_waiting():
-    pending_refreshes = []
-    fetch = MagicMock(return_value=(OPUS,))
+async def test_a_refresh_in_flight_serves_the_current_catalog_without_waiting():
+    may_answer = asyncio.Event()
+    fetch_count = 0
+
+    async def slow_fetch(
+        _http_client: httpx.AsyncClient, *, timeout_seconds: float
+    ) -> tuple[OpenRouterModelInfo, ...]:
+        nonlocal fetch_count
+        fetch_count += 1
+        await may_answer.wait()
+        return (OPUS,)
+
     cache = OpenRouterCatalogCache(
+        http_client=MagicMock(),
         refresh_after=timedelta(hours=24),
         retry_after=timedelta(minutes=5),
         timeout_seconds=1.0,
         enabled=True,
-        fetch=fetch,
-        run_refresh=pending_refreshes.append,
+        fetch=slow_fetch,
     )
 
+    assert (await settled_catalog(cache)).models == {}
     assert cache.catalog().models == {}
-    assert cache.catalog().models == {}
-    assert len(pending_refreshes) == 1
 
-    pending_refreshes[0]()
-    assert cache.catalog().models == {OPUS.model_id: OPUS}
-    fetch.assert_called_once()
+    may_answer.set()
+    assert (await settled_catalog(cache)).models == {OPUS.model_id: OPUS}
+    assert fetch_count == 1
 
 
 def read_only_view(connection_id, provider_type, capabilities, settings=None):
@@ -190,8 +211,8 @@ def read_only_view(connection_id, provider_type, capabilities, settings=None):
     )
 
 
-def test_startup_probes_skip_connections_with_nothing_to_test(monkeypatch):
-    connections = MagicMock()
+async def test_startup_probes_skip_connections_with_nothing_to_test(monkeypatch):
+    connections = AsyncMock()
     connections.list_connections.return_value = (
         read_only_view("env:openrouter", ProviderType.OPENROUTER, [ProviderCapability.LLM]),
         read_only_view(
@@ -212,33 +233,33 @@ def test_startup_probes_skip_connections_with_nothing_to_test(monkeypatch):
     monkeypatch.setattr(
         connection_testing,
         "run_and_store_connection_test",
-        lambda connection_id, **_: probed.append(connection_id),
+        AsyncMock(side_effect=lambda connection_id, **_: probed.append(connection_id)),
     )
 
-    tested = connection_testing.probe_read_only_provider_connections(
-        connections=connections, factory=MagicMock(), stop_requested=threading.Event()
+    tested = await connection_testing.probe_read_only_provider_connections(
+        connections=connections, factory=MagicMock(), stop_requested=asyncio.Event()
     )
 
     assert probed == ["env:openrouter", "env:deepseek", "env:anthropic_compatible"]
     assert tested == len(probed)
 
 
-def test_startup_probes_stop_once_shutdown_is_requested(monkeypatch):
-    connections = MagicMock()
+async def test_startup_probes_stop_once_shutdown_is_requested(monkeypatch):
+    connections = AsyncMock()
     connections.list_connections.return_value = (
         read_only_view("env:openrouter", ProviderType.OPENROUTER, [ProviderCapability.LLM]),
         read_only_view("env:openai", ProviderType.OPENAI, [ProviderCapability.LLM]),
     )
-    stop_requested = threading.Event()
+    stop_requested = asyncio.Event()
     probed = []
 
-    def probe_then_stop(connection_id, **_):
+    async def probe_then_stop(connection_id, **_):
         probed.append(connection_id)
         stop_requested.set()
 
     monkeypatch.setattr(connection_testing, "run_and_store_connection_test", probe_then_stop)
 
-    tested = connection_testing.probe_read_only_provider_connections(
+    tested = await connection_testing.probe_read_only_provider_connections(
         connections=connections, factory=MagicMock(), stop_requested=stop_requested
     )
 
@@ -246,7 +267,7 @@ def test_startup_probes_stop_once_shutdown_is_requested(monkeypatch):
     assert tested == 1
 
 
-def test_openrouter_rerank_lists_only_its_rerank_models_with_their_benchmark():
+async def test_openrouter_rerank_lists_only_its_rerank_models_with_their_benchmark():
     rerank_model = OpenRouterModelInfo(
         model_id="voyageai/rerank-2.5",
         input_cost_per_million_tokens=0.0,
@@ -254,7 +275,7 @@ def test_openrouter_rerank_lists_only_its_rerank_models_with_their_benchmark():
         intelligence_index=None,
         output_modalities=("rerank",),
     )
-    options = list_models(
+    options = await list_models(
         credentials_for(ProviderType.OPENROUTER),
         ProviderCapability.RERANK,
         live=False,
@@ -265,6 +286,7 @@ def test_openrouter_rerank_lists_only_its_rerank_models_with_their_benchmark():
             retrieved_on=CATALOG_DAY,
         ),
         vercel_ai_gateway_catalog=VercelAIGatewayCatalog(),
+        http_client=MagicMock(),
     )
 
     assert [option.model for option in options] == ["voyageai/rerank-2.5"]
@@ -273,7 +295,7 @@ def test_openrouter_rerank_lists_only_its_rerank_models_with_their_benchmark():
     assert options[0].input_cost_per_million_tokens is None
 
 
-def test_openrouter_decision_models_come_from_its_decisions_listing():
+async def test_openrouter_decision_models_come_from_its_decisions_listing():
     jev = OpenRouterModelInfo(
         model_id="typesafe/jev-1.13",
         input_cost_per_million_tokens=0.042,
@@ -282,7 +304,7 @@ def test_openrouter_decision_models_come_from_its_decisions_listing():
         output_modalities=("decisions",),
     )
     decider = jev.model_copy(update={"model_id": "perplexity/pplx-decider-v1.2"})
-    options = list_models(
+    options = await list_models(
         credentials_for(ProviderType.OPENROUTER),
         ProviderCapability.DECISION,
         live=False,
@@ -293,6 +315,7 @@ def test_openrouter_decision_models_come_from_its_decisions_listing():
             retrieved_on=CATALOG_DAY,
         ),
         vercel_ai_gateway_catalog=VercelAIGatewayCatalog(),
+        http_client=MagicMock(),
     )
 
     assert [option.model for option in options] == [
@@ -303,8 +326,8 @@ def test_openrouter_decision_models_come_from_its_decisions_listing():
     assert options[1].benchmark.name == "jevbench"
 
 
-def test_typesafe_lists_its_jev_decision_models():
-    options = list_models(
+async def test_typesafe_lists_its_jev_decision_models():
+    options = await list_models(
         credentials_for(ProviderType.TYPESAFE),
         ProviderCapability.DECISION,
         live=False,
@@ -312,6 +335,7 @@ def test_typesafe_lists_its_jev_decision_models():
         settings=Settings(),
         openrouter_catalog=OpenRouterCatalog(),
         vercel_ai_gateway_catalog=VercelAIGatewayCatalog(),
+        http_client=MagicMock(),
     )
 
     models = [option.model for option in options]

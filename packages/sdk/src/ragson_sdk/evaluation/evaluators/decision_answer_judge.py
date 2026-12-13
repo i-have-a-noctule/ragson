@@ -155,11 +155,11 @@ class DecisionAnswerJudge(AnswerJudge):
         return judge_prompt_version(prompts)
 
     @override
-    def _judge(self, request: AnswerJudgmentRequest) -> AnswerJudgment:
+    async def _judge(self, request: AnswerJudgmentRequest) -> AnswerJudgment:
         criteria = asked_criteria(request)
         questions = judge_questions(request.prompts)
         try:
-            decision = self._decision_model.decide(
+            decision = await self._decision_model.decide(
                 DecisionRequest(
                     context=judge_context(request),
                     questions=tuple(questions[criterion] for criterion in criteria),

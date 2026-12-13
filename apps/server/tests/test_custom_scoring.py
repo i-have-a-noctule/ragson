@@ -57,7 +57,7 @@ class PartlyBrokenEvaluator(CustomEvaluator):
         return "fake-decision"
 
     @override
-    def _evaluate_answer(self, request: CustomEvaluationRequest) -> CustomEvaluationResult:
+    async def _evaluate_answer(self, request: CustomEvaluationRequest) -> CustomEvaluationResult:
         if request.evaluator.evaluator_id == BROKEN_EVALUATOR_ID:
             raise CustomEvaluatorError("decision request failed: timeout")
         return CustomEvaluationResult(
@@ -71,13 +71,13 @@ class PartlyBrokenEvaluator(CustomEvaluator):
         raise CustomEvaluatorError("decision request failed: timeout")
 
 
-def test_one_failed_evaluator_keeps_its_error_and_the_others_score():
+async def test_one_failed_evaluator_keeps_its_error_and_the_others_score():
     scoring = CustomScoring(
         evaluators=(stored("concise"), stored(BROKEN_EVALUATOR_ID)),
         custom_evaluator=PartlyBrokenEvaluator(),
     )
 
-    evaluation = scoring.scored(
+    evaluation = await scoring.scored(
         CustomScoringRequest(evaluation=EVALUATION, result=_result(100, None), case=CASE)
     )
 
@@ -86,10 +86,10 @@ def test_one_failed_evaluator_keeps_its_error_and_the_others_score():
     assert "custom:concise" not in evaluation.custom_metric_errors
 
 
-def test_no_evaluators_leave_the_evaluation_unchanged():
+async def test_no_evaluators_leave_the_evaluation_unchanged():
     request = CustomScoringRequest(evaluation=EVALUATION, result=_result(100, None), case=CASE)
 
-    assert NO_CUSTOM_SCORING.scored(request) is EVALUATION
+    assert await NO_CUSTOM_SCORING.scored(request) is EVALUATION
 
 
 def test_an_experiment_scores_every_answer_with_its_evaluators(tmp_path):
@@ -125,8 +125,8 @@ def test_an_experiment_scores_every_answer_with_its_evaluators(tmp_path):
     assert unknown.status_code == 422
 
 
-def test_evaluators_without_a_decision_model_are_refused(tmp_path):
-    execution = replace(build_harness(tmp_path).batch_execution, custom_evaluator=None)
+async def test_evaluators_without_a_decision_model_are_refused(tmp_path):
+    execution = replace(await build_harness(tmp_path).batch_execution(), custom_evaluator=None)
 
     with pytest.raises(CustomEvaluatorsNeedDecisionModelError):
         custom_scoring_for((stored("concise"),), execution)

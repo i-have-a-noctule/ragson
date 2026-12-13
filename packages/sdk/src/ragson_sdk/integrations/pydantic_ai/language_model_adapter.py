@@ -1,4 +1,3 @@
-import asyncio
 from typing import override
 
 from pydantic_ai.messages import InstructionPart, ModelMessage, ModelResponse, TextPart
@@ -73,7 +72,7 @@ class LanguageModelAgentModel(Model):
             temperature=(merged_settings or {}).get("temperature"),
         )
         try:
-            completion = await asyncio.to_thread(self._language_model.complete, completion_request)
+            completion = await self._language_model.complete(completion_request)
         except MalformedToolArgumentsError:
             if parameters.allow_text_output:
                 raise

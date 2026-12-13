@@ -29,8 +29,10 @@ def make_concept(body: str) -> ConceptDoc:
     )
 
 
-def chunk_body(chunker: Chunker, body: str) -> tuple[Chunk, ...]:
-    return chunker.chunk(ChunkingRequest(knowledge_base_id="kb", concept=make_concept(body))).chunks
+async def chunk_body(chunker: Chunker, body: str) -> tuple[Chunk, ...]:
+    return (
+        await chunker.chunk(ChunkingRequest(knowledge_base_id="kb", concept=make_concept(body)))
+    ).chunks
 
 
 def parent_text_of(chunk: Chunk) -> str:
@@ -43,8 +45,8 @@ def parent_text_of(chunk: Chunk) -> str:
         "\n\n".join
     )
 )
-def test_every_child_is_inside_the_parent_that_covers_its_ordinal(body):
-    chunks = chunk_body(ParentChildChunker(config=SMALL_FAMILIES), body)
+async def test_every_child_is_inside_the_parent_that_covers_its_ordinal(body):
+    chunks = await chunk_body(ParentChildChunker(config=SMALL_FAMILIES), body)
 
     for chunk in chunks:
         assert chunk.parent is not None
@@ -65,8 +67,8 @@ def test_a_child_must_be_smaller_than_its_parent():
         ParentChildChunking(parent_chunk_characters=1000, child_chunk_characters=1000)
 
 
-def test_each_sentence_reads_its_neighbours_and_the_ends_have_a_shorter_window():
-    chunks = chunk_body(
+async def test_each_sentence_reads_its_neighbours_and_the_ends_have_a_shorter_window():
+    chunks = await chunk_body(
         SentenceWindowChunker(config=SentenceWindowChunking(window_sentences=1)),
         "One. Two. Three. Four.",
     )
@@ -80,10 +82,10 @@ def test_each_sentence_reads_its_neighbours_and_the_ends_have_a_shorter_window()
     ]
 
 
-def test_a_window_shrinks_to_what_a_store_can_keep():
+async def test_a_window_shrinks_to_what_a_store_can_keep():
     long_sentence = f"{'a' * (MAXIMUM_CHUNK_SIZE_CHARACTERS - 10)}."
     oversized_sentence = f"{'b' * MAXIMUM_CHUNK_SIZE_CHARACTERS}."
-    chunks = chunk_body(
+    chunks = await chunk_body(
         SentenceWindowChunker(config=SentenceWindowChunking()),
         f"{long_sentence} Short sentence here. {oversized_sentence}",
     )
@@ -92,13 +94,15 @@ def test_a_window_shrinks_to_what_a_store_can_keep():
     assert chunks[2].parent is None
 
 
-def test_a_neighbour_edit_changes_the_hash_and_the_breadcrumb_starts_the_parent():
+async def test_a_neighbour_edit_changes_the_hash_and_the_breadcrumb_starts_the_parent():
     chunker = SentenceWindowChunker(config=SentenceWindowChunking(window_sentences=1))
-    before = chunk_body(chunker, "One. Two. Three.")
-    after = chunk_body(chunker, "One. Two. Changed.")
-    with_breadcrumb = chunker.chunk(
-        ChunkingRequest(
-            knowledge_base_id="kb", concept=make_concept("One. Two."), include_breadcrumb=True
+    before = await chunk_body(chunker, "One. Two. Three.")
+    after = await chunk_body(chunker, "One. Two. Changed.")
+    with_breadcrumb = (
+        await chunker.chunk(
+            ChunkingRequest(
+                knowledge_base_id="kb", concept=make_concept("One. Two."), include_breadcrumb=True
+            )
         )
     ).chunks[0]
 
@@ -109,8 +113,8 @@ def test_a_neighbour_edit_changes_the_hash_and_the_breadcrumb_starts_the_parent(
     assert parent_text_of(with_breadcrumb).startswith(with_breadcrumb.breadcrumb)
 
 
-def test_a_record_keeps_the_parent_and_an_old_record_reads_without_one():
-    chunk = chunk_body(ParentChildChunker(config=SMALL_FAMILIES), "One paragraph.")[0]
+async def test_a_record_keeps_the_parent_and_an_old_record_reads_without_one():
+    chunk = (await chunk_body(ParentChildChunker(config=SMALL_FAMILIES), "One paragraph."))[0]
     without_parent = chunk.model_copy(update={"parent": None})
 
     assert chunk_from_record(chunk_to_record(chunk)) == chunk

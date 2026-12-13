@@ -92,7 +92,7 @@ class StrategyParts:
             tracing=self.tracing,
         )
 
-    def search_tool(
+    async def search_tool(
         self, parameters: RankedRetrievalParameters, knowledge_base_ids: tuple[str, ...]
     ) -> SearchToolAnswering | None:
         """The search tool of the answer model in tool mode; None when the passages are injected."""
@@ -100,14 +100,14 @@ class StrategyParts:
             return None
         return SearchToolAnswering(
             language_model=self.components.language_model,
-            vocabulary=self.vocabulary(knowledge_base_ids),
+            vocabulary=await self.vocabulary(knowledge_base_ids),
             max_searches=parameters.max_searches,
             temperature=parameters.answer_temperature,
             approach_text=self.approach_text,
         )
 
-    def vocabulary(self, knowledge_base_ids: tuple[str, ...]) -> KnowledgeBaseVocabulary:
-        return self.resources.vocabularies.vocabulary(knowledge_base_ids)
+    async def vocabulary(self, knowledge_base_ids: tuple[str, ...]) -> KnowledgeBaseVocabulary:
+        return await self.resources.vocabularies.vocabulary(knowledge_base_ids)
 
     def vector_retriever(self) -> VectorRetriever:
         return VectorRetriever(
@@ -180,10 +180,10 @@ class StrategyParts:
         )
         return (*judged_relevance_selectors, *minimum_score_selectors)
 
-    def passage_pool(self, parameters: RankedRetrievalParameters, query: RAGQuery) -> int:
+    async def passage_pool(self, parameters: RankedRetrievalParameters, query: RAGQuery) -> int:
         """The passages to retrieve for an architecture whose search has no candidate count."""
         diversity_factor = DIVERSITY_POOL_FACTOR if parameters.passage_diversity > 0 else 1
-        pool_factor = max(diversity_factor, self._matches_per_passage(query))
+        pool_factor = max(diversity_factor, await self._matches_per_passage(query))
         return min(MAXIMUM_PASSAGE_POOL, parameters.top_k * pool_factor)
 
     def diversifier(
@@ -198,14 +198,14 @@ class StrategyParts:
             diversity=parameters.passage_diversity,
         )
 
-    def _matches_per_passage(self, query: RAGQuery) -> int:
+    async def _matches_per_passage(self, query: RAGQuery) -> int:
         namer = self._collection_namer()
-        manifests = (
-            self.components.vector_store.read_manifest(
+        manifests = [
+            await self.components.vector_store.read_manifest(
                 namer.collection_for(knowledge_base_id, query.index_id)
             )
             for knowledge_base_id in query.knowledge_base_ids
-        )
+        ]
         return max(
             (matches_per_passage(manifest.chunking) for manifest in manifests if manifest),
             default=1,

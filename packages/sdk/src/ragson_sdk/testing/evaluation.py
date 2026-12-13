@@ -29,7 +29,7 @@ class FakeHallucinationDetector(HallucinationDetector):
         return "fake-hallucination-detector"
 
     @override
-    def _detect(self, request: HallucinationDetectionRequest) -> Sequence[FlaggedSpan]:
+    async def _detect(self, request: HallucinationDetectionRequest) -> Sequence[FlaggedSpan]:
         return [
             FlaggedSpan(
                 text=INVENTED_CLAIM_MARKER,
@@ -62,7 +62,7 @@ class FakeAnswerJudge(AnswerJudge):
         return judge_prompt_version(prompts) if prompts else FAKE_JUDGE_PROMPT_VERSION
 
     @override
-    def _judge(self, request: AnswerJudgmentRequest) -> AnswerJudgment:
+    async def _judge(self, request: AnswerJudgmentRequest) -> AnswerJudgment:
         self.calls.append(request)
         answer = request.answer.lower()
         probabilities: dict[JudgeCriterion, float] = {

@@ -1,5 +1,5 @@
 from collections.abc import Callable, Generator, Mapping, Sequence
-from contextlib import contextmanager
+from contextlib import aclosing, contextmanager
 from typing import override
 
 from pydantic import JsonValue
@@ -129,50 +129,59 @@ def _existing_collection(collection: str) -> Generator[None, None, None]:
 
 class SearchEngineLexicalStore(LexicalStore):
     def __init__(
-        self, *, connect: Callable[[], SearchEngineGateway], tracing: TracingRuntime | None = None
+        self,
+        *,
+        build_gateway: Callable[[], SearchEngineGateway],
+        tracing: TracingRuntime | None = None,
     ) -> None:
         super().__init__(tracing=tracing)
         try:
-            self._gateway = connect()
+            self._gateway = build_gateway()
         except (*self.vendor_errors, ValueError) as error:
             raise LexicalStoreOperationError(
                 client=type(self).__name__, operation="connect", cause=str(error)
             ) from error
 
     @override
-    def _ping(self) -> bool:
-        return self._gateway.ping()
+    async def _connect(self) -> None:
+        await self._gateway.version()
 
     @override
-    def _server_version(self) -> str | None:
-        return self._gateway.version()
+    async def _ping(self) -> bool:
+        return await self._gateway.ping()
 
     @override
-    def _close(self) -> None:
-        self._gateway.close()
+    async def _server_version(self) -> str | None:
+        return await self._gateway.version()
 
     @override
-    def _upsert(self, request: LexicalUpsertRequest) -> None:
+    async def _close(self) -> None:
+        await self._gateway.close()
+
+    @override
+    async def _upsert(self, request: LexicalUpsertRequest) -> None:
         index = index_name_of(request.collection)
-        metadata = self._gateway.metadata_of(index)
+        metadata = await self._gateway.metadata_of(index)
         if metadata is None:
             metadata = {LANGUAGE_FIELD: request.language.value}
-            self._gateway.create_index(
+            await self._gateway.create_index(
                 index,
                 settings=_index_settings(request.language),
                 mappings=_index_mappings(request.language),
             )
         if request.chunks:
-            failures = self._gateway.write(index, [_document(chunk) for chunk in request.chunks])
-            self._gateway.refresh(index)
+            failures = await self._gateway.write(
+                index, [_document(chunk) for chunk in request.chunks]
+            )
+            await self._gateway.refresh(index)
             self._raise_on_failures("upsert", failures)
         if request.manifest is not None:
-            self._gateway.write_metadata(
+            await self._gateway.write_metadata(
                 index, {**metadata, MANIFEST_FIELD: request.manifest.model_dump_json()}
             )
 
     @override
-    def _search(self, request: LexicalSearchRequest) -> Sequence[LexicalMatch]:
+    async def _search(self, request: LexicalSearchRequest) -> Sequence[LexicalMatch]:
         searched_columns = _searched_columns(request.column_weights)
         if not searched_columns:
             return ()
@@ -195,44 +204,43 @@ class SearchEngineLexicalStore(LexicalStore):
             "_source": [CHUNK_FIELD],
         }
         with _existing_collection(request.collection):
-            hits = self._gateway.search(index_name_of(request.collection), body)
+            hits = await self._gateway.search(index_name_of(request.collection), body)
         return [LexicalMatch(chunk=chunk_from_hit(hit), relevance=hit.score) for hit in hits]
 
     @override
-    def _chunks(self, collection: str) -> tuple[Chunk, ...]:
+    async def _chunks(self, collection: str) -> tuple[Chunk, ...]:
         body: JsonObject = {"query": {"match_all": {}}, "_source": [CHUNK_FIELD]}
         with _existing_collection(collection):
-            return tuple(
-                chunk_from_hit(hit) for hit in self._gateway.scan(index_name_of(collection), body)
-            )
+            async with aclosing(self._gateway.scan(index_name_of(collection), body)) as hits:
+                return tuple([chunk_from_hit(hit) async for hit in hits])
 
     @override
-    def _delete_chunks(self, request: LexicalDeletionRequest) -> None:
+    async def _delete_chunks(self, request: LexicalDeletionRequest) -> None:
         index = index_name_of(request.collection)
         with _existing_collection(request.collection):
-            failures = self._gateway.delete(
+            failures = await self._gateway.delete(
                 index, [stable_point_id(chunk_id) for chunk_id in request.chunk_ids]
             )
-            self._gateway.refresh(index)
+            await self._gateway.refresh(index)
         self._raise_on_failures("delete_chunks", failures)
 
     @override
-    def _clear_manifest(self, collection: str) -> None:
-        metadata = self._metadata_of(collection)
-        self._gateway.write_metadata(
+    async def _clear_manifest(self, collection: str) -> None:
+        metadata = await self._metadata_of(collection)
+        await self._gateway.write_metadata(
             index_name_of(collection), {LANGUAGE_FIELD: metadata[LANGUAGE_FIELD]}
         )
 
     @override
-    def _delete_collection(self, collection: str) -> None:
-        self._gateway.delete_index(index_name_of(collection))
+    async def _delete_collection(self, collection: str) -> None:
+        await self._gateway.delete_index(index_name_of(collection))
 
     @override
-    def _describe_collection(self, collection: str) -> LexicalCollection:
-        metadata = self._metadata_of(collection)
+    async def _describe_collection(self, collection: str) -> LexicalCollection:
+        metadata = await self._metadata_of(collection)
         manifest_json = metadata.get(MANIFEST_FIELD)
         with _existing_collection(collection):
-            chunk_count = self._gateway.count(index_name_of(collection))
+            chunk_count = await self._gateway.count(index_name_of(collection))
         return LexicalCollection(
             name=collection,
             language=TextLanguage(str(metadata[LANGUAGE_FIELD])),
@@ -243,14 +251,14 @@ class SearchEngineLexicalStore(LexicalStore):
         )
 
     @override
-    def _list_collections(self) -> Sequence[str]:
+    async def _list_collections(self) -> Sequence[str]:
         return [
             index.removeprefix(LEXICAL_INDEX_PREFIX)
-            for index in self._gateway.index_names(f"{LEXICAL_INDEX_PREFIX}*")
+            for index in await self._gateway.index_names(f"{LEXICAL_INDEX_PREFIX}*")
         ]
 
-    def _metadata_of(self, collection: str) -> JsonObject:
-        metadata = self._gateway.metadata_of(index_name_of(collection))
+    async def _metadata_of(self, collection: str) -> JsonObject:
+        metadata = await self._gateway.metadata_of(index_name_of(collection))
         if metadata is None:
             raise LexicalCollectionNotFoundError(collection=collection)
         return metadata

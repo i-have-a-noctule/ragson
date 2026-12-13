@@ -1,6 +1,7 @@
 from operator import attrgetter
 from typing import ClassVar, override
 
+import httpx
 from pydantic import SecretStr
 
 from ragson_sdk.core.schemas import JsonObject
@@ -111,6 +112,7 @@ class OpenRouterProviderAdapter(LiteLLMProviderAdapter):
     ) -> EmbeddingBatchClient | None:
         settings = dependencies.settings
         return OpenRouterEmbeddingBatchClient(
+            http_client=dependencies.http_client,
             api_key=_api_key(credentials),
             model=model.removeprefix(OPENROUTER_ROUTING_PREFIX),
             texts_per_request=settings.embedding_batch_size,
@@ -131,6 +133,7 @@ class OpenRouterProviderAdapter(LiteLLMProviderAdapter):
     ) -> Reranker:
         settings = dependencies.settings
         return OpenRouterReranker(
+            http_client=dependencies.http_client,
             api_key=_api_key(credentials),
             model=model,
             timeout_seconds=settings.provider_request_timeout_seconds,
@@ -140,7 +143,7 @@ class OpenRouterProviderAdapter(LiteLLMProviderAdapter):
         )
 
     @override
-    def listed_options(self, request: ModelListingRequest) -> list[ProviderModelOption]:
+    async def listed_options(self, request: ModelListingRequest) -> list[ProviderModelOption]:
         output_modality = OPENROUTER_LISTED_MODALITY_BY_CAPABILITY.get(request.capability)
         if not request.live and output_modality is not None:
             catalog_options = _modality_options(
@@ -148,7 +151,7 @@ class OpenRouterProviderAdapter(LiteLLMProviderAdapter):
             )
             if catalog_options:
                 return catalog_options
-        return super().listed_options(request)
+        return await super().listed_options(request)
 
     @override
     def catalog_options(self, request: ModelListingRequest) -> list[ProviderModelOption]:
@@ -163,14 +166,19 @@ class OpenRouterProviderAdapter(LiteLLMProviderAdapter):
         return super().catalog_options(request)
 
     @override
-    def _live_model_ids(
-        self, spec: ProviderTypeSpec, capability: ProviderCapability, listing_arguments: JsonObject
+    async def _live_model_ids(
+        self,
+        spec: ProviderTypeSpec,
+        capability: ProviderCapability,
+        listing_arguments: JsonObject,
+        http_client: httpx.AsyncClient,
     ) -> list[str]:
         api_key = listing_arguments.get(API_KEY_ARGUMENT)
         output_modality = OPENROUTER_LISTED_MODALITY_BY_CAPABILITY.get(capability)
         if output_modality is None or not isinstance(api_key, str):
-            return super()._live_model_ids(spec, capability, listing_arguments)
-        return fetch_openrouter_model_ids(
+            return await super()._live_model_ids(spec, capability, listing_arguments, http_client)
+        return await fetch_openrouter_model_ids(
+            http_client,
             api_key=api_key,
             output_modality=output_modality,
             timeout_seconds=LIVE_LISTING_TIMEOUT_SECONDS,

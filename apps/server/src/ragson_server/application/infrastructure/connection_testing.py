@@ -1,14 +1,15 @@
-import threading
+import asyncio
 from datetime import UTC, datetime
 from time import perf_counter
 
 from ragson_sdk.core.latency import LATENCY_DECIMAL_PLACES, elapsed_milliseconds_since
 from ragson_sdk.core.redaction import redact_secrets
+from ragson_server.application.connections.client_leases import close_quietly
 from ragson_server.application.infrastructure.errors import (
     InfrastructureUnavailableError,
     UnsupportedInfrastructureVersionError,
 )
-from ragson_server.application.infrastructure.factory import InfrastructureFactory, close_quietly
+from ragson_server.application.infrastructure.factory import InfrastructureFactory
 from ragson_server.application.infrastructure.service import InfrastructureConnectionService
 from ragson_server.infrastructure.catalogs.schemas import InfrastructureCredentials
 from ragson_server.infrastructure.connections.errors import (
@@ -50,12 +51,12 @@ def _status(
     )
 
 
-def probe_infrastructure_connection(
+async def probe_infrastructure_connection(
     credentials: InfrastructureCredentials, factory: InfrastructureFactory
 ) -> ConnectionStatus:
     probe_started_at = perf_counter()
     try:
-        client = factory.build_client(credentials)
+        client = await factory.build_client(credentials)
     except UnsupportedInfrastructureVersionError as error:
         return _status(ConnectionState.UNSUPPORTED, credentials, error=str(error))
     except PROBE_FAILURES as error:
@@ -65,9 +66,9 @@ def probe_infrastructure_connection(
             error=redact_secrets(str(error), credentials.plain_secret_values),
         )
     try:
-        client_is_reachable = client.is_reachable()
+        client_is_reachable = await client.is_reachable()
     finally:
-        close_quietly(client)
+        await close_quietly(client)
     if not client_is_reachable:
         return _status(ConnectionState.FAILING, credentials, error=UNREACHABLE_ERROR)
     return _status(
@@ -77,31 +78,35 @@ def probe_infrastructure_connection(
     )
 
 
-def run_infrastructure_connection_test(
+async def run_infrastructure_connection_test(
     connection_id: str,
     *,
     connections: InfrastructureConnectionService,
     factory: InfrastructureFactory,
 ) -> ConnectionStatus:
-    status = probe_infrastructure_connection(connections.get_credentials(connection_id), factory)
-    connections.save_status(connection_id, status)
+    status = await probe_infrastructure_connection(
+        await connections.get_credentials(connection_id), factory
+    )
+    await connections.save_status(connection_id, status)
     logger.info(
         "infrastructure_connection_tested", connection_id=connection_id, state=status.state.value
     )
     return status
 
 
-def run_and_store_infrastructure_connection_test(
+async def run_and_store_infrastructure_connection_test(
     connection_id: str,
     *,
     connections: InfrastructureConnectionService,
     factory: InfrastructureFactory,
 ) -> None:
     try:
-        run_infrastructure_connection_test(connection_id, connections=connections, factory=factory)
+        await run_infrastructure_connection_test(
+            connection_id, connections=connections, factory=factory
+        )
     except ConnectionManagementError as error:
         logger.exception("infrastructure_connection_test_failed", connection_id=connection_id)
-        connections.save_status(
+        await connections.save_status(
             connection_id,
             ConnectionStatus(
                 state=ConnectionState.FAILING,
@@ -117,20 +122,20 @@ def run_and_store_infrastructure_connection_test(
         )
 
 
-def probe_read_only_infrastructure_connections(
+async def probe_read_only_infrastructure_connections(
     *,
     connections: InfrastructureConnectionService,
     factory: InfrastructureFactory,
-    stop_requested: threading.Event,
+    stop_requested: asyncio.Event,
 ) -> int:
     tested_connection_ids = [
-        view.connection_id for view in connections.list_connections() if not view.editable
+        view.connection_id for view in await connections.list_connections() if not view.editable
     ]
     tested_count = 0
     for connection_id in tested_connection_ids:
         if stop_requested.is_set():
             break
-        run_and_store_infrastructure_connection_test(
+        await run_and_store_infrastructure_connection_test(
             connection_id, connections=connections, factory=factory
         )
         tested_count += 1

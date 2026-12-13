@@ -40,10 +40,10 @@ class EvidenceJudgeReranker(Reranker):
         return self._judge_language_model.model_name
 
     @override
-    def _score(self, request: RerankRequest) -> PassageScoring:
+    async def _score(self, request: RerankRequest) -> PassageScoring:
         prompt_request = passage_prompt_request(request.query, request.chunks)
         try:
-            completion = self._judge_language_model.complete(
+            completion = await self._judge_language_model.complete(
                 self._prompt.completion_request(prompt_request, temperature=request.temperature)
             )
         except LanguageModelRequestError as error:

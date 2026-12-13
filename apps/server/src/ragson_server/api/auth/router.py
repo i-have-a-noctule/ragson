@@ -49,11 +49,11 @@ def _signed_in_response(username: str, remember_device_days: int) -> AuthSession
 
 
 @router.get("/session", response_model=AuthSessionResponse)
-def read_session(
+async def read_session(
     request: Request, auth: AdminAuthService = Depends(get_admin_auth_service)
 ) -> AuthSessionResponse:
     with auth_errors_to_http():
-        state = auth.state(session_cookie(request))
+        state = await auth.state(session_cookie(request))
     return _session_response(state, auth.remember_device_days)
 
 
@@ -63,7 +63,7 @@ def read_session(
     status_code=status.HTTP_201_CREATED,
     dependencies=same_site_writes,
 )
-def set_up_admin(
+async def set_up_admin(
     body: SetupBody,
     request: Request,
     response: Response,
@@ -71,7 +71,7 @@ def set_up_admin(
     setup_token: SetupTokenHolder = Depends(get_admin_setup),
 ) -> AuthSessionResponse:
     with auth_errors_to_http():
-        issued = auth.set_up(
+        issued = await auth.set_up(
             setup_token=setup_token,
             claimed_token=body.setup_token,
             credentials=AdminCredentials(
@@ -86,14 +86,14 @@ def set_up_admin(
 
 
 @router.post("/sign-in", response_model=AuthSessionResponse, dependencies=same_site_writes)
-def sign_in(
+async def sign_in(
     body: SignInBody,
     request: Request,
     response: Response,
     auth: AdminAuthService = Depends(get_admin_auth_service),
 ) -> AuthSessionResponse:
     with auth_errors_to_http():
-        issued = auth.sign_in(
+        issued = await auth.sign_in(
             AdminCredentials(
                 username=body.username,
                 password=body.password,
@@ -106,13 +106,13 @@ def sign_in(
 
 
 @router.post("/sign-out", status_code=status.HTTP_204_NO_CONTENT, dependencies=same_site_writes)
-def sign_out(
+async def sign_out(
     request: Request,
     session: AdminSession = Depends(require_session),
     auth: AdminAuthService = Depends(get_admin_auth_service),
 ) -> Response:
     with auth_errors_to_http():
-        auth.sign_out()
+        await auth.sign_out()
     response = Response(status_code=status.HTTP_204_NO_CONTENT)
     clear_session_cookie(response, request)
     logger.info("admin_signed_out", username=session.username)
@@ -120,7 +120,7 @@ def sign_out(
 
 
 @router.put("/password", response_model=AuthSessionResponse, dependencies=same_site_writes)
-def change_password(
+async def change_password(
     body: PasswordChangeBody,
     request: Request,
     response: Response,
@@ -128,7 +128,7 @@ def change_password(
     auth: AdminAuthService = Depends(get_admin_auth_service),
 ) -> AuthSessionResponse:
     with auth_errors_to_http():
-        issued = auth.change_password(
+        issued = await auth.change_password(
             PasswordChange(current_password=body.current_password, new_password=body.new_password),
             remember_device=session.remember_device,
         )

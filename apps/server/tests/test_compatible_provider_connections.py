@@ -1,5 +1,6 @@
 from pathlib import Path
 from typing import override
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -48,6 +49,7 @@ class AnsweringProviderFactory(ProviderFactory):
             tracing=NoopTracingRuntime(),
             settings=connections._settings,  # pyright: ignore[reportPrivateUsage]
             call_attempts=CallAttempts.fixed(1),
+            http_client=MagicMock(),
         )
         self.tested_models: list[str] = []
 
@@ -78,9 +80,9 @@ def test_model_ids_are_split_trimmed_and_deduplicated():
     assert parse_model_ids(" glm-5.4,\nglm-5.3-flash , glm-5.4,, ") == ("glm-5.4", "glm-5.3-flash")
 
 
-def test_saved_model_ids_are_normalized_and_never_sent_to_the_provider(tmp_path):
+async def test_saved_model_ids_are_normalized_and_never_sent_to_the_provider(tmp_path):
     _, connections = make_provider_client(tmp_path)
-    view = connections.create_connection(
+    view = await connections.create_connection(
         ConnectionDraft(
             connection_type=ProviderType.OPENAI_COMPATIBLE.value,
             display_name="vLLM",
@@ -88,7 +90,7 @@ def test_saved_model_ids_are_normalized_and_never_sent_to_the_provider(tmp_path)
             settings={"api_base": "http://localhost:8000/v1", "models": "glm-5.4,\nqwen3"},
         )
     )
-    credentials = connections.get_credentials(view.connection_id)
+    credentials = await connections.get_credentials(view.connection_id)
     arguments = build_litellm_arguments(
         credentials, ProviderCapability.LLM, "glm-5.4", timeout_seconds=1.0
     )
@@ -98,9 +100,9 @@ def test_saved_model_ids_are_normalized_and_never_sent_to_the_provider(tmp_path)
     assert arguments.model == "openai/glm-5.4"
 
 
-def test_a_compatible_connection_lists_only_its_model_ids_for_language_roles(tmp_path):
+async def test_a_compatible_connection_lists_only_its_model_ids_for_language_roles(tmp_path):
     _, connections = make_provider_client(tmp_path)
-    view = connections.create_connection(
+    view = await connections.create_connection(
         ConnectionDraft(
             connection_type=ProviderType.OPENAI_COMPATIBLE.value,
             display_name="vLLM",
@@ -109,8 +111,8 @@ def test_a_compatible_connection_lists_only_its_model_ids_for_language_roles(tmp
         )
     )
 
-    def listed(capability: ProviderCapability) -> list[tuple[str, str]]:
-        options = list_connection_models(
+    async def listed(capability: ProviderCapability) -> list[tuple[str, str]]:
+        options = await list_connection_models(
             view.connection_id,
             capability,
             live=False,
@@ -119,16 +121,21 @@ def test_a_compatible_connection_lists_only_its_model_ids_for_language_roles(tmp
             settings=connections._settings,  # pyright: ignore[reportPrivateUsage]
             openrouter_catalog=OpenRouterCatalog(),
             vercel_ai_gateway_catalog_cache=VercelAIGatewayCatalogCache(
+                http_client=MagicMock(),
                 refresh_after=CATALOG_REFRESH,
                 retry_after=CATALOG_REFRESH,
                 timeout_seconds=1.0,
                 enabled=False,
             ),
+            http_client=MagicMock(),
         )
         return [(option.model, option.source) for option in options]
 
-    assert listed(ProviderCapability.LLM) == [("glm-5.4", "configured"), ("qwen3", "configured")]
-    assert ("glm-5.4", "configured") not in listed(ProviderCapability.EMBEDDING)
+    assert await listed(ProviderCapability.LLM) == [
+        ("glm-5.4", "configured"),
+        ("qwen3", "configured"),
+    ]
+    assert ("glm-5.4", "configured") not in await listed(ProviderCapability.EMBEDDING)
 
 
 def test_draft_test_asks_the_first_model_id_and_returns_its_answer(tmp_path):
@@ -225,9 +232,9 @@ def test_failure_causes_are_read_from_provider_errors(error, cause):
     assert failure_cause_of(error) is cause
 
 
-def test_an_edit_draft_sends_saved_secrets_only_to_the_saved_endpoint(tmp_path):
+async def test_an_edit_draft_sends_saved_secrets_only_to_the_saved_endpoint(tmp_path):
     _, connections = make_provider_client(tmp_path)
-    view = connections.create_connection(
+    view = await connections.create_connection(
         ConnectionDraft(
             connection_type=ProviderType.OPENAI_COMPATIBLE.value,
             display_name="vLLM",
@@ -244,10 +251,10 @@ def test_an_edit_draft_sends_saved_secrets_only_to_the_saved_endpoint(tmp_path):
             settings={"api_base": api_base},
         )
 
-    kept = connections.draft_credentials(
+    kept = await connections.draft_credentials(
         draft("http://localhost:8000/v1"), edited_connection_id=view.connection_id
     )
-    moved = connections.draft_credentials(
+    moved = await connections.draft_credentials(
         draft("https://elsewhere.example/v1"), edited_connection_id=view.connection_id
     )
 

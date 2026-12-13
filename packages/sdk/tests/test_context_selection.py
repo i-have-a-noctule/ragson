@@ -40,7 +40,7 @@ def test_the_minimum_can_drop_every_passage():
     assert result.dropped == 2
 
 
-def test_the_chain_filters_in_order_then_cuts_to_top_k():
+async def test_the_chain_filters_in_order_then_cuts_to_top_k():
     passages = (
         passage("irrelevant_but_high", 0.9, "irrelevant"),
         passage("relevant_high", 0.8, "relevant"),
@@ -48,7 +48,7 @@ def test_the_chain_filters_in_order_then_cuts_to_top_k():
         passage("unjudged", 0.7),
     )
 
-    selection = select_context(
+    selection = await select_context(
         (JudgedRelevanceContextSelector(), minimum_score_selector(0.5)), passages, top_k=1
     )
 

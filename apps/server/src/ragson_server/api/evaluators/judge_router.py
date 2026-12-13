@@ -11,28 +11,28 @@ logger = get_logger(__name__)
 
 
 @router.get("", response_model=list[JudgePromptEntry])
-def list_judge_prompts(
+async def list_judge_prompts(
     judge_prompts: JudgePromptService = Depends(get_judge_prompts),
 ) -> list[JudgePromptEntry]:
-    return judge_prompts.entries()
+    return await judge_prompts.entries()
 
 
 @router.put("/{criterion}", response_model=JudgePromptEntry)
-def update_judge_prompt(
+async def update_judge_prompt(
     criterion: JudgeCriterion,
     write: JudgePromptWrite,
     judge_prompts: JudgePromptService = Depends(get_judge_prompts),
 ) -> JudgePromptEntry:
-    updated = judge_prompts.save(criterion, write)
+    updated = await judge_prompts.save(criterion, write)
     logger.info("judge_prompt_updated", criterion=criterion, is_edited=updated.is_edited)
     return updated
 
 
 @router.delete("/{criterion}", response_model=JudgePromptEntry)
-def restore_judge_prompt(
+async def restore_judge_prompt(
     criterion: JudgeCriterion,
     judge_prompts: JudgePromptService = Depends(get_judge_prompts),
 ) -> JudgePromptEntry:
-    restored = judge_prompts.restore(criterion)
+    restored = await judge_prompts.restore(criterion)
     logger.info("judge_prompt_restored", criterion=criterion)
     return restored

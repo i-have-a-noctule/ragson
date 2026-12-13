@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import override
@@ -5,7 +6,6 @@ from typing import override
 import pytest
 
 from ragson_sdk.chunking.schemas import WholeDocumentChunking
-from ragson_sdk.core.progress import ProgressUpdate
 from ragson_sdk.graph_stores.schemas import GraphConceptUpsertRequest
 from ragson_sdk.knowledge.schemas import KnowledgeBaseSource
 from ragson_sdk.lexical.schemas import TextLanguage
@@ -83,7 +83,7 @@ async def test_bootstrap_ingests_all_knowledge_bases(tmp_path):
     for knowledge_base_id in summary.ingested:
         collection = collection_name_for(knowledge_base_id, FAKE_EMBEDDINGS_MODEL_NAME)
         assert harness.vector_store.chunks_in(collection)
-    assert harness.graph_store.list_knowledge_base_ids() == summary.ingested
+    assert await harness.graph_store.list_knowledge_base_ids() == summary.ingested
 
 
 async def test_bootstrap_rebuilds_on_embedding_model_mismatch(tmp_path):
@@ -114,7 +114,7 @@ async def test_bootstrap_rebuilds_on_embedding_model_mismatch(tmp_path):
 
     assert summary.rebuilt == (DEMO_KNOWLEDGE_BASE_ID,)
     assert summary.failed == ()
-    described = harness.vector_store.describe_collection(DEMO_COLLECTION)
+    described = await harness.vector_store.describe_collection(DEMO_COLLECTION)
     assert described is not None
     assert described.manifest is not None
     assert described.manifest.embedding_model == FAKE_EMBEDDINGS_MODEL_NAME
@@ -144,9 +144,11 @@ async def test_bootstrap_prunes_ghost_collections_and_preserves_other_models(tmp
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
     harness = build_harness(tmp_path)
     pipeline = harness.pipeline()
-    harness.vector_store.upsert(empty_collection_with_manifest("knowledge_base_ghost", "old-model"))
+    await harness.vector_store.upsert(
+        empty_collection_with_manifest("knowledge_base_ghost", "old-model")
+    )
     other_model_collection = collection_name_for(DEMO_KNOWLEDGE_BASE_ID, "other-embedding-model")
-    harness.vector_store.upsert(
+    await harness.vector_store.upsert(
         empty_collection_with_manifest(other_model_collection, "other-embedding-model")
     )
     ghost_concepts = harness.knowledge_base_loader.load(
@@ -154,10 +156,10 @@ async def test_bootstrap_prunes_ghost_collections_and_preserves_other_models(tmp
             knowledge_base_id=DEMO_KNOWLEDGE_BASE_ID, root=tmp_path / DEMO_KNOWLEDGE_BASE_ID
         )
     ).concepts[:1]
-    harness.graph_store.upsert_concepts(
+    await harness.graph_store.upsert_concepts(
         GraphConceptUpsertRequest(knowledge_base_id="ghost_kb", concepts=ghost_concepts)
     )
-    harness.lexical_store.upsert(
+    await harness.lexical_store.upsert(
         LexicalUpsertRequest(
             collection="knowledge_base_ghost",
             language=TextLanguage.ENGLISH,
@@ -179,15 +181,15 @@ async def test_bootstrap_prunes_ghost_collections_and_preserves_other_models(tmp
     assert summary.pruned_collections == ("knowledge_base_ghost",)
     assert summary.pruned_lexical_collections == ("knowledge_base_ghost",)
     assert summary.pruned_graph_knowledge_bases == ("ghost_kb",)
-    assert "knowledge_base_ghost" not in harness.vector_store.list_collections()
-    assert other_model_collection in harness.vector_store.list_collections()
-    assert harness.graph_store.list_knowledge_base_ids() == (DEMO_KNOWLEDGE_BASE_ID,)
+    assert "knowledge_base_ghost" not in await harness.vector_store.list_collections()
+    assert other_model_collection in await harness.vector_store.list_collections()
+    assert await harness.graph_store.list_knowledge_base_ids() == (DEMO_KNOWLEDGE_BASE_ID,)
     assert harness.vector_store.chunks_in(DEMO_COLLECTION)
 
 
 class UnlistableVectorStore(FakeVectorStore):
     @override
-    def _list_collections(self) -> Sequence[str]:
+    async def _list_collections(self) -> Sequence[str]:
         raise ConnectionError("chroma unavailable")
 
 
@@ -300,13 +302,11 @@ async def test_bootstrap_prunes_deleted_document(tmp_path):
     assert counting_embedding_model.document_batches == calls_before
 
 
-def stop_at_first_update(update: ProgressUpdate) -> None:
-    raise KnowledgeBaseBootstrapStoppedError
-
-
 async def test_a_stop_request_ends_the_bootstrap_instead_of_failing_a_knowledge_base(tmp_path):
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
     harness = build_harness(tmp_path)
+    stop_requested = asyncio.Event()
+    stop_requested.set()
 
     with pytest.raises(KnowledgeBaseBootstrapStoppedError):
         await bootstrap_knowledge_bases(
@@ -316,7 +316,7 @@ async def test_a_stop_request_ends_the_bootstrap_instead_of_failing_a_knowledge_
             harness.graph_store,
             harness.lexical_store,
             tables=harness.knowledge_base_tables,
-            progress=stop_at_first_update,
+            stop_requested=stop_requested,
         )
 
 

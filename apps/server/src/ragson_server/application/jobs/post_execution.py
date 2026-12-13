@@ -7,9 +7,9 @@ from ragson_server.logging_config import get_logger
 logger = get_logger(__name__)
 
 
-def score_single_execution(result: RAGResult, evaluator: AnswerEvaluator) -> None:
+async def score_single_execution(result: RAGResult, evaluator: AnswerEvaluator) -> None:
     try:
-        evaluation = evaluator.evaluate(AnswerEvaluationRequest(result=result))
+        evaluation = await evaluator.evaluate(AnswerEvaluationRequest(result=result))
         evaluator.record_scores(evaluation, trace_id=result.trace_id)
     except RagSdkError:
         logger.exception(

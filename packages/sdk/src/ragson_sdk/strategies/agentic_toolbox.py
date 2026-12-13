@@ -27,12 +27,12 @@ class AgenticToolbox:
     def tool_specs(self) -> tuple[ToolSpec, ...]:
         return tuple(tool.spec() for tool in self._tools_by_name.values())
 
-    def execute(self, call: ToolCall) -> AgentToolOutput:
+    async def execute(self, call: ToolCall) -> AgentToolOutput:
         tool = self._tools_by_name.get(call.name)
         if tool is None:
             return AgentToolOutput(text=f"unknown tool: {call.name}")
         try:
-            tool_output = tool.run(call.arguments, self._context)
+            tool_output = await tool.run(call.arguments, self._context)
         except ValidationError as error:
             return AgentToolOutput(text=f"invalid arguments for {call.name}: {error}")
         for chunk in tool_output.touched_chunks:

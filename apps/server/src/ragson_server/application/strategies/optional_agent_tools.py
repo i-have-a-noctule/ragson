@@ -49,10 +49,10 @@ class OptionalAgentTools:
         self._document_reader = document_reader
         self._has_parsed_documents = has_parsed_documents
 
-    def for_query(
+    async def for_query(
         self, query: RAGQuery, components: StrategyComponents, parameters: AgenticParameters
     ) -> tuple[AgentTool, ...]:
-        manifests = self._index_manifests(query, components)
+        manifests = await self._index_manifests(query, components)
         tools: list[AgentTool] = []
         queryable_table_ids = (
             self._stored_table_ids(manifests) if parameters.query_table_tool else {}
@@ -72,12 +72,12 @@ class OptionalAgentTools:
             )
         return tuple(tools)
 
-    def _index_manifests(
+    async def _index_manifests(
         self, query: RAGQuery, components: StrategyComponents
     ) -> dict[str, CollectionManifest]:
         manifests: dict[str, CollectionManifest] = {}
         for knowledge_base_id in query.knowledge_base_ids:
-            manifest = components.vector_store.read_manifest(
+            manifest = await components.vector_store.read_manifest(
                 collection_name_for(
                     knowledge_base_id, components.embedding_model.model_name, query.index_id
                 )

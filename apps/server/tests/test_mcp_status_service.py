@@ -1,14 +1,16 @@
 from datetime import UTC, datetime, timedelta
 from typing import override
 
+import httpx
+
 from ragson_server.application.mcp.service import McpStatusService, activity_of
-from ragson_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
 from ragson_server.infrastructure.mcp.schemas import (
     McpServerStatusReport,
     ReportedMcpClient,
     ReportedMcpTool,
 )
 from ragson_server.infrastructure.mcp.status_client import McpStatusClient
+from tests.conftest import connected_app_database
 
 CHECKED_AT = datetime(2026, 12, 10, 12, tzinfo=UTC)
 CLOSED_PORT_URL = "http://127.0.0.1:1"
@@ -17,11 +19,11 @@ PUBLIC_MCP_URL = "http://localhost:9876/mcp"
 
 class ReportingStatusClient(McpStatusClient):
     def __init__(self, report: McpServerStatusReport | None) -> None:
-        super().__init__(base_url=CLOSED_PORT_URL)
+        super().__init__(base_url=CLOSED_PORT_URL, http_client=httpx.AsyncClient())
         self._report = report
 
     @override
-    def read(self) -> McpServerStatusReport | None:
+    async def read(self) -> McpServerStatusReport | None:
         return self._report
 
 
@@ -50,8 +52,8 @@ def test_a_call_inside_the_active_window_is_active_and_an_older_one_is_seen():
     assert activity_of(CHECKED_AT - timedelta(minutes=16), checked_at=CHECKED_AT) == "seen"
 
 
-def test_known_clients_stay_listed_when_the_mcp_server_stops(tmp_path):
-    store = SqlAppDatabase.for_sqlite(database_path=tmp_path / "rag.sqlite3").mcp_clients
+async def test_known_clients_stay_listed_when_the_mcp_server_stops(tmp_path):
+    store = connected_app_database(tmp_path / "rag.sqlite3").mcp_clients
     now = datetime.now(UTC)
     running = McpStatusService(
         status_client=ReportingStatusClient(
@@ -69,8 +71,8 @@ def test_known_clients_stay_listed_when_the_mcp_server_stops(tmp_path):
         fallback_mcp_url=PUBLIC_MCP_URL,
     )
 
-    running_status = running.status()
-    stopped_status = stopped.status()
+    running_status = await running.status()
+    stopped_status = await stopped.status()
 
     assert running_status.server_state == "running"
     assert [tool.name for tool in running_status.tools] == ["get_status"]
@@ -83,5 +85,10 @@ def test_known_clients_stay_listed_when_the_mcp_server_stops(tmp_path):
     assert stopped_status.tools == ()
 
 
-def test_the_status_client_reads_a_closed_port_as_no_report():
-    assert McpStatusClient(base_url=CLOSED_PORT_URL, timeout_seconds=0.5).read() is None
+async def test_the_status_client_reads_a_closed_port_as_no_report():
+    async with httpx.AsyncClient() as http_client:
+        status_client = McpStatusClient(
+            base_url=CLOSED_PORT_URL, http_client=http_client, timeout_seconds=0.5
+        )
+
+        assert await status_client.read() is None

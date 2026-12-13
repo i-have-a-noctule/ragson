@@ -1,9 +1,10 @@
-import sqlite3
 from pathlib import Path
 from typing import override
 
-from sqlalchemy import Engine, create_engine, event, text
+from sqlalchemy import Connection, event, text
+from sqlalchemy.engine.interfaces import DBAPIConnection
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from ragson_sdk.integrations.pgvector.database_url import psycopg_url
 from ragson_sdk.tracing.base import TracingRuntime
@@ -33,26 +34,28 @@ CONNECT_OPERATION = "connect"
 
 
 def _enable_write_ahead_logging(
-    database_connection: sqlite3.Connection, _connection_record: object
+    database_connection: DBAPIConnection, _connection_record: object
 ) -> None:
-    database_connection.execute(ENABLE_WRITE_AHEAD_LOGGING)
+    cursor = database_connection.cursor()
+    cursor.execute(ENABLE_WRITE_AHEAD_LOGGING)
+    cursor.close()
+
+
+def prepare_sql_app_database(connection: Connection) -> None:
+    """Each step opens its own transaction, because SQLite rebuilds a table outside of one."""
+    rename_previous_testset_storage(connection)
+    with connection.begin():
+        METADATA.create_all(connection)
+    migrate_sql_app_database(connection)
 
 
 class SqlAppDatabase(AppDatabase):
     name = AppDatabaseName.SQLITE
     vendor_errors = (SQLAlchemyError,)
+    operation_error = AppDatabaseOperationError
 
-    def __init__(self, *, engine: Engine, tracing: TracingRuntime | None = None) -> None:
+    def __init__(self, *, engine: AsyncEngine, tracing: TracingRuntime | None = None) -> None:
         super().__init__(tracing=tracing)
-        try:
-            rename_previous_testset_storage(engine)
-            METADATA.create_all(engine)
-            migrate_sql_app_database(engine)
-        except self.vendor_errors as error:
-            engine.dispose()
-            raise AppDatabaseOperationError(
-                client=type(self).__name__, operation=CONNECT_OPERATION, cause=str(error)
-            ) from error
         self._engine = engine
         self._testsets = SqlTestsetStore(engine=engine)
         self._experiments = SqlExperimentStore(engine=engine)
@@ -64,6 +67,11 @@ class SqlAppDatabase(AppDatabase):
         self._judge_prompts = SqlJudgePromptStore(engine=engine)
         self._chunk_contexts = SqlChunkContextStore(engine=engine)
 
+    @override
+    async def _connect(self) -> None:
+        async with self._engine.connect() as connection:
+            await connection.run_sync(prepare_sql_app_database)
+
     @classmethod
     def for_sqlite(
         cls, *, database_path: Path, tracing: TracingRuntime | None = None
@@ -74,11 +82,11 @@ class SqlAppDatabase(AppDatabase):
             raise AppDatabaseOperationError(
                 client=cls.__name__, operation=CONNECT_OPERATION, cause=str(error)
             ) from error
-        engine = create_engine(
-            f"sqlite:///{database_path}",
+        engine = create_async_engine(
+            f"sqlite+aiosqlite:///{database_path}",
             connect_args={"timeout": SQLITE_CONNECT_TIMEOUT_SECONDS},
         )
-        event.listen(engine, "connect", _enable_write_ahead_logging)
+        event.listen(engine.sync_engine, "connect", _enable_write_ahead_logging)
         return cls(engine=engine, tracing=tracing)
 
     @classmethod
@@ -86,7 +94,7 @@ class SqlAppDatabase(AppDatabase):
         cls, *, database_url: str, tracing: TracingRuntime | None = None
     ) -> "SqlAppDatabase":
         try:
-            engine = create_engine(psycopg_url(database_url), pool_pre_ping=True)
+            engine = create_async_engine(psycopg_url(database_url), pool_pre_ping=True)
         except (SQLAlchemyError, ValueError) as error:
             raise AppDatabaseOperationError(
                 client=cls.__name__, operation=CONNECT_OPERATION, cause=str(error)
@@ -139,20 +147,20 @@ class SqlAppDatabase(AppDatabase):
         return self._chunk_contexts
 
     @override
-    def _ping(self) -> bool:
-        with self._engine.connect() as connection:
-            connection.execute(REACHABILITY_QUERY)
+    async def _ping(self) -> bool:
+        async with self._engine.connect() as connection:
+            await connection.execute(REACHABILITY_QUERY)
         return True
 
     @override
-    def _server_version(self) -> str | None:
-        with self._engine.connect() as connection:
+    async def _server_version(self) -> str | None:
+        async with self._engine.connect() as connection:
             version_parts = connection.dialect.server_version_info or ()
         return VERSION_PART_SEPARATOR.join(str(part) for part in version_parts) or None
 
     @override
-    def _close(self) -> None:
-        self._engine.dispose()
+    async def _close(self) -> None:
+        await self._engine.dispose()
 
 
 class PostgresAppDatabase(SqlAppDatabase):

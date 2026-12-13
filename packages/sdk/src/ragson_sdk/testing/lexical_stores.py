@@ -35,19 +35,19 @@ class FakeLexicalStore(LexicalStore):
         return tuple(stored.chunks.values()) if stored else ()
 
     @override
-    def _ping(self) -> bool:
+    async def _ping(self) -> bool:
         return self.reachable
 
     @override
-    def _server_version(self) -> str | None:
+    async def _server_version(self) -> str | None:
         return None
 
     @override
-    def _close(self) -> None:
+    async def _close(self) -> None:
         return None
 
     @override
-    def _upsert(self, request: LexicalUpsertRequest) -> None:
+    async def _upsert(self, request: LexicalUpsertRequest) -> None:
         stored = self.collections.setdefault(
             request.collection, StoredLexicalCollection(language=request.language)
         )
@@ -57,7 +57,7 @@ class FakeLexicalStore(LexicalStore):
             stored.manifest = request.manifest
 
     @override
-    def _search(self, request: LexicalSearchRequest) -> Sequence[LexicalMatch]:
+    async def _search(self, request: LexicalSearchRequest) -> Sequence[LexicalMatch]:
         stored = self._stored(request.collection)
         query_words = _words(request.query)
         concept_filter = request.concept_filter
@@ -72,25 +72,25 @@ class FakeLexicalStore(LexicalStore):
         ]
 
     @override
-    def _chunks(self, collection: str) -> tuple[Chunk, ...]:
+    async def _chunks(self, collection: str) -> tuple[Chunk, ...]:
         return tuple(self._stored(collection).chunks.values())
 
     @override
-    def _delete_chunks(self, request: LexicalDeletionRequest) -> None:
+    async def _delete_chunks(self, request: LexicalDeletionRequest) -> None:
         stored = self._stored(request.collection)
         for chunk_id in request.chunk_ids:
             stored.chunks.pop(chunk_id, None)
 
     @override
-    def _clear_manifest(self, collection: str) -> None:
+    async def _clear_manifest(self, collection: str) -> None:
         self._stored(collection).manifest = None
 
     @override
-    def _delete_collection(self, collection: str) -> None:
+    async def _delete_collection(self, collection: str) -> None:
         self.collections.pop(collection, None)
 
     @override
-    def _describe_collection(self, collection: str) -> LexicalCollection:
+    async def _describe_collection(self, collection: str) -> LexicalCollection:
         stored = self._stored(collection)
         return LexicalCollection(
             name=collection,
@@ -100,7 +100,7 @@ class FakeLexicalStore(LexicalStore):
         )
 
     @override
-    def _list_collections(self) -> Sequence[str]:
+    async def _list_collections(self) -> Sequence[str]:
         return list(self.collections)
 
     def _stored(self, collection: str) -> StoredLexicalCollection:

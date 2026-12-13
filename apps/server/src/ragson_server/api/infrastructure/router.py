@@ -34,12 +34,14 @@ from ragson_server.application.infrastructure.switching import (
     apply_infrastructure_defaults,
     schedule_reindex_if_activated,
 )
+from ragson_server.application.providers.call_settings import ModelCallSettingsService
 from ragson_server.composition import (
     get_database_copy_tracker,
     get_infrastructure_connection_service,
     get_infrastructure_factory,
     get_infrastructure_resolver,
     get_knowledge_base_reindex,
+    get_model_call_settings_service,
     get_settings,
 )
 from ragson_server.config import Settings
@@ -64,22 +66,22 @@ def get_infrastructure_catalog(
 
 
 @router.get("/connections", response_model=list[InfrastructureConnectionView])
-def list_infrastructure_connections(
+async def list_infrastructure_connections(
     connections: InfrastructureConnectionService = Depends(get_infrastructure_connection_service),
 ) -> list[InfrastructureConnectionView]:
     with infrastructure_errors_to_http():
-        return list(connections.list_connections())
+        return list(await connections.list_connections())
 
 
 @router.post("/connections/batch-delete", response_model=BatchDeleteResult)
-def batch_delete_infrastructure_connections(
+async def batch_delete_infrastructure_connections(
     request: ConnectionBatchDeleteRequest,
     connections: InfrastructureConnectionService = Depends(get_infrastructure_connection_service),
 ) -> BatchDeleteResult:
     batch = BatchDeletion()
     for connection_id in request.connection_ids:
         with batch.deleting(connection_id), infrastructure_errors_to_http():
-            connections.delete_connection(connection_id)
+            await connections.delete_connection(connection_id)
     result = batch.result()
     logger.info(
         "infrastructure_connections_batch_deleted",
@@ -90,12 +92,12 @@ def batch_delete_infrastructure_connections(
 
 
 @router.get("/connections/{connection_id}", response_model=InfrastructureConnectionView)
-def get_infrastructure_connection(
+async def get_infrastructure_connection(
     connection_id: str,
     connections: InfrastructureConnectionService = Depends(get_infrastructure_connection_service),
 ) -> InfrastructureConnectionView:
     with infrastructure_errors_to_http():
-        return connections.connection_view(connection_id)
+        return await connections.connection_view(connection_id)
 
 
 @router.post(
@@ -103,7 +105,7 @@ def get_infrastructure_connection(
     status_code=status.HTTP_201_CREATED,
     response_model=InfrastructureConnectionView,
 )
-def create_infrastructure_connection(
+async def create_infrastructure_connection(
     request: CreateInfrastructureConnectionRequest,
     background_tasks: BackgroundTasks,
     connections: InfrastructureConnectionService = Depends(get_infrastructure_connection_service),
@@ -111,7 +113,7 @@ def create_infrastructure_connection(
     reindex: KnowledgeBaseReindex = Depends(get_knowledge_base_reindex),
 ) -> InfrastructureConnectionView:
     with infrastructure_errors_to_http():
-        created_connection = connections.create_connection(request.draft)
+        created_connection = await connections.create_connection(request.draft)
     background_tasks.add_task(
         run_and_store_infrastructure_connection_test,
         created_connection.connection_id,
@@ -128,7 +130,7 @@ def create_infrastructure_connection(
     "/connections/{connection_id}",
     response_model=InfrastructureConnectionView,
 )
-def update_infrastructure_connection(
+async def update_infrastructure_connection(
     connection_id: str,
     request: UpdateInfrastructureConnectionRequest,
     background_tasks: BackgroundTasks,
@@ -136,7 +138,7 @@ def update_infrastructure_connection(
     factory: InfrastructureFactory = Depends(get_infrastructure_factory),
 ) -> InfrastructureConnectionView:
     with infrastructure_errors_to_http():
-        updated_connection = connections.update_connection(connection_id, request.patch)
+        updated_connection = await connections.update_connection(connection_id, request.patch)
     if request.patch.changes_credentials_or_capabilities:
         background_tasks.add_task(
             run_and_store_infrastructure_connection_test,
@@ -151,12 +153,12 @@ def update_infrastructure_connection(
     "/connections/{connection_id}",
     status_code=status.HTTP_204_NO_CONTENT,
 )
-def delete_infrastructure_connection(
+async def delete_infrastructure_connection(
     connection_id: str,
     connections: InfrastructureConnectionService = Depends(get_infrastructure_connection_service),
 ) -> Response:
     with infrastructure_errors_to_http():
-        connections.delete_connection(connection_id)
+        await connections.delete_connection(connection_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -164,27 +166,27 @@ def delete_infrastructure_connection(
     "/connections/{connection_id}/test",
     response_model=ConnectionStatus,
 )
-def run_infrastructure_connection_check(
+async def run_infrastructure_connection_check(
     connection_id: str,
     connections: InfrastructureConnectionService = Depends(get_infrastructure_connection_service),
     factory: InfrastructureFactory = Depends(get_infrastructure_factory),
 ) -> ConnectionStatus:
     with infrastructure_errors_to_http():
-        return run_infrastructure_connection_test(
+        return await run_infrastructure_connection_test(
             connection_id, connections=connections, factory=factory
         )
 
 
 @router.get("/defaults", response_model=InfrastructureDefaultsView)
-def get_infrastructure_defaults(
+async def get_infrastructure_defaults(
     connections: InfrastructureConnectionService = Depends(get_infrastructure_connection_service),
 ) -> InfrastructureDefaultsView:
     with infrastructure_errors_to_http():
-        return connections.defaults_view()
+        return await connections.defaults_view()
 
 
 @router.put("/defaults", response_model=InfrastructureChange)
-def update_infrastructure_defaults(
+async def update_infrastructure_defaults(
     request: UpdateInfrastructureDefaultsRequest,
     background_tasks: BackgroundTasks,
     settings: Settings = Depends(get_settings),
@@ -193,9 +195,10 @@ def update_infrastructure_defaults(
     factory: InfrastructureFactory = Depends(get_infrastructure_factory),
     tracker: DatabaseCopyTracker = Depends(get_database_copy_tracker),
     reindex: KnowledgeBaseReindex = Depends(get_knowledge_base_reindex),
+    call_settings: ModelCallSettingsService = Depends(get_model_call_settings_service),
 ) -> InfrastructureChange:
     with infrastructure_errors_to_http():
-        return apply_infrastructure_defaults(
+        return await apply_infrastructure_defaults(
             request,
             connections=connections,
             resolver=resolver,
@@ -203,6 +206,7 @@ def update_infrastructure_defaults(
             tracker=tracker,
             testsets_directory=settings.evaluation_testsets_directory,
             reindex=reindex,
+            reload_call_settings=call_settings.reload,
             schedule=background_tasks.add_task,
         )
 

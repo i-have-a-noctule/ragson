@@ -54,21 +54,21 @@ class EvaluatorLibraryService:
     def __init__(self, *, store: EvaluatorStore) -> None:
         self._store = store
 
-    def list(self) -> EvaluatorList:
+    async def list(self) -> EvaluatorList:
         built_in_entries = [_built_in_entry(evaluator) for evaluator in BUILT_IN_EVALUATORS]
-        saved_entries = [_saved_entry(evaluator) for evaluator in self._store.list_all()]
+        saved_entries = [_saved_entry(evaluator) for evaluator in await self._store.list_all()]
         return EvaluatorList(
             variables=list(EVALUATOR_VARIABLES), evaluators=[*built_in_entries, *saved_entries]
         )
 
-    def detail(self, evaluator_id: str) -> EvaluatorEntry:
+    async def detail(self, evaluator_id: str) -> EvaluatorEntry:
         built_in = BUILT_IN_EVALUATORS_BY_ID.get(evaluator_id)
         if built_in is not None:
             return _built_in_entry(built_in)
-        return _saved_entry(self._saved(evaluator_id))
+        return _saved_entry(await self._saved(evaluator_id))
 
-    def create(self, write: EvaluatorWrite) -> EvaluatorEntry:
-        self._ensure_name_free(write.name, evaluator_id=None)
+    async def create(self, write: EvaluatorWrite) -> EvaluatorEntry:
+        await self._ensure_name_free(write.name, evaluator_id=None)
         now = datetime.now(UTC)
         evaluator = SavedEvaluatorRecord(
             evaluator_id=f"{SAVED_EVALUATOR_ID_PREFIX}{uuid4().hex[:SAVED_EVALUATOR_ID_LENGTH]}",
@@ -80,12 +80,12 @@ class EvaluatorLibraryService:
             created_at=now,
             updated_at=now,
         )
-        self._saved_with_free_name(evaluator)
+        await self._saved_with_free_name(evaluator)
         return _saved_entry(evaluator)
 
-    def update(self, evaluator_id: str, write: EvaluatorWrite) -> EvaluatorEntry:
-        stored = self._saved(evaluator_id)
-        self._ensure_name_free(write.name, evaluator_id=evaluator_id)
+    async def update(self, evaluator_id: str, write: EvaluatorWrite) -> EvaluatorEntry:
+        stored = await self._saved(evaluator_id)
+        await self._ensure_name_free(write.name, evaluator_id=evaluator_id)
         evaluator = stored.model_copy(
             update={
                 "name": write.name,
@@ -96,14 +96,14 @@ class EvaluatorLibraryService:
                 "updated_at": datetime.now(UTC),
             }
         )
-        self._saved_with_free_name(evaluator)
+        await self._saved_with_free_name(evaluator)
         return _saved_entry(evaluator)
 
-    def delete(self, evaluator_id: str) -> None:
-        self._saved(evaluator_id)
-        self._store.delete(evaluator_id)
+    async def delete(self, evaluator_id: str) -> None:
+        await self._saved(evaluator_id)
+        await self._store.delete(evaluator_id)
 
-    def resolve(
+    async def resolve(
         self, choices: Sequence[EvaluatorChoice], *, kept: Sequence[StoredEvaluator] = ()
     ) -> tuple[StoredEvaluator, ...]:
         """The full copies an experiment keeps; a missing evaluator is an error.
@@ -115,41 +115,44 @@ class EvaluatorLibraryService:
             (evaluator.source, evaluator.evaluator_id): evaluator for evaluator in kept
         }
         return tuple(
-            kept_by_choice.get((choice.source, choice.evaluator_id)) or self._resolved(choice)
-            for choice in choices
+            [
+                kept_by_choice.get((choice.source, choice.evaluator_id))
+                or await self._resolved(choice)
+                for choice in choices
+            ]
         )
 
-    def _resolved(self, choice: EvaluatorChoice) -> StoredEvaluator:
+    async def _resolved(self, choice: EvaluatorChoice) -> StoredEvaluator:
         if choice.source == "built_in":
             built_in = BUILT_IN_EVALUATORS_BY_ID.get(choice.evaluator_id)
             if built_in is None:
                 raise UnknownEvaluatorError(evaluator_id=choice.evaluator_id)
             return _stored_copy(_built_in_entry(built_in))
-        saved = self._store.find(choice.evaluator_id)
+        saved = await self._store.find(choice.evaluator_id)
         if saved is None:
             raise UnknownEvaluatorError(evaluator_id=choice.evaluator_id)
         return _stored_copy(_saved_entry(saved))
 
-    def _saved(self, evaluator_id: str) -> SavedEvaluatorRecord:
+    async def _saved(self, evaluator_id: str) -> SavedEvaluatorRecord:
         if evaluator_id in BUILT_IN_EVALUATORS_BY_ID:
             raise BuiltInEvaluatorReadOnlyError(evaluator_id=evaluator_id)
-        saved = self._store.find(evaluator_id)
+        saved = await self._store.find(evaluator_id)
         if saved is None:
             raise EvaluatorNotFoundError(evaluator_id=evaluator_id)
         return saved
 
-    def _saved_with_free_name(self, evaluator: SavedEvaluatorRecord) -> None:
+    async def _saved_with_free_name(self, evaluator: SavedEvaluatorRecord) -> None:
         """The store refuses a name another save took after the check: the same error."""
         try:
-            self._store.save(evaluator)
+            await self._store.save(evaluator)
         except SavedEvaluatorNameTakenError as error:
             raise EvaluatorNameTakenError(name=evaluator.name) from error
 
-    def _ensure_name_free(self, name: str, *, evaluator_id: str | None) -> None:
+    async def _ensure_name_free(self, name: str, *, evaluator_id: str | None) -> None:
         names_a_built_in = any(
             evaluator.name.casefold() == name.casefold() for evaluator in BUILT_IN_EVALUATORS
         )
-        holder = self._store.find_by_name(name)
+        holder = await self._store.find_by_name(name)
         is_taken = names_a_built_in or (holder is not None and holder.evaluator_id != evaluator_id)
         if is_taken:
             raise EvaluatorNameTakenError(name=name)

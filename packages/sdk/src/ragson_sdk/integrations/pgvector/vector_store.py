@@ -6,14 +6,11 @@ from pydantic import TypeAdapter
 from sqlalchemy import (
     Column,
     ColumnElement,
-    Connection,
-    Engine,
     Integer,
     MetaData,
     RowMapping,
     Table,
     Text,
-    create_engine,
     delete,
     exists,
     func,
@@ -23,6 +20,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB, array
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
 from sqlalchemy.sql.selectable import Exists
 
 from ragson_sdk.chunks.schemas import Chunk, ConceptFilter
@@ -160,39 +158,39 @@ class PgvectorVectorStore(VectorStore):
     def __init__(self, *, database_url: str, tracing: TracingRuntime | None = None) -> None:
         super().__init__(tracing=tracing)
         try:
-            self._engine: Engine = create_engine(psycopg_url(database_url), pool_pre_ping=True)
+            self._engine: AsyncEngine = create_async_engine(
+                psycopg_url(database_url), pool_pre_ping=True
+            )
         except (SQLAlchemyError, ValueError) as error:
             raise VectorStoreOperationError(
                 client=type(self).__name__, operation="connect", cause=str(error)
             ) from error
-        try:
-            with self._engine.begin() as connection:
-                connection.execute(CREATE_VECTOR_EXTENSION)
-            METADATA.create_all(self._engine)
-        except self.vendor_errors as error:
-            self._engine.dispose()
-            raise VectorStoreOperationError(
-                client=type(self).__name__, operation="connect", cause=str(error)
-            ) from error
 
     @override
-    def _ping(self) -> bool:
-        with self._engine.connect() as connection:
-            connection.execute(REACHABILITY_QUERY)
+    async def _connect(self) -> None:
+        async with self._engine.begin() as connection:
+            await connection.execute(CREATE_VECTOR_EXTENSION)
+        async with self._engine.begin() as connection:
+            await connection.run_sync(METADATA.create_all)
+
+    @override
+    async def _ping(self) -> bool:
+        async with self._engine.connect() as connection:
+            await connection.execute(REACHABILITY_QUERY)
         return True
 
     @override
-    def _server_version(self) -> str | None:
-        with self._engine.connect() as connection:
+    async def _server_version(self) -> str | None:
+        async with self._engine.connect() as connection:
             version_parts = connection.dialect.server_version_info or ()
         return VERSION_PART_SEPARATOR.join(str(part) for part in version_parts) or None
 
     @override
-    def _close(self) -> None:
-        self._engine.dispose()
+    async def _close(self) -> None:
+        await self._engine.dispose()
 
     @override
-    def _upsert(self, request: VectorUpsertRequest) -> None:
+    async def _upsert(self, request: VectorUpsertRequest) -> None:
         collection_row: CollectionRow = {"name": request.collection}
         if request.manifest is not None:
             collection_row["metadata"] = {MANIFEST_METADATA_KEY: request.manifest.model_dump_json()}
@@ -202,15 +200,15 @@ class PgvectorVectorStore(VectorStore):
             _chunk_row(request.collection, chunk, vector)
             for chunk, vector in zip(request.chunks, request.vectors, strict=True)
         ]
-        with self._engine.begin() as connection:
-            _upsert_collection_row(connection, collection_row)
+        async with self._engine.begin() as connection:
+            await _upsert_collection_row(connection, collection_row)
             for batch_start in range(0, len(chunk_rows), UPSERT_BATCH_SIZE):
-                _upsert_chunk_rows(
+                await _upsert_chunk_rows(
                     connection, chunk_rows[batch_start : batch_start + UPSERT_BATCH_SIZE]
                 )
 
     @override
-    def _query(self, request: VectorQueryRequest) -> Sequence[VectorMatch]:
+    async def _query(self, request: VectorQueryRequest) -> Sequence[VectorMatch]:
         distance = VECTOR_CHUNKS.c.embedding.cosine_distance(list(request.vector)).label("distance")
         concept_conditions = (
             _concept_conditions(request.concept_filter) if request.concept_filter else []
@@ -221,45 +219,45 @@ class PgvectorVectorStore(VectorStore):
             .order_by(distance)
             .limit(request.top_k)
         )
-        with self._engine.connect() as connection:
-            self._ensure_collection_exists(connection, request.collection)
-            rows = connection.execute(statement).mappings().all()
+        async with self._engine.connect() as connection:
+            await self._ensure_collection_exists(connection, request.collection)
+            rows = (await connection.execute(statement)).mappings().all()
         return tuple(
             VectorMatch(chunk=_chunk_from_row(row), cosine_similarity=1.0 - float(row["distance"]))
             for row in rows
         )
 
     @override
-    def _fetch(self, request: ChunkFetchRequest) -> tuple[Chunk, ...]:
+    async def _fetch(self, request: ChunkFetchRequest) -> tuple[Chunk, ...]:
         statement = select(*CHUNK_RECORD_COLUMNS).where(
             VECTOR_CHUNKS.c.collection == request.collection
         )
         if request.concept_paths is not None:
             statement = statement.where(VECTOR_CHUNKS.c.concept_path.in_(request.concept_paths))
-        with self._engine.connect() as connection:
-            self._ensure_collection_exists(connection, request.collection)
-            rows = connection.execute(statement).mappings().all()
+        async with self._engine.connect() as connection:
+            await self._ensure_collection_exists(connection, request.collection)
+            rows = (await connection.execute(statement)).mappings().all()
         return tuple(_chunk_from_row(row) for row in rows)
 
     @override
-    def _fetch_vectors(self, collection: str) -> tuple[StoredVector, ...]:
-        return self._vectors_where(collection)
+    async def _fetch_vectors(self, collection: str) -> tuple[StoredVector, ...]:
+        return await self._vectors_where(collection)
 
     @override
-    def _vectors_of(self, request: ChunkVectorsRequest) -> tuple[StoredVector, ...]:
-        return self._vectors_where(
+    async def _vectors_of(self, request: ChunkVectorsRequest) -> tuple[StoredVector, ...]:
+        return await self._vectors_where(
             request.collection, VECTOR_CHUNKS.c.chunk_id.in_(request.chunk_ids)
         )
 
-    def _vectors_where(
+    async def _vectors_where(
         self, collection: str, *conditions: ColumnElement[bool]
     ) -> tuple[StoredVector, ...]:
         statement = select(*CHUNK_RECORD_COLUMNS, VECTOR_CHUNKS.c.embedding).where(
             VECTOR_CHUNKS.c.collection == collection, *conditions
         )
-        with self._engine.connect() as connection:
-            self._ensure_collection_exists(connection, collection)
-            rows = connection.execute(statement).mappings().all()
+        async with self._engine.connect() as connection:
+            await self._ensure_collection_exists(connection, collection)
+            rows = (await connection.execute(statement)).mappings().all()
         return tuple(
             StoredVector(
                 chunk=_chunk_from_row(row),
@@ -269,10 +267,10 @@ class PgvectorVectorStore(VectorStore):
         )
 
     @override
-    def _delete_chunks(self, request: ChunkDeletionRequest) -> None:
-        with self._engine.begin() as connection:
-            self._ensure_collection_exists(connection, request.collection)
-            connection.execute(
+    async def _delete_chunks(self, request: ChunkDeletionRequest) -> None:
+        async with self._engine.begin() as connection:
+            await self._ensure_collection_exists(connection, request.collection)
+            await connection.execute(
                 delete(VECTOR_CHUNKS).where(
                     VECTOR_CHUNKS.c.collection == request.collection,
                     VECTOR_CHUNKS.c.chunk_id.in_(request.chunk_ids),
@@ -280,17 +278,17 @@ class PgvectorVectorStore(VectorStore):
             )
 
     @override
-    def _delete_collection(self, collection: str) -> None:
-        with self._engine.begin() as connection:
-            connection.execute(
+    async def _delete_collection(self, collection: str) -> None:
+        async with self._engine.begin() as connection:
+            await connection.execute(
                 delete(VECTOR_CHUNKS).where(VECTOR_CHUNKS.c.collection == collection)
             )
-            connection.execute(
+            await connection.execute(
                 delete(VECTOR_COLLECTIONS).where(VECTOR_COLLECTIONS.c.name == collection)
             )
 
     @override
-    def _describe_collection(self, collection: str) -> VectorCollection | None:
+    async def _describe_collection(self, collection: str) -> VectorCollection | None:
         chunk_count = (
             select(func.count())
             .select_from(VECTOR_CHUNKS)
@@ -300,8 +298,8 @@ class PgvectorVectorStore(VectorStore):
         statement = select(VECTOR_COLLECTIONS.c.metadata, chunk_count.label("count")).where(
             VECTOR_COLLECTIONS.c.name == collection
         )
-        with self._engine.connect() as connection:
-            row = connection.execute(statement).mappings().first()
+        async with self._engine.connect() as connection:
+            row = (await connection.execute(statement)).mappings().first()
         if row is None:
             return None
         collection_metadata: JsonObject = dict(row["metadata"] or {})
@@ -312,24 +310,26 @@ class PgvectorVectorStore(VectorStore):
         )
 
     @override
-    def _read_manifest(self, collection: str) -> CollectionManifest | None:
+    async def _read_manifest(self, collection: str) -> CollectionManifest | None:
         statement = select(VECTOR_COLLECTIONS.c.metadata).where(
             VECTOR_COLLECTIONS.c.name == collection
         )
-        with self._engine.connect() as connection:
-            row = connection.execute(statement).mappings().first()
+        async with self._engine.connect() as connection:
+            row = (await connection.execute(statement)).mappings().first()
         if row is None:
             return None
         collection_metadata: JsonObject = dict(row["metadata"] or {})
         return manifest_from_json(collection, collection_metadata.get(MANIFEST_METADATA_KEY))
 
     @override
-    def _list_collections(self) -> Sequence[str]:
-        with self._engine.connect() as connection:
-            return list(connection.execute(select(VECTOR_COLLECTIONS.c.name)).scalars())
+    async def _list_collections(self) -> Sequence[str]:
+        async with self._engine.connect() as connection:
+            return list((await connection.execute(select(VECTOR_COLLECTIONS.c.name))).scalars())
 
-    def _ensure_collection_exists(self, connection: Connection, collection: str) -> None:
-        collection_exists = connection.execute(select(_collection_exists(collection))).scalar()
+    async def _ensure_collection_exists(self, connection: AsyncConnection, collection: str) -> None:
+        collection_exists = (
+            await connection.execute(select(_collection_exists(collection)))
+        ).scalar()
         if not collection_exists:
             raise CollectionNotFoundError(collection=collection)
 
@@ -338,23 +338,25 @@ def _collection_exists(collection: str) -> Exists:
     return exists().where(VECTOR_COLLECTIONS.c.name == collection)
 
 
-def _upsert_collection_row(connection: Connection, collection_row: CollectionRow) -> None:
+async def _upsert_collection_row(
+    connection: AsyncConnection, collection_row: CollectionRow
+) -> None:
     collection_insert = postgresql_insert(VECTOR_COLLECTIONS).values(collection_row)
     updated_columns = {
         column_name: collection_insert.excluded[column_name]
         for column_name in collection_row
         if column_name != "name"
     }
-    connection.execute(
+    await connection.execute(
         collection_insert.on_conflict_do_update(index_elements=["name"], set_=updated_columns)
         if updated_columns
         else collection_insert.on_conflict_do_nothing(index_elements=["name"])
     )
 
 
-def _upsert_chunk_rows(connection: Connection, chunk_rows: list[ChunkRow]) -> None:
+async def _upsert_chunk_rows(connection: AsyncConnection, chunk_rows: list[ChunkRow]) -> None:
     chunk_insert = postgresql_insert(VECTOR_CHUNKS)
-    connection.execute(
+    await connection.execute(
         chunk_insert.on_conflict_do_update(
             index_elements=["collection", "chunk_id"],
             set_={

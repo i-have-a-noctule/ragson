@@ -100,13 +100,13 @@ def test_a_rerank_records_the_rank_each_passage_had_before():
     ]
 
 
-def test_selection_names_what_each_step_dropped_and_why():
+async def test_selection_names_what_each_step_dropped_and_why():
     run = fresh_run()
     run.record_retrieval(hybrid_retrieval())
     selector = MinimumScoreContextSelector(config=MinimumScoreConfig(minimum_score=0.5))
     candidates = (passage("a", 0.9), passage("b", 0.8), passage("low", 0.1))
 
-    selection = select_context((selector,), candidates, top_k=1)
+    selection = await select_context((selector,), candidates, top_k=1)
     record_selection(run, selection)
 
     select = run.audit_for(QUESTION)[-1]
@@ -118,13 +118,13 @@ def test_selection_names_what_each_step_dropped_and_why():
     assert [item.chunk_id for item in select.passages] == ["a"]
 
 
-def test_an_answer_records_the_prompt_sent_and_the_answer():
+async def test_an_answer_records_the_prompt_sent_and_the_answer():
     run = fresh_run()
     generator = SinglePromptAnswerGenerator(language_model=FakeLanguageModel())
     long_passage = passage("refund", 0.9)
     query = RAGQuery(query=QUESTION, strategy="simple", knowledge_base_ids=("docs",))
 
-    outcome = answer_with(generator, query, (long_passage,), run)
+    outcome = await answer_with(generator, query, (long_passage,), run)
 
     prompt, answer = run.audit_for(QUESTION)
     assert prompt.prompt is not None
@@ -141,12 +141,14 @@ class EchoTool(AgentTool):
         return ToolSpec(name=self.name, description="Echoes a passage.", parameters_schema={})
 
     @override
-    def run(self, arguments: Mapping[str, JsonValue], context: AgentToolContext) -> AgentToolOutput:
+    async def run(
+        self, arguments: Mapping[str, JsonValue], context: AgentToolContext
+    ) -> AgentToolOutput:
         found = passage(str(arguments["query"]), 0.5)
         return AgentToolOutput(text=found.text, touched_chunks=(found,))
 
 
-def test_an_agentic_run_lists_its_tool_calls_in_order():
+async def test_an_agentic_run_lists_its_tool_calls_in_order():
     language_model = FakeLanguageModel()
     language_model.tool_script = [
         CompletionResult(
@@ -162,7 +164,7 @@ def test_an_agentic_run_lists_its_tool_calls_in_order():
         language_model=language_model, tools=(EchoTool(),), parameters=AgenticParameters()
     )
 
-    result = strategy.execute(
+    result = await strategy.execute(
         RAGQuery(query=QUESTION, strategy="agentic", knowledge_base_ids=("docs",))
     )
 

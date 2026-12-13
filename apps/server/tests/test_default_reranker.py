@@ -43,11 +43,11 @@ class RecordingDownloadRegistry(LocalModelDownloadRegistry):
         )
 
 
-def test_boot_starts_the_download_of_the_default_local_reranker(tmp_path):
+async def test_boot_starts_the_download_of_the_default_local_reranker(tmp_path):
     _, connections = make_provider_client(tmp_path)
     registry = RecordingDownloadRegistry()
 
-    ensure_default_reranker_downloaded(
+    await ensure_default_reranker_downloaded(
         connections=connections,
         manager=LocalModelManager(marker_directory=tmp_path / "markers"),
         registry=registry,
@@ -56,11 +56,11 @@ def test_boot_starts_the_download_of_the_default_local_reranker(tmp_path):
     assert registry.started == [(DEFAULT_RERANK_MODEL, ProviderCapability.RERANK)]
 
 
-def test_boot_skips_a_default_reranker_that_is_already_downloading(tmp_path):
+async def test_boot_skips_a_default_reranker_that_is_already_downloading(tmp_path):
     _, connections = make_provider_client(tmp_path)
     registry = RecordingDownloadRegistry(downloading=frozenset({DEFAULT_RERANK_MODEL}))
 
-    ensure_default_reranker_downloaded(
+    await ensure_default_reranker_downloaded(
         connections=connections,
         manager=LocalModelManager(marker_directory=tmp_path / "markers"),
         registry=registry,

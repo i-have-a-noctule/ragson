@@ -69,7 +69,7 @@ def _document_preview(concept: ConceptDoc, chunks: Sequence[Chunk]) -> DocumentC
     )
 
 
-def _chunk_concepts(
+async def _chunk_concepts(
     chunker: ChunkerRouter,
     concepts: Sequence[ConceptDoc],
     knowledge_base_id: str,
@@ -77,7 +77,7 @@ def _chunk_concepts(
     include_breadcrumb: bool,
 ) -> dict[str, ChunkingResult]:
     return {
-        concept.path: chunker.chunk(
+        concept.path: await chunker.chunk(
             ChunkingRequest(
                 knowledge_base_id=knowledge_base_id,
                 concept=concept,
@@ -88,7 +88,7 @@ def _chunk_concepts(
     }
 
 
-def preview_chunking(
+async def preview_chunking(
     bundle: KnowledgeBundle, request: ChunkingPreviewRequest, embedding_model: EmbeddingModel
 ) -> ChunkingPreview:
     chunker = build_chunker_router(request.chunking, embedding_model=embedding_model)
@@ -99,7 +99,7 @@ def preview_chunking(
     page_concepts = ordered_concepts[first_document : first_document + request.documents_per_page]
 
     embeds_every_sentence = request.chunking.chunker is ChunkerName.SEMANTIC
-    results_by_concept_path = _chunk_concepts(
+    results_by_concept_path = await _chunk_concepts(
         chunker,
         page_concepts if embeds_every_sentence else ordered_concepts,
         bundle.knowledge_base_id,

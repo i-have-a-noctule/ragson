@@ -14,15 +14,17 @@ class KnowledgeGraphStrategyBuilder(StrategyBuilder):
     strategy = "knowledge_graph"
 
     @override
-    def build(self, context: StrategyBuildContext) -> RAGStrategy:
+    async def build(self, context: StrategyBuildContext) -> RAGStrategy:
         parameters = strategy_parameters(context.query, KnowledgeGraphParameters)
         return KnowledgeGraphRAGStrategy(
             retriever=context.parts.enriched(context.parts.graph_retriever(parameters)),
             answer_generator=context.parts.answer_generator(parameters),
             top_k=parameters.top_k,
-            passage_pool=context.parts.passage_pool(parameters, context.query),
+            passage_pool=await context.parts.passage_pool(parameters, context.query),
             context_selectors=context.parts.context_selectors(parameters),
             diversifier=context.parts.diversifier(parameters, context.query),
-            search_tool=context.parts.search_tool(parameters, context.query.knowledge_base_ids),
+            search_tool=await context.parts.search_tool(
+                parameters, context.query.knowledge_base_ids
+            ),
             tracing=context.parts.tracing,
         )

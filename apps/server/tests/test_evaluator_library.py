@@ -10,7 +10,7 @@ from ragson_server.application.evaluators.errors import (
 )
 from ragson_server.application.evaluators.schemas import EvaluatorChoice, EvaluatorWrite
 from ragson_server.application.evaluators.service import EvaluatorLibraryService
-from ragson_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
+from tests.conftest import connected_app_database
 from tests.test_api_e2e import make_experiment_client
 
 POLICY_NUMBER = EvaluatorWrite(
@@ -23,7 +23,7 @@ POLICY_NUMBER = EvaluatorWrite(
 
 @pytest.fixture
 def library(tmp_path: Path) -> EvaluatorLibraryService:
-    database = SqlAppDatabase.for_sqlite(database_path=tmp_path / "app.sqlite3")
+    database = connected_app_database(tmp_path / "app.sqlite3")
     return EvaluatorLibraryService(store=database.evaluators)
 
 
@@ -32,10 +32,10 @@ def test_an_unknown_placeholder_is_refused_with_the_valid_names():
         EvaluatorWrite.model_validate({**POLICY_NUMBER.model_dump(), "instruction": "{{questoin}}"})
 
 
-def test_the_list_holds_the_built_ins_first_then_the_saved(library):
-    library.create(POLICY_NUMBER)
+async def test_the_list_holds_the_built_ins_first_then_the_saved(library):
+    await library.create(POLICY_NUMBER)
 
-    listed = library.list()
+    listed = await library.list()
 
     assert [entry.evaluator_id for entry in listed.evaluators][:4] == [
         "concise",
@@ -47,32 +47,32 @@ def test_the_list_holds_the_built_ins_first_then_the_saved(library):
     assert {variable.name for variable in listed.variables} >= {"question", "answer"}
 
 
-def test_a_name_is_unique_against_the_built_ins_too(library):
+async def test_a_name_is_unique_against_the_built_ins_too(library):
     with pytest.raises(EvaluatorNameTakenError):
-        library.create(POLICY_NUMBER.model_copy(update={"name": "CONCISE"}))
+        await library.create(POLICY_NUMBER.model_copy(update={"name": "CONCISE"}))
 
 
-def test_a_built_in_is_read_only(library):
+async def test_a_built_in_is_read_only(library):
     with pytest.raises(BuiltInEvaluatorReadOnlyError):
-        library.update("concise", POLICY_NUMBER)
+        await library.update("concise", POLICY_NUMBER)
 
 
-def test_an_experiment_keeps_a_versioned_copy_and_a_missing_one_is_refused(library):
-    created = library.create(POLICY_NUMBER)
+async def test_an_experiment_keeps_a_versioned_copy_and_a_missing_one_is_refused(library):
+    created = await library.create(POLICY_NUMBER)
 
-    (built_in, saved) = library.resolve(
+    (built_in, saved) = await library.resolve(
         [
             EvaluatorChoice(source="built_in", evaluator_id="concise"),
             EvaluatorChoice(source="saved", evaluator_id=created.evaluator_id),
         ]
     )
-    library.delete(created.evaluator_id)
+    await library.delete(created.evaluator_id)
 
     assert len(built_in.version) == 12
     assert saved.instruction == POLICY_NUMBER.instruction
     assert created.evaluator_id.startswith("evl_")
     with pytest.raises(UnknownEvaluatorError):
-        library.resolve([EvaluatorChoice(source="saved", evaluator_id=created.evaluator_id)])
+        await library.resolve([EvaluatorChoice(source="saved", evaluator_id=created.evaluator_id)])
 
 
 def test_the_evaluator_routes_create_read_and_batch_delete(tmp_path):
@@ -125,13 +125,13 @@ def test_the_trial_route_scores_samples_and_refuses_a_missing_experiment(tmp_pat
     assert missing.status_code == 404, missing.text
 
 
-def test_a_rescore_keeps_the_stored_copy_of_an_evaluator_edited_or_deleted_since(library):
-    created = library.create(POLICY_NUMBER)
+async def test_a_rescore_keeps_the_stored_copy_of_an_evaluator_edited_or_deleted_since(library):
+    created = await library.create(POLICY_NUMBER)
     choice = EvaluatorChoice(source="saved", evaluator_id=created.evaluator_id)
-    (stored,) = library.resolve([choice])
-    library.delete(created.evaluator_id)
+    (stored,) = await library.resolve([choice])
+    await library.delete(created.evaluator_id)
 
-    kept, added = library.resolve(
+    kept, added = await library.resolve(
         [choice, EvaluatorChoice(source="built_in", evaluator_id="concise")], kept=[stored]
     )
 

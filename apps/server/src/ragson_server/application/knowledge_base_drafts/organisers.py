@@ -49,15 +49,15 @@ class OrganiserModelResolver:
         self._factory = factory
         self._settings = settings
 
-    def resolved_organiser(
+    async def resolved_organiser(
         self, composer: BundleComposerName, language_model: ProviderSelection | None
     ) -> DraftOrganiser:
         match composer:
             case BundleComposerName.SEMANTIC_TOPIC:
-                key = self._embedding_key()
+                key = await self._embedding_key()
                 return DraftOrganiser(composer=composer, embedding_model=key.model)
             case BundleComposerName.AGENTIC:
-                key = self._resolver.resolve_tool_calling_language_model(language_model)
+                key = await self._resolver.resolve_tool_calling_language_model(language_model)
                 return DraftOrganiser(
                     composer=composer,
                     language_model=ProviderSelection(
@@ -67,24 +67,26 @@ class OrganiserModelResolver:
             case BundleComposerName.HYBRID_TOPIC:
                 return DraftOrganiser(composer=composer)
 
-    def models_for(self, organiser: DraftOrganiser) -> ComposerModels:
+    async def models_for(self, organiser: DraftOrganiser) -> ComposerModels:
         match organiser.composer:
             case BundleComposerName.SEMANTIC_TOPIC:
                 return ComposerModels(
-                    embedding_model=self._factory.embedding_model(self._embedding_key())
+                    embedding_model=await self._factory.embedding_model(await self._embedding_key())
                 )
             case BundleComposerName.AGENTIC:
-                key = self._resolver.resolve_tool_calling_language_model(organiser.language_model)
-                return ComposerModels(language_model=self._factory.language_model(key))
+                key = await self._resolver.resolve_tool_calling_language_model(
+                    organiser.language_model
+                )
+                return ComposerModels(language_model=await self._factory.language_model(key))
             case BundleComposerName.HYBRID_TOPIC:
                 return ComposerModels()
 
-    def organisers(self) -> list[DraftOrganiserInfo]:
-        return [self._organiser_info(composer) for composer in OFFERED_COMPOSERS]
+    async def organisers(self) -> list[DraftOrganiserInfo]:
+        return [await self._organiser_info(composer) for composer in OFFERED_COMPOSERS]
 
-    def _organiser_info(self, composer: BundleComposerName) -> DraftOrganiserInfo:
+    async def _organiser_info(self, composer: BundleComposerName) -> DraftOrganiserInfo:
         try:
-            organiser = self.resolved_organiser(composer, None)
+            organiser = await self.resolved_organiser(composer, None)
         except ORGANISER_UNAVAILABLE_ERRORS as error:
             return DraftOrganiserInfo(
                 composer=composer,
@@ -103,8 +105,8 @@ class OrganiserModelResolver:
             connection_id=language_model.connection_id if language_model else LOCAL_CONNECTION_ID,
         )
 
-    def _embedding_key(self) -> ResolvedRoleKey:
-        return self._resolver.resolve_embedding(
+    async def _embedding_key(self) -> ResolvedRoleKey:
+        return await self._resolver.resolve_embedding(
             ProviderSelection(
                 connection_id=LOCAL_CONNECTION_ID, model=self._settings.authoring_embedding_model
             )

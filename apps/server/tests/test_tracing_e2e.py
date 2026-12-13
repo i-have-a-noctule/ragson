@@ -57,7 +57,7 @@ def observation_names(runtime: RecordingTracingRuntime) -> list[str]:
     return [observation.name for observation in runtime.observations]
 
 
-def test_single_execute_emits_full_trace_tree(tmp_path):
+async def test_single_execute_emits_full_trace_tree(tmp_path):
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
     runtime = RecordingTracingRuntime()
     client = make_client(tmp_path, runtime)
@@ -108,7 +108,7 @@ def test_single_execute_emits_full_trace_tree(tmp_path):
     assert vector_span.metadata["chunks"][0]["text"]
 
 
-def test_experiment_groups_contender_traces_in_one_session_per_case(tmp_path):
+async def test_experiment_groups_contender_traces_in_one_session_per_case(tmp_path):
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
     runtime = RecordingTracingRuntime()
     client = make_client(tmp_path, runtime)
@@ -142,11 +142,13 @@ def test_experiment_groups_contender_traces_in_one_session_per_case(tmp_path):
     assert {"retrieval.graph", "graph_store.neighborhood"} <= set(names)
 
 
-def test_ingestion_emits_ingest_trace_with_report(tmp_path):
+async def test_ingestion_emits_ingest_trace_with_report(tmp_path):
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
     runtime = RecordingTracingRuntime()
     harness = build_harness(tmp_path, tracing=runtime)
-    report = harness.pipeline().ingest(IngestionRequest(knowledge_base_id=DEMO_KNOWLEDGE_BASE_ID))
+    report = await harness.pipeline().ingest(
+        IngestionRequest(knowledge_base_id=DEMO_KNOWLEDGE_BASE_ID)
+    )
 
     (root,) = [o for o in runtime.observations if o.kind == "root"]
     assert root.name == f"ingest.{DEMO_KNOWLEDGE_BASE_ID}"

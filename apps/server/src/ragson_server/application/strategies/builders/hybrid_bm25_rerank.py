@@ -41,7 +41,7 @@ class HybridBM25RerankStrategyBuilder(StrategyBuilder):
     strategy = "hybrid_bm25_rerank"
 
     @override
-    def build(self, context: StrategyBuildContext) -> RAGStrategy:
+    async def build(self, context: StrategyBuildContext) -> RAGStrategy:
         parameters = strategy_parameters(context.query, HybridBM25RerankParameters)
         return HybridBM25RerankRAGStrategy(
             retriever=context.parts.enriched(
@@ -55,6 +55,8 @@ class HybridBM25RerankStrategyBuilder(StrategyBuilder):
             top_k=parameters.top_k,
             context_selectors=context.parts.context_selectors(parameters),
             diversifier=context.parts.diversifier(parameters, context.query),
-            search_tool=context.parts.search_tool(parameters, context.query.knowledge_base_ids),
+            search_tool=await context.parts.search_tool(
+                parameters, context.query.knowledge_base_ids
+            ),
             tracing=context.parts.tracing,
         )

@@ -8,5 +8,5 @@ router = APIRouter(prefix="/mcp", tags=["mcp"])
 
 
 @router.get("/status", response_model=McpStatus)
-def mcp_status(service: McpStatusService = Depends(get_mcp_status_service)) -> McpStatus:
-    return service.status()
+async def mcp_status(service: McpStatusService = Depends(get_mcp_status_service)) -> McpStatus:
+    return await service.status()

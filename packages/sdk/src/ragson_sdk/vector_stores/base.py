@@ -34,6 +34,7 @@ MAXIMUM_COSINE_SIMILARITY = 1.0
 class VectorStore(ManagedClient):
     family: ClassVar[str] = "vector_store"
     name: ClassVar[VectorStoreName]
+    operation_error = VectorStoreOperationError
 
     @final
     def ensure_accepts(self, chunks: Sequence[Chunk]) -> None:
@@ -45,7 +46,7 @@ class VectorStore(ManagedClient):
             self._ensure_accepts(chunk)
 
     @final
-    def upsert(self, request: VectorUpsertRequest) -> None:
+    async def upsert(self, request: VectorUpsertRequest) -> None:
         self.ensure_accepts(request.chunks)
         span = SpanRequest(
             name=self.span_name("upsert"),
@@ -60,10 +61,10 @@ class VectorStore(ManagedClient):
             self._tracing.span(span),
             self._vendor_errors_wrapped("upsert", VectorStoreOperationError),
         ):
-            self._upsert(request)
+            await self._upsert(request)
 
     @final
-    def query(self, request: VectorQueryRequest) -> tuple[RetrievedChunk, ...]:
+    async def query(self, request: VectorQueryRequest) -> tuple[RetrievedChunk, ...]:
         span = SpanRequest(
             name=self.span_name("query"),
             metadata={
@@ -73,7 +74,7 @@ class VectorStore(ManagedClient):
             },
         )
         with self._tracing.span(span) as observation:
-            matches = self._matches(request)
+            matches = await self._matches(request)
             retrieved_chunks = ranked_by_relevance(
                 retrieved(match.chunk, score=_unit_interval_similarity(match)) for match in matches
             )[: request.top_k]
@@ -81,80 +82,80 @@ class VectorStore(ManagedClient):
             return retrieved_chunks
 
     @final
-    def fetch(self, request: ChunkFetchRequest) -> tuple[Chunk, ...]:
+    async def fetch(self, request: ChunkFetchRequest) -> tuple[Chunk, ...]:
         is_empty_selection = request.concept_paths is not None and not request.concept_paths
         if is_empty_selection:
             return ()
         with self._vendor_errors_wrapped("fetch", VectorStoreOperationError):
             try:
-                return self._fetch(request)
+                return await self._fetch(request)
             except CollectionNotFoundError:
                 return ()
 
     @final
-    def vectors_of(self, request: ChunkVectorsRequest) -> dict[str, EmbeddingVector]:
+    async def vectors_of(self, request: ChunkVectorsRequest) -> dict[str, EmbeddingVector]:
         """The vectors of the chosen chunks by chunk id; a chunk that is gone has no entry."""
         if not request.chunk_ids:
             return {}
         with self._vendor_errors_wrapped("vectors_of", VectorStoreOperationError):
             try:
-                stored_vectors = self._vectors_of(request)
+                stored_vectors = await self._vectors_of(request)
             except CollectionNotFoundError:
                 return {}
         return {stored.chunk.chunk_id: stored.vector for stored in stored_vectors}
 
     @final
-    def delete_chunks(self, request: ChunkDeletionRequest) -> None:
+    async def delete_chunks(self, request: ChunkDeletionRequest) -> None:
         if not request.chunk_ids:
             return
         with (
             self._vendor_errors_wrapped("delete_chunks", VectorStoreOperationError),
             suppress(CollectionNotFoundError),
         ):
-            self._delete_chunks(request)
+            await self._delete_chunks(request)
 
     @final
-    def delete_collection(self, collection: str) -> None:
+    async def delete_collection(self, collection: str) -> None:
         with (
             self._vendor_errors_wrapped("delete_collection", VectorStoreOperationError),
             suppress(CollectionNotFoundError),
         ):
-            self._delete_collection(collection)
+            await self._delete_collection(collection)
 
     @final
-    def describe_collection(self, collection: str) -> VectorCollection | None:
+    async def describe_collection(self, collection: str) -> VectorCollection | None:
         with self._vendor_errors_wrapped("describe_collection", VectorStoreOperationError):
             try:
-                return self._describe_collection(collection)
+                return await self._describe_collection(collection)
             except CollectionNotFoundError:
                 return None
 
     @final
-    def read_manifest(self, collection: str) -> CollectionManifest | None:
+    async def read_manifest(self, collection: str) -> CollectionManifest | None:
         with self._vendor_errors_wrapped("read_manifest", VectorStoreOperationError):
             try:
-                return self._read_manifest(collection)
+                return await self._read_manifest(collection)
             except CollectionNotFoundError:
                 return None
 
     @final
-    def list_collections(self) -> tuple[str, ...]:
+    async def list_collections(self) -> tuple[str, ...]:
         with self._vendor_errors_wrapped("list_collections", VectorStoreOperationError):
-            return tuple(sorted(self._list_collections()))
+            return tuple(sorted(await self._list_collections()))
 
     @final
-    def copy_collection(self, request: CollectionCopyRequest) -> None:
+    async def copy_collection(self, request: CollectionCopyRequest) -> None:
         span = SpanRequest(
             name=self.span_name("copy_collection"),
             metadata={"component": self.name, "source": request.source, "target": request.target},
         )
         with self._tracing.span(span) as observation:
-            manifest = self.read_manifest(request.source)
+            manifest = await self.read_manifest(request.source)
             if manifest is None:
                 raise CollectionNotFoundError(collection=request.source)
-            stored_vectors = self._stored_vectors(request.source)
-            self.delete_collection(request.target)
-            self.upsert(
+            stored_vectors = await self._stored_vectors(request.source)
+            await self.delete_collection(request.target)
+            await self.upsert(
                 VectorUpsertRequest(
                     collection=request.target,
                     chunks=tuple(stored.chunk for stored in stored_vectors),
@@ -165,18 +166,18 @@ class VectorStore(ManagedClient):
             observation.update(ObservationUpdate(metadata={"copied": len(stored_vectors)}))
 
     @final
-    def _stored_vectors(self, collection: str) -> tuple[StoredVector, ...]:
+    async def _stored_vectors(self, collection: str) -> tuple[StoredVector, ...]:
         with self._vendor_errors_wrapped("copy_collection", VectorStoreOperationError):
             try:
-                return self._fetch_vectors(collection)
+                return await self._fetch_vectors(collection)
             except CollectionNotFoundError:
                 return ()
 
     @final
-    def _matches(self, request: VectorQueryRequest) -> Sequence[VectorMatch]:
+    async def _matches(self, request: VectorQueryRequest) -> Sequence[VectorMatch]:
         with self._vendor_errors_wrapped("query", VectorStoreOperationError):
             try:
-                return self._query(request)
+                return await self._query(request)
             except CollectionNotFoundError:
                 return ()
 
@@ -185,34 +186,34 @@ class VectorStore(ManagedClient):
         return
 
     @abstractmethod
-    def _upsert(self, request: VectorUpsertRequest) -> None: ...
+    async def _upsert(self, request: VectorUpsertRequest) -> None: ...
 
     @abstractmethod
-    def _query(self, request: VectorQueryRequest) -> Sequence[VectorMatch]: ...
+    async def _query(self, request: VectorQueryRequest) -> Sequence[VectorMatch]: ...
 
     @abstractmethod
-    def _fetch(self, request: ChunkFetchRequest) -> tuple[Chunk, ...]: ...
+    async def _fetch(self, request: ChunkFetchRequest) -> tuple[Chunk, ...]: ...
 
     @abstractmethod
-    def _fetch_vectors(self, collection: str) -> tuple[StoredVector, ...]: ...
+    async def _fetch_vectors(self, collection: str) -> tuple[StoredVector, ...]: ...
 
     @abstractmethod
-    def _vectors_of(self, request: ChunkVectorsRequest) -> tuple[StoredVector, ...]: ...
+    async def _vectors_of(self, request: ChunkVectorsRequest) -> tuple[StoredVector, ...]: ...
 
     @abstractmethod
-    def _delete_chunks(self, request: ChunkDeletionRequest) -> None: ...
+    async def _delete_chunks(self, request: ChunkDeletionRequest) -> None: ...
 
     @abstractmethod
-    def _delete_collection(self, collection: str) -> None: ...
+    async def _delete_collection(self, collection: str) -> None: ...
 
     @abstractmethod
-    def _describe_collection(self, collection: str) -> VectorCollection | None: ...
+    async def _describe_collection(self, collection: str) -> VectorCollection | None: ...
 
     @abstractmethod
-    def _read_manifest(self, collection: str) -> CollectionManifest | None: ...
+    async def _read_manifest(self, collection: str) -> CollectionManifest | None: ...
 
     @abstractmethod
-    def _list_collections(self) -> Sequence[str]: ...
+    async def _list_collections(self) -> Sequence[str]: ...
 
 
 def _manifest_for_index(manifest: CollectionManifest, index_id: str) -> CollectionManifest:

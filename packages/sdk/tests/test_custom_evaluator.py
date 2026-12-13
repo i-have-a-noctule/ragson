@@ -90,11 +90,11 @@ def test_answer_variables_keep_the_citations_and_the_source_paths():
     assert variables.expected_sources is None
 
 
-def test_the_decision_evaluator_scores_the_probability_of_pass():
+async def test_the_decision_evaluator_scores_the_probability_of_pass():
     decision_model = FakeDecisionModel(probabilities={"concise": 0.8})
     evaluator = DecisionCustomEvaluator(decision_model=decision_model)
 
-    outcome = evaluator.evaluate_answer(
+    outcome = await evaluator.evaluate_answer(
         CustomEvaluationRequest(evaluator=CONCISE, variables=VARIABLES)
     )
 
@@ -105,11 +105,11 @@ def test_the_decision_evaluator_scores_the_probability_of_pass():
     assert sent.context["question"] == "Who covers fire?"
 
 
-def test_an_evaluator_that_needs_a_missing_value_is_not_applicable():
+async def test_an_evaluator_that_needs_a_missing_value_is_not_applicable():
     decision_model = FakeDecisionModel()
     needs_reference = CONCISE.model_copy(update={"instruction": "Expected: {{expected_answer}}"})
 
-    outcome = DecisionCustomEvaluator(decision_model=decision_model).evaluate_answer(
+    outcome = await DecisionCustomEvaluator(decision_model=decision_model).evaluate_answer(
         CustomEvaluationRequest(evaluator=needs_reference, variables=VARIABLES)
     )
 
@@ -118,10 +118,10 @@ def test_an_evaluator_that_needs_a_missing_value_is_not_applicable():
     assert decision_model.requests == []
 
 
-def test_a_failed_decision_raises_a_custom_evaluator_error():
+async def test_a_failed_decision_raises_a_custom_evaluator_error():
     decision_model = FakeDecisionModel(failure=DecisionFailedError("timeout"))
 
     with pytest.raises(CustomEvaluatorError, match="timeout"):
-        DecisionCustomEvaluator(decision_model=decision_model).evaluate_answer(
+        await DecisionCustomEvaluator(decision_model=decision_model).evaluate_answer(
             CustomEvaluationRequest(evaluator=CONCISE, variables=VARIABLES)
         )

@@ -22,7 +22,7 @@ class LanguageModel(ModelBackedComponent):
         return True
 
     @final
-    def complete(self, request: CompletionRequest) -> CompletionResult:
+    async def complete(self, request: CompletionRequest) -> CompletionResult:
         metadata: JsonObject = {
             "component": self.name,
             "tools": [tool.name for tool in request.tools],
@@ -43,7 +43,7 @@ class LanguageModel(ModelBackedComponent):
             metadata=metadata,
         )
         with self._tracing.generation(generation) as observation:
-            result = self._complete(request)
+            result = await self._complete(request)
             observation.update(
                 ObservationUpdate(
                     output=completion_payload(result),
@@ -54,4 +54,4 @@ class LanguageModel(ModelBackedComponent):
             return result
 
     @abstractmethod
-    def _complete(self, request: CompletionRequest) -> CompletionResult: ...
+    async def _complete(self, request: CompletionRequest) -> CompletionResult: ...

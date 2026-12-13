@@ -1,4 +1,4 @@
-from collections.abc import Iterator, Sequence
+from collections.abc import AsyncGenerator, Sequence
 from typing import ClassVar, override
 
 from ragson_sdk.core.batching import batched
@@ -54,7 +54,7 @@ class FakeEmbeddingBatchClient(EmbeddingBatchClient):
         return self._model_name
 
     @override
-    def _submit(self, request: EmbeddingBatchSubmission) -> EmbeddingBatchHandle:
+    async def _submit(self, request: EmbeddingBatchSubmission) -> EmbeddingBatchHandle:
         if self._rejects_submit:
             raise EmbeddingBatchRejectedError("fake provider rejected the batch")
         self.submissions.append(request)
@@ -69,7 +69,7 @@ class FakeEmbeddingBatchClient(EmbeddingBatchClient):
         )
 
     @override
-    def _poll(self, handle: EmbeddingBatchHandle) -> EmbeddingBatchStatus:
+    async def _poll(self, handle: EmbeddingBatchHandle) -> EmbeddingBatchStatus:
         poll_count = self._polls_by_batch_id.get(handle.batch_id, 0)
         self._polls_by_batch_id[handle.batch_id] = poll_count + 1
         state = self._states[min(poll_count, len(self._states) - 1)]
@@ -79,7 +79,9 @@ class FakeEmbeddingBatchClient(EmbeddingBatchClient):
         return EmbeddingBatchStatus(state=state, done=done, total=item_count)
 
     @override
-    def _outcome_pages(self, handle: EmbeddingBatchHandle) -> Iterator[EmbeddingBatchPage]:
+    async def _outcome_pages(
+        self, handle: EmbeddingBatchHandle
+    ) -> AsyncGenerator[EmbeddingBatchPage]:
         items = self._items_by_batch_id[handle.batch_id]
         completed = self._states_by_batch_id.get(handle.batch_id) == "completed"
         embedded_items = [
@@ -95,5 +97,5 @@ class FakeEmbeddingBatchClient(EmbeddingBatchClient):
             )
 
     @override
-    def _usage(self, handle: EmbeddingBatchHandle, prompt_tokens: int) -> ModelUsage:
+    async def _usage(self, handle: EmbeddingBatchHandle, prompt_tokens: int) -> ModelUsage:
         return ModelUsage(prompt_tokens=prompt_tokens, cost_usd=0.0)

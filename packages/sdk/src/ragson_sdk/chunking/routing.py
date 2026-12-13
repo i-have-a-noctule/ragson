@@ -46,6 +46,6 @@ class ChunkerRouter:
         # The fallback is the chunker the index chose; the table chunkers are only routes.
         return ChunkerName(self._fallback.name)
 
-    def chunk(self, request: ChunkingRequest) -> ChunkingResult:
+    async def chunk(self, request: ChunkingRequest) -> ChunkingResult:
         chunker = self._routes.get(content_kind_of(request.concept, self._strategy), self._fallback)
-        return chunker.chunk(request)
+        return await chunker.chunk(request)

@@ -1,3 +1,4 @@
+import asyncio
 import threading
 import time
 from typing import override
@@ -37,15 +38,11 @@ class CountingDetector(hallucination_detector.LettuceDetectHallucinationDetector
         return self._counting_model
 
 
-def test_parallel_detections_never_share_the_torch_device():
+async def test_parallel_detections_never_share_the_torch_device():
     model = OverlapCountingModel()
     detector = CountingDetector(model)
     request = HallucinationDetectionRequest(question="q", answer="a", context_texts=("context",))
 
-    threads = [threading.Thread(target=detector.detect, args=(request,)) for _ in range(4)]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join()
+    await asyncio.gather(*(detector.detect(request) for _ in range(4)))
 
     assert model.peak_in_flight == 1

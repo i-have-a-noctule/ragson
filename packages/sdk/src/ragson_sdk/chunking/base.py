@@ -1,6 +1,6 @@
 from abc import abstractmethod
 from collections.abc import Sequence
-from typing import ClassVar, final
+from typing import ClassVar, final, override
 
 from ragson_sdk.chunking.breadcrumbs import BREADCRUMB_TEXT_SEPARATOR, breadcrumb_of
 from ragson_sdk.chunking.schemas import (
@@ -12,6 +12,7 @@ from ragson_sdk.chunking.schemas import (
 )
 from ragson_sdk.chunks.building import chunk_content_hash, concept_attributes_of
 from ragson_sdk.chunks.schemas import Chunk, ConceptAttributes, ParentPassage
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.component import Component
 from ragson_sdk.knowledge.schemas import ConceptDoc
 from ragson_sdk.tracing.payloads import observation_usage
@@ -25,13 +26,13 @@ class Chunker(Component):
     name: ClassVar[AnyChunkerName]
 
     @final
-    def chunk(self, request: ChunkingRequest) -> ChunkingResult:
+    async def chunk(self, request: ChunkingRequest) -> ChunkingResult:
         span = SpanRequest(
             name=self.span_name("chunk"),
             metadata={"component": self.name, "concept_path": request.concept.path},
         )
         with self._tracing.span(span) as observation:
-            split = self._split(request.concept)
+            split = await self._split(request.concept)
             chunks = _chunks_from_sections(request, split.sections)
             observation.update(
                 ObservationUpdate(
@@ -41,7 +42,19 @@ class Chunker(Component):
             return ChunkingResult(chunker=self.name, chunks=chunks, usage=split.usage)
 
     @abstractmethod
-    def _split(self, concept: ConceptDoc) -> TextSplit: ...
+    async def _split(self, concept: ConceptDoc) -> TextSplit: ...
+
+
+class LocalChunker(Chunker):
+    """A chunker that makes no call: its split is CPU work, so it runs off the event loop."""
+
+    @final
+    @override
+    async def _split(self, concept: ConceptDoc) -> TextSplit:
+        return await run_blocking(BlockingPool.FILES_AND_CPU, self._split_locally, concept)
+
+    @abstractmethod
+    def _split_locally(self, concept: ConceptDoc) -> TextSplit: ...
 
 
 def _chunks_from_sections(

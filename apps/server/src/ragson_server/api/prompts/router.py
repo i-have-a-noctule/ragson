@@ -38,29 +38,29 @@ def prompt_errors_to_http() -> Generator[None, None, None]:
 
 
 @router.get("", response_model=PromptList)
-def list_prompts(library: PromptLibraryService = Depends(get_prompt_library)) -> PromptList:
-    return library.list()
+async def list_prompts(library: PromptLibraryService = Depends(get_prompt_library)) -> PromptList:
+    return await library.list()
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, response_model=PromptEntry)
-def create_prompt(
+async def create_prompt(
     write: PromptWrite, library: PromptLibraryService = Depends(get_prompt_library)
 ) -> PromptEntry:
     with prompt_errors_to_http():
-        created = library.create(write)
+        created = await library.create(write)
     logger.info("prompt_created", prompt_id=created.prompt_id)
     return created
 
 
 @router.post("/batch-delete", response_model=BatchDeleteResult)
-def batch_delete_prompts(
+async def batch_delete_prompts(
     request: PromptBatchDeleteRequest,
     library: PromptLibraryService = Depends(get_prompt_library),
 ) -> BatchDeleteResult:
     batch = BatchDeletion()
     for prompt_id in request.prompt_ids:
         with batch.deleting(prompt_id), prompt_errors_to_http():
-            library.delete(prompt_id)
+            await library.delete(prompt_id)
     result = batch.result()
     logger.info(
         "prompts_batch_deleted",
@@ -71,29 +71,29 @@ def batch_delete_prompts(
 
 
 @router.get("/{prompt_id}", response_model=PromptDetail)
-def get_prompt(
+async def get_prompt(
     prompt_id: str, library: PromptLibraryService = Depends(get_prompt_library)
 ) -> PromptDetail:
     with prompt_errors_to_http():
-        return library.detail(prompt_id)
+        return await library.detail(prompt_id)
 
 
 @router.put("/{prompt_id}", response_model=PromptEntry)
-def update_prompt(
+async def update_prompt(
     prompt_id: str,
     write: PromptWrite,
     library: PromptLibraryService = Depends(get_prompt_library),
 ) -> PromptEntry:
     with prompt_errors_to_http():
-        updated = library.update(prompt_id, write)
+        updated = await library.update(prompt_id, write)
     logger.info("prompt_updated", prompt_id=prompt_id)
     return updated
 
 
 @router.delete("/{prompt_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_prompt(
+async def delete_prompt(
     prompt_id: str, library: PromptLibraryService = Depends(get_prompt_library)
 ) -> None:
     with prompt_errors_to_http():
-        library.delete(prompt_id)
+        await library.delete(prompt_id)
     logger.info("prompt_deleted", prompt_id=prompt_id)

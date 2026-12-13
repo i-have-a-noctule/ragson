@@ -27,7 +27,7 @@ def ingested_harness(tmp_path) -> TestHarness:
     return harness
 
 
-def run_strategy(
+async def run_strategy(
     harness: TestHarness,
     strategy_name: StrategyName,
     parameters: dict[str, dict[str, object]] | None = None,
@@ -58,7 +58,7 @@ def run_strategy(
         knowledge_base_ids=(DEMO_KNOWLEDGE_BASE_ID,),
         parameters=StrategyParameterSet.model_validate(parameters or {}),
     )
-    return harness.execute(query)
+    return await harness.execute(query)
 
 
 def trace_steps_by_name(result: RAGResult):
@@ -88,8 +88,8 @@ def assert_answer_cites_first_passage(result: RAGResult) -> None:
     assert result.answer.startswith("Respuesta basada en concepts/")
 
 
-def test_simple_strategy_retrieves_by_vector_and_synthesizes_answer(ingested_harness):
-    result = run_strategy(ingested_harness, "simple")
+async def test_simple_strategy_retrieves_by_vector_and_synthesizes_answer(ingested_harness):
+    result = await run_strategy(ingested_harness, "simple")
 
     assert_common_result_contract(result, "simple")
     assert_answer_cites_first_passage(result)
@@ -99,8 +99,8 @@ def test_simple_strategy_retrieves_by_vector_and_synthesizes_answer(ingested_har
     assert result.token_usage.model_calls == 1
 
 
-def test_hybrid_bm25_strategy_fuses_vector_and_bm25_ranked_lists(ingested_harness):
-    result = run_strategy(ingested_harness, "hybrid_bm25")
+async def test_hybrid_bm25_strategy_fuses_vector_and_bm25_ranked_lists(ingested_harness):
+    result = await run_strategy(ingested_harness, "hybrid_bm25")
 
     assert_common_result_contract(result, "hybrid_bm25")
     assert_answer_cites_first_passage(result)
@@ -129,9 +129,11 @@ def test_hybrid_bm25_strategy_fuses_vector_and_bm25_ranked_lists(ingested_harnes
     assert result.token_usage.model_calls == 1
 
 
-def test_hybrid_bm25_rerank_strategy_reranks_candidates_with_the_rerank_model(ingested_harness):
+async def test_hybrid_bm25_rerank_strategy_reranks_candidates_with_the_rerank_model(
+    ingested_harness,
+):
     top_k = 3
-    result = run_strategy(
+    result = await run_strategy(
         ingested_harness,
         "hybrid_bm25_rerank",
         parameters={"hybrid_bm25_rerank": {"top_k": top_k}},
@@ -159,8 +161,8 @@ def test_hybrid_bm25_rerank_strategy_reranks_candidates_with_the_rerank_model(in
     assert result.token_usage.model_calls == 1
 
 
-def test_hybrid_bm25_rerank_strategy_can_rerank_with_the_decision_model(ingested_harness):
-    result = run_strategy(
+async def test_hybrid_bm25_rerank_strategy_can_rerank_with_the_decision_model(ingested_harness):
+    result = await run_strategy(
         ingested_harness,
         "hybrid_bm25_rerank",
         parameters={"hybrid_bm25_rerank": {"top_k": 3, "reranker": "decision"}},
@@ -173,8 +175,8 @@ def test_hybrid_bm25_rerank_strategy_can_rerank_with_the_decision_model(ingested
     assert scores == sorted(scores, reverse=True)
 
 
-def test_evidence_judge_strategy_attaches_verdicts_from_judge_llm(ingested_harness):
-    result = run_strategy(ingested_harness, "evidence_judge")
+async def test_evidence_judge_strategy_attaches_verdicts_from_judge_llm(ingested_harness):
+    result = await run_strategy(ingested_harness, "evidence_judge")
 
     assert_common_result_contract(result, "evidence_judge")
     assert_answer_cites_first_passage(result)
@@ -200,10 +202,10 @@ def test_evidence_judge_strategy_attaches_verdicts_from_judge_llm(ingested_harne
     assert result.token_usage.model_calls == 2
 
 
-def test_knowledge_graph_strategy_expands_seeds_through_graph_neighborhood(
+async def test_knowledge_graph_strategy_expands_seeds_through_graph_neighborhood(
     ingested_harness,
 ):
-    result = run_strategy(ingested_harness, "knowledge_graph")
+    result = await run_strategy(ingested_harness, "knowledge_graph")
 
     assert_common_result_contract(result, "knowledge_graph")
     assert_answer_cites_first_passage(result)
@@ -223,8 +225,8 @@ def test_knowledge_graph_strategy_expands_seeds_through_graph_neighborhood(
     assert all(isinstance(hop, int) and hop >= 0 for hop in hops)
 
 
-def test_agentic_strategy_executes_search_tool_before_answering(ingested_harness):
-    result = run_strategy(ingested_harness, "agentic")
+async def test_agentic_strategy_executes_search_tool_before_answering(ingested_harness):
+    result = await run_strategy(ingested_harness, "agentic")
 
     assert_common_result_contract(result, "agentic")
     steps = trace_steps_by_name(result)

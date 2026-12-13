@@ -12,22 +12,22 @@ logger = get_logger(__name__)
 
 # Lexical collections once shared the name of their vector collection. Every one of them belonged
 # to the active vector store, because a switch of that store rebuilt every index.
-def migrate_lexical_collections(
+async def migrate_lexical_collections(
     lexical_store: LexicalStore, active_vector_store_connection_id: str
 ) -> tuple[str, ...]:
     unsuffixed_collections = tuple(
         collection
-        for collection in lexical_store.list_collections()
+        for collection in await lexical_store.list_collections()
         if collection.startswith(COLLECTION_NAME_PREFIX) and not has_store_digest(collection)
     )
     for collection in unsuffixed_collections:
-        lexical_store.copy_collection(
+        await lexical_store.copy_collection(
             LexicalCopyRequest(
                 source=collection,
                 target=lexical_collection_name_for(collection, active_vector_store_connection_id),
             )
         )
-        lexical_store.delete_collection(collection)
+        await lexical_store.delete_collection(collection)
     if unsuffixed_collections:
         logger.info(
             "lexical_collections_migrated",

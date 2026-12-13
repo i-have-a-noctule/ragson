@@ -45,22 +45,22 @@ class CountingEmbeddingModel(FakeEmbeddingModel):
         self.document_batches = 0
 
     @override
-    def _embed_batch(
+    async def _embed_batch(
         self, texts: tuple[str, ...], input_type: EmbeddingInputType
     ) -> EmbeddingBatch:
         if input_type == "document":
             self.document_batches += 1
-        return super()._embed_batch(texts, input_type)
+        return await super()._embed_batch(texts, input_type)
 
 
 class FailingDocumentEmbeddingModel(FakeEmbeddingModel):
     @override
-    def _embed_batch(
+    async def _embed_batch(
         self, texts: tuple[str, ...], input_type: EmbeddingInputType
     ) -> EmbeddingBatch:
         if input_type == "document":
             raise EmbeddingRequestError("provider rate limit")
-        return super()._embed_batch(texts, input_type)
+        return await super()._embed_batch(texts, input_type)
 
 
 class CountingVectorStore(FakeVectorStore):
@@ -70,15 +70,15 @@ class CountingVectorStore(FakeVectorStore):
         self.fetch_calls = 0
 
     @override
-    def _upsert(self, request: VectorUpsertRequest) -> None:
+    async def _upsert(self, request: VectorUpsertRequest) -> None:
         if request.chunks:
             self.upserted_batch_sizes.append(len(request.chunks))
-        super()._upsert(request)
+        await super()._upsert(request)
 
     @override
-    def _fetch(self, request: ChunkFetchRequest) -> tuple[Chunk, ...]:
+    async def _fetch(self, request: ChunkFetchRequest) -> tuple[Chunk, ...]:
         self.fetch_calls += 1
-        return super()._fetch(request)
+        return await super()._fetch(request)
 
 
 class CountingGraphStore(FakeGraphStore):
@@ -87,17 +87,17 @@ class CountingGraphStore(FakeGraphStore):
         self.concept_upserts = 0
 
     @override
-    def _upsert_concepts(self, request: GraphConceptUpsertRequest) -> None:
+    async def _upsert_concepts(self, request: GraphConceptUpsertRequest) -> None:
         self.concept_upserts += 1
-        super()._upsert_concepts(request)
+        await super()._upsert_concepts(request)
 
 
-def test_ingest_reports_chunking_then_embedding_then_linking_progress(tmp_path):
+async def test_ingest_reports_chunking_then_embedding_then_linking_progress(tmp_path):
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
     harness = build_harness(tmp_path)
     updates: list[ProgressUpdate] = []
 
-    report = harness.pipeline().ingest(DEMO_INGESTION, progress=updates.append)
+    report = await harness.pipeline().ingest(DEMO_INGESTION, progress=updates.append)
 
     steps = list(dict.fromkeys(update.step for update in updates))
     assert steps == [INGESTION_STEP_CHUNKING, INGESTION_STEP_EMBEDDING, INGESTION_STEP_LINKING]
@@ -115,42 +115,42 @@ def test_ingest_reports_chunking_then_embedding_then_linking_progress(tmp_path):
     )
 
 
-def test_ingest_embeds_and_upserts_in_batches(tmp_path):
+async def test_ingest_embeds_and_upserts_in_batches(tmp_path):
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
     vector_store = CountingVectorStore()
     harness = build_harness(tmp_path, vector_store=vector_store)
 
-    report = harness.pipeline(embed_batch_size=3).ingest(DEMO_INGESTION)
+    report = await harness.pipeline(embed_batch_size=3).ingest(DEMO_INGESTION)
 
     assert report.chunks_upserted == 4
     assert vector_store.upserted_batch_sizes == [3, 1]
 
 
-def test_reingest_without_changes_reports_an_empty_embedding_step(tmp_path):
+async def test_reingest_without_changes_reports_an_empty_embedding_step(tmp_path):
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
     harness = build_harness(tmp_path)
     pipeline = harness.pipeline()
-    pipeline.ingest(DEMO_INGESTION)
+    await pipeline.ingest(DEMO_INGESTION)
     updates: list[ProgressUpdate] = []
 
-    pipeline.ingest(DEMO_INGESTION, progress=updates.append)
+    await pipeline.ingest(DEMO_INGESTION, progress=updates.append)
 
     embedding = [update for update in updates if update.step == INGESTION_STEP_EMBEDDING]
     assert embedding == [ProgressUpdate(step=INGESTION_STEP_EMBEDDING, done=0, total=0)]
 
 
-def test_ingest_reports_counts_and_persists_collection_manifest(tmp_path):
+async def test_ingest_reports_counts_and_persists_collection_manifest(tmp_path):
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
     harness = build_harness(tmp_path)
 
-    report = harness.pipeline().ingest(DEMO_INGESTION)
+    report = await harness.pipeline().ingest(DEMO_INGESTION)
 
     assert report.concepts == 4
     assert report.chunks_upserted > 0
     assert report.chunks_deleted == 0
     assert report.edges_created == 3
     assert report.edges_skipped_broken == 1
-    collection = harness.vector_store.describe_collection(DEMO_COLLECTION)
+    collection = await harness.vector_store.describe_collection(DEMO_COLLECTION)
     assert collection is not None
     assert collection.manifest is not None
     assert collection.manifest.embedding_model == FAKE_EMBEDDINGS_MODEL_NAME
@@ -159,15 +159,15 @@ def test_ingest_reports_counts_and_persists_collection_manifest(tmp_path):
     assert collection.manifest.last_report.chunks_upserted == report.chunks_upserted
 
 
-def test_reingest_without_changes_skips_embedding(tmp_path):
+async def test_reingest_without_changes_skips_embedding(tmp_path):
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
     harness = build_harness(tmp_path)
     counting_embedding_model = CountingEmbeddingModel()
     pipeline = harness.pipeline(counting_embedding_model)
-    pipeline.ingest(DEMO_INGESTION)
+    await pipeline.ingest(DEMO_INGESTION)
     batches_after_first_ingest = counting_embedding_model.document_batches
 
-    second_report = pipeline.ingest(DEMO_INGESTION)
+    second_report = await pipeline.ingest(DEMO_INGESTION)
 
     assert counting_embedding_model.document_batches == batches_after_first_ingest
     assert second_report.chunks_upserted == 0
@@ -186,26 +186,26 @@ class RefusingVectorStore(FakeVectorStore):
         )
 
 
-def test_a_chunk_over_a_store_limit_fails_before_any_embedding_is_paid(tmp_path):
+async def test_a_chunk_over_a_store_limit_fails_before_any_embedding_is_paid(tmp_path):
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
     embedding_model = CountingEmbeddingModel()
     harness = build_harness(tmp_path, vector_store=RefusingVectorStore())
 
     with pytest.raises(ChunkTooLargeError):
-        harness.pipeline(embedding_model).ingest(DEMO_INGESTION)
+        await harness.pipeline(embedding_model).ingest(DEMO_INGESTION)
 
     assert embedding_model.document_batches == 0
 
 
-def test_ingest_deletes_chunks_of_removed_concepts(tmp_path):
+async def test_ingest_deletes_chunks_of_removed_concepts(tmp_path):
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
     harness = build_harness(tmp_path)
     pipeline = harness.pipeline()
-    pipeline.ingest(DEMO_INGESTION)
+    await pipeline.ingest(DEMO_INGESTION)
     assert harness.vector_store.chunks_in(DEMO_COLLECTION)
     (tmp_path / DEMO_KNOWLEDGE_BASE_ID / DEMO_HYBRID_CONCEPT_PATH).unlink()
 
-    report = pipeline.ingest(DEMO_INGESTION)
+    report = await pipeline.ingest(DEMO_INGESTION)
 
     assert report.concepts == 3
     assert report.chunks_deleted > 0
@@ -216,37 +216,37 @@ def test_ingest_deletes_chunks_of_removed_concepts(tmp_path):
     assert DEMO_HYBRID_CONCEPT_PATH not in remaining_paths
 
 
-def test_ingest_raises_when_embedding_model_changed_without_rebuild(tmp_path):
+async def test_ingest_raises_when_embedding_model_changed_without_rebuild(tmp_path):
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
     harness = build_harness(tmp_path)
     pipeline = harness.pipeline()
-    pipeline.ingest(DEMO_INGESTION)
+    await pipeline.ingest(DEMO_INGESTION)
     stored = harness.vector_store.collections[DEMO_COLLECTION]
     assert stored.manifest is not None
     stored.manifest = stored.manifest.model_copy(update={"embedding_model": "tampered-model"})
 
     with pytest.raises(EmbeddingModelMismatchError, match="embedding model changed"):
-        pipeline.ingest(DEMO_INGESTION)
+        await pipeline.ingest(DEMO_INGESTION)
 
 
-def test_rebuild_reingests_every_chunk(tmp_path):
+async def test_rebuild_reingests_every_chunk(tmp_path):
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
     harness = build_harness(tmp_path)
     pipeline = harness.pipeline()
-    first_report = pipeline.ingest(DEMO_INGESTION)
+    first_report = await pipeline.ingest(DEMO_INGESTION)
 
-    rebuild_report = pipeline.ingest(DEMO_INGESTION.model_copy(update={"rebuild": True}))
+    rebuild_report = await pipeline.ingest(DEMO_INGESTION.model_copy(update={"rebuild": True}))
 
     assert rebuild_report.rebuilt is True
     assert rebuild_report.chunks_upserted == first_report.chunks_upserted
     assert rebuild_report.chunks_unchanged == 0
 
 
-def test_frontmatter_only_change_rewrites_the_concept_chunks(tmp_path):
+async def test_frontmatter_only_change_rewrites_the_concept_chunks(tmp_path):
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
     harness = build_harness(tmp_path)
     pipeline = harness.pipeline()
-    pipeline.ingest(DEMO_INGESTION)
+    await pipeline.ingest(DEMO_INGESTION)
     concept_file = tmp_path / DEMO_KNOWLEDGE_BASE_ID / DEMO_HYBRID_CONCEPT_PATH
     concept_file.write_text(
         concept_file.read_text(encoding="utf-8").replace(
@@ -255,7 +255,7 @@ def test_frontmatter_only_change_rewrites_the_concept_chunks(tmp_path):
         encoding="utf-8",
     )
 
-    report = pipeline.ingest(DEMO_INGESTION)
+    report = await pipeline.ingest(DEMO_INGESTION)
 
     hybrid_chunks = [
         chunk
@@ -266,33 +266,33 @@ def test_frontmatter_only_change_rewrites_the_concept_chunks(tmp_path):
     assert all(chunk.concept.tags == ("retrieval", "fusion") for chunk in hybrid_chunks)
 
 
-def test_collection_with_legacy_record_format_rewrites_every_chunk(tmp_path):
+async def test_collection_with_legacy_record_format_rewrites_every_chunk(tmp_path):
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
     harness = build_harness(tmp_path)
     pipeline = harness.pipeline()
-    pipeline.ingest(DEMO_INGESTION)
+    await pipeline.ingest(DEMO_INGESTION)
     stored = harness.vector_store.collections[DEMO_COLLECTION]
     assert stored.manifest is not None
     stored.manifest = stored.manifest.model_copy(
         update={"record_format_version": LEGACY_RECORD_FORMAT_VERSION}
     )
 
-    report = pipeline.ingest(DEMO_INGESTION)
+    report = await pipeline.ingest(DEMO_INGESTION)
 
     assert report.rebuilt is False
     assert report.chunks_upserted == report.chunks_total
     assert stored.manifest.record_format_version == CURRENT_RECORD_FORMAT_VERSION
 
 
-def test_unchanged_reingest_returns_early_with_the_last_counts(tmp_path):
+async def test_unchanged_reingest_returns_early_with_the_last_counts(tmp_path):
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
     vector_store = CountingVectorStore()
     harness = build_harness(tmp_path, vector_store=vector_store)
     pipeline = harness.pipeline()
-    first_report = pipeline.ingest(DEMO_INGESTION)
+    first_report = await pipeline.ingest(DEMO_INGESTION)
     fetch_calls_after_first_ingest = vector_store.fetch_calls
 
-    second_report = pipeline.ingest(DEMO_INGESTION)
+    second_report = await pipeline.ingest(DEMO_INGESTION)
 
     assert second_report.skipped_unchanged is True
     assert vector_store.fetch_calls == fetch_calls_after_first_ingest
@@ -302,57 +302,57 @@ def test_unchanged_reingest_returns_early_with_the_last_counts(tmp_path):
     assert second_report.edges_skipped_broken == first_report.edges_skipped_broken
 
 
-def test_ingest_stores_the_source_fingerprint_in_the_manifest(tmp_path):
+async def test_ingest_stores_the_source_fingerprint_in_the_manifest(tmp_path):
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
     harness = build_harness(tmp_path)
 
-    harness.pipeline().ingest(DEMO_INGESTION)
+    await harness.pipeline().ingest(DEMO_INGESTION)
 
     manifest = harness.vector_store.collections[DEMO_COLLECTION].manifest
     assert manifest is not None
     assert manifest.source_fingerprint is not None
 
 
-def test_changed_concept_file_skips_the_early_return(tmp_path):
+async def test_changed_concept_file_skips_the_early_return(tmp_path):
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
     harness = build_harness(tmp_path)
     pipeline = harness.pipeline()
-    pipeline.ingest(DEMO_INGESTION)
+    await pipeline.ingest(DEMO_INGESTION)
     with (tmp_path / DEMO_KNOWLEDGE_BASE_ID / "concepts" / "bm25.md").open("a") as concept_file:
         concept_file.write("\nMás detalles sobre BM25.\n")
 
-    report = pipeline.ingest(DEMO_INGESTION)
+    report = await pipeline.ingest(DEMO_INGESTION)
 
     assert report.skipped_unchanged is False
     assert report.chunks_upserted > 0
 
 
-def test_expired_source_fingerprint_reingests(tmp_path):
+async def test_expired_source_fingerprint_reingests(tmp_path):
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
     harness = build_harness(tmp_path)
     pipeline = harness.pipeline()
-    pipeline.ingest(DEMO_INGESTION)
+    await pipeline.ingest(DEMO_INGESTION)
     stored = harness.vector_store.collections[DEMO_COLLECTION]
     assert stored.manifest is not None
     stored.manifest = stored.manifest.model_copy(
         update={"source_fingerprint_expires_at": datetime.now(UTC) - timedelta(minutes=1)}
     )
 
-    report = pipeline.ingest(DEMO_INGESTION)
+    report = await pipeline.ingest(DEMO_INGESTION)
 
     assert report.skipped_unchanged is False
 
 
-def test_unchanged_reingest_fills_an_empty_graph_then_leaves_it_alone(tmp_path):
+async def test_unchanged_reingest_fills_an_empty_graph_then_leaves_it_alone(tmp_path):
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
     graph_store = CountingGraphStore()
     harness = build_harness(tmp_path, graph_store=graph_store)
-    harness.pipeline(include_graph=False).ingest(DEMO_INGESTION)
+    await harness.pipeline(include_graph=False).ingest(DEMO_INGESTION)
     pipeline = harness.pipeline()
 
-    filling_report = pipeline.ingest(DEMO_INGESTION)
+    filling_report = await pipeline.ingest(DEMO_INGESTION)
     upserts_after_filling = graph_store.concept_upserts
-    pipeline.ingest(DEMO_INGESTION)
+    await pipeline.ingest(DEMO_INGESTION)
 
     assert filling_report.skipped_unchanged is True
     assert filling_report.edges_created == 3
@@ -361,15 +361,15 @@ def test_unchanged_reingest_fills_an_empty_graph_then_leaves_it_alone(tmp_path):
     assert graph_store.concept_upserts == upserts_after_filling
 
 
-def test_an_ingest_that_fails_after_a_chunking_change_disables_the_early_return(tmp_path):
+async def test_an_ingest_that_fails_after_a_chunking_change_disables_the_early_return(tmp_path):
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
     harness = build_harness(tmp_path)
-    harness.pipeline().ingest(DEMO_INGESTION)
+    await harness.pipeline().ingest(DEMO_INGESTION)
     rechunking = DEMO_INGESTION.model_copy(update={"chunking": WholeDocumentChunking()})
 
     with pytest.raises(EmbeddingRequestError):
-        harness.pipeline(FailingDocumentEmbeddingModel()).ingest(rechunking)
-    retry_report = harness.pipeline().ingest(DEMO_INGESTION)
+        await harness.pipeline(FailingDocumentEmbeddingModel()).ingest(rechunking)
+    retry_report = await harness.pipeline().ingest(DEMO_INGESTION)
 
     assert retry_report.skipped_unchanged is False
 
@@ -383,29 +383,29 @@ def interrupt_after_first_graph_batch(update: ProgressUpdate) -> None:
         raise GraphSyncInterruptedError
 
 
-def test_unchanged_reingest_repairs_a_graph_sync_interrupted_after_its_first_batch(tmp_path):
+async def test_unchanged_reingest_repairs_a_graph_sync_interrupted_after_its_first_batch(tmp_path):
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
     harness = build_harness(tmp_path)
-    harness.pipeline(include_graph=False).ingest(DEMO_INGESTION)
+    await harness.pipeline(include_graph=False).ingest(DEMO_INGESTION)
     pipeline = harness.pipeline()
     with pytest.raises(GraphSyncInterruptedError):
-        pipeline.ingest(DEMO_INGESTION, progress=interrupt_after_first_graph_batch)
+        await pipeline.ingest(DEMO_INGESTION, progress=interrupt_after_first_graph_batch)
 
-    repair_report = pipeline.ingest(DEMO_INGESTION)
+    repair_report = await pipeline.ingest(DEMO_INGESTION)
 
     assert repair_report.skipped_unchanged is True
     assert len(harness.graph_store.links[DEMO_KNOWLEDGE_BASE_ID]) == 3
     assert len(harness.graph_store.nodes[DEMO_KNOWLEDGE_BASE_ID]) == repair_report.concepts
 
 
-def test_ingest_writes_every_chunk_and_the_manifest_to_the_lexical_store(tmp_path):
+async def test_ingest_writes_every_chunk_and_the_manifest_to_the_lexical_store(tmp_path):
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
     harness = build_harness(tmp_path)
 
-    harness.pipeline().ingest(DEMO_INGESTION)
+    await harness.pipeline().ingest(DEMO_INGESTION)
 
-    vector_collection = harness.vector_store.describe_collection(DEMO_COLLECTION)
-    lexical_collection = harness.lexical_store.describe_collection(
+    vector_collection = await harness.vector_store.describe_collection(DEMO_COLLECTION)
+    lexical_collection = await harness.lexical_store.describe_collection(
         harness.lexical_collection_for(DEMO_COLLECTION)
     )
     assert vector_collection is not None and vector_collection.manifest is not None
@@ -416,42 +416,42 @@ def test_ingest_writes_every_chunk_and_the_manifest_to_the_lexical_store(tmp_pat
     )
 
 
-def test_an_empty_lexical_store_forces_a_rebuild(tmp_path):
+async def test_an_empty_lexical_store_forces_a_rebuild(tmp_path):
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
     harness = build_harness(tmp_path)
-    harness.pipeline().ingest(DEMO_INGESTION)
+    await harness.pipeline().ingest(DEMO_INGESTION)
     harness.lexical_store.collections.clear()
 
-    report = harness.pipeline().ingest(DEMO_INGESTION)
+    report = await harness.pipeline().ingest(DEMO_INGESTION)
 
     assert report.rebuilt is True
     assert report.chunks_upserted == report.chunks_total
     assert harness.lexical_store.chunks_in(harness.lexical_collection_for(DEMO_COLLECTION))
 
 
-def test_a_lexical_store_in_step_keeps_the_unchanged_shortcut(tmp_path):
+async def test_a_lexical_store_in_step_keeps_the_unchanged_shortcut(tmp_path):
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
     harness = build_harness(tmp_path)
-    harness.pipeline().ingest(DEMO_INGESTION)
+    await harness.pipeline().ingest(DEMO_INGESTION)
 
-    report = harness.pipeline().ingest(DEMO_INGESTION)
+    report = await harness.pipeline().ingest(DEMO_INGESTION)
 
     assert report.skipped_unchanged is True
 
 
-def test_a_lexical_collection_without_a_vector_collection_is_rebuilt(tmp_path):
+async def test_a_lexical_collection_without_a_vector_collection_is_rebuilt(tmp_path):
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
     harness = build_harness(tmp_path)
-    harness.pipeline().ingest(DEMO_INGESTION)
+    await harness.pipeline().ingest(DEMO_INGESTION)
     lexical_chunk_ids = set(
         harness.lexical_store.collections[harness.lexical_collection_for(DEMO_COLLECTION)].chunks
     )
     harness.lexical_store.collections[harness.lexical_collection_for(DEMO_COLLECTION)].chunks[
         "ghost"
     ] = next(iter(harness.lexical_store.chunks_in(harness.lexical_collection_for(DEMO_COLLECTION))))
-    harness.vector_store.delete_collection(DEMO_COLLECTION)
+    await harness.vector_store.delete_collection(DEMO_COLLECTION)
 
-    harness.pipeline().ingest(DEMO_INGESTION)
+    await harness.pipeline().ingest(DEMO_INGESTION)
 
     assert (
         set(
@@ -463,26 +463,26 @@ def test_a_lexical_collection_without_a_vector_collection_is_rebuilt(tmp_path):
     )
 
 
-def test_a_failed_lexical_write_forces_a_rebuild_on_the_next_ingest(tmp_path):
+async def test_a_failed_lexical_write_forces_a_rebuild_on_the_next_ingest(tmp_path):
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
     harness = build_harness(tmp_path)
-    harness.pipeline().ingest(DEMO_INGESTION)
+    await harness.pipeline().ingest(DEMO_INGESTION)
     (tmp_path / DEMO_KNOWLEDGE_BASE_ID / DEMO_HYBRID_CONCEPT_PATH).write_text(
         "---\ntype: concept\ntitle: Hybrid\n---\n\n# Hybrid\n\nEdited text.\n", encoding="utf-8"
     )
     original_upsert = harness.lexical_store._upsert
 
-    def failing_upsert(request):
+    async def failing_upsert(request):
         if request.chunks:
             raise ConnectionError("lexical store down")
-        original_upsert(request)
+        await original_upsert(request)
 
     harness.lexical_store._upsert = failing_upsert
     with pytest.raises(LexicalStoreOperationError):
-        harness.pipeline().ingest(DEMO_INGESTION)
+        await harness.pipeline().ingest(DEMO_INGESTION)
     harness.lexical_store._upsert = original_upsert
 
-    report = harness.pipeline().ingest(DEMO_INGESTION)
+    report = await harness.pipeline().ingest(DEMO_INGESTION)
 
     assert report.rebuilt is True
     assert any(

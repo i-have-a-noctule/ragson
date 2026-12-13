@@ -57,11 +57,11 @@ class HybridRetriever(Retriever):
         self._config = config
 
     @override
-    def _retrieve(self, request: RetrievalRequest) -> Ranking:
+    async def _retrieve(self, request: RetrievalRequest) -> Ranking:
         component_request = request.model_copy(
             update={"top_k": self._config.candidate_count_per_retriever or request.top_k}
         )
-        results = [retriever.retrieve(component_request) for retriever in self._retrievers]
+        results = [await retriever.retrieve(component_request) for retriever in self._retrievers]
         with measure_latency("candidate_ranking"):
             fusion = self._rank_fusion.fuse(
                 FusionRequest(

@@ -60,7 +60,7 @@ def auth_errors_to_http() -> Iterator[None]:
         ) from error
 
 
-def require_admin(
+async def require_admin(
     request: Request,
     response: Response,
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
@@ -70,7 +70,7 @@ def require_admin(
     if credentials is not None:
         _require_admin_token(credentials.credentials, settings)
         return
-    session = _session_from_cookie(request, auth)
+    session = await _session_from_cookie(request, auth)
     if request.method not in SAFE_METHODS:
         _refuse_cross_site(request, settings)
     if session.needs_renewal:
@@ -78,10 +78,10 @@ def require_admin(
             set_session_cookie(response, request, auth.renew(session))
 
 
-def require_session(
+async def require_session(
     request: Request, auth: AdminAuthService = Depends(get_admin_auth_service)
 ) -> AdminSession:
-    return _session_from_cookie(request, auth)
+    return await _session_from_cookie(request, auth)
 
 
 def reject_cross_site(request: Request, settings: Settings = Depends(get_settings)) -> None:
@@ -103,12 +103,12 @@ def _require_admin_token(provided_token: str, settings: Settings) -> None:
         )
 
 
-def _session_from_cookie(request: Request, auth: AdminAuthService) -> AdminSession:
+async def _session_from_cookie(request: Request, auth: AdminAuthService) -> AdminSession:
     session_token = session_cookie(request)
     if session_token is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=NOT_SIGNED_IN_DETAIL)
     with auth_errors_to_http():
-        return auth.authenticate(session_token)
+        return await auth.authenticate(session_token)
 
 
 def _refuse_cross_site(request: Request, settings: Settings) -> None:

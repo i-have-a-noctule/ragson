@@ -95,17 +95,17 @@ class PromptLibraryService:
     def __init__(self, *, store: PromptStore) -> None:
         self._store = store
 
-    def list(self) -> PromptList:
+    async def list(self) -> PromptList:
         built_in_entries = [_built_in_entry(approach) for approach in BUILT_IN_APPROACHES]
-        saved_entries = [_saved_entry(prompt) for prompt in self._store.list_all()]
+        saved_entries = [_saved_entry(prompt) for prompt in await self._store.list_all()]
         return PromptList(contract=ANSWER_CONTRACT, prompts=[*built_in_entries, *saved_entries])
 
-    def detail(self, prompt_id: str) -> PromptDetail:
-        entry = self._entry(prompt_id)
+    async def detail(self, prompt_id: str) -> PromptDetail:
+        entry = await self._entry(prompt_id)
         return PromptDetail(**entry.model_dump(), rendered=rendered_prompts(entry.text))
 
-    def create(self, write: PromptWrite) -> PromptEntry:
-        self._ensure_name_free(write.name, prompt_id=None)
+    async def create(self, write: PromptWrite) -> PromptEntry:
+        await self._ensure_name_free(write.name, prompt_id=None)
         now = datetime.now(UTC)
         prompt = SavedPromptRecord(
             prompt_id=f"{SAVED_PROMPT_ID_PREFIX}{uuid4().hex[:SAVED_PROMPT_ID_LENGTH]}",
@@ -115,12 +115,12 @@ class PromptLibraryService:
             created_at=now,
             updated_at=now,
         )
-        self._saved_with_free_name(prompt)
+        await self._saved_with_free_name(prompt)
         return _saved_entry(prompt)
 
-    def update(self, prompt_id: str, write: PromptWrite) -> PromptEntry:
-        stored = self._saved(prompt_id)
-        self._ensure_name_free(write.name, prompt_id=prompt_id)
+    async def update(self, prompt_id: str, write: PromptWrite) -> PromptEntry:
+        stored = await self._saved(prompt_id)
+        await self._ensure_name_free(write.name, prompt_id=prompt_id)
         prompt = stored.model_copy(
             update={
                 "name": write.name,
@@ -129,14 +129,14 @@ class PromptLibraryService:
                 "updated_at": datetime.now(UTC),
             }
         )
-        self._saved_with_free_name(prompt)
+        await self._saved_with_free_name(prompt)
         return _saved_entry(prompt)
 
-    def delete(self, prompt_id: str) -> None:
-        self._saved(prompt_id)
-        self._store.delete(prompt_id)
+    async def delete(self, prompt_id: str) -> None:
+        await self._saved(prompt_id)
+        await self._store.delete(prompt_id)
 
-    def resolve(self, choice: AnswerApproachChoice | None) -> AnswerApproach:
+    async def resolve(self, choice: AnswerApproachChoice | None) -> AnswerApproach:
         """The full copy a contender keeps: no choice is Direct, and a missing one is an error."""
         if choice is None:
             return DIRECT_APPROACH
@@ -145,39 +145,39 @@ class PromptLibraryService:
             if built_in is None:
                 raise UnknownAnswerApproachError(approach_id=choice.approach_id)
             return built_in.as_approach()
-        saved = self._store.find(choice.approach_id)
+        saved = await self._store.find(choice.approach_id)
         if saved is None:
             raise UnknownAnswerApproachError(approach_id=choice.approach_id)
         return AnswerApproach(
             source="saved", approach_id=saved.prompt_id, name=saved.name, text=saved.text
         )
 
-    def _entry(self, prompt_id: str) -> PromptEntry:
+    async def _entry(self, prompt_id: str) -> PromptEntry:
         built_in = BUILT_IN_APPROACHES_BY_ID.get(prompt_id)
         if built_in is not None:
             return _built_in_entry(built_in)
-        return _saved_entry(self._saved(prompt_id))
+        return _saved_entry(await self._saved(prompt_id))
 
-    def _saved(self, prompt_id: str) -> SavedPromptRecord:
+    async def _saved(self, prompt_id: str) -> SavedPromptRecord:
         if prompt_id in BUILT_IN_APPROACHES_BY_ID:
             raise BuiltInPromptReadOnlyError(prompt_id=prompt_id)
-        saved = self._store.find(prompt_id)
+        saved = await self._store.find(prompt_id)
         if saved is None:
             raise PromptNotFoundError(prompt_id=prompt_id)
         return saved
 
-    def _saved_with_free_name(self, prompt: SavedPromptRecord) -> None:
+    async def _saved_with_free_name(self, prompt: SavedPromptRecord) -> None:
         """The store refuses a name another save took after the check: the same error."""
         try:
-            self._store.save(prompt)
+            await self._store.save(prompt)
         except SavedPromptNameTakenError as error:
             raise PromptNameTakenError(name=prompt.name) from error
 
-    def _ensure_name_free(self, name: str, *, prompt_id: str | None) -> None:
+    async def _ensure_name_free(self, name: str, *, prompt_id: str | None) -> None:
         names_a_built_in = any(
             approach.name.casefold() == name.casefold() for approach in BUILT_IN_APPROACHES
         )
-        holder = self._store.find_by_name(name)
+        holder = await self._store.find_by_name(name)
         is_taken = names_a_built_in or (holder is not None and holder.prompt_id != prompt_id)
         if is_taken:
             raise PromptNameTakenError(name=name)

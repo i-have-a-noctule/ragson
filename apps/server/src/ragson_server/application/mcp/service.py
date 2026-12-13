@@ -31,13 +31,15 @@ class McpStatusService:
         self._client_store = client_store
         self._fallback_mcp_url = fallback_mcp_url
 
-    def status(self) -> McpStatus:
+    async def status(self) -> McpStatus:
         checked_at = datetime.now(UTC)
-        report = self._status_client.read()
+        report = await self._status_client.read()
         if report is not None:
-            self._client_store.record([_client_record(client) for client in report.clients])
+            await self._client_store.record([_client_record(client) for client in report.clients])
         known_clients = sorted(
-            self._client_store.list_all(), key=lambda client: client.last_seen_at, reverse=True
+            await self._client_store.list_all(),
+            key=lambda client: client.last_seen_at,
+            reverse=True,
         )
         clients = tuple(_client_status(client, checked_at=checked_at) for client in known_clients)
         if report is None:

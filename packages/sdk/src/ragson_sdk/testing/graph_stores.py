@@ -27,19 +27,19 @@ class FakeGraphStore(GraphStore):
         self.links: dict[str, set[ConceptLink]] = {}
 
     @override
-    def _ping(self) -> bool:
+    async def _ping(self) -> bool:
         return True
 
     @override
-    def _server_version(self) -> str | None:
+    async def _server_version(self) -> str | None:
         return None
 
     @override
-    def _close(self) -> None:
+    async def _close(self) -> None:
         return None
 
     @override
-    def _upsert_concepts(self, request: GraphConceptUpsertRequest) -> None:
+    async def _upsert_concepts(self, request: GraphConceptUpsertRequest) -> None:
         nodes = self.nodes.setdefault(request.knowledge_base_id, {})
         for concept in request.concepts:
             nodes[concept.path] = StoredNode(
@@ -49,14 +49,14 @@ class FakeGraphStore(GraphStore):
             )
 
     @override
-    def _upsert_links(self, request: GraphLinkUpsertRequest) -> int:
+    async def _upsert_links(self, request: GraphLinkUpsertRequest) -> int:
         links = self.links.setdefault(request.knowledge_base_id, set())
         created_links = set(request.links) - links
         links.update(created_links)
         return len(created_links)
 
     @override
-    def _prune_concepts(self, request: GraphPruneRequest) -> int:
+    async def _prune_concepts(self, request: GraphPruneRequest) -> int:
         nodes = self.nodes.setdefault(request.knowledge_base_id, {})
         removed_paths = [path for path in nodes if path not in request.keep_paths]
         for path in removed_paths:
@@ -69,7 +69,7 @@ class FakeGraphStore(GraphStore):
         return len(removed_paths)
 
     @override
-    def _neighborhood(self, request: NeighborhoodRequest) -> GraphNeighborhood:
+    async def _neighborhood(self, request: NeighborhoodRequest) -> GraphNeighborhood:
         stored_nodes = self.nodes.get(request.knowledge_base_id, {})
         knowledge_base_links = self.links.get(request.knowledge_base_id, set())
         nodes_by_path = {seed: GraphNode(path=seed, hops=0) for seed in request.seed_paths}
@@ -101,17 +101,17 @@ class FakeGraphStore(GraphStore):
         )
 
     @override
-    def _concept_hashes(self, request: GraphConceptHashesRequest) -> GraphConceptHashes:
+    async def _concept_hashes(self, request: GraphConceptHashesRequest) -> GraphConceptHashes:
         stored_nodes = self.nodes.get(request.knowledge_base_id, {})
         return GraphConceptHashes(
             content_hashes_by_path={path: node.content_hash for path, node in stored_nodes.items()}
         )
 
     @override
-    def _delete_knowledge_base(self, knowledge_base_id: str) -> None:
+    async def _delete_knowledge_base(self, knowledge_base_id: str) -> None:
         self.nodes.pop(knowledge_base_id, None)
         self.links.pop(knowledge_base_id, None)
 
     @override
-    def _list_knowledge_base_ids(self) -> Sequence[str]:
+    async def _list_knowledge_base_ids(self) -> Sequence[str]:
         return list(self.nodes)

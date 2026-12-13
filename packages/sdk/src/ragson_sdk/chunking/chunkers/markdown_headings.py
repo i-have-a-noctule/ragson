@@ -1,6 +1,6 @@
 from typing import override
 
-from ragson_sdk.chunking.base import Chunker
+from ragson_sdk.chunking.base import LocalChunker
 from ragson_sdk.chunking.schemas import (
     ChunkerName,
     MarkdownHeadingsChunking,
@@ -12,7 +12,7 @@ from ragson_sdk.knowledge.schemas import ConceptDoc
 from ragson_sdk.tracing.base import TracingRuntime
 
 
-class MarkdownHeadingChunker(Chunker):
+class MarkdownHeadingChunker(LocalChunker):
     name = ChunkerName.MARKDOWN_HEADINGS
 
     def __init__(
@@ -22,7 +22,7 @@ class MarkdownHeadingChunker(Chunker):
         self._config = config
 
     @override
-    def _split(self, concept: ConceptDoc) -> TextSplit:
+    def _split_locally(self, concept: ConceptDoc) -> TextSplit:
         sections = _split_on_headings(concept.body)
         return TextSplit(
             sections=tuple(_merge_tiny_sections(sections, self._config.min_section_characters))

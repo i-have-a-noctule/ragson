@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import asyncio
 import io
 import time
 import zipfile
 from pathlib import Path
+from typing import override
 
 import pytest
 from fastapi.testclient import TestClient
@@ -29,6 +31,7 @@ from ragson_sdk.vector_stores.naming import collection_name_for, collection_name
 from ragson_server.api.knowledge_bases.dependencies import get_organiser_model_resolver
 from ragson_server.application.knowledge_base_drafts import service as draft_service
 from ragson_server.application.knowledge_base_drafts.errors import (
+    DraftInProgressError,
     InvalidKnowledgeBaseIdError,
     KnowledgeBaseIdConflictError,
 )
@@ -36,15 +39,21 @@ from ragson_server.application.knowledge_base_drafts.organisers import (
     ComposerModels,
     OrganiserModelResolver,
 )
+from ragson_server.application.knowledge_base_drafts.registry import KnowledgeBaseDraftRegistry
 from ragson_server.application.knowledge_base_drafts.schemas import (
     DRAFT_STEP_CONVERTING,
     DRAFT_STEP_VALIDATING,
     DraftOrganiser,
     DraftOrganiserInfo,
+    DraftStatus,
+    KnowledgeBaseDraft,
     KnowledgeBaseUploadPaths,
     UploadManifest,
 )
-from ragson_server.application.knowledge_base_drafts.service import discard_stale_drafts
+from ragson_server.application.knowledge_base_drafts.service import (
+    KnowledgeBaseDraftService,
+    discard_stale_drafts,
+)
 from ragson_server.application.knowledge_base_drafts.storage import (
     ensure_valid_knowledge_base_id,
     read_upload_manifest,
@@ -52,7 +61,11 @@ from ragson_server.application.knowledge_base_drafts.storage import (
 )
 from ragson_server.application.providers.role_schemas import ProviderSelection
 from ragson_server.application.providers.schemas import ResolvedRoleKey
-from ragson_server.composition import get_bundle_validators, get_vector_store_targets
+from ragson_server.composition import (
+    get_bundle_validators,
+    get_document_converter,
+    get_vector_store_targets,
+)
 from ragson_server.infrastructure.local_models.errors import LocalModelNotDownloadedError
 from tests.conftest import (
     DEMO_KNOWLEDGE_BASE_ID,
@@ -96,7 +109,8 @@ The buddy programme pairs every newcomer with a colleague for the first month.""
 
 
 class UnreachableGraphStore(FakeGraphStore):
-    def _delete_knowledge_base(self, knowledge_base_id: str) -> None:
+    @override
+    async def _delete_knowledge_base(self, knowledge_base_id: str) -> None:
         raise GraphStoreOperationError(
             client="graph", operation="delete_knowledge_base", cause="connection refused"
         )
@@ -308,7 +322,7 @@ def test_a_draft_of_only_images_keeps_them_and_can_be_discarded(tmp_path):
     assert not _upload_paths(harness, "pictures").root.exists()
 
 
-def test_deleting_a_knowledge_base_removes_its_collections_from_every_vector_store(tmp_path):
+async def test_deleting_a_knowledge_base_removes_its_collections_from_every_vector_store(tmp_path):
     client, harness = _client(tmp_path)
     second_store = FakeVectorStore()
     second_store.collections[
@@ -326,12 +340,12 @@ def test_deleting_a_knowledge_base_removes_its_collections_from_every_vector_sto
     for store in (harness.vector_store, second_store):
         assert not [
             collection
-            for collection in store.list_collections()
+            for collection in await store.list_collections()
             if collection.startswith(collection_prefix)
         ]
 
 
-def test_deleting_an_uploaded_knowledge_base_removes_every_trace(tmp_path):
+async def test_deleting_an_uploaded_knowledge_base_removes_every_trace(tmp_path):
     client, harness = _client(tmp_path)
     with client:
         _create_published_knowledge_base(client)
@@ -358,12 +372,12 @@ def test_deleting_an_uploaded_knowledge_base_removes_every_trace(tmp_path):
     collection_prefix = f"{collection_name_prefix_for(UPLOADED_ID)}_"
     assert not [
         collection
-        for collection in harness.vector_store.list_collections()
+        for collection in await harness.vector_store.list_collections()
         if collection.startswith(collection_prefix)
     ]
     assert not [
         collection
-        for collection in harness.lexical_store.list_collections()
+        for collection in await harness.lexical_store.list_collections()
         if collection.startswith(collection_prefix)
     ]
     assert not (harness.settings.knowledge_bases_directory / UPLOADED_ID).exists()
@@ -471,7 +485,7 @@ class FakeOrganisers:
     def __init__(self) -> None:
         self.language_model = FakeLanguageModel()
 
-    def resolved_organiser(
+    async def resolved_organiser(
         self, composer: BundleComposerName, language_model: ProviderSelection | None
     ) -> DraftOrganiser:
         if composer is BundleComposerName.SEMANTIC_TOPIC:
@@ -484,12 +498,12 @@ class FakeOrganisers:
             )
         return DraftOrganiser(composer=composer)
 
-    def models_for(self, organiser: DraftOrganiser) -> ComposerModels:
+    async def models_for(self, organiser: DraftOrganiser) -> ComposerModels:
         return ComposerModels(
             embedding_model=FakeEmbeddingModel(), language_model=self.language_model
         )
 
-    def organisers(self) -> list[DraftOrganiserInfo]:
+    async def organisers(self) -> list[DraftOrganiserInfo]:
         return [
             DraftOrganiserInfo(composer=BundleComposerName.SEMANTIC_TOPIC, available=True),
             DraftOrganiserInfo(
@@ -530,7 +544,7 @@ def _zipped(files: dict[str, bytes]) -> bytes:
     return buffer.getvalue()
 
 
-def _import(client: TestClient, knowledge_base_id: str, files, relative_paths=()):
+async def _import(client: TestClient, knowledge_base_id: str, files, relative_paths=()):
     return client.post(
         f"/knowledge-bases/{knowledge_base_id}/draft/import",
         data={"title": "Imported wiki", "relative_paths": list(relative_paths)},
@@ -589,13 +603,13 @@ def test_semantic_and_agentic_organisers_build_reviewable_drafts(tmp_path):
         assert client.get("/knowledge-bases/organisers").json()[1]["available"] is False
 
 
-def test_an_okf_zip_is_imported_kept_as_uploaded_and_deletable(tmp_path):
+async def test_an_okf_zip_is_imported_kept_as_uploaded_and_deletable(tmp_path):
     client, harness, _ = _organised_client(tmp_path)
     files = {f"wiki/{name}": content for name, content in _bundle_files(tmp_path).items()}
     files["wiki/diagram.png"] = b"png"
     files["../escape.md"] = b"# Escape"
     with client:
-        response = _import(client, IMPORTED_ID, [("wiki.zip", _zipped(files))])
+        response = await _import(client, IMPORTED_ID, [("wiki.zip", _zipped(files))])
         assert response.status_code == 202
         draft = _wait_for_draft(client, IMPORTED_ID)
         assert draft["status"] == "ready", draft["error"]
@@ -614,7 +628,9 @@ def test_an_okf_zip_is_imported_kept_as_uploaded_and_deletable(tmp_path):
 
         add_documents = _upload(client, IMPORTED_ID, [("handbook.md", HANDBOOK_MARKDOWN.encode())])
         assert add_documents.status_code == 409
-        assert _import(client, IMPORTED_ID, [("wiki.zip", _zipped(files))]).status_code == 409
+        assert (
+            await _import(client, IMPORTED_ID, [("wiki.zip", _zipped(files))])
+        ).status_code == 409
 
         assert client.delete(f"/knowledge-bases/{IMPORTED_ID}").status_code == 204
         assert not bundle_root.exists()
@@ -625,13 +641,15 @@ NOTES_METADATA = (
 )
 
 
-def test_an_imported_asset_is_kept_and_parsed_for_the_indexes(tmp_path):
+async def test_an_imported_asset_is_kept_and_parsed_for_the_indexes(tmp_path):
     client, harness, _ = _organised_client(tmp_path)
     files = _bundle_files(tmp_path)
     files["notes café.txt"] = ONBOARDING_TEXT.encode()
     files["notes.txt.md"] = NOTES_METADATA.replace("notes.txt", "notes café.txt").encode()
     with client:
-        assert _import(client, IMPORTED_ID, [("wiki.zip", _zipped(files))]).status_code == 202
+        assert (
+            await _import(client, IMPORTED_ID, [("wiki.zip", _zipped(files))])
+        ).status_code == 202
         draft = _wait_for_draft(client, IMPORTED_ID)
         assert draft["status"] == "ready", draft["error"]
         tree = {entry["path"]: entry for entry in draft["tree"]}
@@ -649,11 +667,11 @@ def test_an_imported_asset_is_kept_and_parsed_for_the_indexes(tmp_path):
     assert "security briefing" in notes.body
 
 
-def test_a_dropped_folder_is_imported_from_relative_paths(tmp_path):
+async def test_a_dropped_folder_is_imported_from_relative_paths(tmp_path):
     client, _, _ = _organised_client(tmp_path)
     bundle = _bundle_files(tmp_path)
     with client:
-        response = _import(
+        response = await _import(
             client,
             IMPORTED_ID,
             [(name.rsplit("/", 1)[-1], content) for name, content in bundle.items()],
@@ -665,20 +683,20 @@ def test_a_dropped_folder_is_imported_from_relative_paths(tmp_path):
         assert any(entry["path"] == "index.md" for entry in draft["tree"])
 
 
-def test_a_bundle_without_a_root_index_fails_with_a_reason(tmp_path):
+async def test_a_bundle_without_a_root_index_fails_with_a_reason(tmp_path):
     client, _, _ = _organised_client(tmp_path)
     with client:
         archive = _zipped({"a/notes.md": b"# Notes", "b/more.md": b"# More"})
-        assert _import(client, IMPORTED_ID, [("notes.zip", archive)]).status_code == 202
+        assert (await _import(client, IMPORTED_ID, [("notes.zip", archive)])).status_code == 202
         draft = _wait_for_draft(client, IMPORTED_ID)
         assert draft["status"] == "failed"
         assert "no index.md" in draft["error"]
-        not_a_zip = _import(client, "broken_zip", [("broken.zip", b"not a zip")])
+        not_a_zip = await _import(client, "broken_zip", [("broken.zip", b"not a zip")])
         assert not_a_zip.status_code == 202
         assert "not a valid .zip" in _wait_for_draft(client, "broken_zip")["error"]
 
 
-def test_a_draft_reports_converting_then_composing_then_validating_progress(tmp_path, mocker):
+async def test_a_draft_reports_converting_then_composing_then_validating_progress(tmp_path, mocker):
     recorded = mocker.patch.object(
         draft_service,
         "_record_draft_progress",
@@ -708,14 +726,14 @@ def test_a_draft_reports_converting_then_composing_then_validating_progress(tmp_
 
 
 class StubResolver:
-    def resolve_embedding(self, selection):
+    async def resolve_embedding(self, selection):
         raise LocalModelNotDownloadedError(model_id=selection.model)
 
-    def resolve_tool_calling_language_model(self, selection):
+    async def resolve_tool_calling_language_model(self, selection):
         return ResolvedRoleKey(connection_id="openrouter", revision=1, model="default-chat")
 
 
-def test_organisers_report_why_one_is_unavailable(tmp_path):
+async def test_organisers_report_why_one_is_unavailable(tmp_path):
     harness = build_harness(tmp_path / "knowledge_bases")
     organisers = OrganiserModelResolver(
         resolver=StubResolver(),  # pyright: ignore[reportArgumentType]
@@ -723,13 +741,77 @@ def test_organisers_report_why_one_is_unavailable(tmp_path):
         settings=harness.settings,
     )
 
-    semantic, agentic = organisers.organisers()
+    semantic, agentic = await organisers.organisers()
 
     assert semantic.available is False
     assert semantic.needs_model_download is True
     assert semantic.model == harness.settings.authoring_embedding_model
     assert agentic.available is True
     assert (agentic.model, agentic.connection_id) == ("default-chat", "openrouter")
+
+
+class SlowUpload:
+    filename = "handbook.md"
+
+    def __init__(self, *, failure: Exception | None = None) -> None:
+        self._failure = failure
+        self._chunks = [HANDBOOK_MARKDOWN.encode(), b""]
+
+    async def read(self, _size: int) -> bytes:
+        await asyncio.sleep(0.01)
+        if self._failure is not None:
+            raise self._failure
+        return self._chunks.pop(0)
+
+
+def _draft_service(tmp_path: Path) -> tuple[KnowledgeBaseDraftService, KnowledgeBaseDraftRegistry]:
+    harness = build_harness(tmp_path / "knowledge_bases")
+    registry = KnowledgeBaseDraftRegistry()
+    service = KnowledgeBaseDraftService(
+        settings=harness.settings,
+        registry=registry,
+        converter=get_document_converter(),
+        validators=(OKFSchemaBundleValidator(),),
+        organisers=FakeOrganisers(),  # pyright: ignore[reportArgumentType]
+        tracing=harness.tracing,
+    )
+    return service, registry
+
+
+async def test_two_drafts_at_the_same_time_start_one(tmp_path):
+    service, registry = _draft_service(tmp_path)
+
+    outcomes = await asyncio.gather(
+        *(service.start_draft(UPLOADED_ID, title="T", uploads=[SlowUpload()]) for _ in range(2)),
+        return_exceptions=True,
+    )
+    await registry.cancel_running()
+
+    assert [type(outcome) for outcome in outcomes] == [KnowledgeBaseDraft, DraftInProgressError]
+
+
+async def test_a_failed_upload_leaves_the_knowledge_base_free(tmp_path):
+    service, registry = _draft_service(tmp_path)
+
+    with pytest.raises(OSError, match="disk full"):
+        await service.start_draft(
+            UPLOADED_ID, title="T", uploads=[SlowUpload(failure=OSError("disk full"))]
+        )
+    retried = await service.start_draft(UPLOADED_ID, title="T", uploads=[SlowUpload()])
+    await registry.cancel_running()
+
+    assert retried.knowledge_base_id == UPLOADED_ID
+
+
+async def test_a_shutdown_settles_a_draft_that_still_runs(tmp_path):
+    service, registry = _draft_service(tmp_path)
+    draft = await service.start_draft(UPLOADED_ID, title="T", uploads=[SlowUpload()])
+    await asyncio.sleep(0)
+
+    await registry.cancel_running()
+
+    assert draft.status is DraftStatus.FAILED
+    assert registry.is_active(UPLOADED_ID) is False
 
 
 TRAVEL_EXPENSES_CSV = b"""Expense ID,Date,Category,Amount USD,Status
@@ -739,7 +821,7 @@ EXP-1003,2026-10-31,Hotel,87.90,Approved
 """
 
 
-def test_spreadsheets_are_kept_unchanged_with_a_parse_and_no_tables(tmp_path):
+async def test_spreadsheets_are_kept_unchanged_with_a_parse_and_no_tables(tmp_path):
     client, harness = _client(tmp_path)
     paths = _upload_paths(harness, UPLOADED_ID)
     with client:

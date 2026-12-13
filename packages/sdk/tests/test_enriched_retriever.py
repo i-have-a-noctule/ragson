@@ -50,7 +50,7 @@ class RecordingRetriever(Retriever):
         self._refuses_routes = refuses_routes
 
     @override
-    def _retrieve(self, request: RetrievalRequest) -> Ranking:
+    async def _retrieve(self, request: RetrievalRequest) -> Ranking:
         self.requests.append(request)
         is_routed = request.concept_filter is not None and bool(request.concept_filter.root_folders)
         if is_routed and self._refuses_routes:
@@ -91,10 +91,10 @@ def routing_retriever(base: Retriever) -> EnrichedRetriever:
     )
 
 
-def test_each_search_query_is_searched_and_the_lists_are_fused():
+async def test_each_search_query_is_searched_and_the_lists_are_fused():
     base = RecordingRetriever()
 
-    result = decomposing_retriever(base).retrieve(REQUEST)
+    result = await decomposing_retriever(base).retrieve(REQUEST)
 
     assert [request.query for request in base.requests] == ["who approves travel", "refund time"]
     assert {chunk.chunk_id for chunk in result.chunks} == {"who_approves_travel", "refund_time"}
@@ -103,10 +103,10 @@ def test_each_search_query_is_searched_and_the_lists_are_fused():
     assert len(result.details.fusion.ranked_lists) == 2
 
 
-def test_the_route_filters_every_search_by_folder():
+async def test_the_route_filters_every_search_by_folder():
     base = RecordingRetriever()
 
-    result = routing_retriever(base).retrieve(REQUEST)
+    result = await routing_retriever(base).retrieve(REQUEST)
 
     assert [request.concept_filter for request in base.requests] == [
         ConceptFilter(root_folders=("policies",))
@@ -115,10 +115,10 @@ def test_the_route_filters_every_search_by_folder():
     assert not result.details.route_widened
 
 
-def test_an_empty_routed_search_searches_the_whole_index_once():
+async def test_an_empty_routed_search_searches_the_whole_index_once():
     base = RecordingRetriever(empty_when_routed=True)
 
-    result = routing_retriever(base).retrieve(REQUEST)
+    result = await routing_retriever(base).retrieve(REQUEST)
 
     assert [request.concept_filter for request in base.requests] == [
         ConceptFilter(root_folders=("policies",)),
@@ -130,16 +130,16 @@ def test_an_empty_routed_search_searches_the_whole_index_once():
     assert result.usage == FAKE_USAGE
 
 
-def test_an_index_built_before_root_folders_searches_the_whole_index():
-    result = routing_retriever(RecordingRetriever(refuses_routes=True)).retrieve(REQUEST)
+async def test_an_index_built_before_root_folders_searches_the_whole_index():
+    result = await routing_retriever(RecordingRetriever(refuses_routes=True)).retrieve(REQUEST)
 
     assert result.chunks
     assert isinstance(result.details, EnrichmentDetails)
     assert result.details.route_widened
 
 
-def test_the_run_records_the_enrichment_then_each_search_then_the_fusion():
-    result = decomposing_retriever(RecordingRetriever()).retrieve(REQUEST)
+async def test_the_run_records_the_enrichment_then_each_search_then_the_fusion():
+    result = await decomposing_retriever(RecordingRetriever()).retrieve(REQUEST)
     run = StrategyRun(tracing=NoopTracingRuntime())
 
     run.record_retrieval(result)

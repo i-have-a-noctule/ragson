@@ -1,3 +1,4 @@
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_server.application.providers.errors import LocalModelDownloadInProgressError
 from ragson_server.application.providers.factory import ProviderFactory
 from ragson_server.application.providers.registry import LocalModelDownloadRegistry
@@ -50,7 +51,7 @@ def start_local_model_download(
     return registry.with_download_state(model_info)
 
 
-def delete_local_model(
+async def delete_local_model(
     model_id: str,
     *,
     connections: ProviderConnectionService,
@@ -60,7 +61,7 @@ def delete_local_model(
 ) -> None:
     if registry.is_downloading(model_id):
         raise LocalModelDownloadInProgressError(model_id=model_id)
-    connections.ensure_local_model_unreferenced(model_id)
-    manager.delete(model_id)
+    await connections.ensure_local_model_unreferenced(model_id)
+    await run_blocking(BlockingPool.FILES_AND_CPU, manager.delete, model_id)
     registry.forget(model_id)
-    factory.evict_connection(LOCAL_CONNECTION_ID)
+    await factory.evict_connection(LOCAL_CONNECTION_ID)

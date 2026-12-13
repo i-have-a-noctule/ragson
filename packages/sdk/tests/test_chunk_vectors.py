@@ -5,7 +5,7 @@ from ragson_sdk.vector_stores.schemas import ChunkVectorsRequest, VectorUpsertRe
 COLLECTION = "knowledge_base_demo"
 
 
-def test_the_vectors_of_chosen_chunks_leave_out_what_is_gone():
+async def test_the_vectors_of_chosen_chunks_leave_out_what_is_gone():
     store = FakeVectorStore()
     chunks = tuple(
         Chunk(
@@ -19,12 +19,14 @@ def test_the_vectors_of_chosen_chunks_leave_out_what_is_gone():
         for ordinal in range(3)
     )
     vectors = ((1.0, 0.0), (0.0, 1.0), (0.6, 0.8))
-    store.upsert(VectorUpsertRequest(collection=COLLECTION, chunks=chunks, vectors=vectors))
+    await store.upsert(VectorUpsertRequest(collection=COLLECTION, chunks=chunks, vectors=vectors))
 
-    found = store.vectors_of(
+    found = await store.vectors_of(
         ChunkVectorsRequest(collection=COLLECTION, chunk_ids=("a.md::2", "a.md::0", "gone"))
     )
 
     assert found == {"a.md::0": vectors[0], "a.md::2": vectors[2]}
-    assert store.vectors_of(ChunkVectorsRequest(collection="gone", chunk_ids=("a.md::0",))) == {}
-    assert store.vectors_of(ChunkVectorsRequest(collection=COLLECTION, chunk_ids=())) == {}
+    assert (
+        await store.vectors_of(ChunkVectorsRequest(collection="gone", chunk_ids=("a.md::0",))) == {}
+    )
+    assert await store.vectors_of(ChunkVectorsRequest(collection=COLLECTION, chunk_ids=())) == {}

@@ -31,27 +31,31 @@ class VectorRetriever(Retriever):
         self._vector_store = vector_store
 
     @override
-    def _retrieve(self, request: RetrievalRequest) -> Ranking:
+    async def _retrieve(self, request: RetrievalRequest) -> Ranking:
         with measure_latency("query_embedding"):
-            embedding = self._embedding_model.embed(
+            embedding = await self._embedding_model.embed(
                 EmbeddingRequest(texts=(request.query,), input_type="query")
             )
         query_vector = embedding.vectors[0]
         with measure_latency("vector_search"):
             matches = tuple(
-                chunk
-                for knowledge_base_id in request.knowledge_base_ids
-                for chunk in self._query_knowledge_base(knowledge_base_id, request, query_vector)
+                [
+                    chunk
+                    for knowledge_base_id in request.knowledge_base_ids
+                    for chunk in await self._query_knowledge_base(
+                        knowledge_base_id, request, query_vector
+                    )
+                ]
             )
         return Ranking(candidates=matches, usage=embedding.usage)
 
-    def _query_knowledge_base(
+    async def _query_knowledge_base(
         self, knowledge_base_id: str, request: RetrievalRequest, query_vector: EmbeddingVector
     ) -> tuple[RetrievedChunk, ...]:
         collection = collection_name_for(
             knowledge_base_id, self._embedding_model.model_name, request.index_id
         )
-        manifest = self._vector_store.read_manifest(collection)
+        manifest = await self._vector_store.read_manifest(collection)
         if manifest is None:
             return ()
         indexed_dimensions = manifest.embedding_dimensions
@@ -66,7 +70,7 @@ class VectorRetriever(Retriever):
         )
         if is_unfilterable:
             raise ConceptFilterUnsupportedError(collection=collection)
-        return self._vector_store.query(
+        return await self._vector_store.query(
             VectorQueryRequest(
                 collection=collection,
                 vector=query_vector,

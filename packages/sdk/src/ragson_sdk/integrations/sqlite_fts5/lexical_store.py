@@ -1,41 +1,15 @@
-import json
 import sqlite3
-import threading
-from collections.abc import Generator, Sequence
-from contextlib import contextmanager, suppress
+from collections.abc import Sequence
 from pathlib import Path
 from typing import ClassVar, override
 
-from ragson_sdk.chunks.schemas import Chunk, root_folder_of
-from ragson_sdk.integrations.sqlite_fts5.schema import (
-    ADD_ROOT_FOLDER_COLUMN,
-    BACKFILL_ROOT_FOLDER,
-    CREATE_COLLECTIONS_TABLE,
-    CREATE_RECORDS_TABLE,
-    MINIMUM_SQLITE_VERSION,
-    RECORD_COLUMN_NAMES,
-    ROOT_FOLDER_COLUMN,
-    UPSERT_RECORD,
-    batches_of_bound_values,
-    concept_filter_sql,
-    create_fts_table,
-    delete_fts_row,
-    fts_table_for,
-    indexed_columns,
-    insert_fts_row,
-    match_expression,
-    placeholders,
-    search_query,
-)
-from ragson_sdk.lexical.schemas import TextLanguage
+from ragson_sdk.chunks.schemas import Chunk
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
+from ragson_sdk.core.cancellation import finish_before_cancel
+from ragson_sdk.integrations.sqlite_fts5.database import SqliteFts5Database
 from ragson_sdk.lexical_stores.base import LexicalStore
-from ragson_sdk.lexical_stores.errors import (
-    LexicalCollectionNotFoundError,
-    LexicalStoreOperationError,
-)
 from ragson_sdk.lexical_stores.schemas import (
     LexicalCollection,
-    LexicalCollectionManifest,
     LexicalDeletionRequest,
     LexicalMatch,
     LexicalSearchRequest,
@@ -43,10 +17,6 @@ from ragson_sdk.lexical_stores.schemas import (
     LexicalUpsertRequest,
 )
 from ragson_sdk.tracing.base import TracingRuntime
-from ragson_sdk.vector_stores.records import current_timestamp, stale_after_timestamp
-
-StoredRow = tuple[int, str]
-MINIMUM_SQLITE_VERSION_TEXT = ".".join(str(part) for part in MINIMUM_SQLITE_VERSION)
 
 
 class SqliteFts5LexicalStore(LexicalStore):
@@ -55,262 +25,55 @@ class SqliteFts5LexicalStore(LexicalStore):
 
     def __init__(self, *, database_path: Path, tracing: TracingRuntime | None = None) -> None:
         super().__init__(tracing=tracing)
-        _require_full_text_search()
-        database_path.parent.mkdir(parents=True, exist_ok=True)
-        self._lock = threading.Lock()
-        with self._vendor_errors_wrapped("connect", LexicalStoreOperationError):
-            self._connection = sqlite3.connect(
-                database_path, check_same_thread=False, isolation_level=None
-            )
-            self._connection.execute("PRAGMA journal_mode=WAL")
-            self._connection.execute(CREATE_COLLECTIONS_TABLE)
-            self._connection.execute(CREATE_RECORDS_TABLE)
-            self._add_root_folder_column()
-
-    def _add_root_folder_column(self) -> None:
-        record_columns = {
-            column_name for (column_name,) in self._connection.execute(RECORD_COLUMN_NAMES)
-        }
-        if ROOT_FOLDER_COLUMN in record_columns:
-            return
-        with self._connection:
-            self._connection.execute(ADD_ROOT_FOLDER_COLUMN)
-            self._connection.execute(BACKFILL_ROOT_FOLDER)
+        self._database = SqliteFts5Database(database_path=database_path)
 
     @override
-    def _ping(self) -> bool:
-        with self._lock:
-            return self._connection.execute("SELECT 1").fetchone() == (1,)
+    async def _connect(self) -> None:
+        # A cancel waits for the thread, so the close that follows finds the open connection.
+        await finish_before_cancel(run_blocking(BlockingPool.SYNC_STORE, self._database.open))
 
     @override
-    def _server_version(self) -> str | None:
+    async def _ping(self) -> bool:
+        return await run_blocking(BlockingPool.SYNC_STORE, self._database.ping)
+
+    @override
+    async def _server_version(self) -> str | None:
         return sqlite3.sqlite_version
 
     @override
-    def _close(self) -> None:
-        with self._lock:
-            self._connection.close()
+    async def _close(self) -> None:
+        await run_blocking(BlockingPool.SYNC_STORE, self._database.close)
 
     @override
-    def _upsert(self, request: LexicalUpsertRequest) -> None:
-        with self._transaction():
-            table_name = self._table_created_for(request.collection, request.language)
-            if request.chunks:
-                self._replace_chunks(request.collection, table_name, request.chunks)
-            if request.manifest is not None:
-                self._connection.execute(
-                    "UPDATE lexical_collections SET manifest_json = ? WHERE name = ?",
-                    (request.manifest.model_dump_json(), request.collection),
-                )
+    async def _upsert(self, request: LexicalUpsertRequest) -> None:
+        await run_blocking(BlockingPool.SYNC_STORE, self._database.upsert, request)
 
     @override
-    def _search(self, request: LexicalSearchRequest) -> Sequence[LexicalMatch]:
-        expression = match_expression(request.query)
-        if expression is None:
-            return ()
-        filter_sql, filter_values = concept_filter_sql(
-            request.concept_filter, now=current_timestamp()
-        )
-        column_weights = request.column_weights
-        with self._lock:
-            table_name = self._table_of(request.collection)
-            rows: list[tuple[str, float]] = self._connection.execute(
-                search_query(table_name, filter_sql),
-                (
-                    column_weights.text,
-                    column_weights.heading,
-                    column_weights.title,
-                    expression,
-                    request.collection,
-                    *filter_values,
-                    request.top_k,
-                ),
-            ).fetchall()
-        return [
-            LexicalMatch(chunk=Chunk.model_validate_json(chunk_json), relevance=relevance)
-            for chunk_json, relevance in rows
-        ]
+    async def _search(self, request: LexicalSearchRequest) -> Sequence[LexicalMatch]:
+        return await run_blocking(BlockingPool.SYNC_STORE, self._database.search, request)
 
     @override
-    def _chunks(self, collection: str) -> tuple[Chunk, ...]:
-        with self._lock:
-            self._table_of(collection)
-            rows: list[tuple[str]] = self._connection.execute(
-                "SELECT chunk_json FROM lexical_records WHERE collection = ? ORDER BY row_id",
-                (collection,),
-            ).fetchall()
-        return tuple(Chunk.model_validate_json(chunk_json) for (chunk_json,) in rows)
+    async def _chunks(self, collection: str) -> tuple[Chunk, ...]:
+        return await run_blocking(BlockingPool.SYNC_STORE, self._database.chunks, collection)
 
     @override
-    def _delete_chunks(self, request: LexicalDeletionRequest) -> None:
-        with self._transaction():
-            table_name = self._table_of(request.collection)
-            stored_rows = self._stored_rows(request.collection, request.chunk_ids)
-            self._remove_from_index(table_name, stored_rows)
-            self._connection.executemany(
-                "DELETE FROM lexical_records WHERE row_id = ?",
-                [(row_id,) for row_id, _ in stored_rows],
-            )
+    async def _delete_chunks(self, request: LexicalDeletionRequest) -> None:
+        await run_blocking(BlockingPool.SYNC_STORE, self._database.delete_chunks, request)
 
     @override
-    def _clear_manifest(self, collection: str) -> None:
-        with self._transaction():
-            self._table_of(collection)
-            self._connection.execute(
-                "UPDATE lexical_collections SET manifest_json = NULL WHERE name = ?",
-                (collection,),
-            )
+    async def _clear_manifest(self, collection: str) -> None:
+        await run_blocking(BlockingPool.SYNC_STORE, self._database.clear_manifest, collection)
 
     @override
-    def _delete_collection(self, collection: str) -> None:
-        with self._transaction():
-            table_name = self._table_of(collection)
-            self._connection.execute(f"DROP TABLE IF EXISTS {table_name}")
-            self._connection.execute(
-                "DELETE FROM lexical_records WHERE collection = ?", (collection,)
-            )
-            self._connection.execute(
-                "DELETE FROM lexical_collections WHERE name = ?", (collection,)
-            )
+    async def _delete_collection(self, collection: str) -> None:
+        await run_blocking(BlockingPool.SYNC_STORE, self._database.delete_collection, collection)
 
     @override
-    def _describe_collection(self, collection: str) -> LexicalCollection:
-        with self._lock:
-            described: tuple[str, str | None] | None = self._connection.execute(
-                "SELECT language, manifest_json FROM lexical_collections WHERE name = ?",
-                (collection,),
-            ).fetchone()
-            if described is None:
-                raise LexicalCollectionNotFoundError(collection=collection)
-            (chunk_count,) = self._connection.execute(
-                "SELECT COUNT(*) FROM lexical_records WHERE collection = ?", (collection,)
-            ).fetchone()
-        language, manifest_json = described
-        return LexicalCollection(
-            name=collection,
-            language=TextLanguage(language),
-            chunk_count=chunk_count,
-            manifest=LexicalCollectionManifest.model_validate_json(manifest_json)
-            if manifest_json
-            else None,
+    async def _describe_collection(self, collection: str) -> LexicalCollection:
+        return await run_blocking(
+            BlockingPool.SYNC_STORE, self._database.describe_collection, collection
         )
 
     @override
-    def _list_collections(self) -> Sequence[str]:
-        with self._lock:
-            rows: list[tuple[str]] = self._connection.execute(
-                "SELECT name FROM lexical_collections"
-            ).fetchall()
-        return [name for (name,) in rows]
-
-    @contextmanager
-    def _transaction(self) -> Generator[None, None, None]:
-        with self._lock:
-            self._connection.execute("BEGIN IMMEDIATE")
-            try:
-                yield
-                self._connection.execute("COMMIT")
-            except BaseException:
-                with suppress(sqlite3.Error):
-                    self._connection.execute("ROLLBACK")
-                raise
-
-    def _table_of(self, collection: str) -> str:
-        row: tuple[str] | None = self._connection.execute(
-            "SELECT table_name FROM lexical_collections WHERE name = ?", (collection,)
-        ).fetchone()
-        if row is None:
-            raise LexicalCollectionNotFoundError(collection=collection)
-        return row[0]
-
-    def _table_created_for(self, collection: str, language: TextLanguage) -> str:
-        try:
-            return self._table_of(collection)
-        except LexicalCollectionNotFoundError:
-            table_name = fts_table_for(collection)
-            self._connection.execute(create_fts_table(table_name, language))
-            self._connection.execute(
-                "INSERT INTO lexical_collections (name, table_name, language) VALUES (?, ?, ?)",
-                (collection, table_name, language.value),
-            )
-            return table_name
-
-    def _replace_chunks(self, collection: str, table_name: str, chunks: Sequence[Chunk]) -> None:
-        chunk_ids = [chunk.chunk_id for chunk in chunks]
-        self._remove_from_index(table_name, self._stored_rows(collection, chunk_ids))
-        self._connection.executemany(
-            UPSERT_RECORD,
-            [
-                (
-                    collection,
-                    chunk.chunk_id,
-                    chunk.concept.concept_type,
-                    chunk.concept.status,
-                    chunk.concept.trust_tier,
-                    json.dumps(chunk.concept.tags),
-                    stale_after_timestamp(chunk.concept),
-                    chunk.model_dump_json(),
-                    root_folder_of(chunk.concept_path),
-                )
-                for chunk in chunks
-            ],
-        )
-        row_ids = self._row_ids_by_chunk_id(collection, chunk_ids)
-        self._connection.executemany(
-            insert_fts_row(table_name),
-            [(row_ids[chunk.chunk_id], *indexed_columns(chunk)) for chunk in chunks],
-        )
-
-    def _remove_from_index(self, table_name: str, stored_rows: Sequence[StoredRow]) -> None:
-        self._connection.executemany(
-            delete_fts_row(table_name),
-            [
-                (row_id, *indexed_columns(Chunk.model_validate_json(chunk_json)))
-                for row_id, chunk_json in stored_rows
-            ],
-        )
-
-    def _stored_rows(self, collection: str, chunk_ids: Sequence[str]) -> list[StoredRow]:
-        return [
-            row
-            for batch in batches_of_bound_values(chunk_ids)
-            for row in self._connection.execute(
-                "SELECT row_id, chunk_json FROM lexical_records "
-                f"WHERE collection = ? AND chunk_id IN ({placeholders(len(batch))})",
-                (collection, *batch),
-            ).fetchall()
-        ]
-
-    def _row_ids_by_chunk_id(self, collection: str, chunk_ids: Sequence[str]) -> dict[str, int]:
-        return {
-            chunk_id: row_id
-            for batch in batches_of_bound_values(chunk_ids)
-            for row_id, chunk_id in self._connection.execute(
-                "SELECT row_id, chunk_id FROM lexical_records "
-                f"WHERE collection = ? AND chunk_id IN ({placeholders(len(batch))})",
-                (collection, *batch),
-            ).fetchall()
-        }
-
-
-def _require_full_text_search() -> None:
-    if sqlite3.sqlite_version_info < MINIMUM_SQLITE_VERSION:
-        raise LexicalStoreOperationError(
-            client=SqliteFts5LexicalStore.__name__,
-            operation="connect",
-            cause=(
-                f"SQLite {sqlite3.sqlite_version} is older than the "
-                f"{MINIMUM_SQLITE_VERSION_TEXT} that FTS5 needs here"
-            ),
-        )
-    probe = sqlite3.connect(":memory:")
-    try:
-        probe.execute("CREATE VIRTUAL TABLE probe USING fts5(text)")
-    except sqlite3.OperationalError as error:
-        raise LexicalStoreOperationError(
-            client=SqliteFts5LexicalStore.__name__,
-            operation="connect",
-            cause=f"this Python build has no SQLite FTS5 extension: {error}",
-        ) from error
-    finally:
-        probe.close()
+    async def _list_collections(self) -> Sequence[str]:
+        return await run_blocking(BlockingPool.SYNC_STORE, self._database.list_collections)

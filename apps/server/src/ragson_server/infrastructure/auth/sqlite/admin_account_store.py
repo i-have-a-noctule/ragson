@@ -1,10 +1,14 @@
 import sqlite3
-from contextlib import closing
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager, closing
 from datetime import datetime
 from importlib.resources import files
 from pathlib import Path
 from typing import override
 
+import aiosqlite
+
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_server.infrastructure.auth.base import AdminAccountStore
 from ragson_server.infrastructure.auth.errors import (
     AdminAccountExistsError,
@@ -59,25 +63,34 @@ def _account_from_row(row: sqlite3.Row) -> StoredAdminAccount:
 class SQLiteAdminAccountStore(AdminAccountStore):
     def __init__(self, *, database_path: Path) -> None:
         self._database_path = database_path
+
+    @override
+    async def _prepare(self) -> None:
+        await run_blocking(BlockingPool.SYNC_STORE, self._create_schema)
+
+    def _create_schema(self) -> None:
         try:
-            prepare_private_database_file(database_path)
-            with closing(self._connect()) as connection, connection:
+            prepare_private_database_file(self._database_path)
+            with closing(
+                sqlite3.connect(self._database_path, timeout=CONNECT_TIMEOUT_SECONDS)
+            ) as connection:
                 connection.executescript(SCHEMA_SQL)
-            restrict_database_permissions(database_path)
+            restrict_database_permissions(self._database_path)
         except (OSError, sqlite3.Error) as error:
             raise AdminAccountStoreError(operation="open", cause=str(error)) from error
 
     @override
-    def _get(self) -> StoredAdminAccount | None:
+    async def _get(self) -> StoredAdminAccount | None:
         try:
-            with closing(self._connect()) as connection:
-                row = connection.execute(SELECT_ACCOUNT, {"id": ADMIN_ACCOUNT_ID}).fetchone()
+            async with self._connection() as connection:
+                cursor = await connection.execute(SELECT_ACCOUNT, {"id": ADMIN_ACCOUNT_ID})
+                row = await cursor.fetchone()
         except sqlite3.Error as error:
             raise AdminAccountStoreError(operation="read", cause=str(error)) from error
         return _account_from_row(row) if row else None
 
     @override
-    def _create(self, account: StoredAdminAccount) -> None:
+    async def _create(self, account: StoredAdminAccount) -> None:
         parameters: SqlParameters = {
             "id": ADMIN_ACCOUNT_ID,
             "username": account.username,
@@ -87,16 +100,17 @@ class SQLiteAdminAccountStore(AdminAccountStore):
             "updated_at": account.updated_at.isoformat(),
         }
         try:
-            with closing(self._connect()) as connection, connection:
-                connection.execute(INSERT_ACCOUNT, parameters)
+            async with self._connection() as connection:
+                await connection.execute(INSERT_ACCOUNT, parameters)
+                await connection.commit()
         except sqlite3.IntegrityError as error:
             raise AdminAccountExistsError() from error
         except sqlite3.Error as error:
             raise AdminAccountStoreError(operation="create", cause=str(error)) from error
 
     @override
-    def _update_password(self, *, password_hash: str, updated_at: datetime) -> int:
-        return self._write_returning_version(
+    async def _update_password(self, *, password_hash: str, updated_at: datetime) -> int:
+        return await self._write_returning_version(
             "update_password",
             UPDATE_PASSWORD,
             {
@@ -107,26 +121,31 @@ class SQLiteAdminAccountStore(AdminAccountStore):
         )
 
     @override
-    def _increment_session_version(self, *, updated_at: datetime) -> int:
-        return self._write_returning_version(
+    async def _increment_session_version(self, *, updated_at: datetime) -> int:
+        return await self._write_returning_version(
             "increment_session_version",
             INCREMENT_SESSION_VERSION,
             {"id": ADMIN_ACCOUNT_ID, "updated_at": updated_at.isoformat()},
         )
 
-    def _write_returning_version(
+    async def _write_returning_version(
         self, operation: str, statement: str, parameters: SqlParameters
     ) -> int:
         try:
-            with closing(self._connect()) as connection, connection:
-                row = connection.execute(statement, parameters).fetchone()
+            async with self._connection() as connection:
+                cursor = await connection.execute(statement, parameters)
+                row = await cursor.fetchone()
+                await connection.commit()
         except sqlite3.Error as error:
             raise AdminAccountStoreError(operation=operation, cause=str(error)) from error
         if row is None:
             raise AdminAccountMissingError(operation=operation)
         return int(row["session_version"])
 
-    def _connect(self) -> sqlite3.Connection:
-        connection = sqlite3.connect(self._database_path, timeout=CONNECT_TIMEOUT_SECONDS)
-        connection.row_factory = sqlite3.Row
-        return connection
+    @asynccontextmanager
+    async def _connection(self) -> AsyncGenerator[aiosqlite.Connection]:
+        async with aiosqlite.connect(
+            self._database_path, timeout=CONNECT_TIMEOUT_SECONDS
+        ) as connection:
+            connection.row_factory = sqlite3.Row
+            yield connection

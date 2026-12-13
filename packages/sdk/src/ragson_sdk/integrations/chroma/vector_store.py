@@ -1,13 +1,15 @@
+# pyright: reportMissingTypeStubs=false
 from collections.abc import Mapping, Sequence
 from typing import Literal, override
 
 import chromadb
 import httpx
-from chromadb import Collection
+from chromadb.api import AsyncClientAPI
 from chromadb.api.collection_configuration import (
     CreateCollectionConfiguration,
     CreateHNSWConfiguration,
 )
+from chromadb.api.models.AsyncCollection import AsyncCollection
 from chromadb.api.types import (
     GetResult,
     Include,
@@ -21,7 +23,7 @@ from ragson_sdk.chunks.schemas import Chunk, ConceptFilter
 from ragson_sdk.tracing.base import TracingRuntime
 from ragson_sdk.vector_stores.base import VectorStore
 from ragson_sdk.vector_stores.catalog import manifest_from_json
-from ragson_sdk.vector_stores.errors import CollectionNotFoundError, VectorStoreOperationError
+from ragson_sdk.vector_stores.errors import CollectionNotFoundError
 from ragson_sdk.vector_stores.records import (
     CONCEPT_PATH_FIELD,
     CONCEPT_TYPE_FIELD,
@@ -141,51 +143,52 @@ def _stored_vectors(stored_payload: GetResult) -> tuple[StoredVector, ...]:
 class ChromaVectorStore(VectorStore):
     name = VectorStoreName.CHROMA
     vendor_errors = (ChromaError, httpx.HTTPError, ValueError)
+    _client: AsyncClientAPI
 
     def __init__(self, *, host: str, port: int, tracing: TracingRuntime | None = None) -> None:
         super().__init__(tracing=tracing)
-        try:
-            self._client = chromadb.HttpClient(host=host, port=port)
-        except self.vendor_errors as error:
-            raise VectorStoreOperationError(
-                client=type(self).__name__, operation="connect", cause=str(error)
-            ) from error
+        self._host = host
+        self._port = port
 
     @override
-    def _ping(self) -> bool:
-        return bool(self._client.heartbeat())
+    async def _connect(self) -> None:
+        self._client = await chromadb.AsyncHttpClient(host=self._host, port=self._port)
 
     @override
-    def _server_version(self) -> str | None:
-        return self._client.get_version()
+    async def _ping(self) -> bool:
+        return bool(await self._client.heartbeat())
 
     @override
-    def _close(self) -> None:
+    async def _server_version(self) -> str | None:
+        return await self._client.get_version()
+
+    @override
+    async def _close(self) -> None:
         return None
 
     @override
-    def _upsert(self, request: VectorUpsertRequest) -> None:
+    async def _upsert(self, request: VectorUpsertRequest) -> None:
         manifest_metadata = (
             {MANIFEST_METADATA_KEY: request.manifest.model_dump_json()}
             if request.manifest is not None
             else None
         )
-        chroma_collection = self._client.get_or_create_collection(
+        chroma_collection = await self._client.get_or_create_collection(
             name=request.collection,
             configuration=COSINE_COLLECTION_CONFIGURATION,
             metadata=manifest_metadata,
         )
         if manifest_metadata is not None:
-            chroma_collection.modify(metadata=manifest_metadata)
+            await chroma_collection.modify(metadata=manifest_metadata)
         if not request.chunks:
             return
         records = [chunk_to_record(chunk) for chunk in request.chunks]
         chunk_ids = [record.chunk_id for record in records]
-        stored_payload = chroma_collection.get(ids=chunk_ids, include=INCLUDE_METADATA)
+        stored_payload = await chroma_collection.get(ids=chunk_ids, include=INCLUDE_METADATA)
         stored_metadata_by_id = dict(
             zip(stored_payload["ids"], stored_payload["metadatas"] or [], strict=True)
         )
-        chroma_collection.upsert(
+        await chroma_collection.upsert(
             ids=chunk_ids,
             embeddings=[list(vector) for vector in request.vectors],
             documents=[record.text for record in records],
@@ -196,8 +199,9 @@ class ChromaVectorStore(VectorStore):
         )
 
     @override
-    def _query(self, request: VectorQueryRequest) -> Sequence[VectorMatch]:
-        query_payload = self._existing_collection(request.collection).query(
+    async def _query(self, request: VectorQueryRequest) -> Sequence[VectorMatch]:
+        chroma_collection = await self._existing_collection(request.collection)
+        query_payload = await chroma_collection.query(
             query_embeddings=[list(request.vector)],
             n_results=request.top_k,
             where=_concept_where(request.concept_filter) if request.concept_filter else None,
@@ -219,63 +223,65 @@ class ChromaVectorStore(VectorStore):
         )
 
     @override
-    def _fetch(self, request: ChunkFetchRequest) -> tuple[Chunk, ...]:
-        chroma_collection = self._existing_collection(request.collection)
+    async def _fetch(self, request: ChunkFetchRequest) -> tuple[Chunk, ...]:
+        chroma_collection = await self._existing_collection(request.collection)
         if request.concept_paths is None:
-            return _stored_chunks(chroma_collection.get(include=IncludeMetadataDocuments))
+            return _stored_chunks(await chroma_collection.get(include=IncludeMetadataDocuments))
         return _stored_chunks(
-            chroma_collection.get(
+            await chroma_collection.get(
                 where={CONCEPT_PATH_FIELD: {"$in": list(request.concept_paths)}},
                 include=IncludeMetadataDocuments,
             )
         )
 
     @override
-    def _fetch_vectors(self, collection: str) -> tuple[StoredVector, ...]:
+    async def _fetch_vectors(self, collection: str) -> tuple[StoredVector, ...]:
+        chroma_collection = await self._existing_collection(collection)
+        return _stored_vectors(await chroma_collection.get(include=INCLUDE_STORED_VECTORS))
+
+    @override
+    async def _vectors_of(self, request: ChunkVectorsRequest) -> tuple[StoredVector, ...]:
+        chroma_collection = await self._existing_collection(request.collection)
         return _stored_vectors(
-            self._existing_collection(collection).get(include=INCLUDE_STORED_VECTORS)
+            await chroma_collection.get(ids=list(request.chunk_ids), include=INCLUDE_STORED_VECTORS)
         )
 
     @override
-    def _vectors_of(self, request: ChunkVectorsRequest) -> tuple[StoredVector, ...]:
-        return _stored_vectors(
-            self._existing_collection(request.collection).get(
-                ids=list(request.chunk_ids), include=INCLUDE_STORED_VECTORS
-            )
-        )
+    async def _delete_chunks(self, request: ChunkDeletionRequest) -> None:
+        chroma_collection = await self._existing_collection(request.collection)
+        await chroma_collection.delete(ids=list(request.chunk_ids))
 
     @override
-    def _delete_chunks(self, request: ChunkDeletionRequest) -> None:
-        self._existing_collection(request.collection).delete(ids=list(request.chunk_ids))
-
-    @override
-    def _delete_collection(self, collection: str) -> None:
+    async def _delete_collection(self, collection: str) -> None:
         try:
-            self._client.delete_collection(name=collection)
+            await self._client.delete_collection(name=collection)
         except NotFoundError as error:
             raise CollectionNotFoundError(collection=collection) from error
 
     @override
-    def _describe_collection(self, collection: str) -> VectorCollection | None:
-        chroma_collection = self._existing_collection(collection)
+    async def _describe_collection(self, collection: str) -> VectorCollection | None:
+        chroma_collection = await self._existing_collection(collection)
         collection_metadata = chroma_collection.metadata or {}
         return VectorCollection(
             name=collection,
-            chunk_count=chroma_collection.count(),
+            chunk_count=await chroma_collection.count(),
             manifest=manifest_from_json(collection, collection_metadata.get(MANIFEST_METADATA_KEY)),
         )
 
     @override
-    def _read_manifest(self, collection: str) -> CollectionManifest | None:
-        collection_metadata = self._existing_collection(collection).metadata or {}
+    async def _read_manifest(self, collection: str) -> CollectionManifest | None:
+        chroma_collection = await self._existing_collection(collection)
+        collection_metadata = chroma_collection.metadata or {}
         return manifest_from_json(collection, collection_metadata.get(MANIFEST_METADATA_KEY))
 
     @override
-    def _list_collections(self) -> Sequence[str]:
-        return [chroma_collection.name for chroma_collection in self._client.list_collections()]
+    async def _list_collections(self) -> Sequence[str]:
+        return [
+            chroma_collection.name for chroma_collection in await self._client.list_collections()
+        ]
 
-    def _existing_collection(self, collection: str) -> Collection:
+    async def _existing_collection(self, collection: str) -> AsyncCollection:
         try:
-            return self._client.get_collection(name=collection)
+            return await self._client.get_collection(name=collection)
         except NotFoundError as error:
             raise CollectionNotFoundError(collection=collection) from error

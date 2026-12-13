@@ -10,17 +10,24 @@ logger = get_logger(__name__)
 
 
 class McpStatusClient:
-    def __init__(self, *, base_url: str, timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS) -> None:
+    def __init__(
+        self,
+        *,
+        base_url: str,
+        http_client: httpx.AsyncClient,
+        timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
+    ) -> None:
+        self._http_client = http_client
         self._status_url = f"{base_url.rstrip('/')}{STATUS_PATH}"
         self._timeout_seconds = timeout_seconds
 
-    def read(self) -> McpServerStatusReport | None:
+    async def read(self) -> McpServerStatusReport | None:
         """Returns None when the MCP server does not answer.
 
         A report in the wrong shape raises: it is a version mismatch between the two apps.
         """
         try:
-            response = httpx.get(self._status_url, timeout=self._timeout_seconds)
+            response = await self._http_client.get(self._status_url, timeout=self._timeout_seconds)
             response.raise_for_status()
         except httpx.HTTPError as error:
             logger.info("mcp_status_unreachable", url=self._status_url, reason=str(error))

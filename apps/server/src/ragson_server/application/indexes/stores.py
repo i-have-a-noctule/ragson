@@ -2,6 +2,7 @@ from dataclasses import dataclass
 
 from ragson_sdk.vector_stores.base import VectorStore
 from ragson_sdk.vector_stores.naming import lexical_collection_name_for
+from ragson_server.application.connections.client_leases import ClientLeases
 from ragson_server.application.connections.schemas import ConnectionKey
 from ragson_server.application.infrastructure.errors import (
     InfrastructureKindMismatchError,
@@ -41,14 +42,13 @@ class VectorStoreTarget:
     def lexical_collection_for(self, vector_collection: str) -> str:
         return lexical_collection_name_for(vector_collection, self.connection_id)
 
-    @property
-    def provenance(self) -> StoreProvenance:
+    async def provenance(self) -> StoreProvenance:
         return StoreProvenance(
             kind=InfrastructureKind.VECTOR_STORE,
             connection_id=self.connection_id,
             store_type=self.infrastructure_type,
             display_name=self.display_name,
-            server_version=self.store.server_version(),
+            server_version=await self.store.server_version(),
         )
 
 
@@ -61,20 +61,22 @@ class VectorStoreTargets:
         connections: InfrastructureConnectionService,
         factory: InfrastructureFactory,
         resolver: InfrastructureResolver,
+        leases: ClientLeases,
     ) -> None:
         self._connections = connections
         self._factory = factory
         self._resolver = resolver
+        self._leases = leases
 
-    def every_target(self) -> list[VectorStoreTarget]:
+    async def every_target(self) -> list[VectorStoreTarget]:
         """Every vector store that is not failing, the active one first."""
-        active_connection_id = self._connections.active_connection_id(
+        active_connection_id = await self._connections.active_connection_id(
             InfrastructureKind.VECTOR_STORE
         )
         views = sorted(
             (
                 view
-                for view in self._connections.list_connections()
+                for view in await self._connections.list_connections()
                 if view.kind is InfrastructureKind.VECTOR_STORE
             ),
             key=lambda view: view.connection_id != active_connection_id,
@@ -86,8 +88,8 @@ class VectorStoreTargets:
                 continue
             try:
                 targets.append(
-                    self._target(
-                        self._connections.get_connection(view.connection_id),
+                    await self._target(
+                        await self._connections.get_connection(view.connection_id),
                         is_active=view.connection_id == active_connection_id,
                     )
                 )
@@ -95,25 +97,27 @@ class VectorStoreTargets:
                 self._log_skipped(view.connection_id, str(error))
         return targets
 
-    def target(self, connection_id: str | None) -> VectorStoreTarget:
+    async def target(self, connection_id: str | None) -> VectorStoreTarget:
         """The named vector store, or the active one for None."""
-        active_connection_id = self._connections.active_connection_id(
+        active_connection_id = await self._connections.active_connection_id(
             InfrastructureKind.VECTOR_STORE
         )
         chosen_connection_id = connection_id or active_connection_id
         if chosen_connection_id is None:
             raise MissingInfrastructureConnectionError(kind=InfrastructureKind.VECTOR_STORE)
-        connection = self._connections.get_connection(chosen_connection_id)
+        connection = await self._connections.get_connection(chosen_connection_id)
         if connection.kind is not InfrastructureKind.VECTOR_STORE:
             raise InfrastructureKindMismatchError(
                 connection_id=chosen_connection_id, kind=InfrastructureKind.VECTOR_STORE
             )
-        return self._target(connection, is_active=chosen_connection_id == active_connection_id)
+        return await self._target(
+            connection, is_active=chosen_connection_id == active_connection_id
+        )
 
-    def infrastructure_key(self, target: VectorStoreTarget) -> ResolvedInfrastructureKey:
-        return self._resolver.strategy_key_with_vector_store(target.connection_id)
+    async def infrastructure_key(self, target: VectorStoreTarget) -> ResolvedInfrastructureKey:
+        return await self._resolver.strategy_key_with_vector_store(target.connection_id)
 
-    def _target(
+    async def _target(
         self, connection: InfrastructureConnection, *, is_active: bool
     ) -> VectorStoreTarget:
         key = ConnectionKey(connection_id=connection.connection_id, revision=connection.revision)
@@ -122,7 +126,7 @@ class VectorStoreTargets:
             display_name=connection.display_name,
             infrastructure_type=connection.infrastructure_type,
             is_active=is_active,
-            store=self._factory.vector_store(key),
+            store=await self._factory.vector_store(key, self._leases),
         )
 
     def _log_skipped(self, connection_id: str, reason: str) -> None:

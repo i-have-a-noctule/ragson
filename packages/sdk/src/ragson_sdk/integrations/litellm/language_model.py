@@ -115,7 +115,7 @@ class LiteLLMLanguageModel(LanguageModel):
         return self._accepts_temperature
 
     @override
-    def _complete(self, request: CompletionRequest) -> CompletionResult:
+    async def _complete(self, request: CompletionRequest) -> CompletionResult:
         litellm = get_litellm()
         completion_arguments: JsonObject = {
             "model": self._call_arguments.model,
@@ -137,8 +137,8 @@ class LiteLLMLanguageModel(LanguageModel):
             rate_limit_error_type=LanguageModelRateLimitError,
             authentication_error_type=LanguageModelAuthenticationError,
         ):
-            completion = call_with_retries(
-                partial(litellm.completion, **completion_arguments),
+            completion = await call_with_retries(
+                partial(litellm.acompletion, **completion_arguments),
                 call_attempts=self._call_attempts,
                 random_seed=self._random_seed,
             )

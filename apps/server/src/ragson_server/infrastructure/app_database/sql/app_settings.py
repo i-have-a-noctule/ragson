@@ -1,8 +1,9 @@
 from datetime import UTC, datetime
 from typing import override
 
-from sqlalchemy import Engine, select
+from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from ragson_sdk.core.schemas import JsonObject
 from ragson_server.infrastructure.app_database.base import AppSettingStore
@@ -14,14 +15,18 @@ from ragson_server.infrastructure.app_database.sql.upsert import upsert_rows
 class SqlAppSettingStore(AppSettingStore):
     vendor_errors = (SQLAlchemyError,)
 
-    def __init__(self, *, engine: Engine) -> None:
+    def __init__(self, *, engine: AsyncEngine) -> None:
         self._engine = engine
 
     @override
-    def _get(self, name: AppSettingName) -> AppSettingRecord | None:
-        with self._engine.connect() as connection:
+    async def _get(self, name: AppSettingName) -> AppSettingRecord | None:
+        async with self._engine.connect() as connection:
             row = (
-                connection.execute(select(APP_SETTINGS).where(APP_SETTINGS.c.name == name.value))
+                (
+                    await connection.execute(
+                        select(APP_SETTINGS).where(APP_SETTINGS.c.name == name.value)
+                    )
+                )
                 .mappings()
                 .first()
             )
@@ -34,11 +39,11 @@ class SqlAppSettingStore(AppSettingStore):
         )
 
     @override
-    def _save(self, setting: AppSettingRecord) -> None:
+    async def _save(self, setting: AppSettingRecord) -> None:
         stored_row: JsonObject = {
             "name": setting.name.value,
             "value": setting.value,
             "updated_at": setting.updated_at.astimezone(UTC).isoformat(),
         }
-        with self._engine.begin() as connection:
-            upsert_rows(connection, APP_SETTINGS, [stored_row])
+        async with self._engine.begin() as connection:
+            await connection.run_sync(upsert_rows, APP_SETTINGS, [stored_row])

@@ -1,4 +1,4 @@
-import threading
+import asyncio
 from typing import override
 
 import pytest
@@ -38,34 +38,34 @@ class FlakyPollingClient(FakeEmbeddingBatchClient):
         self.failed_polls = failed_polls
 
     @override
-    def _poll(self, handle: EmbeddingBatchHandle) -> EmbeddingBatchStatus:
+    async def _poll(self, handle: EmbeddingBatchHandle) -> EmbeddingBatchStatus:
         if self.failed_polls:
             self.failed_polls -= 1
             raise EmbeddingBatchUnavailableError("rate limited")
-        return super()._poll(handle)
+        return await super()._poll(handle)
 
 
-def build(
+async def build(
     pipeline: IngestionPipeline,
     *,
     progress=None,
-    stop_requested: threading.Event | None = None,
+    stop_requested: asyncio.Event | None = None,
 ) -> IngestionReport:
     listener = progress or (lambda update: None)
-    pipeline.wait_for_provider_batch(
+    await pipeline.wait_for_provider_batch(
         BATCH_INGESTION, progress=listener, stop_requested=stop_requested
     )
-    return pipeline.ingest(BATCH_INGESTION, progress=listener, stop_requested=stop_requested)
+    return await pipeline.ingest(BATCH_INGESTION, progress=listener, stop_requested=stop_requested)
 
 
 def stored_vectors(vector_store: FakeVectorStore) -> dict[str, tuple[float, ...]]:
     return dict(vector_store.collections[DEMO_COLLECTION].vectors)
 
 
-def synchronous_vectors(tmp_path) -> dict[str, tuple[float, ...]]:
+async def synchronous_vectors(tmp_path) -> dict[str, tuple[float, ...]]:
     harness = build_harness(tmp_path / "synchronous")
     write_demo_bundle(tmp_path / "synchronous" / DEMO_KNOWLEDGE_BASE_ID)
-    harness.pipeline().ingest(IngestionRequest(knowledge_base_id=DEMO_KNOWLEDGE_BASE_ID))
+    await harness.pipeline().ingest(IngestionRequest(knowledge_base_id=DEMO_KNOWLEDGE_BASE_ID))
     return stored_vectors(harness.vector_store)
 
 
@@ -75,19 +75,19 @@ def demo(tmp_path):
     return build_harness(tmp_path, embedding_model=CountingEmbeddingModel())
 
 
-def test_a_completed_batch_embeds_every_chunk_without_the_synchronous_api(demo, tmp_path):
+async def test_a_completed_batch_embeds_every_chunk_without_the_synchronous_api(demo, tmp_path):
     client = FakeEmbeddingBatchClient(states=("pending", "in_progress", "completed"))
     checkpoints = InMemoryEmbeddingBatchCheckpoints()
     updates: list[ProgressUpdate] = []
 
-    report = build(
+    report = await build(
         demo.pipeline(embedding_batch_client=client, checkpoints=checkpoints),
         progress=updates.append,
     )
 
     assert report.chunks_upserted == DEMO_CHUNK_COUNT
     assert demo.embedding_model.document_batches == 0
-    assert stored_vectors(demo.vector_store) == synchronous_vectors(tmp_path)
+    assert stored_vectors(demo.vector_store) == await synchronous_vectors(tmp_path)
     assert list(dict.fromkeys(update.step for update in updates)) == [
         INGESTION_STEP_CHUNKING,
         INGESTION_STEP_EMBEDDING_BATCH,
@@ -101,84 +101,86 @@ def test_a_completed_batch_embeds_every_chunk_without_the_synchronous_api(demo, 
     assert checkpoints.checkpoints_by_collection == {}
 
 
-def test_the_live_index_stays_searchable_while_the_batch_runs(demo):
-    demo.pipeline().ingest(IngestionRequest(knowledge_base_id=DEMO_KNOWLEDGE_BASE_ID))
+async def test_the_live_index_stays_searchable_while_the_batch_runs(demo):
+    await demo.pipeline().ingest(IngestionRequest(knowledge_base_id=DEMO_KNOWLEDGE_BASE_ID))
     client = FakeEmbeddingBatchClient(states=("in_progress", "completed"))
-    stop_requested = threading.Event()
+    stop_requested = asyncio.Event()
     stop_requested.set()
     pipeline = demo.pipeline(
         embedding_batch_client=client, checkpoints=InMemoryEmbeddingBatchCheckpoints()
     )
 
     with pytest.raises(IngestionInterruptedError):
-        pipeline.wait_for_provider_batch(BATCH_INGESTION, stop_requested=stop_requested)
+        await pipeline.wait_for_provider_batch(BATCH_INGESTION, stop_requested=stop_requested)
 
     assert len(demo.vector_store.chunks_in(DEMO_COLLECTION)) == DEMO_CHUNK_COUNT
 
 
-def test_a_rejected_batch_gives_the_same_index_as_a_synchronous_build(demo, tmp_path):
+async def test_a_rejected_batch_gives_the_same_index_as_a_synchronous_build(demo, tmp_path):
     client = FakeEmbeddingBatchClient(rejects_submit=True)
 
-    build(demo.pipeline(embedding_batch_client=client))
+    await build(demo.pipeline(embedding_batch_client=client))
 
     assert demo.embedding_model.document_batches > 0
-    assert stored_vectors(demo.vector_store) == synchronous_vectors(tmp_path)
+    assert stored_vectors(demo.vector_store) == await synchronous_vectors(tmp_path)
 
 
 @pytest.mark.parametrize("final_state", ["failed", "expired", "cancelled"])
-def test_a_batch_that_does_not_complete_falls_back_to_the_synchronous_api(
+async def test_a_batch_that_does_not_complete_falls_back_to_the_synchronous_api(
     demo, tmp_path, final_state
 ):
     client = FakeEmbeddingBatchClient(states=("in_progress", final_state))
 
-    build(demo.pipeline(embedding_batch_client=client))
+    await build(demo.pipeline(embedding_batch_client=client))
 
     assert demo.embedding_model.document_batches > 0
-    assert stored_vectors(demo.vector_store) == synchronous_vectors(tmp_path)
+    assert stored_vectors(demo.vector_store) == await synchronous_vectors(tmp_path)
 
 
-def test_the_partial_results_of_an_expired_batch_are_kept(demo, tmp_path):
-    expected = synchronous_vectors(tmp_path)
+async def test_the_partial_results_of_an_expired_batch_are_kept(demo, tmp_path):
+    expected = await synchronous_vectors(tmp_path)
     kept_chunk_ids = frozenset(sorted(expected)[:3])
     client = FakeEmbeddingBatchClient(states=("expired",), partial_item_ids=kept_chunk_ids)
 
-    report = build(demo.pipeline(embedding_batch_client=client, embed_batch_size=DEMO_CHUNK_COUNT))
+    report = await build(
+        demo.pipeline(embedding_batch_client=client, embed_batch_size=DEMO_CHUNK_COUNT)
+    )
 
     assert demo.embedding_model.document_batches == 1
     assert report.usage.prompt_tokens >= len(kept_chunk_ids)
     assert stored_vectors(demo.vector_store) == expected
 
 
-def test_only_the_failed_items_go_through_the_synchronous_api(demo, tmp_path):
-    first_chunk_id = sorted(synchronous_vectors(tmp_path))[0]
+async def test_only_the_failed_items_go_through_the_synchronous_api(demo, tmp_path):
+    first_chunk_id = sorted(await synchronous_vectors(tmp_path))[0]
     client = FakeEmbeddingBatchClient(failed_item_ids=frozenset({first_chunk_id}))
 
-    build(demo.pipeline(embedding_batch_client=client, embed_batch_size=DEMO_CHUNK_COUNT))
+    await build(demo.pipeline(embedding_batch_client=client, embed_batch_size=DEMO_CHUNK_COUNT))
 
     assert demo.embedding_model.document_batches == 1
-    assert stored_vectors(demo.vector_store) == synchronous_vectors(tmp_path)
+    assert stored_vectors(demo.vector_store) == await synchronous_vectors(tmp_path)
 
 
-def test_a_transient_poll_error_keeps_waiting_for_the_batch(demo):
+async def test_a_transient_poll_error_keeps_waiting_for_the_batch(demo):
     client = FlakyPollingClient(failed_polls=3)
 
-    build(demo.pipeline(embedding_batch_client=client))
+    await build(demo.pipeline(embedding_batch_client=client))
 
     assert demo.embedding_model.document_batches == 0
 
 
-def test_a_stopped_wait_keeps_the_checkpoint_and_the_next_run_submits_nothing(demo):
+async def test_a_stopped_wait_keeps_the_checkpoint_and_the_next_run_submits_nothing(demo):
     client = FakeEmbeddingBatchClient(states=("in_progress", "in_progress", "completed"))
     checkpoints = InMemoryEmbeddingBatchCheckpoints()
-    stop_requested = threading.Event()
+    stop_requested = asyncio.Event()
     stop_requested.set()
     pipeline = demo.pipeline(embedding_batch_client=client, checkpoints=checkpoints)
 
     with pytest.raises(IngestionInterruptedError):
-        build(pipeline, stop_requested=stop_requested)
+        await build(pipeline, stop_requested=stop_requested)
     assert DEMO_COLLECTION in checkpoints.checkpoints_by_collection
 
-    report = build(pipeline)
+    report = await build(pipeline)
 
     assert len(client.submissions) == 1
     assert report.chunks_upserted == DEMO_CHUNK_COUNT
@@ -186,48 +188,48 @@ def test_a_stopped_wait_keeps_the_checkpoint_and_the_next_run_submits_nothing(de
     assert checkpoints.checkpoints_by_collection == {}
 
 
-def test_a_checkpoint_of_other_chunks_is_replaced(demo):
+async def test_a_checkpoint_of_other_chunks_is_replaced(demo):
     client = FakeEmbeddingBatchClient(states=("in_progress", "completed"))
     checkpoints = InMemoryEmbeddingBatchCheckpoints()
-    stop_requested = threading.Event()
+    stop_requested = asyncio.Event()
     stop_requested.set()
     pipeline = demo.pipeline(embedding_batch_client=client, checkpoints=checkpoints)
     with pytest.raises(IngestionInterruptedError):
-        build(pipeline, stop_requested=stop_requested)
+        await build(pipeline, stop_requested=stop_requested)
     stored = checkpoints.checkpoints_by_collection[DEMO_COLLECTION]
-    checkpoints.save(stored.model_copy(update={"chunk_digest": "another-digest"}))
+    await checkpoints.save(stored.model_copy(update={"chunk_digest": "another-digest"}))
 
-    build(pipeline)
+    await build(pipeline)
 
     assert len(client.submissions) == 2
 
 
-def test_a_build_below_the_minimum_chunk_count_stays_synchronous(demo):
+async def test_a_build_below_the_minimum_chunk_count_stays_synchronous(demo):
     client = FakeEmbeddingBatchClient()
 
-    build(demo.pipeline(embedding_batch_client=client, batch_min_chunks=DEMO_CHUNK_COUNT + 1))
+    await build(demo.pipeline(embedding_batch_client=client, batch_min_chunks=DEMO_CHUNK_COUNT + 1))
 
     assert client.submissions == []
     assert demo.embedding_model.document_batches > 0
 
 
-def test_an_ingest_that_does_not_ask_for_the_batch_keeps_the_checkpoint(demo):
+async def test_an_ingest_that_does_not_ask_for_the_batch_keeps_the_checkpoint(demo):
     client = FakeEmbeddingBatchClient(states=("in_progress", "completed"))
     checkpoints = InMemoryEmbeddingBatchCheckpoints()
-    stop_requested = threading.Event()
+    stop_requested = asyncio.Event()
     stop_requested.set()
     pipeline = demo.pipeline(embedding_batch_client=client, checkpoints=checkpoints)
     with pytest.raises(IngestionInterruptedError):
-        build(pipeline, stop_requested=stop_requested)
+        await build(pipeline, stop_requested=stop_requested)
 
-    pipeline.ingest(IngestionRequest(knowledge_base_id=DEMO_KNOWLEDGE_BASE_ID, rebuild=True))
+    await pipeline.ingest(IngestionRequest(knowledge_base_id=DEMO_KNOWLEDGE_BASE_ID, rebuild=True))
 
     assert len(client.submissions) == 1
     assert DEMO_COLLECTION in checkpoints.checkpoints_by_collection
 
 
-def test_the_chunk_digest_is_stable_and_follows_the_chunk_order(demo):
-    demo.pipeline().ingest(IngestionRequest(knowledge_base_id=DEMO_KNOWLEDGE_BASE_ID))
+async def test_the_chunk_digest_is_stable_and_follows_the_chunk_order(demo):
+    await demo.pipeline().ingest(IngestionRequest(knowledge_base_id=DEMO_KNOWLEDGE_BASE_ID))
     chunks = demo.vector_store.chunks_in(DEMO_COLLECTION)
 
     assert chunk_digest(chunks) == chunk_digest(tuple(chunks))

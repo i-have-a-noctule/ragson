@@ -5,6 +5,7 @@ from typing import get_args
 from typing_extensions import TypeIs
 
 from ragson_sdk.chunks.schemas import RetrievedChunk
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.embeddings.base import EmbeddingModel
 from ragson_sdk.embeddings.errors import EmbeddingFailedError
 from ragson_sdk.embeddings.schemas import EmbeddingRequest, EmbeddingVector
@@ -47,6 +48,10 @@ def _cosine_similarity(first: EmbeddingVector, second: EmbeddingVector) -> float
     )
     norm_product = math.hypot(*first) * math.hypot(*second)
     return dot_product / norm_product if norm_product else 0.0
+
+
+def _highest_similarity(question: EmbeddingVector, vectors: Sequence[EmbeddingVector]) -> float:
+    return max(_cosine_similarity(question, vector) for vector in vectors)
 
 
 def _reference_free_metrics(
@@ -93,12 +98,44 @@ class AnswerEvaluator:
         self._gates = tuple(gates)
         self._tracing = tracing if tracing is not None else NoopTracingRuntime()
 
-    def evaluate(self, request: AnswerEvaluationRequest) -> AnswerEvaluation:
+    async def evaluate(self, request: AnswerEvaluationRequest) -> AnswerEvaluation:
         result = request.result
         scoring = request.scoring
         collection_errors: list[str] = []
         answer_prose = strip_citations(result.answer)
-        judge_outcome = self._judge_outcome(request, answer_prose)
+        judge_outcome = await self._judge_outcome(request, answer_prose)
+        hallucination = (
+            await self._detected_hallucinations(result, answer_prose, collection_errors)
+            if scoring.hallucination_check
+            else None
+        )
+        context_similarity = (
+            await self._context_similarity(result, collection_errors)
+            if scoring.context_similarity
+            else None
+        )
+        return await run_blocking(
+            BlockingPool.FILES_AND_CPU,
+            self._measured,
+            request,
+            answer_prose=answer_prose,
+            judge_outcome=judge_outcome,
+            hallucination=hallucination,
+            context_similarity=context_similarity,
+            collection_errors=collection_errors,
+        )
+
+    def _measured(
+        self,
+        request: AnswerEvaluationRequest,
+        *,
+        answer_prose: str,
+        judge_outcome: JudgeOutcome,
+        hallucination: HallucinationDetectionResult | None,
+        context_similarity: float | None,
+        collection_errors: Sequence[str],
+    ) -> AnswerEvaluation:
+        result = request.result
         evidence = EvaluationEvidence(
             result=result,
             case=request.case,
@@ -107,16 +144,8 @@ class AnswerEvaluator:
             unsupported_figures=tuple(
                 unsupported_figures(result.answer, result.query, result.chunks)
             ),
-            hallucination=(
-                self._detected_hallucinations(result, answer_prose, collection_errors)
-                if scoring.hallucination_check
-                else None
-            ),
-            context_similarity=(
-                self._context_similarity(result, collection_errors)
-                if scoring.context_similarity
-                else None
-            ),
+            hallucination=hallucination,
+            context_similarity=context_similarity,
             judgment=judge_outcome.judgment,
             judgment_error=judge_outcome.error,
         )
@@ -189,7 +218,9 @@ class AnswerEvaluator:
                 )
         self._tracing.flush()
 
-    def _judge_outcome(self, request: AnswerEvaluationRequest, answer_prose: str) -> JudgeOutcome:
+    async def _judge_outcome(
+        self, request: AnswerEvaluationRequest, answer_prose: str
+    ) -> JudgeOutcome:
         if self._judge is None or not request.scoring.judge:
             return JudgeOutcome()
         judgment_request = AnswerJudgmentRequest(
@@ -200,15 +231,15 @@ class AnswerEvaluator:
             prompts=request.judge_prompts,
         )
         try:
-            return JudgeOutcome(judgment=self._judge.judge(judgment_request))
+            return JudgeOutcome(judgment=await self._judge.judge(judgment_request))
         except AnswerJudgeError as error:
             return JudgeOutcome(error=str(error))
 
-    def _detected_hallucinations(
+    async def _detected_hallucinations(
         self, result: RAGResult, answer_prose: str, collection_errors: list[str]
     ) -> HallucinationDetectionResult | None:
         try:
-            return self._hallucination_detector.detect(
+            return await self._hallucination_detector.detect(
                 HallucinationDetectionRequest(
                     question=result.query,
                     context_texts=tuple(chunk.text for chunk in result.chunks),
@@ -219,25 +250,32 @@ class AnswerEvaluator:
             collection_errors.append(str(error))
             return None
 
-    def _context_similarity(self, result: RAGResult, collection_errors: list[str]) -> float | None:
+    async def _context_similarity(
+        self, result: RAGResult, collection_errors: list[str]
+    ) -> float | None:
         if not result.chunks:
             return None
         try:
-            return self._question_context_similarity(result.query, result.chunks)
+            return await self._question_context_similarity(result.query, result.chunks)
         except EmbeddingFailedError as error:
             collection_errors.append(str(error))
             return None
 
-    def _question_context_similarity(
+    async def _question_context_similarity(
         self, question: str, chunks: Sequence[RetrievedChunk]
     ) -> float:
-        question_vector = self._embedding_model.embed(
+        question_embedding = await self._embedding_model.embed(
             EmbeddingRequest(texts=(question,), input_type="query")
-        ).vectors[0]
-        chunk_vectors = self._embedding_model.embed(
+        )
+        chunk_embeddings = await self._embedding_model.embed(
             EmbeddingRequest(
                 texts=tuple(chunk.text[:MAXIMUM_EMBEDDED_CHUNK_CHARACTERS] for chunk in chunks),
                 input_type="document",
             )
-        ).vectors
-        return max(_cosine_similarity(question_vector, vector) for vector in chunk_vectors)
+        )
+        return await run_blocking(
+            BlockingPool.FILES_AND_CPU,
+            _highest_similarity,
+            question_embedding.vectors[0],
+            chunk_embeddings.vectors,
+        )

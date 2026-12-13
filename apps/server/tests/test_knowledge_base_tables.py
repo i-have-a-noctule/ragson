@@ -16,13 +16,13 @@ from tests.test_knowledge_base_drafts import (
 ROWS_AS_TEXT_CHUNKING = {"chunker": "recursive", "tabular_strategy": "rows_as_text"}
 
 
-def _table_names(database) -> list[str]:
+async def _table_names(database) -> list[str]:
     with closing(sqlite3.connect(database)) as connection:
         rows = connection.execute("SELECT name FROM sqlite_schema WHERE type = 'table'")
         return sorted(name for (name,) in rows)
 
 
-def test_an_index_build_writes_the_tables_of_the_spreadsheets_outside_the_knowledge_base(
+async def test_an_index_build_writes_the_tables_of_the_spreadsheets_outside_the_knowledge_base(
     tmp_path,
 ):
     client, harness = _client(tmp_path)
@@ -38,7 +38,7 @@ def test_an_index_build_writes_the_tables_of_the_spreadsheets_outside_the_knowle
         assert not tables_path.exists()
 
         assert client.post(f"/knowledge-bases/{UPLOADED_ID}/ingest").status_code == 200
-        assert _table_names(tables_path) == [asset_table_identifier("travel.csv")]
+        assert await _table_names(tables_path) == [asset_table_identifier("travel.csv")]
 
         rows_build = client.post(
             f"/knowledge-bases/{UPLOADED_ID}/indexes", json={"chunking": ROWS_AS_TEXT_CHUNKING}
@@ -58,7 +58,7 @@ def test_an_index_build_writes_the_tables_of_the_spreadsheets_outside_the_knowle
     assert not tables_path.exists()
 
 
-def test_a_missing_parse_is_converted_again_at_index_time(tmp_path):
+async def test_a_missing_parse_is_converted_again_at_index_time(tmp_path):
     client, harness = _client(tmp_path)
     with client:
         _upload(client, UPLOADED_ID, [("travel.csv", TRAVEL_EXPENSES_CSV)])
@@ -69,6 +69,6 @@ def test_a_missing_parse_is_converted_again_at_index_time(tmp_path):
 
         assert client.post(f"/knowledge-bases/{UPLOADED_ID}/ingest").status_code == 200
     assert parse.is_file()
-    assert _table_names(knowledge_base_tables_path(harness.settings, UPLOADED_ID)) == [
+    assert await _table_names(knowledge_base_tables_path(harness.settings, UPLOADED_ID)) == [
         asset_table_identifier("travel.csv")
     ]

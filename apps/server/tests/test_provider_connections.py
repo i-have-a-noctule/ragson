@@ -1,5 +1,6 @@
 from datetime import timedelta
 from pathlib import Path
+from unittest.mock import MagicMock
 
 from fastapi.testclient import TestClient
 
@@ -21,10 +22,9 @@ from ragson_server.composition import (
     get_tracing,
 )
 from ragson_server.infrastructure.catalogs.schemas import ProviderType
-from ragson_server.infrastructure.connections.sqlite.connection_store import SQLiteConnectionStore
 from ragson_server.infrastructure.local_models.local_model_manager import LocalModelManager
 from ragson_server.main import create_app
-from tests.conftest import build_harness, install_app_overrides
+from tests.conftest import build_harness, install_app_overrides, prepared_connection_store
 
 ADMIN_TOKEN = "test-admin-token"
 ADMIN_HEADERS = {"Authorization": f"Bearer {ADMIN_TOKEN}"}
@@ -37,18 +37,20 @@ def make_provider_client(tmp_path: Path) -> tuple[TestClient, ProviderConnection
     local_models = LocalModelManager(marker_directory=tmp_path / "local_models")
     connections = ProviderConnectionService(
         settings=harness.settings,
-        store=SQLiteConnectionStore(database_path=tmp_path / "providers.sqlite3"),
+        store=prepared_connection_store(tmp_path / "providers.sqlite3"),
         cipher=None,
         environment_connections=[],
         local_models=local_models,
         model_verifier=ModelVerifier(
             openrouter_catalog=OpenRouterCatalogCache(
+                http_client=MagicMock(),
                 refresh_after=CATALOG_REFRESH,
                 retry_after=CATALOG_REFRESH,
                 timeout_seconds=1.0,
                 enabled=False,
             ),
             vercel_ai_gateway_catalog=VercelAIGatewayCatalogCache(
+                http_client=MagicMock(),
                 refresh_after=CATALOG_REFRESH,
                 retry_after=CATALOG_REFRESH,
                 timeout_seconds=1.0,
@@ -65,22 +67,24 @@ def make_provider_client(tmp_path: Path) -> tuple[TestClient, ProviderConnection
     return TestClient(app), connections
 
 
-def create_ollama_connection(connections: ProviderConnectionService, name: str) -> str:
-    return connections.create_connection(
-        ConnectionDraft(
-            connection_type=ProviderType.OLLAMA.value,
-            display_name=name,
-            settings={"api_base": f"http://{name}:11434"},
+async def create_ollama_connection(connections: ProviderConnectionService, name: str) -> str:
+    return (
+        await connections.create_connection(
+            ConnectionDraft(
+                connection_type=ProviderType.OLLAMA.value,
+                display_name=name,
+                settings={"api_base": f"http://{name}:11434"},
+            )
         )
     ).connection_id
 
 
-def test_batch_delete_removes_every_provider_connection(tmp_path):
+async def test_batch_delete_removes_every_provider_connection(tmp_path):
     client, connections = make_provider_client(tmp_path)
     with client:
         connection_ids = [
-            create_ollama_connection(connections, "first"),
-            create_ollama_connection(connections, "second"),
+            await create_ollama_connection(connections, "first"),
+            await create_ollama_connection(connections, "second"),
         ]
         response = client.post(
             BATCH_DELETE_PATH, headers=ADMIN_HEADERS, json={"connection_ids": connection_ids}
@@ -92,10 +96,10 @@ def test_batch_delete_removes_every_provider_connection(tmp_path):
     assert [connection["connection_id"] for connection in remaining] == [LOCAL_CONNECTION_ID]
 
 
-def test_batch_delete_refuses_built_in_and_unknown_provider_connections(tmp_path):
+async def test_batch_delete_refuses_built_in_and_unknown_provider_connections(tmp_path):
     client, connections = make_provider_client(tmp_path)
     with client:
-        connection_id = create_ollama_connection(connections, "ollama")
+        connection_id = await create_ollama_connection(connections, "ollama")
         single_failures = {
             refused_id: client.delete(f"/providers/connections/{refused_id}", headers=ADMIN_HEADERS)
             for refused_id in (LOCAL_CONNECTION_ID, "usr_missing")

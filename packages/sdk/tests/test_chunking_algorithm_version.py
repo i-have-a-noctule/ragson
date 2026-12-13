@@ -88,16 +88,19 @@ def chunk_payload(chunk: Chunk) -> dict[str, object]:
     }
 
 
-def chunk_output_digest(config: ChunkingConfig) -> str:
+async def chunk_output_digest(config: ChunkingConfig) -> str:
     chunker = build_chunker(config, embedding_model=FakeEmbeddingModel())
-    chunking = chunker.chunk(ChunkingRequest(knowledge_base_id="sample", concept=SAMPLE_CONCEPT))
+    chunking = await chunker.chunk(
+        ChunkingRequest(knowledge_base_id="sample", concept=SAMPLE_CONCEPT)
+    )
     chunk_payloads = [chunk_payload(chunk) for chunk in chunking.chunks]
     return sha256(json.dumps(chunk_payloads, sort_keys=True).encode()).hexdigest()
 
 
-def test_chunker_output_matches_the_chunking_algorithm_version():
+async def test_chunker_output_matches_the_chunking_algorithm_version():
     digests_by_chunker = {
-        str(config.chunker): chunk_output_digest(config) for config in DEFAULT_CHUNKING_CONFIGS
+        str(config.chunker): await chunk_output_digest(config)
+        for config in DEFAULT_CHUNKING_CONFIGS
     }
 
     expected_digests = CHUNK_OUTPUT_DIGESTS_BY_ALGORITHM_VERSION[CHUNKING_ALGORITHM_VERSION]

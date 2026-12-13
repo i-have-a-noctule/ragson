@@ -15,6 +15,7 @@ from ragson_server.api.knowledge_bases.dependencies import (
     get_index_build_pipeline,
     get_index_build_target,
 )
+from ragson_server.application.connections.client_leases import ClientLeases
 from ragson_server.application.connections.schemas import ConnectionDraft
 from ragson_server.application.indexes.errors import IndexBuildInProgressError
 from ragson_server.application.indexes.registry import IndexBuildRegistry
@@ -23,6 +24,8 @@ from ragson_server.application.indexes.service import start_index_build
 from ragson_server.application.indexes.stores import VectorStoreTarget, VectorStoreTargets
 from ragson_server.application.infrastructure.factory import InfrastructureFactory
 from ragson_server.application.infrastructure.resolution import InfrastructureResolver
+from ragson_server.application.jobs.schemas import BatchExecution
+from ragson_server.application.providers.role_schemas import ProviderSelections
 from ragson_server.composition import get_vector_store_targets
 from ragson_server.infrastructure.connections.schemas import ConnectionState, ConnectionStatus
 from tests.conftest import (
@@ -48,7 +51,7 @@ RECURSIVE_CHUNKING = {"chunker": "recursive", "chunk_size": 120, "chunk_overlap"
 INDEXES_PATH = f"/knowledge-bases/{DEMO_KNOWLEDGE_BASE_ID}/indexes"
 
 
-def make_two_store_client(tmp_path) -> tuple[TestClient, TestHarness, TestHarness]:
+async def make_two_store_client(tmp_path) -> tuple[TestClient, TestHarness, TestHarness]:
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
     write_demo_testset(tmp_path / "testsets")
     harness = build_harness(tmp_path, evaluation_testsets_directory=tmp_path / "testsets")
@@ -72,13 +75,17 @@ def make_two_store_client(tmp_path) -> tuple[TestClient, TestHarness, TestHarnes
 
     overrides[get_index_build_pipeline] = pipeline_of_target
     executions = {
-        None: harness.batch_execution,
-        FAKE_CONNECTION_ID: harness.batch_execution,
-        SECOND_VECTOR_STORE_CONNECTION_ID: second_harness.batch_execution,
+        None: await harness.batch_execution(),
+        FAKE_CONNECTION_ID: await harness.batch_execution(),
+        SECOND_VECTOR_STORE_CONNECTION_ID: await second_harness.batch_execution(),
     }
-    overrides[get_execution_for_selections] = lambda: (
-        lambda _selections, vector_store_connection_id: executions[vector_store_connection_id]
-    )
+
+    async def execution_for_store(
+        _selections: ProviderSelections, vector_store_connection_id: str | None
+    ) -> BatchExecution:
+        return executions[vector_store_connection_id]
+
+    overrides[get_execution_for_selections] = lambda: execution_for_store
     return client, harness, second_harness
 
 
@@ -103,8 +110,8 @@ def stored_index_ids(store: FakeVectorStore) -> set[str]:
     }
 
 
-def test_a_build_into_the_second_store_creates_its_collection_only_there(tmp_path):
-    client, harness, second_harness = make_two_store_client(tmp_path)
+async def test_a_build_into_the_second_store_creates_its_collection_only_there(tmp_path):
+    client, harness, second_harness = await make_two_store_client(tmp_path)
     with client:
         submission = build_index(client, SECOND_VECTOR_STORE_CONNECTION_ID)
 
@@ -118,8 +125,8 @@ def test_a_build_into_the_second_store_creates_its_collection_only_there(tmp_pat
     assert not harness.lexical_store.chunks_in(harness.lexical_collection_for(collection))
 
 
-def test_the_listing_reads_every_store_and_names_the_store_of_each_index(tmp_path):
-    client, _, _ = make_two_store_client(tmp_path)
+async def test_the_listing_reads_every_store_and_names_the_store_of_each_index(tmp_path):
+    client, _, _ = await make_two_store_client(tmp_path)
     with client:
         index_id = build_index(client, None)["index_id"]
         build_index(client, SECOND_VECTOR_STORE_CONNECTION_ID)
@@ -136,8 +143,8 @@ def test_the_listing_reads_every_store_and_names_the_store_of_each_index(tmp_pat
     assert listing[1]["vector_store_type"] == "qdrant"
 
 
-def test_a_delete_in_one_store_leaves_the_same_index_in_the_other_store_ready(tmp_path):
-    client, harness, second_harness = make_two_store_client(tmp_path)
+async def test_a_delete_in_one_store_leaves_the_same_index_in_the_other_store_ready(tmp_path):
+    client, harness, second_harness = await make_two_store_client(tmp_path)
     with client:
         index_id = build_index(client, None)["index_id"]
         build_index(client, SECOND_VECTOR_STORE_CONNECTION_ID)
@@ -165,8 +172,8 @@ def test_a_delete_in_one_store_leaves_the_same_index_in_the_other_store_ready(tm
     ]
 
 
-def test_only_the_active_store_takes_a_default_index(tmp_path):
-    client, _, _ = make_two_store_client(tmp_path)
+async def test_only_the_active_store_takes_a_default_index(tmp_path):
+    client, _, _ = await make_two_store_client(tmp_path)
     with client:
         index_id = build_index(client, SECOND_VECTOR_STORE_CONNECTION_ID)["index_id"]
         promoted = client.post(
@@ -205,7 +212,7 @@ async def test_an_index_building_in_one_store_refuses_a_build_in_another(tmp_pat
         chunking=chunking,
     )
     registry.track(held_build, release.wait())
-    second_target = two_store_targets(harness, FakeVectorStore()).target(
+    second_target = await two_store_targets(harness, FakeVectorStore()).target(
         SECOND_VECTOR_STORE_CONNECTION_ID
     )
 
@@ -218,28 +225,32 @@ async def test_an_index_building_in_one_store_refuses_a_build_in_another(tmp_pat
             harness.knowledge_base_tables,
             batching=None,
             target=second_target,
+            leases=ClientLeases(),
         )
     release.set()
     await registry.wait_for_running(timeout_seconds=5)
 
 
-def test_a_failing_vector_store_connection_is_left_out_of_the_listing(tmp_path):
+async def test_a_failing_vector_store_connection_is_left_out_of_the_listing(tmp_path):
     harness = build_harness(tmp_path)
     connections = harness.infrastructure_connections
-    failing = connections.create_connection(
+    failing = await connections.create_connection(
         ConnectionDraft(
             connection_type="chroma", display_name="Broken Chroma", settings={"host": "nowhere"}
         )
     )
-    connections.save_status(failing.connection_id, ConnectionStatus(state=ConnectionState.FAILING))
+    await connections.save_status(
+        failing.connection_id, ConnectionStatus(state=ConnectionState.FAILING)
+    )
     targets = VectorStoreTargets(
         connections=connections,
         factory=InfrastructureFactory(connections=connections, tracing=harness.tracing),
         resolver=InfrastructureResolver(connections=connections),
+        leases=ClientLeases(),
     )
 
     with capture_logs() as logs:
-        every_target = targets.every_target()
+        every_target = await targets.every_target()
 
     assert every_target == []
     assert [log["event"] for log in logs] == ["vector_store_skipped_in_index_listing"]
@@ -250,16 +261,16 @@ def counted_queries(store: FakeVectorStore) -> list[str]:
     queried_collections: list[str] = []
     original_query = store._query
 
-    def counting_query(request):
+    async def counting_query(request):
         queried_collections.append(request.collection)
-        return original_query(request)
+        return await original_query(request)
 
     store._query = counting_query
     return queried_collections
 
 
-def test_two_contenders_that_differ_only_by_store_query_their_own_store(tmp_path):
-    client, harness, second_harness = make_two_store_client(tmp_path)
+async def test_two_contenders_that_differ_only_by_store_query_their_own_store(tmp_path):
+    client, harness, second_harness = await make_two_store_client(tmp_path)
     with client:
         index_id = build_index(client, None)["index_id"]
         build_index(client, SECOND_VECTOR_STORE_CONNECTION_ID)
@@ -293,8 +304,8 @@ def test_two_contenders_that_differ_only_by_store_query_their_own_store(tmp_path
     assert second_queries
 
 
-def test_a_contender_whose_index_is_missing_in_its_store_names_the_store(tmp_path):
-    client, _, _ = make_two_store_client(tmp_path)
+async def test_a_contender_whose_index_is_missing_in_its_store_names_the_store(tmp_path):
+    client, _, _ = await make_two_store_client(tmp_path)
     with client:
         index_id = build_index(client, None)["index_id"]
         submission = client.post(

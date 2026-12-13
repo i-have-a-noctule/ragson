@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 
 from pydantic import SecretStr
 
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_server.application.auth.credential_policy import check_password, check_username
 from ragson_server.application.auth.errors import (
     AdminNotSetUpError,
@@ -54,21 +55,21 @@ class AdminAuthService:
     def remember_device_days(self) -> int:
         return self._tokens.remembered_lifetime.days
 
-    def state(self, session_token: str | None) -> AuthState:
-        account = self._store.get()
+    async def state(self, session_token: str | None) -> AuthState:
+        account = await self._store.get()
         if account is None:
             return AuthState(setup_required=True, username=None)
         session = self._session_or_none(session_token, account)
         return AuthState(setup_required=False, username=session.username if session else None)
 
-    def set_up(
+    async def set_up(
         self,
         *,
         setup_token: SetupTokenHolder,
         claimed_token: SecretStr,
         credentials: AdminCredentials,
     ) -> IssuedSessionToken:
-        if self._store.get() is not None:
+        if await self._store.get() is not None:
             raise SetupAlreadyCompletedError()
         if not setup_token.matches(claimed_token.get_secret_value()):
             raise InvalidSetupTokenError()
@@ -77,16 +78,16 @@ class AdminAuthService:
         now = self._clock()
         account = StoredAdminAccount(
             username=credentials.username,
-            password_hash=self._hasher.hash(credentials.password.get_secret_value()),
+            password_hash=await self._hashed(credentials.password),
             session_version=FIRST_SESSION_VERSION,
             created_at=now,
             updated_at=now,
         )
         try:
-            self._store.create(account)
+            await self._store.create(account)
         except AdminAccountExistsError as error:
             raise SetupAlreadyCompletedError() from error
-        setup_token.clear()
+        await setup_token.clear()
         return self._tokens.issue(
             username=account.username,
             session_version=account.session_version,
@@ -94,13 +95,13 @@ class AdminAuthService:
             now=now,
         )
 
-    def sign_in(self, credentials: AdminCredentials) -> IssuedSessionToken:
-        account = self._required_account()
+    async def sign_in(self, credentials: AdminCredentials) -> IssuedSessionToken:
+        account = await self._required_account()
         password = credentials.password.get_secret_value()
         if credentials.username != account.username:
-            self._hasher.verify_dummy(password)
+            await run_blocking(BlockingPool.FILES_AND_CPU, self._hasher.verify_dummy, password)
             raise InvalidCredentialsError()
-        if not self._hasher.verify(password, account.password_hash):
+        if not await self._is_password_of(account, credentials.password):
             raise InvalidCredentialsError()
         return self._tokens.issue(
             username=account.username,
@@ -109,8 +110,8 @@ class AdminAuthService:
             now=self._clock(),
         )
 
-    def authenticate(self, session_token: str) -> AdminSession:
-        account = self._store.get()
+    async def authenticate(self, session_token: str) -> AdminSession:
+        account = await self._store.get()
         if account is None:
             raise SessionRejectedError(reason="no admin account")
         return self._session_for(session_token, account)
@@ -123,18 +124,16 @@ class AdminAuthService:
             now=self._clock(),
         )
 
-    def sign_out(self) -> None:
-        self._store.increment_session_version(updated_at=self._clock())
+    async def sign_out(self) -> None:
+        await self._store.increment_session_version(updated_at=self._clock())
 
-    def change_password(
+    async def change_password(
         self, change: PasswordChange, *, remember_device: bool
     ) -> IssuedSessionToken:
-        account = self._required_account()
-        if not self._hasher.verify(
-            change.current_password.get_secret_value(), account.password_hash
-        ):
+        account = await self._required_account()
+        if not await self._is_password_of(account, change.current_password):
             raise WrongCurrentPasswordError()
-        new_session_version = self._store_new_password(change.new_password)
+        new_session_version = await self._store_new_password(change.new_password)
         return self._tokens.issue(
             username=account.username,
             session_version=new_session_version,
@@ -142,20 +141,33 @@ class AdminAuthService:
             now=self._clock(),
         )
 
-    def reset_password(self, new_password: SecretStr) -> str:
-        account = self._required_account()
-        self._store_new_password(new_password)
+    async def reset_password(self, new_password: SecretStr) -> str:
+        account = await self._required_account()
+        await self._store_new_password(new_password)
         return account.username
 
-    def _store_new_password(self, new_password: SecretStr) -> int:
-        password = new_password.get_secret_value()
-        check_password(password)
-        return self._store.update_password(
-            password_hash=self._hasher.hash(password), updated_at=self._clock()
+    async def _hashed(self, password: SecretStr) -> str:
+        return await run_blocking(
+            BlockingPool.FILES_AND_CPU, self._hasher.hash, password.get_secret_value()
         )
 
-    def _required_account(self) -> StoredAdminAccount:
-        account = self._store.get()
+    async def _is_password_of(self, account: StoredAdminAccount, password: SecretStr) -> bool:
+        return await run_blocking(
+            BlockingPool.FILES_AND_CPU,
+            self._hasher.verify,
+            password.get_secret_value(),
+            account.password_hash,
+        )
+
+    async def _store_new_password(self, new_password: SecretStr) -> int:
+        password = new_password.get_secret_value()
+        check_password(password)
+        return await self._store.update_password(
+            password_hash=await self._hashed(new_password), updated_at=self._clock()
+        )
+
+    async def _required_account(self) -> StoredAdminAccount:
+        account = await self._store.get()
         if account is None:
             raise AdminNotSetUpError()
         return account

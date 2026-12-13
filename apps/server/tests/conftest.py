@@ -1,4 +1,7 @@
-from collections.abc import Sequence
+import asyncio
+from collections.abc import AsyncIterator, Coroutine, Sequence
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from functools import partial
 from pathlib import Path
@@ -66,8 +69,11 @@ from ragson_server.composition import (
     build_admin_auth_service,
     builtin_infrastructure_connections,
     get_active_infrastructure_key,
+    get_admin_account_store,
     get_admin_auth_service,
     get_app_database,
+    get_app_database_opener,
+    get_connection_store,
     get_document_converter,
     get_experiment_store,
     get_generation_settings_service,
@@ -86,6 +92,7 @@ from ragson_server.composition import (
 )
 from ragson_server.config import Settings
 from ragson_server.infrastructure.app_database.sql.app_database import SqlAppDatabase
+from ragson_server.infrastructure.auth.sqlite.admin_account_store import SQLiteAdminAccountStore
 from ragson_server.infrastructure.catalogs.schemas import InfrastructureKind, InfrastructureType
 from ragson_server.infrastructure.connections.errors import UnknownConnectionError
 from ragson_server.infrastructure.connections.schemas import ConnectionDomain
@@ -173,6 +180,36 @@ def write_demo_bundle(knowledge_bases_directory: Path) -> None:
     )
 
 
+def run_to_completion[ResultT](work: Coroutine[object, object, ResultT]) -> ResultT:
+    """Runs a coroutine from sync setup code, also when the test itself is a coroutine."""
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        return executor.submit(asyncio.run, work).result()
+
+
+async def _connect_and_free(app_database: SqlAppDatabase) -> None:
+    await app_database.connect()
+    # The pooled connection belongs to the loop of the setup, which ends here.
+    await app_database._engine.dispose()  # pyright: ignore[reportPrivateUsage]
+
+
+def connected_app_database(database_path: Path) -> SqlAppDatabase:
+    app_database = SqlAppDatabase.for_sqlite(database_path=database_path)
+    run_to_completion(_connect_and_free(app_database))
+    return app_database
+
+
+def prepared_connection_store(database_path: Path) -> SQLiteConnectionStore:
+    store = SQLiteConnectionStore(database_path=database_path)
+    run_to_completion(store.prepare())
+    return store
+
+
+def prepared_admin_account_store(database_path: Path) -> SQLiteAdminAccountStore:
+    store = SQLiteAdminAccountStore(database_path=database_path)
+    run_to_completion(store.prepare())
+    return store
+
+
 @dataclass
 class TestHarness:
     __test__ = False
@@ -187,6 +224,7 @@ class TestHarness:
     lexical_store: FakeLexicalStore
     answer_judge: FakeAnswerJudge
     app_database: SqlAppDatabase
+    connection_store: SQLiteConnectionStore
     infrastructure_connections: InfrastructureConnectionService
     knowledge_base_loader: OKFKnowledgeBaseLoader = field(default_factory=OKFKnowledgeBaseLoader)
     vector_store_connection_id: str = FAKE_CONNECTION_ID
@@ -257,8 +295,7 @@ class TestHarness:
             tracing=self.tracing,
         )
 
-    @property
-    def batch_execution(self) -> BatchExecution:
+    async def batch_execution(self) -> BatchExecution:
         return BatchExecution(
             strategy_factory=self.strategy_factory,
             components=self.components,
@@ -266,22 +303,33 @@ class TestHarness:
             tracing=self.tracing,
             correctness_judge_configured=True,
             execution_tuning=execution_tuning_from_settings(self.settings),
-            vector_store=self.vector_store_target.provenance,
+            vector_store=await self.vector_store_target.provenance(),
             custom_evaluator=self.custom_evaluator,
         )
 
     @property
     def execution_for_selections(self) -> ExecutionForSelections:
-        batch_execution = self.batch_execution
-        return lambda _selections, _vector_store_connection_id: batch_execution
+        async def execution_for(
+            _selections: ProviderSelections, _vector_store_connection_id: str | None
+        ) -> BatchExecution:
+            return await self.batch_execution()
 
-    def execute(self, query: RAGQuery) -> RAGResult:
-        return execute_query(
+        return execution_for
+
+    @asynccontextmanager
+    async def open_app_database(self) -> AsyncIterator[SqlAppDatabase]:
+        yield self.app_database
+
+    async def execute(self, query: RAGQuery) -> RAGResult:
+        return await execute_query(
             query,
-            strategy=self.strategy_factory.build(query, self.components),
+            strategy=await self.strategy_factory.build(query, self.components),
             provenance=(),
             tracing=self.tracing,
         )
+
+    async def _chunk_context_language_model(self) -> FakeLanguageModel:
+        return self.language_model
 
     def pipeline(
         self,
@@ -317,7 +365,7 @@ class TestHarness:
             embedding_batch_client=embedding_batch_client,
             checkpoints=checkpoints,
             chunk_context_writer=ChunkContextWriter(
-                language_model=lambda: self.language_model, cache=self.chunk_context_cache
+                language_model=self._chunk_context_language_model, cache=self.chunk_context_cache
             ),
             vector_store_connection_id=self.vector_store_connection_id,
             tracing=self.tracing,
@@ -369,13 +417,13 @@ def build_harness(
         **overrides,  # pyright: ignore[reportArgumentType]
     )
     runtime = tracing or NoopTracingRuntime()
+    connection_store = prepared_connection_store(
+        knowledge_bases_directory.with_name(f"{knowledge_bases_directory.name}-control.sqlite3")
+    )
+    app_database = connected_app_database(settings.history_database_path)
     infrastructure_connections = InfrastructureConnectionService(
         settings=settings,
-        store=SQLiteConnectionStore(
-            database_path=knowledge_bases_directory.with_name(
-                f"{knowledge_bases_directory.name}-control.sqlite3"
-            )
-        ),
+        store=connection_store,
         cipher=None,
         environment_connections=[],
         builtin_connections=builtin_infrastructure_connections(settings),
@@ -391,7 +439,8 @@ def build_harness(
         graph_store=graph_store or FakeGraphStore(tracing=runtime),
         lexical_store=FakeLexicalStore(tracing=runtime),
         answer_judge=FakeAnswerJudge(),
-        app_database=SqlAppDatabase.for_sqlite(database_path=settings.history_database_path),
+        app_database=app_database,
+        connection_store=connection_store,
         infrastructure_connections=infrastructure_connections,
         knowledge_base_loader=OKFKnowledgeBaseLoader(tracing=runtime),
     )
@@ -401,7 +450,7 @@ def build_ingested_harness(tmp_path: Path) -> tuple[TestHarness, IngestionPipeli
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
     harness = build_harness(tmp_path)
     pipeline = harness.pipeline()
-    pipeline.ingest(IngestionRequest(knowledge_base_id=DEMO_KNOWLEDGE_BASE_ID))
+    run_to_completion(pipeline.ingest(IngestionRequest(knowledge_base_id=DEMO_KNOWLEDGE_BASE_ID)))
     return harness, pipeline
 
 
@@ -416,35 +465,35 @@ def fake_role_key(selection: ProviderSelection | None, default_model: str) -> Re
 class FakeProviderSelectionResolver:
     """Resolves selections without touching stored connections or the environment."""
 
-    def resolve(self, selections: ProviderSelections) -> ResolvedProviders:
+    async def resolve(self, selections: ProviderSelections) -> ResolvedProviders:
         return ResolvedProviders(
             key=ResolvedProvidersKey(
                 llm=fake_role_key(selections.llm, "fake-chat"),
                 judge_llm=fake_role_key(selections.judge_llm, "fake-judge"),
                 enrichment_llm=fake_role_key(selections.enrichment_llm, "fake-chat"),
-                embedding=self.resolve_embedding(selections.embedding),
+                embedding=await self.resolve_embedding(selections.embedding),
                 rerank=None,
                 decision=fake_role_key(selections.decision, "fake-correctness-judge"),
             ),
             provenance=(),
         )
 
-    def resolve_embedding(self, selection: ProviderSelection | None) -> ResolvedRoleKey:
+    async def resolve_embedding(self, selection: ProviderSelection | None) -> ResolvedRoleKey:
         return fake_role_key(selection, FAKE_EMBEDDINGS_MODEL_NAME)
 
-    def has_default_decision_model(self) -> bool:
+    async def has_default_decision_model(self) -> bool:
         return True
 
-    def resolve_language_model(self, selection: ProviderSelection | None) -> ResolvedRoleKey:
+    async def resolve_language_model(self, selection: ProviderSelection | None) -> ResolvedRoleKey:
         return fake_role_key(selection, "fake-chat")
 
-    def resolve_chunk_context_llm(self) -> ResolvedRoleKey:
+    async def resolve_chunk_context_llm(self) -> ResolvedRoleKey:
         return fake_role_key(None, "fake-chat")
 
-    def resolve_tool_calling_language_model(
+    async def resolve_tool_calling_language_model(
         self, selection: ProviderSelection | None
     ) -> ResolvedRoleKey:
-        return self.resolve_language_model(selection)
+        return await self.resolve_language_model(selection)
 
 
 def execution_tuning_from_settings(settings: Settings) -> ExecutionTuning:
@@ -473,10 +522,10 @@ class FakeVectorStoreTargets:
         self._targets = {target.connection_id: target for target in targets}
         self._active_connection_id = targets[0].connection_id
 
-    def every_target(self) -> list[VectorStoreTarget]:
+    async def every_target(self) -> list[VectorStoreTarget]:
         return list(self._targets.values())
 
-    def target(self, connection_id: str | None) -> VectorStoreTarget:
+    async def target(self, connection_id: str | None) -> VectorStoreTarget:
         chosen_connection_id = connection_id or self._active_connection_id
         if chosen_connection_id not in self._targets:
             raise UnknownConnectionError(
@@ -484,7 +533,7 @@ class FakeVectorStoreTargets:
             )
         return self._targets[chosen_connection_id]
 
-    def infrastructure_key(self, target: VectorStoreTarget) -> ResolvedInfrastructureKey:
+    async def infrastructure_key(self, target: VectorStoreTarget) -> ResolvedInfrastructureKey:
         return replace(
             FAKE_INFRASTRUCTURE_KEY,
             vector_store=ConnectionKey(connection_id=target.connection_id, revision=FAKE_REVISION),
@@ -512,7 +561,7 @@ class FakeInfrastructureResolver:
     def __init__(self, *, graph_store_configured: bool = True) -> None:
         self._graph_store_configured = graph_store_configured
 
-    def satisfied_strategy_requirements(self) -> frozenset[StrategyRequirement]:
+    async def satisfied_strategy_requirements(self) -> frozenset[StrategyRequirement]:
         graph_requirements = (
             frozenset({StrategyRequirement.GRAPH_STORE})
             if self._graph_store_configured
@@ -521,27 +570,35 @@ class FakeInfrastructureResolver:
         return REQUIREMENTS_GUARANTEED_BY_PROVIDERS | graph_requirements
 
 
+async def active_fake_infrastructure_key() -> ResolvedInfrastructureKey:
+    return FAKE_INFRASTRUCTURE_KEY
+
+
 def install_app_overrides(
     app: FastAPI, harness: TestHarness, *, graph_store_configured: bool = True
 ) -> None:
     infrastructure_factory = InfrastructureFactory(
         connections=harness.infrastructure_connections, tracing=harness.tracing
     )
-    admin_auth_service = build_admin_auth_service(harness.settings)
-    generation_settings = GenerationSettingsService(
-        setting_store=lambda: harness.app_database.app_settings
+    admin_account_store = prepared_admin_account_store(
+        harness.settings.provider_connections_database_path
     )
+    admin_auth_service = build_admin_auth_service(harness.settings, admin_account_store)
+    generation_settings = GenerationSettingsService(open_app_database=harness.open_app_database)
     model_call_settings = ModelCallSettingsService(
-        setting_store=lambda: harness.app_database.app_settings,
+        open_app_database=harness.open_app_database,
         default_attempts_per_call=harness.settings.provider_max_attempts,
     )
+    app.dependency_overrides[get_connection_store] = lambda: harness.connection_store
+    app.dependency_overrides[get_admin_account_store] = lambda: admin_account_store
+    app.dependency_overrides[get_app_database_opener] = lambda: harness.open_app_database
     app.dependency_overrides[get_admin_auth_service] = lambda: admin_auth_service
     app.dependency_overrides[get_model_call_settings_service] = lambda: model_call_settings
     app.dependency_overrides[get_generation_settings_service] = lambda: generation_settings
     app.dependency_overrides[require_admin] = lambda: None
     app.dependency_overrides[get_app_database] = lambda: harness.app_database
     app.dependency_overrides[get_experiment_store] = lambda: harness.app_database.experiments
-    app.dependency_overrides[get_active_infrastructure_key] = lambda: FAKE_INFRASTRUCTURE_KEY
+    app.dependency_overrides[get_active_infrastructure_key] = active_fake_infrastructure_key
     app.dependency_overrides[get_provider_selection_resolver] = FakeProviderSelectionResolver
     app.dependency_overrides[get_default_custom_evaluator] = lambda: harness.custom_evaluator
     app.dependency_overrides[get_strategy_factory] = lambda: harness.strategy_factory

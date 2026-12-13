@@ -39,7 +39,7 @@ NO_SEARCH_LEFT = "No search is left. Answer with the passages you found."
 
 
 class PassageSearch(Protocol):
-    def __call__(
+    async def __call__(
         self, search_text: str, requested_filter: ConceptFilter | None
     ) -> tuple[RetrievedChunk, ...]: ...
 
@@ -79,12 +79,12 @@ def search_tool_spec(vocabulary: KnowledgeBaseVocabulary) -> ToolSpec:
     )
 
 
-def answer_with_search_tool(
+async def answer_with_search_tool(
     answering: SearchToolAnswering, query: RAGQuery, search: PassageSearch, run: StrategyRun
 ) -> StrategyOutcome:
     """The answer model searches with the pipeline as a tool, then answers from what it found."""
     conversation = _SearchToolConversation(answering, query, search, run)
-    answer = conversation.run_until_answered()
+    answer = await conversation.run_until_answered()
     run.step(
         ANSWER_STEP_NAME,
         {"passages": len(conversation.found_passages), "searches": conversation.searches_made},
@@ -123,7 +123,7 @@ class _SearchToolConversation:
     def _has_searches_left(self) -> bool:
         return self.searches_made < self._answering.max_searches
 
-    def run_until_answered(self) -> str:
+    async def run_until_answered(self) -> str:
         self._run.audit_stage(
             prompt_stage(
                 SentPrompt(
@@ -137,7 +137,7 @@ class _SearchToolConversation:
             if not self._has_searches_left:
                 break
             turn_started = perf_counter()
-            completion = self._answering.language_model.complete(
+            completion = await self._answering.language_model.complete(
                 CompletionRequest(
                     messages=tuple(self._messages),
                     tools=(self._tool_spec,),
@@ -156,28 +156,30 @@ class _SearchToolConversation:
                     role="assistant", content=completion.content, tool_calls=completion.tool_calls
                 )
             )
-            self._answer_tool_calls(completion.tool_calls)
-        return self._forced_answer()
+            await self._answer_tool_calls(completion.tool_calls)
+        return await self._forced_answer()
 
-    def _answer_tool_calls(self, tool_calls: Sequence[ToolCall]) -> None:
+    async def _answer_tool_calls(self, tool_calls: Sequence[ToolCall]) -> None:
         for call in tool_calls:
             self._messages.append(
-                ChatMessage(role="tool", tool_call_id=call.call_id, content=self._reply_to(call))
+                ChatMessage(
+                    role="tool", tool_call_id=call.call_id, content=await self._reply_to(call)
+                )
             )
 
-    def _reply_to(self, call: ToolCall) -> str:
+    async def _reply_to(self, call: ToolCall) -> str:
         """Only a search counts against the cap; a call to another tool gets an error text."""
         if call.name != SEARCH_TOOL_NAME:
             return f"unknown tool: {call.name}"
         if not self._has_searches_left:
             return NO_SEARCH_LEFT
-        return self._search_reply(call)
+        return await self._search_reply(call)
 
-    def _search_reply(self, call: ToolCall) -> str:
+    async def _search_reply(self, call: ToolCall) -> str:
         self.searches_made += 1
         tool_call_position = self._run.audit_position
         with self._run.stage(SEARCH_TOOL_STEP_NAME, input=call.arguments) as stage:
-            passages, reply = self._searched(call)
+            passages, reply = await self._searched(call)
             stage.detail({"arguments": call.arguments, "passages": len(passages)})
         self._run.audit_tool_call(call.arguments, passages, position=tool_call_position)
         for passage in passages:
@@ -185,19 +187,19 @@ class _SearchToolConversation:
                 self._found.setdefault(passage.chunk_id, passage)
         return reply
 
-    def _searched(self, call: ToolCall) -> tuple[tuple[RetrievedChunk, ...], str]:
+    async def _searched(self, call: ToolCall) -> tuple[tuple[RetrievedChunk, ...], str]:
         try:
             arguments = PipelineSearchArguments.model_validate(
                 call.arguments, context=self._answering.vocabulary
             )
         except ValidationError as error:
             return (), f"invalid arguments for {SEARCH_TOOL_NAME}: {error}"
-        passages = self._search(arguments.query, arguments.filters.concept_filter())
+        passages = await self._search(arguments.query, arguments.filters.concept_filter())
         if not passages:
             return (), NO_PASSAGES_FOUND
         return passages, PASSAGE_SEPARATOR.join(_passage_text(passage) for passage in passages)
 
-    def _forced_answer(self) -> str:
+    async def _forced_answer(self) -> str:
         forced_prompt = ForcedAnswerPrompt(approach_text=self._answering.approach_text)
         completion_request = forced_prompt.completion_request(
             ForcedAnswerRequest(
@@ -208,7 +210,7 @@ class _SearchToolConversation:
         )
         self._run.audit_stage(prompt_stage(SentPrompt.of(completion_request)))
         with measure_latency("answer_generation"):
-            completion = self._answering.language_model.complete(completion_request)
+            completion = await self._answering.language_model.complete(completion_request)
         self._run.add_usage(completion.usage)
         return completion.text
 

@@ -37,7 +37,7 @@ class FakeTopicClusterer(TopicClusterer):
     name: ClassVar[TopicClustererName] = TopicClustererName.SCIKIT_LEARN
 
     @override
-    def _cluster(self, request: TopicClusteringRequest) -> TopicClusteringResult:
+    async def _cluster(self, request: TopicClusteringRequest) -> TopicClusteringResult:
         topics = [_topic_word(document.title) for document in request.documents]
         ordered_topics = list(dict.fromkeys(topics))
         labels = tuple(ordered_topics.index(topic) for topic in topics)
@@ -74,12 +74,12 @@ class FakeConceptPlanner(ConceptPlanner):
         self.catalogue_requests: list[FileCatalogueRequest] = []
 
     @override
-    def _plan_folders(self, request: FolderPlanRequest) -> FolderPlan:
+    async def _plan_folders(self, request: FolderPlanRequest) -> FolderPlan:
         self.folder_requests.append(request)
         return FolderPlan(folders=self._folders, usage=FAKE_PLANNER_USAGE)
 
     @override
-    def _catalogue(self, request: FileCatalogueRequest) -> FileCatalogue:
+    async def _catalogue(self, request: FileCatalogueRequest) -> FileCatalogue:
         self.catalogue_requests.append(request)
         batch_file_ids = {file.file_id for file in request.files}
         return FileCatalogue(

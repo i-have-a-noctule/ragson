@@ -57,7 +57,7 @@ class LiteLLMReranker(Reranker):
         return self._display_model_name
 
     @override
-    def _score(self, request: RerankRequest) -> PassageScoring:
+    async def _score(self, request: RerankRequest) -> PassageScoring:
         litellm = get_litellm()
         with translated_litellm_errors(
             operation="rerank request",
@@ -66,9 +66,9 @@ class LiteLLMReranker(Reranker):
             rate_limit_error_type=RerankingRateLimitError,
             authentication_error_type=RerankingAuthenticationError,
         ):
-            response = call_with_retries(
+            response = await call_with_retries(
                 partial(
-                    litellm.rerank,
+                    litellm.arerank,
                     model=self._call_arguments.model,
                     query=request.query,
                     documents=[chunk.search_text for chunk in request.chunks],

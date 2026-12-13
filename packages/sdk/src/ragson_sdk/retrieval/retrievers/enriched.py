@@ -61,12 +61,14 @@ class EnrichedRetriever(Retriever):
         self._available_root_folders = available_root_folders
 
     @override
-    def _retrieve(self, request: RetrievalRequest) -> Ranking:
-        outcome = self._enrichment.run(
+    async def _retrieve(self, request: RetrievalRequest) -> Ranking:
+        outcome = await self._enrichment.run(
             question=request.query, available_root_folders=self._available_root_folders
         )
         search_queries = outcome.plan.search_queries
-        results, discarded_results, is_route_widened = self._search_in_route(request, outcome.plan)
+        results, discarded_results, is_route_widened = await self._search_in_route(
+            request, outcome.plan
+        )
         searched_usage = total_usage([*results, *discarded_results])
         details = EnrichmentDetails(
             outcome=outcome,
@@ -96,22 +98,27 @@ class EnrichedRetriever(Retriever):
         )
         return Ranking(candidates=fusion.chunks, details=fused_details, usage=searched_usage)
 
-    def _search_in_route(
+    async def _search_in_route(
         self, request: RetrievalRequest, plan: QueryPlan
     ) -> tuple[list[RetrievalResult], list[RetrievalResult], bool]:
         """The searches kept, the routed ones thrown away, and whether the route widened."""
         if not plan.root_folders:
-            return self._search_all(request, plan.search_queries, SEARCH_WHOLE_INDEX), [], False
+            whole_index_results = await self._search_all(
+                request, plan.search_queries, SEARCH_WHOLE_INDEX
+            )
+            return whole_index_results, [], False
         try:
-            routed_results = self._search_all(request, plan.search_queries, plan.root_folders)
+            routed_results = await self._search_all(request, plan.search_queries, plan.root_folders)
         except ConceptFilterUnsupportedError:
             routed_results = []
         if any(result.chunks for result in routed_results):
             return routed_results, [], False
-        whole_index_results = self._search_all(request, plan.search_queries, SEARCH_WHOLE_INDEX)
+        whole_index_results = await self._search_all(
+            request, plan.search_queries, SEARCH_WHOLE_INDEX
+        )
         return whole_index_results, routed_results, True
 
-    def _search_all(
+    async def _search_all(
         self,
         request: RetrievalRequest,
         search_queries: Sequence[str],
@@ -127,4 +134,4 @@ class EnrichedRetriever(Retriever):
             )
             for search_query in search_queries
         ]
-        return fan_out(searches)
+        return await fan_out(searches)

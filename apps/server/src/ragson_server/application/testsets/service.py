@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.evaluation.schemas import EvaluationCase
 from ragson_sdk.knowledge.errors import UnknownKnowledgeBaseError
 from ragson_server.application.knowledge_bases.registry import available_knowledge_bases
@@ -124,13 +125,13 @@ class TestsetService:
         self._store = store
         self._knowledge_bases_directory = knowledge_bases_directory
 
-    def list_testsets(self, query: TestsetSummaryQuery) -> tuple[TestsetSummary, ...]:
-        return self._store.list_summaries(query)
+    async def list_testsets(self, query: TestsetSummaryQuery) -> tuple[TestsetSummary, ...]:
+        return await self._store.list_summaries(query)
 
-    def get_testset(self, testset_id: str) -> Testset:
-        return self._store.get(testset_id)
+    async def get_testset(self, testset_id: str) -> Testset:
+        return await self._store.get(testset_id)
 
-    def create_testset(self, draft: TestsetDraft) -> Testset:
+    async def create_testset(self, draft: TestsetDraft) -> Testset:
         self._ensure_knowledge_bases_exist(draft.knowledge_base_ids)
         created_at = datetime.now(UTC)
         testset = Testset(
@@ -146,11 +147,11 @@ class TestsetService:
             created_at=created_at,
             updated_at=created_at,
         )
-        self._store.save(testset)
+        await self._store.save(testset)
         logger.info("testset_created", testset_id=testset.testset_id, case_count=len(testset.cases))
         return testset
 
-    def import_testset(self, testset_file: TestsetFile) -> Testset:
+    async def import_testset(self, testset_file: TestsetFile) -> Testset:
         self._ensure_knowledge_bases_exist(testset_file.knowledge_base_ids)
         testset = testset_from_file(
             testset_file,
@@ -158,13 +159,13 @@ class TestsetService:
             source=USER_TESTSET_SOURCE,
             recorded_at=datetime.now(UTC),
         )
-        self._store.save(testset)
+        await self._store.save(testset)
         logger.info(
             "testset_imported", testset_id=testset.testset_id, case_count=len(testset.cases)
         )
         return testset
 
-    def create_generated(
+    async def create_generated(
         self,
         *,
         knowledge_base_id: str,
@@ -185,7 +186,7 @@ class TestsetService:
             created_at=generation.generated_at,
             updated_at=generation.generated_at,
         )
-        self._store.save(testset)
+        await self._store.save(testset)
         logger.info(
             "testset_generated",
             testset_id=testset.testset_id,
@@ -194,43 +195,45 @@ class TestsetService:
         )
         return testset
 
-    def import_uploaded(
+    async def import_uploaded(
         self, file_name: str, content: bytes, *, knowledge_base_id: str, name: str | None
     ) -> Testset:
-        testset_file = parse_uploaded_testset(file_name, content, name=name)
-        return self.import_testset(
+        testset_file = await run_blocking(
+            BlockingPool.FILES_AND_CPU, parse_uploaded_testset, file_name, content, name=name
+        )
+        return await self.import_testset(
             testset_file.model_copy(update={"knowledge_base_ids": (knowledge_base_id,)})
         )
 
-    def export_testset(self, testset_id: str) -> TestsetFile:
-        return testset_file_of(self._store.get(testset_id))
+    async def export_testset(self, testset_id: str) -> TestsetFile:
+        return testset_file_of(await self._store.get(testset_id))
 
-    def update_testset(self, testset_id: str, patch: TestsetPatch) -> Testset:
-        testset = self._store.get(testset_id)
-        self._store.update_details(
+    async def update_testset(self, testset_id: str, patch: TestsetPatch) -> Testset:
+        testset = await self._store.get(testset_id)
+        await self._store.update_details(
             testset_id,
             name=testset.name if patch.name is None else patch.name,
             description=testset.description if patch.description is None else patch.description,
             updated_at=datetime.now(UTC),
         )
         logger.info("testset_updated", testset_id=testset_id)
-        return self._store.get(testset_id)
+        return await self._store.get(testset_id)
 
-    def delete_testset(self, testset_id: str) -> None:
-        self._store.delete(testset_id)
+    async def delete_testset(self, testset_id: str) -> None:
+        await self._store.delete(testset_id)
         logger.info("testset_deleted", testset_id=testset_id)
 
-    def assign_knowledge_bases(
+    async def assign_knowledge_bases(
         self, testset_id: str, assignment: KnowledgeBaseAssignment
     ) -> Testset:
-        testset = self._store.get(testset_id)
+        testset = await self._store.get(testset_id)
         self._ensure_knowledge_bases_exist(
             _newly_assigned_knowledge_base_ids(testset, assignment.knowledge_base_ids)
         )
-        self._store.assign_knowledge_bases(
+        await self._store.assign_knowledge_bases(
             testset_id, assignment.knowledge_base_ids, updated_at=datetime.now(UTC)
         )
-        assigned_testset = self._store.get(testset_id)
+        assigned_testset = await self._store.get(testset_id)
         logger.info(
             "testset_knowledge_bases_assigned",
             testset_id=testset_id,
@@ -238,27 +241,29 @@ class TestsetService:
         )
         return assigned_testset
 
-    def add_case(self, testset_id: str, draft: TestsetCaseDraft) -> TestsetCase:
-        testset = self._store.get(testset_id)
+    async def add_case(self, testset_id: str, draft: TestsetCaseDraft) -> TestsetCase:
+        testset = await self._store.get(testset_id)
         has_reached_case_limit = len(testset.cases) >= MAXIMUM_TESTSET_CASES
         if has_reached_case_limit:
             raise TestsetCaseLimitError(testset_id=testset_id, maximum_cases=MAXIMUM_TESTSET_CASES)
         added_case = _case_from_draft(draft, case_id=_new_identifier())
-        self._store.save_case(testset_id, added_case, updated_at=datetime.now(UTC))
+        await self._store.save_case(testset_id, added_case, updated_at=datetime.now(UTC))
         logger.info("testset_case_added", testset_id=testset_id, case_id=added_case.case_id)
         return added_case
 
-    def update_case(self, testset_id: str, case_id: str, patch: TestsetCasePatch) -> TestsetCase:
-        current_case = _case_of(self._store.get(testset_id), case_id)
+    async def update_case(
+        self, testset_id: str, case_id: str, patch: TestsetCasePatch
+    ) -> TestsetCase:
+        current_case = _case_of(await self._store.get(testset_id), case_id)
         updated_case = TestsetCase.model_validate(
             {**current_case.model_dump(), **patch.model_dump(exclude_unset=True)}
         )
-        self._store.save_case(testset_id, updated_case, updated_at=datetime.now(UTC))
+        await self._store.save_case(testset_id, updated_case, updated_at=datetime.now(UTC))
         logger.info("testset_case_updated", testset_id=testset_id, case_id=case_id)
         return updated_case
 
-    def delete_case(self, testset_id: str, case_id: str) -> None:
-        self._store.delete_case(testset_id, case_id, updated_at=datetime.now(UTC))
+    async def delete_case(self, testset_id: str, case_id: str) -> None:
+        await self._store.delete_case(testset_id, case_id, updated_at=datetime.now(UTC))
         logger.info("testset_case_deleted", testset_id=testset_id, case_id=case_id)
 
     def _ensure_knowledge_bases_exist(self, knowledge_base_ids: Sequence[str]) -> None:
@@ -275,22 +280,22 @@ class TestsetService:
             raise UnknownKnowledgeBaseError(knowledge_base_id=unknown_knowledge_base_id)
 
 
-def retire_seed_testsets(store: TestsetStore, knowledge_bases_directory: Path) -> None:
+async def retire_seed_testsets(store: TestsetStore, knowledge_bases_directory: Path) -> None:
     """Removes a seed testset the repo no longer ships once its knowledge base is gone."""
     for testset_id in RETIRED_SEED_TESTSET_IDS:
-        if not store.contains(testset_id):
+        if not await store.contains(testset_id):
             continue
-        testset = store.get(testset_id)
+        testset = await store.get(testset_id)
         knowledge_base_is_gone = not any(
             (knowledge_bases_directory / knowledge_base_id).is_dir()
             for knowledge_base_id in testset.knowledge_base_ids
         )
         if testset.source == SEED_TESTSET_SOURCE and knowledge_base_is_gone:
-            store.delete(testset_id)
+            await store.delete(testset_id)
             logger.info("retired_seed_testset_removed", testset_id=testset_id)
 
 
-def seed_testsets(store: TestsetStore, testsets_directory: Path) -> int:
+async def seed_testsets(store: TestsetStore, testsets_directory: Path) -> int:
     seeded_count = 0
     for testset_file in read_testset_files(testsets_directory):
         if testset_file.testset_id is None:
@@ -298,9 +303,9 @@ def seed_testsets(store: TestsetStore, testsets_directory: Path) -> int:
                 "testset_seed_file_skipped", name=testset_file.name, reason="missing_testset_id"
             )
             continue
-        if store.contains(testset_file.testset_id):
+        if await store.contains(testset_file.testset_id):
             continue
-        store.save(
+        await store.save(
             testset_from_file(
                 testset_file,
                 testset_id=testset_file.testset_id,

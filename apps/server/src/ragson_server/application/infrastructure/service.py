@@ -94,10 +94,10 @@ class InfrastructureConnectionService(
             ],
         )
 
-    def remove_retired_connections(self) -> tuple[str, ...]:
+    async def remove_retired_connections(self) -> tuple[str, ...]:
         retired_stored_ids = tuple(
             stored.connection_id
-            for stored in self._store.list_connections(self.domain)
+            for stored in await self._store.list_connections(self.domain)
             if stored.connection_type in RETIRED_INFRASTRUCTURE_TYPES
         )
         retired_environment_ids = {
@@ -105,32 +105,34 @@ class InfrastructureConnectionService(
             for connection_type in RETIRED_INFRASTRUCTURE_TYPES
         }
         retired_ids = {*retired_stored_ids, *retired_environment_ids}
-        for stored_default in self._store.list_defaults(self.domain):
+        for stored_default in await self._store.list_defaults(self.domain):
             if stored_default.connection_id in retired_ids:
-                self._store.clear_default(self.domain, stored_default.slot)
+                await self._store.clear_default(self.domain, stored_default.slot)
         for connection_id in retired_stored_ids:
-            self._store.delete_connection(self.domain, connection_id)
+            await self._store.delete_connection(self.domain, connection_id)
         return retired_stored_ids
 
-    def kind_default(self, kind: InfrastructureKind) -> InfrastructureDefault:
-        stored_connection_id = self._stored_kind_defaults().get(kind)
+    async def kind_default(self, kind: InfrastructureKind) -> InfrastructureDefault:
+        stored_connection_id = (await self._stored_kind_defaults()).get(kind)
         if stored_connection_id is not None:
-            if self._is_usable(kind, stored_connection_id):
+            if await self._is_usable(kind, stored_connection_id):
                 return InfrastructureDefault(connection_id=stored_connection_id, source="user")
             self._report_broken_default(kind, stored_connection_id)
         environment_default_id = self._environment_default_setting(kind)
-        if environment_default_id is not None and self._is_usable(kind, environment_default_id):
+        if environment_default_id is not None and await self._is_usable(
+            kind, environment_default_id
+        ):
             return InfrastructureDefault(connection_id=environment_default_id, source="environment")
-        fallback_connection_id = self._fallback_connection_id(kind)
+        fallback_connection_id = await self._fallback_connection_id(kind)
         if fallback_connection_id is None:
             return NO_DEFAULT
         return InfrastructureDefault(connection_id=fallback_connection_id, source="fallback")
 
-    def active_connection_id(self, kind: InfrastructureKind) -> str | None:
-        return self.kind_default(kind).connection_id
+    async def active_connection_id(self, kind: InfrastructureKind) -> str | None:
+        return (await self.kind_default(kind)).connection_id
 
-    def defaults_view(self) -> InfrastructureDefaultsView:
-        kind_defaults = {kind: self.kind_default(kind) for kind in InfrastructureKind}
+    async def defaults_view(self) -> InfrastructureDefaultsView:
+        kind_defaults = {kind: await self.kind_default(kind) for kind in InfrastructureKind}
         return InfrastructureDefaultsView(
             active={
                 kind: kind_default.connection_id for kind, kind_default in kind_defaults.items()
@@ -138,20 +140,20 @@ class InfrastructureConnectionService(
             sources={kind: kind_default.source for kind, kind_default in kind_defaults.items()},
         )
 
-    def update_defaults(
+    async def update_defaults(
         self, active: Mapping[InfrastructureKind, str | None]
     ) -> list[ActiveConnectionChange]:
         for kind, connection_id in active.items():
             if connection_id is not None:
-                self._ensure_activatable(kind, connection_id)
-        previous_connection_ids = {kind: self.active_connection_id(kind) for kind in active}
+                await self._ensure_activatable(kind, connection_id)
+        previous_connection_ids = {kind: await self.active_connection_id(kind) for kind in active}
         for kind, connection_id in active.items():
-            self._save_kind_default(kind, connection_id)
+            await self._save_kind_default(kind, connection_id)
         changes = [
             ActiveConnectionChange(
                 kind=kind,
                 previous_connection_id=previous_connection_ids[kind],
-                current_connection_id=self.active_connection_id(kind),
+                current_connection_id=await self.active_connection_id(kind),
             )
             for kind in active
         ]
@@ -176,10 +178,10 @@ class InfrastructureConnectionService(
         return ()
 
     @override
-    def _after_create(self, connection_id: str, spec: InfrastructureTypeSpec) -> None:
-        is_first_of_its_kind = self.active_connection_id(spec.kind) is None
+    async def _after_create(self, connection_id: str, spec: InfrastructureTypeSpec) -> None:
+        is_first_of_its_kind = await self.active_connection_id(spec.kind) is None
         if is_first_of_its_kind:
-            self._save_kind_default(spec.kind, connection_id)
+            await self._save_kind_default(spec.kind, connection_id)
         logger.info(
             "infrastructure_connection_activation",
             connection_id=connection_id,
@@ -187,8 +189,8 @@ class InfrastructureConnectionService(
         )
 
     @override
-    def _ensure_deletable(self, connection: InfrastructureConnection) -> None:
-        if self.active_connection_id(connection.kind) == connection.connection_id:
+    async def _ensure_deletable(self, connection: InfrastructureConnection) -> None:
+        if await self.active_connection_id(connection.kind) == connection.connection_id:
             raise ActiveInfrastructureConnectionError(
                 connection_id=connection.connection_id, kind=connection.kind
             )
@@ -225,42 +227,42 @@ class InfrastructureConnectionService(
         )
 
     @override
-    def _views(
+    async def _views(
         self, connections: Sequence[ConnectionWithStatus[InfrastructureConnection]]
     ) -> tuple[InfrastructureConnectionView, ...]:
-        active_connection_ids = self._active_connection_ids()
+        active_connection_ids = await self._active_connection_ids()
         return tuple(
             self._view(connection, status, active_connection_ids)
             for connection, status in connections
         )
 
-    def _stored_kind_defaults(self) -> dict[InfrastructureKind, str]:
+    async def _stored_kind_defaults(self) -> dict[InfrastructureKind, str]:
         return {
             InfrastructureKind(stored_default.slot): stored_default.connection_id
-            for stored_default in self._store.list_defaults(self.domain)
+            for stored_default in await self._store.list_defaults(self.domain)
         }
 
-    def _save_kind_default(self, kind: InfrastructureKind, connection_id: str | None) -> None:
+    async def _save_kind_default(self, kind: InfrastructureKind, connection_id: str | None) -> None:
         if connection_id is None:
-            self._store.clear_default(self.domain, kind.value)
+            await self._store.clear_default(self.domain, kind.value)
             return
-        self._store.save_default(
+        await self._store.save_default(
             self.domain, ConnectionDefault(slot=kind.value, connection_id=connection_id)
         )
 
-    def _ensure_activatable(self, kind: InfrastructureKind, connection_id: str) -> None:
-        connection = self.get_connection(connection_id)
+    async def _ensure_activatable(self, kind: InfrastructureKind, connection_id: str) -> None:
+        connection = await self.get_connection(connection_id)
         if connection.kind is not kind:
             raise InfrastructureKindMismatchError(connection_id=connection_id, kind=kind)
-        connection_state = self.connection_status(connection_id).state
+        connection_state = (await self.connection_status(connection_id)).state
         if connection_state is ConnectionState.LOCKED:
             raise LockedConnectionError(connection_id=connection_id)
         if connection_state is ConnectionState.UNSUPPORTED:
             raise InfrastructureVersionNotSupportedError(connection_id=connection_id)
 
-    def _is_usable(self, kind: InfrastructureKind, connection_id: str) -> bool:
+    async def _is_usable(self, kind: InfrastructureKind, connection_id: str) -> bool:
         try:
-            self._ensure_activatable(kind, connection_id)
+            await self._ensure_activatable(kind, connection_id)
         except UNUSABLE_DEFAULT_ERRORS:
             return False
         return True
@@ -283,21 +285,21 @@ class InfrastructureConnectionService(
         }
         return environment_settings[kind]
 
-    def _fallback_connection_id(self, kind: InfrastructureKind) -> str | None:
+    async def _fallback_connection_id(self, kind: InfrastructureKind) -> str | None:
         environment_connection_ids = [
             connection_id
             for connection_id in self._environment_connection_ids
-            if self.get_connection(connection_id).kind is kind
+            if (await self.get_connection(connection_id)).kind is kind
         ]
         if len(environment_connection_ids) == 1:
             return environment_connection_ids[0]
         return BUILTIN_FALLBACKS.get(kind)
 
-    def _active_connection_ids(self) -> set[str]:
+    async def _active_connection_ids(self) -> set[str]:
         return {
             connection_id
             for kind in InfrastructureKind
-            if (connection_id := self.active_connection_id(kind)) is not None
+            if (connection_id := await self.active_connection_id(kind)) is not None
         }
 
     def _view(

@@ -5,6 +5,7 @@ from typing import override
 
 from sentence_transformers import SentenceTransformer
 
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.device_lock import TORCH_DEVICE_LOCK
 from ragson_sdk.core.errors import ModelUnavailableError
 from ragson_sdk.core.lazy_loading import LazyLoadedModel
@@ -71,19 +72,24 @@ class SentenceTransformersEmbeddingModel(EmbeddingModel):
         return self._supports_late_chunking
 
     @override
-    def _embed_passages(self, passages: tuple[str, ...]) -> EmbeddingBatch:
-        prefix = self._document_prefix or ""
+    async def _embed_passages(self, passages: tuple[str, ...]) -> EmbeddingBatch:
+        """One pool call per window, so a long build never blocks the other local models."""
+        windows = await run_blocking(BlockingPool.LOCAL_MODEL, self._passage_windows, passages)
+        vectors: list[EmbeddingVector] = []
+        for window in windows:
+            vectors.extend(
+                await run_blocking(BlockingPool.LOCAL_MODEL, self._window_vectors, window)
+            )
+        return EmbeddingBatch(vectors=tuple(vectors))
+
+    def _passage_windows(self, passages: tuple[str, ...]) -> Sequence[tuple[str, ...]]:
         with self._encoding() as model:
-            windows = passage_windows(model, passages, prefix)
-        return EmbeddingBatch(
-            vectors=tuple(vector for window in windows for vector in self._window_vectors(window))
-        )
+            return passage_windows(model, passages, self._document_prefix or "")
 
     def _window_vectors(self, window: tuple[str, ...]) -> tuple[EmbeddingVector, ...]:
-        """The lock is free between windows, so a long build never blocks the other local models."""
         has_no_neighbour = len(window) == 1
         if has_no_neighbour:
-            return self._embed_batch(window, "document").vectors
+            return self._encoded(window, "document").vectors
         with self._encoding() as model:
             return pooled_passage_vectors(model, window, self._document_prefix or "")
 
@@ -98,9 +104,12 @@ class SentenceTransformersEmbeddingModel(EmbeddingModel):
                 ) from error
 
     @override
-    def _embed_batch(
+    async def _embed_batch(
         self, texts: tuple[str, ...], input_type: EmbeddingInputType
     ) -> EmbeddingBatch:
+        return await run_blocking(BlockingPool.LOCAL_MODEL, self._encoded, texts, input_type)
+
+    def _encoded(self, texts: tuple[str, ...], input_type: EmbeddingInputType) -> EmbeddingBatch:
         is_query = input_type == "query"
         prefixed_texts = _with_prefix(
             texts, self._query_prefix if is_query else self._document_prefix

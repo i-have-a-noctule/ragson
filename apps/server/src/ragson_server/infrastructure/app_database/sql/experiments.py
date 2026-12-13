@@ -1,9 +1,10 @@
 import json
-from collections.abc import Iterator, Sequence
+from collections.abc import AsyncGenerator, Sequence
 from typing import override
 
-from sqlalchemy import Engine, RowMapping, delete, select
+from sqlalchemy import RowMapping, delete, select
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from ragson_sdk.core.schemas import JsonObject
 from ragson_server.infrastructure.app_database.base import ExperimentStore
@@ -48,38 +49,39 @@ def _experiment_row(experiment: StoredExperiment) -> JsonObject:
 class SqlExperimentStore(ExperimentStore):
     vendor_errors = (SQLAlchemyError,)
 
-    def __init__(self, *, engine: Engine) -> None:
+    def __init__(self, *, engine: AsyncEngine) -> None:
         self._engine = engine
 
     @override
-    def _save(self, experiment: StoredExperiment) -> None:
-        with self._engine.begin() as connection:
-            upsert_rows(connection, EXPERIMENTS, [_experiment_row(experiment)])
+    async def _save(self, experiment: StoredExperiment) -> None:
+        async with self._engine.begin() as connection:
+            await connection.run_sync(upsert_rows, EXPERIMENTS, [_experiment_row(experiment)])
 
     @override
-    def _list_summaries(self, limit: int) -> Sequence[ExperimentSummary]:
+    async def _list_summaries(self, limit: int) -> Sequence[ExperimentSummary]:
         statement = select(*SUMMARY_COLUMNS).order_by(EXPERIMENTS.c.created_at.desc()).limit(limit)
-        with self._engine.connect() as connection:
-            rows = connection.execute(statement).mappings().all()
+        async with self._engine.connect() as connection:
+            rows = (await connection.execute(statement)).mappings().all()
         return [_summary_from_row(row) for row in rows]
 
     @override
-    def _get(self, experiment_id: str) -> StoredExperiment | None:
+    async def _get(self, experiment_id: str) -> StoredExperiment | None:
         statement = select(EXPERIMENTS).where(EXPERIMENTS.c.experiment_id == experiment_id)
-        with self._engine.connect() as connection:
-            row = connection.execute(statement).mappings().first()
+        async with self._engine.connect() as connection:
+            row = (await connection.execute(statement)).mappings().first()
         return None if row is None else _stored_experiment_from_row(row)
 
     @override
-    def _delete(self, experiment_id: str) -> bool:
+    async def _delete(self, experiment_id: str) -> bool:
         statement = delete(EXPERIMENTS).where(EXPERIMENTS.c.experiment_id == experiment_id)
-        with self._engine.begin() as connection:
-            deleted = connection.execute(statement)
+        async with self._engine.begin() as connection:
+            deleted = await connection.execute(statement)
         return deleted.rowcount > 0
 
     @override
-    def _iter_all(self) -> Iterator[StoredExperiment]:
+    async def _iter_all(self) -> AsyncGenerator[StoredExperiment]:
         statement = select(EXPERIMENTS).execution_options(yield_per=ITERATION_BATCH_SIZE)
-        with self._engine.connect() as connection:
-            for row in connection.execute(statement).mappings():
+        async with self._engine.connect() as connection:
+            rows = await connection.stream(statement)
+            async for row in rows.mappings():
                 yield _stored_experiment_from_row(row)

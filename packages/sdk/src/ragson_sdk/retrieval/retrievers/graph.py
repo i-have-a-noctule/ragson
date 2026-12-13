@@ -60,11 +60,11 @@ class GraphRetriever(Retriever):
         self._config = config or GraphRetrievalConfig()
 
     @override
-    def _retrieve(self, request: RetrievalRequest) -> Ranking:
+    async def _retrieve(self, request: RetrievalRequest) -> Ranking:
         seed_chunk_count = self._config.seed_chunk_count_per_knowledge_base * len(
             request.knowledge_base_ids
         )
-        seed_result = self._seed_retriever.retrieve(
+        seed_result = await self._seed_retriever.retrieve(
             request.model_copy(update={"top_k": seed_chunk_count})
         )
         seed_chunks = seed_result.chunks
@@ -78,7 +78,7 @@ class GraphRetriever(Retriever):
         }
         maximum_seed_score = max(chunk.score for chunk in seed_chunks)
         expansions = [
-            self._expand_knowledge_base(
+            await self._expand_knowledge_base(
                 knowledge_base_id,
                 request.index_id,
                 seed_chunks,
@@ -99,7 +99,7 @@ class GraphRetriever(Retriever):
             usage=seed_result.usage,
         )
 
-    def _expand_knowledge_base(
+    async def _expand_knowledge_base(
         self,
         knowledge_base_id: str,
         index_id: str,
@@ -113,7 +113,7 @@ class GraphRetriever(Retriever):
         if not has_walkable_seeds:
             return KnowledgeBaseExpansion(seed_paths=qualified_seed_paths, nodes=0, links=0)
         with measure_latency("graph_traversal"):
-            neighborhood = self._graph_store.neighborhood(
+            neighborhood = await self._graph_store.neighborhood(
                 NeighborhoodRequest(
                     knowledge_base_id=knowledge_base_id,
                     seed_paths=seed_paths,
@@ -122,7 +122,7 @@ class GraphRetriever(Retriever):
             )
         hops_by_path = {node.path: node.hops for node in neighborhood.nodes}
         with measure_latency("document_fetch"):
-            concept_chunks = self._vector_store.fetch(
+            concept_chunks = await self._vector_store.fetch(
                 ChunkFetchRequest(
                     collection=self._collection_namer.collection_for(knowledge_base_id, index_id),
                     concept_paths=tuple(hops_by_path),

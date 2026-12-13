@@ -32,10 +32,10 @@ class DecompositionEnricher(LanguageModelEnricher):
         self._settings = settings
 
     @override
-    def _enrich(self, request: EnrichmentRequest) -> EnrichmentResult:
+    async def _enrich(self, request: EnrichmentRequest) -> EnrichmentResult:
         primary_query, *other_queries = request.plan.search_queries
         maximum_sub_questions = self._settings.maximum_sub_questions
-        completion = self._language_model.complete(
+        completion = await self._language_model.complete(
             self.prompt.completion_request(
                 DecomposeRequest(query=primary_query, maximum_sub_questions=maximum_sub_questions),
                 temperature=self._temperature,

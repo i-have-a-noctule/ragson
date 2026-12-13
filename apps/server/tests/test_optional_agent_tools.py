@@ -16,7 +16,7 @@ TRAVEL_TABLE_ID = asset_table_identifier("travel.csv")
 BREADCRUMB_INDEX_ID = "recursive-1000-200-breadcrumb"
 
 
-def _offered_tool_names(
+async def _offered_tool_names(
     harness: TestHarness, *, index_id: str = "default", parameters: AgenticParameters | None = None
 ) -> set[str]:
     query = RAGQuery(
@@ -26,14 +26,14 @@ def _offered_tool_names(
         index_id=index_id,
         parameters=StrategyParameterSet(agentic=parameters or AgenticParameters()),
     )
-    harness.strategy_factory.build(query, harness.components).execute(query)
+    await (await harness.strategy_factory.build(query, harness.components)).execute(query)
     return {spec.name for spec in harness.language_model.requests[-1].tools}
 
 
-def _demo_harness(tmp_path) -> TestHarness:
+async def _demo_harness(tmp_path) -> TestHarness:
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
     harness = build_harness(tmp_path)
-    harness.pipeline().ingest(IngestionRequest(knowledge_base_id=DEMO_KNOWLEDGE_BASE_ID))
+    await harness.pipeline().ingest(IngestionRequest(knowledge_base_id=DEMO_KNOWLEDGE_BASE_ID))
     return harness
 
 
@@ -56,24 +56,24 @@ def _write_travel_asset(harness: TestHarness) -> None:
     )
 
 
-def test_the_agent_keeps_its_three_tools_without_tables_or_breadcrumbs(tmp_path):
-    harness = _demo_harness(tmp_path)
-    assert _offered_tool_names(harness) == {"search", "read_concept", "follow_links"}
+async def test_the_agent_keeps_its_three_tools_without_tables_or_breadcrumbs(tmp_path):
+    harness = await _demo_harness(tmp_path)
+    assert await _offered_tool_names(harness) == {"search", "read_concept", "follow_links"}
 
 
-def test_stored_tables_add_query_table_unless_its_toggle_is_off(tmp_path):
-    harness = _demo_harness(tmp_path)
+async def test_stored_tables_add_query_table_unless_its_toggle_is_off(tmp_path):
+    harness = await _demo_harness(tmp_path)
     _store_a_table(harness)
-    assert "query_table" in _offered_tool_names(harness)
-    assert "query_table" not in _offered_tool_names(
+    assert "query_table" in await _offered_tool_names(harness)
+    assert "query_table" not in await _offered_tool_names(
         harness, parameters=AgenticParameters(query_table_tool=False)
     )
 
 
-def test_a_rows_as_text_index_never_offers_query_table(tmp_path):
-    harness = _demo_harness(tmp_path)
+async def test_a_rows_as_text_index_never_offers_query_table(tmp_path):
+    harness = await _demo_harness(tmp_path)
     rows_index_id = "recursive-1000-200-rows"
-    harness.pipeline().ingest(
+    await harness.pipeline().ingest(
         IngestionRequest(
             knowledge_base_id=DEMO_KNOWLEDGE_BASE_ID,
             index_id=rows_index_id,
@@ -81,30 +81,30 @@ def test_a_rows_as_text_index_never_offers_query_table(tmp_path):
         )
     )
     _store_a_table(harness)
-    assert "query_table" not in _offered_tool_names(harness, index_id=rows_index_id)
+    assert "query_table" not in await _offered_tool_names(harness, index_id=rows_index_id)
 
 
-def test_a_breadcrumb_index_adds_read_document_unless_its_toggle_is_off(tmp_path):
-    harness = _demo_harness(tmp_path)
-    harness.pipeline().ingest(
+async def test_a_breadcrumb_index_adds_read_document_unless_its_toggle_is_off(tmp_path):
+    harness = await _demo_harness(tmp_path)
+    await harness.pipeline().ingest(
         IngestionRequest(
             knowledge_base_id=DEMO_KNOWLEDGE_BASE_ID,
             index_id=BREADCRUMB_INDEX_ID,
             chunking=RecursiveChunking(include_breadcrumb=True),
         )
     )
-    assert "read_document" not in _offered_tool_names(harness, index_id=BREADCRUMB_INDEX_ID)
+    assert "read_document" not in await _offered_tool_names(harness, index_id=BREADCRUMB_INDEX_ID)
     _write_travel_asset(harness)
-    assert "read_document" not in _offered_tool_names(harness)
-    assert "read_document" in _offered_tool_names(harness, index_id=BREADCRUMB_INDEX_ID)
-    assert "read_document" not in _offered_tool_names(
+    assert "read_document" not in await _offered_tool_names(harness)
+    assert "read_document" in await _offered_tool_names(harness, index_id=BREADCRUMB_INDEX_ID)
+    assert "read_document" not in await _offered_tool_names(
         harness,
         index_id=BREADCRUMB_INDEX_ID,
         parameters=AgenticParameters(read_document_tool=False),
     )
 
 
-def _read_travel_file(harness: TestHarness, parameters: AgenticParameters) -> str:
+async def _read_travel_file(harness: TestHarness, parameters: AgenticParameters) -> str:
     query = RAGQuery(
         query="What did travel cost?",
         strategy="agentic",
@@ -112,19 +112,19 @@ def _read_travel_file(harness: TestHarness, parameters: AgenticParameters) -> st
         index_id=BREADCRUMB_INDEX_ID,
         parameters=StrategyParameterSet(agentic=parameters),
     )
-    tools = build_optional_agent_tools(harness.settings, harness.tracing).for_query(
+    tools = await build_optional_agent_tools(harness.settings, harness.tracing).for_query(
         query, harness.components, parameters
     )
     read_document = next(tool for tool in tools if isinstance(tool, ReadDocumentTool))
     context = AgentToolContext(
         knowledge_base_ids=(DEMO_KNOWLEDGE_BASE_ID,), index_id=BREADCRUMB_INDEX_ID
     )
-    return read_document.run({"file_name": "travel.csv"}, context).text
+    return (await read_document.run({"file_name": "travel.csv"}, context)).text
 
 
-def test_read_document_names_a_stored_table_only_while_query_table_is_offered(tmp_path):
-    harness = _demo_harness(tmp_path)
-    harness.pipeline().ingest(
+async def test_read_document_names_a_stored_table_only_while_query_table_is_offered(tmp_path):
+    harness = await _demo_harness(tmp_path)
+    await harness.pipeline().ingest(
         IngestionRequest(
             knowledge_base_id=DEMO_KNOWLEDGE_BASE_ID,
             index_id=BREADCRUMB_INDEX_ID,
@@ -133,9 +133,9 @@ def test_read_document_names_a_stored_table_only_while_query_table_is_offered(tm
     )
     _write_travel_asset(harness)
     _store_a_table(harness)
-    assert _read_travel_file(harness, AgenticParameters()) == stored_table_answer(
+    assert await _read_travel_file(harness, AgenticParameters()) == stored_table_answer(
         (TRAVEL_TABLE_ID,)
     )
-    assert _read_travel_file(harness, AgenticParameters(query_table_tool=False)) == (
+    assert await _read_travel_file(harness, AgenticParameters(query_table_tool=False)) == (
         "| Category | Amount |"
     )

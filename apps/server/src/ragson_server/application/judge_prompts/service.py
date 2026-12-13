@@ -16,14 +16,16 @@ class JudgePromptService:
     def __init__(self, *, store: JudgePromptStore) -> None:
         self._store = store
 
-    def entries(self) -> list[JudgePromptEntry]:
-        saved_by_criterion = {saved.prompt.criterion: saved for saved in self._store.list_all()}
+    async def entries(self) -> list[JudgePromptEntry]:
+        saved_by_criterion = {
+            saved.prompt.criterion: saved for saved in await self._store.list_all()
+        }
         return [
             _entry(default_judge_prompt(criterion), saved_by_criterion.get(criterion))
             for criterion in JUDGE_QUESTIONS
         ]
 
-    def save(self, criterion: JudgeCriterion, write: JudgePromptWrite) -> JudgePromptEntry:
+    async def save(self, criterion: JudgeCriterion, write: JudgePromptWrite) -> JudgePromptEntry:
         prompt = JudgePrompt(
             criterion=criterion,
             instructions=write.instructions,
@@ -32,18 +34,18 @@ class JudgePromptService:
         )
         default = default_judge_prompt(criterion)
         if prompt == default:
-            return self.restore(criterion)
+            return await self.restore(criterion)
         saved = SavedJudgePromptRecord(prompt=prompt, updated_at=datetime.now(UTC))
-        self._store.save(saved)
+        await self._store.save(saved)
         return _entry(default, saved)
 
-    def restore(self, criterion: JudgeCriterion) -> JudgePromptEntry:
-        self._store.delete(criterion)
+    async def restore(self, criterion: JudgeCriterion) -> JudgePromptEntry:
+        await self._store.delete(criterion)
         return _entry(default_judge_prompt(criterion), None)
 
-    def edited(self) -> tuple[JudgePrompt, ...]:
+    async def edited(self) -> tuple[JudgePrompt, ...]:
         prompts_by_criterion = {
-            saved.prompt.criterion: saved.prompt for saved in self._store.list_all()
+            saved.prompt.criterion: saved.prompt for saved in await self._store.list_all()
         }
         return tuple(
             prompts_by_criterion[criterion]

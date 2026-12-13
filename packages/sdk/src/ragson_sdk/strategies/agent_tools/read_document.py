@@ -8,6 +8,7 @@ from ragson_sdk.chunking.breadcrumbs import BREADCRUMB_SEPARATOR
 from ragson_sdk.chunks.schemas import AgentToolName
 from ragson_sdk.conversion.formats import format_family_of
 from ragson_sdk.conversion.schemas import FormatFamily
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.schemas import FrozenModel
 from ragson_sdk.language_models.schemas import ToolSpec
 from ragson_sdk.source_documents.base import SourceDocumentReader
@@ -86,13 +87,17 @@ class ReadDocumentTool(AgentTool):
         )
 
     @override
-    def run(self, arguments: Mapping[str, JsonValue], context: AgentToolContext) -> AgentToolOutput:
+    async def run(
+        self, arguments: Mapping[str, JsonValue], context: AgentToolContext
+    ) -> AgentToolOutput:
         file_name = ReadDocumentArguments.model_validate(arguments).file_name
         try:
-            document = self._document_reader.read(
+            document = await run_blocking(
+                BlockingPool.FILES_AND_CPU,
+                self._document_reader.read,
                 SourceDocumentRequest(
                     knowledge_base_ids=context.knowledge_base_ids, file_name=file_name
-                )
+                ),
             )
         except SourceDocumentNotFoundError:
             return AgentToolOutput(text=f"document not found: {file_name}")

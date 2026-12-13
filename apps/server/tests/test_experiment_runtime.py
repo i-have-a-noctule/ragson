@@ -1,14 +1,6 @@
 import asyncio
-import contextvars
-import threading
 
-from ragson_server.application.jobs.runtime import (
-    ConnectionGates,
-    ExperimentRuntime,
-    run_in_worker,
-)
-
-REQUEST_LABEL: contextvars.ContextVar[str] = contextvars.ContextVar("request_label")
+from ragson_server.application.jobs.runtime import ConnectionGates
 
 
 async def test_a_run_takes_each_connection_gate_once_even_when_a_connection_repeats():
@@ -39,17 +31,3 @@ async def test_two_runs_that_share_connections_in_opposite_order_do_not_deadlock
     await asyncio.wait_for(
         asyncio.gather(*(hold_briefly(["a", "b"]), hold_briefly(["b", "a"])) * 5), timeout=2
     )
-
-
-async def test_work_in_the_experiment_pool_keeps_the_caller_context():
-    runtime = ExperimentRuntime.build(worker_threads=4, runs_per_connection=1)
-    REQUEST_LABEL.set("experiment-1")
-
-    def label_and_thread() -> tuple[str, str]:
-        return REQUEST_LABEL.get(), threading.current_thread().name
-
-    label, thread_name = await run_in_worker(runtime, label_and_thread)
-    runtime.shutdown()
-
-    assert label == "experiment-1"
-    assert thread_name.startswith("experiment")

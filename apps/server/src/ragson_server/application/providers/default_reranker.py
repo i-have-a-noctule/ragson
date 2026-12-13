@@ -12,13 +12,13 @@ from ragson_server.logging_config import get_logger
 logger = get_logger(__name__)
 
 
-def ensure_default_reranker_downloaded(
+async def ensure_default_reranker_downloaded(
     *,
     connections: ProviderConnectionService,
     manager: LocalModelManager,
     registry: LocalModelDownloadRegistry,
 ) -> None:
-    selection = connections.default_selection(ProviderRole.RERANK).selection
+    selection = (await connections.default_selection(ProviderRole.RERANK)).selection
     if selection is None or selection.connection_id != LOCAL_CONNECTION_ID:
         return
     is_on_disk_or_arriving = manager.is_downloaded(selection.model) or registry.is_downloading(

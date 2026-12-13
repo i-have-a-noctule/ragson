@@ -27,25 +27,25 @@ class LateEmbeddingModel(FakeEmbeddingModel):
         return True
 
     @override
-    def _embed_passages(self, passages: tuple[str, ...]) -> EmbeddingBatch:
+    async def _embed_passages(self, passages: tuple[str, ...]) -> EmbeddingBatch:
         self.documents.append(passages)
         return EmbeddingBatch(vectors=tuple(deterministic_vector(text) for text in passages))
 
 
-def test_a_late_index_embeds_each_document_once_and_again_only_after_an_edit(tmp_path):
+async def test_a_late_index_embeds_each_document_once_and_again_only_after_an_edit(tmp_path):
     bundle = tmp_path / DEMO_KNOWLEDGE_BASE_ID
     write_demo_bundle(bundle)
     embedding_model = LateEmbeddingModel()
     pipeline = build_harness(tmp_path, embedding_model=embedding_model).pipeline()
 
-    built = pipeline.ingest(
+    built = await pipeline.ingest(
         IngestionRequest(knowledge_base_id=DEMO_KNOWLEDGE_BASE_ID, chunking=LATE)
     )
     documents_of_the_build = list(embedding_model.documents)
     embedding_model.documents.clear()
     edited_document = bundle / "concepts/hybrid.md"
     edited_document.write_text(f"{edited_document.read_text()}\nUna frase nueva.\n")
-    synced = pipeline.ingest(IngestionRequest(knowledge_base_id=DEMO_KNOWLEDGE_BASE_ID))
+    synced = await pipeline.ingest(IngestionRequest(knowledge_base_id=DEMO_KNOWLEDGE_BASE_ID))
 
     assert len(documents_of_the_build) == built.concepts
     assert sum(map(len, documents_of_the_build)) == built.chunks_upserted
@@ -53,33 +53,33 @@ def test_a_late_index_embeds_each_document_once_and_again_only_after_an_edit(tmp
     assert len(embedding_model.documents[0]) == synced.chunks_upserted > 1
 
 
-def test_a_half_written_document_is_embedded_whole_again(tmp_path):
+async def test_a_half_written_document_is_embedded_whole_again(tmp_path):
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
     embedding_model = LateEmbeddingModel()
     harness = build_harness(tmp_path, embedding_model=embedding_model)
     request = IngestionRequest(knowledge_base_id=DEMO_KNOWLEDGE_BASE_ID, chunking=LATE)
-    harness.pipeline().ingest(request)
-    (collection,) = harness.vector_store.list_collections()
+    await harness.pipeline().ingest(request)
+    (collection,) = await harness.vector_store.list_collections()
     document = next(passages for passages in embedding_model.documents if len(passages) > 1)
-    harness.vector_store.delete_chunks(
+    await harness.vector_store.delete_chunks(
         ChunkDeletionRequest(collection=collection, chunk_ids=("concepts/hybrid.md::0",))
     )
-    manifest = harness.vector_store.read_manifest(collection)
+    manifest = await harness.vector_store.read_manifest(collection)
     assert manifest is not None
     interrupted_manifest = manifest.model_copy(update={"source_fingerprint": None})
-    harness.vector_store.upsert(
+    await harness.vector_store.upsert(
         VectorUpsertRequest(
             collection=collection, chunks=(), vectors=(), manifest=interrupted_manifest
         )
     )
     embedding_model.documents.clear()
 
-    harness.pipeline().ingest(request)
+    await harness.pipeline().ingest(request)
 
     assert embedding_model.documents == [document]
 
 
-def test_a_late_build_uses_the_same_dimensions_and_names_its_index(tmp_path):
+async def test_a_late_build_uses_the_same_dimensions_and_names_its_index(tmp_path):
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
     harness = build_harness(tmp_path, embedding_model=LateEmbeddingModel())
     client, _ = make_client(tmp_path, harness=harness)
@@ -92,13 +92,13 @@ def test_a_late_build_uses_the_same_dimensions_and_names_its_index(tmp_path):
 
     late = next(index for index in indexes if index["index_id"] == "recursive-100-0-late")
     assert late["status"] == "ready"
-    (collection,) = harness.vector_store.list_collections()
-    manifest = harness.vector_store.read_manifest(collection)
+    (collection,) = await harness.vector_store.list_collections()
+    manifest = await harness.vector_store.read_manifest(collection)
     assert manifest is not None
     assert manifest.embedding_dimensions == EMBEDDING_DIMENSIONS
 
 
-def test_a_model_without_token_vectors_is_refused_before_the_build(tmp_path):
+async def test_a_model_without_token_vectors_is_refused_before_the_build(tmp_path):
     write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
     client, harness = make_client(tmp_path)
     with client:
@@ -112,7 +112,7 @@ def test_a_model_without_token_vectors_is_refused_before_the_build(tmp_path):
     assert build.status_code == 422
     assert "mean pooling" in build.json()["detail"]
     assert ingest.status_code == 409
-    assert len(harness.vector_store.list_collections()) == 1
+    assert len(await harness.vector_store.list_collections()) == 1
 
 
 def test_only_the_models_with_mean_pooling_offer_late_chunking():

@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 from typing import Annotated, Literal
@@ -8,8 +9,12 @@ from ragson_sdk.authoring.schemas import BundleComposerName
 from ragson_sdk.chunking.schemas import ChunkerName
 from ragson_sdk.conversion.schemas import DocumentFormat
 from ragson_sdk.core.schemas import FrozenModel
+from ragson_sdk.graph_stores.base import GraphStore
+from ragson_sdk.ingestion.pipeline import IngestionPipeline
 from ragson_sdk.ingestion.schemas import IngestionReport
 from ragson_sdk.lexical.schemas import TextLanguage
+from ragson_sdk.lexical_stores.base import LexicalStore
+from ragson_sdk.vector_stores.base import VectorStore
 
 BootstrapOutcome = Literal["ingested", "rebuilt", "failed"]
 KnowledgeBaseSyncState = Literal["syncing", "ready", "failed", "skipped"]
@@ -84,3 +89,11 @@ class BootstrapSummary(FrozenModel):
     pruned_collections: tuple[str, ...] = ()
     pruned_lexical_collections: tuple[str, ...] = ()
     pruned_graph_knowledge_bases: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class IngestionClients:
+    pipeline: IngestionPipeline
+    vector_store: VectorStore
+    graph_store: GraphStore | None
+    lexical_store: LexicalStore

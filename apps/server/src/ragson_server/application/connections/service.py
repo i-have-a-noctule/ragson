@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from datetime import UTC, datetime
 from typing import ClassVar, TypeVar, final
 from uuid import uuid4
@@ -55,7 +55,7 @@ SECRETS_DISABLED_DETAIL = "UI secrets are disabled; set PROVIDER_SECRETS_MASTER_
 ConnectionT = TypeVar("ConnectionT", bound=TypedConnection)
 ViewT = TypeVar("ViewT", bound=ConnectionView)
 TypeSpecT = TypeVar("TypeSpecT", bound=ConnectionTypeSpec)
-ConnectionChangeListener = Callable[[str], None]
+ConnectionChangeListener = Callable[[str], Awaitable[None]]
 ConnectionWithStatus = tuple[ConnectionT, ConnectionStatus]
 
 
@@ -119,8 +119,8 @@ class ConnectionService[
         self._change_listeners.append(listener)
 
     @final
-    def list_connections(self) -> tuple[ViewT, ...]:
-        stored_statuses = self._store.list_statuses(self.domain)
+    async def list_connections(self) -> tuple[ViewT, ...]:
+        stored_statuses = await self._store.list_statuses(self.domain)
         read_only = [
             (
                 credentials.connection,
@@ -136,30 +136,35 @@ class ConnectionService[
                 self._connection_from_stored(stored),
                 self._stored_connection_status(stored, stored_statuses.get(stored.connection_id)),
             )
-            for stored in self._store.list_connections(self.domain)
+            for stored in await self._store.list_connections(self.domain)
         ]
-        return self._views([*read_only, *user_defined])
+        return await self._views([*read_only, *user_defined])
 
     @final
-    def connection_view(self, connection_id: str) -> ViewT:
-        (view,) = self._views(
-            [(self.get_connection(connection_id), self.connection_status(connection_id))]
+    async def connection_view(self, connection_id: str) -> ViewT:
+        (view,) = await self._views(
+            [
+                (
+                    await self.get_connection(connection_id),
+                    await self.connection_status(connection_id),
+                )
+            ]
         )
         return view
 
     @final
-    def get_connection(self, connection_id: str) -> ConnectionT:
+    async def get_connection(self, connection_id: str) -> ConnectionT:
         read_only_credentials = self._read_only_credentials_for(connection_id)
         if read_only_credentials is not None:
             return read_only_credentials.connection
-        return self._connection_from_stored(self._stored_connection(connection_id))
+        return self._connection_from_stored(await self._stored_connection(connection_id))
 
     @final
-    def get_credentials(self, connection_id: str) -> ConnectionCredentials[ConnectionT]:
+    async def get_credentials(self, connection_id: str) -> ConnectionCredentials[ConnectionT]:
         read_only_credentials = self._read_only_credentials_for(connection_id)
         if read_only_credentials is not None:
             return read_only_credentials
-        stored = self._stored_connection(connection_id)
+        stored = await self._stored_connection(connection_id)
         return ConnectionCredentials(
             connection=self._connection_from_stored(stored),
             secret_values={
@@ -169,19 +174,21 @@ class ConnectionService[
         )
 
     @final
-    def connection_status(self, connection_id: str) -> ConnectionStatus:
+    async def connection_status(self, connection_id: str) -> ConnectionStatus:
         read_only_credentials = self._read_only_credentials_for(connection_id)
         if read_only_credentials is not None:
-            return self._read_only_status(connection_id, self._store.get_status(connection_id))
-        stored = self._stored_connection(connection_id)
-        return self._stored_connection_status(stored, self._store.get_status(connection_id))
+            return self._read_only_status(
+                connection_id, await self._store.get_status(connection_id)
+            )
+        stored = await self._stored_connection(connection_id)
+        return self._stored_connection_status(stored, await self._store.get_status(connection_id))
 
     @final
-    def revision_of(self, connection_id: str) -> str:
-        return self.get_connection(connection_id).revision
+    async def revision_of(self, connection_id: str) -> str:
+        return (await self.get_connection(connection_id)).revision
 
     @final
-    def create_connection(self, draft: ConnectionDraft) -> ViewT:
+    async def create_connection(self, draft: ConnectionDraft) -> ViewT:
         spec = self._type_spec(draft.connection_type)
         enabled_capabilities = self._validated_draft(draft, spec)
         settings = validated_setting_values(spec, draft.connection_type, draft.settings)
@@ -191,7 +198,7 @@ class ConnectionService[
         ensure_required_fields(spec, draft.connection_type, settings, set(secrets))
         created_at = datetime.now(UTC)
         connection_id = f"{USER_CONNECTION_PREFIX}{uuid4().hex}"
-        self._store.insert_connection(
+        await self._store.insert_connection(
             StoredConnection(
                 connection_id=connection_id,
                 connection_domain=self.domain,
@@ -205,17 +212,17 @@ class ConnectionService[
                 updated_at=created_at,
             )
         )
-        self._after_create(connection_id, spec)
+        await self._after_create(connection_id, spec)
         logger.info(
             "connection_created",
             domain=self.domain.value,
             connection_id=connection_id,
             connection_type=draft.connection_type,
         )
-        return self.connection_view(connection_id)
+        return await self.connection_view(connection_id)
 
     @final
-    def draft_credentials(
+    async def draft_credentials(
         self, draft: ConnectionDraft, *, edited_connection_id: str | None
     ) -> ConnectionCredentials[ConnectionT]:
         spec = self._type_spec(draft.connection_type)
@@ -227,7 +234,7 @@ class ConnectionService[
         if edited_connection_id is not None:
             if is_read_only_connection_id(edited_connection_id):
                 raise ReadOnlyConnectionError(connection_id=edited_connection_id)
-            stored = self._stored_connection(edited_connection_id)
+            stored = await self._stored_connection(edited_connection_id)
             if _keeps_endpoint(spec, stored, draft.connection_type, settings):
                 secrets = {**self._decrypted_secrets(stored), **secrets}
         ensure_required_fields(spec, draft.connection_type, settings, set(secrets))
@@ -253,10 +260,10 @@ class ConnectionService[
         )
 
     @final
-    def update_connection(self, connection_id: str, patch: ConnectionPatch) -> ViewT:
+    async def update_connection(self, connection_id: str, patch: ConnectionPatch) -> ViewT:
         if is_read_only_connection_id(connection_id):
             raise ReadOnlyConnectionError(connection_id=connection_id)
-        stored = self._stored_connection(connection_id)
+        stored = await self._stored_connection(connection_id)
         spec = self._type_spec(stored.connection_type)
         enabled_capabilities = (
             self._validated_capabilities(patch.enabled_capabilities, spec)
@@ -272,7 +279,7 @@ class ConnectionService[
         ensure_required_fields(
             spec, stored.connection_type, settings, set(stored_secrets.secret_hints)
         )
-        self._store.update_connection(
+        await self._store.update_connection(
             stored.model_copy(
                 update={
                     "display_name": (patch.display_name or stored.display_name).strip(),
@@ -285,31 +292,31 @@ class ConnectionService[
             )
         )
         if patch.changes_credentials_or_capabilities:
-            self._store.save_status(self.domain, connection_id, UNVERIFIED_STATUS)
-        self._notify_changed(connection_id)
+            await self._store.save_status(self.domain, connection_id, UNVERIFIED_STATUS)
+        await self._notify_changed(connection_id)
         logger.info("connection_updated", domain=self.domain.value, connection_id=connection_id)
-        return self.connection_view(connection_id)
+        return await self.connection_view(connection_id)
 
     @final
-    def delete_connection(self, connection_id: str) -> None:
+    async def delete_connection(self, connection_id: str) -> None:
         if is_read_only_connection_id(connection_id):
             raise ReadOnlyConnectionError(connection_id=connection_id)
-        self._ensure_deletable(self.get_connection(connection_id))
-        self._store.delete_connection(self.domain, connection_id)
-        self._notify_changed(connection_id)
+        await self._ensure_deletable(await self.get_connection(connection_id))
+        await self._store.delete_connection(self.domain, connection_id)
+        await self._notify_changed(connection_id)
         logger.info("connection_deleted", domain=self.domain.value, connection_id=connection_id)
 
     @final
-    def save_status(self, connection_id: str, status: ConnectionStatus) -> None:
-        self._store.save_status(self.domain, connection_id, status)
+    async def save_status(self, connection_id: str, status: ConnectionStatus) -> None:
+        await self._store.save_status(self.domain, connection_id, status)
 
     @final
-    def rotate_secrets(self) -> SecretRotationReport:
+    async def rotate_secrets(self) -> SecretRotationReport:
         if self._cipher is None:
             return SecretRotationReport()
         rotated_connection_ids: list[str] = []
         failed_connection_ids: list[str] = []
-        for stored in self._store.list_connections(self.domain):
+        for stored in await self._store.list_connections(self.domain):
             if stored.encrypted_secrets is None:
                 continue
             try:
@@ -317,7 +324,7 @@ class ConnectionService[
             except SecretDecryptionError:
                 failed_connection_ids.append(stored.connection_id)
                 continue
-            self._store.replace_encrypted_secrets(stored.connection_id, rotated_token)
+            await self._store.replace_encrypted_secrets(stored.connection_id, rotated_token)
             rotated_connection_ids.append(stored.connection_id)
         return SecretRotationReport(
             rotated_connection_ids=tuple(rotated_connection_ids),
@@ -329,10 +336,10 @@ class ConnectionService[
     ) -> ConnectionStatus:
         return stored_status or UNVERIFIED_STATUS
 
-    def _after_create(self, connection_id: str, spec: TypeSpecT) -> None:
+    async def _after_create(self, connection_id: str, spec: TypeSpecT) -> None:
         return None
 
-    def _ensure_deletable(self, connection: ConnectionT) -> None:
+    async def _ensure_deletable(self, connection: ConnectionT) -> None:
         return None
 
     def _validated_draft(self, draft: ConnectionDraft, spec: TypeSpecT) -> tuple[str, ...]:
@@ -353,7 +360,7 @@ class ConnectionService[
     def _connection_from_discovered(self, discovered: DiscoveredConnection) -> ConnectionT: ...
 
     @abstractmethod
-    def _views(
+    async def _views(
         self, connections: Sequence[ConnectionWithStatus[ConnectionT]]
     ) -> tuple[ViewT, ...]: ...
 
@@ -367,10 +374,10 @@ class ConnectionService[
         return read_only_credentials
 
     @final
-    def _stored_connection(self, connection_id: str) -> StoredConnection:
+    async def _stored_connection(self, connection_id: str) -> StoredConnection:
         if not connection_id.startswith(USER_CONNECTION_PREFIX):
             raise UnknownConnectionError(connection_id=connection_id, domain=self.domain)
-        return self._store.get_connection(self.domain, connection_id)
+        return await self._store.get_connection(self.domain, connection_id)
 
     @final
     def _stored_connection_status(
@@ -462,6 +469,6 @@ class ConnectionService[
         }
 
     @final
-    def _notify_changed(self, connection_id: str) -> None:
+    async def _notify_changed(self, connection_id: str) -> None:
         for listener in self._change_listeners:
-            listener(connection_id)
+            await listener(connection_id)

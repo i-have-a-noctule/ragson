@@ -16,6 +16,7 @@ from ragson_sdk.authoring.schemas import (
     TopicClusteringRequest,
     TopicClusteringResult,
 )
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.embeddings.base import EmbeddingModel
 from ragson_sdk.embeddings.schemas import EmbeddingRequest, EmbeddingVector
 from ragson_sdk.lexical.stopwords import ENGLISH_STOPWORDS, SPANISH_STOPWORDS
@@ -110,14 +111,24 @@ class ScikitLearnTopicClusterer(TopicClusterer):
     name = TopicClustererName.SCIKIT_LEARN
 
     @override
-    def _cluster(self, request: TopicClusteringRequest) -> TopicClusteringResult:
+    async def _cluster(self, request: TopicClusteringRequest) -> TopicClusteringResult:
         texts = [_weighted_text(document.title, document.text) for document in request.documents]
-        fitted = _fitted(texts)
+        fitted = await run_blocking(BlockingPool.FILES_AND_CPU, _fitted, texts)
         if fitted is None:
             return _single_cluster(len(texts))
+        await self._load_vectors(request, texts)
+        return await run_blocking(BlockingPool.FILES_AND_CPU, self._clustering, request, fitted)
+
+    async def _load_vectors(self, request: TopicClusteringRequest, texts: Sequence[str]) -> None:
+        """Override it when the similarities need a model call before the clustering."""
+        return
+
+    def _clustering(
+        self, request: TopicClusteringRequest, fitted: tuple[TfidfVectorizer, csr_matrix]
+    ) -> TopicClusteringResult:
         vectorizer, matrix = fitted
         vocabulary = vectorizer.get_feature_names_out()
-        raw_similarities = self._raw_similarities(request, texts, matrix)
+        raw_similarities = self._raw_similarities(request, matrix)
         similarities = np.clip(np.round(raw_similarities, SIMILARITY_DECIMALS), 0.0, 1.0)
         np.fill_diagonal(similarities, 1.0)
         labels = _canonical_labels(self._raw_labels(similarities, request.distance_threshold))
@@ -131,14 +142,14 @@ class ScikitLearnTopicClusterer(TopicClusterer):
             ),
             document_terms=tuple(
                 _top_terms(matrix[row].toarray().ravel(), vocabulary, request.top_terms)
-                for row in range(len(texts))
+                for row in range(len(request.documents))
             ),
             similarities=tuple(tuple(float(value) for value in row) for row in similarities),
             silhouette=self._silhouette(similarities, labels, cluster_count),
         )
 
     def _raw_similarities(
-        self, request: TopicClusteringRequest, texts: Sequence[str], matrix: csr_matrix
+        self, request: TopicClusteringRequest, matrix: csr_matrix
     ) -> NDArray[np.float64]:
         return cosine_similarity(matrix)
 
@@ -177,21 +188,25 @@ class ScikitLearnEmbeddingTopicClusterer(ScikitLearnTopicClusterer):
         self._vectors_by_key: dict[str, EmbeddingVector] = {}
 
     @override
-    def _raw_similarities(
-        self, request: TopicClusteringRequest, texts: Sequence[str], matrix: csr_matrix
-    ) -> NDArray[np.float64]:
+    async def _load_vectors(self, request: TopicClusteringRequest, texts: Sequence[str]) -> None:
         missing = [
             (document.key, text)
             for document, text in zip(request.documents, texts, strict=True)
             if document.key not in self._vectors_by_key
         ]
-        if missing:
-            embedding = self._embedding_model.embed(
-                EmbeddingRequest(texts=tuple(text for _, text in missing), input_type="document")
-            )
-            self._vectors_by_key.update(
-                zip((key for key, _ in missing), embedding.vectors, strict=True)
-            )
+        if not missing:
+            return
+        embedding = await self._embedding_model.embed(
+            EmbeddingRequest(texts=tuple(text for _, text in missing), input_type="document")
+        )
+        self._vectors_by_key.update(
+            zip((key for key, _ in missing), embedding.vectors, strict=True)
+        )
+
+    @override
+    def _raw_similarities(
+        self, request: TopicClusteringRequest, matrix: csr_matrix
+    ) -> NDArray[np.float64]:
         vectors = np.asarray(
             [self._vectors_by_key[document.key] for document in request.documents],
             dtype=np.float64,

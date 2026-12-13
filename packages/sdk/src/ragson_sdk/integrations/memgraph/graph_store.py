@@ -13,7 +13,8 @@ class MemgraphGraphStore(Neo4jGraphStore):
     concept_index_query: ClassVar[LiteralString] = MEMGRAPH_CONCEPT_INDEX_QUERY
 
     @override
-    def _server_version(self) -> str | None:
-        with self._driver.session() as session:
-            version_record = session.run(SHOW_VERSION_QUERY).single(strict=True)
+    async def _server_version(self) -> str | None:
+        async with self._driver.session() as session:
+            result = await session.run(SHOW_VERSION_QUERY)
+            version_record = await result.single(strict=True)
         return str(version_record[0])

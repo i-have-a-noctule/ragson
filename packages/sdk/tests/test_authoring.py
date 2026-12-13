@@ -190,12 +190,12 @@ def test_asset_paths_keep_each_file_name_and_number_the_clashes():
     }
 
 
-def test_few_files_stay_flat_and_composition_is_deterministic():
+async def test_few_files_stay_flat_and_composition_is_deterministic():
     conversions = [policy("leave"), policy("travel"), skipped_image("scan.png")]
     composer = HybridTopicComposer(clusterer=FakeTopicClusterer())
 
-    first = composer.compose(request_for(*conversions))
-    second = composer.compose(request_for(*reversed(conversions)))
+    first = await composer.compose(request_for(*conversions))
+    second = await composer.compose(request_for(*reversed(conversions)))
 
     assert first == second
     assert first.layout == "flat"
@@ -214,8 +214,8 @@ def topic_files() -> list[ConversionResult]:
     ]
 
 
-def test_topic_clusters_place_whole_files_and_link_related_files():
-    composition = HybridTopicComposer(clusterer=FakeTopicClusterer()).compose(
+async def test_topic_clusters_place_whole_files_and_link_related_files():
+    composition = await HybridTopicComposer(clusterer=FakeTopicClusterer()).compose(
         request_for(*topic_files(), skipped_image("leave-a.png"), skipped_image("photo.png"))
     )
 
@@ -237,10 +237,10 @@ def test_topic_clusters_place_whole_files_and_link_related_files():
     assert composition.duplicates == ()
 
 
-def test_near_duplicates_are_reported_and_both_files_are_kept():
+async def test_near_duplicates_are_reported_and_both_files_are_kept():
     composer = HybridTopicComposer(clusterer=FakeTopicClusterer(), config=SAME_TOPIC_IS_DUPLICATE)
 
-    composition = composer.compose(
+    composition = await composer.compose(
         request_for(policy("handbook", "Handbook 2026"), policy("handbook-old", "Handbook 2025"))
     )
 
@@ -253,38 +253,38 @@ def test_near_duplicates_are_reported_and_both_files_are_kept():
     assert all(entry.related == () for entry in composition.bundle.assets)
 
 
-def test_previous_log_entries_are_kept_newest_first():
+async def test_previous_log_entries_are_kept_newest_first():
     composer = HybridTopicComposer(clusterer=FakeTopicClusterer())
     earlier = ComposedLogEntry(day=date(2026, 9, 1), lines=("Generated earlier.",))
-    composition = composer.compose(request_for(policy("a"), previous_log=(earlier,)))
+    composition = await composer.compose(request_for(policy("a"), previous_log=(earlier,)))
     assert [entry.day for entry in composition.bundle.log] == [GENERATED_AT.date(), earlier.day]
 
 
-def test_an_empty_request_cannot_be_composed():
+async def test_an_empty_request_cannot_be_composed():
     composer = HybridTopicComposer(clusterer=FakeTopicClusterer())
     with pytest.raises(EmptyCompositionError):
-        composer.compose(request_for())
+        await composer.compose(request_for())
 
 
-def test_images_alone_compose_a_flat_bundle():
-    composition = HybridTopicComposer(clusterer=FakeTopicClusterer()).compose(
+async def test_images_alone_compose_a_flat_bundle():
+    composition = await HybridTopicComposer(clusterer=FakeTopicClusterer()).compose(
         request_for(skipped_image("scan.png"), skipped_image("chart.png"))
     )
     assert composition.layout == "flat"
     assert [entry.parsed for entry in composition.bundle.assets] == [False, False]
 
 
-def test_written_bundle_passes_okf_schema_and_loads(tmp_path):
+async def test_written_bundle_passes_okf_schema_and_loads(tmp_path):
     conversions = [policy("leave"), policy("travel"), policy("security"), skipped_image("a.png")]
-    composition = HybridTopicComposer(clusterer=ScikitLearnTopicClusterer()).compose(
+    composition = await HybridTopicComposer(clusterer=ScikitLearnTopicClusterer()).compose(
         request_for(*conversions)
     )
     assert_bundle_is_valid(composition, conversions, tmp_path)
 
 
-def test_control_characters_in_titles_keep_the_frontmatter_valid(tmp_path):
+async def test_control_characters_in_titles_keep_the_frontmatter_valid(tmp_path):
     conversions = [converted("soft.md", f"# Line\x0bbreak\n\n{paragraph('soft')}")]
-    composition = HybridTopicComposer(clusterer=FakeTopicClusterer()).compose(
+    composition = await HybridTopicComposer(clusterer=FakeTopicClusterer()).compose(
         request_for(*conversions)
     )
     bundle_root = written_bundle(composition, conversions, tmp_path)
@@ -294,7 +294,7 @@ def test_control_characters_in_titles_keep_the_frontmatter_valid(tmp_path):
     assert validation.is_conformant
 
 
-def test_scikit_learn_clusterer_honours_the_contract():
+async def test_scikit_learn_clusterer_honours_the_contract():
     documents = tuple(
         TopicDocument(key=f"{n:04d}", title=title, text=text)
         for n, (title, text) in enumerate(
@@ -306,7 +306,7 @@ def test_scikit_learn_clusterer_honours_the_contract():
             ]
         )
     )
-    clustering = ScikitLearnTopicClusterer().cluster(
+    clustering = await ScikitLearnTopicClusterer().cluster(
         TopicClusteringRequest(documents=documents, distance_threshold=0.9, top_terms=3)
     )
     assert clustering.labels == (0, 0, 1, 1)
@@ -315,47 +315,49 @@ def test_scikit_learn_clusterer_honours_the_contract():
     assert clustering.silhouette is not None
 
 
-def test_scikit_learn_clusterer_survives_an_empty_vocabulary():
+async def test_scikit_learn_clusterer_survives_an_empty_vocabulary():
     documents = (
         TopicDocument(key="0", title="the", text="and of"),
         TopicDocument(key="1", title="a", text="to 12"),
     )
-    clustering = ScikitLearnTopicClusterer().cluster(
+    clustering = await ScikitLearnTopicClusterer().cluster(
         TopicClusteringRequest(documents=documents, distance_threshold=0.9, top_terms=3)
     )
     assert clustering.labels == (0, 0)
     assert clustering.silhouette is None
 
 
-def test_numeric_tables_still_cluster_when_every_term_is_common():
+async def test_numeric_tables_still_cluster_when_every_term_is_common():
     documents = tuple(
         TopicDocument(key=f"{n:04d}", title="Readings", text=f"| value | {n} |") for n in range(12)
     )
-    clustering = ScikitLearnTopicClusterer().cluster(
+    clustering = await ScikitLearnTopicClusterer().cluster(
         TopicClusteringRequest(documents=documents, distance_threshold=0.85, top_terms=3)
     )
     assert len(clustering.labels) == len(documents)
 
 
-def test_semantic_topic_composer_clusters_on_embeddings(tmp_path):
+async def test_semantic_topic_composer_clusters_on_embeddings(tmp_path):
     clusterer = ScikitLearnEmbeddingTopicClusterer(embedding_model=FakeEmbeddingModel())
     conversions = [policy("leave"), policy("travel"), policy("security")]
 
-    composition = SemanticTopicComposer(clusterer=clusterer).compose(request_for(*conversions))
+    composition = await SemanticTopicComposer(clusterer=clusterer).compose(
+        request_for(*conversions)
+    )
 
     assert composition.composer is BundleComposerName.SEMANTIC_TOPIC
     assert composition.bundle.log[0].lines[0].startswith("Organised by semantic_topic")
     assert_bundle_is_valid(composition, conversions, tmp_path)
 
 
-def test_embedding_clusterer_honours_the_contract():
+async def test_embedding_clusterer_honours_the_contract():
     documents = tuple(
         TopicDocument(key=f"k{n}", title=title, text=f"{title} {paragraph(title)}")
         for n, title in enumerate(["leave", "leave days", "laptop", "laptop setup"])
     )
     clusterer = ScikitLearnEmbeddingTopicClusterer(embedding_model=FakeEmbeddingModel())
 
-    clustering = clusterer.cluster(
+    clustering = await clusterer.cluster(
         TopicClusteringRequest(documents=documents, distance_threshold=0.65, top_terms=2)
     )
 
@@ -376,7 +378,7 @@ def file_proposals(*entries: dict[str, object]) -> tuple[AgentFileProposal, ...]
     return tuple(AgentFileProposal.model_validate(entry) for entry in entries)
 
 
-def test_agentic_composer_files_whole_files_into_the_agent_folders(tmp_path):
+async def test_agentic_composer_files_whole_files_into_the_agent_folders(tmp_path):
     planner = FakeConceptPlanner(
         folders=AGENT_FOLDERS,
         files=file_proposals(
@@ -398,7 +400,7 @@ def test_agentic_composer_files_whole_files_into_the_agent_folders(tmp_path):
     conversions = [policy("leave"), policy("travel"), skipped_image("scan.png")]
     updates: list[ProgressUpdate] = []
 
-    composition = AgenticComposer(planner=planner).compose(
+    composition = await AgenticComposer(planner=planner).compose(
         request_for(*conversions), progress=updates.append
     )
 
@@ -426,12 +428,12 @@ def test_agentic_composer_files_whole_files_into_the_agent_folders(tmp_path):
     assert_bundle_is_valid(composition, conversions, tmp_path)
 
 
-def test_agentic_composer_cuts_each_excerpt_and_reports_one_step_per_batch():
+async def test_agentic_composer_cuts_each_excerpt_and_reports_one_step_per_batch():
     planner = FakeConceptPlanner(folders=AGENT_FOLDERS, files=())
     config = AgenticComposerConfig(files_per_batch=1, batch_excerpt_characters=50)
     updates: list[ProgressUpdate] = []
 
-    AgenticComposer(planner=planner, config=config).compose(
+    await AgenticComposer(planner=planner, config=config).compose(
         request_for(policy("leave"), policy("travel")), progress=updates.append
     )
 
@@ -444,7 +446,7 @@ def test_agentic_composer_cuts_each_excerpt_and_reports_one_step_per_batch():
     )
 
 
-def test_agentic_composer_reports_duplicates_and_keeps_unplaced_files():
+async def test_agentic_composer_reports_duplicates_and_keeps_unplaced_files():
     planner = FakeConceptPlanner(
         folders=AGENT_FOLDERS,
         files=file_proposals(
@@ -454,7 +456,7 @@ def test_agentic_composer_reports_duplicates_and_keeps_unplaced_files():
         ),
     )
 
-    composition = AgenticComposer(planner=planner).compose(
+    composition = await AgenticComposer(planner=planner).compose(
         request_for(policy("leave"), policy("travel"), policy("leave-old"))
     )
 
@@ -466,16 +468,16 @@ def test_agentic_composer_reports_duplicates_and_keeps_unplaced_files():
     ]
 
 
-def test_agentic_composer_fails_when_the_planner_proposes_no_usable_folder():
+async def test_agentic_composer_fails_when_the_planner_proposes_no_usable_folder():
     composer = AgenticComposer(planner=FakeConceptPlanner(folders=(), files=()))
     with pytest.raises(AgentPlanError, match="plan the folders"):
-        composer.compose(request_for(policy("leave")))
+        await composer.compose(request_for(policy("leave")))
 
 
-def test_hybrid_composer_reports_the_clustering_step():
+async def test_hybrid_composer_reports_the_clustering_step():
     updates: list[ProgressUpdate] = []
 
-    HybridTopicComposer(clusterer=FakeTopicClusterer()).compose(
+    await HybridTopicComposer(clusterer=FakeTopicClusterer()).compose(
         request_for(policy("leave"), policy("travel")), progress=updates.append
     )
 

@@ -1,12 +1,12 @@
 # pyright: reportMissingTypeStubs=false, reportUnknownMemberType=false
 # pyright: reportUnknownVariableType=false, reportUnknownArgumentType=false
-from collections.abc import Generator, Iterator, Mapping, Sequence
+from collections.abc import AsyncIterator, Generator, Mapping, Sequence
 from contextlib import contextmanager
-from typing import Any, ClassVar, Literal, override
+from typing import Any, ClassVar, Final, Literal, override
 
 import grpc
 from pydantic import JsonValue
-from pymilvus import CollectionSchema, DataType, MilvusClient, MilvusException
+from pymilvus import AsyncMilvusClient, CollectionSchema, DataType, MilvusException
 
 from ragson_sdk.chunks.schemas import Chunk, ConceptFilter
 from ragson_sdk.core.batching import batched
@@ -20,7 +20,7 @@ from ragson_sdk.vector_stores.catalog import (
     manifest_from_json,
     stable_point_id,
 )
-from ragson_sdk.vector_stores.errors import CollectionNotFoundError, VectorStoreOperationError
+from ragson_sdk.vector_stores.errors import CollectionNotFoundError
 from ragson_sdk.vector_stores.records import (
     CONCEPT_PATH_FIELD,
     CONCEPT_TYPE_FIELD,
@@ -57,6 +57,11 @@ VECTOR_FIELD = "vector"
 CHUNK_FIELD = "chunk_json_parts"
 COUNT_FIELD = "count(*)"
 ID_LENGTH = 36
+LAST_ID = "last_id"
+BEFORE_EVERY_ID = ""
+# Every page then holds the lowest keys that are left, also over several segments. The sync client
+# sends `iterator` too, but with it the server ignores `Strong` and a page can miss new rows.
+PAGE_IN_KEY_ORDER: Final[dict[str, Any]] = {"reduce_stop_for_best": "True"}
 MAXIMUM_TEXT_LENGTH = 65_535
 MAXIMUM_ARRAY_ITEMS = 4096
 # A text field holds 65,535 bytes and a long section needs more, so a chunk is a list of parts.
@@ -76,7 +81,7 @@ EVERY_WRITE: Consistency = "Strong"
 
 
 def _keyed_schema() -> CollectionSchema:
-    schema = MilvusClient.create_schema(auto_id=False, enable_dynamic_field=False)
+    schema = AsyncMilvusClient.create_schema(auto_id=False, enable_dynamic_field=False)
     schema.add_field(ID_FIELD, DataType.VARCHAR, is_primary=True, max_length=ID_LENGTH)
     return schema
 
@@ -182,52 +187,53 @@ class MilvusVectorStore(VectorStore):
         self, *, url: str, token: str | None = None, tracing: TracingRuntime | None = None
     ) -> None:
         super().__init__(tracing=tracing)
-        with self._vendor_errors_wrapped("connect", VectorStoreOperationError):
-            self._client = MilvusClient(uri=url, token=token or "", timeout=REQUEST_TIMEOUT_SECONDS)
-            try:
-                self._ensure_collection(CATALOG_NAME, _catalog_schema())
-            except self.vendor_errors:
-                self._client.close()
-                raise
-
-    @override
-    def _ping(self) -> bool:
-        return bool(self._client.get_server_version(timeout=REQUEST_TIMEOUT_SECONDS))
-
-    @override
-    def _server_version(self) -> str | None:
-        return str(self._client.get_server_version(timeout=REQUEST_TIMEOUT_SECONDS)).removeprefix(
-            VERSION_PREFIX
+        self._client = AsyncMilvusClient(
+            uri=url, token=token or "", timeout=REQUEST_TIMEOUT_SECONDS
         )
 
     @override
-    def _close(self) -> None:
-        self._client.close()
+    async def _connect(self) -> None:
+        await self._ensure_collection(CATALOG_NAME, _catalog_schema())
 
     @override
-    def _upsert(self, request: VectorUpsertRequest) -> None:
+    async def _ping(self) -> bool:
+        return bool(await self._client.get_server_version(timeout=REQUEST_TIMEOUT_SECONDS))
+
+    @override
+    async def _server_version(self) -> str | None:
+        version = await self._client.get_server_version(timeout=REQUEST_TIMEOUT_SECONDS)
+        return str(version).removeprefix(VERSION_PREFIX)
+
+    @override
+    async def _close(self) -> None:
+        await self._client.close()
+
+    @override
+    async def _upsert(self, request: VectorUpsertRequest) -> None:
         dimensions = request.collection_dimensions
         if dimensions is None:
             return
-        self._ensure_collection(request.collection, _chunk_schema(dimensions))
+        await self._ensure_collection(request.collection, _chunk_schema(dimensions))
         rows = [
             _chunk_row(chunk, vector)
             for chunk, vector in zip(request.chunks, request.vectors, strict=True)
         ]
         for batch in batched(rows, WRITE_BATCH_SIZE):
-            self._client.upsert(request.collection, list(batch), timeout=REQUEST_TIMEOUT_SECONDS)
+            await self._client.upsert(
+                request.collection, list(batch), timeout=REQUEST_TIMEOUT_SECONDS
+            )
         manifest = request.manifest
-        if manifest is not None or self._catalog_entry(request.collection) is None:
-            self._write_catalog_entry(request.collection, manifest)
+        if manifest is not None or await self._catalog_entry(request.collection) is None:
+            await self._write_catalog_entry(request.collection, manifest)
 
     @override
-    def _query(self, request: VectorQueryRequest) -> Sequence[VectorMatch]:
+    async def _query(self, request: VectorQueryRequest) -> Sequence[VectorMatch]:
         expression, parameters = (
             _filter_expression(request.concept_filter) if request.concept_filter else ("", {})
         )
         search_width = max(MINIMUM_SEARCH_WIDTH, request.top_k)
         with _existing_collection(request.collection):
-            (hits,) = self._client.search(
+            (hits,) = await self._client.search(
                 request.collection,
                 data=[list(request.vector)],
                 filter=expression,
@@ -244,7 +250,7 @@ class MilvusVectorStore(VectorStore):
         )
 
     @override
-    def _fetch(self, request: ChunkFetchRequest) -> tuple[Chunk, ...]:
+    async def _fetch(self, request: ChunkFetchRequest) -> tuple[Chunk, ...]:
         if request.concept_paths is None:
             rows = self._rows(request.collection, [CHUNK_FIELD])
         else:
@@ -254,49 +260,44 @@ class MilvusVectorStore(VectorStore):
                 expression=f"{CONCEPT_PATH_FIELD} in {{{CONCEPT_PATH_FIELD}}}",
                 parameters={CONCEPT_PATH_FIELD: list(request.concept_paths)},
             )
-        return tuple(_chunk_from_row(row) for row in rows)
+        return tuple([_chunk_from_row(row) async for row in rows])
 
     @override
-    def _fetch_vectors(self, collection: str) -> tuple[StoredVector, ...]:
-        return tuple(
-            _stored_vector(row) for row in self._rows(collection, [CHUNK_FIELD, VECTOR_FIELD])
+    async def _fetch_vectors(self, collection: str) -> tuple[StoredVector, ...]:
+        rows = self._rows(collection, [CHUNK_FIELD, VECTOR_FIELD])
+        return tuple([_stored_vector(row) async for row in rows])
+
+    @override
+    async def _vectors_of(self, request: ChunkVectorsRequest) -> tuple[StoredVector, ...]:
+        rows = self._rows(
+            request.collection,
+            [CHUNK_FIELD, VECTOR_FIELD],
+            expression=f"{ID_FIELD} in {{{ID_FIELD}}}",
+            parameters={ID_FIELD: [stable_point_id(chunk_id) for chunk_id in request.chunk_ids]},
         )
+        return tuple([_stored_vector(row) async for row in rows])
 
     @override
-    def _vectors_of(self, request: ChunkVectorsRequest) -> tuple[StoredVector, ...]:
-        return tuple(
-            _stored_vector(row)
-            for row in self._rows(
-                request.collection,
-                [CHUNK_FIELD, VECTOR_FIELD],
-                expression=f"{ID_FIELD} in {{{ID_FIELD}}}",
-                parameters={
-                    ID_FIELD: [stable_point_id(chunk_id) for chunk_id in request.chunk_ids]
-                },
-            )
-        )
-
-    @override
-    def _delete_chunks(self, request: ChunkDeletionRequest) -> None:
+    async def _delete_chunks(self, request: ChunkDeletionRequest) -> None:
         with _existing_collection(request.collection):
-            self._client.delete(
+            await self._client.delete(
                 request.collection,
                 ids=[stable_point_id(chunk_id) for chunk_id in request.chunk_ids],
                 timeout=REQUEST_TIMEOUT_SECONDS,
             )
 
     @override
-    def _delete_collection(self, collection: str) -> None:
-        self._client.drop_collection(collection, timeout=REQUEST_TIMEOUT_SECONDS)
-        self._client.delete(
+    async def _delete_collection(self, collection: str) -> None:
+        await self._client.drop_collection(collection, timeout=REQUEST_TIMEOUT_SECONDS)
+        await self._client.delete(
             CATALOG_NAME, ids=[stable_point_id(collection)], timeout=REQUEST_TIMEOUT_SECONDS
         )
 
     @override
-    def _describe_collection(self, collection: str) -> VectorCollection | None:
-        manifest = self._read_manifest(collection)
+    async def _describe_collection(self, collection: str) -> VectorCollection | None:
+        manifest = await self._read_manifest(collection)
         with _existing_collection(collection):
-            (counted,) = self._client.query(
+            (counted,) = await self._client.query(
                 collection,
                 output_fields=[COUNT_FIELD],
                 consistency_level=EVERY_WRITE,
@@ -307,25 +308,26 @@ class MilvusVectorStore(VectorStore):
         )
 
     @override
-    def _read_manifest(self, collection: str) -> CollectionManifest | None:
-        catalog_entry = self._catalog_entry(collection)
+    async def _read_manifest(self, collection: str) -> CollectionManifest | None:
+        catalog_entry = await self._catalog_entry(collection)
         if catalog_entry is None:
             raise CollectionNotFoundError(collection=collection)
         return manifest_from_json(collection, catalog_entry[CATALOG_MANIFEST_FIELD])
 
     @override
-    def _list_collections(self) -> Sequence[str]:
+    async def _list_collections(self) -> Sequence[str]:
         return [
-            str(row[CATALOG_NAME_FIELD]) for row in self._rows(CATALOG_NAME, [CATALOG_NAME_FIELD])
+            str(row[CATALOG_NAME_FIELD])
+            async for row in self._rows(CATALOG_NAME, [CATALOG_NAME_FIELD])
         ]
 
-    def _ensure_collection(self, collection: str, schema: CollectionSchema) -> None:
+    async def _ensure_collection(self, collection: str, schema: CollectionSchema) -> None:
         index_params = self._client.prepare_index_params()
         index_params.add_index(
             VECTOR_FIELD, index_type="HNSW", metric_type="COSINE", params=HNSW_PARAMETERS
         )
-        if not bool(self._client.has_collection(collection, timeout=REQUEST_TIMEOUT_SECONDS)):
-            self._client.create_collection(
+        if not bool(await self._client.has_collection(collection, timeout=REQUEST_TIMEOUT_SECONDS)):
+            await self._client.create_collection(
                 collection,
                 schema=schema,
                 index_params=index_params,
@@ -335,12 +337,14 @@ class MilvusVectorStore(VectorStore):
             return
         # The client creates, indexes and loads in three calls, so a lost connection can leave a
         # collection that nothing can read.
-        if not self._client.list_indexes(collection, timeout=REQUEST_TIMEOUT_SECONDS):
-            self._client.create_index(collection, index_params, timeout=REQUEST_TIMEOUT_SECONDS)
-        self._client.load_collection(collection, timeout=REQUEST_TIMEOUT_SECONDS)
+        if not await self._client.list_indexes(collection, timeout=REQUEST_TIMEOUT_SECONDS):
+            await self._client.create_index(
+                collection, index_params, timeout=REQUEST_TIMEOUT_SECONDS
+            )
+        await self._client.load_collection(collection, timeout=REQUEST_TIMEOUT_SECONDS)
 
-    def _catalog_entry(self, collection: str) -> Mapping[str, object] | None:
-        entries = self._client.get(
+    async def _catalog_entry(self, collection: str) -> Mapping[str, object] | None:
+        entries = await self._client.get(
             CATALOG_NAME,
             ids=[stable_point_id(collection)],
             output_fields=[CATALOG_MANIFEST_FIELD],
@@ -349,8 +353,10 @@ class MilvusVectorStore(VectorStore):
         )
         return entries[0] if entries else None
 
-    def _write_catalog_entry(self, collection: str, manifest: CollectionManifest | None) -> None:
-        self._client.upsert(
+    async def _write_catalog_entry(
+        self, collection: str, manifest: CollectionManifest | None
+    ) -> None:
+        await self._client.upsert(
             CATALOG_NAME,
             [
                 {
@@ -363,30 +369,30 @@ class MilvusVectorStore(VectorStore):
             timeout=REQUEST_TIMEOUT_SECONDS,
         )
 
-    def _rows(
+    async def _rows(
         self,
         collection: str,
         output_fields: list[str],
         *,
         expression: str = "",
         parameters: JsonObject | None = None,
-    ) -> Iterator[Mapping[str, Any]]:
+    ) -> AsyncIterator[Mapping[str, Any]]:
+        """Pages by primary key, because the async client has no iterator."""
         # The client logs a missing collection as an error, and every first ingestion reads one.
-        if not bool(self._client.has_collection(collection, timeout=REQUEST_TIMEOUT_SECONDS)):
+        if not bool(await self._client.has_collection(collection, timeout=REQUEST_TIMEOUT_SECONDS)):
             raise CollectionNotFoundError(collection=collection)
         with _existing_collection(collection):
-            # The iterator takes the values as `expr_params`; `filter_params` only works elsewhere.
-            pages = self._client.query_iterator(
+            last_id = BEFORE_EVERY_ID
+            while page := await self._client.query(
                 collection,
-                batch_size=READ_BATCH_SIZE,
-                filter=expression,
-                output_fields=output_fields,
+                filter=" and ".join(filter(None, (expression, f"{ID_FIELD} > {{{LAST_ID}}}"))),
+                filter_params={**(parameters or {}), LAST_ID: last_id},
+                output_fields=[ID_FIELD, *output_fields],
+                limit=READ_BATCH_SIZE,
                 consistency_level=EVERY_WRITE,
                 timeout=REQUEST_TIMEOUT_SECONDS,
-                expr_params=parameters or {},
-            )
-            try:
-                while page := pages.next():
-                    yield from page
-            finally:
-                pages.close()
+                **PAGE_IN_KEY_ORDER,
+            ):
+                for row in page:
+                    yield row
+                last_id = page[-1][ID_FIELD]
