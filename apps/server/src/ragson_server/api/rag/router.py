@@ -87,8 +87,10 @@ async def execute_rag(
         query.knowledge_base_ids,
         settings,
         vector_store,
+        components.lexical_store,
         components.embedding_model.model_name,
         [query.index_id],
+        vector_store_connection_id=components.vector_store_connection_id,
     )
     try:
         result = await execute_query(

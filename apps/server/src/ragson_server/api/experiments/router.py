@@ -125,8 +125,10 @@ async def submit_experiment(
             [request.knowledge_base_id],
             settings,
             contender_execution.components.vector_store,
+            contender_execution.components.lexical_store,
             embedding_model_name,
             [index_id],
+            vector_store_connection_id=contender_execution.components.vector_store_connection_id,
             vector_store_name=_vector_store_name_of(contender_execution),
         )
         for (embedding_model_name, index_id, _), contender_execution in sorted(

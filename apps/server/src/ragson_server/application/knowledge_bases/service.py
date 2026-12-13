@@ -14,9 +14,11 @@ from ragson_sdk.knowledge.errors import UnknownKnowledgeBaseError
 from ragson_sdk.knowledge.okf_loader import bundle_title, count_concept_files
 from ragson_sdk.knowledge.schemas import KnowledgeBaseSource, KnowledgeBundle
 from ragson_sdk.lexical.schemas import TextLanguage
+from ragson_sdk.lexical_stores.base import LexicalStore
+from ragson_sdk.lexical_stores.schemas import LexicalCollection
 from ragson_sdk.vector_stores.base import VectorStore
-from ragson_sdk.vector_stores.naming import collection_name_for
-from ragson_sdk.vector_stores.schemas import VectorCollection
+from ragson_sdk.vector_stores.naming import collection_name_for, lexical_collection_name_for
+from ragson_sdk.vector_stores.schemas import CollectionManifest, VectorCollection
 from ragson_server.application.knowledge_base_drafts.storage import (
     origin_of,
     read_upload_manifest,
@@ -84,22 +86,39 @@ def existing_concept_paths(
     )
 
 
+def is_index_ready(
+    manifest: CollectionManifest | None, lexical_collection: LexicalCollection | None
+) -> bool:
+    """An index answers only when both stores hold the same finished ingestion."""
+    if manifest is None or manifest.building:
+        return False
+    lexical_manifest = lexical_collection.manifest if lexical_collection else None
+    return (
+        lexical_manifest is not None
+        and lexical_manifest.last_ingested_at == manifest.last_ingested_at
+    )
+
+
 async def ensure_knowledge_bases_ready(
     knowledge_base_ids: Sequence[str],
     settings: Settings,
     vector_store: VectorStore,
+    lexical_store: LexicalStore,
     embedding_model_name: str,
     index_ids: Sequence[str],
     *,
+    vector_store_connection_id: str,
     vector_store_name: str | None = None,
 ) -> None:
     for knowledge_base_id in knowledge_base_ids:
         ensure_knowledge_base_exists(knowledge_base_id, settings)
         for index_id in index_ids:
-            manifest = await vector_store.read_manifest(
-                collection_name_for(knowledge_base_id, embedding_model_name, index_id)
+            collection = collection_name_for(knowledge_base_id, embedding_model_name, index_id)
+            manifest = await vector_store.read_manifest(collection)
+            lexical_collection = await lexical_store.describe_collection(
+                lexical_collection_name_for(collection, vector_store_connection_id)
             )
-            if manifest is None:
+            if not is_index_ready(manifest, lexical_collection):
                 raise KnowledgeBaseNotIngestedError(
                     knowledge_base_id=knowledge_base_id,
                     index_id=index_id,

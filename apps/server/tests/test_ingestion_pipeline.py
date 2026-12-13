@@ -528,3 +528,49 @@ async def test_a_stop_request_ends_the_write_after_its_batch_and_the_next_ingest
     assert batches_before_the_stop == 1
     assert manifest_after_the_stop is None
     assert len(harness.vector_store.chunks_in(DEMO_COLLECTION)) == report.chunks_total
+
+
+async def test_a_stopped_rebuild_keeps_the_knowledge_graph(tmp_path):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    harness = build_harness(tmp_path)
+    await harness.pipeline().ingest(DEMO_INGESTION)
+    nodes_before = dict(harness.graph_store.nodes[DEMO_KNOWLEDGE_BASE_ID])
+    links_before = set(harness.graph_store.links[DEMO_KNOWLEDGE_BASE_ID])
+    stop_requested = asyncio.Event()
+
+    with pytest.raises(IngestionInterruptedError):
+        await harness.pipeline(StoppingEmbeddingModel(stop_requested), embed_batch_size=1).ingest(
+            DEMO_INGESTION.model_copy(update={"rebuild": True}), stop_requested=stop_requested
+        )
+
+    assert nodes_before
+    assert links_before
+    assert harness.graph_store.nodes[DEMO_KNOWLEDGE_BASE_ID] == nodes_before
+    assert harness.graph_store.links[DEMO_KNOWLEDGE_BASE_ID] == links_before
+
+
+async def test_an_incremental_ingestion_marks_its_manifest_building_until_it_completes(
+    tmp_path,
+):
+    write_demo_bundle(tmp_path / DEMO_KNOWLEDGE_BASE_ID)
+    harness = build_harness(tmp_path)
+    await harness.pipeline().ingest(DEMO_INGESTION)
+    # Two edited concepts give two batches, so the stop lands between them.
+    for concept_file in sorted((tmp_path / DEMO_KNOWLEDGE_BASE_ID).rglob("*.md"))[:2]:
+        concept_file.write_text(
+            concept_file.read_text(encoding="utf-8") + "\n\nEdited text.\n", encoding="utf-8"
+        )
+    stop_requested = asyncio.Event()
+
+    with pytest.raises(IngestionInterruptedError):
+        await harness.pipeline(StoppingEmbeddingModel(stop_requested), embed_batch_size=1).ingest(
+            DEMO_INGESTION, stop_requested=stop_requested
+        )
+    manifest_after_the_stop = await harness.vector_store.read_manifest(DEMO_COLLECTION)
+    await harness.pipeline().ingest(DEMO_INGESTION)
+    manifest_after_completion = await harness.vector_store.read_manifest(DEMO_COLLECTION)
+
+    assert manifest_after_the_stop is not None
+    assert manifest_after_the_stop.building is True
+    assert manifest_after_completion is not None
+    assert manifest_after_completion.building is False

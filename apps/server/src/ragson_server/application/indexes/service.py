@@ -145,8 +145,8 @@ def _stored_index_info(
         vector_store_name=target.display_name,
         vector_store_type=target.infrastructure_type,
         in_default_vector_store=target.is_active,
-        # Ingestion writes the manifest last; until then queries refuse the collection.
-        status=IndexStatus.READY if manifest else IndexStatus.BUILDING,
+        # Ingestion writes the manifest last and marks it while it writes; queries refuse both.
+        status=IndexStatus.READY if manifest and not manifest.building else IndexStatus.BUILDING,
         chunker=manifest.chunking.chunker if manifest else None,
         chunking=manifest.chunking if manifest else None,
         chunks=collection.chunk_count,

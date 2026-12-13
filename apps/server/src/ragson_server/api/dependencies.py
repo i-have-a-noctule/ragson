@@ -6,9 +6,10 @@ from fastapi import HTTPException, status
 from ragson_sdk.core.errors import ModelUnavailableError
 from ragson_sdk.decisions.errors import DecisionError
 from ragson_sdk.embeddings.errors import EmbeddingError
-from ragson_sdk.graph_stores.errors import GraphStoreError
+from ragson_sdk.graph_stores.errors import GraphStoreError, KnowledgeGraphMissingError
 from ragson_sdk.knowledge.errors import UnknownKnowledgeBaseError
 from ragson_sdk.language_models.errors import LanguageModelError
+from ragson_sdk.lexical_stores.base import LexicalStore
 from ragson_sdk.query_enrichment.errors import EnrichmentUnavailableError
 from ragson_sdk.query_enrichment.schemas import QueryEnrichmentConfig
 from ragson_sdk.reranking.errors import RerankingError
@@ -65,6 +66,7 @@ QUERY_ENRICHMENT_CONFIGURATION_ERRORS = (EnrichmentUnsupportedError, EnrichmentU
 CONFLICTING_EXECUTION_ERRORS = (
     ConceptFilterUnsupportedError,
     EmbeddingDimensionMismatchError,
+    KnowledgeGraphMissingError,
     LocalModelNotDownloadedError,
     ModelUnavailableError,
 )
@@ -121,9 +123,11 @@ async def ensure_knowledge_bases_ready_or_http(
     knowledge_base_ids: Sequence[str],
     settings: Settings,
     vector_store: VectorStore,
+    lexical_store: LexicalStore,
     embedding_model_name: str,
     index_ids: Sequence[str],
     *,
+    vector_store_connection_id: str,
     vector_store_name: str | None = None,
 ) -> None:
     try:
@@ -131,8 +135,10 @@ async def ensure_knowledge_bases_ready_or_http(
             knowledge_base_ids,
             settings,
             vector_store,
+            lexical_store,
             embedding_model_name,
             index_ids,
+            vector_store_connection_id=vector_store_connection_id,
             vector_store_name=vector_store_name,
         )
     except UnknownKnowledgeBaseError as error:
