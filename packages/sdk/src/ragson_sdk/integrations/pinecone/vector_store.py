@@ -24,7 +24,7 @@ from ragson_sdk.vector_stores.catalog import (
     CATALOG_MANIFEST_FIELD,
     manifest_from_json,
 )
-from ragson_sdk.vector_stores.errors import CollectionNotFoundError
+from ragson_sdk.vector_stores.errors import CollectionNotFoundError, VectorStoreWriteError
 from ragson_sdk.vector_stores.records import (
     CONCEPT_TYPE_FIELD,
     ROOT_FOLDER_FIELD,
@@ -169,7 +169,7 @@ class PineconeVectorStore(VectorStore):
         if request.chunks:
             stored_dimensions = len(request.vectors[0])
             chunk_index = await self._chunk_index(stored_dimensions)
-            await chunk_index.upsert(
+            response = await chunk_index.upsert(
                 vectors=[
                     _chunk_vector(chunk, vector)
                     for chunk, vector in zip(request.chunks, request.vectors, strict=True)
@@ -178,6 +178,16 @@ class PineconeVectorStore(VectorStore):
                 batch_size=UPSERT_BATCH_SIZE,
                 show_progress=False,
             )
+            # The client collects the errors of its batches and raises none of them.
+            if response.failed_item_count:
+                raise VectorStoreWriteError(
+                    client=type(self).__name__,
+                    operation="upsert",
+                    cause=(
+                        f"rejected {response.failed_item_count} chunks: "
+                        f"{response.errors[0].error_message}"
+                    ),
+                )
         await self._write_catalog_entry(request.collection, stored_manifest, stored_dimensions)
 
     @override
