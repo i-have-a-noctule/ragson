@@ -12,6 +12,7 @@ const rivalry: RivalrySummary = {
 	shared: 4,
 	win_rate: 0.625,
 	decided_by_answer: 3,
+	even_band: { low: 0.45, high: 0.55 },
 };
 
 test("a cell reads its pairing from either side, an even case counting half", () => {
@@ -19,6 +20,7 @@ test("a cell reads its pairing from either side, an even case counting half", ()
 		winRate: 0.625,
 		shared: 4,
 		notJudged: 1,
+		evenBand: { low: 0.45, high: 0.55 },
 	});
 	expect(pairingRecordOf([rivalry], "b", "a")?.winRate).toBe(0.375);
 });
@@ -27,9 +29,11 @@ test("a pairing with no shared case has no record", () => {
 	expect(pairingRecordOf([rivalry], "a", "c")).toBeNull();
 });
 
-test("a win rate near an even split is even, not a win", () => {
-	expect(pairingResultOf(0.52)).toBe("even");
-	expect(pairingResultOf(0.45)).toBe("even");
-	expect(pairingResultOf(0.57)).toBe("win");
-	expect(pairingResultOf(0.43)).toBe("loss");
+test("a win rate inside the band the report sends is even, not a win", () => {
+	const band = rivalry.even_band;
+	expect(pairingResultOf(0.52, band)).toBe("even");
+	expect(pairingResultOf(0.45, band)).toBe("even");
+	expect(pairingResultOf(0.57, band)).toBe("win");
+	expect(pairingResultOf(0.43, band)).toBe("loss");
+	expect(pairingResultOf(0.57, { low: 0.4, high: 0.6 })).toBe("even");
 });

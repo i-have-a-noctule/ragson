@@ -25,6 +25,7 @@ const scorecard = (
 	contender_id: contenderId,
 	strategy: "simple",
 	index_id: "default",
+	fallback_runs: 0,
 	metrics,
 });
 

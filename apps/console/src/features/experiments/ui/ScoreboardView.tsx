@@ -182,6 +182,15 @@ export function ScoreboardView({
 								<TableHead scope="row" className="sticky-col">
 									{names.get(scorecard.contender_id) ??
 										contenderLabelOf(experiment, scorecard, directory)}
+									{scorecard.fallback_runs > 0 && (
+										<span
+											className="mc-sub run-notes"
+											title="Answers whose reranker failed and kept the retrieval order."
+										>
+											{formatInt(scorecard.fallback_runs)} rerank{" "}
+											{scorecard.fallback_runs === 1 ? "fallback" : "fallbacks"}
+										</span>
+									)}
 								</TableHead>
 								{columns.map((scoreColumn) => (
 									<TableCell key={scoreColumn.id}>

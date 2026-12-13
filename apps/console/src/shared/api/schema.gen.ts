@@ -1554,6 +1554,7 @@ export interface components {
         };
         /** AnswerEvaluation */
         AnswerEvaluation: {
+            context_similarity_usage?: components["schemas"]["ModelUsage"] | null;
             /** Custom Metric Errors */
             custom_metric_errors?: {
                 [key: string]: string;
@@ -1579,6 +1580,10 @@ export interface components {
             flagged_spans: components["schemas"]["FlaggedSpan"][];
             /** Gates */
             gates: components["schemas"]["GateResult"][];
+            /** Judge Model */
+            judge_model?: string | null;
+            /** Judge Prompt Version */
+            judge_prompt_version?: string | null;
             judge_usage?: components["schemas"]["ModelUsage"] | null;
             /** Metric Errors */
             metric_errors?: {
@@ -2100,16 +2105,26 @@ export interface components {
             contender_id: string;
             /** Cost Usd */
             cost_usd: number | null;
+            /** Failed Runs */
+            failed_runs: number;
+            /** Fallback Runs */
+            fallback_runs: number;
             /** Latency Ms */
             latency_ms: number | null;
             /** Number */
             number: number;
             /** Quality */
             quality: number | null;
+            /** Quality Confidence High */
+            quality_confidence_high: number | null;
+            /** Quality Confidence Low */
+            quality_confidence_low: number | null;
             /** Question Count */
             question_count: number;
             /** Right Answers */
             right_answers: number;
+            /** Unscored */
+            unscored: number;
         };
         /** ContenderPair */
         ContenderPair: {
@@ -2745,6 +2760,16 @@ export interface components {
             /** Pass Criterion */
             pass_criterion: string;
         };
+        /**
+         * EvenBand
+         * @description The win rates of a pairing that neither side won.
+         */
+        EvenBand: {
+            /** High */
+            high: number;
+            /** Low */
+            low: number;
+        };
         /** EvidenceJudgeParameters */
         EvidenceJudgeParameters: {
             /**
@@ -3032,6 +3057,8 @@ export interface components {
              * Format: date-time
              */
             created_at?: string;
+            /** Error */
+            error?: string | null;
             /** Evaluators */
             evaluators?: components["schemas"]["StoredEvaluator"][];
             execution_tuning: components["schemas"]["ExecutionTuning"];
@@ -4742,6 +4769,11 @@ export interface components {
             created_at: string;
             enrichment?: components["schemas"]["EnrichmentSummary"] | null;
             /**
+             * Fallbacks
+             * @default []
+             */
+            fallbacks: string[];
+            /**
              * Index Id
              * @default default
              */
@@ -4901,6 +4933,7 @@ export interface components {
             decided_by_answer: number;
             /** Even */
             even: number;
+            even_band: components["schemas"]["EvenBand"];
             /** First Contender Id */
             first_contender_id: string;
             /** First Wins */
@@ -4993,6 +5026,8 @@ export interface components {
         ScorecardDifference: {
             /** Baseline Contender Id */
             baseline_contender_id: string;
+            /** Configuration Changed */
+            configuration_changed: boolean;
             /** Contender Id */
             contender_id: string;
             /** Index Id */
@@ -5455,6 +5490,7 @@ export interface components {
              * @enum {string}
              */
             strategy: "simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "agentic";
+            usage?: components["schemas"]["ModelUsage"] | null;
         };
         /** StrategyScorecard */
         StrategyScorecard: {
@@ -5470,6 +5506,11 @@ export interface components {
             difference_from_baseline?: {
                 [key: string]: components["schemas"]["MetricSummary"];
             };
+            /**
+             * Fallback Runs
+             * @default 0
+             */
+            fallback_runs: number;
             /** Index Id */
             index_id: string;
             /** Metrics */
@@ -5907,6 +5948,7 @@ export interface components {
             fastest_contender_id: string | null;
             /** Rows */
             rows: components["schemas"]["ContenderOutcome"][];
+            too_close_to_call: components["schemas"]["ContenderPair"] | null;
         };
         /** WholeDocumentChunking */
         WholeDocumentChunking: {

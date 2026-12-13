@@ -21,6 +21,7 @@ const result = (
 ): RAGResult => ({
 	answer: "",
 	audit: [],
+	fallbacks: [],
 	chunks: [],
 	created_at: "2026-12-01T10:00:00Z",
 	index_id: "default",
@@ -90,6 +91,7 @@ test("the scorecard stages add the component means and put unattributed time in 
 		contender_id: "hybrid",
 		strategy: "hybrid_bm25",
 		index_id: "default",
+		fallback_runs: 0,
 		metrics: {},
 		stage_latency: {
 			vector_search: meanOf(100),

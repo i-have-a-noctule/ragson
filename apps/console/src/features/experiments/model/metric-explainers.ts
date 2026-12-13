@@ -6,6 +6,7 @@ import {
 } from "./metric-displays";
 import {
 	SAMPLE_DUEL_RECORD,
+	SAMPLE_EVEN_BAND,
 	SAMPLE_EXPECTED_RANKS,
 	SAMPLE_EXPECTED_SOURCES,
 	SAMPLE_JUDGE_PROBABILITIES,
@@ -16,7 +17,6 @@ import {
 } from "./metric-explainer-sample";
 import { SCOREBOARD_GROUPS } from "./scoreboard-columns";
 import {
-	EVEN_WIN_RATE_BAND,
 	type PairingResult,
 	pairingResultOf,
 	QUALITY_MARGIN,
@@ -45,7 +45,7 @@ export const percentagePointsOf = (fraction: number) =>
 	Math.round(Math.abs(fraction) * PERCENTAGE_POINTS);
 
 export const QUALITY_MARGIN_POINTS = percentagePointsOf(QUALITY_MARGIN);
-export const EVEN_BAND_TEXT = `${formatPercent(EVEN_WIN_RATE - EVEN_WIN_RATE_BAND)} to ${formatPercent(EVEN_WIN_RATE + EVEN_WIN_RATE_BAND)}`;
+export const EVEN_BAND_TEXT = `${formatPercent(SAMPLE_EVEN_BAND.low)} to ${formatPercent(SAMPLE_EVEN_BAND.high)}`;
 const rankedCount = SAMPLE_RANKED_SOURCES.length;
 const expectedCount = SAMPLE_EXPECTED_SOURCES.length;
 const usefulCount = Math.round(SAMPLE_RETRIEVAL.precision * rankedCount);
@@ -550,7 +550,7 @@ const EXPLAINERS = {
 			`A win rate from ${EVEN_BAND_TEXT} is even. Only a clear win is violet.`,
 		],
 		formula: `win rate = (wins + ½ × even cases) ÷ judged cases; even from ${EVEN_BAND_TEXT}`,
-		example: `${SAMPLE_DUEL_RECORD.wins} wins, ${SAMPLE_DUEL_RECORD.even} even cases and ${SAMPLE_DUEL_RECORD.losses} losses give a win rate of ${formatPercent(sampleWinRate)}: ${PAIRING_RESULT_TEXT[pairingResultOf(sampleWinRate)]}.`,
+		example: `${SAMPLE_DUEL_RECORD.wins} wins, ${SAMPLE_DUEL_RECORD.even} even cases and ${SAMPLE_DUEL_RECORD.losses} losses give a win rate of ${formatPercent(sampleWinRate)}: ${PAIRING_RESULT_TEXT[pairingResultOf(sampleWinRate, SAMPLE_EVEN_BAND)]}.`,
 		goodFor: [
 			"Comparing two contenders case by case, not only on the mean",
 			"Ignoring differences that are smaller than the judge can see",

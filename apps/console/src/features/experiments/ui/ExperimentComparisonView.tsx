@@ -118,6 +118,14 @@ export function ExperimentComparisonView({
 								<TableHead scope="row" className="sticky-col">
 									{strategyLabelOf(directory, difference.strategy)}
 									<span className="index-chip">{difference.index_id}</span>
+									{difference.configuration_changed && (
+										<span
+											className="tag tag-warn"
+											title="No baseline contender ran these settings, so the closest one with the same architecture and index stands in."
+										>
+											Settings differ
+										</span>
+									)}
 								</TableHead>
 								{COMPARED_METRICS.map(({ metric }) => (
 									<TableCell key={metric}>

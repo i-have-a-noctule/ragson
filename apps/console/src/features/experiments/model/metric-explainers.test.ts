@@ -10,6 +10,7 @@ import {
 	SAMPLE_CLEAR_CASE,
 	SAMPLE_CLOSE_CASE,
 	SAMPLE_DUEL_RECORD,
+	SAMPLE_EVEN_BAND,
 	SAMPLE_EXPECTED_RANKS,
 	SAMPLE_RETRIEVAL,
 	SAMPLE_ROUGE,
@@ -66,7 +67,9 @@ describe("metric explainer sample", () => {
 			decideSampleCase(SAMPLE_CLOSE_CASE.first, SAMPLE_CLOSE_CASE.second),
 		).toEqual({ winner: "second", reason: "latency" });
 		expect(winRateOf(SAMPLE_DUEL_RECORD)).toBeCloseTo(0.6);
-		expect(pairingResultOf(winRateOf(SAMPLE_DUEL_RECORD))).toBe("win");
+		expect(
+			pairingResultOf(winRateOf(SAMPLE_DUEL_RECORD), SAMPLE_EVEN_BAND),
+		).toBe("win");
 	});
 });
 

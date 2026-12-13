@@ -64,6 +64,7 @@ import {
 	formatPoints,
 	formatQuality,
 	outcomeOf,
+	tooCloseLeaders,
 } from "../model/verdict";
 import { CategoriesView } from "./CategoriesView";
 import { CompareWithPicker } from "./CompareWithPicker";
@@ -100,13 +101,16 @@ function VerdictTiles({
 }) {
 	const { verdict, progress } = report;
 	const best = outcomeOf(verdict, verdict.best_contender_id);
+	const leaders = tooCloseLeaders(verdict);
+	const shown = best ?? leaders?.[0] ?? null;
 	const baseline = outcomeOf(verdict, verdict.baseline_contender_id);
 	const fastest = outcomeOf(verdict, verdict.fastest_contender_id);
 	const cheapest = outcomeOf(verdict, verdict.cheapest_contender_id);
 	const isComparison = verdict.rows.length > 1;
 	const nameOf = (contenderId: string) => names.get(contenderId) ?? "";
 	const bestGap =
-		best?.quality != null &&
+		best &&
+		best.quality != null &&
 		baseline?.quality != null &&
 		baseline.contender_id !== best.contender_id &&
 		isComparison
@@ -118,11 +122,15 @@ function VerdictTiles({
 				icon={GaugeIcon}
 				label={rule === "judge" ? "Best correct" : "Best passed"}
 				tone={best ? "brand" : undefined}
-				value={best?.quality != null ? formatQuality(best.quality) : "None yet"}
+				value={
+					shown?.quality != null ? formatQuality(shown.quality) : "None yet"
+				}
 				note={
-					best
-						? [nameOf(best.contender_id), bestGap].filter(Boolean).join(" · ")
-						: "Waiting for scored answers"
+					leaders && !best
+						? `Too close to call: ${nameOf(leaders[0].contender_id)} and ${nameOf(leaders[1].contender_id)}`
+						: best
+							? [nameOf(best.contender_id), bestGap].filter(Boolean).join(" · ")
+							: "Waiting for scored answers"
 				}
 			/>
 			{fastest?.latency_ms != null && isComparison && (
@@ -187,9 +195,10 @@ function FailedRunsAlert({
 		<Alert>
 			<span>
 				{isFailed
-					? "This experiment failed."
+					? `This experiment failed${experiment.error ? `: ${experiment.error}` : ""}.`
 					: `${counted(failedRuns.length, "run", "runs")} failed and count as wrong answers.`}
 				{failedRuns.length === 0 &&
+					!experiment.error &&
 					" No run recorded an error, so the failure happened before the first case."}
 			</span>
 			{shown.length > 0 && (

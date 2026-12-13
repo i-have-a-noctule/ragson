@@ -1280,6 +1280,13 @@
 	color: var(--text-strong);
 }
 
+/* The failed, unscored and fallback counts under a row's figures, and under a scoreboard name. */
+.run-notes {
+	display: block;
+	margin-top: var(--spacing-4);
+	white-space: nowrap;
+}
+
 .verdict-tags {
 	display: flex;
 	flex-wrap: wrap;
