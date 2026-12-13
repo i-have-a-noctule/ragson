@@ -14,7 +14,7 @@ The landing is option 7, "The pipeline", with the "Marble stage" hero from the d
 | `src/data/logos.ts` | The vendor marks (providers, stores, agent hosts) and their tone |
 | `src/scripts/landing.js` | The interactive parts: experiment builder, verdict, audit, agent chat, install terminal |
 | `src/styles/landing.css` | The landing styles; `docs.css` themes Starlight with the same tokens |
-| `public/logos/` | Official vendor SVGs, copied from `apps/console/public/logos` |
+| `public/logos/` | Official vendor SVGs, copied from `apps/console/public/logos`. The mark of the Model Context Protocol (`mcp.svg`) is not in the console: it comes from Simple Icons |
 | `public/brand/`, `public/img/` | Ragson brand files and the marble renders |
 
 ## Commands

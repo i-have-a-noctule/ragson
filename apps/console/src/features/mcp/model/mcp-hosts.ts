@@ -10,7 +10,6 @@ export const MCP_HOST_IDS = [
 	"claude-desktop",
 	"cursor",
 	"vscode",
-	"windsurf",
 	"codex",
 	"gemini-cli",
 	"zed",
@@ -123,27 +122,6 @@ export const MCP_HOSTS: readonly McpHost[] = [
 		installLabel: "Add to VS Code",
 		docsUrl:
 			"https://code.visualstudio.com/docs/agents/reference/mcp-configuration",
-	},
-	{
-		id: "windsurf",
-		label: "Devin Desktop (Windsurf)",
-		logo: mono("windsurf"),
-		clientNames: ["windsurf-client", "windsurf"],
-		setup: [
-			{
-				kind: "command",
-				title: "Add Ragson",
-				command: (mcpUrl) => `devin mcp add ${MCP_SERVER_NAME} --url ${mcpUrl}`,
-			},
-			{
-				kind: "config",
-				title: "Or add Ragson to the config",
-				filePath: "~/.config/devin/mcp_config.json",
-				snippet: (mcpUrl) =>
-					mcpServersConfig({ url: mcpUrl, transport: "http" }),
-			},
-		],
-		docsUrl: "https://docs.devin.ai/cli/extensibility/mcp/configuration",
 	},
 	{
 		id: "codex",

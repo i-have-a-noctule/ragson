@@ -1,10 +1,11 @@
 ---
 /*
  * The Ragson landing, option 7 "The pipeline" with the hero "The duel": the two brand hats render
- * fills the hero and the nine stages sit on its floor line. Then "What you get": the result of one
- * sample experiment. Below, one teal spine runs down the page and every stage node opens into the
- * feature that serves it. Teal is used only for the diagram. Every icon is a Ragson drawing
- * (src/icons) and every vendor shows its official mark.
+ * fills the hero. A second section holds the nine stages on one wire, then the providers, the stores
+ * and the coding agents that work with them. Then "What you get": the result of one sample
+ * experiment. Below, one teal spine runs down the page and every stage node opens into the feature
+ * that serves it. Teal is used only for the diagram. Every icon is a Ragson drawing (src/icons) and
+ * every vendor shows its official mark.
  *
  * Every sample on the page is one experiment: the finance-docs knowledge base, 40 cases, the four
  * contenders of SAMPLE_CONTENDERS. The hero, the chat, the builder, the judge card and the audit
@@ -12,14 +13,14 @@
  */
 import Icon from "../components/Icon.astro";
 import Logo from "../components/Logo.astro";
-import { AGENT_PAIRS, MCP_PORT, setupHtml } from "../data/agent-pairs";
+import { AGENT_PAIRS, MCP_HOSTS, MCP_PORT, setupHtml } from "../data/agent-pairs";
 import { type LogoKey, PROVIDERS, STORES } from "../data/logos";
 import type { IconName } from "../icons/icon-drawings";
 import "../styles/landing.css";
 
 const REPOSITORY = "https://github.com/i-have-a-noctule/ragson";
 const LICENSE_URL = `${REPOSITORY}/blob/main/LICENSE`;
-const DOCS_URL = `${REPOSITORY}#readme`;
+const README_URL = `${REPOSITORY}#readme`;
 const SITE_DESCRIPTION = "Compare RAG pipelines on your documents and get one verdict: the best contender, the latency of each stage, the cost and why a case failed.";
 const absolute = (path: string) => (Astro.site ? new URL(path, Astro.site).href : path);
 
@@ -96,11 +97,12 @@ const FAILED_CASE = {
 };
 
 /*
- * The duel: the two brand hats are the two contenders the agent chat compares. Each contender sits
- * above its hat, at its x in percent of the 1360 x 768 render (public/img/hats-duel.webp).
+ * The duel: the two brand hats are two contenders of the sample, the baseline against the simplest
+ * architecture. Each contender sits above its hat, at its x in percent of the 1360 x 768 render
+ * (public/img/hats-duel.webp).
  */
 const DUEL_CONTENDERS: readonly { name: string; correct: number; x: number; wins?: boolean }[] = [
-	{ name: "Agentic", correct: 78, x: 25.4 },
+	{ name: "Simple · index semantic", correct: 69, x: 25.4 },
 	{ name: "Hybrid BM25 + rerank", correct: 81, x: 74, wins: true },
 ];
 const DUEL_WINNER_X = 74;
@@ -288,7 +290,6 @@ const SAMPLE_METRICS: readonly { name: string; value: string }[] = [
 				</nav>
 				<div class="nav-actions">
 					<a class="btn btn-quiet btn-sm nav-install" href="#install"><Icon name="download" />Install</a>
-					<a class="btn btn-quiet btn-sm nav-docs" href={DOCS_URL}>Docs<Icon name="external-link" /></a>
 					<a class="btn btn-quiet btn-sm" href={REPOSITORY}><Logo logo="github" />GitHub<Icon name="external-link" /></a>
 				</div>
 			</div>
@@ -336,6 +337,10 @@ const SAMPLE_METRICS: readonly { name: string; value: string }[] = [
 						<span><Icon name="terminal" />Runs on your machine with Docker</span>
 					</p>
 				</div>
+			</section>
+
+			<section class="pipeline">
+				<p class="stack-label wrap"><span>Nine stages, one test set.</span><span class="rail-hint">Swipe the rail to see all nine.</span></p>
 				<nav class="flow rail" aria-label="Pipeline stages">
 					<ol>
 						{
@@ -349,47 +354,59 @@ const SAMPLE_METRICS: readonly { name: string; value: string }[] = [
 							))
 						}
 					</ol>
-					<p class="flow-caption">Nine stages, one test set. Violet stages call a language model.<span class="rail-hint"> Swipe the rail to see all nine.</span></p>
 				</nav>
+				<div class="stack-band" data-marquee>
+					<div class="stack-head wrap">
+						<p class="stack-label">Works with the providers, stores and coding agents you already use<span class="stack-count">{PROVIDER_VENDORS} model providers · {STORES.length} stores · {AGENT_PAIRS.length} coding agents</span></p>
+						<button class="btn btn-quiet btn-sm marquee-toggle" type="button" data-marquee-toggle hidden>
+							<span data-marquee-icon="pause"><Icon name="pause" /></span><span data-marquee-icon="play" hidden><Icon name="play" /></span><span data-marquee-label>Pause</span>
+						</button>
+					</div>
+					<div class="marquee">
+						<ul class="marquee-track" aria-label="Model providers">
+							{
+								[0, 1].map((copy) =>
+									PROVIDERS.map((provider) => (
+										<li aria-hidden={copy === 1 ? "true" : undefined}>
+											{provider.logo ? <Logo logo={provider.logo} /> : <Icon name={provider.icon ?? "cloud"} />}
+											{provider.label}
+										</li>
+									)),
+								)
+							}
+						</ul>
+					</div>
+					<div class="marquee marquee-reverse">
+						<ul class="marquee-track" aria-label="Stores">
+							{
+								[0, 1, 2, 3].map((copy) =>
+									STORES.map((store) => (
+										<li aria-hidden={copy > 0 ? "true" : undefined}>
+											<Logo logo={store.key} />
+											{store.label}
+											<span class="role">{store.role}</span>
+										</li>
+									)),
+								)
+							}
+						</ul>
+					</div>
+					<div class="marquee">
+						<ul class="marquee-track" aria-label="Coding agents">
+							{
+								[0, 1, 2, 3].map((copy) =>
+									MCP_HOSTS.map((pair) => (
+										<li aria-hidden={copy > 0 ? "true" : undefined}>
+											<Logo logo={pair.host.logo} />
+											{pair.host.label}
+										</li>
+									)),
+								)
+							}
+						</ul>
+					</div>
+				</div>
 			</section>
-
-			<div class="stack-band" data-marquee>
-				<div class="stack-head wrap">
-					<p class="stack-label">Works with the providers and stores you already use<span class="stack-count">{PROVIDER_VENDORS} model providers · {STORES.length} stores</span></p>
-					<button class="btn btn-quiet btn-sm marquee-toggle" type="button" data-marquee-toggle hidden>
-						<span data-marquee-icon="pause"><Icon name="pause" /></span><span data-marquee-icon="play" hidden><Icon name="play" /></span><span data-marquee-label>Pause</span>
-					</button>
-				</div>
-				<div class="marquee">
-					<ul class="marquee-track" aria-label="Model providers">
-						{
-							[0, 1].map((copy) =>
-								PROVIDERS.map((provider) => (
-									<li aria-hidden={copy === 1 ? "true" : undefined}>
-										{provider.logo ? <Logo logo={provider.logo} /> : <Icon name={provider.icon ?? "cloud"} />}
-										{provider.label}
-									</li>
-								)),
-							)
-						}
-					</ul>
-				</div>
-				<div class="marquee marquee-reverse">
-					<ul class="marquee-track" aria-label="Stores">
-						{
-							[0, 1, 2, 3].map((copy) =>
-								STORES.map((store) => (
-									<li aria-hidden={copy > 0 ? "true" : undefined}>
-										<Logo logo={store.key} />
-										{store.label}
-										<span class="role">{store.role}</span>
-									</li>
-								)),
-							)
-						}
-					</ul>
-				</div>
-			</div>
 
 			<section class="wrap results" id="results" aria-labelledby="results-title">
 				<div class="results-intro stack-16" data-reveal>
@@ -492,7 +509,7 @@ const SAMPLE_METRICS: readonly { name: string; value: string }[] = [
 								<p class="body">Ragson ships an MCP server. Your agent uploads documents, builds indexes, writes a test set and starts the experiment from the editor or the terminal you already use, with the model provider you already use.</p>
 								<div class="host-row" role="tablist" aria-label="Agents that connect to the Ragson MCP server">
 									{
-										AGENT_PAIRS.map((pair, index) => (
+										MCP_HOSTS.map((pair, index) => (
 											<button class="host-tab" type="button" role="tab" aria-selected={index === 0 ? "true" : "false"} aria-controls="mcp-cmd" tabindex={index === 0 ? 0 : -1} data-host-index={index}>
 												<Logo logo={pair.host.logo} />
 												{pair.host.label}
@@ -500,11 +517,11 @@ const SAMPLE_METRICS: readonly { name: string; value: string }[] = [
 										))
 									}
 								</div>
-								<div class="canvas terminal mcp-connect" id="mcp-cmd" role="tabpanel" data-copy-text={AGENT_PAIRS[0].setup.code} data-mcp-connect>
+								<div class="canvas terminal mcp-connect" id="mcp-cmd" role="tabpanel" data-copy-text={MCP_HOSTS[0].setup.code} data-mcp-connect>
 									<div class="canvas-head">
-										<span class="host-mark" data-host-mark><Logo logo={AGENT_PAIRS[0].host.logo} /></span><span data-host-label>Connect {AGENT_PAIRS[0].host.label}</span><button class="btn btn-quiet btn-sm copy-btn" data-copy data-copy-target="#mcp-cmd" aria-label="Copy"><Icon name="copy" /><span data-copy-label>Copy</span></button>
+										<span class="host-mark" data-host-mark><Logo logo={MCP_HOSTS[0].host.logo} /></span><span data-host-label>Connect {MCP_HOSTS[0].host.label}</span><button class="btn btn-quiet btn-sm copy-btn" data-copy data-copy-target="#mcp-cmd" aria-label="Copy"><Icon name="copy" /><span data-copy-label>Copy</span></button>
 									</div>
-									<pre data-host-setup set:html={setupHtml(AGENT_PAIRS[0])} />
+									<pre data-host-setup set:html={setupHtml(MCP_HOSTS[0])} />
 								</div>
 								<p class="footnote"><Icon name="terminal" /><span><span class="mono">make up</span> serves MCP on port <span class="mono">{MCP_PORT}</span>. Change it in the command if you moved the server.</span></p>
 							</div>
@@ -537,18 +554,20 @@ const SAMPLE_METRICS: readonly { name: string; value: string }[] = [
 							</div>
 							<div class="stack-16" data-reveal>
 								<img class="stage-image" src="/img/infra-local-cloud.webp" alt="A server rack and a glass cloud on marble pedestals, linked by a thin line" width="1360" height="768" loading="lazy" decoding="async" />
-								<h3 class="stack-label"><Icon name="database" />Stores</h3>
-								<ul class="logo-wall" aria-label="Vector, graph and BM25 stores">
-									{
-										STORES.map((store) => (
-											<li>
-												<Logo logo={store.key} />
-												{store.label}
-												<span class="role">{store.role}</span>
-											</li>
-										))
-									}
-								</ul>
+								<div>
+									<h3 class="stack-label"><Icon name="database" />Stores</h3>
+									<ul class="logo-wall" aria-label="Vector, graph and BM25 stores">
+										{
+											STORES.map((store) => (
+												<li>
+													<Logo logo={store.key} />
+													{store.label}
+													<span class="role">{store.role}</span>
+												</li>
+											))
+										}
+									</ul>
+								</div>
 								<p class="body body-sm">Docker starts Qdrant, Memgraph and PostgreSQL locally. Point a connection at your cloud instance when you are ready.</p>
 								<div class="chips">
 									{EMBEDDINGS.map((model) => <span class="chip chip-mono"><Logo logo={model.logo} />{model.label}</span>)}
@@ -849,7 +868,7 @@ const SAMPLE_METRICS: readonly { name: string; value: string }[] = [
 							<div class="stack-16" data-reveal>
 								<h2 class="h2">Get your own verdict. Three commands away.</h2>
 								<p class="body">You need Docker and a key for one model provider, or a local model in Ollama. <span class="mono">make up</span> starts the console on <span class="mono">localhost:8080</span> and the MCP server on <span class="mono">localhost:{MCP_PORT}</span>, then your first experiment gives you the verdict of <a class="inline-link" href="#results">the sample above<Icon name="arrow-right" /></a>.</p>
-								<p class="footnote"><Icon name="terminal" /><span>To develop Ragson: Python 3.12+, uv, Node 22.12+ and pnpm 10, then <span class="mono">make install</span> and <span class="mono">make dev</span>. The <a href={DOCS_URL}>README<Icon name="external-link" /></a> has every command.</span></p>
+								<p class="footnote"><Icon name="terminal" /><span>To develop Ragson: Python 3.12+, uv, Node 22.12+ and pnpm 10, then <span class="mono">make install</span> and <span class="mono">make dev</span>. The <a href={README_URL}>README<Icon name="external-link" /></a> has every command.</span></p>
 							</div>
 							<div class="stack-16" data-reveal>
 								<div class="canvas terminal" id="install" data-terminal>
@@ -874,10 +893,6 @@ const SAMPLE_METRICS: readonly { name: string; value: string }[] = [
 					<span>Compare RAG pipelines on one test set.</span>
 				</div>
 				<nav class="footer-links" aria-label="Project">
-					<a href="#install"><Icon name="download" />Install</a>
-					<a href={DOCS_URL}>Docs<Icon name="external-link" /></a>
-					<a href={`${REPOSITORY}/releases`}>Releases<Icon name="external-link" /></a>
-					<a href={`${REPOSITORY}/issues`}>Issues<Icon name="external-link" /></a>
 					<a href={REPOSITORY}><Logo logo="github" />GitHub<Icon name="external-link" /></a>
 				</nav>
 				<p class="footer-license">Ragson is free software under the <a href={LICENSE_URL}>GNU AGPL-3.0</a>. It runs on your machine; your documents and keys stay there.</p>
