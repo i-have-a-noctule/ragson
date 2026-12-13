@@ -25,6 +25,7 @@ from ragson_server.application.experiment_reports.frontier import (
 from ragson_server.application.experiment_reports.run_quality import is_right_answer, quality_of
 from ragson_server.application.experiment_reports.schemas import (
     CaseReason,
+    CaseWinner,
     FrontierPoint,
     PriceAxis,
     ScoringRule,
@@ -35,9 +36,13 @@ from ragson_server.application.experiment_reports.service import (
     build_experiment_report,
 )
 from ragson_server.application.experiment_reports.tournament import (
+    EVEN_BAND,
+    QUALITY_MARGIN,
     closest_rivalry,
+    decide_case,
     duel,
     rivalries,
+    rivalry_summary,
     share_decided_by_answer,
     standings,
 )
@@ -241,6 +246,40 @@ def test_an_unfinished_run_leaves_its_case_out_and_equal_values_are_even() -> No
     assert a_against_c.win_rate == pytest.approx(0.75)
 
 
+def test_a_gap_of_exactly_the_margin_is_decided_by_the_answer() -> None:
+    decision = decide_case(
+        _judged("a", 0.7 + QUALITY_MARGIN, 500),
+        _judged("b", 0.7, 100),
+        tie_break=LATENCY,
+        rule=JUDGE,
+    )
+
+    assert (decision.winner, decision.reason) == (CaseWinner.FIRST, CaseReason.ANSWER)
+
+
+def test_two_failed_runs_are_not_judged() -> None:
+    decision = decide_case(_run("a", "failed"), _run("b", "failed"), tie_break=LATENCY, rule=JUDGE)
+
+    assert decision.winner == CaseWinner.NOT_JUDGED
+
+
+def test_a_win_rate_inside_the_even_band_beats_nobody() -> None:
+    # Eleven cases equal in quality, six of them won by the tie-break: 55% for a.
+    cases = [
+        _case(str(number), [_judged("a", 0.9, 100 if number < 6 else 300), _judged("b", 0.9, 200)])
+        for number in range(11)
+    ]
+    contenders = [_contender("a"), _contender("b")]
+
+    ranking = standings(contenders, cases, tie_break=LATENCY, rule=JUDGE)
+    (pairing,) = rivalries(contenders, cases, tie_break=LATENCY, rule=JUDGE)
+
+    assert pairing.win_rate is not None
+    assert EVEN_BAND.low <= pairing.win_rate <= EVEN_BAND.high
+    assert [(row.beaten, row.lost) for row in ranking] == [(0, 0), (0, 0)]
+    assert rivalry_summary(pairing).even_band == EVEN_BAND
+
+
 def test_the_cost_tie_break_treats_an_unreported_cost_as_the_highest() -> None:
     cost_cases = [_case("1", [_run("a", True, 100, None), _run("b", True, 100, 0.01)])]
 
@@ -285,7 +324,7 @@ VERDICT_CASES = [
 VERDICT_CONTENDERS = ["simple", "agentic", "hybrid"]
 
 
-def test_the_verdict_ranks_contenders_by_quality_and_names_the_leaders() -> None:
+def test_two_leaders_whose_intervals_overlap_are_too_close_to_call() -> None:
     experiment = _experiment(
         VERDICT_CONTENDERS,
         VERDICT_CASES,
@@ -299,13 +338,79 @@ def test_the_verdict_ranks_contenders_by_quality_and_names_the_leaders() -> None
     verdict = verdict_of(experiment, rule=JUDGE)
 
     assert [row.contender_id for row in verdict.rows] == ["agentic", "hybrid", "simple"]
-    assert verdict.best_contender_id == "agentic"
+    assert verdict.best_contender_id is None
+    assert verdict.too_close_to_call is not None
+    assert (
+        verdict.too_close_to_call.first_contender_id,
+        verdict.too_close_to_call.second_contender_id,
+    ) == ("agentic", "hybrid")
     assert verdict.baseline_contender_id == "simple"
     assert verdict.fastest_contender_id == "simple"
     assert verdict.cheapest_contender_id == "simple"
     assert verdict.balanced_contender_id == "hybrid"
     top = verdict.rows[0]
     assert (top.number, top.right_answers, top.question_count) == (2, 2, 2)
+
+
+def test_a_clear_gap_names_the_best_contender() -> None:
+    cases = [
+        _case(str(number), [_judged("simple", 0.1), _judged("agentic", 0.9)]) for number in range(6)
+    ]
+
+    verdict = verdict_of(_experiment(["simple", "agentic"], cases), rule=JUDGE)
+
+    assert verdict.best_contender_id == "agentic"
+    assert verdict.too_close_to_call is None
+
+
+def test_a_failed_run_and_an_unscored_answer_count_as_wrong_in_the_verdict() -> None:
+    cases = [
+        _case("1", [_judged("a", 0.9), _judged("b", 0.9)]),
+        _case("2", [_judged("a", 0.9), _run("b", "failed")]),
+        _case("3", [_judged("a", 0.9), _judged("b", None)]),
+    ]
+    experiment = _experiment(
+        ["a", "b"], cases, [_scorecard("a", 0.9, 100, None), _scorecard("b", 0.9, 100, None)]
+    )
+
+    verdict = verdict_of(experiment, rule=JUDGE)
+
+    second = next(row for row in verdict.rows if row.contender_id == "b")
+    assert second.quality == pytest.approx(0.3)
+    assert (second.failed_runs, second.unscored) == (1, 1)
+    assert verdict.rows[0].contender_id == "a"
+
+
+def test_a_contender_whose_every_rerank_fell_back_has_no_quality() -> None:
+    def fell_back(run: StrategyRun) -> StrategyRun:
+        assert run.result is not None
+        fallback_result = run.result.model_copy(update={"fallbacks": ("rerank.llm: timeout",)})
+        return run.model_copy(update={"result": fallback_result})
+
+    cases = [
+        _case(str(number), [_judged("a", 0.5), fell_back(_judged("b", 0.9))]) for number in range(3)
+    ]
+
+    verdict = verdict_of(_experiment(["a", "b"], cases), rule=JUDGE)
+
+    fallen = next(row for row in verdict.rows if row.contender_id == "b")
+    assert fallen.quality is None
+    assert fallen.fallback_runs == 3
+    assert verdict.best_contender_id == "a"
+
+
+def test_the_balance_needs_a_quality_for_every_contender() -> None:
+    cases = [_case("1", [_judged("a", 0.9), _run("b", "pending")])]
+    experiment = _experiment(
+        ["a", "b"],
+        cases,
+        [_scorecard("a", 0.9, 900, 0.02), _scorecard("b", 0.5, 100, 0.001)],
+    )
+
+    verdict = verdict_of(experiment, rule=JUDGE)
+
+    assert verdict.rows[1].quality is None
+    assert verdict.balanced_contender_id is None
 
 
 def test_the_balance_leaves_out_cost_when_a_contender_reports_none() -> None:
@@ -389,8 +494,8 @@ def test_the_report_gathers_progress_frontiers_and_category_win_rates() -> None:
     assert (report.progress.total_runs, report.progress.finished_runs) == (6, 5)
     assert report.progress.failed_runs == 1
     assert report.default_price_axis == PriceAxis.LATENCY
-    assert report.frontiers.cost.missing_contender_ids == ("a", "b")
-    assert report.frontiers.latency.frontier_contender_ids == ("a",)
+    assert report.frontiers.cost.missing_contender_ids == ("b", "a")
+    assert report.frontiers.latency.frontier_contender_ids == ("a", "b")
     assert [(rates.category, rates.win_rates) for rates in report.category_win_rates] == [
         ("billing", {"a": 1.0, "b": 0.0}),
         ("returns", {"b": 1.0, "a": 0.0}),

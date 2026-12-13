@@ -11,6 +11,7 @@ from ragson_server.application.experiment_reports.schemas import (
     CategoryWinRates,
     ContenderPair,
     DuelReport,
+    EvenBand,
     RivalrySummary,
     ScoringRule,
     Standing,
@@ -19,10 +20,15 @@ from ragson_server.application.experiment_reports.schemas import (
 from ragson_server.application.jobs.schemas import (
     Contender,
     EvaluationCaseResult,
+    RunStatus,
     StrategyRun,
 )
 
 QUALITY_MARGIN = 0.1
+# A score gap is rounded first, so a gap of exactly the margin is not lost to float error.
+QUALITY_GAP_DECIMAL_PLACES = 6
+# A pairing whose win rate falls in this band is even: neither side beat the other.
+EVEN_BAND = EvenBand(low=0.45, high=0.55)
 EVEN_LATENCY_MS = 1.0
 EVEN_COST_USD = 1e-7
 EVEN_WIN_RATE = 0.5
@@ -40,14 +46,16 @@ def decide_case(
 ) -> CaseDecision:
     first_quality = quality_of(first, rule)
     second_quality = quality_of(second, rule)
-    if first_quality is None or second_quality is None:
+    both_failed = first.status == RunStatus.FAILED and second.status == RunStatus.FAILED
+    if first_quality is None or second_quality is None or both_failed:
         return CaseDecision(
             first_quality=first_quality,
             second_quality=second_quality,
             winner=CaseWinner.NOT_JUDGED,
             reason=CaseReason.NOT_JUDGED,
         )
-    is_quality_gap = abs(first_quality - second_quality) >= QUALITY_MARGIN
+    quality_gap = round(abs(first_quality - second_quality), QUALITY_GAP_DECIMAL_PLACES)
+    is_quality_gap = quality_gap >= QUALITY_MARGIN
     if is_quality_gap:
         return CaseDecision(
             first_quality=first_quality,
@@ -184,8 +192,8 @@ def _standing_of(contender_id: str, number: int, win_rates: list[float]) -> Stan
     return Standing(
         contender_id=contender_id,
         number=number,
-        beaten=sum(1 for win_rate in win_rates if win_rate > EVEN_WIN_RATE),
-        lost=sum(1 for win_rate in win_rates if win_rate < EVEN_WIN_RATE),
+        beaten=sum(1 for win_rate in win_rates if win_rate > EVEN_BAND.high),
+        lost=sum(1 for win_rate in win_rates if win_rate < EVEN_BAND.low),
         played=len(win_rates),
         average_win_rate=sum(win_rates) / len(win_rates) if win_rates else None,
     )
@@ -216,6 +224,7 @@ def rivalry_summary(pairing: DuelReport) -> RivalrySummary:
         decided_by_answer=sum(
             1 for outcome in pairing.cases if outcome.reason == CaseReason.ANSWER
         ),
+        even_band=EVEN_BAND,
     )
 
 
