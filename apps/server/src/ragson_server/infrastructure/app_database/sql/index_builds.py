@@ -60,10 +60,9 @@ class SqlIndexBuildResumeStore(IndexBuildResumeStore):
     @override
     async def _list_pending(self) -> Sequence[PendingIndexBuild]:
         async with self._engine.connect() as connection:
-            payloads = (
-                (await connection.execute(select(PENDING_INDEX_BUILDS.c.payload))).scalars().all()
-            )
-        return [build for build in map(_pending_build, payloads) if build is not None]
+            payloads = await connection.scalars(select(PENDING_INDEX_BUILDS.c.payload))
+            pending_builds = map(_pending_build, payloads.all())
+        return [build for build in pending_builds if build is not None]
 
     @override
     async def _load_checkpoint(self, collection: str) -> EmbeddingBatchCheckpoint | None:

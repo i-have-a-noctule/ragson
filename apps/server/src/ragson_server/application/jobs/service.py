@@ -590,11 +590,11 @@ async def _run_until_settled(
     except asyncio.CancelledError:
         if experiment.scorecards:
             final_status = JobStatus.COMPLETED
-            raise
-        _mark_unfinished_runs_cancelled(experiment)
-        # A shutdown cancels too, and that experiment failed: the user did not ask for it.
-        if experiments_registry.is_cancel_requested(experiment.experiment_id):
-            final_status = JobStatus.CANCELLED
+        else:
+            _mark_unfinished_runs_cancelled(experiment)
+            # A shutdown cancels too, and that experiment failed: the user did not ask for it.
+            if experiments_registry.is_cancel_requested(experiment.experiment_id):
+                final_status = JobStatus.CANCELLED
         raise
     finally:
         await _save_then_settle(
@@ -963,7 +963,7 @@ async def rename_experiment(
         raise ExperimentStillRunningError(experiment_id=experiment_id)
     previous_name = experiment.name
     experiment.name = name
-    # A running job saves itself from the event loop, so its next checkpoint carries the name.
+    # A running job saves this same experiment, so its next checkpoint carries the name.
     if not experiments_registry.is_running(experiment_id):
         with experiments_registry.reserved(experiment_id):
             await store.save(

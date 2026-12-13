@@ -45,6 +45,6 @@ class IngestionInterruptedError(IngestionError):
         super().__init__(f"ingestion of '{collection}' stopped before it finished")
 
 
-def raise_if_set(stop_requested: asyncio.Event | None, *, collection: str) -> None:
+def raise_if_stop_requested(stop_requested: asyncio.Event | None, *, collection: str) -> None:
     if stop_requested is not None and stop_requested.is_set():
         raise IngestionInterruptedError(collection=collection)

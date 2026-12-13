@@ -208,14 +208,16 @@ async def probe_connection(
     factory: ProviderFactory,
     models: Mapping[ProviderCapability, str],
 ) -> ConnectionStatus:
-    checks = [
-        await _capability_check(
-            factory, credentials, capability, _model_to_test(credentials, capability, models)
-        )
-        for capability in sorted(credentials.connection.enabled_capabilities)
-    ]
+    checks = tuple(
+        [
+            await _capability_check(
+                factory, credentials, capability, _model_to_test(credentials, capability, models)
+            )
+            for capability in sorted(credentials.connection.enabled_capabilities)
+        ]
+    )
     return ConnectionStatus(
-        state=_aggregate_state(tuple(checks)), checked_at=datetime.now(UTC), checks=tuple(checks)
+        state=_aggregate_state(checks), checked_at=datetime.now(UTC), checks=checks
     )
 
 

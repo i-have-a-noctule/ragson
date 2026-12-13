@@ -20,16 +20,9 @@ class SqlAppSettingStore(AppSettingStore):
 
     @override
     async def _get(self, name: AppSettingName) -> AppSettingRecord | None:
+        statement = select(APP_SETTINGS).where(APP_SETTINGS.c.name == name.value)
         async with self._engine.connect() as connection:
-            row = (
-                (
-                    await connection.execute(
-                        select(APP_SETTINGS).where(APP_SETTINGS.c.name == name.value)
-                    )
-                )
-                .mappings()
-                .first()
-            )
+            row = (await connection.execute(statement)).mappings().first()
         if row is None:
             return None
         return AppSettingRecord(

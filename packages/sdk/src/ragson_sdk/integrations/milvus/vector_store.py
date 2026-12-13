@@ -59,7 +59,7 @@ COUNT_FIELD = "count(*)"
 ID_LENGTH = 36
 LAST_ID = "last_id"
 BEFORE_EVERY_ID = ""
-# Every page then holds the lowest keys that are left, also over several segments. The sync client
+# Makes every page hold the lowest keys that are left, also over several segments. The sync client
 # sends `iterator` too, but with it the server ignores `Strong` and a page can miss new rows.
 PAGE_IN_KEY_ORDER: Final[dict[str, Any]] = {"reduce_stop_for_best": "True"}
 MAXIMUM_TEXT_LENGTH = 65_535

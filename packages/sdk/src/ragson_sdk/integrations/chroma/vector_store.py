@@ -59,8 +59,8 @@ COSINE_COLLECTION_CONFIGURATION = CreateCollectionConfiguration(
 # Chroma servers before 1.5 reject list metadata, so each tag is its own boolean key.
 TAG_FLAG_PREFIX = "tag:"
 INCLUDE_METADATA: Include = ["metadatas"]
-RECORDS_PER_CALL = 256
 INCLUDE_STORED_VECTORS: Include = ["documents", "metadatas", "embeddings"]
+RECORDS_PER_CALL = 256
 
 
 def _tag_flag(tag: str) -> str:

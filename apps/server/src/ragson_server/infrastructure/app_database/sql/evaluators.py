@@ -38,16 +38,9 @@ class SqlEvaluatorStore(EvaluatorStore):
 
     @override
     async def _list_all(self) -> Sequence[SavedEvaluatorRecord]:
+        statement = select(SAVED_EVALUATORS).order_by(SAVED_EVALUATORS.c.name)
         async with self._engine.connect() as connection:
-            rows = (
-                (
-                    await connection.execute(
-                        select(SAVED_EVALUATORS).order_by(SAVED_EVALUATORS.c.name)
-                    )
-                )
-                .mappings()
-                .all()
-            )
+            rows = (await connection.execute(statement)).mappings().all()
         return [_record_of(row) for row in rows]
 
     @override
@@ -59,12 +52,9 @@ class SqlEvaluatorStore(EvaluatorStore):
         return deletion.rowcount > 0
 
     async def _first_where(self, condition: ColumnElement[bool]) -> SavedEvaluatorRecord | None:
+        statement = select(SAVED_EVALUATORS).where(condition)
         async with self._engine.connect() as connection:
-            row = (
-                (await connection.execute(select(SAVED_EVALUATORS).where(condition)))
-                .mappings()
-                .first()
-            )
+            row = (await connection.execute(statement)).mappings().first()
         return None if row is None else _record_of(row)
 
 

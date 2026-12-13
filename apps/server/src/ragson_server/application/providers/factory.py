@@ -1,4 +1,5 @@
 from functools import partial
+from typing import Protocol
 
 import httpx
 
@@ -29,6 +30,12 @@ from ragson_server.infrastructure.connections.errors import UnknownConnectionErr
 from ragson_server.infrastructure.local_models.local_model_manager import LocalModelManager
 
 MAXIMUM_CACHED_CLIENTS_PER_CAPABILITY = 32
+
+
+class ModelBuilder[ModelT](Protocol):
+    def __call__(
+        self, credentials: ProviderCredentials, model: str, *, tracing: TracingRuntime | None
+    ) -> ModelT: ...
 
 
 class ProviderFactory:
@@ -77,23 +84,25 @@ class ProviderFactory:
 
     async def language_model(self, key: ResolvedRoleKey) -> LanguageModel:
         return await self._language_models.get_or_build(
-            key, partial(self._traced_language_model, key)
+            key, partial(self._built_for, key, self.build_language_model)
         )
 
     async def embedding_model(self, key: ResolvedRoleKey) -> EmbeddingModel:
         return await self._embedding_models.get_or_build(
-            key, partial(self._traced_embedding_model, key)
+            key, partial(self._built_for, key, self.build_embedding_model)
         )
 
     async def embedding_batch_client(self, key: ResolvedRoleKey) -> EmbeddingBatchClient | None:
         if not self._settings.embedding_batches_enabled:
             return None
         return await self._embedding_batch_clients.get_or_build(
-            key, partial(self._traced_embedding_batch_client, key)
+            key, partial(self._built_for, key, self.build_embedding_batch_client)
         )
 
     async def reranker(self, key: ResolvedRoleKey) -> Reranker:
-        return await self._rerankers.get_or_build(key, partial(self._traced_reranker, key))
+        return await self._rerankers.get_or_build(
+            key, partial(self._built_for, key, self.build_reranker)
+        )
 
     async def evidence_judge_reranker(self, key: ResolvedRoleKey) -> Reranker:
         return await self._evidence_judges.get_or_build(key, partial(self._evidence_judge, key))
@@ -105,7 +114,7 @@ class ProviderFactory:
 
     async def decision_model(self, key: ResolvedRoleKey) -> DecisionModel:
         return await self._decision_models.get_or_build(
-            key, partial(self._traced_decision_model, key)
+            key, partial(self._built_for, key, self.build_decision_model)
         )
 
     def build_language_model(
@@ -187,39 +196,10 @@ class ProviderFactory:
             )
         return credentials
 
-    async def _traced_language_model(self, key: ResolvedRoleKey) -> LanguageModel:
+    async def _built_for[ModelT](self, key: ResolvedRoleKey, build: ModelBuilder[ModelT]) -> ModelT:
         return await run_blocking(
             BlockingPool.FILES_AND_CPU,
-            self.build_language_model,
-            await self._current_credentials(key),
-            key.model,
-            tracing=self._tracing,
-        )
-
-    async def _traced_embedding_model(self, key: ResolvedRoleKey) -> EmbeddingModel:
-        return await run_blocking(
-            BlockingPool.FILES_AND_CPU,
-            self.build_embedding_model,
-            await self._current_credentials(key),
-            key.model,
-            tracing=self._tracing,
-        )
-
-    async def _traced_embedding_batch_client(
-        self, key: ResolvedRoleKey
-    ) -> EmbeddingBatchClient | None:
-        return await run_blocking(
-            BlockingPool.FILES_AND_CPU,
-            self.build_embedding_batch_client,
-            await self._current_credentials(key),
-            key.model,
-            tracing=self._tracing,
-        )
-
-    async def _traced_reranker(self, key: ResolvedRoleKey) -> Reranker:
-        return await run_blocking(
-            BlockingPool.FILES_AND_CPU,
-            self.build_reranker,
+            build,
             await self._current_credentials(key),
             key.model,
             tracing=self._tracing,
@@ -228,15 +208,6 @@ class ProviderFactory:
     async def _evidence_judge(self, key: ResolvedRoleKey) -> Reranker:
         return EvidenceJudgeReranker(
             judge_language_model=await self.language_model(key), tracing=self._tracing
-        )
-
-    async def _traced_decision_model(self, key: ResolvedRoleKey) -> DecisionModel:
-        return await run_blocking(
-            BlockingPool.FILES_AND_CPU,
-            self.build_decision_model,
-            await self._current_credentials(key),
-            key.model,
-            tracing=self._tracing,
         )
 
 

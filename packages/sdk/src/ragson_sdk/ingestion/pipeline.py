@@ -45,7 +45,7 @@ from ragson_sdk.ingestion.errors import (
     ChunkContextModelMissingError,
     EmbeddingDimensionsChangedError,
     EmbeddingModelMismatchError,
-    raise_if_set,
+    raise_if_stop_requested,
 )
 from ragson_sdk.ingestion.fingerprint import source_fingerprint
 from ragson_sdk.ingestion.late_chunking import documents_of, with_document_hashes
@@ -482,7 +482,7 @@ class IngestionPipeline:
         )
         # From here a cancel waits for the write. A stop request still ends it between two batches:
         # the index has no manifest then, so queries refuse it and the next ingest completes it.
-        raise_if_set(stop_requested, collection=collection)
+        raise_if_stop_requested(stop_requested, collection=collection)
         return await finish_before_cancel(
             self._write_index(
                 _IndexWrite(
@@ -817,7 +817,7 @@ class IngestionPipeline:
         )
         remaining_chunks = [chunk for chunk in chunks if chunk.chunk_id not in writer.written_ids]
         for batch in batched(remaining_chunks, self._config.embed_batch_size):
-            raise_if_set(stop_requested, collection=collection)
+            raise_if_stop_requested(stop_requested, collection=collection)
             embedding = await self._embedding_model.embed(
                 EmbeddingRequest(
                     texts=tuple(chunk.search_text for chunk in batch), input_type="document"
@@ -831,13 +831,13 @@ class IngestionPipeline:
 
     async def _write_by_document(
         self,
-        writer: "_ChunkWriter",
+        writer: _ChunkWriter,
         chunks: Sequence[Chunk],
         stop_requested: asyncio.Event | None,
     ) -> ModelUsage:
         usage = ModelUsage()
         for document_chunks in documents_of(chunks):
-            raise_if_set(stop_requested, collection=writer.collection)
+            raise_if_stop_requested(stop_requested, collection=writer.collection)
             embedding = await self._embedding_model.embed_passages(
                 PassagesEmbeddingRequest(
                     passages=tuple(chunk.search_text for chunk in document_chunks)
@@ -856,7 +856,7 @@ class IngestionPipeline:
     async def _write_provider_batches(
         self,
         provider_batch_embedding: ProviderBatchEmbedding,
-        writer: "_ChunkWriter",
+        writer: _ChunkWriter,
         chunks: Sequence[Chunk],
         progress: ProgressListener,
         stop_requested: asyncio.Event | None,
@@ -870,7 +870,7 @@ class IngestionPipeline:
             prompt_tokens = 0
             async with aclosing(provider_batch_embedding.pages(handle)) as pages:
                 async for page in pages:
-                    raise_if_set(stop_requested, collection=writer.collection)
+                    raise_if_stop_requested(stop_requested, collection=writer.collection)
                     page_chunks = [
                         chunks_by_id[item_id]
                         for item_id in page.vectors

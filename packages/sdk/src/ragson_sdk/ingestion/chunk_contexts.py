@@ -15,7 +15,7 @@ from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.fan_out import MAXIMUM_FAN_OUT_CALLS, fan_out
 from ragson_sdk.core.progress import ProgressListener, ProgressUpdate
 from ragson_sdk.core.schemas import ModelUsage, summed_usage
-from ragson_sdk.ingestion.errors import raise_if_set
+from ragson_sdk.ingestion.errors import raise_if_stop_requested
 from ragson_sdk.ingestion.prompts import ChunkContextPrompt, ChunkContextRequest
 from ragson_sdk.ingestion.schemas import INGESTION_STEP_CHUNK_CONTEXT, ContextualChunking
 from ragson_sdk.language_models.base import LanguageModel
@@ -80,7 +80,7 @@ class _ContextRun:
         )
 
     def stop_if_requested(self) -> None:
-        raise_if_set(self.stop_requested, collection=self.collection)
+        raise_if_stop_requested(self.stop_requested, collection=self.collection)
 
 
 class ChunkContextWriter:

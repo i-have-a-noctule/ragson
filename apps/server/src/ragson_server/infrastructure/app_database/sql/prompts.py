@@ -38,12 +38,9 @@ class SqlPromptStore(PromptStore):
 
     @override
     async def _list_all(self) -> Sequence[SavedPromptRecord]:
+        statement = select(SAVED_PROMPTS).order_by(SAVED_PROMPTS.c.name)
         async with self._engine.connect() as connection:
-            rows = (
-                (await connection.execute(select(SAVED_PROMPTS).order_by(SAVED_PROMPTS.c.name)))
-                .mappings()
-                .all()
-            )
+            rows = (await connection.execute(statement)).mappings().all()
         return [_record_of(row) for row in rows]
 
     @override
@@ -55,12 +52,9 @@ class SqlPromptStore(PromptStore):
         return deletion.rowcount > 0
 
     async def _first_where(self, condition: ColumnElement[bool]) -> SavedPromptRecord | None:
+        statement = select(SAVED_PROMPTS).where(condition)
         async with self._engine.connect() as connection:
-            row = (
-                (await connection.execute(select(SAVED_PROMPTS).where(condition)))
-                .mappings()
-                .first()
-            )
+            row = (await connection.execute(statement)).mappings().first()
         return None if row is None else _record_of(row)
 
 

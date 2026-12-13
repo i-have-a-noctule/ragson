@@ -337,12 +337,11 @@ class PgvectorVectorStore(VectorStore):
     @override
     async def _list_collections(self) -> Sequence[str]:
         async with self._engine.connect() as connection:
-            return list((await connection.execute(select(VECTOR_COLLECTIONS.c.name))).scalars())
+            names = await connection.scalars(select(VECTOR_COLLECTIONS.c.name))
+            return names.all()
 
     async def _ensure_collection_exists(self, connection: AsyncConnection, collection: str) -> None:
-        collection_exists = (
-            await connection.execute(select(_collection_exists(collection)))
-        ).scalar()
+        collection_exists = await connection.scalar(select(_collection_exists(collection)))
         if not collection_exists:
             raise CollectionNotFoundError(collection=collection)
 

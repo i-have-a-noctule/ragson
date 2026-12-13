@@ -21,8 +21,7 @@ logger = get_logger(__name__)
 class JobRegistry[TrackedJob: (Experiment, TestsetGeneration)]:
     def __init__(self) -> None:
         self._jobs: OrderedDict[str, TrackedJob] = OrderedDict()
-        self._running_tasks: set[asyncio.Task[None]] = set()
-        self._running_tasks_by_job_id: dict[str, asyncio.Task[None]] = {}
+        self._running_tasks: dict[str, asyncio.Task[None]] = {}
         self._cancel_requested_job_ids: set[str] = set()
         self._reserved_job_ids: set[str] = set()
 
@@ -33,7 +32,7 @@ class JobRegistry[TrackedJob: (Experiment, TestsetGeneration)]:
         return job
 
     def is_running(self, job_id: str) -> bool:
-        return job_id in self._running_tasks_by_job_id or job_id in self._reserved_job_ids
+        return job_id in self._running_tasks or job_id in self._reserved_job_ids
 
     def is_reserved(self, job_id: str) -> bool:
         return job_id in self._reserved_job_ids
@@ -43,7 +42,7 @@ class JobRegistry[TrackedJob: (Experiment, TestsetGeneration)]:
 
     async def cancel(self, job_id: str) -> bool:
         """Cancels a running job and returns after it settled; False when the job does not run."""
-        task = self._running_tasks_by_job_id.get(job_id)
+        task = self._running_tasks.get(job_id)
         if task is None:
             return False
         self._cancel_requested_job_ids.add(job_id)
@@ -71,30 +70,28 @@ class JobRegistry[TrackedJob: (Experiment, TestsetGeneration)]:
         self._jobs[job_id] = job
         self._evict_oldest_finished_jobs()
         task = asyncio.get_running_loop().create_task(work)
-        self._running_tasks.add(task)
-        self._running_tasks_by_job_id[job_id] = task
-        task.add_done_callback(self._running_tasks.discard)
+        self._running_tasks[job_id] = task
         task.add_done_callback(partial(self._forget_running_job, job_id))
         task.add_done_callback(partial(_log_task_failure, job_id))
 
     async def cancel_running(self) -> None:
-        for task in self._running_tasks:
+        running_tasks = tuple(self._running_tasks.values())
+        for task in running_tasks:
             task.cancel()
-        await asyncio.gather(*self._running_tasks, return_exceptions=True)
+        await asyncio.gather(*running_tasks, return_exceptions=True)
 
     def _evict_oldest_finished_jobs(self) -> None:
         while len(self._jobs) > MAX_COMPLETED_JOBS:
             oldest_job_id, oldest_job = next(iter(self._jobs.items()))
             is_finished_and_saved = (
-                oldest_job.status in SETTLED_STATUSES
-                and oldest_job_id not in self._running_tasks_by_job_id
+                oldest_job.status in SETTLED_STATUSES and oldest_job_id not in self._running_tasks
             )
             if not is_finished_and_saved:
                 break
             self._jobs.popitem(last=False)
 
     def _forget_running_job(self, job_id: str, _task: asyncio.Task[None]) -> None:
-        self._running_tasks_by_job_id.pop(job_id, None)
+        self._running_tasks.pop(job_id, None)
         self._cancel_requested_job_ids.discard(job_id)
 
 

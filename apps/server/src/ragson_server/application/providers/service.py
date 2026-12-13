@@ -321,13 +321,11 @@ class ProviderConnectionService(
         shared_default = await self._environment_default_for_connection(
             self._settings.default_connection_id, configured.model
         )
-        shared_connection_supports_role = shared_default.selection is not None and (
-            ROLE_CAPABILITY[role]
-            in (
-                await self.get_connection(shared_default.selection.connection_id)
-            ).enabled_capabilities
-        )
-        return shared_default if shared_connection_supports_role else NO_ROLE_DEFAULT
+        if shared_default.selection is None:
+            return NO_ROLE_DEFAULT
+        shared_connection = await self.get_connection(shared_default.selection.connection_id)
+        supports_role = ROLE_CAPABILITY[role] in shared_connection.enabled_capabilities
+        return shared_default if supports_role else NO_ROLE_DEFAULT
 
     async def _environment_default_for_connection(
         self, connection_id: str, model: str
