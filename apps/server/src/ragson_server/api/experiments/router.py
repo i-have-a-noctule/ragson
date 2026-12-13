@@ -54,6 +54,7 @@ from ragson_server.application.jobs.schemas import (
 )
 from ragson_server.application.jobs.service import (
     build_experiment_comparison,
+    cancel_experiment,
     delete_experiment,
     list_experiment_summaries,
     load_experiment,
@@ -292,6 +293,16 @@ async def rescore_experiment(
             leases=leases,
         )
     return _submission(rescoring)
+
+
+@router.post("/{experiment_id}/cancel", response_model=ExperimentSubmission)
+async def cancel_running_experiment(
+    experiment_id: str,
+    experiments_registry: JobRegistry[Experiment] = Depends(get_experiments_registry),
+    store: ExperimentStore = Depends(get_experiment_store),
+) -> ExperimentSubmission:
+    with experiment_errors_to_http():
+        return _submission(await cancel_experiment(experiments_registry, store, experiment_id))
 
 
 @router.get("/{experiment_id}/report", response_model=ExperimentReport)

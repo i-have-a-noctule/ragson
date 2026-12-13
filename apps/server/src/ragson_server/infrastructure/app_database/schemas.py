@@ -31,7 +31,7 @@ class AppDatabaseName(StrEnum):
     POSTGRES = "postgres"
 
 
-ExperimentStatus = Literal["pending", "running", "completed", "failed"]
+ExperimentStatus = Literal["pending", "running", "completed", "failed", "cancelled"]
 
 
 class ExperimentSummary(FrozenModel):

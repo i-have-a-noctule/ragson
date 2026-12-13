@@ -11,6 +11,7 @@ from ragson_server.application.testset_generation.schemas import TestsetGenerati
 from ragson_server.logging_config import get_logger
 
 MAX_COMPLETED_JOBS = 50
+SETTLED_STATUSES = frozenset({JobStatus.COMPLETED, JobStatus.FAILED, JobStatus.CANCELLED})
 
 TrackedJob = TypeVar("TrackedJob", Experiment, TestsetGeneration)
 
@@ -21,7 +22,8 @@ class JobRegistry[TrackedJob: (Experiment, TestsetGeneration)]:
     def __init__(self) -> None:
         self._jobs: OrderedDict[str, TrackedJob] = OrderedDict()
         self._running_tasks: set[asyncio.Task[None]] = set()
-        self._running_job_ids: set[str] = set()
+        self._running_tasks_by_job_id: dict[str, asyncio.Task[None]] = {}
+        self._cancel_requested_job_ids: set[str] = set()
         self._reserved_job_ids: set[str] = set()
 
     def get(self, job_id: str) -> TrackedJob:
@@ -31,7 +33,20 @@ class JobRegistry[TrackedJob: (Experiment, TestsetGeneration)]:
         return job
 
     def is_running(self, job_id: str) -> bool:
-        return job_id in self._running_job_ids or job_id in self._reserved_job_ids
+        return job_id in self._running_tasks_by_job_id or job_id in self._reserved_job_ids
+
+    def is_cancel_requested(self, job_id: str) -> bool:
+        return job_id in self._cancel_requested_job_ids
+
+    async def cancel(self, job_id: str) -> bool:
+        """Cancels a running job and returns after it settled; False when the job does not run."""
+        task = self._running_tasks_by_job_id.get(job_id)
+        if task is None:
+            return False
+        self._cancel_requested_job_ids.add(job_id)
+        task.cancel()
+        await asyncio.wait([task])
+        return True
 
     @contextmanager
     def reserved(self, job_id: str) -> Iterator[None]:
@@ -54,9 +69,9 @@ class JobRegistry[TrackedJob: (Experiment, TestsetGeneration)]:
         self._evict_oldest_finished_jobs()
         task = asyncio.get_running_loop().create_task(work)
         self._running_tasks.add(task)
-        self._running_job_ids.add(job_id)
+        self._running_tasks_by_job_id[job_id] = task
         task.add_done_callback(self._running_tasks.discard)
-        task.add_done_callback(partial(_forget_running_job, self._running_job_ids, job_id))
+        task.add_done_callback(partial(self._forget_running_job, job_id))
         task.add_done_callback(partial(_log_task_failure, job_id))
 
     async def cancel_running(self) -> None:
@@ -68,22 +83,22 @@ class JobRegistry[TrackedJob: (Experiment, TestsetGeneration)]:
         while len(self._jobs) > MAX_COMPLETED_JOBS:
             oldest_job_id, oldest_job = next(iter(self._jobs.items()))
             is_finished_and_saved = (
-                oldest_job.status in (JobStatus.COMPLETED, JobStatus.FAILED)
-                and oldest_job_id not in self._running_job_ids
+                oldest_job.status in SETTLED_STATUSES
+                and oldest_job_id not in self._running_tasks_by_job_id
             )
             if not is_finished_and_saved:
                 break
             self._jobs.popitem(last=False)
+
+    def _forget_running_job(self, job_id: str, _task: asyncio.Task[None]) -> None:
+        self._running_tasks_by_job_id.pop(job_id, None)
+        self._cancel_requested_job_ids.discard(job_id)
 
 
 def _tracked_job_id(job: Experiment | TestsetGeneration) -> str:
     if isinstance(job, Experiment):
         return job.experiment_id
     return job.generation_id
-
-
-def _forget_running_job(running_job_ids: set[str], job_id: str, _task: asyncio.Task[None]) -> None:
-    running_job_ids.discard(job_id)
 
 
 def _log_task_failure(job_id: str, task: asyncio.Task[None]) -> None:

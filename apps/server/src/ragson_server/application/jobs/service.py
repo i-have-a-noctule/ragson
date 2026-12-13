@@ -11,6 +11,7 @@ from pydantic import ValidationError
 
 from ragson_sdk.core.blocking import BlockingPool, run_blocking
 from ragson_sdk.core.call_attempts import overridden_call_attempts
+from ragson_sdk.core.cancellation import finish_before_cancel
 from ragson_sdk.core.errors import RagSdkError
 from ragson_sdk.core.latency import LATENCY_DECIMAL_PLACES, elapsed_milliseconds_since
 from ragson_sdk.core.schemas import summed_usage
@@ -43,6 +44,7 @@ from ragson_server.application.jobs.contenders import (
 )
 from ragson_server.application.jobs.errors import (
     ExperimentNotRescorableError,
+    ExperimentNotRunningError,
     ExperimentStillRunningError,
     UnknownJobError,
     UnreadableExperimentError,
@@ -87,7 +89,9 @@ CROSS_STRATEGY_AGREEMENT_METRIC = "cross_strategy_agreement"
 METRIC_DELTA_DECIMAL_PLACES = 4
 CHECKPOINT_INTERVAL_SECONDS = 5.0
 UNFINISHED_STATUSES = frozenset({JobStatus.PENDING, JobStatus.RUNNING})
-RESCORABLE_STATUSES = frozenset({JobStatus.COMPLETED, JobStatus.FAILED})
+RESCORABLE_STATUSES = frozenset({JobStatus.COMPLETED, JobStatus.FAILED, JobStatus.CANCELLED})
+UNFINISHED_RUN_STATUSES = frozenset({RunStatus.PENDING, RunStatus.RUNNING})
+RESCORE_CANCELLED_REASON = "the re-score was cancelled"
 
 
 class ExperimentCheckpoint:
@@ -516,7 +520,8 @@ async def _save_then_settle(
     # A settled status invites a re-score or a delete, and both are refused while the job saves.
     settled = experiment.model_copy(update={"status": status, "finished_at": finished_at})
     try:
-        await _save_experiment(settled, store)
+        # A cancel that arrives now must not stop the save of the result it wants to keep.
+        await finish_before_cancel(_save_experiment(settled, store))
     finally:
         experiment.status = status
         experiment.finished_at = finished_at
@@ -527,13 +532,24 @@ async def _run_and_record_experiment(
     execution: ExperimentExecution,
     store: ExperimentStore,
     leases: ClientLeases,
+    experiments_registry: JobRegistry[Experiment],
 ) -> None:
     async with leases:
-        await _run_until_settled(experiment, execution, store)
+        await _run_until_settled(experiment, execution, store, experiments_registry)
+
+
+def _mark_unfinished_runs_cancelled(experiment: Experiment) -> None:
+    for case_result in experiment.cases:
+        for run in case_result.runs:
+            if run.status in UNFINISHED_RUN_STATUSES:
+                run.status = RunStatus.CANCELLED
 
 
 async def _run_until_settled(
-    experiment: Experiment, execution: ExperimentExecution, store: ExperimentStore
+    experiment: Experiment,
+    execution: ExperimentExecution,
+    store: ExperimentStore,
+    experiments_registry: JobRegistry[Experiment],
 ) -> None:
     checkpoint = ExperimentCheckpoint(experiment, store)
     # An unexpected error must still settle the experiment, or it stays RUNNING and blocks eviction.
@@ -554,6 +570,12 @@ async def _run_until_settled(
                 experiment_id=experiment.experiment_id,
                 name=experiment.name,
             )
+    except asyncio.CancelledError:
+        _mark_unfinished_runs_cancelled(experiment)
+        # A shutdown cancels too, and that experiment failed: the user did not ask for it.
+        if experiments_registry.is_cancel_requested(experiment.experiment_id):
+            final_status = JobStatus.CANCELLED
+        raise
     finally:
         await _save_then_settle(
             experiment, store, status=final_status, finished_at=datetime.now(UTC)
@@ -623,7 +645,10 @@ def submit_experiment_job(
         contender_count=len(contenders),
     )
     experiments_registry.track(
-        experiment, _run_and_record_experiment(experiment, execution, store, leases.fork())
+        experiment,
+        _run_and_record_experiment(
+            experiment, execution, store, leases.fork(), experiments_registry
+        ),
     )
     return experiment
 
@@ -794,6 +819,9 @@ async def _rescore_until_settled(
                 experiment_id=experiment.experiment_id,
                 reason=failure,
             )
+    except asyncio.CancelledError:
+        experiment.rescore_error = RESCORE_CANCELLED_REASON
+        raise
     finally:
         await _save_then_settle(
             experiment, store, status=finished_status, finished_at=experiment.finished_at
@@ -878,6 +906,16 @@ async def list_experiment_summaries(
         summaries_by_id[tracked_experiment.experiment_id] = experiment_summary(tracked_experiment)
     newest_first = sorted(summaries_by_id.values(), key=attrgetter("created_at"), reverse=True)
     return newest_first[:limit]
+
+
+async def cancel_experiment(
+    experiments_registry: JobRegistry[Experiment], store: ExperimentStore, experiment_id: str
+) -> Experiment:
+    experiment = await load_experiment(experiments_registry, store, experiment_id)
+    if not await experiments_registry.cancel(experiment_id):
+        raise ExperimentNotRunningError(experiment_id=experiment_id)
+    logger.info("experiment_cancelled", experiment_id=experiment_id, status=experiment.status)
+    return experiment
 
 
 async def delete_experiment(
