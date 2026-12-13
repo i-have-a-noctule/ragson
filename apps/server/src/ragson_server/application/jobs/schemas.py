@@ -7,7 +7,7 @@ from typing import Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from ragson_sdk.answering.schemas import AnswerApproach
-from ragson_sdk.core.schemas import DEFAULT_INDEX_ID
+from ragson_sdk.core.schemas import DEFAULT_INDEX_ID, ModelUsage
 from ragson_sdk.evaluation.base import CustomEvaluator
 from ragson_sdk.evaluation.evaluators.answer_evaluator import AnswerEvaluator
 from ragson_sdk.evaluation.schemas import (
@@ -82,6 +82,8 @@ class StrategyRun(BaseModel):
     error: str | None = None
     evaluation: AnswerEvaluation | None = None
     evaluation_error: str | None = None
+    # What a failed run spent before it failed; a finished run reports its usage in its result.
+    usage: ModelUsage | None = None
 
 
 class ContenderRequest(BaseModel):
@@ -138,6 +140,12 @@ class ExperimentRequest(BaseModel):
         contender_ids = [contender.contender_id for contender in self.contenders]
         if len(contender_ids) != len(set(contender_ids)):
             raise ValueError("contender_id values must be unique")
+        return self
+
+    @model_validator(mode="after")
+    def case_ids_are_unique(self) -> Self:
+        if self.case_ids is not None and len(self.case_ids) != len(set(self.case_ids)):
+            raise ValueError("case_ids values must be unique")
         return self
 
     @model_validator(mode="after")
@@ -217,6 +225,8 @@ class Experiment(BaseModel):
     finished_at: datetime | None = None
     rescored_at: datetime | None = None
     rescore_error: str | None = None
+    # Why a run that finished still failed as a whole, such as a result that could not be saved.
+    error: str | None = None
 
 
 class RunAudit(BaseModel):
@@ -240,6 +250,8 @@ class ScorecardDifference(BaseModel):
     strategy: StrategyName
     index_id: str
     metric_deltas: dict[ScorecardMetric, float]
+    # True when no baseline contender ran the same settings, so the closest one stands in.
+    configuration_changed: bool
 
 
 class ExperimentComparison(BaseModel):

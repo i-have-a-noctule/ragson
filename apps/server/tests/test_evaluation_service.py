@@ -322,6 +322,8 @@ async def test_one_evaluation_makes_one_judge_call(tmp_path):
 
     assert len(decision_model.requests) == 1
     assert evaluation.judge_usage is not None
+    assert evaluation.judge_model == "scripted-decision-model"
+    assert evaluation.judge_prompt_version == judge_prompt_version(())
 
 
 async def test_decision_judge_asks_four_questions_with_a_case_and_reads_each_probability():

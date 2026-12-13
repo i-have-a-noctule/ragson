@@ -235,7 +235,7 @@ def contender_names(contenders: Iterable[Contender]) -> tuple[str, ...]:
     return tuple(contender_name(contender) for contender in contenders)
 
 
-def _runs_the_same_configuration(contender: Contender, candidate: Contender) -> bool:
+def runs_the_same_configuration(contender: Contender, candidate: Contender) -> bool:
     return (
         candidate.parameters.parameters_of(candidate.strategy)
         == contender.parameters.parameters_of(contender.strategy)
@@ -262,7 +262,7 @@ def matching_baseline_contender(
         (
             candidate
             for candidate in same_strategy_and_index
-            if _runs_the_same_configuration(contender, candidate)
+            if runs_the_same_configuration(contender, candidate)
         ),
         None,
     )

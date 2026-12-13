@@ -169,8 +169,9 @@ async def test_a_cancel_during_the_final_save_keeps_the_result(tmp_path, monkeyp
     save = type(setup.store).save
 
     async def slow_save(store, experiment) -> None:
-        save_started.set()
-        await asyncio.sleep(0.05)
+        if experiment.summary.status == JobStatus.COMPLETED:
+            save_started.set()
+            await asyncio.sleep(0.05)
         await save(store, experiment)
 
     monkeypatch.setattr(type(setup.store), "save", slow_save)

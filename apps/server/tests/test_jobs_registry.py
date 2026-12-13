@@ -277,7 +277,7 @@ async def test_an_unexpected_error_fails_only_its_run(tmp_path):
         assert working_run.status is RunStatus.DONE
         assert working_run.evaluation is not None
         assert crashing_run.status is RunStatus.FAILED
-        assert crashing_run.error == "unexpected error: KeyError"
+        assert crashing_run.error == "unexpected error: KeyError: 'missing field'"
 
 
 class CountingExperimentStore:
@@ -307,7 +307,7 @@ async def test_the_experiment_is_saved_after_each_finished_case(tmp_path, monkey
     )
     await wait_for_experiment(experiment)
 
-    assert counting_store.saved_statuses == ["running", "running", "completed"]
+    assert counting_store.saved_statuses == ["pending", "running", "running", "completed"]
 
 
 class ShownStatusStore:
@@ -356,7 +356,11 @@ async def test_an_experiment_shows_as_finished_only_after_its_save(tmp_path):
             await asyncio.sleep(0.01)
 
     assert rescoring.status is JobStatus.COMPLETED
-    assert store.saves == [("completed", JobStatus.RUNNING)] * 2
+    assert store.saves == [
+        ("pending", JobStatus.PENDING),
+        ("completed", JobStatus.RUNNING),
+        ("completed", JobStatus.RUNNING),
+    ]
 
 
 async def test_a_stored_unfinished_experiment_with_no_live_job_reads_as_failed(tmp_path):

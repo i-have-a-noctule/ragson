@@ -14,7 +14,8 @@ from ragson_sdk.core.call_attempts import overridden_call_attempts
 from ragson_sdk.core.cancellation import finish_before_cancel
 from ragson_sdk.core.errors import RagSdkError
 from ragson_sdk.core.latency import LATENCY_DECIMAL_PLACES, elapsed_milliseconds_since
-from ragson_sdk.core.schemas import summed_usage
+from ragson_sdk.core.schemas import ModelUsage, summed_usage
+from ragson_sdk.core.usage_recording import recording_usage
 from ragson_sdk.embeddings.base import EmbeddingModel
 from ragson_sdk.embeddings.schemas import EmbeddingRequest
 from ragson_sdk.evaluation.aggregation import build_calibration, build_scorecards
@@ -42,6 +43,7 @@ from ragson_server.application.jobs.contenders import (
     matching_baseline_contender,
     plan_rescore_execution,
     providers_used_by,
+    runs_the_same_configuration,
     unique_strategies,
 )
 from ragson_server.application.jobs.errors import (
@@ -50,10 +52,6 @@ from ragson_server.application.jobs.errors import (
     ExperimentStillRunningError,
     UnknownJobError,
     UnreadableExperimentError,
-)
-from ragson_server.application.jobs.legacy_experiments import (
-    LegacyExperiment,
-    experiment_from_legacy,
 )
 from ragson_server.application.jobs.registry import JobRegistry
 from ragson_server.application.jobs.runtime import ConnectionGates
@@ -88,12 +86,15 @@ logger = get_logger(__name__)
 RUN_FAILURES = (RagSdkError, ConnectionManagementError, AppDatabaseError)
 WARM_UP_TAGS = ("batch", "warm_up")
 CROSS_STRATEGY_AGREEMENT_METRIC = "cross_strategy_agreement"
-METRIC_DELTA_DECIMAL_PLACES = 4
 CHECKPOINT_INTERVAL_SECONDS = 5.0
 UNFINISHED_STATUSES = frozenset({JobStatus.PENDING, JobStatus.RUNNING})
 RESCORABLE_STATUSES = frozenset({JobStatus.COMPLETED, JobStatus.FAILED, JobStatus.CANCELLED})
 UNFINISHED_RUN_STATUSES = frozenset({RunStatus.PENDING, RunStatus.RUNNING})
 RESCORE_CANCELLED_REASON = "the re-score was cancelled"
+INTERRUPTED_RUN_ERROR = "interrupted"
+RESULT_NOT_SAVED_REASON = "the result could not be saved"
+FINAL_SAVE_ATTEMPTS = 3
+FINAL_SAVE_RETRY_DELAY_SECONDS = 0.25
 
 
 class ExperimentCheckpoint:
@@ -173,7 +174,11 @@ async def _execute_run(
 
 
 def _record_unexpected_failure(run: StrategyRun, error: Exception) -> None:
-    message = f"unexpected error: {type(error).__name__}"
+    detail = str(error)
+    error_name = type(error).__name__
+    message = (
+        f"unexpected error: {error_name}: {detail}" if detail else f"unexpected error: {error_name}"
+    )
     if run.result is None:
         run.status = RunStatus.FAILED
         run.error = message
@@ -195,7 +200,10 @@ async def _run_and_evaluate(
         provenance.connection_id for provenance in contender_execution.components.provenance
     ]
     async with run_slots, execution.connection_gates.hold(connection_ids):
-        with overridden_call_attempts(execution.execution_tuning.provider_max_attempts):
+        with (
+            overridden_call_attempts(execution.execution_tuning.provider_max_attempts),
+            recording_usage() as usage_recorder,
+        ):
             try:
                 await _execute_run(
                     run, run_query, contender_execution, execution, scope, experiment_id
@@ -212,6 +220,8 @@ async def _run_and_evaluate(
                     strategy=run.strategy,
                     index_id=run.index_id,
                 )
+            if run.status is RunStatus.FAILED:
+                run.usage = usage_recorder.total
 
 
 def _distinct_embedding_models(execution: ExperimentExecution) -> list[EmbeddingModel]:
@@ -226,7 +236,7 @@ def _distinct_embedding_models(execution: ExperimentExecution) -> list[Embedding
 
 async def _warm_up_embeddings(
     embedding_model: EmbeddingModel, execution: ExperimentExecution, query: str, session_id: str
-) -> float:
+) -> tuple[float, ModelUsage]:
     root_request = RootObservationRequest(
         name="embedding.warm_up",
         input=query,
@@ -236,8 +246,10 @@ async def _warm_up_embeddings(
     )
     with execution.tracing.root_observation(root_request):
         started = perf_counter()
-        await embedding_model.embed(EmbeddingRequest(texts=(query,), input_type="query"))
-        return round(elapsed_milliseconds_since(started), LATENCY_DECIMAL_PLACES)
+        embedding = await embedding_model.embed(
+            EmbeddingRequest(texts=(query,), input_type="query")
+        )
+        return round(elapsed_milliseconds_since(started), LATENCY_DECIMAL_PLACES), embedding.usage
 
 
 async def _warm_up_every_embedding_model(
@@ -248,7 +260,7 @@ async def _warm_up_every_embedding_model(
     query = experiment.cases[0].case.question
     for embedding_model in _distinct_embedding_models(execution):
         try:
-            warm_up_ms = await _warm_up_embeddings(
+            warm_up_ms, warm_up_usage = await _warm_up_embeddings(
                 embedding_model, execution, query, experiment.experiment_id
             )
         except RagSdkError:
@@ -263,6 +275,8 @@ async def _warm_up_every_embedding_model(
             experiment_id=experiment.experiment_id,
             embedding_model=embedding_model.model_name,
             warm_up_ms=warm_up_ms,
+            prompt_tokens=warm_up_usage.prompt_tokens,
+            cost_usd=warm_up_usage.cost_usd,
         )
 
 
@@ -407,6 +421,7 @@ def _scored_answers(experiment: Experiment) -> list[ScoredAnswer]:
             strategy=run.strategy,
             index_id=run.index_id,
             evaluation=run.evaluation,
+            used_fallback=bool(run.result.fallbacks),
             latency_ms=run.result.latency_ms,
             total_tokens=run.result.token_usage.prompt_tokens
             + run.result.token_usage.completion_tokens,
@@ -416,7 +431,7 @@ def _scored_answers(experiment: Experiment) -> list[ScoredAnswer]:
         )
         for case_result in experiment.cases
         for run in case_result.runs
-        if run.evaluation is not None and run.result is not None
+        if run.result is not None
     ]
 
 
@@ -443,11 +458,16 @@ def _judge_provenance(
     evaluator_usages = [
         evaluation.custom_usage for evaluation in evaluations if evaluation.custom_usage is not None
     ]
+    context_similarity_usages = [
+        evaluation.context_similarity_usage
+        for evaluation in evaluations
+        if evaluation.context_similarity_usage is not None
+    ]
     return JudgeProvenance(
         model=judge_identity.model_name,
         prompt_version=judge_identity.prompt_version,
         judged_answer_count=len(judge_usages),
-        cost_usd=summed_usage(judge_usages).cost_usd,
+        cost_usd=summed_usage([*judge_usages, *context_similarity_usages]).cost_usd,
         evaluator_cost_usd=summed_usage(evaluator_usages).cost_usd if evaluator_usages else None,
     )
 
@@ -542,19 +562,42 @@ async def _save_experiment(experiment: Experiment, store: ExperimentStore) -> No
         logger.exception("experiment_not_saved", experiment_id=experiment.experiment_id)
 
 
+async def _save_strictly(experiment: Experiment, store: ExperimentStore) -> bool:
+    """Saves a settled result, retrying a failed save, since a checkpoint can not replace it."""
+    record = await run_blocking(
+        BlockingPool.FILES_AND_CPU, stored_experiment, experiment_snapshot(experiment)
+    )
+    for attempt in range(1, FINAL_SAVE_ATTEMPTS + 1):
+        try:
+            await store.save(record)
+        except AppDatabaseError:
+            logger.exception(
+                "experiment_result_not_saved",
+                experiment_id=experiment.experiment_id,
+                attempt=attempt,
+            )
+            if attempt < FINAL_SAVE_ATTEMPTS:
+                await asyncio.sleep(FINAL_SAVE_RETRY_DELAY_SECONDS * 2 ** (attempt - 1))
+            continue
+        return True
+    return False
+
+
 async def _save_settled(
     experiment: Experiment,
     store: ExperimentStore,
     *,
     status: JobStatus,
     finished_at: datetime | None,
-) -> None:
+) -> bool:
     saved_name: str | None = None
     # A rename during the save only reaches the live experiment, so the new name needs a save too.
     while saved_name != experiment.name:
         settled = experiment.model_copy(update={"status": status, "finished_at": finished_at})
-        await _save_experiment(settled, store)
+        if not await _save_strictly(settled, store):
+            return False
         saved_name = settled.name
+    return True
 
 
 async def _save_then_settle(
@@ -563,16 +606,19 @@ async def _save_then_settle(
     *,
     status: JobStatus,
     finished_at: datetime | None,
-) -> None:
+) -> bool:
+    """Settles the experiment and says whether its store holds the settled result."""
+    saved = False
     # A settled status invites a re-score or a delete, and both are refused while the job saves.
     try:
         # A cancel that arrives now must not stop the save of the result it wants to keep.
-        await finish_before_cancel(
+        saved = await finish_before_cancel(
             _save_settled(experiment, store, status=status, finished_at=finished_at)
         )
     finally:
         experiment.status = status
         experiment.finished_at = finished_at
+    return saved
 
 
 async def _run_and_record_experiment(
@@ -603,8 +649,10 @@ async def _run_until_settled(
     # An unexpected error must still settle the experiment, or it stays RUNNING and blocks eviction.
     final_status = JobStatus.FAILED
     try:
+        # Stored before the first checkpoint, so a restart that loses the job still lists it.
+        await _save_experiment(experiment, store)
         scored_answers = await _run_experiment(experiment, execution, checkpoint)
-        if scored_answers:
+        if any(answer.evaluation is not None for answer in scored_answers):
             final_status = JobStatus.COMPLETED
             logger.info(
                 "experiment_completed",
@@ -628,9 +676,12 @@ async def _run_until_settled(
                 final_status = JobStatus.CANCELLED
         raise
     finally:
-        await _save_then_settle(
+        is_saved = await _save_then_settle(
             experiment, store, status=final_status, finished_at=datetime.now(UTC)
         )
+        if not is_saved:
+            experiment.status = JobStatus.FAILED
+            experiment.error = RESULT_NOT_SAVED_REASON
 
 
 def _planned_runs(execution: ExperimentExecution) -> list[StrategyRun]:
@@ -874,9 +925,11 @@ async def _rescore_until_settled(
         experiment.rescore_error = RESCORE_CANCELLED_REASON
         raise
     finally:
-        await _save_then_settle(
+        is_saved = await _save_then_settle(
             experiment, store, status=finished_status, finished_at=experiment.finished_at
         )
+        if not is_saved:
+            experiment.rescore_error = RESULT_NOT_SAVED_REASON
         await run_blocking(BlockingPool.FILES_AND_CPU, execution.tracing.flush)
 
 
@@ -914,16 +967,29 @@ async def submit_rescore_job(
 
 
 def _parsed_experiment(payload_json: str) -> Experiment:
-    try:
-        return Experiment.model_validate_json(payload_json)
-    except ValidationError:
-        return experiment_from_legacy(LegacyExperiment.model_validate_json(payload_json))
+    return Experiment.model_validate_json(payload_json)
+
+
+def _interrupted_run_as_failed(run: StrategyRun) -> StrategyRun:
+    if run.status not in UNFINISHED_RUN_STATUSES:
+        return run
+    return run.model_copy(update={"status": RunStatus.FAILED, "error": INTERRUPTED_RUN_ERROR})
 
 
 def _interrupted_experiment_as_failed(experiment: Experiment) -> Experiment:
     if experiment.status not in UNFINISHED_STATUSES:
         return experiment
-    return experiment.model_copy(update={"status": JobStatus.FAILED})
+    return experiment.model_copy(
+        update={
+            "status": JobStatus.FAILED,
+            "cases": [
+                case_result.model_copy(
+                    update={"runs": [_interrupted_run_as_failed(run) for run in case_result.runs]}
+                )
+                for case_result in experiment.cases
+            ],
+        }
+    )
 
 
 def _interrupted_summary_as_failed(summary: ExperimentSummary) -> ExperimentSummary:
@@ -1014,9 +1080,7 @@ def _metric_deltas(
 ) -> dict[ScorecardMetric, float]:
     baseline_metrics = baseline_scorecard.metrics
     return {
-        metric: round(
-            metric_summary.mean - baseline_metrics[metric].mean, METRIC_DELTA_DECIMAL_PLACES
-        )
+        metric: metric_summary.mean - baseline_metrics[metric].mean
         for metric, metric_summary in comparison_scorecard.metrics.items()
         if metric in baseline_metrics
     }
@@ -1060,6 +1124,9 @@ def build_experiment_comparison(
                 strategy=comparison_scorecard.strategy,
                 index_id=comparison_scorecard.index_id,
                 metric_deltas=_metric_deltas(comparison_scorecard, baseline_scorecard),
+                configuration_changed=not runs_the_same_configuration(
+                    comparison_contender, baseline_contender
+                ),
             )
         )
     return ExperimentComparison(
