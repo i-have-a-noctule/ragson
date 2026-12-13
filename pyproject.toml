@@ -53,6 +53,7 @@ select = [
     "I",   # isort: import ordering
     "UP",  # pyupgrade: modern syntax for py312
     "B",   # bugbear: common bug patterns
+    "ASYNC", # flake8-async: no blocking call inside a coroutine
     "C4",  # comprehensions: unnecessary list()/len() patterns
     "SIM", # simplify: collapsible if/else, redundant constructs
     "RET", # return: inconsistent/pointless returns
@@ -85,6 +86,8 @@ ban-relative-imports = "all"
     "A002",    # the recording runtime fake mirrors the TracingRuntime `input` kwarg
     "ANN",     # fixtures and fakes stay unannotated
     "FBT",     # test helpers take boolean flags positionally
+    "ASYNC109", # HTTP client fakes mirror the `timeout` argument of httpx
+    "ASYNC110", # tests poll the state that a job shows
 ]
 "apps/server/src/ragson_server/okf_check.py" = [
     "T201", # console command: stdout is its user interface, not application logging

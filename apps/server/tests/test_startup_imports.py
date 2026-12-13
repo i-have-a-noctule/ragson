@@ -8,7 +8,7 @@ LOADED_MODULES_PROBE = (
 )
 
 
-async def test_importing_the_server_loads_no_torch_dependent_module():
+def test_importing_the_server_loads_no_torch_dependent_module():
     probe = subprocess.run(
         [sys.executable, "-c", LOADED_MODULES_PROBE], capture_output=True, text=True, check=True
     )
