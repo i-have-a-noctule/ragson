@@ -26,6 +26,15 @@ class ConceptFilterUnsupportedError(RetrievalError):
         )
 
 
+class RouteOutsideFilterError(RetrievalError):
+    def __init__(self, *, root_folders: tuple[str, ...]) -> None:
+        self.root_folders = root_folders
+        super().__init__(
+            f"the routed folders {', '.join(root_folders)} are outside the folders of the "
+            "concept filter"
+        )
+
+
 class RetrieverWeightCountError(RetrievalError, ValueError):
     def __init__(self, *, retriever_count: int, weight_count: int) -> None:
         self.retriever_count = retriever_count

@@ -63,6 +63,8 @@ class EnrichmentDetails(FrozenModel):
     route_widened: bool = False
     base: FusionDetails | GraphExpansionDetails | None = None
     fusion: FusionDetails | None = None
+    # The details of each search query before the outer fusion, in the order of its lists.
+    query_bases: tuple[FusionDetails | GraphExpansionDetails | None, ...] = ()
 
 
 class KnowledgeBaseExpansion(FrozenModel):
