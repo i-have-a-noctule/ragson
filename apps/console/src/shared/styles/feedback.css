@@ -119,11 +119,13 @@
 	animation: spin 1.6s linear infinite;
 }
 
-.status-pill[data-status="pending"] {
+.status-pill[data-status="pending"],
+.status-pill[data-status="cancelled"] {
 	color: var(--text-muted);
 }
 
-.status-pill[data-status="pending"] svg {
+.status-pill[data-status="pending"] svg,
+.status-pill[data-status="cancelled"] svg {
 	color: var(--text-subtle);
 }
 

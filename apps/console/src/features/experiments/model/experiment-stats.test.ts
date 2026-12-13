@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import { experimentStats } from "./experiment-stats";
 
-test("groups running and queued experiments as active", () => {
+test("groups running and queued experiments as active, and counts a cancelled one apart", () => {
 	expect(
 		experimentStats([
 			{ status: "running" },
@@ -10,8 +10,9 @@ test("groups running and queued experiments as active", () => {
 			{ status: "completed" },
 			{ status: "failed" },
 			{ status: "completed" },
+			{ status: "cancelled" },
 		]),
-	).toEqual({ total: 5, active: 2, completed: 2, failed: 1 });
+	).toEqual({ total: 6, active: 2, completed: 2, failed: 1, cancelled: 1 });
 });
 
 test("returns zeros for no experiments", () => {
@@ -20,5 +21,6 @@ test("returns zeros for no experiments", () => {
 		active: 0,
 		completed: 0,
 		failed: 0,
+		cancelled: 0,
 	});
 });

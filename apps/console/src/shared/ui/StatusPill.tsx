@@ -4,6 +4,7 @@ import {
 	AlertIcon,
 	CheckIcon,
 	ClockIcon,
+	MinusIcon,
 	RefreshIcon,
 } from "@/shared/ui/icons";
 
@@ -14,6 +15,7 @@ const DEFAULT_LABELS: Record<RunStatus, string> = {
 	running: "Running",
 	done: "Done",
 	failed: "Failed",
+	cancelled: "Cancelled",
 };
 
 const STATUS_MARKERS: Record<RunStatus, ReactNode> = {
@@ -21,6 +23,7 @@ const STATUS_MARKERS: Record<RunStatus, ReactNode> = {
 	running: <RefreshIcon aria-hidden="true" />,
 	done: <CheckIcon aria-hidden="true" />,
 	failed: <AlertIcon aria-hidden="true" />,
+	cancelled: <MinusIcon aria-hidden="true" />,
 };
 
 interface StatusPillProps {

@@ -266,6 +266,23 @@ export interface paths {
         patch: operations["update_experiment_experiments__experiment_id__patch"];
         trace?: never;
     };
+    "/experiments/{experiment_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Running Experiment */
+        post: operations["cancel_running_experiment_experiments__experiment_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/experiments/{experiment_id}/cases/{case_id}/runs/{contender_id}/audit": {
         parameters: {
             query?: never;
@@ -3101,7 +3118,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "pending" | "running" | "completed" | "failed";
+            status: "pending" | "running" | "completed" | "failed" | "cancelled";
             /** Strategies */
             strategies: ("simple" | "hybrid_bm25" | "hybrid_bm25_rerank" | "evidence_judge" | "knowledge_graph" | "agentic")[];
             /** Testset Id */
@@ -3688,7 +3705,7 @@ export interface components {
          * JobStatus
          * @enum {string}
          */
-        JobStatus: "pending" | "running" | "completed" | "failed";
+        JobStatus: "pending" | "running" | "completed" | "failed" | "cancelled";
         JsonValue: unknown;
         /** JudgePrompt */
         JudgePrompt: {
@@ -4889,7 +4906,7 @@ export interface components {
          * RunStatus
          * @enum {string}
          */
-        RunStatus: "pending" | "running" | "done" | "failed";
+        RunStatus: "pending" | "running" | "done" | "failed" | "cancelled";
         /** ScorecardDifference */
         ScorecardDifference: {
             /** Baseline Contender Id */
@@ -6461,6 +6478,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Experiment"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_running_experiment_experiments__experiment_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                experiment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExperimentSubmission"];
                 };
             };
             /** @description Validation Error */

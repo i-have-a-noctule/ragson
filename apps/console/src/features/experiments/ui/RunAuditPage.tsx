@@ -99,6 +99,12 @@ function RunAuditBody({
 				then.
 			</EmptyState>
 		);
+	if (audit.status === "cancelled")
+		return (
+			<EmptyState icon={ListTreeIcon} title="This run was cancelled">
+				The experiment stopped before this contender answered the question.
+			</EmptyState>
+		);
 	if (views.length === 0)
 		return (
 			<EmptyState icon={ListTreeIcon} title="No audit for this answer">

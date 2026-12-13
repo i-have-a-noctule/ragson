@@ -75,6 +75,7 @@ One mapping, used everywhere (sidebar LEDs, top bar LEDs, status pills, KPI acce
 | Running, building, syncing | Filled dot that pulses | `RefreshIcon`, turning | Paper White |
 | Failed, unreachable, key rejected | Filled dot | `AlertIcon` | Signal Coral on `--tint-error` |
 | Queued, idle, not configured | Hollow ring | `ClockIcon` | Smoke |
+| Cancelled by the user | Hollow ring | `MinusIcon` | Smoke. Never Coral, because nothing failed |
 
 Live Wire is never a status color.
 
