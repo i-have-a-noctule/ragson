@@ -1,3 +1,4 @@
+import asyncio
 import json
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -20,11 +21,13 @@ API_KEY = "sk-test-secret-key"
 BATCH_PRICE_PER_TOKEN = 1e-08
 
 
-def client(model: str = "openai/text-embedding-3-small") -> LiteLLMEmbeddingBatchClient:
+def client(
+    model: str = "openai/text-embedding-3-small", **connection: str
+) -> LiteLLMEmbeddingBatchClient:
     return LiteLLMEmbeddingBatchClient(
         call_arguments=LiteLLMCallArguments(
             model=model,
-            keyword_arguments={"api_key": API_KEY, "timeout": 5.0},
+            keyword_arguments={"api_key": API_KEY, "timeout": 5.0, **connection},
             secret_values=(API_KEY,),
         ),
         display_model_name="text-embedding-3-small",
@@ -273,3 +276,49 @@ async def test_a_streamed_output_file_is_read_line_by_line_across_chunks(
 
     assert set(vectors) == {"chunk-0", "chunk-1", "chunk-2"}
     assert prompt_tokens == 20
+
+
+class LostBatchResponses:
+    """An OpenAI-compatible server that takes the file and drops the answer of each batch."""
+
+    def __init__(self) -> None:
+        self.batch_requests = 0
+
+    async def answer(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        head = await reader.readuntil(b"\r\n\r\n")
+        _, _, after_length_name = head.lower().partition(b"content-length: ")
+        await reader.readexactly(int(after_length_name.partition(b"\r\n")[0]))
+        if b"/batches" in head:
+            self.batch_requests += 1
+            writer.close()
+            return
+        stored_file = json.dumps(
+            {
+                "id": "file_in",
+                "object": "file",
+                "bytes": 1,
+                "created_at": 0,
+                "filename": "input.jsonl",
+                "purpose": "batch",
+                "status": "processed",
+            }
+        ).encode()
+        writer.write(
+            b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\n"
+            + f"Content-Length: {len(stored_file)}\r\n\r\n".encode()
+            + stored_file
+        )
+        await writer.drain()
+        writer.close()
+
+
+async def test_a_lost_response_sends_the_paid_batch_once():
+    provider = LostBatchResponses()
+    server = await asyncio.start_server(provider.answer, "127.0.0.1", 0)
+    port = server.sockets[0].getsockname()[1]
+
+    async with server:
+        with pytest.raises(EmbeddingBatchRejectedError):
+            await client(api_base=f"http://127.0.0.1:{port}/v1").submit(submission(1))
+
+    assert provider.batch_requests == 1

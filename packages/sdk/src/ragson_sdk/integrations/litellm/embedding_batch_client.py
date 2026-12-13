@@ -122,8 +122,10 @@ class LiteLLMEmbeddingBatchClient(EmbeddingBatchClient):
                     **self._call_arguments.keyword_arguments,
                 )
             )
-            # One attempt only: a retry after a lost response can create a second paid batch.
+            # One attempt only: a retry after a lost response can create a second paid batch, and
+            # the OpenAI client retries twice by default.
             batch = await litellm.acreate_batch(
+                max_retries=0,
                 completion_window=COMPLETION_WINDOW,
                 endpoint=EMBEDDINGS_ENDPOINT,
                 input_file_id=input_file.id,
