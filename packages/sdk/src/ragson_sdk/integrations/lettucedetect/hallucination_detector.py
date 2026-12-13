@@ -35,6 +35,10 @@ class LettuceDetectHallucinationDetector(HallucinationDetector):
         return self._model_name
 
     @override
+    async def warm_up(self) -> None:
+        await run_blocking(BlockingPool.LONG_JOB, self._model.get)
+
+    @override
     async def _detect(self, request: HallucinationDetectionRequest) -> Sequence[FlaggedSpan]:
         # The load can download the weights, so it must not hold the thread of the local models.
         if not self._model.is_loaded:

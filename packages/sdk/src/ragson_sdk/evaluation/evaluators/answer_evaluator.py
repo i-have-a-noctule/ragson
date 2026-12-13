@@ -26,6 +26,7 @@ from ragson_sdk.evaluation.schemas import (
     MetricValue,
     ReferenceFreeMetric,
     ReferenceMetric,
+    ScoringSwitches,
 )
 from ragson_sdk.evaluation.text_analysis import is_refusal, strip_citations
 from ragson_sdk.strategies.schemas import RAGResult
@@ -97,6 +98,13 @@ class AnswerEvaluator:
         self._metrics = tuple(metrics)
         self._gates = tuple(gates)
         self._tracing = tracing if tracing is not None else NoopTracingRuntime()
+
+    async def warm_up(self, scoring: ScoringSwitches) -> None:
+        """Loads the local models this scoring uses, so the first scored answers do not wait."""
+        if scoring.hallucination_check:
+            await self._hallucination_detector.warm_up()
+        if scoring.context_similarity:
+            await self._embedding_model.warm_up()
 
     async def evaluate(self, request: AnswerEvaluationRequest) -> AnswerEvaluation:
         result = request.result

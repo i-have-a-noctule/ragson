@@ -29,7 +29,9 @@ from ragson_sdk.evaluation.schemas import (
     ScoringSwitches,
     StrategyScorecard,
 )
-from ragson_sdk.strategies.schemas import RAGQuery, RAGResult
+from ragson_sdk.reranking.base import Reranker
+from ragson_sdk.strategies.catalog import STRATEGY_CLASSES
+from ragson_sdk.strategies.schemas import RAGQuery, RAGResult, StrategyRequirement
 from ragson_sdk.tracing.schemas import ExecutionScope, RootObservationRequest
 from ragson_server.application.connections.client_leases import ClientLeases
 from ragson_server.application.evaluation.custom_scoring import CustomScoringRequest
@@ -264,6 +266,34 @@ async def _warm_up_every_embedding_model(
         )
 
 
+def _distinct_rerankers(execution: ExperimentExecution) -> list[Reranker]:
+    rerankers_by_name = {
+        contender_execution.components.reranker.model_name: contender_execution.components.reranker
+        for contender_execution in execution.contenders
+        if contender_execution.components.reranker is not None
+        and StrategyRequirement.RERANKER
+        in STRATEGY_CLASSES[contender_execution.contender.strategy].requirements
+    }
+    return list(rerankers_by_name.values())
+
+
+async def _warm_up_local_models(experiment: Experiment, execution: ExperimentExecution) -> None:
+    """Loads local weights before the first case, so the first runs do not time the load."""
+    for reranker in _distinct_rerankers(execution):
+        try:
+            await reranker.warm_up()
+        except RagSdkError:
+            logger.exception(
+                "model_warm_up_failed",
+                experiment_id=experiment.experiment_id,
+                model=reranker.model_name,
+            )
+    try:
+        await execution.evaluator.warm_up(execution.scoring)
+    except RagSdkError:
+        logger.exception("scoring_warm_up_failed", experiment_id=experiment.experiment_id)
+
+
 async def _evaluate_run(
     run: StrategyRun,
     result: RAGResult,
@@ -452,6 +482,7 @@ async def _run_experiment(
     experiment.status = JobStatus.RUNNING
     experiment.started_at = datetime.now(UTC)
     await _warm_up_every_embedding_model(experiment, execution)
+    await _warm_up_local_models(experiment, execution)
     run_slots = asyncio.Semaphore(execution.execution_tuning.max_concurrent_runs)
     async with asyncio.TaskGroup() as task_group:
         for case_result in experiment.cases:

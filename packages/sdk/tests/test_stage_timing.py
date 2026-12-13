@@ -4,6 +4,8 @@ from typing import override
 
 from ragson_sdk.answering.generators.single_prompt import SinglePromptAnswerGenerator
 from ragson_sdk.chunks.schemas import RetrievedChunk
+from ragson_sdk.core.blocking import BlockingPool, run_blocking
+from ragson_sdk.core.latency import measure_latency, recording_latency, start_measure_here
 from ragson_sdk.reranking.schemas import PassageScoring, RerankRequest
 from ragson_sdk.retrieval.base import Retriever
 from ragson_sdk.retrieval.schemas import Ranking, RetrievalRequest, RetrieverName
@@ -74,3 +76,33 @@ async def test_the_rerank_step_keeps_its_own_time_and_not_the_selection_after_it
     assert rerank_ms >= RERANK_SECONDS * SECONDS_TO_MILLISECONDS
     assert rerank_ms < SELECTION_SECONDS * SECONDS_TO_MILLISECONDS
     assert latency_by_step["select.context"] >= SELECTION_SECONDS * SECONDS_TO_MILLISECONDS
+
+
+async def test_a_local_model_measures_from_when_its_thread_starts_its_work():
+    work_seconds = 0.01
+    queue_seconds = 0.08
+
+    def model_work() -> None:
+        start_measure_here("reranking")
+        time.sleep(work_seconds)
+
+    with recording_latency() as recorder:
+        occupied = asyncio.ensure_future(
+            run_blocking(BlockingPool.LOCAL_MODEL, time.sleep, queue_seconds)
+        )
+        await asyncio.sleep(0)
+        with measure_latency("reranking"):
+            await run_blocking(BlockingPool.LOCAL_MODEL, model_work)
+        await occupied
+
+    reranking_ms = recorder.breakdown()["reranking"]
+    assert work_seconds * SECONDS_TO_MILLISECONDS <= reranking_ms
+    assert reranking_ms < queue_seconds * SECONDS_TO_MILLISECONDS
+
+
+async def test_a_restart_for_another_component_leaves_the_open_measure_alone():
+    with recording_latency() as recorder, measure_latency("query_enrichment"):
+        await asyncio.sleep(0.02)
+        start_measure_here("query_embedding")
+
+    assert recorder.breakdown()["query_enrichment"] >= 20

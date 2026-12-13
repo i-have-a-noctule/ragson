@@ -76,10 +76,32 @@ def elapsed_milliseconds_since(started: float) -> float:
     return (perf_counter() - started) * MILLISECONDS_PER_SECOND
 
 
+class _OpenMeasure:
+    def __init__(self, component: LatencyComponent) -> None:
+        self.component = component
+        self.started = perf_counter()
+
+
+_open_measure: ContextVar[_OpenMeasure | None] = ContextVar("open_latency_measure", default=None)
+
+
 @contextmanager
 def measure_latency(component: LatencyComponent) -> Generator[None, None, None]:
-    started = perf_counter()
+    measure = _OpenMeasure(component)
+    token = _open_measure.set(measure)
     try:
         yield
     finally:
-        record_latency(component, elapsed_milliseconds_since(started))
+        _open_measure.reset(token)
+        record_latency(component, elapsed_milliseconds_since(measure.started))
+
+
+def start_measure_here(component: LatencyComponent) -> None:
+    """Moves the start of the open measure of component to now.
+
+    A local model calls it from its pool thread, so the wait for the thread is not counted as
+    its work. run_blocking copies the context, so the thread sees the measure that is open.
+    """
+    measure = _open_measure.get()
+    if measure is not None and measure.component == component:
+        measure.started = perf_counter()
