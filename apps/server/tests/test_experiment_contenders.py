@@ -2,7 +2,7 @@ import pytest
 
 import ragson_server.application.jobs.contenders as contenders_module
 from ragson_sdk.answering.approaches import BUILT_IN_APPROACHES_BY_ID, DIRECT_APPROACH
-from ragson_sdk.strategies.schemas import ProviderProvenance, StrategyParameterSet
+from ragson_sdk.strategies.schemas import ProviderProvenance, StrategyName, StrategyParameterSet
 from ragson_server.application.jobs.contenders import (
     ensure_tool_calling,
     matching_baseline_contender,
@@ -57,11 +57,11 @@ def test_a_comparison_contender_prefers_the_baseline_with_the_same_configuration
     )
 
 
-def tool_mode_contender(context_delivery: str) -> Contender:
+def tool_mode_contender(context_delivery: str, *, strategy: StrategyName = "simple") -> Contender:
     return Contender(
         contender_id="tool",
         name="Tool search",
-        strategy="simple",
+        strategy=strategy,
         index_id="default",
         parameters=StrategyParameterSet.model_validate(
             {"simple": {"context_delivery": context_delivery}}
@@ -82,9 +82,19 @@ def test_search_tool_mode_needs_a_model_that_can_call_tools(monkeypatch):
         ensure_tool_calling([tool_mode_contender("search_tool")])
 
     assert str(refusal.value).startswith(
-        "Tool search answers through the search tool, but no-tools-chat cannot call tools"
+        "Tool search answers through tools, but no-tools-chat cannot call tools. "
+        "Pick another language model for it, or inject the passages."
     )
     ensure_tool_calling([tool_mode_contender("inject")])
+
+
+def test_an_agentic_contender_needs_a_model_that_can_call_tools(monkeypatch):
+    monkeypatch.setattr(contenders_module, "tool_calling_support", lambda *_: False)
+
+    with pytest.raises(ContenderCannotCallToolsError) as refusal:
+        ensure_tool_calling([tool_mode_contender("inject", strategy="agentic")])
+
+    assert str(refusal.value).endswith("cannot call tools. Pick another language model for it.")
 
 
 def test_an_unknown_tool_calling_support_is_allowed(monkeypatch):

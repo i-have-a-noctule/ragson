@@ -534,6 +534,19 @@ test("switching back to injected passages drops the max searches from the reques
 	expect(changedSettingCount(injected)).toBe(0);
 });
 
+test("an agentic contender with a model that can not call tools blocks the start", () => {
+	const ownModel = { connection_id: "local", model: "llama-3" };
+	const agenticContender = {
+		...newContender([], "agentic", agentic),
+		languageModel: ownModel,
+	};
+
+	expect(
+		toolCallingProblem(agenticContender, new Set([modelKeyOf(ownModel)])),
+	).toBe("llama-3 can not call tools. Pick another model.");
+	expect(toolCallingProblem(agenticContender, new Set())).toBeNull();
+});
+
 test("a search tool contender with a model that can not call tools blocks the start", () => {
 	const ownModel = { connection_id: "local", model: "llama-3" };
 	const toolContender = {
