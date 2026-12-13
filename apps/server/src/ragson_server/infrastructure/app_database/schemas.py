@@ -186,6 +186,13 @@ class AppSettingRecord(FrozenModel):
     updated_at: datetime
 
 
+class DefaultIndexRecord(FrozenModel):
+    knowledge_base_id: str
+    vector_store_connection_id: str
+    embedding_model: str
+    updated_at: datetime
+
+
 class SavedPromptRecord(FrozenModel):
     prompt_id: str
     name: str

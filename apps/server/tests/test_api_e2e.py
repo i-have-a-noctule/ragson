@@ -620,10 +620,10 @@ def test_embedding_selection_ingests_distinct_collection_and_scopes_requests(tmp
             assert response.status_code == 200, response.text
             assert response.json()["chunks"]
 
-        # Listing/status report the manifest matching the requested embedding model.
+        # The last ingest of the default index made its model the default of the knowledge base.
         default_listing = client.get("/knowledge-bases").json()
         assert default_listing[0]["ingested"] is True
-        assert default_listing[0]["embedding_model"] == FAKE_EMBEDDINGS_MODEL_NAME
+        assert default_listing[0]["embedding_model"] == BGE_M3_MODEL_ID
         local_listing = client.get(
             "/knowledge-bases",
             params={

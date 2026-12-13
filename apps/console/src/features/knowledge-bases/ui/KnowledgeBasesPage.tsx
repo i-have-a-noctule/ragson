@@ -21,7 +21,6 @@ import {
 	useIndexCatalog,
 	useKnowledgeBases,
 } from "../api/knowledge-base-queries";
-import { DEFAULT_EMBEDDING } from "../model/default-embedding";
 import { displayNameOf } from "../model/knowledge-base-details";
 import {
 	type KnowledgeBasesSearch,
@@ -71,7 +70,6 @@ export function KnowledgeBasesPage({
 }) {
 	const navigate = useNavigate();
 	const knowledgeBases = useKnowledgeBases();
-	const catalogEmbedding = DEFAULT_EMBEDDING;
 	const knowledgeBaseList = knowledgeBases.data ?? [];
 	const { catalog, isLoaded: isCatalogLoaded } = useIndexCatalog(
 		knowledgeBases.data?.map((knowledgeBase) => knowledgeBase.id),
@@ -117,12 +115,7 @@ export function KnowledgeBasesPage({
 	};
 
 	const promoteIndex = (index: IndexInfo) =>
-		makeDefaultIndex.mutateAsync({
-			knowledgeBaseId: index.knowledge_base_id,
-			indexId: index.index_id,
-			embedding: catalogEmbedding,
-			vectorStoreConnectionId: index.vector_store_connection_id,
-		});
+		makeDefaultIndex.mutateAsync(index);
 
 	return (
 		<div className="workspace-section">

@@ -1,4 +1,5 @@
 import asyncio
+from collections.abc import Sequence
 
 from ragson_sdk.core.errors import RagSdkError
 from ragson_sdk.graph_stores.base import GraphStore
@@ -11,6 +12,8 @@ from ragson_sdk.ingestion.pipeline import IngestionPipeline
 from ragson_sdk.lexical_stores.base import LexicalStore
 from ragson_sdk.vector_stores.base import VectorStore
 from ragson_sdk.vector_stores.naming import COLLECTION_NAME_PREFIX, collection_name_prefix_for
+from ragson_server.application.indexes.defaults import DefaultIndexes
+from ragson_server.application.indexes.stores import VectorStoreTarget
 from ragson_server.application.knowledge_bases.errors import KnowledgeBaseBootstrapStoppedError
 from ragson_server.application.knowledge_bases.registry import available_knowledge_bases
 from ragson_server.application.knowledge_bases.schemas import BootstrapOutcome, BootstrapSummary
@@ -34,6 +37,8 @@ async def bootstrap_knowledge_bases(
     lexical_store: LexicalStore,
     *,
     tables: KnowledgeBaseTables,
+    default_indexes: DefaultIndexes,
+    vector_store_targets: Sequence[VectorStoreTarget],
     rebuild_knowledge_base_ids: frozenset[str] = frozenset(),
     stop_requested: asyncio.Event | None = None,
 ) -> BootstrapSummary:
@@ -52,12 +57,16 @@ async def bootstrap_knowledge_bases(
     for knowledge_base_id in disk_knowledge_base_ids:
         if stop_requested is not None and stop_requested.is_set():
             raise KnowledgeBaseBootstrapStoppedError
-        bring_up_to_date = (
-            _rebuild_knowledge_base
-            if knowledge_base_id in rebuild_knowledge_base_ids
-            else _sync_knowledge_base
-        )
-        outcomes[knowledge_base_id] = await bring_up_to_date(
+        if knowledge_base_id in rebuild_knowledge_base_ids:
+            outcomes[knowledge_base_id] = await _rebuild_knowledge_base(
+                pipeline, knowledge_base_id, tables, stop_requested
+            )
+            continue
+        if await _default_index_lives_elsewhere(
+            pipeline, knowledge_base_id, default_indexes, vector_store_targets
+        ):
+            continue
+        outcomes[knowledge_base_id] = await _sync_knowledge_base(
             pipeline, knowledge_base_id, tables, stop_requested
         )
     summary = BootstrapSummary(
@@ -88,6 +97,41 @@ def _knowledge_bases_with_outcome(
         for knowledge_base_id, outcome in outcomes.items()
         if outcome == wanted_outcome
     )
+
+
+# The default index belongs to the knowledge base, so a new role model or store never re-embeds it.
+async def _default_index_lives_elsewhere(
+    pipeline: IngestionPipeline,
+    knowledge_base_id: str,
+    default_indexes: DefaultIndexes,
+    vector_store_targets: Sequence[VectorStoreTarget],
+) -> bool:
+    try:
+        default_index = await default_indexes.chosen(
+            knowledge_base_id,
+            vector_store_targets,
+            current_embedding_model=pipeline.embedding_model_name,
+        )
+    except RagSdkError as error:
+        logger.warning(
+            "bootstrap_default_index_unreadable",
+            knowledge_base_id=knowledge_base_id,
+            error=str(error),
+        )
+        return False
+    lives_elsewhere = default_index is not None and (
+        default_index.embedding_model != pipeline.embedding_model_name
+        or default_index.vector_store_connection_id != pipeline.vector_store_connection_id
+    )
+    if default_index is not None and lives_elsewhere:
+        logger.info(
+            "bootstrap_knowledge_base_skipped",
+            knowledge_base_id=knowledge_base_id,
+            default_embedding_model=default_index.embedding_model,
+            default_vector_store_connection_id=default_index.vector_store_connection_id,
+            role_embedding_model=pipeline.embedding_model_name,
+        )
+    return lives_elsewhere
 
 
 async def _sync_knowledge_base(

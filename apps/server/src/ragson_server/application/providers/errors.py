@@ -55,3 +55,13 @@ class ModelNotFoundError(ProviderError, ValueError):
     def __init__(self, *, model: str, reason: str) -> None:
         self.model = model
         super().__init__(f"{reason} Check the model id, or pick one from the list.")
+
+
+class MissingEmbeddingConnectionError(ProviderError):
+    def __init__(self, *, model: str, provider_type: str) -> None:
+        self.model = model
+        self.provider_type = provider_type
+        super().__init__(
+            f"the default index embeds with {model}, and no {provider_type} connection embeds; "
+            "add one in Models or make an index of another model the default"
+        )

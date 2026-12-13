@@ -16,14 +16,15 @@ from ragson_sdk.knowledge.errors import (
 from ragson_sdk.tracing.base import TracingRuntime
 from ragson_sdk.vector_stores.errors import VectorStoreOperationError
 from ragson_server.api.dependencies import (
-    INVALID_PROVIDER_SELECTION_ERRORS,
-    UNAVAILABLE_PROVIDER_ERRORS,
+    default_index_search_or_http,
     provider_selection_errors_to_http,
     resolve_embedding_or_http,
+    role_embedding_model_or_none,
     vector_store_target_errors_to_http,
 )
 from ragson_server.api.knowledge_bases.schemas import IngestRequestBody
 from ragson_server.application.connections.client_leases import ClientLeases
+from ragson_server.application.indexes.defaults import DefaultIndexes
 from ragson_server.application.indexes.errors import (
     DefaultIndexDeletionError,
     IndexBuildInProgressError,
@@ -52,6 +53,7 @@ from ragson_server.application.knowledge_base_drafts.organisers import Organiser
 from ragson_server.application.knowledge_base_drafts.registry import KnowledgeBaseDraftRegistry
 from ragson_server.application.knowledge_base_drafts.service import KnowledgeBaseDraftService
 from ragson_server.application.knowledge_bases.errors import UnknownKnowledgeBaseFileError
+from ragson_server.application.knowledge_bases.service import DefaultIndexReading
 from ragson_server.application.knowledge_bases.tables import KnowledgeBaseTables
 from ragson_server.application.providers.resolution import ProviderSelectionResolver
 from ragson_server.application.providers.role_schemas import ProviderSelection
@@ -61,6 +63,7 @@ from ragson_server.composition import (
     get_app_database_opener,
     get_bundle_validators,
     get_client_leases,
+    get_default_indexes,
     get_document_converter,
     get_index_build_stop_requested,
     get_ingestion_pipeline,
@@ -73,16 +76,10 @@ from ragson_server.composition import (
 )
 from ragson_server.config import Settings
 from ragson_server.infrastructure.app_database.base import AppDatabaseOpener
-from ragson_server.infrastructure.connections.errors import SecretDecryptionError
 from ragson_server.logging_config import get_logger
 
 logger = get_logger(__name__)
 
-DEFAULT_EMBEDDING_FAILURES = (
-    *INVALID_PROVIDER_SELECTION_ERRORS,
-    *UNAVAILABLE_PROVIDER_ERRORS,
-    SecretDecryptionError,
-)
 INCOMPLETE_EMBEDDING_SELECTION_DETAIL = (
     "embedding_connection_id and embedding_model must be provided together"
 )
@@ -125,11 +122,31 @@ async def _ingestion_pipeline_or_http(
 
 
 async def get_requested_ingestion_pipeline(
+    knowledge_base_id: str,
     body: IngestRequestBody | None = None,
     resolver: ProviderSelectionResolver = Depends(get_provider_selection_resolver),
+    targets: VectorStoreTargets = Depends(get_vector_store_targets),
+    defaults: DefaultIndexes = Depends(get_default_indexes),
     leases: ClientLeases = Depends(get_client_leases),
 ) -> IngestionPipeline:
-    return await _ingestion_pipeline_or_http(body.embedding if body else None, resolver, leases)
+    """A named embedding ingests into the active store; else the default index is ingested."""
+    selection = body.embedding if body else None
+    search = (
+        None
+        if selection is not None
+        else await default_index_search_or_http([knowledge_base_id], targets, defaults, resolver)
+    )
+    if search is None:
+        return await _ingestion_pipeline_or_http(selection, resolver, leases)
+    embedding_key = await resolve_embedding_or_http(search.embedding, resolver)
+    with provider_selection_errors_to_http(), vector_store_target_errors_to_http():
+        return await get_ingestion_pipeline(
+            embedding_key,
+            await targets.infrastructure_key(
+                await targets.target(search.vector_store_connection_id)
+            ),
+            leases,
+        )
 
 
 async def get_index_build_embedding_key(
@@ -197,17 +214,42 @@ def requested_embedding_selection(
     return ProviderSelection(connection_id=embedding_connection_id, model=embedding_model)
 
 
-async def requested_embedding_model_name(
-    selection: ProviderSelection | None = Depends(requested_embedding_selection),
+async def role_embedding_model(
     resolver: ProviderSelectionResolver = Depends(get_provider_selection_resolver),
     settings: Settings = Depends(get_settings),
 ) -> str:
-    if selection is not None:
-        return (await resolve_embedding_or_http(selection, resolver)).model
-    try:
-        return (await resolver.resolve_embedding(None)).model
-    except DEFAULT_EMBEDDING_FAILURES:
-        return settings.embedding_model
+    """The model of the Embedding role; the default index prefers it when nothing is recorded."""
+    return await role_embedding_model_or_none(resolver) or settings.embedding_model
+
+
+async def requested_embedding_model_or_none(
+    selection: ProviderSelection | None = Depends(requested_embedding_selection),
+    resolver: ProviderSelectionResolver = Depends(get_provider_selection_resolver),
+) -> str | None:
+    if selection is None:
+        return None
+    return (await resolve_embedding_or_http(selection, resolver)).model
+
+
+async def requested_embedding_model_name(
+    requested_model: str | None = Depends(requested_embedding_model_or_none),
+    role_model: str = Depends(role_embedding_model),
+) -> str:
+    return requested_model or role_model
+
+
+async def get_default_index_reading(
+    requested_model: str | None = Depends(requested_embedding_model_or_none),
+    role_model: str = Depends(role_embedding_model),
+    targets: list[VectorStoreTarget] = Depends(get_every_vector_store_target),
+    defaults: DefaultIndexes = Depends(get_default_indexes),
+) -> DefaultIndexReading:
+    return DefaultIndexReading(
+        targets=targets,
+        defaults=defaults,
+        requested_embedding_model=requested_model,
+        current_embedding_model=role_model,
+    )
 
 
 async def get_preview_embedding_model(

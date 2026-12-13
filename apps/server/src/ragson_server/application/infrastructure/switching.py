@@ -7,6 +7,8 @@ from ragson_sdk.core.errors import RagSdkError
 from ragson_sdk.tracing.base import TracingRuntime
 from ragson_server.application.connections.client_leases import ClientLeases
 from ragson_server.application.connections.schemas import ConnectionKey
+from ragson_server.application.indexes.defaults import DefaultIndexes
+from ragson_server.application.indexes.stores import VectorStoreTargets
 from ragson_server.application.infrastructure.app_data import copy_app_data
 from ragson_server.application.infrastructure.errors import InfrastructureUnavailableError
 from ragson_server.application.infrastructure.factory import InfrastructureFactory
@@ -86,6 +88,8 @@ async def reindex_knowledge_bases(
     settings: Settings,
     ingestion_clients: Callable[[ClientLeases], Awaitable[IngestionClients]],
     tables: KnowledgeBaseTables,
+    default_indexes: DefaultIndexes,
+    vector_store_targets: Callable[[ClientLeases], VectorStoreTargets],
     tracing: TracingRuntime,
 ) -> None:
     async with lock, ClientLeases() as leases:
@@ -102,6 +106,8 @@ async def reindex_knowledge_bases(
             clients.graph_store,
             clients.lexical_store,
             tables=tables,
+            default_indexes=default_indexes,
+            vector_store_targets=await vector_store_targets(leases).every_target(),
         )
         await run_blocking(BlockingPool.FILES_AND_CPU, tracing.flush)
         logger.info(

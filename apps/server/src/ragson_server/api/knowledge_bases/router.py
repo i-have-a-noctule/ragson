@@ -1,6 +1,16 @@
 import asyncio
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    Response,
+    UploadFile,
+    status,
+)
 from fastapi.responses import FileResponse
 
 from ragson_sdk.authoring.schemas import BundleComposerName
@@ -18,7 +28,6 @@ from ragson_sdk.knowledge.errors import UnknownKnowledgeBaseError
 from ragson_sdk.knowledge.schemas import KnowledgeBundle
 from ragson_sdk.lexical_stores.base import LexicalStore
 from ragson_sdk.lexical_stores.errors import LexicalStoreOperationError
-from ragson_sdk.vector_stores.base import VectorStore
 from ragson_sdk.vector_stores.errors import ChunkLimitExceededError, VectorStoreOperationError
 from ragson_server.api.batch_deletion import BatchDeletion
 from ragson_server.api.dependencies import (
@@ -26,6 +35,7 @@ from ragson_server.api.dependencies import (
     vector_store_target_errors_to_http,
 )
 from ragson_server.api.knowledge_bases.dependencies import (
+    get_default_index_reading,
     get_every_vector_store_target,
     get_index_build_batching,
     get_index_build_pipeline,
@@ -41,6 +51,7 @@ from ragson_server.api.knowledge_bases.dependencies import (
     requested_embedding_model_name,
     requested_language_model_selection,
     requested_vector_store_target,
+    role_embedding_model,
 )
 from ragson_server.api.knowledge_bases.schemas import (
     IndexBatchDeleteRequest,
@@ -50,6 +61,7 @@ from ragson_server.api.knowledge_bases.schemas import (
 from ragson_server.api.schemas import BatchDeleteResult
 from ragson_server.api.testsets.dependencies import get_testset_service
 from ragson_server.application.connections.client_leases import ClientLeases
+from ragson_server.application.indexes.defaults import RECORD_STORE_FAILURES, DefaultIndexes
 from ragson_server.application.indexes.errors import (
     IndexAlreadyDefaultError,
     IndexBuildInProgressError,
@@ -94,6 +106,7 @@ from ragson_server.application.knowledge_bases.schemas import (
     KnowledgeBaseStatus,
 )
 from ragson_server.application.knowledge_bases.service import (
+    DefaultIndexReading,
     ensure_knowledge_base_exists,
     knowledge_base_infos,
     knowledge_base_status,
@@ -106,6 +119,7 @@ from ragson_server.application.providers.role_schemas import ProviderSelection
 from ragson_server.application.testsets.service import TestsetService
 from ragson_server.composition import (
     get_client_leases,
+    get_default_indexes,
     get_graph_store,
     get_index_build_registry,
     get_knowledge_base_loader,
@@ -113,7 +127,6 @@ from ragson_server.composition import (
     get_provider_selection_resolver,
     get_reindex_lock,
     get_settings,
-    get_vector_store,
     get_vector_store_targets,
 )
 from ragson_server.config import Settings
@@ -134,11 +147,10 @@ def ensure_known_knowledge_base_or_404(knowledge_base_id: str, settings: Setting
 
 @router.get("", response_model=list[KnowledgeBaseInfo])
 async def list_knowledge_bases(
-    embedding_model_name: str = Depends(requested_embedding_model_name),
+    reading: DefaultIndexReading = Depends(get_default_index_reading),
     settings: Settings = Depends(get_settings),
-    vector_store: VectorStore = Depends(get_vector_store),
 ) -> list[KnowledgeBaseInfo]:
-    return await knowledge_base_infos(settings, vector_store, embedding_model_name)
+    return await knowledge_base_infos(settings, reading)
 
 
 @router.post("/batch-delete", response_model=BatchDeleteResult)
@@ -182,11 +194,12 @@ async def ingest_knowledge_base(
     pipeline: IngestionPipeline = Depends(get_requested_ingestion_pipeline),
     settings: Settings = Depends(get_settings),
     tables: KnowledgeBaseTables = Depends(get_knowledge_base_tables),
+    defaults: DefaultIndexes = Depends(get_default_indexes),
 ) -> IngestionReport:
     ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
     chunking = body.chunking if body else None
     try:
-        return await run_ingestion(
+        report = await run_ingestion(
             pipeline, knowledge_base_id, chunking=chunking, rebuild=rebuild, tables=tables
         )
     except UnknownKnowledgeBaseError as error:
@@ -196,19 +209,23 @@ async def ingest_knowledge_base(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
     except LocalModelNotDownloadedError as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
+    try:
+        await defaults.record(
+            knowledge_base_id, pipeline.vector_store_connection_id, pipeline.embedding_model_name
+        )
+    except RECORD_STORE_FAILURES:
+        logger.exception("default_index_record_failed", knowledge_base_id=knowledge_base_id)
+    return report
 
 
 @router.get("/{knowledge_base_id}/status", response_model=KnowledgeBaseStatus)
 async def get_knowledge_base_status(
     knowledge_base_id: str,
-    embedding_model_name: str = Depends(requested_embedding_model_name),
+    reading: DefaultIndexReading = Depends(get_default_index_reading),
     settings: Settings = Depends(get_settings),
-    vector_store: VectorStore = Depends(get_vector_store),
 ) -> KnowledgeBaseStatus:
     ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
-    return await knowledge_base_status(
-        knowledge_base_id, settings, vector_store, embedding_model_name
-    )
+    return await knowledge_base_status(knowledge_base_id, settings, reading)
 
 
 @router.get("/{knowledge_base_id}/files", response_model=list[DraftTreeEntry])
@@ -246,9 +263,11 @@ async def list_knowledge_base_indexes(
     *,
     every_embedding_model: bool = False,
     embedding_model_name: str = Depends(requested_embedding_model_name),
+    role_model: str = Depends(role_embedding_model),
     settings: Settings = Depends(get_settings),
     targets: list[VectorStoreTarget] = Depends(get_every_vector_store_target),
     registry: IndexBuildRegistry = Depends(get_index_build_registry),
+    defaults: DefaultIndexes = Depends(get_default_indexes),
 ) -> list[IndexInfo]:
     ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
     if every_embedding_model:
@@ -256,10 +275,16 @@ async def list_knowledge_base_indexes(
             knowledge_base_id,
             targets,
             registry,
-            current_embedding_model=embedding_model_name,
+            defaults=defaults,
+            current_embedding_model=role_model,
         )
     return await list_indexes_in_every_store(
-        knowledge_base_id, targets, embedding_model_name, registry
+        knowledge_base_id,
+        targets,
+        embedding_model_name,
+        registry,
+        defaults=defaults,
+        current_embedding_model=role_model,
     )
 
 
@@ -368,26 +393,39 @@ async def batch_delete_knowledge_base_indexes(
 async def make_knowledge_base_index_default(
     knowledge_base_id: str,
     index_id: str,
-    embedding_model_name: str = Depends(requested_embedding_model_name),
+    embedding_model: str | None = Query(
+        default=None,
+        min_length=1,
+        description=(
+            "The embedding model the index was built with; the Embedding role model if left out."
+        ),
+    ),
+    role_model: str = Depends(role_embedding_model),
     settings: Settings = Depends(get_settings),
     target: VectorStoreTarget = Depends(requested_vector_store_target),
     lexical_store: LexicalStore = Depends(get_lexical_store),
     registry: IndexBuildRegistry = Depends(get_index_build_registry),
+    defaults: DefaultIndexes = Depends(get_default_indexes),
+    every_target: list[VectorStoreTarget] = Depends(get_every_vector_store_target),
 ) -> Response:
     ensure_known_knowledge_base_or_404(knowledge_base_id, settings)
     try:
         await make_default_index(
-            knowledge_base_id, index_id, target, lexical_store, embedding_model_name, registry
+            knowledge_base_id,
+            index_id,
+            target,
+            lexical_store,
+            embedding_model or role_model,
+            registry,
+            defaults=defaults,
+            every_target=every_target,
+            current_embedding_model=role_model,
         )
     except UnknownIndexError as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
-    except (
-        IndexAlreadyDefaultError,
-        IndexBuildInProgressError,
-        VectorStoreNotDefaultError,
-    ) as error:
+    except (IndexAlreadyDefaultError, IndexBuildInProgressError) as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
-    except (VectorStoreOperationError, LexicalStoreOperationError) as error:
+    except (VectorStoreOperationError, LexicalStoreOperationError, *RECORD_STORE_FAILURES) as error:
         logger.error(
             "index_make_default_failed",
             knowledge_base_id=knowledge_base_id,
@@ -539,16 +577,13 @@ async def discard_knowledge_base_draft(
 async def update_knowledge_base_details(
     knowledge_base_id: str,
     details: KnowledgeBaseDetails,
-    embedding_model_name: str = Depends(requested_embedding_model_name),
+    reading: DefaultIndexReading = Depends(get_default_index_reading),
     settings: Settings = Depends(get_settings),
-    vector_store: VectorStore = Depends(get_vector_store),
     service: KnowledgeBaseDraftService = Depends(get_knowledge_base_draft_service),
 ) -> KnowledgeBaseStatus:
     with knowledge_base_draft_errors_to_http():
         service.update_details(knowledge_base_id, details)
-    return await knowledge_base_status(
-        knowledge_base_id, settings, vector_store, embedding_model_name
-    )
+    return await knowledge_base_status(knowledge_base_id, settings, reading)
 
 
 @router.delete("/{knowledge_base_id}", status_code=status.HTTP_204_NO_CONTENT)

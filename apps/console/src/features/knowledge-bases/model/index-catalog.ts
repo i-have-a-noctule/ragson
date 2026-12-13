@@ -75,21 +75,28 @@ export const indexReferenceOf = (index: IndexInfo): IndexReference => ({
 	vector_store_connection_id: index.vector_store_connection_id,
 });
 
-/** The default index that searches use: the default of the current Embedding role model. */
-export const isCurrentDefault = (index: IndexInfo) =>
-	index.is_default &&
-	index.uses_current_embedding_model &&
-	index.in_default_vector_store;
+/** The one default index of the knowledge base, in whichever store and with whichever model. */
+export const isCurrentDefault = (index: IndexInfo) => index.is_default;
 
-/** The default index of the active vector store: another store keeps its own default after a switch. */
+/** The default index when it lives in the active vector store, the only store a build can replace it in. */
 export const defaultIndexOfActiveStore = (indexes: readonly IndexInfo[]) =>
 	indexes.find((index) => index.is_default && index.in_default_vector_store);
 
 export const canMakeDefault = (index: IndexInfo) =>
-	index.uses_current_embedding_model &&
-	index.in_default_vector_store &&
-	!index.is_default &&
-	index.status === "ready";
+	!index.is_default && index.status === "ready";
+
+/** Ready indexes but none is the default: searches that name no index have nothing to search. */
+export const lacksDefaultIndex = (indexes: readonly IndexInfo[]) =>
+	indexes.some((index) => index.status === "ready") &&
+	!indexes.some((index) => index.is_default && index.status === "ready");
+
+/** What the default index drawer lists: every ready index, in every store and with every model. */
+export const defaultIndexChoices = (indexes: readonly IndexInfo[]) =>
+	indexes
+		.filter((index) => index.status === "ready")
+		.sort(
+			(first, second) => Number(second.is_default) - Number(first.is_default),
+		);
 
 export const readyIndexCount = (indexes: readonly IndexInfo[]) =>
 	indexes.filter((index) => index.status === "ready").length;

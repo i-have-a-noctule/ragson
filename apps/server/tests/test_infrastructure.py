@@ -517,6 +517,8 @@ async def test_ingestion_and_bootstrap_work_without_a_graph(tmp_path):
         None,
         harness.lexical_store,
         tables=harness.knowledge_base_tables,
+        default_indexes=harness.default_indexes,
+        vector_store_targets=[harness.vector_store_target],
     )
 
     assert report.chunks_upserted > 0

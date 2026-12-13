@@ -17,6 +17,7 @@ from ragson_server.infrastructure.app_database.schemas import (
     AppDatabaseName,
     AppSettingName,
     AppSettingRecord,
+    DefaultIndexRecord,
     ExperimentSummary,
     McpClientRecord,
     PendingIndexBuild,
@@ -300,6 +301,34 @@ class AppSettingStore(AppDatabaseRepository, ABC):
     async def _save(self, setting: AppSettingRecord) -> None: ...
 
 
+class DefaultIndexStore(AppDatabaseRepository, ABC):
+    """The vector store and embedding model of the one default index of each knowledge base."""
+
+    @final
+    async def find(self, knowledge_base_id: str) -> DefaultIndexRecord | None:
+        with self._operation_errors_wrapped("get_default_index"):
+            return await self._find(knowledge_base_id)
+
+    @final
+    async def save(self, record: DefaultIndexRecord) -> None:
+        with self._operation_errors_wrapped("save_default_index"):
+            await self._save(record)
+
+    @final
+    async def list_all(self) -> tuple[DefaultIndexRecord, ...]:
+        with self._operation_errors_wrapped("list_default_indexes"):
+            return tuple(await self._list_all())
+
+    @abstractmethod
+    async def _find(self, knowledge_base_id: str) -> DefaultIndexRecord | None: ...
+
+    @abstractmethod
+    async def _save(self, record: DefaultIndexRecord) -> None: ...
+
+    @abstractmethod
+    async def _list_all(self) -> Sequence[DefaultIndexRecord]: ...
+
+
 class PromptStore(AppDatabaseRepository, ABC):
     @final
     async def save(self, prompt: SavedPromptRecord) -> None:
@@ -462,6 +491,10 @@ class AppDatabase(ManagedClient):
     @property
     @abstractmethod
     def app_settings(self) -> AppSettingStore: ...
+
+    @property
+    @abstractmethod
+    def default_indexes(self) -> DefaultIndexStore: ...
 
     @property
     @abstractmethod

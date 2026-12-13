@@ -8,7 +8,6 @@ from ragson_sdk.strategies.catalog import strategy_catalog
 from ragson_sdk.strategies.errors import StrategyUnavailableError, UnknownStrategyError
 from ragson_sdk.strategies.schemas import RAGResult, StrategyParameterCatalog
 from ragson_sdk.tracing.base import TracingRuntime
-from ragson_sdk.vector_stores.base import VectorStore
 from ragson_server.api.dependencies import (
     CONFLICTING_EXECUTION_ERRORS,
     UPSTREAM_PROVIDER_ERRORS,
@@ -40,7 +39,6 @@ from ragson_server.composition import (
     get_settings,
     get_strategy_factory,
     get_tracing,
-    get_vector_store,
 )
 from ragson_server.config import Settings
 
@@ -80,7 +78,6 @@ async def execute_rag(
     request: ExecuteQueryRequest,
     background_tasks: BackgroundTasks,
     settings: Settings = Depends(get_settings),
-    vector_store: VectorStore = Depends(get_vector_store),
     components: StrategyComponents = Depends(get_execution_components),
     evaluator: AnswerEvaluator = Depends(get_execution_evaluator),
     strategy_factory: StrategyFactory = Depends(get_strategy_factory),
@@ -99,7 +96,7 @@ async def execute_rag(
     await ensure_knowledge_bases_ready_or_http(
         query.knowledge_base_ids,
         settings,
-        vector_store,
+        components.vector_store,
         components.lexical_store,
         components.embedding_model.model_name,
         [query.index_id],

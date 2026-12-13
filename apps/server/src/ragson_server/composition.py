@@ -57,6 +57,7 @@ from ragson_server.application.execution.tuning import ExecutionTuning
 from ragson_server.application.execution.warm_up import start_heavy_import_warm_up
 from ragson_server.application.indexes.checkpoints import AppDatabaseEmbeddingBatchCheckpoints
 from ragson_server.application.indexes.chunk_contexts import AppDatabaseChunkContextCache
+from ragson_server.application.indexes.defaults import DefaultIndexes
 from ragson_server.application.indexes.errors import IndexManagementError
 from ragson_server.application.indexes.registry import IndexBuildRegistry
 from ragson_server.application.indexes.resume import IndexBuildResumption, resume_index_builds
@@ -459,6 +460,12 @@ def get_app_database_opener() -> AppDatabaseOpener:
     return open_app_database
 
 
+def get_default_indexes(
+    app_database_opener: AppDatabaseOpener = Depends(get_app_database_opener),
+) -> DefaultIndexes:
+    return DefaultIndexes(open_app_database=app_database_opener)
+
+
 def get_experiment_store(app_database: AppDatabase = Depends(get_app_database)) -> ExperimentStore:
     return app_database.experiments
 
@@ -790,6 +797,8 @@ def get_knowledge_base_reindex(request: Request) -> KnowledgeBaseReindex:
         settings=get_settings(),
         ingestion_clients=get_ingestion_clients,
         tables=KnowledgeBaseTables(settings=get_settings(), converter_of=get_document_converter),
+        default_indexes=DefaultIndexes(open_app_database=open_app_database),
+        vector_store_targets=get_vector_store_targets,
         tracing=request.app.state.tracing,
     )
 
@@ -817,6 +826,12 @@ async def leased_client[ClientT](
         return await provider(leases)
     overridden = override()
     return await overridden if isawaitable(overridden) else overridden
+
+
+def _vector_store_targets(app: FastAPI, leases: ClientLeases) -> VectorStoreTargets:
+    """What the dependency gives outside a request. A test overrides it with a plain function."""
+    override = app.dependency_overrides.get(get_vector_store_targets)
+    return override() if override is not None else get_vector_store_targets(leases)
 
 
 def _log_secret_rotation(
@@ -960,6 +975,10 @@ async def _bootstrap(app: FastAPI, settings: Settings, stop_requested: asyncio.E
                 settings=settings,
                 converter_of=overridden_provider(app, get_document_converter),
             ),
+            default_indexes=DefaultIndexes(
+                open_app_database=overridden_provider(app, get_app_database_opener)()
+            ),
+            vector_store_targets=await _vector_store_targets(app, leases).every_target(),
             rebuild_knowledge_base_ids=migrated_knowledge_base_ids,
             stop_requested=stop_requested,
         )

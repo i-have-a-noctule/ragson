@@ -40,6 +40,7 @@ from ragson_server.application.connections.schemas import ConnectionKey
 from ragson_server.application.evaluation.factory import AnswerEvaluatorFactory
 from ragson_server.application.execution.service import execute_query
 from ragson_server.application.execution.tuning import ExecutionTuning
+from ragson_server.application.indexes.defaults import DefaultIndexes
 from ragson_server.application.indexes.stores import VectorStoreTarget
 from ragson_server.application.infrastructure.factory import InfrastructureFactory
 from ragson_server.application.infrastructure.schemas import (
@@ -257,6 +258,10 @@ class TestHarness:
             display_name=self.vector_store_name,
             is_active=self.vector_store_connection_id == FAKE_CONNECTION_ID,
         )
+
+    @property
+    def default_indexes(self) -> DefaultIndexes:
+        return DefaultIndexes(open_app_database=self.open_app_database)
 
     @property
     def knowledge_base_tables(self) -> KnowledgeBaseTables:
@@ -493,6 +498,9 @@ class FakeProviderSelectionResolver:
 
     async def resolve_embedding(self, selection: ProviderSelection | None) -> ResolvedRoleKey:
         return fake_role_key(selection, FAKE_EMBEDDINGS_MODEL_NAME)
+
+    async def embedding_selection_for(self, model: str, _provider_type: str) -> ProviderSelection:
+        return ProviderSelection(connection_id=FAKE_CONNECTION_ID, model=model)
 
     async def has_default_decision_model(self) -> bool:
         return True

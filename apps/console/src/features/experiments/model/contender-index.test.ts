@@ -90,7 +90,7 @@ test("an index whose provider has no embedding connection cannot be served", () 
 
 test("picking an index sets the index and its embedding model together", () => {
 	const [large] = contenderIndexChoices(
-		[index({ embedding_model: LARGE })],
+		[index({ embedding_model: LARGE, is_default: false })],
 		SHARED,
 		[connection("env:openrouter", "openrouter")],
 	);
@@ -105,8 +105,9 @@ test("picking an index sets the index and its embedding model together", () => {
 test("the same index in two vector stores is two choices, and the default store is no change", () => {
 	const choices = contenderIndexChoices(
 		[
-			index({}),
+			index({ is_default: false }),
 			index({
+				is_default: false,
 				vector_store_connection_id: "env:pgvector",
 				vector_store_name: "pgvector local",
 				vector_store_type: "pgvector",
@@ -144,4 +145,33 @@ test("the same index in two vector stores is two choices, and the default store 
 	expect(contenderIndexValue(pickedChroma, SMALL, choices)).toBe(
 		inChroma.value,
 	);
+});
+
+test("a contender that picks no index holds the default index, whatever its model and store", () => {
+	const choices = contenderIndexChoices(
+		[
+			index({ is_default: false }),
+			index({
+				index_id: "default",
+				embedding_model: LARGE,
+				vector_store_connection_id: "env:lancedb",
+				vector_store_name: "LanceDB",
+				vector_store_type: "lancedb",
+				in_default_vector_store: false,
+			}),
+		],
+		SHARED,
+		[connection("env:openrouter", "openrouter")],
+	);
+	const theDefault = choices.find((choice) => choice.isDefault);
+	const smallDefault = choices.find((choice) => !choice.isDefault);
+	if (!theDefault || !smallDefault) throw new Error("expected both choices");
+
+	expect(contenderIndexValue(contender, SMALL, choices)).toBe(theDefault.value);
+
+	const pickedSmall = withIndexChoice(contender, smallDefault);
+	expect(contenderIndexValue(pickedSmall, SMALL, choices)).not.toBe(
+		theDefault.value,
+	);
+	expect(withIndexChoice(pickedSmall, theDefault)).toEqual(contender);
 });

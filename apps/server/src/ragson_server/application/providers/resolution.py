@@ -2,6 +2,7 @@ from dataclasses import replace
 
 from ragson_sdk.strategies.schemas import ProviderProvenance
 from ragson_server.application.providers.errors import (
+    MissingEmbeddingConnectionError,
     MissingProviderRoleError,
     ModelCannotCallToolsError,
 )
@@ -22,6 +23,7 @@ from ragson_server.application.providers.service import (
     ProviderConnectionService,
 )
 from ragson_server.config import Settings
+from ragson_server.infrastructure.catalogs.schemas import ProviderCapability
 from ragson_server.logging_config import get_logger
 
 logger = get_logger(__name__)
@@ -58,6 +60,21 @@ class ProviderSelectionResolver:
 
     async def resolve_embedding(self, selection: ProviderSelection | None) -> ResolvedRoleKey:
         return await self._required(ProviderRole.EMBEDDING, selection)
+
+    async def embedding_selection_for(self, model: str, provider_type: str) -> ProviderSelection:
+        """A connection that embeds with the model: the role default one when its type matches."""
+        role_default = (await self._connections.default_selection(ProviderRole.EMBEDDING)).selection
+        embedding_connection_ids = [
+            view.connection_id
+            for view in await self._connections.list_connections()
+            if view.provider_type.value == provider_type
+            and ProviderCapability.EMBEDDING in view.enabled_capabilities
+        ]
+        if role_default is not None and role_default.connection_id in embedding_connection_ids:
+            return ProviderSelection(connection_id=role_default.connection_id, model=model)
+        if embedding_connection_ids:
+            return ProviderSelection(connection_id=embedding_connection_ids[0], model=model)
+        raise MissingEmbeddingConnectionError(model=model, provider_type=provider_type)
 
     async def resolve_decision(self, selection: ProviderSelection | None) -> ResolvedRoleKey | None:
         return await self._optional(ProviderRole.DECISION, selection)

@@ -13,6 +13,7 @@ from ragson_server.infrastructure.app_database.errors import AppDatabaseOperatio
 from ragson_server.infrastructure.app_database.schemas import AppDatabaseName
 from ragson_server.infrastructure.app_database.sql.app_settings import SqlAppSettingStore
 from ragson_server.infrastructure.app_database.sql.chunk_contexts import SqlChunkContextStore
+from ragson_server.infrastructure.app_database.sql.default_indexes import SqlDefaultIndexStore
 from ragson_server.infrastructure.app_database.sql.evaluators import SqlEvaluatorStore
 from ragson_server.infrastructure.app_database.sql.experiments import SqlExperimentStore
 from ragson_server.infrastructure.app_database.sql.index_builds import SqlIndexBuildResumeStore
@@ -62,6 +63,7 @@ class SqlAppDatabase(AppDatabase):
         self._index_builds = SqlIndexBuildResumeStore(engine=engine)
         self._mcp_clients = SqlMcpClientStore(engine=engine)
         self._app_settings = SqlAppSettingStore(engine=engine)
+        self._default_indexes = SqlDefaultIndexStore(engine=engine)
         self._prompts = SqlPromptStore(engine=engine)
         self._evaluators = SqlEvaluatorStore(engine=engine)
         self._judge_prompts = SqlJudgePromptStore(engine=engine)
@@ -125,6 +127,11 @@ class SqlAppDatabase(AppDatabase):
     @override
     def app_settings(self) -> SqlAppSettingStore:
         return self._app_settings
+
+    @property
+    @override
+    def default_indexes(self) -> SqlDefaultIndexStore:
+        return self._default_indexes
 
     @property
     @override

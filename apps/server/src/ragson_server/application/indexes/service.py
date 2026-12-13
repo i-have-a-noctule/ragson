@@ -35,6 +35,7 @@ from ragson_sdk.vector_stores.naming import (
 )
 from ragson_sdk.vector_stores.schemas import CollectionCopyRequest, VectorCollection
 from ragson_server.application.connections.client_leases import ClientLeases
+from ragson_server.application.indexes.defaults import RECORD_STORE_FAILURES, DefaultIndexes
 from ragson_server.application.indexes.errors import (
     DefaultIndexDeletionError,
     IndexAlreadyDefaultError,
@@ -44,6 +45,7 @@ from ragson_server.application.indexes.errors import (
 )
 from ragson_server.application.indexes.registry import IndexBuildRegistry
 from ragson_server.application.indexes.schemas import (
+    DefaultIndexCandidate,
     IndexBuild,
     IndexBuildBatching,
     IndexBuildRequest,
@@ -131,6 +133,7 @@ def _stored_index_info(
     collection: VectorCollection,
     *,
     is_default_collection: bool,
+    is_default_model: bool,
 ) -> IndexInfo | None:
     manifest = collection.manifest
     fallback_index_id = DEFAULT_INDEX_ID if is_default_collection else None
@@ -140,7 +143,7 @@ def _stored_index_info(
     return IndexInfo(
         knowledge_base_id=knowledge_base_id,
         index_id=index_id,
-        is_default=index_id == DEFAULT_INDEX_ID,
+        is_default=index_id == DEFAULT_INDEX_ID and is_default_model,
         vector_store_connection_id=target.connection_id,
         vector_store_name=target.display_name,
         vector_store_type=target.infrastructure_type,
@@ -162,12 +165,16 @@ def _stored_index_info(
 
 
 def _with_build_state(
-    stored: IndexInfo | None, build: IndexBuild, target: VectorStoreTarget
+    stored: IndexInfo | None,
+    build: IndexBuild,
+    target: VectorStoreTarget,
+    *,
+    is_default_model: bool,
 ) -> IndexInfo:
     base = stored or IndexInfo(
         knowledge_base_id=build.knowledge_base_id,
         index_id=build.index_id,
-        is_default=build.index_id == DEFAULT_INDEX_ID,
+        is_default=build.index_id == DEFAULT_INDEX_ID and is_default_model,
         status=build.status,
         vector_store_connection_id=target.connection_id,
         vector_store_name=target.display_name,
@@ -191,7 +198,11 @@ def _index_order(index: IndexInfo) -> tuple[bool, str]:
 
 
 async def _stored_indexes_by_id(
-    knowledge_base_id: str, target: VectorStoreTarget, embedding_model: str
+    knowledge_base_id: str,
+    target: VectorStoreTarget,
+    embedding_model: str,
+    *,
+    is_default_model: bool,
 ) -> dict[str, IndexInfo]:
     default_collection = collection_name_for(knowledge_base_id, embedding_model)
     stored_by_index_id: dict[str, IndexInfo] = {}
@@ -204,6 +215,7 @@ async def _stored_indexes_by_id(
             target,
             described_collection,
             is_default_collection=collection == default_collection,
+            is_default_model=is_default_model,
         )
         if stored is not None:
             stored_by_index_id[stored.index_id] = stored
@@ -215,17 +227,36 @@ async def list_indexes(
     target: VectorStoreTarget,
     embedding_model: str,
     registry: IndexBuildRegistry,
+    *,
+    default_embedding_model: str | None,
 ) -> list[IndexInfo]:
-    stored_by_index_id = await _stored_indexes_by_id(knowledge_base_id, target, embedding_model)
+    """The indexes of one embedding model; `default` is the default only for the default model."""
+    is_default_model = embedding_model == default_embedding_model
+    stored_by_index_id = await _stored_indexes_by_id(
+        knowledge_base_id, target, embedding_model, is_default_model=is_default_model
+    )
     indexes_by_id = dict(stored_by_index_id)
     for build in registry.builds_for(knowledge_base_id, embedding_model, target.connection_id):
         build_is_settled = build.status is IndexStatus.READY
         if build_is_settled:
             continue
         indexes_by_id[build.index_id] = _with_build_state(
-            stored_by_index_id.get(build.index_id), build, target
+            stored_by_index_id.get(build.index_id),
+            build,
+            target,
+            is_default_model=is_default_model,
         )
     return sorted(indexes_by_id.values(), key=_index_order)
+
+
+def _default_embedding_model_in(
+    target: VectorStoreTarget, default_index: DefaultIndexCandidate | None
+) -> str | None:
+    holds_default = (
+        default_index is not None
+        and default_index.vector_store_connection_id == target.connection_id
+    )
+    return default_index.embedding_model if default_index and holds_default else None
 
 
 async def list_indexes_in_every_store(
@@ -233,11 +264,23 @@ async def list_indexes_in_every_store(
     targets: Sequence[VectorStoreTarget],
     embedding_model: str,
     registry: IndexBuildRegistry,
+    *,
+    defaults: DefaultIndexes,
+    current_embedding_model: str,
 ) -> list[IndexInfo]:
+    default_index = await defaults.chosen(
+        knowledge_base_id, targets, current_embedding_model=current_embedding_model
+    )
     return [
         index
         for target in targets
-        for index in await list_indexes(knowledge_base_id, target, embedding_model, registry)
+        for index in await list_indexes(
+            knowledge_base_id,
+            target,
+            embedding_model,
+            registry,
+            default_embedding_model=_default_embedding_model_in(target, default_index),
+        )
     ]
 
 
@@ -262,19 +305,34 @@ async def list_indexes_of_every_embedding_model(
     targets: Sequence[VectorStoreTarget],
     registry: IndexBuildRegistry,
     *,
+    defaults: DefaultIndexes,
     current_embedding_model: str,
 ) -> list[IndexInfo]:
-    return [
-        index.model_copy(
-            update={"uses_current_embedding_model": embedding_model == current_embedding_model}
-        )
-        for target in targets
+    default_index = await defaults.chosen(
+        knowledge_base_id, targets, current_embedding_model=current_embedding_model
+    )
+    indexes: list[IndexInfo] = []
+    for target in targets:
+        default_embedding_model = _default_embedding_model_in(target, default_index)
         for embedding_model in sorted(
             await _stored_embedding_models(knowledge_base_id, target.store)
             | registry.embedding_models_for(knowledge_base_id, target.connection_id)
-        )
-        for index in await list_indexes(knowledge_base_id, target, embedding_model, registry)
-    ]
+        ):
+            indexes.extend(
+                index.model_copy(
+                    update={
+                        "uses_current_embedding_model": embedding_model == current_embedding_model
+                    }
+                )
+                for index in await list_indexes(
+                    knowledge_base_id,
+                    target,
+                    embedding_model,
+                    registry,
+                    default_embedding_model=default_embedding_model,
+                )
+            )
+    return indexes
 
 
 async def _run_build(
@@ -342,6 +400,21 @@ async def _build_index(
         build.finished_at = datetime.now(UTC)
     if use_provider_batch and not keeps_pending_row:
         await _forget_pending_build(build, batching)
+    if build.status is IndexStatus.READY and build.index_id == DEFAULT_INDEX_ID:
+        await _record_default_index(build, batching)
+
+
+async def _record_default_index(build: IndexBuild, batching: IndexBuildBatching) -> None:
+    try:
+        await DefaultIndexes(open_app_database=batching.open_app_database).record(
+            build.knowledge_base_id, build.vector_store_connection_id, build.embedding_model
+        )
+    except RECORD_STORE_FAILURES:
+        logger.exception(
+            "default_index_record_failed",
+            knowledge_base_id=build.knowledge_base_id,
+            embedding_model=build.embedding_model,
+        )
 
 
 # The provider batch can take hours, so the wait holds no lock and leaves the live index in place;
@@ -485,20 +558,62 @@ async def make_default_index(
     lexical_store: LexicalStore,
     embedding_model: str,
     registry: IndexBuildRegistry,
+    *,
+    defaults: DefaultIndexes,
+    every_target: Sequence[VectorStoreTarget],
+    current_embedding_model: str,
 ) -> None:
-    if not target.is_active:
-        raise VectorStoreNotDefaultError(connection_id=target.connection_id)
-    if index_id == DEFAULT_INDEX_ID:
-        raise IndexAlreadyDefaultError(knowledge_base_id=knowledge_base_id)
+    """The index becomes the default of its knowledge base, in its own store and with its model."""
     async with ingest_lock_for(knowledge_base_id):
         if registry.is_building_any(knowledge_base_id):
             raise IndexBuildInProgressError(knowledge_base_id=knowledge_base_id, index_id=index_id)
-        # A cancel between the copies would leave the vector index and its lexical copy apart.
-        await finish_before_cancel(
-            _swap_default_index(knowledge_base_id, index_id, target, lexical_store, embedding_model)
-        )
+        if index_id == DEFAULT_INDEX_ID:
+            await _ensure_default_index_of_model(
+                knowledge_base_id,
+                target,
+                embedding_model,
+                await defaults.chosen(
+                    knowledge_base_id,
+                    every_target,
+                    current_embedding_model=current_embedding_model,
+                ),
+            )
+        else:
+            # A cancel between the copies would leave the vector index and its lexical copy apart.
+            await finish_before_cancel(
+                _swap_default_index(
+                    knowledge_base_id, index_id, target, lexical_store, embedding_model
+                )
+            )
+        await defaults.record(knowledge_base_id, target.connection_id, embedding_model)
     registry.forget(knowledge_base_id, embedding_model, index_id)
-    logger.info("index_made_default", knowledge_base_id=knowledge_base_id, index_id=index_id)
+    logger.info(
+        "index_made_default",
+        knowledge_base_id=knowledge_base_id,
+        index_id=index_id,
+        embedding_model=embedding_model,
+    )
+
+
+# A `default` index of another model or store needs no copy: recording it makes it the default.
+async def _ensure_default_index_of_model(
+    knowledge_base_id: str,
+    target: VectorStoreTarget,
+    embedding_model: str,
+    default_index: DefaultIndexCandidate | None,
+) -> None:
+    is_already_default = (
+        default_index is not None
+        and default_index.vector_store_connection_id == target.connection_id
+        and default_index.embedding_model == embedding_model
+    )
+    if is_already_default:
+        raise IndexAlreadyDefaultError(knowledge_base_id=knowledge_base_id)
+    manifest = await target.store.read_manifest(
+        collection_name_for(knowledge_base_id, embedding_model)
+    )
+    if manifest is None or manifest.building:
+        raise UnknownIndexError(knowledge_base_id=knowledge_base_id, index_id=DEFAULT_INDEX_ID)
 
 
 async def _swap_default_index(

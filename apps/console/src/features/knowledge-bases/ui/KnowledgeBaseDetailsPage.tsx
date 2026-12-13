@@ -35,7 +35,6 @@ import {
 	indexesOfEveryEmbeddingModelQueryOptions,
 	useKnowledgeBases,
 } from "../api/knowledge-base-queries";
-import { DEFAULT_EMBEDDING } from "../model/default-embedding";
 import { indexReferenceOf, indexRowKey } from "../model/index-catalog";
 import {
 	DEFAULT_KNOWLEDGE_BASE_DETAIL_TAB,
@@ -170,12 +169,7 @@ export function KnowledgeBaseDetailsPage({
 	};
 
 	const promoteIndex = (index: IndexInfo) =>
-		makeDefaultIndex.mutateAsync({
-			knowledgeBaseId: index.knowledge_base_id,
-			indexId: index.index_id,
-			embedding: DEFAULT_EMBEDDING,
-			vectorStoreConnectionId: index.vector_store_connection_id,
-		});
+		makeDefaultIndex.mutateAsync(index);
 
 	return (
 		<div className="workspace-section">

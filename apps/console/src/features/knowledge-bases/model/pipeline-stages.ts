@@ -1,3 +1,4 @@
+import { lacksDefaultIndex } from "./index-catalog";
 import type { IndexInfo, KnowledgeBaseInfo } from "./knowledge-base-types";
 
 export type PipelineStageId = "sources" | "okf" | "chunks" | "vectors";
@@ -25,6 +26,7 @@ export function knowledgeBaseState(
 	)
 		return "needs_attention";
 	if (indexes.length === 0 && !knowledgeBase.ingested) return "not_indexed";
+	if (lacksDefaultIndex(indexes)) return "needs_attention";
 	return "ready";
 }
 
@@ -73,6 +75,15 @@ export function attentionReasons(
 			isKeyRejected,
 		});
 	}
+	if (lacksDefaultIndex(indexes))
+		reasons.push({
+			key: "default-index",
+			stage: "vectors",
+			summary: "No default index. Make one of its ready indexes the default.",
+			detail:
+				"A new experiment contender and every search that names no index use the default index.",
+			isKeyRejected: false,
+		});
 	for (const index of indexes) {
 		if (index.status !== "failed") continue;
 		const detail = index.error ?? MISSING_REASON;

@@ -53,6 +53,25 @@ class IndexInfo(FrozenModel):
     uses_current_embedding_model: bool = False
 
 
+class DefaultIndexLocation(FrozenModel):
+    vector_store_connection_id: str
+    embedding_model: str
+
+
+class DefaultIndexCandidate(DefaultIndexLocation):
+    embedding_provider_type: str
+    is_ready: bool
+    last_ingested_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class DefaultIndexSearch:
+    """Where a search of the default index goes; no embedding when the role default embeds it."""
+
+    vector_store_connection_id: str
+    embedding: ProviderSelection | None
+
+
 class IndexBuildRequest(BaseModel):
     chunking: ChunkingConfig
     replace_default: bool = False

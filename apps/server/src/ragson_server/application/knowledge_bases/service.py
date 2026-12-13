@@ -1,5 +1,6 @@
 import asyncio
 from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 from ragson_sdk.chunking.schemas import ChunkingConfig
@@ -19,6 +20,8 @@ from ragson_sdk.lexical_stores.schemas import LexicalCollection
 from ragson_sdk.vector_stores.base import VectorStore
 from ragson_sdk.vector_stores.naming import collection_name_for, lexical_collection_name_for
 from ragson_sdk.vector_stores.schemas import CollectionManifest, VectorCollection
+from ragson_server.application.indexes.defaults import DefaultIndexes
+from ragson_server.application.indexes.stores import VectorStoreTarget
 from ragson_server.application.knowledge_base_drafts.storage import (
     origin_of,
     read_upload_manifest,
@@ -202,17 +205,50 @@ def text_language_of(knowledge_base_id: str, *, settings: Settings) -> TextLangu
     return upload_manifest.text_language if upload_manifest else TextLanguage.ENGLISH
 
 
+@dataclass(frozen=True, slots=True)
+class DefaultIndexReading:
+    """Where a knowledge base reads its default index: a named model, else its own default."""
+
+    targets: Sequence[VectorStoreTarget]
+    defaults: DefaultIndexes
+    requested_embedding_model: str | None
+    current_embedding_model: str
+
+    async def collection_of(self, knowledge_base_id: str) -> VectorCollection | None:
+        if self.requested_embedding_model is None:
+            default_index = await self.defaults.chosen(
+                knowledge_base_id,
+                self.targets,
+                current_embedding_model=self.current_embedding_model,
+            )
+            if default_index is not None:
+                default_target = next(
+                    target
+                    for target in self.targets
+                    if target.connection_id == default_index.vector_store_connection_id
+                )
+                return await default_target.store.describe_collection(
+                    collection_name_for(knowledge_base_id, default_index.embedding_model)
+                )
+        active_target = next((target for target in self.targets if target.is_active), None)
+        if active_target is None:
+            return None
+        return await active_target.store.describe_collection(
+            collection_name_for(
+                knowledge_base_id, self.requested_embedding_model or self.current_embedding_model
+            )
+        )
+
+
 async def knowledge_base_infos(
-    settings: Settings, vector_store: VectorStore, embedding_model_name: str
+    settings: Settings, reading: DefaultIndexReading
 ) -> list[KnowledgeBaseInfo]:
     return [
         await run_blocking(
             BlockingPool.FILES_AND_CPU,
             _knowledge_base_info,
             knowledge_base_id,
-            await vector_store.describe_collection(
-                collection_name_for(knowledge_base_id, embedding_model_name)
-            ),
+            await reading.collection_of(knowledge_base_id),
             settings,
         )
         for knowledge_base_id in available_knowledge_bases(settings.knowledge_bases_directory)
@@ -220,14 +256,9 @@ async def knowledge_base_infos(
 
 
 async def knowledge_base_status(
-    knowledge_base_id: str,
-    settings: Settings,
-    vector_store: VectorStore,
-    embedding_model_name: str,
+    knowledge_base_id: str, settings: Settings, reading: DefaultIndexReading
 ) -> KnowledgeBaseStatus:
-    collection = await vector_store.describe_collection(
-        collection_name_for(knowledge_base_id, embedding_model_name)
-    )
+    collection = await reading.collection_of(knowledge_base_id)
     manifest = collection.manifest if collection else None
     info = await run_blocking(
         BlockingPool.FILES_AND_CPU, _knowledge_base_info, knowledge_base_id, collection, settings

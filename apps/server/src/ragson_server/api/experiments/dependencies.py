@@ -3,7 +3,9 @@ from contextlib import contextmanager
 
 from fastapi import Depends, HTTPException, status
 
+from ragson_sdk.core.schemas import DEFAULT_INDEX_ID
 from ragson_server.api.dependencies import (
+    default_index_search_or_http,
     provider_selection_errors_to_http,
     resolve_providers_or_http,
     vector_store_target_errors_to_http,
@@ -14,6 +16,7 @@ from ragson_server.application.connections.client_leases import ClientLeases
 from ragson_server.application.evaluators.errors import UnknownEvaluatorError
 from ragson_server.application.evaluators.service import EvaluatorLibraryService
 from ragson_server.application.experiment_reports.errors import ExperimentReportError
+from ragson_server.application.indexes.defaults import DefaultIndexes
 from ragson_server.application.indexes.stores import VectorStoreTargets
 from ragson_server.application.infrastructure.schemas import StoreProvenance
 from ragson_server.application.jobs.contenders import plan_experiment_execution
@@ -29,6 +32,7 @@ from ragson_server.application.jobs.errors import (
 from ragson_server.application.jobs.runtime import ConnectionGates
 from ragson_server.application.jobs.schemas import (
     BatchExecution,
+    ContenderRequest,
     ExecutionForSelections,
     ExperimentExecution,
     ExperimentRequest,
@@ -48,6 +52,7 @@ from ragson_server.composition import (
     get_batch_execution,
     get_client_leases,
     get_connection_gates,
+    get_default_indexes,
     get_generation_settings_service,
     get_provider_selection_resolver,
     get_stores_used,
@@ -101,8 +106,48 @@ def get_execution_for_selections(
     return execution_for
 
 
+async def _with_default_index_embeddings(
+    request: ExperimentRequest,
+    resolver: ProviderSelectionResolver,
+    targets: VectorStoreTargets,
+    defaults: DefaultIndexes,
+) -> ExperimentRequest:
+    """A contender on the default index that names no embedding searches it where it lives."""
+    contenders: list[ContenderRequest] = []
+    for contender in request.contenders:
+        names_embedding = (contender.providers.embedding or request.providers.embedding) is not None
+        search = (
+            None
+            if names_embedding or contender.index_id != DEFAULT_INDEX_ID
+            else await default_index_search_or_http(
+                [request.knowledge_base_id], targets, defaults, resolver
+            )
+        )
+        other_store = search is not None and contender.vector_store_connection_id not in (
+            None,
+            search.vector_store_connection_id,
+        )
+        if search is None or other_store:
+            contenders.append(contender)
+            continue
+        contenders.append(
+            contender.model_copy(
+                update={
+                    "providers": contender.providers.model_copy(
+                        update={"embedding": search.embedding}
+                    ),
+                    "vector_store_connection_id": search.vector_store_connection_id,
+                }
+            )
+        )
+    return request.model_copy(update={"contenders": contenders})
+
+
 async def get_experiment_execution(
     request: ExperimentRequest,
+    resolver: ProviderSelectionResolver = Depends(get_provider_selection_resolver),
+    targets: VectorStoreTargets = Depends(get_vector_store_targets),
+    defaults: DefaultIndexes = Depends(get_default_indexes),
     execution_for: ExecutionForSelections = Depends(get_execution_for_selections),
     connection_gates: ConnectionGates = Depends(get_connection_gates),
     stores_used: tuple[StoreProvenance, ...] = Depends(get_stores_used),
@@ -113,7 +158,7 @@ async def get_experiment_execution(
 ) -> ExperimentExecution:
     with planning_errors_to_http():
         return await plan_experiment_execution(
-            request,
+            await _with_default_index_embeddings(request, resolver, targets, defaults),
             execution_for,
             connection_gates,
             stores_used,

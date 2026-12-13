@@ -38,7 +38,7 @@ import {
 	SelectValue,
 } from "@/shared/ui/select";
 import { chunkerLabelOf } from "../model/chunkers";
-import { isCurrentDefault } from "../model/index-catalog";
+import { isCurrentDefault, lacksDefaultIndex } from "../model/index-catalog";
 import { displayNameOf } from "../model/knowledge-base-details";
 import {
 	countOfStage,
@@ -241,7 +241,7 @@ function columnsOf(
 			sortValue: (staged) =>
 				staged.indexes.find(isCurrentDefault)?.index_id ?? null,
 			cell: (staged) =>
-				stageOf(staged) === "ready" && (
+				(stageOf(staged) === "ready" || lacksDefaultIndex(staged.indexes)) && (
 					<DefaultIndexPicker
 						staged={staged}
 						onOpenDefaultIndex={onOpenDefaultIndex}
