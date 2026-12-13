@@ -4,7 +4,6 @@ from typing import override
 from pydantic import TypeAdapter, ValidationError
 
 from ragson_sdk.core.call_attempts import CallAttempts
-from ragson_sdk.core.ranking import unit_interval
 from ragson_sdk.core.schemas import ModelUsage
 from ragson_sdk.integrations.litellm.costs import reported_cost_usd
 from ragson_sdk.integrations.litellm.error_translation import translated_litellm_errors
@@ -88,17 +87,27 @@ class LiteLLMReranker(Reranker):
             raise RerankResponseParseError(
                 f"rerank response unreadable: {error}", usage=ModelUsage()
             ) from error
+        usage = ModelUsage(
+            cost_usd=reported_cost_usd(
+                getattr(response, "_hidden_params", None), self._call_arguments.model
+            )
+        )
+        scores_outside_unit_interval = [
+            rerank_result.relevance_score
+            for rerank_result in rerank_results
+            if not 0.0 <= rerank_result.relevance_score <= 1.0
+        ]
+        if scores_outside_unit_interval:
+            raise RerankResponseParseError(
+                f"rerank scores outside [0, 1]: {scores_outside_unit_interval}", usage=usage
+            )
         return PassageScoring(
             judgments={
                 request.chunks[rerank_result.index].chunk_id: PassageJudgment(
-                    score=unit_interval(rerank_result.relevance_score)
+                    score=rerank_result.relevance_score
                 )
                 for rerank_result in rerank_results
                 if 0 <= rerank_result.index < len(request.chunks)
             },
-            usage=ModelUsage(
-                cost_usd=reported_cost_usd(
-                    getattr(response, "_hidden_params", None), self._call_arguments.model
-                )
-            ),
+            usage=usage,
         )

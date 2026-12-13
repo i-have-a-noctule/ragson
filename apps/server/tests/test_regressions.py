@@ -49,6 +49,18 @@ async def test_float32_rounding_and_nan_similarities_stay_in_the_unit_interval()
     assert [chunk.score for chunk in chunks] == [1.0, 0.0, 0.0]
 
 
+async def test_a_vector_score_is_the_cosine_similarity_with_negatives_at_zero():
+    vector_store = RoundingVectorStore([0.3, -0.4, 0.8])
+
+    chunks = await vector_store.query(VectorQueryRequest(collection="any", vector=(1.0,), top_k=3))
+
+    assert [(chunk.chunk_id, chunk.score) for chunk in chunks] == [
+        ("c2", 0.8),
+        ("c0", 0.3),
+        ("c1", 0.0),
+    ]
+
+
 class ExplodingEmbeddingModel(FakeEmbeddingModel):
     @override
     async def _embed_batch(self, texts, input_type):
@@ -117,3 +129,27 @@ async def test_provider_rerank_records_the_reported_cost(mocker):
 
     assert result.status is RerankStatus.RERANKED
     assert result.usage.cost_usd == 0.002
+
+
+async def test_provider_rerank_scores_outside_the_unit_interval_fall_back_with_their_cost(mocker):
+    mocker.patch(
+        "litellm.arerank",
+        return_value=SimpleNamespace(
+            results=[{"index": 0, "relevance_score": 1.7}],
+            _hidden_params={"response_cost": 0.002},
+        ),
+    )
+    reranker = LiteLLMReranker(
+        call_arguments=LiteLLMCallArguments(
+            model="cohere/rerank-v3.5", keyword_arguments={}, secret_values=()
+        ),
+        display_model_name="rerank",
+        call_attempts=CallAttempts.fixed(1),
+    )
+    chunk = RetrievedChunk(**CHUNK.model_dump(), score=0.5)
+
+    result = await reranker.rerank(RerankRequest(query="q", chunks=(chunk,), top_k=1))
+
+    assert result.status is RerankStatus.FALLBACK
+    assert result.usage.cost_usd == 0.002
+    assert result.chunks[0].score == 0.5
