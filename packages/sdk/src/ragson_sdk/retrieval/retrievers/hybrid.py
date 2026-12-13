@@ -1,6 +1,8 @@
 from collections.abc import Sequence
+from functools import partial
 from typing import override
 
+from ragson_sdk.core.fan_out import fan_out
 from ragson_sdk.core.latency import measure_latency
 from ragson_sdk.core.schemas import ModelUsage, summed_usage
 from ragson_sdk.fusion.base import RankFusion
@@ -61,7 +63,9 @@ class HybridRetriever(Retriever):
         component_request = request.model_copy(
             update={"top_k": self._config.candidate_count_per_retriever or request.top_k}
         )
-        results = [await retriever.retrieve(component_request) for retriever in self._retrievers]
+        results = await fan_out(
+            [partial(retriever.retrieve, component_request) for retriever in self._retrievers]
+        )
         with measure_latency("candidate_ranking"):
             fusion = self._rank_fusion.fuse(
                 FusionRequest(

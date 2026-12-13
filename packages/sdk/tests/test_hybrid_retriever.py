@@ -1,3 +1,5 @@
+import asyncio
+import time
 from typing import override
 
 import pytest
@@ -81,3 +83,31 @@ async def test_each_ranked_list_records_the_weight_of_its_retriever():
 def test_a_hybrid_retriever_refuses_a_weight_count_unlike_its_retrievers():
     with pytest.raises(RetrieverWeightCountError):
         hybrid_retriever((1.0,))
+
+
+class SlowVectorRetriever(FixedVectorRetriever):
+    @override
+    async def _retrieve(self, request: RetrievalRequest) -> Ranking:
+        await asyncio.sleep(0.1)
+        return await super()._retrieve(request)
+
+
+class SlowBM25Retriever(FixedBM25Retriever):
+    @override
+    async def _retrieve(self, request: RetrievalRequest) -> Ranking:
+        await asyncio.sleep(0.1)
+        return await super()._retrieve(request)
+
+
+async def test_the_retrievers_search_at_the_same_time():
+    retriever = HybridRetriever(
+        retrievers=(SlowVectorRetriever(), SlowBM25Retriever()),
+        rank_fusion=ReciprocalRankFusion(config=RankFusionConfig()),
+        config=HybridRetrievalConfig(),
+    )
+    started = time.perf_counter()
+
+    result = await retriever.retrieve(REQUEST)
+
+    assert time.perf_counter() - started < 0.18
+    assert [ranked.label for ranked in result.details.ranked_lists] == ["vector", "bm25"]
