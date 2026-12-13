@@ -74,6 +74,12 @@ async def test_graph_expansion_preserves_seed_scores_and_reaches_neighbor_concep
     assert any(path != "concepts/hybrid.md" for path in concept_paths)
     assert isinstance(retrieval.details, GraphExpansionDetails)
     assert retrieval.details.expanded_nodes > 0
+    assert retrieval.details.seed_latency_ms > 0
+    assert retrieval.details.expansion_latency_ms > 0
+    assert (
+        retrieval.details.seed_latency_ms + retrieval.details.expansion_latency_ms
+        <= retrieval.latency_ms
+    )
     assert all(0.0 <= chunk.score <= 1.0 for chunk in retrieval.chunks)
 
 

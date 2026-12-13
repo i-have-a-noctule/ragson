@@ -80,6 +80,12 @@ class StrategyRun:
 
     def measured_step(self, step_name: str, detail: JsonObject, *, latency_ms: float) -> None:
         """Records a step timed while it ran, and moves the mark past it for the next step."""
+        self._append_measured_step(step_name, detail, latency_ms=latency_ms)
+        self._move_mark_past(latency_ms)
+
+    def _append_measured_step(
+        self, step_name: str, detail: JsonObject, *, latency_ms: float
+    ) -> None:
         self._steps.append(
             TraceStep(
                 step=step_name,
@@ -87,6 +93,8 @@ class StrategyRun:
                 latency_ms=round(latency_ms, LATENCY_DECIMAL_PLACES),
             )
         )
+
+    def _move_mark_past(self, latency_ms: float) -> None:
         self._last_mark += latency_ms / MILLISECONDS_PER_SECOND
 
     def add_usage(self, usage: ModelUsage) -> None:
@@ -105,7 +113,10 @@ class StrategyRun:
             case GraphExpansionDetails():
                 self._record_graph_expansion(result.details, result)
             case None:
-                self._record_ranked_list("retrieve.vector", result.top_k, result.chunks)
+                self._record_ranked_list(
+                    "retrieve.vector", result.top_k, result.chunks, latency_ms=result.latency_ms
+                )
+                self._move_mark_past(result.latency_ms)
                 self.audit_ranked_stage("retrieve", result.candidates, kept=result.chunks)
         self.add_usage(result.usage)
 
@@ -115,8 +126,10 @@ class StrategyRun:
         result: RerankResult,
         selected: Sequence[RetrievedChunk],
         extra_details: JsonObject,
+        *,
+        latency_ms: float,
     ) -> None:
-        self.step(
+        self.measured_step(
             step_name,
             {
                 "status": result.status.value,
@@ -128,6 +141,7 @@ class StrategyRun:
                 "chunks": chunks_payload(selected),
                 "score_stats": chunk_score_stats(selected),
             },
+            latency_ms=latency_ms,
         )
         self.audit_ranked_stage("rerank", result.candidates, kept=selected, note=result.error)
         self.add_usage(result.usage)
@@ -207,22 +221,33 @@ class StrategyRun:
         return _rounded_milliseconds(perf_counter() - self._started)
 
     def _record_ranked_list(
-        self, step_name: str, top_k: int, chunks: Sequence[RetrievedChunk], **extra: JsonValue
+        self,
+        step_name: str,
+        top_k: int,
+        chunks: Sequence[RetrievedChunk],
+        *,
+        latency_ms: float | None = None,
+        **extra: JsonValue,
     ) -> None:
-        self.step(
-            step_name,
-            {
-                **extra,
-                "top_k": top_k,
-                "retrieved": len(chunks),
-                "chunks": candidates_payload(chunks),
-            },
-        )
+        """A measured list ran alongside the others, so the caller moves the mark once for all."""
+        detail: JsonObject = {
+            **extra,
+            "top_k": top_k,
+            "retrieved": len(chunks),
+            "chunks": candidates_payload(chunks),
+        }
+        if latency_ms is None:
+            self.step(step_name, detail)
+        else:
+            self._append_measured_step(step_name, detail, latency_ms=latency_ms)
 
     def _record_fusion(self, details: FusionDetails, result: RetrievalResult) -> None:
         for ranked_list in details.ranked_lists:
             self._record_ranked_list(
-                f"retrieve.{ranked_list.label}", ranked_list.top_k, ranked_list.chunks
+                f"retrieve.{ranked_list.label}",
+                ranked_list.top_k,
+                ranked_list.chunks,
+                latency_ms=ranked_list.latency_ms,
             )
             self._audit_input_list(ranked_list.chunks, fused=result.chunks)
         self._record_fusion_step(details, result)
@@ -237,6 +262,7 @@ class StrategyRun:
                 f"retrieve.{details.base_retriever}:{list_index}",
                 ranked_list.top_k,
                 ranked_list.chunks,
+                latency_ms=ranked_list.latency_ms,
                 query=ranked_list.label,
             )
             self._audit_input_list(
@@ -279,7 +305,10 @@ class StrategyRun:
             if ranked_list.weight is not None
         }
         weight_details: JsonObject = {"weights": weights_by_label} if weights_by_label else {}
-        self.step(
+        self._move_mark_past(
+            max((ranked_list.latency_ms for ranked_list in details.ranked_lists), default=0.0)
+        )
+        self.measured_step(
             f"fuse.{details.method}",
             {
                 **smoothing_details,
@@ -289,14 +318,19 @@ class StrategyRun:
                 "chunks": chunks_payload(fused),
                 "score_stats": chunk_score_stats(fused),
             },
+            latency_ms=details.latency_ms,
         )
         self.audit_ranked_stage("fuse", result.candidates, kept=fused)
 
     def _record_graph_expansion(
         self, details: GraphExpansionDetails, result: RetrievalResult
     ) -> None:
-        self.step("graph.seed", {"concepts": list(details.seed_paths)})
-        self.step(
+        self.measured_step(
+            "graph.seed",
+            {"concepts": list(details.seed_paths)},
+            latency_ms=details.seed_latency_ms,
+        )
+        self.measured_step(
             "graph.expand",
             {
                 "nodes": details.expanded_nodes,
@@ -304,6 +338,7 @@ class StrategyRun:
                 "max_hops": details.max_hops,
                 "neighbor_score_decay": details.neighbor_score_decay,
             },
+            latency_ms=details.expansion_latency_ms,
         )
         self.step(
             "graph.rank",

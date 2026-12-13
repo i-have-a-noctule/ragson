@@ -2,12 +2,13 @@ from abc import abstractmethod
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from functools import partial
+from time import perf_counter
 from typing import ClassVar, Protocol, final, override
 
 from ragson_sdk.answering.base import AnswerGenerator
 from ragson_sdk.chunks.schemas import ConceptFilter, RetrievedChunk
 from ragson_sdk.core.component import ModelBackedComponent
-from ragson_sdk.core.latency import recording_latency
+from ragson_sdk.core.latency import elapsed_milliseconds_since, recording_latency
 from ragson_sdk.core.prompt_versions import recording_prompt_versions
 from ragson_sdk.core.schemas import JsonObject
 from ragson_sdk.query_enrichment.schemas import ENRICHMENT_ORDER, EnrichmentTechnique
@@ -184,6 +185,7 @@ class RerankAndAnswerStrategy(RAGStrategy):
             top_k=self._candidate_count,
         )
         run.record_retrieval(retrieval)
+        rerank_started = perf_counter()
         reranking = await self._reranker.rerank(
             RerankRequest(
                 query=search_text,
@@ -192,6 +194,7 @@ class RerankAndAnswerStrategy(RAGStrategy):
                 temperature=self._rerank_temperature,
             )
         )
+        rerank_latency_ms = elapsed_milliseconds_since(rerank_started)
         selection = await select_context(
             self._context_selectors, reranking.candidates, self._top_k, self._diversifier
         )
@@ -200,6 +203,7 @@ class RerankAndAnswerStrategy(RAGStrategy):
             reranking,
             selection.passages,
             self._rerank_details(reranking, selection),
+            latency_ms=rerank_latency_ms,
         )
         record_selection(run, selection)
         return selection.passages
@@ -249,7 +253,9 @@ async def _retrieved(
 ) -> RetrievalResult:
     scope = search_scope(requested_filter, query.concept_filter)
     if scope.matches_nothing:
-        return RetrievalResult(retriever=retriever.name, top_k=top_k, chunks=(), candidates=())
+        return RetrievalResult(
+            retriever=retriever.name, top_k=top_k, chunks=(), candidates=(), latency_ms=0.0
+        )
     return await retriever.retrieve(
         RetrievalRequest(
             query=search_text,

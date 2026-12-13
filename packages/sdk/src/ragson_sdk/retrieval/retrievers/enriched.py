@@ -1,10 +1,11 @@
 from collections.abc import Sequence
 from functools import partial
+from time import perf_counter
 from typing import override
 
 from ragson_sdk.chunks.schemas import ConceptFilter
 from ragson_sdk.core.fan_out import fan_out
-from ragson_sdk.core.latency import measure_latency
+from ragson_sdk.core.latency import elapsed_milliseconds_since, record_latency
 from ragson_sdk.fusion.base import RankFusion
 from ragson_sdk.fusion.schemas import FusionRequest
 from ragson_sdk.query_enrichment.chain import QueryEnrichmentChain
@@ -83,16 +84,19 @@ class EnrichedRetriever(Retriever):
                 details=single_search_details,
                 usage=searched_usage,
             )
-        with measure_latency("candidate_ranking"):
-            fusion = self._rank_fusion.fuse(
-                FusionRequest(ranked_lists=tuple(result.chunks for result in results))
-            )
+        fusion_started = perf_counter()
+        fusion = self._rank_fusion.fuse(
+            FusionRequest(ranked_lists=tuple(result.chunks for result in results))
+        )
+        fusion_latency_ms = elapsed_milliseconds_since(fusion_started)
+        record_latency("candidate_ranking", fusion_latency_ms)
         fused_details = details.model_copy(
             update={
                 "fusion": FusionDetails(
                     method=self._rank_fusion.name,
                     smoothing_constant=self._rank_fusion.smoothing_constant,
                     ranked_lists=ranked_lists_of(results, search_queries),
+                    latency_ms=fusion_latency_ms,
                 )
             }
         )

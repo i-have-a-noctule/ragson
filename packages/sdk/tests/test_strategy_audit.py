@@ -7,7 +7,13 @@ from ragson_sdk.answering.generators.single_prompt import SinglePromptAnswerGene
 from ragson_sdk.chunks.schemas import RetrievedChunk
 from ragson_sdk.language_models.schemas import CompletionResult, ToolCall, ToolSpec
 from ragson_sdk.reranking.schemas import RerankerName, RerankResult, RerankStatus
-from ragson_sdk.retrieval.schemas import FusionDetails, RankedList, RetrievalResult, RetrieverName
+from ragson_sdk.retrieval.schemas import (
+    FusionDetails,
+    GraphExpansionDetails,
+    RankedList,
+    RetrievalResult,
+    RetrieverName,
+)
 from ragson_sdk.selection.schemas import MinimumScoreConfig
 from ragson_sdk.selection.selectors.minimum_score import MinimumScoreContextSelector
 from ragson_sdk.strategies.agent_tools.base import AgentTool, AgentToolContext, AgentToolOutput
@@ -20,6 +26,10 @@ from ragson_sdk.testing.language_models import FakeLanguageModel
 from ragson_sdk.tracing.noop import NoopTracingRuntime
 
 QUESTION = "How many days does the refund take?"
+VECTOR_SEARCH_MS = 80.0
+BM25_SEARCH_MS = 5.0
+FUSION_MS = 1.5
+RERANK_MS = 12.0
 
 
 def passage(chunk_id: str, score: float, text: str = "") -> RetrievedChunk:
@@ -47,13 +57,27 @@ def hybrid_retrieval() -> RetrievalResult:
         top_k=2,
         chunks=fused[:2],
         candidates=fused,
+        latency_ms=VECTOR_SEARCH_MS + FUSION_MS,
         details=FusionDetails(
             ranked_lists=(
-                RankedList(label="vector", top_k=2, chunks=vector),
-                RankedList(label="bm25", top_k=2, chunks=bm25),
-            )
+                RankedList(label="vector", top_k=2, chunks=vector, latency_ms=VECTOR_SEARCH_MS),
+                RankedList(label="bm25", top_k=2, chunks=bm25, latency_ms=BM25_SEARCH_MS),
+            ),
+            latency_ms=FUSION_MS,
         ),
     )
+
+
+def test_each_search_of_a_hybrid_run_keeps_the_time_it_took_itself():
+    run = fresh_run()
+
+    run.record_retrieval(hybrid_retrieval())
+
+    assert [(step.step, step.latency_ms) for step in run.steps] == [
+        ("retrieve.vector", VECTOR_SEARCH_MS),
+        ("retrieve.bm25", BM25_SEARCH_MS),
+        ("fuse.reciprocal_rank_fusion", FUSION_MS),
+    ]
 
 
 def test_a_hybrid_run_audits_each_list_and_every_fused_candidate():
@@ -73,6 +97,35 @@ def test_a_hybrid_run_audits_each_list_and_every_fused_candidate():
     assert [item.kept for item in retrieve_bm25.passages] == [True, False]
 
 
+def test_a_graph_run_keeps_the_time_of_the_seed_search_and_of_the_expansion():
+    run = fresh_run()
+    seeds = (passage("refund", 0.9), passage("payments", 0.6))
+    seed_ms, expansion_ms = 70.0, 20.0
+
+    run.record_retrieval(
+        RetrievalResult(
+            retriever=RetrieverName.GRAPH,
+            top_k=2,
+            chunks=seeds,
+            candidates=seeds,
+            latency_ms=seed_ms + expansion_ms,
+            details=GraphExpansionDetails(
+                seed_paths=("docs/policies/refund.md",),
+                expanded_nodes=2,
+                links=1,
+                max_hops=1,
+                neighbor_score_decay=0.5,
+                seed_latency_ms=seed_ms,
+                expansion_latency_ms=expansion_ms,
+            ),
+        )
+    )
+
+    latency_by_step = {step.step: step.latency_ms for step in run.steps}
+    assert latency_by_step["graph.seed"] == seed_ms
+    assert latency_by_step["graph.expand"] == expansion_ms
+
+
 def test_a_rerank_records_the_rank_each_passage_had_before():
     run = fresh_run()
     retrieval = hybrid_retrieval()
@@ -90,9 +143,11 @@ def test_a_rerank_records_the_rank_each_passage_had_before():
         ),
         reranked[:1],
         {},
+        latency_ms=RERANK_MS,
     )
 
     rerank = run.audit_for(QUESTION)[-1]
+    assert rerank.latency_ms == RERANK_MS
     assert [(item.rank, item.previous_rank, item.kept) for item in rerank.passages] == [
         (1, 3, True),
         (2, 1, False),

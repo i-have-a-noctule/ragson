@@ -171,6 +171,14 @@ async def test_hybrid_breakdown_adds_lexical_search_and_fusion(ingested_harness)
     assert_breakdown_fits_total(result)
 
 
+async def test_graph_breakdown_names_the_traversal_and_the_concept_fetch(ingested_harness):
+    result = await run_strategy(ingested_harness, "knowledge_graph")
+
+    assert {"graph_traversal", "document_fetch"} <= set(result.latency_breakdown)
+    assert "candidate_ranking" not in result.latency_breakdown
+    assert_breakdown_fits_total(result)
+
+
 async def test_llm_stages_are_attributed_to_their_purpose(ingested_harness):
     reranked = await run_strategy(ingested_harness, "hybrid_bm25_rerank")
     agentic = await run_strategy(ingested_harness, "agentic")

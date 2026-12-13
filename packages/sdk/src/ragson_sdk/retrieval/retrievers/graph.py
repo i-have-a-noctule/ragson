@@ -1,10 +1,11 @@
 import math
 from collections.abc import Sequence
+from time import perf_counter
 from typing import override
 
 from ragson_sdk.chunks.building import ChunkIdentity, chunk_identity, retrieved
 from ragson_sdk.chunks.schemas import Chunk, ChunkSignals, RetrievedChunk
-from ragson_sdk.core.latency import measure_latency
+from ragson_sdk.core.latency import elapsed_milliseconds_since, measure_latency
 from ragson_sdk.core.ranking import ranked_by_relevance
 from ragson_sdk.graph_stores.base import GraphStore
 from ragson_sdk.graph_stores.errors import KnowledgeGraphMissingError
@@ -149,7 +150,11 @@ class GraphRetriever(Retriever):
         )
         seed_chunks = seed_result.chunks
         if not seed_chunks:
-            return Ranking(candidates=(), details=self._details((), 0, 0), usage=seed_result.usage)
+            return Ranking(
+                candidates=(),
+                details=self._details((), 0, 0, seed_result.latency_ms, 0.0),
+                usage=seed_result.usage,
+            )
         chunks_by_identity = {
             chunk_identity(chunk): chunk.model_copy(
                 update={"signals": chunk.signals.model_copy(update={"graph_hops": SEED_HOPS})}
@@ -157,6 +162,7 @@ class GraphRetriever(Retriever):
             for chunk in seed_chunks
         }
         maximum_seed_score = max(chunk.score for chunk in seed_chunks)
+        expansion_started = perf_counter()
         expansions = [
             await self._expand_knowledge_base(
                 knowledge_base_id,
@@ -167,27 +173,29 @@ class GraphRetriever(Retriever):
             )
             for knowledge_base_id in request.knowledge_base_ids
         ]
+        expansion_latency_ms = elapsed_milliseconds_since(expansion_started)
         seed_identities = {chunk_identity(chunk) for chunk in seed_chunks}
-        with measure_latency("candidate_ranking"):
-            candidates = graph_ranking(
-                [
-                    chunk
-                    for identity, chunk in chunks_by_identity.items()
-                    if identity in seed_identities
-                ],
-                [
-                    chunk
-                    for identity, chunk in chunks_by_identity.items()
-                    if identity not in seed_identities
-                ],
-                top_k=request.top_k,
-            )
+        candidates = graph_ranking(
+            [
+                chunk
+                for identity, chunk in chunks_by_identity.items()
+                if identity in seed_identities
+            ],
+            [
+                chunk
+                for identity, chunk in chunks_by_identity.items()
+                if identity not in seed_identities
+            ],
+            top_k=request.top_k,
+        )
         return Ranking(
             candidates=candidates,
             details=self._details(
                 tuple(path for expansion in expansions for path in expansion.seed_paths),
                 sum(expansion.nodes for expansion in expansions),
                 sum(expansion.links for expansion in expansions),
+                seed_result.latency_ms,
+                expansion_latency_ms,
             ),
             usage=seed_result.usage,
         )
@@ -278,7 +286,12 @@ class GraphRetriever(Retriever):
         )
 
     def _details(
-        self, seed_paths: tuple[str, ...], expanded_nodes: int, links: int
+        self,
+        seed_paths: tuple[str, ...],
+        expanded_nodes: int,
+        links: int,
+        seed_latency_ms: float,
+        expansion_latency_ms: float,
     ) -> GraphExpansionDetails:
         return GraphExpansionDetails(
             seed_paths=seed_paths,
@@ -286,4 +299,6 @@ class GraphRetriever(Retriever):
             links=links,
             max_hops=self._config.max_hops,
             neighbor_score_decay=self._config.neighbor_score_decay,
+            seed_latency_ms=seed_latency_ms,
+            expansion_latency_ms=expansion_latency_ms,
         )

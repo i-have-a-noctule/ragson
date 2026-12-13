@@ -33,6 +33,7 @@ class RankedList(FrozenModel):
     label: str
     top_k: int
     chunks: tuple[RetrievedChunk, ...]
+    latency_ms: float
     weight: float | None = None
 
 
@@ -41,6 +42,7 @@ class FusionDetails(FrozenModel):
     method: RankFusionName = RankFusionName.RECIPROCAL_RANK
     smoothing_constant: int | None = None
     ranked_lists: tuple[RankedList, ...]
+    latency_ms: float
 
 
 class GraphExpansionDetails(FrozenModel):
@@ -50,6 +52,8 @@ class GraphExpansionDetails(FrozenModel):
     links: int
     max_hops: int
     neighbor_score_decay: float
+    seed_latency_ms: float
+    expansion_latency_ms: float
 
 
 class EnrichmentDetails(FrozenModel):
@@ -83,6 +87,7 @@ class RetrievalResult(FrozenModel):
     top_k: int
     chunks: tuple[RetrievedChunk, ...]
     candidates: tuple[RetrievedChunk, ...]
+    latency_ms: float
     details: RetrievalDetails | None = None
     usage: ModelUsage = ModelUsage()
 
